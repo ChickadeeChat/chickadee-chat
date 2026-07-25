@@ -2084,6 +2084,8 @@ export function App(): React.JSX.Element {
           soundboardCategories={soundboardLibrary.categories}
           soundboardStats={soundboardLibrary.stats}
           onAddSoundboardFiles={soundboardLibrary.addFiles}
+          onAddSoundboardFilesFromPaths={soundboardLibrary.addFilesFromPaths}
+          isAddingSoundboardFiles={soundboardLibrary.isAddingFiles}
           onRemoveSoundboardClip={soundboardLibrary.removeClip}
           soundboardAddError={soundboardLibrary.addError}
           onCreateSoundboardCategory={soundboardLibrary.createCategory}

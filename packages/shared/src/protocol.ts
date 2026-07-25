@@ -109,10 +109,12 @@ export interface ScreenSource {
  * A user-defined grouping of custom soundboard clips, local to this device's
  * library. Sharing is whole-category: `shared` gates whether this category's
  * clips are advertised to peers at all (see SoundboardClipMeta.category) —
- * there's no separate per-clip enabled flag. Uncategorized clips (no
- * matching SoundboardCategory) are represented by `categoryId: null` on the
- * clip, not a real row here, so there's no reserved-id/undeletable special
- * case to carry through delete/rename.
+ * there's no separate per-clip enabled flag. Every library always has at
+ * least one category — the permanent, reserved-id "Uncategorized" bucket
+ * (`UNCATEGORIZED_CATEGORY_ID` in soundboard.ts) that ingest lands new clips
+ * in by default and other categories cascade to on delete. It's otherwise a
+ * completely normal row (renameable, shareable) — only deletion is blocked
+ * for it, since something must always exist as the fallback bucket.
  */
 export interface SoundboardCategory {
   id: string;
@@ -136,8 +138,8 @@ export interface SoundboardLibraryClip {
   name: string;
   durationMs: number;
   sizeBytes: number;
-  /** SoundboardCategory.id this clip belongs to, or null = Uncategorized (never shared). */
-  categoryId: string | null;
+  /** SoundboardCategory.id this clip belongs to — always a real category (the permanent Uncategorized one by default). */
+  categoryId: string;
 }
 
 /**

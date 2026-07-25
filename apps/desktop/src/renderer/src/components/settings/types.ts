@@ -120,14 +120,16 @@ export interface SettingsModalProps {
   soundboardOwnClips: SoundboardLibraryClip[];
   soundboardCategories: SoundboardCategory[];
   soundboardStats: SoundboardStats;
-  onAddSoundboardFiles: () => void;
+  onAddSoundboardFiles: (categoryId?: string) => void;
+  onAddSoundboardFilesFromPaths: (paths: string[], categoryId?: string) => void;
+  isAddingSoundboardFiles: boolean;
   onRemoveSoundboardClip: (hash: string) => void;
   soundboardAddError: string | null;
   onCreateSoundboardCategory: (name: string) => void;
   onRenameSoundboardCategory: (id: string, name: string) => void;
   onDeleteSoundboardCategory: (id: string) => void;
   onSetSoundboardCategoryShared: (id: string, shared: boolean) => void;
-  onMoveSoundboardClip: (hash: string, categoryId: string | null, beforeHash: string | null) => void;
+  onMoveSoundboardClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
   onRenameSoundboardClip: (hash: string, name: string) => void;
   soundboardActionError: string | null;
   initialTab?: string;

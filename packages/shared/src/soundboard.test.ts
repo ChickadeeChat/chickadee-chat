@@ -9,7 +9,7 @@ import {
   sharedCategoryIds,
 } from './soundboard';
 
-function clip(hash: string, categoryId: string | null, overrides: Partial<SoundboardLibraryClip> = {}): SoundboardLibraryClip {
+function clip(hash: string, categoryId: string, overrides: Partial<SoundboardLibraryClip> = {}): SoundboardLibraryClip {
   return { hash, name: `clip-${hash}`, durationMs: 1000, sizeBytes: 1000, categoryId, ...overrides };
 }
 
@@ -32,12 +32,16 @@ describe('activeClips', () => {
   const categories = [category('shared1', true), category('unshared', false)];
 
   it('includes only clips in a shared category', () => {
-    const clips = [clip('1', 'shared1'), clip('2', 'unshared'), clip('3', null)];
+    const clips = [clip('1', 'shared1'), clip('2', 'unshared')];
     expect(activeClips(clips, categories).map((c) => c.hash)).toEqual(['1']);
   });
 
-  it('excludes uncategorized clips', () => {
-    expect(activeClips([clip('1', null)], categories)).toEqual([]);
+  it('excludes clips in an unshared category', () => {
+    expect(activeClips([clip('1', 'unshared')], categories)).toEqual([]);
+  });
+
+  it('excludes clips whose category no longer exists', () => {
+    expect(activeClips([clip('1', 'missing')], categories)).toEqual([]);
   });
 
   it('returns [] for an empty library', () => {
@@ -48,7 +52,7 @@ describe('activeClips', () => {
 describe('computeSoundboardStats', () => {
   it('counts active clips and shared categories independently', () => {
     const categories = [category('a', true), category('b', true), category('c', false)];
-    const clips = [clip('1', 'a'), clip('2', 'a'), clip('3', 'b'), clip('4', 'c'), clip('5', null)];
+    const clips = [clip('1', 'a'), clip('2', 'a'), clip('3', 'b'), clip('4', 'c')];
     expect(computeSoundboardStats(clips, categories)).toEqual({ activeClipCount: 3, sharedCategoryCount: 2 });
   });
 
@@ -66,9 +70,9 @@ describe('deriveSharedClipMeta', () => {
     ]);
   });
 
-  it('excludes clips in unshared or nonexistent categories, and uncategorized clips', () => {
+  it('excludes clips in unshared or nonexistent categories', () => {
     const categories = [category('unshared', false, 'Unshared')];
-    const clips = [clip('1', 'unshared'), clip('2', 'missing'), clip('3', null)];
+    const clips = [clip('1', 'unshared'), clip('2', 'missing')];
     expect(deriveSharedClipMeta(clips, categories)).toEqual([]);
   });
 });
@@ -121,26 +125,20 @@ describe('canShareCategory', () => {
 });
 
 describe('canMoveClipToCategory', () => {
-  it('always allows moving to Uncategorized (null)', () => {
-    const categories = [category('a', true)];
-    const clips = Array.from({ length: 12 }, (_, i) => clip(String(i), 'a'));
-    expect(canMoveClipToCategory(clips, categories, '0', null)).toEqual({ ok: true });
-  });
-
   it('always allows moving into an unshared category', () => {
-    const categories = [category('a', false)];
-    expect(canMoveClipToCategory([clip('1', null)], categories, '1', 'a')).toEqual({ ok: true });
+    const categories = [category('a', false), category('b', false)];
+    expect(canMoveClipToCategory([clip('1', 'b')], categories, '1', 'a')).toEqual({ ok: true });
   });
 
   it('allows moving into a shared category under the cap', () => {
-    const categories = [category('a', true)];
-    const clips = [...Array.from({ length: 5 }, (_, i) => clip(`a${i}`, 'a')), clip('x', null)];
+    const categories = [category('a', true), category('u', false)];
+    const clips = [...Array.from({ length: 5 }, (_, i) => clip(`a${i}`, 'a')), clip('x', 'u')];
     expect(canMoveClipToCategory(clips, categories, 'x', 'a')).toEqual({ ok: true });
   });
 
   it('rejects moving into a shared category at capacity', () => {
-    const categories = [category('a', true)];
-    const clips = [...Array.from({ length: 12 }, (_, i) => clip(`a${i}`, 'a')), clip('x', null)];
+    const categories = [category('a', true), category('u', false)];
+    const clips = [...Array.from({ length: 12 }, (_, i) => clip(`a${i}`, 'a')), clip('x', 'u')];
     expect(canMoveClipToCategory(clips, categories, 'x', 'a')).toEqual({ ok: false, reason: 'too-many-active-clips' });
   });
 
@@ -151,6 +149,18 @@ describe('canMoveClipToCategory', () => {
   });
 
   it('is a no-op success for a nonexistent destination category', () => {
-    expect(canMoveClipToCategory([clip('1', null)], [], '1', 'missing')).toEqual({ ok: true });
+    expect(canMoveClipToCategory([clip('1', 'a')], [category('a', false)], '1', 'missing')).toEqual({ ok: true });
+  });
+
+  it('allows a brand-new (not-yet-added) hash into a shared category under the cap', () => {
+    const categories = [category('a', true)];
+    const clips = Array.from({ length: 11 }, (_, i) => clip(String(i), 'a'));
+    expect(canMoveClipToCategory(clips, categories, 'new', 'a')).toEqual({ ok: true });
+  });
+
+  it('rejects a brand-new (not-yet-added) hash into a shared category at capacity', () => {
+    const categories = [category('a', true)];
+    const clips = Array.from({ length: 12 }, (_, i) => clip(String(i), 'a'));
+    expect(canMoveClipToCategory(clips, categories, 'new', 'a')).toEqual({ ok: false, reason: 'too-many-active-clips' });
   });
 });

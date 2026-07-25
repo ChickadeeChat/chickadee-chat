@@ -16,6 +16,16 @@ export const MAX_LOCAL_SOUNDBOARD_CLIPS = 48;
 /** Ceiling on total categories a user may create, regardless of shared state — local-only (organization), not wire-enforced. */
 export const MAX_SOUNDBOARD_CATEGORIES_TOTAL = 16;
 
+/**
+ * Reserved id of the permanent "Uncategorized" category every library is
+ * seeded with (see main/soundboardLibraryLogic.ts's ensureUncategorizedCategory).
+ * It's a genuine SoundboardCategory row — renameable, shareable, the default
+ * ingest target — except it can never be deleted, so there's always at least
+ * one category to land a clip in. Not a valid randomUUID shape, so it can
+ * never collide with a user-created category's id.
+ */
+export const UNCATEGORIZED_CATEGORY_ID = 'uncategorized';
+
 export function sharedCategoryIds(categories: readonly SoundboardCategory[]): Set<string> {
   return new Set(categories.filter((c) => c.shared).map((c) => c.id));
 }
@@ -26,7 +36,7 @@ export function activeClips(
   categories: readonly SoundboardCategory[],
 ): SoundboardLibraryClip[] {
   const shared = sharedCategoryIds(categories);
-  return clips.filter((c) => c.categoryId !== null && shared.has(c.categoryId));
+  return clips.filter((c) => shared.has(c.categoryId));
 }
 
 export interface SoundboardStats {
@@ -52,7 +62,6 @@ export function deriveSharedClipMeta(
   const byId = new Map(categories.map((c) => [c.id, c] as const));
   const out: SoundboardClipMeta[] = [];
   for (const clip of clips) {
-    if (clip.categoryId === null) continue;
     const category = byId.get(clip.categoryId);
     if (!category || !category.shared) continue;
     out.push({ hash: clip.hash, name: clip.name, durationMs: clip.durationMs, sizeBytes: clip.sizeBytes, category: category.name });
@@ -91,20 +100,21 @@ export function canShareCategory(
 }
 
 /**
- * Would moving `hash` into `categoryId` (null = Uncategorized) violate the
+ * Would moving (or freshly adding) `hash` into `categoryId` violate the
  * active-clip cap? Only the destination matters — leaving a shared category
- * (including for Uncategorized/null) or moving between two unshared
- * categories can only hold or decrease the active total, never increase it.
- * A move can never trip the shared-category-COUNT cap (it never creates or
- * removes a category).
+ * or moving between two unshared categories can only hold or decrease the
+ * active total, never increase it. A move can never trip the
+ * shared-category-COUNT cap (it never creates or removes a category). Also
+ * doubles as the gate for landing a brand-new clip directly in a category
+ * (e.g. via that category's own "Add Sound" button): `hash` simply won't be
+ * found in `clips` yet, which is equivalent to "not already counted".
  */
 export function canMoveClipToCategory(
   clips: readonly SoundboardLibraryClip[],
   categories: readonly SoundboardCategory[],
   hash: string,
-  categoryId: string | null,
+  categoryId: string,
 ): { ok: true } | { ok: false; reason: 'too-many-active-clips' } {
-  if (categoryId === null) return { ok: true };
   const dest = categories.find((c) => c.id === categoryId);
   if (!dest || !dest.shared) return { ok: true };
 

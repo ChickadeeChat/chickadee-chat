@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import {
   DEFAULT_ICE_SERVERS,
   defaultSettings,
@@ -85,6 +85,8 @@ const api = {
   writeClipboard: (text: string): Promise<void> =>
     ipcRenderer.invoke('chickadee:write-clipboard', text),
   platform: process.platform,
+  /** Sandbox-safe replacement for the deprecated File.path — resolves the real filesystem path backing an OS-dragged File (e.g. dropped from Explorer). '' for a File with no backing path. */
+  getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   /** List the shareable screens and windows for the screen-share picker. */
   getScreenSources: (): Promise<ScreenSource[]> =>
     ipcRenderer.invoke('chickadee:get-screen-sources'),
@@ -148,8 +150,11 @@ const api = {
    * local-ingest output and P2P sync.
    */
   soundboard: {
-    /** Open a native multi-select file picker and ffmpeg-ingest each pick (Uncategorized by default); resolves with any per-file failures, including hitting the 48-clip local cap. */
-    addFiles: (): Promise<{ errors: string[] }> => ipcRenderer.invoke('chickadee:soundboard-add-files'),
+    /** Open a native multi-select file picker and ffmpeg-ingest each pick into `categoryId` (defaults to Uncategorized if omitted or stale); resolves with any per-file failures, including hitting the 48-clip local cap or that category's active-clip cap. */
+    addFiles: (categoryId?: string): Promise<{ errors: string[] }> => ipcRenderer.invoke('chickadee:soundboard-add-files', categoryId),
+    /** Same ingest pipeline as addFiles, skipping the picker — for files dropped directly onto a category (paths resolved via getPathForFile). */
+    addFilesFromPaths: (paths: string[], categoryId?: string): Promise<{ errors: string[] }> =>
+      ipcRenderer.invoke('chickadee:soundboard-add-files-from-paths', paths, categoryId),
     /** Snapshot of this user's own (already-ingested) clips + their categories. */
     listLibrary: (): Promise<{ clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] }> =>
       ipcRenderer.invoke('chickadee:soundboard-list-library'),
@@ -163,23 +168,23 @@ const api = {
     /** Rename an existing category. */
     renameCategory: (id: string, name: string): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke('chickadee:soundboard-rename-category', id, name),
-    /** Delete a category — its clips cascade to Uncategorized, not deleted. */
+    /** Delete a category — its clips cascade to Uncategorized, not deleted. A no-op for the permanent Uncategorized category itself. */
     deleteCategory: (id: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-delete-category', id),
-    /** Toggle a category's whole-category share state; rejected if it would exceed the shared-category or active-clip cap. */
+    /** Toggle a category's whole-category share state (including Uncategorized); rejected if it would exceed the shared-category or active-clip cap. */
     setCategoryShared: (
       id: string,
       shared: boolean,
     ): Promise<{ ok: true } | { ok: false; error?: 'too-many-shared-categories' | 'too-many-active-clips' }> =>
       ipcRenderer.invoke('chickadee:soundboard-set-category-shared', id, shared),
     /**
-     * Move a clip to a (possibly null/Uncategorized) category and/or reposition
-     * it — drag position IS clip order. `beforeHash: null` appends to the end
-     * (of the destination category); a given hash inserts immediately before
-     * that clip. Rejected if the destination is shared and at capacity.
+     * Move a clip to a category and/or reposition it — drag position IS clip
+     * order. `beforeHash: null` appends to the end (of the destination
+     * category); a given hash inserts immediately before that clip. Rejected
+     * if the destination is shared and at capacity.
      */
     moveClip: (
       hash: string,
-      categoryId: string | null,
+      categoryId: string,
       beforeHash: string | null,
     ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
       ipcRenderer.invoke('chickadee:soundboard-move-clip', hash, categoryId, beforeHash),

@@ -4462,11 +4462,30 @@
   color: var(--text);
 }
 
+/* At the cap — --danger-fg (not raw --red) since this is label ink, not a fill. */
+.soundboard-manager__stat--max {
+  color: var(--danger-fg);
+}
+
 /* One category section (header row + its nested clip rows). */
 .soundboard-manager__category {
   margin-top: var(--s-3);
   padding-top: var(--s-2);
   border-top: 1px solid var(--border);
+}
+
+/* Category name at rest: reads as a header label, not an open text field —
+   the rename <input> only mounts once the pencil button is clicked, so the
+   name doesn't perpetually look like an unsaved edit-in-progress. */
+.soundboard-manager__category-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Nested clip rows indent under their category header — structural only.
@@ -4524,6 +4543,20 @@
   border-color: var(--red);
   color: var(--danger-fg);
   background: var(--danger-bg);
+}
+
+/* Add Sound — the solid-fill treatment the original standalone .btn--primary
+   "Add Sound" button had, at .seg-btn's smaller row-button size. --on-accent
+   (not raw text color) since it sits on a solid orange fill in both themes. */
+.seg-btn--soundboard-add {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--on-accent);
+  font-weight: var(--fw-2);
+}
+
+.seg-btn--soundboard-add:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 
 /* Arm-then-confirm delete (mirrors .space-header__delete-btn--armed): one

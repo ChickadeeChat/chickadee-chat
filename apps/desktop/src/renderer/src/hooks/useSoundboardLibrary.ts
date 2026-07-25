@@ -19,15 +19,20 @@ export interface SoundboardLibrary {
   /** Clips in a currently-shared category — what the trigger popover shows and what's advertised to peers. */
   activeOwnClips: SoundboardLibraryClip[];
   stats: SoundboardStats;
-  addFiles: () => void;
+  /** Opens the native picker and ingests into `categoryId` (omit for Uncategorized) — e.g. that category's own "Add Sound" button. */
+  addFiles: (categoryId?: string) => void;
+  /** Same ingest pipeline, skipping the picker — for files dropped directly onto a category's drop zone. */
+  addFilesFromPaths: (paths: string[], categoryId?: string) => void;
+  /** True while a pick/ingest is in flight — callers disable every "Add Sound" button meanwhile, since the native dialog is effectively singleton. */
+  isAddingFiles: boolean;
   removeClip: (hash: string) => void;
   addError: string | null;
   createCategory: (name: string) => void;
   renameCategory: (id: string, name: string) => void;
   deleteCategory: (id: string) => void;
   setCategoryShared: (id: string, shared: boolean) => void;
-  /** Move a clip to a category (null = Uncategorized) and/or reposition it — drag position IS clip order. `beforeHash: null` appends to the end. */
-  moveClip: (hash: string, categoryId: string | null, beforeHash: string | null) => void;
+  /** Move a clip to a category and/or reposition it — drag position IS clip order. `beforeHash: null` appends to the end. */
+  moveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
   renameClip: (hash: string, name: string) => void;
   /** Surfaces why a category/move action was blocked (e.g. hit the active-clip or shared-category cap). */
   actionError: string | null;
@@ -57,6 +62,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   });
   const [addError, setAddError] = useAutoClearError();
   const [actionError, setActionError] = useAutoClearError();
+  const [isAddingFiles, setIsAddingFiles] = useState(false);
 
   // Mirrors main's library regardless of `enabled` — Settings should still
   // list existing clips while the feature is toggled off, just not sync/play them.
@@ -81,12 +87,29 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     send({ type: 'soundboard-manifest-state', clips: meta });
   }, [enabled, customEnabled, library, send, setSoundboardClips]);
 
-  const addFiles = useCallback(() => {
-    if (!enabled || !customEnabled) return;
-    void window.chickadee?.soundboard.addFiles().then((result) => {
-      if (result?.errors.length) setAddError(result.errors.join('\n'));
-    });
-  }, [enabled, customEnabled, setAddError]);
+  const addFiles = useCallback(
+    (categoryId?: string) => {
+      if (!enabled || !customEnabled || isAddingFiles) return;
+      setIsAddingFiles(true);
+      void window.chickadee?.soundboard.addFiles(categoryId).then((result) => {
+        if (result?.errors.length) setAddError(result.errors.join('\n'));
+        setIsAddingFiles(false);
+      });
+    },
+    [enabled, customEnabled, isAddingFiles, setAddError],
+  );
+
+  const addFilesFromPaths = useCallback(
+    (paths: string[], categoryId?: string) => {
+      if (!enabled || !customEnabled || isAddingFiles || paths.length === 0) return;
+      setIsAddingFiles(true);
+      void window.chickadee?.soundboard.addFilesFromPaths(paths, categoryId).then((result) => {
+        if (result?.errors.length) setAddError(result.errors.join('\n'));
+        setIsAddingFiles(false);
+      });
+    },
+    [enabled, customEnabled, isAddingFiles, setAddError],
+  );
 
   const removeClip = useCallback(
     (hash: string) => {
@@ -139,7 +162,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   );
 
   const moveClip = useCallback(
-    (hash: string, categoryId: string | null, beforeHash: string | null) => {
+    (hash: string, categoryId: string, beforeHash: string | null) => {
       if (!enabled) return;
       void window.chickadee?.soundboard.moveClip(hash, categoryId, beforeHash).then((result) => {
         if (!result?.ok && result?.error) setActionError(CAP_ERROR_MESSAGES[result.error]);
@@ -164,6 +187,8 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     activeOwnClips: activeClips(library.clips, library.categories),
     stats: computeSoundboardStats(library.clips, library.categories),
     addFiles,
+    addFilesFromPaths,
+    isAddingFiles,
     removeClip,
     addError,
     createCategory,

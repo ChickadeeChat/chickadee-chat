@@ -70,7 +70,6 @@ function collectOwnCategoryGroups(ownClips: SoundboardLibraryClip[], categories:
   const byId = new Map<string, OwnCategoryGroup>();
   const order: string[] = [];
   for (const clip of ownClips) {
-    if (clip.categoryId === null) continue;
     let group = byId.get(clip.categoryId);
     if (!group) {
       group = { categoryId: clip.categoryId, categoryName: nameById.get(clip.categoryId) ?? 'Sounds', clips: [] };

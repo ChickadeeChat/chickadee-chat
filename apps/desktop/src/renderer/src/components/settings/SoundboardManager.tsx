@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
-import { AlertTriangle, GripVertical, Play } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, GripVertical, Pencil, Play } from 'lucide-react';
 import type { SoundboardCategory, SoundboardLibraryClip, SoundboardStats } from '@chickadee/shared';
-import { canShareCategory } from '@chickadee/shared';
+import {
+  MAX_ACTIVE_SOUNDBOARD_CLIPS,
+  MAX_LOCAL_SOUNDBOARD_CLIPS,
+  MAX_SHARED_SOUNDBOARD_CATEGORIES,
+  UNCATEGORIZED_CATEGORY_ID,
+  canShareCategory,
+} from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { playClip } from '../../lib/soundboardPlayer';
-
-/** Sentinel dropKey for the Uncategorized zone — distinct from any real category id (a randomUUID). */
-const UNCATEGORIZED_KEY = 'uncategorized';
 
 interface DragStart {
   hash: string;
@@ -15,9 +18,9 @@ interface DragStart {
 }
 
 interface DragTarget {
-  categoryId: string | null;
+  categoryId: string;
   beforeHash: string | null;
-  /** What to compare against for highlighting — a clip hash (row-precise) or a zone key. */
+  /** What to compare against for highlighting — a clip hash (row-precise) or a category id. */
   highlightKey: string;
 }
 
@@ -42,16 +45,14 @@ function resolveDropTarget(x: number, y: number, draggingHash: string): DragTarg
     // at all — silently bumped that clip to the bottom of its list.
     if (hash === draggingHash) return null;
     const zoneEl = rowEl.closest<HTMLElement>('[data-soundboard-category]');
-    const rawCategory = zoneEl?.dataset.soundboardCategory ?? UNCATEGORIZED_KEY;
-    const categoryId = rawCategory === UNCATEGORIZED_KEY ? null : rawCategory;
+    const categoryId = zoneEl?.dataset.soundboardCategory ?? UNCATEGORIZED_CATEGORY_ID;
     return { categoryId, beforeHash: hash, highlightKey: hash };
   }
 
   const zoneEl = el.closest<HTMLElement>('[data-soundboard-category]');
   if (zoneEl) {
-    const rawCategory = zoneEl.dataset.soundboardCategory ?? UNCATEGORIZED_KEY;
-    const categoryId = rawCategory === UNCATEGORIZED_KEY ? null : rawCategory;
-    return { categoryId, beforeHash: null, highlightKey: rawCategory };
+    const categoryId = zoneEl.dataset.soundboardCategory ?? UNCATEGORIZED_CATEGORY_ID;
+    return { categoryId, beforeHash: null, highlightKey: categoryId };
   }
 
   return null;
@@ -63,17 +64,35 @@ interface SoundboardManagerProps {
   stats: SoundboardStats;
   disabled: boolean;
   soundboardVolume: number;
+  onAddFiles: (categoryId?: string) => void;
+  onAddFilesFromPaths: (paths: string[], categoryId?: string) => void;
+  isAddingFiles: boolean;
   onRemoveClip: (hash: string) => void;
   onCreateCategory: (name: string) => void;
   onRenameCategory: (id: string, name: string) => void;
   onDeleteCategory: (id: string) => void;
   onSetCategoryShared: (id: string, shared: boolean) => void;
-  onMoveClip: (hash: string, categoryId: string | null, beforeHash: string | null) => void;
+  onMoveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
   onRenameClip: (hash: string, name: string) => void;
 }
 
-function clipsInCategory(clips: SoundboardLibraryClip[], categoryId: string | null): SoundboardLibraryClip[] {
+/** Resolve OS filesystem paths for dropped Files (drag-and-drop from Explorer) via the sandbox-safe getPathForFile bridge; a File with no backing path (e.g. synthesized, not really dragged from disk) is silently skipped rather than failing the whole drop. */
+function resolveDroppedPaths(files: FileList): string[] {
+  const paths: string[] = [];
+  for (const file of Array.from(files)) {
+    const path = window.chickadee?.getPathForFile(file);
+    if (path) paths.push(path);
+  }
+  return paths;
+}
+
+function clipsInCategory(clips: SoundboardLibraryClip[], categoryId: string): SoundboardLibraryClip[] {
   return clips.filter((c) => c.categoryId === categoryId);
+}
+
+/** Flags a running-totals counter red once it's hit its cap, so the limit is visible at a glance rather than only discovered via a blocked action. */
+function statClass(current: number, max: number): string {
+  return `soundboard-manager__stat${current >= max ? ' soundboard-manager__stat--max' : ''}`;
 }
 
 /** Why sharing `categoryId` is currently blocked, or null if it's allowed — mirrors the main-process guard exactly (@chickadee/shared's canShareCategory) so the UI can never disagree with the enforced result. */
@@ -91,6 +110,13 @@ function blockedShareReason(clips: SoundboardLibraryClip[], categories: Soundboa
  * whole-category (one Share/Unshare toggle per category, capped at 2 shared
  * categories / 12 active clips total — see @chickadee/shared's soundboard.ts)
  * — there's no per-clip enable switch.
+ *
+ * Every library always has the permanent "Uncategorized" category
+ * (UNCATEGORIZED_CATEGORY_ID) at `categories[0]` — main seeds it on load
+ * (ensureUncategorizedCategory) and it's otherwise a completely normal row
+ * here (renameable, shareable, gets its own "Add Sound" button), just
+ * un-deletable, so the manager always has at least one real category to show
+ * — even before the user has added a single sound.
  *
  * Clips move between categories, and reorder within one, via a CUSTOM
  * pointer-events drag (deliberately NOT native HTML5 drag-and-drop, which was
@@ -114,6 +140,9 @@ export function SoundboardManager({
   stats,
   disabled,
   soundboardVolume,
+  onAddFiles,
+  onAddFilesFromPaths,
+  isAddingFiles,
   onRemoveClip,
   onCreateCategory,
   onRenameCategory,
@@ -126,7 +155,6 @@ export function SoundboardManager({
   const [dragStart, setDragStart] = useState<DragStart | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
-  const uncategorized = clipsInCategory(clips, null);
   const draggingHash = dragStart?.hash ?? null;
 
   function handleCreate(): void {
@@ -144,7 +172,7 @@ export function SoundboardManager({
 
   useEffect(() => {
     if (!dragStart) return;
-    let target: { categoryId: string | null; beforeHash: string | null } | null = null;
+    let target: { categoryId: string; beforeHash: string | null } | null = null;
     let rafId: number | null = null;
     let pending: { x: number; y: number } | null = null;
 
@@ -197,9 +225,18 @@ export function SoundboardManager({
   return (
     <div className="soundboard-manager">
       <p className="hint">
-        <strong className="soundboard-manager__stat">{stats.activeClipCount}/12</strong> active clips across{' '}
-        <strong className="soundboard-manager__stat">{stats.sharedCategoryCount}/2</strong> shared categories (
-        <strong className="soundboard-manager__stat">{clips.length}/48</strong> total clips)
+        <strong className={statClass(stats.activeClipCount, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
+          {stats.activeClipCount}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
+        </strong>{' '}
+        active clips across{' '}
+        <strong className={statClass(stats.sharedCategoryCount, MAX_SHARED_SOUNDBOARD_CATEGORIES)}>
+          {stats.sharedCategoryCount}/{MAX_SHARED_SOUNDBOARD_CATEGORIES}
+        </strong>{' '}
+        shared categories (
+        <strong className={statClass(clips.length, MAX_LOCAL_SOUNDBOARD_CLIPS)}>
+          {clips.length}/{MAX_LOCAL_SOUNDBOARD_CLIPS}
+        </strong>{' '}
+        total clips)
       </p>
 
       <div className="mod-row">
@@ -226,6 +263,9 @@ export function SoundboardManager({
           disabled={disabled}
           soundboardVolume={soundboardVolume}
           blockedReason={category.shared ? null : blockedShareReason(clips, categories, category.id)}
+          onAddFiles={onAddFiles}
+          onAddFilesFromPaths={onAddFilesFromPaths}
+          isAddingFiles={isAddingFiles}
           onRemoveClip={onRemoveClip}
           onRenameClip={onRenameClip}
           onRenameCategory={onRenameCategory}
@@ -234,21 +274,6 @@ export function SoundboardManager({
           {...dragContext}
         />
       ))}
-
-      <div className="soundboard-manager__category">
-        <div className="mod-row">
-          <span className="mod-row__label">Uncategorized ({uncategorized.length})</span>
-        </div>
-        <ClipDropZone
-          dropKey={UNCATEGORIZED_KEY}
-          clips={uncategorized}
-          disabled={disabled}
-          soundboardVolume={soundboardVolume}
-          onRemoveClip={onRemoveClip}
-          onRenameClip={onRenameClip}
-          {...dragContext}
-        />
-      </div>
 
       {draggingHash && dragPos && (
         <div className="soundboard-manager__drag-ghost" style={{ left: dragPos.x, top: dragPos.y }}>
@@ -271,6 +296,9 @@ interface CategoryGroupProps extends DragContext {
   disabled: boolean;
   soundboardVolume: number;
   blockedReason: string | null;
+  onAddFiles: (categoryId?: string) => void;
+  onAddFilesFromPaths: (paths: string[], categoryId?: string) => void;
+  isAddingFiles: boolean;
   onRemoveClip: (hash: string) => void;
   onRenameClip: (hash: string, name: string) => void;
   onRenameCategory: (id: string, name: string) => void;
@@ -284,6 +312,9 @@ function CategoryGroup({
   disabled,
   soundboardVolume,
   blockedReason,
+  onAddFiles,
+  onAddFilesFromPaths,
+  isAddingFiles,
   onRemoveClip,
   onRenameClip,
   onRenameCategory,
@@ -292,8 +323,10 @@ function CategoryGroup({
   ...dragContext
 }: CategoryGroupProps): React.JSX.Element {
   const [name, setName] = useState(category.name);
+  const [isEditingName, setIsEditingName] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
   const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
+  const isPermanent = category.id === UNCATEGORIZED_CATEGORY_ID;
 
   // Keep the local edit buffer in sync with confirmed renames (incl. this
   // device's own, once the main-process round trip lands) or another source
@@ -306,6 +339,12 @@ function CategoryGroup({
     const trimmed = name.trim();
     if (trimmed && trimmed !== category.name) onRenameCategory(category.id, trimmed);
     else setName(category.name);
+    setIsEditingName(false);
+  }
+
+  function cancelRename(): void {
+    setName(category.name);
+    setIsEditingName(false);
   }
 
   // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button):
@@ -328,16 +367,36 @@ function CategoryGroup({
   return (
     <div className="soundboard-manager__category">
       <div className="mod-row">
-        <input
-          className="input mod-row__select"
-          value={name}
-          disabled={disabled}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={commitRename}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-          }}
-        />
+        {isEditingName ? (
+          <input
+            className="input mod-row__select"
+            value={name}
+            disabled={disabled}
+            autoFocus
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={commitRename}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              else if (e.key === 'Escape') cancelRename();
+            }}
+          />
+        ) : (
+          <>
+            <span className="soundboard-manager__category-name" title={category.name}>
+              {category.name}
+            </span>
+            <button
+              className="icon-btn icon-btn--sm"
+              disabled={disabled}
+              title={`Rename category "${category.name}"`}
+              aria-label={`Rename category ${category.name}`}
+              onClick={() => setIsEditingName(true)}
+            >
+              <Pencil size={13} />
+            </button>
+          </>
+        )}
         <span className="hint" title={`${clips.length} clip${clips.length === 1 ? '' : 's'}`}>
           {clips.length}
         </span>
@@ -350,20 +409,30 @@ function CategoryGroup({
           {category.shared ? 'Active' : 'Inactive'}
         </button>
         <button
-          className={`seg-btn${deleteArmed ? ' seg-btn--armed-danger' : ''}`}
-          disabled={disabled}
-          title={deleteArmed ? undefined : `Delete category "${category.name}"? Its clips move to Uncategorized.`}
-          onClick={handleDeleteClick}
+          className="seg-btn seg-btn--soundboard-add"
+          disabled={disabled || isAddingFiles}
+          title={`Add sound to "${category.name}"`}
+          onClick={() => onAddFiles(category.id)}
         >
-          {deleteArmed ? (
-            <>
-              <AlertTriangle size={12} />
-              <span>Confirm delete?</span>
-            </>
-          ) : (
-            'Delete'
-          )}
+          Add Sound
         </button>
+        {!isPermanent && (
+          <button
+            className={`seg-btn${deleteArmed ? ' seg-btn--armed-danger' : ''}`}
+            disabled={disabled}
+            title={deleteArmed ? undefined : `Delete category "${category.name}"? Its clips move to Uncategorized.`}
+            onClick={handleDeleteClick}
+          >
+            {deleteArmed ? (
+              <>
+                <AlertTriangle size={12} />
+                <span>Confirm delete?</span>
+              </>
+            ) : (
+              'Delete'
+            )}
+          </button>
+        )}
       </div>
 
       <ClipDropZone
@@ -371,6 +440,7 @@ function CategoryGroup({
         clips={clips}
         disabled={disabled}
         soundboardVolume={soundboardVolume}
+        onAddFilesFromPaths={onAddFilesFromPaths}
         onRemoveClip={onRemoveClip}
         onRenameClip={onRenameClip}
         {...dragContext}
@@ -380,31 +450,77 @@ function CategoryGroup({
 }
 
 interface ClipDropZoneProps extends DragContext {
-  /** Identifies this zone — a category id, or UNCATEGORIZED_KEY — both for dragOverKey highlighting and as the data-soundboard-category hit-test attribute. */
+  /** Identifies this zone — a category id — both for dragOverKey highlighting and as the data-soundboard-category hit-test attribute. */
   dropKey: string;
   clips: SoundboardLibraryClip[];
   disabled: boolean;
   soundboardVolume: number;
+  onAddFilesFromPaths: (paths: string[], categoryId?: string) => void;
   onRemoveClip: (hash: string) => void;
   onRenameClip: (hash: string, name: string) => void;
 }
 
-/** One category's (or Uncategorized's) clip list — always rendered, even empty, so it's always a valid drop target. */
+/** One category's clip list — always rendered, even empty, so it's always a valid drop target (both for the internal pointer-based clip drag, and for OS files dragged in from Explorer). */
 function ClipDropZone({
   dropKey,
   clips,
   disabled,
   soundboardVolume,
+  onAddFilesFromPaths,
   onRemoveClip,
   onRenameClip,
   draggingHash,
   dragOverKey,
   onGripPointerDown,
 }: ClipDropZoneProps): React.JSX.Element {
+  const [osDragOver, setOsDragOver] = useState(false);
+  // dragenter/dragleave fire per child element; a depth counter turns them
+  // into one enter/leave pair for the whole zone (mirrors FriendRow's file-drop handling).
+  const osDragDepthRef = useRef(0);
+  const hasFiles = (e: React.DragEvent): boolean => e.dataTransfer.types.includes('Files');
+
   return (
     <div
-      className={`mod-banlist soundboard-manager__clips${dragOverKey === dropKey ? ' soundboard-manager__clips--drop' : ''}`}
+      className={`mod-banlist soundboard-manager__clips${dragOverKey === dropKey || osDragOver ? ' soundboard-manager__clips--drop' : ''}`}
       data-soundboard-category={dropKey}
+      onDragEnter={
+        disabled
+          ? undefined
+          : (e) => {
+              if (!hasFiles(e)) return;
+              e.preventDefault();
+              osDragDepthRef.current += 1;
+              setOsDragOver(true);
+            }
+      }
+      onDragOver={
+        disabled
+          ? undefined
+          : (e) => {
+              if (!hasFiles(e)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'copy';
+            }
+      }
+      onDragLeave={
+        disabled
+          ? undefined
+          : () => {
+              osDragDepthRef.current = Math.max(0, osDragDepthRef.current - 1);
+              if (osDragDepthRef.current === 0) setOsDragOver(false);
+            }
+      }
+      onDrop={
+        disabled
+          ? undefined
+          : (e) => {
+              e.preventDefault();
+              osDragDepthRef.current = 0;
+              setOsDragOver(false);
+              const paths = resolveDroppedPaths(e.dataTransfer.files);
+              if (paths.length > 0) onAddFilesFromPaths(paths, dropKey);
+            }
+      }
     >
       {clips.length === 0 ? (
         <p className="soundboard-manager__empty-hint">Drag sounds here</p>

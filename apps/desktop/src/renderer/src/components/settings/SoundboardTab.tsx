@@ -1,4 +1,3 @@
-import { SettingsRow } from './SettingsRow';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SoundboardManager } from './SoundboardManager';
@@ -12,7 +11,7 @@ type SoundboardTabProps = Pick<
   | 'soundboardPresetsEnabled' | 'onChangeSoundboardPresetsEnabled'
   | 'soundboardCustomEnabled' | 'onChangeSoundboardCustomEnabled'
   | 'soundboardOwnClips' | 'soundboardCategories' | 'soundboardStats'
-  | 'onAddSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
+  | 'onAddSoundboardFiles' | 'onAddSoundboardFilesFromPaths' | 'isAddingSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
   | 'onCreateSoundboardCategory' | 'onRenameSoundboardCategory' | 'onDeleteSoundboardCategory'
   | 'onSetSoundboardCategoryShared' | 'onMoveSoundboardClip' | 'onRenameSoundboardClip' | 'soundboardActionError'
 >;
@@ -32,6 +31,8 @@ export function SoundboardTab({
   soundboardCategories,
   soundboardStats,
   onAddSoundboardFiles,
+  onAddSoundboardFilesFromPaths,
+  isAddingSoundboardFiles,
   onRemoveSoundboardClip,
   soundboardAddError,
   onCreateSoundboardCategory,
@@ -98,36 +99,27 @@ export function SoundboardTab({
 
       <hr className="settings-divider" />
 
-      <SettingsRow
-        label="Custom sounds"
-        hint="Add your own sounds. Trimmed to 5s and compressed automatically."
-        disabled={customDisabled}
-      >
-        <button className="btn btn--primary" onClick={onAddSoundboardFiles} disabled={customDisabled}>
-          Add Sound
-        </button>
-      </SettingsRow>
-
       {soundboardAddError && <p className="field-error">{soundboardAddError}</p>}
 
       {soundboardActionError && <p className="field-error">{soundboardActionError}</p>}
 
-      {soundboardOwnClips.length > 0 && (
-        <SoundboardManager
-          clips={soundboardOwnClips}
-          categories={soundboardCategories}
-          stats={soundboardStats}
-          disabled={customDisabled}
-          soundboardVolume={soundboardVolume}
-          onRemoveClip={onRemoveSoundboardClip}
-          onCreateCategory={onCreateSoundboardCategory}
-          onRenameCategory={onRenameSoundboardCategory}
-          onDeleteCategory={onDeleteSoundboardCategory}
-          onSetCategoryShared={onSetSoundboardCategoryShared}
-          onMoveClip={onMoveSoundboardClip}
-          onRenameClip={onRenameSoundboardClip}
-        />
-      )}
+      <SoundboardManager
+        clips={soundboardOwnClips}
+        categories={soundboardCategories}
+        stats={soundboardStats}
+        disabled={customDisabled}
+        soundboardVolume={soundboardVolume}
+        onAddFiles={onAddSoundboardFiles}
+        onAddFilesFromPaths={onAddSoundboardFilesFromPaths}
+        isAddingFiles={isAddingSoundboardFiles}
+        onRemoveClip={onRemoveSoundboardClip}
+        onCreateCategory={onCreateSoundboardCategory}
+        onRenameCategory={onRenameSoundboardCategory}
+        onDeleteCategory={onDeleteSoundboardCategory}
+        onSetCategoryShared={onSetSoundboardCategoryShared}
+        onMoveClip={onMoveSoundboardClip}
+        onRenameClip={onRenameSoundboardClip}
+      />
     </>
   );
 }

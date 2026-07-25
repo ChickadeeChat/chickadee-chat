@@ -6,6 +6,8 @@ import { app, dialog, ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
 import {
   MAX_LOCAL_SOUNDBOARD_CLIPS,
+  UNCATEGORIZED_CATEGORY_ID,
+  canMoveClipToCategory,
   clampString,
   sanitizeSoundboardHash,
   type SoundboardCategory,
@@ -18,6 +20,7 @@ import {
   createCategory,
   deleteCategory,
   deriveClipName,
+  ensureUncategorizedCategory,
   moveClipToCategory,
   normalizeCategoryEntry,
   normalizeManifestEntry,
@@ -69,22 +72,26 @@ function loadManifest(): void {
     const parsed: unknown = JSON.parse(readFileSync(manifestPath(), 'utf8'));
     const p = parsed as Partial<SoundboardManifestFile> | null;
     // An old bare-array (pre-category) manifest fails this shape guard and
-    // loads empty — the intended drop-on-load behavior, no migration.
+    // loads empty (still seeded with Uncategorized below) — the intended
+    // drop-on-load behavior, no migration.
     if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.clips) || !Array.isArray(p.categories)) {
       manifest = [];
-      categories = [];
+      categories = ensureUncategorizedCategory([]);
       return;
     }
     // normalizeManifestEntry/normalizeCategoryEntry drop entries that don't
-    // match the current schema; reconcileOrphanCategories then nulls any
-    // clip's categoryId left dangling by a dropped category.
-    const loadedCategories = p.categories.map(normalizeCategoryEntry).filter((c): c is SoundboardCategory => c !== null);
+    // match the current schema; ensureUncategorizedCategory guarantees the
+    // permanent default category exists before reconcileOrphanCategories
+    // resets any clip's categoryId left dangling by a dropped category.
+    const loadedCategories = ensureUncategorizedCategory(
+      p.categories.map(normalizeCategoryEntry).filter((c): c is SoundboardCategory => c !== null),
+    );
     const loadedClips = p.clips.map(normalizeManifestEntry).filter((e): e is SoundboardLibraryClip => e !== null);
     categories = loadedCategories;
     manifest = reconcileOrphanCategories(loadedClips, loadedCategories);
   } catch {
     manifest = [];
-    categories = [];
+    categories = ensureUncategorizedCategory([]);
   }
 }
 
@@ -157,51 +164,102 @@ async function ingestPickedFile(
   }
 }
 
+/**
+ * A caller (a specific category's own "Add Sound" button, or a file dropped
+ * directly onto a category) may name any existing category; an
+ * invalid/stale id (e.g. deleted mid-picker) falls back to the permanent
+ * Uncategorized default rather than erroring.
+ */
+function resolveTargetCategory(categoryId: unknown): { id: string; name: string } {
+  const id = typeof categoryId === 'string' && categories.some((c) => c.id === categoryId) ? categoryId : UNCATEGORIZED_CATEGORY_ID;
+  return { id, name: categories.find((c) => c.id === id)?.name ?? 'Uncategorized' };
+}
+
+/**
+ * Ingest each of `filePaths` into `target` — shared by the dialog-based
+ * "Add Sound" button and a direct OS file drop onto a category, so both
+ * entry points get identical cap/dedupe/error handling. Sequential: ffmpeg is
+ * a real child-process spawn, and a large multi-select/drop shouldn't fan
+ * out unbounded concurrent transcodes. Each file is independent — one
+ * failure doesn't abort the rest.
+ */
+async function ingestFilesIntoCategory(filePaths: string[], target: { id: string; name: string }): Promise<{ errors: string[] }> {
+  const errors: string[] = [];
+  let changed = false;
+  for (const src of filePaths) {
+    if (manifest.length >= MAX_LOCAL_SOUNDBOARD_CLIPS) {
+      errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}) — remove a clip to add more.`);
+      break; // stop before wasting an ffmpeg spawn on a pick that can't be added
+    }
+    const outcome = await ingestPickedFile(src);
+    if ('error' in outcome) {
+      errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: ${outcome.error}`);
+      continue;
+    }
+    // Re-adding already-known content is a dedupe no-op regardless of
+    // target category (addManifestClip below), so only a genuinely NEW
+    // hash needs the active-clip cap check — otherwise a harmless re-add
+    // could wrongly report "category full".
+    const isNewHash = !manifest.some((c) => c.hash === outcome.hash);
+    if (isNewHash) {
+      const capCheck = canMoveClipToCategory(manifest, categories, outcome.hash, target.id);
+      if (!capCheck.ok) {
+        errors.push(`Adding to "${target.name}" would exceed the 12-clip active limit — unshare a category or pick another first.`);
+        break; // the same target category's cap won't un-fail for the rest of this batch
+      }
+    }
+    const added = addManifestClip(manifest, outcome, MAX_LOCAL_SOUNDBOARD_CLIPS, target.id);
+    if (added.changed) {
+      manifest = added.manifest;
+      changed = true;
+    } else if (added.error === 'cap') {
+      errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}) — remove a clip to add more.`);
+      break;
+    }
+  }
+  if (changed) {
+    persistManifest();
+    pushManifestChanged();
+  }
+  return { errors };
+}
+
 export function configureSoundboard(): void {
   mkdirSync(cacheDir(), { recursive: true });
   loadManifest();
 
   // --- Own-library management ---
 
-  ipcMain.handle('chickadee:soundboard-add-files', async (): Promise<{ errors: string[] }> => {
+  ipcMain.handle('chickadee:soundboard-add-files', async (_e, categoryId: unknown): Promise<{ errors: string[] }> => {
     if (!mainWindow || mainWindow.isDestroyed()) return { errors: [] };
+    const target = resolveTargetCategory(categoryId);
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
       title: 'Add sounds',
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Audio', extensions: [...SUPPORTED_AUDIO_EXTENSIONS].map((ext) => ext.slice(1)) }],
     });
     if (canceled) return { errors: [] };
-
-    // Sequential: ffmpeg is a real child-process spawn, and a large multi-
-    // select shouldn't fan out unbounded concurrent transcodes. Each file is
-    // independent — one failure doesn't abort the rest.
-    const errors: string[] = [];
-    let changed = false;
-    for (const src of filePaths) {
-      if (manifest.length >= MAX_LOCAL_SOUNDBOARD_CLIPS) {
-        errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}) — remove a clip to add more.`);
-        break; // stop before wasting an ffmpeg spawn on a pick that can't be added
-      }
-      const outcome = await ingestPickedFile(src);
-      if ('error' in outcome) {
-        errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: ${outcome.error}`);
-        continue;
-      }
-      const added = addManifestClip(manifest, outcome, MAX_LOCAL_SOUNDBOARD_CLIPS);
-      if (added.changed) {
-        manifest = added.manifest;
-        changed = true;
-      } else if (added.error === 'cap') {
-        errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}) — remove a clip to add more.`);
-        break;
-      }
-    }
-    if (changed) {
-      persistManifest();
-      pushManifestChanged();
-    }
-    return { errors };
+    return ingestFilesIntoCategory(filePaths, target);
   });
+
+  ipcMain.handle(
+    'chickadee:soundboard-add-files-from-paths',
+    async (_e, paths: unknown, categoryId: unknown): Promise<{ errors: string[] }> => {
+      if (!Array.isArray(paths) || paths.length === 0 || !paths.every((p) => typeof p === 'string')) return { errors: [] };
+      const target = resolveTargetCategory(categoryId);
+      const filePaths = paths as string[];
+      const errors: string[] = [];
+      const supported = filePaths.filter((src) => {
+        const dot = src.lastIndexOf('.');
+        const ext = dot === -1 ? '' : src.slice(dot).toLowerCase();
+        const ok = SUPPORTED_AUDIO_EXTENSIONS.has(ext);
+        if (!ok) errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: unsupported file type`);
+        return ok;
+      });
+      const result = await ingestFilesIntoCategory(supported, target);
+      return { errors: [...errors, ...result.errors] };
+    },
+  );
 
   ipcMain.handle(
     'chickadee:soundboard-list-library',
@@ -266,7 +324,7 @@ export function configureSoundboard(): void {
       beforeHash: unknown,
     ): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
       const h = sanitizeSoundboardHash(hash);
-      if (!h || (typeof categoryId !== 'string' && categoryId !== null)) return { ok: false };
+      if (!h || typeof categoryId !== 'string') return { ok: false };
       if (typeof beforeHash !== 'string' && beforeHash !== null && beforeHash !== undefined) return { ok: false };
       const result = moveClipToCategory(manifest, categories, h, categoryId, beforeHash ?? null);
       if ('error' in result) return { ok: false, error: result.error };

@@ -4,6 +4,7 @@ import {
   MAX_SOUNDBOARD_CATEGORIES_TOTAL,
   MAX_SOUNDBOARD_CATEGORY_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
+  UNCATEGORIZED_CATEGORY_ID,
   canMoveClipToCategory,
   canShareCategory,
   clampString,
@@ -43,7 +44,10 @@ export function deriveClipName(filename: string): string {
  * Validate one persisted manifest entry against the current schema.
  * Null = drop the entry (an invalid/legacy shape is simply dropped, not
  * migrated — this is also what makes an old pre-category manifest entry,
- * which has no `categoryId` field, disappear cleanly on load).
+ * which has no `categoryId` field, disappear cleanly on load). A legacy
+ * `categoryId: null` (from before Uncategorized became a real category) is
+ * the one shape that IS migrated forward, onto the reserved Uncategorized id
+ * — the clip itself shouldn't disappear just because the schema evolved.
  */
 export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | null {
   const v = value as Partial<SoundboardLibraryClip> | null;
@@ -59,7 +63,19 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
     return null;
   }
   const { hash, name, durationMs, sizeBytes, categoryId } = v;
-  return { hash, name, durationMs, sizeBytes, categoryId };
+  return { hash, name, durationMs, sizeBytes, categoryId: categoryId ?? UNCATEGORIZED_CATEGORY_ID };
+}
+
+/**
+ * Guarantee the permanent Uncategorized category exists — called once after
+ * loading persisted categories (covers both a brand-new library with none
+ * yet, and an existing one predating this category's introduction). Placed
+ * first so it renders first in the sounds manager, right below "Add
+ * category". A no-op if already present (e.g. every subsequent load).
+ */
+export function ensureUncategorizedCategory(categories: SoundboardCategory[]): SoundboardCategory[] {
+  if (categories.some((c) => c.id === UNCATEGORIZED_CATEGORY_ID)) return categories;
+  return [{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: true }, ...categories];
 }
 
 /**
@@ -79,34 +95,38 @@ export function normalizeCategoryEntry(value: unknown): SoundboardCategory | nul
 }
 
 /**
- * Null out any clip's `categoryId` that no longer matches a surviving
- * category (e.g. the category row failed validation and was dropped) —
- * corrupted category metadata shouldn't destroy the clip itself, unlike a
- * corrupted clip entry which normalizeManifestEntry drops outright.
+ * Reset any clip's `categoryId` that no longer matches a surviving category
+ * (e.g. the category row failed validation and was dropped) back to
+ * Uncategorized — corrupted category metadata shouldn't destroy the clip
+ * itself, unlike a corrupted clip entry which normalizeManifestEntry drops
+ * outright. Assumes `categories` already includes Uncategorized (call after
+ * ensureUncategorizedCategory), so the fallback always resolves.
  */
 export function reconcileOrphanCategories(
   clips: SoundboardLibraryClip[],
   categories: SoundboardCategory[],
 ): SoundboardLibraryClip[] {
   const ids = new Set(categories.map((c) => c.id));
-  return clips.map((c) => (c.categoryId !== null && !ids.has(c.categoryId) ? { ...c, categoryId: null } : c));
+  return clips.map((c) => (ids.has(c.categoryId) ? c : { ...c, categoryId: UNCATEGORIZED_CATEGORY_ID }));
 }
 
 /**
  * Add a freshly-ingested clip to the manifest unless its hash is already
  * present (re-adding the "same" content shouldn't create a second library
- * row) or the local library is already at capacity. New clips always land
- * Uncategorized (`categoryId: null`) — ingest doesn't ask up front, matching
- * the existing "pick files, organize afterward" flow.
+ * row) or the local library is already at capacity. Lands in `categoryId`
+ * (the Uncategorized default, or whichever category's own "Add Sound"
+ * button was used) — caller is responsible for cap-checking a shared target
+ * via canMoveClipToCategory first, same gate a drag-move uses.
  */
 export function addManifestClip(
   manifest: SoundboardLibraryClip[],
   clip: { hash: string; name: string; durationMs: number; sizeBytes: number },
   maxClips: number = MAX_LOCAL_SOUNDBOARD_CLIPS,
+  categoryId: string = UNCATEGORIZED_CATEGORY_ID,
 ): { manifest: SoundboardLibraryClip[]; changed: boolean; error?: 'cap' } {
   if (manifest.some((c) => c.hash === clip.hash)) return { manifest, changed: false };
   if (manifest.length >= maxClips) return { manifest, changed: false, error: 'cap' };
-  return { manifest: [...manifest, { ...clip, categoryId: null }], changed: true };
+  return { manifest: [...manifest, { ...clip, categoryId }], changed: true };
 }
 
 // --- Category decisions ---
@@ -138,38 +158,42 @@ export function renameCategory(categories: SoundboardCategory[], id: string, nam
 }
 
 /**
- * Delete a category, cascading its member clips to Uncategorized
- * (`categoryId: null`) rather than deleting the clips themselves. A
- * nonexistent id is a silent no-op, not an error.
+ * Delete a category, cascading its member clips to Uncategorized rather than
+ * deleting the clips themselves. A nonexistent id is a silent no-op, not an
+ * error — and so is trying to delete Uncategorized itself: it's the
+ * permanent fallback bucket every cascade (including this one) lands in, so
+ * it can never be removed. The UI hides its Delete button for the same
+ * reason; this is the defense-in-depth backstop.
  */
 export function deleteCategory(
   clips: SoundboardLibraryClip[],
   categories: SoundboardCategory[],
   id: string,
 ): { clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] } {
+  if (id === UNCATEGORIZED_CATEGORY_ID) return { clips, categories };
   return {
-    clips: clips.map((c) => (c.categoryId === id ? { ...c, categoryId: null } : c)),
+    clips: clips.map((c) => (c.categoryId === id ? { ...c, categoryId: UNCATEGORIZED_CATEGORY_ID } : c)),
     categories: categories.filter((c) => c.id !== id),
   };
 }
 
 /**
- * Move a clip to a (possibly null/Uncategorized) category — and, since drag
- * position IS clip order (the global array's order is what every
- * category-filtered view renders in), optionally reposition it too — subject
- * to the shared active-clip cap when the destination is itself shared. A
- * nonexistent hash is a silent no-op. `beforeHash: null` means "append to the
- * end" (of the destination category, which for a global-array append is the
- * same thing, since everything already in that category keeps its relative
- * order); a given `beforeHash` inserts immediately before that clip —
- * `beforeHash` need not belong to the destination category (a caller
- * dropping onto a specific row already knows it does).
+ * Move a clip to a category — and, since drag position IS clip order (the
+ * global array's order is what every category-filtered view renders in),
+ * optionally reposition it too — subject to the shared active-clip cap when
+ * the destination is itself shared. A nonexistent hash is a silent no-op.
+ * `beforeHash: null` means "append to the end" (of the destination category,
+ * which for a global-array append is the same thing, since everything
+ * already in that category keeps its relative order); a given `beforeHash`
+ * inserts immediately before that clip — `beforeHash` need not belong to the
+ * destination category (a caller dropping onto a specific row already knows
+ * it does).
  */
 export function moveClipToCategory(
   clips: SoundboardLibraryClip[],
   categories: SoundboardCategory[],
   hash: string,
-  categoryId: string | null,
+  categoryId: string,
   beforeHash: string | null = null,
 ): { clips: SoundboardLibraryClip[] } | { error: 'too-many-active-clips' } {
   const check = canMoveClipToCategory(clips, categories, hash, categoryId);

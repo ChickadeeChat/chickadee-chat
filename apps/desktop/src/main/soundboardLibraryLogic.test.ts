@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
+import { UNCATEGORIZED_CATEGORY_ID } from '@chickadee/shared';
 import {
   addManifestClip,
   createCategory,
   deleteCategory,
   deriveClipName,
+  ensureUncategorizedCategory,
   moveClipToCategory,
   normalizeCategoryEntry,
   normalizeManifestEntry,
@@ -14,7 +16,7 @@ import {
   setCategoryShared,
 } from './soundboardLibraryLogic';
 
-const clip = (hash: string, categoryId: string | null = null, name = 'Clip'): SoundboardLibraryClip => ({
+const clip = (hash: string, categoryId: string = UNCATEGORIZED_CATEGORY_ID, name = 'Clip'): SoundboardLibraryClip => ({
   hash,
   name,
   durationMs: 1000,
@@ -25,6 +27,8 @@ const clip = (hash: string, categoryId: string | null = null, name = 'Clip'): So
 const ingested = (hash: string, name = 'Clip') => ({ hash, name, durationMs: 1000, sizeBytes: 80_000 });
 
 const category = (id: string, shared: boolean, name = id): SoundboardCategory => ({ id, name, shared });
+
+const MAX_LOCAL_CAP = 48;
 
 describe('deriveClipName', () => {
   it('title-cases kebab- and snake_case basenames', () => {
@@ -43,21 +47,20 @@ describe('deriveClipName', () => {
 });
 
 describe('normalizeManifestEntry', () => {
-  const base = { hash: 'h1', name: 'Clip', durationMs: 1000, sizeBytes: 80_000, categoryId: null };
+  const base = { hash: 'h1', name: 'Clip', durationMs: 1000, sizeBytes: 80_000, categoryId: 'cat1' };
 
-  it('accepts a well-formed entry with categoryId: null', () => {
+  it('accepts a well-formed entry with a string categoryId', () => {
     expect(normalizeManifestEntry(base)).toEqual(base);
   });
 
-  it('accepts a well-formed entry with a string categoryId', () => {
-    const withCategory = { ...base, categoryId: 'cat1' };
-    expect(normalizeManifestEntry(withCategory)).toEqual(withCategory);
+  it('migrates a legacy categoryId: null onto the reserved Uncategorized id', () => {
+    expect(normalizeManifestEntry({ ...base, categoryId: null })).toEqual({ ...base, categoryId: UNCATEGORIZED_CATEGORY_ID });
   });
 
   it('rejects entries missing required fields or with wrong types', () => {
     expect(normalizeManifestEntry(null)).toBeNull();
     expect(normalizeManifestEntry({ ...base, hash: 5 })).toBeNull();
-    expect(normalizeManifestEntry({ name: 'Clip', durationMs: 1000, sizeBytes: 80_000, categoryId: null })).toBeNull();
+    expect(normalizeManifestEntry({ name: 'Clip', durationMs: 1000, sizeBytes: 80_000, categoryId: 'cat1' })).toBeNull();
     expect(normalizeManifestEntry({ ...base, durationMs: '1000' })).toBeNull();
   });
 
@@ -68,6 +71,22 @@ describe('normalizeManifestEntry', () => {
 
   it('rejects a non-string, non-null categoryId', () => {
     expect(normalizeManifestEntry({ ...base, categoryId: 5 })).toBeNull();
+  });
+});
+
+describe('ensureUncategorizedCategory', () => {
+  it('prepends a shared-by-default Uncategorized category when none exists', () => {
+    const result = ensureUncategorizedCategory([category('a', false)]);
+    expect(result).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: true }, category('a', false)]);
+  });
+
+  it('is a no-op once Uncategorized already exists', () => {
+    const existing = [category(UNCATEGORIZED_CATEGORY_ID, false, 'Renamed'), category('a', false)];
+    expect(ensureUncategorizedCategory(existing)).toBe(existing);
+  });
+
+  it('seeds it for a brand-new (empty) library', () => {
+    expect(ensureUncategorizedCategory([])).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: true }]);
   });
 });
 
@@ -95,28 +114,34 @@ describe('normalizeCategoryEntry', () => {
 });
 
 describe('reconcileOrphanCategories', () => {
-  it('nulls categoryId for clips referencing a category that no longer exists', () => {
+  it('resets categoryId to Uncategorized for clips referencing a category that no longer exists', () => {
     const clips = [clip('h1', 'gone'), clip('h2', 'kept')];
-    const result = reconcileOrphanCategories(clips, [category('kept', false)]);
-    expect(result).toEqual([clip('h1', null), clip('h2', 'kept')]);
+    const result = reconcileOrphanCategories(clips, [category('kept', false), category(UNCATEGORIZED_CATEGORY_ID, true)]);
+    expect(result).toEqual([clip('h1', UNCATEGORIZED_CATEGORY_ID), clip('h2', 'kept')]);
   });
 
   it('leaves already-uncategorized clips and valid references untouched', () => {
-    const clips = [clip('h1', null), clip('h2', 'kept')];
-    const result = reconcileOrphanCategories(clips, [category('kept', false)]);
+    const clips = [clip('h1'), clip('h2', 'kept')];
+    const result = reconcileOrphanCategories(clips, [category('kept', false), category(UNCATEGORIZED_CATEGORY_ID, true)]);
     expect(result).toEqual(clips);
   });
 });
 
 describe('addManifestClip', () => {
-  it('adds a new entry, defaulting to Uncategorized (categoryId: null)', () => {
+  it('adds a new entry, defaulting to Uncategorized', () => {
     const { manifest, changed } = addManifestClip([], ingested('h1'));
     expect(changed).toBe(true);
     expect(manifest).toEqual([clip('h1')]);
   });
 
+  it('lands in a specific category when given one (e.g. that category\'s own Add Sound button)', () => {
+    const { manifest, changed } = addManifestClip([], ingested('h1'), MAX_LOCAL_CAP, 'cat1');
+    expect(changed).toBe(true);
+    expect(manifest).toEqual([clip('h1', 'cat1')]);
+  });
+
   it('is a no-op when the hash already exists, regardless of a different name', () => {
-    const before = [clip('h1', null, 'Old Name')];
+    const before = [clip('h1', UNCATEGORIZED_CATEGORY_ID, 'Old Name')];
     const { manifest, changed } = addManifestClip(before, ingested('h1', 'New Name'));
     expect(changed).toBe(false);
     expect(manifest).toBe(before);
@@ -171,6 +196,11 @@ describe('renameCategory', () => {
     expect(result).toEqual([category('a', false, 'New')]);
   });
 
+  it('renames Uncategorized like any other category', () => {
+    const result = renameCategory([category(UNCATEGORIZED_CATEGORY_ID, true, 'Uncategorized')], UNCATEGORIZED_CATEGORY_ID, 'Memes');
+    expect(result).toEqual([category(UNCATEGORIZED_CATEGORY_ID, true, 'Memes')]);
+  });
+
   it('rejects a nonexistent id', () => {
     expect(renameCategory([category('a', false)], 'missing', 'New')).toBeNull();
   });
@@ -187,7 +217,7 @@ describe('deleteCategory', () => {
     const categories = [category('a', true), category('b', false)];
     const result = deleteCategory(clips, categories, 'a');
     expect(result.categories).toEqual([category('b', false)]);
-    expect(result.clips).toEqual([clip('h1', null), clip('h2', null), clip('h3', 'b')]);
+    expect(result.clips).toEqual([clip('h1'), clip('h2'), clip('h3', 'b')]);
   });
 
   it('is a no-op for a nonexistent id', () => {
@@ -205,21 +235,29 @@ describe('deleteCategory', () => {
     expect(result.clips).toEqual(clips);
     expect(result.categories).toEqual([category('b', false)]);
   });
+
+  it('refuses to delete the permanent Uncategorized category', () => {
+    const clips = [clip('h1')];
+    const categories = [category(UNCATEGORIZED_CATEGORY_ID, true), category('a', false)];
+    const result = deleteCategory(clips, categories, UNCATEGORIZED_CATEGORY_ID);
+    expect(result.clips).toEqual(clips);
+    expect(result.categories).toEqual(categories);
+  });
 });
 
 describe('moveClipToCategory', () => {
   it('moves a clip to a new category, appended to the end', () => {
-    const result = moveClipToCategory([clip('h1', null)], [category('a', false)], 'h1', 'a');
+    const result = moveClipToCategory([clip('h1')], [category('a', false)], 'h1', 'a');
     expect(result).toEqual({ clips: [clip('h1', 'a')] });
   });
 
-  it('moves a clip to Uncategorized', () => {
-    const result = moveClipToCategory([clip('h1', 'a')], [category('a', false)], 'h1', null);
-    expect(result).toEqual({ clips: [clip('h1', null)] });
+  it('moves a clip back to Uncategorized', () => {
+    const result = moveClipToCategory([clip('h1', 'a')], [category('a', false)], 'h1', UNCATEGORIZED_CATEGORY_ID);
+    expect(result).toEqual({ clips: [clip('h1')] });
   });
 
   it('is a no-op for a nonexistent hash', () => {
-    const clips = [clip('h1', null)];
+    const clips = [clip('h1')];
     const result = moveClipToCategory(clips, [category('a', false)], 'missing', 'a');
     expect(result).toEqual({ clips });
   });
@@ -255,7 +293,7 @@ describe('moveClipToCategory', () => {
   });
 
   it('rejects moving into a shared category at capacity', () => {
-    const clips = [...Array.from({ length: 12 }, (_, i) => clip(`a${i}`, 'a')), clip('x', null)];
+    const clips = [...Array.from({ length: 12 }, (_, i) => clip(`a${i}`, 'a')), clip('x')];
     const result = moveClipToCategory(clips, [category('a', true)], 'x', 'a');
     expect(result).toEqual({ error: 'too-many-active-clips' });
   });
@@ -269,8 +307,8 @@ describe('moveClipToCategory', () => {
 
 describe('renameClip', () => {
   it('renames an existing clip', () => {
-    const result = renameClip([clip('h1', null, 'Old')], 'h1', 'New');
-    expect(result).toEqual([clip('h1', null, 'New')]);
+    const result = renameClip([clip('h1', UNCATEGORIZED_CATEGORY_ID, 'Old')], 'h1', 'New');
+    expect(result).toEqual([clip('h1', UNCATEGORIZED_CATEGORY_ID, 'New')]);
   });
 
   it('rejects a nonexistent hash', () => {
@@ -311,5 +349,10 @@ describe('setCategoryShared', () => {
     const clips = Array.from({ length: 20 }, (_, i) => clip(String(i), 'a'));
     const result = setCategoryShared(clips, [category('a', true)], 'a', false);
     expect(result).toEqual({ categories: [category('a', false)] });
+  });
+
+  it('unsharing Uncategorized works like any other category', () => {
+    const result = setCategoryShared([], [category(UNCATEGORIZED_CATEGORY_ID, true)], UNCATEGORIZED_CATEGORY_ID, false);
+    expect(result).toEqual({ categories: [category(UNCATEGORIZED_CATEGORY_ID, false)] });
   });
 });
