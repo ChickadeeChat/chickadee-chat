@@ -75,6 +75,12 @@ interface ControlBarProps {
   onMouseEnterReact?: () => void;
   onMouseLeaveReact?: () => void;
   selfSpeaking: boolean;
+  /** Fill screen (toggled from the stage video itself) puts the dock into floating/auto-hide mode. */
+  fillScreen: boolean;
+  /** Only meaningful while fillScreen — drives the floating dock's show/hide. */
+  controlBarVisible: boolean;
+  onMouseEnterBar?: () => void;
+  onMouseLeaveBar?: () => void;
 }
 
 export function ControlBar({
@@ -102,10 +108,21 @@ export function ControlBar({
   onMouseEnterReact,
   onMouseLeaveReact,
   selfSpeaking,
+  fillScreen,
+  controlBarVisible,
+  onMouseEnterBar,
+  onMouseLeaveBar,
 }: ControlBarProps): React.JSX.Element {
+  const dockClassName = fillScreen
+    ? `control-bar-dock control-bar-dock--overlay${controlBarVisible ? ' control-bar-dock--visible' : ''}`
+    : 'control-bar-dock';
   return (
-    <div className="control-bar-dock">
-      <footer className="control-bar">
+    <div className={dockClassName}>
+      <footer
+        className="control-bar"
+        onMouseEnter={fillScreen ? onMouseEnterBar : undefined}
+        onMouseLeave={fillScreen ? onMouseLeaveBar : undefined}
+      >
         <div className="ctrl-group">
           <ControlButton
             icon={micEnabled ? Mic : MicOff}
@@ -185,7 +202,6 @@ export function ControlBar({
             <ChevronUp size={11} />
           </button>
         </div>
-
 
         {reactionsButtonVisible && (
           <div

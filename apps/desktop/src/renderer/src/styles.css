@@ -454,6 +454,26 @@
   margin-right: var(--s-3);
 }
 
+/* Fill screen: the spotlighted stage stream takes over the whole window below
+   the title bar (which always stays visible/functional — this app is
+   frameless, so it's the only drag region + window controls). Sidebar and
+   filmstrip hide; the stage goes edge-to-edge; chat stays independently
+   toggleable via the title bar exactly as it already is elsewhere. */
+.app--fillscreen .sidebar,
+.app--fillscreen .filmstrip {
+  display: none;
+}
+
+.app--fillscreen .presentation {
+  padding: 0;
+  gap: 0;
+}
+
+.app--fillscreen .screen {
+  border-radius: 0;
+  box-shadow: none;
+}
+
 /* ── Sidebar ──────────────────────────────────────────────── */
 .sidebar {
   position: relative;
@@ -1931,6 +1951,40 @@
   transform: scale(0.95);
 }
 
+/* Bottom-right — the stage's other corners are .screen__info (top-left),
+   .screen__leave (top-right), and the screen-audio volume pill (bottom-left). */
+.screen__fillscreen {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  color: var(--on-media);
+  background: var(--scrim-media);
+  border: none;
+  border-radius: var(--r-1);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
+}
+
+.screen:hover .screen__fillscreen {
+  opacity: 0.95;
+}
+
+.screen__fillscreen:hover {
+  opacity: 1;
+  background: var(--scrim-media-2);
+}
+
+.screen__fillscreen:active {
+  transform: scale(0.92);
+}
+
 /* Screen-share audio volume control: reuses .tile__volume, but overrides its
    icon-collapse/hover-expand behavior (an animated `max-width`, a layout
    property) since there's ample room on the stage anyway — show the full
@@ -2029,6 +2083,36 @@
   justify-content: center;
   container-type: inline-size;
   container-name: control-bar-dock;
+}
+
+/* Fill screen's floating bar: the outer dock keeps its box byte-identical
+   (full-width, 76px, flush to .main's bottom edge) so ChevronMenu's
+   snapToControlBar (bottom: 76, hardcoded) still anchors every control-bar
+   popover correctly — only the inner .control-bar pill gets the floating
+   treatment + the reveal/hide transition. */
+.control-bar-dock--overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  pointer-events: none;
+}
+
+.control-bar-dock--overlay .control-bar {
+  width: auto;
+  height: auto;
+  align-self: flex-end;
+  margin: 0 auto var(--s-4);
+  border-radius: var(--r-2);
+  box-shadow: var(--sh-1);
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
+}
+
+.control-bar-dock--overlay.control-bar-dock--visible .control-bar {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
 }
 
 .control-bar {

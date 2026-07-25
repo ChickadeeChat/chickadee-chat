@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EyeOff, Eye, Minimize2 } from 'lucide-react';
+import { EyeOff, Eye, Minimize2, Expand, Shrink } from 'lucide-react';
 import { useAudioGraph } from '../hooks/useAudioGraph';
 import { TileVolumeControl } from './TileVolumeControl';
 
@@ -29,6 +29,9 @@ export interface ScreenViewProps {
   screenAudioLevel?: number;
   onScreenAudioVolumeChange?: (v: number) => void;
   onToggleScreenAudioMute?: () => void;
+  /** Whether this stage stream currently fills the whole window. */
+  fillScreen: boolean;
+  onToggleFillScreen: () => void;
 }
 
 /**
@@ -52,6 +55,8 @@ export function ScreenView({
   screenAudioLevel,
   onScreenAudioVolumeChange,
   onToggleScreenAudioMute,
+  fillScreen,
+  onToggleFillScreen,
 }: ScreenViewProps): React.JSX.Element {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -117,6 +122,15 @@ export function ScreenView({
           onToggleMute={onToggleScreenAudioMute}
         />
       )}
+      <button
+        type="button"
+        className="screen__fillscreen"
+        onClick={onToggleFillScreen}
+        title={fillScreen ? 'Exit fill screen' : 'Fill screen'}
+        aria-label={fillScreen ? 'Exit fill screen' : 'Fill screen'}
+      >
+        {fillScreen ? <Shrink size={28} strokeWidth={2.5} /> : <Expand size={28} strokeWidth={2.5} />}
+      </button>
       {isSelf && onUnspotlight && (
         <button
           type="button"

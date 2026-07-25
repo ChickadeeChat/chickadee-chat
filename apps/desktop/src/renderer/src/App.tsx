@@ -25,6 +25,7 @@ import { useSoundboardPlayback } from './hooks/useSoundboardPlayback';
 import { useSoundboardSync } from './hooks/useSoundboardSync';
 import { useWindowFocus } from './hooks/useWindowFocus';
 import { useAppUpdate } from './hooks/useAppUpdate';
+import { useFillScreen } from './hooks/useFillScreen';
 import { selectStage } from './lib/stageSelection';
 import { contrastInk, resolveAccentColor } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
@@ -1371,13 +1372,40 @@ export function App(): React.JSX.Element {
   const stageScreenAudioLevel = stagePeer ? screenVolumes[stagePeer.id] ?? 1 : 1;
   const stageScreenAudioVolume = deafened ? 0 : stageScreenAudioLevel * outputVolume;
 
+  const fillScreenAvailable = theater && stageStream != null;
+  const anyMenuOpen =
+    menus.inputMenuOpen ||
+    menus.outputMenuOpen ||
+    menus.inputModeMenuOpen ||
+    menus.videoMenuOpen ||
+    menus.reactionMenuOpen ||
+    menus.soundboardMenuOpen;
+  const anyOverlayOpen =
+    anyMenuOpen ||
+    settingsOpen ||
+    createOpen ||
+    renameTarget != null ||
+    spaceSettingsTarget != null ||
+    spaceJoin.createSpaceOpen ||
+    spaceJoin.joinSpaceOpen ||
+    aboutOpen ||
+    legalOpen ||
+    helpOpen ||
+    pendingTakeover != null ||
+    incomingOffer != null;
+  const fillScreenState = useFillScreen({
+    active: fillScreenAvailable && !compactMode,
+    suppressHide: anyMenuOpen,
+    escapeReserved: anyOverlayOpen,
+  });
+
   const errors = [mesh.micError, mesh.cameraError, mesh.screenError, modNotice].filter(Boolean);
   const showReconnecting = signaling.status === 'reconnecting';
   const showConnError = signaling.status === 'error' && !!signaling.error;
 
   return (
     <div
-      className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${showCompactChat ? ' app--compact-chat' : ''}`}
+      className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${showCompactChat ? ' app--compact-chat' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}`}
       style={{ '--sidebar-width-scale': sidebarWidthScale } as React.CSSProperties}
     >
       <TitleBar
@@ -1503,6 +1531,8 @@ export function App(): React.JSX.Element {
                               : unspotlight
                             : undefined
                         }
+                        fillScreen={fillScreenState.fillScreen}
+                        onToggleFillScreen={fillScreenState.toggleFillScreen}
                       />
                     ) : (
                       <div className="screen stage__placeholder">
@@ -1562,6 +1592,10 @@ export function App(): React.JSX.Element {
               onMouseEnterReact={menus.cancelReactionCloseTimeout}
               onMouseLeaveReact={menus.startReactionCloseTimeout}
               selfSpeaking={selfSpeaking}
+              fillScreen={fillScreenState.fillScreen}
+              controlBarVisible={fillScreenState.controlBarVisible}
+              onMouseEnterBar={fillScreenState.onMouseEnterBar}
+              onMouseLeaveBar={fillScreenState.onMouseLeaveBar}
             />
 
             {menus.inputMenuOpen && menus.inputMenuAnchor && (
