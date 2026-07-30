@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ClientMessage, SoundboardCategory, SoundboardClipMeta, SoundboardLibraryClip } from '@chickadee/shared';
 import { activeClips, computeSoundboardStats, deriveSharedClipMeta, type SoundboardStats } from '@chickadee/shared';
 import { useAutoClearError } from './useAutoClearError';
@@ -181,11 +181,17 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled, setActionError],
   );
 
+  // Derived from `library` only, so memoize on it: consumers mirror
+  // activeOwnClips into refs and feed it to memos of their own (see App's
+  // activeOwnHashes), which a fresh array identity every render would defeat.
+  const activeOwnClips = useMemo(() => activeClips(library.clips, library.categories), [library]);
+  const stats = useMemo(() => computeSoundboardStats(library.clips, library.categories), [library]);
+
   return {
     ownClips: library.clips,
     categories: library.categories,
-    activeOwnClips: activeClips(library.clips, library.categories),
-    stats: computeSoundboardStats(library.clips, library.categories),
+    activeOwnClips,
+    stats,
     addFiles,
     addFilesFromPaths,
     isAddingFiles,

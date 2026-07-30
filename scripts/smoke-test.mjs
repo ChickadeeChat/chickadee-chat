@@ -1,15 +1,21 @@
 // Signaling smoke test: verifies presence (welcome/peer-joined/peer-left), the
 // unified hybrid room cap (8), the stage spotlight (claim/busy/take-over/release/
-// leave-frees), the per-peer state broadcasts, and the moderation layer (room
-// moderator derivation, kick/ban, room/space locks, ownership transfer, seed)
+// leave-frees), the per-peer state broadcasts, the moderation layer (room
+// moderator derivation, kick/ban, room/space locks, ownership transfer, seed),
+// and identity binding (a claimed userId can only be re-claimed with its token)
 // against a running signaling server on ws://localhost:8080.
+//
+// The moderation, governance and identity phases all exercise STICKY server
+// maps that are never cleared short of a process restart, so run this against a
+// freshly-started server — re-running it against an already-exercised one
+// produces unrelated false failures, not real regressions.
 import { WebSocket } from 'ws';
 
 const URL = 'ws://localhost:8080';
 const ROOM = 'smoke';
 const SPACE = 'smoke-space';
 
-function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms, bannerDataUrl, soundboardClips } = {}) {
+function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms, bannerDataUrl, soundboardClips, identityToken } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
@@ -19,6 +25,7 @@ function client(displayName, { room = ROOM, userId = `uid-${displayName}`, space
       if (rooms) join.rooms = rooms;
       if (bannerDataUrl !== undefined) join.bannerDataUrl = bannerDataUrl;
       if (soundboardClips) join.soundboardClips = soundboardClips;
+      if (identityToken !== undefined) join.identityToken = identityToken;
       ws.send(JSON.stringify(join));
     });
     ws.on('message', (d) => {
@@ -1002,6 +1009,86 @@ check('quota frees after removal — member may create again',
 
 govOwner.ws.close();
 govUser.ws.close();
+await wait(100);
+
+// Phase 10: Identity binding — a userId, once claimed with a token, can only be
+// re-claimed by presenting that same token. Every member can read every other
+// member's userId off presence, and spaceOwners / the canModerate matrix / the
+// receiving client's file-transfer trust list all key on it, so without this an
+// invited member can simply assert someone else's userId to inherit their
+// authority. Sticky map (like spaceOwners/spaceBans), so this too assumes a
+// freshly-started server.
+const ID_SPACE = 'identity-space';
+const ID_ROOM = 'identity-room';
+const ID_TOKEN = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+const ID_OTHER_TOKEN = '11111111-2222-3333-4444-555555555555';
+
+const idOwner = client('IdOwner', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner', identityToken: ID_TOKEN });
+const wIdOwner = await idOwner.ready;
+check('first claim with a token is admitted', wIdOwner.type === 'welcome');
+
+// The impersonation attempt this whole phase exists to stop.
+const impostor = client('Impostor', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner', identityToken: ID_OTHER_TOKEN });
+const wImpostor = await impostor.ready;
+check('a different token for a bound userId is denied',
+  wImpostor.type === 'join-denied' && wImpostor.reason === 'identity-conflict');
+
+// Omitting the field entirely must not slip past the binding either.
+const impostor2 = client('Impostor2', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner' });
+const wImpostor2 = await impostor2.ready;
+check('a bound userId claimed with NO token is denied',
+  wImpostor2.type === 'join-denied' && wImpostor2.reason === 'identity-conflict');
+
+// The rejected joins must not have disturbed the real user — this is what the
+// "gate before ghost cleanup" ordering in handleJoin buys. Before that ordering,
+// each attempt above would have force-disconnected the legitimate connection.
+check('a denied claim leaves the real user connected',
+  !idOwner.events.some((ev) => ev.type === 'peer-left' && ev.peerId === wIdOwner.selfId) &&
+  idOwner.ws.readyState === WebSocket.OPEN);
+
+// A genuine reconnect still works: same token, same userId.
+idOwner.ws.close();
+await wait(150);
+const idOwnerAgain = client('IdOwner', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner', identityToken: ID_TOKEN });
+const wIdOwnerAgain = await idOwnerAgain.ready;
+check('the real owner rejoins with the same token', wIdOwnerAgain.type === 'welcome');
+
+// Bindings are per-space: the same userId is unclaimed elsewhere.
+const idElsewhere = client('IdElsewhere', {
+  room: ID_ROOM, spaceId: 'identity-space-2', userId: 'uid-id-owner', identityToken: ID_OTHER_TOKEN,
+});
+const wIdElsewhere = await idElsewhere.ready;
+check('bindings are scoped per space', wIdElsewhere.type === 'welcome');
+
+// Back-compat: a pre-update client sends no token. It must still join, and must
+// NOT get bound — every such client presents the same absent token, so binding
+// would authenticate nobody while locking out the real user.
+const legacy = client('Legacy', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-legacy' });
+const wLegacy = await legacy.ready;
+check('a tokenless (pre-update) client still joins', wLegacy.type === 'welcome');
+legacy.ws.close();
+await wait(150);
+const legacyAgain = client('Legacy', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-legacy' });
+const wLegacyAgain = await legacyAgain.ready;
+check('a tokenless client is not bound, so it can rejoin tokenless', wLegacyAgain.type === 'welcome');
+
+// ...and once that user updates, their first tokened join claims the binding.
+legacyAgain.ws.close();
+await wait(150);
+const upgraded = client('Legacy', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-legacy', identityToken: ID_TOKEN });
+const wUpgraded = await upgraded.ready;
+check('an upgraded client claims its previously-unbound userId', wUpgraded.type === 'welcome');
+const upgradeThief = client('Thief', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-legacy', identityToken: ID_OTHER_TOKEN });
+const wUpgradeThief = await upgradeThief.ready;
+check('once upgraded, that userId is protected',
+  wUpgradeThief.type === 'join-denied' && wUpgradeThief.reason === 'identity-conflict');
+
+// A token below the sanitizer's floor is treated as absent, never bound.
+const shortTok = client('ShortTok', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-short', identityToken: 'abc' });
+const wShortTok = await shortTok.ready;
+check('a too-short token is treated as absent (joins, unbound)', wShortTok.type === 'welcome');
+
+for (const cl of [idOwnerAgain, idElsewhere, upgraded, shortTok]) cl.ws.close();
 await wait(100);
 
 for (const cl of [a, c, d, e]) cl.ws.close();

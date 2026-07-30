@@ -35,3 +35,31 @@ export function shouldAcceptTrigger(
 export function isSenderMuted(fromPeerId: string, volumes: Record<string, number>): boolean {
   return (volumes[fromPeerId] ?? 1) <= 0;
 }
+
+/** The slice of a Peer this module needs — id plus the hashes they currently advertise. */
+export interface TriggerSourcePeer {
+  id: string;
+  soundboardClips: { hash: string }[];
+}
+
+/**
+ * Authorization gate for a CUSTOM inbound trigger: the clip must be one the
+ * sender currently advertises. Without it, `clipId` is an unchecked key into
+ * the local content-addressed cache, so any peer who once learned a hash could
+ * make this device play it forever — including clips in a category the owner
+ * has since set Inactive (documented as unplayable even by their owner) and
+ * clips synced from an unrelated third party. Since a retracted category stops
+ * appearing in the manifest, checking against the live manifest is exactly what
+ * makes retraction take effect on this path.
+ *
+ * Presets never reach here: they're bundled assets with no manifest entry, so
+ * the caller only applies this to `source === 'custom'`.
+ */
+export function isTriggerAdvertised(
+  fromPeerId: string,
+  clipId: string,
+  peers: readonly TriggerSourcePeer[],
+): boolean {
+  const sender = peers.find((p) => p.id === fromPeerId);
+  return !!sender && sender.soundboardClips.some((c) => c.hash === clipId);
+}

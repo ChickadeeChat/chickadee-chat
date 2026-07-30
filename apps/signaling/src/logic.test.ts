@@ -3,6 +3,7 @@ import {
   MAX_ROOMS,
   bumpRateWindow,
   canModerate,
+  evaluateIdentityClaim,
   evaluateJoinGate,
   evaluateRoomEntry,
   evaluateRoomsUpdate,
@@ -279,5 +280,45 @@ describe('resolveRoomCap', () => {
     expect(resolveRoomCap(rooms, 'b')).toBe(8);
     expect(resolveRoomCap(rooms, 'missing')).toBe(8);
     expect(resolveRoomCap([], null)).toBe(8);
+  });
+});
+
+describe('evaluateIdentityClaim', () => {
+  const TOKEN = 'a'.repeat(36);
+  const OTHER = 'b'.repeat(36);
+
+  it('adopts a presented token when the userId is unbound', () => {
+    expect(evaluateIdentityClaim({ stored: undefined, presented: TOKEN })).toEqual({
+      verdict: 'adopt',
+      token: TOKEN,
+    });
+  });
+
+  it('accepts the matching token once bound', () => {
+    expect(evaluateIdentityClaim({ stored: TOKEN, presented: TOKEN })).toEqual({ verdict: 'ok' });
+  });
+
+  it('denies a different token for a bound userId — the impersonation case', () => {
+    expect(evaluateIdentityClaim({ stored: TOKEN, presented: OTHER })).toEqual({ verdict: 'deny' });
+  });
+
+  it('denies a bound userId claimed with no token at all', () => {
+    // An attacker who simply omits the field must not slip past the binding.
+    expect(evaluateIdentityClaim({ stored: TOKEN, presented: null })).toEqual({ verdict: 'deny' });
+  });
+
+  it('leaves an unbound userId unbound when no token is presented', () => {
+    // Back-compat: a pre-update client gets no protection, but must still join.
+    // Critically it does NOT bind — every such client presents the same absent
+    // token, so binding would authenticate nobody while locking out the real user.
+    expect(evaluateIdentityClaim({ stored: undefined, presented: null })).toEqual({ verdict: 'ok' });
+  });
+
+  it('binds first-claim-wins, so a later claimant with their own token is denied', () => {
+    const first = evaluateIdentityClaim({ stored: undefined, presented: TOKEN });
+    expect(first).toEqual({ verdict: 'adopt', token: TOKEN });
+    const stored = first.verdict === 'adopt' ? first.token : undefined;
+    expect(evaluateIdentityClaim({ stored, presented: OTHER })).toEqual({ verdict: 'deny' });
+    expect(evaluateIdentityClaim({ stored, presented: TOKEN })).toEqual({ verdict: 'ok' });
   });
 });

@@ -55,7 +55,7 @@ function driveToExhaustion(): void {
 describe('useSignaling reconnect-exhaustion recovery', () => {
   it('never gives up permanently — retries at COOLDOWN_RECONNECT_MS after the fast burst is exhausted', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join('space1', null, 'Name', 'user1', [], 'online'));
+    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], status: 'online' }));
     expect(MockWebSocket.instances.length).toBe(1);
 
     driveToExhaustion();
@@ -93,7 +93,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() no-ops after leave()', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join('space1', null, 'Name', 'user1', [], 'online'));
+    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], status: 'online' }));
     act(() => result.current.leave());
     const countAfterLeave = MockWebSocket.instances.length;
     act(() => result.current.reconnect());
@@ -102,7 +102,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() skips the cooldown wait and retries immediately', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join('space1', null, 'Name', 'user1', [], 'online'));
+    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], status: 'online' }));
     driveToExhaustion();
     expect(result.current.status).toBe('error');
     const countAtExhaustion = MockWebSocket.instances.length;

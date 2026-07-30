@@ -48,6 +48,21 @@ const PART_SUFFIX = '.part';
  */
 export const SYNCED_CLIP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+/**
+ * Hard ceiling on the peer-synced half of the cache. The TTL above bounds the
+ * SLOW growth path (a long tail from people the user no longer talks to), but
+ * it can't bound the fast one: a peer's advertised manifest is the only thing
+ * driving what this device pulls, and re-advertising fresh hashes is cheap, so
+ * a hostile peer could otherwise stream new ~88KB clips into userData
+ * indefinitely — silently, since synced clips have no per-clip UI. Age alone
+ * never collects those; they're all brand new.
+ *
+ * 256 MB is ~3000 distinct clips, far past any realistic honest usage, so a
+ * normal user never reaches it and an abusive peer is capped at a nuisance.
+ * Own clips are exempt (the manifest protects them) exactly as with the TTL.
+ */
+export const MAX_SYNCED_CACHE_BYTES = 256 * 1024 * 1024;
+
 /** 'air-horn_02.wav' -> 'Air Horn 02' — a cosmetic display-name guess, not a slug/identity. */
 export function deriveClipName(filename: string): string {
   const base = filename.replace(/\.[^./\\]+$/, '');
@@ -339,19 +354,55 @@ export interface CacheSweepPlan {
 }
 
 /**
+ * Evict least-recently-used synced entries until the bucket fits `maxBytes`.
+ * mtime is the last-used timestamp (touched on every cache read — playback
+ * decode or serving a peer), so the coldest clips go first and anything in
+ * active rotation survives. Own clips are never passed in; only the caller's
+ * `synced` bucket is subject to this.
+ */
+export function planSyncedEviction(
+  synced: readonly CacheFileEntry[],
+  maxBytes: number = MAX_SYNCED_CACHE_BYTES,
+): CacheFileEntry[] {
+  let total = synced.reduce((sum, entry) => sum + entry.sizeBytes, 0);
+  if (total <= maxBytes) return [];
+  // Coldest first; a copy, since callers pass their own arrays.
+  const byAge = [...synced].sort((a, b) => a.mtimeMs - b.mtimeMs);
+  const evict: CacheFileEntry[] = [];
+  for (const entry of byAge) {
+    if (total <= maxBytes) break;
+    evict.push(entry);
+    total -= entry.sizeBytes;
+  }
+  return evict;
+}
+
+/**
  * The one-shot startup reconciliation between the cache directory and the
- * manifest. Deliberately age-based only, with no total-size cap: a clip is
- * ~88KB, so reaching even a few hundred MB would take thousands of DISTINCT
- * clips seen inside the TTL window — the realistic failure is a long tail
- * from people the user no longer talks to, which age alone already collects.
+ * manifest: crash debris, then synced clips past the TTL, then — if the synced
+ * bucket is STILL over MAX_SYNCED_CACHE_BYTES — its coldest entries until it
+ * fits. The TTL and the size cap catch different failure modes (a slow tail of
+ * stale clips vs. a fast flood of fresh ones), so both passes are needed; see
+ * each constant's doc comment. Own clips are exempt from both, however old or
+ * large: the manifest is what marks a clip as the user's own.
  */
 export function planCacheSweep(
   entries: readonly CacheFileEntry[],
   manifestHashes: ReadonlySet<string>,
   now: number,
   ttlMs: number = SYNCED_CLIP_TTL_MS,
+  maxSyncedBytes: number = MAX_SYNCED_CACHE_BYTES,
 ): CacheSweepPlan {
   const { missingOwnHashes, synced, debris } = partitionCache(entries, manifestHashes);
   const stale = synced.filter((entry) => now - entry.mtimeMs > ttlMs);
-  return { unlink: [...debris, ...stale].map((entry) => entry.name), missingOwnHashes };
+  // Size-cap the survivors only, so a clip isn't counted for eviction twice.
+  const staleNames = new Set(stale.map((entry) => entry.name));
+  const overflow = planSyncedEviction(
+    synced.filter((entry) => !staleNames.has(entry.name)),
+    maxSyncedBytes,
+  );
+  return {
+    unlink: [...debris, ...stale, ...overflow].map((entry) => entry.name),
+    missingOwnHashes,
+  };
 }

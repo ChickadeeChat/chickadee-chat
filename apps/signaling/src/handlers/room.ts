@@ -7,6 +7,7 @@ import {
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
   sanitizeBannerDataUrl,
+  sanitizeIdentityToken,
   sanitizeSoundboardClips,
   sanitizeStatus,
   type ClientMessage,
@@ -27,6 +28,7 @@ import {
   spaceBans,
   spaceConnections,
   spaceGraceTimers,
+  spaceIdentities,
   spaceLocks,
   spaceOwners,
   spacePresence,
@@ -36,7 +38,13 @@ import {
   syncRoomModerator,
   type Connection,
 } from '../state';
-import { evaluateJoinGate, evaluateRoomEntry, resolveRoomCap, sanitizeJoinRequest } from '../logic';
+import {
+  evaluateIdentityClaim,
+  evaluateJoinGate,
+  evaluateRoomEntry,
+  resolveRoomCap,
+  sanitizeJoinRequest,
+} from '../logic';
 import { clearSpotlightIfHeld } from './spotlight';
 
 export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type: 'join' }>): Connection | null {
@@ -59,6 +67,31 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   if (gate !== 'ok') {
     send(socket, { type: 'join-denied', spaceId, reason: gate });
     return null;
+  }
+
+  // Identity binding, decided BEFORE the ghost cleanup below — this ordering is
+  // load-bearing, not incidental. The cleanup evicts any live connection
+  // holding the same userId (which is correct for a genuine reconnect on a
+  // half-open socket), so running it first would let an impostor forcibly
+  // disconnect the real user on every attempt, over and over, even though the
+  // join itself goes on to be rejected. Gated first, a failed claim costs the
+  // real user nothing.
+  if (userId) {
+    const identities = spaceIdentities.get(spaceId);
+    const claim = evaluateIdentityClaim({
+      stored: identities?.get(userId),
+      presented: sanitizeIdentityToken(msg.identityToken),
+    });
+    if (claim.verdict === 'deny') {
+      console.warn(`[join] rejected: identity conflict for userId ${userId} in space "${spaceId}"`);
+      send(socket, { type: 'join-denied', spaceId, reason: 'identity-conflict' });
+      return null;
+    }
+    if (claim.verdict === 'adopt') {
+      const map = identities ?? new Map<string, string>();
+      map.set(userId, claim.token);
+      spaceIdentities.set(spaceId, map);
+    }
   }
 
   // If a connection with the same userId already exists in this space, clean it up first.

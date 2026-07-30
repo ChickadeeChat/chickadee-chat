@@ -8,6 +8,7 @@ import {
   MAX_FILE_NAME_LEN,
   MAX_FILE_SIZE_BYTES,
   MAX_ID_LEN,
+  MAX_IDENTITY_TOKEN_LEN,
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_SHARED_SOUNDBOARD_CATEGORIES,
   MAX_SOUNDBOARD_CATEGORY_NAME_LEN,
@@ -23,6 +24,7 @@ import {
   sanitizeCustomSfxSlot,
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
+  sanitizeIdentityToken,
   sanitizeSaveFileName,
   sanitizeSoundboardClipMeta,
   sanitizeSoundboardClips,
@@ -522,5 +524,44 @@ describe('sanitizeSoundboardTriggerSource', () => {
     expect(sanitizeSoundboardTriggerSource('')).toBeNull();
     expect(sanitizeSoundboardTriggerSource(null)).toBeNull();
     expect(sanitizeSoundboardTriggerSource(undefined)).toBeNull();
+  });
+});
+
+describe('sanitizeIdentityToken', () => {
+  const TOKEN = '123e4567-e89b-12d3-a456-426614174000'; // a real randomUUID shape
+
+  it('accepts a client-minted UUID token', () => {
+    expect(sanitizeIdentityToken(TOKEN)).toBe(TOKEN);
+  });
+
+  it('accepts any opaque string in the length band, not just UUIDs', () => {
+    // The token is compared for equality, never parsed — pinning it to UUID
+    // shape would only block rotating the client-side generator later.
+    const opaque = 'x'.repeat(40);
+    expect(sanitizeIdentityToken(opaque)).toBe(opaque);
+  });
+
+  it('rejects a token too short to be a real secret', () => {
+    expect(sanitizeIdentityToken('short')).toBeNull();
+    expect(sanitizeIdentityToken('a')).toBeNull();
+    expect(sanitizeIdentityToken('')).toBeNull();
+  });
+
+  it('rejects an over-long token rather than truncating it', () => {
+    // Truncating would let a prefix of someone else's token authenticate.
+    expect(sanitizeIdentityToken('a'.repeat(MAX_IDENTITY_TOKEN_LEN + 1))).toBeNull();
+    expect(sanitizeIdentityToken('a'.repeat(MAX_IDENTITY_TOKEN_LEN))).toHaveLength(MAX_IDENTITY_TOKEN_LEN);
+  });
+
+  it('rejects non-strings', () => {
+    expect(sanitizeIdentityToken(undefined)).toBeNull();
+    expect(sanitizeIdentityToken(null)).toBeNull();
+    expect(sanitizeIdentityToken(42)).toBeNull();
+    expect(sanitizeIdentityToken({ token: TOKEN })).toBeNull();
+  });
+
+  it('trims surrounding whitespace before judging length', () => {
+    expect(sanitizeIdentityToken(`  ${TOKEN}  `)).toBe(TOKEN);
+    expect(sanitizeIdentityToken('   a   ')).toBeNull();
   });
 });

@@ -32,6 +32,23 @@ export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | '
 export const spaceOwners = new Map<string, string>();
 
 /**
+ * space id -> userId -> the identity token that claimed it (see
+ * evaluateIdentityClaim). `userId` is client-asserted and visible to every
+ * member via presence, while spaceOwners + the canModerate matrix + the
+ * receiving client's file-transfer trust list all key on it — so this map is
+ * what stops one member claiming another's authority simply by echoing their
+ * userId back in a `join`.
+ *
+ * Sticky like spaceOwners/spaceBans (NOT cleared by scheduleSpaceCleanup): a
+ * Space emptying overnight is routine and must not silently unbind everyone.
+ * Only a full server restart resets it, which leaves a first-claim-wins window
+ * right afterwards — the same residual limitation spaceOwners already has, and
+ * unlike bans there's nothing a client could honestly re-seed here (any client
+ * can assert any binding, so a seed would just move the race).
+ */
+export const spaceIdentities = new Map<string, Map<string, string>>();
+
+/**
  * space id -> the Space's current banner + who set it. Same "not cleared on
  * empty" reasoning as spaceOwners above — it's sticky content, not
  * per-connection presence.

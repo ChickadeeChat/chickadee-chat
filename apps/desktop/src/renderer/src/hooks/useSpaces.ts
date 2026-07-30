@@ -31,6 +31,11 @@ export interface UseSpacesResult {
    * restart via `seed-moderation`.
    */
   updateSpaceModeration: (spaceId: string, patch: { bannedUsers?: BannedUser[]; locked?: boolean }) => void;
+  /**
+   * This Space's per-space identity token, minted + persisted on first call.
+   * Synchronous so the join effect can put it on the wire in the same tick.
+   */
+  ensureSpaceIdentityToken: (spaceId: string) => string;
   /** Set right after creating a brand-new space, so the app can auto-send `claim-ownership` once connected. */
   pendingOwnerClaimSpaceId: string | null;
   clearPendingOwnerClaim: () => void;
@@ -186,6 +191,26 @@ export function useSpaces(
     });
   }, []);
 
+  /**
+   * This Space's identity token, minting and persisting one on first use.
+   *
+   * Synchronous by necessity: the caller is the join effect, which needs the
+   * token in the same tick to put it on the wire — waiting a render for
+   * setSpaces to land would send the first join unauthenticated and bind the
+   * userId to an empty token. Reads through `store.getSpaces()` rather than the
+   * `spaces` state for the same reason: `persist` updates the store cache
+   * synchronously, so back-to-back calls can't mint two different tokens for
+   * one Space (which would lock the user out of their own binding).
+   */
+  const ensureSpaceIdentityToken = useCallback((spaceId: string): string => {
+    const persisted = store.getSpaces().find((s) => s.id === spaceId);
+    if (persisted?.identityToken) return persisted.identityToken;
+    const token = crypto.randomUUID();
+    store.setSpaces(store.getSpaces().map((s) => (s.id === spaceId ? { ...s, identityToken: token } : s)));
+    setSpaces((prev) => prev.map((s) => (s.id === spaceId ? { ...s, identityToken: token } : s)));
+    return token;
+  }, []);
+
   const updateSpaceModeration = useCallback((spaceId: string, patch: { bannedUsers?: BannedUser[]; locked?: boolean }): void => {
     setSpaces((prev) => {
       const next = prev.map((s) => (s.id === spaceId ? { ...s, ...patch } : s));
@@ -207,6 +232,7 @@ export function useSpaces(
     updateSpaceBanner,
     updateSpaceOwnerId,
     updateSpaceModeration,
+    ensureSpaceIdentityToken,
     pendingOwnerClaimSpaceId,
     clearPendingOwnerClaim,
   };

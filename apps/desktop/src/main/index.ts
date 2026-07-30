@@ -459,8 +459,22 @@ function createWindow(): void {
   });
 
   // Open external links in the user's browser, never inside the app window.
+  // Scheme-allowlisted: shell.openExternal hands the URL to the OS, so without
+  // this it would launch anything the shell knows how to handle (file://,
+  // smb://, ms-msdt:, ...). Today every caller is a hardcoded https link in
+  // LegalModal, but the moment chat gains linkification this becomes a
+  // one-click launcher for peer-supplied URLs, and that change wouldn't
+  // obviously touch this file.
   window.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url);
+    let protocol: string;
+    try {
+      protocol = new URL(url).protocol;
+    } catch {
+      return { action: 'deny' }; // unparseable — never hand it to the OS
+    }
+    if (protocol === 'https:' || protocol === 'http:') {
+      void shell.openExternal(url);
+    }
     return { action: 'deny' };
   });
 

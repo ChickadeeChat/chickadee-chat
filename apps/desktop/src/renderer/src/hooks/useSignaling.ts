@@ -60,8 +60,36 @@ export interface SignalingState {
   bannedUsers: BannedUser[];
 }
 
+/**
+ * Everything `join()` needs. An options object rather than the positional list
+ * it grew from — at a dozen-plus parameters, every optional one had to be
+ * passed as `undefined` to reach the ones after it, and a mis-ordered argument
+ * of the same type would type-check cleanly.
+ */
+export interface JoinParams {
+  spaceId: string;
+  room: string | null;
+  displayName: string;
+  userId: string;
+  rooms: Room[];
+  status: 'online' | 'idle' | 'dnd';
+  avatarDataUrl?: string | null;
+  voicePreference?: string;
+  accentColor?: string;
+  joinSecret?: string;
+  /**
+   * Per-space secret proving this client owns `userId` (see the protocol's
+   * `join`). Replayed on every reconnect, since the join payload is rebuilt
+   * from refs on each socket open.
+   */
+  identityToken?: string;
+  signalingUrl?: string;
+  bannerDataUrl?: string | null;
+  soundboardClips?: SoundboardClipMeta[];
+}
+
 export interface Signaling extends SignalingState {
-  join: (spaceId: string, room: string | null, displayName: string, userId: string, rooms: Room[], status: 'online' | 'idle' | 'dnd', avatarDataUrl?: string | null, voicePreference?: string, accentColor?: string, joinSecret?: string, signalingUrl?: string, bannerDataUrl?: string | null, soundboardClips?: SoundboardClipMeta[]) => void;
+  join: (params: JoinParams) => void;
   leave: () => void;
   joinRoom: (room: string | null) => void;
   /**
@@ -109,7 +137,7 @@ const INITIAL: SignalingState = {
 };
 
 /** The user-facing message for each moderation join-denial reason. */
-function joinDeniedMessage(reason: 'banned' | 'space-locked' | 'room-locked'): string {
+function joinDeniedMessage(reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict'): string {
   switch (reason) {
     case 'banned':
       return 'You are banned from this Space.';
@@ -117,6 +145,11 @@ function joinDeniedMessage(reason: 'banned' | 'space-locked' | 'room-locked'): s
       return 'This Space is locked.';
     case 'room-locked':
       return 'That room is locked.';
+    case 'identity-conflict':
+      // Realistically either another of your own devices/sessions holds the
+      // binding, or someone claimed your userId while the server had no record
+      // of it (see spaceIdentities' restart caveat). Say what to actually do.
+      return 'Another session is already using your identity in this Space. Close it and retry — or, if this persists, reset your identity in Settings.';
   }
 }
 
@@ -316,6 +349,9 @@ export function useSignaling(): Signaling {
   const voicePreferenceRef = useRef<string>('');
   const accentColorRef = useRef<string>('');
   const joinSecretRef = useRef<string>('');
+  // Replayed on every socket open below, so an auto-reconnect re-proves this
+  // client's claim to userId without any extra plumbing. '' = not yet minted.
+  const identityTokenRef = useRef<string>('');
   const signalingUrlRef = useRef<string>('ws://localhost:8080');
   const shouldReconnectRef = useRef(false);
   const attemptsRef = useRef(0);
@@ -395,6 +431,7 @@ export function useSignaling(): Signaling {
           accentColor: accentColorRef.current,
           // Use space-specific secret if provided, else fallback to global.
           secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
+          identityToken: identityTokenRef.current,
           bannerDataUrl: bannerDataUrlRef.current,
           soundboardClips: soundboardClipsRef.current,
         }),
@@ -471,25 +508,26 @@ export function useSignaling(): Signaling {
   }, [connect]);
 
   const join = useCallback(
-    (spaceId: string, room: string | null, displayName: string, userId: string, roomsList: Room[], status: 'online' | 'idle' | 'dnd', avatarDataUrl?: string | null, voicePreference?: string, accentColor?: string, joinSecret?: string, signalingUrl?: string, bannerDataUrl?: string | null, soundboardClips?: SoundboardClipMeta[]) => {
+    (params: JoinParams) => {
       closeSocket();
       clearTimers();
       shouldReconnectRef.current = true;
       attemptsRef.current = 0;
-      spaceIdRef.current = spaceId;
-      roomRef.current = room;
-      nameRef.current = displayName;
-      userIdRef.current = userId;
-      roomsRef.current = roomsList;
-      statusRef.current = status;
-      avatarDataUrlRef.current = avatarDataUrl ?? null;
-      voicePreferenceRef.current = voicePreference ?? '';
-      accentColorRef.current = accentColor ?? '';
-      joinSecretRef.current = joinSecret ?? '';
-      if (signalingUrl) signalingUrlRef.current = signalingUrl;
-      bannerDataUrlRef.current = bannerDataUrl ?? null;
-      soundboardClipsRef.current = soundboardClips ?? [];
-      setState({ ...INITIAL, status: 'connecting', rooms: roomsList });
+      spaceIdRef.current = params.spaceId;
+      roomRef.current = params.room;
+      nameRef.current = params.displayName;
+      userIdRef.current = params.userId;
+      roomsRef.current = params.rooms;
+      statusRef.current = params.status;
+      avatarDataUrlRef.current = params.avatarDataUrl ?? null;
+      voicePreferenceRef.current = params.voicePreference ?? '';
+      accentColorRef.current = params.accentColor ?? '';
+      joinSecretRef.current = params.joinSecret ?? '';
+      identityTokenRef.current = params.identityToken ?? '';
+      if (params.signalingUrl) signalingUrlRef.current = params.signalingUrl;
+      bannerDataUrlRef.current = params.bannerDataUrl ?? null;
+      soundboardClipsRef.current = params.soundboardClips ?? [];
+      setState({ ...INITIAL, status: 'connecting', rooms: params.rooms });
       connect();
     },
     [closeSocket, clearTimers, connect],

@@ -1,6 +1,6 @@
 import type { Room } from '@chickadee/shared';
 import type { Signaling } from './useSignaling';
-import { userColor } from '../lib/userColors';
+import { resolveAccentColor } from '../lib/userColors';
 
 export interface SpaceUser {
   id: string; // The peer's stable userId
@@ -28,7 +28,9 @@ export function useSpacePresence(signaling: Signaling, rooms: Room[]): SpaceUser
       id: p.peer.userId,
       name: p.peer.displayName,
       initial: p.peer.displayName.trim().charAt(0).toUpperCase() || '?',
-      color: p.peer.accentColor || userColor(p.peer.userId),
+      // resolveAccentColor, not the inline `||` fallback it used to duplicate:
+      // that skipped the re-validation the helper now does.
+      color: resolveAccentColor(p.peer.accentColor, p.peer.userId),
       status: isOffline ? 'offline' : p.peer.status,
       where,
       roomId: p.roomId ?? undefined,

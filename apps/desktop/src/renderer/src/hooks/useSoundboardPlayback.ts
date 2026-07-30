@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { ClientMessage, ServerMessage } from '@chickadee/shared';
-import { canPlayTrigger, isSenderMuted, shouldAcceptTrigger } from '../lib/soundboardTriggers';
+import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
+import { canPlayTrigger, isSenderMuted, isTriggerAdvertised, shouldAcceptTrigger } from '../lib/soundboardTriggers';
 import { playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
 
 export interface SoundboardPlaybackArgs {
@@ -12,6 +12,8 @@ export interface SoundboardPlaybackArgs {
   volumes: Record<string, number>;
   /** Custom clips specifically — when false, inbound `source: 'custom'` triggers are dropped; presets are unaffected. */
   customEnabled: boolean;
+  /** Room peers — a custom trigger's clipId must appear in the sender's advertised manifest (see isTriggerAdvertised). */
+  peers: Peer[];
 }
 
 export interface SoundboardPlayback {
@@ -30,7 +32,9 @@ export interface SoundboardPlayback {
  * a peer silenced via per-tile volume (volume <= 0) should be inaudible
  * everywhere, including their soundboard hits, not just their mic. An
  * inbound `source: 'custom'` trigger is additionally dropped when
- * `customEnabled` is off — presets are unaffected by that gate.
+ * `customEnabled` is off — presets are unaffected by that gate — and must
+ * name a clip the sender CURRENTLY advertises (isTriggerAdvertised), which is
+ * what makes retracting a category actually stop peers replaying its clips.
  */
 export function useSoundboardPlayback({
   subscribe,
@@ -39,6 +43,7 @@ export function useSoundboardPlayback({
   volume,
   volumes,
   customEnabled,
+  peers,
 }: SoundboardPlaybackArgs): SoundboardPlayback {
   const activeVoicesRef = useRef(0);
   const lastTriggerAtByPeerRef = useRef<Record<string, number>>({});
@@ -48,10 +53,12 @@ export function useSoundboardPlayback({
   const volumeRef = useRef(volume);
   const volumesRef = useRef(volumes);
   const customEnabledRef = useRef(customEnabled);
+  const peersRef = useRef(peers);
   enabledRef.current = enabled;
   volumeRef.current = volume;
   volumesRef.current = volumes;
   customEnabledRef.current = customEnabled;
+  peersRef.current = peers;
 
   const play = useCallback((source: SoundboardClipSource, clipId: string) => {
     activeVoicesRef.current += 1;
@@ -64,6 +71,7 @@ export function useSoundboardPlayback({
     return subscribe((msg) => {
       if (msg.type !== 'soundboard-trigger' || !enabledRef.current) return;
       if (msg.source === 'custom' && !customEnabledRef.current) return;
+      if (msg.source === 'custom' && !isTriggerAdvertised(msg.from, msg.clipId, peersRef.current)) return;
       if (isSenderMuted(msg.from, volumesRef.current)) return;
       if (!shouldAcceptTrigger(msg.from, Date.now(), lastTriggerAtByPeerRef.current)) return;
       lastTriggerAtByPeerRef.current[msg.from] = Date.now();

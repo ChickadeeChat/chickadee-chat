@@ -4,6 +4,7 @@ import {
   MIN_TRIGGER_GAP_MS_PER_PEER,
   canPlayTrigger,
   isSenderMuted,
+  isTriggerAdvertised,
   shouldAcceptTrigger,
 } from './soundboardTriggers';
 
@@ -66,5 +67,41 @@ describe('isSenderMuted', () => {
   it('tracks peers independently', () => {
     const volumes = { 'peer-a': 0 };
     expect(isSenderMuted('peer-b', volumes)).toBe(false);
+  });
+});
+
+describe('isTriggerAdvertised', () => {
+  const peers = [
+    { id: 'peer-a', soundboardClips: [{ hash: 'hash-1' }, { hash: 'hash-2' }] },
+    { id: 'peer-b', soundboardClips: [{ hash: 'hash-3' }] },
+  ];
+
+  it('accepts a clip the sender currently advertises', () => {
+    expect(isTriggerAdvertised('peer-a', 'hash-1', peers)).toBe(true);
+    expect(isTriggerAdvertised('peer-a', 'hash-2', peers)).toBe(true);
+  });
+
+  it('rejects a hash the sender does not advertise, even if another peer does', () => {
+    // The retraction case: hash-3 is real and very likely cached locally
+    // (peer-b shares it), but peer-a has no claim to it.
+    expect(isTriggerAdvertised('peer-a', 'hash-3', peers)).toBe(false);
+  });
+
+  it('rejects a hash nobody advertises', () => {
+    // e.g. a clip whose owner set its category Inactive, or one synced from a
+    // third party — cached locally, but no longer triggerable by anyone.
+    expect(isTriggerAdvertised('peer-a', 'retracted-hash', peers)).toBe(false);
+  });
+
+  it('rejects an unknown sender', () => {
+    expect(isTriggerAdvertised('peer-ghost', 'hash-1', peers)).toBe(false);
+  });
+
+  it('rejects a sender advertising nothing', () => {
+    expect(isTriggerAdvertised('peer-c', 'hash-1', [{ id: 'peer-c', soundboardClips: [] }])).toBe(false);
+  });
+
+  it('rejects against an empty peer list', () => {
+    expect(isTriggerAdvertised('peer-a', 'hash-1', [])).toBe(false);
   });
 });

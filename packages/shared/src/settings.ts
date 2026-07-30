@@ -11,6 +11,15 @@ export interface SpaceInfo {
   customSignalingUrl?: string;
   joinSecret?: string;
   /**
+   * Per-space secret proving this client owns its `userId` here — minted
+   * locally on first join to the Space and replayed on every join/reconnect
+   * (see the protocol's `join.identityToken`). Losing it means the server
+   * refuses this userId until its binding is cleared by a full signaling
+   * restart, so it must be persisted, never regenerated on a whim.
+   * undefined = not yet minted (a Space last joined by a pre-update client).
+   */
+  identityToken?: string;
+  /**
    * Stable userId of this Space's creator/owner — currently the only member
    * allowed to set/change the banner. null/undefined = unknown/unclaimed:
    * either a pre-existing Space created before this feature shipped, or (rare)

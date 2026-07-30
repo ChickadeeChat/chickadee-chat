@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
 import { UNCATEGORIZED_CATEGORY_ID } from '@chickadee/shared';
 import {
+  MAX_SYNCED_CACHE_BYTES,
   SYNCED_CLIP_TTL_MS,
   addManifestClip,
   cacheFileHash,
@@ -15,6 +16,7 @@ import {
   normalizeManifestEntry,
   partitionCache,
   planCacheSweep,
+  planSyncedEviction,
   reconcileOrphanCategories,
   renameCategory,
   renameClip,
@@ -468,5 +470,73 @@ describe('planCacheSweep', () => {
   it('reports every manifest hash when the cache directory is empty (e.g. deleted by hand)', () => {
     const plan = planCacheSweep([], new Set([OWN, STALE]), NOW);
     expect(plan.missingOwnHashes.sort()).toEqual([OWN, STALE].sort());
+  });
+
+  it('size-caps fresh synced clips the TTL would never touch', () => {
+    // The flood case: every clip is brand new, so age collects none of them.
+    const entries = Array.from({ length: 40 }, (_, i) =>
+      entry(`${i.toString(16).padStart(64, '0')}.mp3`, i * 1000, 10),
+    );
+    const plan = planCacheSweep(entries, new Set(), NOW, SYNCED_CLIP_TTL_MS, 100);
+    // 40 x 10 bytes = 400; capped at 100 means 30 evicted, coldest first.
+    expect(plan.unlink).toHaveLength(30);
+  });
+
+  it('never size-evicts the user\'s own clips, however far over the cap', () => {
+    const entries = [entry(`${OWN}.mp3`, 0, 10_000)];
+    const plan = planCacheSweep(entries, new Set([OWN]), NOW, SYNCED_CLIP_TTL_MS, 1);
+    expect(plan.unlink).toEqual([]);
+  });
+
+  it('does not double-count a clip evicted by the TTL against the size cap', () => {
+    const stale = entry(`${STALE}.mp3`, SYNCED_CLIP_TTL_MS + DAY_MS, 100);
+    const fresh = entry(`${SYNCED}.mp3`, DAY_MS, 100);
+    // The TTL removes 100 bytes, leaving 100 — exactly at the cap, so the
+    // survivor stays and the name appears once, not twice.
+    const plan = planCacheSweep([stale, fresh], new Set(), NOW, SYNCED_CLIP_TTL_MS, 100);
+    expect(plan.unlink).toEqual([`${STALE}.mp3`]);
+  });
+
+  it('leaves everything alone when the synced bucket is under the real cap', () => {
+    const entries = [entry(`${SYNCED}.mp3`, DAY_MS, 88_000)];
+    expect(planCacheSweep(entries, new Set(), NOW).unlink).toEqual([]);
+  });
+});
+
+describe('planSyncedEviction', () => {
+  it('evicts nothing when already under the cap', () => {
+    expect(planSyncedEviction([entry('a.mp3', 0, 10)], 100)).toEqual([]);
+  });
+
+  it('evicts nothing when exactly at the cap', () => {
+    expect(planSyncedEviction([entry('a.mp3', 0, 100)], 100)).toEqual([]);
+  });
+
+  it('evicts coldest-first (mtime is the last-used timestamp) until it fits', () => {
+    const hot = entry('hot.mp3', 0, 60);
+    const warm = entry('warm.mp3', DAY_MS, 60);
+    const cold = entry('cold.mp3', DAY_MS * 10, 60);
+    const evicted = planSyncedEviction([hot, warm, cold], 120);
+    // 180 total, cap 120 -> drop the single coldest.
+    expect(evicted.map((e) => e.name)).toEqual(['cold.mp3']);
+  });
+
+  it('keeps evicting until it actually fits, not just one entry', () => {
+    // ageMs is how far in the PAST the mtime sits, so a.mp3 is the coldest.
+    const entries = [entry('a.mp3', 30, 50), entry('b.mp3', 20, 50), entry('c.mp3', 10, 50)];
+    const evicted = planSyncedEviction(entries, 50);
+    expect(evicted.map((e) => e.name)).toEqual(['a.mp3', 'b.mp3']);
+  });
+
+  it('does not mutate the caller\'s array', () => {
+    const entries = [entry('a.mp3', 0, 60), entry('b.mp3', DAY_MS, 60)];
+    const snapshot = entries.map((e) => e.name);
+    planSyncedEviction(entries, 10);
+    expect(entries.map((e) => e.name)).toEqual(snapshot);
+  });
+
+  it('uses a real-world default far above honest usage', () => {
+    // ~88KB/clip: a normal library never approaches this.
+    expect(MAX_SYNCED_CACHE_BYTES / 88_000).toBeGreaterThan(2000);
   });
 });

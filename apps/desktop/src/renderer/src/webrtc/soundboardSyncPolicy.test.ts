@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_SYNC_FETCHES_PER_PEER,
   SOUNDBOARD_FETCH_CONCURRENCY,
   SOUNDBOARD_REQUEST_CONCURRENCY,
+  canFetchMoreFrom,
   canStartFetch,
   canStartRequest,
   nextRequestsToStart,
@@ -12,65 +14,111 @@ const hash1 = '1'.repeat(64);
 const hash2 = '2'.repeat(64);
 const hash3 = '3'.repeat(64);
 
+/** A peer whose session id and stable userId differ, as they do in reality. */
+const peer = (n: string, clips: { hash: string; sizeBytes: number }[]) => ({
+  id: `p${n}`,
+  userId: `u${n}`,
+  soundboardClips: clips,
+});
+
 describe('planMissingClipFetches', () => {
   it('returns nothing when there is nothing missing', () => {
-    const peers = [{ id: 'p1', soundboardClips: [{ hash: hash1, sizeBytes: 100 }] }];
-    expect(planMissingClipFetches(peers, new Set([hash1]))).toEqual([]);
+    expect(planMissingClipFetches([peer('1', [{ hash: hash1, sizeBytes: 100 }])], new Set([hash1]))).toEqual([]);
   });
 
   it('requests a missing hash from the peer advertising it', () => {
-    const peers = [{ id: 'p1', soundboardClips: [{ hash: hash1, sizeBytes: 100 }] }];
-    expect(planMissingClipFetches(peers, new Set())).toEqual([{ toPeerId: 'p1', clips: [{ hash: hash1, sizeBytes: 100 }] }]);
+    expect(planMissingClipFetches([peer('1', [{ hash: hash1, sizeBytes: 100 }])], new Set())).toEqual([
+      { toPeerId: 'p1', toUserId: 'u1', clips: [{ hash: hash1, sizeBytes: 100 }] },
+    ]);
   });
 
   it('claims a hash from only the FIRST peer advertising it, never two', () => {
-    const peers = [
-      { id: 'p1', soundboardClips: [{ hash: hash1, sizeBytes: 100 }] },
-      { id: 'p2', soundboardClips: [{ hash: hash1, sizeBytes: 100 }] },
-    ];
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }]), peer('2', [{ hash: hash1, sizeBytes: 100 }])];
     const plan = planMissingClipFetches(peers, new Set());
     expect(plan).toHaveLength(1);
     expect(plan[0].toPeerId).toBe('p1');
   });
 
   it('groups multiple missing hashes from the same peer into one request', () => {
-    const peers = [{ id: 'p1', soundboardClips: [{ hash: hash1, sizeBytes: 100 }, { hash: hash2, sizeBytes: 200 }] }];
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }, { hash: hash2, sizeBytes: 200 }])];
     const plan = planMissingClipFetches(peers, new Set());
     expect(plan).toHaveLength(1);
     expect(plan[0].clips.map((c) => c.hash).sort()).toEqual([hash1, hash2].sort());
   });
 
   it('produces separate requests per distinct possessor', () => {
-    const peers = [
-      { id: 'p1', soundboardClips: [{ hash: hash1, sizeBytes: 100 }] },
-      { id: 'p2', soundboardClips: [{ hash: hash2, sizeBytes: 200 }] },
-    ];
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }]), peer('2', [{ hash: hash2, sizeBytes: 200 }])];
     const plan = planMissingClipFetches(peers, new Set());
     expect(plan.map((r) => r.toPeerId).sort()).toEqual(['p1', 'p2']);
   });
 
   it('excludes already-cached or already-requested hashes', () => {
-    const peers = [{ id: 'p1', soundboardClips: [{ hash: hash1, sizeBytes: 100 }, { hash: hash2, sizeBytes: 200 }] }];
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }, { hash: hash2, sizeBytes: 200 }])];
     const plan = planMissingClipFetches(peers, new Set([hash1]));
-    expect(plan).toEqual([{ toPeerId: 'p1', clips: [{ hash: hash2, sizeBytes: 200 }] }]);
+    expect(plan).toEqual([{ toPeerId: 'p1', toUserId: 'u1', clips: [{ hash: hash2, sizeBytes: 200 }] }]);
   });
 
   it('chunks one possessor across multiple requests once over maxHashesPerRequest', () => {
     const peers = [
-      {
-        id: 'p1',
-        soundboardClips: [
-          { hash: hash1, sizeBytes: 100 },
-          { hash: hash2, sizeBytes: 200 },
-          { hash: hash3, sizeBytes: 300 },
-        ],
-      },
+      peer('1', [
+        { hash: hash1, sizeBytes: 100 },
+        { hash: hash2, sizeBytes: 200 },
+        { hash: hash3, sizeBytes: 300 },
+      ]),
     ];
     const plan = planMissingClipFetches(peers, new Set(), 2);
     expect(plan).toHaveLength(2);
     expect(plan[0].clips).toHaveLength(2);
     expect(plan[1].clips).toHaveLength(1);
     expect(plan.every((r) => r.toPeerId === 'p1')).toBe(true);
+  });
+
+  it('skips a peer that has exhausted its session fetch budget', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }])];
+    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]);
+    expect(planMissingClipFetches(peers, new Set(), undefined, spent)).toEqual([]);
+  });
+
+  it('budgets by stable userId, so a peer cannot reset it by reconnecting', () => {
+    // Same person, brand-new session id after a reconnect.
+    const reconnected = { id: 'p1-new-session', userId: 'u1', soundboardClips: [{ hash: hash1, sizeBytes: 100 }] };
+    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]);
+    expect(planMissingClipFetches([reconnected], new Set(), undefined, spent)).toEqual([]);
+  });
+
+  it('falls through to another possessor when the first is over budget', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }]), peer('2', [{ hash: hash1, sizeBytes: 100 }])];
+    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]);
+    const plan = planMissingClipFetches(peers, new Set(), undefined, spent);
+    // An abusive peer must not be able to deny a legitimate one the chance to serve.
+    expect(plan).toEqual([{ toPeerId: 'p2', toUserId: 'u2', clips: [{ hash: hash1, sizeBytes: 100 }] }]);
+  });
+
+  it('still plans for a peer just under the budget', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }])];
+    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER - 1]]);
+    expect(planMissingClipFetches(peers, new Set(), undefined, spent)).toHaveLength(1);
+  });
+});
+
+describe('canFetchMoreFrom', () => {
+  it('allows an unseen peer', () => {
+    expect(canFetchMoreFrom('u1', new Map())).toBe(true);
+  });
+
+  it('blocks at and above the cap', () => {
+    expect(canFetchMoreFrom('u1', new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]))).toBe(false);
+    expect(canFetchMoreFrom('u1', new Map([['u1', MAX_SYNC_FETCHES_PER_PEER + 10]]))).toBe(false);
+  });
+
+  it('tracks peers independently', () => {
+    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]);
+    expect(canFetchMoreFrom('u2', spent)).toBe(true);
+  });
+
+  it('honors a custom cap', () => {
+    expect(canFetchMoreFrom('u1', new Map([['u1', 1]]), 2)).toBe(true);
+    expect(canFetchMoreFrom('u1', new Map([['u1', 2]]), 2)).toBe(false);
   });
 });
 
@@ -103,7 +151,11 @@ describe('canStartRequest', () => {
 });
 
 describe('nextRequestsToStart', () => {
-  const req = (toPeerId: string) => ({ toPeerId, clips: [{ hash: hash1, sizeBytes: 100 }] });
+  const req = (toPeerId: string) => ({
+    toPeerId,
+    toUserId: `u-${toPeerId}`,
+    clips: [{ hash: hash1, sizeBytes: 100 }],
+  });
 
   it('returns an empty array for an empty queue', () => {
     expect(nextRequestsToStart([], new Set())).toEqual([]);

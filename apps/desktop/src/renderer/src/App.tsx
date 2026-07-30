@@ -191,6 +191,7 @@ export function App(): React.JSX.Element {
     updateSpaceBanner,
     updateSpaceOwnerId,
     updateSpaceModeration,
+    ensureSpaceIdentityToken,
     pendingOwnerClaimSpaceId,
     clearPendingOwnerClaim,
   } = useSpaces(leaveRoom, signaling.verifySpace, userId);
@@ -556,7 +557,23 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (currentSpaceId && displayName && userId) {
       const url = activeSpaceSignalingUrl || (window.chickadee?.signalingUrl ?? 'ws://localhost:8080');
-      signaling.join(currentSpaceId, currentRoomId, displayName, userId, rooms, selfStatus, localAvatarUrl, localVoicePreference, localAccentColor, activeSpaceJoinSecret, url, activeSpace?.bannerDataUrl ?? null);
+      signaling.join({
+        spaceId: currentSpaceId,
+        room: currentRoomId,
+        displayName,
+        userId,
+        rooms,
+        status: selfStatus,
+        avatarDataUrl: localAvatarUrl,
+        voicePreference: localVoicePreference,
+        accentColor: localAccentColor,
+        joinSecret: activeSpaceJoinSecret,
+        // Minted here on first join to this Space and persisted, so it's
+        // available before the socket opens and on every later reconnect.
+        identityToken: ensureSpaceIdentityToken(currentSpaceId),
+        signalingUrl: url,
+        bannerDataUrl: activeSpace?.bannerDataUrl ?? null,
+      });
     } else {
       signaling.leave();
     }
@@ -928,7 +945,14 @@ export function App(): React.JSX.Element {
     volume: soundboardVolume,
     volumes,
     customEnabled: soundboardCustomEnabled,
+    peers: signaling.peers,
   });
+  // The only clips this device will serve to a peer: its own, in a currently-
+  // shared category. Memoized so useSoundboardSync's ref mirror is stable.
+  const activeOwnHashes = useMemo(
+    () => new Set(soundboardLibrary.activeOwnClips.map((c) => c.hash)),
+    [soundboardLibrary.activeOwnClips],
+  );
   useSoundboardSync({
     peers: signaling.peers,
     send: signaling.send,
@@ -936,6 +960,7 @@ export function App(): React.JSX.Element {
     iceServers,
     enabled: soundboardEnabled,
     customEnabled: soundboardCustomEnabled,
+    activeOwnHashes,
   });
 
   // Transient picker per gesture: input.click() must run synchronously inside

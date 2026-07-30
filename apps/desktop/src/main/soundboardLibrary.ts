@@ -29,6 +29,7 @@ import {
   normalizeManifestEntry,
   partitionCache,
   planCacheSweep,
+  planSyncedEviction,
   reconcileOrphanCategories,
   renameCategory,
   renameClip,
@@ -298,6 +299,41 @@ async function sweepCache(): Promise<void> {
   }
 }
 
+/**
+ * Keep the peer-synced bucket under MAX_SYNCED_CACHE_BYTES *during* a session,
+ * not just at next launch. sweepCache only runs at startup, so without this a
+ * peer flooding fresh clips would grow the cache unbounded until the app
+ * restarts. Reuses planSyncedEviction — one eviction policy, two callers.
+ *
+ * Debounced and single-flight: it runs after each accepted clip, which arrive
+ * in bursts, and a directory scan per clip would be wasteful. Errors are
+ * swallowed for the same reason unlinkAll is best-effort — a locked file must
+ * never surface as a failed transfer.
+ */
+let budgetTimer: ReturnType<typeof setTimeout> | null = null;
+let budgetRunning = false;
+
+async function enforceSyncedBudget(): Promise<void> {
+  if (budgetRunning) return;
+  budgetRunning = true;
+  try {
+    const { synced } = partitionCache(await scanCacheDir(), manifestHashes());
+    await unlinkAll(planSyncedEviction(synced).map((e) => e.name));
+  } catch {
+    // Best-effort: the startup sweep is the backstop.
+  } finally {
+    budgetRunning = false;
+  }
+}
+
+function scheduleSyncedBudgetCheck(): void {
+  if (budgetTimer) return;
+  budgetTimer = setTimeout(() => {
+    budgetTimer = null;
+    void enforceSyncedBudget();
+  }, 5_000);
+}
+
 async function storageStats(): Promise<SoundboardStorageStats> {
   const { own, synced } = partitionCache(await scanCacheDir(), manifestHashes());
   const sum = (entries: CacheFileEntry[]): number => entries.reduce((total, e) => total + e.sizeBytes, 0);
@@ -517,6 +553,9 @@ export function configureSoundboard(): void {
       throw new Error('soundboard clip hash mismatch');
     }
     await rename(entry.partPath, entry.finalPath);
+    // A clip was just accepted into the synced bucket — the only path that
+    // grows it, so it's the only one that needs to re-check the budget.
+    scheduleSyncedBudgetCheck();
   });
 
   ipcMain.handle('chickadee:soundboard-cache-abort-write', async (_e, hash: unknown): Promise<void> => {
@@ -533,6 +572,10 @@ export function configureSoundboard(): void {
   });
 
   app.on('will-quit', () => {
+    if (budgetTimer) {
+      clearTimeout(budgetTimer);
+      budgetTimer = null;
+    }
     for (const entry of cacheWrites.values()) {
       entry.stream.destroy();
       void unlink(entry.partPath).catch(() => {});

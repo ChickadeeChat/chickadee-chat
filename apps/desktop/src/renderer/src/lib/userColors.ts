@@ -1,3 +1,5 @@
+import { sanitizeAccentColor } from '@chickadee/shared';
+
 /**
  * Eight per-user accent colors — one per seat of an 8-cap room, so every peer
  * gets a unique color. The local user is always index 0 (blaze). Every fill
@@ -68,9 +70,21 @@ export function userColor(seed: string): string {
   return hslToHex(hashHue(seed), AUTO_SATURATION, AUTO_LIGHTNESS);
 }
 
-/** A user's effective display color: their explicit pick, else the deterministic auto color. */
+/**
+ * A user's effective display color: their explicit pick, else the deterministic
+ * auto color.
+ *
+ * The pick is re-validated here, not merely trusted from the wire — the same
+ * defense-in-depth `sanitizeAvatarDataUrl` already gets at its render sites
+ * (AvatarBadge, ParticipantTile). The signaling server sanitizes `accent-state`
+ * on intake, but a Space can point at ANY signaling URL (Advanced connection
+ * settings), so "the server validated it" is not an invariant the renderer can
+ * rely on. Doing it in this one helper covers every consumer at once, and it
+ * also keeps `contrastInk`/`hexToRgb` below from parsing a non-hex string into
+ * NaN channels.
+ */
 export function resolveAccentColor(accentColor: string | null | undefined, userId: string): string {
-  return accentColor || userColor(userId);
+  return sanitizeAccentColor(accentColor) || userColor(userId);
 }
 
 /** A freshly rolled random color in the same curated band, for the profile "Random" button. */

@@ -13,12 +13,46 @@ export const SOUNDBOARD_FETCH_CONCURRENCY = 3;
 
 export interface MissingClipPeer {
   id: string;
+  /** Stable identity — what the session fetch budget is keyed on (see MAX_SYNC_FETCHES_PER_PEER). */
+  userId: string;
   soundboardClips: { hash: string; sizeBytes: number }[];
 }
 
 export interface PlannedFetch {
+  /** Session id — what the request is addressed to. */
   toPeerId: string;
+  /** Stable identity of the same peer — what the caller charges the budget against. */
+  toUserId: string;
   clips: { hash: string; sizeBytes: number }[];
+}
+
+/**
+ * Ceiling on how many DISTINCT clips one peer can cause this device to pull in
+ * a single session. The concurrency gates below throttle the RATE of fetches
+ * but not the TOTAL: a peer's advertised manifest is capped at 12 clips at any
+ * one instant, yet re-advertising a fresh set costs them nothing, so without
+ * this a peer rotating their manifest can drive unbounded downloads (and
+ * unbounded disk writes) for as long as they stay in the room.
+ *
+ * 64 is several times the 12-clip manifest cap, so an honest peer reorganizing
+ * their soundboard mid-session never notices it, while an abusive one stops
+ * being able to push new bytes. Session-scoped by design — it resets on
+ * restart, which is fine: the disk-side MAX_SYNCED_CACHE_BYTES is what bounds
+ * the cumulative case.
+ *
+ * Keyed on the STABLE userId, never the per-connection session id: the latter
+ * is reminted on every reconnect, which would let a peer reset their budget at
+ * will just by dropping and rejoining.
+ */
+export const MAX_SYNC_FETCHES_PER_PEER = 64;
+
+/** Whether `userId` still has room in its session fetch budget. */
+export function canFetchMoreFrom(
+  userId: string,
+  fetchedByPeer: ReadonlyMap<string, number>,
+  max: number = MAX_SYNC_FETCHES_PER_PEER,
+): boolean {
+  return (fetchedByPeer.get(userId) ?? 0) < max;
 }
 
 /**
@@ -27,31 +61,38 @@ export interface PlannedFetch {
  * so a hash is never requested from more than one peer at once in an 8-peer
  * mesh. Returns one batched request per possessor, chunked at
  * `maxHashesPerRequest` (mirrors the MAX_BATCH_FILES-style cap).
+ *
+ * A peer that has exhausted its session budget (`fetchedByPeer`, see
+ * MAX_SYNC_FETCHES_PER_PEER) is skipped entirely rather than merely capped, so
+ * its hashes fall through to the next peer advertising them — an abusive peer
+ * can't deny a legitimate one the chance to serve the same clip.
  */
 export function planMissingClipFetches(
   peers: MissingClipPeer[],
   excludeHashes: ReadonlySet<string>,
   maxHashesPerRequest: number = MAX_SOUNDBOARD_FETCH_HASHES,
+  fetchedByPeer: ReadonlyMap<string, number> = new Map(),
 ): PlannedFetch[] {
-  const claimedBy = new Map<string, { toPeerId: string; sizeBytes: number }>();
+  const claimedBy = new Map<string, { toPeerId: string; toUserId: string; sizeBytes: number }>();
   for (const peer of peers) {
+    if (!canFetchMoreFrom(peer.userId, fetchedByPeer)) continue;
     for (const clip of peer.soundboardClips) {
       if (excludeHashes.has(clip.hash) || claimedBy.has(clip.hash)) continue;
-      claimedBy.set(clip.hash, { toPeerId: peer.id, sizeBytes: clip.sizeBytes });
+      claimedBy.set(clip.hash, { toPeerId: peer.id, toUserId: peer.userId, sizeBytes: clip.sizeBytes });
     }
   }
 
-  const byPeer = new Map<string, { hash: string; sizeBytes: number }[]>();
-  for (const [hash, { toPeerId, sizeBytes }] of claimedBy) {
-    const list = byPeer.get(toPeerId);
-    if (list) list.push({ hash, sizeBytes });
-    else byPeer.set(toPeerId, [{ hash, sizeBytes }]);
+  const byPeer = new Map<string, { toUserId: string; clips: { hash: string; sizeBytes: number }[] }>();
+  for (const [hash, { toPeerId, toUserId, sizeBytes }] of claimedBy) {
+    const entry = byPeer.get(toPeerId);
+    if (entry) entry.clips.push({ hash, sizeBytes });
+    else byPeer.set(toPeerId, { toUserId, clips: [{ hash, sizeBytes }] });
   }
 
   const requests: PlannedFetch[] = [];
-  for (const [toPeerId, clips] of byPeer) {
+  for (const [toPeerId, { toUserId, clips }] of byPeer) {
     for (let i = 0; i < clips.length; i += maxHashesPerRequest) {
-      requests.push({ toPeerId, clips: clips.slice(i, i + maxHashesPerRequest) });
+      requests.push({ toPeerId, toUserId, clips: clips.slice(i, i + maxHashesPerRequest) });
     }
   }
   return requests;

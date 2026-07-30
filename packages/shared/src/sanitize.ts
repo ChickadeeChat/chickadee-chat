@@ -306,6 +306,33 @@ export function sanitizeCustomSfxSlot(value: unknown): CustomSfxSlot | null {
   return CUSTOM_SFX_SLOTS.includes(value as CustomSfxSlot) ? (value as CustomSfxSlot) : null;
 }
 
+/**
+ * Max length of a per-space identity token. Clients mint a `crypto.randomUUID()`
+ * (36 chars); the cap is generous headroom, not a format assertion.
+ */
+export const MAX_IDENTITY_TOKEN_LEN = 128;
+
+/** Minimum token length worth binding — anything shorter is guessable, so it's treated as absent. */
+const MIN_IDENTITY_TOKEN_LEN = 16;
+
+/**
+ * Validate an untrusted per-space identity token (the `join` field that binds a
+ * client-asserted `userId` to the client that first claimed it). Returns the
+ * token, or null if absent/too short to be a real secret.
+ *
+ * Deliberately format-agnostic beyond a length band: the token is an opaque
+ * bearer secret compared for equality, never parsed, so pinning it to UUID
+ * shape would only make it harder to rotate the client-side generator later.
+ * The floor matters though — a 1-char "token" would be trivially brute-forced
+ * and is better rejected outright than bound.
+ */
+export function sanitizeIdentityToken(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const token = value.trim();
+  if (token.length < MIN_IDENTITY_TOKEN_LEN || token.length > MAX_IDENTITY_TOKEN_LEN) return null;
+  return token;
+}
+
 /** The valid presence statuses. */
 export const PRESENCE_STATUSES = ['online', 'idle', 'dnd'] as const;
 export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];

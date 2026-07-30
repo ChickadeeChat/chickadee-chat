@@ -21,6 +21,14 @@ export interface SoundboardSyncArgs {
   enabled: boolean;
   /** Custom clips specifically — sync is meaningless for presets (bundled, no sync needed), so this scopes the whole hook. */
   customEnabled: boolean;
+  /**
+   * Hashes of this device's OWN clips in a currently-shared category — the
+   * only thing it will serve to a requester. Possessing a hash in the cache is
+   * NOT authorization to hand it out: the cache also holds clips retracted
+   * since (Inactive categories) and clips synced from third parties, neither of
+   * which are this device's to redistribute.
+   */
+  activeOwnHashes: ReadonlySet<string>;
 }
 
 interface PendingRequest {
@@ -56,7 +64,15 @@ interface PendingRequest {
  * own initial SDP/ICE flurry mostly clear before this hook adds its own
  * signaling traffic on top.
  */
-export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled, customEnabled }: SoundboardSyncArgs): void {
+export function useSoundboardSync({
+  peers,
+  send,
+  subscribe,
+  iceServers,
+  enabled,
+  customEnabled,
+  activeOwnHashes,
+}: SoundboardSyncArgs): void {
   const linksRef = useRef<Map<string, FileLink>>(new Map());
   /** Hashes confirmed present in the local cache — own clips and completed fetches alike. */
   const cachedHashesRef = useRef<Set<string>>(new Set());
@@ -68,6 +84,8 @@ export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled,
   const queuedPlanRef = useRef<PlannedFetch[]>([]);
   /** Possessor ids with a currently in-flight (started, not yet fully settled) request. */
   const activeRequestPeersRef = useRef<Set<string>>(new Set());
+  /** Distinct clips requested from each peer this session — the MAX_SYNC_FETCHES_PER_PEER budget. */
+  const fetchedByPeerRef = useRef<Map<string, number>>(new Map());
   /** Bumped when main reports the synced cache was cleared, to force the planning effect to re-run against the now-empty cache. */
   const [resyncNonce, setResyncNonce] = useState(0);
 
@@ -77,6 +95,12 @@ export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled,
   iceServersRef.current = iceServers;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
+  const customEnabledRef = useRef(customEnabled);
+  customEnabledRef.current = customEnabled;
+  // A ref, not an effect dependency: this only gates the POSSESSOR side, so a
+  // change to the local library must never re-run the requester's planning effect.
+  const activeOwnHashesRef = useRef(activeOwnHashes);
+  activeOwnHashesRef.current = activeOwnHashes;
 
   const closeLink = (id: string): void => {
     linksRef.current.get(id)?.close();
@@ -151,14 +175,20 @@ export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled,
 
         const eligiblePeers = peers.filter((p) => shouldAutoSyncFrom(p.userId, { soundboardCustomEnabled: customEnabled }));
         const exclude = new Set([...cachedHashesRef.current, ...requestedHashesRef.current]);
-        const plan = planMissingClipFetches(eligiblePeers, exclude, MAX_SOUNDBOARD_FETCH_HASHES);
+        const plan = planMissingClipFetches(eligiblePeers, exclude, MAX_SOUNDBOARD_FETCH_HASHES, fetchedByPeerRef.current);
         if (plan.length === 0) return;
 
         // Mark hashes requested as soon as they're QUEUED (not once actually
         // sent) so a later peers[] change never re-plans the same hash while
-        // it's still waiting for a free concurrency slot.
+        // it's still waiting for a free concurrency slot. The per-peer budget
+        // is charged here for the same reason — a queued request has already
+        // committed to pulling those bytes.
         for (const request of plan) {
           for (const c of request.clips) requestedHashesRef.current.add(c.hash);
+          fetchedByPeerRef.current.set(
+            request.toUserId,
+            (fetchedByPeerRef.current.get(request.toUserId) ?? 0) + request.clips.length,
+          );
         }
         queuedPlanRef.current = [...queuedPlanRef.current, ...plan];
         startNextRequests();
@@ -179,6 +209,10 @@ export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled,
     return window.chickadee?.soundboard.storage.onCleared(() => {
       cachedHashesRef.current.clear();
       requestedHashesRef.current.clear();
+      // Reset the per-peer budget too: the user explicitly asked for the synced
+      // cache to be emptied, and everything charged against it is now gone, so
+      // holding old counts would silently stop legitimate clips coming back.
+      fetchedByPeerRef.current.clear();
       setResyncNonce((n) => n + 1);
     });
   }, []);
@@ -240,11 +274,23 @@ export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled,
     linksRef.current.set(derivedId, link);
   };
 
-  // --- Possessor side: serve whatever of a fetch-request this device actually has ---
+  // --- Possessor side: serve whatever of a fetch-request this device is actually SHARING ---
+  //
+  // Two gates, in this order, before the cache is even consulted:
+  //   1. customEnabled — turning custom clips off must stop serving them, not
+  //      merely stop advertising them (a peer holding a stale manifest would
+  //      otherwise keep pulling successfully).
+  //   2. activeOwnHashes — cache possession is not authorization; see the prop's
+  //      doc comment. This is also what stops the request doubling as an
+  //      existence oracle for clips this device isn't advertising: a hash that
+  //      fails the filter is indistinguishable from one this device never had.
   const handleFetchRequest = async (msg: Extract<ServerMessage, { type: 'soundboard-fetch-request' }>): Promise<void> => {
-    if (!enabledRef.current || !window.chickadee) return;
+    if (!enabledRef.current || !customEnabledRef.current || !window.chickadee) return;
     const bridge = window.chickadee;
-    const haveResults = await Promise.all(msg.hashes.map((h) => bridge.soundboard.cache.has(h)));
+    const shareable = msg.hashes.map((hash) => (activeOwnHashesRef.current.has(hash) ? hash : null));
+    const haveResults = await Promise.all(
+      shareable.map((hash) => (hash === null ? Promise.resolve(false) : bridge.soundboard.cache.has(hash))),
+    );
     const servable = msg.hashes
       .map((hash, index) => (haveResults[index] ? { hash, index } : null))
       .filter((v): v is { hash: string; index: number } => v !== null);
@@ -337,7 +383,7 @@ export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled,
 
   useEffect(() => {
     return subscribe((msg) => {
-      if (!enabledRef.current) return;
+      if (!enabledRef.current || !customEnabledRef.current) return;
       if (msg.type === 'soundboard-fetch-request') void handleFetchRequest(msg);
       else if (msg.type === 'soundboard-fetch-signal') handleFetchSignal(msg);
       else if (msg.type === 'soundboard-fetch-cancel') handleFetchCancel(msg);
@@ -345,16 +391,19 @@ export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subscribe]);
 
-  // Off means off: close everything in flight, not just "stop starting new syncs".
+  // Off means off: close everything in flight, not just "stop starting new
+  // syncs". Covers BOTH flags — turning custom clips off has to tear down
+  // in-flight outbound sends too, or a transfer that started a moment earlier
+  // keeps uploading a clip the user just stopped sharing.
   useEffect(() => {
-    if (enabled) return;
+    if (enabled && customEnabled) return;
     for (const link of linksRef.current.values()) link.close();
     linksRef.current.clear();
     pendingRequestsRef.current.clear();
     requestedHashesRef.current.clear();
     queuedPlanRef.current = [];
     activeRequestPeersRef.current.clear();
-  }, [enabled]);
+  }, [enabled, customEnabled]);
 
   useEffect(() => {
     return () => {

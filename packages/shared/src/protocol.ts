@@ -162,7 +162,14 @@ export interface SoundboardClipMeta {
 
 /** Messages sent from a client up to the signaling server. */
 export type ClientMessage =
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: 'online' | 'idle' | 'dnd'; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; bannerDataUrl?: string | null; soundboardClips?: SoundboardClipMeta[] }
+  // `identityToken` binds the client-asserted `userId` to whoever first claimed
+  // it in this space. Every member can read every other member's userId off
+  // presence, and the server's whole authority model (spaceOwners, the
+  // canModerate matrix, the receiver's file-transfer trust list) keys on it — so
+  // without this, claiming someone else's userId is claiming their authority.
+  // Client-minted, adopt-if-absent, enforce-if-present; it only ever travels
+  // client -> server, and peers never see another member's join payload.
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: 'online' | 'idle' | 'dnd'; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken?: string; bannerDataUrl?: string | null; soundboardClips?: SoundboardClipMeta[] }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -352,7 +359,7 @@ export type ServerMessage =
   // closed right after (terminal client-side, no auto-reconnect).
   | { type: 'kicked'; scope: 'room' | 'space'; room?: RoomId; reason: 'kicked' | 'banned' }
   // Join rejected by a moderation gate (room-full pattern; terminal client-side).
-  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'room-locked' }
+  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict' }
   // Relayed room chat / reaction.
   | { type: 'chat'; from: PeerId; text: string; reaction?: boolean }
   // Reply to a client ping.

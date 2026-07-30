@@ -85,6 +85,38 @@ export function resolveRoomCap(knownRooms: readonly Room[], roomId: string | nul
 
 // --- Moderation decisions -------------------------------------------------
 
+export type IdentityDecision =
+  /** Bind `presented` to this userId — no prior record existed. */
+  | { verdict: 'adopt'; token: string }
+  /** The presented token matches the binding (or there's nothing to enforce). */
+  | { verdict: 'ok' }
+  /** Someone else holds this userId's binding. */
+  | { verdict: 'deny' };
+
+/**
+ * Identity binding for a `join`: does this connection get to claim `userId`?
+ *
+ * Adopt-if-absent, enforce-if-present. The token is a client-minted opaque
+ * secret, so the server never needs to hand one out — which also means it
+ * never travels server -> client and there is nothing on the wire for another
+ * member to capture.
+ *
+ * A join with NO token against an UNBOUND userId stays unbound (verdict 'ok',
+ * nothing stored). That's what keeps pre-update clients working: they simply
+ * don't get the protection until they update. Binding them from an empty token
+ * would be worse than useless — every such client presents the same "no token",
+ * so the binding would authenticate nobody while locking out the real user.
+ */
+export function evaluateIdentityClaim(p: {
+  stored: string | undefined;
+  presented: string | null;
+}): IdentityDecision {
+  if (p.stored === undefined) {
+    return p.presented === null ? { verdict: 'ok' } : { verdict: 'adopt', token: p.presented };
+  }
+  return p.stored === p.presented ? { verdict: 'ok' } : { verdict: 'deny' };
+}
+
 export type JoinGateDecision = 'ok' | 'banned' | 'space-locked';
 
 /**
