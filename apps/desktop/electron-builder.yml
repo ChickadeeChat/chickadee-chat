@@ -49,5 +49,13 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   artifactName: ${productName}-${version}-installer.${ext}
+  # Adds the uninstaller's "Also delete my personal data" page (opt-in, default
+  # off). Pointed at explicitly rather than relying on electron-builder's
+  # <buildResources>/installer.nsh auto-discovery, because buildResources here
+  # would be apps/desktop/build/ and the root .gitignore ignores `build/` — the
+  # script would vanish in CI with no error. An explicit path throws
+  # InvalidConfigurationError if it goes missing. deleteAppDataOnUninstall is
+  # deliberately NOT set: the page makes it the user's call, not the build's.
+  include: nsis/installer.nsh
 portable:
   artifactName: ${productName}-${version}-portable.${ext}
