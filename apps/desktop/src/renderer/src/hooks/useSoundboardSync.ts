@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { MAX_SOUNDBOARD_FETCH_HASHES } from '@chickadee/shared';
 import { createReceiveLink, createSendLink, type FileLink } from '../webrtc/fileTransferLink';
@@ -68,6 +68,8 @@ export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled,
   const queuedPlanRef = useRef<PlannedFetch[]>([]);
   /** Possessor ids with a currently in-flight (started, not yet fully settled) request. */
   const activeRequestPeersRef = useRef<Set<string>>(new Set());
+  /** Bumped when main reports the synced cache was cleared, to force the planning effect to re-run against the now-empty cache. */
+  const [resyncNonce, setResyncNonce] = useState(0);
 
   const sendRef = useRef(send);
   sendRef.current = send;
@@ -167,7 +169,19 @@ export function useSoundboardSync({ peers, send, subscribe, iceServers, enabled,
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [peers, enabled, customEnabled]);
+  }, [peers, enabled, customEnabled, resyncNonce]);
+
+  // The user cleared the synced cache from Settings. Both hash sets are pure
+  // in-memory shortcuts around the cache.has() IPC, so they now claim clips
+  // that no longer exist on disk — drop them and re-plan, or every cleared
+  // clip stays dim in the popover until the app restarts.
+  useEffect(() => {
+    return window.chickadee?.soundboard.storage.onCleared(() => {
+      cachedHashesRef.current.clear();
+      requestedHashesRef.current.clear();
+      setResyncNonce((n) => n + 1);
+    });
+  }, []);
 
   // --- Receiver side: lazily create a receive link for one planned clip ---
   const createFetchReceiveLink = (rootRequestId: string, index: number, hash: string, sizeBytes: number, fromPeerId: string): void => {

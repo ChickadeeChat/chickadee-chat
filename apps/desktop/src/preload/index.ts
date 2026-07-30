@@ -7,6 +7,7 @@ import {
   type ScreenSource,
   type SoundboardCategory,
   type SoundboardLibraryClip,
+  type SoundboardStorageStats,
 } from '@chickadee/shared';
 
 interface AppConfig {
@@ -207,6 +208,19 @@ const api = {
       /** Finish the stream; re-hashes and verifies against `hash` before renaming .part into the cache. */
       endWrite: (hash: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-cache-end-write', hash),
       abortWrite: (hash: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-cache-abort-write', hash),
+    },
+    /**
+     * On-disk footprint of the clip cache and the manual reclaim for its
+     * peer-synced half. Own clips are managed per-clip in the sounds manager;
+     * synced clips have no per-clip UI by design, so this is their only
+     * user-facing control (beyond the automatic startup TTL sweep).
+     */
+    storage: {
+      stats: (): Promise<SoundboardStorageStats> => ipcRenderer.invoke('chickadee:soundboard-storage-stats'),
+      /** Delete every peer-synced clip; resolves with the post-clear stats. Clips re-sync automatically when peers next advertise them. */
+      clearSynced: (): Promise<SoundboardStorageStats> => ipcRenderer.invoke('chickadee:soundboard-clear-synced'),
+      /** Fired after a clear so the sync hook can forget its in-memory "already cached" set and re-plan. */
+      onCleared: subscription('chickadee:soundboard-cache-cleared'),
     },
   },
   /**

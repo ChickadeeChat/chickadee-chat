@@ -44,6 +44,21 @@ export interface SoundboardStats {
   sharedCategoryCount: number;
 }
 
+/**
+ * On-disk footprint of the soundboard clip cache, split by provenance —
+ * surfaced in Settings so the peer-synced half isn't invisible. Local-only
+ * (an IPC payload shape, never a wire message); it lives here purely so the
+ * preload bridge and the renderer share one definition, like the rest of the
+ * soundboard types.
+ */
+export interface SoundboardStorageStats {
+  /** Bytes held by this user's own clips (the manifest) — bounded by MAX_LOCAL_SOUNDBOARD_CLIPS. */
+  ownBytes: number;
+  /** Bytes held by clips pulled from peers — unbounded except by the sweep's TTL and the manual clear. */
+  syncedBytes: number;
+  syncedCount: number;
+}
+
 export function computeSoundboardStats(
   clips: readonly SoundboardLibraryClip[],
   categories: readonly SoundboardCategory[],

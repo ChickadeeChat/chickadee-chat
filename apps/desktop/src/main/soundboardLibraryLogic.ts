@@ -8,6 +8,7 @@ import {
   canMoveClipToCategory,
   canShareCategory,
   clampString,
+  sanitizeSoundboardHash,
 } from '@chickadee/shared';
 
 /**
@@ -24,6 +25,28 @@ import {
 export const SUPPORTED_AUDIO_EXTENSIONS = new Set([
   '.mp3', '.wav', '.ogg', '.m4a', '.flac', '.aac', '.opus', '.webm',
 ]);
+
+/** Extension every cached clip is stored under — see soundboardTranscode.ts for why it's MP3, not Ogg. */
+export const CACHE_EXT = '.mp3';
+
+/** Prefix of an ingest's in-progress transcode output (soundboardLibrary.ts's ingestPickedFile). */
+const TEMP_PREFIX = '.tmp-';
+
+/** Suffix of a P2P receive's in-progress partial file. */
+const PART_SUFFIX = '.part';
+
+/**
+ * How long a peer-synced clip survives without being read before the startup
+ * sweep drops it. Peer clips are the only unbounded thing in the cache: a
+ * user's own library is hard-capped at MAX_LOCAL_SOUNDBOARD_CLIPS, but every
+ * distinct clip anyone in any room ever shares lands here permanently
+ * otherwise — invisible, since synced clips are deliberately NOT in the
+ * manifest (they're not the user's own sounds). Eviction is safe by
+ * construction: a dropped clip re-syncs automatically and silently the next
+ * time a peer advertises it, at ~88KB, so the worst case of too-short a TTL
+ * is one cheap refetch, not lost data.
+ */
+export const SYNCED_CLIP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** 'air-horn_02.wav' -> 'Air Horn 02' — a cosmetic display-name guess, not a slug/identity. */
 export function deriveClipName(filename: string): string {
@@ -231,4 +254,104 @@ export function setCategoryShared(
     if (!check.ok) return { error: check.reason };
   }
   return { categories: categories.map((c) => (c.id === id ? { ...c, shared } : c)) };
+}
+
+// --- Cache directory decisions ---
+//
+// The cache is content-addressed and shared by two populations with very
+// different lifetimes: the user's own clips (manifest-backed, capped,
+// user-managed) and clips pulled from peers (no manifest entry, no UI, no
+// deletion path of their own). Everything below exists to keep the second
+// population bounded and visible without a second index file to keep in sync
+// — a file's mtime IS its last-used timestamp, touched on every cache read.
+
+/** One entry of a cache-directory listing, reduced to just what these decisions need. */
+export interface CacheFileEntry {
+  name: string;
+  mtimeMs: number;
+  sizeBytes: number;
+}
+
+/** The content hash a cache filename encodes, or null if it isn't a well-formed `<sha256>.mp3`. */
+export function cacheFileHash(name: string): string | null {
+  if (!name.endsWith(CACHE_EXT)) return null;
+  return sanitizeSoundboardHash(name.slice(0, -CACHE_EXT.length));
+}
+
+/**
+ * A leftover temp/partial file from an ingest or P2P receive that never
+ * finished. Both the happy path and the `will-quit` handler clean up their
+ * own, so anything still here at startup is crash/kill debris.
+ */
+export function isCacheDebris(name: string): boolean {
+  return name.startsWith(TEMP_PREFIX) || name.endsWith(PART_SUFFIX);
+}
+
+export interface CachePartition {
+  /** Files backing a manifest clip — the user's own sounds, never evicted by age. */
+  own: CacheFileEntry[];
+  /** Manifest hashes with NO backing file (a vanished/never-written clip) — the manifest entry should be dropped. */
+  missingOwnHashes: string[];
+  /** Files not backing any manifest clip — pulled from peers. */
+  synced: CacheFileEntry[];
+  /** Crash-orphaned temp/partial files. */
+  debris: CacheFileEntry[];
+}
+
+/**
+ * Split a cache-directory listing by provenance — the single place a cache
+ * filename is interpreted, shared by the startup sweep, the storage readout,
+ * and the manual "clear synced" action so the three can't disagree about what
+ * counts as the user's own.
+ *
+ * Anything unrecognizable that ISN'T our own debris is left strictly alone
+ * rather than swept: a stray file a user dropped into their own userData
+ * directory is not ours to delete.
+ */
+export function partitionCache(entries: readonly CacheFileEntry[], manifestHashes: ReadonlySet<string>): CachePartition {
+  const own: CacheFileEntry[] = [];
+  const synced: CacheFileEntry[] = [];
+  const debris: CacheFileEntry[] = [];
+  const seenOwn = new Set<string>();
+
+  for (const entry of entries) {
+    const hash = cacheFileHash(entry.name);
+    if (hash === null) {
+      if (isCacheDebris(entry.name)) debris.push(entry);
+      continue;
+    }
+    if (manifestHashes.has(hash)) {
+      own.push(entry);
+      seenOwn.add(hash);
+    } else {
+      synced.push(entry);
+    }
+  }
+
+  return { own, missingOwnHashes: [...manifestHashes].filter((h) => !seenOwn.has(h)), synced, debris };
+}
+
+export interface CacheSweepPlan {
+  /** Filenames to unlink: crash debris plus peer clips past the TTL. */
+  unlink: string[];
+  /** Manifest entries to drop — their cache file is gone, so they'd silently fail to play forever. */
+  missingOwnHashes: string[];
+}
+
+/**
+ * The one-shot startup reconciliation between the cache directory and the
+ * manifest. Deliberately age-based only, with no total-size cap: a clip is
+ * ~88KB, so reaching even a few hundred MB would take thousands of DISTINCT
+ * clips seen inside the TTL window — the realistic failure is a long tail
+ * from people the user no longer talks to, which age alone already collects.
+ */
+export function planCacheSweep(
+  entries: readonly CacheFileEntry[],
+  manifestHashes: ReadonlySet<string>,
+  now: number,
+  ttlMs: number = SYNCED_CLIP_TTL_MS,
+): CacheSweepPlan {
+  const { missingOwnHashes, synced, debris } = partitionCache(entries, manifestHashes);
+  const stale = synced.filter((entry) => now - entry.mtimeMs > ttlMs);
+  return { unlink: [...debris, ...stale].map((entry) => entry.name), missingOwnHashes };
 }

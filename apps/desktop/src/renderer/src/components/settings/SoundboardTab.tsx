@@ -1,6 +1,7 @@
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SoundboardManager } from './SoundboardManager';
+import { SoundboardStorageRow } from './SoundboardStorageRow';
 import type { SettingsModalProps } from './types';
 
 type SoundboardTabProps = Pick<
@@ -120,6 +121,10 @@ export function SoundboardTab({
         onMoveClip={onMoveSoundboardClip}
         onRenameClip={onRenameSoundboardClip}
       />
+
+      <hr className="settings-divider" />
+
+      <SoundboardStorageRow clips={soundboardOwnClips} />
     </>
   );
 }
