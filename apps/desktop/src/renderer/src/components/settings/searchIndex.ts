@@ -44,6 +44,8 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Launch on Startup', description: 'Start app when Windows boots', tab: 'app', keywords: ['startup', 'autostart', 'boot', 'launch', 'windows', 'login'] },
   { label: 'Minimize to Tray', description: 'Minimize to tray keeps voice connected', tab: 'app', keywords: ['tray', 'close', 'minimize', 'background', 'quit', 'system tray'] },
   { label: 'Always on Top', description: 'Pin window above other apps', tab: 'app', keywords: ['always on top', 'pin', 'window', 'focus', 'float'] },
+  { label: 'Remember Window Size & Position', description: 'Reopen the app where you left it', tab: 'app', keywords: ['window', 'position', 'size', 'remember', 'restore', 'geometry', 'bounds', 'monitor', 'maximized', 'placement'] },
+  { label: 'Reset Window Position', description: 'Recenter the window at the default size', tab: 'app', keywords: ['reset', 'window', 'position', 'center', 'recenter', 'offscreen', 'off-screen', 'lost', 'missing'] },
   { label: 'Taskbar Badge', description: 'Show unread count on taskbar icon', tab: 'app', keywords: ['badge', 'taskbar', 'unread', 'notification', 'count'] },
   { label: 'Auto-Accept Files', description: 'Accept file transfers from trusted users without a prompt', tab: 'app', keywords: ['file', 'files', 'transfer', 'auto', 'accept', 'trust', 'download', 'sharing', 'send'] },
   { label: 'Trusted Users', description: 'Users whose file transfers save straight to Downloads', tab: 'app', keywords: ['file', 'transfer', 'trust', 'trusted', 'allow', 'list', 'auto accept', 'remove'] },

@@ -44,6 +44,22 @@ export interface SpaceInfo {
 /** Active color theme identifier. */
 export type ThemeName = 'light' | 'dark';
 
+/** A window rectangle in screen coordinates (DIP). x/y may be negative — a
+ *  monitor arranged left of or above the primary has negative coordinates. */
+export interface WindowRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Where the window sat, as one unit. Stored per display arrangement so a laptop
+ *  that moves between desks gets the right placement at each. */
+export interface WindowLayout {
+  bounds: WindowRect;
+  maximized: boolean;
+}
+
 /**
  * Outbound streaming quality tier. Governs the per-sender bitrate caps for
  * camera/screen video and the Opus audio target (see `computeMeshEncoding`).
@@ -131,6 +147,37 @@ export interface PersistedSettings {
   closeBehavior: 'quit' | 'tray';
   /** Pin the window above all other apps. */
   alwaysOnTop: boolean;
+  /**
+   * Reopen the window where it was left. Off = always open centered at the
+   * default size. Turning it off also clears `windowBounds`/`windowMaximized`,
+   * so re-enabling starts from the current window rather than a stale rect.
+   */
+  rememberWindowBounds: boolean;
+  /**
+   * Last NORMAL (un-maximized) window rect, or null to open at the default
+   * size. `width` is only ever recorded in full view — the compact dock's width
+   * derives from `sidebarWidthScale` — while x/y/height are shared by both
+   * modes, matching the compact↔full transition's "position and height stay
+   * continuous" rule. Restored bounds are always clamped onto a live display
+   * before use: the window is frameless, so an off-screen restore would leave
+   * no title bar to drag it back with.
+   *
+   * This pair is the MOST RECENT placement from any arrangement; it's what a
+   * first visit to an unseen display setup falls back to (see `windowLayouts`).
+   */
+  windowBounds: WindowRect | null;
+  /** Reopen maximized (only meaningful outside compact mode, which can't maximize). */
+  windowMaximized: boolean;
+  /**
+   * Remembered placement per display ARRANGEMENT, keyed by a fingerprint of all
+   * connected displays (see `displaySignature`) — so a laptop docked to an
+   * ultrawide at the office and running standalone on the train each reopen
+   * where they were last left, instead of overwriting each other. An unseen
+   * arrangement falls back to `windowBounds`/`windowMaximized` (clamped onto
+   * whatever displays are actually present), which beats jumping to the
+   * centered default just because a monitor was added.
+   */
+  windowLayouts: Record<string, WindowLayout>;
   /** Active color theme. */
   theme: ThemeName;
   /** Chat Font Scale (relative to normal, e.g. 0.5 to 2.0). */
@@ -281,6 +328,10 @@ export function defaultSettings(): PersistedSettings {
     launchOnStartup: false,
     closeBehavior: 'quit',
     alwaysOnTop: false,
+    rememberWindowBounds: true,
+    windowBounds: null,
+    windowMaximized: false,
+    windowLayouts: {},
     theme: 'dark',
     chatFontScale: 1.0,
     chatPosition: 'right',

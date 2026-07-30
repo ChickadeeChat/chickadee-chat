@@ -53,6 +53,10 @@ export interface SettingsModalProps {
   onChangeCloseBehavior: (b: 'quit' | 'tray') => void;
   alwaysOnTop: boolean;
   onChangeAlwaysOnTop: (on: boolean) => void;
+  /** Reopen the window where it was left (size, position, maximized). */
+  rememberWindowBounds: boolean;
+  onChangeRememberWindowBounds: (on: boolean) => void;
+  onResetWindowPosition: () => void;
   pushToTalkKey: string;
   onChangePushToTalkKey: (key: string) => void;
   pttMode: 'hold' | 'toggle';

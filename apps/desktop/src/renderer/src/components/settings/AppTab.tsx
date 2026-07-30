@@ -8,6 +8,7 @@ type AppTabProps = Pick<
   | 'launchOnStartup' | 'onChangeLaunchOnStartup'
   | 'closeBehavior' | 'onChangeCloseBehavior'
   | 'alwaysOnTop' | 'onChangeAlwaysOnTop'
+  | 'rememberWindowBounds' | 'onChangeRememberWindowBounds' | 'onResetWindowPosition'
   | 'badgeNotificationsEnabled' | 'onChangeBadgeNotificationsEnabled'
   | 'autoAcceptEnabled' | 'onChangeAutoAcceptEnabled'
   | 'autoAcceptUsers' | 'onRemoveTrustedUser'
@@ -22,6 +23,9 @@ export function AppTab({
   onChangeCloseBehavior,
   alwaysOnTop,
   onChangeAlwaysOnTop,
+  rememberWindowBounds,
+  onChangeRememberWindowBounds,
+  onResetWindowPosition,
   badgeNotificationsEnabled,
   onChangeBadgeNotificationsEnabled,
   autoAcceptEnabled,
@@ -56,6 +60,19 @@ export function AppTab({
         value={alwaysOnTop}
         onChange={onChangeAlwaysOnTop}
       />
+
+      <ToggleRow
+        label="Remember window size & position"
+        hint="Reopen the app where you left it."
+        value={rememberWindowBounds}
+        onChange={onChangeRememberWindowBounds}
+      />
+
+      <SettingsRow label="Reset window position" hint="Recenter at the default size.">
+        <button className="btn" onClick={onResetWindowPosition}>
+          Reset Position
+        </button>
+      </SettingsRow>
 
       <ToggleRow
         label="Taskbar unread badge"

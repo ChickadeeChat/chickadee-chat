@@ -204,6 +204,21 @@ export const store = {
   setCloseBehavior: setter('closeBehavior'),
   getAlwaysOnTop: getter('alwaysOnTop'),
   setAlwaysOnTop: setter('alwaysOnTop'),
+  getRememberWindowBounds: getter('rememberWindowBounds'),
+  // Turning it off clears the stored rect in the same write, so "off" really is
+  // off and re-enabling starts from the current window, not a stale rect. (Main
+  // owns writing windowBounds; this is the one place the renderer touches it.)
+  setRememberWindowBounds: (on: boolean): void =>
+    persist(
+      on
+        ? { rememberWindowBounds: true }
+        : {
+            rememberWindowBounds: false,
+            windowBounds: null,
+            windowMaximized: false,
+            windowLayouts: {},
+          },
+    ),
   getTheme: getter('theme'),
   setTheme: setter('theme'),
   getChatFontScale: getter('chatFontScale'),

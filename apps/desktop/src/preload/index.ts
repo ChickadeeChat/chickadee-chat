@@ -239,6 +239,12 @@ const api = {
      *  compact mode; no-op when not compact. */
     setOverlayExpand: (expand: boolean): void =>
       ipcRenderer.send('chickadee:window-set-overlay-expand', expand),
+    /** Forget the remembered geometry and recenter at the default size. */
+    resetPosition: (): void => ipcRenderer.send('chickadee:window-reset-position'),
+    /** The docked window was resized by dragging its OS edge — payload is the new
+     *  dock width in px, so the renderer can persist it exactly like an in-app
+     *  sidebar drag. Never fires in compact+chat or while overlay-expanded. */
+    onCompactWidthChanged: payloadSubscription<number>('chickadee:compact-width-changed'),
   },
   /**
    * Subscribe to window-visibility changes (false when minimized/hidden, true

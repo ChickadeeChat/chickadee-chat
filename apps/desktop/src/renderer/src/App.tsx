@@ -322,6 +322,10 @@ export function App(): React.JSX.Element {
   const [launchOnStartup, setLaunchOnStartup] = useState(() => store.getLaunchOnStartup());
   const [closeBehavior, applyCloseBehavior] = usePersistedState<'quit' | 'tray'>(store.getCloseBehavior, store.setCloseBehavior);
   const [alwaysOnTop, setAlwaysOnTop] = useState(() => store.getAlwaysOnTop());
+  const [rememberWindowBounds, applyRememberWindowBounds] = usePersistedState(
+    store.getRememberWindowBounds,
+    store.setRememberWindowBounds,
+  );
   const [activeVideoMode, setActiveVideoMode] = usePersistedState<'camera' | 'screen'>(store.getDefaultVideoAction, store.setDefaultVideoAction);
 
   // Apply initial UI scale and whenever it changes
@@ -832,6 +836,28 @@ export function App(): React.JSX.Element {
     [compactMode, showCompactChat],
   );
 
+  // The docked window can also be resized by dragging its OS edge — main pushes
+  // the new width here so it lands in the same place an in-app divider drag
+  // does. Deliberately does NOT call setWindowWidth back: the window is already
+  // that wide, and pushing bounds mid-drag makes the OS resize loop stutter.
+  // Same live-update/persist-on-settle split as handleSidebarResize's `commit`.
+  const dockWidthCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const unsubscribe = window.chickadee?.windowControls?.onCompactWidthChanged?.((px) => {
+      const clamped = Math.max(1.0, Math.min(2.0, px / 280));
+      setSidebarWidthScale(clamped);
+      if (dockWidthCommitRef.current) clearTimeout(dockWidthCommitRef.current);
+      dockWidthCommitRef.current = setTimeout(() => {
+        dockWidthCommitRef.current = null;
+        store.setSidebarWidthScale(clamped);
+      }, 400);
+    });
+    return () => {
+      unsubscribe?.();
+      if (dockWidthCommitRef.current) clearTimeout(dockWidthCommitRef.current);
+    };
+  }, []);
+
   const cycleInputMode = useCallback(() => {
     const order = ['voice', 'ptt'] as const;
     applyInputMode(order[(order.indexOf(inputMode) + 1) % order.length]);
@@ -1006,6 +1032,10 @@ export function App(): React.JSX.Element {
     setAlwaysOnTop(on);
     store.setAlwaysOnTop(on);
     void window.chickadee?.setAlwaysOnTop?.(on);
+  }
+
+  function handleResetWindowPosition(): void {
+    window.chickadee?.windowControls?.resetPosition?.();
   }
 
   // Warm the TTS voice list only when read-aloud is on, so the first spoken message resolves
@@ -2010,6 +2040,9 @@ export function App(): React.JSX.Element {
           onChangeCloseBehavior={applyCloseBehavior}
           alwaysOnTop={alwaysOnTop}
           onChangeAlwaysOnTop={applyAlwaysOnTop}
+          rememberWindowBounds={rememberWindowBounds}
+          onChangeRememberWindowBounds={applyRememberWindowBounds}
+          onResetWindowPosition={handleResetWindowPosition}
           pushToTalkKey={pushToTalkKey}
           onChangePushToTalkKey={applyPushToTalkKey}
           pttMode={pttMode}

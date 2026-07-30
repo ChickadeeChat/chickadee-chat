@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync, type WriteStream } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, type WriteStream } from 'node:fs';
 import { readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, dialog, ipcMain } from 'electron';
@@ -13,6 +13,7 @@ import {
   type SoundboardCategory,
   type SoundboardLibraryClip,
 } from '@chickadee/shared';
+import { atomicWriteFileSync } from './atomicWrite';
 import { sha256Hex } from './soundboardHash';
 import {
   SUPPORTED_AUDIO_EXTENSIONS,
@@ -98,7 +99,10 @@ function loadManifest(): void {
 function persistManifest(): void {
   try {
     const file: SoundboardManifestFile = { clips: manifest, categories };
-    writeFileSync(manifestPath(), JSON.stringify(file));
+    // Atomic (write-temp + rename): loadManifest() resets to an empty library on
+    // any parse failure, so a torn write would orphan every cached clip, not
+    // just lose this change.
+    atomicWriteFileSync(manifestPath(), JSON.stringify(file));
   } catch {
     // Best-effort — a failed write only means the library doesn't survive this
     // particular change; the in-memory list (and the live UI) is unaffected.

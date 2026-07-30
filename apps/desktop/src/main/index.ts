@@ -6,6 +6,7 @@ import {
   globalShortcut,
   ipcMain,
   nativeImage,
+  screen,
   session,
   shell,
 } from 'electron';
@@ -25,6 +26,10 @@ import {
   NORMAL_MIN_WIDTH,
   OVERLAY_EXPAND_WIDTH,
   clampCompactWidth,
+  displaySignature,
+  rememberLayout,
+  resolveStartupBounds,
+  selectLayout,
 } from './windowSize';
 import { registerPushToTalk, handleBeforeInput, setHotkeyMainWindow, stopHotkeys } from './hotkeys';
 import { configureTray, setTrayMainWindow, destroyTray } from './tray';
@@ -76,9 +81,12 @@ let isCompact = false;
 // App.tsx showCompactChat). Widens the dock's min/max width bounds.
 let isCompactChat = false;
 // Full-view width remembered on entering compact, so expanding restores the
-// wide layout. Height is intentionally NOT saved — it stays continuous across
-// the compact↔full transition (full view adopts whatever height the user left
-// the dock at).
+// wide layout. Height is deliberately NOT part of this transition — it stays
+// continuous across compact↔full (full view adopts whatever height the user
+// left the dock at). Height IS persisted across launches, just as one value
+// shared by both modes; only width is per-mode. Seeded from the persisted
+// bounds in createWindow() so a relaunch straight into compact can still
+// expand back to the remembered full width.
 let savedFullWidth: number | null = null;
 let wasMaximized = false;
 // A sidebar modal (Settings, etc.) needs more width than the dock strip provides,
@@ -87,6 +95,71 @@ let wasMaximized = false;
 // the docked layout + detached video stay put and this restores the exact dock width.
 let overlayExpanded = false;
 let savedCompactWidth: number | null = null;
+// Last dock width pushed to the renderer after an OS edge-drag. Guards against
+// the setWindowWidth → 'resize' → push → setWindowWidth feedback loop: an echo
+// of a width we just sent is dropped instead of bouncing back.
+let lastPushedCompactWidth: number | null = null;
+
+// Persisted-geometry writer. 'resize'/'move' fire continuously during a drag and
+// saveSettings() is a synchronous writeFileSync, so every save is debounced;
+// captureBounds() itself stays callable directly to flush on close.
+let saveBoundsTimer: NodeJS.Timeout | null = null;
+
+/** Displays in the shape displaySignature()/resolveStartupBounds() want. Only
+ *  usable after app.whenReady(). */
+function currentDisplays(): { workArea: Electron.Rectangle; scaleFactor: number }[] {
+  return screen.getAllDisplays().map((d) => ({ workArea: d.workArea, scaleFactor: d.scaleFactor }));
+}
+
+function captureBounds(win: BrowserWindow): void {
+  if (win.isDestroyed() || win.isMinimized()) return; // a minimized rect isn't a real position
+  if (!getSettings().rememberWindowBounds) return;
+  // getNormalBounds() is the un-maximized rect even while maximized, so the
+  // restore size is never overwritten with the maximized one.
+  const n = win.getNormalBounds();
+  const prev = getSettings().windowBounds;
+  const layout = {
+    maximized: win.isMaximized(),
+    bounds: {
+      x: n.x,
+      y: n.y,
+      height: n.height,
+      // Width is only meaningful in full view: the dock width lives in
+      // sidebarWidthScale, and an overlay-expanded dock is a transient width.
+      width: isCompact || overlayExpanded ? (prev?.width ?? DEFAULT_FULL_WIDTH) : n.width,
+    },
+  };
+  // Written twice on purpose: keyed by the CURRENT arrangement (re-read here,
+  // not cached from launch — a monitor can be plugged in mid-session), and as
+  // the flat most-recent pair that an arrangement we've never seen falls back
+  // to. getAllDisplays() reads Chromium's cached screen list, and this whole
+  // function is debounced, so the re-read is not a hot path.
+  saveSettings({
+    windowBounds: layout.bounds,
+    windowMaximized: layout.maximized,
+    windowLayouts: rememberLayout(
+      getSettings().windowLayouts,
+      displaySignature(currentDisplays()),
+      layout,
+    ),
+  });
+}
+
+function scheduleBoundsSave(win: BrowserWindow): void {
+  if (saveBoundsTimer) clearTimeout(saveBoundsTimer);
+  saveBoundsTimer = setTimeout(() => {
+    saveBoundsTimer = null;
+    captureBounds(win);
+  }, 500);
+}
+
+function flushBoundsSave(win: BrowserWindow): void {
+  if (saveBoundsTimer) {
+    clearTimeout(saveBoundsTimer);
+    saveBoundsTimer = null;
+  }
+  captureBounds(win);
+}
 
 function registerWindowControls(): void {
   ipcMain.on('chickadee:window-minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
@@ -130,10 +203,12 @@ function registerWindowControls(): void {
         win.setMinimumSize(minWidth, COMPACT_MIN_HEIGHT);
         win.setMaximumSize(maxWidth, 0);
         const bounds = win.getBounds();
+        const width = clampCompactWidth((compactWidth ?? COMPACT_WIDTH) + (chatWidth ?? 0), hasChat);
+        lastPushedCompactWidth = width; // renderer-driven; don't echo it back
         win.setBounds({
           x: bounds.x,
           y: bounds.y,
-          width: clampCompactWidth((compactWidth ?? COMPACT_WIDTH) + (chatWidth ?? 0), hasChat),
+          width,
           height: bounds.height, // keep current height — continuous across the transition
         });
       } else {
@@ -161,12 +236,9 @@ function registerWindowControls(): void {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win || !isCompact || overlayExpanded) return;
     const bounds = win.getBounds();
-    win.setBounds({
-      x: bounds.x,
-      y: bounds.y,
-      width: clampCompactWidth(px, isCompactChat),
-      height: bounds.height,
-    });
+    const width = clampCompactWidth(px, isCompactChat);
+    lastPushedCompactWidth = width; // renderer-driven; don't echo it back
+    win.setBounds({ x: bounds.x, y: bounds.y, width, height: bounds.height });
   });
   // Temporarily widen the docked window to host a modal, then restore. Keeps the
   // app in compact mode (compactMode never flips), so only the window size changes —
@@ -186,9 +258,34 @@ function registerWindowControls(): void {
       overlayExpanded = false;
       win.setMaximumSize(isCompactChat ? COMPACT_CHAT_MAX_WIDTH : COMPACT_MAX_WIDTH, 0);
       const b = win.getBounds();
-      win.setBounds({ x: b.x, y: b.y, width: savedCompactWidth ?? COMPACT_WIDTH, height: b.height });
+      const width = savedCompactWidth ?? COMPACT_WIDTH;
+      lastPushedCompactWidth = width; // restoring a width the renderer already knows
+      win.setBounds({ x: b.x, y: b.y, width, height: b.height });
       savedCompactWidth = null;
     }
+  });
+  // Escape hatch for a window that ended up somewhere unusable: forget the
+  // remembered rect and recenter at the mode's default size. Worth having
+  // because the window is frameless — there's no OS title bar to drag it back.
+  ipcMain.on('chickadee:window-reset-position', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win) return;
+    if (saveBoundsTimer) {
+      clearTimeout(saveBoundsTimer);
+      saveBoundsTimer = null;
+    }
+    // Clears EVERY arrangement, not just the current one — this is the "my
+    // window is somewhere unusable" escape hatch, so it should leave nothing
+    // stale behind to restore next time the setup changes.
+    saveSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {} });
+    if (win.isMaximized()) win.unmaximize();
+    // No setResizable() here either — see the note in window-set-compact above.
+    const width =
+      isCompact && !overlayExpanded
+        ? clampCompactWidth(COMPACT_WIDTH * (getSettings().sidebarWidthScale || 1), isCompactChat)
+        : DEFAULT_FULL_WIDTH;
+    win.setSize(width, DEFAULT_HEIGHT);
+    win.center();
   });
 }
 
@@ -206,9 +303,33 @@ function createWindow(): void {
   isCompact = startCompact;
   const startCompactWidth = clampCompactWidth(COMPACT_WIDTH * (getSettings().sidebarWidthScale ?? 1));
 
+  // Reopen where the user left the window ON THIS DISPLAY ARRANGEMENT, clamped
+  // onto a display that actually exists right now. `screen` is only usable
+  // after app.whenReady(), which is where createWindow() is called from.
+  // null = open centered at the defaults.
+  const rememberBounds = getSettings().rememberWindowBounds;
+  const displays = currentDisplays();
+  const layout = selectLayout(getSettings().windowLayouts, displaySignature(displays), {
+    bounds: getSettings().windowBounds,
+    maximized: getSettings().windowMaximized,
+  });
+  const restored = rememberBounds
+    ? resolveStartupBounds(
+        layout.bounds,
+        displays.map((d) => d.workArea),
+        startCompact,
+      )
+    : null;
+  // Relaunching straight into compact: remember the full-view width so the first
+  // expand restores the wide layout instead of falling back to the default.
+  savedFullWidth = restored && startCompact ? restored.width : null;
+
   const window = new BrowserWindow({
-    width: startCompact ? startCompactWidth : DEFAULT_FULL_WIDTH,
-    height: DEFAULT_HEIGHT,
+    // In compact the width comes from sidebarWidthScale, not the persisted rect
+    // (which holds the FULL-view width) — but x/y/height are shared by both modes.
+    ...(restored ? { x: restored.x, y: restored.y } : {}),
+    width: startCompact ? startCompactWidth : (restored?.width ?? DEFAULT_FULL_WIDTH),
+    height: restored?.height ?? DEFAULT_HEIGHT,
     minWidth: startCompact ? COMPACT_MIN_WIDTH : NORMAL_MIN_WIDTH,
     minHeight: startCompact ? COMPACT_MIN_HEIGHT : NORMAL_MIN_HEIGHT,
     maxWidth: startCompact ? COMPACT_MAX_WIDTH : undefined,
@@ -242,6 +363,13 @@ function createWindow(): void {
     },
   });
 
+  // Reopen maximized if that's how it was left. Safe to do before the window is
+  // shown ('ready-to-show' reveals it), so there's no unmaximized flash. Skipped
+  // in compact mode, which is constructed non-maximizable.
+  if (rememberBounds && layout.maximized && !startCompact) {
+    window.maximize();
+  }
+
   const revealWindow = (): void => {
     if (window.isDestroyed()) return;
     if (window.isMinimized()) window.restore();
@@ -271,6 +399,25 @@ function createWindow(): void {
     }
   });
 
+  // Remember the window's geometry across launches (debounced — these fire
+  // continuously while dragging).
+  window.on('resize', () => {
+    scheduleBoundsSave(window);
+    // Dragging the dock's own window edge is a second way to resize the sidebar;
+    // hand the width to the renderer so it runs through the same committed
+    // handler as the in-app divider (which persists it as sidebarWidthScale).
+    // Skipped in compact+chat, where the window is sidebar + chat and the
+    // inverse mapping back to a sidebar width would be ambiguous.
+    if (!isCompact || isCompactChat || overlayExpanded) return;
+    const width = window.getBounds().width;
+    if (width === lastPushedCompactWidth) return; // echo of a width we just applied
+    lastPushedCompactWidth = width;
+    window.webContents.send('chickadee:compact-width-changed', width);
+  });
+  window.on('move', () => scheduleBoundsSave(window));
+  window.on('maximize', () => scheduleBoundsSave(window));
+  window.on('unmaximize', () => scheduleBoundsSave(window));
+
   // Tell the renderer when the window becomes invisible (minimized/hidden) so it
   // can detach incoming video streams and stop decoding frames nobody can see.
   // Focus/blur is *not* enough — a window on a 2nd monitor is unfocused but
@@ -289,6 +436,9 @@ function createWindow(): void {
   // hide the window instead of closing it so voice stays connected in the
   // background. getSettings() reflects live changes from the renderer.
   window.on('close', (e) => {
+    // Flush any pending geometry write synchronously — quitting right after a
+    // move/resize would otherwise lose it with the debounce still armed.
+    flushBoundsSave(window);
     if (!isQuitting && getSettings().closeBehavior === 'tray') {
       e.preventDefault();
       window.hide();
@@ -330,6 +480,10 @@ function createWindow(): void {
   mainWindow = window;
   window.on('closed', () => {
     clearTimeout(readyToShowFallback);
+    if (saveBoundsTimer) {
+      clearTimeout(saveBoundsTimer);
+      saveBoundsTimer = null;
+    }
     if (mainWindow === window) mainWindow = null;
     setHotkeyMainWindow(null);
     setTrayMainWindow(null);
