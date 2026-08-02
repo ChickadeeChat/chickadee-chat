@@ -1,7 +1,6 @@
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { store } from '../../lib/settings';
 import { EmojiListManager } from './EmojiListManager';
-import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { ToggleRow } from './ToggleRow';
 import type { SettingsModalProps } from './types';
@@ -21,7 +20,6 @@ export function ReactionsTab({
 
   return (
     <>
-      <SettingsSection id="section-reactions-emojis" title="Reactions" />
 
       <ToggleRow
         label="Enable reactions"

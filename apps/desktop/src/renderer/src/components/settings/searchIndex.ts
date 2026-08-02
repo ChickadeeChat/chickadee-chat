@@ -37,8 +37,8 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Chat Font Size', description: 'Chat message text size', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['font', 'size', 'scale', 'text', 'chat', 'zoom'] },
   { label: 'Chat Width', description: 'Room chat panel width', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['width', 'panel', 'chat', 'size', 'scale'] },
   { label: 'Chat Position', description: 'Dock chat to the left or right', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['chat', 'position', 'left', 'right', 'layout', 'side'] },
-  { label: 'Enable Reactions', description: 'See floating emoji reactions from others and send your own', tab: 'reactions', sectionId: 'section-reactions-emojis', keywords: ['reactions', 'react', 'emoji', 'floating', 'disable', 'hide'] },
-  { label: 'Show React Button', description: 'Show or hide the React button in the control bar', tab: 'reactions', sectionId: 'section-reactions-emojis', keywords: ['reactions', 'react', 'button', 'show', 'hide', 'control bar'] },
+  { label: 'Enable Reactions', description: 'See floating emoji reactions from others and send your own', tab: 'reactions', keywords: ['reactions', 'react', 'emoji', 'floating', 'disable', 'hide'] },
+  { label: 'Show React Button', description: 'Show or hide the React button in the control bar', tab: 'reactions', keywords: ['reactions', 'react', 'button', 'show', 'hide', 'control bar'] },
   { label: 'Theme', description: 'Application color theme', tab: 'ui', keywords: ['theme', 'color', 'light', 'dark', 'blaze', 'orange', 'midnight', 'appearance', 'colours'] },
   { label: 'Motion', description: 'Reduce animated movement, or follow the system setting', tab: 'ui', keywords: ['motion', 'reduced motion', 'animation', 'animations', 'accessibility', 'a11y', 'vestibular', 'float', 'reactions', 'effects', 'movement'] },
   { label: 'Hide Space Banner', description: 'Show a compact, text-only header instead of the banner photo', tab: 'ui', keywords: ['banner', 'space', 'header', 'image', 'photo', 'minimal', 'compact'] },
@@ -82,9 +82,6 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
     { label: 'Emojis', id: 'section-chat-emojis' },
     { label: 'Text-to-Speech', id: 'section-chat-tts' },
     { label: 'Keybindings', id: 'section-chat-keybindings' },
-  ],
-  reactions: [
-    { label: 'Reactions', id: 'section-reactions-emojis' },
   ],
   keybindings: [
     { label: 'Voice & Audio', id: 'section-kb-voice' },
