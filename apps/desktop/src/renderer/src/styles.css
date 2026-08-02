@@ -2887,14 +2887,49 @@
 }
 
 /* ── Floating reactions ───────────────────────────────────── */
+
+/* Two nested layers so the sway and the rise are independent composited
+   transforms (one element can only hold one `transform` animation): the outer
+   drifts horizontally, the inner rises/fades/spins. Both are one-shot and
+   short-lived, and every per-particle value (--fr-*) is injected by
+   useRoomChat at spawn — geometry is measured ONCE there, never per frame.
+
+   `left`/`bottom` are static placement, set once; nothing animates them. */
 .float-reaction {
   position: absolute;
-  bottom: 80px;
-  font-size: var(--fs-4);
   pointer-events: none;
   z-index: 99;
-  /* One-shot decorative float — intentionally off the --dur/--ease tokens. */
-  animation: floatUp 1.8s ease-out forwards;
+  /* One-shot decorative float — intentionally off the --dur/--ease tokens.
+     The keyframe NAME comes from the motion-preference token, so this rule
+     never repeats itself per preference. animation-name is set as a LONGHAND
+     after the shorthand on purpose: `none` is valid for both animation-name
+     and animation-fill-mode, so `animation: none <time> ease-in-out forwards`
+     is ambiguous and Chromium reads it as fill-mode:none + name:forwards —
+     i.e. it "works" only by naming a keyframe that doesn't exist. */
+  animation: var(--fr-life) ease-in-out forwards;
+  animation-name: var(--motion-sway);
+  /* Short-lived by construction, so this is a genuine promotion hint at
+     creation time, not a permanent layer left lying around — but don't pay for
+     a layer per particle when reduced motion means this element never moves. */
+  will-change: var(--motion-sway-hint);
+}
+
+.float-reaction__inner {
+  display: block;
+  /* Decorative media rather than UI type, so it steps past the --fs ladder's
+     20px top end — still derived from the token, never a raw px. */
+  font-size: calc(var(--fs-4) * 1.5);
+  line-height: 1;
+  /* A plain contact shadow, purely for legibility over live video — no accent
+     halo: attribution already comes from the particle rising off the sender's
+     own avatar, which reads better than a colored glow and stays out of the
+     way of the flat Blaze surfaces. text-shadow, NOT filter: drop-shadow —
+     the latter re-rasterizes per frame under a scale animation. */
+  text-shadow: 0 2px 6px var(--scrim-media-2);
+  /* Longhand name for the same reason as the sway above. */
+  animation: var(--fr-life) linear forwards;
+  animation-name: var(--motion-rise);
+  will-change: transform, opacity;
 }
 
 /* ── Toasts ───────────────────────────────────────────────── */

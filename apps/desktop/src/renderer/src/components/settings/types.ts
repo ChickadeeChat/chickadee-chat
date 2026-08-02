@@ -1,6 +1,7 @@
 import type {
   AudioQuality,
   CustomSfxSlot,
+  MotionPreference,
   SoundboardCategory,
   SoundboardLibraryClip,
   SoundboardStats,
@@ -44,6 +45,8 @@ export interface SettingsModalProps {
   onChangeVadReleaseMs: (v: number) => void;
   theme: ThemeName;
   onChangeTheme: (t: ThemeName) => void;
+  motionPreference: MotionPreference;
+  onChangeMotionPreference: (m: MotionPreference) => void;
   /** Hide the space banner image and show a shorter, text-only header instead. */
   hideSpaceBanner: boolean;
   onChangeHideSpaceBanner: (on: boolean) => void;

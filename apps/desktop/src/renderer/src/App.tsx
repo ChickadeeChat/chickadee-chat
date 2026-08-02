@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
-import { DEFAULT_ICE_SERVERS, capacityForType, type Room, type ThemeName } from '@chickadee/shared';
+import { DEFAULT_ICE_SERVERS, capacityForType, type MotionPreference, type Room, type ThemeName } from '@chickadee/shared';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
@@ -319,6 +319,10 @@ export function App(): React.JSX.Element {
     store.setSoundboardCustomEnabled,
   );
   const [theme, applyTheme] = usePersistedState<ThemeName>(store.getTheme, store.setTheme);
+  const [motionPreference, applyMotionPreference] = usePersistedState<MotionPreference>(
+    store.getMotionPreference,
+    store.setMotionPreference,
+  );
   const [hideSpaceBanner, applyHideSpaceBanner] = usePersistedState(store.getHideSpaceBanner, store.setHideSpaceBanner);
   const [launchOnStartup, setLaunchOnStartup] = useState(() => store.getLaunchOnStartup());
   const [closeBehavior, applyCloseBehavior] = usePersistedState<'quit' | 'tray'>(store.getCloseBehavior, store.setCloseBehavior);
@@ -338,6 +342,23 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  // Resolve the motion preference to a settled 'full' | 'reduced' on <html>, so
+  // theme.css needs ONE reduced-motion rule block rather than one for the media
+  // query and a duplicate for the manual override. 'system' keeps tracking the
+  // OS preference live (Windows drives it from Accessibility → Visual effects →
+  // Animation effects), so it flips without an app restart.
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = (): void => {
+      const reduced = motionPreference === 'system' ? mq.matches : motionPreference === 'reduced';
+      document.documentElement.setAttribute('data-motion', reduced ? 'reduced' : 'full');
+    };
+    apply();
+    if (motionPreference !== 'system') return;
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [motionPreference]);
 
   // Apply always-on-top on mount and whenever it changes.
   useEffect(() => {
@@ -384,6 +405,8 @@ export function App(): React.JSX.Element {
     displayName,
     selfColor,
     roomId: currentRoomId,
+    // Purely decorative, so don't spawn particles nobody can see.
+    isVisible: windowVisible,
     onNewMessage: handleNewMessage,
     onSelfMessage: handleSelfMessage,
   });
@@ -1478,8 +1501,21 @@ export function App(): React.JSX.Element {
 
       <div className="app-body">
         {chat.floats.map((f) => (
-          <div key={f.id} className="float-reaction" style={{ left: `${f.x}%` }}>
-            {f.emoji}
+          <div
+            key={f.id}
+            className="float-reaction"
+            style={
+              {
+                left: `${f.x}%`,
+                bottom: `${f.bottom}px`,
+                '--fr-rise': `${f.rise}px`,
+                '--fr-sway': `${f.sway}px`,
+                '--fr-spin': `${f.spin}deg`,
+                '--fr-life': `${f.duration}ms`,
+              } as React.CSSProperties
+            }
+          >
+            <span className="float-reaction__inner">{f.emoji}</span>
           </div>
         ))}
 
@@ -2059,6 +2095,8 @@ export function App(): React.JSX.Element {
           onChangeVadReleaseMs={applyVadReleaseMs}
           theme={theme}
           onChangeTheme={applyTheme}
+          motionPreference={motionPreference}
+          onChangeMotionPreference={applyMotionPreference}
           launchOnStartup={launchOnStartup}
           onChangeLaunchOnStartup={applyLaunchOnStartup}
           closeBehavior={closeBehavior}

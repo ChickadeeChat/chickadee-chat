@@ -6,6 +6,7 @@ import type { SettingsModalProps } from './types';
 type UiTabProps = Pick<
   SettingsModalProps,
   | 'theme' | 'onChangeTheme'
+  | 'motionPreference' | 'onChangeMotionPreference'
   | 'hideSpaceBanner' | 'onChangeHideSpaceBanner'
   | 'uiScale' | 'onChangeUiScale'
   | 'chatWidthScale' | 'onChangeChatWidthScale'
@@ -15,6 +16,8 @@ type UiTabProps = Pick<
 export function UiTab({
   theme,
   onChangeTheme,
+  motionPreference,
+  onChangeMotionPreference,
   hideSpaceBanner,
   onChangeHideSpaceBanner,
   uiScale,
@@ -34,6 +37,18 @@ export function UiTab({
         options={[
           { value: 'light', label: 'Light' },
           { value: 'dark', label: 'Dark' },
+        ]}
+      />
+
+      <SegmentedRow
+        label="Motion"
+        hint="Reduced keeps animations but removes the extra movement (drift, sway, overshoot). System follows Windows' animation-effects setting."
+        value={motionPreference}
+        onChange={onChangeMotionPreference}
+        options={[
+          { value: 'system', label: 'System' },
+          { value: 'full', label: 'Full' },
+          { value: 'reduced', label: 'Reduced' },
         ]}
       />
 

@@ -40,6 +40,7 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Enable Reactions', description: 'See floating emoji reactions from others and send your own', tab: 'reactions', sectionId: 'section-reactions-emojis', keywords: ['reactions', 'react', 'emoji', 'floating', 'disable', 'hide'] },
   { label: 'Show React Button', description: 'Show or hide the React button in the control bar', tab: 'reactions', sectionId: 'section-reactions-emojis', keywords: ['reactions', 'react', 'button', 'show', 'hide', 'control bar'] },
   { label: 'Theme', description: 'Application color theme', tab: 'ui', keywords: ['theme', 'color', 'light', 'dark', 'blaze', 'orange', 'midnight', 'appearance', 'colours'] },
+  { label: 'Motion', description: 'Reduce animated movement, or follow the system setting', tab: 'ui', keywords: ['motion', 'reduced motion', 'animation', 'animations', 'accessibility', 'a11y', 'vestibular', 'float', 'reactions', 'effects', 'movement'] },
   { label: 'Hide Space Banner', description: 'Show a compact, text-only header instead of the banner photo', tab: 'ui', keywords: ['banner', 'space', 'header', 'image', 'photo', 'minimal', 'compact'] },
   { label: 'UI Scale', description: 'Adjust overall application size', tab: 'ui', keywords: ['scale', 'zoom', 'size', 'ui', 'interface', 'accessibility', 'dpi'] },
   { label: 'Launch on Startup', description: 'Start app when Windows boots', tab: 'app', keywords: ['startup', 'autostart', 'boot', 'launch', 'windows', 'login'] },

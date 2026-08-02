@@ -221,6 +221,8 @@ export const store = {
     ),
   getTheme: getter('theme'),
   setTheme: setter('theme'),
+  getMotionPreference: getter('motionPreference'),
+  setMotionPreference: setter('motionPreference'),
   getChatFontScale: getter('chatFontScale'),
   setChatFontScale: setter('chatFontScale'),
   getChatPosition: getter('chatPosition'),

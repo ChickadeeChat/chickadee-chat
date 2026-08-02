@@ -289,17 +289,129 @@ input:focus-visible,
   color: var(--on-accent);
 }
 
+/* ── Motion preference ────────────────────────────────────── */
+
+/* Every animation that MOVES something reads these instead of hardcoding its
+   travel, so the reduced variant is one rule here rather than an override per
+   call site. `data-motion` is set on <html> by App from the persisted
+   `motionPreference` setting; App resolves 'system' against the OS media query
+   itself (and keeps tracking it live), so this stylesheet only ever sees the
+   settled answer — no rule needs to be written twice, once for the media query
+   and once for the manual override. */
+:root {
+  --motion-rise: floatUp;
+  --motion-sway: floatSway;
+  --motion-sway-hint: transform;
+  --motion-pop-y: 7px;
+  --motion-pop-s: 0.97;
+}
+
+/* Reduced does NOT mean motionless: the reaction still climbs (that IS the
+   feature, and a small emoji crossing the stage isn't the large-area/parallax
+   motion this preference exists to suppress), it just loses the sway, the spin
+   and the overshoot. Entrance animations keep their fade and drop the travel. */
+:root[data-motion='reduced'] {
+  --motion-rise: floatUpCalm;
+  --motion-sway: none;
+  /* Nothing moves on the sway layer here, so don't promote it to its own
+     compositor layer — that would be up to MAX_FLOATS idle layers for free. */
+  --motion-sway-hint: auto;
+  --motion-pop-y: 0px;
+  --motion-pop-s: 1;
+}
+
 /* ── Animations ───────────────────────────────────────────── */
 
+/* Floating reaction — the vertical rise, on the inner element.
+
+   Held at FULL opacity for ~70% of its life: a linear fade across the whole
+   travel (the previous shape) reads as "already gone" by the midpoint, which
+   is what made the effect feel weak. The pop is carried entirely by the scale
+   stops so the travel itself stays linear and keeps visibly moving all the way
+   up. Peak scale is ~1.18 rather than the old 2.3 — a 2.3x blowup grows the
+   composited layer's raster area ~5.3x, so this is both calmer AND cheaper.
+   transform/opacity only: compositor-only, no layout and no paint. */
 @keyframes floatUp {
   0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.3) rotate(0deg);
+    /* Overshoot on the way in — the emoji "pops" into being. */
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  7% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(calc(var(--fr-rise) * -0.03)) scale(1.18) rotate(calc(var(--fr-spin) * 0.15));
+    animation-timing-function: ease-out;
+  }
+
+  /* Settled: from here the rise is linear so it never appears to stall. */
+  14% {
+    transform: translateY(calc(var(--fr-rise) * -0.07)) scale(1) rotate(calc(var(--fr-spin) * 0.3));
+    animation-timing-function: linear;
+  }
+
+  /* Opacity-only stop; restating the timing function keeps the 14%..100%
+     transform segment linear across the interval this stop splits. */
+  70% {
+    opacity: 1;
+    animation-timing-function: linear;
   }
 
   100% {
     opacity: 0;
-    transform: translateY(-88px) scale(2.3);
+    transform: translateY(calc(var(--fr-rise) * -1)) scale(1.08) rotate(var(--fr-spin));
+  }
+}
+
+/* Horizontal sway — the outer element, so it composes with the rise above
+   without either needing to know about the other. One finite S-wave over the
+   particle's whole life (deliberately not `infinite alternate`: a one-shot
+   keeps it deterministic and immune to any future animation-freeze rule). */
+@keyframes floatSway {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(var(--fr-sway));
+  }
+
+  50% {
+    transform: translateX(0);
+  }
+
+  75% {
+    transform: translateX(calc(var(--fr-sway) * -0.7));
+  }
+}
+
+/* Reduced-motion variant: the rise SURVIVES — drifting upward is the feature
+   itself, and a ~30px emoji crossing the stage is not the large-area, parallax
+   motion `prefers-reduced-motion` exists to suppress. What goes is the
+   decorative flourish: no sway, no spin, no overshoot pop, just a plain linear
+   climb. (An earlier revision dropped the travel too, which silently reduced
+   the whole effect to a static fade for anyone with Windows' "Animation
+   effects" off — it read as broken, not as considerate.) */
+@keyframes floatUpCalm {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.92);
+  }
+
+  10% {
+    opacity: 1;
+    transform: translateY(calc(var(--fr-rise) * -0.05)) scale(1);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--fr-rise) * -1)) scale(1);
   }
 }
 
@@ -318,7 +430,7 @@ input:focus-visible,
 @keyframes popIn {
   from {
     opacity: 0;
-    transform: translateY(7px) scale(0.97);
+    transform: translateY(var(--motion-pop-y)) scale(var(--motion-pop-s));
   }
 
   to {

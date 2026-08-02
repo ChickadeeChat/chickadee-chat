@@ -53,6 +53,14 @@ export interface SpaceInfo {
 /** Active color theme identifier. */
 export type ThemeName = 'light' | 'dark';
 
+/**
+ * How much animated movement the UI should use.
+ * `system` follows the OS `prefers-reduced-motion` setting (which Windows drives
+ * from Accessibility → Visual effects → Animation effects); the other two
+ * override it in either direction.
+ */
+export type MotionPreference = 'system' | 'full' | 'reduced';
+
 /** A window rectangle in screen coordinates (DIP). x/y may be negative — a
  *  monitor arranged left of or above the primary has negative coordinates. */
 export interface WindowRect {
@@ -189,6 +197,8 @@ export interface PersistedSettings {
   windowLayouts: Record<string, WindowLayout>;
   /** Active color theme. */
   theme: ThemeName;
+  /** How much animated movement to use; `system` defers to the OS preference. */
+  motionPreference: MotionPreference;
   /** Chat Font Scale (relative to normal, e.g. 0.5 to 2.0). */
   chatFontScale: number;
   /** Chat Panel Position (left or right). */
@@ -342,6 +352,7 @@ export function defaultSettings(): PersistedSettings {
     windowMaximized: false,
     windowLayouts: {},
     theme: 'dark',
+    motionPreference: 'system',
     chatFontScale: 1.0,
     chatPosition: 'right',
     chatWidthScale: 1.0,

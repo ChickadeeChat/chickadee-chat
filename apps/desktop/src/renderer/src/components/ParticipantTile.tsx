@@ -171,6 +171,12 @@ function ParticipantTileImpl({
   const renderAvatar = (size: 'sm' | 'lg', showRing: boolean, extraOverlay?: React.ReactNode) => (
     <div
       className={`avatar avatar--${size} tile__avatar${showRing ? ' tile__avatar--speaking' : ''}`}
+      /* Spawn anchor for floating reactions: they rise off the person's avatar,
+         not the tile box — a tile can reach the top of the shell, leaving a
+         tile-anchored particle no room to travel. Exactly one of the two
+         renderAvatar call sites is live at a time (centred when the camera is
+         off, badge-sized when it's on), so there's always one anchor per tile. */
+      data-reaction-anchor=""
       style={
         safeAvatarUrl ? undefined : { background: color, color: contrastInk(color) }
       }
@@ -187,6 +193,9 @@ function ParticipantTileImpl({
   return (
     <li
       className={`tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}`}
+      /* Identifies whose tile this is, so a reaction can find the avatar anchor
+         inside it (see data-reaction-anchor below). */
+      data-peer-id={isSelf ? 'self' : peerId}
       style={{ '--accent': color, '--accent-glow': withAlpha(color, 44) } as React.CSSProperties}
       onContextMenu={
         !isSelf && onUserContextMenu && userId != null
