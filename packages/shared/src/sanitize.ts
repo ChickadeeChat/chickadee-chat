@@ -200,7 +200,14 @@ export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 12;
 export const MAX_SHARED_SOUNDBOARD_CATEGORIES = 2;
 /** Ceiling on a clip's declared duration — the 5s ingest trim plus generous slack. */
 export const MAX_SOUNDBOARD_DURATION_MS = 5_500;
-/** Ceiling on a clip's declared byte size — 128kbps*5.5s is ~88KB; generous slack for container overhead. */
+/**
+ * Ceiling on a clip's declared byte size. Current ingest is 96kbps mono, so
+ * 5.5s is ~66KB. Deliberately NOT tightened to match: clips ingested before the
+ * mono switch are 128kbps stereo (~88KB) and peers on older builds still
+ * advertise them, so a snug cap would make sanitizeSoundboardClipMeta silently
+ * drop legitimate clips. The generous headroom is what keeps that
+ * cross-version case working.
+ */
 export const MAX_SOUNDBOARD_CLIP_SIZE_BYTES = 256 * 1024;
 
 /**

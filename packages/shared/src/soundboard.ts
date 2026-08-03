@@ -30,13 +30,35 @@ export function sharedCategoryIds(categories: readonly SoundboardCategory[]): Se
   return new Set(categories.filter((c) => c.shared).map((c) => c.id));
 }
 
-/** Clips belonging to a currently-shared category — what's both advertised to peers and shown in the trigger popover. */
+/**
+ * Clips belonging to a currently-shared category — what's advertised to peers,
+ * shown in the trigger popover, and (crucially) what the positional trigger
+ * bindings index into.
+ *
+ * **Order is part of the contract, not an implementation detail.** Results are
+ * ordered by category position first, then by clip position within that
+ * category, which is exactly the order the Settings sounds manager renders. A
+ * user binding a key to "position 5" means the 5th clip they can see, so a flat
+ * filter over the global clip array — which can interleave two shared
+ * categories depending on ingest order — would make the whole feature
+ * unpredictable. This is also why category order is user-controllable
+ * (reorderCategory): with two categories shared, category order decides which
+ * block of positions each occupies.
+ *
+ * Cap math (`activeClips(...).length`) is unaffected by ordering.
+ */
 export function activeClips(
   clips: readonly SoundboardLibraryClip[],
   categories: readonly SoundboardCategory[],
 ): SoundboardLibraryClip[] {
-  const shared = sharedCategoryIds(categories);
-  return clips.filter((c) => shared.has(c.categoryId));
+  const out: SoundboardLibraryClip[] = [];
+  for (const category of categories) {
+    if (!category.shared) continue;
+    for (const clip of clips) {
+      if (clip.categoryId === category.id) out.push(clip);
+    }
+  }
+  return out;
 }
 
 export interface SoundboardStats {
@@ -69,17 +91,24 @@ export function computeSoundboardStats(
   };
 }
 
-/** The wire manifest to advertise: only clips in shared categories, each carrying its category's display name. */
+/**
+ * The wire manifest to advertise: only clips in shared categories, each
+ * carrying its category's display name. Built on `activeClips` so peers receive
+ * the same category-grouped ordering the owner sees, rather than a global-array
+ * order that could interleave two shared categories.
+ */
 export function deriveSharedClipMeta(
   clips: readonly SoundboardLibraryClip[],
   categories: readonly SoundboardCategory[],
 ): SoundboardClipMeta[] {
   const byId = new Map(categories.map((c) => [c.id, c] as const));
   const out: SoundboardClipMeta[] = [];
-  for (const clip of clips) {
-    const category = byId.get(clip.categoryId);
-    if (!category || !category.shared) continue;
-    out.push({ hash: clip.hash, name: clip.name, durationMs: clip.durationMs, sizeBytes: clip.sizeBytes, category: category.name });
+  for (const clip of activeClips(clips, categories)) {
+    // Unreachable — activeClips only yields clips whose category exists and is
+    // shared — but typed defensively rather than asserted non-null.
+    const name = byId.get(clip.categoryId)?.name;
+    if (!name) continue;
+    out.push({ hash: clip.hash, name: clip.name, durationMs: clip.durationMs, sizeBytes: clip.sizeBytes, category: name });
   }
   return out;
 }

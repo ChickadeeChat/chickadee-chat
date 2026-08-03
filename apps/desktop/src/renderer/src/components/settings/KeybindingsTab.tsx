@@ -2,6 +2,7 @@ import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
+import { SoundboardPositionsSection } from './SoundboardPositionsSection';
 import type { SettingsModalProps } from './types';
 
 type KeybindingsTabProps = Pick<
@@ -17,6 +18,13 @@ type KeybindingsTabProps = Pick<
   | 'chatPanelKey' | 'onChangeChatPanelKey'
   | 'ttsToggleKey' | 'onChangeTtsToggleKey'
   | 'ttsStopKey' | 'onChangeTtsStopKey'
+  | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys'
+  | 'soundboardMidiNotes' | 'onChangeSoundboardMidiNotes'
+  | 'soundboardHotkeysGlobal' | 'onChangeSoundboardHotkeysGlobal'
+  | 'soundboardMidiEnabled' | 'onChangeSoundboardMidiEnabled'
+  | 'midiAvailable' | 'midiDeviceCount'
+  | 'midiLearnPosition' | 'onChangeMidiLearnPosition'
+  | 'soundboardActiveOwnClips' | 'soundboardEnabled' | 'soundboardCustomEnabled'
 >;
 
 const HOLD_TOGGLE = [
@@ -47,6 +55,21 @@ export function KeybindingsTab({
   onChangeTtsToggleKey,
   ttsStopKey,
   onChangeTtsStopKey,
+  soundboardHotkeys,
+  onChangeSoundboardHotkeys,
+  soundboardMidiNotes,
+  onChangeSoundboardMidiNotes,
+  soundboardHotkeysGlobal,
+  onChangeSoundboardHotkeysGlobal,
+  soundboardMidiEnabled,
+  onChangeSoundboardMidiEnabled,
+  midiAvailable,
+  midiDeviceCount,
+  midiLearnPosition,
+  onChangeMidiLearnPosition,
+  soundboardActiveOwnClips,
+  soundboardEnabled,
+  soundboardCustomEnabled,
 }: KeybindingsTabProps): React.JSX.Element {
   return (
     <>
@@ -106,6 +129,25 @@ export function KeybindingsTab({
       <SettingsRow label="TTS Stop Key">
         <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" />
       </SettingsRow>
+
+      <hr className="settings-divider" />
+
+      <SoundboardPositionsSection
+        hotkeys={soundboardHotkeys}
+        onChangeHotkeys={onChangeSoundboardHotkeys}
+        midiNotes={soundboardMidiNotes}
+        onChangeMidiNotes={onChangeSoundboardMidiNotes}
+        global={soundboardHotkeysGlobal}
+        onChangeGlobal={onChangeSoundboardHotkeysGlobal}
+        midiEnabled={soundboardMidiEnabled}
+        onChangeMidiEnabled={onChangeSoundboardMidiEnabled}
+        midiAvailable={midiAvailable}
+        midiDeviceCount={midiDeviceCount}
+        learnPosition={midiLearnPosition}
+        onChangeLearnPosition={onChangeMidiLearnPosition}
+        activeOwnClips={soundboardActiveOwnClips}
+        disabled={!soundboardEnabled || !soundboardCustomEnabled}
+      />
     </>
   );
 }

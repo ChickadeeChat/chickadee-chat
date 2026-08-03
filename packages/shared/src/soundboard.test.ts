@@ -47,6 +47,33 @@ describe('activeClips', () => {
   it('returns [] for an empty library', () => {
     expect(activeClips([], categories)).toEqual([]);
   });
+
+  // Ordering is contractual: positional trigger bindings index into this list,
+  // so it must match what the sounds manager renders (category order, then
+  // clip order within a category) rather than raw global-array order.
+  it('groups by category even when the global clip array interleaves them', () => {
+    const cats = [category('a', true), category('b', true)];
+    const clips = [clip('a1', 'a'), clip('b1', 'b'), clip('a2', 'a'), clip('b2', 'b')];
+    expect(activeClips(clips, cats).map((c) => c.hash)).toEqual(['a1', 'a2', 'b1', 'b2']);
+  });
+
+  it('follows CATEGORY order, so reordering categories reorders the result', () => {
+    const clips = [clip('a1', 'a'), clip('b1', 'b')];
+    expect(activeClips(clips, [category('a', true), category('b', true)]).map((c) => c.hash)).toEqual(['a1', 'b1']);
+    expect(activeClips(clips, [category('b', true), category('a', true)]).map((c) => c.hash)).toEqual(['b1', 'a1']);
+  });
+
+  it('preserves clip order within a category', () => {
+    const cats = [category('a', true)];
+    const clips = [clip('x', 'a'), clip('y', 'a'), clip('z', 'a')];
+    expect(activeClips(clips, cats).map((c) => c.hash)).toEqual(['x', 'y', 'z']);
+  });
+
+  it('skips an unshared category entirely when computing order', () => {
+    const cats = [category('a', true), category('skip', false), category('b', true)];
+    const clips = [clip('s1', 'skip'), clip('b1', 'b'), clip('a1', 'a')];
+    expect(activeClips(clips, cats).map((c) => c.hash)).toEqual(['a1', 'b1']);
+  });
 });
 
 describe('computeSoundboardStats', () => {

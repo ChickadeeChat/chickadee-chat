@@ -287,6 +287,21 @@ export interface PersistedSettings {
    * and stops new ones being added. Presets are unaffected.
    */
   soundboardCustomEnabled: boolean;
+  /**
+   * Most-recent-first `${source}:${clipId}` refs behind the popover's Recent
+   * row. Local only — never synced, and deliberately not pruned when a ref
+   * stops resolving (a peer left, a category was deactivated), so it comes
+   * back when they do. Readers must guard with Array.isArray.
+   */
+  soundboardRecentClips: string[];
+  /** Index-aligned accelerators for the 12 trigger POSITIONS; '' is unbound. Readers must guard with Array.isArray. */
+  soundboardHotkeys: string[];
+  /** Index-aligned MIDI note numbers for the same positions; null is unbound. */
+  soundboardMidiNotes: (number | null)[];
+  /** Whether position hotkeys fire while another app is focused. Off restricts them to the before-input path. */
+  soundboardHotkeysGlobal: boolean;
+  /** Whether to open Web MIDI and listen for pad presses at all. */
+  soundboardMidiEnabled: boolean;
 }
 
 export const DEFAULT_ROOMS: Room[] = [
@@ -386,5 +401,10 @@ export function defaultSettings(): PersistedSettings {
     soundboardButtonEnabled: true,
     soundboardPresetsEnabled: true,
     soundboardCustomEnabled: true,
+    soundboardRecentClips: [],
+    soundboardHotkeys: [],
+    soundboardMidiNotes: [],
+    soundboardHotkeysGlobal: true,
+    soundboardMidiEnabled: false,
   };
 }

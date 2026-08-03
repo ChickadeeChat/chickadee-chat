@@ -16,6 +16,14 @@ import { transcodeClip } from './soundboardTranscode';
  * there's no inbox watcher, no content hash/manifest, no push events — a
  * fixed set of at most 11 files (`<slot>.mp3`), one per CUSTOM_SFX_SLOTS
  * entry, chosen and replaced entirely via renderer-initiated IPC calls.
+ *
+ * Cues share the Soundboard's trim/normalize argv but use its `'sfx'` PROFILE,
+ * which preserves the source channel layout at 192kbps instead of downmixing
+ * to 96kbps mono. The soundboard's mono choice buys two things that simply
+ * don't exist here: a smaller decoded buffer in a cache holding many clips,
+ * and fewer bytes on a wire these files never touch. Cues are local-only, few,
+ * and deliberately chosen by the user, so quality wins. See
+ * soundboardTranscode.ts's profile table before changing either side.
  */
 
 function customSfxDir(): string {
@@ -50,7 +58,7 @@ export function configureCustomSfx(): void {
 
       const tempPath = join(customSfxDir(), `.tmp-${randomUUID()}.mp3`);
       try {
-        const result = await transcodeClip(filePaths[0], tempPath, () => {});
+        const result = await transcodeClip(filePaths[0], tempPath, 'sfx', () => {});
         // Atomic replace: a failed transcode (caught below) never clobbers
         // whatever custom sound this slot already had.
         await rename(tempPath, slotPath(slot));

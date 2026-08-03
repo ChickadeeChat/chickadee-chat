@@ -11,18 +11,32 @@ import {
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { playClip } from '../../lib/soundboardPlayer';
 
+/** Which list a drag is reordering. Kept explicit so a category drag can never resolve to a clip drop target, or vice versa. */
+type DragKind = 'clip' | 'category';
+
 interface DragStart {
-  hash: string;
+  kind: DragKind;
+  /** Clip hash, or category id for a category drag. */
+  id: string;
   x: number;
   y: number;
 }
 
-interface DragTarget {
+interface ClipDropTarget {
+  kind: 'clip';
   categoryId: string;
   beforeHash: string | null;
   /** What to compare against for highlighting — a clip hash (row-precise) or a category id. */
   highlightKey: string;
 }
+
+interface CategoryDropTarget {
+  kind: 'category';
+  beforeId: string | null;
+  highlightKey: string;
+}
+
+type DragTarget = ClipDropTarget | CategoryDropTarget;
 
 /**
  * Hit-test the element under (x, y) against the data attributes ClipDropZone
@@ -31,10 +45,7 @@ interface DragTarget {
  * before it (within that row's own zone); landing on a zone's empty space
  * appends to its end; landing outside any zone is not a valid drop.
  */
-function resolveDropTarget(x: number, y: number, draggingHash: string): DragTarget | null {
-  const el = document.elementFromPoint(x, y);
-  if (!el) return null;
-
+function resolveClipDropTarget(el: Element, draggingHash: string): ClipDropTarget | null {
   const rowEl = el.closest<HTMLElement>('[data-soundboard-hash]');
   if (rowEl) {
     const hash = rowEl.dataset.soundboardHash!;
@@ -46,16 +57,49 @@ function resolveDropTarget(x: number, y: number, draggingHash: string): DragTarg
     if (hash === draggingHash) return null;
     const zoneEl = rowEl.closest<HTMLElement>('[data-soundboard-category]');
     const categoryId = zoneEl?.dataset.soundboardCategory ?? UNCATEGORIZED_CATEGORY_ID;
-    return { categoryId, beforeHash: hash, highlightKey: hash };
+    return { kind: 'clip', categoryId, beforeHash: hash, highlightKey: hash };
   }
 
   const zoneEl = el.closest<HTMLElement>('[data-soundboard-category]');
   if (zoneEl) {
     const categoryId = zoneEl.dataset.soundboardCategory ?? UNCATEGORIZED_CATEGORY_ID;
-    return { categoryId, beforeHash: null, highlightKey: categoryId };
+    return { kind: 'clip', categoryId, beforeHash: null, highlightKey: categoryId };
   }
 
   return null;
+}
+
+/**
+ * Resolve a category drag against the enclosing `data-soundboard-category-row`.
+ * A clip zone lives inside its category's row, so hovering anywhere in a
+ * category — header or clips — targets that category.
+ *
+ * Which HALF of the row the pointer is in decides before-vs-after. Without
+ * that, "insert before the hovered row" makes the last position unreachable,
+ * and category order is what assigns hotkey position blocks — so being unable
+ * to move a category last would be a real functional gap, not a nicety.
+ */
+function resolveCategoryDropTarget(el: Element, draggingId: string, y: number): CategoryDropTarget | null {
+  const rowEl = el.closest<HTMLElement>('[data-soundboard-category-row]');
+  if (!rowEl) return null;
+  const id = rowEl.dataset.soundboardCategoryRow!;
+  if (id === draggingId) return null;
+
+  const rect = rowEl.getBoundingClientRect();
+  if (y <= rect.top + rect.height / 2) return { kind: 'category', beforeId: id, highlightKey: `above:${id}` };
+
+  // Below the midpoint: land before whichever category follows this one, or at
+  // the very end when there is none.
+  const next = rowEl.nextElementSibling as HTMLElement | null;
+  const nextId = next?.dataset.soundboardCategoryRow ?? null;
+  if (nextId === draggingId) return null; // already immediately after the target
+  return { kind: 'category', beforeId: nextId, highlightKey: `below:${id}` };
+}
+
+function resolveDropTarget(x: number, y: number, drag: DragStart): DragTarget | null {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  return drag.kind === 'clip' ? resolveClipDropTarget(el, drag.id) : resolveCategoryDropTarget(el, drag.id, y);
 }
 
 interface SoundboardManagerProps {
@@ -73,6 +117,9 @@ interface SoundboardManagerProps {
   onDeleteCategory: (id: string) => void;
   onSetCategoryShared: (id: string, shared: boolean) => void;
   onMoveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
+  onReorderCategory: (id: string, beforeId: string | null) => void;
+  /** clip hash -> the trigger key currently bound to that clip's position; absent when unbound. */
+  positionKeys: Record<string, string>;
   onRenameClip: (hash: string, name: string) => void;
 }
 
@@ -149,13 +196,16 @@ export function SoundboardManager({
   onDeleteCategory,
   onSetCategoryShared,
   onMoveClip,
+  onReorderCategory,
+  positionKeys,
   onRenameClip,
 }: SoundboardManagerProps): React.JSX.Element {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [dragStart, setDragStart] = useState<DragStart | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
-  const draggingHash = dragStart?.hash ?? null;
+  const draggingHash = dragStart?.kind === 'clip' ? dragStart.id : null;
+  const draggingCategoryId = dragStart?.kind === 'category' ? dragStart.id : null;
 
   function handleCreate(): void {
     const name = newCategoryName.trim();
@@ -167,18 +217,24 @@ export function SoundboardManager({
   function handleGripPointerDown(hash: string, e: React.PointerEvent): void {
     if (disabled || e.button !== 0) return;
     e.preventDefault(); // no native drag, no text selection
-    setDragStart({ hash, x: e.clientX, y: e.clientY });
+    setDragStart({ kind: 'clip', id: hash, x: e.clientX, y: e.clientY });
+  }
+
+  function handleCategoryGripPointerDown(id: string, e: React.PointerEvent): void {
+    if (disabled || e.button !== 0) return;
+    e.preventDefault();
+    setDragStart({ kind: 'category', id, x: e.clientX, y: e.clientY });
   }
 
   useEffect(() => {
     if (!dragStart) return;
-    let target: { categoryId: string; beforeHash: string | null } | null = null;
+    let target: DragTarget | null = null;
     let rafId: number | null = null;
     let pending: { x: number; y: number } | null = null;
 
     function apply(x: number, y: number): void {
-      const resolved = resolveDropTarget(x, y, dragStart!.hash);
-      target = resolved ? { categoryId: resolved.categoryId, beforeHash: resolved.beforeHash } : null;
+      const resolved = resolveDropTarget(x, y, dragStart!);
+      target = resolved;
       setDragOverKey(resolved?.highlightKey ?? null);
       setDragPos({ x, y });
     }
@@ -197,7 +253,8 @@ export function SoundboardManager({
         cancelAnimationFrame(rafId);
         rafId = null;
       }
-      if (target) onMoveClip(dragStart!.hash, target.categoryId, target.beforeHash);
+      if (target?.kind === 'clip') onMoveClip(dragStart!.id, target.categoryId, target.beforeHash);
+      else if (target?.kind === 'category') onReorderCategory(dragStart!.id, target.beforeId);
       setDragStart(null);
       setDragPos(null);
       setDragOverKey(null);
@@ -218,7 +275,7 @@ export function SoundboardManager({
     // dragStart is only ever set once per gesture (a fresh object at pointerdown,
     // null at drag end) so it's a stable effect-identity, not a per-frame dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dragStart, onMoveClip]);
+  }, [dragStart, onMoveClip, onReorderCategory]);
 
   const dragContext = { draggingHash, dragOverKey, onGripPointerDown: handleGripPointerDown };
 
@@ -271,11 +328,14 @@ export function SoundboardManager({
           onRenameCategory={onRenameCategory}
           onDeleteCategory={onDeleteCategory}
           onSetCategoryShared={onSetCategoryShared}
+          positionKeys={positionKeys}
+          onCategoryGripPointerDown={handleCategoryGripPointerDown}
+          isCategoryDragging={draggingCategoryId === category.id}
           {...dragContext}
         />
       ))}
 
-      {draggingHash && dragPos && (
+      {dragStart && dragPos && (
         <div className="soundboard-manager__drag-ghost" style={{ left: dragPos.x, top: dragPos.y }}>
           <GripVertical size={14} />
         </div>
@@ -304,11 +364,17 @@ interface CategoryGroupProps extends DragContext {
   onRenameCategory: (id: string, name: string) => void;
   onDeleteCategory: (id: string) => void;
   onSetCategoryShared: (id: string, shared: boolean) => void;
+  onCategoryGripPointerDown: (id: string, e: React.PointerEvent) => void;
+  positionKeys: Record<string, string>;
+  isCategoryDragging: boolean;
 }
 
 function CategoryGroup({
   category,
   clips,
+  positionKeys,
+  onCategoryGripPointerDown,
+  isCategoryDragging,
   disabled,
   soundboardVolume,
   blockedReason,
@@ -365,8 +431,19 @@ function CategoryGroup({
   const shareBlocked = !category.shared && blockedReason !== null;
 
   return (
-    <div className="soundboard-manager__category">
+    <div
+      className={`soundboard-manager__category${isCategoryDragging ? ' soundboard-manager__category--dragging' : ''}`}
+      data-soundboard-category-row={category.id}
+    >
       <div className="mod-row">
+        <span
+          className={`soundboard-manager__grip${disabled ? ' soundboard-manager__grip--disabled' : ''}`}
+          title="Drag to reorder this category. Order decides which hotkey positions its clips take."
+          aria-label={`Drag category ${category.name}`}
+          onPointerDown={(e) => onCategoryGripPointerDown(category.id, e)}
+        >
+          <GripVertical size={14} />
+        </span>
         {isEditingName ? (
           <input
             className="input mod-row__select"
@@ -437,6 +514,7 @@ function CategoryGroup({
 
       <ClipDropZone
         dropKey={category.id}
+        positionKeys={positionKeys}
         clips={clips}
         disabled={disabled}
         soundboardVolume={soundboardVolume}
@@ -458,12 +536,14 @@ interface ClipDropZoneProps extends DragContext {
   onAddFilesFromPaths: (paths: string[], categoryId?: string) => void;
   onRemoveClip: (hash: string) => void;
   onRenameClip: (hash: string, name: string) => void;
+  positionKeys: Record<string, string>;
 }
 
 /** One category's clip list — always rendered, even empty, so it's always a valid drop target (both for the internal pointer-based clip drag, and for OS files dragged in from Explorer). */
 function ClipDropZone({
   dropKey,
   clips,
+  positionKeys,
   disabled,
   soundboardVolume,
   onAddFilesFromPaths,
@@ -529,6 +609,7 @@ function ClipDropZone({
           <ClipRow
             key={clip.hash}
             clip={clip}
+            positionKey={positionKeys[clip.hash]}
             disabled={disabled}
             soundboardVolume={soundboardVolume}
             onRemoveClip={onRemoveClip}
@@ -545,6 +626,8 @@ function ClipDropZone({
 
 interface ClipRowProps {
   clip: SoundboardLibraryClip;
+  /** Trigger key bound to this clip's current position, if any — read-only; binding happens in Keybindings. */
+  positionKey?: string;
   disabled: boolean;
   soundboardVolume: number;
   onRemoveClip: (hash: string) => void;
@@ -556,6 +639,7 @@ interface ClipRowProps {
 
 function ClipRow({
   clip,
+  positionKey,
   disabled,
   soundboardVolume,
   onRemoveClip,
@@ -599,6 +683,11 @@ function ClipRow({
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         }}
       />
+      {positionKey && (
+        <span className="soundboard-manager__position-key" title={`Triggered by ${positionKey}. Reorder to change which key plays this clip.`}>
+          {positionKey}
+        </span>
+      )}
       <button
         className="icon-btn icon-btn--sm"
         title="Preview"

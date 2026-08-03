@@ -1,11 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import type { Peer, SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
 import { ChevronMenu } from './ChevronMenu';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
+import {
+  buildSoundboardSections,
+  collectOwnCategoryGroups,
+  collectPeerCategoryGroups,
+  filterSoundboardSections,
+} from '../lib/soundboardSections';
+import { RECENT_CLIPS_CAP } from '../lib/soundboardRefs';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 
 /** Global (not per-clip) UI cooldown — mirrors ReactionPopover's spam guard so mashing any tile can't fire faster than one clip/second. */
 const SOUNDBOARD_COOLDOWN_MS = 1000;
+
+/**
+ * Fixed width, deliberately not `max-content`. ChevronMenu re-measures and
+ * re-centres on every `children` change, so an auto-width popover would jump
+ * horizontally on every keystroke as search filters the list. Pinning it also
+ * skips the measure pass entirely. 300 is the max-width the CSS already used.
+ */
+const SOUNDBOARD_POPOVER_WIDTH = 300;
 
 interface SoundboardPopoverProps {
   /** This user's own clips currently in a SHARED category (see useSoundboardLibrary.activeOwnClips) — inactive clips never appear here. */
@@ -15,80 +31,22 @@ interface SoundboardPopoverProps {
   presetsEnabled: boolean;
   /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
   customEnabled: boolean;
+  /** Most-recent-first clip refs, surfaced as a "Recent" section at the top. */
+  recentRefs: string[];
   onTrigger: (source: SoundboardClipSource, clipId: string) => void;
   onClose: () => void;
   anchorRect: DOMRect;
 }
 
-interface PeerClip {
-  hash: string;
-  name: string;
-}
-
-interface PeerCategoryGroup {
-  key: string;
-  peerName: string;
-  category: string;
-  clips: PeerClip[];
-}
-
-interface OwnCategoryGroup {
-  categoryId: string;
-  categoryName: string;
-  clips: SoundboardLibraryClip[];
-}
-
 /**
- * One section per (peer, shared category) — e.g. "Alice: Party Sounds" —
- * so a peer's clips are always attributed, never pooled anonymously.
- * Deliberately NOT deduped across peers by hash (unlike the sync layer's
- * planMissingClipFetches, which dedupes fetches to one possessor per hash
- * for bandwidth — a display-layer concern, not this one): two peers sharing
- * byte-identical audio each get their own attributed section.
- */
-function collectPeerCategoryGroups(peers: Peer[]): PeerCategoryGroup[] {
-  const groups: PeerCategoryGroup[] = [];
-  const byKey = new Map<string, PeerCategoryGroup>();
-  for (const peer of peers) {
-    for (const clip of peer.soundboardClips) {
-      const key = `${peer.id}:${clip.category}`;
-      let group = byKey.get(key);
-      if (!group) {
-        group = { key, peerName: peer.displayName, category: clip.category, clips: [] };
-        byKey.set(key, group);
-        groups.push(group);
-      }
-      group.clips.push({ hash: clip.hash, name: clip.name });
-    }
-  }
-  return groups;
-}
-
-/** Own active clips grouped by category (for a sub-header only when spanning more than one — see render). */
-function collectOwnCategoryGroups(ownClips: SoundboardLibraryClip[], categories: SoundboardCategory[]): OwnCategoryGroup[] {
-  const nameById = new Map(categories.map((c) => [c.id, c.name] as const));
-  const byId = new Map<string, OwnCategoryGroup>();
-  const order: string[] = [];
-  for (const clip of ownClips) {
-    let group = byId.get(clip.categoryId);
-    if (!group) {
-      group = { categoryId: clip.categoryId, categoryName: nameById.get(clip.categoryId) ?? 'Sounds', clips: [] };
-      byId.set(clip.categoryId, group);
-      order.push(clip.categoryId);
-    }
-    group.clips.push(clip);
-  }
-  return order.map((id) => byId.get(id)!);
-}
-
-/**
- * The Soundboard button's popover: presets (always playable, bundled in the
- * app, gated only by `presetsEnabled`) + your own active (shared-category)
- * clips (playable immediately — you made them) + other peers' shared clips,
- * attributed by peer and category (dimmed/no-op until this device has
- * actually synced their bytes — the cache.has() check below lights tiles up
- * as sync completes). "My Sounds" and peer sections are both gated by
- * `customEnabled`, independent of `presetsEnabled`.
+ * The Soundboard button's popover: a Recent shortcut row, presets (bundled, no
+ * sync needed), your own active clips, and other peers' shared clips attributed
+ * by peer and category (dimmed until this device has synced their bytes).
+ *
+ * The content model is built by lib/soundboardSections.ts rather than inline —
+ * search is then a filter over that model instead of a fifth copy of the tile
+ * JSX. "My Sounds" and peer sections are gated by `customEnabled`, independent
+ * of `presetsEnabled`.
  */
 export function SoundboardPopover({
   ownClips,
@@ -96,15 +54,27 @@ export function SoundboardPopover({
   peers,
   presetsEnabled,
   customEnabled,
+  recentRefs,
   onTrigger,
   onClose,
   anchorRect,
 }: SoundboardPopoverProps): React.JSX.Element {
   const peerGroups = useMemo(() => collectPeerCategoryGroups(peers), [peers]);
   const ownGroups = useMemo(() => collectOwnCategoryGroups(ownClips, ownCategories), [ownClips, ownCategories]);
-  const uniquePeerHashes = useMemo(() => [...new Set(peerGroups.flatMap((g) => g.clips.map((c) => c.hash)))], [peerGroups]);
+  // Two-step so the availability effect below keys on the hash SET, not on
+  // array identity: `peers` is rebuilt on every presence message (speaking-state
+  // fires on every VAD edge), which would otherwise re-probe the cache on every
+  // toggle while the popover is open. Hashes are 64-char hex, so they can never
+  // contain the separator.
+  const peerHashKey = useMemo(
+    () => [...new Set(peerGroups.flatMap((g) => g.clips.map((c) => c.hash)))].join(','),
+    [peerGroups],
+  );
+  const uniquePeerHashes = useMemo(() => (peerHashKey === '' ? [] : peerHashKey.split(',')), [peerHashKey]);
   const [availableHashes, setAvailableHashes] = useState<Set<string>>(new Set());
   const [cooldown, setCooldown] = useState(false);
+  const [query, setQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   function handleTrigger(source: SoundboardClipSource, clipId: string): void {
     if (cooldown) return;
@@ -119,7 +89,7 @@ export function SoundboardPopover({
       return;
     }
     let cancelled = false;
-    Promise.all(uniquePeerHashes.map((h) => window.chickadee!.soundboard.cache.has(h))).then((results) => {
+    void window.chickadee.soundboard.cache.hasMany(uniquePeerHashes).then((results) => {
       if (cancelled) return;
       const next = new Set<string>();
       uniquePeerHashes.forEach((h, i) => {
@@ -132,97 +102,108 @@ export function SoundboardPopover({
     };
   }, [uniquePeerHashes]);
 
-  const hasAnyClips = (presetsEnabled && PRESET_CLIPS.length > 0) || (customEnabled && (ownClips.length > 0 || peerGroups.length > 0));
+  const allSections = useMemo(
+    () =>
+      buildSoundboardSections({
+        presets: PRESET_CLIPS,
+        presetsEnabled,
+        customEnabled,
+        ownGroups,
+        peerGroups,
+        availableHashes,
+        recentRefs,
+        recentCap: RECENT_CLIPS_CAP,
+      }),
+    [presetsEnabled, customEnabled, ownGroups, peerGroups, availableHashes, recentRefs],
+  );
+  const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
+
+  // Only worth a search box once there's enough to hunt through.
+  const showSearch = allSections.reduce((n, s) => n + s.tiles.length, 0) > 12;
+
+  useEffect(() => {
+    if (showSearch) searchInputRef.current?.focus();
+  }, [showSearch]);
 
   return (
-    <ChevronMenu anchorRect={anchorRect} onClose={onClose} className="soundboard-pop menu-surface" snapToControlBar={true}>
-      {!hasAnyClips && <div className="soundboard-pop__empty">No sounds yet — add some in Settings.</div>}
-
-      {presetsEnabled && PRESET_CLIPS.length > 0 && (
-        <>
-          <div className="soundboard-pop__section-label">Presets</div>
-          <div className="soundboard-pop__grid">
-            {PRESET_CLIPS.map((clip) => (
-              <button
-                key={clip.id}
-                className={`soundboard-pop__tile${cooldown ? ' soundboard-pop__tile--cooldown' : ''}`}
-                title={cooldown ? 'Cooldown active...' : clip.name}
-                disabled={cooldown}
-                onClick={() => handleTrigger('preset', clip.id)}
-              >
-                {clip.name}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      {customEnabled && ownClips.length > 0 && (
-        <>
-          <div className="soundboard-pop__section-label">My Sounds</div>
-          {ownGroups.length > 1 ? (
-            ownGroups.map((group) => (
-              <div key={group.categoryId}>
-                <div className="soundboard-pop__section-label soundboard-pop__section-label--sub">{group.categoryName}</div>
-                <div className="soundboard-pop__grid">
-                  {group.clips.map((clip) => (
-                    <button
-                      key={clip.hash}
-                      className={`soundboard-pop__tile${cooldown ? ' soundboard-pop__tile--cooldown' : ''}`}
-                      title={cooldown ? 'Cooldown active...' : clip.name}
-                      disabled={cooldown}
-                      onClick={() => handleTrigger('custom', clip.hash)}
-                    >
-                      {clip.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="soundboard-pop__grid">
-              {ownClips.map((clip) => (
-                <button
-                  key={clip.hash}
-                  className={`soundboard-pop__tile${cooldown ? ' soundboard-pop__tile--cooldown' : ''}`}
-                  title={cooldown ? 'Cooldown active...' : clip.name}
-                  disabled={cooldown}
-                  onClick={() => handleTrigger('custom', clip.hash)}
-                >
-                  {clip.name}
-                </button>
-              ))}
-            </div>
+    <ChevronMenu
+      anchorRect={anchorRect}
+      onClose={onClose}
+      className="soundboard-pop menu-surface"
+      snapToControlBar={true}
+      width={SOUNDBOARD_POPOVER_WIDTH}
+    >
+      {showSearch && (
+        <div className="search-field__wrap">
+          <Search size={12} className="search-field__icon" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            className="search-field__input"
+            placeholder="Search sounds…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // stopPropagation is load-bearing: without it Escape reaches the
+              // window-level listeners and closes the popover (or drops out of
+              // fill-screen) instead of just clearing the box.
+              if (e.key === 'Escape' && query) {
+                e.stopPropagation();
+                setQuery('');
+              }
+            }}
+          />
+          {query && (
+            <button
+              className="search-field__clear"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+            >
+              <X size={10} />
+            </button>
           )}
-        </>
+        </div>
       )}
 
-      {customEnabled &&
-        peerGroups.map((group) => (
-          <div key={group.key}>
-            <div className="soundboard-pop__section-label">
-              {group.peerName}: {group.category}
+      <div className="soundboard-pop__scrollable">
+        {sections.length === 0 && (
+          <div className="soundboard-pop__empty">
+            {query.trim() ? 'No sounds match that search.' : 'No sounds yet — add some in Settings.'}
+          </div>
+        )}
+
+        {sections.map((section) => (
+          <div key={section.key}>
+            <div className={`soundboard-pop__section-label${section.sub ? ' soundboard-pop__section-label--sub' : ''}`}>
+              {section.label}
             </div>
-            <div className="soundboard-pop__grid">
-              {group.clips.map((clip) => {
-                const available = availableHashes.has(clip.hash);
-                const disabled = !available || cooldown;
-                const title = !available ? `${clip.name} — syncing…` : cooldown ? 'Cooldown active...' : clip.name;
-                return (
-                  <button
-                    key={clip.hash}
-                    className={`soundboard-pop__tile${available ? '' : ' soundboard-pop__tile--unavailable'}${cooldown ? ' soundboard-pop__tile--cooldown' : ''}`}
-                    title={title}
-                    disabled={disabled}
-                    onClick={() => handleTrigger('custom', clip.hash)}
-                  >
-                    {clip.name}
-                  </button>
-                );
-              })}
-            </div>
+            {section.tiles.length > 0 && (
+              <div className="soundboard-pop__grid">
+                {section.tiles.map((tile) => {
+                  const disabled = !tile.available || cooldown;
+                  const title = !tile.available
+                    ? `${tile.name} — syncing…`
+                    : cooldown
+                      ? 'Cooldown active...'
+                      : tile.name;
+                  return (
+                    <button
+                      key={`${section.key}:${tile.ref}`}
+                      className={`soundboard-pop__tile${tile.available ? '' : ' soundboard-pop__tile--unavailable'}${cooldown ? ' soundboard-pop__tile--cooldown' : ''}`}
+                      title={title}
+                      disabled={disabled}
+                      onClick={() => handleTrigger(tile.source, tile.clipId)}
+                    >
+                      {tile.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ))}
+      </div>
     </ChevronMenu>
   );
 }

@@ -216,6 +216,31 @@ export function deleteCategory(
 }
 
 /**
+ * Reposition a category in the list, mirroring `moveClipToCategory`'s shape:
+ * `beforeId: null` moves it to the end, otherwise it lands immediately before
+ * that category. A nonexistent id (either one) is a silent no-op.
+ *
+ * Category order is load-bearing, not cosmetic: `activeClips` orders by
+ * category first, and positional trigger bindings index into that — so with two
+ * categories shared, this is what decides which block of hotkeys each occupies.
+ * Uncategorized is deliberately movable here (it's only undeletable), since
+ * pinning it first would stop a user putting their main category on position 1.
+ */
+export function reorderCategory(
+  categories: SoundboardCategory[],
+  id: string,
+  beforeId: string | null = null,
+): SoundboardCategory[] {
+  if (id === beforeId) return categories;
+  const moving = categories.find((c) => c.id === id);
+  if (!moving) return categories;
+  const rest = categories.filter((c) => c.id !== id);
+  const at = beforeId === null ? rest.length : rest.findIndex((c) => c.id === beforeId);
+  const index = at === -1 ? rest.length : at;
+  return [...rest.slice(0, index), moving, ...rest.slice(index)];
+}
+
+/**
  * Move a clip to a category — and, since drag position IS clip order (the
  * global array's order is what every category-filtered view renders in),
  * optionally reposition it too — subject to the shared active-clip cap when

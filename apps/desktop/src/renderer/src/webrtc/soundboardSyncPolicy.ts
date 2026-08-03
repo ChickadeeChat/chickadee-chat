@@ -146,3 +146,28 @@ export function nextRequestsToStart(
 
 /** Delay before the requester-side effect starts planning/sending fetch-requests after a peers[] change, to let the media mesh's own PCs get past initial signaling first. */
 export const SOUNDBOARD_SYNC_STARTUP_DELAY_MS = 1500;
+
+/**
+ * A VALUE signature of what every peer currently advertises — the dependency
+ * the planning effect must key on instead of the `peers` array itself.
+ *
+ * `applyPresenceUpdate` rebuilds `peers` on EVERY presence message, and
+ * `speaking-state` fires on every VAD edge for every peer in the room. Keyed
+ * on array identity, the planning effect re-runs that often, and since it arms
+ * a SOUNDBOARD_SYNC_STARTUP_DELAY_MS timer whose cleanup clears the pending
+ * one, it would only ever actually fire after a continuous 1.5s window with
+ * zero presence traffic from anybody. In a quiet room that's immediate; in an
+ * actual conversation — precisely when someone activates a category — sync
+ * starves, and peer clips sit dim at "syncing..." until the room goes quiet.
+ *
+ * Peer ORDER is deliberately significant (planMissingClipFetches picks the
+ * first peer advertising a hash as its possessor, so a reordered roster is a
+ * genuinely different plan), while clip order WITHIN a peer is not — that's
+ * just the owner's drag-reorder in the sounds manager, which changes nothing
+ * about who has what.
+ */
+export function advertisedManifestKey(peers: readonly MissingClipPeer[]): string {
+  return peers
+    .map((peer) => `${peer.id}:${peer.soundboardClips.map((c) => c.hash).sort().join(',')}`)
+    .join('|');
+}

@@ -58,6 +58,8 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Chat Panel Key', description: 'System-wide hotkey to toggle chat', tab: 'keybindings', sectionId: 'section-kb-chat', keywords: ['chat', 'keybind', 'hotkey', 'bind'] },
   { label: 'TTS Toggle Key', description: 'System-wide hotkey to toggle TTS', tab: 'keybindings', sectionId: 'section-kb-chat', keywords: ['tts', 'keybind', 'hotkey', 'bind'] },
   { label: 'TTS Stop Key', description: 'System-wide hotkey to stop current TTS', tab: 'keybindings', sectionId: 'section-kb-chat', keywords: ['tts', 'stop', 'keybind', 'hotkey', 'bind'] },
+  { label: 'Soundboard Trigger Keys', description: 'Bind keys to soundboard positions — each plays the Nth active clip', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['soundboard', 'sound', 'clip', 'position', 'slot', 'keybind', 'hotkey', 'bind', 'trigger', 'f1', 'launchpad'] },
+  { label: 'MIDI Input', description: 'Trigger soundboard clips from a MIDI controller or launchpad', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['midi', 'launchpad', 'novation', 'controller', 'pad', 'note', 'soundboard', 'trigger'] },
 ];
 
 export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]>> = {
@@ -87,6 +89,7 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
     { label: 'Voice & Audio', id: 'section-kb-voice' },
     { label: 'Video', id: 'section-kb-video' },
     { label: 'Chat', id: 'section-kb-chat' },
+    { label: 'Soundboard', id: 'section-kb-soundboard' },
   ],
 };
 

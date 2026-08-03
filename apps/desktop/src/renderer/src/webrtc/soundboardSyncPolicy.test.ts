@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_SYNC_FETCHES_PER_PEER,
+  advertisedManifestKey,
   SOUNDBOARD_FETCH_CONCURRENCY,
   SOUNDBOARD_REQUEST_CONCURRENCY,
   canFetchMoreFrom,
@@ -189,5 +190,55 @@ describe('nextRequestsToStart', () => {
     const queued = [req('p1'), req('p1')];
     const started = nextRequestsToStart(queued, new Set(), 5);
     expect(started).toHaveLength(1);
+  });
+});
+
+describe('advertisedManifestKey', () => {
+  // The property this whole helper exists for: presence churn that has nothing
+  // to do with the soundboard must NOT look like a manifest change, or the
+  // planning effect's startup timer is reset faster than it can ever fire.
+  it('is unchanged when unrelated presence fields churn', () => {
+    const before = [{ ...peer('1', [{ hash: hash1, sizeBytes: 100 }]), speaking: false, muted: false }];
+    const after = [{ ...peer('1', [{ hash: hash1, sizeBytes: 100 }]), speaking: true, muted: true }];
+    expect(advertisedManifestKey(after)).toBe(advertisedManifestKey(before));
+  });
+
+  it('changes when a peer advertises a new hash', () => {
+    const before = advertisedManifestKey([peer('1', [{ hash: hash1, sizeBytes: 100 }])]);
+    const after = advertisedManifestKey([
+      peer('1', [{ hash: hash1, sizeBytes: 100 }, { hash: hash2, sizeBytes: 100 }]),
+    ]);
+    expect(after).not.toBe(before);
+  });
+
+  it('changes when a peer retracts a hash (category set Inactive)', () => {
+    const before = advertisedManifestKey([peer('1', [{ hash: hash1, sizeBytes: 100 }])]);
+    expect(advertisedManifestKey([peer('1', [])])).not.toBe(before);
+  });
+
+  it('changes when the same hash moves to a different possessor', () => {
+    const a = advertisedManifestKey([peer('1', [{ hash: hash1, sizeBytes: 100 }])]);
+    const b = advertisedManifestKey([peer('2', [{ hash: hash1, sizeBytes: 100 }])]);
+    expect(b).not.toBe(a);
+  });
+
+  it('changes when peers reorder, since possessor selection is order-dependent', () => {
+    const p1 = peer('1', [{ hash: hash1, sizeBytes: 100 }]);
+    const p2 = peer('2', [{ hash: hash1, sizeBytes: 100 }]);
+    expect(advertisedManifestKey([p2, p1])).not.toBe(advertisedManifestKey([p1, p2]));
+  });
+
+  it('ignores clip order within one peer (an owner-side drag-reorder changes nothing)', () => {
+    const before = advertisedManifestKey([
+      peer('1', [{ hash: hash1, sizeBytes: 100 }, { hash: hash2, sizeBytes: 100 }]),
+    ]);
+    const after = advertisedManifestKey([
+      peer('1', [{ hash: hash2, sizeBytes: 100 }, { hash: hash1, sizeBytes: 100 }]),
+    ]);
+    expect(after).toBe(before);
+  });
+
+  it('distinguishes a peer advertising nothing from an empty room', () => {
+    expect(advertisedManifestKey([peer('1', [])])).not.toBe(advertisedManifestKey([]));
   });
 });

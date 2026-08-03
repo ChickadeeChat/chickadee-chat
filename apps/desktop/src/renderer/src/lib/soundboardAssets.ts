@@ -35,6 +35,9 @@ export const PRESET_CLIPS: PresetClip[] = Object.keys(clipModules)
   })
   .sort((a, b) => a.name.localeCompare(b.name));
 
+/** Built once at module scope: preset lookup happens per play and per rendered section, so a linear scan was pure waste. */
+export const PRESET_BY_ID: ReadonlyMap<string, PresetClip> = new Map(PRESET_CLIPS.map((c) => [c.id, c] as const));
+
 export function getPresetUrl(id: string): string | undefined {
-  return PRESET_CLIPS.find((c) => c.id === id)?.url;
+  return PRESET_BY_ID.get(id)?.url;
 }

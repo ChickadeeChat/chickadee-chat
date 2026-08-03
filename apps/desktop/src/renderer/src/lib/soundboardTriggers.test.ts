@@ -3,6 +3,7 @@ import {
   MAX_CONCURRENT_SOUNDBOARD_VOICES,
   MIN_TRIGGER_GAP_MS_PER_PEER,
   canPlayTrigger,
+  canTriggerLocally,
   isSenderMuted,
   isTriggerAdvertised,
   shouldAcceptTrigger,
@@ -103,5 +104,26 @@ describe('isTriggerAdvertised', () => {
 
   it('rejects against an empty peer list', () => {
     expect(isTriggerAdvertised('peer-a', 'hash-1', [])).toBe(false);
+  });
+});
+
+describe('canTriggerLocally', () => {
+  it('always allows the very first trigger', () => {
+    expect(canTriggerLocally(1_000, null)).toBe(true);
+  });
+
+  it('blocks a second trigger inside the gap', () => {
+    expect(canTriggerLocally(1_500, 1_000, 1_000)).toBe(false);
+  });
+
+  it('allows again exactly at the gap boundary', () => {
+    expect(canTriggerLocally(2_000, 1_000, 1_000)).toBe(true);
+  });
+
+  // The popover's own cooldown is presentation only; hotkeys and MIDI reach
+  // triggerClip without rendering any tile, so this is the real guard.
+  it('applies regardless of what set the trigger off', () => {
+    expect(canTriggerLocally(1_100, 1_000, 1_000)).toBe(false);
+    expect(canTriggerLocally(2_100, 1_000, 1_000)).toBe(true);
   });
 });

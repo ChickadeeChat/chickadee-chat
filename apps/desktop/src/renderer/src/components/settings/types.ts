@@ -137,6 +137,27 @@ export interface SettingsModalProps {
   onDeleteSoundboardCategory: (id: string) => void;
   onSetSoundboardCategoryShared: (id: string, shared: boolean) => void;
   onMoveSoundboardClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
+  /** Reposition a category. Order decides which hotkey positions its clips occupy (see activeClips). */
+  onReorderSoundboardCategory: (id: string, beforeId: string | null) => void;
+  /** Only consumed by Reset-to-defaults; the Recent row has no settings UI of its own. */
+  onChangeSoundboardRecentClips: (refs: string[]) => void;
+  /** Positional trigger bindings — index N fires the Nth active clip (see activeClips' ordering contract). */
+  soundboardHotkeys: string[];
+  onChangeSoundboardHotkeys: (keys: string[]) => void;
+  soundboardMidiNotes: (number | null)[];
+  onChangeSoundboardMidiNotes: (notes: (number | null)[]) => void;
+  soundboardHotkeysGlobal: boolean;
+  onChangeSoundboardHotkeysGlobal: (on: boolean) => void;
+  soundboardMidiEnabled: boolean;
+  onChangeSoundboardMidiEnabled: (on: boolean) => void;
+  /** Live Web MIDI status, for the settings hint. */
+  midiAvailable: boolean;
+  midiDeviceCount: number;
+  /** Which position is capturing a pad press, or null. */
+  midiLearnPosition: number | null;
+  onChangeMidiLearnPosition: (position: number | null) => void;
+  /** Active clips in display order, for each position's live 'currently plays' label. */
+  soundboardActiveOwnClips: SoundboardLibraryClip[];
   onRenameSoundboardClip: (hash: string, name: string) => void;
   soundboardActionError: string | null;
   initialTab?: string;

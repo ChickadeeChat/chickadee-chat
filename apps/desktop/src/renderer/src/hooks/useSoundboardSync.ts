@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { MAX_SOUNDBOARD_FETCH_HASHES } from '@chickadee/shared';
 import { createReceiveLink, createSendLink, type FileLink } from '../webrtc/fileTransferLink';
@@ -6,6 +6,7 @@ import { makeBatchFileId, parseBatchFileId } from '../webrtc/fileTransferPolicy'
 import type { ReceiverIo } from '../webrtc/transferQueue';
 import {
   SOUNDBOARD_SYNC_STARTUP_DELAY_MS,
+  advertisedManifestKey,
   canStartFetch,
   nextRequestsToStart,
   planMissingClipFetches,
@@ -89,6 +90,10 @@ export function useSoundboardSync({
   /** Bumped when main reports the synced cache was cleared, to force the planning effect to re-run against the now-empty cache. */
   const [resyncNonce, setResyncNonce] = useState(0);
 
+  // Read by the planning timer instead of closing over `peers`, so the effect
+  // can depend on the manifest signature alone (see advertisedKey below).
+  const peersRef = useRef(peers);
+  peersRef.current = peers;
   const sendRef = useRef(send);
   sendRef.current = send;
   const iceServersRef = useRef(iceServers);
@@ -147,6 +152,16 @@ export function useSoundboardSync({
   };
 
   // --- Requester side: diff peers against the cache, queue what's missing ---
+  //
+  // Keyed on a VALUE signature of what peers advertise, NOT on the `peers`
+  // array itself: applyPresenceUpdate rebuilds that array on every presence
+  // message (speaking-state fires on every VAD edge), and since this effect
+  // arms a timer that its own cleanup clears, identity-keying starves the
+  // planner in exactly the busy room the feature is for. See
+  // advertisedManifestKey's doc comment. `peers` itself is read through a ref
+  // so the timer callback always sees the freshest roster.
+  const advertisedKey = useMemo(() => advertisedManifestKey(peers), [peers]);
+
   useEffect(() => {
     if (!enabled || !customEnabled || !window.chickadee) return;
     const bridge = window.chickadee;
@@ -154,9 +169,10 @@ export function useSoundboardSync({
 
     const timer = setTimeout(() => {
       void (async () => {
+        const currentPeers = peersRef.current;
         const toCheck: string[] = [];
         const seen = new Set<string>();
-        for (const peer of peers) {
+        for (const peer of currentPeers) {
           for (const clip of peer.soundboardClips) {
             if (seen.has(clip.hash)) continue;
             seen.add(clip.hash);
@@ -167,13 +183,13 @@ export function useSoundboardSync({
         }
         if (toCheck.length === 0) return;
 
-        const haveResults = await Promise.all(toCheck.map((h) => bridge.soundboard.cache.has(h)));
+        const haveResults = await bridge.soundboard.cache.hasMany(toCheck);
         if (cancelled) return;
         toCheck.forEach((h, i) => {
           if (haveResults[i]) cachedHashesRef.current.add(h);
         });
 
-        const eligiblePeers = peers.filter((p) => shouldAutoSyncFrom(p.userId, { soundboardCustomEnabled: customEnabled }));
+        const eligiblePeers = currentPeers.filter((p) => shouldAutoSyncFrom(p.userId, { soundboardCustomEnabled: customEnabled }));
         const exclude = new Set([...cachedHashesRef.current, ...requestedHashesRef.current]);
         const plan = planMissingClipFetches(eligiblePeers, exclude, MAX_SOUNDBOARD_FETCH_HASHES, fetchedByPeerRef.current);
         if (plan.length === 0) return;
@@ -199,7 +215,7 @@ export function useSoundboardSync({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [peers, enabled, customEnabled, resyncNonce]);
+  }, [advertisedKey, enabled, customEnabled, resyncNonce]);
 
   // The user cleared the synced cache from Settings. Both hash sets are pure
   // in-memory shortcuts around the cache.has() IPC, so they now claim clips
@@ -288,9 +304,16 @@ export function useSoundboardSync({
     if (!enabledRef.current || !customEnabledRef.current || !window.chickadee) return;
     const bridge = window.chickadee;
     const shareable = msg.hashes.map((hash) => (activeOwnHashesRef.current.has(hash) ? hash : null));
-    const haveResults = await Promise.all(
-      shareable.map((hash) => (hash === null ? Promise.resolve(false) : bridge.soundboard.cache.has(hash))),
-    );
+    // Probe only the shareable hashes in one batch, then scatter the answers
+    // back onto their ORIGINAL positions. `servable.index` below is an index
+    // into msg.hashes and becomes the derived per-clip transfer id, so any
+    // misalignment here would serve one clip's bytes under another's id.
+    const probeAt = shareable.flatMap((hash, index) => (hash === null ? [] : [index]));
+    const probed = await bridge.soundboard.cache.hasMany(probeAt.map((index) => shareable[index] as string));
+    const haveResults = msg.hashes.map(() => false);
+    probeAt.forEach((originalIndex, i) => {
+      haveResults[originalIndex] = probed[i] ?? false;
+    });
     const servable = msg.hashes
       .map((hash, index) => (haveResults[index] ? { hash, index } : null))
       .filter((v): v is { hash: string; index: number } => v !== null);

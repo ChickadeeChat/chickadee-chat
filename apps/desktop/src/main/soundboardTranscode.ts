@@ -14,8 +14,15 @@ const ffmpegPath = ffmpegPathRaw?.replace('app.asar', 'app.asar.unpacked') ?? nu
 export const MAX_CLIP_DURATION_S = 5;
 
 /**
+ * Which consumer the output is for. The trim, filtergraph and container are
+ * shared; only the channel/bitrate pair differs, and it differs for one
+ * reason — whether the file is ever going to leave this machine.
+ */
+export type TranscodeProfile = 'soundboard' | 'sfx';
+
+/**
  * Build the ffmpeg argv for transcoding an arbitrary local audio file into a
- * soundboard-ready clip: trimmed, loudness-normalized, compressed. Pure and
+ * playable clip: trimmed, loudness-normalized, compressed. Pure and
  * spawn-free so the exact command shape is unit-testable.
  *
  * `-t 5` is an INPUT-side option (before `-i`), so the demuxer never reads
@@ -31,6 +38,36 @@ export const MAX_CLIP_DURATION_S = 5;
  * of the clip's duration, avoiding a second bundled binary (ffprobe) just to
  * read it back.
  *
+ * Two PROFILES share this argv, differing only in channels and bitrate:
+ *
+ * - `soundboard` — **mono (`-ac 1`) at 96kbps**, and the channel count is the
+ *   load-bearing half of that pair. The dominant runtime cost of the soundboard
+ *   is the renderer's decoded-clip cache, and a decoded `AudioBuffer` is
+ *   `channels * samples * 4` bytes of Float32 — at 5s/48kHz, stereo is 1.92MB
+ *   per clip against mono's 0.96MB, and that halving applies to every cache
+ *   entry at once. These clips are ALSO the ones that travel: every active clip
+ *   is pulled over WebRTC by every peer in the room, so bytes on the wire are a
+ *   recurring cost, not a one-off (~65KB -> ~49KB measured on a real preset).
+ *   96kbps mono is roughly equivalent per-channel to 192kbps stereo, so
+ *   perceptual quality goes up while the file shrinks. Stereo imaging is
+ *   worthless here anyway: clips are short and mix into a voice call that is
+ *   already effectively mono.
+ *
+ * - `sfx` — **source channel layout at 192kbps**, because none of the above
+ *   applies. Custom cues are local-only (never synced, never content-hashed),
+ *   there are at most `CUSTOM_SFX_SLOTS.length` of them, and they use their own
+ *   small player cache rather than the soundboard's. Nothing is paid per-peer
+ *   or per-room, so there is no reason to trade the user's chosen audio away —
+ *   these are sounds someone deliberately picked to hear, so quality wins.
+ *
+ * `-ac` is an OUTPUT option, so any downmix happens after `dynaudnorm` — and
+ * ffmpeg's default stereo->mono downmix averages the channels, so it cannot
+ * exceed either input channel's peak and no extra limiter stage is needed.
+ *
+ * Bit-determinism (below) is required only by the `soundboard` profile, whose
+ * output is content-hash-addressed; cues are stored per-slot by name. Both get
+ * it for free from libmp3lame, so there is nothing to arrange.
+ *
  * Codec is MP3 (libmp3lame), not the originally-planned Ogg Vorbis: empirically
  * verified (transcoding identical input twice and diffing the output) that
  * ffmpeg's Ogg muxer embeds a randomized per-file stream serial number, making
@@ -40,7 +77,8 @@ export const MAX_CLIP_DURATION_S = 5;
  * across peers). MP3 elementary streams have no such per-file randomness and
  * were confirmed bit-identical across repeated encodes of the same input.
  */
-export function buildTranscodeArgs(inputPath: string, outputPath: string): string[] {
+export function buildTranscodeArgs(inputPath: string, outputPath: string, profile: TranscodeProfile): string[] {
+  const soundboard = profile === 'soundboard';
   return [
     '-hide_banner',
     '-loglevel', 'error',
@@ -50,8 +88,12 @@ export function buildTranscodeArgs(inputPath: string, outputPath: string): strin
     '-vn',
     '-af', 'dynaudnorm=f=200:g=5',
     '-ar', '48000',
+    // Soundboard only. Omitted for cues, which deliberately PRESERVE the
+    // source layout rather than forcing '-ac 2' — a mono source stays mono
+    // instead of being pointlessly upmixed to two identical channels.
+    ...(soundboard ? ['-ac', '1'] : []),
     '-c:a', 'libmp3lame',
-    '-b:a', '128k',
+    '-b:a', soundboard ? '96k' : '192k',
     '-progress', 'pipe:1',
     '-nostats',
     outputPath,
@@ -87,6 +129,7 @@ function parseOutTimeMs(line: string): number | null {
 export function transcodeClip(
   inputPath: string,
   outputPath: string,
+  profile: TranscodeProfile,
   onProgress: (progress: TranscodeProgress) => void,
 ): Promise<TranscodeResult> {
   return new Promise((resolve, reject) => {
@@ -94,7 +137,7 @@ export function transcodeClip(
       reject(new Error('ffmpeg binary not available for this platform/architecture'));
       return;
     }
-    const child = spawn(ffmpegPath, buildTranscodeArgs(inputPath, outputPath), { windowsHide: true });
+    const child = spawn(ffmpegPath, buildTranscodeArgs(inputPath, outputPath, profile), { windowsHide: true });
 
     let lastOutTimeMs = 0;
     let stdoutTail = '';

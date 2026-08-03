@@ -18,6 +18,7 @@ import {
   planCacheSweep,
   planSyncedEviction,
   reconcileOrphanCategories,
+  reorderCategory,
   renameCategory,
   renameClip,
   setCategoryShared,
@@ -538,5 +539,48 @@ describe('planSyncedEviction', () => {
   it('uses a real-world default far above honest usage', () => {
     // ~88KB/clip: a normal library never approaches this.
     expect(MAX_SYNCED_CACHE_BYTES / 88_000).toBeGreaterThan(2000);
+  });
+});
+
+describe('reorderCategory', () => {
+  const cats = () => [category('a', true), category('b', false), category('c', true)];
+
+  it('moves a category before the target', () => {
+    expect(reorderCategory(cats(), 'c', 'a').map((x) => x.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('moves to the end when beforeId is null', () => {
+    expect(reorderCategory(cats(), 'a', null).map((x) => x.id)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('is a no-op for an unknown id', () => {
+    const before = cats();
+    expect(reorderCategory(before, 'nope', 'a').map((x) => x.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('appends when the target id is unknown, rather than dropping the category', () => {
+    expect(reorderCategory(cats(), 'a', 'nope').map((x) => x.id)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('is a no-op when moving a category before itself', () => {
+    const before = cats();
+    expect(reorderCategory(before, 'b', 'b')).toBe(before);
+  });
+
+  it('never mutates its input', () => {
+    const before = cats();
+    const snapshot = before.map((x) => x.id);
+    reorderCategory(before, 'c', 'a');
+    expect(before.map((x) => x.id)).toEqual(snapshot);
+  });
+
+  // Uncategorized is undeletable but deliberately NOT pinned to position 0 —
+  // otherwise a user could never put their main category on hotkey position 1.
+  it('can move the permanent Uncategorized category', () => {
+    const list = [category(UNCATEGORIZED_CATEGORY_ID, true), category('a', true)];
+    expect(reorderCategory(list, UNCATEGORIZED_CATEGORY_ID, null).map((x) => x.id)).toEqual([
+      'a',
+      UNCATEGORIZED_CATEGORY_ID,
+    ]);
   });
 });

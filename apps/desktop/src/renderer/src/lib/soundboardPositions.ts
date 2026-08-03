@@ -1,0 +1,98 @@
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from '@chickadee/shared';
+
+/**
+ * Pure decisions for the soundboard's POSITIONAL trigger model.
+ *
+ * A binding names a position, not a clip. Position N triggers the Nth active
+ * clip in display order (see `activeClips`' ordering contract), so swapping
+ * which categories are Active re-points the same keys and pads at a whole new
+ * set of sounds with no rebinding — exactly how a hardware launchpad behaves.
+ *
+ * That choice is why nothing here persists or resolves clip references: there
+ * is no such thing as a binding going stale, no "this hotkey points at a clip
+ * you deleted", and — importantly for the main process — registration depends
+ * only on the keys, never on the library. Adding a clip, renaming a category or
+ * reordering anything changes nothing about what is registered.
+ */
+
+/** One position per active clip slot. Bindings beyond the number of active clips are simply inert. */
+export const SOUNDBOARD_POSITION_COUNT = MAX_ACTIVE_SOUNDBOARD_CLIPS;
+
+/** Coerce a persisted value into exactly SOUNDBOARD_POSITION_COUNT accelerators; `''` means unbound. */
+export function normalizeHotkeys(raw: unknown, count: number = SOUNDBOARD_POSITION_COUNT): string[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return Array.from({ length: count }, (_, i) => (typeof list[i] === 'string' ? (list[i] as string) : ''));
+}
+
+/** Coerce a persisted value into exactly SOUNDBOARD_POSITION_COUNT MIDI notes; `null` means unbound. */
+export function normalizeMidiNotes(raw: unknown, count: number = SOUNDBOARD_POSITION_COUNT): (number | null)[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return Array.from({ length: count }, (_, i) => {
+    const value = list[i];
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 127 ? value : null;
+  });
+}
+
+export interface PositionKeyBinding {
+  /** Index into the active-clip list. */
+  position: number;
+  key: string;
+}
+
+/**
+ * The bindings to actually register: bound positions only, deduped by key with
+ * the FIRST position winning.
+ *
+ * The dedupe is not cosmetic. `isHeld` (the flag that stops the uiohook and
+ * before-input paths double-firing) lives per hotkey entry, so two entries
+ * sharing one keyCode would each emit and the key would fire two clips.
+ */
+export function resolveKeyBindings(keys: readonly string[]): PositionKeyBinding[] {
+  const out: PositionKeyBinding[] = [];
+  const seen = new Set<string>();
+  keys.forEach((key, position) => {
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push({ position, key });
+  });
+  return out;
+}
+
+/**
+ * Value signature of what should be registered with the main process — the
+ * dependency the registration effect keys on, never the array identity.
+ * Mirrors `advertisedManifestKey`'s role in useSoundboardSync: without it every
+ * settings write would re-push the whole set and restart the global hook.
+ */
+export function bindingsSignature(bindings: readonly PositionKeyBinding[], global: boolean): string {
+  return `${global ? 'g' : 'f'}|${bindings.map((b) => `${b.position}:${b.key}`).join(',')}`;
+}
+
+/**
+ * MIDI note -> position, first position winning a duplicate note (same reason
+ * as the key dedupe: one pad press must resolve to exactly one clip).
+ */
+export function resolveMidiBindings(notes: readonly (number | null)[]): Map<number, number> {
+  const out = new Map<number, number>();
+  notes.forEach((note, position) => {
+    if (note === null) return;
+    if (!out.has(note)) out.set(note, position);
+  });
+  return out;
+}
+
+/**
+ * Whether an element is somewhere the user is typing, so a bare-letter binding
+ * shouldn't fire. Takes a plain shape rather than an Element so it stays
+ * testable in the node-env vitest setup.
+ *
+ * Only meaningful on the focused (`before-input-event`) path — when the app is
+ * unfocused, `document.activeElement` is the body and this correctly no-ops,
+ * which is what makes global triggering still work while gaming.
+ */
+export function isTextEntryTarget(el: { tagName?: string; isContentEditable?: boolean } | null): boolean {
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName?.toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}

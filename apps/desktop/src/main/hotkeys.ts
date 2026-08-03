@@ -11,7 +11,20 @@ interface HotkeyState {
   onStart?: string;
   onToggle: string;
   onStop?: string;
+  /**
+   * Extra argument sent with `onToggle`. Only the soundboard position slots
+   * use it (they all share one channel and identify themselves by index);
+   * the eight fixed actions leave it undefined, which is harmless because
+   * their preload wrappers use the argument-ignoring `subscription()`.
+   * Deliberately NOT on hotkeyLogic's HotkeyEdgeState — the pure edge
+   * decisions have no business knowing about payloads.
+   */
+  payload?: string;
 }
+
+/** Must match the renderer's SOUNDBOARD_POSITION_COUNT. */
+const SOUNDBOARD_SLOT_COUNT = 12;
+const SOUNDBOARD_SLOT_CHANNEL = 'chickadee:soundboard-slot';
 
 const hotkeys: Record<string, HotkeyState> = {
   ptt: { keyCode: null, inputCode: null, mode: 'hold', isHeld: false, onStart: 'chickadee:ptt-start', onToggle: 'chickadee:ptt-toggle', onStop: 'chickadee:ptt-stop' },
@@ -22,6 +35,17 @@ const hotkeys: Record<string, HotkeyState> = {
   chatPanel: { keyCode: null, inputCode: null, mode: 'toggle', isHeld: false, onToggle: 'chickadee:chat-panel-toggle' },
   ttsToggle: { keyCode: null, inputCode: null, mode: 'toggle', isHeld: false, onToggle: 'chickadee:tts-toggle' },
   ttsStop: { keyCode: null, inputCode: null, mode: 'toggle', isHeld: false, onToggle: 'chickadee:tts-stop' },
+  // Soundboard position slots. Declared STATICALLY rather than added and
+  // removed as the user binds them: both dispatch loops already skip
+  // null-keyed entries and updateUiohookState() only counts non-null ones,
+  // so an unbound slot is completely inert — and static entries make a
+  // stale registration impossible by construction.
+  ...Object.fromEntries(
+    Array.from({ length: SOUNDBOARD_SLOT_COUNT }, (_, i) => [
+      `soundboard${i}`,
+      { keyCode: null, inputCode: null, mode: 'toggle' as const, isHeld: false, onToggle: SOUNDBOARD_SLOT_CHANNEL },
+    ]),
+  ),
 };
 
 let uiohookRunning = false;
@@ -57,7 +81,7 @@ export function registerPushToTalk(): void {
       if (hk.keyCode !== null && e.keycode === hk.keyCode) {
         const { emit, isHeld } = hotkeyKeyDown(hk);
         hk.isHeld = isHeld; // suppress OS key-repeat
-        if (emit) mainWindow?.webContents.send(emit);
+        if (emit) mainWindow?.webContents.send(emit, hk.payload);
       }
     }
   });
@@ -67,7 +91,7 @@ export function registerPushToTalk(): void {
       if (hk.keyCode !== null && e.keycode === hk.keyCode) {
         const { emit, isHeld } = hotkeyKeyUp(hk);
         hk.isHeld = isHeld;
-        if (emit) mainWindow?.webContents.send(emit);
+        if (emit) mainWindow?.webContents.send(emit, hk.payload);
       }
     }
   });
@@ -99,6 +123,40 @@ export function registerPushToTalk(): void {
   registerHotkeyIpc('chickadee:set-chat-panel-keybind', 'chatPanel', 'toggle');
   registerHotkeyIpc('chickadee:set-tts-toggle-keybind', 'ttsToggle', 'toggle');
   registerHotkeyIpc('chickadee:set-tts-stop-keybind', 'ttsStop', 'toggle');
+
+  /**
+   * Full-replace reconcile for the soundboard slots: clear all of them, then
+   * apply whatever the renderer sent. Replace rather than per-slot updates so
+   * a renderer reload or crash-restore re-pushes the whole set and main
+   * self-heals; a per-slot channel would leave a cleared slot registered
+   * forever if its update never arrived.
+   *
+   * `global: false` registers the inputCode but NOT the keyCode, so only the
+   * before-input path (app focused) can match — that is the whole
+   * implementation of the focused-only setting.
+   */
+  ipcMain.handle(
+    'chickadee:set-soundboard-keybinds',
+    (_e, opts: { global: boolean; bindings: { position: number; key: string }[] }) => {
+      for (let i = 0; i < SOUNDBOARD_SLOT_COUNT; i += 1) {
+        const hk = hotkeys[`soundboard${i}`];
+        hk.keyCode = null;
+        hk.inputCode = null;
+        hk.payload = undefined;
+        hk.isHeld = false;
+      }
+      for (const binding of opts.bindings ?? []) {
+        const hk = hotkeys[`soundboard${binding.position}`];
+        if (!hk) continue; // a renderer newer than main, or a corrupt index
+        hk.keyCode = opts.global
+          ? acceleratorToKeyCode(binding.key, UiohookKey as unknown as Record<string, number | undefined>)
+          : null;
+        hk.inputCode = acceleratorToInputCode(binding.key);
+        hk.payload = String(binding.position);
+      }
+      updateUiohookState();
+    },
+  );
 }
 
 export function handleBeforeInput(window: BrowserWindow, input: Input): void {
@@ -108,11 +166,11 @@ export function handleBeforeInput(window: BrowserWindow, input: Input): void {
         if (input.isAutoRepeat) continue;
         const { emit, isHeld } = hotkeyKeyDown(hk);
         hk.isHeld = isHeld;
-        if (emit) window.webContents.send(emit);
+        if (emit) window.webContents.send(emit, hk.payload);
       } else if (input.type === 'keyUp') {
         const { emit, isHeld } = hotkeyKeyUp(hk);
         hk.isHeld = isHeld;
-        if (emit) window.webContents.send(emit);
+        if (emit) window.webContents.send(emit, hk.payload);
       }
     }
   }

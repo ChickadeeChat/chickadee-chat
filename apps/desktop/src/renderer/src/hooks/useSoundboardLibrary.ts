@@ -33,6 +33,8 @@ export interface SoundboardLibrary {
   setCategoryShared: (id: string, shared: boolean) => void;
   /** Move a clip to a category and/or reposition it — drag position IS clip order. `beforeHash: null` appends to the end. */
   moveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
+  /** Reposition a category. `beforeId: null` moves it to the end. Order decides which hotkey positions its clips occupy. */
+  reorderCategory: (id: string, beforeId: string | null) => void;
   renameClip: (hash: string, name: string) => void;
   /** Surfaces why a category/move action was blocked (e.g. hit the active-clip or shared-category cap). */
   actionError: string | null;
@@ -171,6 +173,14 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled, setActionError],
   );
 
+  const reorderCategory = useCallback(
+    (id: string, beforeId: string | null) => {
+      if (!enabled) return;
+      void window.chickadee?.soundboard.reorderCategory(id, beforeId);
+    },
+    [enabled],
+  );
+
   const renameClip = useCallback(
     (hash: string, name: string) => {
       if (!enabled) return;
@@ -202,6 +212,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     deleteCategory,
     setCategoryShared,
     moveClip,
+    reorderCategory,
     renameClip,
     actionError,
   };

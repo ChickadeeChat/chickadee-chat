@@ -189,6 +189,9 @@ const api = {
       beforeHash: string | null,
     ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
       ipcRenderer.invoke('chickadee:soundboard-move-clip', hash, categoryId, beforeHash),
+    /** Reposition a category. `beforeId: null` moves it to the end. Category order decides which hotkey positions its clips occupy. */
+    reorderCategory: (id: string, beforeId: string | null): Promise<void> =>
+      ipcRenderer.invoke('chickadee:soundboard-reorder-category', id, beforeId),
     /** Rename one of this user's own clips. */
     renameClip: (hash: string, name: string): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke('chickadee:soundboard-rename-clip', hash, name),
@@ -197,8 +200,9 @@ const api = {
       'chickadee:soundboard-manifest-changed',
     ),
     cache: {
-      /** Whether a clip with this content hash is already cached locally. */
-      has: (hash: string): Promise<boolean> => ipcRenderer.invoke('chickadee:soundboard-cache-has', hash),
+      /** Which of these content hashes are already cached locally, index-aligned with the input. Batched because every caller asks about a whole set at once. */
+      hasMany: (hashes: string[]): Promise<boolean[]> =>
+        ipcRenderer.invoke('chickadee:soundboard-cache-has-many', hashes),
       /** Read a cached clip's whole bytes (playback decode, or as a P2P-sync send source). */
       read: (hash: string): Promise<Uint8Array | null> => ipcRenderer.invoke('chickadee:soundboard-cache-read', hash),
       /** Open a `.part` write stream for a hash a P2P sync is about to receive. */
@@ -239,6 +243,16 @@ const api = {
     listSlots: (): Promise<CustomSfxSlot[]> => ipcRenderer.invoke('chickadee:custom-sfx-list'),
     /** Read one slot's processed audio bytes, for renderer-side decode + playback. */
     read: (slot: CustomSfxSlot): Promise<Uint8Array | null> => ipcRenderer.invoke('chickadee:custom-sfx-read', slot),
+  },
+  /**
+   * Soundboard POSITION bindings: one full-replace push of every bound slot,
+   * plus the fire event carrying the position index. Positions map to active
+   * clips at trigger time in the renderer, so main never needs the library.
+   */
+  soundboardKeybinds: {
+    set: (opts: { global: boolean; bindings: { position: number; key: string }[] }): Promise<void> =>
+      ipcRenderer.invoke('chickadee:set-soundboard-keybinds', opts),
+    onSlot: payloadSubscription<string>('chickadee:soundboard-slot'),
   },
   /** Frameless-window title-bar controls. */
   windowControls: {

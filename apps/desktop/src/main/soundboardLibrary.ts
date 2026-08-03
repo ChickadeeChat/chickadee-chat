@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, type WriteStream } from 'node:fs';
-import { readFile, readdir, rename, stat, unlink, utimes } from 'node:fs/promises';
+import { access, readFile, readdir, rename, stat, unlink, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, dialog, ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
@@ -32,6 +32,7 @@ import {
   planSyncedEviction,
   reconcileOrphanCategories,
   renameCategory,
+  reorderCategory,
   renameClip,
   setCategoryShared,
   type CacheFileEntry,
@@ -149,7 +150,7 @@ async function ingestPickedFile(
 ): Promise<{ hash: string; name: string; durationMs: number; sizeBytes: number } | { error: string }> {
   const tempOutputPath = join(cacheDir(), `.tmp-${randomUUID()}${CACHE_EXT}`);
   try {
-    const result = await transcodeClip(srcPath, tempOutputPath, () => {});
+    const result = await transcodeClip(srcPath, tempOutputPath, 'soundboard', () => {});
     const bytes = await readFile(tempOutputPath);
     const hash = await sha256Hex(bytes);
     const finalPath = cachePath(hash);
@@ -242,6 +243,9 @@ async function ingestFilesIntoCategory(filePaths: string[], target: { id: string
 function manifestHashes(): Set<string> {
   return new Set(manifest.map((c) => c.hash));
 }
+
+/** Upper bound on one `cache-has-many` probe. Comfortably above any real call (a full room advertises ~84 clips). */
+const MAX_CACHE_PROBE_BATCH = 256;
 
 /** List the cache directory with the stat info the sweep/stats decisions need. Unreadable directory or entry reads as absent, never throws. */
 async function scanCacheDir(): Promise<CacheFileEntry[]> {
@@ -452,6 +456,17 @@ export function configureSoundboard(): void {
     },
   );
 
+  // Category order decides which block of hotkey positions each shared
+  // category occupies (see activeClips' ordering contract), so this is
+  // behaviour, not just presentation.
+  ipcMain.handle('chickadee:soundboard-reorder-category', (_e, id: unknown, beforeId: unknown): void => {
+    if (typeof id !== 'string') return;
+    if (typeof beforeId !== 'string' && beforeId !== null && beforeId !== undefined) return;
+    categories = reorderCategory(categories, id, beforeId ?? null);
+    persistManifest();
+    pushManifestChanged();
+  });
+
   ipcMain.handle('chickadee:soundboard-rename-clip', (_e, hash: unknown, name: unknown): { ok: boolean } => {
     const h = sanitizeSoundboardHash(hash);
     if (!h) return { ok: false };
@@ -475,9 +490,30 @@ export function configureSoundboard(): void {
   // --- Content-addressed cache IO (shared by local ingest output above and
   // P2P-synced clips written by useSoundboardSync) ---
 
-  ipcMain.handle('chickadee:soundboard-cache-has', (_e, hash: unknown): boolean => {
-    const h = sanitizeSoundboardHash(hash);
-    return !!h && existsSync(cachePath(h));
+  /**
+   * Batched presence probe, index-aligned with the input — the contract every
+   * caller relies on. Every call site is inherently a batch (the popover probes
+   * every advertised peer clip; both sync paths probe a whole request), so a
+   * per-hash channel meant up to ~84 IPC round-trips for one question.
+   * `access` rather than `existsSync` because a synchronous stat here blocks
+   * the main process, and so every other IPC, window event and timer with it.
+   */
+  ipcMain.handle('chickadee:soundboard-cache-has-many', async (_e, hashes: unknown): Promise<boolean[]> => {
+    if (!Array.isArray(hashes)) return [];
+    // Bounded so a renderer bug can't open an unbounded number of file handles
+    // in one tick — the same anti-nonsense habit as MAX_SOUNDBOARD_FETCH_HASHES.
+    return Promise.all(
+      hashes.slice(0, MAX_CACHE_PROBE_BATCH).map(async (hash) => {
+        const h = sanitizeSoundboardHash(hash);
+        if (!h) return false;
+        try {
+          await access(cachePath(h));
+          return true;
+        } catch {
+          return false;
+        }
+      }),
+    );
   });
 
   ipcMain.handle('chickadee:soundboard-cache-read', async (_e, hash: unknown): Promise<Uint8Array | null> => {

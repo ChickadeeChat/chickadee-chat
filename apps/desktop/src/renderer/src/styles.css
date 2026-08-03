@@ -2599,6 +2599,10 @@
 }
 
 /* ── Soundboard Popover ───────────────────────────────────── */
+/* Shell is a fixed-height flex column that does NOT scroll: the search field
+   is pinned and only the results scroll beneath it. Mirrors
+   .emoji-picker-pop / __scrollable — with overflow on the shell instead, the
+   search input scrolls out of view as soon as the list is long. */
 .soundboard-pop {
   position: fixed;
   z-index: var(--z-dropdown);
@@ -2608,7 +2612,15 @@
   gap: var(--s-2);
   max-width: 300px;
   max-height: 360px;
+  overflow: hidden;
+}
+
+.soundboard-pop__scrollable {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
   overflow-y: auto;
+  min-height: 0;
 }
 
 .soundboard-pop__section-label {
@@ -4566,6 +4578,13 @@
   border-top-color: var(--orange);
 }
 
+/* Same fade for a whole category being dragged. Category order is behaviour,
+   not decoration — it decides which block of hotkey positions each shared
+   category's clips occupy (see activeClips' ordering contract). */
+.soundboard-manager__category--dragging {
+  opacity: 0.4;
+}
+
 /* Share/Unshare button, relabeled Active/Inactive — colored so the state
    reads at a glance instead of relying on the label text alone. */
 .seg-btn--soundboard-active {
@@ -4926,4 +4945,23 @@ body.soundboard-manager-dragging * {
   color: var(--dim);
   font-size: var(--fs-0);
   font-weight: var(--fw-1);
+}
+
+/* Key + MIDI controls side by side on one soundboard position row. */
+.kb-position-row {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+/* Read-only reminder of which trigger key a clip's CURRENT position answers to.
+   Follows drag-reordering automatically, which is the point of showing it. */
+.soundboard-manager__position-key {
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--accent-ink);
+  border: 1px solid var(--border);
+  border-radius: var(--r-1);
+  padding: 0 var(--s-1);
+  white-space: nowrap;
 }

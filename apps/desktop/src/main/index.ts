@@ -63,7 +63,10 @@ if (!app.requestSingleInstanceLock()) {
 
 // 'notifications' powers the renderer's transfer toasts (auto-accepts + offers
 // while unfocused); without it the deny-by-default handler silently blocks them.
-const GRANTED_PERMISSIONS = new Set(['media', 'display-capture', 'notifications']);
+// Deny-by-default: anything not listed here is refused, so a new renderer API
+// that needs permission fails silently until it's added. 'midi' backs the
+// soundboard's MIDI pad triggers (non-sysex only — we never request sysex).
+const GRANTED_PERMISSIONS = new Set(['media', 'display-capture', 'notifications', 'midi']);
 
 function configureMediaPermissions(): void {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {

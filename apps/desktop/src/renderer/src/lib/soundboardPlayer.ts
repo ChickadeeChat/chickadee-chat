@@ -1,11 +1,23 @@
 import { getMasterBus, getSharedAudioContext } from './audioContext';
 import { getPresetUrl } from './soundboardAssets';
+import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 
-export type SoundboardClipSource = 'preset' | 'custom';
+// Re-exported so the ~6 existing importers of this type don't have to churn;
+// soundboardRefs.ts is the definition site, since ref formatting lives there.
+export type { SoundboardClipSource };
 
-/** Decoded-clip cache, keyed by `${source}:${clipId}` (a preset id and a custom hash could theoretically collide otherwise). */
+/** Decoded-clip cache, keyed by `clipRef()` (a preset id and a custom hash could theoretically collide otherwise). */
 const decodedCache = new Map<string, AudioBuffer>();
-const DECODED_CACHE_CAP = 24;
+/**
+ * Cap on retained decoded clips — the single largest thing the soundboard
+ * costs at runtime. A decoded AudioBuffer is `channels * samples * 4` bytes of
+ * Float32, so a 5s 48kHz mono clip is ~0.96MB (stereo, as clips ingested before
+ * the mono switch are, is double that). At 12 that's ~11MB resident worst case;
+ * it was 24, which allowed ~46MB of stereo clips to sit in memory indefinitely.
+ * Users cycle through a handful of favourites, so a deeper cache bought very
+ * little beyond the first few plays.
+ */
+const DECODED_CACHE_CAP = 12;
 
 /**
  * Pure LRU trim: `Map` iterates in insertion order, so the oldest (least-
@@ -18,6 +30,21 @@ export function evictOldest(cache: Map<string, AudioBuffer>, cap: number): void 
     if (oldestKey === undefined) break;
     cache.delete(oldestKey);
   }
+}
+
+/**
+ * Drop every retained decoded clip. Called when the soundboard is switched off
+ * (the cache is module-level, so it would otherwise hold megabytes for a
+ * disabled feature until the app closed) and after the synced cache is cleared
+ * from Settings, where retaining buffers for bytes that no longer exist on disk
+ * would make "cleared" clips keep playing.
+ *
+ * This does NOT stop clips already playing: an `AudioBufferSourceNode` holds
+ * its own reference to the buffer and finishes normally. It only releases the
+ * cache's retention, so anything played again is re-read and re-decoded.
+ */
+export function clearDecodedCache(): void {
+  decodedCache.clear();
 }
 
 async function loadClipBytes(clipId: string, source: SoundboardClipSource): Promise<ArrayBuffer | null> {
@@ -41,7 +68,7 @@ async function getDecodedClip(
   clipId: string,
   source: SoundboardClipSource,
 ): Promise<AudioBuffer | null> {
-  const cacheKey = `${source}:${clipId}`;
+  const cacheKey = clipRef(source, clipId);
   const cached = decodedCache.get(cacheKey);
   if (cached) {
     // Touch: re-insert so this key reads as most-recently-used for evictOldest.

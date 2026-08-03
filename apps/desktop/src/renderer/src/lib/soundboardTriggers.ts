@@ -7,9 +7,29 @@ export const MAX_CONCURRENT_SOUNDBOARD_VOICES = 6;
 /** Minimum spacing between accepted triggers from the same peer. */
 export const MIN_TRIGGER_GAP_MS_PER_PEER = 250;
 
+/**
+ * Minimum spacing between this user's OWN accepted triggers, whatever set them
+ * off. Matches the popover's visual cooldown so the two read as one rule.
+ */
+export const MIN_LOCAL_TRIGGER_GAP_MS = 1000;
+
 /** Concurrency cap: a newest trigger is dropped (not queued) once at the cap. */
 export function canPlayTrigger(activeVoices: number, max: number = MAX_CONCURRENT_SOUNDBOARD_VOICES): boolean {
   return activeVoices < max;
+}
+
+/**
+ * Rate gate for LOCAL triggers, enforced in useSoundboardPlayback.triggerClip
+ * rather than in any one piece of UI.
+ *
+ * The popover's own `cooldown` state used to be the only thing stopping a user
+ * flooding the room, which held exactly as long as the popover was the only
+ * caller. Hotkeys and MIDI pads are two more, and neither renders a tile to
+ * grey out — so the gate has to live at the shared choke point. The popover's
+ * state stays, but as presentation only.
+ */
+export function canTriggerLocally(now: number, lastTriggerAt: number | null, gapMs: number = MIN_LOCAL_TRIGGER_GAP_MS): boolean {
+  return lastTriggerAt === null || now - lastTriggerAt >= gapMs;
 }
 
 /**

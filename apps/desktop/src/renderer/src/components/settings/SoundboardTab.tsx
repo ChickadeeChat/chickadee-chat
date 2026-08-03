@@ -14,7 +14,7 @@ type SoundboardTabProps = Pick<
   | 'soundboardOwnClips' | 'soundboardCategories' | 'soundboardStats'
   | 'onAddSoundboardFiles' | 'onAddSoundboardFilesFromPaths' | 'isAddingSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
   | 'onCreateSoundboardCategory' | 'onRenameSoundboardCategory' | 'onDeleteSoundboardCategory'
-  | 'onSetSoundboardCategoryShared' | 'onMoveSoundboardClip' | 'onRenameSoundboardClip' | 'soundboardActionError'
+  | 'onSetSoundboardCategoryShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardCategory' | 'soundboardHotkeys' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
 >;
 
 export function SoundboardTab({
@@ -41,10 +41,18 @@ export function SoundboardTab({
   onDeleteSoundboardCategory,
   onSetSoundboardCategoryShared,
   onMoveSoundboardClip,
+  onReorderSoundboardCategory,
+  soundboardHotkeys,
+  soundboardActiveOwnClips,
   onRenameSoundboardClip,
   soundboardActionError,
 }: SoundboardTabProps): React.JSX.Element {
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
+  // Position N is the Nth ACTIVE clip, so the badge follows reordering for
+  // free — that visible link is the point of showing it here at all.
+  const positionKeys = Object.fromEntries(
+    soundboardActiveOwnClips.flatMap((clip, i) => (soundboardHotkeys[i] ? [[clip.hash, soundboardHotkeys[i]]] : [])),
+  );
 
   return (
     <>
@@ -119,6 +127,8 @@ export function SoundboardTab({
         onDeleteCategory={onDeleteSoundboardCategory}
         onSetCategoryShared={onSetSoundboardCategoryShared}
         onMoveClip={onMoveSoundboardClip}
+        onReorderCategory={onReorderSoundboardCategory}
+        positionKeys={positionKeys}
         onRenameClip={onRenameSoundboardClip}
       />
 

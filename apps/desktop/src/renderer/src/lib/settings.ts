@@ -5,6 +5,7 @@ import {
   type Room,
   type SpaceInfo,
 } from '@chickadee/shared';
+import { normalizeHotkeys, normalizeMidiNotes } from './soundboardPositions';
 
 export type { Room, SpaceInfo };
 export { DEFAULT_ROOMS };
@@ -271,4 +272,22 @@ export const store = {
   setSoundboardPresetsEnabled: setter('soundboardPresetsEnabled'),
   getSoundboardCustomEnabled: getter('soundboardCustomEnabled'),
   setSoundboardCustomEnabled: setter('soundboardCustomEnabled'),
+  // Hand-written rather than getter(): `??` only catches null/undefined, so a
+  // hand-edited or corrupted settings.json holding a non-array here would flow
+  // straight into .map() at the call site.
+  getSoundboardRecentClips: (): string[] => {
+    const value = cache.soundboardRecentClips;
+    return Array.isArray(value) ? value.filter((r): r is string => typeof r === 'string') : [];
+  },
+  setSoundboardRecentClips: setter('soundboardRecentClips'),
+  // Normalized on read for the same reason as recents: a corrupt or
+  // hand-edited value must not reach the registration path.
+  getSoundboardHotkeys: (): string[] => normalizeHotkeys(cache.soundboardHotkeys),
+  setSoundboardHotkeys: setter('soundboardHotkeys'),
+  getSoundboardMidiNotes: (): (number | null)[] => normalizeMidiNotes(cache.soundboardMidiNotes),
+  setSoundboardMidiNotes: setter('soundboardMidiNotes'),
+  getSoundboardHotkeysGlobal: getter('soundboardHotkeysGlobal'),
+  setSoundboardHotkeysGlobal: setter('soundboardHotkeysGlobal'),
+  getSoundboardMidiEnabled: getter('soundboardMidiEnabled'),
+  setSoundboardMidiEnabled: setter('soundboardMidiEnabled'),
 };
