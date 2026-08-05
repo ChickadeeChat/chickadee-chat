@@ -954,6 +954,23 @@
   background: color-mix(in srgb, var(--orange) 10%, transparent);
 }
 
+/* Someone just arrived in your room. The highlight lives on its own ::after
+   layer rather than on the row, so the fade is opacity-only (compositor work)
+   and the row's own hover/drop states are untouched. See @keyframes arrivePulse. */
+.friend-row--arrived {
+  position: relative;
+}
+
+.friend-row--arrived::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--orange) 20%, transparent);
+  box-shadow: inset 2px 0 0 var(--orange);
+  animation: arrivePulse var(--dur-3) var(--ease) forwards;
+}
+
 .presence-dot {
   display: inline-block;
   width: 12px;
@@ -1454,6 +1471,22 @@
   transition: border var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
 }
 
+
+/* Arrival highlight, in the arriving peer's own identity color (--accent is a
+   runtime var set by ParticipantTile). Above every tile child (they top out at
+   z-index 2) so it reads as one flash across the whole tile, and inert so it
+   can't swallow the volume/spotlight controls underneath. */
+.tile--arrived::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  animation: arrivePulse var(--dur-3) var(--ease) forwards;
+}
 
 .tile__video {
   position: absolute;

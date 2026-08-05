@@ -8,8 +8,12 @@ export interface SfxSettings {
   applySfxEnabled: (on: boolean) => void;
   sfxVolume: number;
   applySfxVolume: (v: number) => void;
+  /** The arrival cue (historic key name — it used to cover both directions). */
   sfxJoinLeaveEnabled: boolean;
   applySfxJoinLeaveEnabled: (on: boolean) => void;
+  /** The departure cue; inherits sfxJoinLeaveEnabled until explicitly set. */
+  sfxLeaveEnabled: boolean;
+  applySfxLeaveEnabled: (on: boolean) => void;
   sfxMuteEnabled: boolean;
   applySfxMuteEnabled: (on: boolean) => void;
   sfxMuteOtherEnabled: boolean;
@@ -39,6 +43,7 @@ export function useSfxSettings(): SfxSettings {
   const [sfxEnabled, applySfxEnabled] = usePersistedState(store.getSfxEnabled, store.setSfxEnabled);
   const [sfxVolume, applySfxVolume] = usePersistedState(store.getSfxVolume, store.setSfxVolume);
   const [sfxJoinLeaveEnabled, applySfxJoinLeaveEnabled] = usePersistedState(store.getSfxJoinLeaveEnabled, store.setSfxJoinLeaveEnabled);
+  const [sfxLeaveEnabled, applySfxLeaveEnabled] = usePersistedState(store.getSfxLeaveEnabled, store.setSfxLeaveEnabled);
   const [sfxMuteEnabled, applySfxMuteEnabled] = usePersistedState(store.getSfxMuteEnabled, store.setSfxMuteEnabled);
   const [sfxMuteOtherEnabled, applySfxMuteOtherEnabled] = usePersistedState(store.getSfxMuteOtherEnabled, store.setSfxMuteOtherEnabled);
   const [sfxTransmitEnabled, applySfxTransmitEnabled] = usePersistedState(store.getSfxTransmitEnabled, store.setSfxTransmitEnabled);
@@ -66,6 +71,8 @@ export function useSfxSettings(): SfxSettings {
     applySfxVolume,
     sfxJoinLeaveEnabled,
     applySfxJoinLeaveEnabled,
+    sfxLeaveEnabled,
+    applySfxLeaveEnabled,
     sfxMuteEnabled,
     applySfxMuteEnabled,
     sfxMuteOtherEnabled,

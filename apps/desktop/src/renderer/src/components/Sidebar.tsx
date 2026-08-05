@@ -68,6 +68,8 @@ interface SidebarProps {
   selfSpeaking: boolean;
   /** Stable userIds of peers currently speaking (drives compact avatar outlines). */
   speakingUserIds: Set<string>;
+  /** Stable userIds of peers who just arrived (drives the transient USERS-row highlight). */
+  arrivedUserIds: Set<string>;
   /** Stable userIds of peers we've silenced (drives the compact avatar mute overlay). */
   mutedUserIds: Set<string>;
   /** Toggle silence for a peer by stable userId (compact avatar click). */
@@ -145,6 +147,7 @@ export function Sidebar({
   onCycleInputMode,
   selfSpeaking,
   speakingUserIds,
+  arrivedUserIds,
   mutedUserIds,
   onTogglePeerMute,
   onLeaveRoom,
@@ -266,6 +269,7 @@ export function Sidebar({
                   key={u.id}
                   user={u}
                   role={u.id === ownerUserId ? 'owner' : u.id === moderatorUserId ? 'moderator' : null}
+                  arrived={arrivedUserIds.has(u.id)}
                   onSendFile={onSendFile}
                   onDropFiles={onDropFiles}
                   onContextMenu={onUserContextMenu}

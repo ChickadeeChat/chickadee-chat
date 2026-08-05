@@ -9,6 +9,8 @@ interface FriendRowProps {
   /** 'owner' (gold star) / 'moderator' (silver star, current room only) / null. Precomputed
    *  by the parent so the memo comparator stays a primitive compare. */
   role?: 'owner' | 'moderator' | null;
+  /** Just arrived in your room — briefly highlights the row. */
+  arrived?: boolean;
   /** Start a P2P file transfer to this user (hover-revealed; hidden for offline users). */
   onSendFile?: (userId: string) => void;
   /** OS files dropped onto this row (multiple files = one batch). Online users only. */
@@ -18,7 +20,7 @@ interface FriendRowProps {
 }
 
 /** A single entry in the sidebar USERS list: avatar + presence dot, name, and "in <room>". */
-function FriendRowImpl({ user: u, role, onSendFile, onDropFiles, onContextMenu }: FriendRowProps): React.JSX.Element {
+function FriendRowImpl({ user: u, role, arrived, onSendFile, onDropFiles, onContextMenu }: FriendRowProps): React.JSX.Element {
   const [dragOver, setDragOver] = useState(false);
   // dragenter/dragleave fire per child element; a depth counter turns them
   // into one enter/leave pair for the whole row.
@@ -29,7 +31,7 @@ function FriendRowImpl({ user: u, role, onSendFile, onDropFiles, onContextMenu }
 
   return (
     <div
-      className={`friend-row${dragOver ? ' friend-row--drop' : ''}`}
+      className={`friend-row${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
       onContextMenu={
         onContextMenu
           ? (e) => {
@@ -115,6 +117,7 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     a.where === b.where &&
     a.avatarUrl === b.avatarUrl &&
     prev.role === next.role &&
+    prev.arrived === next.arrived &&
     prev.onSendFile === next.onSendFile &&
     prev.onDropFiles === next.onDropFiles &&
     prev.onContextMenu === next.onContextMenu

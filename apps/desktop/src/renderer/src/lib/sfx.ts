@@ -39,6 +39,12 @@ interface Tone {
   rampTime?: number;
   /** Start offset (s) from the cue's start, for multi-tone sequences. */
   at?: number;
+  /**
+   * Fade-in length (s) before the decay begins; defaults to 0 (instant attack).
+   * An instant attack on a loud, high-register tone clicks audibly, so the bell
+   * layers of the presence cues soften it — every other recipe omits this.
+   */
+  attack?: number;
   /** Envelope length (s): peak → silence, then the oscillator stops. */
   duration: number;
   /** Envelope peak gain. */
@@ -50,15 +56,24 @@ interface Tone {
  * hand-rolled oscillators — tweak sounds here, not in playTone.
  */
 const RECIPES: Record<SfxType, Tone[]> = {
-  // Ascending double tone: A4 then C#5.
+  // A layered bell rising a perfect fifth, A5 → E6, each note shadowed by a
+  // quiet triangle harmonic for shimmer. Deliberately the only cue that layers
+  // oscillators, the only one above 1200 Hz, and the longest (~530 ms) — missing
+  // someone's arrival was the whole reason presence events got reworked, and
+  // three axes of contrast are what make it stand out from the other 23 cues.
   join: [
-    { freq: 440, duration: 0.15, peak: 0.3 },
-    { freq: 554.37, at: 0.1, duration: 0.2, peak: 0.3 },
+    { freq: 880, attack: 0.008, duration: 0.2, peak: 0.3 },
+    { type: 'triangle', freq: 1318.51, attack: 0.008, duration: 0.16, peak: 0.09 },
+    { freq: 1318.51, at: 0.11, attack: 0.008, duration: 0.42, peak: 0.3 },
+    { type: 'triangle', freq: 1760, at: 0.11, attack: 0.01, duration: 0.26, peak: 0.07 },
   ],
-  // Descending double tone: C#5 then A4.
+  // Deliberately NOT a mirror of `join` (the two used to be the same pair of
+  // pitches in reverse, which the ear can't tell apart): one soft note falling a
+  // minor third, quieter and shorter. A departure should register without
+  // competing with an arrival for attention.
   leave: [
-    { freq: 554.37, duration: 0.15, peak: 0.3 },
-    { freq: 440, at: 0.1, duration: 0.2, peak: 0.3 },
+    { freq: 659.25, rampTo: 493.88, rampTime: 0.28, attack: 0.01, duration: 0.34, peak: 0.22 },
+    { type: 'triangle', freq: 987.77, attack: 0.01, duration: 0.12, peak: 0.05 },
   ],
   // Very short descending click.
   mute: [{ freq: 400, rampTo: 150, duration: 0.08, peak: 0.5 }],
@@ -150,7 +165,8 @@ const RECIPES: Record<SfxType, Tone[]> = {
  * outside all slots.
  */
 export const SFX_SLOTS: Record<CustomSfxSlot, SfxType[]> = {
-  joinLeave: ['join', 'leave'],
+  join: ['join'],
+  leave: ['leave'],
   mute: ['mute', 'unmute', 'ptt-blocked'],
   muteOther: ['mute-other'],
   transmit: ['transmit-open', 'transmit-close'],
@@ -170,7 +186,7 @@ export const CUE_TO_SLOT: Record<SfxType, CustomSfxSlot> = Object.fromEntries(
 
 /**
  * Decoded custom-sound buffers, keyed by slot — populated by
- * hooks/useCustomSfx.ts (which owns the IPC read + decode). At most 11
+ * hooks/useCustomSfx.ts (which owns the IPC read + decode). At most 12
  * entries by construction, so no LRU eviction is needed. A slot with no
  * entry (never set, reset, or still decoding) transparently falls back to
  * the synthesized RECIPES tone below — a cue always plays.
@@ -205,7 +221,15 @@ function playTone(ctx: AudioContext, out: AudioNode, now: number, tone: Tone): v
 
   // Delayed tones hold silence until their start so nothing leaks early.
   if (tone.at) gain.gain.setValueAtTime(0, now);
-  gain.gain.setValueAtTime(tone.peak, start);
+  const attack = tone.attack ?? 0;
+  if (attack > 0) {
+    // Ramp up first, then decay from the peak — exponentialRamp can't start
+    // from 0, so the linear fade-in has to land on the peak before the decay.
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(tone.peak, start + attack);
+  } else {
+    gain.gain.setValueAtTime(tone.peak, start);
+  }
   gain.gain.exponentialRampToValueAtTime(0.001, start + tone.duration);
 
   osc.connect(gain);

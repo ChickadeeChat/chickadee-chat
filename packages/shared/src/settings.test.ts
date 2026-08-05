@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { defaultSettings, migrateLegacySettings } from './settings';
+
+/** What loadSettings() does before the migration runs. */
+function merge(stored: Record<string, unknown>): ReturnType<typeof defaultSettings> {
+  return { ...defaultSettings(), ...stored };
+}
+
+describe('migrateLegacySettings', () => {
+  it('carries a legacy "join/leave sounds off" preference onto the departure cue', () => {
+    // The whole reason this runs against the RAW file: the merged snapshot has
+    // sfxLeaveEnabled: true (its default) either way, so the old preference is
+    // only recoverable from which keys the file actually contained.
+    const stored = { sfxJoinLeaveEnabled: false };
+    expect(merge(stored).sfxLeaveEnabled).toBe(true);
+    expect(migrateLegacySettings(stored, merge(stored)).sfxLeaveEnabled).toBe(false);
+  });
+
+  it('leaves the arrival toggle itself alone', () => {
+    const stored = { sfxJoinLeaveEnabled: false };
+    expect(migrateLegacySettings(stored, merge(stored)).sfxJoinLeaveEnabled).toBe(false);
+  });
+
+  it('does not override an explicitly persisted departure toggle', () => {
+    const stored = { sfxJoinLeaveEnabled: false, sfxLeaveEnabled: true };
+    expect(migrateLegacySettings(stored, merge(stored)).sfxLeaveEnabled).toBe(true);
+  });
+
+  it('respects an explicit false even though it matches "unset" in value', () => {
+    const stored = { sfxJoinLeaveEnabled: true, sfxLeaveEnabled: false };
+    expect(migrateLegacySettings(stored, merge(stored)).sfxLeaveEnabled).toBe(false);
+  });
+
+  it('leaves a fresh install on the schema defaults', () => {
+    expect(migrateLegacySettings({}, merge({}))).toEqual(defaultSettings());
+  });
+
+  it('ignores a non-boolean legacy value rather than trusting the file', () => {
+    const stored = { sfxJoinLeaveEnabled: 'nope' };
+    expect(migrateLegacySettings(stored, merge(stored)).sfxLeaveEnabled).toBe(true);
+  });
+
+  it('does not mutate the object it was given', () => {
+    const stored = { sfxJoinLeaveEnabled: false };
+    const merged = merge(stored);
+    migrateLegacySettings(stored, merged);
+    expect(merged.sfxLeaveEnabled).toBe(true);
+  });
+});

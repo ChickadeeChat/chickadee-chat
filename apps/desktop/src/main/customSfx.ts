@@ -14,7 +14,7 @@ import { transcodeClip } from './soundboardTranscode';
  * P2P Soundboard (soundboardTranscode.ts, reused directly — no new argv
  * logic). Unlike Soundboard this is purely local (never synced to peers), so
  * there's no inbox watcher, no content hash/manifest, no push events — a
- * fixed set of at most 11 files (`<slot>.mp3`), one per CUSTOM_SFX_SLOTS
+ * fixed set of at most 12 files (`<slot>.mp3`), one per CUSTOM_SFX_SLOTS
  * entry, chosen and replaced entirely via renderer-initiated IPC calls.
  *
  * Cues share the Soundboard's trim/normalize argv but use its `'sfx'` PROFILE,
@@ -40,8 +40,23 @@ export function setCustomSfxMainWindow(w: BrowserWindow | null): void {
   mainWindow = w;
 }
 
+/**
+ * Arrivals and departures shared one `joinLeave` slot until they got their own
+ * cues, which meant a custom file played identically in both directions. Carry
+ * an existing pick onto the `join` slot rather than orphaning the file; the user
+ * picks a separate departure sound if they want one. Fire-and-forget — a failure
+ * here must never hold up window creation, and the worst case is the old file
+ * sitting unused.
+ */
+function migrateLegacyJoinLeaveSlot(): void {
+  const legacy = join(customSfxDir(), 'joinLeave.mp3');
+  if (!existsSync(legacy) || existsSync(slotPath('join'))) return;
+  rename(legacy, slotPath('join')).catch(() => {});
+}
+
 export function configureCustomSfx(): void {
   mkdirSync(customSfxDir(), { recursive: true });
+  migrateLegacyJoinLeaveSlot();
 
   ipcMain.handle(
     'chickadee:custom-sfx-choose',

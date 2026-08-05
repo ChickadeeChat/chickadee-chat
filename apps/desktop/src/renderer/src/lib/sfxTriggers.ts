@@ -3,65 +3,51 @@
 // plain numbers so every suppression window is unit-testable.
 
 // After a local room change the roster arrives async (welcome); suppress peer
-// join/leave cues until it settles so the populate/swap doesn't fire a second
-// cue over your own join/leave. Matches the mute-guard window.
+// join/leave events until it settles so the populate/swap doesn't fire a second
+// cue over your own join/leave. Matches the mute-guard window. Consumed by
+// hooks/usePresenceEvents.ts, which owns everything about OTHER people's
+// arrivals and departures.
 export const ROSTER_SETTLE_MS = 1000;
-// Min spacing between peer join/leave cues (~one cue length) so near-simultaneous
-// peer events (separate WS messages → separate renders) don't stack/distort.
-export const PEER_SFX_GAP_MS = 300;
 // Mute/transmit cues are suppressed this long after a local room change so the
 // join/leave cue and the (re)asserted gate state don't play over each other.
 export const POST_ROOM_CHANGE_SUPPRESS_MS = 1000;
 
-export interface RoomPeerCueInput {
+export interface LocalRoomCueInput {
   sfxEnabled: boolean;
-  joinLeaveEnabled: boolean;
+  joinEnabled: boolean;
+  leaveEnabled: boolean;
   roomId: string | null;
   prevRoomId: string | null;
-  /** Comma-joined sorted peer ids (the cheap roster identity from App). */
-  peerIds: string;
-  prevPeerIds: string;
-  now: number;
-  lastRoomChangeAt: number;
-  lastPeerSfxAt: number;
 }
 
-export interface RoomPeerCueDecision {
+export interface LocalRoomCueDecision {
   cue: 'join' | 'leave' | null;
   /** True on any local room change — caller stamps lastRoomChangeAt. */
   roomChanged: boolean;
-  /** True when a peer join/leave cue fired — caller stamps lastPeerSfxAt. */
-  peerCuePlayed: boolean;
 }
 
-/** Local room join/leave/switch cue, else a settled + coalesced peer join/leave cue. */
-export function decideRoomPeerCue(i: RoomPeerCueInput): RoomPeerCueDecision {
-  if (!i.sfxEnabled) return { cue: null, roomChanged: false, peerCuePlayed: false };
+/**
+ * Cue for the LOCAL user's own room join/leave/switch.
+ *
+ * Peer arrivals/departures deliberately do NOT live here: they need to know who
+ * moved (for the name, the voice, the pulse and the reconnect debounce), which a
+ * roster count can't tell you. lib/presenceEvents.ts + hooks/usePresenceEvents.ts
+ * own that, keyed on the stable userId — don't reintroduce a count diff here or
+ * every arrival will fire twice.
+ */
+export function decideLocalRoomCue(i: LocalRoomCueInput): LocalRoomCueDecision {
+  if (!i.sfxEnabled) return { cue: null, roomChanged: false };
+  if (i.roomId === i.prevRoomId) return { cue: null, roomChanged: false };
 
-  // Local user join/leave/switch (a switch counts as a join into the new room).
-  if (i.roomId !== i.prevRoomId) {
-    const cue = i.roomId
-      ? i.joinLeaveEnabled
-        ? ('join' as const)
-        : null
-      : i.prevRoomId && i.joinLeaveEnabled
-        ? ('leave' as const)
-        : null;
-    return { cue, roomChanged: true, peerCuePlayed: false };
-  }
-
-  // Peer join/leave (only while in a room, and only once the roster has settled
-  // after a local room change — otherwise the initial populate looks like joins).
-  if (i.roomId && i.joinLeaveEnabled && i.now - i.lastRoomChangeAt > ROSTER_SETTLE_MS) {
-    const prevCount = i.prevPeerIds ? i.prevPeerIds.split(',').filter(Boolean).length : 0;
-    const count = i.peerIds ? i.peerIds.split(',').filter(Boolean).length : 0;
-    // Coalesce rapid peer events so two near-simultaneous ones don't overlap.
-    if (count !== prevCount && i.now - i.lastPeerSfxAt > PEER_SFX_GAP_MS) {
-      return { cue: count > prevCount ? 'join' : 'leave', roomChanged: false, peerCuePlayed: true };
-    }
-  }
-
-  return { cue: null, roomChanged: false, peerCuePlayed: false };
+  // A switch counts as a join into the new room.
+  const cue = i.roomId
+    ? i.joinEnabled
+      ? ('join' as const)
+      : null
+    : i.prevRoomId && i.leaveEnabled
+      ? ('leave' as const)
+      : null;
+  return { cue, roomChanged: true };
 }
 
 export interface MuteCueContext {

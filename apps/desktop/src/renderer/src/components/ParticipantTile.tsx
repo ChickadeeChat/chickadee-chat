@@ -75,6 +75,12 @@ export interface ParticipantTileProps {
   role?: 'owner' | 'moderator' | null;
   /** Remote only: open the moderation context menu for this user (tile right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
+  /**
+   * Just arrived in the room — briefly highlights the tile. One-shot, so it's
+   * deliberately outside the .app--unfocused freeze (that's for infinite
+   * animations); usePresenceEvents skips it entirely while minimized.
+   */
+  arrived?: boolean;
 }
 
 const CONN_LABEL: Partial<Record<RTCPeerConnectionState, string>> = {
@@ -115,6 +121,7 @@ function ParticipantTileImpl({
   onSpotlight,
   role = null,
   onUserContextMenu,
+  arrived = false,
 }: ParticipantTileProps): React.JSX.Element {
   // Validate peer-supplied avatar data URLs before rendering (defense in depth;
   // the server already sanitizes, but never trust an <img src> from the wire).
@@ -192,7 +199,7 @@ function ParticipantTileImpl({
 
   return (
     <li
-      className={`tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}`}
+      className={`tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}${arrived ? ' tile--arrived' : ''}`}
       /* Identifies whose tile this is, so a reaction can find the avatar anchor
          inside it (see data-reaction-anchor below). */
       data-peer-id={isSelf ? 'self' : peerId}

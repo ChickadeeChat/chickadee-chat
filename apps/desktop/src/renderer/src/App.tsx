@@ -15,6 +15,7 @@ import { useVoiceActivation } from './hooks/useVoiceActivation';
 import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
 import { useSfxSettings } from './hooks/useSfxSettings';
+import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { useCustomSfx } from './hooks/useCustomSfx';
 import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
@@ -135,6 +136,8 @@ export function App(): React.JSX.Element {
     applySfxVolume,
     sfxJoinLeaveEnabled,
     applySfxJoinLeaveEnabled,
+    sfxLeaveEnabled,
+    applySfxLeaveEnabled,
     sfxMuteEnabled,
     applySfxMuteEnabled,
     sfxMuteOtherEnabled,
@@ -267,6 +270,9 @@ export function App(): React.JSX.Element {
   const lastJoinTimeRef = useRef<number>(0);
 
   const [badgeNotificationsEnabled, applyBadgeNotificationsEnabled] = usePersistedState(store.getBadgeNotificationsEnabled, store.setBadgeNotificationsEnabled);
+  const [presenceTtsEnabled, applyPresenceTtsEnabled] = usePersistedState(store.getPresenceTtsEnabled, store.setPresenceTtsEnabled);
+  const [presencePulseEnabled, applyPresencePulseEnabled] = usePersistedState(store.getPresencePulseEnabled, store.setPresencePulseEnabled);
+  const [presenceNotifyEnabled, applyPresenceNotifyEnabled] = usePersistedState(store.getPresenceNotifyEnabled, store.setPresenceNotifyEnabled);
   const [unreadCount, setUnreadCount] = useState(0);
   // Messages missed while the chat panel itself is closed (independent of OS
   // window focus, unlike unreadCount above) — drives the title-bar Chat badge.
@@ -1145,12 +1151,14 @@ export function App(): React.JSX.Element {
     window.chickadee?.windowControls?.resetPosition?.();
   }
 
-  // Warm the TTS voice list only when read-aloud is on, so the first spoken message resolves
-  // the right voice. When off, skip the getVoices() call + voiceschanged listener; re-runs
-  // (and warms) if read-aloud is toggled on later. initVoices is idempotent.
+  // Warm the TTS voice list only when something reads aloud, so the first spoken
+  // message resolves the right voice. When off, skip the getVoices() call +
+  // voiceschanged listener; re-runs (and warms) if either is toggled on later.
+  // initVoices is idempotent. Both consumers must be listed — gating on chat
+  // alone silently leaves presence announcements without a resolved voice.
   useEffect(() => {
-    if (chatTtsEnabled) initVoices();
-  }, [chatTtsEnabled]);
+    if (chatTtsEnabled || presenceTtsEnabled) initVoices();
+  }, [chatTtsEnabled, presenceTtsEnabled]);
 
   // Update Electron badge count when unreadCount or badge setting changes.
   useEffect(() => {
@@ -1273,7 +1281,30 @@ export function App(): React.JSX.Element {
     }
   }, [signaling.status]);
 
-  const peerIdsStr = useMemo(() => signaling.peers.map((p) => p.id).sort().join(','), [signaling.peers]);
+  // Who is in the room, by STABLE userId — the presence hook's only membership
+  // trigger. Deliberately not peer.id: the server reminds session ids on every
+  // socket, so a reconnect would read as the whole room leaving and rejoining.
+  const roomMembersSignature = useMemo(
+    () => signaling.peers.map((p) => p.userId).sort().join(','),
+    [signaling.peers],
+  );
+
+  const { arrivedUserIds } = usePresenceEvents({
+    peers: signaling.peers,
+    membersSignature: roomMembersSignature,
+    currentRoomId,
+    currentRoomName: currentRoom?.label ?? '',
+    connected: signaling.status === 'connected',
+    windowVisible,
+    windowFocused,
+    sfxEnabled,
+    sfxVolume,
+    sfxJoinEnabled: sfxJoinLeaveEnabled,
+    sfxLeaveEnabled,
+    presenceTtsEnabled,
+    presencePulseEnabled,
+    presenceNotifyEnabled,
+  });
 
   // Comma-joined ids currently sharing their screen (a '_self' sentinel plus
   // any peer with a live screenStreamId), for the screen-share start/stop cue.
@@ -1287,12 +1318,12 @@ export function App(): React.JSX.Element {
     sfxEnabled,
     sfxVolume,
     sfxJoinLeaveEnabled,
+    sfxLeaveEnabled,
     sfxMuteEnabled,
     sfxTransmitEnabled,
     sfxScreenShareEnabled,
     sfxSpotlightEnabled,
     currentRoomId,
-    peerIdsStr,
     micEnabled: mesh.micEnabled,
     micButtonOn,
     inputMode,
@@ -1466,6 +1497,7 @@ export function App(): React.JSX.Element {
             onLeaveVideo={leaveVideo}
             role={peer.userId === ownerUserId ? 'owner' : peer.id === signaling.moderatorId ? 'moderator' : null}
             onUserContextMenu={openUserMenu}
+            arrived={arrivedUserIds.has(peer.userId)}
           />
         );
       })}
@@ -1626,6 +1658,7 @@ export function App(): React.JSX.Element {
           onCycleInputMode={cycleInputMode}
           selfSpeaking={selfSpeaking}
           speakingUserIds={speakingUserIds}
+          arrivedUserIds={arrivedUserIds}
           mutedUserIds={mutedUserIds}
           onTogglePeerMute={togglePeerMuteByUserId}
           onLeaveRoom={leaveRoom}
@@ -2194,6 +2227,14 @@ export function App(): React.JSX.Element {
           onChangeSfxVolume={applySfxVolume}
           sfxJoinLeaveEnabled={sfxJoinLeaveEnabled}
           onChangeSfxJoinLeaveEnabled={applySfxJoinLeaveEnabled}
+          sfxLeaveEnabled={sfxLeaveEnabled}
+          onChangeSfxLeaveEnabled={applySfxLeaveEnabled}
+          presenceTtsEnabled={presenceTtsEnabled}
+          onChangePresenceTtsEnabled={applyPresenceTtsEnabled}
+          presencePulseEnabled={presencePulseEnabled}
+          onChangePresencePulseEnabled={applyPresencePulseEnabled}
+          presenceNotifyEnabled={presenceNotifyEnabled}
+          onChangePresenceNotifyEnabled={applyPresenceNotifyEnabled}
           sfxMuteEnabled={sfxMuteEnabled}
           onChangeSfxMuteEnabled={applySfxMuteEnabled}
           sfxMuteOtherEnabled={sfxMuteOtherEnabled}

@@ -72,8 +72,17 @@ export interface SettingsModalProps {
   onChangeSfxEnabled: (on: boolean) => void;
   sfxVolume: number;
   onChangeSfxVolume: (vol: number) => void;
+  /** The arrival cue (historic key name — it used to cover both directions). */
   sfxJoinLeaveEnabled: boolean;
   onChangeSfxJoinLeaveEnabled: (on: boolean) => void;
+  sfxLeaveEnabled: boolean;
+  onChangeSfxLeaveEnabled: (on: boolean) => void;
+  presenceTtsEnabled: boolean;
+  onChangePresenceTtsEnabled: (on: boolean) => void;
+  presencePulseEnabled: boolean;
+  onChangePresencePulseEnabled: (on: boolean) => void;
+  presenceNotifyEnabled: boolean;
+  onChangePresenceNotifyEnabled: (on: boolean) => void;
   sfxMuteEnabled: boolean;
   onChangeSfxMuteEnabled: (on: boolean) => void;
   sfxMuteOtherEnabled: boolean;

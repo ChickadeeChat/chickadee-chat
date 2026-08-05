@@ -137,6 +137,12 @@ export const store = {
   setSfxVolume: setter('sfxVolume'),
   getSfxJoinLeaveEnabled: getter('sfxJoinLeaveEnabled'),
   setSfxJoinLeaveEnabled: setter('sfxJoinLeaveEnabled'),
+  // A plain mirror on purpose: the "inherit the old combined toggle" fallback
+  // can't live here. Main merges defaultSettings() into the snapshot before the
+  // renderer sees it, so by this point "never written" and "written as the
+  // default" are indistinguishable — it runs in migrateLegacySettings instead.
+  getSfxLeaveEnabled: getter('sfxLeaveEnabled'),
+  setSfxLeaveEnabled: setter('sfxLeaveEnabled'),
   getSfxMuteEnabled: getter('sfxMuteEnabled'),
   setSfxMuteEnabled: setter('sfxMuteEnabled'),
   getSfxMuteOtherEnabled: getter('sfxMuteOtherEnabled'),
@@ -159,6 +165,12 @@ export const store = {
   setSfxConnectionEnabled: setter('sfxConnectionEnabled'),
   getBadgeNotificationsEnabled: getter('badgeNotificationsEnabled'),
   setBadgeNotificationsEnabled: setter('badgeNotificationsEnabled'),
+  getPresenceTtsEnabled: getter('presenceTtsEnabled'),
+  setPresenceTtsEnabled: setter('presenceTtsEnabled'),
+  getPresencePulseEnabled: getter('presencePulseEnabled'),
+  setPresencePulseEnabled: setter('presencePulseEnabled'),
+  getPresenceNotifyEnabled: getter('presenceNotifyEnabled'),
+  setPresenceNotifyEnabled: setter('presenceNotifyEnabled'),
   getStatus: getter('status'),
   setStatus: setter('status'),
   getMicVolume: getter('micVolume'),

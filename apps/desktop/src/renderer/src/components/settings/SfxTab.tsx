@@ -1,5 +1,6 @@
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
+import { SettingsSection } from './SettingsSection';
 import { SfxCueRow } from './SfxCueRow';
 import type { SettingsModalProps } from './types';
 
@@ -7,6 +8,10 @@ type SfxTabProps = Pick<
   SettingsModalProps,
   | 'sfxEnabled' | 'onChangeSfxEnabled'
   | 'sfxJoinLeaveEnabled' | 'onChangeSfxJoinLeaveEnabled'
+  | 'sfxLeaveEnabled' | 'onChangeSfxLeaveEnabled'
+  | 'presenceTtsEnabled' | 'onChangePresenceTtsEnabled'
+  | 'presencePulseEnabled' | 'onChangePresencePulseEnabled'
+  | 'presenceNotifyEnabled' | 'onChangePresenceNotifyEnabled'
   | 'sfxMuteEnabled' | 'onChangeSfxMuteEnabled'
   | 'sfxMuteOtherEnabled' | 'onChangeSfxMuteOtherEnabled'
   | 'sfxTransmitEnabled' | 'onChangeSfxTransmitEnabled'
@@ -27,6 +32,14 @@ export function SfxTab({
   onChangeSfxEnabled,
   sfxJoinLeaveEnabled,
   onChangeSfxJoinLeaveEnabled,
+  sfxLeaveEnabled,
+  onChangeSfxLeaveEnabled,
+  presenceTtsEnabled,
+  onChangePresenceTtsEnabled,
+  presencePulseEnabled,
+  onChangePresencePulseEnabled,
+  presenceNotifyEnabled,
+  onChangePresenceNotifyEnabled,
   sfxMuteEnabled,
   onChangeSfxMuteEnabled,
   sfxMuteOtherEnabled,
@@ -89,14 +102,27 @@ export function SfxTab({
       {customSfxError && <p className="field-error">{customSfxError}</p>}
 
       <SfxCueRow
-        label="Room join / leave"
-        hint="Plays when someone joins or leaves."
+        label="Someone joins"
+        hint="Plays when you or anyone else arrives in your room."
         value={sfxJoinLeaveEnabled}
         onChange={onChangeSfxJoinLeaveEnabled}
         disabled={!sfxEnabled}
-        slot="joinLeave"
-        hasCustom={hasCustom('joinLeave')}
-        busy={customSfxBusySlot === 'joinLeave'}
+        slot="join"
+        hasCustom={hasCustom('join')}
+        busy={customSfxBusySlot === 'join'}
+        onChoose={onChooseCustomSfx}
+        onReset={onResetCustomSfx}
+        onPreview={onPreviewCustomSfx}
+      />
+      <SfxCueRow
+        label="Someone leaves"
+        hint="Plays when you or anyone else leaves your room."
+        value={sfxLeaveEnabled}
+        onChange={onChangeSfxLeaveEnabled}
+        disabled={!sfxEnabled}
+        slot="leave"
+        hasCustom={hasCustom('leave')}
+        busy={customSfxBusySlot === 'leave'}
         onChoose={onChooseCustomSfx}
         onReset={onResetCustomSfx}
         onPreview={onPreviewCustomSfx}
@@ -230,6 +256,30 @@ export function SfxTab({
         onChoose={onChooseCustomSfx}
         onReset={onResetCustomSfx}
         onPreview={onPreviewCustomSfx}
+      />
+
+      {/* The non-cue half of the same feature. It lives here rather than being
+          split across the Chat/UI/App tabs because "did I notice someone arrive"
+          is one decision, and these are the knobs for it. */}
+      <SettingsSection id="section-presence" title="Join & leave announcements" />
+
+      <ToggleRow
+        label="Highlight arrivals"
+        hint="Briefly highlights the new arrival's row and tile."
+        value={presencePulseEnabled}
+        onChange={onChangePresencePulseEnabled}
+      />
+      <ToggleRow
+        label="Read arrivals aloud"
+        hint="Speaks “Alice joined the room” in their own voice, just after the sound."
+        value={presenceTtsEnabled}
+        onChange={onChangePresenceTtsEnabled}
+      />
+      <ToggleRow
+        label="Notify when unfocused"
+        hint="Desktop notification when someone joins while you're in another app or a game."
+        value={presenceNotifyEnabled}
+        onChange={onChangePresenceNotifyEnabled}
       />
     </>
   );

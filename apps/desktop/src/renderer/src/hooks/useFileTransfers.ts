@@ -26,7 +26,7 @@ import {
 } from '../webrtc/fileTransferPolicy';
 import type { ReceiverIo } from '../webrtc/transferQueue';
 import { store } from '../lib/settings';
-import { notifyTransfer } from '../lib/notify';
+import { notify } from '../lib/notify';
 
 /** One row in the floating transfer tray. */
 export interface TransferCard {
@@ -468,7 +468,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const enqueueOffer = useCallback((offer: IncomingOffer) => {
     setOfferQueue((prev) => [...prev, offer]);
     if (!windowFocusedRef.current) {
-      notifyTransfer(
+      notify(
         'Incoming file',
         offer.files
           ? `${offer.fromName} wants to send you ${offer.files.length} files (${formatBytes(offer.size)})`
@@ -558,7 +558,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
         return;
       }
       startReceive(offer);
-      notifyTransfer(
+      notify(
         'Receiving files',
         offer.files
           ? `Receiving ${offer.files.length} files from ${offer.fromName} (${formatBytes(offer.size)})`

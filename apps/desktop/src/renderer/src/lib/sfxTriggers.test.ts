@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PEER_SFX_GAP_MS,
   POST_ROOM_CHANGE_SUPPRESS_MS,
   ROSTER_SETTLE_MS,
+  decideLocalRoomCue,
   decideMuteCue,
-  decideRoomPeerCue,
   decideScreenShareCue,
   decideSpotlightCue,
   decideTransmitCue,
@@ -12,75 +11,47 @@ import {
 
 const base = {
   sfxEnabled: true,
-  joinLeaveEnabled: true,
+  joinEnabled: true,
+  leaveEnabled: true,
   roomId: 'general' as string | null,
   prevRoomId: 'general' as string | null,
-  peerIds: '',
-  prevPeerIds: '',
-  now: 100_000,
-  lastRoomChangeAt: 0,
-  lastPeerSfxAt: 0,
 };
 
-describe('decideRoomPeerCue', () => {
+describe('decideLocalRoomCue', () => {
   it('plays join when entering a room and stamps the room change', () => {
-    const d = decideRoomPeerCue({ ...base, prevRoomId: null });
-    expect(d).toEqual({ cue: 'join', roomChanged: true, peerCuePlayed: false });
+    const d = decideLocalRoomCue({ ...base, prevRoomId: null });
+    expect(d).toEqual({ cue: 'join', roomChanged: true });
   });
 
   it('plays leave when exiting to no room', () => {
-    const d = decideRoomPeerCue({ ...base, roomId: null, prevRoomId: 'general' });
+    const d = decideLocalRoomCue({ ...base, roomId: null, prevRoomId: 'general' });
     expect(d.cue).toBe('leave');
     expect(d.roomChanged).toBe(true);
   });
 
   it('a room switch counts as a join into the new room', () => {
-    expect(decideRoomPeerCue({ ...base, roomId: 'lounge' }).cue).toBe('join');
+    expect(decideLocalRoomCue({ ...base, roomId: 'lounge' }).cue).toBe('join');
   });
 
-  it('still stamps the room change when the join/leave cue is disabled', () => {
-    const d = decideRoomPeerCue({ ...base, prevRoomId: null, joinLeaveEnabled: false });
-    expect(d).toEqual({ cue: null, roomChanged: true, peerCuePlayed: false });
+  it('still stamps the room change when the arrival cue is disabled', () => {
+    const d = decideLocalRoomCue({ ...base, prevRoomId: null, joinEnabled: false });
+    expect(d).toEqual({ cue: null, roomChanged: true });
   });
 
-  it('does nothing at all while sfx are disabled', () => {
-    const d = decideRoomPeerCue({ ...base, prevRoomId: null, sfxEnabled: false });
-    expect(d).toEqual({ cue: null, roomChanged: false, peerCuePlayed: false });
-  });
-
-  it('plays peer join/leave once the roster has settled', () => {
-    const settled = base.now - ROSTER_SETTLE_MS - 1;
+  it('honours the two direction toggles independently', () => {
+    expect(decideLocalRoomCue({ ...base, prevRoomId: null, leaveEnabled: false }).cue).toBe('join');
     expect(
-      decideRoomPeerCue({ ...base, peerIds: 'p1,p2', prevPeerIds: 'p1', lastRoomChangeAt: settled }),
-    ).toEqual({ cue: 'join', roomChanged: false, peerCuePlayed: true });
-    expect(
-      decideRoomPeerCue({ ...base, peerIds: '', prevPeerIds: 'p1', lastRoomChangeAt: settled }).cue,
+      decideLocalRoomCue({ ...base, roomId: null, joinEnabled: false }).cue,
     ).toBe('leave');
   });
 
-  it('suppresses peer cues inside the roster-settle window', () => {
-    const d = decideRoomPeerCue({
-      ...base,
-      peerIds: 'p1',
-      prevPeerIds: '',
-      lastRoomChangeAt: base.now - ROSTER_SETTLE_MS + 50,
-    });
-    expect(d.cue).toBeNull();
+  it('does nothing at all while sfx are disabled', () => {
+    const d = decideLocalRoomCue({ ...base, prevRoomId: null, sfxEnabled: false });
+    expect(d).toEqual({ cue: null, roomChanged: false });
   });
 
-  it('coalesces rapid peer cues within the gap', () => {
-    const d = decideRoomPeerCue({
-      ...base,
-      peerIds: 'p1,p2',
-      prevPeerIds: 'p1',
-      lastPeerSfxAt: base.now - PEER_SFX_GAP_MS + 50,
-    });
-    expect(d.cue).toBeNull();
-    expect(d.peerCuePlayed).toBe(false);
-  });
-
-  it('an equal-size roster swap (one in, one out) plays nothing', () => {
-    expect(decideRoomPeerCue({ ...base, peerIds: 'p2', prevPeerIds: 'p1' }).cue).toBeNull();
+  it('stays silent when the room did not change', () => {
+    expect(decideLocalRoomCue(base)).toEqual({ cue: null, roomChanged: false });
   });
 });
 

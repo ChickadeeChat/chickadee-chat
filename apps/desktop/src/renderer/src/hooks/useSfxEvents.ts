@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { playSfx } from '../lib/sfx';
 import {
+  decideLocalRoomCue,
   decideMuteCue,
-  decideRoomPeerCue,
   decideScreenShareCue,
   decideSpotlightCue,
   decideTransmitCue,
@@ -11,14 +11,16 @@ import {
 interface UseSfxEventsOpts {
   sfxEnabled: boolean;
   sfxVolume: number;
+  /** Arrival cue toggle — covers the local user's own room join/switch here. */
   sfxJoinLeaveEnabled: boolean;
+  /** Departure cue toggle — covers the local user leaving a room here. */
+  sfxLeaveEnabled: boolean;
   sfxMuteEnabled: boolean;
   /** Whether the separate transmission-gate sound is enabled (VAD open/close, PTT key). */
   sfxTransmitEnabled: boolean;
   sfxScreenShareEnabled: boolean;
   sfxSpotlightEnabled: boolean;
   currentRoomId: string | null;
-  peerIdsStr: string;
   /** Raw mic-enabled state — drives the transmission SFX (VAD gate / PTT key). */
   micEnabled: boolean;
   /**
@@ -44,12 +46,12 @@ export function useSfxEvents({
   sfxEnabled,
   sfxVolume,
   sfxJoinLeaveEnabled,
+  sfxLeaveEnabled,
   sfxMuteEnabled,
   sfxTransmitEnabled,
   sfxScreenShareEnabled,
   sfxSpotlightEnabled,
   currentRoomId,
-  peerIdsStr,
   micEnabled,
   micButtonOn,
   inputMode,
@@ -58,7 +60,6 @@ export function useSfxEvents({
   spotlightHolderId,
   spotlightKind,
 }: UseSfxEventsOpts): void {
-  const prevPeerIdsRef = useRef<string>('');
   const prevRoomIdRef = useRef<string | null>(null);
   const prevMicButtonOnRef = useRef<boolean | null>(null);
   const prevMicEnabledRef = useRef<boolean | null>(null);
@@ -67,31 +68,25 @@ export function useSfxEvents({
     holderId: null,
     kind: null,
   });
-  // Timestamp of the last local room change (join / leave / switch); gates both
-  // the roster-settle window and the post-room-change mute/transmit suppression.
+  // Timestamp of the last local room change (join / leave / switch); gates the
+  // post-room-change mute/transmit suppression below. usePresenceEvents keeps
+  // its own copy for the roster-settle window rather than coupling to this one.
   const lastRoomChangeRef = useRef<number>(0);
-  // Timestamp of the last peer join/leave cue, for coalescing rapid ones.
-  const lastPeerSfxRef = useRef<number>(0);
 
-  // Peer join/leave sounds + local room join/leave sounds.
+  // The local user's own room join/leave/switch sound. Peer arrivals and
+  // departures are usePresenceEvents' job — see decideLocalRoomCue's note.
   useEffect(() => {
-    const decision = decideRoomPeerCue({
+    const decision = decideLocalRoomCue({
       sfxEnabled,
-      joinLeaveEnabled: sfxJoinLeaveEnabled,
+      joinEnabled: sfxJoinLeaveEnabled,
+      leaveEnabled: sfxLeaveEnabled,
       roomId: currentRoomId,
       prevRoomId: prevRoomIdRef.current,
-      peerIds: peerIdsStr,
-      prevPeerIds: prevPeerIdsRef.current,
-      now: Date.now(),
-      lastRoomChangeAt: lastRoomChangeRef.current,
-      lastPeerSfxAt: lastPeerSfxRef.current,
     });
     if (decision.roomChanged) lastRoomChangeRef.current = Date.now();
-    if (decision.peerCuePlayed) lastPeerSfxRef.current = Date.now();
     if (decision.cue) playSfx(decision.cue, sfxVolume);
-    prevPeerIdsRef.current = peerIdsStr;
     prevRoomIdRef.current = currentRoomId;
-  }, [currentRoomId, peerIdsStr, sfxEnabled, sfxVolume, sfxJoinLeaveEnabled]);
+  }, [currentRoomId, sfxEnabled, sfxVolume, sfxJoinLeaveEnabled, sfxLeaveEnabled]);
 
   // Mute/unmute sound — watches micButtonOn (user intent).
   useEffect(() => {

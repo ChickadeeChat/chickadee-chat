@@ -500,12 +500,15 @@ describe('sanitizeSoundboardFetchHashes', () => {
 
 describe('sanitizeCustomSfxSlot', () => {
   it('accepts every known slot id', () => {
-    expect(sanitizeCustomSfxSlot('joinLeave')).toBe('joinLeave');
+    expect(sanitizeCustomSfxSlot('join')).toBe('join');
+    expect(sanitizeCustomSfxSlot('leave')).toBe('leave');
     expect(sanitizeCustomSfxSlot('connection')).toBe('connection');
   });
 
   it('rejects anything else', () => {
-    expect(sanitizeCustomSfxSlot('join')).toBeNull();
+    // The retired slot that `join`/`leave` replaced — a stale renderer must not
+    // be able to write to a path outside the current allowlist.
+    expect(sanitizeCustomSfxSlot('joinLeave')).toBeNull();
     expect(sanitizeCustomSfxSlot('')).toBeNull();
     expect(sanitizeCustomSfxSlot(null)).toBeNull();
     expect(sanitizeCustomSfxSlot(undefined)).toBeNull();

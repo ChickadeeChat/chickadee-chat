@@ -148,6 +148,9 @@
   /* Motion */
   --dur-1: 0.12s;
   --dur-2: 0.24s;
+  /* One-shot attention highlights that outlive an interaction — keep in step
+     with PRESENCE_PULSE_MS in lib/presenceEvents.ts, which times the class. */
+  --dur-3: 1.6s;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Z-index — strict overlay layering (low → high) */
@@ -436,6 +439,26 @@ input:focus-visible,
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+/*
+ * Someone just arrived in the room: a tinted overlay fading out over its own
+ * lifetime. Opacity-only on a dedicated ::after layer, so it's pure compositor
+ * work with no layout or per-frame re-raster over live video.
+ *
+ * Deliberately NOT gated under .app--unfocused (that freeze is for INFINITE
+ * animations; this is one-shot), and deliberately not reduced under
+ * [data-motion='reduced'] — a fade with no travel is already the calm version,
+ * and removing it would leave a reduced-motion user with no visual at all.
+ */
+@keyframes arrivePulse {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
   }
 }
 

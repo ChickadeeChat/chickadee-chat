@@ -124,7 +124,14 @@ export interface PersistedSettings {
   pttMode: 'hold' | 'toggle';
   sfxEnabled: boolean;
   sfxVolume: number;
+  /**
+   * The cue for someone ARRIVING in your room. Keeps its historic name (it used
+   * to cover both directions) so an existing "off" preference survives the split
+   * — `sfxLeaveEnabled` falls back to this value when it has never been set.
+   */
   sfxJoinLeaveEnabled: boolean;
+  /** The cue for someone LEAVING your room. Absent = inherit sfxJoinLeaveEnabled. */
+  sfxLeaveEnabled: boolean;
   sfxMuteEnabled: boolean;
   sfxMuteOtherEnabled: boolean;
   sfxTransmitEnabled: boolean;
@@ -136,6 +143,18 @@ export interface PersistedSettings {
   sfxTransferEnabled: boolean;
   sfxConnectionEnabled: boolean;
   badgeNotificationsEnabled: boolean;
+  /**
+   * Read a room join/leave aloud ("Alice joined the room") in the arriving
+   * peer's own synced voice, just after the cue. Off by default — it's chatty.
+   */
+  presenceTtsEnabled: boolean;
+  /** Briefly highlight an arriving user's sidebar row + participant tile. */
+  presencePulseEnabled: boolean;
+  /**
+   * Desktop notification when someone joins while the window is unfocused —
+   * the only channel besides audio that reaches a fullscreen game. Off by default.
+   */
+  presenceNotifyEnabled: boolean;
   status: 'online' | 'idle' | 'dnd';
   micVolume: number;
   /** Master output volume multiplier (0–1) applied to all peer audio. */
@@ -334,6 +353,7 @@ export function defaultSettings(): PersistedSettings {
     sfxEnabled: true,
     sfxVolume: 0.25,
     sfxJoinLeaveEnabled: true,
+    sfxLeaveEnabled: true,
     sfxMuteEnabled: true,
     sfxMuteOtherEnabled: true,
     sfxTransmitEnabled: false,
@@ -345,6 +365,9 @@ export function defaultSettings(): PersistedSettings {
     sfxTransferEnabled: true,
     sfxConnectionEnabled: true,
     badgeNotificationsEnabled: true,
+    presenceTtsEnabled: false,
+    presencePulseEnabled: true,
+    presenceNotifyEnabled: false,
     status: 'online',
     micVolume: 1.0,
     outputVolume: 1.0,
@@ -407,4 +430,32 @@ export function defaultSettings(): PersistedSettings {
     soundboardHotkeysGlobal: true,
     soundboardMidiEnabled: false,
   };
+}
+
+/**
+ * Carry forward preferences whose key was later split or renamed.
+ *
+ * Must run against the RAW parsed settings file, before defaultSettings() is
+ * merged in — that merge fills in every key, after which "the user never set
+ * this" and "the user set it to the default" are indistinguishable. So this is
+ * the only layer that can honour an old preference; a renderer-side `??`
+ * fallback on the merged snapshot silently never fires.
+ *
+ * Pure (plain objects in, a new object out) so it's unit-testable without an
+ * Electron runtime — same split as windowSize/hotkeyLogic on the main side.
+ */
+export function migrateLegacySettings(
+  stored: Record<string, unknown>,
+  merged: PersistedSettings,
+): PersistedSettings {
+  const next = { ...merged };
+
+  // `sfxJoinLeaveEnabled` covered arrivals AND departures until they became two
+  // cues with two toggles. Someone who had it off must not have the departure
+  // cue handed back to them by the split.
+  if (!('sfxLeaveEnabled' in stored) && typeof stored.sfxJoinLeaveEnabled === 'boolean') {
+    next.sfxLeaveEnabled = stored.sfxJoinLeaveEnabled;
+  }
+
+  return next;
 }

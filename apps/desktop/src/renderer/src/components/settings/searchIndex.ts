@@ -20,6 +20,10 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
 
   { label: 'Sound Effects', description: 'Enable or disable all audio cues', tab: 'sfx', keywords: ['sfx', 'sounds', 'audio cues', 'join', 'leave', 'beep', 'chime', 'notification'] },
   { label: 'SFX Volume', description: 'Sound effects volume', tab: 'sfx', keywords: ['sfx volume', 'sound effects volume', 'sounds'] },
+  { label: 'Join & Leave Sounds', description: 'Separate cues for someone arriving in or leaving your room', tab: 'sfx', keywords: ['join', 'leave', 'arrive', 'arrival', 'entered', 'left', 'chime', 'sound', 'presence', 'someone joined'] },
+  { label: 'Highlight Arrivals', description: "Briefly highlights a new arrival's row and tile", tab: 'sfx', sectionId: 'section-presence', keywords: ['join', 'arrival', 'highlight', 'pulse', 'flash', 'presence', 'notice', 'visual'] },
+  { label: 'Read Arrivals Aloud', description: 'Speaks "Alice joined the room" in their own voice', tab: 'sfx', sectionId: 'section-presence', keywords: ['join', 'arrival', 'tts', 'text to speech', 'read aloud', 'speak', 'announce', 'voice', 'presence'] },
+  { label: 'Notify When Unfocused', description: 'Desktop notification when someone joins while you are in another app', tab: 'sfx', sectionId: 'section-presence', keywords: ['join', 'arrival', 'notification', 'desktop', 'toast', 'unfocused', 'background', 'game', 'presence', 'alert'] },
   { label: 'Enable Soundboard', description: 'Hear and play soundboard clips, and turn background sync on or off', tab: 'soundboard', keywords: ['soundboard', 'sounds', 'clips', 'enable', 'disable'] },
   { label: 'Show Soundboard Button', description: 'Show or hide the Soundboard button in the control bar', tab: 'soundboard', keywords: ['soundboard', 'button', 'show', 'hide', 'control bar'] },
   { label: 'Soundboard Volume', description: 'Playback volume for triggered clips', tab: 'soundboard', keywords: ['soundboard volume', 'clip volume', 'sounds'] },
@@ -79,6 +83,7 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
     { label: 'Screen Share', id: 'section-screen-share' },
 
   ],
+  sfx: [{ label: 'Join & Leave', id: 'section-presence' }],
   chat: [
     { label: 'Chat', id: 'section-chat-settings' },
     { label: 'Emojis', id: 'section-chat-emojis' },

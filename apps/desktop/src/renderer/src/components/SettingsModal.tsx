@@ -123,6 +123,10 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
     props.onChangeSfxEnabled(defaults.sfxEnabled);
     props.onChangeSfxVolume(defaults.sfxVolume);
     props.onChangeSfxJoinLeaveEnabled(defaults.sfxJoinLeaveEnabled);
+    props.onChangeSfxLeaveEnabled(defaults.sfxLeaveEnabled);
+    props.onChangePresenceTtsEnabled(defaults.presenceTtsEnabled);
+    props.onChangePresencePulseEnabled(defaults.presencePulseEnabled);
+    props.onChangePresenceNotifyEnabled(defaults.presenceNotifyEnabled);
     props.onChangeSfxMuteEnabled(defaults.sfxMuteEnabled);
     props.onChangeSfxMuteOtherEnabled(defaults.sfxMuteOtherEnabled);
     props.onChangeSfxTransmitEnabled(defaults.sfxTransmitEnabled);
