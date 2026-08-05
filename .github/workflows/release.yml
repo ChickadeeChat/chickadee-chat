@@ -43,12 +43,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run release
 
-      # electron-builder's own `releaseType: release` config (electron-builder.yml)
-      # is unreliable here — it still leaves the release in draft form (observed
-      # in practice), and electron-updater's GitHub provider ignores drafts
-      # entirely. Un-draft explicitly rather than trust electron-builder's
-      # internal publish-target resolution.
-      - name: Publish the release (un-draft)
+      # electron-builder's publish is unreliable in two ways that BOTH break
+      # auto-update invisibly (green build, no error, just an update nobody
+      # receives): it can leave the release a draft despite `releaseType: release`,
+      # and it can split one tag across two release objects — a complete one plus
+      # an orphan holding only a stray installer.exe.blockmap, which
+      # GET /releases/latest can then resolve to. `gh release edit <tag>` fixes
+      # neither: it looks the release up BY TAG, so the duplicate makes it fail
+      # 422 "Release.tag_name already exists" (which is what used to turn this
+      # step red while the release itself was fine). The script folds the orphan's
+      # assets into the real release, deletes it, un-drafts by id, and verifies
+      # anonymously the way electron-updater does. Detail in its header.
+      - name: Reconcile & publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "${{ github.ref_name }}" --draft=false
+        run: node scripts/reconcile-release.mjs "${{ github.ref_name }}"
