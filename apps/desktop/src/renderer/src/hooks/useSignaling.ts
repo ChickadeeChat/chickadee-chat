@@ -137,7 +137,9 @@ const INITIAL: SignalingState = {
 };
 
 /** The user-facing message for each moderation join-denial reason. */
-function joinDeniedMessage(reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict'): string {
+function joinDeniedMessage(
+  reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict' | 'space-full',
+): string {
   switch (reason) {
     case 'banned':
       return 'You are banned from this Space.';
@@ -145,6 +147,8 @@ function joinDeniedMessage(reason: 'banned' | 'space-locked' | 'room-locked' | '
       return 'This Space is locked.';
     case 'room-locked':
       return 'That room is locked.';
+    case 'space-full':
+      return 'This Space is full. Try again once someone leaves.';
     case 'identity-conflict':
       // Realistically either another of your own devices/sessions holds the
       // binding, or someone claimed your userId while the server had no record
@@ -183,6 +187,18 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         return { ...state, spacePresence: next };
       }
       return { ...state, spacePresence: [...state.spacePresence, msg.presence] };
+    }
+    case 'space-peer-status': {
+      // Delta-only counterpart to space-peer-update (see protocol.ts): patch the
+      // one field rather than replacing the SpacePresence, so a status flip
+      // can't clobber a newer avatar/room the full-update path just delivered.
+      // Unknown userId = no entry to patch, which is a no-op by construction.
+      const idx = state.spacePresence.findIndex((p) => p.peer.userId === msg.userId);
+      if (idx < 0) return state;
+      const next = [...state.spacePresence];
+      const entry = next[idx];
+      next[idx] = { ...entry, peer: { ...entry.peer, status: msg.status } };
+      return { ...state, spacePresence: next };
     }
     case 'space-peer-remove':
       return {

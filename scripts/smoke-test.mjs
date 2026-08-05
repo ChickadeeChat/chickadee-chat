@@ -245,6 +245,27 @@ check('A receives C voice-state', a.events.some(cVoice));
 check('D receives C voice-state', d.events.some(cVoice));
 check('C does not receive its own voice-state', !c.events.some((ev) => ev.type === 'voice-state'));
 
+// Presence status — the one space-wide mirror that broadcasts a DELTA
+// (space-peer-status) rather than the whole Peer via space-peer-update. Status
+// flips automatically on idle, so carrying the full presence for it re-fanned
+// every member's avatar across the Space on a timer.
+c.events.length = 0;
+a.events.length = 0;
+d.events.length = 0;
+c.ws.send(JSON.stringify({ type: 'status-state', status: 'idle' }));
+await wait(200);
+const cStatus = (ev) => ev.type === 'space-peer-status' && ev.userId === 'uid-Charlie' && ev.status === 'idle';
+check('A receives C space-peer-status delta', a.events.some(cStatus));
+check('D receives C space-peer-status delta', d.events.some(cStatus));
+check(
+  'a status change does NOT fan out a full space-peer-update',
+  !a.events.some((ev) => ev.type === 'space-peer-update'),
+);
+check(
+  'room members still receive the room-scoped status-state mirror',
+  a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.status === 'idle'),
+);
+
 // Opt-in video sink mirror — C joins A (subscriptions:['uid-Alpha']) and stays
 // undocked (wantsVideo:true); A/D told, C not echoed.
 c.ws.send(JSON.stringify({ type: 'sink-state', subscriptions: ['uid-Alpha'], wantsVideo: true }));

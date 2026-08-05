@@ -7,7 +7,10 @@ import {
   evaluateJoinGate,
   evaluateRoomEntry,
   evaluateRoomsUpdate,
+  evaluateSpaceCapacity,
   evaluateSpotlightClaim,
+  planLruEvictions,
+  resolveClientIp,
   resolveRoomCap,
   sanitizeJoinRequest,
   sanitizeRoomList,
@@ -320,5 +323,76 @@ describe('evaluateIdentityClaim', () => {
     const stored = first.verdict === 'adopt' ? first.token : undefined;
     expect(evaluateIdentityClaim({ stored, presented: OTHER })).toEqual({ verdict: 'deny' });
     expect(evaluateIdentityClaim({ stored, presented: TOKEN })).toEqual({ verdict: 'ok' });
+  });
+});
+
+describe('planLruEvictions', () => {
+  it('evicts nothing while at or under the cap', () => {
+    expect(planLruEvictions(['a', 'b'], 2, 2)).toEqual([]);
+    expect(planLruEvictions(['a'], 1, 5)).toEqual([]);
+    expect(planLruEvictions([], 0, 5)).toEqual([]);
+  });
+
+  it('evicts exactly the excess, oldest first', () => {
+    // Map iteration is insertion order, so the head of the list is the LRU end.
+    expect(planLruEvictions(['a', 'b', 'c', 'd'], 4, 2)).toEqual(['a', 'b']);
+  });
+
+  it('skips non-evictable keys and keeps walking down the list', () => {
+    // A Space occupied for days receives no new joins, so it drifts to the
+    // oldest end while very much alive — it must be passed over, not dropped.
+    const live = new Set(['a', 'b']);
+    expect(planLruEvictions(['a', 'b', 'c', 'd'], 4, 2, (k) => !live.has(k))).toEqual(['c', 'd']);
+  });
+
+  it('stays over cap rather than evicting live entries when nothing is evictable', () => {
+    expect(planLruEvictions(['a', 'b', 'c'], 3, 1, () => false)).toEqual([]);
+  });
+
+  it('does not mutate or consume the caller list beyond the excess', () => {
+    const keys = ['a', 'b', 'c'];
+    expect(planLruEvictions(keys, 3, 2)).toEqual(['a']);
+    expect(keys).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('resolveClientIp', () => {
+  it('falls back to the socket address with no proxy header', () => {
+    expect(resolveClientIp(undefined, '203.0.113.7')).toBe('203.0.113.7');
+  });
+
+  it('takes the LAST forwarded hop — the only one the proxy vouches for', () => {
+    // A client that forges its own x-forwarded-for only pollutes earlier
+    // entries; the proxy appends what it actually observed.
+    expect(resolveClientIp('198.51.100.9, 203.0.113.7', '10.0.0.1')).toBe('203.0.113.7');
+  });
+
+  it('handles a single forwarded hop and surrounding whitespace', () => {
+    expect(resolveClientIp('  203.0.113.7  ', '10.0.0.1')).toBe('203.0.113.7');
+  });
+
+  it('ignores an empty or malformed header rather than attributing to it', () => {
+    expect(resolveClientIp('', '10.0.0.1')).toBe('10.0.0.1');
+    expect(resolveClientIp('  ,  ', '10.0.0.1')).toBe('10.0.0.1');
+  });
+
+  it('buckets connections with no resolvable address together', () => {
+    expect(resolveClientIp(undefined, undefined)).toBe('unknown');
+  });
+});
+
+describe('evaluateSpaceCapacity', () => {
+  it('admits while under cap', () => {
+    expect(evaluateSpaceCapacity({ memberCount: 3, alreadyMember: false, cap: 8 })).toBe('ok');
+  });
+
+  it('rejects a newcomer at cap', () => {
+    expect(evaluateSpaceCapacity({ memberCount: 8, alreadyMember: false, cap: 8 })).toBe('space-full');
+  });
+
+  it('always readmits an existing member at cap — the reconnect-vs-ghost race', () => {
+    // A reconnecting member still occupies a slot via their half-open ghost, so
+    // counting them against the cap would lock them out of their own Space.
+    expect(evaluateSpaceCapacity({ memberCount: 8, alreadyMember: true, cap: 8 })).toBe('ok');
   });
 });

@@ -1,5 +1,5 @@
 import { MAX_DISPLAY_NAME_LEN, clampString, sanitizeBannerDataUrl } from '@chickadee/shared';
-import { broadcastSpace, send, spaceBanners, spaceOwners, spaces, type Connection } from '../state';
+import { broadcastSpace, rememberBanner, send, spaceOwners, spaces, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 
 /**
@@ -72,6 +72,6 @@ export function handleSetBanner(conn: Connection, bannerDataUrl: unknown): void 
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
   const safe = sanitizeBannerDataUrl(bannerDataUrl);
-  spaceBanners.set(spaceId, { dataUrl: safe, setBy: conn.peer.userId });
+  rememberBanner(spaceId, { dataUrl: safe, setBy: conn.peer.userId });
   broadcastSpace(spaceId, { type: 'banner-state', spaceId, bannerDataUrl: safe, updatedBy: conn.peer.userId });
 }

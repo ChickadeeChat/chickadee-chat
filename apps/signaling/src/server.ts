@@ -1,8 +1,17 @@
 import { WebSocketServer, type WebSocket } from 'ws';
 import { MAX_ID_LEN, clampString, parseClientMessage } from '@chickadee/shared';
-import { ALLOWED_ORIGINS, JOIN_SECRET, MAX_WS_PAYLOAD, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS, PORT } from './config';
+import {
+  ALLOWED_ORIGINS,
+  JOIN_SECRET,
+  MAX_CONNECTIONS,
+  MAX_CONNECTIONS_PER_IP,
+  MAX_WS_PAYLOAD,
+  MSG_RATE_LIMIT,
+  MSG_RATE_WINDOW_MS,
+  PORT,
+} from './config';
 import { send, spaceConnections, type Connection } from './state';
-import { bumpRateWindow, type RateWindow } from './logic';
+import { bumpRateWindow, resolveClientIp, type RateWindow } from './logic';
 import { handleDisconnect, handleJoin, handleJoinRoom, relay } from './handlers/room';
 import { relayFileMessage } from './handlers/fileTransfer';
 import {
@@ -58,7 +67,46 @@ function isRateLimited(socket: WebSocket): boolean {
   return limited;
 }
 
-wss.on('connection', (socket) => {
+/**
+ * Live socket count per client IP, for the per-IP connection cap.
+ *
+ * Counted here rather than in `verifyClient` on purpose: a rejection in
+ * verifyClient never fires a 'connection' event, so an increment there would
+ * have no matching decrement path and would leak on any handshake that failed
+ * afterwards. Admitting the socket and closing it immediately costs one
+ * handshake — bounded by the global cap below, and both the payload cap and
+ * rate limiter still apply in the meantime.
+ */
+const connectionsByIp = new Map<string, number>();
+
+wss.on('connection', (socket, req) => {
+  // Refuse rather than degrade: past the global cap, everyone already connected
+  // keeps working instead of the whole process sliding into swap/OOM.
+  if (wss.clients.size > MAX_CONNECTIONS) {
+    console.warn(`[connection] rejected: server at capacity (${MAX_CONNECTIONS})`);
+    socket.close(1013, 'server at capacity');
+    return;
+  }
+
+  const ip = resolveClientIp(req.headers['x-forwarded-for'] as string | undefined, req.socket.remoteAddress);
+  const ipCount = (connectionsByIp.get(ip) ?? 0) + 1;
+  if (ipCount > MAX_CONNECTIONS_PER_IP) {
+    console.warn(`[connection] rejected: ${MAX_CONNECTIONS_PER_IP} concurrent connections already from one address`);
+    socket.close(1013, 'too many connections');
+    return;
+  }
+  connectionsByIp.set(ip, ipCount);
+
+  let released = false;
+  /** Drop this socket's slot exactly once, however the socket ends. */
+  const releaseIp = (): void => {
+    if (released) return;
+    released = true;
+    const remaining = (connectionsByIp.get(ip) ?? 1) - 1;
+    if (remaining > 0) connectionsByIp.set(ip, remaining);
+    else connectionsByIp.delete(ip);
+  };
+
   // A connection has no identity until it sends a valid `join`.
   let conn: Connection | null = null;
   alive.set(socket, true);
@@ -185,10 +233,12 @@ wss.on('connection', (socket) => {
   });
 
   socket.on('close', () => {
+    releaseIp();
     if (conn) handleDisconnect(conn);
   });
 
   socket.on('error', () => {
+    releaseIp();
     if (conn) handleDisconnect(conn);
   });
 });

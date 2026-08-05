@@ -29,3 +29,64 @@ export const ALLOWED_ORIGINS = (process.env.CHICKADEE_ALLOWED_ORIGINS ?? '')
  * open server (default; the public client sends no secret).
  */
 export const JOIN_SECRET = process.env.CHICKADEE_JOIN_SECRET ?? '';
+
+/** Read a positive-integer env override, falling back to `fallback` for anything unusable. */
+function envCount(name: string, fallback: number): number {
+  const raw = Number(process.env[name]);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : fallback;
+}
+
+// --- Resource bounds ------------------------------------------------------
+//
+// The server is a single in-memory process on a small instance, so every
+// unbounded map or connection count is an eventual OOM. These are deliberately
+// generous (a legitimate deployment should never touch them) and all
+// env-overridable, so a larger instance can raise them without a code change.
+
+/**
+ * Hard cap on concurrent sockets. Past this the server refuses new connections
+ * outright rather than degrading for everyone already connected — a full room
+ * that still works beats a server that dies.
+ */
+export const MAX_CONNECTIONS = envCount('CHICKADEE_MAX_CONNECTIONS', 2_000);
+
+/**
+ * Concurrent sockets from one client IP. Generous on purpose: a household (or
+ * anyone behind carrier-grade NAT) shares one address, so this is an anti-flood
+ * bound, not a fairness quota.
+ */
+export const MAX_CONNECTIONS_PER_IP = envCount('CHICKADEE_MAX_CONNECTIONS_PER_IP', 25);
+
+/**
+ * Distinct members allowed in one Space. Bounds `broadcastSpace` fan-out, which
+ * is the only per-message cost in the server that isn't already capped by the
+ * 8-per-room limit. A Space is a friend group with several rooms, so this is far
+ * above any real use.
+ */
+export const MAX_SPACE_MEMBERS = envCount('CHICKADEE_MAX_SPACE_MEMBERS', 100);
+
+/**
+ * Distinct Spaces retaining sticky governance state (owner/identities/bans/
+ * lock). These maps deliberately survive a Space emptying out, so without a cap
+ * they grow for the process's whole lifetime. Entries are tiny; the cap is high
+ * enough that eviction only ever reaches genuinely long-abandoned Spaces.
+ */
+export const MAX_STICKY_SPACES = envCount('CHICKADEE_MAX_STICKY_SPACES', 2_000);
+
+/**
+ * Distinct Spaces retaining a banner. Kept far tighter than MAX_STICKY_SPACES
+ * because a banner is up to MAX_BANNER_DATA_URL_LEN (400 KB) against ~100 bytes
+ * for the rest of a Space's sticky state — three orders of magnitude apart, so
+ * one shared cap would either leak hundreds of MB or throw away governance data
+ * far too eagerly. Eviction here is self-healing: the next joiner re-seeds the
+ * banner from its own local cache (see handleJoin).
+ */
+export const MAX_STICKY_BANNERS = envCount('CHICKADEE_MAX_STICKY_BANNERS', 128);
+
+/**
+ * Identity bindings retained per Space. Bans are already capped
+ * (MAX_BANNED_USERS) and rooms by MAX_ROOMS, but identities grow with every
+ * distinct userId that has ever joined, so one Space could otherwise be inflated
+ * indefinitely by a client cycling userIds.
+ */
+export const MAX_IDENTITIES_PER_SPACE = envCount('CHICKADEE_MAX_IDENTITIES_PER_SPACE', 256);

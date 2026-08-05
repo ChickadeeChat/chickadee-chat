@@ -16,9 +16,11 @@ import {
   type RoomId,
   type SpacePresence,
 } from '@chickadee/shared';
+import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS } from '../config';
 import {
   broadcast,
   broadcastSpace,
+  rememberBanner,
   roomLocks,
   roomModeratorId,
   rooms,
@@ -36,12 +38,15 @@ import {
   spaces,
   spotlights,
   syncRoomModerator,
+  touchStickySpace,
   type Connection,
 } from '../state';
 import {
   evaluateIdentityClaim,
   evaluateJoinGate,
   evaluateRoomEntry,
+  evaluateSpaceCapacity,
+  planLruEvictions,
   resolveRoomCap,
   sanitizeJoinRequest,
 } from '../logic';
@@ -69,6 +74,29 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
     return null;
   }
 
+  // Space capacity, also decided BEFORE the ghost cleanup (same reasoning as the
+  // gates around it — a rejected join must never disturb a live connection).
+  // Bounds broadcastSpace fan-out, the one per-message cost not already capped
+  // by the 8-per-room limit. Counted by distinct userId, and an existing member
+  // is always readmitted, so a reconnect racing its own ghost can't be locked
+  // out of a full Space.
+  const spaceMembers = spaceConnections.get(spaceId);
+  const memberUserIds = new Set<string>();
+  if (spaceMembers) {
+    for (const c of spaceMembers.values()) memberUserIds.add(c.peer.userId);
+  }
+  if (
+    evaluateSpaceCapacity({
+      memberCount: memberUserIds.size,
+      alreadyMember: !!userId && memberUserIds.has(userId),
+      cap: MAX_SPACE_MEMBERS,
+    }) === 'space-full'
+  ) {
+    console.warn(`[join] rejected: space "${spaceId}" at capacity (${memberUserIds.size}/${MAX_SPACE_MEMBERS})`);
+    send(socket, { type: 'join-denied', spaceId, reason: 'space-full' });
+    return null;
+  }
+
   // Identity binding, decided BEFORE the ghost cleanup below — this ordering is
   // load-bearing, not incidental. The cleanup evicts any live connection
   // holding the same userId (which is correct for a genuine reconnect on a
@@ -91,6 +119,20 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
       const map = identities ?? new Map<string, string>();
       map.set(userId, claim.token);
       spaceIdentities.set(spaceId, map);
+      // Bounded per Space: unlike bans (MAX_BANNED_USERS) this map grows with
+      // every distinct userId that has ever joined, so a client cycling userIds
+      // could otherwise inflate one Space indefinitely. Evicting a binding just
+      // makes that userId claimable again — the pre-binding behaviour — and only
+      // ever reaches the longest-idle identities in an already-implausible Space.
+      for (const stale of planLruEvictions(map.keys(), map.size, MAX_IDENTITIES_PER_SPACE)) {
+        map.delete(stale);
+      }
+    } else if (identities && claim.verdict === 'ok' && identities.has(userId)) {
+      // Re-insert to refresh LRU recency, so the eviction above reaches dormant
+      // identities rather than simply the earliest-bound ones.
+      const token = identities.get(userId)!;
+      identities.delete(userId);
+      identities.set(userId, token);
     }
   }
 
@@ -169,19 +211,6 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   }
   const spaceRooms = spaces.get(spaceId) ?? joinRooms;
 
-  // Seed the Space's banner from the first joiner's local cache if the server
-  // has no live record yet (same "resurrect from the joining client" discipline
-  // as the room-list seed above). Any joiner can seed it — unlike ownership, a
-  // wrong seed here is just a stale picture until the real owner reconnects and
-  // re-sends set-banner, not a trust/security concern. Only a non-null value
-  // seeds, though: a joiner with no locally-cached banner (e.g. a second test
-  // client, or anyone who isn't the owner) must not lock the map to "no banner"
-  // ahead of the actual owner's own rejoin, which would otherwise wipe a real
-  // banner it never got the chance to re-seed.
-  if (!spaceBanners.has(spaceId) && msg.bannerDataUrl != null) {
-    spaceBanners.set(spaceId, { dataUrl: sanitizeBannerDataUrl(msg.bannerDataUrl), setBy: peer.userId });
-  }
-
   // Snapshot existing peers before adding the newcomer.
   const existingPeers: Peer[] = members ? [...members.values()].map((c) => c.peer) : [];
 
@@ -201,6 +230,31 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
     clearTimeout(grace);
     spaceGraceTimers.delete(spaceId);
   }
+
+  // Sticky-state bookkeeping runs HERE, after the connection is registered in
+  // spaceConnections above and before the `welcome` below reads the banner back.
+  // The ordering against spaceConnections is load-bearing: both LRUs treat "no
+  // live connections" as evictable, so running this while the joiner is still
+  // unregistered leaves the Space looking idle, and a full map whose older
+  // entries are all live would walk right past them and evict the sticky state
+  // of the very Space being joined.
+
+  // Seed the Space's banner from the first joiner's local cache if the server
+  // has no live record yet (same "resurrect from the joining client" discipline
+  // as the room-list seed above). Any joiner can seed it — unlike ownership, a
+  // wrong seed here is just a stale picture until the real owner reconnects and
+  // re-sends set-banner, not a trust/security concern. Only a non-null value
+  // seeds, though: a joiner with no locally-cached banner (e.g. a second test
+  // client, or anyone who isn't the owner) must not lock the map to "no banner"
+  // ahead of the actual owner's own rejoin, which would otherwise wipe a real
+  // banner it never got the chance to re-seed.
+  if (!spaceBanners.has(spaceId) && msg.bannerDataUrl != null) {
+    rememberBanner(spaceId, { dataUrl: sanitizeBannerDataUrl(msg.bannerDataUrl), setBy: peer.userId });
+  }
+
+  // This Space is demonstrably in use — refresh its sticky-state recency (and
+  // evict whatever idle Space is now the oldest thing still held).
+  touchStickySpace(spaceId);
 
   // Tell the newcomer who is already here (newcomer will initiate offers in Phase 2), the
   // current room list, who (if anyone) currently holds the room's stage, and the

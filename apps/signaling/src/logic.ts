@@ -286,3 +286,71 @@ export function shouldAdoptSeed(p: { hasBanRecord: boolean; hasLockRecord: boole
 } {
   return { adoptBans: !p.hasBanRecord, adoptLock: !p.hasLockRecord };
 }
+
+// --- Resource bounds ------------------------------------------------------
+
+/**
+ * Insertion-order LRU trim: which keys to drop so a map of `size` fits `max`.
+ * Callers keep recency by re-inserting on touch (delete-then-set), so a Map's
+ * natural iteration order IS oldest-first — the same trick `lib/settings.ts`'s
+ * windowLayouts and the soundboard decode cache already use.
+ *
+ * `isEvictable` is what stops the cap discarding state that's still in use: a
+ * Space occupied continuously for days receives no new joins, so it drifts to
+ * the oldest end of the recency list while very much alive. Skipping those and
+ * continuing down the list means an over-cap map with nothing evictable simply
+ * stays over cap, which is the right failure — dropping a live Space's owner is
+ * worse than holding a few extra entries.
+ */
+export function planLruEvictions<K>(
+  keys: Iterable<K>,
+  size: number,
+  max: number,
+  isEvictable: (key: K) => boolean = () => true,
+): K[] {
+  if (size <= max) return [];
+  let excess = size - max;
+  const out: K[] = [];
+  for (const key of keys) {
+    if (excess <= 0) break;
+    if (!isEvictable(key)) continue;
+    out.push(key);
+    excess -= 1;
+  }
+  return out;
+}
+
+/**
+ * The client IP to attribute a connection to, for the per-IP connection cap.
+ *
+ * Behind a reverse proxy (Render's load balancer) every socket's raw
+ * remoteAddress is the proxy, so an unadjusted per-IP cap would throttle the
+ * whole server as one client. `x-forwarded-for` is a comma-separated chain and
+ * the proxy APPENDS what it observed, so the LAST entry is the only one it
+ * vouches for — a client that sends its own forged header only pollutes the
+ * earlier entries. Taking the first entry instead (the more common idiom) would
+ * make the cap trivially evadable by spoofing a header.
+ */
+export function resolveClientIp(forwardedFor: string | undefined, remoteAddress: string | undefined): string {
+  if (forwardedFor) {
+    const hops = forwardedFor.split(',');
+    const last = hops[hops.length - 1]?.trim();
+    if (last) return last;
+  }
+  return remoteAddress?.trim() || 'unknown';
+}
+
+/**
+ * Space-level capacity gate for a `join`. An existing member always gets back
+ * in: a reconnect races its own not-yet-reaped ghost connection, so counting
+ * them against the cap would lock people out of their own full Space on every
+ * network blip. Counting is by distinct userId for the same reason.
+ */
+export function evaluateSpaceCapacity(p: {
+  memberCount: number;
+  alreadyMember: boolean;
+  cap: number;
+}): 'ok' | 'space-full' {
+  if (p.alreadyMember) return 'ok';
+  return p.memberCount >= p.cap ? 'space-full' : 'ok';
+}

@@ -1,5 +1,7 @@
 import type { WebSocket } from 'ws';
 import type { Peer, PeerId, Room, RoomId, ServerMessage, SpacePresence } from '@chickadee/shared';
+import { MAX_STICKY_BANNERS, MAX_STICKY_SPACES } from './config';
+import { planLruEvictions } from './logic';
 
 /** Everything we track about one connected socket. */
 export interface Connection {
@@ -52,6 +54,10 @@ export const spaceIdentities = new Map<string, Map<string, string>>();
  * space id -> the Space's current banner + who set it. Same "not cleared on
  * empty" reasoning as spaceOwners above — it's sticky content, not
  * per-connection presence.
+ *
+ * Write through `rememberBanner`, never `.set` directly: a banner is up to 400 KB
+ * and this map outlives the Space's occupancy, so it's the single largest
+ * unbounded allocation in the process and carries its own tighter LRU cap.
  */
 export const spaceBanners = new Map<string, { dataUrl: string | null; setBy: string }>();
 
@@ -154,28 +160,116 @@ export function scheduleSpaceCleanup(spaceId: string): void {
   spaceGraceTimers.set(spaceId, timer);
 }
 
+// --- Sticky-state retention -----------------------------------------------
+//
+// spaceOwners/spaceIdentities/spaceBans/spaceLocks/spaceBanners all deliberately
+// survive scheduleSpaceCleanup — a Space emptying overnight is routine and must
+// not reset ownership or bans. That stickiness has no natural end, though: on a
+// server strangers can reach, every distinct spaceId ever seen would stay
+// resident until the process restarts. These two LRUs put a ceiling on it.
+
+/**
+ * Recency of every Space holding sticky state (insertion-ordered = oldest
+ * first). The value is unused — this is a set with an ordering guarantee.
+ */
+const stickyRecency = new Map<string, true>();
+
+/** True once a Space has no live connections, i.e. its sticky state is safe to drop. */
+function isSpaceIdle(spaceId: string): boolean {
+  return (spaceConnections.get(spaceId)?.size ?? 0) === 0;
+}
+
+/**
+ * Mark a Space as recently used and evict the least-recently-used idle Spaces
+ * past the caps. Call on every join — that's the signal a Space is still real.
+ *
+ * An evicted Space reverts to unclaimed/unbanned/unlocked, exactly as if the
+ * server had restarted for that one Space. That's an already-accepted outcome
+ * (every one of these maps is documented as restart-clearable) and, unlike a
+ * restart, it only ever reaches Spaces that are both idle and the oldest thing
+ * the server still remembers.
+ */
+export function touchStickySpace(spaceId: string): void {
+  stickyRecency.delete(spaceId);
+  stickyRecency.set(spaceId, true);
+
+  // Refresh the banner's own recency too, so an active Space's banner isn't
+  // aged out by a churn of new Spaces while the Space itself stays remembered.
+  const banner = spaceBanners.get(spaceId);
+  if (banner) {
+    spaceBanners.delete(spaceId);
+    spaceBanners.set(spaceId, banner);
+  }
+
+  for (const evicted of planLruEvictions(stickyRecency.keys(), stickyRecency.size, MAX_STICKY_SPACES, isSpaceIdle)) {
+    stickyRecency.delete(evicted);
+    spaceOwners.delete(evicted);
+    spaceIdentities.delete(evicted);
+    spaceBans.delete(evicted);
+    spaceLocks.delete(evicted);
+    spaceBanners.delete(evicted);
+    console.log(`[sticky-evict] space "${evicted}" idle + least-recently-used; sticky state dropped`);
+  }
+  trimBanners();
+}
+
+/** Store a Space's banner, holding the banner map to its own (tighter) cap. */
+export function rememberBanner(spaceId: string, entry: { dataUrl: string | null; setBy: string }): void {
+  spaceBanners.delete(spaceId);
+  spaceBanners.set(spaceId, entry);
+  trimBanners();
+}
+
+/**
+ * Drop the least-recently-touched idle banners past MAX_STICKY_BANNERS. Safe to
+ * be aggressive: handleJoin re-seeds a missing banner from the next joiner's own
+ * locally cached copy, so eviction costs a round trip, never the picture.
+ */
+function trimBanners(): void {
+  for (const evicted of planLruEvictions(spaceBanners.keys(), spaceBanners.size, MAX_STICKY_BANNERS, isSpaceIdle)) {
+    spaceBanners.delete(evicted);
+  }
+}
+
 export function send(socket: WebSocket, message: ServerMessage): void {
   if (socket.readyState === socket.OPEN) {
     socket.send(JSON.stringify(message));
   }
 }
 
+/** Send an already-serialized payload (see broadcast — one stringify, many sends). */
+function sendRaw(socket: WebSocket, payload: string): void {
+  if (socket.readyState === socket.OPEN) {
+    socket.send(payload);
+  }
+}
+
+// Both broadcasts serialize the message ONCE and reuse the string. The naive
+// shape (calling send() per recipient) re-runs JSON.stringify for every member,
+// which for an avatar-bearing space-peer-update means re-encoding a ~256 KB
+// string per member. Serialization is lazy so a broadcast that reaches nobody —
+// common, since most carry an `except` — costs nothing at all.
+
 /** Send a message to every peer in a room except `exceptId`. */
 export function broadcast(room: RoomId | null, message: ServerMessage, exceptId?: PeerId): void {
   if (!room) return;
   const members = rooms.get(room);
   if (!members) return;
+  let payload: string | undefined;
   for (const [peerId, conn] of members) {
-    if (peerId !== exceptId) send(conn.socket, message);
+    if (peerId === exceptId) continue;
+    payload ??= JSON.stringify(message);
+    sendRaw(conn.socket, payload);
   }
 }
 
 export function broadcastSpace(spaceId: string, message: ServerMessage, exceptConn?: Connection): void {
   const conns = spaceConnections.get(spaceId);
   if (!conns) return;
+  let payload: string | undefined;
   for (const conn of conns.values()) {
-    if (conn !== exceptConn) {
-      send(conn.socket, message);
-    }
+    if (conn === exceptConn) continue;
+    payload ??= JSON.stringify(message);
+    sendRaw(conn.socket, payload);
   }
 }

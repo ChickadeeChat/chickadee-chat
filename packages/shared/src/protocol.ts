@@ -273,6 +273,15 @@ export type ServerMessage =
   | { type: 'space-presence'; presence: SpacePresence[] }
   | { type: 'space-peer-update'; presence: SpacePresence }
   | { type: 'space-peer-remove'; userId: string }
+  // A space member's presence status changed — the delta-only counterpart to
+  // space-peer-update, which carries the whole Peer (avatar included). Status
+  // flips automatically on idle, so sending the full presence for it re-fanned
+  // every member's avatar across the Space for a one-word change. Every other
+  // space-wide update still uses space-peer-update, since those genuinely
+  // change the Peer. A client that predates this message simply misses status
+  // changes until the next full presence event re-syncs it — cosmetic, and the
+  // server always ships ahead of the client.
+  | { type: 'space-peer-status'; userId: string; status: 'online' | 'idle' | 'dnd' }
   // Sent to the newcomer right after a successful join. Carries the room's current
   // stage holder (spotlight) so a mid-join client renders theater immediately —
   // broadcasts only reach existing members (same reason peers carry screenStreamId).
@@ -359,7 +368,7 @@ export type ServerMessage =
   // closed right after (terminal client-side, no auto-reconnect).
   | { type: 'kicked'; scope: 'room' | 'space'; room?: RoomId; reason: 'kicked' | 'banned' }
   // Join rejected by a moderation gate (room-full pattern; terminal client-side).
-  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict' }
+  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict' | 'space-full' }
   // Relayed room chat / reaction.
   | { type: 'chat'; from: PeerId; text: string; reaction?: boolean }
   // Reply to a client ping.
