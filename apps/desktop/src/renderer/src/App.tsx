@@ -1877,7 +1877,15 @@ export function App(): React.JSX.Element {
               ) : (
                 <>
                   <h2>Chirp...? Aren't you forgetting something?</h2>
-                  <p>Create or join a space to join a room!</p>
+                  <p>Create or join a space to get started.</p>
+                  <div className="empty-lounge__actions">
+                    <button className="btn btn--primary" onClick={spaceJoin.openCreateSpace}>
+                      Create Space
+                    </button>
+                    <button className="btn btn--ghost" onClick={spaceJoin.openJoinSpace}>
+                      Join Space
+                    </button>
+                  </div>
                 </>
               )}
             </div>

@@ -28,6 +28,9 @@ interface SpaceSwitcherProps {
  * the typewriter invite code), settings, lock (owner), delete/leave (inline
  * arm-then-confirm) — and (b) a Manage Spaces panel below the banner, in
  * normal flow, listing other spaces to switch to plus Create/Join Space.
+ *
+ * With no spaces at all the card renders Create/Join Space directly and drops
+ * the hamburger entirely — see the `noSpaces` branch below.
  */
 export function SpaceSwitcher({
   spaces,
@@ -50,6 +53,12 @@ export function SpaceSwitcher({
   const [deleteArmed, setDeleteArmed] = useState(false);
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
   const otherSpaces = spaces.filter((s) => s.id !== activeSpaceId);
+  // Deliberately `spaces.length === 0`, not `!activeSpace`: the residual
+  // "spaces exist but none is active" case is unreachable today (deleteSpace
+  // switches to nextSpaces[0], and both add paths set an id), but if it ever
+  // happened the empty banner would strand the user with no way to switch —
+  // that case keeps the normal header, whose panel still lists the spaces.
+  const noSpaces = spaces.length === 0;
   const isOwned = !!myUserId && activeSpace?.ownerId === myUserId;
   const safeBanner = !hideSpaceBanner && activeSpace ? sanitizeBannerDataUrl(activeSpace.bannerDataUrl) : null;
   const [bannerLoaded, setBannerLoaded] = useState(false);
@@ -203,79 +212,104 @@ export function SpaceSwitcher({
           </>
         )}
 
-        <div className="space-header__menu">
-          {menuOpen && activeSpace && (
-            <div className="space-header__actions">
-              <button
-                className={`icon-btn icon-btn--sm icon-btn--danger space-header__delete-btn${deleteArmed ? ' space-header__delete-btn--armed' : ''}`}
-                onClick={handleDeleteClick}
-                title={isOwned ? 'Delete Space' : 'Leave Space'}
-              >
-                {deleteArmed ? (
-                  <>
-                    <AlertTriangle size={12} />
-                    <span>{isOwned ? 'Confirm delete?' : 'Confirm leave?'}</span>
-                  </>
-                ) : isOwned ? (
-                  <Trash2 size={12} />
-                ) : (
-                  <LogOut size={12} />
-                )}
+        {noSpaces ? (
+          // The banner card IS the two actions here, and the hamburger is gone
+          // rather than hidden-but-reachable: with no spaces its panel holds
+          // nothing else (the action row is gated on an active space, the
+          // switch-list on other spaces existing), so it was a disclosure
+          // toggle guarding two items with no siblings — an extra click in
+          // front of the only thing there is to do. Sibling of
+          // .space-info-wrap, never inside it: that wrapper is
+          // pointer-events:none, which is exactly why the label it used to
+          // show here was inert no matter how much it read as a button.
+          <div className="space-header__empty">
+            <span className="space-header__empty-hint">No spaces yet</span>
+            <div className="space-header__empty-actions">
+              <button className="btn btn--primary space-header__empty-btn" onClick={onCreateSpace}>
+                Create Space
               </button>
-              {canLockSpace && onToggleSpaceLock && (
-                <button
-                  className={`icon-btn icon-btn--sm${spaceLocked ? ' space-header__lock-btn--locked' : ''}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleSpaceLock(!spaceLocked);
-                  }}
-                  title={spaceLocked ? 'Unlock Space' : 'Lock Space'}
-                >
-                  {spaceLocked ? <Lock size={12} /> : <LockOpen size={12} />}
-                </button>
-              )}
-              <button
-                className="icon-btn icon-btn--sm"
-                onClick={copySpaceCode}
-                onMouseEnter={() => setHovered(true)}
-                onMouseLeave={() => setHovered(false)}
-                title="Copy Space Code"
-              >
-                {copied ? <Check size={12} style={{ color: 'var(--green)' }} /> : <Copy size={12} />}
-              </button>
-              <button
-                className="icon-btn icon-btn--sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSpaceSettings(activeSpace.id);
-                  setMenuOpen(false);
-                }}
-                title="Space Settings"
-              >
-                <Settings size={12} />
+              <button className="btn btn--ghost space-header__empty-btn" onClick={onJoinSpace}>
+                Join Space
               </button>
             </div>
-          )}
-          <button
-            className="icon-btn space-header__menu-btn"
-            onClick={toggleMenu}
-            title={menuOpen ? 'Close menu' : 'Space menu'}
-          >
-            {menuOpen ? <X size={16} /> : <Menu size={16} />}
-          </button>
-        </div>
+          </div>
+        ) : (
+          <>
+            <div className="space-header__menu">
+              {menuOpen && activeSpace && (
+                <div className="space-header__actions">
+                  <button
+                    className={`icon-btn icon-btn--sm icon-btn--danger space-header__delete-btn${deleteArmed ? ' space-header__delete-btn--armed' : ''}`}
+                    onClick={handleDeleteClick}
+                    title={isOwned ? 'Delete Space' : 'Leave Space'}
+                  >
+                    {deleteArmed ? (
+                      <>
+                        <AlertTriangle size={12} />
+                        <span>{isOwned ? 'Confirm delete?' : 'Confirm leave?'}</span>
+                      </>
+                    ) : isOwned ? (
+                      <Trash2 size={12} />
+                    ) : (
+                      <LogOut size={12} />
+                    )}
+                  </button>
+                  {canLockSpace && onToggleSpaceLock && (
+                    <button
+                      className={`icon-btn icon-btn--sm${spaceLocked ? ' space-header__lock-btn--locked' : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleSpaceLock(!spaceLocked);
+                      }}
+                      title={spaceLocked ? 'Unlock Space' : 'Lock Space'}
+                    >
+                      {spaceLocked ? <Lock size={12} /> : <LockOpen size={12} />}
+                    </button>
+                  )}
+                  <button
+                    className="icon-btn icon-btn--sm"
+                    onClick={copySpaceCode}
+                    onMouseEnter={() => setHovered(true)}
+                    onMouseLeave={() => setHovered(false)}
+                    title="Copy Space Code"
+                  >
+                    {copied ? <Check size={12} style={{ color: 'var(--green)' }} /> : <Copy size={12} />}
+                  </button>
+                  <button
+                    className="icon-btn icon-btn--sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSpaceSettings(activeSpace.id);
+                      setMenuOpen(false);
+                    }}
+                    title="Space Settings"
+                  >
+                    <Settings size={12} />
+                  </button>
+                </div>
+              )}
+              <button
+                className="icon-btn space-header__menu-btn"
+                onClick={toggleMenu}
+                title={menuOpen ? 'Close menu' : 'Space menu'}
+              >
+                {menuOpen ? <X size={16} /> : <Menu size={16} />}
+              </button>
+            </div>
 
-        <div className="space-info-wrap">
-          <span className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}>
-            {deleteArmed ? null : copied ? (
-              <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
-            ) : hovered && typedCode ? (
-              <span className="space-header__name--code">{typedCode}</span>
-            ) : (
-              activeSpace?.name ?? 'Create / Join Space'
-            )}
-          </span>
-        </div>
+            <div className="space-info-wrap">
+              <span className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}>
+                {deleteArmed ? null : copied ? (
+                  <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
+                ) : hovered && typedCode ? (
+                  <span className="space-header__name--code">{typedCode}</span>
+                ) : (
+                  activeSpace?.name ?? 'Create / Join Space'
+                )}
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       <div className={`space-manage-panel${menuOpen ? ' space-manage-panel--open' : ''}`}>

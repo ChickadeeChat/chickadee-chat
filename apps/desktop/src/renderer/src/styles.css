@@ -2463,6 +2463,16 @@
   line-height: var(--lh-2);
 }
 
+/* Only rendered in the no-space state — the copy above it asks for an action,
+   so it offers one here rather than sending the user off to find a control. */
+.empty-lounge__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+
 /* ── Chat panel ───────────────────────────────────────────── */
 .chat-panel {
   position: relative;
@@ -3803,6 +3813,51 @@
   font-style: italic;
   color: var(--dim);
   font-size: var(--fs-4);
+}
+
+/* Zero-space state: the card holds the two actions instead of a name + the
+   hamburger. A sibling of .space-info-wrap rather than a child — that wrapper
+   is pointer-events: none, so anything inside it can't be clicked. */
+.space-header__empty {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  padding: 0 var(--s-2);
+}
+
+.space-header__empty-hint {
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  font-style: italic;
+  color: var(--dim);
+}
+
+/* The minimal strip is 40px — room for the button row only. */
+.sidebar__space-header--minimal .space-header__empty-hint {
+  display: none;
+}
+
+/* Both buttons measure 213px against the 256px inner width at the narrowest
+   the sidebar can be (useSidebarResize clamps to 1.0–2.0 of a 280px base, so
+   it only ever grows) — the wrap is insurance for a future narrower dock, not
+   a state reachable today. */
+.space-header__empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2);
+}
+
+/* Padding only — the label keeps .btn's --fs-2. Tighter than a default .btn so
+   both buttons sit on one row at the default sidebar width. */
+.space-header__empty-btn {
+  padding: var(--s-2) var(--s-3);
 }
 
 /* Top-right menu cluster — anchored by `right`/`top` only (no `left`), so it
