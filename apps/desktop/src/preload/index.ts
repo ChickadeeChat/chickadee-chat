@@ -22,7 +22,10 @@ function readConfig(): AppConfig {
   const fallback: AppConfig = {
     signalingUrl: 'ws://localhost:8080',
     iceServers: DEFAULT_ICE_SERVERS,
-    appVersion: '0.1.0',
+    // Empty, not a made-up version: a URL and ICE servers are useful defaults,
+    // a version number is not — inventing one here is truthy and would mask
+    // getAppVersion()'s 'unknown', displaying a wrong version as if it were real.
+    appVersion: '',
     joinSecret: '',
   };
   const arg = process.argv.find((a) => a.startsWith('--chickadee-config='));
