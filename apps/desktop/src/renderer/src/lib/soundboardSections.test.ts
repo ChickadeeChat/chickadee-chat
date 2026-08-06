@@ -136,53 +136,6 @@ describe('buildSoundboardSections', () => {
   });
 });
 
-describe('buildSoundboardSections — recent', () => {
-  const withRecent = (recentRefs: string[], over: Partial<BuildSectionsInput> = {}) =>
-    buildSoundboardSections(
-      base({
-        ownGroups: [{ categoryId: 'c1', categoryName: 'One', clips: [clip('a', 'c1'), clip('b', 'c1')] }],
-        recentRefs,
-        ...over,
-      }),
-    );
-
-  it('puts Recent first and preserves most-recent-first order', () => {
-    const sections = withRecent([`custom:${hash('b')}`, 'preset:air-horn']);
-    expect(sections[0].key).toBe('recent');
-    expect(sections[0].tiles.map((t) => t.ref)).toEqual([`custom:${hash('b')}`, 'preset:air-horn']);
-  });
-
-  // A peer left, or the owner deactivated a category: the ref stops resolving
-  // and is skipped, WITHOUT the caller having to prune its persisted list.
-  it('skips refs that resolve to no tile', () => {
-    const sections = withRecent([`custom:${hash('z')}`, 'preset:air-horn']);
-    expect(sections[0].tiles.map((t) => t.ref)).toEqual(['preset:air-horn']);
-  });
-
-  it('omits the section entirely when nothing resolves', () => {
-    const sections = withRecent([`custom:${hash('z')}`]);
-    expect(sections.some((s) => s.key === 'recent')).toBe(false);
-  });
-
-  it('does not resurface a preset ref while presets are disabled', () => {
-    const sections = withRecent(['preset:air-horn'], { presetsEnabled: false });
-    expect(sections.some((s) => s.key === 'recent')).toBe(false);
-  });
-
-  it('respects the cap', () => {
-    const sections = withRecent([`custom:${hash('a')}`, `custom:${hash('b')}`, 'preset:air-horn'], {});
-    expect(sections[0].tiles).toHaveLength(3);
-    const capped = buildSoundboardSections(
-      base({
-        ownGroups: [{ categoryId: 'c1', categoryName: 'One', clips: [clip('a', 'c1'), clip('b', 'c1')] }],
-        recentRefs: [`custom:${hash('a')}`, `custom:${hash('b')}`, 'preset:air-horn'],
-        recentCap: 2,
-      }),
-    );
-    expect(capped[0].tiles).toHaveLength(2);
-  });
-});
-
 describe('filterSoundboardSections', () => {
   const sections = buildSoundboardSections(
     base({

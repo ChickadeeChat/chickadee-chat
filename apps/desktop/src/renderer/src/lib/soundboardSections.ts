@@ -6,9 +6,9 @@ import { clipRef, type SoundboardClipSource } from './soundboardRefs';
  *
  * The popover previously built four near-identical tile-rendering blocks
  * (presets, own-flat, own-grouped, per-peer) inline. Collapsing them into one
- * ordered list of sections is what lets search and the recents row be a filter
- * and a prepend rather than a fifth and sixth copy of the same JSX — and it
- * makes the whole thing testable without rendering React.
+ * ordered list of sections is what lets search be a filter over that model
+ * rather than a fifth copy of the same JSX — and it makes the whole thing
+ * testable without rendering React.
  */
 
 export interface SoundboardTile {
@@ -100,21 +100,12 @@ export interface BuildSectionsInput {
   ownGroups: readonly OwnCategoryGroup[];
   peerGroups: readonly PeerCategoryGroup[];
   availableHashes: ReadonlySet<string>;
-  /** Most-recent-first clip refs; unresolvable ones are skipped, not dropped from the caller's persisted list. */
-  recentRefs?: readonly string[];
-  recentCap?: number;
 }
 
 /**
  * Build the ordered section list the popover renders. Own and preset tiles are
  * always available (you have the bytes by definition); only peer tiles can be
  * mid-sync.
- *
- * The Recent section is derived from the tiles this build already produced, so
- * a ref pointing at a clip that is no longer reachable — the peer left, the
- * owner deactivated its category, presets were switched off — simply doesn't
- * resolve and is skipped. That keeps recents self-healing without the caller
- * having to prune its persisted list every time the room changes.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
   const { presets, presetsEnabled, customEnabled, ownGroups, peerGroups, availableHashes } = input;
@@ -173,29 +164,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
     }
   }
 
-  const recent = buildRecentSection(sections, input.recentRefs, input.recentCap);
-  return recent ? [recent, ...sections] : sections;
-}
-
-function buildRecentSection(
-  sections: readonly SoundboardSection[],
-  recentRefs: readonly string[] | undefined,
-  cap: number | undefined,
-): SoundboardSection | null {
-  if (!recentRefs || recentRefs.length === 0) return null;
-  const byRef = new Map<string, SoundboardTile>();
-  for (const section of sections) {
-    for (const tile of section.tiles) {
-      if (!byRef.has(tile.ref)) byRef.set(tile.ref, tile);
-    }
-  }
-  const tiles: SoundboardTile[] = [];
-  for (const ref of recentRefs) {
-    const tile = byRef.get(ref);
-    if (tile) tiles.push(tile);
-    if (cap !== undefined && tiles.length >= cap) break;
-  }
-  return tiles.length > 0 ? { key: 'recent', label: 'Recent', tiles } : null;
+  return sections;
 }
 
 /**
@@ -219,7 +188,6 @@ export function filterSoundboardSections(sections: SoundboardSection[], query: s
   const tiles: SoundboardTile[] = [];
   const seen = new Set<string>();
   for (const section of sections) {
-    if (section.key === 'recent') continue; // its tiles already appear in their own sections
     const labelMatches = section.label.toLowerCase().includes(q);
     for (const tile of section.tiles) {
       if (!labelMatches && !tile.name.toLowerCase().includes(q)) continue;

@@ -9,7 +9,6 @@ import {
   collectPeerCategoryGroups,
   filterSoundboardSections,
 } from '../lib/soundboardSections';
-import { RECENT_CLIPS_CAP } from '../lib/soundboardRefs';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 
 /** Global (not per-clip) UI cooldown — mirrors ReactionPopover's spam guard so mashing any tile can't fire faster than one clip/second. */
@@ -31,20 +30,18 @@ interface SoundboardPopoverProps {
   presetsEnabled: boolean;
   /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
   customEnabled: boolean;
-  /** Most-recent-first clip refs, surfaced as a "Recent" section at the top. */
-  recentRefs: string[];
   onTrigger: (source: SoundboardClipSource, clipId: string) => void;
   onClose: () => void;
   anchorRect: DOMRect;
 }
 
 /**
- * The Soundboard button's popover: a Recent shortcut row, presets (bundled, no
- * sync needed), your own active clips, and other peers' shared clips attributed
- * by peer and category (dimmed until this device has synced their bytes).
+ * The Soundboard button's popover: presets (bundled, no sync needed), your own
+ * active clips, and other peers' shared clips attributed by peer and category
+ * (dimmed until this device has synced their bytes).
  *
  * The content model is built by lib/soundboardSections.ts rather than inline —
- * search is then a filter over that model instead of a fifth copy of the tile
+ * search is then a filter over that model instead of a fourth copy of the tile
  * JSX. "My Sounds" and peer sections are gated by `customEnabled`, independent
  * of `presetsEnabled`.
  */
@@ -54,7 +51,6 @@ export function SoundboardPopover({
   peers,
   presetsEnabled,
   customEnabled,
-  recentRefs,
   onTrigger,
   onClose,
   anchorRect,
@@ -111,10 +107,8 @@ export function SoundboardPopover({
         ownGroups,
         peerGroups,
         availableHashes,
-        recentRefs,
-        recentCap: RECENT_CLIPS_CAP,
       }),
-    [presetsEnabled, customEnabled, ownGroups, peerGroups, availableHashes, recentRefs],
+    [presetsEnabled, customEnabled, ownGroups, peerGroups, availableHashes],
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 

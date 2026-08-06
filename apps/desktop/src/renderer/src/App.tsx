@@ -31,7 +31,6 @@ import { selectStage } from './lib/stageSelection';
 import { contrastInk, resolveAccentColor } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
 import { store } from './lib/settings';
-import { updateRecentRefs } from './lib/soundboardRefs';
 import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -970,19 +969,6 @@ export function App(): React.JSX.Element {
     enabled: soundboardEnabled,
     customEnabled: soundboardCustomEnabled,
   });
-  const [soundboardRecentClips, applySoundboardRecentClips] = usePersistedState(
-    store.getSoundboardRecentClips,
-    store.setSoundboardRecentClips,
-  );
-  // Read through a ref so this callback keeps a STABLE identity: it feeds
-  // triggerClip's useCallback deps, which in turn is a prop on the popover —
-  // an inline lambda here would re-create both on every App render.
-  const recentClipsRef = useRef(soundboardRecentClips);
-  recentClipsRef.current = soundboardRecentClips;
-  const recordRecentClip = useCallback(
-    (ref: string) => applySoundboardRecentClips(updateRecentRefs(recentClipsRef.current, ref)),
-    [applySoundboardRecentClips],
-  );
   const soundboardPlayback = useSoundboardPlayback({
     subscribe: signaling.subscribe,
     send: signaling.send,
@@ -991,7 +977,6 @@ export function App(): React.JSX.Element {
     volumes,
     customEnabled: soundboardCustomEnabled,
     peers: signaling.peers,
-    onTriggered: recordRecentClip,
   });
   // The only clips this device will serve to a peer: its own, in a currently-
   // shared category. Memoized so useSoundboardSync's ref mirror is stable.
@@ -1874,7 +1859,6 @@ export function App(): React.JSX.Element {
                 peers={signaling.peers}
                 presetsEnabled={soundboardPresetsEnabled}
                 customEnabled={soundboardCustomEnabled}
-                recentRefs={soundboardRecentClips}
                 onTrigger={soundboardPlayback.triggerClip}
                 onClose={menus.closeSoundboardMenu}
                 anchorRect={menus.soundboardMenuAnchor}
@@ -2291,7 +2275,6 @@ export function App(): React.JSX.Element {
           onSetSoundboardCategoryShared={soundboardLibrary.setCategoryShared}
           onMoveSoundboardClip={soundboardLibrary.moveClip}
           onReorderSoundboardCategory={soundboardLibrary.reorderCategory}
-          onChangeSoundboardRecentClips={applySoundboardRecentClips}
           soundboardHotkeys={soundboardHotkeys}
           onChangeSoundboardHotkeys={applySoundboardHotkeys}
           soundboardMidiNotes={soundboardMidiNotes}

@@ -143,7 +143,6 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
     props.onChangeSoundboardButtonEnabled(defaults.soundboardButtonEnabled);
     props.onChangeSoundboardPresetsEnabled(defaults.soundboardPresetsEnabled);
     props.onChangeSoundboardCustomEnabled(defaults.soundboardCustomEnabled);
-    props.onChangeSoundboardRecentClips(defaults.soundboardRecentClips);
     props.onChangeSoundboardHotkeys(defaults.soundboardHotkeys);
     props.onChangeSoundboardMidiNotes(defaults.soundboardMidiNotes);
     props.onChangeSoundboardHotkeysGlobal(defaults.soundboardHotkeysGlobal);

@@ -8,7 +8,6 @@ import {
   shouldAcceptTrigger,
 } from '../lib/soundboardTriggers';
 import { clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
-import { clipRef } from '../lib/soundboardRefs';
 
 export interface SoundboardPlaybackArgs {
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
@@ -21,14 +20,6 @@ export interface SoundboardPlaybackArgs {
   customEnabled: boolean;
   /** Room peers — a custom trigger's clipId must appear in the sender's advertised manifest (see isTriggerAdvertised). */
   peers: Peer[];
-  /**
-   * Called with the clip ref after a LOCAL trigger is actually accepted (past
-   * the enabled/concurrency gates). Lives here rather than in the popover
-   * because this is the one function every local trigger routes through —
-   * popover clicks today, hotkeys and MIDI pads after. Must be a stable
-   * identity: it feeds triggerClip's useCallback deps.
-   */
-  onTriggered?: (ref: string) => void;
 }
 
 export interface SoundboardPlayback {
@@ -59,7 +50,6 @@ export function useSoundboardPlayback({
   volumes,
   customEnabled,
   peers,
-  onTriggered,
 }: SoundboardPlaybackArgs): SoundboardPlayback {
   const activeVoicesRef = useRef(0);
   const lastLocalTriggerAtRef = useRef<number | null>(null);
@@ -125,9 +115,8 @@ export function useSoundboardPlayback({
       lastLocalTriggerAtRef.current = now;
       play(source, clipId);
       send({ type: 'soundboard-trigger', source, clipId });
-      onTriggered?.(clipRef(source, clipId));
     },
-    [enabled, play, send, onTriggered],
+    [enabled, play, send],
   );
 
   return { triggerClip };

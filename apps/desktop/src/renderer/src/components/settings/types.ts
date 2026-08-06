@@ -148,8 +148,6 @@ export interface SettingsModalProps {
   onMoveSoundboardClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
   /** Reposition a category. Order decides which hotkey positions its clips occupy (see activeClips). */
   onReorderSoundboardCategory: (id: string, beforeId: string | null) => void;
-  /** Only consumed by Reset-to-defaults; the Recent row has no settings UI of its own. */
-  onChangeSoundboardRecentClips: (refs: string[]) => void;
   /** Positional trigger bindings — index N fires the Nth active clip (see activeClips' ordering contract). */
   soundboardHotkeys: string[];
   onChangeSoundboardHotkeys: (keys: string[]) => void;
