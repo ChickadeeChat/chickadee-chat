@@ -1,4 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Play } from 'lucide-react';
 import { DEFAULT_ICE_SERVERS, capacityForType, type MotionPreference, type Room, type ThemeName } from '@chickadee/shared';
 import { useSignaling } from './hooks/useSignaling';
@@ -897,9 +906,18 @@ export function App(): React.JSX.Element {
   // does. Deliberately does NOT call setWindowWidth back: the window is already
   // that wide, and pushing bounds mid-drag makes the OS resize loop stutter.
   // Same live-update/persist-on-settle split as handleSidebarResize's `commit`.
+  // Read through a ref rather than a dep: the subscription is deliberately
+  // mount-once, and re-subscribing would clear the pending commit timer below.
+  const compactModeRef = useRef(compactMode);
+  compactModeRef.current = compactMode;
   const dockWidthCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     const unsubscribe = window.chickadee?.windowControls?.onCompactWidthChanged?.((px) => {
+      // A width arriving while we're NOT docked isn't a dock width — the sidebar
+      // is a splitter then, and mapping a full-view window width through px/280
+      // would peg it at the 2.0 cap. Independent of main's own guards on purpose:
+      // this is the side of the IPC that knows what the width would be used for.
+      if (!compactModeRef.current) return;
       const clamped = Math.max(1.0, Math.min(2.0, px / 280));
       setSidebarWidthScale(clamped);
       if (dockWidthCommitRef.current) clearTimeout(dockWidthCommitRef.current);
@@ -1112,7 +1130,13 @@ export function App(): React.JSX.Element {
     window.chickadee?.windowControls?.setOverlayExpand?.(overlayNeedsSpace);
   }, [overlayNeedsSpace]);
 
-  useEffect(() => {
+  // useLayoutEffect, not useEffect: this fires in the same commit that adds or
+  // removes .app--compact, so dispatching the resize request BEFORE the browser
+  // paints gives the OS resize a head start on the new layout. It narrows the
+  // frame or two where the full-view layout is painted at the still-narrow dock
+  // width (the divider jitter) — it can't close it, since main's setBounds is a
+  // separate process across an async IPC.
+  useLayoutEffect(() => {
     window.chickadee?.windowControls?.setCompact?.(
       compactMode,
       Math.round(280 * sidebarWidthScale),
