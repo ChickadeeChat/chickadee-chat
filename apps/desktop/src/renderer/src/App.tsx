@@ -4,6 +4,7 @@ import { DEFAULT_ICE_SERVERS, capacityForType, type MotionPreference, type Room,
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
+import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceJoin } from './hooks/useSpaceJoin';
@@ -28,7 +29,7 @@ import { useWindowFocus } from './hooks/useWindowFocus';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useFillScreen } from './hooks/useFillScreen';
 import { selectStage } from './lib/stageSelection';
-import { contrastInk, resolveAccentColor } from './lib/userColors';
+import { contrastInk, resolveAccentColor, withAlpha } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
 import { store } from './lib/settings';
 import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
@@ -408,13 +409,20 @@ export function App(): React.JSX.Element {
     }
   }, []);
 
+  // The shell's floating-particle layer, shared by chat reactions and the
+  // soundboard's "who played that" notes — one list, one MAX_FLOATS budget.
+  const floatParticles = useFloatParticles({
+    roomId: currentRoomId,
+    // Purely decorative, so don't spawn particles nobody can see.
+    isVisible: windowVisible,
+  });
+
   const chat = useRoomChat({
     signaling,
     displayName,
     selfColor,
     roomId: currentRoomId,
-    // Purely decorative, so don't spawn particles nobody can see.
-    isVisible: windowVisible,
+    spawnFloat: floatParticles.spawn,
     onNewMessage: handleNewMessage,
     onSelfMessage: handleSelfMessage,
   });
@@ -977,6 +985,8 @@ export function App(): React.JSX.Element {
     volumes,
     customEnabled: soundboardCustomEnabled,
     peers: signaling.peers,
+    selfColor,
+    spawnFloat: floatParticles.spawn,
   });
   // The only clips this device will serve to a peer: its own, in a currently-
   // shared category. Memoized so useSoundboardSync's ref mirror is stable.
@@ -1576,10 +1586,10 @@ export function App(): React.JSX.Element {
       />
 
       <div className="app-body">
-        {chat.floats.map((f) => (
+        {floatParticles.floats.map((f) => (
           <div
             key={f.id}
-            className="float-reaction"
+            className={`float-reaction float-reaction--${f.kind}`}
             style={
               {
                 left: `${f.x}%`,
@@ -1588,10 +1598,13 @@ export function App(): React.JSX.Element {
                 '--fr-sway': `${f.sway}px`,
                 '--fr-spin': `${f.spin}deg`,
                 '--fr-life': `${f.duration}ms`,
+                // Notes only — emoji carry their own color, so reactions leave
+                // both vars unset and fall through to the CSS defaults.
+                ...(f.color ? { '--fr-color': f.color, '--fr-glow': withAlpha(f.color, 44) } : {}),
               } as React.CSSProperties
             }
           >
-            <span className="float-reaction__inner">{f.emoji}</span>
+            <span className="float-reaction__inner">{f.glyph}</span>
           </div>
         ))}
 

@@ -8,6 +8,9 @@ import {
   shouldAcceptTrigger,
 } from '../lib/soundboardTriggers';
 import { clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
+import { pickNoteGlyph } from '../lib/floatReactions';
+import { resolveAccentColor } from '../lib/userColors';
+import type { FloatParticles } from './useFloatParticles';
 
 export interface SoundboardPlaybackArgs {
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
@@ -20,6 +23,14 @@ export interface SoundboardPlaybackArgs {
   customEnabled: boolean;
   /** Room peers — a custom trigger's clipId must appear in the sender's advertised manifest (see isTriggerAdvertised). */
   peers: Peer[];
+  /** Local user's effective accent color, for the note our own triggers raise. */
+  selfColor: string;
+  /**
+   * Spawns a floating particle off a peer's avatar — how a clip gets visibly
+   * attributed to the person who fired it. Shared with chat reactions
+   * (useFloatParticles), which also handles the minimized-window skip.
+   */
+  spawnFloat: FloatParticles['spawn'];
 }
 
 export interface SoundboardPlayback {
@@ -41,6 +52,12 @@ export interface SoundboardPlayback {
  * `customEnabled` is off — presets are unaffected by that gate — and must
  * name a clip the sender CURRENTLY advertises (isTriggerAdvertised), which is
  * what makes retracting a category actually stop peers replaying its clips.
+ *
+ * Every path that actually plays also raises a floating note off the sender's
+ * avatar, so a clip is attributable to a person rather than arriving as
+ * anonymous noise. The spawn deliberately sits AFTER every gate on both paths:
+ * a trigger dropped for mute, cooldown or concurrency makes no sound, and a
+ * visual for a sound nobody hears is worse than no visual at all.
  */
 export function useSoundboardPlayback({
   subscribe,
@@ -50,6 +67,8 @@ export function useSoundboardPlayback({
   volumes,
   customEnabled,
   peers,
+  selfColor,
+  spawnFloat,
 }: SoundboardPlaybackArgs): SoundboardPlayback {
   const activeVoicesRef = useRef(0);
   const lastLocalTriggerAtRef = useRef<number | null>(null);
@@ -100,8 +119,17 @@ export function useSoundboardPlayback({
       lastTriggerAtByPeerRef.current[msg.from] = Date.now();
       if (!canPlayTrigger(activeVoicesRef.current)) return;
       play(msg.source, msg.clipId);
+      // Tint the note with the sender's own accent — the same rule every other
+      // per-peer surface applies, so the note matches their tile and sidebar row.
+      const peer = peersRef.current.find((p) => p.id === msg.from);
+      spawnFloat(
+        pickNoteGlyph(Math.random()),
+        msg.from,
+        'note',
+        peer ? resolveAccentColor(peer.accentColor, peer.userId) : undefined,
+      );
     });
-  }, [subscribe, play]);
+  }, [subscribe, play, spawnFloat]);
 
   const triggerClip = useCallback(
     (source: SoundboardClipSource, clipId: string) => {
@@ -114,9 +142,13 @@ export function useSoundboardPlayback({
       if (!canTriggerLocally(now, lastLocalTriggerAtRef.current)) return;
       lastLocalTriggerAtRef.current = now;
       play(source, clipId);
+      // The server never echoes a trigger back to its sender, so this is the
+      // only self path — and the only confirmation a hotkey or MIDI pad gets,
+      // neither of which has a popover tile to grey out.
+      spawnFloat(pickNoteGlyph(Math.random()), 'self', 'note', selfColor);
       send({ type: 'soundboard-trigger', source, clipId });
     },
-    [enabled, play, send],
+    [enabled, play, send, selfColor, spawnFloat],
   );
 
   return { triggerClip };

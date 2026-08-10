@@ -100,3 +100,17 @@ export function planFloat(
 
   return { x, bottom, rise };
 }
+
+/**
+ * Glyphs for the soundboard-trigger particle — a note rising off the sender's
+ * avatar, which is what attributes a clip to a person. Three of them purely so
+ * repeat triggers from one person don't read as a stuck frame; they are not
+ * meaningfully different symbols and nothing depends on which one lands.
+ */
+export const NOTE_GLYPHS = ['♪', '♫', '♬'] as const;
+
+/** Pick one note glyph. `r` is expected in [0, 1) — injected, like planFloat's, so a test can pin the result. */
+export function pickNoteGlyph(r: number): string {
+  const i = Math.floor(clamp(r, 0, 0.999999) * NOTE_GLYPHS.length);
+  return NOTE_GLYPHS[i] ?? NOTE_GLYPHS[0];
+}

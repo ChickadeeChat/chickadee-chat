@@ -2941,13 +2941,16 @@
   cursor: default;
 }
 
-/* ── Floating reactions ───────────────────────────────────── */
+/* ── Floating particles (chat reactions + soundboard notes) ─── */
 
 /* Two nested layers so the sway and the rise are independent composited
    transforms (one element can only hold one `transform` animation): the outer
    drifts horizontally, the inner rises/fades/spins. Both are one-shot and
    short-lived, and every per-particle value (--fr-*) is injected by
-   useRoomChat at spawn — geometry is measured ONCE there, never per frame.
+   useFloatParticles at spawn — geometry is measured ONCE there, never per frame.
+
+   The two kinds share this motion exactly — no second set of keyframes, no
+   second timing budget. They're told apart by glyph, size and color below.
 
    `left`/`bottom` are static placement, set once; nothing animates them. */
 .float-reaction {
@@ -2985,6 +2988,24 @@
   animation: var(--fr-life) linear forwards;
   animation-name: var(--motion-rise);
   will-change: transform, opacity;
+}
+
+/* A soundboard trigger, attributing the clip to whoever fired it. Deliberately
+   lighter than a reaction — smaller, and monochrome in the sender's accent
+   rather than a full-color emoji — so the two are never mistaken for each other
+   at a glance. Both --fr-* vars are injected only for notes, so reactions fall
+   through to the defaults here and are byte-for-byte unchanged.
+
+   The glow is a second text-shadow rather than a filter, for exactly the reason
+   the contact shadow above is: filter re-rasterizes per frame under the scale.
+   Unlike a reaction, a note IS pure color, so it needs the extra separation
+   from live video behind it. */
+.float-reaction--note .float-reaction__inner {
+  color: var(--fr-color, var(--accent-ink));
+  font-size: calc(var(--fs-4) * 1.15);
+  text-shadow:
+    0 0 10px var(--fr-glow, transparent),
+    0 2px 6px var(--scrim-media-2);
 }
 
 /* ── Toasts ───────────────────────────────────────────────── */

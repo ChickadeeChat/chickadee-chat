@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RISE, MIN_RISE, planFloat, type Rect } from './floatReactions';
+import { MAX_RISE, MIN_RISE, NOTE_GLYPHS, pickNoteGlyph, planFloat, type Rect } from './floatReactions';
 
 /** A 1000x800 shell at the viewport origin — round numbers keep the % math readable. */
 const SHELL: Rect = { left: 0, top: 0, width: 1000, height: 800 };
@@ -120,5 +120,23 @@ describe('planFloat', () => {
     expect(planFloat(offset, tile, null, NO_JITTER, 0).x).toBeCloseTo(50);
     // Shell bottom is 850; tile top 350 => 500.
     expect(planFloat(offset, tile, null, NO_JITTER, 0).bottom).toBe(500);
+  });
+});
+
+describe('pickNoteGlyph', () => {
+  it('spans the full glyph set across [0, 1)', () => {
+    expect(pickNoteGlyph(0)).toBe('♪');
+    expect(pickNoteGlyph(0.5)).toBe('♫');
+    expect(pickNoteGlyph(0.99)).toBe('♬');
+  });
+
+  it('never falls off the end for an r of exactly 1', () => {
+    // Math.random() is [0, 1), but a caller passing 1 must not yield undefined.
+    expect(NOTE_GLYPHS).toContain(pickNoteGlyph(1));
+  });
+
+  it('clamps a nonsense r rather than returning undefined', () => {
+    expect(NOTE_GLYPHS).toContain(pickNoteGlyph(-5));
+    expect(NOTE_GLYPHS).toContain(pickNoteGlyph(42));
   });
 });
