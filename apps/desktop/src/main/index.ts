@@ -102,6 +102,13 @@ let savedCompactWidth: number | null = null;
 // the setWindowWidth → 'resize' → push → setWindowWidth feedback loop: an echo
 // of a width we just sent is dropped instead of bouncing back.
 let lastPushedCompactWidth: number | null = null;
+// True for the synchronous body of a compact↔full switch. setBounds/maximize/the
+// size-constraint calls all emit 'resize' synchronously on Windows, and every
+// intermediate width they report is a transition artifact, never a user drag —
+// so the dock-width push is suppressed outright for the duration. Belt-and-braces
+// with the mode flags being set before those calls (see window-set-compact): the
+// flag order alone is a silent, easy-to-reintroduce dependency.
+let modeTransition = false;
 
 // Persisted-geometry writer. 'resize'/'move' fire continuously during a drag and
 // saveSettings() is a synchronous writeFileSync, so every save is debounced;
@@ -187,50 +194,68 @@ function registerWindowControls(): void {
       // state so it can't strand the width cap or restore a stale dock width.
       overlayExpanded = false;
       savedCompactWidth = null;
-      if (compact) {
-        if (!isCompact) {
-          wasMaximized = win.isMaximized();
-          if (wasMaximized) win.unmaximize();
-          savedFullWidth = win.getBounds().width;
+      // try/finally, not a plain pair of assignments: a throw here (destroyed
+      // window mid-transition) would otherwise strand the flag and permanently
+      // kill dock edge-drag width sync for the rest of the session.
+      modeTransition = true;
+      try {
+        if (compact) {
+          if (!isCompact) {
+            wasMaximized = win.isMaximized();
+            if (wasMaximized) win.unmaximize();
+            savedFullWidth = win.getBounds().width;
+          }
+          isCompact = true;
+          isCompactChat = hasChat;
+          const minWidth = hasChat ? COMPACT_CHAT_MIN_WIDTH : COMPACT_MIN_WIDTH;
+          const maxWidth = hasChat ? COMPACT_CHAT_MAX_WIDTH : COMPACT_MAX_WIDTH;
+          // Arm the echo guard BEFORE the size-constraint calls, not just before
+          // setBounds: capping the maximum width below the window's current width
+          // can itself resize it, and that intermediate width must not be pushed.
+          const width = clampCompactWidth((compactWidth ?? COMPACT_WIDTH) + (chatWidth ?? 0), hasChat);
+          lastPushedCompactWidth = width; // renderer-driven; don't echo it back
+          // Dock is resizable (height + width), but width is capped.
+          // NOTE: the window is already resizable (constructor) and we never toggle
+          // it — calling setResizable() here would silently reset the min/max size on
+          // Windows, leaving OS-edge drag unconstrained (infinite horizontal stretch).
+          // So apply the size constraints and do NOT call setResizable.
+          win.setMaximizable(false);
+          win.setMinimumSize(minWidth, COMPACT_MIN_HEIGHT);
+          win.setMaximumSize(maxWidth, 0);
+          const bounds = win.getBounds();
+          win.setBounds({
+            x: bounds.x,
+            y: bounds.y,
+            width,
+            height: bounds.height, // keep current height — continuous across the transition
+          });
+        } else {
+          // Leave compact FIRST, before touching the window. setBounds/maximize below
+          // emit 'resize' synchronously on Windows, and every listener that reads these
+          // flags (the dock-width push to the renderer, the will-resize clamp,
+          // captureBounds) would otherwise read the new FULL-view width as a dock
+          // width — which the renderer maps straight into sidebarWidthScale, snapping
+          // the sidebar to its 2.0 cap and persisting it, on every single expand.
+          isCompact = false;
+          isCompactChat = false;
+          lastPushedCompactWidth = null; // no dock width is in flight any more
+          // Lift the dock's width cap, restore the wide layout, but keep the height.
+          // (No setResizable here either — see the note above; it would reset min/max.)
+          win.setMaximizable(true);
+          win.setMaximumSize(0, 0);
+          win.setMinimumSize(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT);
+          const bounds = win.getBounds();
+          win.setBounds({
+            x: bounds.x,
+            y: bounds.y,
+            width: savedFullWidth ?? DEFAULT_FULL_WIDTH,
+            height: bounds.height,
+          });
+          if (wasMaximized) win.maximize();
+          savedFullWidth = null;
         }
-        isCompact = true;
-        isCompactChat = hasChat;
-        const minWidth = hasChat ? COMPACT_CHAT_MIN_WIDTH : COMPACT_MIN_WIDTH;
-        const maxWidth = hasChat ? COMPACT_CHAT_MAX_WIDTH : COMPACT_MAX_WIDTH;
-        // Dock is resizable (height + width), but width is capped.
-        // NOTE: the window is already resizable (constructor) and we never toggle
-        // it — calling setResizable() here would silently reset the min/max size on
-        // Windows, leaving OS-edge drag unconstrained (infinite horizontal stretch).
-        // So apply the size constraints and do NOT call setResizable.
-        win.setMaximizable(false);
-        win.setMinimumSize(minWidth, COMPACT_MIN_HEIGHT);
-        win.setMaximumSize(maxWidth, 0);
-        const bounds = win.getBounds();
-        const width = clampCompactWidth((compactWidth ?? COMPACT_WIDTH) + (chatWidth ?? 0), hasChat);
-        lastPushedCompactWidth = width; // renderer-driven; don't echo it back
-        win.setBounds({
-          x: bounds.x,
-          y: bounds.y,
-          width,
-          height: bounds.height, // keep current height — continuous across the transition
-        });
-      } else {
-        // Lift the dock's width cap, restore the wide layout, but keep the height.
-        // (No setResizable here either — see the note above; it would reset min/max.)
-        win.setMaximizable(true);
-        win.setMaximumSize(0, 0);
-        win.setMinimumSize(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT);
-        const bounds = win.getBounds();
-        win.setBounds({
-          x: bounds.x,
-          y: bounds.y,
-          width: savedFullWidth ?? DEFAULT_FULL_WIDTH,
-          height: bounds.height,
-        });
-        if (wasMaximized) win.maximize();
-        savedFullWidth = null;
-        isCompact = false;
-        isCompactChat = false;
+      } finally {
+        modeTransition = false;
       }
     },
   );
@@ -410,8 +435,9 @@ function createWindow(): void {
     // hand the width to the renderer so it runs through the same committed
     // handler as the in-app divider (which persists it as sidebarWidthScale).
     // Skipped in compact+chat, where the window is sidebar + chat and the
-    // inverse mapping back to a sidebar width would be ambiguous.
-    if (!isCompact || isCompactChat || overlayExpanded) return;
+    // inverse mapping back to a sidebar width would be ambiguous, and during a
+    // compact↔full switch, whose intermediate widths are ours, not the user's.
+    if (!isCompact || isCompactChat || overlayExpanded || modeTransition) return;
     const width = window.getBounds().width;
     if (width === lastPushedCompactWidth) return; // echo of a width we just applied
     lastPushedCompactWidth = width;
