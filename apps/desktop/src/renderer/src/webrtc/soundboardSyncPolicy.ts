@@ -148,6 +148,29 @@ export function nextRequestsToStart(
 export const SOUNDBOARD_SYNC_STARTUP_DELAY_MS = 1500;
 
 /**
+ * How long a requester waits without ANY clip in a fetch-request settling
+ * before abandoning the whole request. Rearmed on every per-clip settlement,
+ * so it bounds idle time rather than total duration — a request steadily
+ * working through 32 clips never trips it.
+ *
+ * It exists because a requester's `remaining` counter can otherwise never
+ * reach zero. Every settlement path runs off a per-clip receive link, and
+ * those are created lazily on the FIRST inbound signal for that clip — so a
+ * clip the possessor silently never sends (retracted between advertising and
+ * serving, evicted from its cache in that window, or the possessor simply
+ * leaving) has no link, therefore no CONNECT_TIMEOUT_MS to fire, therefore no
+ * callback. The request stays pending forever and its possessor keeps one of
+ * only SOUNDBOARD_REQUEST_CONCURRENCY slots for the rest of the session; two
+ * of those deadlock soundboard syncing entirely until the app restarts.
+ *
+ * 90s is deliberately longer than one clip's own worst case
+ * (CONNECT_TIMEOUT_MS + FINISH_TIMEOUT_MS = 60s in fileTransferPolicy), so a
+ * clip that DID get a link always fails through its own timeout and settles
+ * normally. This only ever catches the clips that never got one.
+ */
+export const SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS = 90_000;
+
+/**
  * A VALUE signature of what every peer currently advertises — the dependency
  * the planning effect must key on instead of the `peers` array itself.
  *

@@ -64,9 +64,10 @@ export type TranscodeProfile = 'soundboard' | 'sfx';
  * ffmpeg's default stereo->mono downmix averages the channels, so it cannot
  * exceed either input channel's peak and no extra limiter stage is needed.
  *
- * Bit-determinism (below) is required only by the `soundboard` profile, whose
- * output is content-hash-addressed; cues are stored per-slot by name. Both get
- * it for free from libmp3lame, so there is nothing to arrange.
+ * Bit-determinism is required only by the `soundboard` profile, whose output is
+ * content-hash-addressed; cues are stored per-slot by name. The CODEC half of
+ * it comes free from libmp3lame (below), but the metadata half does not and is
+ * arranged explicitly by `-map_metadata -1` — see its comment in the argv.
  *
  * Codec is MP3 (libmp3lame), not the originally-planned Ogg Vorbis: empirically
  * verified (transcoding identical input twice and diffing the output) that
@@ -86,6 +87,35 @@ export function buildTranscodeArgs(inputPath: string, outputPath: string, profil
     '-t', String(MAX_CLIP_DURATION_S),
     '-i', inputPath,
     '-vn',
+    // Strip ALL source metadata. ffmpeg copies input tags to the output by
+    // default, which silently puts the source file's ID3 (title, artist,
+    // comment, ...) inside the content-hashed bytes — so the same audio hashes
+    // DIFFERENTLY depending on how it happened to be tagged. Verified against
+    // this exact argv: three sources with byte-identical audio and only their
+    // title tag differing produced three distinct hashes (sizes differing by
+    // exactly the tag-length delta). That breaks content-addressed identity in
+    // both directions — re-adding a file whose tags were edited mints a
+    // duplicate library entry, and two peers holding the same sound from
+    // differently-tagged sources never dedup, so each pulls the other's copy
+    // over WebRTC. Applied to both profiles: cues aren't hashed, but there's no
+    // reason to bake a stranger's tags into either output.
+    '-map_metadata', '-1',
+    // The other half of "the hash is a function of the audio alone": without
+    // this, ffmpeg stamps its OWN version into the output in two places — an
+    // ID3 `TSSE` frame (`Lavf60.16.100`) and the encoder field of the Xing/Info
+    // tag (`Lavc60.31`). Those are libavformat/libavcodec version numbers, so
+    // they change on EVERY ffmpeg-static bump, and since the app auto-updates
+    // that silently fragments clip identity across the user base for the whole
+    // rollout window — updated peers can't dedup against un-updated ones, each
+    // re-pulling bytes the other already has. `-bitexact` replaces both with a
+    // constant. Verified to touch headers only: the encoded audio is
+    // byte-identical with and without it, so this costs no quality.
+    //
+    // It does NOT make output stable across a version bump that genuinely
+    // changes encoder or dynaudnorm behaviour — nothing short of pinning
+    // ffmpeg does — but that's rare, where the version stamp changing is
+    // certain.
+    '-bitexact',
     '-af', 'dynaudnorm=f=200:g=5',
     '-ar', '48000',
     // Soundboard only. Omitted for cues, which deliberately PRESERVE the

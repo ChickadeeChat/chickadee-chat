@@ -33,6 +33,20 @@ describe.each([
     expect(args[args.indexOf('-progress') + 1]).toBe('pipe:1');
   });
 
+  // Load-bearing for the soundboard profile specifically: ffmpeg copies input
+  // tags by default, which would put the SOURCE file's ID3 inside the
+  // content-hashed output — same audio, different hash, per tagging.
+  it('strips source metadata, keeping the hash a function of the audio alone', () => {
+    expect(args[args.indexOf('-map_metadata') + 1]).toBe('-1');
+  });
+
+  // The other half of the same property: ffmpeg otherwise stamps its own
+  // libavformat/libavcodec VERSION into the output, so every ffmpeg-static bump
+  // would re-hash identical audio and split dedup across app versions.
+  it('suppresses the encoder version stamp', () => {
+    expect(args).toContain('-bitexact');
+  });
+
   it('is a fixed-shape argv array (no shell interpolation surface)', () => {
     expect(args.every((a) => typeof a === 'string')).toBe(true);
   });

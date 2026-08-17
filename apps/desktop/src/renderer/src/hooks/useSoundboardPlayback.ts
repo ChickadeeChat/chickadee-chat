@@ -5,6 +5,7 @@ import {
   canTriggerLocally,
   isSenderMuted,
   isTriggerAdvertised,
+  pruneTriggerTimes,
   shouldAcceptTrigger,
 } from '../lib/soundboardTriggers';
 import { clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
@@ -115,8 +116,12 @@ export function useSoundboardPlayback({
       if (msg.source === 'custom' && !customEnabledRef.current) return;
       if (msg.source === 'custom' && !isTriggerAdvertised(msg.from, msg.clipId, peersRef.current)) return;
       if (isSenderMuted(msg.from, volumesRef.current)) return;
-      if (!shouldAcceptTrigger(msg.from, Date.now(), lastTriggerAtByPeerRef.current)) return;
-      lastTriggerAtByPeerRef.current[msg.from] = Date.now();
+      const now = Date.now();
+      if (!shouldAcceptTrigger(msg.from, now, lastTriggerAtByPeerRef.current)) return;
+      // Prune before writing: keys are session ids, reminted on every reconnect,
+      // so the map would otherwise accumulate one dead entry per peer blip.
+      pruneTriggerTimes(lastTriggerAtByPeerRef.current, now);
+      lastTriggerAtByPeerRef.current[msg.from] = now;
       if (!canPlayTrigger(activeVoicesRef.current)) return;
       play(msg.source, msg.clipId);
       // Tint the note with the sender's own accent — the same rule every other

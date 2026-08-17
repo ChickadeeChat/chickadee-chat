@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientMessage, SoundboardCategory, SoundboardClipMeta, SoundboardLibraryClip } from '@chickadee/shared';
 import { activeClips, computeSoundboardStats, deriveSharedClipMeta, type SoundboardStats } from '@chickadee/shared';
 import { useAutoClearError } from './useAutoClearError';
@@ -79,15 +79,33 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     });
   }, []);
 
+  // Disabled (either flag) yields an EMPTY manifest — an explicit retraction to
+  // already-connected peers, not just a locally-hidden button. Only
+  // SHARED-category clips are ever advertised, regardless of flags.
+  const meta = useMemo<SoundboardClipMeta[]>(
+    () => (enabled && customEnabled ? deriveSharedClipMeta(library.clips, library.categories) : []),
+    [enabled, customEnabled, library],
+  );
+
   // Send-on-local-change (mirrors handleSaveAccent) + keep the join ref fresh.
-  // Disabled (either flag) sends/keeps an EMPTY manifest — an explicit
-  // retraction to already-connected peers, not just a locally-hidden button.
-  // Only SHARED-category clips are ever advertised, regardless of flags.
+  //
+  // Keyed on a VALUE signature of the advertised manifest, never on `library`
+  // identity: this message fans out to the WHOLE space (broadcastSpace), and
+  // most library mutations don't change what's advertised at all — renaming or
+  // reordering an INACTIVE category, moving clips between two inactive ones,
+  // adding a clip to one. Identity-keyed, every one of those re-broadcast a
+  // byte-identical manifest to every member of the space.
+  const metaKey = useMemo(() => meta.map((c) => `${c.hash}:${c.name}:${c.category}`).join('|'), [meta]);
+  const sentKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    const meta: SoundboardClipMeta[] = enabled && customEnabled ? deriveSharedClipMeta(library.clips, library.categories) : [];
+    if (sentKeyRef.current === metaKey) return;
+    sentKeyRef.current = metaKey;
     setSoundboardClips(meta);
     send({ type: 'soundboard-manifest-state', clips: meta });
-  }, [enabled, customEnabled, library, send, setSoundboardClips]);
+    // `meta` is the value `metaKey` summarizes — keying on both would defeat the point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metaKey, send, setSoundboardClips]);
 
   const addFiles = useCallback(
     (categoryId?: string) => {

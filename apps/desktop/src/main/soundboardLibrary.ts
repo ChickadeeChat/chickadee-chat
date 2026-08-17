@@ -223,6 +223,11 @@ async function ingestFilesIntoCategory(filePaths: string[], target: { id: string
     } else if (added.error === 'cap') {
       errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}) — remove a clip to add more.`);
       break;
+    } else {
+      // Dedupe hit: same audio already in the library under some category.
+      // Reported rather than dropped silently — otherwise the pick just appears
+      // to do nothing, with no clue as to why.
+      errors.push(`${outcome.name}: already in your library.`);
     }
   }
   if (changed) {

@@ -12,7 +12,7 @@ import { clipRef, type SoundboardClipSource } from './soundboardRefs';
  */
 
 export interface SoundboardTile {
-  /** `${source}:${id}` — the stable identity used for recents and dedupe. */
+  /** `${source}:${id}` — the stable identity used for React keys and search dedupe. */
   ref: string;
   source: SoundboardClipSource;
   clipId: string;

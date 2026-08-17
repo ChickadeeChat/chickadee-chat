@@ -47,6 +47,25 @@ export function shouldAcceptTrigger(
 }
 
 /**
+ * Drop timestamps too old to gate anything, keeping the map bounded by "peers
+ * who triggered in the last MIN_TRIGGER_GAP_MS_PER_PEER" rather than by every
+ * session id ever seen. Keys are per-CONNECTION peer ids, reminted on every
+ * reconnect, so without this the map grows for the lifetime of the app.
+ *
+ * Behaviour-preserving by construction: an entry this drops is one
+ * `shouldAcceptTrigger` would already have accepted past.
+ */
+export function pruneTriggerTimes(
+  lastTriggerAtByPeer: Record<string, number>,
+  now: number,
+  gapMs: number = MIN_TRIGGER_GAP_MS_PER_PEER,
+): void {
+  for (const peerId of Object.keys(lastTriggerAtByPeer)) {
+    if (now - lastTriggerAtByPeer[peerId] >= gapMs) delete lastTriggerAtByPeer[peerId];
+  }
+}
+
+/**
  * Local mute gate: usePeerVolumes has no separate mute flag — silence is just
  * volume <= 0 (see its pvMuted convention) — so a peer silenced that way
  * should be inaudible everywhere, including their soundboard triggers, not

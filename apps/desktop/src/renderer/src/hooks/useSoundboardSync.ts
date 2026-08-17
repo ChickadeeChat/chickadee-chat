@@ -5,6 +5,7 @@ import { createReceiveLink, createSendLink, type FileLink } from '../webrtc/file
 import { makeBatchFileId, parseBatchFileId } from '../webrtc/fileTransferPolicy';
 import type { ReceiverIo } from '../webrtc/transferQueue';
 import {
+  SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
   SOUNDBOARD_SYNC_STARTUP_DELAY_MS,
   advertisedManifestKey,
   canStartFetch,
@@ -38,6 +39,10 @@ interface PendingRequest {
   clips: { hash: string; sizeBytes: number }[];
   /** Clips not yet settled (done/error/cancelled) — the request frees its requester-side concurrency slot once this hits 0. */
   remaining: number;
+  /** Indices already counted, so a duplicate settle (a stale per-clip cancel racing that clip's completion) can't settle the whole request early. */
+  settled: Set<number>;
+  /** Idle watchdog: rearmed on every per-clip settlement, fires if the possessor goes quiet. See SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS. */
+  idleTimer: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -64,6 +69,16 @@ interface PendingRequest {
  * delay (SOUNDBOARD_SYNC_STARTUP_DELAY_MS) also lets the voice/video mesh's
  * own initial SDP/ICE flurry mostly clear before this hook adds its own
  * signaling traffic on top.
+ *
+ * **Settlement invariant: every hash in a fetch-request must produce exactly
+ * one requester-side settlement.** The requester frees a possessor's
+ * concurrency slot by counting per-clip callbacks down to zero, and those
+ * callbacks come from receive links that are only created on a clip's first
+ * inbound signal — so a possessor that quietly declines to send one leaves the
+ * count stuck forever and burns one of two slots for the whole session. Hence
+ * `cancelServedClip` on every possessor-side path that skips a clip, and
+ * SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS as the backstop for the cases no message
+ * can cover (possessor left, request relayed to nobody).
  */
 export function useSoundboardSync({
   peers,
@@ -124,6 +139,8 @@ export function useSoundboardSync({
         toPeerId: request.toPeerId,
         clips: request.clips,
         remaining: request.clips.length,
+        settled: new Set(),
+        idleTimer: armIdleTimer(requestId),
       });
       sendRef.current({
         type: 'soundboard-fetch-request',
@@ -134,21 +151,68 @@ export function useSoundboardSync({
     }
   };
 
+  /** Abandon a request the possessor has gone quiet on, so its concurrency slot can't be held for the session. */
+  const armIdleTimer = (rootRequestId: string): ReturnType<typeof setTimeout> =>
+    setTimeout(() => {
+      const prefix = `${rootRequestId}:`;
+      for (const id of [...linksRef.current.keys()]) {
+        if (id.startsWith(prefix)) closeLink(id);
+      }
+      releaseRequestedHashes(rootRequestId);
+      settleRequest(rootRequestId);
+    }, SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS);
+
+  /**
+   * Un-mark a request's still-unfetched hashes, so a later peers[] change can
+   * retry them (possibly from a different possessor) — the same courtesy the
+   * per-clip onError/onPeerCancel paths already extend. Without it, a request
+   * that dies as a UNIT leaves its hashes permanently claimed for the session
+   * and those clips stay dim forever.
+   */
+  const releaseRequestedHashes = (rootRequestId: string): void => {
+    const pending = pendingRequestsRef.current.get(rootRequestId);
+    if (!pending) return;
+    // Only what hasn't landed: a completed clip belongs to cachedHashesRef now,
+    // and its own onDone already cleared it from requestedHashesRef.
+    for (const clip of pending.clips) {
+      if (!cachedHashesRef.current.has(clip.hash)) requestedHashesRef.current.delete(clip.hash);
+    }
+  };
+
   /** A whole outbound request has settled (done, errored, or the possessor cancelled it) — free its concurrency slot and drain more. */
   const settleRequest = (rootRequestId: string): void => {
     const pending = pendingRequestsRef.current.get(rootRequestId);
     if (!pending) return;
+    clearTimeout(pending.idleTimer);
     pendingRequestsRef.current.delete(rootRequestId);
     activeRequestPeersRef.current.delete(pending.toPeerId);
     startNextRequests();
   };
 
-  /** One clip within an outbound request settled; once every clip has, the whole request settles. */
-  const settleRequestClip = (rootRequestId: string): void => {
+  /**
+   * One clip within an outbound request settled; once every clip has, the whole
+   * request settles. Idempotent per index — the possessor's per-clip cancel and
+   * that clip's own link callback are independent messages, so both can land.
+   */
+  const settleRequestClip = (rootRequestId: string, index: number): void => {
     const pending = pendingRequestsRef.current.get(rootRequestId);
-    if (!pending) return;
+    if (!pending || pending.settled.has(index)) return;
+    pending.settled.add(index);
     pending.remaining -= 1;
-    if (pending.remaining <= 0) settleRequest(rootRequestId);
+    if (pending.remaining <= 0) {
+      settleRequest(rootRequestId);
+      return;
+    }
+    // Progress, so the possessor is alive — restart the idle watchdog rather
+    // than letting one slow request time out mid-flight.
+    clearTimeout(pending.idleTimer);
+    pending.idleTimer = armIdleTimer(rootRequestId);
+  };
+
+  /** Drop every in-flight request and its watchdog (feature switched off, or unmount). */
+  const clearPendingRequests = (): void => {
+    for (const pending of pendingRequestsRef.current.values()) clearTimeout(pending.idleTimer);
+    pendingRequestsRef.current.clear();
   };
 
   // --- Requester side: diff peers against the cache, queue what's missing ---
@@ -269,7 +333,7 @@ export function useSoundboardSync({
           cachedHashesRef.current.add(hash);
           requestedHashesRef.current.delete(hash);
           closeLink(derivedId);
-          settleRequestClip(rootRequestId);
+          settleRequestClip(rootRequestId, index);
         },
         // A fetch that fails or gets cancelled isn't retried automatically —
         // fire-and-forget, same delivery posture as chat/reactions — but it's
@@ -278,12 +342,12 @@ export function useSoundboardSync({
         onError: () => {
           requestedHashesRef.current.delete(hash);
           closeLink(derivedId);
-          settleRequestClip(rootRequestId);
+          settleRequestClip(rootRequestId, index);
         },
         onPeerCancel: () => {
           requestedHashesRef.current.delete(hash);
           closeLink(derivedId);
-          settleRequestClip(rootRequestId);
+          settleRequestClip(rootRequestId, index);
         },
       },
     });
@@ -319,8 +383,21 @@ export function useSoundboardSync({
       .filter((v): v is { hash: string; index: number } => v !== null);
 
     if (servable.length === 0) {
+      // Nothing to send at all — one root-id cancel settles the whole request.
       sendRef.current({ type: 'soundboard-fetch-cancel', to: msg.from, requestId: msg.requestId, reason: 'unavailable' });
       return;
+    }
+
+    // PARTIAL servability has to be reported too, per clip. The requester
+    // settles a request by counting per-clip callbacks, and those only exist
+    // once a receive link does — which happens on the first inbound signal for
+    // that clip. Say nothing about a hash we're not sending and the requester
+    // waits on a link that will never be created, holding one of its two
+    // concurrency slots for the rest of the session. Derived ids, so each
+    // cancels exactly one clip rather than the whole request.
+    for (const index of msg.hashes.keys()) {
+      if (haveResults[index]) continue;
+      cancelServedClip(msg.requestId, index, msg.from);
     }
 
     let cursor = 0;
@@ -339,6 +416,20 @@ export function useSoundboardSync({
     startNext();
   };
 
+  /**
+   * Tell the requester this ONE clip isn't coming, using its derived id. Every
+   * possessor-side path that declines to open a send link must call this, or
+   * the requester's per-clip callback never fires (see handleFetchRequest).
+   */
+  const cancelServedClip = (rootRequestId: string, index: number, toPeerId: string): void => {
+    sendRef.current({
+      type: 'soundboard-fetch-cancel',
+      to: toPeerId,
+      requestId: makeBatchFileId(rootRequestId, index),
+      reason: 'unavailable',
+    });
+  };
+
   const startSendLink = async (
     rootRequestId: string,
     index: number,
@@ -348,12 +439,16 @@ export function useSoundboardSync({
   ): Promise<void> => {
     const derivedId = makeBatchFileId(rootRequestId, index);
     if (linksRef.current.has(derivedId) || !window.chickadee) {
+      cancelServedClip(rootRequestId, index, toPeerId);
       onSettled();
       return;
     }
     const bytes = await window.chickadee.soundboard.cache.read(hash);
     if (!bytes) {
-      // Vanished between has() and read() (e.g. the user just deleted it) — skip silently.
+      // Vanished between has() and read() (e.g. the user just deleted it, or the
+      // cache sweep evicted it). Silent to the USER, but never silent to the
+      // requester — it's counting on one callback per requested clip.
+      cancelServedClip(rootRequestId, index, toPeerId);
       onSettled();
       return;
     }
@@ -395,12 +490,28 @@ export function useSoundboardSync({
   };
 
   const handleFetchCancel = (msg: Extract<ServerMessage, { type: 'soundboard-fetch-cancel' }>): void => {
+    // A DERIVED id cancels one clip of a request that's otherwise still live
+    // (the possessor can serve some of what was asked for, but not this one).
+    // Checked first, and against my OWN pending requests, so a possessor
+    // receiving a derived cancel still falls through to the link teardown below.
+    const derived = parseBatchFileId(msg.requestId);
+    const pending = derived ? pendingRequestsRef.current.get(derived.batchId) : undefined;
+    if (derived && pending) {
+      closeLink(msg.requestId);
+      const clip = pending.clips[derived.index];
+      // Un-marked so a later peers[] change can retry it from someone else.
+      if (clip) requestedHashesRef.current.delete(clip.hash);
+      settleRequestClip(derived.batchId, derived.index);
+      return;
+    }
+
     const prefix = `${msg.requestId}:`;
     for (const id of [...linksRef.current.keys()]) {
       if (id === msg.requestId || id.startsWith(prefix)) closeLink(id);
     }
     // The whole outbound request was declined (or is being torn down) — settle
     // it as one unit rather than waiting for per-clip callbacks that will never fire.
+    releaseRequestedHashes(msg.requestId);
     settleRequest(msg.requestId);
   };
 
@@ -422,7 +533,7 @@ export function useSoundboardSync({
     if (enabled && customEnabled) return;
     for (const link of linksRef.current.values()) link.close();
     linksRef.current.clear();
-    pendingRequestsRef.current.clear();
+    clearPendingRequests();
     requestedHashesRef.current.clear();
     queuedPlanRef.current = [];
     activeRequestPeersRef.current.clear();
@@ -432,6 +543,8 @@ export function useSoundboardSync({
     return () => {
       for (const link of linksRef.current.values()) link.close();
       linksRef.current.clear();
+      clearPendingRequests();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

@@ -97,9 +97,17 @@ async function getDecodedClip(
  * mic-capture graph, so it can't be sent as outbound voice.
  *
  * `onEnded`, if given, fires exactly once — on real playback end, or
- * immediately if playback never started (no context/no decodable bytes) — so
- * a caller tracking a concurrency count can always pair one decrement with
- * one call, regardless of which path this took.
+ * immediately if playback never started (no context, no decodable bytes, or a
+ * THROWN failure) — so a caller tracking a concurrency count can always pair
+ * one decrement with one call, regardless of which path this took.
+ *
+ * The throw case is why the whole body is wrapped: `getDecodedClip` returns
+ * null for a failed decode but still propagates a rejection from the bytes
+ * fetch beneath it (a preset's `fetch`, or the cache-read IPC). Callers invoke
+ * this as `void playClip(...)`, so such a rejection would be swallowed with
+ * the concurrency count already incremented and no `onended` coming — six of
+ * those and MAX_CONCURRENT_SOUNDBOARD_VOICES silently wedges the soundboard
+ * shut until the app is reloaded.
  */
 export async function playClip(
   clipId: string,
@@ -107,23 +115,30 @@ export async function playClip(
   cueVolume: number,
   onEnded?: () => void,
 ): Promise<void> {
-  const ctx = getSharedAudioContext();
-  if (!ctx) {
-    onEnded?.();
-    return;
-  }
-  const buffer = await getDecodedClip(ctx, clipId, source);
-  if (!buffer) {
-    onEnded?.();
-    return;
-  }
+  try {
+    const ctx = getSharedAudioContext();
+    if (!ctx) {
+      onEnded?.();
+      return;
+    }
+    const buffer = await getDecodedClip(ctx, clipId, source);
+    if (!buffer) {
+      onEnded?.();
+      return;
+    }
 
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(Math.max(0, cueVolume), ctx.currentTime);
-  src.connect(gain);
-  gain.connect(getMasterBus() ?? ctx.destination);
-  if (onEnded) src.onended = () => onEnded();
-  src.start();
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(Math.max(0, cueVolume), ctx.currentTime);
+    src.connect(gain);
+    gain.connect(getMasterBus() ?? ctx.destination);
+    if (onEnded) src.onended = () => onEnded();
+    // Last statement: every earlier `onEnded?.()` returns immediately, and if
+    // this throws `onended` can never fire — so the catch below is always the
+    // FIRST and only call, never a second one.
+    src.start();
+  } catch {
+    onEnded?.();
+  }
 }

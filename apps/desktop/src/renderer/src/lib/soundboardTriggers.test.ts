@@ -6,6 +6,7 @@ import {
   canTriggerLocally,
   isSenderMuted,
   isTriggerAdvertised,
+  pruneTriggerTimes,
   shouldAcceptTrigger,
 } from './soundboardTriggers';
 
@@ -44,6 +45,37 @@ describe('shouldAcceptTrigger', () => {
   it('tracks peers independently', () => {
     const lastAt = { 'peer-a': 1000 };
     expect(shouldAcceptTrigger('peer-b', 1000, lastAt)).toBe(true);
+  });
+});
+
+describe('pruneTriggerTimes', () => {
+  it('drops entries past the cooldown, which can no longer gate anything', () => {
+    const lastAt = { 'peer-a': 1000 };
+    pruneTriggerTimes(lastAt, 1000 + MIN_TRIGGER_GAP_MS_PER_PEER);
+    expect(lastAt).toEqual({});
+  });
+
+  it('keeps entries still inside the cooldown', () => {
+    const lastAt = { 'peer-a': 1000 };
+    pruneTriggerTimes(lastAt, 1000 + MIN_TRIGGER_GAP_MS_PER_PEER - 1);
+    expect(lastAt).toEqual({ 'peer-a': 1000 });
+  });
+
+  // The whole point: keys are per-connection session ids, so a peer reconnecting
+  // repeatedly must not accumulate one dead entry per blip.
+  it('collects a backlog of stale reconnect ids while sparing the live one', () => {
+    const lastAt: Record<string, number> = { 'sess-1': 0, 'sess-2': 10, 'sess-3': 20, 'sess-4': 5000 };
+    pruneTriggerTimes(lastAt, 5000);
+    expect(lastAt).toEqual({ 'sess-4': 5000 });
+  });
+
+  it('never drops an entry shouldAcceptTrigger would still reject on', () => {
+    const now = 5000;
+    const lastAt = { 'peer-a': now - MIN_TRIGGER_GAP_MS_PER_PEER + 1 };
+    const blockedBefore = !shouldAcceptTrigger('peer-a', now, lastAt);
+    pruneTriggerTimes(lastAt, now);
+    expect(blockedBefore).toBe(true);
+    expect(shouldAcceptTrigger('peer-a', now, lastAt)).toBe(false);
   });
 });
 
