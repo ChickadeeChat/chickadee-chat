@@ -21,6 +21,7 @@ import {
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
+import { useChatPersistence } from './hooks/useChatPersistence';
 import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
@@ -56,7 +57,8 @@ import { TitleBar } from './components/TitleBar';
 import { ControlBar } from './components/ControlBar';
 import { ParticipantTile } from './components/ParticipantTile';
 import { ScreenView } from './components/ScreenView';
-import { ChatPanel, type ChatMessage } from './components/ChatPanel';
+import { ChatPanel } from './components/ChatPanel';
+import type { ChatIdentity, ChatMessage } from './lib/chatTypes';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
 import { formatBytes } from './webrtc/fileTransferPolicy';
@@ -93,6 +95,7 @@ import { AboutModal } from './components/AboutModal';
 import { LegalModal } from './components/LegalModal';
 import { HelpModal } from './components/HelpModal';
 import { speakChatMessage, cancelSpeech } from './lib/tts';
+import { notify } from './lib/notify';
 import { shouldSpeakChatMessage } from './lib/ttsTriggers';
 import { initVoices } from './lib/voices';
 
@@ -324,6 +327,8 @@ export function App(): React.JSX.Element {
   const [chatFontScale, applyChatFontScale] = usePersistedState(store.getChatFontScale, store.setChatFontScale);
   const [chatPosition, applyChatPosition] = usePersistedState<'left' | 'right'>(store.getChatPosition, store.setChatPosition);
   const [chatWidthScale, setChatWidthScale] = useState(() => store.getChatWidthScale());
+  const [chatShowAvatars, applyChatShowAvatars] = usePersistedState(store.getChatShowAvatars, store.setChatShowAvatars);
+  const [chatHistoryPersist, applyChatHistoryPersist] = usePersistedState(store.getChatHistoryPersist, store.setChatHistoryPersist);
   const [sidebarWidthScale, setSidebarWidthScale] = useState(() => store.getSidebarWidthScale());
   const [chatTtsEnabled, setChatTtsEnabled] = useState(() => store.getChatTtsEnabled());
   const [chatTtsSpeakName, applyChatTtsSpeakName] = usePersistedState(store.getChatTtsSpeakName, store.setChatTtsSpeakName);
@@ -399,11 +404,19 @@ export function App(): React.JSX.Element {
   const handleNewMessage = useCallback((msg: ChatMessage) => {
     const focused = document.hasFocus();
     if (!focused) setUnreadCount((c) => c + 1);
-    if (!store.getChatVisible()) setChatUnreadCount((c) => c + 1);
+    // A mention counts even with the panel open — that's the point of being
+    // pinged. Everything else only counts while chat is hidden.
+    if (msg.mentioned || !store.getChatVisible()) setChatUnreadCount((c) => c + 1);
+    // Chat has no OS notification of its own (it would be far too noisy), but
+    // being named directly while you're in another window is exactly the case
+    // that warrants one.
+    if (msg.mentioned && !focused) notify(`${msg.senderName} mentioned you`, msg.text);
     if (
       shouldSpeakChatMessage({
         chatTtsEnabled: store.getChatTtsEnabled(),
-        isReaction: !!msg.isReaction,
+        // A reaction is a floating particle and never enters the log, so a
+        // message reaching here is never one.
+        isReaction: false,
         isSelf: false,
         windowFocused: focused,
         speakOwnMessages: store.getChatTtsSpeakOwnMessages(),
@@ -441,11 +454,19 @@ export function App(): React.JSX.Element {
   const chat = useRoomChat({
     signaling,
     displayName,
-    selfColor,
+    userId,
     roomId: currentRoomId,
     spawnFloat: floatParticles.spawn,
     onNewMessage: handleNewMessage,
     onSelfMessage: handleSelfMessage,
+  });
+
+  useChatPersistence({
+    spaceId: currentSpaceId,
+    roomId: currentRoomId,
+    messages: chat.messages,
+    enabled: chatHistoryPersist,
+    hydrate: chat.hydrate,
   });
   // Both modes (PTT / voice activation) gate the mic, so a live mic means we're
   // transmitting — which is also exactly the local "speaking" signal driving the
@@ -1677,6 +1698,62 @@ export function App(): React.JSX.Element {
   const showReconnecting = signaling.status === 'reconnecting';
   const showConnError = signaling.status === 'error' && !!signaling.error;
 
+  // Live name/color/avatar per userId for the chat log — so a rename or accent
+  // change applies to old messages instead of them keeping a receive-time
+  // snapshot forever.
+  //
+  // Keyed on a SIGNATURE, never on `signaling.peers` identity: applyPresenceUpdate
+  // rebuilds that array on every VAD edge, and a new Map identity would bust
+  // every memoized message row several times a second. The avatar contributes
+  // only its LENGTH — joining a 256 KB base64 data URL per render would cost far
+  // more than the re-renders it prevents; a swap landing on a byte-identical
+  // length is vanishingly unlikely and purely cosmetic. Same treatment as
+  // `advertisedManifestKey` in useSoundboardSync.
+  const chatIdentityKey = signaling.peers
+    .map((p) => `${p.userId}|${p.displayName}|${p.accentColor}|${p.avatarDataUrl?.length ?? 0}`)
+    .join(' ');
+  const chatIdentities = useMemo(() => {
+    const map = new Map<string, ChatIdentity>();
+    for (const p of signaling.peers) {
+      map.set(p.userId, {
+        name: p.displayName,
+        color: resolveAccentColor(p.accentColor, p.userId),
+        avatarUrl: p.avatarDataUrl ?? null,
+      });
+    }
+    // Self is never in `peers`, but owns messages in the log.
+    map.set(userId, { name: displayName, color: selfColor, avatarUrl: localAvatarUrl });
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatIdentityKey, userId, displayName, selfColor, localAvatarUrl]);
+
+  // Names for @-mention autocomplete. Self is excluded — you can't ping yourself.
+  const chatMemberNames = useMemo(
+    () => signaling.peers.map((p) => p.displayName).filter(Boolean),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [chatIdentityKey],
+  );
+
+  // One element, rendered on whichever side is configured — the two mount sites
+  // used to carry duplicate prop lists that had to be kept in sync by hand.
+  const chatPanel =
+    chatOpen && inRoom ? (
+      <ChatPanel
+        messages={chat.messages}
+        onSend={chat.sendChat}
+        onDeleteLocal={chat.deleteLocal}
+        identities={chatIdentities}
+        selfName={displayName}
+        memberNames={chatMemberNames}
+        showAvatars={chatShowAvatars}
+        roomId={currentRoomId}
+        chatFontScale={chatFontScale}
+        chatPosition={chatPosition}
+        chatWidthScale={chatWidthScale}
+        onResize={compactMode ? undefined : handleChatResize}
+      />
+    ) : null;
+
   return (
     <div
       className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${showCompactChat ? ' app--compact-chat' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}`}
@@ -1788,9 +1865,7 @@ export function App(): React.JSX.Element {
         {inRoom ? (
           <>
             <div className="content-area">
-              {chatOpen && chatPosition === 'left' && (
-                <ChatPanel messages={chat.messages} onSend={chat.sendChat} chatFontScale={chatFontScale} chatPosition={chatPosition} chatWidthScale={chatWidthScale} onResize={compactMode ? undefined : handleChatResize} />
-              )}
+              {chatPosition === 'left' && chatPanel}
 
               {theater ? (
                 <div className="presentation">
@@ -1849,9 +1924,7 @@ export function App(): React.JSX.Element {
                 </ul>
               )}
 
-              {chatOpen && chatPosition === 'right' && (
-                <ChatPanel messages={chat.messages} onSend={chat.sendChat} chatFontScale={chatFontScale} chatPosition={chatPosition} chatWidthScale={chatWidthScale} onResize={compactMode ? undefined : handleChatResize} />
-              )}
+              {chatPosition === 'right' && chatPanel}
             </div>
 
             <ControlBar
@@ -2457,6 +2530,10 @@ export function App(): React.JSX.Element {
           onChangeChatPosition={applyChatPosition}
           chatWidthScale={chatWidthScale}
           onChangeChatWidthScale={applyChatWidthScale}
+          chatShowAvatars={chatShowAvatars}
+          onChangeChatShowAvatars={applyChatShowAvatars}
+          chatHistoryPersist={chatHistoryPersist}
+          onChangeChatHistoryPersist={applyChatHistoryPersist}
           sidebarWidthScale={sidebarWidthScale}
           onChangeSidebarWidthScale={(s) => handleSidebarResize(s, true)}
           chatTtsEnabled={chatTtsEnabled}

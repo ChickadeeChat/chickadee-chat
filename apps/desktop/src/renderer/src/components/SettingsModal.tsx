@@ -162,6 +162,8 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
     props.onChangeChatFontScale(defaults.chatFontScale);
     props.onChangeChatPosition(defaults.chatPosition);
     props.onChangeChatWidthScale(defaults.chatWidthScale);
+    props.onChangeChatShowAvatars(defaults.chatShowAvatars);
+    props.onChangeChatHistoryPersist(defaults.chatHistoryPersist);
     props.onChangeSidebarWidthScale(defaults.sidebarWidthScale);
     props.onChangeChatTtsEnabled(defaults.chatTtsEnabled);
     props.onChangeChatTtsSpeakName(defaults.chatTtsSpeakName);

@@ -1,0 +1,80 @@
+/**
+ * Composer-side @-mention support: finding the query under the caret, ranking
+ * candidates, and splicing the chosen name back into the draft.
+ *
+ * Mention *rendering* and the "was I mentioned?" check live in `chatText.ts` —
+ * this module is only about typing one.
+ */
+
+/** Longest name a mention query can be, matching MAX_DISPLAY_NAME_LEN. */
+const MAX_QUERY_LEN = 32;
+
+export interface MentionQuery {
+  /** Index of the `@`. */
+  start: number;
+  /** Text typed after the `@`, up to the caret. */
+  query: string;
+}
+
+/**
+ * The mention being typed at `caret`, or null.
+ *
+ * The `@` must start a word (string start or preceded by whitespace) so an email
+ * address or a mid-word `@` doesn't open the picker, and the run between it and
+ * the caret must be a plain name fragment — a space or newline ends it.
+ */
+export function findMentionQuery(text: string, caret: number): MentionQuery | null {
+  const upto = text.slice(0, Math.max(0, Math.min(caret, text.length)));
+  const at = upto.lastIndexOf('@');
+  if (at === -1) return null;
+
+  const before = at === 0 ? '' : upto[at - 1]!;
+  if (before !== '' && !/\s/.test(before)) return null;
+
+  const query = upto.slice(at + 1);
+  if (query.length > MAX_QUERY_LEN) return null;
+  // Names can contain spaces, but a query can't — otherwise the picker would
+  // stay open for the rest of the sentence after an unmatched `@`.
+  if (/[\s@]/.test(query)) return null;
+
+  return { start: at, query };
+}
+
+/**
+ * Candidate names for a query, prefix matches first then substring matches,
+ * stable within each bucket. An empty query lists everyone (typing a bare `@`
+ * should show who's here).
+ */
+export function rankMentionCandidates(
+  names: readonly string[],
+  query: string,
+  limit = 8,
+): string[] {
+  const q = query.toLowerCase();
+  if (!q) return names.slice(0, limit);
+  const prefix: string[] = [];
+  const contains: string[] = [];
+  for (const name of names) {
+    const lower = name.toLowerCase();
+    if (lower.startsWith(q)) prefix.push(name);
+    else if (lower.includes(q)) contains.push(name);
+  }
+  return [...prefix, ...contains].slice(0, limit);
+}
+
+/**
+ * Replace the in-progress mention with the chosen name, returning the new draft
+ * and where the caret should land (after a trailing space, so you can keep
+ * typing without reopening the picker).
+ */
+export function applyMention(
+  text: string,
+  start: number,
+  caret: number,
+  name: string,
+): { text: string; caret: number } {
+  const head = text.slice(0, start);
+  const tail = text.slice(caret);
+  const inserted = `@${name} `;
+  return { text: head + inserted + tail, caret: start + inserted.length };
+}

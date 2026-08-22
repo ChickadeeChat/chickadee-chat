@@ -237,6 +237,44 @@ check(
   c.events.some((ev) => ev.type === 'chat' && ev.reaction === true && ev.text === '🔥'),
 );
 
+// Chat attribution + message ids. `userId` is server-stamped from the connection
+// (never read off the wire), and `mid`/`replyTo` are opaque client-minted strings
+// the server clamps and relays verbatim, tracking nothing.
+const helloChat = c.events.find((ev) => ev.type === 'chat' && ev.text === 'hello room');
+check('chat carries the SERVER-stamped sender userId', helloChat?.userId === 'uid-Alpha');
+// The pre-update shape — a chat with no mid — must still relay, AND still come
+// out the far side with a real id, so its messages can be replied to.
+check('a chat without mid still relays (pre-update client)', !!helloChat);
+check('an absent mid is server-minted, not dropped', typeof helloChat?.mid === 'string' && helloChat.mid.length > 0);
+
+a.ws.send(JSON.stringify({ type: 'chat', text: 'spoofed', userId: 'user-zzz' }));
+await wait(200);
+check(
+  'a client-asserted userId is ignored in favor of the connection',
+  c.events.some((ev) => ev.type === 'chat' && ev.text === 'spoofed' && ev.userId === 'uid-Alpha'),
+);
+
+a.ws.send(JSON.stringify({ type: 'chat', text: 'replying', mid: 'ua:2', replyTo: 'ub:7' }));
+await wait(200);
+check(
+  'C receives mid + replyTo intact',
+  c.events.some((ev) => ev.type === 'chat' && ev.text === 'replying' && ev.mid === 'ua:2' && ev.replyTo === 'ub:7'),
+);
+
+a.ws.send(JSON.stringify({ type: 'chat', text: 'long id', mid: 'm'.repeat(200), replyTo: '   ' }));
+await wait(200);
+const longIdChat = c.events.find((ev) => ev.type === 'chat' && ev.text === 'long id');
+check('over-long mid is clamped to MAX_CHAT_ID_LEN', longIdChat?.mid?.length === 64);
+check('a whitespace-only replyTo is dropped, not relayed as ""', longIdChat?.replyTo === undefined);
+
+// A reaction is a floating particle, not a log entry — it never carries a reply.
+a.ws.send(JSON.stringify({ type: 'chat', text: '🎉', reaction: true, replyTo: 'ub:7' }));
+await wait(200);
+check(
+  'a reaction never carries replyTo',
+  c.events.some((ev) => ev.type === 'chat' && ev.text === '🎉' && ev.reaction === true && ev.replyTo === undefined),
+);
+
 // TTS voice preference mirror — C sets a voice, A/D told, C not echoed.
 c.ws.send(JSON.stringify({ type: 'voice-state', voicePreference: 'uk-female' }));
 await wait(200);

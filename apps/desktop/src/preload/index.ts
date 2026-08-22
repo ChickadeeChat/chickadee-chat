@@ -8,6 +8,7 @@ import {
   type SoundboardCategory,
   type SoundboardLibraryClip,
   type SoundboardStorageStats,
+  type StoredChatMessage,
 } from '@chickadee/shared';
 
 /** Mirror of main/localSignaling.ts's LocalSignalingStatus (preload can't import main). */
@@ -124,6 +125,25 @@ const api = {
   onScreenAudioFrame: payloadSubscription<Uint8Array>('chickadee:screen-audio-frame'),
   /** Fires if native per-process audio capture ends itself mid-share (e.g. the shared window's process crashed) — never for a deliberate stopScreenAudioCapture(). */
   onScreenAudioCaptureEnded: subscription('chickadee:screen-audio-capture-ended'),
+  /**
+   * Persisted room chat. Main owns the file, the caps and the LRU; the renderer
+   * hands over the whole current room buffer on a debounce and gets it back on
+   * room entry.
+   */
+  chatHistory: {
+    /** Restore a room's saved log, oldest first. Empty when nothing is stored. */
+    load: (spaceId: string, roomId: string): Promise<StoredChatMessage[]> =>
+      ipcRenderer.invoke('chickadee:chat-history-load', spaceId, roomId),
+    /** Replace a room's saved log. Fire-and-forget: the next save corrects a dropped one. */
+    save: (spaceId: string, roomId: string, messages: StoredChatMessage[]): void =>
+      ipcRenderer.send('chickadee:chat-history-save', spaceId, roomId, messages),
+    /** Erase one room's log, or every room when called with no arguments. */
+    clear: (spaceId?: string, roomId?: string): Promise<void> =>
+      ipcRenderer.invoke('chickadee:chat-history-clear', spaceId, roomId),
+    /** Size on disk + how many rooms are stored, for the Settings row. */
+    stats: (): Promise<{ bytes: number; rooms: number }> =>
+      ipcRenderer.invoke('chickadee:chat-history-stats'),
+  },
   /**
    * Receiver-side file-transfer disk IO. Write streams, the Save dialog, and
    * all filesystem paths live in main; the renderer only moves opaque transfer

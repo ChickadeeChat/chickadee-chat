@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Peer } from '@chickadee/shared';
-import type { ChatMessage } from '../components/ChatPanel';
-import { SELF_COLOR, resolveAccentColor } from '../lib/userColors';
+import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
+import { mentionsSelf } from '../lib/chatText';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { playSfx } from '../lib/sfx';
@@ -10,9 +10,9 @@ import { store } from '../lib/settings';
 interface UseRoomChatArgs {
   signaling: Signaling;
   displayName: string;
-  /** Local user's effective accent color (chosen, else the deterministic auto color). */
-  selfColor: string;
-  /** Current room id; chat is ephemeral and clears when it changes. */
+  /** Local user's stable identity — the key every message is attributed by. */
+  userId: string;
+  /** Current room id; chat is per-room and swaps when it changes. */
   roomId: string | null;
   /**
    * Spawns a floating particle off a sender's avatar. Owned by
@@ -26,24 +26,33 @@ interface UseRoomChatArgs {
 
 export interface RoomChat {
   messages: ChatMessage[];
-  sendChat: (text: string) => void;
+  sendChat: (text: string, replyTo?: string) => void;
   react: (emoji: string) => void;
-}
-
-/** Cap on retained chat history — bounds the JS array and the DOM (ChatPanel renders 1:1). */
-const MAX_MESSAGES = 300;
-
-function nowTime(): string {
-  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  /** Drop one message from this device's view only (no protocol message exists). */
+  deleteLocal: (id: string) => void;
+  /** Replace the buffer wholesale — used when a persisted log is restored. */
+  hydrate: (messages: ChatMessage[]) => void;
 }
 
 /**
  * Room chat over the signaling relay. Outgoing messages echo optimistically;
- * inbound `chat` events (from `signaling.subscribe`) are appended with the
- * sender's name + accent color, and reactions also spawn a floating emoji.
- * Chat is ephemeral — cleared whenever the room changes.
+ * inbound `chat` events (from `signaling.subscribe`) are appended, and reactions
+ * spawn a floating emoji instead of entering the log.
+ *
+ * Identity is deliberately NOT resolved here: a message stores the sender's
+ * `userId` plus a name snapshot, and the panel resolves the live name/color/
+ * avatar at render. That way a rename or accent change applies to old messages
+ * too, and a persisted log doesn't carry a copy of every sender's avatar.
  */
-export function useRoomChat({ signaling, displayName, selfColor, roomId, spawnFloat, onNewMessage, onSelfMessage }: UseRoomChatArgs): RoomChat {
+export function useRoomChat({
+  signaling,
+  displayName,
+  userId,
+  roomId,
+  spawnFloat,
+  onNewMessage,
+  onSelfMessage,
+}: UseRoomChatArgs): RoomChat {
   const { subscribe, send } = signaling;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -51,20 +60,31 @@ export function useRoomChat({ signaling, displayName, selfColor, roomId, spawnFl
   // Latest values for the stable inbound handler.
   const peersRef = useRef<Peer[]>(signaling.peers);
   peersRef.current = signaling.peers;
-  const selfColorRef = useRef(selfColor);
-  selfColorRef.current = selfColor;
   const nameRef = useRef(displayName);
   nameRef.current = displayName;
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
   const onNewMessageRef = useRef(onNewMessage);
   onNewMessageRef.current = onNewMessage;
   const onSelfMessageRef = useRef(onSelfMessage);
   onSelfMessageRef.current = onSelfMessage;
-  const idRef = useRef(0);
+  /**
+   * Mint an id for one of our own messages, so the optimistic echo and the wire
+   * copy agree on it.
+   *
+   * A RANDOM id, not a per-session counter: a counter restarts at 0 on every app
+   * launch while restored history still holds ids from previous launches, so the
+   * first message of a session collided with the first message of an earlier one.
+   * That silently pointed replies at the wrong message, duplicated React keys,
+   * and made "Delete for me" remove two messages.
+   */
+  const nextSelfId = (): string =>
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${userIdRef.current}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-  const nextId = (): number => (idRef.current += 1);
-
-  // Clear history when the room changes (ephemeral). Floating particles are
-  // cleared alongside it by useFloatParticles, which keys on the same roomId.
+  // Swap the log when the room changes. Persistence (which restores the new
+  // room's history via `hydrate`) layers on top of this clear.
   useEffect(() => {
     setMessages([]);
   }, [roomId]);
@@ -74,41 +94,56 @@ export function useRoomChat({ signaling, displayName, selfColor, roomId, spawnFl
     const handle: MessageListener = (msg) => {
       if (msg.type !== 'chat') return;
 
-      const peer = peersRef.current.find((p) => p.id === msg.from);
-      const color = peer ? resolveAccentColor(peer.accentColor, peer.userId) : SELF_COLOR;
-
       if (msg.reaction) {
         // Honor the local "disable reactions" setting — drop incoming floats.
         if (store.getReactionsEnabled()) spawnFloat(msg.text, msg.from, 'reaction');
-      } else {
-        if (store.getSfxEnabled() && store.getSfxChatEnabled()) {
-          playSfx('chat', store.getSfxVolume());
-        }
-
-        const message: ChatMessage = {
-          id: nextId(),
-          senderName: peer?.displayName ?? 'Someone',
-          color,
-          text: msg.text,
-          time: nowTime(),
-          // Look up the sender's synced voice preference so TTS reads them in their chosen voice.
-          voicePreference: peer?.voicePreference ?? '',
-        };
-        setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
-        onNewMessageRef.current?.(message);
+        return;
       }
+
+      const mentioned = mentionsSelf(msg.text, nameRef.current);
+
+      if (store.getSfxEnabled() && store.getSfxChatEnabled()) {
+        playSfx(mentioned ? 'chat-mention' : 'chat', store.getSfxVolume());
+      }
+
+      // The server stamps `userId` from the (identity-bound) connection, so
+      // attribution survives a sender's reconnect or departure — the peer
+      // lookup is only for the name snapshot.
+      const peer = peersRef.current.find((p) => p.id === msg.from);
+      const message: ChatMessage = {
+        id: msg.mid,
+        userId: msg.userId,
+        senderName: peer?.displayName ?? 'Someone',
+        text: msg.text,
+        at: Date.now(),
+        self: false,
+        replyTo: msg.replyTo,
+        mentioned,
+        // The sender's synced voice preference, so TTS reads them in their voice.
+        voicePreference: peer?.voicePreference ?? '',
+      };
+      setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
+      onNewMessageRef.current?.(message);
     };
     return subscribe(handle);
   }, [subscribe, spawnFloat]);
 
   const sendChat = useCallback(
-    (text: string) => {
+    (text: string, replyTo?: string) => {
       const trimmed = text.trim();
       if (!trimmed) return;
-      const message: ChatMessage = { id: nextId(), senderName: nameRef.current, color: selfColorRef.current, text: trimmed, time: nowTime() };
+      const message: ChatMessage = {
+        id: nextSelfId(),
+        userId: userIdRef.current,
+        senderName: nameRef.current,
+        text: trimmed,
+        at: Date.now(),
+        self: true,
+        replyTo,
+      };
       setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
       onSelfMessageRef.current?.(message);
-      send({ type: 'chat', text: trimmed });
+      send({ type: 'chat', text: trimmed, mid: message.id, replyTo });
     },
     [send],
   );
@@ -121,5 +156,19 @@ export function useRoomChat({ signaling, displayName, selfColor, roomId, spawnFl
     [send, spawnFloat],
   );
 
-  return { messages, sendChat, react };
+  const deleteLocal = useCallback((id: string) => {
+    setMessages((m) => m.filter((msg) => msg.id !== id));
+  }, []);
+
+  const hydrate = useCallback((restored: ChatMessage[]) => {
+    // Drop any duplicate id, keeping the first. Ids are unique by construction
+    // now, but a log written before that fix can still hold collisions — and a
+    // duplicate id here means duplicate React keys and a reply resolving to the
+    // wrong message.
+    const seen = new Set<string>();
+    const unique = restored.filter((m) => !seen.has(m.id) && seen.add(m.id) !== undefined);
+    setMessages(unique.slice(-MAX_MESSAGES));
+  }, []);
+
+  return { messages, sendChat, react, deleteLocal, hydrate };
 }

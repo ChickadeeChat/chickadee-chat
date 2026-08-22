@@ -1,0 +1,130 @@
+import { join } from 'node:path';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { app, ipcMain } from 'electron';
+import { atomicWriteFileSync } from './atomicWrite';
+import {
+  type ChatLogStore,
+  type StoredChatMessage,
+  chatLogKey,
+  clearRoomLog,
+  emptyStore,
+  normalizeStore,
+  normalizeStoredMessage,
+  putRoomLog,
+} from './chatHistoryLogic';
+
+/**
+ * Persisted room chat. The renderer sends the WHOLE current room buffer on a
+ * debounce and main replaces that room's entry — idempotent and self-healing,
+ * versus per-message appends which would need reconciliation after any drop.
+ */
+
+let store: ChatLogStore = emptyStore();
+let loaded = false;
+/** Writes are coalesced here; a chat burst must not hit the disk per message. */
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let dirty = false;
+
+/** Coalescing window for disk writes. */
+const FLUSH_DEBOUNCE_MS = 1500;
+
+function historyPath(): string {
+  return join(app.getPath('userData'), 'chat-history.json');
+}
+
+function load(): void {
+  if (loaded) return;
+  loaded = true;
+  try {
+    const path = historyPath();
+    // "Can't parse it? start over" — the same convention as settings.json and
+    // the soundboard manifest. Losing scrollback is survivable; a hard failure
+    // on launch is not.
+    if (existsSync(path)) store = normalizeStore(JSON.parse(readFileSync(path, 'utf8')));
+  } catch (err) {
+    console.error('failed to read chat-history.json', err);
+    store = emptyStore();
+  }
+}
+
+function flush(): void {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (!dirty) return;
+  dirty = false;
+  try {
+    if (store.order.length === 0) {
+      // Nothing left to keep — remove the file rather than leaving an empty shell.
+      rmSync(historyPath(), { force: true });
+      return;
+    }
+    atomicWriteFileSync(historyPath(), JSON.stringify(store));
+  } catch (err) {
+    console.error('failed to write chat-history.json', err);
+  }
+}
+
+function scheduleFlush(): void {
+  dirty = true;
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = setTimeout(flush, FLUSH_DEBOUNCE_MS);
+}
+
+export function configureChatHistory(): void {
+  load();
+
+  ipcMain.handle(
+    'chickadee:chat-history-load',
+    (_e, spaceId: unknown, roomId: unknown): StoredChatMessage[] => {
+      if (typeof spaceId !== 'string' || typeof roomId !== 'string') return [];
+      load();
+      return store.rooms[chatLogKey(spaceId, roomId)] ?? [];
+    },
+  );
+
+  // Fire-and-forget: the renderer owns the capped buffer, so a dropped save is
+  // corrected by the next one rather than needing an ack.
+  ipcMain.on(
+    'chickadee:chat-history-save',
+    (_e, spaceId: unknown, roomId: unknown, messages: unknown) => {
+      if (typeof spaceId !== 'string' || typeof roomId !== 'string') return;
+      if (!Array.isArray(messages)) return;
+      load();
+      const clean = messages
+        .map(normalizeStoredMessage)
+        .filter((m): m is StoredChatMessage => m !== null);
+      store = putRoomLog(store, chatLogKey(spaceId, roomId), clean);
+      scheduleFlush();
+    },
+  );
+
+  ipcMain.handle(
+    'chickadee:chat-history-clear',
+    (_e, spaceId: unknown, roomId: unknown): void => {
+      load();
+      store =
+        typeof spaceId === 'string' && typeof roomId === 'string'
+          ? clearRoomLog(store, chatLogKey(spaceId, roomId))
+          : clearRoomLog(store);
+      dirty = true;
+      // Clearing is a privacy action, so it hits the disk immediately rather
+      // than waiting out the debounce.
+      flush();
+    },
+  );
+
+  ipcMain.handle('chickadee:chat-history-stats', (): { bytes: number; rooms: number } => {
+    load();
+    return { bytes: JSON.stringify(store).length, rooms: store.order.length };
+  });
+}
+
+/**
+ * Write anything still pending. `will-quit` can't await, and `atomicWriteFileSync`
+ * is synchronous, so the last messages of a session survive a clean quit.
+ */
+export function flushChatHistory(): void {
+  flush();
+}

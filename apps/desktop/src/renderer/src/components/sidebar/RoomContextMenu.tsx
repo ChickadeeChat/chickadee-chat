@@ -1,5 +1,6 @@
 import { Pencil, Trash2, Lock, LockOpen } from 'lucide-react';
 import type { Room } from '@chickadee/shared';
+import { ContextMenu } from '../ContextMenu';
 
 interface RoomContextMenuProps {
   menu: { room: Room; x: number; y: number };
@@ -28,19 +29,8 @@ export function RoomContextMenu({
   onToggleLock,
 }: RoomContextMenuProps): React.JSX.Element {
   return (
-    <div
-      className="backdrop backdrop--dropdown"
-      onClick={onClose}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-    >
-      <div
-        className="ctx-menu menu-surface"
-        style={{ left: menu.x, top: menu.y }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
+      <>
         {canManage && (
           <button
             className="menu-item"
@@ -77,7 +67,7 @@ export function RoomContextMenu({
             Remove
           </button>
         )}
-      </div>
-    </div>
+      </>
+    </ContextMenu>
   );
 }

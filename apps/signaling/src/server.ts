@@ -258,7 +258,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       } else if (msg.type === 'seed-moderation') {
         handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls);
       } else if (msg.type === 'chat') {
-        handleChat(conn, msg.text, msg.reaction);
+        handleChat(conn, msg.text, msg.reaction, msg.mid, msg.replyTo);
       }
     });
 

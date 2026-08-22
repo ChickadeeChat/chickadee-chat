@@ -1,0 +1,63 @@
+/**
+ * The chat message shape, and the identity model that resolves a message's
+ * sender to a live name/color/avatar.
+ *
+ * This lives here rather than in `ChatPanel.tsx` (where it used to) because the
+ * hook, the panel, the pure logic modules and the persistence layer all need it
+ * — the component importing it back from the hook was an inverted dependency.
+ */
+
+/**
+ * One message in a room's chat log.
+ *
+ * Deliberately carries NO color and NO avatar: those are resolved live from the
+ * peer list at render (see `ChatIdentity`), so a rename or accent change applies
+ * retroactively, and a persisted log doesn't store a copy of every sender's
+ * avatar per message.
+ */
+export interface ChatMessage {
+  /**
+   * Random, globally unique, and what `replyTo` targets. Minted by the sender,
+   * or by the server when the sender is a pre-update client that sends no `mid`.
+   *
+   * Deliberately NOT a per-session counter: restored history outlives a session,
+   * so a counter restarting at 0 collides with ids already on disk.
+   */
+  id: string;
+  /** Stable sender identity; '' when the peer had already left and couldn't be resolved. */
+  userId: string;
+  /** Sender's name at receive time — a FALLBACK only; the live name wins when the peer is present. */
+  senderName: string;
+  text: string;
+  /**
+   * Epoch ms on the RECEIVER's clock. Deliberately not taken from the wire: a
+   * peer-supplied timestamp is untrusted (a future value would pin the message
+   * to the bottom forever and break day separators) and there's no clock sync.
+   */
+  at: number;
+  /** True for the local user's own messages (they never come back off the wire). */
+  self: boolean;
+  /** The `id` of the message this replies to, if any. */
+  replyTo?: string;
+  /** The local user was @-mentioned. Derived from the text locally, never from the wire. */
+  mentioned?: boolean;
+  /** Sender's synced TTS voice-category id (for reading the message aloud); '' = system default. */
+  voicePreference?: string;
+}
+
+/** A sender's currently-live presentation, resolved from the peer list by `userId`. */
+export interface ChatIdentity {
+  name: string;
+  color: string;
+  avatarUrl: string | null;
+}
+
+/** Cap on retained chat history — bounds the JS array and the DOM (rows render 1:1). */
+export const MAX_MESSAGES = 400;
+
+/**
+ * A run of messages from one sender collapses into a single header when they
+ * land within this window. A constant rather than a setting: it's a typography
+ * decision, not a preference, and every extra knob is surface to maintain.
+ */
+export const CHAT_GROUP_GAP_MS = 5 * 60 * 1000;

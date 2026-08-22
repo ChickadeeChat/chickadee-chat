@@ -274,8 +274,13 @@ export type ClientMessage =
   // Non-mutating existence probe — answered before/without joining. A Space "exists"
   // only while ≥1 member is currently connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
-  // Ephemeral room chat (a reaction is a chat with `reaction: true`).
-  | { type: 'chat'; text: string; reaction?: boolean }
+  // Room chat (a reaction is a chat with `reaction: true`). Ephemeral on the
+  // SERVER — it relays and forgets; each client persists its own local log.
+  // `mid` is a client-minted unique message id and `replyTo` names the `mid`
+  // this message replies to. Both are optional so a pre-update client
+  // (which sends neither) still relays fine — the receiver falls back to a
+  // local-only id and simply can't resolve a reply target.
+  | { type: 'chat'; text: string; reaction?: boolean; mid?: string; replyTo?: string }
   // Liveness check so the client can detect a dead/half-open connection.
   | { type: 'ping' };
 
@@ -387,7 +392,17 @@ export type ServerMessage =
   // Join rejected by a moderation gate (room-full pattern; terminal client-side).
   | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict' | 'space-full' }
   // Relayed room chat / reaction.
-  | { type: 'chat'; from: PeerId; text: string; reaction?: boolean }
+  //
+  // `userId` is SERVER-stamped from the (identity-token-bound) connection, never
+  // taken from the client — the same rule as `from`. It's what makes a message
+  // attributable at all: `from` is a session id that's reminted on every
+  // reconnect, so a receiver resolving the sender through the peer list gets
+  // "Someone" for anyone who blipped or has since left.
+  //
+  // `mid` is always present on a relayed message: the server mints one when the
+  // sender didn't supply a valid id, so a pre-update client's messages can still
+  // be replied to. `replyTo` is absent unless the sender set it.
+  | { type: 'chat'; from: PeerId; userId: string; text: string; reaction?: boolean; mid: string; replyTo?: string }
   // Reply to a client ping.
   | { type: 'pong' };
 

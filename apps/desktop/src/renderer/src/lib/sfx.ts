@@ -8,6 +8,7 @@ export type SfxType =
   | 'unmute'
   | 'mute-other'
   | 'chat'
+  | 'chat-mention'
   | 'deafen'
   | 'undeafen'
   | 'transmit-open'
@@ -87,6 +88,12 @@ const RECIPES: Record<SfxType, Tone[]> = {
   ],
   // Gentle water bubble/pop (fast sweep, slightly longer tail).
   chat: [{ freq: 600, rampTo: 1200, rampTime: 0.05, duration: 0.08, peak: 0.3 }],
+  // Being @-mentioned: two rising notes a fourth apart, pitched clearly above
+  // the plain chat pop so it's distinguishable without being louder.
+  'chat-mention': [
+    { freq: 1046, duration: 0.07, peak: 0.32 },
+    { freq: 1397, at: 0.08, duration: 0.1, peak: 0.32 },
+  ],
   // Dual low-frequency descending sweeps.
   deafen: [
     { freq: 300, rampTo: 100, duration: 0.12, peak: 0.4 },
@@ -170,7 +177,10 @@ export const SFX_SLOTS: Record<CustomSfxSlot, SfxType[]> = {
   mute: ['mute', 'unmute', 'ptt-blocked'],
   muteOther: ['mute-other'],
   transmit: ['transmit-open', 'transmit-close'],
-  chat: ['chat'],
+  // A mention shares the chat slot deliberately: it's the same event class, so
+  // a user's custom chat sound covers both and there's no 13th slot to add to
+  // CUSTOM_SFX_SLOTS (and no new Settings row for it).
+  chat: ['chat', 'chat-mention'],
   deafen: ['deafen', 'undeafen'],
   moderation: ['kicked', 'locked', 'unlocked', 'ownership'],
   spotlight: ['spotlight-claim', 'spotlight-lose'],

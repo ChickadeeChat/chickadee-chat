@@ -251,6 +251,10 @@ export interface PersistedSettings {
   chatPosition: 'left' | 'right';
   /** Chat Width Scale (relative to normal, e.g. 1.0 to 2.0). */
   chatWidthScale: number;
+  /** Show a small avatar beside each group of chat messages; off reclaims the gutter on a narrow panel. */
+  chatShowAvatars: boolean;
+  /** Keep room chat on disk so it survives room switches and restarts; off also erases what's stored. */
+  chatHistoryPersist: boolean;
   /** Sidebar Width Scale (relative to normal, e.g. 1.0 to 2.0). */
   sidebarWidthScale: number;
   /** Read incoming chat messages aloud (Web Speech API) when the app is unfocused. */
@@ -415,6 +419,8 @@ export function defaultSettings(): PersistedSettings {
     chatFontScale: 1.0,
     chatPosition: 'right',
     chatWidthScale: 1.0,
+    chatShowAvatars: true,
+    chatHistoryPersist: true,
     sidebarWidthScale: 1.0,
     chatTtsEnabled: false,
     chatTtsSpeakName: true,

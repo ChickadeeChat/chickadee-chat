@@ -1,22 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
-import { SendHorizontal } from 'lucide-react';
-import { EmojiPickerPopover } from './EmojiPickerPopover';
-import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown } from 'lucide-react';
+import type { ChatIdentity, ChatMessage } from '../lib/chatTypes';
+import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
+import { matchChatMessages, stepMatch } from '../lib/chatSearch';
+import { useChatScroll } from '../hooks/useChatScroll';
+import { useSidebarResize } from '../hooks/useSidebarResize';
+import { userColor } from '../lib/userColors';
+import { ChatMessageRow } from './chat/ChatMessageRow';
+import { ChatComposer } from './chat/ChatComposer';
+import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
+import { ChatSearchBar } from './chat/ChatSearchBar';
 
-export interface ChatMessage {
-  id: number;
-  senderName: string;
-  color: string;
-  text: string;
-  time: string;
-  isReaction?: boolean;
-  /** Sender's synced TTS voice-category id (for reading the message aloud); '' = system default. */
-  voicePreference?: string;
-}
+/** How long a jumped-to message stays highlighted. */
+const FLASH_MS = 1600;
+/** Reply chips truncate to this many characters. */
+const REPLY_EXCERPT_LEN = 80;
 
 interface ChatPanelProps {
   messages: ChatMessage[];
-  onSend: (text: string) => void;
+  onSend: (text: string, replyTo?: string) => void;
+  onDeleteLocal: (id: string) => void;
+  /** Live name/color/avatar per userId, including the local user. Memoized upstream. */
+  identities: Map<string, ChatIdentity>;
+  selfName: string;
+  /** Display names in the room, for @-mention autocomplete. Memoized upstream. */
+  memberNames: string[];
+  showAvatars: boolean;
+  roomId: string | null;
   chatFontScale?: number;
   chatPosition?: 'left' | 'right';
   chatWidthScale?: number;
@@ -27,118 +37,195 @@ interface ChatPanelProps {
 export function ChatPanel({
   messages,
   onSend,
+  onDeleteLocal,
+  identities,
+  selfName,
+  memberNames,
+  showAvatars,
+  roomId,
   chatFontScale,
   chatPosition,
   chatWidthScale,
   onResize,
 }: ChatPanelProps): React.JSX.Element {
-  const [input, setInput] = useState('');
-  const endRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
-  const hasEnteredPopoverRef = useRef(false);
-  const { arm, cancel: cancelCloseTimeout } = useDismissTimeout(() => setPickerOpen(false));
+  const [replyToId, setReplyToId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [matchIndex, setMatchIndex] = useState(-1);
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Live arrivals animate in; restored history must not (400 simultaneous
+  // entrance animations on a room switch is a paint storm, not a flourish).
+  const mountedAtRef = useRef(Date.now());
 
-  // Linger 3s before the pointer first enters the popover, then a snappier 1s after.
-  function startCloseTimeout(): void {
-    arm(hasEnteredPopoverRef.current ? 1000 : 3000);
-  }
+  const { navRef, handleResizeStart } = useSidebarResize<HTMLDivElement>(
+    chatWidthScale ?? 1,
+    onResize ?? (() => {}),
+    chatPosition === 'left' ? 1 : -1,
+  );
 
+  const messageIds = useMemo(() => messages.map((m) => m.id), [messages]);
+  const newestIsSelf = messages.length > 0 && messages[messages.length - 1]!.self;
+  const { scrollRef, onScroll, unread, showJump, jumpToLatest, keepPinned } = useChatScroll(
+    messageIds,
+    newestIsSelf,
+    roomId,
+  );
+
+  /** Bring a message into view and flash it — shared by search and reply jumps. */
+  const revealMessage = useCallback(
+    (id: string) => {
+      const el = scrollRef.current?.querySelector(`[data-chat-msg="${CSS.escape(id)}"]`);
+      if (!el) return;
+      el.scrollIntoView({ block: 'center' });
+      setFlashId(id);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = setTimeout(() => setFlashId(null), FLASH_MS);
+    },
+    [scrollRef],
+  );
+
+  /** Resolve a sender's current presentation, falling back to the message snapshot. */
+  const identityFor = useCallback(
+    (msg: ChatMessage): ChatIdentity =>
+      identities.get(msg.userId) ?? {
+        name: msg.senderName,
+        color: userColor(msg.userId),
+        avatarUrl: null,
+      },
+    [identities],
+  );
+
+  /**
+   * Grouping + day separators + resolved reply targets, in one pass.
+   *
+   * Reply chips deliberately render the LOCAL copy of the referenced message
+   * rather than anything the sender supplied, so a peer can't forge a quote
+   * ("Alice said: …") for anyone whose buffer still holds the original.
+   */
+  const rows = useMemo(() => {
+    const byId = new Map(messages.map((m) => [m.id, m]));
+    const now = Date.now();
+    let prev: ChatMessage | null = null;
+    return messages.map((msg) => {
+      const { startsGroup, daySeparator } = decideGrouping(prev, msg);
+      prev = msg;
+      const target = msg.replyTo ? byId.get(msg.replyTo) : undefined;
+      return {
+        msg,
+        startsGroup,
+        daySeparatorLabel: daySeparator === null ? null : formatDaySeparator(daySeparator, now),
+        replyName: target ? (identities.get(target.userId)?.name ?? target.senderName) : undefined,
+        replyText: target ? target.text.slice(0, REPLY_EXCERPT_LEN) : undefined,
+        replyMissing: msg.replyTo !== undefined && target === undefined,
+      };
+    });
+  }, [messages, identities]);
+
+  const replyTarget = replyToId ? messages.find((m) => m.id === replyToId) : undefined;
+
+  const handleCopy = useCallback(
+    (id: string) => {
+      const msg = messages.find((m) => m.id === id);
+      if (!msg) return;
+      if (window.chickadee?.writeClipboard) void window.chickadee.writeClipboard(msg.text);
+      else void navigator.clipboard?.writeText(msg.text);
+    },
+    [messages],
+  );
+
+  const handleReply = useCallback((id: string) => setReplyToId(id), []);
+  const cancelReply = useCallback(() => setReplyToId(null), []);
+
+  const handleDelete = useCallback(
+    (id: string) => {
+      setReplyToId((cur) => (cur === id ? null : cur));
+      onDeleteLocal(id);
+    },
+    [onDeleteLocal],
+  );
+
+  const handleJumpToReply = useCallback(
+    (id: string) => {
+      const msg = messages.find((m) => m.id === id);
+      if (msg?.replyTo) revealMessage(msg.replyTo);
+    },
+    [messages, revealMessage],
+  );
+
+  const handleContextMenu = useCallback(
+    (id: string, x: number, y: number, linkHref: string | null) => {
+      const msg = messages.find((m) => m.id === id);
+      if (!msg) return;
+      setMenu({ id, x, y, linkHref, self: msg.self });
+    },
+    [messages],
+  );
+
+  const matches = useMemo(
+    () => matchChatMessages(messages, query, (m) => identities.get(m.userId)?.name ?? m.senderName),
+    [messages, query, identities],
+  );
+
+  // Reset the cursor whenever the result set changes, and jump to the first hit.
+  const matchKey = matches.join(' ');
   useEffect(() => {
-    if (pickerOpen) {
-      hasEnteredPopoverRef.current = false;
-    } else {
-      cancelCloseTimeout();
-    }
-  }, [pickerOpen, cancelCloseTimeout]);
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
-
-  useEffect(() => {
-    textareaRef.current?.focus();
-  }, []);
-
-  const prevHeightRef = useRef<number>(0);
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    // box-sizing is border-box, but scrollHeight excludes border — add it back
-    // so the applied height has room for the content and doesn't self-overflow.
-    const borderY = el.offsetHeight - el.clientHeight;
-    const newHeight = Math.min(el.scrollHeight + borderY, 120);
-    el.style.height = `${newHeight}px`;
-
-    if (prevHeightRef.current && prevHeightRef.current !== newHeight) {
-      endRef.current?.scrollIntoView({ block: 'end' });
-    }
-    prevHeightRef.current = newHeight;
-  }, [input]);
-
-  function submit(): void {
-    const text = input.trim();
-    if (!text) return;
-    onSend(text);
-    setInput('');
-  }
-
-  function insertEmoji(emoji: string): void {
-    const el = textareaRef.current;
-    if (!el) {
-      setInput((prev) => prev + emoji);
+    if (matches.length === 0) {
+      setMatchIndex(-1);
       return;
     }
-    const start = el.selectionStart ?? el.value.length;
-    const end = el.selectionEnd ?? el.value.length;
-    const nextVal = el.value.substring(0, start) + emoji + el.value.substring(end);
-    setInput(nextVal);
+    setMatchIndex(0);
+    revealMessage(matches[0]!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchKey]);
 
-    // Put focus back and place cursor after the inserted emoji
-    setTimeout(() => {
-      el.focus();
-      const newCursorPos = start + emoji.length;
-      el.setSelectionRange(newCursorPos, newCursorPos);
-    }, 0);
-  }
+  const stepSearch = useCallback(
+    (delta: 1 | -1) => {
+      const next = stepMatch(matches.length, matchIndex, delta);
+      setMatchIndex(next);
+      if (next >= 0) revealMessage(matches[next]!);
+    },
+    [matches, matchIndex, revealMessage],
+  );
 
-  // Drag-to-resize the chat panel width. The handle sits on the grid-facing edge
-  // (left when the chat is docked right, right when docked left), so the panel
-  // grows when dragging toward the grid. base 280px maps to the 1.0–2.0 scale.
-  function handleResizeStart(e: React.PointerEvent<HTMLDivElement>): void {
-    if (!onResize) return;
-    e.preventDefault();
-    const handle = e.currentTarget;
-    const startX = e.screenX;
-    const startWidth = panelRef.current?.getBoundingClientRect().width ?? 280 * (chatWidthScale ?? 1);
-    // Right-docked chat grows when dragging left (−delta); left-docked grows right (+delta).
-    const sign = chatPosition === 'left' ? 1 : -1;
-    handle.setPointerCapture(e.pointerId);
-    const scaleFor = (ev: PointerEvent): number =>
-      Math.max(1.0, Math.min(2.0, (startWidth + sign * (ev.screenX - startX)) / 280));
-    const onMove = (ev: PointerEvent): void => onResize(scaleFor(ev), false);
-    const onUp = (ev: PointerEvent): void => {
-      onResize(scaleFor(ev), true);
-      handle.releasePointerCapture?.(e.pointerId);
-      handle.removeEventListener('pointermove', onMove);
-      handle.removeEventListener('pointerup', onUp);
-    };
-    handle.addEventListener('pointermove', onMove);
-    handle.addEventListener('pointerup', onUp);
-  }
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+    setQuery('');
+    setMatchIndex(-1);
+  }, []);
+
+  /**
+   * Ctrl+F is captured on the panel root rather than `window`, so it only fires
+   * when chat already holds focus and nothing global has to be registered. It
+   * deliberately does NOT use the `isTextEntryTarget` guard — searching while
+   * the composer has focus is the normal case.
+   */
+  const handlePanelKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      setSearchOpen(true);
+    }
+  }, []);
+
+  const handleCopyLink = useCallback((href: string) => {
+    if (window.chickadee?.writeClipboard) void window.chickadee.writeClipboard(href);
+    else void navigator.clipboard?.writeText(href);
+  }, []);
 
   return (
     <div
-      ref={panelRef}
-      className={`chat-panel${chatPosition === 'left' ? ' chat-panel--left' : ''}`}
-      style={{
-        '--chat-font-scale': chatFontScale,
-        '--chat-width-scale': chatWidthScale,
-      } as React.CSSProperties}
+      ref={navRef}
+      className={`chat-panel${chatPosition === 'left' ? ' chat-panel--left' : ''}${
+        showAvatars ? '' : ' chat-panel--no-avatars'
+      }`}
+      style={
+        {
+          '--chat-font-scale': chatFontScale,
+          '--chat-width-scale': chatWidthScale,
+        } as React.CSSProperties
+      }
+      onKeyDown={handlePanelKeyDown}
     >
       {onResize && (
         <div
@@ -150,77 +237,86 @@ export function ChatPanel({
         />
       )}
 
-      <div className="chat-panel__scroll">
-        {messages.length === 0 && <p className="chat-panel__empty">No messages yet</p>}
-        {messages.map((m) => (
-          <div key={m.id} className="chat-msg">
-            <div className="chat-msg__head">
-              <span className="chat-msg__name" style={{ color: m.color }}>
-                {m.senderName}
-              </span>
-              <span className="chat-msg__time">{m.time}</span>
-            </div>
-            <div className={`chat-msg__text${m.isReaction ? ' chat-msg__text--rx' : ''}`}>
-              {m.text}
-            </div>
-          </div>
-        ))}
-        <div ref={endRef} />
-      </div>
-
-      <div className="chat-panel__input-row">
-        <button
-          className="emoji-trigger-btn"
-          onClick={(e) => {
-            setPickerAnchor(e.currentTarget.getBoundingClientRect());
-            setPickerOpen((prev) => !prev);
-          }}
-          onMouseEnter={cancelCloseTimeout}
-          onMouseLeave={startCloseTimeout}
-          aria-label="Choose emoji"
-        >
-          😊
-        </button>
-        <textarea
-          ref={textareaRef}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          placeholder="Message…"
-          maxLength={500}
-          rows={1}
+      {searchOpen && (
+        <ChatSearchBar
+          query={query}
+          onChangeQuery={setQuery}
+          matchCount={matches.length}
+          activeIndex={matchIndex}
+          onStep={stepSearch}
+          onClose={closeSearch}
         />
-        <button
-          className="send-btn"
-          onClick={submit}
-          aria-label="Send"
-          disabled={!input.trim()}
-        >
-          <SendHorizontal size={14} />
-        </button>
+      )}
+
+      <div className="chat-panel__log">
+        <div className="chat-panel__scroll" ref={scrollRef} onScroll={onScroll}>
+          {messages.length === 0 && <p className="chat-panel__empty">No messages yet</p>}
+          {rows.map(({ msg, startsGroup, daySeparatorLabel, replyName, replyText, replyMissing }) => {
+            const identity = identityFor(msg);
+            return (
+              <div key={msg.id} className="chat-msg-wrap">
+                {daySeparatorLabel && (
+                  <div className="chat-day-sep">
+                    <span className="chat-day-sep__label">{daySeparatorLabel}</span>
+                  </div>
+                )}
+                <ChatMessageRow
+                  id={msg.id}
+                  text={msg.text}
+                  at={msg.at}
+                  self={msg.self}
+                  mentioned={!!msg.mentioned}
+                  startsGroup={startsGroup}
+                  fresh={msg.at >= mountedAtRef.current}
+                  name={identity.name}
+                  color={identity.color}
+                  avatarUrl={identity.avatarUrl}
+                  showAvatar={showAvatars}
+                  selfName={selfName}
+                  highlight={query}
+                  replyName={replyName}
+                  replyText={replyText}
+                  replyMissing={replyMissing}
+                  onCopy={handleCopy}
+                  onReply={handleReply}
+                  onDelete={handleDelete}
+                  onContextMenu={handleContextMenu}
+                  onJumpToReply={handleJumpToReply}
+                  flashing={flashId === msg.id}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        {showJump && (
+          <button type="button" className="chat-jump-pill" onClick={jumpToLatest}>
+            <ArrowDown size={12} />
+            {unread > 0 ? `${unread} new` : 'Latest'}
+          </button>
+        )}
       </div>
 
-      {pickerOpen && pickerAnchor && (
-        <EmojiPickerPopover
-          onSelectEmoji={(emoji) => {
-            insertEmoji(emoji);
-            setPickerOpen(false);
-          }}
-          onClose={() => setPickerOpen(false)}
-          anchorRect={pickerAnchor}
-          onMouseEnter={() => {
-            cancelCloseTimeout();
-            hasEnteredPopoverRef.current = true;
-          }}
-          onMouseLeave={startCloseTimeout}
+      <ChatComposer
+        onSend={onSend}
+        memberNames={memberNames}
+        replyToId={replyToId}
+        replyToName={replyTarget ? identityFor(replyTarget).name : ''}
+        replyToText={replyTarget ? replyTarget.text.slice(0, REPLY_EXCERPT_LEN) : ''}
+        onCancelReply={cancelReply}
+        onHeightChange={keepPinned}
+      />
+
+      {menu && (
+        <MessageContextMenu
+          menu={menu}
+          onCopy={handleCopy}
+          onCopyLink={handleCopyLink}
+          onReply={handleReply}
+          onDelete={handleDelete}
+          onClose={() => setMenu(null)}
         />
       )}
     </div>
   );
 }
-

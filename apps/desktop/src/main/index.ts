@@ -36,6 +36,7 @@ import { configureTray, setTrayMainWindow, destroyTray } from './tray';
 import { configureScreenShare, setScreenShareMainWindow } from './screenShare';
 import { configureFileTransfer, setFileTransferMainWindow } from './fileTransfer';
 import { configureSoundboard, setSoundboardMainWindow } from './soundboardLibrary';
+import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx, setCustomSfxMainWindow } from './customSfx';
 import { configureAutoUpdate, setAutoUpdateMainWindow } from './autoUpdate';
@@ -607,6 +608,7 @@ app.whenReady().then(() => {
   configureScreenShare();
   configureFileTransfer();
   configureSoundboard();
+  configureChatHistory();
   configureCustomSfx();
   configureAutoUpdate();
   registerWindowControls();
@@ -630,6 +632,9 @@ app.on('will-quit', () => {
   stopHotkeys();
   globalShortcut.unregisterAll();
   destroyTray();
+  // Synchronous, so the last messages of a session survive a clean quit rather
+  // than dying with the debounce timer.
+  flushChatHistory();
   // Fire-and-forget: will-quit can't await, and the OS reclaims the port on
   // exit regardless. This just closes peers cleanly when there's time.
   void stopLocalSignaling();

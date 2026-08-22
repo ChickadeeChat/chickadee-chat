@@ -2527,10 +2527,22 @@
   right: -1px;
 }
 
+/* The log needs its own positioning context for the jump-to-latest pill. */
+.chat-panel__log {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
 .chat-panel__scroll {
   flex: 1;
   overflow-y: auto;
   padding: var(--s-2) var(--s-3);
+  /* Chromium's scroll anchoring fights a manual stick-to-bottom: it re-pins to
+     an element above the fold whenever a row's height settles, which reads as
+     jitter while messages arrive. useChatScroll owns this instead. */
+  overflow-anchor: none;
 }
 
 .chat-panel__empty {
@@ -2540,37 +2552,361 @@
   margin-top: var(--s-3);
 }
 
+/* One number drives the avatar column and the follow-up indent, and both track
+   the font-scale setting. Dropping avatars collapses it to a plain text inset. */
+.chat-panel {
+  --chat-indent: calc(24px * var(--chat-font-scale, 1) + var(--s-2));
+}
+
+.chat-panel--no-avatars {
+  --chat-indent: var(--s-2);
+}
+
+/* ── Chat message ─────────────────────────────────────────── */
 .chat-msg {
-  margin-bottom: var(--s-3);
+  position: relative;
+  border-radius: var(--r-1);
+}
+
+/* Separation is carried by the message that STARTS a group, never as a bottom
+   margin on every row: a bottom margin would space a group's own follow-ups
+   exactly like it spaces two different senders, which is the one distinction
+   this layout exists to make. The `+` also excludes the first row, which needs
+   no leading gap. */
+.chat-msg-wrap + .chat-msg-wrap > .chat-msg:not(.chat-msg--follow) {
+  margin-top: var(--s-3);
+}
+
+/* A day separator already supplies the gap above the message it introduces. */
+.chat-day-sep + .chat-msg {
+  margin-top: 0;
+}
+
+/* A follow-up in a sender's run: no header, tucked under the avatar column.
+   Collapsing the repeated name/time chrome — not dropping avatars — is what
+   makes this read lighter than a per-message-header layout. */
+.chat-msg--follow {
+  margin-top: 1px;
+  padding-left: var(--chat-indent);
+}
+
+/* Live arrivals only. Restored history must not animate: a room switch would
+   otherwise fire one entrance animation per message, all at once. */
+.chat-msg--fresh {
   animation: popIn var(--dur-1) var(--ease);
+}
+
+/* The highlight bleeds into the scroll container's own padding via matched
+   negative margins, so a mentioned row is tinted edge-to-edge WITHOUT shifting
+   its avatar and text out of column with the rows above and below it. */
+.chat-msg--mention {
+  background: color-mix(in srgb, var(--orange) 10%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent-ink);
+  margin-left: calc(-1 * var(--s-3));
+  margin-right: calc(-1 * var(--s-3));
+  padding: var(--s-1) var(--s-3);
+}
+
+.chat-msg--follow.chat-msg--mention {
+  padding-left: calc(var(--chat-indent) + var(--s-3));
+}
+
+/* One-shot attention flash after jumping to a replied-to message. Opacity only,
+   and deliberately not gated under .app--unfocused (that freeze is for infinite
+   animations) — same reasoning as the presence arrive pulse. */
+.chat-msg--flash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-1);
+  background: var(--accent-ink);
+  pointer-events: none;
+  animation: arrivePulse var(--dur-3) var(--ease);
 }
 
 .chat-msg__head {
   display: flex;
   align-items: center;
-  gap: var(--s-1);
-  margin-bottom: var(--s-1);
+  gap: var(--s-2);
+  margin-bottom: 2px;
+}
+
+.chat-msg__avatar {
+  /* Structural override on the .avatar--sm primitive so it tracks --chat-font-scale.
+     The initial has to scale with the box, or a large font scale leaves a tiny
+     letter floating in a big square. */
+  width: calc(24px * var(--chat-font-scale, 1));
+  height: calc(24px * var(--chat-font-scale, 1));
+  font-size: calc(var(--fs-1) * var(--chat-font-scale, 1));
+  flex-shrink: 0;
+  user-select: none;
 }
 
 .chat-msg__name {
   font-size: calc(13px * var(--chat-font-scale, 1));
   font-weight: var(--fw-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chat-msg__time {
-  font-size: calc(11px * var(--chat-font-scale, 1));
+  font-size: calc(10px * var(--chat-font-scale, 1));
   color: var(--dim);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.chat-msg__body {
+  padding-left: var(--chat-indent);
+}
+
+.chat-msg--follow .chat-msg__body {
+  padding-left: 0;
 }
 
 .chat-msg__text {
-  font-size: calc(14px * var(--chat-font-scale, 1));
+  font-size: calc(13px * var(--chat-font-scale, 1));
   color: var(--text-sub);
   line-height: var(--lh-2);
   word-break: break-word;
+  white-space: pre-wrap;
+  /* THE selection override. theme.css sets `user-select: none` on body for the
+     whole app; chat message text is the one reading surface that has to be
+     copyable. Scoped to the text leaf, not the panel, so dragging inside a
+     message can't rubber-band the composer chrome or the hover toolbar. This
+     also makes theme.css's already-branded ::selection reachable for the first
+     time. */
+  user-select: text;
+  cursor: text;
 }
 
-.chat-msg__text--rx {
-  font-size: calc(22px * var(--chat-font-scale, 1));
+.chat-msg__text--jumbo {
+  font-size: calc(30px * var(--chat-font-scale, 1));
+  line-height: 1.2;
+}
+
+.chat-link {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.chat-link:hover {
+  opacity: 0.75;
+}
+
+.chat-mention {
+  color: var(--accent-ink);
+  font-weight: var(--fw-2);
+  border-radius: var(--r-1);
+  padding: 0 2px;
+}
+
+.chat-mention--self {
+  background: color-mix(in srgb, var(--orange) 18%, transparent);
+}
+
+.chat-code {
+  font-family: var(--font-mono);
+  background: var(--veil-1);
+  border-radius: var(--r-1);
+  padding: 0 var(--s-1);
+  font-size: 0.92em;
+}
+
+.chat-msg__hl {
+  background: var(--orange);
+  color: var(--on-accent);
+  border-radius: var(--r-1);
+  padding: 0 1px;
+}
+
+/* Hover toolbar. CSS-only visibility — a `hoveredId` in React state would
+   re-render the whole list on every pointer move across rows. */
+.chat-msg__actions {
+  position: absolute;
+  top: 0;
+  right: var(--s-1);
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--float);
+  border-radius: var(--r-1);
+  box-shadow: var(--sh-1);
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.chat-msg:hover .chat-msg__actions,
+.chat-msg:focus-within .chat-msg__actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── Day separator ────────────────────────────────────────── */
+.chat-day-sep {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-3) 0 var(--s-2);
+  user-select: none;
+}
+
+.chat-day-sep::before,
+.chat-day-sep::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.chat-day-sep__label {
+  font-size: calc(10px * var(--chat-font-scale, 1));
+  font-weight: var(--fw-2);
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ── Reply chip ───────────────────────────────────────────── */
+.chat-reply {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  width: 100%;
+  background: none;
+  border: none;
+  border-left: 2px solid var(--border);
+  padding: 0 0 0 var(--s-1);
+  margin-bottom: 2px;
+  color: var(--dim);
+  font-size: calc(11px * var(--chat-font-scale, 1));
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.chat-reply:hover:not(:disabled) {
+  color: var(--text-sub);
+}
+
+.chat-reply:disabled {
+  cursor: default;
+}
+
+.chat-reply__name {
+  font-weight: var(--fw-2);
+  flex-shrink: 0;
+}
+
+.chat-reply__excerpt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  user-select: text;
+}
+
+.chat-reply__excerpt--missing {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+/* ── Jump to latest ───────────────────────────────────────── */
+.chat-jump-pill {
+  position: absolute;
+  bottom: var(--s-2);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-3);
+  border: none;
+  border-radius: var(--r-1);
+  background: var(--active-bg);
+  color: var(--active-text);
+  font-family: inherit;
+  font-size: calc(11px * var(--chat-font-scale, 1));
+  font-weight: var(--fw-2);
+  cursor: pointer;
+  box-shadow: var(--sh-1);
+  animation: popIn var(--dur-1) var(--ease);
+  z-index: 1;
+}
+
+.chat-jump-pill:hover {
+  filter: brightness(1.08);
+}
+
+/* ── In-panel search ──────────────────────────────────────── */
+.chat-search {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-2) var(--s-3);
+  flex-shrink: 0;
+  animation: popIn var(--dur-1) var(--ease);
+}
+
+.chat-search .search-field__wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-search__count {
+  font-size: calc(10px * var(--chat-font-scale, 1));
+  color: var(--dim);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* ── Mention autocomplete ─────────────────────────────────── */
+.mention-menu {
+  margin: 0 var(--s-3) var(--s-1);
+  padding: var(--s-1);
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+/* ── Composer ─────────────────────────────────────────────── */
+.chat-composer {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.chat-composer__reply {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin: 0 var(--s-3);
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-1);
+  background: var(--veil-1);
+  color: var(--dim);
+  font-size: calc(11px * var(--chat-font-scale, 1));
+  min-width: 0;
+}
+
+.chat-composer__reply-name {
+  font-weight: var(--fw-2);
+  flex-shrink: 0;
+}
+
+.chat-composer__reply-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
 }
 
 .emoji-trigger-btn {

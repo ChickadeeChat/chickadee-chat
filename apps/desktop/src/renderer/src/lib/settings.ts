@@ -252,6 +252,17 @@ export const store = {
   setChatPosition: setter('chatPosition'),
   getChatWidthScale: getter('chatWidthScale'),
   setChatWidthScale: setter('chatWidthScale'),
+  getChatShowAvatars: getter('chatShowAvatars'),
+  setChatShowAvatars: setter('chatShowAvatars'),
+  getChatHistoryPersist: getter('chatHistoryPersist'),
+  /**
+   * Turning history off also erases what's already stored, in the same action —
+   * "off means off, not just stopped", matching setRememberWindowBounds.
+   */
+  setChatHistoryPersist: (on: boolean): void => {
+    persist({ chatHistoryPersist: on });
+    if (!on) void window.chickadee?.chatHistory?.clear();
+  },
   getSidebarWidthScale: getter('sidebarWidthScale'),
   setSidebarWidthScale: setter('sidebarWidthScale'),
   getChatTtsEnabled: getter('chatTtsEnabled'),

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   CHAT_MAX_LEN,
   MAX_ID_LEN,
@@ -6,6 +7,7 @@ import {
   clampString,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
+  sanitizeChatId,
   sanitizeStatus,
 } from '@chickadee/shared';
 import { broadcast, broadcastSpace, spacePresence, type Connection } from '../state';
@@ -128,13 +130,41 @@ export function handleStatusState(conn: Connection, status: 'online' | 'idle' | 
   }
 }
 
-/** Relay an ephemeral chat message / reaction to the rest of the room. */
-export function handleChat(conn: Connection, text: string, reaction: boolean | undefined): void {
+/**
+ * Relay an ephemeral chat message / reaction to the rest of the room.
+ *
+ * `userId` is stamped from the connection, never read off the wire — same rule
+ * as `from`, and the only trustworthy way for a receiver to attribute a message
+ * (session ids are reminted on every reconnect).
+ *
+ * `mid`/`replyTo` are opaque client-minted ids the server clamps and relays
+ * verbatim, tracking nothing. An absent or unusable `mid` is MINTED rather than
+ * dropped, so a pre-update client (which sends none) still produces messages the
+ * rest of the room can reply to.
+ *
+ * A reaction is a floating particle, not a log entry, so it never carries a
+ * reply target however the sender asked.
+ */
+export function handleChat(
+  conn: Connection,
+  text: string,
+  reaction: boolean | undefined,
+  mid: unknown,
+  replyTo: unknown,
+): void {
   const trimmed = clampString(text, CHAT_MAX_LEN);
   if (!trimmed) return;
   broadcast(
     conn.room,
-    { type: 'chat', from: conn.peer.id, text: trimmed, reaction },
+    {
+      type: 'chat',
+      from: conn.peer.id,
+      userId: conn.peer.userId,
+      text: trimmed,
+      reaction,
+      mid: sanitizeChatId(mid) ?? randomUUID(),
+      replyTo: reaction ? undefined : sanitizeChatId(replyTo),
+    },
     conn.peer.id,
   );
 }

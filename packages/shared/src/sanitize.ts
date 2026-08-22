@@ -7,6 +7,8 @@ import { normalizeEndpoint } from './signalingEndpoints';
 
 /** Max length of a chat message / reaction. */
 export const CHAT_MAX_LEN = 500;
+/** Max length of a chat message id (`mid` / `replyTo`). */
+export const MAX_CHAT_ID_LEN = 64;
 /** Max length of a display name. */
 export const MAX_DISPLAY_NAME_LEN = 32;
 /** Max length of a TTS voice-category id. */
@@ -53,6 +55,43 @@ export function sanitizeBannerDataUrl(value: unknown): string | null {
 /** Coerce an untrusted value to a trimmed string capped at `max` chars (default '' on non-strings). */
 export function clampString(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+/**
+ * Validate an untrusted chat message id (`mid` / `replyTo`). Returns the clamped
+ * id, or undefined so the field stays absent rather than becoming '' — the
+ * receiver distinguishes "no id" (pre-update sender) from a real one.
+ */
+export function sanitizeChatId(value: unknown): string | undefined {
+  const safe = clampString(value, MAX_CHAT_ID_LEN);
+  return safe || undefined;
+}
+
+/** Max length of a link URL parsed out of message text. */
+export const MAX_LINK_URL_LEN = 2048;
+
+/**
+ * Validate a URL parsed out of peer-supplied text before it's bound to an
+ * `<a href>`. Only http/https survive; everything else returns null.
+ *
+ * This is NOT redundant with main's `setWindowOpenHandler` allowlist: that only
+ * sees navigations that reach the browser process, and an in-page
+ * `javascript:`/`data:` href is handled by Chromium in the renderer without ever
+ * getting there. This is the renderer half of that defense, and the only one
+ * that covers those schemes.
+ */
+export function sanitizeExternalUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (!raw || raw.length > MAX_LINK_URL_LEN) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  return parsed.href;
 }
 
 const ACCENT_COLOR_RE = /^#[0-9a-fA-F]{6}$/;

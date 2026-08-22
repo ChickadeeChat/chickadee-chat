@@ -5,6 +5,7 @@ import { previewVoice } from '../../lib/tts';
 import { store } from '../../lib/settings';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { EmojiListManager } from './EmojiListManager';
+import { ChatHistoryRow } from './ChatHistoryRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SliderRow } from './SliderRow';
@@ -16,6 +17,8 @@ type ChatTabProps = Pick<
   SettingsModalProps,
   | 'chatFontScale' | 'onChangeChatFontScale'
   | 'chatPosition' | 'onChangeChatPosition'
+  | 'chatShowAvatars' | 'onChangeChatShowAvatars'
+  | 'chatHistoryPersist' | 'onChangeChatHistoryPersist'
   | 'chatTtsEnabled' | 'onChangeChatTtsEnabled'
   | 'chatTtsSpeakName' | 'onChangeChatTtsSpeakName'
   | 'chatTtsSpeakOwnMessages' | 'onChangeChatTtsSpeakOwnMessages'
@@ -31,6 +34,10 @@ export function ChatTab({
   onChangeChatFontScale,
   chatPosition,
   onChangeChatPosition,
+  chatShowAvatars,
+  onChangeChatShowAvatars,
+  chatHistoryPersist,
+  onChangeChatHistoryPersist,
   chatTtsEnabled,
   onChangeChatTtsEnabled,
   chatTtsSpeakName,
@@ -86,6 +93,25 @@ export function ChatTab({
           { value: 'right', label: 'Right' },
         ]}
       />
+
+      <ToggleRow
+        label="Show avatars"
+        hint="Show a small avatar beside each group of messages. Off reclaims the gutter on a narrow panel."
+        value={chatShowAvatars}
+        onChange={onChangeChatShowAvatars}
+      />
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-chat-history" title="History" />
+
+      <ToggleRow
+        label="Keep chat history"
+        hint="Messages stay in the panel after switching rooms and restarting the app. Turning this off also erases what's already saved."
+        value={chatHistoryPersist}
+        onChange={onChangeChatHistoryPersist}
+      />
+
+      <ChatHistoryRow disabled={!chatHistoryPersist} />
 
       <hr className="settings-divider" />
       <SettingsSection id="section-chat-emojis" title="Emojis" />

@@ -197,6 +197,10 @@ export interface SettingsModalProps {
   onChangeChatPosition: (pos: 'left' | 'right') => void;
   chatWidthScale: number;
   onChangeChatWidthScale: (scale: number) => void;
+  chatShowAvatars: boolean;
+  onChangeChatShowAvatars: (on: boolean) => void;
+  chatHistoryPersist: boolean;
+  onChangeChatHistoryPersist: (on: boolean) => void;
   sidebarWidthScale: number;
   onChangeSidebarWidthScale: (scale: number) => void;
   chatTtsEnabled: boolean;

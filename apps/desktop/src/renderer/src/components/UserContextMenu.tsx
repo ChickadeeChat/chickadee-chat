@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, Ban, DoorOpen, UserX } from 'lucide-react';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { ContextMenu } from './ContextMenu';
 
 export interface UserMenuTarget {
   userId: string;
@@ -61,19 +62,8 @@ export function UserContextMenu({
   }
 
   return (
-    <div
-      className="backdrop backdrop--dropdown"
-      onClick={onClose}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-    >
-      <div
-        className="ctx-menu menu-surface"
-        style={{ left: menu.x, top: menu.y }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
+      <>
         {showKickRoom && (
           <button
             className="menu-item"
@@ -117,7 +107,7 @@ export function UserContextMenu({
             )}
           </button>
         )}
-      </div>
-    </div>
+      </>
+    </ContextMenu>
   );
 }

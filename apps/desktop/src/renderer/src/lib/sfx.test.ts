@@ -6,7 +6,7 @@ import { CUE_TO_SLOT, SFX_SLOTS, type SfxType } from './sfx';
 // runtime array to derive it from) — this is the regression guard for a
 // future cue addition that forgets to add itself to SFX_SLOTS.
 const ALL_SFX_TYPES: SfxType[] = [
-  'join', 'leave', 'mute', 'unmute', 'mute-other', 'chat', 'deafen', 'undeafen',
+  'join', 'leave', 'mute', 'unmute', 'mute-other', 'chat', 'chat-mention', 'deafen', 'undeafen',
   'transmit-open', 'transmit-close', 'ptt-blocked', 'kicked', 'locked', 'unlocked',
   'ownership', 'spotlight-claim', 'spotlight-lose', 'screen-share-start',
   'screen-share-stop', 'transfer-done', 'transfer-failed', 'connection-warn',

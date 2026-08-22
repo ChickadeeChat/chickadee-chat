@@ -9,8 +9,10 @@ import {
   MAX_DISPLAY_NAME_LEN,
   MAX_FILE_NAME_LEN,
   MAX_FILE_SIZE_BYTES,
+  MAX_CHAT_ID_LEN,
   MAX_ID_LEN,
   MAX_IDENTITY_TOKEN_LEN,
+  MAX_LINK_URL_LEN,
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_SHARED_SOUNDBOARD_CATEGORIES,
   MAX_SOUNDBOARD_CATEGORY_NAME_LEN,
@@ -24,7 +26,9 @@ import {
   sanitizeBannedUsers,
   sanitizeSignalingEndpoints,
   sanitizeBannerDataUrl,
+  sanitizeChatId,
   sanitizeCustomSfxSlot,
+  sanitizeExternalUrl,
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
   sanitizeIdentityToken,
@@ -93,6 +97,52 @@ describe('clampString', () => {
     expect(clampString(undefined, 5)).toBe('');
     expect(clampString(123, 5)).toBe('');
     expect(clampString(['x'], 5)).toBe('');
+  });
+});
+
+describe('sanitizeChatId', () => {
+  it('clamps a valid id', () => {
+    expect(sanitizeChatId('user-1:42')).toBe('user-1:42');
+    expect(sanitizeChatId('  user-1:42  ')).toBe('user-1:42');
+    expect(sanitizeChatId('x'.repeat(MAX_CHAT_ID_LEN + 20))).toHaveLength(MAX_CHAT_ID_LEN);
+  });
+
+  it('returns undefined (not "") for absent/empty/non-string values', () => {
+    // The receiver distinguishes "no id" (pre-update sender) from a real one,
+    // so an empty result must not become a falsy-but-present ''.
+    expect(sanitizeChatId(undefined)).toBeUndefined();
+    expect(sanitizeChatId('')).toBeUndefined();
+    expect(sanitizeChatId('   ')).toBeUndefined();
+    expect(sanitizeChatId(42)).toBeUndefined();
+    expect(sanitizeChatId({ mid: 'x' })).toBeUndefined();
+  });
+});
+
+describe('sanitizeExternalUrl', () => {
+  it('accepts http and https', () => {
+    expect(sanitizeExternalUrl('https://example.com/a')).toBe('https://example.com/a');
+    expect(sanitizeExternalUrl('http://example.com')).toBe('http://example.com/');
+    expect(sanitizeExternalUrl('  https://example.com/b  ')).toBe('https://example.com/b');
+  });
+
+  it('rejects every other scheme', () => {
+    // The main-process allowlist never sees these — Chromium handles an in-page
+    // javascript:/data: href in the renderer, so this is the only gate.
+    expect(sanitizeExternalUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeExternalUrl('JavaScript:alert(1)')).toBeNull();
+    expect(sanitizeExternalUrl('data:text/html,<script>')).toBeNull();
+    expect(sanitizeExternalUrl('file:///C:/Windows/System32')).toBeNull();
+    expect(sanitizeExternalUrl('ms-msdt:/id')).toBeNull();
+    expect(sanitizeExternalUrl('smb://host/share')).toBeNull();
+  });
+
+  it('rejects unparseable, protocol-relative, empty and over-long values', () => {
+    expect(sanitizeExternalUrl('//example.com')).toBeNull();
+    expect(sanitizeExternalUrl('example.com')).toBeNull();
+    expect(sanitizeExternalUrl('')).toBeNull();
+    expect(sanitizeExternalUrl('   ')).toBeNull();
+    expect(sanitizeExternalUrl(null)).toBeNull();
+    expect(sanitizeExternalUrl(`https://example.com/${'a'.repeat(MAX_LINK_URL_LEN)}`)).toBeNull();
   });
 });
 
