@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_AVATAR_DATA_URL_LEN,
   MAX_BANNED_USERS,
+  MAX_SIGNALING_URL_LEN,
+  MAX_SPACE_FALLBACKS,
   MAX_BANNER_DATA_URL_LEN,
   MAX_BATCH_FILES,
   MAX_DISPLAY_NAME_LEN,
@@ -20,6 +22,7 @@ import {
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
   sanitizeBannedUsers,
+  sanitizeSignalingEndpoints,
   sanitizeBannerDataUrl,
   sanitizeCustomSfxSlot,
   sanitizeFileOfferFiles,
@@ -566,5 +569,42 @@ describe('sanitizeIdentityToken', () => {
   it('trims surrounding whitespace before judging length', () => {
     expect(sanitizeIdentityToken(`  ${TOKEN}  `)).toBe(TOKEN);
     expect(sanitizeIdentityToken('   a   ')).toBeNull();
+  });
+});
+
+describe('sanitizeSignalingEndpoints', () => {
+  it('normalizes and preserves order', () => {
+    expect(sanitizeSignalingEndpoints(['wss://a.example.com', 'b.example.com:8080'])).toEqual([
+      'wss://a.example.com',
+      'ws://b.example.com:8080',
+    ]);
+  });
+
+  it("rejects non-WebSocket schemes — these URLs go straight to every member's WebSocket constructor", () => {
+    expect(sanitizeSignalingEndpoints(['http://evil.example.com', 'javascript:alert(1)', 'file:///etc/passwd'])).toEqual([]);
+  });
+
+  it('keeps the usable entries when only some are bad', () => {
+    expect(sanitizeSignalingEndpoints(['http://bad', 'ws://good:1'])).toEqual(['ws://good:1']);
+  });
+
+  it('de-duplicates entries differing only in canonical form', () => {
+    expect(sanitizeSignalingEndpoints(['ws://a:1', 'WS://A:1/'])).toEqual(['ws://a:1']);
+  });
+
+  it('caps the list', () => {
+    const many = Array.from({ length: MAX_SPACE_FALLBACKS + 3 }, (_, i) => `ws://h${i}:1`);
+    expect(sanitizeSignalingEndpoints(many)).toHaveLength(MAX_SPACE_FALLBACKS);
+  });
+
+  it('drops an over-long URL before parsing it', () => {
+    const huge = 'ws://' + 'a'.repeat(MAX_SIGNALING_URL_LEN) + '.example.com';
+    expect(sanitizeSignalingEndpoints([huge, 'ws://ok:1'])).toEqual(['ws://ok:1']);
+  });
+
+  it('returns an empty list for non-array and non-string input', () => {
+    expect(sanitizeSignalingEndpoints(undefined)).toEqual([]);
+    expect(sanitizeSignalingEndpoints('ws://a:1')).toEqual([]);
+    expect(sanitizeSignalingEndpoints([null, 42, {}, []])).toEqual([]);
   });
 });

@@ -31,6 +31,7 @@ import {
   spaceConnections,
   spaceGraceTimers,
   spaceIdentities,
+  spaceFallbacks,
   spaceLocks,
   spaceOwners,
   spacePresence,
@@ -278,6 +279,9 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
     lockedRooms: [...roomLocks].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
     spaceLocked: spaceLocks.get(spaceId) ?? false,
     bannedUsers: spaceBanList ? [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) : [],
+    // Space-scoped like the two above, so it rides the fresh-join welcome only
+    // (a room-switch welcome omits it, and omission means "no update").
+    fallbackSignalingUrls: spaceFallbacks.get(spaceId) ?? [],
   });
 
   // Update space presence

@@ -8,6 +8,7 @@
  *   protocol.ts   Peer/Room + the ClientMessage/ServerMessage unions + parsers
  *   settings.ts   PersistedSettings schema + defaults (client-only)
  *   ice.ts        default STUN/TURN sets
+ *   signalingEndpoints.ts  signaling failover list: normalize/order/rotate
  *   sfxSlots.ts   the 11 customizable local-SFX slot ids (client-only)
  *   soundboard.ts category/active-clip cap math (client-only, local-cap constants)
  */
@@ -16,5 +17,6 @@ export * from './sanitize';
 export * from './protocol';
 export * from './settings';
 export * from './ice';
+export * from './signalingEndpoints';
 export * from './sfxSlots';
 export * from './soundboard';

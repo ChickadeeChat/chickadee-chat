@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { DEFAULT_ROOMS, type BannedUser, type SpaceInfo, type Room } from '@chickadee/shared';
+import { DEFAULT_ROOMS, resolveEndpoints, type BannedUser, type SpaceInfo, type Room } from '@chickadee/shared';
 import { store } from '../lib/settings';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 
@@ -30,7 +30,10 @@ export interface UseSpacesResult {
    * what lets a (possibly newly transferred) owner re-seed the server after a
    * restart via `seed-moderation`.
    */
-  updateSpaceModeration: (spaceId: string, patch: { bannedUsers?: BannedUser[]; locked?: boolean }) => void;
+  updateSpaceModeration: (
+    spaceId: string,
+    patch: { bannedUsers?: BannedUser[]; locked?: boolean; fallbackSignalingUrls?: string[] },
+  ) => void;
   /**
    * This Space's per-space identity token, minted + persisted on first call.
    * Synchronous so the join effect can put it on the wire in the same tick.
@@ -43,11 +46,30 @@ export interface UseSpacesResult {
 
 export function useSpaces(
   clearRoom: () => void,
-  verifySpace: (spaceId: string, signalingUrl: string, secret?: string) => Promise<'exists' | 'not-found' | 'unreachable'>,
+  verifySpace: (
+    spaceId: string,
+    signalingUrls: readonly string[],
+    secret?: string,
+  ) => Promise<'exists' | 'not-found' | 'unreachable'>,
   userId: string,
 ): UseSpacesResult {
-  function resolveSignalingUrl(customSignalingUrl?: string): string {
-    return customSignalingUrl || (window.chickadee?.signalingUrl ?? 'ws://localhost:8080');
+  /**
+   * Endpoints to probe for a not-yet-known Space. Mirrors the live connection's
+   * ordering (see shared/resolveEndpoints): a pinned URL replaces the default
+   * rather than preceding it, and the env fallbacks follow — so a Space that
+   * only exists on a backup during an outage is still found.
+   *
+   * A Space's OWN backup list can't contribute here by definition: this runs
+   * before the Space is known, and that list only arrives once joined. The env
+   * var is the only fallback available at this point, which is exactly the
+   * scenario it exists for.
+   */
+  function resolveVerifyEndpoints(customSignalingUrl?: string): string[] {
+    return resolveEndpoints({
+      spaceUrl: customSignalingUrl,
+      defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
+      fallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
+    });
   }
 
   const [spaces, setSpaces] = useState<SpaceInfo[]>(() => store.getSpaces());
@@ -84,7 +106,7 @@ export function useSpaces(
       }
       // Brand-new id: confirm someone is actually in this space before joining,
       // so a typo'd code doesn't silently spin up a new empty space.
-      const result = await verifySpace(spaceId, resolveSignalingUrl(customSignalingUrl), joinSecret);
+      const result = await verifySpace(spaceId, resolveVerifyEndpoints(customSignalingUrl), joinSecret);
       if (result !== 'exists') return { ok: false, reason: result };
       spaceName = parseSpaceName(spaceId);
     }
@@ -132,7 +154,7 @@ export function useSpaces(
       spaceId = generateSpaceId(val);
     } else {
       // First-run join by invite code: gate on the space actually being live.
-      const result = await verifySpace(spaceId, resolveSignalingUrl(customSignalingUrl), joinSecret);
+      const result = await verifySpace(spaceId, resolveVerifyEndpoints(customSignalingUrl), joinSecret);
       if (result !== 'exists') return { ok: false, reason: result };
       spaceName = parseSpaceName(val);
     }
@@ -211,7 +233,10 @@ export function useSpaces(
     return token;
   }, []);
 
-  const updateSpaceModeration = useCallback((spaceId: string, patch: { bannedUsers?: BannedUser[]; locked?: boolean }): void => {
+  const updateSpaceModeration = useCallback((
+    spaceId: string,
+    patch: { bannedUsers?: BannedUser[]; locked?: boolean; fallbackSignalingUrls?: string[] },
+  ): void => {
     setSpaces((prev) => {
       const next = prev.map((s) => (s.id === spaceId ? { ...s, ...patch } : s));
       store.setSpaces(next);

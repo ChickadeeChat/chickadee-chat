@@ -9,7 +9,15 @@ import {
   useState,
 } from 'react';
 import { Play } from 'lucide-react';
-import { DEFAULT_ICE_SERVERS, capacityForType, type MotionPreference, type Room, type ThemeName } from '@chickadee/shared';
+import {
+  DEFAULT_ICE_SERVERS,
+  capacityForType,
+  freshEndpointPreference,
+  resolveEndpoints,
+  type MotionPreference,
+  type Room,
+  type ThemeName,
+} from '@chickadee/shared';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
@@ -87,6 +95,10 @@ import { HelpModal } from './components/HelpModal';
 import { speakChatMessage, cancelSpeech } from './lib/tts';
 import { shouldSpeakChatMessage } from './lib/ttsTriggers';
 import { initVoices } from './lib/voices';
+
+/** Stable empty list, so a Space with no backups configured doesn't remint an
+ *  array identity every render and churn the endpoint memo. */
+const EMPTY_FALLBACKS: string[] = [];
 
 function slugify(label: string): string {
   return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
@@ -530,6 +542,37 @@ export function App(): React.JSX.Element {
   const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
   const activeSpaceJoinSecret = activeSpace?.joinSecret || '';
 
+  // The Space's own backup servers — owner-managed and synced to every member,
+  // so the whole group walks the same list. Joined into the memo below by
+  // signature, since the array identity changes on every presence update.
+  const activeSpaceFallbacks = activeSpace?.fallbackSignalingUrls ?? EMPTY_FALLBACKS;
+  const activeSpaceFallbacksKey = activeSpaceFallbacks.join('|');
+
+  // Ordered signaling endpoints for the active Space: its pinned URL (or the app
+  // default), then the Space's backups and any set via env. The connection
+  // effect below depends on the joined SIGNATURE, never this array's identity —
+  // signaling.join is not idempotent and rebuilds the whole WebRTC mesh, so a
+  // new array each render would reconnect the call continuously.
+  const signalingEndpoints = useMemo(
+    () =>
+      resolveEndpoints({
+        spaceUrl: activeSpaceSignalingUrl,
+        defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
+        // The Space's synced list first, then the env escape hatch — the latter
+        // is the one that still works with no server reachable at all (a .env
+        // beside the exe), so it belongs last but must never be dropped.
+        fallbackUrls: [...activeSpaceFallbacks, ...(window.chickadee?.fallbackSignalingUrls ?? [])],
+        // Read imperatively, not as a dep: persisting a new last-known-good must
+        // not recompute this list and reconnect the call that just succeeded.
+        preferredUrl: currentSpaceId
+          ? freshEndpointPreference(store.getLastGoodSignalingUrl(currentSpaceId), Date.now())
+          : '',
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeSpaceSignalingUrl, activeSpaceFallbacksKey, currentSpaceId],
+  );
+  const signalingEndpointsKey = signalingEndpoints.join('|');
+
   // --- Moderation: local authority + action senders ---
   // Owner (gold) is space-wide and persisted; moderator (silver) is the current
   // room's longest-present member, known only for the room we're in (the server
@@ -583,6 +626,24 @@ export function App(): React.JSX.Element {
     (toUserId: string) => signaling.send({ type: 'transfer-ownership', toUserId }),
     [signaling.send],
   );
+  const saveSpaceFallbacks = useCallback(
+    (urls: string[]) => signaling.send({ type: 'set-space-fallbacks', urls }),
+    [signaling.send],
+  );
+  /**
+   * Repoint the active Space at a different signaling server ('' = back to the
+   * app default). A purely local write, so it is the one connection control
+   * that still works during a total outage — which is exactly when it is needed.
+   * Changing it re-runs the connection effect (it feeds signalingEndpointsKey),
+   * so the reconnect is immediate.
+   */
+  const setActiveSpaceSignalingUrl = useCallback(
+    (url: string) => {
+      if (!activeSpace) return;
+      updateSpaceSettings(activeSpace.id, activeSpace.name, url.trim(), activeSpace.joinSecret ?? '');
+    },
+    [activeSpace, updateSpaceSettings],
+  );
 
   // Room governance: the owner manages every room; a standard member manages
   // only the one room they created (Room.createdBy). Legacy/default rooms have
@@ -604,7 +665,6 @@ export function App(): React.JSX.Element {
   // Maintain a continuous space-level WebSocket connection to the signaling server
   useEffect(() => {
     if (currentSpaceId && displayName && userId) {
-      const url = activeSpaceSignalingUrl || (window.chickadee?.signalingUrl ?? 'ws://localhost:8080');
       signaling.join({
         spaceId: currentSpaceId,
         room: currentRoomId,
@@ -619,7 +679,7 @@ export function App(): React.JSX.Element {
         // Minted here on first join to this Space and persisted, so it's
         // available before the socket opens and on every later reconnect.
         identityToken: ensureSpaceIdentityToken(currentSpaceId),
-        signalingUrl: url,
+        signalingUrls: signalingEndpoints,
         bannerDataUrl: activeSpace?.bannerDataUrl ?? null,
       });
     } else {
@@ -629,7 +689,18 @@ export function App(): React.JSX.Element {
     // or the current space's connection params change. Room movement and status updates
     // are sent dynamically over the active socket.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSpaceId, userId, displayName, activeSpaceSignalingUrl, activeSpaceJoinSecret]);
+  }, [currentSpaceId, userId, displayName, signalingEndpointsKey, activeSpaceJoinSecret]);
+
+  // Remember which endpoint actually worked, per Space, so relaunching during an
+  // outage starts from it instead of walking a primary already known to be down.
+  // Persisted (not written into SpaceInfo.customSignalingUrl — see the settings
+  // schema: that field is a connection-effect dep, so writing it here would tear
+  // down the mesh on every failover).
+  useEffect(() => {
+    if (signaling.status === 'connected' && signaling.endpoint && currentSpaceId) {
+      store.setLastGoodSignalingUrl(currentSpaceId, signaling.endpoint);
+    }
+  }, [signaling.status, signaling.endpoint, currentSpaceId]);
 
   // Listen for space renames + owner/banner/moderation sync from other clients (and our own welcome).
   useEffect(() => {
@@ -642,6 +713,7 @@ export function App(): React.JSX.Element {
         type: 'seed-moderation',
         bannedUsers: known?.bannedUsers ?? [],
         locked: known?.locked ?? false,
+        fallbackUrls: known?.fallbackSignalingUrls ?? [],
       });
       seededModerationRef.current = true;
     };
@@ -684,6 +756,13 @@ export function App(): React.JSX.Element {
         if (msg.spaceId === currentSpaceId && msg.room === currentRoomId && sfxEnabled && sfxModerationEnabled) {
           playSfx(msg.locked ? 'locked' : 'unlocked', sfxVolume);
         }
+      } else if (msg.type === 'space-fallbacks-state') {
+        // Persisted by EVERY member, not just the owner: the list has to be on
+        // disk before the outage it exists for, since it can't be fetched from
+        // the server it replaces.
+        if (msg.spaceId === currentSpaceId) {
+          updateSpaceModeration(msg.spaceId, { fallbackSignalingUrls: msg.urls });
+        }
       } else if (msg.type === 'space-lock-state') {
         if (msg.spaceId === currentSpaceId) {
           updateSpaceModeration(msg.spaceId, { locked: msg.locked });
@@ -711,10 +790,17 @@ export function App(): React.JSX.Element {
         if (msg.bannerDataUrl !== undefined) updateSpaceBanner(currentSpaceId, msg.bannerDataUrl);
         // Same fresh-space-join-only convention: persist the moderation mirror
         // every member carries (what lets a future owner re-seed post-restart).
-        if (msg.bannedUsers !== undefined || msg.spaceLocked !== undefined) {
+        if (
+          msg.bannedUsers !== undefined ||
+          msg.spaceLocked !== undefined ||
+          msg.fallbackSignalingUrls !== undefined
+        ) {
           updateSpaceModeration(currentSpaceId, {
             ...(msg.bannedUsers !== undefined ? { bannedUsers: msg.bannedUsers } : {}),
             ...(msg.spaceLocked !== undefined ? { locked: msg.spaceLocked } : {}),
+            ...(msg.fallbackSignalingUrls !== undefined
+              ? { fallbackSignalingUrls: msg.fallbackSignalingUrls }
+              : {}),
           });
         }
       }
@@ -2194,6 +2280,13 @@ export function App(): React.JSX.Element {
           hasCamera={hasCamera}
           displayName={displayName}
           onChangeName={saveName}
+          signalingStatus={signaling.status}
+          signalingEndpoint={signaling.endpoint}
+          signalingUsingFallback={signaling.usingFallback}
+          spaceFallbackCount={activeSpaceFallbacks.length}
+          activeSpaceName={activeSpace?.name ?? ''}
+          activeSpaceSignalingUrl={activeSpaceSignalingUrl}
+          onChangeActiveSpaceSignalingUrl={setActiveSpaceSignalingUrl}
           noiseSuppression={noiseSuppression}
           onChangeNoiseSuppression={applyNoiseSuppression}
           echoCancellation={echoCancellation}
@@ -2415,6 +2508,13 @@ export function App(): React.JSX.Element {
             onlineMembers={onlineMembers}
             onTransferOwnership={transferOwnership}
             onUnban={unbanUser}
+            fallbackSignalingUrls={
+              // Prefer the live socket's copy while connected (it reflects an
+              // edit the instant the server echoes it); fall back to the
+              // persisted mirror for a Space we aren't currently connected to.
+              isLive ? signaling.spaceFallbackUrls : space.fallbackSignalingUrls ?? []
+            }
+            onSaveFallbacks={saveSpaceFallbacks}
             onSave={(name, url, secret) => {
               const oldSpaceId = spaceSettingsTarget;
               const isRename = space.name.trim().toLowerCase() !== name.trim().toLowerCase();

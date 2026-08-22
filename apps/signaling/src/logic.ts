@@ -154,10 +154,27 @@ export function evaluateRoomEntry(p: {
   return 'ok';
 }
 
-export type ModAction = 'kick-room' | 'kick-space' | 'ban' | 'unban' | 'lock-room' | 'lock-space' | 'transfer';
+export type ModAction =
+  | 'kick-room'
+  | 'kick-space'
+  | 'ban'
+  | 'unban'
+  | 'lock-room'
+  | 'lock-space'
+  | 'transfer'
+  | 'set-fallbacks';
 
 /** Actions that only ever make sense for the Space owner. */
-const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-space', 'ban', 'unban', 'lock-space', 'transfer']);
+const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
+  'kick-space',
+  'ban',
+  'unban',
+  'lock-space',
+  'transfer',
+  // Owner-only because this list decides which servers every member's client
+  // will connect to when the primary is unreachable.
+  'set-fallbacks',
+]);
 /** Actions aimed at a specific user (vs. a room/space toggle). */
 const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-space', 'ban']);
 
@@ -280,11 +297,20 @@ export function evaluateRoomsUpdate(
  * restart, so "no record" precisely identifies the restart case and late or
  * duplicate seeds become no-ops.
  */
-export function shouldAdoptSeed(p: { hasBanRecord: boolean; hasLockRecord: boolean }): {
+export function shouldAdoptSeed(p: {
+  hasBanRecord: boolean;
+  hasLockRecord: boolean;
+  hasFallbackRecord?: boolean;
+}): {
   adoptBans: boolean;
   adoptLock: boolean;
+  adoptFallbacks: boolean;
 } {
-  return { adoptBans: !p.hasBanRecord, adoptLock: !p.hasLockRecord };
+  return {
+    adoptBans: !p.hasBanRecord,
+    adoptLock: !p.hasLockRecord,
+    adoptFallbacks: !p.hasFallbackRecord,
+  };
 }
 
 // --- Resource bounds ------------------------------------------------------

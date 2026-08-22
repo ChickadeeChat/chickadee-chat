@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { app } from 'electron';
-import { STUN_SERVERS } from '@chickadee/shared';
+import { STUN_SERVERS, parseEndpointList } from '@chickadee/shared';
 
 /**
  * Minimal .env loader (no dependency): walks up looking for a `.env` file and
@@ -43,6 +43,14 @@ export function loadDotEnv(): void {
 
 export interface AppConfig {
   signalingUrl: string;
+  /**
+   * Extra signaling servers tried, in order, when `signalingUrl` can't be
+   * reached (CHICKADEE_SIGNALING_URLS, comma-separated). Env-configurable
+   * specifically so a `.env` beside the exe can add a backup mid-outage
+   * without shipping a new build; the user's own list in Settings is merged
+   * on top of this in the renderer.
+   */
+  fallbackSignalingUrls: string[];
   iceServers: RTCIceServer[];
   appVersion: string;
   /** Optional shared join secret for private signaling deployments ('' = none). */
@@ -72,6 +80,7 @@ export function buildConfig(): AppConfig {
   // the base64 avatar and argv has a hard length limit (~32 KB on Windows).
   return {
     signalingUrl,
+    fallbackSignalingUrls: parseEndpointList(process.env.CHICKADEE_SIGNALING_URLS),
     iceServers,
     appVersion: app.getVersion(),
     joinSecret: process.env.CHICKADEE_JOIN_SECRET ?? '',

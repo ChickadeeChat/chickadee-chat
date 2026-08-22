@@ -1,6 +1,7 @@
 import {
   DEFAULT_ROOMS,
   defaultSettings,
+  type EndpointPreference,
   type PersistedSettings,
   type Room,
   type SpaceInfo,
@@ -81,6 +82,15 @@ export const store = {
   setSpaces: setter('spaces'),
   getActiveSpaceId: getter('activeSpaceId'),
   setActiveSpaceId: setter('activeSpaceId'),
+  getLastGoodSignalingUrl: (spaceId: string): EndpointPreference | undefined =>
+    (cache.lastGoodSignalingUrl ?? {})[spaceId],
+  setLastGoodSignalingUrl: (spaceId: string, url: string): void =>
+    persist({
+      lastGoodSignalingUrl: {
+        ...(cache.lastGoodSignalingUrl ?? {}),
+        [spaceId]: { url, at: Date.now() },
+      },
+    }),
   getRooms: (): Room[] => {
     const active = cache.spaces.find((s) => s.id === cache.activeSpaceId);
     return active ? active.rooms : [];

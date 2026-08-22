@@ -36,6 +36,7 @@ import { configureTray, setTrayMainWindow, destroyTray } from './tray';
 import { configureScreenShare, setScreenShareMainWindow } from './screenShare';
 import { configureFileTransfer, setFileTransferMainWindow } from './fileTransfer';
 import { configureSoundboard, setSoundboardMainWindow } from './soundboardLibrary';
+import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx, setCustomSfxMainWindow } from './customSfx';
 import { configureAutoUpdate, setAutoUpdateMainWindow } from './autoUpdate';
 
@@ -609,6 +610,7 @@ app.whenReady().then(() => {
   configureCustomSfx();
   configureAutoUpdate();
   registerWindowControls();
+  registerLocalSignalingIpc();
   registerPushToTalk();
   configureTray();
   createWindow();
@@ -628,6 +630,9 @@ app.on('will-quit', () => {
   stopHotkeys();
   globalShortcut.unregisterAll();
   destroyTray();
+  // Fire-and-forget: will-quit can't await, and the OS reclaims the port on
+  // exit regardless. This just closes peers cleanly when there's time.
+  void stopLocalSignaling();
 });
 
 app.on('window-all-closed', () => {

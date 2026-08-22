@@ -1112,6 +1112,86 @@ check('a too-short token is treated as absent (joins, unbound)', wShortTok.type 
 for (const cl of [idOwnerAgain, idElsewhere, upgraded, shortTok]) cl.ws.close();
 await wait(100);
 
+
+// Phase 11: Space backup signaling servers — owner-managed, space-wide, and
+// mirrored to every member (the list can't be fetched from the server it exists
+// to replace, so it must already be on each client's disk). Sticky like
+// spaceOwners/spaceBans, so this too assumes a freshly-started server.
+const FB_SPACE = 'fallback-space';
+const FB_ROOM = 'fallback-room';
+
+const fbOwner = client('FbOwner', { room: FB_ROOM, spaceId: FB_SPACE, userId: 'uid-fb-owner' });
+const wFbOwner = await fbOwner.ready;
+// Ownership is an explicit first-claim-wins claim, not implied by joining first.
+fbOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
+await wait(150);
+check('fallback space: first joiner welcomes with an empty backup list',
+  wFbOwner.type === 'welcome' && Array.isArray(wFbOwner.fallbackSignalingUrls) && wFbOwner.fallbackSignalingUrls.length === 0);
+
+const fbMember = client('FbMember', { room: FB_ROOM, spaceId: FB_SPACE, userId: 'uid-fb-member' });
+await fbMember.ready;
+await wait(100);
+
+// A non-owner cannot set the list (silent no-op, like every other mod action).
+const beforeMemberSet = fbMember.events.length;
+fbMember.ws.send(JSON.stringify({ type: 'set-space-fallbacks', urls: ['ws://member-controlled:9999'] }));
+await wait(150);
+check('a non-owner cannot set the Space backup servers',
+  !fbMember.events.slice(beforeMemberSet).some((ev) => ev.type === 'space-fallbacks-state'));
+
+// The owner can, and it reaches every member (including the owner's own client).
+fbOwner.ws.send(JSON.stringify({ type: 'set-space-fallbacks', urls: ['wss://backup-one.example.com', 'lan.example.com:8080'] }));
+await wait(150);
+const ownerEcho = fbOwner.events.filter((ev) => ev.type === 'space-fallbacks-state').pop();
+const memberEcho = fbMember.events.filter((ev) => ev.type === 'space-fallbacks-state').pop();
+check('the owner sets the backup list and it is broadcast space-wide, normalized and in order',
+  !!ownerEcho && !!memberEcho &&
+  JSON.stringify(memberEcho.urls) === JSON.stringify(['wss://backup-one.example.com', 'ws://lan.example.com:8080']) &&
+  JSON.stringify(ownerEcho.urls) === JSON.stringify(memberEcho.urls));
+
+// Non-WebSocket schemes are refused: these URLs are handed to every member's
+// WebSocket constructor, so the sanitizer is the real gate.
+fbOwner.ws.send(JSON.stringify({ type: 'set-space-fallbacks', urls: ['http://evil.example.com', 'wss://kept.example.com'] }));
+await wait(150);
+const filtered = fbMember.events.filter((ev) => ev.type === 'space-fallbacks-state').pop();
+check('non-WebSocket schemes are stripped from a backup list',
+  !!filtered && JSON.stringify(filtered.urls) === JSON.stringify(['wss://kept.example.com']));
+
+// Re-sending the same list is a no-op rather than a fresh space-wide fan-out.
+const beforeIdempotent = fbMember.events.length;
+fbOwner.ws.send(JSON.stringify({ type: 'set-space-fallbacks', urls: ['wss://kept.example.com'] }));
+await wait(150);
+check('re-sending an unchanged backup list does not re-broadcast',
+  !fbMember.events.slice(beforeIdempotent).some((ev) => ev.type === 'space-fallbacks-state'));
+
+// A mid-joiner learns the list from welcome, not from a broadcast it missed.
+const fbLate = client('FbLate', { room: FB_ROOM, spaceId: FB_SPACE, userId: 'uid-fb-late' });
+const wFbLate = await fbLate.ready;
+check('a mid-joiner receives the current backup list in welcome',
+  JSON.stringify(wFbLate.fallbackSignalingUrls) === JSON.stringify(['wss://kept.example.com']));
+
+// The list is space-scoped: an unrelated space is unaffected.
+const fbOther = client('FbOther', { room: FB_ROOM, spaceId: 'fallback-other-space', userId: 'uid-fb-other' });
+const wFbOther = await fbOther.ready;
+check('backup lists are scoped per space',
+  Array.isArray(wFbOther.fallbackSignalingUrls) && wFbOther.fallbackSignalingUrls.length === 0);
+
+// Owner seed restores the list after a restart wiped it (apply-if-absent).
+const seedSpace = 'fallback-seed-space';
+const fbSeedOwner = client('FbSeedOwner', { room: FB_ROOM, spaceId: seedSpace, userId: 'uid-fb-seed' });
+await fbSeedOwner.ready;
+fbSeedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
+await wait(150);
+fbSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], locked: false, fallbackUrls: ['wss://seeded.example.com'] }));
+await wait(150);
+const fbSeedWatcher = client('FbSeedWatcher', { room: FB_ROOM, spaceId: seedSpace, userId: 'uid-fb-seed-watch' });
+const wFbSeedWatcher = await fbSeedWatcher.ready;
+check("the owner's seed restores a backup list the server had no record of",
+  JSON.stringify(wFbSeedWatcher.fallbackSignalingUrls) === JSON.stringify(['wss://seeded.example.com']));
+
+for (const cl of [fbOwner, fbMember, fbLate, fbOther, fbSeedOwner, fbSeedWatcher]) cl.ws.close();
+await wait(100);
+
 for (const cl of [a, c, d, e]) cl.ws.close();
 await wait(100);
 

@@ -1,5 +1,5 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
-import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile } from 'lucide-react';
+import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi } from 'lucide-react';
 import { defaultSettings } from '@chickadee/shared';
 
 import type { SettingsModalProps, TabId } from './settings/types';
@@ -20,6 +20,7 @@ const NAV_SECTIONS: { title: string; tabs: { id: TabId; icon: typeof User }[] }[
       { id: 'reactions', icon: Smile },
       { id: 'keybindings', icon: Keyboard },
       { id: 'ui', icon: Monitor },
+      { id: 'connection', icon: Wifi },
       { id: 'app', icon: Sliders },
     ],
   },
@@ -35,6 +36,7 @@ import { ReactionsTab } from './settings/ReactionsTab';
 import { UiTab } from './settings/UiTab';
 import { KeybindingsTab } from './settings/KeybindingsTab';
 import { AppTab } from './settings/AppTab';
+import { ConnectionTab } from './settings/ConnectionTab';
 
 export type { SettingsModalProps } from './settings/types';
 
@@ -289,6 +291,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
             {activeTab === 'keybindings' && (
               <KeybindingsTab {...props} />
             )}
+            {activeTab === 'connection' && <ConnectionTab {...props} />}
             {activeTab === 'app' && <AppTab {...props} onResetSettings={resetAppSettings} />}
           </div>
 

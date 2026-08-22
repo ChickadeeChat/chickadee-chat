@@ -3,6 +3,7 @@
  * defense in depth). Everything here is pure and side-effect free.
  */
 import { CUSTOM_SFX_SLOTS, type CustomSfxSlot } from './sfxSlots';
+import { normalizeEndpoint } from './signalingEndpoints';
 
 /** Max length of a chat message / reaction. */
 export const CHAT_MAX_LEN = 500;
@@ -167,6 +168,43 @@ export function sanitizeBannedUsers(value: unknown): { userId: string; displayNa
       userId,
       displayName: clampString((entry as { displayName?: unknown }).displayName, MAX_DISPLAY_NAME_LEN),
     });
+  }
+  return out;
+}
+
+/**
+ * Cap on a Space's backup signaling servers. Deliberately small: the client
+ * walks the whole list on every reconnect burst, so a long list is a long stall
+ * before reaching a working host, and no real deployment needs more than a
+ * couple of alternates.
+ */
+export const MAX_SPACE_FALLBACKS = 4;
+
+/** Longest accepted signaling URL. Generous for a host + port + path. */
+export const MAX_SIGNALING_URL_LEN = 256;
+
+/**
+ * Validate an untrusted backup-server list (`set-space-fallbacks`,
+ * `seed-moderation`).
+ *
+ * Every entry is re-normalized through `normalizeEndpoint`, which enforces the
+ * ws:/wss: scheme allowlist. That check is the load-bearing one: these URLs
+ * are broadcast to every member and handed straight to a WebSocket constructor,
+ * and a Space may point at ANY signaling server, so an unvalidated entry here
+ * would be an owner (or anyone spoofing one) choosing what every member's
+ * client connects to. Drops unusable entries, de-duplicates, and caps the list.
+ */
+export function sanitizeSignalingEndpoints(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (out.length >= MAX_SPACE_FALLBACKS) break;
+    if (typeof entry !== 'string' || entry.length > MAX_SIGNALING_URL_LEN) continue;
+    const normalized = normalizeEndpoint(entry);
+    if (!normalized || seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
   }
   return out;
 }

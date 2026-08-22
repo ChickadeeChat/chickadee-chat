@@ -256,10 +256,21 @@ export type ClientMessage =
   | { type: 'set-space-lock'; locked: boolean }
   // Owner-only: hand ownership to a currently-connected space member.
   | { type: 'transfer-ownership'; toUserId: string }
+  // Owner-only: set the Space's backup signaling servers, tried in order when
+  // the Space's usual one is unreachable. Space-scoped rather than a per-user
+  // preference because failover only works if EVERY member walks the same list
+  // in the same order — a member with a list nobody else has fails over alone
+  // and lands in a working-but-empty room.
+  | { type: 'set-space-fallbacks'; urls: string[] }
   // Owner-only, post-restart restore: re-seed the server's (empty) ban list +
   // space-lock flag from the owner's locally persisted copy. The server adopts
   // each part only if it has no record, so duplicate/late seeds are no-ops.
-  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean }
+  // Owner-only, post-restart restore: re-seed the server's (empty) ban list,
+  // space-lock flag and backup-server list from the owner's locally persisted
+  // copy. The server adopts each part only if it has no record, so
+  // duplicate/late seeds are no-ops. `fallbackUrls` is optional so a
+  // pre-update client's seed still restores the parts it does know about.
+  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls?: string[] }
   // Non-mutating existence probe — answered before/without joining. A Space "exists"
   // only while ≥1 member is currently connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
@@ -285,12 +296,13 @@ export type ServerMessage =
   // Sent to the newcomer right after a successful join. Carries the room's current
   // stage holder (spotlight) so a mid-join client renders theater immediately —
   // broadcasts only reach existing members (same reason peers carry screenStreamId).
-  // `ownerId`/`bannerDataUrl`/`lockedRooms`/`spaceLocked`/`bannedUsers` are only
+  // `ownerId`/`bannerDataUrl`/`lockedRooms`/`spaceLocked`/`bannedUsers`/
+  // `fallbackSignalingUrls` are only
   // populated on a fresh Space join, never on a same-space room switch — absence
   // there means "no update," not "cleared," since they are Space-scoped and must
   // survive a room switch. `moderatorId` is room-scoped (like the spotlight
   // fields) and present on every welcome that lands the client in a room.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; wasEmpty?: boolean; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; moderatorId?: PeerId | null; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[] }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; wasEmpty?: boolean; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; moderatorId?: PeerId | null; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[] }
   // Sent to existing peers when someone new joins.
   | { type: 'peer-joined'; peer: Peer }
   // Sent to remaining peers when someone disconnects.
@@ -363,6 +375,11 @@ export type ServerMessage =
   // The Space's ban list changed; full list, broadcast space-wide (every member
   // persists it so a future owner can re-seed after a server restart).
   | { type: 'ban-state'; spaceId: string; bannedUsers: BannedUser[] }
+  // The Space's backup signaling servers changed. Broadcast space-wide and
+  // persisted by EVERY member, not just the owner: the list has to already be
+  // on disk before it is needed, since it cannot be delivered through the
+  // server it exists to replace. Same reason ban-state is mirrored to everyone.
+  | { type: 'space-fallbacks-state'; spaceId: string; urls: string[] }
   // Directed to a moderated user just before the action lands: scope 'room' =
   // returned to the lobby (connection survives); scope 'space' = the socket is
   // closed right after (terminal client-side, no auto-reconnect).

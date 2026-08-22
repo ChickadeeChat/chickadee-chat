@@ -4,9 +4,11 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   main: {
-    // Bundle the workspace shared package (its entry is .ts) instead of
-    // externalizing it, so main can import runtime values (ICE servers).
-    plugins: [externalizeDepsPlugin({ exclude: ['@chickadee/shared'] })],
+    // Bundle the workspace packages (their entries are .ts) instead of
+    // externalizing them, so main can import runtime values (ICE servers) and
+    // run the signaling server in-process. `ws`, which @chickadee/signaling
+    // imports, stays external and ships in node_modules.
+    plugins: [externalizeDepsPlugin({ exclude: ['@chickadee/shared', '@chickadee/signaling'] })],
   },
   preload: {
     plugins: [externalizeDepsPlugin({ exclude: ['@chickadee/shared'] })],

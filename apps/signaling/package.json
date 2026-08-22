@@ -19,5 +19,9 @@
     "@types/node": "^22.10.2",
     "@types/ws": "^8.5.13",
     "vitest": "^4.1.9"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./embed": "./src/embed.ts"
   }
 }

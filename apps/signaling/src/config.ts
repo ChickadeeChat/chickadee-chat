@@ -2,6 +2,20 @@ import { MAX_AVATAR_DATA_URL_LEN, MAX_BANNER_DATA_URL_LEN } from '@chickadee/sha
 
 export const PORT = Number(process.env.PORT ?? 8080);
 
+/**
+ * Per-instance settings, separated from the resource bounds below because these
+ * are the only ones an EMBEDDED server needs to override. The desktop app can
+ * run this same server in-process as a local backup for when the hosted one is
+ * down, and it picks its own port (8080 is routinely taken) — the MAX_* bounds
+ * are fine at their defaults there and stay module-level env reads.
+ */
+export interface SignalingConfig {
+  port: number;
+  joinSecret: string;
+  allowedOrigins: string[];
+}
+
+
 /** Cap on a single inbound WS frame. The largest legitimate message is a Space
  *  banner or avatar data URL; everything else is tiny. Keeps a small headroom
  *  over the larger of the two caps. */
@@ -90,3 +104,8 @@ export const MAX_STICKY_BANNERS = envCount('CHICKADEE_MAX_STICKY_BANNERS', 128);
  * indefinitely by a client cycling userIds.
  */
 export const MAX_IDENTITIES_PER_SPACE = envCount('CHICKADEE_MAX_IDENTITIES_PER_SPACE', 256);
+
+/** The config the standalone (Docker / `bun src/index.ts`) server runs with. */
+export function loadConfigFromEnv(): SignalingConfig {
+  return { port: PORT, joinSecret: JOIN_SECRET, allowedOrigins: ALLOWED_ORIGINS };
+}

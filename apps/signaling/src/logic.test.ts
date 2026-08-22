@@ -127,7 +127,7 @@ describe('evaluateRoomEntry', () => {
 });
 
 describe('canModerate', () => {
-  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer'];
+  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks'];
   const nobody = { isOwner: false, isModerator: false, targetInActorRoom: true, targetIsOwner: false, targetIsSelf: false };
   const owner = { ...nobody, isOwner: true };
   const mod = { ...nobody, isModerator: true };
@@ -136,6 +136,14 @@ describe('canModerate', () => {
     for (const action of ALL_ACTIONS) {
       expect(canModerate(action, nobody)).toBe(false);
     }
+  });
+
+  it('lets only the owner set the Space backup servers, never a room moderator', () => {
+    // The list decides where every member's client connects on failover, so it
+    // is owner-grade like ban/lock-space, not moderator-grade like lock-room.
+    expect(canModerate('set-fallbacks', owner)).toBe(true);
+    expect(canModerate('set-fallbacks', mod)).toBe(false);
+    expect(canModerate('set-fallbacks', nobody)).toBe(false);
   });
 
   it('grants the owner everything (targets included), except acting on self', () => {
@@ -266,10 +274,19 @@ describe('evaluateRoomsUpdate', () => {
 
 describe('shouldAdoptSeed', () => {
   it('adopts only the parts the server has no record of', () => {
-    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false })).toEqual({ adoptBans: true, adoptLock: true });
-    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: false })).toEqual({ adoptBans: false, adoptLock: true });
-    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: true })).toEqual({ adoptBans: true, adoptLock: false });
-    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true })).toEqual({ adoptBans: false, adoptLock: false });
+    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false }))
+      .toEqual({ adoptBans: true, adoptLock: true, adoptFallbacks: true });
+    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: false, hasFallbackRecord: true }))
+      .toEqual({ adoptBans: false, adoptLock: true, adoptFallbacks: false });
+    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: true, hasFallbackRecord: false }))
+      .toEqual({ adoptBans: true, adoptLock: false, adoptFallbacks: true });
+    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true, hasFallbackRecord: true }))
+      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: false });
+  });
+
+  it('adopts fallbacks when a pre-update client omits them, so the other parts still restore', () => {
+    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true }))
+      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: true });
   });
 });
 

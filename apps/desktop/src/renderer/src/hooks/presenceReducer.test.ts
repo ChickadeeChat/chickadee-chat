@@ -15,6 +15,9 @@ const BASE_STATE: SignalingState = {
   lockedRooms: [],
   spaceLocked: false,
   bannedUsers: [],
+  spaceFallbackUrls: [],
+  endpoint: '',
+  usingFallback: false,
 };
 
 function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {

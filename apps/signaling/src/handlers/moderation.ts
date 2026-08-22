@@ -1,4 +1,10 @@
-import { MAX_ID_LEN, clampString, sanitizeBannedUsers, type BannedUser } from '@chickadee/shared';
+import {
+  MAX_ID_LEN,
+  clampString,
+  sanitizeBannedUsers,
+  sanitizeSignalingEndpoints,
+  type BannedUser,
+} from '@chickadee/shared';
 import {
   broadcastSpace,
   roomLocks,
@@ -7,6 +13,7 @@ import {
   send,
   spaceBans,
   spaceConnections,
+  spaceFallbacks,
   spaceLocks,
   spaceOwners,
   spacePresence,
@@ -175,6 +182,25 @@ export function handleSetSpaceLock(conn: Connection, locked: boolean): void {
   console.log(`[space-lock] ${conn.peer.displayName} ${locked ? 'locked' : 'unlocked'} space "${conn.space}"`);
 }
 
+/**
+ * Owner-only: set the Space's backup signaling servers.
+ *
+ * Broadcast space-wide so every member persists a local copy - the whole point
+ * is that the list is already on disk when the primary server is unreachable,
+ * and it obviously cannot be fetched from that server at that moment.
+ */
+export function handleSetSpaceFallbacks(conn: Connection, urls: unknown): void {
+  if (!allowed(conn, 'set-fallbacks', '')) return;
+  const next = sanitizeSignalingEndpoints(urls);
+  const current = spaceFallbacks.get(conn.space);
+  // Idempotent: re-broadcasting an unchanged list would fan out to the whole
+  // Space for nothing (the owner's own client re-sends on reconnect).
+  if (current && current.length === next.length && current.every((u, i) => u === next[i])) return;
+  spaceFallbacks.set(conn.space, next);
+  broadcastSpace(conn.space, { type: 'space-fallbacks-state', spaceId: conn.space, urls: next });
+  console.log(`[space-fallbacks] ${conn.peer.displayName} set ${next.length} backup server(s) for space "${conn.space}"`);
+}
+
 export function handleTransferOwnership(conn: Connection, toUserId: unknown): void {
   const userId = clampString(toUserId, MAX_ID_LEN);
   if (!userId || userId === conn.peer.userId) return;
@@ -193,12 +219,18 @@ export function handleTransferOwnership(conn: Connection, toUserId: unknown): vo
  * duplicate or late seeds harmless no-ops, so the client needs no careful
  * ordering against the ownership re-claim flow.
  */
-export function handleSeedModeration(conn: Connection, bannedUsers: unknown, locked: unknown): void {
+export function handleSeedModeration(
+  conn: Connection,
+  bannedUsers: unknown,
+  locked: unknown,
+  fallbackUrls?: unknown,
+): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  const { adoptBans, adoptLock } = shouldAdoptSeed({
+  const { adoptBans, adoptLock, adoptFallbacks } = shouldAdoptSeed({
     hasBanRecord: spaceBans.has(spaceId),
     hasLockRecord: spaceLocks.has(spaceId),
+    hasFallbackRecord: spaceFallbacks.has(spaceId),
   });
   if (adoptBans) {
     const seed = sanitizeBannedUsers(bannedUsers);
@@ -214,7 +246,14 @@ export function handleSeedModeration(conn: Connection, bannedUsers: unknown, loc
       broadcastSpace(spaceId, { type: 'space-lock-state', spaceId, locked: flag });
     }
   }
-  if (adoptBans || adoptLock) {
+  if (adoptFallbacks) {
+    const seed = sanitizeSignalingEndpoints(fallbackUrls);
+    spaceFallbacks.set(spaceId, seed);
+    if (seed.length > 0) {
+      broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: seed });
+    }
+  }
+  if (adoptBans || adoptLock || adoptFallbacks) {
     console.log(`[seed-moderation] space "${spaceId}" restored from owner's persisted copy`);
   }
 }

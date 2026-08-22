@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Modal } from './Modal';
 import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
+import { FallbackServerList } from './FallbackServerList';
 import { AvatarCropModal } from './AvatarCropModal';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { userColor } from '../lib/userColors';
@@ -44,9 +45,13 @@ interface SpaceSettingsModalProps {
   onTransferOwnership: (toUserId: string) => void;
   /** Owner-only: lift a ban. */
   onUnban: (userId: string) => void;
+  /** The Space's synced backup signaling servers (owner-managed). */
+  fallbackSignalingUrls: string[];
+  /** Owner-only: live-send a new backup list to every member (not batched into onSave). */
+  onSaveFallbacks: (urls: string[]) => void;
 }
 
-export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onClaimOwnership, onClose, isLive, spaceLocked, onToggleSpaceLock, onlineMembers, onTransferOwnership, onUnban }: SpaceSettingsModalProps): React.JSX.Element {
+export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onClaimOwnership, onClose, isLive, spaceLocked, onToggleSpaceLock, onlineMembers, onTransferOwnership, onUnban, fallbackSignalingUrls, onSaveFallbacks }: SpaceSettingsModalProps): React.JSX.Element {
   const [name, setName] = useState(space.name);
   const [customSignalingUrl, setCustomSignalingUrl] = useState(space.customSignalingUrl ?? '');
   const [joinSecret, setJoinSecret] = useState(space.joinSecret ?? '');
@@ -232,7 +237,19 @@ export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onCl
         advancedOpen={advancedOpen}
         setAdvancedOpen={setAdvancedOpen}
         onEnterKeyDown={handleSave}
-      />
+      >
+        {/* Lives beside the Space's own signaling URL because it answers the
+            same question — where this Space meets — and is Space-scoped for the
+            same reason: every member has to walk the same list. Live-sends
+            rather than batching into Save, like the banner and the mod actions,
+            since the server is what fans it out to everyone. */}
+        <FallbackServerList
+          urls={fallbackSignalingUrls}
+          onChange={onSaveFallbacks}
+          canEdit={isOwner}
+          isLive={isLive}
+        />
+      </AdvancedConnectionSettings>
 
       <button className="btn btn--primary" onClick={handleSave} style={{ marginTop: 'var(--s-6)' }} disabled={!name.trim()}>
         Save Settings

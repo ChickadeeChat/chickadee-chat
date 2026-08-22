@@ -3,6 +3,7 @@
  * the desktop app; the server never sees these).
  */
 import type { BannedUser, Room } from './protocol';
+import type { EndpointPreference } from './signalingEndpoints';
 
 export interface SpaceInfo {
   id: string;
@@ -48,6 +49,17 @@ export interface SpaceInfo {
    * and re-seeded by the owner the same way. undefined = never seen (false).
    */
   locked?: boolean;
+  /**
+   * Mirror of the Space's backup signaling servers, persisted like
+   * `bannedUsers`/`locked` and re-seeded by the owner the same way.
+   *
+   * Space-scoped rather than a per-user preference because failover only works
+   * if EVERY member walks the same list in the same order — a member with a
+   * list nobody else has fails over alone into a working-but-empty room. Every
+   * member persists it because it cannot be delivered through the server it
+   * exists to replace; it has to already be on disk. undefined = never seen ([]).
+   */
+  fallbackSignalingUrls?: string[];
 }
 
 /** Active color theme identifier. */
@@ -93,6 +105,21 @@ export interface PersistedSettings {
   displayName: string;
   spaces: SpaceInfo[];
   activeSpaceId: string | null;
+  /**
+   * Per-Space memory of the endpoint that last produced a `welcome`, keyed by
+   * spaceId, so relaunching mid-outage doesn't replay the walk from a primary
+   * already known to be down.
+   *
+   * Deliberately NOT written back into SpaceInfo.customSignalingUrl: the
+   * space-connection effect in App.tsx depends on that field and
+   * `signaling.join` is not idempotent, so mutating it on failover would tear
+   * down and rebuild the whole WebRTC mesh every time the endpoint changed.
+   * This is an ordering hint, never a configuration change — and a time-bounded
+   * one (see ENDPOINT_PREFERENCE_TTL_MS), so a group that failed over to a
+   * backup drifts back to the primary once it recovers instead of staying on
+   * the backup forever.
+   */
+  lastGoodSignalingUrl: Record<string, EndpointPreference>;
   chatVisible: boolean;
   noiseSuppression: boolean;
   /** Chromium echo-cancellation constraint on the local mic. */
@@ -328,6 +355,7 @@ export function defaultSettings(): PersistedSettings {
     displayName: '',
     spaces: [],
     activeSpaceId: null,
+    lastGoodSignalingUrl: {},
     chatVisible: false,
     noiseSuppression: true,
     echoCancellation: true,

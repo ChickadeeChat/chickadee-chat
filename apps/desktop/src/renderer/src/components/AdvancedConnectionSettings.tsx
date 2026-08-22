@@ -8,6 +8,8 @@ interface AdvancedConnectionSettingsProps {
   advancedOpen: boolean;
   setAdvancedOpen: (open: boolean) => void;
   onEnterKeyDown?: () => void;
+  /** Extra fields rendered inside the disclosure (the Space's backup signaling servers). */
+  children?: React.ReactNode;
 }
 
 export function AdvancedConnectionSettings({
@@ -18,6 +20,7 @@ export function AdvancedConnectionSettings({
   advancedOpen,
   setAdvancedOpen,
   onEnterKeyDown,
+  children,
 }: AdvancedConnectionSettingsProps): React.JSX.Element {
   return (
     <div style={{ marginTop: 'var(--s-3)' }}>
@@ -66,7 +69,10 @@ export function AdvancedConnectionSettings({
               }}
             />
             <span className="hint" style={{ fontSize: 'var(--fs-0)', opacity: 0.85 }}>
-              Leave blank to use the default public server.
+              Leave blank to use the default public signaling server. Anyone in the Space can
+              change this, and it applies immediately without needing a working signaling
+              server — so it is also how you move everyone somewhere else while the usual one
+              is down.
             </span>
           </div>
           <div className="field" style={{ gap: 'var(--s-1)' }}>
@@ -87,6 +93,7 @@ export function AdvancedConnectionSettings({
               Required only if the signaling server has a CHICKADEE_JOIN_SECRET configured.
             </span>
           </div>
+          {children}
         </div>
       )}
     </div>

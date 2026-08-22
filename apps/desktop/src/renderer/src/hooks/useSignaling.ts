@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  endpointLabel,
+  nextEndpointIndex,
   parseServerMessage,
   type BannedUser,
   type ClientMessage,
@@ -58,6 +60,23 @@ export interface SignalingState {
   spaceLocked: boolean;
   /** The Space's ban list (mirrored to every member; persisted for owner re-seeding). */
   bannedUsers: BannedUser[];
+  /**
+   * The Space's backup signaling servers, owner-managed and mirrored to every
+   * member. Persisted locally by all of them, because this list can't be
+   * delivered through the server it exists to replace — it has to be on disk
+   * before the outage.
+   */
+  spaceFallbackUrls: string[];
+  /**
+   * The endpoint this connection is currently using, '' before the first
+   * attempt. Surfaced rather than kept internal because failover is otherwise
+   * invisible: a member who has failed over to a backup server while the rest
+   * of the group is still on the primary sees a working-but-empty room, and
+   * without this there is nothing to explain why.
+   */
+  endpoint: string;
+  /** Whether `endpoint` is something other than the first choice, i.e. failover is active. */
+  usingFallback: boolean;
 }
 
 /**
@@ -83,7 +102,13 @@ export interface JoinParams {
    * from refs on each socket open.
    */
   identityToken?: string;
-  signalingUrl?: string;
+  /**
+   * Ordered endpoints to walk (see shared/signalingEndpoints). The first is the
+   * primary; the rest are tried on failure. An empty/absent list keeps the
+   * previous endpoints, so a caller that only means to refresh other params
+   * can't accidentally strand the connection.
+   */
+  signalingUrls?: string[];
   bannerDataUrl?: string | null;
   soundboardClips?: SoundboardClipMeta[];
 }
@@ -105,7 +130,11 @@ export interface Signaling extends SignalingState {
    * Non-mutating existence probe over a throwaway socket (independent of the
    * persistent connection) — see lib/verifySpace.ts.
    */
-  verifySpace: (spaceId: string, signalingUrl: string, secret?: string) => Promise<SpaceVerifyResult>;
+  verifySpace: (
+    spaceId: string,
+    signalingUrls: readonly string[],
+    secret?: string,
+  ) => Promise<SpaceVerifyResult>;
   /** Subscribe to raw inbound server messages; returns an unsubscribe fn. */
   subscribe: (listener: MessageListener) => () => void;
   /** Claim the room's stage for a screen/camera; `force` takes it over from the current holder. */
@@ -134,6 +163,9 @@ const INITIAL: SignalingState = {
   lockedRooms: [],
   spaceLocked: false,
   bannedUsers: [],
+  spaceFallbackUrls: [],
+  endpoint: '',
+  usingFallback: false,
 };
 
 /** The user-facing message for each moderation join-denial reason. */
@@ -176,6 +208,7 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         lockedRooms: msg.lockedRooms ?? state.lockedRooms,
         spaceLocked: msg.spaceLocked ?? state.spaceLocked,
         bannedUsers: msg.bannedUsers ?? state.bannedUsers,
+        spaceFallbackUrls: msg.fallbackSignalingUrls ?? state.spaceFallbackUrls,
       };
     case 'space-presence':
       return { ...state, spacePresence: msg.presence };
@@ -237,6 +270,8 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       return { ...state, spaceLocked: msg.locked };
     case 'ban-state':
       return { ...state, bannedUsers: msg.bannedUsers };
+    case 'space-fallbacks-state':
+      return { ...state, spaceFallbackUrls: msg.urls };
     case 'kicked':
       // Room-scope is handled by App (leaveRoom + notice); only a space-scope
       // kick/ban ends the session (room-full shape — terminal).
@@ -368,7 +403,9 @@ export function useSignaling(): Signaling {
   // Replayed on every socket open below, so an auto-reconnect re-proves this
   // client's claim to userId without any extra plumbing. '' = not yet minted.
   const identityTokenRef = useRef<string>('');
-  const signalingUrlRef = useRef<string>('ws://localhost:8080');
+  /** Ordered endpoints to walk; index of the one the next connect() will use. */
+  const endpointsRef = useRef<string[]>(['ws://localhost:8080']);
+  const endpointIndexRef = useRef(0);
   const shouldReconnectRef = useRef(false);
   const attemptsRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -408,15 +445,26 @@ export function useSignaling(): Signaling {
 
   const scheduleReconnect = useCallback(() => {
     attemptsRef.current += 1;
+    // Rotate on EVERY failed attempt rather than after the burst is exhausted:
+    // that burst runs ~85s, and waiting it out before trying the second host
+    // would defeat the point of configuring one. Wrapping means the burst keeps
+    // cycling the list, so an endpoint that recovers mid-outage gets picked up.
+    endpointIndexRef.current = nextEndpointIndex(endpointIndexRef.current, endpointsRef.current.length);
     if (reconnectExhausted(attemptsRef.current)) {
       // Fast burst exhausted — keep retrying forever at a slow cadence rather
       // than giving up permanently (shouldReconnectRef stays true, so every
       // later onclose re-enters this same branch for an indefinite loop).
+      const trying = endpointsRef.current[endpointIndexRef.current] ?? '';
       setState((prev) => ({
         ...INITIAL,
         status: 'error',
-        error: 'Lost connection to the signaling server. Retrying…',
+        error:
+          endpointsRef.current.length > 1
+            ? `No signaling server reachable. Retrying ${endpointLabel(trying)}…`
+            : 'Lost connection to the signaling server. Retrying…',
         rooms: prev.rooms,
+        endpoint: trying,
+        usingFallback: endpointIndexRef.current > 0,
       }));
       reconnectTimerRef.current = setTimeout(() => connectRef.current(), COOLDOWN_RECONNECT_MS);
       return;
@@ -429,7 +477,19 @@ export function useSignaling(): Signaling {
   }, []);
 
   const connect = useCallback(() => {
-    const socket = new WebSocket(signalingUrlRef.current);
+    const url = endpointsRef.current[endpointIndexRef.current] ?? endpointsRef.current[0];
+    if (!url) {
+      setState((prev) => ({
+        ...prev,
+        status: 'error',
+        error: 'No signaling server configured. Set one in Settings → Connection.',
+      }));
+      return;
+    }
+    const usingFallback = endpointIndexRef.current > 0;
+    setState((prev) => ({ ...prev, endpoint: url, usingFallback }));
+
+    const socket = new WebSocket(url);
     socketRef.current = socket;
 
     socket.onopen = () => {
@@ -540,7 +600,10 @@ export function useSignaling(): Signaling {
       accentColorRef.current = params.accentColor ?? '';
       joinSecretRef.current = params.joinSecret ?? '';
       identityTokenRef.current = params.identityToken ?? '';
-      if (params.signalingUrl) signalingUrlRef.current = params.signalingUrl;
+      if (params.signalingUrls?.length) {
+        endpointsRef.current = params.signalingUrls;
+        endpointIndexRef.current = 0;
+      }
       bannerDataUrlRef.current = params.bannerDataUrl ?? null;
       soundboardClipsRef.current = params.soundboardClips ?? [];
       setState({ ...INITIAL, status: 'connecting', rooms: params.rooms });

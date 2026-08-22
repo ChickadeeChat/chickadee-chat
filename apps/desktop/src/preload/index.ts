@@ -10,8 +10,17 @@ import {
   type SoundboardStorageStats,
 } from '@chickadee/shared';
 
+/** Mirror of main/localSignaling.ts's LocalSignalingStatus (preload can't import main). */
+export interface LocalSignalingStatus {
+  running: boolean;
+  port: number | null;
+  urls: string[];
+  error: string | null;
+}
+
 interface AppConfig {
   signalingUrl: string;
+  fallbackSignalingUrls: string[];
   iceServers: RTCIceServer[];
   appVersion: string;
   joinSecret: string;
@@ -21,6 +30,9 @@ interface AppConfig {
 function readConfig(): AppConfig {
   const fallback: AppConfig = {
     signalingUrl: 'ws://localhost:8080',
+    // Empty, not a guessed second host: an endpoint that isn't running is
+    // worse than none, since it only slows the walk to a working one.
+    fallbackSignalingUrls: [],
     iceServers: DEFAULT_ICE_SERVERS,
     // Empty, not a made-up version: a URL and ICE servers are useful defaults,
     // a version number is not — inventing one here is truthy and would mask
@@ -68,6 +80,8 @@ function payloadSubscription<T>(channel: string): (cb: (payload: T) => void) => 
 const api = {
   /** WebSocket URL of the signaling server. */
   signalingUrl: config.signalingUrl,
+  /** Env-configured extra signaling servers, tried in order when the primary is unreachable. */
+  fallbackSignalingUrls: config.fallbackSignalingUrls,
   /** ICE servers (STUN + TURN) for RTCPeerConnection. */
   iceServers: config.iceServers,
   /** Optional shared join secret for private signaling deployments ('' = none). */
@@ -258,6 +272,17 @@ const api = {
     onSlot: payloadSubscription<string>('chickadee:soundboard-slot'),
   },
   /** Frameless-window title-bar controls. */
+  /**
+   * Host a signaling server from this machine, as a backup for when the hosted
+   * one is down. Returns the bound port + shareable LAN URLs so the host can
+   * pass one to the people they're calling.
+   */
+  localSignaling: {
+    start: (port?: number): Promise<LocalSignalingStatus> =>
+      ipcRenderer.invoke('chickadee:local-signaling-start', port),
+    stop: (): Promise<LocalSignalingStatus> => ipcRenderer.invoke('chickadee:local-signaling-stop'),
+    status: (): Promise<LocalSignalingStatus> => ipcRenderer.invoke('chickadee:local-signaling-status'),
+  },
   windowControls: {
     minimize: (): void => ipcRenderer.send('chickadee:window-minimize'),
     toggleMaximize: (): void => ipcRenderer.send('chickadee:window-maximize-toggle'),

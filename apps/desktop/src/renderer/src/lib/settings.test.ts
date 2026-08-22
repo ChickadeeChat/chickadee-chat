@@ -50,6 +50,14 @@ describe('settings store (bridge path)', () => {
     expect(saveSettings).toHaveBeenCalledWith({ peerScreenVolumes: { u1: 0.5 } });
   });
 
+  it('stamps the last-known-good endpoint with a time, keyed per space', () => {
+    store.setLastGoodSignalingUrl('s1', 'ws://backup:2');
+    const pref = store.getLastGoodSignalingUrl('s1');
+    expect(pref?.url).toBe('ws://backup:2');
+    expect(typeof pref?.at).toBe('number');
+    expect(store.getLastGoodSignalingUrl('unknown-space')).toBeUndefined();
+  });
+
   it('derives rooms from the active space', () => {
     store.setSpaces([
       { id: 's1', name: 'S', rooms: [{ id: 'r', label: 'R', icon: 'i', type: 'hybrid' }] },

@@ -79,6 +79,15 @@ export const spaceBans = new Map<string, Map<string, string>>();
 export const spaceLocks = new Map<string, boolean>();
 
 /**
+ * space id -> backup signaling URLs, tried in order when the Space's usual
+ * server is unreachable. Sticky like spaceLocks/spaceBans and re-seeded the
+ * same way, and mirrored to every member rather than held only here: the list
+ * cannot be delivered through the server it exists to replace, so it has to be
+ * on each client's disk BEFORE the outage it is for.
+ */
+export const spaceFallbacks = new Map<string, string[]>();
+
+/**
  * Composite room ids currently locked to new entrants. Ephemeral room-session
  * state (like `spotlights`, unlike the sticky space maps): cleared in the two
  * room-empty paths, so a lock dies with the room session that created it.
@@ -162,7 +171,7 @@ export function scheduleSpaceCleanup(spaceId: string): void {
 
 // --- Sticky-state retention -----------------------------------------------
 //
-// spaceOwners/spaceIdentities/spaceBans/spaceLocks/spaceBanners all deliberately
+// spaceOwners/spaceIdentities/spaceBans/spaceLocks/spaceFallbacks/spaceBanners all deliberately
 // survive scheduleSpaceCleanup — a Space emptying overnight is routine and must
 // not reset ownership or bans. That stickiness has no natural end, though: on a
 // server strangers can reach, every distinct spaceId ever seen would stay
@@ -173,6 +182,11 @@ export function scheduleSpaceCleanup(spaceId: string): void {
  * first). The value is unused — this is a set with an ordering guarantee.
  */
 const stickyRecency = new Map<string, true>();
+
+/** Module-private, so resetState (defined below) can drop it with the rest. */
+function clearStickyRecency(): void {
+  stickyRecency.clear();
+}
 
 /** True once a Space has no live connections, i.e. its sticky state is safe to drop. */
 function isSpaceIdle(spaceId: string): boolean {
@@ -207,6 +221,7 @@ export function touchStickySpace(spaceId: string): void {
     spaceIdentities.delete(evicted);
     spaceBans.delete(evicted);
     spaceLocks.delete(evicted);
+    spaceFallbacks.delete(evicted);
     spaceBanners.delete(evicted);
     console.log(`[sticky-evict] space "${evicted}" idle + least-recently-used; sticky state dropped`);
   }
@@ -249,6 +264,43 @@ function sendRaw(socket: WebSocket, payload: string): void {
 // which for an avatar-bearing space-peer-update means re-encoding a ~256 KB
 // string per member. Serialization is lazy so a broadcast that reaches nobody —
 // common, since most carry an `except` — costs nothing at all.
+
+/**
+ * Wipe every in-memory map and cancel every pending timer.
+ *
+ * Only for an EMBEDDED server being stopped (see startSignalingServer's
+ * close()) — the deployed process just exits. Clearing the maps alone would not
+ * be enough: `spaceTimeouts` and `spaceGraceTimers` hold live setTimeout
+ * handles, and a handle left armed across a stop/start fires against the NEXT
+ * run's state, tearing down a Space that only shares an id with the one the
+ * timer was scheduled for. Cancel first, then clear.
+ */
+export function resetState(): void {
+  for (const timer of spaceGraceTimers.values()) clearTimeout(timer);
+  for (const timeouts of spaceTimeouts.values()) {
+    for (const timer of timeouts.values()) clearTimeout(timer);
+  }
+
+  rooms.clear();
+  spotlights.clear();
+  roomLocks.clear();
+  spaces.clear();
+  spacePresence.clear();
+  spaceTimeouts.clear();
+  spaceConnections.clear();
+  spaceGraceTimers.clear();
+
+  // Sticky state too: it survives a Space emptying, but not the server itself
+  // stopping — that is exactly the restart boundary every one of these maps is
+  // already documented as clearing at.
+  spaceOwners.clear();
+  spaceIdentities.clear();
+  spaceBanners.clear();
+  spaceBans.clear();
+  spaceLocks.clear();
+  spaceFallbacks.clear();
+  clearStickyRecency();
+}
 
 /** Send a message to every peer in a room except `exceptId`. */
 export function broadcast(room: RoomId | null, message: ServerMessage, exceptId?: PeerId): void {
