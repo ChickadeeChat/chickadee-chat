@@ -496,7 +496,7 @@ describe('sanitizeSoundboardClips', () => {
     expect(sanitizeSoundboardClips(many)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
 
-  it('accepts exactly the cap: 12 clips across 2 categories', () => {
+  it('accepts exactly the cap: MAX_ACTIVE_SOUNDBOARD_CLIPS clips across 2 categories', () => {
     const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => ({
       hash: i.toString().padStart(64, '0'),
       name: `clip-${i}`,

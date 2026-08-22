@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron';
 import type { BrowserWindow, Input } from 'electron';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from '@chickadee/shared';
 import { acceleratorToInputCode, acceleratorToKeyCode, hotkeyKeyDown, hotkeyKeyUp } from './hotkeyLogic';
 
 interface HotkeyState {
@@ -22,8 +23,8 @@ interface HotkeyState {
   payload?: string;
 }
 
-/** Must match the renderer's SOUNDBOARD_POSITION_COUNT. */
-const SOUNDBOARD_SLOT_COUNT = 12;
+/** One slot per trigger position. Derived from the same cap the renderer's SOUNDBOARD_POSITION_COUNT is, so the two can't drift. */
+const SOUNDBOARD_SLOT_COUNT = MAX_ACTIVE_SOUNDBOARD_CLIPS;
 const SOUNDBOARD_SLOT_CHANNEL = 'chickadee:soundboard-slot';
 
 const hotkeys: Record<string, HotkeyState> = {

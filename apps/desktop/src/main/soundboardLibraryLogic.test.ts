@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
-import { UNCATEGORIZED_CATEGORY_ID } from '@chickadee/shared';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS, UNCATEGORIZED_CATEGORY_ID } from '@chickadee/shared';
 import {
   MAX_SYNCED_CACHE_BYTES,
   SYNCED_CLIP_TTL_MS,
@@ -302,13 +302,13 @@ describe('moveClipToCategory', () => {
   });
 
   it('rejects moving into a shared category at capacity', () => {
-    const clips = [...Array.from({ length: 12 }, (_, i) => clip(`a${i}`, 'a')), clip('x')];
+    const clips = [...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(`a${i}`, 'a')), clip('x')];
     const result = moveClipToCategory(clips, [category('a', true)], 'x', 'a');
     expect(result).toEqual({ error: 'too-many-active-clips' });
   });
 
   it('allows pure reordering within an already-full shared category (cap check treats it as already counted)', () => {
-    const clips = Array.from({ length: 12 }, (_, i) => clip(String(i), 'a'));
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(String(i), 'a'));
     const result = moveClipToCategory(clips, [category('a', true)], '5', 'a', '0');
     expect('error' in result).toBe(false);
   });
@@ -348,8 +348,8 @@ describe('setCategoryShared', () => {
     expect(result).toEqual({ error: 'too-many-shared-categories' });
   });
 
-  it('rejects sharing a category that would push active clips over 12', () => {
-    const clips = Array.from({ length: 13 }, (_, i) => clip(String(i), 'a'));
+  it('rejects sharing a category that would push active clips over the cap', () => {
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS + 1 }, (_, i) => clip(String(i), 'a'));
     const result = setCategoryShared(clips, [category('a', false)], 'a', true);
     expect(result).toEqual({ error: 'too-many-active-clips' });
   });

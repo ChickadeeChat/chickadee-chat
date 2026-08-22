@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientMessage, SoundboardCategory, SoundboardClipMeta, SoundboardLibraryClip } from '@chickadee/shared';
-import { activeClips, computeSoundboardStats, deriveSharedClipMeta, type SoundboardStats } from '@chickadee/shared';
+import {
+  MAX_ACTIVE_SOUNDBOARD_CLIPS,
+  activeClips,
+  computeSoundboardStats,
+  deriveSharedClipMeta,
+  type SoundboardStats,
+} from '@chickadee/shared';
 import { useAutoClearError } from './useAutoClearError';
 
 export interface SoundboardLibraryArgs {
@@ -42,7 +48,7 @@ export interface SoundboardLibrary {
 
 const CAP_ERROR_MESSAGES: Record<string, string> = {
   'too-many-shared-categories': 'You can already share 2 categories — unshare one first.',
-  'too-many-active-clips': 'That would exceed the 12 active-clip limit — remove or move some clips first.',
+  'too-many-active-clips': `That would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip limit — remove or move some clips first.`,
 };
 
 /**

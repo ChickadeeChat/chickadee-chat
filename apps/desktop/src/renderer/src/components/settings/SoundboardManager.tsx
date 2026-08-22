@@ -148,14 +148,14 @@ function blockedShareReason(clips: SoundboardLibraryClip[], categories: Soundboa
   if (check.ok) return null;
   return check.reason === 'too-many-shared-categories'
     ? 'You can already share 2 categories — unshare one first.'
-    : 'Sharing this would exceed the 12-clip active limit.';
+    : `Sharing this would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip active limit.`;
 }
 
 /**
  * The "sounds manager" in Settings → Soundboard: a lightweight category
  * organizer over the user's local clip library (up to 48 clips). Sharing is
  * whole-category (one Share/Unshare toggle per category, capped at 2 shared
- * categories / 12 active clips total — see @chickadee/shared's soundboard.ts)
+ * categories / 24 active clips total — see @chickadee/shared's soundboard.ts)
  * — there's no per-clip enable switch.
  *
  * Every library always has the permanent "Uncategorized" category

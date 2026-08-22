@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SoundboardCategory, SoundboardLibraryClip } from './protocol';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
 import {
   activeClips,
   canMoveClipToCategory,
@@ -129,22 +130,22 @@ describe('canShareCategory', () => {
     expect(canShareCategory([], categories, 'b')).toEqual({ ok: true });
   });
 
-  it('rejects when the category itself would push active clips over 12', () => {
+  it('rejects when the category itself would push active clips over the cap', () => {
     const categories = [category('a', false)];
-    const clips = Array.from({ length: 13 }, (_, i) => clip(String(i), 'a'));
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS + 1 }, (_, i) => clip(String(i), 'a'));
     expect(canShareCategory(clips, categories, 'a')).toEqual({ ok: false, reason: 'too-many-active-clips' });
   });
 
-  it('accepts exactly at the active-clip boundary (12)', () => {
+  it('accepts exactly at the active-clip boundary (MAX_ACTIVE_SOUNDBOARD_CLIPS)', () => {
     const categories = [category('a', false)];
-    const clips = Array.from({ length: 12 }, (_, i) => clip(String(i), 'a'));
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(String(i), 'a'));
     expect(canShareCategory(clips, categories, 'a')).toEqual({ ok: true });
   });
 
-  it('rejects when combined with an already-shared category it would exceed 12', () => {
+  it('rejects when combined with an already-shared category it would exceed the cap', () => {
     const categories = [category('a', true), category('b', false)];
     const clips = [
-      ...Array.from({ length: 8 }, (_, i) => clip(`a${i}`, 'a')),
+      ...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS - 4 }, (_, i) => clip(`a${i}`, 'a')),
       ...Array.from({ length: 5 }, (_, i) => clip(`b${i}`, 'b')),
     ];
     expect(canShareCategory(clips, categories, 'b')).toEqual({ ok: false, reason: 'too-many-active-clips' });
@@ -165,13 +166,13 @@ describe('canMoveClipToCategory', () => {
 
   it('rejects moving into a shared category at capacity', () => {
     const categories = [category('a', true), category('u', false)];
-    const clips = [...Array.from({ length: 12 }, (_, i) => clip(`a${i}`, 'a')), clip('x', 'u')];
+    const clips = [...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(`a${i}`, 'a')), clip('x', 'u')];
     expect(canMoveClipToCategory(clips, categories, 'x', 'a')).toEqual({ ok: false, reason: 'too-many-active-clips' });
   });
 
   it('is a no-op success when the clip is already in the destination category', () => {
     const categories = [category('a', true)];
-    const clips = Array.from({ length: 12 }, (_, i) => clip(String(i), 'a'));
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(String(i), 'a'));
     expect(canMoveClipToCategory(clips, categories, '0', 'a')).toEqual({ ok: true });
   });
 
@@ -181,13 +182,13 @@ describe('canMoveClipToCategory', () => {
 
   it('allows a brand-new (not-yet-added) hash into a shared category under the cap', () => {
     const categories = [category('a', true)];
-    const clips = Array.from({ length: 11 }, (_, i) => clip(String(i), 'a'));
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS - 1 }, (_, i) => clip(String(i), 'a'));
     expect(canMoveClipToCategory(clips, categories, 'new', 'a')).toEqual({ ok: true });
   });
 
   it('rejects a brand-new (not-yet-added) hash into a shared category at capacity', () => {
     const categories = [category('a', true)];
-    const clips = Array.from({ length: 12 }, (_, i) => clip(String(i), 'a'));
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(String(i), 'a'));
     expect(canMoveClipToCategory(clips, categories, 'new', 'a')).toEqual({ ok: false, reason: 'too-many-active-clips' });
   });
 });

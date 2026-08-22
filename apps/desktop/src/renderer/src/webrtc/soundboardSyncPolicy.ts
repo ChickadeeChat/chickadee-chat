@@ -29,22 +29,23 @@ export interface PlannedFetch {
 /**
  * Ceiling on how many DISTINCT clips one peer can cause this device to pull in
  * a single session. The concurrency gates below throttle the RATE of fetches
- * but not the TOTAL: a peer's advertised manifest is capped at 12 clips at any
- * one instant, yet re-advertising a fresh set costs them nothing, so without
- * this a peer rotating their manifest can drive unbounded downloads (and
- * unbounded disk writes) for as long as they stay in the room.
+ * but not the TOTAL: a peer's advertised manifest is capped at
+ * MAX_ACTIVE_SOUNDBOARD_CLIPS at any one instant, yet re-advertising a fresh
+ * set costs them nothing, so without this a peer rotating their manifest can
+ * drive unbounded downloads (and unbounded disk writes) for as long as they
+ * stay in the room.
  *
- * 64 is several times the 12-clip manifest cap, so an honest peer reorganizing
- * their soundboard mid-session never notices it, while an abusive one stops
- * being able to push new bytes. Session-scoped by design — it resets on
- * restart, which is fine: the disk-side MAX_SYNCED_CACHE_BYTES is what bounds
- * the cumulative case.
+ * Deliberately several times that manifest cap, and raised alongside it, so an
+ * honest peer reorganizing their soundboard mid-session never notices it,
+ * while an abusive one stops being able to push new bytes. Session-scoped by
+ * design — it resets on restart, which is fine: the disk-side
+ * MAX_SYNCED_CACHE_BYTES is what bounds the cumulative case.
  *
  * Keyed on the STABLE userId, never the per-connection session id: the latter
  * is reminted on every reconnect, which would let a peer reset their budget at
  * will just by dropping and rejoining.
  */
-export const MAX_SYNC_FETCHES_PER_PEER = 64;
+export const MAX_SYNC_FETCHES_PER_PEER = 128;
 
 /** Whether `userId` still has room in its session fetch budget. */
 export function canFetchMoreFrom(

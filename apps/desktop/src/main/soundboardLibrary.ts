@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { app, dialog, ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
 import {
+  MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   UNCATEGORIZED_CATEGORY_ID,
   canMoveClipToCategory,
@@ -212,7 +213,7 @@ async function ingestFilesIntoCategory(filePaths: string[], target: { id: string
     if (isNewHash) {
       const capCheck = canMoveClipToCategory(manifest, categories, outcome.hash, target.id);
       if (!capCheck.ok) {
-        errors.push(`Adding to "${target.name}" would exceed the 12-clip active limit — unshare a category or pick another first.`);
+        errors.push(`Adding to "${target.name}" would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip active limit — unshare a category or pick another first.`);
         break; // the same target category's cap won't un-fail for the rest of this batch
       }
     }

@@ -24,18 +24,14 @@ interface SoundboardPositionsSectionProps {
   disabled: boolean;
 }
 
-/** F1..F12 — the safest default set, since letters fire while typing in other apps. */
-function fKeys(count: number): string[] {
-  return Array.from({ length: count }, (_, i) => `F${i + 1}`);
-}
-
 /**
- * Positional soundboard triggers: 12 slots that fire the Nth active clip in the
- * order the sounds manager shows. Nothing here references a specific clip, so
- * swapping which categories are Active re-points every binding at once.
+ * Positional soundboard triggers: SOUNDBOARD_POSITION_COUNT slots that fire the
+ * Nth active clip in the order the sounds manager shows. Nothing here
+ * references a specific clip, so swapping which categories are Active
+ * re-points every binding at once.
  *
- * The live "currently plays" name on each row is what makes 12 otherwise
- * identical slots comprehensible — treat it as required, not decoration.
+ * The live "currently plays" name on each row is what makes a long column of
+ * otherwise identical slots comprehensible — treat it as required, not decoration.
  */
 export function SoundboardPositionsSection({
   hotkeys,
@@ -80,15 +76,6 @@ export function SoundboardPositionsSection({
       />
 
       <ToggleRow label="MIDI input" hint={midiHint} value={midiEnabled} onChange={onChangeMidiEnabled} disabled={disabled} />
-
-      <SettingsRow
-        label="Quick fill"
-        hint="Positions play your active clips in the order the sounds manager lists them, so re-ordering categories re-points every binding at once."
-      >
-        <button className="seg-btn" disabled={disabled} onClick={() => onChangeHotkeys(fKeys(SOUNDBOARD_POSITION_COUNT))}>
-          Use F1-F12
-        </button>
-      </SettingsRow>
 
       {Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, position) => {
         const clip = activeOwnClips[position];

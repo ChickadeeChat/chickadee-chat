@@ -359,22 +359,22 @@ check(
 check('D receives C soundboard-manifest-state', d.events.some(cManifest));
 check('C does not receive its own soundboard-manifest-state', !c.events.some((ev) => ev.type === 'soundboard-manifest-state'));
 
-// Active-clip / shared-category caps (MAX_ACTIVE_SOUNDBOARD_CLIPS=12,
+// Active-clip / shared-category caps (MAX_ACTIVE_SOUNDBOARD_CLIPS=24,
 // MAX_SHARED_SOUNDBOARD_CATEGORIES=2) are enforced live by the server, not
 // just the unit-level sanitizer — a compliant client never exceeds either,
 // so this defends a stale/malicious sender.
-const manyClips = Array.from({ length: 13 }, (_, i) => ({
+const manyClips = Array.from({ length: 25 }, (_, i) => ({
   hash: i.toString().padStart(64, '0'),
   name: `clip-${i}`,
   durationMs: 100,
   sizeBytes: 100,
-  category: i < 12 ? 'A' : 'B',
+  category: i < 24 ? 'A' : 'B',
 }));
 c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: manyClips }));
 await wait(200);
 check(
-  'server truncates an over-cap manifest to MAX_ACTIVE_SOUNDBOARD_CLIPS (12)',
-  a.events.some((ev) => cManifest(ev) && ev.clips.length === 12),
+  'server truncates an over-cap manifest to MAX_ACTIVE_SOUNDBOARD_CLIPS (24)',
+  a.events.some((ev) => cManifest(ev) && ev.clips.length === 24),
 );
 
 const threeCategoryClips = [

@@ -272,7 +272,7 @@ export const MAX_SOUNDBOARD_CATEGORY_NAME_LEN = 40;
  * MAX_SOUNDBOARD_CLIPS=200 anti-nonsense bound now that sharing is
  * meaningfully capped client-side.
  */
-export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 12;
+export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 24;
 /** Cap on distinct shared-category labels in one advertised manifest. */
 export const MAX_SHARED_SOUNDBOARD_CATEGORIES = 2;
 /** Ceiling on a clip's declared duration — the 5s ingest trim plus generous slack. */
