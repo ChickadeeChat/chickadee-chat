@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchChatMessages, stepMatch } from './chatSearch';
+import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from './chatSearch';
 
 const msgs = [
   { id: 'a', text: 'the build passes CI', senderName: 'Alice' },
@@ -65,5 +65,45 @@ describe('stepMatch', () => {
 
   it('starts at the first hit when stepping forward from -1', () => {
     expect(stepMatch(3, -1, 1)).toBe(0);
+  });
+});
+
+describe('shouldToggleSearchShortcut', () => {
+  const base = { key: 'f', ctrlOrMeta: true, activeIsTextEntry: false, activeInPanel: false };
+
+  it('opens when focus has fallen to the body', () => {
+    // THE regression: clicking the log or drag-selecting a message moves focus
+    // to <body>, which is why a panel-scoped onKeyDown silently stopped working
+    // after any interaction until the panel was toggled.
+    expect(shouldToggleSearchShortcut(base)).toBe(true);
+  });
+
+  it('fires from a text field inside the panel', () => {
+    // Two cases at once: reaching for search from the composer (the normal way
+    // in), and pressing it again with the caret in the search input itself —
+    // which is what lets the same shortcut close the bar.
+    expect(
+      shouldToggleSearchShortcut({ ...base, activeIsTextEntry: true, activeInPanel: true }),
+    ).toBe(true);
+  });
+
+  it('leaves Ctrl+F alone while typing in a field outside the panel', () => {
+    expect(
+      shouldToggleSearchShortcut({ ...base, activeIsTextEntry: true, activeInPanel: false }),
+    ).toBe(false);
+  });
+
+  it('opens when focus is on a non-text element outside the panel', () => {
+    expect(shouldToggleSearchShortcut({ ...base, activeInPanel: false })).toBe(true);
+  });
+
+  it('accepts Cmd+F and an uppercase key', () => {
+    expect(shouldToggleSearchShortcut({ ...base, key: 'F' })).toBe(true);
+  });
+
+  it('ignores F without a modifier, and other modified keys', () => {
+    expect(shouldToggleSearchShortcut({ ...base, ctrlOrMeta: false })).toBe(false);
+    expect(shouldToggleSearchShortcut({ ...base, key: 'g' })).toBe(false);
+    expect(shouldToggleSearchShortcut({ ...base, key: 'Enter' })).toBe(false);
   });
 });

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown } from 'lucide-react';
 import type { ChatIdentity, ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
-import { matchChatMessages, stepMatch } from '../lib/chatSearch';
+import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
+import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { useSidebarResize } from '../hooks/useSidebarResize';
 import { userColor } from '../lib/userColors';
@@ -195,18 +196,35 @@ export function ChatPanel({
     setMatchIndex(-1);
   }, []);
 
-  /**
-   * Ctrl+F is captured on the panel root rather than `window`, so it only fires
-   * when chat already holds focus and nothing global has to be registered. It
-   * deliberately does NOT use the `isTextEntryTarget` guard — searching while
-   * the composer has focus is the normal case.
-   */
-  const handlePanelKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+  // Ctrl+F toggles the search bar. See `shouldToggleSearchShortcut` for why this
+  // is a window listener and not an onKeyDown on the panel root.
+  //
+  // Closing goes through `closeSearch` rather than just hiding the bar: the
+  // match highlights are driven by `query`, not by the bar's visibility, so
+  // flipping the flag alone would strand orange marks in the log with nothing
+  // on screen to explain or clear them.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent): void {
+      const active = document.activeElement;
+      if (
+        !shouldToggleSearchShortcut({
+          key: e.key,
+          ctrlOrMeta: e.ctrlKey || e.metaKey,
+          activeIsTextEntry: isTextEntryTarget(active),
+          activeInPanel: navRef.current?.contains(active) ?? false,
+        })
+      ) {
+        return;
+      }
       e.preventDefault();
-      setSearchOpen(true);
+      if (searchOpen) closeSearch();
+      else setSearchOpen(true);
     }
-  }, []);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // Re-registered on each toggle so the handler reads the CURRENT open state;
+    // a stale closure would latch the bar open. Cheap — this flips rarely.
+  }, [navRef, searchOpen, closeSearch]);
 
   const handleCopyLink = useCallback((href: string) => {
     if (window.chickadee?.writeClipboard) void window.chickadee.writeClipboard(href);
@@ -225,7 +243,6 @@ export function ChatPanel({
           '--chat-width-scale': chatWidthScale,
         } as React.CSSProperties
       }
-      onKeyDown={handlePanelKeyDown}
     >
       {onResize && (
         <div

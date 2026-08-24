@@ -2527,12 +2527,25 @@
   right: -1px;
 }
 
-/* The log needs its own positioning context for the jump-to-latest pill. */
+/* The log needs its own positioning context for the jump-to-latest pill, and
+   its own clip: the scroll container reaches the panel's top edge, so without
+   one its scrollbar runs straight through the rounded top corners as a square
+   bar. Clipping here rather than with `overflow: hidden` on .chat-panel itself,
+   which would also cut .chat-panel__resize-handle::after in half — that hairline
+   deliberately straddles the panel edge at left: -1px. */
 .chat-panel__log {
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
+  border-radius: var(--r-2) var(--r-2) 0 0;
+  overflow: hidden;
+}
+
+/* With the search bar open the log no longer meets the panel's top corners, so
+   rounding it would curve the scrollbar away mid-panel instead of at the edge. */
+.chat-search + .chat-panel__log {
+  border-radius: 0;
 }
 
 .chat-panel__scroll {
