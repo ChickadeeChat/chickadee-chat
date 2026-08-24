@@ -3014,21 +3014,25 @@
   overflow: hidden;
 }
 
-/* The scrollbar must never move the grid, and the grid must sit evenly inside
-   the popover's padding. Two rules working together get both:
+/* The scrollbar rides the popover's right EDGE, and the grid must still sit
+   evenly inside the popover's padding. Two rules working together get both:
 
    `scrollbar-gutter: stable` reserves the gutter whether or not the content
    actually overflows, so tiles can't shift left by --scrollbar-w the moment a
    scrollbar appears (they did, and hovering a tile in a nearly-full popover
    could trigger it — see the tile's no-growth hover below).
 
-   The gutter is carved out of this element's own padding box, which would leave
-   the grid inset further on the right than on the left. Pulling the right edge
-   out by exactly --scrollbar-w puts the gutter INSIDE .soundboard-pop's right
-   padding instead: the content box then spans the popover's full inner width,
-   so the grid is symmetric, and the scrollbar rides in the empty right-hand
-   margin. This is why --scrollbar-w is a token — the compensation has to equal
-   ::-webkit-scrollbar's width exactly or it just moves the asymmetry. */
+   Pulling the right edge out by the popover's WHOLE right padding (--s-3, not
+   just --scrollbar-w) is what puts the bar on the edge instead of floating it
+   --s-3 inboard: same shape as .chat-panel__scroll inside .chat-panel__log,
+   where the scroll container reaches the panel edge and the panel's own
+   `overflow: hidden` clips the bar to the --r-2 corner rather than letting it
+   run through it square. The padding-right hands that space back to the
+   CONTENT, since the gutter is carved out of this element's own padding box:
+   `--s-3 − --scrollbar-w` of padding plus the 3px gutter re-inset the grid by
+   exactly --s-3 on the right, matching the left. This is why --scrollbar-w is a
+   token — the compensation has to equal ::-webkit-scrollbar's width exactly or
+   it just moves the asymmetry. */
 .soundboard-pop__scrollable {
   display: flex;
   flex-direction: column;
@@ -3036,7 +3040,8 @@
   overflow-y: auto;
   min-height: 0;
   scrollbar-gutter: stable;
-  margin-right: calc(-1 * var(--scrollbar-w));
+  margin-right: calc(-1 * var(--s-3));
+  padding-right: calc(var(--s-3) - var(--scrollbar-w));
 }
 
 .soundboard-pop__section-label {
