@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { endpointLabel, normalizeEndpoint } from '@chickadee/shared';
+import { SettingsDisclosure } from './SettingsDisclosure';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
@@ -23,7 +24,13 @@ type ConnectionTabProps = Pick<
   | 'activeSpaceName'
   | 'activeSpaceSignalingUrl'
   | 'onChangeActiveSpaceSignalingUrl'
->;
+> & {
+  /** Section settings search is jumping to, so a collapsed disclosure can open itself. */
+  openSectionId: string | null;
+};
+
+/** Section ids that live inside the Advanced disclosure below. */
+const ADVANCED_SECTIONS = ['section-connection-override', 'section-connection-host'] as const;
 
 /** Human-readable connection state for the status row. */
 function statusText(status: string, endpoint: string): string {
@@ -50,6 +57,7 @@ export function ConnectionTab({
   activeSpaceName,
   activeSpaceSignalingUrl,
   onChangeActiveSpaceSignalingUrl,
+  openSectionId,
 }: ConnectionTabProps): React.JSX.Element {
   const [override, setOverride] = useState(activeSpaceSignalingUrl);
   const [overrideError, setOverrideError] = useState<string | null>(null);
@@ -144,7 +152,7 @@ export function ConnectionTab({
         hint={
           spaceFallbackCount > 0
             ? "Tried automatically if the one above can't be reached. Set for the whole Space, so everyone ends up in the same place. The Space Owner edits them in the Space's settings."
-            : "None set for this Space. These have to be arranged in advance - they're shared through the signaling server itself, so they can't be added once it's already down. To recover right now, set a different signaling server below."
+            : "None set for this Space. These have to be arranged in advance - they're shared through the signaling server itself, so they can't be added once it's already down. To recover right now, set a different signaling server under Advanced Connection Settings."
         }
       >
         <span className="hint">
@@ -152,121 +160,130 @@ export function ConnectionTab({
         </span>
       </SettingsRow>
 
+      {/* Everything that CHANGES the connection is folded away: these are
+          recovery tools, not day-to-day settings. Status above stays open,
+          since it only reports state. */}
       <hr className="settings-divider" />
 
-      <SettingsSection id="section-connection-override" title="Use a different signaling server" />
-
-      <SettingsRow
-        // Deliberately NOT "Signaling server for {name}": this is a per-Space
-        // setting, so the Space has to be identified, but a bare name in the
-        // label reads as an acronym rather than as the Space's name. The label
-        // stays stable and the name goes into the hint, where a sentence gives
-        // it context.
-        label="Signaling server for this Space"
-        hint={
-          overrideError ??
-          (!activeSpaceName
-            ? 'Join a Space first to change which signaling server it uses.'
-            : // A signaling server that stops responding (the person hosting it
-              // quit, or a temporary one was taken down) leaves the Space stuck
-              // pointing at nothing, with no obvious way back. Say the way back.
-              activeSpaceSignalingUrl && signalingStatus === 'error'
-              ? `"${activeSpaceName}" is pointed at a signaling server that isn't responding. Clear the box and save to go back to the default one.`
-              : activeSpaceSignalingUrl
-                ? `"${activeSpaceName}" uses this signaling server instead of the default one. Everyone in the Space needs the same one set. Clear it to go back to the default.`
-                : `"${activeSpaceName}" uses the default signaling server. Enter another one - a friend hosting one, or a temporary one you've been given - to move just this Space to it. Applies as soon as you save, and works even when nothing is reachable. Everyone in the Space needs to set the same one.`
-          )
-        }
+      <SettingsDisclosure
+        label="Advanced Connection Settings"
+        sectionIds={ADVANCED_SECTIONS}
+        openSectionId={openSectionId}
       >
-        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-          <input
-            className="input"
-            value={override}
-            placeholder="Default signaling server"
-            disabled={!activeSpaceName}
-            onChange={(e) => {
-              setOverride(e.target.value);
-              setOverrideError(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') applyOverride();
-            }}
-          />
-          <button
-            className="btn"
-            onClick={applyOverride}
-            disabled={!activeSpaceName || override.trim() === activeSpaceSignalingUrl}
-          >
-            Save
-          </button>
-        </div>
-      </SettingsRow>
+        <SettingsSection id="section-connection-override" title="Use a different signaling server" />
 
-      <hr className="settings-divider" />
-
-      <SettingsSection id="section-connection-host" title="Host a signaling server" />
-
-      <ToggleRow
-        label="Host a signaling server on this PC"
-        hint="Runs one on this machine so your group has somewhere to meet when the usual signaling server is down. It only brokers the handshake - calls still go directly between you."
-        value={host.running}
-        onChange={(on) => void toggleHost(on)}
-        disabled={hostBusy}
-      />
-
-      {host.error && (
-        <SettingsRow label="Couldn't start" hint="Nothing is hosting right now.">
-          <span className="hint" style={{ color: 'var(--danger-fg)' }}>{host.error}</span>
-        </SettingsRow>
-      )}
-
-      {host.running && (
         <SettingsRow
-          label="Share this address"
+          // Deliberately NOT "Signaling server for {name}": this is a per-Space
+          // setting, so the Space has to be identified, but a bare name in the
+          // label reads as an acronym rather than as the Space's name. The label
+          // stays stable and the name goes into the hint, where a sentence gives
+          // it context.
+          label="Signaling server for this Space"
           hint={
-            host.urls.length > 0
-              ? 'Send this to the others so they can set it as their signaling server too. Works for people on your network; over the internet it needs a port forward on your router.'
-              : 'No network address found. Connect to a network, or turn hosting off and on again.'
+            overrideError ??
+            (!activeSpaceName
+              ? 'Join a Space first to change which signaling server it uses.'
+              : // A signaling server that stops responding (the person hosting it
+                // quit, or a temporary one was taken down) leaves the Space stuck
+                // pointing at nothing, with no obvious way back. Say the way back.
+                activeSpaceSignalingUrl && signalingStatus === 'error'
+                ? `"${activeSpaceName}" is pointed at a signaling server that isn't responding. Clear the box and save to go back to the default one.`
+                : activeSpaceSignalingUrl
+                  ? `"${activeSpaceName}" uses this signaling server instead of the default one. Everyone in the Space needs the same one set. Clear it to go back to the default.`
+                  : `"${activeSpaceName}" uses the default signaling server. Enter another one - a friend hosting one, or a temporary one you've been given - to move just this Space to it. Applies as soon as you save, and works even when nothing is reachable. Everyone in the Space needs to set the same one.`
+            )
           }
         >
-          {host.urls.length > 0 ? (
-            <div className="mod-banlist">
-              {host.urls.map((url) => (
-                <div key={url} className="mod-row">
-                  <span className="mod-row__label" title={url}>{url}</span>
-                  <button className="seg-btn" onClick={() => copyUrl(url)}>
-                    {copied === url ? 'Copied' : 'Copy'}
-                  </button>
-                  {activeSpaceName && (
-                    <button
-                      className="seg-btn"
-                      onClick={() => useHostedUrl(url)}
-                      disabled={activeSpaceSignalingUrl === url}
-                      title={`Point "${activeSpaceName}" at this signaling server`}
-                    >
-                      {activeSpaceSignalingUrl === url ? 'In use' : 'Use for this Space'}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : null}
+          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+            <input
+              className="input"
+              value={override}
+              placeholder="Default signaling server"
+              disabled={!activeSpaceName}
+              onChange={(e) => {
+                setOverride(e.target.value);
+                setOverrideError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') applyOverride();
+              }}
+            />
+            <button
+              className="btn"
+              onClick={applyOverride}
+              disabled={!activeSpaceName || override.trim() === activeSpaceSignalingUrl}
+            >
+              Save
+            </button>
+          </div>
         </SettingsRow>
-      )}
 
-      {host.running && activeSpaceName && activeSpaceSignalingUrl !== '' && host.urls.includes(activeSpaceSignalingUrl) && (
-        <SettingsRow
-          label="While you're hosting"
-          hint={`"${activeSpaceName}" is pointed at this PC. If you turn hosting off, everyone pointed here loses the Space until they change signaling server again - so tell them before you stop.`}
-        />
-      )}
+        <hr className="settings-divider" />
 
-      {host.running && (
-        <SettingsRow
-          label="Windows Firewall"
-          hint="The first time you host, Windows asks whether to allow Chickadee on your network. If nobody can connect, that prompt was probably dismissed - re-allow it in Windows Defender Firewall settings."
+        <SettingsSection id="section-connection-host" title="Host a signaling server" />
+
+        <ToggleRow
+          label="Host a signaling server on this PC"
+          hint="Runs one on this machine so your group has somewhere to meet when the usual signaling server is down. It only brokers the handshake - calls still go directly between you."
+          value={host.running}
+          onChange={(on) => void toggleHost(on)}
+          disabled={hostBusy}
         />
-      )}
+
+        {host.error && (
+          <SettingsRow label="Couldn't start" hint="Nothing is hosting right now.">
+            <span className="hint" style={{ color: 'var(--danger-fg)' }}>{host.error}</span>
+          </SettingsRow>
+        )}
+
+        {host.running && (
+          <SettingsRow
+            label="Share this address"
+            hint={
+              host.urls.length > 0
+                ? 'Send this to the others so they can set it as their signaling server too. Works for people on your network; over the internet it needs a port forward on your router.'
+                : 'No network address found. Connect to a network, or turn hosting off and on again.'
+            }
+          >
+            {host.urls.length > 0 ? (
+              <div className="mod-banlist">
+                {host.urls.map((url) => (
+                  <div key={url} className="mod-row">
+                    <span className="mod-row__label" title={url}>{url}</span>
+                    <button className="seg-btn" onClick={() => copyUrl(url)}>
+                      {copied === url ? 'Copied' : 'Copy'}
+                    </button>
+                    {activeSpaceName && (
+                      <button
+                        className="seg-btn"
+                        onClick={() => useHostedUrl(url)}
+                        disabled={activeSpaceSignalingUrl === url}
+                        title={`Point "${activeSpaceName}" at this signaling server`}
+                      >
+                        {activeSpaceSignalingUrl === url ? 'In use' : 'Use for this Space'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </SettingsRow>
+        )}
+
+        {host.running && activeSpaceName && activeSpaceSignalingUrl !== '' && host.urls.includes(activeSpaceSignalingUrl) && (
+          <SettingsRow
+            label="While you're hosting"
+            hint={`"${activeSpaceName}" is pointed at this PC. If you turn hosting off, everyone pointed here loses the Space until they change signaling server again - so tell them before you stop.`}
+          />
+        )}
+
+        {host.running && (
+          <SettingsRow
+            label="Windows Firewall"
+            hint="The first time you host, Windows asks whether to allow Chickadee on your network. If nobody can connect, that prompt was probably dismissed - re-allow it in Windows Defender Firewall settings."
+          />
+        )}
+      </SettingsDisclosure>
     </>
   );
 }

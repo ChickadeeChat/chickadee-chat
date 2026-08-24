@@ -4966,6 +4966,42 @@
   margin-bottom: var(--s-1);
 }
 
+/* Collapsible settings subdivision — same type treatment as
+   .settings-subdivision, plus a chevron and a hit area. Folds away controls
+   most users never need (see SettingsDisclosure). font-weight is set
+   explicitly: the global button reset inherits font-family but NOT weight, so
+   a button-hosted heading would otherwise fall back to the UA default 400. */
+.settings-disclosure {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: var(--s-2) 0;
+  cursor: pointer;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text-sub);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-align: left;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.settings-disclosure:hover {
+  color: var(--text);
+}
+
+.settings-disclosure__chevron {
+  flex: 0 0 auto;
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.settings-disclosure--open .settings-disclosure__chevron {
+  transform: rotate(90deg);
+}
+
 .settings-divider {
   height: 1px;
   background: transparent;

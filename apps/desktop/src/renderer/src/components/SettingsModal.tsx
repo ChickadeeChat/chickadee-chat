@@ -50,17 +50,31 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  /**
+   * The section a jump is currently targeting. Handed to tabs so a collapsed
+   * disclosure can open itself first — a search result pointing inside one
+   * would otherwise scroll to an element that isn't rendered, and silently do
+   * nothing. Set before the scroll: React commits the open state during this
+   * click, and the setTimeout below runs as a later macrotask, by which point
+   * the target exists.
+   */
+  const [pendingSectionId, setPendingSectionId] = useState<string | null>(null);
+
   function scrollToSection(id: string): void {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setPendingSectionId(id);
+    // Deferred, for BOTH callers: a collapsed disclosure only renders its
+    // children once the state above commits, and a search jump also has to wait
+    // for the tab switch. Scrolling synchronously here would find no element.
+    setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
   }
 
   function handleSearchResultClick(entry: { tab: TabId; sectionId?: string }): void {
     setActiveTab(entry.tab);
     setSearchQuery('');
     setHighlightedIndex(-1);
-    if (entry.sectionId) {
-      setTimeout(() => scrollToSection(entry.sectionId!), 0);
-    }
+    if (entry.sectionId) scrollToSection(entry.sectionId);
   }
 
   function handleSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>): void {
@@ -294,7 +308,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
             {activeTab === 'keybindings' && (
               <KeybindingsTab {...props} />
             )}
-            {activeTab === 'connection' && <ConnectionTab {...props} />}
+            {activeTab === 'connection' && <ConnectionTab {...props} openSectionId={pendingSectionId} />}
             {activeTab === 'app' && <AppTab {...props} onResetSettings={resetAppSettings} />}
           </div>
 
