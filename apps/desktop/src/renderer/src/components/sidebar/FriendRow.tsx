@@ -81,7 +81,10 @@ function FriendRowImpl({ user: u, role, arrived, onSendFile, onDropFiles, onCont
     >
       <AvatarBadge avatarUrl={u.avatarUrl} name={u.name} initial={u.initial} color={u.color} status={u.status} size="sm" />
       <div className="friend-row__meta">
-        <div className={`friend-row__name${u.status === 'offline' ? ' friend-row__name--off' : ''}`}>
+        <div
+          className={`friend-row__name${u.status === 'offline' ? ' friend-row__name--off' : ''}`}
+          style={{ '--user-accent': u.color } as React.CSSProperties}
+        >
           {u.name}
           {role && <RoleStar role={role} />}
           {u.where ? <span className="friend-row__where">{u.where}</span> : null}

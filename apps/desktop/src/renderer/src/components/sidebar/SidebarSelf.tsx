@@ -76,7 +76,9 @@ export function SidebarSelf({
         />
       </button>
       <div className="self__meta">
-        <div className="self__name">{selfName || 'You'}</div>
+        <div className="self__name" style={{ '--user-accent': selfColor } as React.CSSProperties}>
+          {selfName || 'You'}
+        </div>
       </div>
       {compact ? (
         <div className="self__compact-controls">

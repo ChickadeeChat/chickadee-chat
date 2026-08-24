@@ -902,7 +902,9 @@
 .friend-row__name {
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
-  color: var(--text);
+  /* The user's own accent, injected per row (--off below overrides it back to
+     --dim, so an offline row still reads as offline). */
+  color: var(--user-accent, var(--text));
   line-height: var(--lh-1);
   white-space: nowrap;
   overflow: hidden;
@@ -1020,7 +1022,7 @@
 .self__name {
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
-  color: var(--text);
+  color: var(--user-accent, var(--text));
 }
 
 .self__settings {
@@ -1575,7 +1577,9 @@
 .tile__badge-name {
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
-  color: var(--text-sub);
+  /* --accent is the peer's identity color, already injected on the .tile root
+     for the speaking ring/glow — the name reuses it rather than a second var. */
+  color: var(--accent, var(--text-sub));
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1602,7 +1606,7 @@
 
 .tile--video .tile__badge-name {
   font-size: var(--fs-1);
-  color: var(--badge-fg);
+  color: var(--accent, var(--badge-fg));
 }
 
 .tile__badge-mute {
@@ -3093,9 +3097,11 @@
      tints — --text-sub for the glyph, --dim for the label below it — and the
      PAIR is what makes a tile read as the same control. --text for both (the
      obvious choice) is brighter than either and is what made these labels look
-     heavier than Mute/Deafen despite identical font metrics: under
-     -webkit-font-smoothing: antialiased, brighter text on a dark ground
-     renders thicker strokes. */
+     heavier than Mute/Deafen despite identical font metrics: under grayscale
+     antialiasing (main forces it app-wide via --disable-lcd-text; the
+     -webkit-font-smoothing declaration in theme.css is macOS-only and does
+     nothing on Windows), brighter text on a dark ground renders thicker
+     strokes. */
   color: var(--text-sub);
   cursor: pointer;
   /* border-color + box-shadow carry the hover ring now that it replaced the

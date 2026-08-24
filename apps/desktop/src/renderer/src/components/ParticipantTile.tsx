@@ -241,10 +241,7 @@ function ParticipantTileImpl({
 
       <div className="tile__badge">
         {showVideo && renderAvatar('sm', showBadgeAvatarRing)}
-        <span className="tile__badge-name">
-          {displayName}
-          {isSelf && ' (you)'}
-        </span>
+        <span className="tile__badge-name">{displayName}</span>
         {role && <RoleStar role={role} />}
         {deafened && showVideo && <VolumeX size={14} className="tile__badge-mute" />}
         {showMuteIcon && showVideo && <MicOff size={14} className="tile__badge-mute" />}

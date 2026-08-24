@@ -50,6 +50,25 @@ if (!app.isPackaged) {
   app.setPath('userData', join(app.getPath('temp'), `chickadee-dev-${slot}`));
 }
 
+// Text antialiasing: force grayscale AA for every glyph, always.
+//
+// Chromium picks per-glyph subpixel AA (ClearType) for text it can prove sits
+// on an opaque, UNCOMPOSITED surface, and silently falls back to grayscale AA
+// for text that lands in a transparent compositor layer. An opacity transition
+// merely NEXT TO text is enough to flip it: Chromium composites the animating
+// element and re-layerizes the neighbours painted above it, so overlapping text
+// is re-rasterized in the other AA mode for the duration of the transition and
+// back again after — read as the name under a speaking avatar visibly shifting
+// weight every time the ring fades in (.tile__avatar::after, whose glow
+// overlaps .tile__badge), and the same on a hovered chat row
+// (.chat-msg__actions). theme.css already asks for grayscale AA via
+// `-webkit-font-smoothing: antialiased`, but that property is implemented on
+// macOS ONLY and is a no-op on Windows — this switch is what actually delivers
+// it here. With every glyph rasterized identically whatever layer it lands in,
+// there is nothing left to flip, which fixes the whole class rather than the
+// two spots we happened to notice. Must be set before app.whenReady().
+app.commandLine.appendSwitch('disable-lcd-text');
+
 loadDotEnv();
 
 // Single-instance lock: without it, a launch attempt while the app is already
