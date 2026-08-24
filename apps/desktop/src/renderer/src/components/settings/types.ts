@@ -3,6 +3,7 @@ import type {
   CustomSfxSlot,
   MotionPreference,
   SoundboardCategory,
+  SoundboardIconName,
   SoundboardLibraryClip,
   SoundboardStats,
   ThemeName,
@@ -133,6 +134,9 @@ export interface SettingsModalProps {
   /** Custom (user-added) clips specifically — playing, hearing, adding, and syncing all gate on this; presets unaffected. */
   soundboardCustomEnabled: boolean;
   onChangeSoundboardCustomEnabled: (on: boolean) => void;
+  /** Show icons on soundboard tiles; off centres the label instead. Presentational only. */
+  soundboardIconsEnabled: boolean;
+  onChangeSoundboardIconsEnabled: (on: boolean) => void;
   soundboardOwnClips: SoundboardLibraryClip[];
   soundboardCategories: SoundboardCategory[];
   soundboardStats: SoundboardStats;
@@ -143,6 +147,8 @@ export interface SettingsModalProps {
   soundboardAddError: string | null;
   onCreateSoundboardCategory: (name: string) => void;
   onRenameSoundboardCategory: (id: string, name: string) => void;
+  /** Set a clip's tile icon, or `null` to clear it. Advertised to peers. */
+  onSetSoundboardClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
   onDeleteSoundboardCategory: (id: string) => void;
   onSetSoundboardCategoryShared: (id: string, shared: boolean) => void;
   onMoveSoundboardClip: (hash: string, categoryId: string, beforeHash: string | null) => void;

@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react';
 import type { Peer, SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
 import { ChevronMenu } from './ChevronMenu';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
+import { resolveSoundboardIcon } from '../lib/soundboardIcons';
 import {
   buildSoundboardSections,
   collectOwnCategoryGroups,
@@ -18,9 +19,14 @@ const SOUNDBOARD_COOLDOWN_MS = 1000;
  * Fixed width, deliberately not `max-content`. ChevronMenu re-measures and
  * re-centres on every `children` change, so an auto-width popover would jump
  * horizontally on every keystroke as search filters the list. Pinning it also
- * skips the measure pass entirely. 300 is the max-width the CSS already used.
+ * skips the measure pass entirely.
+ *
+ * MUST stay in lockstep with `.soundboard-pop`'s `max-width` in styles.css: a
+ * CSS max-width CLAMPS the inline width ChevronMenu applies, so bumping this
+ * number alone changes nothing visible. 400 fits 5 tile columns; the app's
+ * minimum window width is 760, so it can't overflow.
  */
-const SOUNDBOARD_POPOVER_WIDTH = 300;
+const SOUNDBOARD_POPOVER_WIDTH = 400;
 
 interface SoundboardPopoverProps {
   /** This user's own clips currently in a SHARED category (see useSoundboardLibrary.activeOwnClips) — inactive clips never appear here. */
@@ -30,6 +36,10 @@ interface SoundboardPopoverProps {
   presetsEnabled: boolean;
   /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
   customEnabled: boolean;
+  /** Show a glyph on each tile. Off centres the label instead; tile size is identical either way. */
+  iconsEnabled: boolean;
+  /** The local user's identity colour — outlines their own clips' tiles. Peers' come off their presence entry. */
+  selfAccent: string;
   onTrigger: (source: SoundboardClipSource, clipId: string) => void;
   onClose: () => void;
   anchorRect: DOMRect;
@@ -51,6 +61,8 @@ export function SoundboardPopover({
   peers,
   presetsEnabled,
   customEnabled,
+  iconsEnabled,
+  selfAccent,
   onTrigger,
   onClose,
   anchorRect,
@@ -102,13 +114,14 @@ export function SoundboardPopover({
     () =>
       buildSoundboardSections({
         presets: PRESET_CLIPS,
+        selfAccent,
         presetsEnabled,
         customEnabled,
         ownGroups,
         peerGroups,
         availableHashes,
       }),
-    [presetsEnabled, customEnabled, ownGroups, peerGroups, availableHashes],
+    [presetsEnabled, customEnabled, selfAccent, ownGroups, peerGroups, availableHashes],
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 
@@ -123,7 +136,7 @@ export function SoundboardPopover({
     <ChevronMenu
       anchorRect={anchorRect}
       onClose={onClose}
-      className="soundboard-pop menu-surface"
+      className={`soundboard-pop menu-surface${iconsEnabled ? ' soundboard-pop--icons' : ''}`}
       snapToControlBar={true}
       width={SOUNDBOARD_POPOVER_WIDTH}
     >
@@ -181,15 +194,26 @@ export function SoundboardPopover({
                     : cooldown
                       ? 'Cooldown active...'
                       : tile.name;
+                  // resolveSoundboardIcon never returns undefined, so a peer on
+                  // a newer build naming an icon we don't have degrades to the
+                  // fallback glyph instead of crashing the whole popover.
+                  const Icon = iconsEnabled ? resolveSoundboardIcon(tile.icon) : null;
                   return (
                     <button
                       key={`${section.key}:${tile.ref}`}
                       className={`soundboard-pop__tile${tile.available ? '' : ' soundboard-pop__tile--unavailable'}${cooldown ? ' soundboard-pop__tile--cooldown' : ''}`}
+                      // Whose sound this is, as a colour. Presets carry no
+                      // accent, so the var goes unset and the CSS falls back to
+                      // blaze — they belong to nobody.
+                      style={tile.accent ? ({ '--sb-accent': tile.accent } as React.CSSProperties) : undefined}
                       title={title}
                       disabled={disabled}
                       onClick={() => handleTrigger(tile.source, tile.clipId)}
                     >
-                      {tile.name}
+                      {/* 16 matches ControlBar's ControlButton exactly — a tile
+                          and a Mute/Deafen button read as the same control family. */}
+                      {Icon && <Icon size={16} aria-hidden="true" />}
+                      <span className="soundboard-pop__tile-label">{tile.name}</span>
                     </button>
                   );
                 })}

@@ -103,6 +103,18 @@ describe('deriveSharedClipMeta', () => {
     const clips = [clip('1', 'unshared'), clip('2', 'missing')];
     expect(deriveSharedClipMeta(clips, categories)).toEqual([]);
   });
+
+  it('advertises a clip icon so peers see the one its owner picked', () => {
+    const categories = [category('a', true, 'Party')];
+    const clips = [clip('1', 'a', { icon: 'party-popper' })];
+    expect(deriveSharedClipMeta(clips, categories)[0]).toMatchObject({ icon: 'party-popper' });
+  });
+
+  it('omits the icon key entirely for a clip with none', () => {
+    // Must match what a pre-icon client sends, so the two shapes can't diverge.
+    const categories = [category('a', true, 'Party')];
+    expect(deriveSharedClipMeta([clip('1', 'a')], categories)[0]).not.toHaveProperty('icon');
+  });
 });
 
 describe('canShareCategory', () => {

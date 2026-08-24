@@ -9,6 +9,7 @@ import {
   canShareCategory,
   clampString,
   sanitizeSoundboardHash,
+  sanitizeSoundboardIcon,
 } from '@chickadee/shared';
 
 /**
@@ -101,7 +102,19 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
     return null;
   }
   const { hash, name, durationMs, sizeBytes, categoryId } = v;
-  return { hash, name, durationMs, sizeBytes, categoryId: categoryId ?? UNCATEGORIZED_CATEGORY_ID };
+  const entry: SoundboardLibraryClip = {
+    hash,
+    name,
+    durationMs,
+    sizeBytes,
+    categoryId: categoryId ?? UNCATEGORIZED_CATEGORY_ID,
+  };
+  // Icon is validated but NEVER a rejection reason: this function destructures
+  // and rebuilds, so an unrecognized icon simply doesn't survive the rebuild.
+  // Dropping the whole entry over a cosmetic field would silently delete the
+  // user's clip — and a manifest written before icons existed has no key at all.
+  const icon = sanitizeSoundboardIcon(v.icon);
+  return icon ? { ...entry, icon } : entry;
 }
 
 /**
@@ -276,6 +289,35 @@ export function renameClip(clips: SoundboardLibraryClip[], hash: string, name: u
   if (!clamped) return null;
   if (!clips.some((c) => c.hash === hash)) return null;
   return clips.map((c) => (c.hash === hash ? { ...c, name: clamped } : c));
+}
+
+/**
+ * Set (or clear) a clip's tile icon. Null = rejected — an unknown hash, or an
+ * icon name that isn't on the shared allowlist.
+ *
+ * Passing `icon: null` explicitly CLEARS it, which is how the picker's "None"
+ * cell works; that has to delete the key rather than store a falsy value, so
+ * the manifest keeps matching what a never-iconed clip looks like on disk and
+ * on the wire.
+ */
+export function setClipIcon(
+  clips: SoundboardLibraryClip[],
+  hash: string,
+  icon: unknown,
+): SoundboardLibraryClip[] | null {
+  if (!clips.some((c) => c.hash === hash)) return null;
+  const clearing = icon === null;
+  const resolved = clearing ? undefined : sanitizeSoundboardIcon(icon);
+  if (!clearing && !resolved) return null;
+  return clips.map((c) => {
+    if (c.hash !== hash) return c;
+    if (!resolved) {
+      const next = { ...c };
+      delete next.icon;
+      return next;
+    }
+    return { ...c, icon: resolved };
+  });
 }
 
 /**

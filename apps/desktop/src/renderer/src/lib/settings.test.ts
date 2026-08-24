@@ -24,6 +24,7 @@ describe('settings store (bridge path)', () => {
     expect(store.getUploadBudgetMbps()).toBe(12);
     expect(store.getAvatarDataUrl()).toBeNull();
     expect(store.getActiveSpaceId()).toBeNull();
+    expect(store.getSoundboardIconsEnabled()).toBe(true);
   });
 
   it('reads the persisted userId', () => {
@@ -48,6 +49,10 @@ describe('settings store (bridge path)', () => {
     store.setPeerScreenVolume('u1', 0.5);
     expect(store.getPeerScreenVolumes()).toEqual({ u1: 0.5 });
     expect(saveSettings).toHaveBeenCalledWith({ peerScreenVolumes: { u1: 0.5 } });
+
+    store.setSoundboardIconsEnabled(false);
+    expect(store.getSoundboardIconsEnabled()).toBe(false);
+    expect(saveSettings).toHaveBeenCalledWith({ soundboardIconsEnabled: false });
   });
 
   it('stamps the last-known-good endpoint with a time, keyed per space', () => {

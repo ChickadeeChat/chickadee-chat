@@ -35,12 +35,14 @@ import {
   sanitizeSaveFileName,
   sanitizeSoundboardClipMeta,
   sanitizeSoundboardClips,
+  sanitizeSoundboardIcon,
   sanitizeSoundboardFetchHashes,
   sanitizeSoundboardHash,
   sanitizeSoundboardTriggerSource,
   sanitizeStatus,
   suffixedFileName,
 } from './sanitize';
+import { MAX_SOUNDBOARD_ICON_NAME_LEN } from './soundboardIcons';
 
 const tinyPng = `data:image/png;base64,${'A'.repeat(64)}`;
 
@@ -350,6 +352,35 @@ describe('sanitizeSoundboardHash', () => {
   });
 });
 
+describe('sanitizeSoundboardIcon', () => {
+  it('accepts an allowlisted name', () => {
+    expect(sanitizeSoundboardIcon('bell')).toBe('bell');
+    expect(sanitizeSoundboardIcon('waves-horizontal')).toBe('waves-horizontal');
+  });
+
+  it('returns undefined for anything off the allowlist', () => {
+    expect(sanitizeSoundboardIcon('not-a-real-icon')).toBeUndefined();
+    expect(sanitizeSoundboardIcon('Bell')).toBeUndefined(); // canonical ids are lowercase kebab
+    expect(sanitizeSoundboardIcon('')).toBeUndefined();
+  });
+
+  it('rejects inherited Object properties', () => {
+    // The Set has no prototype chain, unlike the renderer's icon map — this is
+    // the same class of hole resolveSoundboardIcon guards against.
+    expect(sanitizeSoundboardIcon('constructor')).toBeUndefined();
+    expect(sanitizeSoundboardIcon('toString')).toBeUndefined();
+    expect(sanitizeSoundboardIcon('__proto__')).toBeUndefined();
+  });
+
+  it('rejects non-strings and an over-long string', () => {
+    for (const bad of [null, undefined, 42, {}, ['bell']]) {
+      expect(sanitizeSoundboardIcon(bad)).toBeUndefined();
+    }
+    // Length is checked BEFORE the set lookup so a huge string is never hashed.
+    expect(sanitizeSoundboardIcon('a'.repeat(MAX_SOUNDBOARD_ICON_NAME_LEN + 1))).toBeUndefined();
+  });
+});
+
 describe('sanitizeSoundboardClipMeta', () => {
   const hash = 'a'.repeat(64);
 
@@ -391,6 +422,46 @@ describe('sanitizeSoundboardClipMeta', () => {
       category: 'c'.repeat(500),
     });
     expect(entry!.category).toHaveLength(MAX_SOUNDBOARD_CATEGORY_NAME_LEN);
+  });
+
+  it('carries an allowlisted icon through', () => {
+    expect(
+      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, category: 'c', icon: 'bell' }),
+    ).toMatchObject({ icon: 'bell' });
+  });
+
+  it('STRIPS an unrecognized icon rather than dropping the clip', () => {
+    // A newer peer picking an icon this build doesn't know must still get its
+    // clip rendered — losing the whole entry over a cosmetic field would be absurd.
+    const entry = sanitizeSoundboardClipMeta({
+      hash,
+      name: 'x',
+      durationMs: 100,
+      sizeBytes: 100,
+      category: 'c',
+      icon: 'not-a-real-icon',
+    });
+    expect(entry).not.toBeNull();
+    expect(entry).not.toHaveProperty('icon');
+  });
+
+  it('leaves the icon key ABSENT (never null or empty) when there is none', () => {
+    // Absent must be byte-identical to what a pre-icon client sends, so the two
+    // can't drift apart on the wire.
+    const entry = sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, category: 'c' });
+    expect(entry).not.toHaveProperty('icon');
+    for (const bad of [null, '', 42, {}, ['bell']]) {
+      const stripped = sanitizeSoundboardClipMeta({
+        hash,
+        name: 'x',
+        durationMs: 100,
+        sizeBytes: 100,
+        category: 'c',
+        icon: bad,
+      });
+      expect(stripped).not.toBeNull();
+      expect(stripped).not.toHaveProperty('icon');
+    }
   });
 
   it('rejects a negative, non-finite, or over-cap duration', () => {

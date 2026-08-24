@@ -1,5 +1,6 @@
-import type { Peer, SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
+import type { Peer, SoundboardCategory, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
+import { resolveAccentColor } from './userColors';
 
 /**
  * The trigger popover's content model, kept pure and out of the component.
@@ -19,6 +20,19 @@ export interface SoundboardTile {
   name: string;
   /** False only for a peer clip whose bytes this device hasn't synced yet. */
   available: boolean;
+  /**
+   * Tile icon name — fixed for a preset, chosen by the owner for a custom clip
+   * (and carried over the wire, so a peer's clips show the icon THEY picked).
+   * Absent means none; renderers must resolve it through `resolveSoundboardIcon`,
+   * which falls back rather than returning undefined.
+   */
+  icon?: SoundboardIconName;
+  /**
+   * Identity colour of whoever owns this clip — the local user for "My
+   * Sounds", the advertising peer for a peer section. Absent for presets,
+   * which belong to nobody and keep the default blaze outline.
+   */
+  accent?: string;
 }
 
 export interface SoundboardSection {
@@ -32,11 +46,14 @@ export interface SoundboardSection {
 interface PeerClip {
   hash: string;
   name: string;
+  icon?: SoundboardIconName;
 }
 
 export interface PeerCategoryGroup {
   key: string;
   peerName: string;
+  /** The owning peer's resolved identity colour, shared by every clip in the group. */
+  accent: string;
   category: string;
   clips: PeerClip[];
 }
@@ -63,11 +80,20 @@ export function collectPeerCategoryGroups(peers: readonly Peer[]): PeerCategoryG
       const key = `${peer.id}:${clip.category}`;
       let group = byKey.get(key);
       if (!group) {
-        group = { key, peerName: peer.displayName, category: clip.category, clips: [] };
+        group = {
+          key,
+          peerName: peer.displayName,
+          // Resolved here rather than per clip: it's the same value for every
+          // clip a peer advertises, and resolveAccentColor re-validates the
+          // wire accent (a Space may point at any signaling URL).
+          accent: resolveAccentColor(peer.accentColor, peer.userId),
+          category: clip.category,
+          clips: [],
+        };
         byKey.set(key, group);
         groups.push(group);
       }
-      group.clips.push({ hash: clip.hash, name: clip.name });
+      group.clips.push({ hash: clip.hash, name: clip.name, icon: clip.icon });
     }
   }
   return groups;
@@ -94,7 +120,9 @@ export function collectOwnCategoryGroups(
 }
 
 export interface BuildSectionsInput {
-  presets: readonly { id: string; name: string }[];
+  presets: readonly { id: string; name: string; icon?: SoundboardIconName }[];
+  /** The local user's identity colour, applied to every "My Sounds" tile. */
+  selfAccent: string;
   presetsEnabled: boolean;
   customEnabled: boolean;
   ownGroups: readonly OwnCategoryGroup[];
@@ -108,7 +136,7 @@ export interface BuildSectionsInput {
  * mid-sync.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
-  const { presets, presetsEnabled, customEnabled, ownGroups, peerGroups, availableHashes } = input;
+  const { presets, selfAccent, presetsEnabled, customEnabled, ownGroups, peerGroups, availableHashes } = input;
   const sections: SoundboardSection[] = [];
 
   if (presetsEnabled && presets.length > 0) {
@@ -121,6 +149,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
         clipId: p.id,
         name: p.name,
         available: true,
+        icon: p.icon,
       })),
     });
   }
@@ -132,6 +161,8 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
       clipId: clip.hash,
       name: clip.name,
       available: true,
+      icon: clip.icon,
+      accent: selfAccent,
     });
 
     if (ownGroups.length === 1) {
@@ -159,6 +190,8 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
           clipId: clip.hash,
           name: clip.name,
           available: availableHashes.has(clip.hash),
+          icon: clip.icon,
+          accent: group.accent,
         })),
       });
     }

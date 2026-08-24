@@ -30,6 +30,7 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Soundboard Volume', description: 'Playback volume for triggered clips', tab: 'soundboard', keywords: ['soundboard volume', 'clip volume', 'sounds'] },
   { label: 'Preset Sounds', description: 'Show or hide the bundled preset clips', tab: 'soundboard', keywords: ['soundboard', 'presets', 'default sounds', 'custom only'] },
   { label: 'Enable Custom Sounds', description: 'Play and share your own custom soundboard clips', tab: 'soundboard', keywords: ['soundboard', 'custom', 'enable', 'disable', 'sync'] },
+  { label: 'Sound Icons', description: 'Show an icon on each soundboard tile, or centre the name instead', tab: 'soundboard', keywords: ['icon', 'icons', 'symbol', 'glyph', 'picture', 'tile', 'grid', 'launchpad', 'label'] },
   { label: 'Custom Sounds', description: 'Add or remove your own soundboard clips', tab: 'soundboard', keywords: ['soundboard', 'custom', 'add sound', 'clips'] },
   { label: 'Sounds Manager', description: 'Organize your soundboard clips into categories', tab: 'soundboard', keywords: ['soundboard', 'categories', 'organize', 'manager', 'groups'] },
   { label: 'Share a Category', description: `Share a soundboard category with the room (up to ${MAX_SHARED_SOUNDBOARD_CATEGORIES} categories, ${MAX_ACTIVE_SOUNDBOARD_CLIPS} clips)`, tab: 'soundboard', keywords: ['soundboard', 'share', 'active', 'category', 'unshare'] },

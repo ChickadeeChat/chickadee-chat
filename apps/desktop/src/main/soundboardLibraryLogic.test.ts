@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
-import { MAX_ACTIVE_SOUNDBOARD_CLIPS, UNCATEGORIZED_CATEGORY_ID } from '@chickadee/shared';
+import {
+  MAX_ACTIVE_SOUNDBOARD_CLIPS,
+  MAX_LOCAL_SOUNDBOARD_CLIPS,
+  UNCATEGORIZED_CATEGORY_ID,
+} from '@chickadee/shared';
 import {
   MAX_SYNCED_CACHE_BYTES,
   SYNCED_CLIP_TTL_MS,
@@ -22,6 +26,7 @@ import {
   renameCategory,
   renameClip,
   setCategoryShared,
+  setClipIcon,
   type CacheFileEntry,
 } from './soundboardLibraryLogic';
 
@@ -37,7 +42,8 @@ const ingested = (hash: string, name = 'Clip') => ({ hash, name, durationMs: 100
 
 const category = (id: string, shared: boolean, name = id): SoundboardCategory => ({ id, name, shared });
 
-const MAX_LOCAL_CAP = 48;
+// Imported, not a literal: this pinned 48 and silently went stale when the cap moved.
+const MAX_LOCAL_CAP = MAX_LOCAL_SOUNDBOARD_CLIPS;
 
 describe('deriveClipName', () => {
   it('title-cases kebab- and snake_case basenames', () => {
@@ -80,6 +86,25 @@ describe('normalizeManifestEntry', () => {
 
   it('rejects a non-string, non-null categoryId', () => {
     expect(normalizeManifestEntry({ ...base, categoryId: 5 })).toBeNull();
+  });
+
+  it('preserves a valid icon', () => {
+    expect(normalizeManifestEntry({ ...base, icon: 'bell' })).toEqual({ ...base, icon: 'bell' });
+  });
+
+  it('leaves the icon key absent for a pre-icon manifest entry', () => {
+    expect(normalizeManifestEntry(base)).not.toHaveProperty('icon');
+  });
+
+  it('STRIPS an invalid icon but keeps the clip — never a rejection reason', () => {
+    // Dropping the entry here would silently delete the user's sound over a
+    // cosmetic field. Covers a hand-edited manifest and a downgrade/upgrade
+    // that leaves an icon name this build doesn't know.
+    for (const bad of ['not-a-real-icon', 'constructor', '', 42, null, {}]) {
+      const result = normalizeManifestEntry({ ...base, icon: bad });
+      expect(result).toEqual(base);
+      expect(result).not.toHaveProperty('icon');
+    }
   });
 });
 
@@ -333,6 +358,48 @@ describe('renameClip', () => {
     const result = renameClip([clip('h1')], 'h1', `  ${'x'.repeat(500)}  `);
     expect(result).not.toBeNull();
     expect(result![0].name.length).toBeLessThanOrEqual(80);
+  });
+});
+
+describe('setClipIcon', () => {
+  it('sets an allowlisted icon', () => {
+    const result = setClipIcon([clip('h1')], 'h1', 'bell');
+    expect(result).not.toBeNull();
+    expect(result![0]).toMatchObject({ hash: 'h1', icon: 'bell' });
+  });
+
+  it('replaces an existing icon', () => {
+    const result = setClipIcon([{ ...clip('h1'), icon: 'bell' }], 'h1', 'drum');
+    expect(result![0].icon).toBe('drum');
+  });
+
+  it('clears the icon on null, DELETING the key rather than storing a falsy value', () => {
+    // Absent has to look identical to a never-iconed clip, both on disk and on
+    // the wire — an `icon: undefined` key would serialize differently.
+    const result = setClipIcon([{ ...clip('h1'), icon: 'bell' }], 'h1', null);
+    expect(result).not.toBeNull();
+    expect(result![0]).not.toHaveProperty('icon');
+  });
+
+  it('clearing an already-iconless clip is a harmless no-op', () => {
+    const result = setClipIcon([clip('h1')], 'h1', null);
+    expect(result![0]).not.toHaveProperty('icon');
+  });
+
+  it('rejects a nonexistent hash', () => {
+    expect(setClipIcon([clip('h1')], 'missing', 'bell')).toBeNull();
+  });
+
+  it('rejects an off-allowlist icon', () => {
+    expect(setClipIcon([clip('h1')], 'h1', 'not-a-real-icon')).toBeNull();
+    expect(setClipIcon([clip('h1')], 'h1', 'constructor')).toBeNull();
+    expect(setClipIcon([clip('h1')], 'h1', 42)).toBeNull();
+  });
+
+  it('leaves other clips referentially untouched', () => {
+    const other = clip('h2');
+    const result = setClipIcon([clip('h1'), other], 'h1', 'bell');
+    expect(result![1]).toBe(other);
   });
 });
 

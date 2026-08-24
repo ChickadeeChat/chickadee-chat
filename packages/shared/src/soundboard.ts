@@ -11,7 +11,7 @@ import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_SHARED_SOUNDBOARD_CATEGORIES } from '.
  */
 
 /** Ceiling on a user's total LOCAL clip count, regardless of category/shared state — enforced on ingest, never wire-visible. */
-export const MAX_LOCAL_SOUNDBOARD_CLIPS = 48;
+export const MAX_LOCAL_SOUNDBOARD_CLIPS = 50;
 
 /** Ceiling on total categories a user may create, regardless of shared state — local-only (organization), not wire-enforced. */
 export const MAX_SOUNDBOARD_CATEGORIES_TOTAL = 16;
@@ -108,7 +108,16 @@ export function deriveSharedClipMeta(
     // shared — but typed defensively rather than asserted non-null.
     const name = byId.get(clip.categoryId)?.name;
     if (!name) continue;
-    out.push({ hash: clip.hash, name: clip.name, durationMs: clip.durationMs, sizeBytes: clip.sizeBytes, category: name });
+    const meta: SoundboardClipMeta = {
+      hash: clip.hash,
+      name: clip.name,
+      durationMs: clip.durationMs,
+      sizeBytes: clip.sizeBytes,
+      category: name,
+    };
+    // Conditional rather than `icon: clip.icon` so a clip with no icon
+    // advertises no key at all, matching what a pre-icon client sends.
+    out.push(clip.icon ? { ...meta, icon: clip.icon } : meta);
   }
   return out;
 }

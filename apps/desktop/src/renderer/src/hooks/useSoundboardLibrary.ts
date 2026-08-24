@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ClientMessage, SoundboardCategory, SoundboardClipMeta, SoundboardLibraryClip } from '@chickadee/shared';
+import type {
+  ClientMessage,
+  SoundboardCategory,
+  SoundboardClipMeta,
+  SoundboardIconName,
+  SoundboardLibraryClip,
+} from '@chickadee/shared';
 import {
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   activeClips,
@@ -19,7 +25,7 @@ export interface SoundboardLibraryArgs {
 }
 
 export interface SoundboardLibrary {
-  /** The user's full local library, up to 48 clips regardless of category/shared state — what Settings' sounds manager lists. */
+  /** The user's full local library, up to MAX_LOCAL_SOUNDBOARD_CLIPS regardless of category/shared state — what Settings' sounds manager lists. */
   ownClips: SoundboardLibraryClip[];
   categories: SoundboardCategory[];
   /** Clips in a currently-shared category — what the trigger popover shows and what's advertised to peers. */
@@ -42,6 +48,8 @@ export interface SoundboardLibrary {
   /** Reposition a category. `beforeId: null` moves it to the end. Order decides which hotkey positions its clips occupy. */
   reorderCategory: (id: string, beforeId: string | null) => void;
   renameClip: (hash: string, name: string) => void;
+  /** Set a clip's tile icon, or `null` to clear it. Advertised to peers, so it also re-broadcasts the manifest. */
+  setClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
   /** Surfaces why a category/move action was blocked (e.g. hit the active-clip or shared-category cap). */
   actionError: string | null;
 }
@@ -101,7 +109,15 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   // reordering an INACTIVE category, moving clips between two inactive ones,
   // adding a clip to one. Identity-keyed, every one of those re-broadcast a
   // byte-identical manifest to every member of the space.
-  const metaKey = useMemo(() => meta.map((c) => `${c.hash}:${c.name}:${c.category}`).join('|'), [meta]);
+  //
+  // Every advertised field must appear here. `icon` in particular: without it
+  // the signature is unchanged by an icon edit, this effect short-circuits, and
+  // peers keep rendering the old glyph until some unrelated change happens to
+  // move the key.
+  const metaKey = useMemo(
+    () => meta.map((c) => `${c.hash}:${c.name}:${c.category}:${c.icon ?? ''}`).join('|'),
+    [meta],
+  );
   const sentKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -215,6 +231,16 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled, setActionError],
   );
 
+  const setClipIcon = useCallback(
+    (hash: string, icon: SoundboardIconName | null) => {
+      if (!enabled) return;
+      void window.chickadee?.soundboard.setClipIcon(hash, icon).then((result) => {
+        if (!result?.ok) setActionError("Couldn't set that icon.");
+      });
+    },
+    [enabled, setActionError],
+  );
+
   // Derived from `library` only, so memoize on it: consumers mirror
   // activeOwnClips into refs and feed it to memos of their own (see App's
   // activeOwnHashes), which a fresh array identity every render would defeat.
@@ -238,6 +264,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     moveClip,
     reorderCategory,
     renameClip,
+    setClipIcon,
     actionError,
   };
 }

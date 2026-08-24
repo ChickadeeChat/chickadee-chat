@@ -7,6 +7,7 @@
  * and never inspects their payloads.
  */
 import type { RoomType } from './capacity';
+import type { SoundboardIconName } from './soundboardIcons';
 
 export type RoomId = string;
 export type PeerId = string;
@@ -140,6 +141,14 @@ export interface SoundboardLibraryClip {
   sizeBytes: number;
   /** SoundboardCategory.id this clip belongs to — always a real category (the permanent Uncategorized one by default). */
   categoryId: string;
+  /**
+   * The user's chosen tile icon, or absent for none. Optional forever: a
+   * manifest written before icons existed has no key, and `normalizeManifestEntry`
+   * must never REJECT an entry over a bad icon — that would silently delete the
+   * clip. Renderers resolve it through `resolveSoundboardIcon`, which falls back
+   * rather than returning undefined.
+   */
+  icon?: SoundboardIconName;
 }
 
 /**
@@ -158,6 +167,13 @@ export interface SoundboardClipMeta {
   durationMs: number;
   sizeBytes: number;
   category: string;
+  /**
+   * The owner's chosen tile icon, so a peer's clips render with the same
+   * identity in your popover as in theirs. Absent means none — a pre-icon
+   * client omits it entirely, and `sanitizeSoundboardClipMeta` STRIPS an
+   * unrecognized name rather than dropping the clip.
+   */
+  icon?: SoundboardIconName;
 }
 
 /** Messages sent from a client up to the signaling server. */

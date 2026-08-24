@@ -35,6 +35,7 @@ import {
   renameCategory,
   reorderCategory,
   renameClip,
+  setClipIcon,
   setCategoryShared,
   type CacheFileEntry,
 } from './soundboardLibraryLogic';
@@ -477,6 +478,19 @@ export function configureSoundboard(): void {
     const h = sanitizeSoundboardHash(hash);
     if (!h) return { ok: false };
     const result = renameClip(manifest, h, name);
+    if (!result) return { ok: false };
+    manifest = result;
+    persistManifest();
+    pushManifestChanged();
+    return { ok: true };
+  });
+
+  // `icon: null` clears the clip's icon (the picker's "None" cell); any other
+  // value must be an allowlisted name or the call is a no-op.
+  ipcMain.handle('chickadee:soundboard-set-clip-icon', (_e, hash: unknown, icon: unknown): { ok: boolean } => {
+    const h = sanitizeSoundboardHash(hash);
+    if (!h) return { ok: false };
+    const result = setClipIcon(manifest, h, icon);
     if (!result) return { ok: false };
     manifest = result;
     persistManifest();

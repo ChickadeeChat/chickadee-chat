@@ -4,6 +4,15 @@
  */
 import { CUSTOM_SFX_SLOTS, type CustomSfxSlot } from './sfxSlots';
 import { normalizeEndpoint } from './signalingEndpoints';
+// Type-only, and protocol.ts imports nothing from here — no cycle. Reusing the
+// real wire type keeps the clip-meta field list in ONE place, so adding a wire
+// field can't silently miss a sanitizer return literal.
+import type { SoundboardClipMeta } from './protocol';
+import {
+  MAX_SOUNDBOARD_ICON_NAME_LEN,
+  SOUNDBOARD_ICON_NAME_SET,
+  type SoundboardIconName,
+} from './soundboardIcons';
 
 /** Max length of a chat message / reaction. */
 export const CHAT_MAX_LEN = 500;
@@ -270,33 +279,53 @@ export const MAX_SOUNDBOARD_CATEGORY_NAME_LEN = 40;
  * clips from its shared categories, which it independently caps at this
  * same number (see @chickadee/shared's canShareCategory). Replaces the old
  * MAX_SOUNDBOARD_CLIPS=200 anti-nonsense bound now that sharing is
- * meaningfully capped client-side.
+ * meaningfully capped client-side. 25 fills the trigger popover's 5-column
+ * grid exactly (5 rows), and is also SOUNDBOARD_POSITION_COUNT — the number of
+ * bindable trigger positions — since a position IS an index into this list.
  */
-export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 24;
+export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 25;
 /** Cap on distinct shared-category labels in one advertised manifest. */
 export const MAX_SHARED_SOUNDBOARD_CATEGORIES = 2;
-/** Ceiling on a clip's declared duration — the 5s ingest trim plus generous slack. */
-export const MAX_SOUNDBOARD_DURATION_MS = 5_500;
+/** Ceiling on a clip's declared duration — the 10s ingest trim (MAX_CLIP_DURATION_S) plus generous slack. */
+export const MAX_SOUNDBOARD_DURATION_MS = 10_500;
 /**
  * Ceiling on a clip's declared byte size. Current ingest is 96kbps mono, so
- * 5.5s is ~66KB. Deliberately NOT tightened to match: clips ingested before the
- * mono switch are 128kbps stereo (~88KB) and peers on older builds still
- * advertise them, so a snug cap would make sanitizeSoundboardClipMeta silently
- * drop legitimate clips. The generous headroom is what keeps that
- * cross-version case working.
+ * the 10.5s worst case is ~126KB (it was ~66KB while the trim was 5s).
+ * Deliberately NOT tightened to match: clips ingested before the mono switch
+ * are 128kbps stereo and peers on older builds still advertise them, so a snug
+ * cap would make sanitizeSoundboardClipMeta silently drop legitimate clips.
+ * 256KB still clears every combination of the two axes — the longest legacy
+ * clip is 5s stereo (~88KB), since the old trim bounded it — and the generous
+ * headroom is what keeps that cross-version case working. Re-check this
+ * arithmetic if the duration cap or the bitrate moves again.
  */
 export const MAX_SOUNDBOARD_CLIP_SIZE_BYTES = 256 * 1024;
 
 /**
- * Validate one untrusted soundboard clip manifest entry. Returns the
- * sanitized `{hash, name, durationMs, sizeBytes, category}`, or null to drop
- * just this entry (unlike a file-offer batch, a manifest is an
- * additive/resilient list, not a one-shot transactional offer, so one bad
- * entry doesn't reject the rest).
+ * Validate an untrusted soundboard clip icon name against the allowlist.
+ * Returns undefined (never null/'') for anything unrecognized, so callers can
+ * spread the result conditionally and leave the key ABSENT — an unknown icon
+ * must never turn into a stored empty string.
+ *
+ * The length check runs before the set lookup so a megabyte string is refused
+ * without being hashed.
  */
-export function sanitizeSoundboardClipMeta(
-  value: unknown,
-): { hash: string; name: string; durationMs: number; sizeBytes: number; category: string } | null {
+export function sanitizeSoundboardIcon(value: unknown): SoundboardIconName | undefined {
+  if (typeof value !== 'string' || value.length > MAX_SOUNDBOARD_ICON_NAME_LEN) return undefined;
+  return SOUNDBOARD_ICON_NAME_SET.has(value) ? (value as SoundboardIconName) : undefined;
+}
+
+/**
+ * Validate one untrusted soundboard clip manifest entry. Returns the
+ * sanitized `SoundboardClipMeta`, or null to drop just this entry (unlike a
+ * file-offer batch, a manifest is an additive/resilient list, not a one-shot
+ * transactional offer, so one bad entry doesn't reject the rest).
+ *
+ * `icon` is the one field that is STRIPPED rather than rejected on: an
+ * unrecognized name just means a newer peer picked an icon this build doesn't
+ * know, and losing their whole clip over a cosmetic field would be absurd.
+ */
+export function sanitizeSoundboardClipMeta(value: unknown): SoundboardClipMeta | null {
   if (!value || typeof value !== 'object') return null;
   const hash = sanitizeSoundboardHash((value as { hash?: unknown }).hash);
   if (!hash) return null;
@@ -317,7 +346,9 @@ export function sanitizeSoundboardClipMeta(
   ) {
     return null;
   }
-  return { hash, name, durationMs, sizeBytes, category };
+  const icon = sanitizeSoundboardIcon((value as { icon?: unknown }).icon);
+  const meta: SoundboardClipMeta = { hash, name, durationMs, sizeBytes, category };
+  return icon ? { ...meta, icon } : meta;
 }
 
 /**
@@ -329,11 +360,9 @@ export function sanitizeSoundboardClipMeta(
  * @chickadee/shared's canShareCategory), so this is defense-in-depth against
  * a stale/malicious sender, not a limit real clients are expected to hit.
  */
-export function sanitizeSoundboardClips(
-  value: unknown,
-): { hash: string; name: string; durationMs: number; sizeBytes: number; category: string }[] {
+export function sanitizeSoundboardClips(value: unknown): SoundboardClipMeta[] {
   if (!Array.isArray(value)) return [];
-  const out: { hash: string; name: string; durationMs: number; sizeBytes: number; category: string }[] = [];
+  const out: SoundboardClipMeta[] = [];
   const seenHashes = new Set<string>();
   const seenCategories = new Set<string>();
   for (const entry of value) {

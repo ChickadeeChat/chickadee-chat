@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, GripVertical, Pencil, Play } from 'lucide-react';
-import type { SoundboardCategory, SoundboardLibraryClip, SoundboardStats } from '@chickadee/shared';
+import { AlertTriangle, GripVertical, Pencil, Play, Shapes } from 'lucide-react';
+import type {
+  SoundboardCategory,
+  SoundboardIconName,
+  SoundboardLibraryClip,
+  SoundboardStats,
+} from '@chickadee/shared';
 import {
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
@@ -9,7 +14,9 @@ import {
   canShareCategory,
 } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
 import { playClip } from '../../lib/soundboardPlayer';
+import { SoundboardIconPicker } from './SoundboardIconPicker';
 
 /** Which list a drag is reordering. Kept explicit so a category drag can never resolve to a clip drop target, or vice versa. */
 type DragKind = 'clip' | 'category';
@@ -121,6 +128,7 @@ interface SoundboardManagerProps {
   /** clip hash -> the trigger key currently bound to that clip's position; absent when unbound. */
   positionKeys: Record<string, string>;
   onRenameClip: (hash: string, name: string) => void;
+  onSetClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
 }
 
 /** Resolve OS filesystem paths for dropped Files (drag-and-drop from Explorer) via the sandbox-safe getPathForFile bridge; a File with no backing path (e.g. synthesized, not really dragged from disk) is silently skipped rather than failing the whole drop. */
@@ -199,8 +207,11 @@ export function SoundboardManager({
   onReorderCategory,
   positionKeys,
   onRenameClip,
+  onSetClipIcon,
 }: SoundboardManagerProps): React.JSX.Element {
   const [newCategoryName, setNewCategoryName] = useState('');
+  /** Hash of the clip whose icon picker is open, or null for closed. */
+  const [iconEditHash, setIconEditHash] = useState<string | null>(null);
   const [dragStart, setDragStart] = useState<DragStart | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
@@ -278,6 +289,10 @@ export function SoundboardManager({
   }, [dragStart, onMoveClip, onReorderCategory]);
 
   const dragContext = { draggingHash, dragOverKey, onGripPointerDown: handleGripPointerDown };
+  // Resolved from the live list rather than snapshotted, so the picker reflects
+  // the icon it just set and closes on its own if the clip is removed
+  // underneath it (e.g. the manifest changes while it's open).
+  const iconEditClip = iconEditHash === null ? null : (clips.find((c) => c.hash === iconEditHash) ?? null);
 
   return (
     <div className="soundboard-manager">
@@ -325,6 +340,7 @@ export function SoundboardManager({
           isAddingFiles={isAddingFiles}
           onRemoveClip={onRemoveClip}
           onRenameClip={onRenameClip}
+          onEditIcon={setIconEditHash}
           onRenameCategory={onRenameCategory}
           onDeleteCategory={onDeleteCategory}
           onSetCategoryShared={onSetCategoryShared}
@@ -339,6 +355,22 @@ export function SoundboardManager({
         <div className="soundboard-manager__drag-ghost" style={{ left: dragPos.x, top: dragPos.y }}>
           <GripVertical size={14} />
         </div>
+      )}
+
+      {/* Rendered HERE — a sibling of the whole category list — and not inside
+          a row, so no ancestor carries a `data-soundboard-*` attribute and the
+          drag's elementFromPoint hit-test can never resolve the picker as a
+          drop target. Its backdrop also covers every grip while it's open. */}
+      {iconEditClip && (
+        <SoundboardIconPicker
+          clipName={iconEditClip.name}
+          current={iconEditClip.icon ?? null}
+          onPick={(icon) => {
+            onSetClipIcon(iconEditClip.hash, icon);
+            setIconEditHash(null);
+          }}
+          onClose={() => setIconEditHash(null)}
+        />
       )}
     </div>
   );
@@ -361,6 +393,8 @@ interface CategoryGroupProps extends DragContext {
   isAddingFiles: boolean;
   onRemoveClip: (hash: string) => void;
   onRenameClip: (hash: string, name: string) => void;
+  /** Open the icon picker for this clip. Owned by SoundboardManager so the picker renders outside every drop-target subtree. */
+  onEditIcon: (hash: string) => void;
   onRenameCategory: (id: string, name: string) => void;
   onDeleteCategory: (id: string) => void;
   onSetCategoryShared: (id: string, shared: boolean) => void;
@@ -383,6 +417,7 @@ function CategoryGroup({
   isAddingFiles,
   onRemoveClip,
   onRenameClip,
+  onEditIcon,
   onRenameCategory,
   onDeleteCategory,
   onSetCategoryShared,
@@ -521,6 +556,7 @@ function CategoryGroup({
         onAddFilesFromPaths={onAddFilesFromPaths}
         onRemoveClip={onRemoveClip}
         onRenameClip={onRenameClip}
+        onEditIcon={onEditIcon}
         {...dragContext}
       />
     </div>
@@ -536,6 +572,7 @@ interface ClipDropZoneProps extends DragContext {
   onAddFilesFromPaths: (paths: string[], categoryId?: string) => void;
   onRemoveClip: (hash: string) => void;
   onRenameClip: (hash: string, name: string) => void;
+  onEditIcon: (hash: string) => void;
   positionKeys: Record<string, string>;
 }
 
@@ -549,6 +586,7 @@ function ClipDropZone({
   onAddFilesFromPaths,
   onRemoveClip,
   onRenameClip,
+  onEditIcon,
   draggingHash,
   dragOverKey,
   onGripPointerDown,
@@ -614,6 +652,7 @@ function ClipDropZone({
             soundboardVolume={soundboardVolume}
             onRemoveClip={onRemoveClip}
             onRenameClip={onRenameClip}
+            onEditIcon={onEditIcon}
             isDragging={draggingHash === clip.hash}
             isDragOver={dragOverKey === clip.hash}
             onGripPointerDown={onGripPointerDown}
@@ -632,6 +671,7 @@ interface ClipRowProps {
   soundboardVolume: number;
   onRemoveClip: (hash: string) => void;
   onRenameClip: (hash: string, name: string) => void;
+  onEditIcon: (hash: string) => void;
   isDragging: boolean;
   isDragOver: boolean;
   onGripPointerDown: (hash: string, e: React.PointerEvent) => void;
@@ -644,11 +684,16 @@ function ClipRow({
   soundboardVolume,
   onRemoveClip,
   onRenameClip,
+  onEditIcon,
   isDragging,
   isDragOver,
   onGripPointerDown,
 }: ClipRowProps): React.JSX.Element {
   const [name, setName] = useState(clip.name);
+  // Exact lookup, NOT resolveSoundboardIcon: here "no icon" must stay visually
+  // distinct from "has an icon", so an unset clip gets the Shapes placeholder
+  // rather than the popover's fallback glyph.
+  const ClipIcon = clip.icon ? SOUNDBOARD_ICONS[clip.icon] : null;
 
   useEffect(() => {
     setName(clip.name);
@@ -673,6 +718,20 @@ function ClipRow({
       >
         <GripVertical size={14} />
       </span>
+      {/* Left of the name, so the Preview/Remove cluster on the right stays put.
+          A plain <button>: the grip's onPointerDown is on the grip alone and
+          React events bubble UP, so clicking this can't start a drag. Clicking
+          it also blurs the rename input below, firing its onBlur — an in-flight
+          edit is committed, not lost. */}
+      <button
+        className={`icon-btn icon-btn--sm${ClipIcon ? '' : ' soundboard-manager__icon-btn--empty'}`}
+        title={clip.icon ? `Icon: ${clip.icon.replace(/-/g, ' ')} — click to change` : 'Choose an icon'}
+        aria-label={`Choose an icon for ${clip.name}`}
+        disabled={disabled}
+        onClick={() => onEditIcon(clip.hash)}
+      >
+        {ClipIcon ? <ClipIcon size={14} /> : <Shapes size={14} />}
+      </button>
       <input
         className="input mod-row__label"
         value={name}

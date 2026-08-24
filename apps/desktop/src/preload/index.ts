@@ -6,6 +6,7 @@ import {
   type PersistedSettings,
   type ScreenSource,
   type SoundboardCategory,
+  type SoundboardIconName,
   type SoundboardLibraryClip,
   type SoundboardStorageStats,
   type StoredChatMessage,
@@ -232,6 +233,9 @@ const api = {
     /** Rename one of this user's own clips. */
     renameClip: (hash: string, name: string): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke('chickadee:soundboard-rename-clip', hash, name),
+    /** Set one of this user's own clips' tile icon; `null` clears it. */
+    setClipIcon: (hash: string, icon: SoundboardIconName | null): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke('chickadee:soundboard-set-clip-icon', hash, icon),
     /** Fired whenever the own-library (clips or categories) changes. */
     onLibraryChanged: payloadSubscription<{ clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] }>(
       'chickadee:soundboard-manifest-changed',

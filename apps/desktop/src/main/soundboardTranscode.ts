@@ -10,8 +10,19 @@ import ffmpegPathRaw from 'ffmpeg-static';
 // asar there). Rewrite to the unpacked path; a no-op string when unpackaged.
 const ffmpegPath = ffmpegPathRaw?.replace('app.asar', 'app.asar.unpacked') ?? null;
 
-/** Hard cap on a soundboard clip's length, enforced input-side (see buildTranscodeArgs). */
-export const MAX_CLIP_DURATION_S = 5;
+/**
+ * Hard cap on a soundboard clip's length, enforced input-side (see
+ * buildTranscodeArgs). Raised 5 -> 10 so longer bits (a countdown, a sting, a
+ * few seconds of elevator music) fit; `MAX_SOUNDBOARD_DURATION_MS` in shared is
+ * the wire-side twin and must stay ahead of this with its slack intact.
+ *
+ * Changing this changes the ffmpeg argv, so any source LONGER than the old cap
+ * now transcodes to different bytes and therefore a different content hash.
+ * Clips already in the cache are untouched; only re-ingesting such a source
+ * mints a second entry. Same bounded, one-time cost as the `-bitexact` change,
+ * and unavoidable — the trim is part of what the hash describes.
+ */
+export const MAX_CLIP_DURATION_S = 10;
 
 /**
  * Which consumer the output is for. The trim, filtergraph and container are
@@ -25,14 +36,18 @@ export type TranscodeProfile = 'soundboard' | 'sfx';
  * playable clip: trimmed, loudness-normalized, compressed. Pure and
  * spawn-free so the exact command shape is unit-testable.
  *
- * `-t 5` is an INPUT-side option (before `-i`), so the demuxer never reads
- * past 5s of source — `dynaudnorm` downstream in the same filtergraph
- * physically cannot see audio that will be discarded. Loudness normalization
- * uses single-pass `dynaudnorm` rather than two-pass `loudnorm`: for a ≤5s
- * clip, EBU R128 broadcast-grade accuracy isn't worth a second ffmpeg spawn
+ * The `-t` trim is an INPUT-side option (before `-i`), so the demuxer never
+ * reads past `MAX_CLIP_DURATION_S` of source — `dynaudnorm` downstream in the
+ * same filtergraph physically cannot see audio that will be discarded.
+ * Loudness normalization uses single-pass `dynaudnorm` rather than two-pass
+ * `loudnorm`: for a clip this short, EBU R128 broadcast-grade accuracy isn't
+ * worth a second ffmpeg spawn
  * and stderr-JSON parsing, and dynaudnorm has a built-in peak ceiling so no
  * extra limiter stage is needed. `f=200:g=5` tightens dynaudnorm's default
- * ~15s smoothing window down to something sane for a clip this short.
+ * ~15s smoothing window down to something sane for a clip this short —
+ * deliberately NOT retuned alongside the duration bump, since these numbers are
+ * baked into the hashed output and changing them would re-mint every clip's
+ * identity for a purely cosmetic gain.
  * `-progress pipe:1` gives machine-parseable progress on stdout (stderr is
  * reserved for real errors via `-loglevel error`) and doubles as the source
  * of the clip's duration, avoiding a second bundled binary (ffprobe) just to
@@ -43,8 +58,8 @@ export type TranscodeProfile = 'soundboard' | 'sfx';
  * - `soundboard` — **mono (`-ac 1`) at 96kbps**, and the channel count is the
  *   load-bearing half of that pair. The dominant runtime cost of the soundboard
  *   is the renderer's decoded-clip cache, and a decoded `AudioBuffer` is
- *   `channels * samples * 4` bytes of Float32 — at 5s/48kHz, stereo is 1.92MB
- *   per clip against mono's 0.96MB, and that halving applies to every cache
+ *   `channels * samples * 4` bytes of Float32 — at 10s/48kHz, stereo is 3.84MB
+ *   per clip against mono's 1.92MB, and that halving applies to every cache
  *   entry at once. These clips are ALSO the ones that travel: every active clip
  *   is pulled over WebRTC by every peer in the room, so bytes on the wire are a
  *   recurring cost, not a one-off (~65KB -> ~49KB measured on a real preset).

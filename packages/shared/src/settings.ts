@@ -337,6 +337,13 @@ export interface PersistedSettings {
    * and stops new ones being added. Presets are unaffected.
    */
   soundboardCustomEnabled: boolean;
+  /**
+   * Show an icon on every soundboard tile. Off centres the clip's name in the
+   * tile instead of bottom-aligning it under a glyph; tile SIZE is unchanged
+   * either way, so the grid stays uniform. Purely presentational and purely
+   * local — it doesn't stop icons being stored, picked, or advertised.
+   */
+  soundboardIconsEnabled: boolean;
   /** Index-aligned accelerators for the 12 trigger POSITIONS; '' is unbound. Readers must guard with Array.isArray. */
   soundboardHotkeys: string[];
   /** Index-aligned MIDI note numbers for the same positions; null is unbound. */
@@ -451,6 +458,7 @@ export function defaultSettings(): PersistedSettings {
     soundboardButtonEnabled: true,
     soundboardPresetsEnabled: true,
     soundboardCustomEnabled: true,
+    soundboardIconsEnabled: true,
     soundboardHotkeys: [],
     soundboardMidiNotes: [],
     soundboardHotkeysGlobal: true,

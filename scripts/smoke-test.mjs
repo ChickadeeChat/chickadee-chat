@@ -359,22 +359,57 @@ check(
 check('D receives C soundboard-manifest-state', d.events.some(cManifest));
 check('C does not receive its own soundboard-manifest-state', !c.events.some((ev) => ev.type === 'soundboard-manifest-state'));
 
-// Active-clip / shared-category caps (MAX_ACTIVE_SOUNDBOARD_CLIPS=24,
-// MAX_SHARED_SOUNDBOARD_CATEGORIES=2) are enforced live by the server, not
-// just the unit-level sanitizer — a compliant client never exceeds either,
-// so this defends a stale/malicious sender.
-const manyClips = Array.from({ length: 25 }, (_, i) => ({
+// Clip ICONS ride the same manifest. An allowlisted name survives the relay
+// intact; an unrecognized one is STRIPPED while the clip itself survives —
+// dropping a peer's sound over a cosmetic field would be absurd, and this is
+// exactly what a newer peer picking an icon we don't know looks like.
+const ICON_OK_HASH = '2'.repeat(64);
+const ICON_BAD_HASH = '3'.repeat(64);
+c.ws.send(
+  JSON.stringify({
+    type: 'soundboard-manifest-state',
+    clips: [
+      { hash: ICON_OK_HASH, name: 'Bell', durationMs: 500, sizeBytes: 20_000, category: 'Party', icon: 'bell' },
+      { hash: ICON_BAD_HASH, name: 'Mystery', durationMs: 500, sizeBytes: 20_000, category: 'Party', icon: 'drop-table' },
+    ],
+  }),
+);
+await wait(200);
+const iconManifest = a.events.filter((ev) => cManifest(ev) && ev.clips.some((cl) => cl.hash === ICON_OK_HASH)).pop();
+check(
+  'an allowlisted clip icon is relayed intact',
+  iconManifest?.clips.find((cl) => cl.hash === ICON_OK_HASH)?.icon === 'bell',
+);
+const mystery = iconManifest?.clips.find((cl) => cl.hash === ICON_BAD_HASH);
+check(
+  'an unrecognized clip icon is stripped but the clip survives',
+  mystery !== undefined && mystery.name === 'Mystery' && mystery.icon === undefined,
+);
+
+// Active-clip / shared-category caps are enforced live by the server, not just
+// the unit-level sanitizer — a compliant client never exceeds either, so this
+// defends a stale/malicious sender.
+//
+// Mirrors MAX_ACTIVE_SOUNDBOARD_CLIPS from @chickadee/shared. It can't be
+// imported: shared ships a TypeScript entry and this script runs on bare node.
+// Kept as ONE local so bumping the cap is a one-line change here rather than
+// four scattered literals (it was, and they drifted).
+const MAX_ACTIVE = 25;
+// One clip OVER the cap, with the overflow in a second category so the total
+// axis is what trips first (the sanitizer breaks on count before it considers
+// the category axis).
+const manyClips = Array.from({ length: MAX_ACTIVE + 1 }, (_, i) => ({
   hash: i.toString().padStart(64, '0'),
   name: `clip-${i}`,
   durationMs: 100,
   sizeBytes: 100,
-  category: i < 24 ? 'A' : 'B',
+  category: i < MAX_ACTIVE ? 'A' : 'B',
 }));
 c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: manyClips }));
 await wait(200);
 check(
-  'server truncates an over-cap manifest to MAX_ACTIVE_SOUNDBOARD_CLIPS (24)',
-  a.events.some((ev) => cManifest(ev) && ev.clips.length === 24),
+  `server truncates an over-cap manifest to MAX_ACTIVE_SOUNDBOARD_CLIPS (${MAX_ACTIVE})`,
+  a.events.some((ev) => cManifest(ev) && ev.clips.length === MAX_ACTIVE),
 );
 
 const threeCategoryClips = [

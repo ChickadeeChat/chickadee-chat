@@ -2989,17 +2989,41 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  max-width: 300px;
-  max-height: 360px;
+  /* Must match SOUNDBOARD_POPOVER_WIDTH in SoundboardPopover.tsx — a CSS
+     max-width CLAMPS the inline width ChevronMenu applies, so changing one
+     without the other silently does nothing. */
+  max-width: 400px;
+  /* Derived, not chosen: NORMAL_MIN_HEIGHT (520) − ChevronMenu's
+     snapToControlBar bottom (76) − the title bar (36) − an 8px gap = 400. At
+     the smallest allowed window the popover's top lands at y=44, clear of the
+     title bar. Re-do this arithmetic if any of those three change. */
+  max-height: 400px;
   overflow: hidden;
 }
 
+/* The scrollbar must never move the grid, and the grid must sit evenly inside
+   the popover's padding. Two rules working together get both:
+
+   `scrollbar-gutter: stable` reserves the gutter whether or not the content
+   actually overflows, so tiles can't shift left by --scrollbar-w the moment a
+   scrollbar appears (they did, and hovering a tile in a nearly-full popover
+   could trigger it — see the tile's no-growth hover below).
+
+   The gutter is carved out of this element's own padding box, which would leave
+   the grid inset further on the right than on the left. Pulling the right edge
+   out by exactly --scrollbar-w puts the gutter INSIDE .soundboard-pop's right
+   padding instead: the content box then spans the popover's full inner width,
+   so the grid is symmetric, and the scrollbar rides in the empty right-hand
+   margin. This is why --scrollbar-w is a token — the compensation has to equal
+   ::-webkit-scrollbar's width exactly or it just moves the asymmetry. */
 .soundboard-pop__scrollable {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
   overflow-y: auto;
   min-height: 0;
+  scrollbar-gutter: stable;
+  margin-right: calc(-1 * var(--scrollbar-w));
 }
 
 .soundboard-pop__section-label {
@@ -3023,35 +3047,132 @@
   opacity: 0.8;
 }
 
+/* A launchpad, not a word-cloud: every tile is the same size whatever its clip
+   is called. `minmax(0, 1fr)` rather than a bare `1fr` is load-bearing — `1fr`
+   means `minmax(auto, 1fr)`, so one long unbroken name blows its own track out
+   and the columns stop being uniform, which is the entire point of the grid. */
 .soundboard-pop__grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--s-2);
 }
 
+/* Fixed height so a one-line and a truncated label produce identical boxes.
+   The height is per-MODE, though: this base rule is the icons-OFF tile — a
+   lone centred label, sized down to 38px because there is no glyph to make
+   room for, which is the whole point of turning icons off. The
+   `.soundboard-pop--icons` rule below owns both icon-related values (the
+   taller box and the space-between that bottom-aligns the label under the
+   glyph), so the two modes can't half-apply. */
 .soundboard-pop__tile {
-  background: transparent;
+  /* A faint fill (same treatment as .icon-grid__item) so each pad reads as its
+     own surface against --float. Transparent tiles relied entirely on the
+     hairline border, which is nearly invisible in dark theme. */
+  background: var(--veil-1);
   border: 1px solid var(--border);
   border-radius: var(--r-1);
-  font-size: var(--fs-2);
-  color: var(--text);
+  /* Icon tint, matching .ctrl-btn. The control bar deliberately runs two
+     tints — --text-sub for the glyph, --dim for the label below it — and the
+     PAIR is what makes a tile read as the same control. --text for both (the
+     obvious choice) is brighter than either and is what made these labels look
+     heavier than Mute/Deafen despite identical font metrics: under
+     -webkit-font-smoothing: antialiased, brighter text on a dark ground
+     renders thicker strokes. */
+  color: var(--text-sub);
   cursor: pointer;
-  transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
-  padding: var(--s-2) var(--s-3);
+  /* border-color + box-shadow carry the hover ring now that it replaced the
+     scale. One 1px inset ring on one small tile at a time — cheaper than the
+     composited scale-up it replaced, and it can't overflow anything. */
+  transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  /* Icons OFF: border-box 38 - 2 (borders) - 16 (padding) leaves 20px for a
+     14.4px label (--fs-1 x 1.2), centred with ~2.8px either side. Deliberately
+     much shorter than the icons-on box below — someone who turns icons off
+     wants a denser grid, so keeping the 56px height would spend the reclaimed
+     space on nothing. */
+  height: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  padding: var(--s-2) var(--s-1);
+  overflow: hidden;
+}
+
+/* Icons ON: taller box, and space-between pins the glyph to the top with the
+   label along the bottom. Sized so that split yields an EVEN rhythm rather
+   than a void — border-box, so all of it counts: 56 - 2 (borders) - 16
+   (padding) - 16 (icon) - 14.4 (label) leaves a 7.6px gap against 9px of space
+   above and below, balanced and slightly tighter in the middle, the same shape
+   .ctrl-btn has (6.8 / 4 / 6.8). This was 64 back when the icon was 22px;
+   shrinking the icon to match .ctrl-btn handed all 6 of those pixels straight
+   to the middle gap, which is what left the tiles looking hollow. Re-do this
+   arithmetic if the icon size, label size, padding or border width changes. */
+.soundboard-pop--icons .soundboard-pop__tile {
+  height: 56px;
+  justify-content: space-between;
+}
+
+/* Type matches .ctrl-btn__label (--fs-1 / --fw-1) so a tile and a control-bar
+   button read as one control family. The weight is NOT inheritable here: the
+   global `button` reset sets font-family but not font-weight, so without this
+   the label falls back to the UA default 400 and sits visibly lighter than
+   Mute/Deafen. --fs-1 rather than --fs-0 because 10px is the app's floor,
+   reserved for secondary metadata, and this label is the ONLY text identifying
+   a sound. Truncation (rather than wrapping or shrinking the tile) is what
+   keeps the grid uniform; the button's `title` carries the full name. */
+.soundboard-pop__tile-label {
+  width: 100%;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  color: var(--dim);
   line-height: 1.2;
-  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color var(--dur-1) var(--ease);
 }
 
+/* Highlight is drawn ENTIRELY inside the tile's own border box — the border
+   plus an inset shadow, never a scale-up or an outset ring.
+   A grow-on-hover (this was `transform: scale(1.04)`) is wrong here for two
+   reasons that only show up inside a scroll container: the scaled tile is
+   clipped by the popover's `overflow: hidden` at the edges, and — because a
+   transform contributes to the SCROLLABLE OVERFLOW REGION even though it
+   doesn't affect layout — merely hovering a tile could push the content over
+   the threshold and summon a scrollbar. Colour-only feedback costs nothing to
+   composite and can't do either. */
+/* The ring is the OWNER'S identity colour: --sb-accent is injected per tile by
+   SoundboardPopover from the same resolveAccentColor the tiles and sidebar use,
+   so a sound is visibly attributable to whoever shared it before you play it.
+   Presets set no var and fall through to blaze — they belong to nobody. */
 .soundboard-pop__tile:hover:not(:disabled) {
-  background: var(--veil-1);
-  transform: scale(1.04);
+  background: var(--veil-2);
+  border-color: var(--sb-accent, var(--orange));
+  box-shadow: inset 0 0 0 1px var(--sb-accent, var(--orange));
+  color: var(--text);
 }
 
+/* Both tints step up one on hover, so the tile you're aiming at is fully
+   legible without dropping the at-rest match. This is .ctrl-btn's
+   `filter: brightness(1.12)` expressed as plain colour changes — a filter
+   would re-rasterize the tile (and tint the orange ring with it), where two
+   colour props composite for free. */
+.soundboard-pop__tile:hover:not(:disabled) .soundboard-pop__tile-label {
+  color: var(--text-sub);
+}
+
+/* Safe to keep: shrinking can't overflow anything. */
 .soundboard-pop__tile:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+/* Same reasoning for the keyboard focus ring, which the global rule draws
+   OUTSIDE the border box — pulled inward so it can't be clipped either. */
+.soundboard-pop__tile:focus-visible {
+  outline-offset: -2px;
 }
 
 .soundboard-pop__tile--unavailable {
@@ -5116,6 +5237,50 @@
 body.soundboard-manager-dragging,
 body.soundboard-manager-dragging * {
   cursor: grabbing !important;
+}
+
+/* A clip with no icon yet — dimmed so "unset" reads differently from a chosen
+   glyph at a glance down the list. */
+.soundboard-manager__icon-btn--empty {
+  opacity: 0.45;
+}
+
+/* Per-clip icon picker. A nested overlay rather than an anchored popover: the
+   settings body scrolls, and a position:fixed menu would detach from its row.
+   Sits at --z-nested (above --z-modal) via .backdrop--nested. */
+.soundboard-icon-picker {
+  width: 420px;
+  max-width: calc(100vw - var(--s-6));
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  background: var(--float);
+  border-radius: var(--r-2);
+  box-shadow: var(--sh-2);
+  animation: modalIn var(--dur-2) var(--ease);
+}
+
+.soundboard-icon-picker__title {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+/* Only the grid scrolls — the title and search field stay pinned. */
+.soundboard-icon-picker__scroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.soundboard-icon-picker__empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: var(--s-4) 0;
+  text-align: center;
+  color: var(--dim);
+  font-size: var(--fs-1);
 }
 
 .avatar-settings-remove {

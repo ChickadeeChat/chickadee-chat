@@ -305,6 +305,8 @@ export const store = {
   setSoundboardPresetsEnabled: setter('soundboardPresetsEnabled'),
   getSoundboardCustomEnabled: getter('soundboardCustomEnabled'),
   setSoundboardCustomEnabled: setter('soundboardCustomEnabled'),
+  getSoundboardIconsEnabled: getter('soundboardIconsEnabled'),
+  setSoundboardIconsEnabled: setter('soundboardIconsEnabled'),
   // Normalized on read rather than via getter(): `??` only catches
   // null/undefined, so a corrupt or hand-edited value must not reach the
   // registration path.

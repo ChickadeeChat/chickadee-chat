@@ -18,17 +18,38 @@ describe('prettifyName', () => {
 });
 
 describe('PRESET_CLIPS (bundled assets/soundboard-presets/*.mp3 via import.meta.glob)', () => {
-  it('discovers the preset clips with resolved URLs, sorted by name', () => {
-    const ids = PRESET_CLIPS.map((c) => c.id);
-    expect(ids).toEqual(
-      expect.arrayContaining(['air-horn', 'buzzer', 'crickets', 'fart', 'sad-violin', 'trombone']),
-    );
+  it('discovers exactly the bundled presets, with resolved URLs, sorted by name', () => {
+    // Exact set, not arrayContaining: presets change rarely and by hand, so
+    // pinning them catches an asset accidentally deleted or renamed (which
+    // would otherwise just silently vanish from the popover).
+    expect([...PRESET_CLIPS.map((c) => c.id)].sort()).toEqual([
+      'air-horn',
+      'aww',
+      'correct',
+      'countdown',
+      'elevator',
+      'golf-clap',
+      'incorrect',
+      'rimshot',
+      'sad-violin',
+      'trombone',
+    ]);
     for (const clip of PRESET_CLIPS) {
       expect(typeof clip.url).toBe('string');
       expect(clip.url.length).toBeGreaterThan(0);
     }
     const names = PRESET_CLIPS.map((c) => c.name);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  });
+
+  it('gives every preset an icon', () => {
+    // The runtime deliberately degrades an unmapped preset to the fallback
+    // glyph rather than breaking, so nothing else would ever surface a missed
+    // PRESET_ICONS entry — it would just sit there as the odd generic tile in
+    // an otherwise iconed grid. This is the only thing that catches it.
+    for (const clip of PRESET_CLIPS) {
+      expect(clip.icon, `preset "${clip.id}" has no PRESET_ICONS entry`).toBeDefined();
+    }
   });
 
   it('getPresetUrl resolves a known id and returns undefined for an unknown one', () => {

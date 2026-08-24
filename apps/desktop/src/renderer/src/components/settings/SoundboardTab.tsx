@@ -11,6 +11,8 @@ type SoundboardTabProps = Pick<
   | 'soundboardVolume' | 'onChangeSoundboardVolume'
   | 'soundboardPresetsEnabled' | 'onChangeSoundboardPresetsEnabled'
   | 'soundboardCustomEnabled' | 'onChangeSoundboardCustomEnabled'
+  | 'soundboardIconsEnabled' | 'onChangeSoundboardIconsEnabled'
+  | 'onSetSoundboardClipIcon'
   | 'soundboardOwnClips' | 'soundboardCategories' | 'soundboardStats'
   | 'onAddSoundboardFiles' | 'onAddSoundboardFilesFromPaths' | 'isAddingSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
   | 'onCreateSoundboardCategory' | 'onRenameSoundboardCategory' | 'onDeleteSoundboardCategory'
@@ -28,6 +30,9 @@ export function SoundboardTab({
   onChangeSoundboardPresetsEnabled,
   soundboardCustomEnabled,
   onChangeSoundboardCustomEnabled,
+  soundboardIconsEnabled,
+  onChangeSoundboardIconsEnabled,
+  onSetSoundboardClipIcon,
   soundboardOwnClips,
   soundboardCategories,
   soundboardStats,
@@ -106,6 +111,14 @@ export function SoundboardTab({
         disabled={!soundboardEnabled}
       />
 
+      <ToggleRow
+        label="Sound icons"
+        hint="Show an icon on every soundboard tile. Off centres the sound's name instead."
+        value={soundboardIconsEnabled}
+        onChange={onChangeSoundboardIconsEnabled}
+        disabled={!soundboardEnabled}
+      />
+
       <hr className="settings-divider" />
 
       {soundboardAddError && <p className="field-error">{soundboardAddError}</p>}
@@ -130,6 +143,7 @@ export function SoundboardTab({
         onReorderCategory={onReorderSoundboardCategory}
         positionKeys={positionKeys}
         onRenameClip={onRenameSoundboardClip}
+        onSetClipIcon={onSetSoundboardClipIcon}
       />
 
       <hr className="settings-divider" />

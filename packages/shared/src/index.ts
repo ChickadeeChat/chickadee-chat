@@ -11,6 +11,8 @@
  *   signalingEndpoints.ts  signaling failover list: normalize/order/rotate
  *   sfxSlots.ts   the 11 customizable local-SFX slot ids (client-only)
  *   soundboard.ts category/active-clip cap math (client-only, local-cap constants)
+ *   soundboardIcons.ts  the pickable clip-icon name allowlist (names only — the
+ *                       lucide component map lives in the renderer)
  *   chat.ts       persisted chat-log message shape (client-only)
  */
 export * from './capacity';
@@ -21,4 +23,5 @@ export * from './ice';
 export * from './signalingEndpoints';
 export * from './sfxSlots';
 export * from './soundboard';
+export * from './soundboardIcons';
 export * from './chat';

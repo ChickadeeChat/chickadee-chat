@@ -162,6 +162,12 @@
   /* a dialog opened over a modal (e.g. avatar crop) */
   --z-tooltip: 400;
   /* tooltips — always on top */
+
+  /* Scrollbar track width. A token, not a literal, because any layout that
+     reserves gutter space for a scrollbar (see `.soundboard-pop__scrollable`'s
+     scrollbar-gutter compensation) has to agree with ::-webkit-scrollbar's
+     width exactly, or content shifts by the difference. */
+  --scrollbar-w: 3px;
 }
 
 /* ── Dark theme — "Blaze" ────────────────────────────────────
@@ -240,7 +246,7 @@ textarea {
 
 
 ::-webkit-scrollbar {
-  width: 3px;
+  width: var(--scrollbar-w);
 }
 
 ::-webkit-scrollbar-track {

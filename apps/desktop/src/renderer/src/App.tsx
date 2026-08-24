@@ -353,6 +353,10 @@ export function App(): React.JSX.Element {
     store.getSoundboardCustomEnabled,
     store.setSoundboardCustomEnabled,
   );
+  const [soundboardIconsEnabled, applySoundboardIconsEnabled] = usePersistedState(
+    store.getSoundboardIconsEnabled,
+    store.setSoundboardIconsEnabled,
+  );
   const [theme, applyTheme] = usePersistedState<ThemeName>(store.getTheme, store.setTheme);
   const [motionPreference, applyMotionPreference] = usePersistedState<MotionPreference>(
     store.getMotionPreference,
@@ -2055,6 +2059,8 @@ export function App(): React.JSX.Element {
                 peers={signaling.peers}
                 presetsEnabled={soundboardPresetsEnabled}
                 customEnabled={soundboardCustomEnabled}
+                iconsEnabled={soundboardIconsEnabled}
+                selfAccent={selfColor}
                 onTrigger={soundboardPlayback.triggerClip}
                 onClose={menus.closeSoundboardMenu}
                 anchorRect={menus.soundboardMenuAnchor}
@@ -2472,6 +2478,8 @@ export function App(): React.JSX.Element {
           onChangeSoundboardPresetsEnabled={applySoundboardPresetsEnabled}
           soundboardCustomEnabled={soundboardCustomEnabled}
           onChangeSoundboardCustomEnabled={applySoundboardCustomEnabled}
+          soundboardIconsEnabled={soundboardIconsEnabled}
+          onChangeSoundboardIconsEnabled={applySoundboardIconsEnabled}
           soundboardOwnClips={soundboardLibrary.ownClips}
           soundboardCategories={soundboardLibrary.categories}
           soundboardStats={soundboardLibrary.stats}
@@ -2500,6 +2508,7 @@ export function App(): React.JSX.Element {
           onChangeMidiLearnPosition={setMidiLearnPosition}
           soundboardActiveOwnClips={soundboardLibrary.activeOwnClips}
           onRenameSoundboardClip={soundboardLibrary.renameClip}
+          onSetSoundboardClipIcon={soundboardLibrary.setClipIcon}
           soundboardActionError={soundboardLibrary.actionError}
           micVolume={micVolume}
           onChangeMicVolume={applyMicVolume}
