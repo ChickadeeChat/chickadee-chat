@@ -106,19 +106,39 @@ export interface PanelArrangement {
 }
 
 /**
- * Where the open panels sit. Each panel picks its own side, and `swapped` orders
- * the pair WITHIN a side — the two side settings alone cannot express that,
- * since with one panel on each side there is nothing to reorder.
+ * The two panels left-to-right, whatever is open. Each panel picks its own side,
+ * and `swapped` orders the pair WITHIN a side — the two side settings alone
+ * cannot express that, since with one panel on each side there is nothing to
+ * reorder, and `swapped` is correspondingly ignored (and disabled in Settings)
+ * once the sides differ.
  *
- * Order is always read left-to-right, so the unswapped default puts chat nearer
- * the room on the right and nearer the sidebar on the left.
+ * Open state is deliberately not a factor: the title-bar toggles follow this
+ * order and exist for a closed panel too, so both readers share one rule.
+ */
+export function orderPanels(input: {
+  chatSide: PanelSide;
+  soundboardSide: PanelSide;
+  swapped: boolean;
+}): PanelId[] {
+  if (input.chatSide !== input.soundboardSide) {
+    return input.chatSide === 'left' ? ['chat', 'soundboard'] : ['soundboard', 'chat'];
+  }
+  return input.swapped ? ['soundboard', 'chat'] : ['chat', 'soundboard'];
+}
+
+/**
+ * Where the open panels sit, in the `orderPanels` order.
  */
 export function arrangePanels(input: {
   chat: { open: boolean; side: PanelSide };
   soundboard: { open: boolean; side: PanelSide };
   swapped: boolean;
 }): PanelArrangement {
-  const ids: PanelId[] = input.swapped ? ['soundboard', 'chat'] : ['chat', 'soundboard'];
+  const ids = orderPanels({
+    chatSide: input.chat.side,
+    soundboardSide: input.soundboard.side,
+    swapped: input.swapped,
+  });
   const left: PanelId[] = [];
   const right: PanelId[] = [];
   for (const id of ids) {

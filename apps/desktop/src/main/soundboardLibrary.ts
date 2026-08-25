@@ -623,6 +623,10 @@ export function configureSoundboard(): void {
       throw new Error('soundboard clip hash mismatch');
     }
     await rename(entry.partPath, entry.finalPath);
+    // The panel probes the cache once per advertised hash SET, which a
+    // completed fetch doesn't change — without this its tiles stay dim at
+    // "syncing..." until the peer roster moves or the panel remounts.
+    pushToRenderer('chickadee:soundboard-cache-added', h);
     // A clip was just accepted into the synced bucket — the only path that
     // grows it, so it's the only one that needs to re-check the budget.
     scheduleSyncedBudgetCheck();

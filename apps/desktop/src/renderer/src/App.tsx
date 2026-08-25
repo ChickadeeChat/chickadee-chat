@@ -57,6 +57,7 @@ import {
   computeDockBounds,
   computePanelLayout,
   dividerSideFor,
+  orderPanels,
   panelOuterWidth,
   resolveBalanceDivider,
   resolveDockEdge,
@@ -1131,6 +1132,17 @@ export function App(): React.JSX.Element {
   // never resizes the other — it just slides. The compact dock has no room to
   // pay, so there the seam between the two panels has to shift their balance
   // instead; that is the one place a drag moves two panels at once.
+  // The two panels left-to-right whether open or not: the title-bar toggles
+  // follow it, and a toggle is there for a closed panel too.
+  const panelOrder = useMemo(
+    () =>
+      orderPanels({
+        chatSide: chatPosition,
+        soundboardSide: soundboardPosition,
+        swapped: swapSidePanels,
+      }),
+    [chatPosition, soundboardPosition, swapSidePanels],
+  );
   // Where the open panels sit, and in what order. `order` is DOM order, which
   // — the room being hidden — is also the compact dock's order.
   const arrangement = useMemo(
@@ -2088,7 +2100,7 @@ export function App(): React.JSX.Element {
         soundboardOpen={soundboardPanelOpen}
         onToggleSoundboard={toggleSoundboardPanel}
         soundboardToggleVisible={soundboardEnabled && soundboardButtonEnabled}
-        swapSidePanels={swapSidePanels}
+        soundboardFirst={panelOrder[0] === 'soundboard'}
         inRoom={inRoom}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}

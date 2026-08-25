@@ -113,7 +113,6 @@ export interface JoinParams {
    */
   signalingUrls?: string[];
   bannerDataUrl?: string | null;
-  soundboardClips?: SoundboardClipMeta[];
 }
 
 export interface Signaling extends SignalingState {
@@ -410,6 +409,10 @@ export function useSignaling(): Signaling {
   const customStatusRef = useRef<CustomStatus | null>(null);
   const avatarDataUrlRef = useRef<string | null>(null);
   const bannerDataUrlRef = useRef<string | null>(null);
+  // Written ONLY by setSoundboardClips — deliberately not reset by join(),
+  // unlike every other ref here. useSoundboardLibrary's broadcast fires on a
+  // manifest CHANGE, which a reconnect isn't, so a reset would advertise an
+  // empty library that nothing ever corrects.
   const soundboardClipsRef = useRef<SoundboardClipMeta[]>([]);
   const voicePreferenceRef = useRef<string>('');
   const accentColorRef = useRef<string>('');
@@ -621,7 +624,6 @@ export function useSignaling(): Signaling {
         endpointIndexRef.current = 0;
       }
       bannerDataUrlRef.current = params.bannerDataUrl ?? null;
-      soundboardClipsRef.current = params.soundboardClips ?? [];
       setState({ ...INITIAL, status: 'connecting', rooms: params.rooms });
       connect();
     },

@@ -6,6 +6,7 @@ import {
   PANEL_MAX_WIDTH,
   PANEL_MIN_WIDTH,
   arrangePanels,
+  orderPanels,
   clampPanelWidth,
   computePanelLayout,
   dividerSideFor,
@@ -70,6 +71,35 @@ describe('computePanelLayout', () => {
     expect(
       computePanelLayout({ ...NONE, inRoom: false, chatOpen: true, soundboardOpen: true }),
     ).toEqual({ totalPx: 0, count: 0 });
+  });
+});
+
+describe('orderPanels', () => {
+  it('orders a stacked pair by the swap setting', () => {
+    expect(orderPanels({ chatSide: 'right', soundboardSide: 'right', swapped: false })).toEqual([
+      'chat',
+      'soundboard',
+    ]);
+    expect(orderPanels({ chatSide: 'left', soundboardSide: 'left', swapped: true })).toEqual([
+      'soundboard',
+      'chat',
+    ]);
+  });
+
+  // The swap setting is disabled in Settings once the sides differ, so it can be
+  // left true from an earlier same-side arrangement — the sides have to win, or
+  // the title-bar toggles order themselves opposite to the panels they open.
+  it('lets the sides win when they differ, whatever the stale swap says', () => {
+    for (const swapped of [false, true]) {
+      expect(orderPanels({ chatSide: 'left', soundboardSide: 'right', swapped })).toEqual([
+        'chat',
+        'soundboard',
+      ]);
+      expect(orderPanels({ chatSide: 'right', soundboardSide: 'left', swapped })).toEqual([
+        'soundboard',
+        'chat',
+      ]);
+    }
   });
 });
 

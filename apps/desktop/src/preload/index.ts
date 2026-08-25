@@ -256,6 +256,8 @@ const api = {
       /** Finish the stream; re-hashes and verifies against `hash` before renaming .part into the cache. */
       endWrite: (hash: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-cache-end-write', hash),
       abortWrite: (hash: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-cache-abort-write', hash),
+      /** Fired with a hash once its bytes are verified and in the cache, so an open panel can un-dim that tile without re-probing. */
+      onAdded: payloadSubscription<string>('chickadee:soundboard-cache-added'),
     },
     /**
      * On-disk footprint of the clip cache and the manual reclaim for its

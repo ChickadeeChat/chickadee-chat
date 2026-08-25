@@ -36,8 +36,8 @@ interface TitleBarProps {
   onToggleSoundboard: () => void;
   /** Caller ANDs the soundboard master enable + toggle-visibility settings into this one flag. */
   soundboardToggleVisible: boolean;
-  /** When true, orders Soundboard before Chat to match the swapped dock order. */
-  swapSidePanels?: boolean;
+  /** When true, orders Soundboard before Chat to match the dock order. */
+  soundboardFirst?: boolean;
   inRoom: boolean;
   compact: boolean;
   onToggleCompact: () => void;
@@ -54,7 +54,7 @@ export function TitleBar({
   soundboardOpen,
   onToggleSoundboard,
   soundboardToggleVisible,
-  swapSidePanels = false,
+  soundboardFirst = false,
   inRoom,
   compact,
   onToggleCompact,
@@ -163,9 +163,11 @@ export function TitleBar({
       <div className="title-bar__spacer" />
 
       <div className="title-bar__right">
-        {/* Ordered to match the docked panels: default is chat then soundboard;
-            swapped when swapSidePanels is active. */}
-        {swapSidePanels ? (
+        {/* Ordered to match the docked panels — the caller resolves that from
+            both panel positions plus the swap setting (`orderPanels`), which is
+            not the swap setting alone: with the panels on opposite sides the
+            sides decide the order and the swap is inert. */}
+        {soundboardFirst ? (
           <>
             {soundboardToggle}
             {chatToggle}

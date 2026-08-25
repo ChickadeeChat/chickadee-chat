@@ -116,6 +116,8 @@ export function SoundboardPanel({
   );
   const uniquePeerHashes = useMemo(() => (peerHashKey === '' ? [] : peerHashKey.split(',')), [peerHashKey]);
   const [availableHashes, setAvailableHashes] = useState<Set<string>>(new Set());
+  /** Bumped when a peer clip's bytes land in the cache, to re-run the availability probe. */
+  const [syncedNonce, setSyncedNonce] = useState(0);
   const [cooldown, setCooldown] = useState(false);
   const [query, setQuery] = useState('');
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -157,7 +159,15 @@ export function SoundboardPanel({
     return () => {
       cancelled = true;
     };
-  }, [uniquePeerHashes]);
+  }, [uniquePeerHashes, syncedNonce]);
+
+  // A completed sync doesn't move uniquePeerHashes, so without this the probe
+  // above never re-runs for it and a tile that finished downloading while the
+  // panel is open stays dim and disabled at "syncing..." until the roster
+  // changes or the panel remounts. Re-probing rather than patching the set
+  // directly keeps that effect the ONE writer — a patch would be clobbered by
+  // a probe resolving just after it.
+  useEffect(() => window.chickadee?.soundboard.cache.onAdded(() => setSyncedNonce((n) => n + 1)), []);
 
   const allSections = useMemo(
     () =>
