@@ -1,6 +1,7 @@
 import type {
   AudioQuality,
   CustomSfxSlot,
+  CustomStatus,
   MotionPreference,
   SoundboardCategory,
   SoundboardIconName,
@@ -232,6 +233,16 @@ export interface SettingsModalProps {
   /** Chosen accent color (`#rrggbb`), or '' for auto-assigned. */
   accentColor: string;
   onChangeAccent: (color: string) => void;
+  /** The applied custom status line, or null when none is set. */
+  customStatus: CustomStatus | null;
+  /** Local-only auto-clear deadline (epoch ms), or null for never. */
+  customStatusExpiresAt: number | null;
+  recentStatuses: CustomStatus[];
+  onRemoveRecentStatus: (status: CustomStatus) => void;
+  onApplyCustomStatus: (status: CustomStatus | null, expiresAt: number | null) => void;
+  /** Whether used statuses are recorded into the recents chips at all. */
+  rememberRecentStatuses: boolean;
+  onChangeRememberRecentStatuses: (on: boolean) => void;
   hasCamera?: boolean;
   deafenKey: string;
   onChangeDeafenKey: (key: string) => void;

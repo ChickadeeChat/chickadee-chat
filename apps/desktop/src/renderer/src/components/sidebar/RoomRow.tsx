@@ -52,6 +52,10 @@ export function RoomRow({
       where: '',
       roomId: r.id,
       avatarUrl: selfAvatarUrl || undefined,
+      // This row renders avatars only, never a status line — but SpaceUser
+      // requires both halves, so keep the synthetic self entry complete.
+      statusEmoji: '',
+      statusText: '',
     });
   }
 

@@ -915,6 +915,24 @@
   color: var(--dim);
 }
 
+/* Second line, rendered only when the user actually has a custom status — the
+   row stays single-line otherwise, so nothing shifts for the common case.
+   .friend-row has no fixed height and .friend-row__meta already has
+   `min-width: 0; flex: 1`, so this needed no layout change. Same secondary
+   treatment as __where below, so the two read as one class of metadata. */
+.friend-row__sub {
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.friend-row__name--off+.friend-row__sub {
+  color: var(--fade);
+}
+
 .friend-row__where {
   font-size: var(--fs-1);
   color: var(--dim);
@@ -1023,6 +1041,34 @@
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
   color: var(--user-accent, var(--text));
+  /* Had no truncation at all, so a long name overflowed the footer; a status
+     line beneath makes that far more likely. Full name on the title attr. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Second line under the self name. .sidebar__self keeps its hard 76px height:
+   two lines (~33px) still fit inside the 48px avatar band, and ChevronMenu's
+   snapToControlBar + the toast/transfer trays are all pinned to that 76. */
+.self__status {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-1);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Local-only: the deadline never goes on the wire, so no peer could render
+   this even if we wanted them to. */
+.self__status-expiry {
+  flex-shrink: 0;
+  font-size: var(--fs-0);
+  color: var(--fade);
 }
 
 .self__settings {
@@ -1168,16 +1214,162 @@
   transform: scale(0.95);
 }
 
-.status-dropdown {
-  position: absolute;
-  bottom: 50px;
-  left: 12px;
+/* Hosted by ChevronMenu, which portals to <body> and computes left/bottom —
+   so this class MUST supply position + z-index itself (.menu-surface is
+   visuals only). Replaced .status-dropdown, which hardcoded
+   `bottom: 50px; left: 12px` against the sidebar and had no viewport clamp. */
+.self-status-menu {
+  position: fixed;
   z-index: var(--z-dropdown);
-  width: 155px;
-  padding: var(--s-1);
+  padding: var(--s-2);
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
+}
+
+.self-status-menu__divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: var(--s-1) 0;
+  width: 100%;
+}
+
+/* ── Custom status editor ─────────────────────────────────── */
+/* One component, two hosts: the sidebar avatar popover and Settings → My
+   Profile. Sized to the narrower of the two (the 264px popover); the settings
+   pane just doesn't stretch it. */
+.status-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  max-width: 320px;
+}
+
+.status-editor__field {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.status-editor__emoji {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-1);
+  background: var(--bg);
+  color: var(--dim);
+  font-size: var(--fs-2);
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.status-editor__emoji:hover {
+  border-color: var(--accent-ink);
+  background: var(--veil-1);
+}
+
+/* Denser than the base .input primitive — this sits in a 264px popover. */
+.status-editor__input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--s-1) var(--s-2);
+  font-size: var(--fs-1);
+}
+
+.status-editor__clear {
+  flex-shrink: 0;
+}
+
+.status-editor__label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--fs-0);
+  font-weight: var(--fw-2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.status-editor__countdown {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: var(--fw-1);
+  color: var(--accent-ink);
+}
+
+.status-editor__recents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+/* The wrapper carries the chip's surface so the label button and its remove
+   button read as one pill — they have to be siblings, not nested. */
+.status-editor__chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: var(--r-1);
+  background: var(--veil-1);
+  transition: background var(--dur-1) var(--ease);
+}
+
+.status-editor__chip-wrap:hover {
+  background: var(--veil-2);
+}
+
+.status-editor__chip {
+  min-width: 0;
+  padding: 2px 2px 2px var(--s-2);
+  border: none;
+  border-radius: var(--r-1) 0 0 var(--r-1);
+  background: none;
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.status-editor__chip:hover {
+  color: var(--text);
+}
+
+.status-editor__chip-remove {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  padding: 2px var(--s-1) 2px 0;
+  border: none;
+  border-radius: 0 var(--r-1) var(--r-1) 0;
+  background: none;
+  color: var(--dim);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.status-editor__chip-remove:hover {
+  color: var(--danger-fg);
+}
+
+.status-editor .seg-group {
+  width: 100%;
+}
+
+.status-editor .seg-btn {
+  flex: 1;
+  text-align: center;
 }
 
 /* ── Title Bar ────────────────────────────────────────────── */
@@ -1607,6 +1799,56 @@
 .tile--video .tile__badge-name {
   font-size: var(--fs-1);
   color: var(--accent, var(--badge-fg));
+}
+
+/* The full status line, one --fs-2/--lh-1 badge line below .tile__badge (which
+   sits at the same anchor). Expressed in tokens rather than a magic offset so
+   it tracks the type scale. */
+.tile__status {
+  position: absolute;
+  top: calc(50% + 48px + var(--s-3) + (var(--fs-2) * var(--lh-1)) + var(--s-1));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  max-width: calc(100% - var(--s-6));
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On a video tile the badge is a top-left scrim pill, so the status tucks
+   under it as a matching pill rather than floating over the picture. */
+.tile--video .tile__status {
+  top: calc(10px + (var(--fs-1) * var(--lh-1)) + var(--s-3));
+  left: 10px;
+  transform: none;
+  max-width: calc(100% - 20px);
+  padding: 2px var(--s-2);
+  background: var(--scrim-media);
+  border-radius: var(--r-1);
+  color: var(--on-media);
+}
+
+/* Grid vs filmstrip is decided HERE, in CSS, not by a prop: App builds ONE
+   shared `tiles` fragment for both layouts so React reconciles across the
+   Theater transition, and a layout prop would fight that. Filmstrip tiles are
+   only 124px tall, so the text line is dropped and the emoji rides inline in
+   the badge instead; the full text stays on the tile's title. */
+.tile__status-emoji {
+  display: none;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.filmstrip .tile__status {
+  display: none;
+}
+
+.filmstrip .tile__status-emoji {
+  display: inline-block;
 }
 
 .tile__badge-mute {

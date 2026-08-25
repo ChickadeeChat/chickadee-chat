@@ -8,6 +8,7 @@ import {
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
   sanitizeChatId,
+  sanitizeCustomStatus,
   sanitizeStatus,
 } from '@chickadee/shared';
 import { broadcast, broadcastSpace, spacePresence, type Connection } from '../state';
@@ -106,27 +107,47 @@ export function handleSinkState(conn: Connection, subscriptions: unknown, wantsV
 }
 
 /**
- * Record a peer's presence status and tell the room (mirror pattern), then the
- * Space via the delta-only `space-peer-status`.
+ * Record a peer's presence status AND custom status line, then tell the room
+ * (mirror pattern) and the Space via the delta-only `space-peer-status`.
  *
  * Deliberately NOT space-peer-update like avatar/accent: those carry a changed
- * Peer, whereas status is one enum word — and unlike them it flips
- * automatically (idle timeout, then back on activity), several times an hour
- * per member with no user action. Fanning the full presence out for it re-sent
- * every member's avatar across the whole Space on a timer; in a 30-member Space
- * with 10 KB avatars that alone was tens of MB an hour, dwarfing everything
- * else the server does.
+ * Peer, whereas this is one enum word plus a ≤60-grapheme line — and unlike
+ * them the enum flips automatically (idle timeout, then back on activity),
+ * several times an hour per member with no user action. Fanning the full
+ * presence out for it re-sent every member's avatar across the whole Space on a
+ * timer; in a 30-member Space with 10 KB avatars that alone was tens of MB an
+ * hour, dwarfing everything else the server does.
+ *
+ * The two halves ride ONE message so they can never arrive out of order or
+ * drift apart. An absent `customStatus` therefore means "none", not "unchanged"
+ * — a compliant client always sends both from the same handler, and a
+ * pre-update client has none to lose.
  */
-export function handleStatusState(conn: Connection, status: 'online' | 'idle' | 'dnd'): void {
+export function handleStatusState(
+  conn: Connection,
+  status: 'online' | 'idle' | 'dnd',
+  customStatus: unknown,
+): void {
   const safe = sanitizeStatus(status);
+  const safeCustom = sanitizeCustomStatus(customStatus);
   conn.peer.status = safe;
-  broadcast(conn.room, { type: 'status-state', from: conn.peer.id, status: safe }, conn.peer.id);
+  conn.peer.customStatus = safeCustom;
+  broadcast(
+    conn.room,
+    { type: 'status-state', from: conn.peer.id, status: safe, customStatus: safeCustom },
+    conn.peer.id,
+  );
 
   // Keep the server-side presence record authoritative for later full syncs
   // (`space-presence` on join), even though the broadcast is now a delta.
   const pMap = spacePresence.get(conn.space);
   if (pMap && pMap.has(conn.peer.userId)) {
-    broadcastSpace(conn.space, { type: 'space-peer-status', userId: conn.peer.userId, status: safe });
+    broadcastSpace(conn.space, {
+      type: 'space-peer-status',
+      userId: conn.peer.userId,
+      status: safe,
+      customStatus: safeCustom,
+    });
   }
 }
 

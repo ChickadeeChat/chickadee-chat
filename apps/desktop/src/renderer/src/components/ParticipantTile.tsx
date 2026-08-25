@@ -3,6 +3,7 @@ import { MicOff, VolumeX, Play, EyeOff, Maximize2 } from 'lucide-react';
 import { sanitizeAvatarDataUrl } from '@chickadee/shared';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { contrastInk, withAlpha } from '../lib/userColors';
+import { formatStatusLine } from '../lib/customStatus';
 import { TileVolumeControl } from './TileVolumeControl';
 import { RoleStar } from './RoleStar';
 
@@ -81,6 +82,13 @@ export interface ParticipantTileProps {
    * animations); usePresenceEvents skips it entirely while minimized.
    */
   arrived?: boolean;
+  /**
+   * This participant's custom status, as two primitives so the tile's default
+   * shallow `memo` keeps working (an object prop would differ every render).
+   * Already re-validated by the caller via `resolveCustomStatus`.
+   */
+  statusEmoji?: string;
+  statusText?: string;
 }
 
 const CONN_LABEL: Partial<Record<RTCPeerConnectionState, string>> = {
@@ -122,7 +130,10 @@ function ParticipantTileImpl({
   role = null,
   onUserContextMenu,
   arrived = false,
+  statusEmoji = '',
+  statusText = '',
 }: ParticipantTileProps): React.JSX.Element {
+  const statusLine = formatStatusLine(statusEmoji, statusText);
   // Validate peer-supplied avatar data URLs before rendering (defense in depth;
   // the server already sanitizes, but never trust an <img src> from the wire).
   // Memoized so the base64 validation doesn't re-run on unrelated re-renders
@@ -241,11 +252,23 @@ function ParticipantTileImpl({
 
       <div className="tile__badge">
         {showVideo && renderAvatar('sm', showBadgeAvatarRing)}
+        {/* Rendered in BOTH places and CSS-toggled by the layout: `.grid` hides
+            this inline emoji and shows the full line below, `.filmstrip` does
+            the reverse. Doing it in CSS rather than with a prop is what keeps
+            App's single shared `tiles` fragment reconciling across the Theater
+            transition (see CLAUDE.md) — and costs zero re-renders. */}
+        {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
         <span className="tile__badge-name">{displayName}</span>
         {role && <RoleStar role={role} />}
         {deafened && showVideo && <VolumeX size={14} className="tile__badge-mute" />}
         {showMuteIcon && showVideo && <MicOff size={14} className="tile__badge-mute" />}
       </div>
+
+      {statusLine && (
+        <div className="tile__status" title={statusLine}>
+          {statusLine}
+        </div>
+      )}
 
       {connNote && <div className="tile__conn">{connNote}</div>}
 

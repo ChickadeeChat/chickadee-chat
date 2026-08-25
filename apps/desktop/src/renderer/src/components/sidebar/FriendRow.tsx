@@ -2,6 +2,7 @@ import { memo, useRef, useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
+import { formatStatusLine } from '../../lib/customStatus';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 
 interface FriendRowProps {
@@ -28,6 +29,9 @@ function FriendRowImpl({ user: u, role, arrived, onSendFile, onDropFiles, onCont
 
   const droppable = Boolean(onDropFiles) && u.status !== 'offline';
   const hasFiles = (e: React.DragEvent): boolean => e.dataTransfer.types.includes('Files');
+  // An offline member keeps their last-known status (dimmed by --off): their
+  // client is gone, so its expiry can't fire — informative, not wrong.
+  const statusLine = formatStatusLine(u.statusEmoji, u.statusText);
 
   return (
     <div
@@ -84,11 +88,19 @@ function FriendRowImpl({ user: u, role, arrived, onSendFile, onDropFiles, onCont
         <div
           className={`friend-row__name${u.status === 'offline' ? ' friend-row__name--off' : ''}`}
           style={{ '--user-accent': u.color } as React.CSSProperties}
+          title={u.name}
         >
           {u.name}
           {role && <RoleStar role={role} />}
           {u.where ? <span className="friend-row__where">{u.where}</span> : null}
         </div>
+        {/* Second line, present only when this user actually has a status — the
+            row is single-line otherwise, so nothing shifts for the common case. */}
+        {statusLine && (
+          <div className="friend-row__sub" title={statusLine}>
+            {statusLine}
+          </div>
+        )}
       </div>
       {onSendFile && u.status !== 'offline' && (
         <button
@@ -119,6 +131,11 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     a.status === b.status &&
     a.where === b.where &&
     a.avatarUrl === b.avatarUrl &&
+    // Both halves of the custom status: omitting either means it silently never
+    // repaints. They are flat strings on SpaceUser precisely so this stays a
+    // by-value compare — see the note on SpaceUser.statusEmoji.
+    a.statusEmoji === b.statusEmoji &&
+    a.statusText === b.statusText &&
     prev.role === next.role &&
     prev.arrived === next.arrived &&
     prev.onSendFile === next.onSendFile &&

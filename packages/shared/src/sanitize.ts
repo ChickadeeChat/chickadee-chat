@@ -4,15 +4,18 @@
  */
 import { CUSTOM_SFX_SLOTS, type CustomSfxSlot } from './sfxSlots';
 import { normalizeEndpoint } from './signalingEndpoints';
-// Type-only, and protocol.ts imports nothing from here — no cycle. Reusing the
-// real wire type keeps the clip-meta field list in ONE place, so adding a wire
-// field can't silently miss a sanitizer return literal.
+// Type-only in BOTH directions (protocol.ts imports CustomStatus/PresenceStatus
+// from here), so this is a types-only cycle that erases at compile time — no
+// runtime import cycle. Reusing the real wire type keeps the clip-meta field
+// list in ONE place, so adding a wire field can't silently miss a sanitizer
+// return literal.
 import type { SoundboardClipMeta } from './protocol';
 import {
   MAX_SOUNDBOARD_ICON_NAME_LEN,
   SOUNDBOARD_ICON_NAME_SET,
   type SoundboardIconName,
 } from './soundboardIcons';
+import { clampGraphemes, isSingleEmoji } from './text';
 
 /** Max length of a chat message / reaction. */
 export const CHAT_MAX_LEN = 500;
@@ -453,4 +456,50 @@ export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 /** Narrow an untrusted value to a PresenceStatus, defaulting to 'online'. */
 export function sanitizeStatus(value: unknown): PresenceStatus {
   return PRESENCE_STATUSES.includes(value as PresenceStatus) ? (value as PresenceStatus) : 'online';
+}
+
+/**
+ * A user-set custom status line: an optional emoji plus optional text, at least
+ * one of the two present. `null` is the whole "no status" state — both halves
+ * are always real strings, with '' meaning that half is unset.
+ */
+export interface CustomStatus {
+  /** A single emoji grapheme, or '' when the status is text-only. */
+  emoji: string;
+  /** Short free text, or '' when the status is emoji-only. */
+  text: string;
+}
+
+/**
+ * Max length of a custom status, in GRAPHEMES (not code units — see
+ * `clampGraphemes`). 60 fits a default-width sidebar row without truncating
+ * while staying honest about being one short line; Discord's 128 would clip in
+ * every layout we have.
+ */
+export const MAX_CUSTOM_STATUS_LEN = 60;
+
+/**
+ * Validate an untrusted custom status. Returns the sanitized value, or null
+ * when nothing survives (which is also how a client clears its status).
+ *
+ * `emoji` is STRIPPED rather than rejected on, the same rule as
+ * `sanitizeSoundboardIcon`: a newer peer picking a glyph this build can't
+ * validate should cost them the glyph, not their whole status line.
+ *
+ * Re-run client-side before rendering, and not redundantly so — a Space may
+ * point at ANY signaling URL (Advanced connection settings), so "the server
+ * sanitized it" is never an invariant the renderer can rely on. Same rule
+ * already documented for avatars and accent colors.
+ */
+export function sanitizeCustomStatus(value: unknown): CustomStatus | null {
+  if (!value || typeof value !== 'object') return null;
+  const text = clampGraphemes((value as { text?: unknown }).text, MAX_CUSTOM_STATUS_LEN);
+  const rawEmoji = (value as { emoji?: unknown }).emoji;
+  // Length-guard before segmenting so a megabyte string is refused, not parsed.
+  const emoji =
+    typeof rawEmoji === 'string' && rawEmoji.length <= 64 && isSingleEmoji(rawEmoji.trim())
+      ? rawEmoji.trim()
+      : '';
+  if (!text && !emoji) return null;
+  return { emoji, text };
 }

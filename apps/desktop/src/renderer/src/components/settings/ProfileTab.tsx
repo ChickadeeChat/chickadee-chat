@@ -2,11 +2,24 @@ import { useState } from 'react';
 import { AvatarCropModal } from '../AvatarCropModal';
 import { USER_COLORS, contrastInk, randomAccentColor } from '../../lib/userColors';
 import { SettingsSection } from './SettingsSection';
+import { ToggleRow } from './ToggleRow';
+import { CustomStatusEditor } from '../CustomStatusEditor';
 import type { SettingsModalProps } from './types';
 
 type ProfileTabProps = Pick<
   SettingsModalProps,
-  'avatarDataUrl' | 'selfColor' | 'onChangeAvatar' | 'accentColor' | 'onChangeAccent'
+  | 'avatarDataUrl'
+  | 'selfColor'
+  | 'onChangeAvatar'
+  | 'accentColor'
+  | 'onChangeAccent'
+  | 'customStatus'
+  | 'customStatusExpiresAt'
+  | 'recentStatuses'
+  | 'onRemoveRecentStatus'
+  | 'onApplyCustomStatus'
+  | 'rememberRecentStatuses'
+  | 'onChangeRememberRecentStatuses'
 > & {
   name: string;
   setName: (name: string) => void;
@@ -22,6 +35,13 @@ export function ProfileTab({
   onChangeAvatar,
   accentColor,
   onChangeAccent,
+  customStatus,
+  customStatusExpiresAt,
+  recentStatuses,
+  onRemoveRecentStatus,
+  onApplyCustomStatus,
+  rememberRecentStatuses,
+  onChangeRememberRecentStatuses,
 }: ProfileTabProps): React.JSX.Element {
   const [cropOpen, setCropOpen] = useState(false);
 
@@ -114,6 +134,28 @@ export function ProfileTab({
           Random
         </button>
       </div>
+
+      <hr className="settings-divider" />
+
+      <SettingsSection id="section-custom-status" title="Custom Status" />
+      <span className="hint">
+        A short line shown under your name. The same editor lives in the status popover on your
+        sidebar avatar &mdash; one setting, two places to reach it.
+      </span>
+      <CustomStatusEditor
+        status={customStatus}
+        expiresAt={customStatusExpiresAt}
+        recents={recentStatuses}
+        onRemoveRecent={onRemoveRecentStatus}
+        onApply={onApplyCustomStatus}
+      />
+
+      <ToggleRow
+        label="Remember recent statuses"
+        hint="Offer statuses you've used before as one-tap chips. Turning this off also forgets the ones already remembered."
+        value={rememberRecentStatuses}
+        onChange={onChangeRememberRecentStatuses}
+      />
 
       {cropOpen && (
         <AvatarCropModal

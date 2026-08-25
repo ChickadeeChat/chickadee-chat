@@ -4,6 +4,7 @@
  * consumers keep importing from '@chickadee/shared':
  *
  *   capacity.ts   room types + the unified 8-cap
+ *   text.ts       grapheme-aware text helpers (shared with the renderer)
  *   sanitize.ts   input bounds + sanitizers (security-relevant, unit-tested)
  *   protocol.ts   Peer/Room + the ClientMessage/ServerMessage unions + parsers
  *   settings.ts   PersistedSettings schema + defaults (client-only)
@@ -16,6 +17,7 @@
  *   chat.ts       persisted chat-log message shape (client-only)
  */
 export * from './capacity';
+export * from './text';
 export * from './sanitize';
 export * from './protocol';
 export * from './settings';

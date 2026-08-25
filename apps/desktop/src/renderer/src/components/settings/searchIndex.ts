@@ -4,6 +4,9 @@ import type { TabId, SearchEntry } from './types';
 export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Avatar', description: 'Set or change your profile picture', tab: 'profile', sectionId: 'section-avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
   { label: 'Display Name', description: 'Change your name shown to others', tab: 'profile', sectionId: 'section-display-name', keywords: ['name', 'username', 'handle'] },
+  { label: 'Accent Color', description: 'Your avatar ring and speaking glow color', tab: 'profile', sectionId: 'section-accent', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring'] },
+  { label: 'Custom Status', description: 'A short line shown under your name', tab: 'profile', sectionId: 'section-custom-status', keywords: ['status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'] },
+  { label: 'Recent Statuses', description: 'Remember statuses you have used before', tab: 'profile', sectionId: 'section-custom-status', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'] },
   { label: 'Input Device', description: 'Select your active microphone', tab: 'audio', sectionId: 'section-devices', keywords: ['microphone', 'mic', 'input', 'device'] },
   { label: 'Output Device', description: 'Select your speakers or headphones', tab: 'audio', sectionId: 'section-devices', keywords: ['speaker', 'headphones', 'output', 'device', 'playback'] },
   { label: 'Mic Volume', description: 'Adjust mic level and boost', tab: 'audio', sectionId: 'section-devices', keywords: ['gain', 'volume', 'boost', 'mic level'] },
@@ -79,6 +82,11 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
   profile: [
     { label: 'Avatar', id: 'section-avatar' },
     { label: 'Display Name', id: 'section-display-name' },
+    // section-accent has existed since the accent picker shipped but was never
+    // registered here, so Accent Color was reachable by neither the sidebar
+    // jump nor search. Added alongside the custom-status section below.
+    { label: 'Accent Color', id: 'section-accent' },
+    { label: 'Custom Status', id: 'section-custom-status' },
   ],
   audio: [
     { label: 'Devices', id: 'section-devices' },

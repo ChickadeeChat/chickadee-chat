@@ -3,6 +3,7 @@
  * the desktop app; the server never sees these).
  */
 import type { BannedUser, Room } from './protocol';
+import type { CustomStatus, PresenceStatus } from './sanitize';
 import type { EndpointPreference } from './signalingEndpoints';
 
 export interface SpaceInfo {
@@ -182,7 +183,29 @@ export interface PersistedSettings {
    * the only channel besides audio that reaches a fullscreen game. Off by default.
    */
   presenceNotifyEnabled: boolean;
-  status: 'online' | 'idle' | 'dnd';
+  status: PresenceStatus;
+  /** Custom status emoji ('' = none). Flat rather than nested so the renderer's
+   *  getter/setter factory stays mechanical and the value reaches the sidebar's
+   *  memo comparators as a primitive. */
+  customStatusEmoji: string;
+  /** Custom status text ('' = none), ≤ MAX_CUSTOM_STATUS_LEN graphemes. */
+  customStatusText: string;
+  /**
+   * When the custom status should auto-clear (epoch ms), or null for never.
+   * CLIENT-ONLY and deliberately never on the wire: the setting client is the
+   * only one that needs to act on it, so peers are spared a field they'd have
+   * to keep in sync, and the server stays stateless about it.
+   */
+  customStatusExpiresAt: number | null;
+  /** Recently used custom statuses, most recent first, for one-tap re-use. */
+  recentCustomStatuses: CustomStatus[];
+  /**
+   * Whether to keep the recent-status list at all. Turning it off clears
+   * `recentCustomStatuses` in the same write — "remember" being off and a
+   * stale list still sitting on disk is exactly what a user turning this off
+   * is asking not to happen.
+   */
+  rememberRecentStatuses: boolean;
   micVolume: number;
   /** Master output volume multiplier (0–1) applied to all peer audio. */
   outputVolume: number;
@@ -401,6 +424,11 @@ export function defaultSettings(): PersistedSettings {
     presencePulseEnabled: true,
     presenceNotifyEnabled: false,
     status: 'online',
+    customStatusEmoji: '',
+    customStatusText: '',
+    customStatusExpiresAt: null,
+    recentCustomStatuses: [],
+    rememberRecentStatuses: true,
     micVolume: 1.0,
     outputVolume: 1.0,
     muteKey: '',

@@ -5,8 +5,10 @@ import {
   parseServerMessage,
   type BannedUser,
   type ClientMessage,
+  type CustomStatus,
   type Peer,
   type PeerId,
+  type PresenceStatus,
   type Room,
   type ServerMessage,
   type SoundboardClipMeta,
@@ -91,7 +93,8 @@ export interface JoinParams {
   displayName: string;
   userId: string;
   rooms: Room[];
-  status: 'online' | 'idle' | 'dnd';
+  status: PresenceStatus;
+  customStatus?: CustomStatus | null;
   avatarDataUrl?: string | null;
   voicePreference?: string;
   accentColor?: string;
@@ -230,7 +233,10 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       if (idx < 0) return state;
       const next = [...state.spacePresence];
       const entry = next[idx];
-      next[idx] = { ...entry, peer: { ...entry.peer, status: msg.status } };
+      next[idx] = {
+        ...entry,
+        peer: { ...entry.peer, status: msg.status, customStatus: msg.customStatus ?? null },
+      };
       return { ...state, spacePresence: next };
     }
     case 'space-peer-remove':
@@ -323,9 +329,16 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         ),
       };
     case 'status-state':
+      // The presence enum and the custom status line ride one message, so both
+      // are applied together (see protocol.ts) — an absent customStatus means
+      // "none", not "unchanged".
       return {
         ...state,
-        peers: state.peers.map((p) => (p.id === msg.from ? { ...p, status: msg.status } : p)),
+        peers: state.peers.map((p) =>
+          p.id === msg.from
+            ? { ...p, status: msg.status, customStatus: msg.customStatus ?? null }
+            : p,
+        ),
       };
     case 'avatar-state':
       return {
@@ -393,7 +406,8 @@ export function useSignaling(): Signaling {
   const nameRef = useRef('');
   const userIdRef = useRef('');
   const roomsRef = useRef<Room[]>([]);
-  const statusRef = useRef<'online' | 'idle' | 'dnd'>('online');
+  const statusRef = useRef<PresenceStatus>('online');
+  const customStatusRef = useRef<CustomStatus | null>(null);
   const avatarDataUrlRef = useRef<string | null>(null);
   const bannerDataUrlRef = useRef<string | null>(null);
   const soundboardClipsRef = useRef<SoundboardClipMeta[]>([]);
@@ -502,6 +516,7 @@ export function useSignaling(): Signaling {
           userId: userIdRef.current,
           rooms: roomsRef.current,
           status: statusRef.current,
+          customStatus: customStatusRef.current,
           avatarDataUrl: avatarDataUrlRef.current,
           voicePreference: voicePreferenceRef.current,
           accentColor: accentColorRef.current,
@@ -595,6 +610,7 @@ export function useSignaling(): Signaling {
       userIdRef.current = params.userId;
       roomsRef.current = params.rooms;
       statusRef.current = params.status;
+      customStatusRef.current = params.customStatus ?? null;
       avatarDataUrlRef.current = params.avatarDataUrl ?? null;
       voicePreferenceRef.current = params.voicePreference ?? '';
       accentColorRef.current = params.accentColor ?? '';

@@ -24,6 +24,7 @@ import { useRoomChat } from './hooks/useRoomChat';
 import { useChatPersistence } from './hooks/useChatPersistence';
 import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
+import { useCustomStatus } from './hooks/useCustomStatus';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceJoin } from './hooks/useSpaceJoin';
 import { useAutoClearError } from './hooks/useAutoClearError';
@@ -48,6 +49,7 @@ import { useAppUpdate } from './hooks/useAppUpdate';
 import { useFillScreen } from './hooks/useFillScreen';
 import { selectStage } from './lib/stageSelection';
 import { contrastInk, resolveAccentColor, withAlpha } from './lib/userColors';
+import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import { store } from './lib/settings';
 import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
@@ -322,7 +324,6 @@ export function App(): React.JSX.Element {
     cancelSpeech();
   }, []);
   const { windowFocused, windowVisible } = useWindowFocus(handleWindowFocus);
-  const [selfStatus, setSelfStatus] = useState<'online' | 'idle' | 'dnd'>(() => store.getStatus());
   const [uiScale, applyUiScale] = usePersistedState(store.getUiScale, store.setUiScale);
   const [chatFontScale, applyChatFontScale] = usePersistedState(store.getChatFontScale, store.setChatFontScale);
   const [chatPosition, applyChatPosition] = usePersistedState<'left' | 'right'>(store.getChatPosition, store.setChatPosition);
@@ -697,6 +698,7 @@ export function App(): React.JSX.Element {
         userId,
         rooms,
         status: selfStatus,
+        customStatus,
         avatarDataUrl: localAvatarUrl,
         voicePreference: localVoicePreference,
         accentColor: localAccentColor,
@@ -842,13 +844,20 @@ export function App(): React.JSX.Element {
     }
   }, [signaling.status, pendingOwnerClaimSpaceId, currentSpaceId, signaling.send, clearPendingOwnerClaim]);
 
-  const applyStatus = useCallback((status: 'online' | 'idle' | 'dnd') => {
-    setSelfStatus(status);
-    store.setStatus(status);
-    if (signaling.status === 'connected') {
-      signaling.send({ type: 'status-state', status });
-    }
-  }, [signaling.status, signaling.send]);
+  // Both halves of this client's presence (the enum + the custom status line)
+  // live in one hook because they ride one `status-state` message and must
+  // never be sent apart. Also owns the local-only expiry auto-clear.
+  const {
+    selfStatus,
+    applyStatus,
+    customStatus,
+    customStatusExpiresAt,
+    recentStatuses,
+    applyCustomStatus,
+    removeRecentStatus,
+    rememberRecents,
+    setRememberRecents,
+  } = useCustomStatus(signaling.send, signaling.status === 'connected', windowFocused);
 
   function joinRoom(id: string): void {
     if (!currentSpaceId) return;
@@ -1342,9 +1351,11 @@ export function App(): React.JSX.Element {
       if (deafened) {
         signaling.send({ type: 'deafen-state', deafened: true });
       }
-      signaling.send({ type: 'status-state', status: selfStatus });
+      // Both halves together — the message carries them as a pair, so
+      // re-announcing only the enum would clear our custom status on the room.
+      signaling.send({ type: 'status-state', status: selfStatus, customStatus });
     }
-  }, [currentRoomId, signaling.status, signaling.send, deafened, selfStatus]);
+  }, [currentRoomId, signaling.status, signaling.send, deafened, selfStatus, customStatus]);
 
   // Broadcast mute *intent* (not the per-frame VAD/PTT transmit gate) so remote
   // mute icons reflect a deliberate mute and don't flicker as the user talks.
@@ -1594,10 +1605,15 @@ export function App(): React.JSX.Element {
         showSpotlightButton={mesh.cameraEnabled && myStageKind == null}
         onSpotlight={spotlightCamera}
         role={amOwner ? 'owner' : amModerator ? 'moderator' : null}
+        statusEmoji={customStatus?.emoji ?? ''}
+        statusText={customStatus?.text ?? ''}
       />
       {signaling.peers.map((peer) => {
         const media = mesh.remote[peer.id];
         const subscribed = videoSubscriptions.includes(peer.userId);
+        // Re-validated before render for the same reason the accent color is:
+        // a Space may point at ANY signaling URL, so wire data is never trusted.
+        const peerStatus = resolveCustomStatus(peer.customStatus);
         return (
           <ParticipantTile
             key={peer.id}
@@ -1626,6 +1642,8 @@ export function App(): React.JSX.Element {
             onJoinVideo={joinVideo}
             onLeaveVideo={leaveVideo}
             role={peer.userId === ownerUserId ? 'owner' : peer.id === signaling.moderatorId ? 'moderator' : null}
+            statusEmoji={peerStatus?.emoji ?? ''}
+            statusText={peerStatus?.text ?? ''}
             onUserContextMenu={openUserMenu}
             arrived={arrivedUserIds.has(peer.userId)}
           />
@@ -1715,7 +1733,7 @@ export function App(): React.JSX.Element {
   // `advertisedManifestKey` in useSoundboardSync.
   const chatIdentityKey = signaling.peers
     .map((p) => `${p.userId}|${p.displayName}|${p.accentColor}|${p.avatarDataUrl?.length ?? 0}`)
-    .join(' ');
+    .join('\0');
   const chatIdentities = useMemo(() => {
     const map = new Map<string, ChatIdentity>();
     for (const p of signaling.peers) {
@@ -1831,6 +1849,11 @@ export function App(): React.JSX.Element {
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
           selfStatus={selfStatus}
           onChangeStatus={applyStatus}
+          customStatus={customStatus}
+          customStatusExpiresAt={customStatusExpiresAt}
+          recentStatuses={recentStatuses}
+          onRemoveRecentStatus={removeRecentStatus}
+          onApplyCustomStatus={applyCustomStatus}
           roomsCollapsed={roomsSectionCollapsed}
           onToggleRoomsSection={toggleRoomsSection}
           hideSpaceBanner={hideSpaceBanner}
@@ -2566,6 +2589,13 @@ export function App(): React.JSX.Element {
           onChangeAvatar={handleSaveAvatar}
           accentColor={localAccentColor}
           onChangeAccent={handleSaveAccent}
+          customStatus={customStatus}
+          customStatusExpiresAt={customStatusExpiresAt}
+          recentStatuses={recentStatuses}
+          onRemoveRecentStatus={removeRecentStatus}
+          onApplyCustomStatus={applyCustomStatus}
+          rememberRecentStatuses={rememberRecents}
+          onChangeRememberRecentStatuses={setRememberRecents}
         />
         </Suspense>
       )}

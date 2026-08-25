@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Settings, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff } from 'lucide-react';
+import type { CustomStatus, PresenceStatus } from '@chickadee/shared';
 import { AvatarBadge } from '../AvatarBadge';
+import { SelfStatusMenu } from './SelfStatusMenu';
 import { INPUT_MODE_ICONS } from '../../lib/inputModeIcons';
-
-type SelfStatus = 'online' | 'idle' | 'dnd';
+import { formatStatusExpiry, formatStatusLine } from '../../lib/customStatus';
 
 interface SidebarSelfProps {
   selfName: string;
@@ -11,8 +12,15 @@ interface SidebarSelfProps {
   selfColor: string;
   selfAvatarUrl?: string | null;
   online: boolean;
-  selfStatus: SelfStatus;
-  onChangeStatus: (status: SelfStatus) => void;
+  selfStatus: PresenceStatus;
+  onChangeStatus: (status: PresenceStatus) => void;
+  /** This client's custom status line, or null when none is set. */
+  customStatus: CustomStatus | null;
+  /** When the custom status auto-clears (epoch ms), or null. Local-only — peers never see it. */
+  customStatusExpiresAt: number | null;
+  recentStatuses: CustomStatus[];
+  onRemoveRecentStatus: (status: CustomStatus) => void;
+  onApplyCustomStatus: (status: CustomStatus | null, expiresAt: number | null) => void;
   onOpenSettings: () => void;
   /** Compact (sidebar-only dock) mode — swaps the settings-only button for the
       2x2 mute/deafen/input-mode/settings grid (the main Control Bar is hidden). */
@@ -29,13 +37,7 @@ interface SidebarSelfProps {
   onLeaveRoom: () => void;
 }
 
-const STATUS_OPTIONS: { value: SelfStatus; label: string }[] = [
-  { value: 'online', label: 'Online' },
-  { value: 'idle', label: 'Idle' },
-  { value: 'dnd', label: 'Do Not Disturb' },
-];
-
-/** Sidebar footer: self avatar + presence dot, name, settings cog, and the status dropdown. */
+/** Sidebar footer: self avatar + presence dot, name, custom status, settings cog. */
 export function SidebarSelf({
   selfName,
   selfInitial,
@@ -44,6 +46,11 @@ export function SidebarSelf({
   online,
   selfStatus,
   onChangeStatus,
+  customStatus,
+  customStatusExpiresAt,
+  recentStatuses,
+  onRemoveRecentStatus,
+  onApplyCustomStatus,
   onOpenSettings,
   compact,
   micEnabled,
@@ -57,14 +64,25 @@ export function SidebarSelf({
   inRoom,
   onLeaveRoom,
 }: SidebarSelfProps): React.JSX.Element {
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
   const InputModeIcon = INPUT_MODE_ICONS[inputMode];
+
+  const statusLine = formatStatusLine(customStatus?.emoji ?? '', customStatus?.text ?? '');
+  // Only the local user sees the countdown: the deadline is a client-only
+  // timestamp, so no peer could render it even if we wanted them to.
+  const countdown = formatStatusExpiry(customStatusExpiresAt, Date.now());
 
   return (
     <div className="sidebar__self">
       <button
         className="sidebar__self-avatar-btn"
-        onClick={() => setStatusMenuOpen(!statusMenuOpen)}
+        onClick={(e) => {
+          // Read the rect SYNCHRONOUSLY here, never inside the updater below:
+          // React resets `currentTarget` to null once the handler returns, and
+          // a functional updater runs after that — so reading it there throws.
+          const rect = e.currentTarget.getBoundingClientRect();
+          setMenuAnchor((prev) => (prev ? null : rect));
+        }}
         aria-label="Change status"
       >
         <AvatarBadge
@@ -76,9 +94,19 @@ export function SidebarSelf({
         />
       </button>
       <div className="self__meta">
-        <div className="self__name" style={{ '--user-accent': selfColor } as React.CSSProperties}>
+        <div
+          className="self__name"
+          style={{ '--user-accent': selfColor } as React.CSSProperties}
+          title={selfName || 'You'}
+        >
           {selfName || 'You'}
         </div>
+        {statusLine && (
+          <div className="self__status" title={statusLine}>
+            {statusLine}
+            {countdown && <span className="self__status-expiry">{countdown}</span>}
+          </div>
+        )}
       </div>
       {compact ? (
         <div className="self__compact-controls">
@@ -129,25 +157,18 @@ export function SidebarSelf({
         </button>
       )}
 
-      {statusMenuOpen && (
-        <>
-          <div className="backdrop backdrop--dropdown" onClick={() => setStatusMenuOpen(false)} />
-          <div className="menu-surface menu-surface--frosted status-dropdown" onClick={(e) => e.stopPropagation()}>
-            {STATUS_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                className={`menu-item${selfStatus === opt.value ? ' menu-item--active' : ''}`}
-                onClick={() => {
-                  onChangeStatus(opt.value);
-                  setStatusMenuOpen(false);
-                }}
-              >
-                <span className={`presence-dot presence-dot--${opt.value}`} />
-                <span>{opt.label}</span>
-              </button>
-            ))}
-          </div>
-        </>
+      {menuAnchor && (
+        <SelfStatusMenu
+          anchorRect={menuAnchor}
+          onClose={() => setMenuAnchor(null)}
+          selfStatus={selfStatus}
+          onChangeStatus={onChangeStatus}
+          customStatus={customStatus}
+          customStatusExpiresAt={customStatusExpiresAt}
+          recentStatuses={recentStatuses}
+          onRemoveRecentStatus={onRemoveRecentStatus}
+          onApplyCustomStatus={onApplyCustomStatus}
+        />
       )}
     </div>
   );

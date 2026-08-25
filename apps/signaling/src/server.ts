@@ -210,7 +210,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       } else if (msg.type === 'deafen-state') {
         handleDeafenState(conn, msg.deafened);
       } else if (msg.type === 'status-state') {
-        handleStatusState(conn, msg.status);
+        handleStatusState(conn, msg.status, msg.customStatus);
       } else if (msg.type === 'avatar-state') {
         handleAvatarState(conn, msg.avatarDataUrl);
       } else if (msg.type === 'voice-state') {

@@ -8,6 +8,7 @@
  */
 import type { RoomType } from './capacity';
 import type { SoundboardIconName } from './soundboardIcons';
+import type { CustomStatus, PresenceStatus } from './sanitize';
 
 export type RoomId = string;
 export type PeerId = string;
@@ -32,7 +33,14 @@ export interface Peer {
   /** Whether this peer is currently deafened. */
   deafened: boolean;
   /** The presence status of this peer: 'online' | 'idle' | 'dnd'. */
-  status: 'online' | 'idle' | 'dnd';
+  status: PresenceStatus;
+  /**
+   * This peer's custom status line (emoji and/or short text), or null for none.
+   * Travels with `status` on the same messages — see the `status-state` note in
+   * ClientMessage. Its EXPIRY is deliberately not here: it's a purely local
+   * timestamp the setting client acts on, so peers never need to know about it.
+   */
+  customStatus: CustomStatus | null;
   /** Custom avatar as a base64 data URL (128×128 WebP/JPEG), or null. */
   avatarDataUrl: string | null;
   /** Generic TTS voice-category id others use to read this peer's chat aloud (e.g. 'uk-female'); '' = system default. */
@@ -185,7 +193,7 @@ export type ClientMessage =
   // without this, claiming someone else's userId is claiming their authority.
   // Client-minted, adopt-if-absent, enforce-if-present; it only ever travels
   // client -> server, and peers never see another member's join payload.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: 'online' | 'idle' | 'dnd'; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken?: string; bannerDataUrl?: string | null; soundboardClips?: SoundboardClipMeta[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken?: string; bannerDataUrl?: string | null; soundboardClips?: SoundboardClipMeta[] }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -214,7 +222,12 @@ export type ClientMessage =
   | { type: 'cam-state'; on: boolean }
   | { type: 'screen-state'; streamId: string | null }
   | { type: 'deafen-state'; deafened: boolean }
-  | { type: 'status-state'; status: 'online' | 'idle' | 'dnd' }
+  // Presence status AND the custom status line travel together on this one
+  // message, so the dot and the text can never arrive out of order or drift
+  // apart. `customStatus` ABSENT means "no status", not "leave it alone": a
+  // compliant client always sends both halves from the same handler, and a
+  // pre-update client has no custom status to lose.
+  | { type: 'status-state'; status: PresenceStatus; customStatus?: CustomStatus | null }
   | { type: 'avatar-state'; avatarDataUrl: string | null }
   | { type: 'voice-state'; voicePreference: string }
   | { type: 'accent-state'; accentColor: string }
@@ -313,7 +326,7 @@ export type ServerMessage =
   // change the Peer. A client that predates this message simply misses status
   // changes until the next full presence event re-syncs it — cosmetic, and the
   // server always ships ahead of the client.
-  | { type: 'space-peer-status'; userId: string; status: 'online' | 'idle' | 'dnd' }
+  | { type: 'space-peer-status'; userId: string; status: PresenceStatus; customStatus: CustomStatus | null }
   // Sent to the newcomer right after a successful join. Carries the room's current
   // stage holder (spotlight) so a mid-join client renders theater immediately —
   // broadcasts only reach existing members (same reason peers carry screenStreamId).
@@ -353,8 +366,9 @@ export type ServerMessage =
   | { type: 'screen-state'; from: PeerId; streamId: string | null }
   // A peer toggled their deafen state; broadcast to everyone else in the room.
   | { type: 'deafen-state'; from: PeerId; deafened: boolean }
-  // A peer updated their presence status; broadcast to everyone else in the room.
-  | { type: 'status-state'; from: PeerId; status: 'online' | 'idle' | 'dnd' }
+  // A peer updated their presence status and/or custom status line (the two
+  // always travel together); broadcast to everyone else in the room.
+  | { type: 'status-state'; from: PeerId; status: PresenceStatus; customStatus: CustomStatus | null }
   // A peer updated their avatar; broadcast to all space members.
   | { type: 'avatar-state'; from: PeerId; avatarDataUrl: string | null }
   // A peer changed the voice others use to read their chat aloud; broadcast to the room.

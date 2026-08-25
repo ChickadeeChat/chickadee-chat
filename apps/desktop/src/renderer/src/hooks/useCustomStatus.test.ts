@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import type { CustomStatus } from '@chickadee/shared';
+
+// The settings store reads window.chickadee at module load, so the bridge has to
+// be stubbed BEFORE the dynamic import (jsdom's localStorage is unusable here).
+// Same pattern as lib/settings.test.ts.
+let useCustomStatus: typeof import('./useCustomStatus').useCustomStatus;
+const saveSettings = vi.fn();
+
+beforeAll(async () => {
+  window.chickadee = {
+    settings: { userId: 'u-test' },
+    saveSettings,
+  } as unknown as typeof window.chickadee;
+  ({ useCustomStatus } = await import('./useCustomStatus'));
+});
+
+const GAMEPAD = String.fromCodePoint(0x1f3ae);
+const STATUS: CustomStatus = { emoji: GAMEPAD, text: 'ranked' };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  saveSettings.mockClear();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Render the hook with a fresh spy sender; `connected` defaults to true. */
+function setup(connected = true, focused = true) {
+  const send = vi.fn();
+  const { result, rerender } = renderHook(
+    ({ c, f }: { c: boolean; f: boolean }) => useCustomStatus(send, c, f),
+    { initialProps: { c: connected, f: focused } },
+  );
+  return { send, result, rerender };
+}
+
+describe('useCustomStatus — sending both halves together', () => {
+  it('sends the enum AND the custom status on a presence change', () => {
+    const { send, result } = setup();
+    act(() => result.current.applyCustomStatus(STATUS, null));
+    send.mockClear();
+    act(() => result.current.applyStatus('dnd'));
+    expect(send).toHaveBeenCalledWith({
+      type: 'status-state',
+      status: 'dnd',
+      customStatus: STATUS,
+    });
+  });
+
+  it('sends the current enum alongside a new custom status', () => {
+    const { send, result } = setup();
+    act(() => result.current.applyStatus('idle'));
+    send.mockClear();
+    act(() => result.current.applyCustomStatus(STATUS, null));
+    expect(send).toHaveBeenCalledWith({
+      type: 'status-state',
+      status: 'idle',
+      customStatus: STATUS,
+    });
+  });
+
+  it('does not send while disconnected, but still updates local state', () => {
+    const { send, result } = setup(false);
+    act(() => result.current.applyCustomStatus(STATUS, null));
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.customStatus).toEqual(STATUS);
+  });
+});
+
+describe('useCustomStatus — expiry auto-clear', () => {
+  it('clears immediately when the persisted deadline is already past', () => {
+    const { send, result } = setup();
+    act(() => result.current.applyCustomStatus(STATUS, Date.now() - 1));
+    // The apply itself writes the status; the effect then finds it expired.
+    expect(result.current.customStatus).toBeNull();
+    expect(result.current.customStatusExpiresAt).toBeNull();
+    expect(send).toHaveBeenLastCalledWith({
+      type: 'status-state',
+      // Not hardcoded: the settings store is a module-level singleton, so the
+      // persisted enum carries across tests in this file. The invariant under
+      // test is that the CURRENT enum rides along with the cleared status.
+      status: result.current.selfStatus,
+      customStatus: null,
+    });
+  });
+
+  it('clears when the timer fires, and re-announces the cleared state', () => {
+    const { send, result } = setup();
+    act(() => result.current.applyCustomStatus(STATUS, Date.now() + 30_000));
+    expect(result.current.customStatus).toEqual(STATUS);
+    send.mockClear();
+
+    act(() => {
+      vi.advanceTimersByTime(30_001);
+    });
+    expect(result.current.customStatus).toBeNull();
+    expect(send).toHaveBeenCalledWith({
+      type: 'status-state',
+      status: result.current.selfStatus,
+      customStatus: null,
+    });
+  });
+
+  it('never clears a status with no deadline', () => {
+    const { result } = setup();
+    act(() => result.current.applyCustomStatus(STATUS, null));
+    act(() => {
+      vi.advanceTimersByTime(60 * 60_000);
+    });
+    expect(result.current.customStatus).toEqual(STATUS);
+  });
+
+  it('catches a deadline missed while the timer was not running (OS sleep) on focus gain', () => {
+    const { result, rerender } = setup(true, false);
+    act(() => result.current.applyCustomStatus(STATUS, Date.now() + 60_000));
+    expect(result.current.customStatus).toEqual(STATUS);
+
+    // Jump the clock WITHOUT running timers — what a suspended machine does.
+    vi.setSystemTime(Date.now() + 120_000);
+    expect(result.current.customStatus).toEqual(STATUS);
+
+    act(() => rerender({ c: true, f: true }));
+    expect(result.current.customStatus).toBeNull();
+  });
+});
+
+describe('useCustomStatus — recents', () => {
+  it('records applied statuses most-recent-first and skips clears', () => {
+    const { result } = setup();
+    const brb = { emoji: '', text: 'brb' };
+    act(() => result.current.applyCustomStatus(STATUS, null));
+    act(() => result.current.applyCustomStatus(brb, null));
+    expect(result.current.recentStatuses).toEqual([brb, STATUS]);
+
+    act(() => result.current.applyCustomStatus(null, null));
+    expect(result.current.recentStatuses).toEqual([brb, STATUS]);
+  });
+
+  it('moves a re-used status to the front rather than duplicating it', () => {
+    const { result } = setup();
+    const brb = { emoji: '', text: 'brb' };
+    act(() => result.current.applyCustomStatus(STATUS, null));
+    act(() => result.current.applyCustomStatus(brb, null));
+    act(() => result.current.applyCustomStatus(STATUS, null));
+    expect(result.current.recentStatuses).toEqual([STATUS, brb]);
+  });
+
+  it('removes one recent without touching the applied status', () => {
+    const { result } = setup();
+    const brb = { emoji: '', text: 'brb' };
+    act(() => result.current.applyCustomStatus(brb, null));
+    act(() => result.current.applyCustomStatus(STATUS, null));
+
+    act(() => result.current.removeRecentStatus(brb));
+    expect(result.current.recentStatuses).toEqual([STATUS]);
+    expect(result.current.customStatus).toEqual(STATUS);
+  });
+
+  it('stops recording — and forgets the stored list — when remembering is off', () => {
+    const { result } = setup();
+    const brb = { emoji: '', text: 'brb' };
+
+    // Turning it off forgets whatever was already stored (the module-level
+    // settings singleton carries entries in from the tests above).
+    act(() => result.current.setRememberRecents(false));
+    expect(result.current.rememberRecents).toBe(false);
+    expect(result.current.recentStatuses).toEqual([]);
+
+    // A status still applies normally; it just isn't remembered.
+    act(() => result.current.applyCustomStatus(STATUS, null));
+    expect(result.current.customStatus).toEqual(STATUS);
+    expect(result.current.recentStatuses).toEqual([]);
+
+    // Turning it back on starts from empty rather than resurrecting the old list.
+    act(() => result.current.setRememberRecents(true));
+    expect(result.current.recentStatuses).toEqual([]);
+    act(() => result.current.applyCustomStatus(brb, null));
+    expect(result.current.recentStatuses).toEqual([brb]);
+  });
+});

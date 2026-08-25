@@ -1,17 +1,27 @@
-import type { Room } from '@chickadee/shared';
+import type { PresenceStatus, Room } from '@chickadee/shared';
 import type { Signaling } from './useSignaling';
 import { resolveAccentColor } from '../lib/userColors';
+import { resolveCustomStatus } from '../lib/customStatus';
 
 export interface SpaceUser {
   id: string; // The peer's stable userId
   name: string;
   initial: string;
   color: string;
-  status: 'online' | 'idle' | 'dnd' | 'offline';
+  status: PresenceStatus | 'offline';
   where: string;
   roomId?: string;
   /** Custom avatar data URL, if the peer has shared one. */
   avatarUrl?: string;
+  /**
+   * The peer's custom status, FLATTENED into two primitives rather than kept as
+   * a `CustomStatus` object. This hook rebuilds every SpaceUser on every render,
+   * so `FriendRow`'s hand-written memo comparator can only skip on by-value
+   * compares — an object field would differ by identity every time and silently
+   * destroy the memoization that keeps the USERS list off the hot path.
+   */
+  statusEmoji: string;
+  statusText: string;
 }
 
 export function useSpacePresence(signaling: Signaling, rooms: Room[]): SpaceUser[] {
@@ -24,6 +34,11 @@ export function useSpacePresence(signaling: Signaling, rooms: Room[]): SpaceUser
       where = room ? `in ${room.label}` : 'in a room';
     }
 
+    // Re-validated here for the same reason the accent color is: a Space may
+    // point at ANY signaling URL, so peer-supplied wire data is never trusted
+    // just because a server saw it first.
+    const customStatus = resolveCustomStatus(p.peer.customStatus);
+
     return {
       id: p.peer.userId,
       name: p.peer.displayName,
@@ -35,6 +50,8 @@ export function useSpacePresence(signaling: Signaling, rooms: Room[]): SpaceUser
       where,
       roomId: p.roomId ?? undefined,
       avatarUrl: p.peer.avatarDataUrl ?? undefined,
+      statusEmoji: customStatus?.emoji ?? '',
+      statusText: customStatus?.text ?? '',
     };
   });
 

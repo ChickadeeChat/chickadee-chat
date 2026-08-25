@@ -1,6 +1,8 @@
 import {
   DEFAULT_ROOMS,
   defaultSettings,
+  sanitizeCustomStatus,
+  type CustomStatus,
   type EndpointPreference,
   type PersistedSettings,
   type Room,
@@ -183,6 +185,24 @@ export const store = {
   setPresenceNotifyEnabled: setter('presenceNotifyEnabled'),
   getStatus: getter('status'),
   setStatus: setter('status'),
+  getCustomStatusEmoji: getter('customStatusEmoji'),
+  setCustomStatusEmoji: setter('customStatusEmoji'),
+  getCustomStatusText: getter('customStatusText'),
+  setCustomStatusText: setter('customStatusText'),
+  getCustomStatusExpiresAt: getter('customStatusExpiresAt'),
+  setCustomStatusExpiresAt: setter('customStatusExpiresAt'),
+  // Normalized on read rather than via getter(): `??` only catches
+  // null/undefined, so a hand-edited or truncated file must not put a malformed
+  // entry into the recents chips. Same reasoning as getSoundboardHotkeys below.
+  getRecentCustomStatuses: (): CustomStatus[] =>
+    Array.isArray(cache.recentCustomStatuses)
+      ? cache.recentCustomStatuses
+          .map((s) => sanitizeCustomStatus(s))
+          .filter((s): s is CustomStatus => s !== null)
+      : [],
+  setRecentCustomStatuses: setter('recentCustomStatuses'),
+  getRememberRecentStatuses: getter('rememberRecentStatuses'),
+  setRememberRecentStatuses: setter('rememberRecentStatuses'),
   getMicVolume: getter('micVolume'),
   setMicVolume: setter('micVolume'),
   getOutputVolume: getter('outputVolume'),

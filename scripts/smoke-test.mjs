@@ -304,6 +304,72 @@ check(
   a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.status === 'idle'),
 );
 
+// Custom status rides the SAME status-state / space-peer-status pair as the
+// presence enum, so the two can never arrive out of order or drift apart.
+const GAMEPAD = String.fromCodePoint(0x1f3ae);
+c.events.length = 0;
+a.events.length = 0;
+d.events.length = 0;
+c.ws.send(
+  JSON.stringify({
+    type: 'status-state',
+    status: 'dnd',
+    customStatus: { emoji: GAMEPAD, text: 'grinding ranked' },
+  }),
+);
+await wait(200);
+const cCustom = (ev) =>
+  ev.customStatus && ev.customStatus.emoji === GAMEPAD && ev.customStatus.text === 'grinding ranked';
+check(
+  'A receives the custom status on the room-scoped status-state',
+  a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.status === 'dnd' && cCustom(ev)),
+);
+check(
+  'D receives the custom status on the space-peer-status delta',
+  d.events.some((ev) => ev.type === 'space-peer-status' && ev.userId === 'uid-Charlie' && cCustom(ev)),
+);
+check(
+  'a custom status still does NOT fan out a full space-peer-update',
+  !a.events.some((ev) => ev.type === 'space-peer-update'),
+);
+
+// An over-long text is clamped, and a bogus emoji is STRIPPED rather than
+// rejecting the whole status (a newer peer's odd glyph must not cost them
+// their line).
+a.events.length = 0;
+c.ws.send(
+  JSON.stringify({
+    type: 'status-state',
+    status: 'dnd',
+    customStatus: { emoji: 'not-an-emoji', text: 'x'.repeat(200) },
+  }),
+);
+await wait(200);
+const clamped = a.events.find((ev) => ev.type === 'status-state' && ev.from === wc.selfId);
+check('an invalid status emoji is stripped, not fatal', clamped?.customStatus?.emoji === '');
+check('an over-long status text is clamped to 60', clamped?.customStatus?.text.length === 60);
+
+// A mid-joiner learns it from `welcome`, not just from the live mirror.
+const statusJoiner = client('StatusJoiner', { userId: 'uid-status-joiner' });
+const wStatusJoiner = await statusJoiner.ready;
+check(
+  'a mid-joiner sees an existing peer custom status in welcome',
+  wStatusJoiner.type === 'welcome' &&
+    wStatusJoiner.peers.some((p) => p.userId === 'uid-Charlie' && p.customStatus?.text.length === 60),
+);
+
+// Absent customStatus means "none", not "unchanged" — that is what lets a
+// pre-update client keep working without silently pinning a stale line.
+a.events.length = 0;
+c.ws.send(JSON.stringify({ type: 'status-state', status: 'online' }));
+await wait(200);
+check(
+  'omitting customStatus clears it',
+  a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.customStatus === null),
+);
+statusJoiner.ws.close();
+await wait(100);
+
 // Opt-in video sink mirror — C joins A (subscriptions:['uid-Alpha']) and stays
 // undocked (wantsVideo:true); A/D told, C not echoed.
 c.ws.send(JSON.stringify({ type: 'sink-state', subscriptions: ['uid-Alpha'], wantsVideo: true }));

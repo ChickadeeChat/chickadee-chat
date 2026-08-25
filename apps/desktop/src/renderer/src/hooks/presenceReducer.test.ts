@@ -30,6 +30,7 @@ function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
     screenStreamId: null,
     deafened: false,
     status: 'online',
+    customStatus: null,
     avatarDataUrl: null,
     voicePreference: '',
     accentColor: '',

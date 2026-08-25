@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { Plus, ChevronDown } from 'lucide-react';
-import { type Room, type SpaceInfo } from '@chickadee/shared';
+import {
+  type CustomStatus,
+  type PresenceStatus,
+  type Room,
+  type SpaceInfo,
+} from '@chickadee/shared';
 
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSidebarResize } from '../hooks/useSidebarResize';
@@ -29,8 +34,13 @@ interface SidebarProps {
   selfAvatarUrl?: string | null;
   online: boolean;
   onOpenSettings: () => void;
-  selfStatus: 'online' | 'idle' | 'dnd';
-  onChangeStatus: (status: 'online' | 'idle' | 'dnd') => void;
+  selfStatus: PresenceStatus;
+  onChangeStatus: (status: PresenceStatus) => void;
+  customStatus: CustomStatus | null;
+  customStatusExpiresAt: number | null;
+  recentStatuses: CustomStatus[];
+  onRemoveRecentStatus: (status: CustomStatus) => void;
+  onApplyCustomStatus: (status: CustomStatus | null, expiresAt: number | null) => void;
 
   // Space additions
   spaces: SpaceInfo[];
@@ -120,6 +130,11 @@ export function Sidebar({
   onOpenSettings,
   selfStatus,
   onChangeStatus,
+  customStatus,
+  customStatusExpiresAt,
+  recentStatuses,
+  onRemoveRecentStatus,
+  onApplyCustomStatus,
 
   spaces,
   activeSpaceId,
@@ -287,6 +302,11 @@ export function Sidebar({
         online={online}
         selfStatus={selfStatus}
         onChangeStatus={onChangeStatus}
+        customStatus={customStatus}
+        customStatusExpiresAt={customStatusExpiresAt}
+        recentStatuses={recentStatuses}
+        onRemoveRecentStatus={onRemoveRecentStatus}
+        onApplyCustomStatus={onApplyCustomStatus}
         onOpenSettings={onOpenSettings}
         compact={compact}
         micEnabled={micEnabled}
