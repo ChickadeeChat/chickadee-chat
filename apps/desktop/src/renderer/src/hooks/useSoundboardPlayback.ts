@@ -22,8 +22,14 @@ export interface SoundboardPlaybackArgs {
   volumes: Record<string, number>;
   /** Custom clips specifically — when false, inbound `source: 'custom'` triggers are dropped; presets are unaffected. */
   customEnabled: boolean;
-  /** Room peers — a custom trigger's clipId must appear in the sender's advertised manifest (see isTriggerAdvertised). */
+  /** Room peers — a custom trigger's clipId must appear in SOME live manifest (see isTriggerAdvertised). */
   peers: Peer[];
+  /**
+   * This device's own active clips. The room roster excludes self, so without
+   * these a peer triggering one of THIS user's clips would be dropped here.
+   * Same set that gates serving in useSoundboardSync.
+   */
+  activeOwnHashes: ReadonlySet<string>;
   /** Local user's effective accent color, for the note our own triggers raise. */
   selfColor: string;
   /**
@@ -51,8 +57,11 @@ export interface SoundboardPlayback {
  * everywhere, including their soundboard hits, not just their mic. An
  * inbound `source: 'custom'` trigger is additionally dropped when
  * `customEnabled` is off — presets are unaffected by that gate — and must
- * name a clip the sender CURRENTLY advertises (isTriggerAdvertised), which is
- * what makes retracting a category actually stop peers replaying its clips.
+ * name a clip SOMEONE in the room currently advertises (isTriggerAdvertised),
+ * which is what makes retracting a category actually stop peers replaying its
+ * clips. Note "someone", not "the sender": the popover exists to fire other
+ * people's sounds, so binding it to the sender dropped every cross-peer
+ * trigger — see that function for the full account.
  *
  * Every path that actually plays also raises a floating note off the sender's
  * avatar, so a clip is attributable to a person rather than arriving as
@@ -68,6 +77,7 @@ export function useSoundboardPlayback({
   volumes,
   customEnabled,
   peers,
+  activeOwnHashes,
   selfColor,
   spawnFloat,
 }: SoundboardPlaybackArgs): SoundboardPlayback {
@@ -81,11 +91,13 @@ export function useSoundboardPlayback({
   const volumesRef = useRef(volumes);
   const customEnabledRef = useRef(customEnabled);
   const peersRef = useRef(peers);
+  const activeOwnHashesRef = useRef(activeOwnHashes);
   enabledRef.current = enabled;
   volumeRef.current = volume;
   volumesRef.current = volumes;
   customEnabledRef.current = customEnabled;
   peersRef.current = peers;
+  activeOwnHashesRef.current = activeOwnHashes;
 
   const play = useCallback((source: SoundboardClipSource, clipId: string) => {
     activeVoicesRef.current += 1;
@@ -114,7 +126,12 @@ export function useSoundboardPlayback({
     return subscribe((msg) => {
       if (msg.type !== 'soundboard-trigger' || !enabledRef.current) return;
       if (msg.source === 'custom' && !customEnabledRef.current) return;
-      if (msg.source === 'custom' && !isTriggerAdvertised(msg.from, msg.clipId, peersRef.current)) return;
+      if (
+        msg.source === 'custom' &&
+        !isTriggerAdvertised(msg.clipId, peersRef.current, activeOwnHashesRef.current)
+      ) {
+        return;
+      }
       if (isSenderMuted(msg.from, volumesRef.current)) return;
       const now = Date.now();
       if (!shouldAcceptTrigger(msg.from, now, lastTriggerAtByPeerRef.current)) return;

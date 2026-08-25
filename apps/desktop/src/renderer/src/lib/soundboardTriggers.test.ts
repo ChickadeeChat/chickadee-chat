@@ -9,6 +9,12 @@ import {
   pruneTriggerTimes,
   shouldAcceptTrigger,
 } from './soundboardTriggers';
+import type { Peer } from '@chickadee/shared';
+import {
+  buildSoundboardSections,
+  collectOwnCategoryGroups,
+  collectPeerCategoryGroups,
+} from './soundboardSections';
 
 describe('canPlayTrigger', () => {
   it('allows play under the default cap', () => {
@@ -108,34 +114,101 @@ describe('isTriggerAdvertised', () => {
     { id: 'peer-a', soundboardClips: [{ hash: 'hash-1' }, { hash: 'hash-2' }] },
     { id: 'peer-b', soundboardClips: [{ hash: 'hash-3' }] },
   ];
+  const noOwn: ReadonlySet<string> = new Set();
 
-  it('accepts a clip the sender currently advertises', () => {
-    expect(isTriggerAdvertised('peer-a', 'hash-1', peers)).toBe(true);
-    expect(isTriggerAdvertised('peer-a', 'hash-2', peers)).toBe(true);
+  it('accepts a clip a room peer currently advertises', () => {
+    expect(isTriggerAdvertised('hash-1', peers, noOwn)).toBe(true);
+    expect(isTriggerAdvertised('hash-2', peers, noOwn)).toBe(true);
+    expect(isTriggerAdvertised('hash-3', peers, noOwn)).toBe(true);
   });
 
-  it('rejects a hash the sender does not advertise, even if another peer does', () => {
-    // The retraction case: hash-3 is real and very likely cached locally
-    // (peer-b shares it), but peer-a has no claim to it.
-    expect(isTriggerAdvertised('peer-a', 'hash-3', peers)).toBe(false);
+  it('accepts a clip advertised by someone OTHER than the sender', () => {
+    // The cross-peer trigger — the popover's whole purpose. peer-a pressing
+    // peer-b's tile broadcasts hash-3, which peer-a does not own; binding this
+    // gate to the sender dropped it on every other client, silently and with
+    // no float note. Authority comes from the room, not the presser.
+    expect(isTriggerAdvertised('hash-3', peers, noOwn)).toBe(true);
+  });
+
+  it("accepts this user's OWN clip fired by a peer", () => {
+    // The room roster excludes self, so ownHashes is the only thing that can
+    // authorize it — without it, the same bug one seat over.
+    expect(isTriggerAdvertised('own-hash', peers, new Set(['own-hash']))).toBe(true);
   });
 
   it('rejects a hash nobody advertises', () => {
-    // e.g. a clip whose owner set its category Inactive, or one synced from a
-    // third party — cached locally, but no longer triggerable by anyone.
-    expect(isTriggerAdvertised('peer-a', 'retracted-hash', peers)).toBe(false);
+    // The retraction case, still enforced: a clip whose owner set its category
+    // Inactive, or one synced from a third party who has since left — cached
+    // locally, but no longer triggerable by anyone.
+    expect(isTriggerAdvertised('retracted-hash', peers, noOwn)).toBe(false);
   });
 
-  it('rejects an unknown sender', () => {
-    expect(isTriggerAdvertised('peer-ghost', 'hash-1', peers)).toBe(false);
+  it('rejects when every peer advertises nothing', () => {
+    expect(isTriggerAdvertised('hash-1', [{ id: 'peer-c', soundboardClips: [] }], noOwn)).toBe(false);
   });
 
-  it('rejects a sender advertising nothing', () => {
-    expect(isTriggerAdvertised('peer-c', 'hash-1', [{ id: 'peer-c', soundboardClips: [] }])).toBe(false);
+  it('rejects against an empty peer list with no own clips', () => {
+    expect(isTriggerAdvertised('hash-1', [], noOwn)).toBe(false);
+  });
+});
+
+/**
+ * The invariant the original sender-bound gate violated: the popover offering a
+ * tile as pressable and the receiver's gate accepting the resulting broadcast
+ * are two halves of one contract, and they lived in different modules with
+ * nothing tying them together. Every enabled custom tile MUST survive the gate
+ * on every OTHER client, or pressing it is a silent no-op for the whole room.
+ *
+ * Room: self owns ownHash, Cara owns peerHash, Dev owns nothing. Self presses
+ * both of its tiles; Cara and Dev must both hear both.
+ */
+describe('popover tiles agree with the inbound gate', () => {
+  const ownHash = 'a'.repeat(64);
+  const peerHash = 'b'.repeat(64);
+  const clip = (hash: string) => ({ hash, name: 'clip', durationMs: 1000, sizeBytes: 1000, category: 'Fun' });
+  const asPeer = (id: string, clips: ReturnType<typeof clip>[]) =>
+    ({ id, userId: `user-${id}`, displayName: id, accentColor: '', soundboardClips: clips }) as unknown as Peer;
+
+  const cara = asPeer('cara', [clip(peerHash)]);
+  const dev = asPeer('dev', []);
+  const self = asPeer('self', [clip(ownHash)]);
+
+  // What SELF's popover renders: its own shared category plus Cara's, both synced.
+  const pressable = buildSoundboardSections({
+    presets: [],
+    selfAccent: '#fff',
+    presetsEnabled: false,
+    customEnabled: true,
+    ownGroups: collectOwnCategoryGroups(
+      [{ hash: ownHash, name: 'mine', durationMs: 1000, sizeBytes: 1000, categoryId: 'cat-1' }] as never,
+      [{ id: 'cat-1', name: 'Mine', shared: true }],
+    ),
+    peerGroups: collectPeerCategoryGroups([cara]),
+    availableHashes: new Set([ownHash, peerHash]),
+  })
+    .flatMap((s) => s.tiles)
+    .filter((t) => t.source === 'custom' && t.available);
+
+  it('offers self both its own tile and Cara’s tile', () => {
+    expect(pressable.map((t) => t.clipId).sort()).toEqual([ownHash, peerHash].sort());
   });
 
-  it('rejects against an empty peer list', () => {
-    expect(isTriggerAdvertised('peer-a', 'hash-1', [])).toBe(false);
+  // Each receiver's roster excludes itself (the server snapshots peers before
+  // adding the newcomer), which is why ownHashes has to be part of the gate.
+  it.each([
+    ['Cara — hears her own clip fired by someone else', [self, dev], new Set([peerHash])],
+    ['Dev — owns nothing, hears both from the roster alone', [self, cara], new Set<string>()],
+  ])('%s accepts every tile self can press', (_who, roster, ownHashes) => {
+    for (const tile of pressable) {
+      expect(isTriggerAdvertised(tile.clipId, roster, ownHashes)).toBe(true);
+    }
+  });
+
+  it('still rejects a hash that has left every manifest', () => {
+    // Cara set her category Inactive: her clip vanishes from the roster, and
+    // the bytes sitting in self's cache stop being triggerable by anyone.
+    const retracted = asPeer('cara', []);
+    expect(isTriggerAdvertised(peerHash, [retracted, dev], new Set([ownHash]))).toBe(false);
   });
 });
 

@@ -75,30 +75,47 @@ export function isSenderMuted(fromPeerId: string, volumes: Record<string, number
   return (volumes[fromPeerId] ?? 1) <= 0;
 }
 
-/** The slice of a Peer this module needs — id plus the hashes they currently advertise. */
+/** The slice of a Peer this module needs — the hashes they currently advertise. */
 export interface TriggerSourcePeer {
   id: string;
   soundboardClips: { hash: string }[];
 }
 
 /**
- * Authorization gate for a CUSTOM inbound trigger: the clip must be one the
- * sender currently advertises. Without it, `clipId` is an unchecked key into
+ * Authorization gate for a CUSTOM inbound trigger: the clip must be one
+ * SOMEONE in the room currently advertises — any peer's live manifest, or this
+ * device's own active clips. Without a gate, `clipId` is an unchecked key into
  * the local content-addressed cache, so any peer who once learned a hash could
  * make this device play it forever — including clips in a category the owner
  * has since set Inactive (documented as unplayable even by their owner) and
  * clips synced from an unrelated third party. Since a retracted category stops
- * appearing in the manifest, checking against the live manifest is exactly what
- * makes retraction take effect on this path.
+ * appearing in every manifest, checking against the live manifests is exactly
+ * what makes retraction take effect on this path.
+ *
+ * **It is deliberately NOT bound to the SENDER's own manifest**, which is what
+ * it checked originally and which silently broke the feature's main use case.
+ * The trigger popover offers every peer's synced clips as tiles
+ * (`collectPeerCategoryGroups` — that is the entire point of syncing the bytes),
+ * so pressing one broadcasts a hash the presser does not own; every other
+ * client then dropped it, and because this gate sits ahead of the float-note
+ * spawn, the trigger vanished with no sound AND no visual. Only a clip's owner
+ * firing their own clip was ever heard room-wide. Owner-binding also buys
+ * nothing: a hash advertised by anyone present is already fetchable and
+ * playable by everyone present, so the sender's identity adds no authority the
+ * room does not collectively grant.
+ *
+ * `ownHashes` is required because the room roster excludes self (the server
+ * snapshots peers BEFORE adding the newcomer), so without it a peer firing
+ * THIS user's own clip would be dropped on this machine alone — the same bug,
+ * one seat over. Pass the same active-own-clip set that gates serving.
  *
  * Presets never reach here: they're bundled assets with no manifest entry, so
  * the caller only applies this to `source === 'custom'`.
  */
 export function isTriggerAdvertised(
-  fromPeerId: string,
   clipId: string,
   peers: readonly TriggerSourcePeer[],
+  ownHashes: ReadonlySet<string>,
 ): boolean {
-  const sender = peers.find((p) => p.id === fromPeerId);
-  return !!sender && sender.soundboardClips.some((c) => c.hash === clipId);
+  return ownHashes.has(clipId) || peers.some((p) => p.soundboardClips.some((c) => c.hash === clipId));
 }

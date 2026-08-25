@@ -1115,6 +1115,13 @@ export function App(): React.JSX.Element {
     enabled: soundboardEnabled,
     customEnabled: soundboardCustomEnabled,
   });
+  // The only clips this device will serve to a peer, and the only ones a peer
+  // may trigger on it beyond what the room advertises: its own, in a currently-
+  // shared category. Memoized so both hooks' ref mirrors are stable.
+  const activeOwnHashes = useMemo(
+    () => new Set(soundboardLibrary.activeOwnClips.map((c) => c.hash)),
+    [soundboardLibrary.activeOwnClips],
+  );
   const soundboardPlayback = useSoundboardPlayback({
     subscribe: signaling.subscribe,
     send: signaling.send,
@@ -1123,15 +1130,10 @@ export function App(): React.JSX.Element {
     volumes,
     customEnabled: soundboardCustomEnabled,
     peers: signaling.peers,
+    activeOwnHashes,
     selfColor,
     spawnFloat: floatParticles.spawn,
   });
-  // The only clips this device will serve to a peer: its own, in a currently-
-  // shared category. Memoized so useSoundboardSync's ref mirror is stable.
-  const activeOwnHashes = useMemo(
-    () => new Set(soundboardLibrary.activeOwnClips.map((c) => c.hash)),
-    [soundboardLibrary.activeOwnClips],
-  );
   useSoundboardSync({
     peers: signaling.peers,
     send: signaling.send,
