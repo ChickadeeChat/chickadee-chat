@@ -416,6 +416,42 @@
   min-width: 0;
 }
 
+/* Concave corners at the two points where the --panel frame turns from the
+   sidebar's edge into the title bar / control bar. Without them the stage is a
+   sharp rectangular notch cut out of the chrome, fighting the var(--r-2) every
+   tile and panel inside it uses. Each wedge is the frame colour filling the gap
+   OUTSIDE a var(--r-2) circle, so the hole's corner is rounded by exactly that
+   radius; it sits in the var(--s-3) gutter, which nothing else paints in (the
+   panel dividers already stop var(--r-2) short of their own ends). */
+.main::before,
+.control-bar-dock::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: var(--r-2);
+  height: var(--r-2);
+  pointer-events: none;
+}
+
+.main::before {
+  top: 0;
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-2) - 0.5px), var(--panel) calc(var(--r-2) + 0.5px));
+}
+
+/* Anchored to the dock, not .main's bottom edge, so it exists only where the
+   control bar does — the empty lounge and the compact dock both end in stage. */
+.control-bar-dock::before {
+  bottom: 100%;
+  background: radial-gradient(circle at 100% 0%, transparent calc(var(--r-2) - 0.5px), var(--panel) calc(var(--r-2) + 0.5px));
+}
+
+/* Fill screen hides the sidebar and floats the bar as a detached pill, so
+   there's no frame corner left to round. */
+.app--fillscreen .main::before,
+.control-bar-dock--overlay::before {
+  display: none;
+}
+
 
 .app--compact .main {
   display: none;
@@ -1062,6 +1098,17 @@
   /* A flat in-chrome zone (a veil over the sidebar's --panel), not its own
      ladder level — the footer reads as part of the frame. */
   background: var(--veil-1);
+}
+
+/* The footer is exactly as tall as the control bar dock, so its top edge meets
+   the stage's bottom-left concave corner head-on. Rounding this one corner puts
+   the two curves face to face instead of aiming a sharp point at the fillet —
+   var(--r-2) because it mirrors that corner, not because the footer floats.
+   Only when a control bar is actually there to mirror: :has() reads the DOM
+   (the empty lounge renders no dock at all) and :not(.app--compact) covers both
+   dock modes, where the bar exists but is hidden. */
+.app:not(.app--compact):has(.control-bar-dock) .sidebar__self {
+  border-top-right-radius: var(--r-2);
 }
 
 
@@ -2404,6 +2451,7 @@
    already-shrunk-to-content width); the bar itself is a plain flex item that
    hugs its content and floats, detached, above the window's bottom edge. */
 .control-bar-dock {
+  position: relative;
   flex-shrink: 0;
   height: 76px;
   display: flex;
