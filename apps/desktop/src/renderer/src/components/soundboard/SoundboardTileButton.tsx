@@ -1,0 +1,82 @@
+import type { SoundboardKeybindDisplay } from '@chickadee/shared';
+import { resolveSoundboardIcon } from '../../lib/soundboardIcons';
+import type { SoundboardTile } from '../../lib/soundboardSections';
+import type { SoundboardClipSource } from '../../lib/soundboardPlayer';
+import { contrastInk } from '../../lib/userColors';
+
+interface SoundboardTileButtonProps {
+  tile: SoundboardTile;
+  iconsEnabled: boolean;
+  labelsEnabled: boolean;
+  /** Which element the clip's trigger key takes over, if it has one. */
+  keybindDisplay: SoundboardKeybindDisplay;
+  /** Global (not per-clip) UI cooldown — greys every tile for the window. */
+  cooldown: boolean;
+  onTrigger: (source: SoundboardClipSource, clipId: string) => void;
+}
+
+/** One launchpad pad. Extracted from the panel body so the section/grid render
+ *  stays readable — the accent, icon-fallback and disabled rules all live here. */
+export function SoundboardTileButton({
+  tile,
+  iconsEnabled,
+  labelsEnabled,
+  keybindDisplay,
+  cooldown,
+  onTrigger,
+}: SoundboardTileButtonProps): React.JSX.Element {
+  const disabled = !tile.available || cooldown;
+  // The key is a SUBSTITUTION for one element, never an addition: it takes the
+  // slot the icon or the label would have occupied, so the tile keeps the
+  // geometry the panel's --icons/--labels classes size it for.
+  //
+  // Still gated on that element being shown, even though App forces the chosen
+  // one on (soundboardIconsShown/soundboardLabelsShown): the alternative is a
+  // key rendered into a slot the grid isn't sized for, off a settings file that
+  // predates the forcing or was hand-edited. The tile degrades to its normal
+  // look instead.
+  const keyInIcon = keybindDisplay === 'icon' && iconsEnabled && !!tile.keybind;
+  const keyInLabel = keybindDisplay === 'label' && labelsEnabled && !!tile.keybind;
+  const title = !tile.available
+    ? `${tile.name} — syncing…`
+    : cooldown
+      ? 'Cooldown active...'
+      : keyInIcon || keyInLabel
+        ? `${tile.name} — ${tile.keybind}`
+        : tile.name;
+  // resolveSoundboardIcon never returns undefined, so a peer on a newer build
+  // naming an icon we don't have degrades to the fallback glyph instead of
+  // crashing the whole panel.
+  const Icon = iconsEnabled && !keyInIcon ? resolveSoundboardIcon(tile.icon) : null;
+
+  const style: React.CSSProperties = {};
+  if (tile.accent) {
+    (style as Record<string, string>)['--sb-accent'] = tile.accent;
+  }
+  if (tile.color) {
+    (style as Record<string, string>)['--sb-btn-color'] = tile.color;
+    (style as Record<string, string>)['--sb-btn-ink'] = contrastInk(tile.color);
+  }
+
+  return (
+    <button
+      className={`soundboard-panel__tile${tile.available ? '' : ' soundboard-panel__tile--unavailable'}${cooldown ? ' soundboard-panel__tile--cooldown' : ''}${tile.color ? ' soundboard-panel__tile--colored' : ''}`}
+      // Whose sound this is, as a colour (outline/highlight ring), plus optional
+      // custom button surface background for own clips.
+      style={Object.keys(style).length > 0 ? style : undefined}
+      title={title}
+      disabled={disabled}
+      onClick={() => onTrigger(tile.source, tile.clipId)}
+    >
+      {/* 16 matches ControlBar's ControlButton exactly — a tile and a
+          Mute/Deafen button read as the same control family. */}
+      {Icon && <Icon size={16} aria-hidden="true" />}
+      {keyInIcon && <span className="soundboard-panel__tile-keybind">{tile.keybind}</span>}
+      {labelsEnabled && (
+        <span className={`soundboard-panel__tile-label${keyInLabel ? ' soundboard-panel__tile-label--keybind' : ''}`}>
+          {keyInLabel ? tile.keybind : tile.name}
+        </span>
+      )}
+    </button>
+  );
+}

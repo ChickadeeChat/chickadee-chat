@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Smile, X } from 'lucide-react';
 import type { CustomStatus } from '@chickadee/shared';
-import { MAX_CUSTOM_STATUS_LEN, sanitizeCustomStatus } from '@chickadee/shared';
+import { MAX_CUSTOM_STATUS_LEN, graphemes, sanitizeCustomStatus } from '@chickadee/shared';
 import { EmojiPickerPopover } from './EmojiPickerPopover';
 import { SegmentedGroup } from './SegmentedGroup';
 import {
@@ -71,6 +71,15 @@ export function CustomStatusEditor({
     onApply(null, null);
   }
 
+  function handleTextChange(val: string): void {
+    const glyphs = graphemes(val);
+    if (glyphs.length > MAX_CUSTOM_STATUS_LEN) {
+      setText(glyphs.slice(0, MAX_CUSTOM_STATUS_LEN).join(''));
+    } else {
+      setText(val);
+    }
+  }
+
   return (
     <div className="status-editor">
       <div className="status-editor__field">
@@ -87,10 +96,9 @@ export function CustomStatusEditor({
           ref={inputRef}
           className="input status-editor__input"
           value={text}
-          maxLength={MAX_CUSTOM_STATUS_LEN * 4}
           placeholder="What's up?"
           aria-label="Custom status"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => handleTextChange(e.target.value)}
           onBlur={() => commit({ emoji, text, expiry })}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {

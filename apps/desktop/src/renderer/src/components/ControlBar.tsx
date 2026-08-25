@@ -11,7 +11,6 @@ import {
   HeadphoneOff,
   ChevronUp,
   Smile,
-  Music2,
 } from 'lucide-react';
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
 
@@ -65,9 +64,6 @@ interface ControlBarProps {
   onReactMenu: (rect: DOMRect) => void;
   /** When false, the React button + its flanking divider are hidden. Caller ANDs the master enable + button-visibility settings into this one flag. */
   reactionsButtonVisible: boolean;
-  onSoundboardMenu: (rect: DOMRect) => void;
-  /** When false, the Soundboard button + its flanking divider are hidden. Caller ANDs the master enable + button-visibility settings into this one flag. */
-  soundboardButtonVisible: boolean;
   onLeave: () => void;
   deafened: boolean;
   onToggleDeafen: () => void;
@@ -99,8 +95,6 @@ export function ControlBar({
   onInputModeMenu,
   onReactMenu,
   reactionsButtonVisible,
-  onSoundboardMenu,
-  soundboardButtonVisible,
   onLeave,
   deafened,
   onToggleDeafen,
@@ -216,15 +210,6 @@ export function ControlBar({
             />
           </div>
         )}
-
-        {soundboardButtonVisible && (
-          <ControlButton
-            icon={Music2}
-            label="Sounds"
-            onClick={(e) => onSoundboardMenu(e.currentTarget.getBoundingClientRect())}
-          />
-        )}
-
 
         <ControlButton icon={PhoneOff} label="Leave" state="leave" onClick={onLeave} />
       </footer>

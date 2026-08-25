@@ -16,7 +16,10 @@ import {
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
 import { playClip } from '../../lib/soundboardPlayer';
+import type { ClipPositionBinding } from '../../lib/soundboardPositions';
+import { KeybindRow } from '../KeybindRow';
 import { SoundboardIconPicker } from './SoundboardIconPicker';
+import { SoundboardColorPicker } from './SoundboardColorPicker';
 
 /** Which list a drag is reordering. Kept explicit so a category drag can never resolve to a clip drop target, or vice versa. */
 type DragKind = 'clip' | 'category';
@@ -125,10 +128,14 @@ interface SoundboardManagerProps {
   onSetCategoryShared: (id: string, shared: boolean) => void;
   onMoveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
   onReorderCategory: (id: string, beforeId: string | null) => void;
-  /** clip hash -> the trigger key currently bound to that clip's position; absent when unbound. */
-  positionKeys: Record<string, string>;
+  /** clip hash -> the trigger position it occupies + the key bound there; absent when the clip holds no position (i.e. its category is Inactive). */
+  positionBindings: Record<string, ClipPositionBinding>;
+  /** Bind (or clear, with '') the key for one position — the same value Settings → Keybindings edits. */
+  onBindPositionKey: (position: number, key: string) => void;
   onRenameClip: (hash: string, name: string) => void;
+  selfColor: string;
   onSetClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
+  onSetClipColor: (hash: string, color: string | null) => void;
 }
 
 /** Resolve OS filesystem paths for dropped Files (drag-and-drop from Explorer) via the sandbox-safe getPathForFile bridge; a File with no backing path (e.g. synthesized, not really dragged from disk) is silently skipped rather than failing the whole drop. */
@@ -205,13 +212,18 @@ export function SoundboardManager({
   onSetCategoryShared,
   onMoveClip,
   onReorderCategory,
-  positionKeys,
+  positionBindings,
+  onBindPositionKey,
   onRenameClip,
+  selfColor,
   onSetClipIcon,
+  onSetClipColor,
 }: SoundboardManagerProps): React.JSX.Element {
   const [newCategoryName, setNewCategoryName] = useState('');
   /** Hash of the clip whose icon picker is open, or null for closed. */
   const [iconEditHash, setIconEditHash] = useState<string | null>(null);
+  /** Hash of the clip whose color picker is open, or null for closed. */
+  const [colorEditHash, setColorEditHash] = useState<string | null>(null);
   const [dragStart, setDragStart] = useState<DragStart | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
@@ -293,6 +305,7 @@ export function SoundboardManager({
   // the icon it just set and closes on its own if the clip is removed
   // underneath it (e.g. the manifest changes while it's open).
   const iconEditClip = iconEditHash === null ? null : (clips.find((c) => c.hash === iconEditHash) ?? null);
+  const colorEditClip = colorEditHash === null ? null : (clips.find((c) => c.hash === colorEditHash) ?? null);
 
   return (
     <div className="soundboard-manager">
@@ -344,9 +357,11 @@ export function SoundboardManager({
           onRenameCategory={onRenameCategory}
           onDeleteCategory={onDeleteCategory}
           onSetCategoryShared={onSetCategoryShared}
-          positionKeys={positionKeys}
+          positionBindings={positionBindings}
+          onBindPositionKey={onBindPositionKey}
           onCategoryGripPointerDown={handleCategoryGripPointerDown}
           isCategoryDragging={draggingCategoryId === category.id}
+          onEditColor={setColorEditHash}
           {...dragContext}
         />
       ))}
@@ -372,6 +387,19 @@ export function SoundboardManager({
           onClose={() => setIconEditHash(null)}
         />
       )}
+
+      {colorEditClip && (
+        <SoundboardColorPicker
+          clipName={colorEditClip.name}
+          current={colorEditClip.color ?? null}
+          selfColor={selfColor}
+          onPick={(color) => {
+            onSetClipColor(colorEditClip.hash, color);
+            setColorEditHash(null);
+          }}
+          onClose={() => setColorEditHash(null)}
+        />
+      )}
     </div>
   );
 }
@@ -395,18 +423,22 @@ interface CategoryGroupProps extends DragContext {
   onRenameClip: (hash: string, name: string) => void;
   /** Open the icon picker for this clip. Owned by SoundboardManager so the picker renders outside every drop-target subtree. */
   onEditIcon: (hash: string) => void;
+  /** Open the color picker for this clip. Owned by SoundboardManager so the picker renders outside every drop-target subtree. */
+  onEditColor: (hash: string) => void;
   onRenameCategory: (id: string, name: string) => void;
   onDeleteCategory: (id: string) => void;
   onSetCategoryShared: (id: string, shared: boolean) => void;
   onCategoryGripPointerDown: (id: string, e: React.PointerEvent) => void;
-  positionKeys: Record<string, string>;
+  positionBindings: Record<string, ClipPositionBinding>;
+  onBindPositionKey: (position: number, key: string) => void;
   isCategoryDragging: boolean;
 }
 
 function CategoryGroup({
   category,
   clips,
-  positionKeys,
+  positionBindings,
+  onBindPositionKey,
   onCategoryGripPointerDown,
   isCategoryDragging,
   disabled,
@@ -418,6 +450,7 @@ function CategoryGroup({
   onRemoveClip,
   onRenameClip,
   onEditIcon,
+  onEditColor,
   onRenameCategory,
   onDeleteCategory,
   onSetCategoryShared,
@@ -549,7 +582,8 @@ function CategoryGroup({
 
       <ClipDropZone
         dropKey={category.id}
-        positionKeys={positionKeys}
+        positionBindings={positionBindings}
+        onBindPositionKey={onBindPositionKey}
         clips={clips}
         disabled={disabled}
         soundboardVolume={soundboardVolume}
@@ -557,6 +591,7 @@ function CategoryGroup({
         onRemoveClip={onRemoveClip}
         onRenameClip={onRenameClip}
         onEditIcon={onEditIcon}
+        onEditColor={onEditColor}
         {...dragContext}
       />
     </div>
@@ -573,20 +608,24 @@ interface ClipDropZoneProps extends DragContext {
   onRemoveClip: (hash: string) => void;
   onRenameClip: (hash: string, name: string) => void;
   onEditIcon: (hash: string) => void;
-  positionKeys: Record<string, string>;
+  onEditColor: (hash: string) => void;
+  positionBindings: Record<string, ClipPositionBinding>;
+  onBindPositionKey: (position: number, key: string) => void;
 }
 
 /** One category's clip list — always rendered, even empty, so it's always a valid drop target (both for the internal pointer-based clip drag, and for OS files dragged in from Explorer). */
 function ClipDropZone({
   dropKey,
   clips,
-  positionKeys,
+  positionBindings,
+  onBindPositionKey,
   disabled,
   soundboardVolume,
   onAddFilesFromPaths,
   onRemoveClip,
   onRenameClip,
   onEditIcon,
+  onEditColor,
   draggingHash,
   dragOverKey,
   onGripPointerDown,
@@ -647,12 +686,14 @@ function ClipDropZone({
           <ClipRow
             key={clip.hash}
             clip={clip}
-            positionKey={positionKeys[clip.hash]}
+            binding={positionBindings[clip.hash]}
+            onBindPositionKey={onBindPositionKey}
             disabled={disabled}
             soundboardVolume={soundboardVolume}
             onRemoveClip={onRemoveClip}
             onRenameClip={onRenameClip}
             onEditIcon={onEditIcon}
+            onEditColor={onEditColor}
             isDragging={draggingHash === clip.hash}
             isDragOver={dragOverKey === clip.hash}
             onGripPointerDown={onGripPointerDown}
@@ -665,13 +706,15 @@ function ClipDropZone({
 
 interface ClipRowProps {
   clip: SoundboardLibraryClip;
-  /** Trigger key bound to this clip's current position, if any — read-only; binding happens in Keybindings. */
-  positionKey?: string;
+  /** The trigger position this clip occupies + its key. Absent when the clip holds no position, which is the one case with nothing to bind. */
+  binding?: ClipPositionBinding;
+  onBindPositionKey: (position: number, key: string) => void;
   disabled: boolean;
   soundboardVolume: number;
   onRemoveClip: (hash: string) => void;
   onRenameClip: (hash: string, name: string) => void;
   onEditIcon: (hash: string) => void;
+  onEditColor: (hash: string) => void;
   isDragging: boolean;
   isDragOver: boolean;
   onGripPointerDown: (hash: string, e: React.PointerEvent) => void;
@@ -679,12 +722,14 @@ interface ClipRowProps {
 
 function ClipRow({
   clip,
-  positionKey,
+  binding,
+  onBindPositionKey,
   disabled,
   soundboardVolume,
   onRemoveClip,
   onRenameClip,
   onEditIcon,
+  onEditColor,
   isDragging,
   isDragOver,
   onGripPointerDown,
@@ -732,6 +777,17 @@ function ClipRow({
       >
         {ClipIcon ? <ClipIcon size={14} /> : <Shapes size={14} />}
       </button>
+      <button
+        type="button"
+        className={`soundboard-manager__color-swatch${clip.color ? '' : ' soundboard-manager__color-swatch--empty'}`}
+        style={clip.color ? { background: clip.color } : undefined}
+        title={clip.color ? `Color: ${clip.color} — click to change` : 'Choose a color'}
+        aria-label={`Choose a color for ${clip.name}`}
+        disabled={disabled}
+        onClick={() => onEditColor(clip.hash)}
+      >
+        {!clip.color && '+'}
+      </button>
       <input
         className="input mod-row__label"
         value={name}
@@ -742,10 +798,23 @@ function ClipRow({
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         }}
       />
-      {positionKey && (
-        <span className="soundboard-manager__position-key" title={`Triggered by ${positionKey}. Reorder to change which key plays this clip.`}>
-          {positionKey}
-        </span>
+      {/* The same KeybindRow the Keybindings tab uses, so a key can be set from
+          whichever menu the user is already in — one value, two entry points,
+          like customSignalingUrl. It edits the POSITION, not the clip: a clip
+          with no position (Inactive category) has nothing to bind, so the
+          control is absent rather than dead. */}
+      {binding && (
+        <div
+          className="soundboard-manager__keybind"
+          title={`Trigger key for position ${binding.position + 1}, which currently plays ${clip.name}. Reordering moves it.`}
+        >
+          <KeybindRow
+            value={binding.key}
+            onChange={(key) => onBindPositionKey(binding.position, key)}
+            clearLabel={`Position ${binding.position + 1} keybind`}
+            disabled={disabled}
+          />
+        </div>
       )}
       <button
         className="icon-btn icon-btn--sm"

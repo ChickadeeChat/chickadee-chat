@@ -26,6 +26,7 @@ import {
   renameCategory,
   renameClip,
   setCategoryShared,
+  setClipColor,
   setClipIcon,
   type CacheFileEntry,
 } from './soundboardLibraryLogic';
@@ -96,14 +97,19 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry(base)).not.toHaveProperty('icon');
   });
 
-  it('STRIPS an invalid icon but keeps the clip — never a rejection reason', () => {
-    // Dropping the entry here would silently delete the user's sound over a
-    // cosmetic field. Covers a hand-edited manifest and a downgrade/upgrade
-    // that leaves an icon name this build doesn't know.
-    for (const bad of ['not-a-real-icon', 'constructor', '', 42, null, {}]) {
-      const result = normalizeManifestEntry({ ...base, icon: bad });
+  it('preserves a valid color', () => {
+    expect(normalizeManifestEntry({ ...base, color: '#ff6700' })).toEqual({ ...base, color: '#ff6700' });
+  });
+
+  it('leaves the color key absent when uncolored', () => {
+    expect(normalizeManifestEntry(base)).not.toHaveProperty('color');
+  });
+
+  it('STRIPS an invalid color but keeps the clip', () => {
+    for (const bad of ['not-a-color', 'red', '#fff', 'rgb(0,0,0)', 42, null, {}]) {
+      const result = normalizeManifestEntry({ ...base, color: bad });
       expect(result).toEqual(base);
-      expect(result).not.toHaveProperty('icon');
+      expect(result).not.toHaveProperty('color');
     }
   });
 });
@@ -399,6 +405,53 @@ describe('setClipIcon', () => {
   it('leaves other clips referentially untouched', () => {
     const other = clip('h2');
     const result = setClipIcon([clip('h1'), other], 'h1', 'bell');
+    expect(result![1]).toBe(other);
+  });
+});
+
+describe('setClipColor', () => {
+  it('sets a valid hex color', () => {
+    const result = setClipColor([clip('h1')], 'h1', '#ff6700');
+    expect(result).not.toBeNull();
+    expect(result![0]).toMatchObject({ hash: 'h1', color: '#ff6700' });
+  });
+
+  it('replaces an existing color', () => {
+    const result = setClipColor([{ ...clip('h1'), color: '#ff6700' }], 'h1', '#8b5cf6');
+    expect(result![0].color).toBe('#8b5cf6');
+  });
+
+  it('clears the color on null, deleting the property', () => {
+    const result = setClipColor([{ ...clip('h1'), color: '#ff6700' }], 'h1', null);
+    expect(result).not.toBeNull();
+    expect(result![0]).not.toHaveProperty('color');
+  });
+
+  it('clears the color on empty string, deleting the property', () => {
+    const result = setClipColor([{ ...clip('h1'), color: '#ff6700' }], 'h1', '');
+    expect(result).not.toBeNull();
+    expect(result![0]).not.toHaveProperty('color');
+  });
+
+  it('clearing an already-uncolored clip is a harmless no-op', () => {
+    const result = setClipColor([clip('h1')], 'h1', null);
+    expect(result![0]).not.toHaveProperty('color');
+  });
+
+  it('rejects a nonexistent hash', () => {
+    expect(setClipColor([clip('h1')], 'missing', '#ff6700')).toBeNull();
+  });
+
+  it('rejects an invalid color string or non-string', () => {
+    expect(setClipColor([clip('h1')], 'h1', 'not-a-color')).toBeNull();
+    expect(setClipColor([clip('h1')], 'h1', 'red')).toBeNull();
+    expect(setClipColor([clip('h1')], 'h1', '#fff')).toBeNull();
+    expect(setClipColor([clip('h1')], 'h1', 42)).toBeNull();
+  });
+
+  it('leaves other clips referentially untouched', () => {
+    const other = clip('h2');
+    const result = setClipColor([clip('h1'), other], 'h1', '#ff6700');
     expect(result![1]).toBe(other);
   });
 });

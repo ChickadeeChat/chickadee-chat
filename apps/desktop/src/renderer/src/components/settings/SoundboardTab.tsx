@@ -1,3 +1,5 @@
+import { normalizeHotkeys, positionBindingsByHash } from '../../lib/soundboardPositions';
+import { SegmentedRow } from './SegmentedRow';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SoundboardManager } from './SoundboardManager';
@@ -12,11 +14,15 @@ type SoundboardTabProps = Pick<
   | 'soundboardPresetsEnabled' | 'onChangeSoundboardPresetsEnabled'
   | 'soundboardCustomEnabled' | 'onChangeSoundboardCustomEnabled'
   | 'soundboardIconsEnabled' | 'onChangeSoundboardIconsEnabled'
+  | 'soundboardLabelsEnabled' | 'onChangeSoundboardLabelsEnabled'
+  | 'soundboardKeybindDisplay' | 'onChangeSoundboardKeybindDisplay'
+  | 'selfColor'
   | 'onSetSoundboardClipIcon'
+  | 'onSetSoundboardClipColor'
   | 'soundboardOwnClips' | 'soundboardCategories' | 'soundboardStats'
   | 'onAddSoundboardFiles' | 'onAddSoundboardFilesFromPaths' | 'isAddingSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
   | 'onCreateSoundboardCategory' | 'onRenameSoundboardCategory' | 'onDeleteSoundboardCategory'
-  | 'onSetSoundboardCategoryShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardCategory' | 'soundboardHotkeys' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
+  | 'onSetSoundboardCategoryShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardCategory' | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
 >;
 
 export function SoundboardTab({
@@ -32,7 +38,13 @@ export function SoundboardTab({
   onChangeSoundboardCustomEnabled,
   soundboardIconsEnabled,
   onChangeSoundboardIconsEnabled,
+  soundboardLabelsEnabled,
+  onChangeSoundboardLabelsEnabled,
+  soundboardKeybindDisplay,
+  onChangeSoundboardKeybindDisplay,
+  selfColor,
   onSetSoundboardClipIcon,
+  onSetSoundboardClipColor,
   soundboardOwnClips,
   soundboardCategories,
   soundboardStats,
@@ -48,16 +60,32 @@ export function SoundboardTab({
   onMoveSoundboardClip,
   onReorderSoundboardCategory,
   soundboardHotkeys,
+  onChangeSoundboardHotkeys,
   soundboardActiveOwnClips,
   onRenameSoundboardClip,
   soundboardActionError,
 }: SoundboardTabProps): React.JSX.Element {
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
-  // Position N is the Nth ACTIVE clip, so the badge follows reordering for
-  // free — that visible link is the point of showing it here at all.
-  const positionKeys = Object.fromEntries(
-    soundboardActiveOwnClips.flatMap((clip, i) => (soundboardHotkeys[i] ? [[clip.hash, soundboardHotkeys[i]]] : [])),
-  );
+  // Position N is the Nth ACTIVE clip, so a row's key follows reordering for
+  // free — that visible link is the point of showing it here at all. A clip
+  // whose category is Inactive holds no position and gets no entry, which is
+  // what the manager reads as "nothing to bind here".
+  const positionBindings = positionBindingsByHash(soundboardActiveOwnClips, soundboardHotkeys);
+
+  // The same array Settings → Keybindings writes — one value, two entry points.
+  // Normalized first because the persisted default is `[]`: mapping over a
+  // short array would silently drop a write to any position past its end.
+  function setPositionKey(position: number, key: string): void {
+    onChangeSoundboardHotkeys(normalizeHotkeys(soundboardHotkeys).map((k, i) => (i === position ? key : k)));
+  }
+
+  // A trigger key is shown IN the icon's slot or the label's, so the chosen
+  // slot is forced on and its row locked for as long as trigger keys use it.
+  // App owns the forcing itself (the values arriving here are already the
+  // effective ones); this is only the affordance, and the hint has to say why —
+  // a dimmed row also loses its tooltip to `pointer-events: none`.
+  const iconsForced = soundboardKeybindDisplay === 'icon';
+  const labelsForced = soundboardKeybindDisplay === 'label';
 
   return (
     <>
@@ -69,8 +97,8 @@ export function SoundboardTab({
       />
 
       <ToggleRow
-        label="Show Soundboard button"
-        hint="Show the Sounds button in the control bar. Turn off if you'd rather not trigger sounds yourself but still want to hear others'."
+        label="Show Soundboard toggle"
+        hint="Show the Sounds button in the title bar, which opens the soundboard panel. Turn off if you'd rather not trigger sounds yourself but still want to hear others'."
         value={soundboardButtonEnabled}
         onChange={onChangeSoundboardButtonEnabled}
         disabled={!soundboardEnabled}
@@ -113,9 +141,38 @@ export function SoundboardTab({
 
       <ToggleRow
         label="Sound icons"
-        hint="Show an icon on every soundboard tile. Off centres the sound's name instead."
+        hint={
+          iconsForced
+            ? 'Kept on while trigger keys take the icon’s place. Set "Show trigger keys" to Off to change it.'
+            : 'Show an icon on every soundboard tile.'
+        }
         value={soundboardIconsEnabled}
         onChange={onChangeSoundboardIconsEnabled}
+        disabled={!soundboardEnabled || iconsForced}
+      />
+
+      <ToggleRow
+        label="Sound labels"
+        hint={
+          labelsForced
+            ? 'Kept on while trigger keys take the name’s place. Set "Show trigger keys" to Off to change it.'
+            : 'Show the sound name on every soundboard tile.'
+        }
+        value={soundboardLabelsEnabled}
+        onChange={onChangeSoundboardLabelsEnabled}
+        disabled={!soundboardEnabled || labelsForced}
+      />
+
+      <SegmentedRow
+        label="Show trigger keys"
+        hint="Show a clip's trigger key on its tile, in place of the icon or the name — whichever you pick is kept on while this is set. Only your own clips bound to a trigger position have one."
+        value={soundboardKeybindDisplay}
+        onChange={onChangeSoundboardKeybindDisplay}
+        options={[
+          { value: 'off', label: 'Off' },
+          { value: 'icon', label: 'Icon' },
+          { value: 'label', label: 'Label' },
+        ]}
         disabled={!soundboardEnabled}
       />
 
@@ -141,9 +198,12 @@ export function SoundboardTab({
         onSetCategoryShared={onSetSoundboardCategoryShared}
         onMoveClip={onMoveSoundboardClip}
         onReorderCategory={onReorderSoundboardCategory}
-        positionKeys={positionKeys}
+        positionBindings={positionBindings}
+        onBindPositionKey={setPositionKey}
         onRenameClip={onRenameSoundboardClip}
+        selfColor={selfColor}
         onSetClipIcon={onSetSoundboardClipIcon}
+        onSetClipColor={onSetSoundboardClipColor}
       />
 
       <hr className="settings-divider" />

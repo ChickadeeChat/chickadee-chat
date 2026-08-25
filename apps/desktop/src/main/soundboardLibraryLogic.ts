@@ -8,6 +8,7 @@ import {
   canMoveClipToCategory,
   canShareCategory,
   clampString,
+  sanitizeAccentColor,
   sanitizeSoundboardHash,
   sanitizeSoundboardIcon,
 } from '@chickadee/shared';
@@ -114,7 +115,11 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
   // Dropping the whole entry over a cosmetic field would silently delete the
   // user's clip — and a manifest written before icons existed has no key at all.
   const icon = sanitizeSoundboardIcon(v.icon);
-  return icon ? { ...entry, icon } : entry;
+  const color = sanitizeAccentColor(v.color);
+  let result = entry;
+  if (icon) result = { ...result, icon };
+  if (color) result = { ...result, color };
+  return result;
 }
 
 /**
@@ -317,6 +322,31 @@ export function setClipIcon(
       return next;
     }
     return { ...c, icon: resolved };
+  });
+}
+
+/**
+ * Set or clear a clip's local custom tile accent color. An invalid color
+ * rejects the mutation (returns null); null or empty string clears the field so
+ * the manifest entry keeps matching what an uncolored clip looks like.
+ */
+export function setClipColor(
+  clips: SoundboardLibraryClip[],
+  hash: string,
+  color: unknown,
+): SoundboardLibraryClip[] | null {
+  if (!clips.some((c) => c.hash === hash)) return null;
+  const clearing = color === null || color === '';
+  const resolved = clearing ? undefined : sanitizeAccentColor(color);
+  if (!clearing && !resolved) return null;
+  return clips.map((c) => {
+    if (c.hash !== hash) return c;
+    if (!resolved) {
+      const next = { ...c };
+      delete next.color;
+      return next;
+    }
+    return { ...c, color: resolved };
   });
 }
 

@@ -50,6 +50,8 @@ export interface SoundboardLibrary {
   renameClip: (hash: string, name: string) => void;
   /** Set a clip's tile icon, or `null` to clear it. Advertised to peers, so it also re-broadcasts the manifest. */
   setClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
+  /** Set a clip's custom tile accent color, or `null`/`''` to clear it (local-only). */
+  setClipColor: (hash: string, color: string | null) => void;
   /** Surfaces why a category/move action was blocked (e.g. hit the active-clip or shared-category cap). */
   actionError: string | null;
 }
@@ -241,6 +243,16 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled, setActionError],
   );
 
+  const setClipColor = useCallback(
+    (hash: string, color: string | null) => {
+      if (!enabled) return;
+      void window.chickadee?.soundboard.setClipColor(hash, color).then((result) => {
+        if (!result?.ok) setActionError("Couldn't set that color.");
+      });
+    },
+    [enabled, setActionError],
+  );
+
   // Derived from `library` only, so memoize on it: consumers mirror
   // activeOwnClips into refs and feed it to memos of their own (see App's
   // activeOwnHashes), which a fresh array identity every render would defeat.
@@ -265,6 +277,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     reorderCategory,
     renameClip,
     setClipIcon,
+    setClipColor,
     actionError,
   };
 }

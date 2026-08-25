@@ -236,6 +236,9 @@ const api = {
     /** Set one of this user's own clips' tile icon; `null` clears it. */
     setClipIcon: (hash: string, icon: SoundboardIconName | null): Promise<{ ok: boolean }> =>
       ipcRenderer.invoke('chickadee:soundboard-set-clip-icon', hash, icon),
+    /** Set one of this user's own clips' custom tile accent color; `null` or `''` clears it. */
+    setClipColor: (hash: string, color: string | null): Promise<{ ok: boolean }> =>
+      ipcRenderer.invoke('chickadee:soundboard-set-clip-color', hash, color),
     /** Fired whenever the own-library (clips or categories) changes. */
     onLibraryChanged: payloadSubscription<{ clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] }>(
       'chickadee:soundboard-manifest-changed',
@@ -311,8 +314,22 @@ const api = {
     minimize: (): void => ipcRenderer.send('chickadee:window-minimize'),
     toggleMaximize: (): void => ipcRenderer.send('chickadee:window-maximize-toggle'),
     close: (): void => ipcRenderer.send('chickadee:window-close'),
-    setCompact: (compact: boolean, compactWidth?: number, chatWidth?: number): void =>
-      ipcRenderer.send('chickadee:window-set-compact', compact, compactWidth, chatWidth),
+    /** `dock` is omitted when leaving compact. Its width/min/max are computed by
+     *  the renderer because only it knows the individual panel widths — and in
+     *  the dock only the OUTERMOST panel is elastic, so the range depends on the
+     *  others' actual widths, not on a static per-count budget. */
+    setCompact: (
+      compact: boolean,
+      dock?: { width: number; min: number; max: number; panelCount: number },
+    ): void => ipcRenderer.send('chickadee:window-set-compact', compact, dock),
+    /** Full view: the total width the open side panels occupy, and how many are
+     *  open. The COUNT is the discriminator — when it changes a panel opened or
+     *  closed and the window grows or shrinks by that panel's width; when only
+     *  the total changes a divider moved, which is bookkeeping (main subtracts it
+     *  to persist the room width) and must NOT resize. No-op in compact, where
+     *  setCompact computes the dock width outright. */
+    setPanels: (totalPx: number, panelCount: number): void =>
+      ipcRenderer.send('chickadee:window-set-panels', totalPx, panelCount),
     /** Live width-only resize of the docked compact window (no-op when not compact). */
     setWindowWidth: (px: number): void => ipcRenderer.send('chickadee:window-set-width', px),
     /** Temporarily widen the docked window to host a modal, then restore. Stays in

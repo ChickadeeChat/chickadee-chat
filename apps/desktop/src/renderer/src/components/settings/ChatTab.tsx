@@ -9,14 +9,12 @@ import { ChatHistoryRow } from './ChatHistoryRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SliderRow } from './SliderRow';
-import { SegmentedRow } from './SegmentedRow';
 import { ToggleRow } from './ToggleRow';
 import type { SettingsModalProps } from './types';
 
 type ChatTabProps = Pick<
   SettingsModalProps,
   | 'chatFontScale' | 'onChangeChatFontScale'
-  | 'chatPosition' | 'onChangeChatPosition'
   | 'chatShowAvatars' | 'onChangeChatShowAvatars'
   | 'chatHistoryPersist' | 'onChangeChatHistoryPersist'
   | 'chatTtsEnabled' | 'onChangeChatTtsEnabled'
@@ -32,8 +30,6 @@ type ChatTabProps = Pick<
 export function ChatTab({
   chatFontScale,
   onChangeChatFontScale,
-  chatPosition,
-  onChangeChatPosition,
   chatShowAvatars,
   onChangeChatShowAvatars,
   chatHistoryPersist,
@@ -81,17 +77,6 @@ export function ChatTab({
           snapThreshold: 0.08,
           commitOnRelease: false,
         }}
-      />
-
-      <SegmentedRow
-        label="Chat position"
-        hint="Dock chat to the left or right."
-        value={chatPosition}
-        onChange={onChangeChatPosition}
-        options={[
-          { value: 'left', label: 'Left' },
-          { value: 'right', label: 'Right' },
-        ]}
       />
 
       <ToggleRow

@@ -160,6 +160,8 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
     props.onChangeSoundboardPresetsEnabled(defaults.soundboardPresetsEnabled);
     props.onChangeSoundboardCustomEnabled(defaults.soundboardCustomEnabled);
     props.onChangeSoundboardIconsEnabled(defaults.soundboardIconsEnabled);
+    props.onChangeSoundboardLabelsEnabled(defaults.soundboardLabelsEnabled);
+    props.onChangeSoundboardKeybindDisplay(defaults.soundboardKeybindDisplay);
     props.onChangeSoundboardHotkeys(defaults.soundboardHotkeys);
     props.onChangeSoundboardMidiNotes(defaults.soundboardMidiNotes);
     props.onChangeSoundboardHotkeysGlobal(defaults.soundboardHotkeysGlobal);
@@ -176,7 +178,6 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
     props.onChangeUiScale(defaults.uiScale);
     props.onChangeChatFontScale(defaults.chatFontScale);
     props.onChangeChatPosition(defaults.chatPosition);
-    props.onChangeChatWidthScale(defaults.chatWidthScale);
     props.onChangeChatShowAvatars(defaults.chatShowAvatars);
     props.onChangeChatHistoryPersist(defaults.chatHistoryPersist);
     props.onChangeSidebarWidthScale(defaults.sidebarWidthScale);

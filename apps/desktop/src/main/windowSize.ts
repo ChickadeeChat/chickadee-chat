@@ -9,20 +9,42 @@ export const COMPACT_WIDTH = 280;
 export const COMPACT_MIN_WIDTH = 280;
 export const COMPACT_MAX_WIDTH = COMPACT_WIDTH * 2; // 200% — matches the sidebar width scale cap.
 export const COMPACT_MIN_HEIGHT = 360;
-/** Default full-view width (also the fallback when expanding from compact). */
-export const DEFAULT_FULL_WIDTH = 1143;
+/**
+ * Default full-view width (also the fallback when expanding from compact).
+ *
+ * DERIVED, not chosen: it is the width that makes the theater stage an exact
+ * 16:9 box at DEFAULT_HEIGHT, so a screen share fills it with no bars. At 720:
+ *
+ *   720 − 36 (title bar) − 76 (.control-bar-dock)          = 608  .content-area
+ *   608 − 24 (.presentation padding) − 12 (gap) − 124 (.filmstrip) = 448  .stage height
+ *   448 × 16/9                                              = 796  .stage width
+ *   280 (sidebar) + 24 (.presentation padding) + 796        = 1100
+ *
+ * Re-do this arithmetic if any of those five change. Side panels no longer eat
+ * into it — they widen the window instead (see PANEL_GUTTER_PX below).
+ */
+export const DEFAULT_FULL_WIDTH = 1100;
 export const DEFAULT_HEIGHT = 720;
 
-// Compact + chat: the dock widened to also show the room chat panel (sidebar
-// keeps its own width; chat flexes into the rest — see App.tsx showCompactChat).
-// The floating chat panel carries var(--s-3) margin on both its left and right
-// (styles.css .app--compact-chat .chat-panel) — CSS can't be imported here, so
-// this literal must stay in sync with that rule.
-const CHAT_PANEL_MARGIN_PX = 24;
-// Both panels at their default (unscaled) width, margins included — the dock
-// can't shrink narrower than sidebar + chat already shown comfortably.
-export const COMPACT_CHAT_MIN_WIDTH = COMPACT_WIDTH * 2 + CHAT_PANEL_MARGIN_PX;
-export const COMPACT_CHAT_MAX_WIDTH = 960; // generous but still a "dock", not full view
+// ---------------------------------------------------------------------------
+// Side panels (room chat, soundboard). Opening one WIDENS the window rather
+// than squeezing the room — in full view and in the compact dock alike.
+// ---------------------------------------------------------------------------
+
+/** Gutter each open side panel reserves beside its own width: the panel's outer
+ *  margin. The gap facing the stage is already reserved by .grid/.presentation's
+ *  own padding, so it is counted once per panel, not twice.
+ *  Hand-synced with .chat-panel / .soundboard-panel margins and with
+ *  `.app--compact-panels .content-area`'s padding+gap in styles.css — CSS can't
+ *  be imported here. */
+export const PANEL_GUTTER_PX = 12;
+/** Narrowest a side panel may be squeezed to; the floor `fullViewMinWidth`
+ *  budgets for. Hand-synced with PANEL_MIN_WIDTH in lib/sidePanels.ts and the
+ *  `min-width` the panels carry in CSS. */
+export const PANEL_MIN_WIDTH = 210;
+/** Widest a single side panel may be. Hand-synced with PANEL_MAX_WIDTH in
+ *  lib/sidePanels.ts and `max-width` in styles.css. */
+export const PANEL_MAX_WIDTH = 560;
 
 /** Width the docked window temporarily grows to while a sidebar modal (Settings,
  *  Create/Rename Room, Space Settings, Create/Join Space) is open — enough to host
@@ -30,12 +52,74 @@ export const COMPACT_CHAT_MAX_WIDTH = 960; // generous but still a "dock", not f
  *  compact mode; the window snaps back to the dock width on close. */
 export const OVERLAY_EXPAND_WIDTH = 960;
 
-/** Clamp a requested compact-dock width to the allowed range. `hasChat` widens
- *  the range to the compact+chat bounds. */
-export function clampCompactWidth(px: number, hasChat = false): number {
-  const min = hasChat ? COMPACT_CHAT_MIN_WIDTH : COMPACT_MIN_WIDTH;
-  const max = hasChat ? COMPACT_CHAT_MAX_WIDTH : COMPACT_MAX_WIDTH;
+/**
+ * Dock width bounds for a given number of open side panels.
+ *   n=0 → {280, 560}   n=1 → {514, 1144}   n=2 → {736, 1716}
+ *
+ * Budgeted from each panel's OWN limits, so every panel can independently reach
+ * its minimum. Deriving the floor from the panels' DEFAULT width instead (the
+ * previous 584/876) bottomed the dock out while both panels were still well
+ * above their own minimum — at which point shrinking one could only be paid for
+ * by growing the other, which is exactly the coupling this layout exists to
+ * remove.
+ */
+export function compactWidthBounds(panelCount: number): { min: number; max: number } {
+  const n = Math.max(0, Math.round(panelCount) || 0);
+  if (n === 0) return { min: COMPACT_MIN_WIDTH, max: COMPACT_MAX_WIDTH };
+  return {
+    // The trailing gutter is the one the dock owes for its first panel's inner
+    // edge — in full view the room's padding pays it, and the dock has no room.
+    // See dockWidthFor() in lib/sidePanels.ts, which this must agree with.
+    min: COMPACT_MIN_WIDTH + n * (PANEL_MIN_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
+    max: COMPACT_MAX_WIDTH + n * (PANEL_MAX_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
+  };
+}
+
+/** Clamp a requested compact-dock width to the allowed range for however many
+ *  side panels are open beside the sidebar. */
+export function clampCompactWidth(px: number, panelCount = 0): number {
+  const { min, max } = compactWidthBounds(panelCount);
   return Math.max(min, Math.min(max, Math.round(px)));
+}
+
+/** The full-view window minimum once side panels are open. Deliberately budgeted
+ *  from PANEL_MIN_WIDTH rather than the panels' CURRENT widths: two panels at
+ *  their 560px maximum would otherwise hand the user a ~1900px floor they can
+ *  never drag back from. The panels shrink (CSS `min-width`) instead.
+ *  → 760 / 992 / 1224 */
+export function fullViewMinWidth(panelCount: number): number {
+  const n = Math.max(0, Math.round(panelCount) || 0);
+  return NORMAL_MIN_WIDTH + n * (PANEL_MIN_WIDTH + PANEL_GUTTER_PX);
+}
+
+/**
+ * Plan the full-view grow/shrink when a side panel opens or closes.
+ *
+ * Delta-based, never "restore a remembered width": the user is free to resize
+ * the window while a panel is open — and since the panels are the flex-grow
+ * items, that resize lands on THEM, so their real width drifts from their
+ * remembered width by design. Only the open/close delta may move the window.
+ *
+ * Growth can be refused (a work area narrower than the window wants, a window
+ * already at the screen edge), so the returned `applied` is what ACTUALLY landed
+ * on the window — the caller reports it rather than assuming the request stuck.
+ */
+export function planPanelResize(
+  current: WindowRect,
+  workArea: WindowRect,
+  deltaPx: number,
+  minWidth: number,
+): { bounds: WindowRect; applied: number } {
+  const desired = current.width + deltaPx;
+  const width = Math.round(Math.max(minWidth, Math.min(desired, workArea.width)));
+  // Grow leftward rather than off the right edge of the work area — the window
+  // is frameless, so a title bar pushed off-screen is unrecoverable.
+  const maxX = workArea.x + Math.max(0, workArea.width - width);
+  const x = Math.round(Math.max(workArea.x, Math.min(current.x, maxX)));
+  return {
+    bounds: { x, y: current.y, width, height: current.height },
+    applied: width - current.width,
+  };
 }
 
 // ---------------------------------------------------------------------------

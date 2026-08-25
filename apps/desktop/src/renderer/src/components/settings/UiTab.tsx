@@ -9,8 +9,10 @@ type UiTabProps = Pick<
   | 'motionPreference' | 'onChangeMotionPreference'
   | 'hideSpaceBanner' | 'onChangeHideSpaceBanner'
   | 'uiScale' | 'onChangeUiScale'
-  | 'chatWidthScale' | 'onChangeChatWidthScale'
   | 'sidebarWidthScale' | 'onChangeSidebarWidthScale'
+  | 'chatPosition' | 'onChangeChatPosition'
+  | 'soundboardPosition' | 'onChangeSoundboardPosition'
+  | 'swapSidePanels' | 'onChangeSwapSidePanels'
 >;
 
 export function UiTab({
@@ -22,11 +24,18 @@ export function UiTab({
   onChangeHideSpaceBanner,
   uiScale,
   onChangeUiScale,
-  chatWidthScale,
-  onChangeChatWidthScale,
   sidebarWidthScale,
   onChangeSidebarWidthScale,
+  chatPosition,
+  onChangeChatPosition,
+  soundboardPosition,
+  onChangeSoundboardPosition,
+  swapSidePanels,
+  onChangeSwapSidePanels,
 }: UiTabProps): React.JSX.Element {
+  // Only one panel can be innermost on a given side, so the swap is meaningless
+  // with one on each — say so by disabling it rather than letting it look broken.
+  const sameSide = chatPosition === soundboardPosition;
   return (
     <>
       <SegmentedRow
@@ -81,27 +90,38 @@ export function UiTab({
         }}
       />
 
-      <SliderRow
-        label="Chat Width Scale"
-        hint="Room chat panel width (100% - 200%)."
-        constrained
-        slider={{
-          min: 1.0,
-          max: 2.0,
-          step: 0.05,
-          value: chatWidthScale,
-          onChange: onChangeChatWidthScale,
-          markers: [1.0, 1.25, 1.5, 1.75, 2.0],
-          labels: [
-            { value: 1.0, text: '100% (Default)' },
-            { value: 1.25, text: '125%' },
-            { value: 1.5, text: '150%' },
-            { value: 1.75, text: '175%' },
-            { value: 2.0, text: '200%' },
-          ],
-          snapThreshold: 0.04,
-          commitOnRelease: false,
-        }}
+      <SegmentedRow
+        label="Chat panel position"
+        hint="Dock the room chat panel to the left or right of the room."
+        value={chatPosition}
+        onChange={onChangeChatPosition}
+        options={[
+          { value: 'left', label: 'Left' },
+          { value: 'right', label: 'Right' },
+        ]}
+      />
+
+      <SegmentedRow
+        label="Soundboard panel position"
+        hint="Dock the soundboard panel to the left or right of the room."
+        value={soundboardPosition}
+        onChange={onChangeSoundboardPosition}
+        options={[
+          { value: 'left', label: 'Left' },
+          { value: 'right', label: 'Right' },
+        ]}
+      />
+
+      <ToggleRow
+        label="Swap Chat and Soundboard panels"
+        hint={
+          sameSide
+            ? 'Put the soundboard nearer the room, and chat on the outside.'
+            : 'Only applies when both panels are docked on the same side.'
+        }
+        value={swapSidePanels}
+        onChange={onChangeSwapSidePanels}
+        disabled={!sameSide}
       />
 
       <SliderRow

@@ -303,4 +303,55 @@ describe('tile accent (whose sound is this)', () => {
     );
     expect(filterSoundboardSections(sections, 'rimshot')[0].tiles[0].accent).toBe(SELF_ACCENT);
   });
+
+  it('assigns custom button color to tile.color on own clip while preserving user identity accent', () => {
+    const clipWithColor: SoundboardLibraryClip = {
+      ...clip('a', 'c1', 'Rimshot'),
+      color: '#8b5cf6',
+    };
+    const clipWithoutColor = clip('b', 'c1', 'Applause');
+    const sections = buildSoundboardSections(
+      base({
+        presetsEnabled: false,
+        ownGroups: [{ categoryId: 'c1', categoryName: 'One', clips: [clipWithColor, clipWithoutColor] }],
+      }),
+    );
+    expect(sections[0].tiles[0].color).toBe('#8b5cf6');
+    expect(sections[0].tiles[0].accent).toBe(SELF_ACCENT);
+    expect(sections[0].tiles[1].color).toBeUndefined();
+    expect(sections[0].tiles[1].accent).toBe(SELF_ACCENT);
+  });
+
+  it('carries the trigger key onto own tiles by hash, leaving unbound ones absent', () => {
+    const sections = buildSoundboardSections(
+      base({
+        presetsEnabled: false,
+        ownGroups: [{ categoryId: 'c1', categoryName: 'One', clips: [clip('a', 'c1'), clip('b', 'c1')] }],
+        ownKeybinds: { [hash('a')]: 'F1' },
+      }),
+    );
+    expect(sections[0].tiles[0].keybind).toBe('F1');
+    expect(sections[0].tiles[1].keybind).toBeUndefined();
+  });
+
+  it('never gives a preset or a peer clip a keybind, even one advertising a bound hash', () => {
+    // Positions index the LOCAL active-clip list, so a peer's identical hash
+    // says nothing about which key (if any) plays it on this machine.
+    const sections = buildSoundboardSections(
+      base({
+        peerGroups: [
+          {
+            key: 'p1:Party',
+            peerName: 'Alice',
+            accent: '#123456',
+            category: 'Party',
+            clips: [{ hash: hash('a'), name: 'Horn' }],
+          },
+        ],
+        ownKeybinds: { [hash('a')]: 'F1', 'air-horn': 'F2' },
+        availableHashes: new Set([hash('a')]),
+      }),
+    );
+    expect(sections.flatMap((s) => s.tiles).every((t) => t.keybind === undefined)).toBe(true);
+  });
 });

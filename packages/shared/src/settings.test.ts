@@ -40,6 +40,26 @@ describe('migrateLegacySettings', () => {
     expect(migrateLegacySettings(stored, merge(stored)).sfxLeaveEnabled).toBe(true);
   });
 
+  // The side panels were sized by a 1.0-2.0 scale of a 280px base before they
+  // became plain fixed-width columns.
+  it('carries a legacy panel width SCALE across to the pixel width', () => {
+    const stored = { chatWidthScale: 1.5, soundboardWidthScale: 2 };
+    const next = migrateLegacySettings(stored, merge(stored));
+    expect(next.chatPanelWidth).toBe(420);
+    expect(next.soundboardPanelWidth).toBe(560);
+  });
+
+  it('leaves a pixel width already on file alone', () => {
+    const stored = { chatWidthScale: 1.5, chatPanelWidth: 333 };
+    expect(migrateLegacySettings(stored, merge(stored)).chatPanelWidth).toBe(333);
+  });
+
+  it('leaves the default in place when there is no legacy scale', () => {
+    expect(migrateLegacySettings({}, merge({})).chatPanelWidth).toBe(
+      defaultSettings().chatPanelWidth,
+    );
+  });
+
   it('does not mutate the object it was given', () => {
     const stored = { sfxJoinLeaveEnabled: false };
     const merged = merge(stored);

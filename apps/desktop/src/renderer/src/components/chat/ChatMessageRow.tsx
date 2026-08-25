@@ -3,6 +3,7 @@ import { Copy, CornerUpLeft, Trash2 } from 'lucide-react';
 import { sanitizeAvatarDataUrl } from '@chickadee/shared';
 import { contrastInk } from '../../lib/userColors';
 import { formatClock, formatFullTimestamp } from '../../lib/chatGrouping';
+import { RoleStar } from '../RoleStar';
 import { ChatMessageText } from './ChatMessageText';
 
 export interface ChatRowProps {
@@ -19,6 +20,8 @@ export interface ChatRowProps {
   name: string;
   color: string;
   avatarUrl: string | null;
+  /** Authority badge: Space Owner (gold) / Room Moderator (silver) / null. */
+  role?: 'owner' | 'moderator' | null;
   showAvatar: boolean;
   selfName: string;
   highlight: string;
@@ -53,6 +56,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   name,
   color,
   avatarUrl,
+  role,
   showAvatar,
   selfName,
   highlight,
@@ -103,6 +107,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           <span className="chat-msg__name" style={{ color }}>
             {name}
           </span>
+          {role && <RoleStar role={role} />}
           <span className="chat-msg__time" title={formatFullTimestamp(at)}>
             {formatClock(at)}
           </span>

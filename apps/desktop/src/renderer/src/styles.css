@@ -425,33 +425,46 @@
   width: 100%;
 }
 
-/* Compact + chat: dock widened to also show the room chat panel. Both
-   .app--compact and .app--compact-chat are on the root at once, so these
-   overrides win by source order (equal specificity). */
-.app--compact-chat .sidebar {
+/* Compact + side panels: dock widened to also show the room chat and/or
+   soundboard panel. Both .app--compact and .app--compact-panels are on the root
+   at once, so these overrides win by source order (equal specificity). */
+.app--compact-panels .sidebar {
   width: calc(280px * var(--sidebar-width-scale, 1));
 }
 
-.app--compact-chat .main {
+.app--compact-panels .main {
   display: flex;
   flex: 1;
 }
 
-.app--compact-chat .content-area>.grid,
-.app--compact-chat .content-area>.presentation,
-.app--compact-chat .control-bar-dock {
+.app--compact-panels .content-area>.grid,
+.app--compact-panels .content-area>.presentation,
+.app--compact-panels .control-bar-dock {
   display: none;
 }
 
-.app--compact-chat .chat-panel {
-  width: auto;
-  flex: 1;
-  min-width: 220px;
-  /* .grid/.presentation are hidden above, so the panel is no longer facing a
-     sibling that reserves its own inner-edge gap — float it symmetrically
-     regardless of which side chatPosition docks it against. */
-  margin-left: var(--s-3);
-  margin-right: var(--s-3);
+/* .grid/.presentation are hidden above, so a panel is no longer facing a sibling
+   that reserves its own inner-edge gap. The container owns every seam instead —
+   an even var(--s-3) on both outer edges AND between two panels, which a margin
+   on each panel would have doubled in the middle.
+
+   compactWidthBounds() in main/windowSize.ts budgets exactly this: one gutter
+   per seam, i.e. PANEL_GUTTER_PX * (panelCount + 1). CSS can't be imported
+   there, so the two must be changed together. */
+.app--compact-panels .content-area {
+  padding: 0 var(--s-3);
+  gap: var(--s-3);
+}
+
+/* The dock has no room to pin, so the panels simply fill it — which the shared
+   flex-grow already does. Only the margins change (the container owns the seams
+   here), so this deliberately no longer re-specifies width/flex: the dock and
+   full view size panels by the exact same rule, which is what makes a divider
+   drag behave identically in both. */
+.app--compact-panels .chat-panel,
+.app--compact-panels .soundboard-panel {
+  margin-left: 0;
+  margin-right: 0;
 }
 
 /* Fill screen: the spotlighted stage stream takes over the whole window below
@@ -941,18 +954,38 @@
   margin-left: var(--s-2);
 }
 
-/* Authority badge (gold = Space Owner via inline SELF_COLOR, silver = room
-   moderator). Inline-flex so the crown baseline-aligns inside name rows. */
+/* Authority badge (gold = Space Owner, silver = room moderator).
+   Inline-flex so the crown baseline-aligns inside name rows. */
 .role-star {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   margin-left: var(--s-1);
   vertical-align: -1px;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.role-star--owner {
+  color: var(--crown-gold);
 }
 
 .role-star--mod {
-  color: color-mix(in srgb, var(--text) 55%, transparent);
+  color: var(--crown-silver);
+}
+
+/* Over dark video-scrim pills, keep crowns luminous regardless of active theme. */
+.tile--video .role-star--owner {
+  color: #ffd13b;
+}
+
+.tile--video .role-star--mod {
+  color: #d4dedb;
+}
+
+.tile__badge .role-star {
+  /* Flex gap on .tile__badge is already var(--s-1) (4px); zero out margin-left
+     so the net spacing between name and crown matches the chat-panel baseline. */
+  margin-left: 0;
 }
 
 /* Hover-revealed "send file" action; also surfaces on keyboard focus. */
@@ -1486,22 +1519,47 @@
   height: 28px;
 }
 
-.title-bar__chat-btn {
+.title-bar__collapse-btn:hover {
+  background: var(--veil-1);
+  color: var(--orange);
+}
+
+/* A docked side-panel toggle (chat, soundboard). One class for the family so
+   the pair can't drift apart — `position: relative` is what the unread badge
+   below anchors against, and only chat carries one. */
+.title-bar__toggle-btn {
   width: 28px;
   height: 28px;
   position: relative;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), filter var(--dur-1) var(--ease);
 }
 
-.title-bar__chat-btn .chat-badge {
+.title-bar__toggle-btn:hover {
+  background: var(--veil-1);
+  color: var(--orange);
+}
+
+.title-bar__toggle-btn .chat-badge {
   position: absolute;
   top: -4px;
   right: -4px;
 }
 
-.title-bar__chat-btn--active {
-  /* Raw blaze, not the deepened --accent-ink text tone — dark theme's
-     --accent-ink already equals --orange, so this only changes light theme. */
+.title-bar__toggle-btn--active {
+  background: var(--orange);
+  color: var(--on-accent);
+}
+
+.title-bar__toggle-btn--active:hover {
+  background: var(--orange);
+  color: var(--on-accent);
+  filter: brightness(1.08);
+}
+
+.title-bar__toggle-btn--active .chat-badge {
+  background: var(--bg);
   color: var(--orange);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .title-bar__collapse-icon {
@@ -1531,26 +1589,6 @@
 
 .pill:active {
   transform: scale(0.96);
-}
-
-.pill--chat {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text);
-}
-
-.pill--chat-on {
-  color: var(--orange);
-}
-
-/* Hover/active only — :focus-visible is deliberately NOT reset here, so the
-   global accent focus ring (theme.css) stays on these keyboard stops. */
-.pill--chat:hover,
-.pill--chat:active,
-.pill--chat-on:hover,
-.pill--chat-on:active {
-  background: transparent;
-  border-color: transparent;
 }
 
 /* Unread-chat counter chip on the title-bar Chat button. Circular for a single
@@ -1592,7 +1630,7 @@
 
 .winctl__btn:hover {
   background: var(--veil-1);
-  color: var(--text);
+  color: var(--orange);
 }
 
 .winctl__btn--close:hover {
@@ -1803,20 +1841,27 @@
 
 /* The full status line, one --fs-2/--lh-1 badge line below .tile__badge (which
    sits at the same anchor). Expressed in tokens rather than a magic offset so
-   it tracks the type scale. */
+   it tracks the type scale. Long statuses wrap into up to 2 balanced lines. */
 .tile__status {
   position: absolute;
   top: calc(50% + 48px + var(--s-3) + (var(--fs-2) * var(--lh-1)) + var(--s-1));
   left: 50%;
   transform: translateX(-50%);
   z-index: 2;
-  max-width: calc(100% - var(--s-6));
+  max-width: min(220px, calc(100% - var(--s-6)));
   font-size: var(--fs-1);
+  line-height: var(--lh-1);
   font-weight: var(--fw-1);
   color: var(--dim);
-  white-space: nowrap;
+  text-align: center;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
   text-overflow: ellipsis;
+  word-break: break-word;
 }
 
 /* On a video tile the badge is a top-left scrim pill, so the status tucks
@@ -1830,6 +1875,10 @@
   background: var(--scrim-media);
   border-radius: var(--r-1);
   color: var(--on-media);
+  display: block;
+  white-space: nowrap;
+  text-align: left;
+  text-wrap: nowrap;
 }
 
 /* Grid vs filmstrip is decided HERE, in CSS, not by a prop: App builds ONE
@@ -2719,66 +2768,110 @@
   margin-top: var(--s-4);
 }
 
-/* ── Chat panel ───────────────────────────────────────────── */
-.chat-panel {
-  position: relative;
-  width: calc(280px * var(--chat-width-scale, 1));
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--card);
-  border: none;
-  /* A fully floating tile, same as .tile: all four corners rounded, the
-     same elevation, and — since .content-area gives it zero padding of its
-     own — the same var(--s-3) gap on every side (align-items: stretch on
-     the flex row turns a plain margin into that gap on all four edges).
-     The inner edge (facing .grid/.presentation) is the exception: that
-     sibling already reserves its own var(--s-3) padding there, so a margin
-     on this side too would double the gap versus the tile-to-tile one. */
-  border-radius: var(--r-2);
-  box-shadow: var(--sh-1);
+/* ── Side panels (chat, soundboard) — shared sizing ───────────
+   A side panel is a FIXED-WIDTH column. The room is the elastic one, so
+   widening the window feeds the room and a panel keeps exactly the width the
+   user gave it — including when the window is maximized.
+
+   flex-grow: 0 is the load-bearing half. An earlier revision made panels the
+   grow items so the window's edge would widen them; that also meant opening a
+   second panel re-split the slack and silently resized the first, and it made
+   "remembered width" a fiction the moment the window moved.
+
+   flex-shrink: 1 with a floor is a safety valve only: the window minimum
+   (fullViewMinWidth) budgets for every panel at PANEL_MIN_WIDTH, so this is
+   reached only when the window genuinely cannot honour them — and compressing
+   beats clipping there. */
+.chat-panel,
+.soundboard-panel {
+  flex-grow: 0;
+  flex-shrink: 1;
+  flex-basis: auto;
+  width: calc(var(--panel-width, 280) * 1px);
+  min-width: 210px;
+  max-width: 560px;
+  /* A fully floating tile, same as .tile: all four corners rounded and the same
+     var(--s-3) gap on every side (.content-area has no padding of its own, and
+     align-items: stretch turns a plain margin into that gap on all four edges).
+     The INNER edge is the exception: the sibling there already reserves its own
+     var(--s-3) — the stage's padding, or the other panel's margin — so a margin
+     on this side too would double the gap versus the tile-to-tile one.
+
+     Set HERE and not in each panel's own block, which is the bug this replaces:
+     .side-panel--left below has the same specificity, so a later block setting
+     `margin` simply outran it. Chat only ever looked right because its block
+     happens to sit earlier in the file than the soundboard's. */
   margin: var(--s-3);
   margin-left: 0;
 }
 
-.chat-panel--left {
+/* The compact dock has no room to be elastic, so the OUTERMOST panel takes that
+   job and the dock's own edge resizes it. App marks it (it knows which panels
+   are open); a :last-child rule would pick the display:none room instead. The
+   width is written back and persisted on settle, exactly like the sidebar's
+   dock-edge drag. */
+.app--compact-panels .side-panel--fill {
+  flex-grow: 1;
+  max-width: none;
+}
+
+/* ── Chat panel ───────────────────────────────────────────── */
+.chat-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: none;
+  border-radius: var(--r-2);
+  box-shadow: var(--sh-1);
+}
+
+/* Docked left: the outer margin flips to the other edge. Shared by both panels,
+   so two stacked on the same side still gutter evenly. */
+.side-panel--left {
   margin-left: var(--s-3);
   margin-right: 0;
 }
 
+/* A panel divider sits CENTRED IN THE GUTTER between two surfaces, not on the
+   owning panel's border edge — it moves both sides, so it should not look like
+   it belongs to one of them. The hit area is the whole var(--s-3) gutter, which
+   is also why it must NOT be clipped by the panel: `overflow: hidden` on
+   .soundboard-panel used to cut this line to half its width, which is exactly
+   how it ended up visibly thinner than the chat one.
 
-.chat-panel__resize-handle {
-  left: 0;
+   Which edge carries it is a prop, not a derivation from the panel's side: the
+   compact dock has no room to face, so its one divider always sits between the
+   two panels. */
+.side-panel__divider {
+  width: var(--s-3);
   /* Stop short of the rounded corners instead of running into them. */
   top: var(--r-2);
   bottom: var(--r-2);
 }
 
-.chat-panel--left .chat-panel__resize-handle {
-  left: auto;
-  right: 0;
+.side-panel__divider--left {
+  left: calc(-1 * var(--s-3));
 }
 
-.chat-panel__resize-handle::after {
-  left: -1px;
-  /* No top/bottom override here: .chat-panel__resize-handle is this
-     pseudo-element's containing block and is already shrunk by var(--r-2)
-     on both ends, so the inherited top:0/bottom:0 from .resize-handle::after
-     already matches that (shrunk) extent exactly. Re-applying var(--r-2)
-     here would inset a second time relative to the already-shrunk parent. */
+.side-panel__divider--right {
+  right: calc(-1 * var(--s-3));
 }
 
-.chat-panel--left .chat-panel__resize-handle::after {
-  left: auto;
-  right: -1px;
+/* Centre the 2px line in that gutter. Symmetric, so it needs no per-edge
+   mirror. No top/bottom override either: .side-panel__divider is this
+   pseudo-element's containing block and is already shrunk by var(--r-2) on both
+   ends, so the inherited top:0/bottom:0 already matches that extent — repeating
+   var(--r-2) here would inset a second time. */
+.side-panel__divider::after {
+  left: calc((var(--s-3) - 2px) / 2);
 }
 
 /* The log needs its own positioning context for the jump-to-latest pill, and
    its own clip: the scroll container reaches the panel's top edge, so without
    one its scrollbar runs straight through the rounded top corners as a square
    bar. Clipping here rather than with `overflow: hidden` on .chat-panel itself,
-   which would also cut .chat-panel__resize-handle::after in half — that hairline
-   deliberately straddles the panel edge at left: -1px. */
+   which would also cut the divider hanging in the gutter beside it. */
 .chat-panel__log {
   position: relative;
   flex: 1;
@@ -2907,6 +3000,16 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.chat-msg__head .role-star {
+  /* Tighten spacing from the name so it stays tucked closer than the 8px head gap. */
+  margin-left: calc(var(--s-1) - var(--s-2));
+}
+
+.chat-msg__head .role-star svg {
+  width: calc(11px * var(--chat-font-scale, 1));
+  height: calc(11px * var(--chat-font-scale, 1));
 }
 
 .chat-msg__time {
@@ -3236,39 +3339,46 @@
   filter: grayscale(0.5);
 }
 
-/* ── Soundboard Popover ───────────────────────────────────── */
-/* Shell is a fixed-height flex column that does NOT scroll: the search field
-   is pinned and only the results scroll beneath it. Mirrors
-   .emoji-picker-pop / __scrollable — with overflow on the shell instead, the
-   search input scrolls out of view as soon as the list is long. */
-.soundboard-pop {
-  position: fixed;
-  z-index: var(--z-dropdown);
+/* ── Soundboard panel ─────────────────────────────────────── */
+/* A side panel, structurally the same as .chat-panel: a floating tile in
+   .content-area, resizable by the divider on its inner edge, docked on
+   whichever side its setting names. It replaced a control-bar popover, which
+   had nothing to anchor to in compact mode (the control bar is hidden there
+   outright).
+
+   Shell is a flex column that does NOT scroll: the search field is pinned and
+   only the results scroll beneath it. With overflow on the shell instead, the
+   search input scrolls out of view as soon as the list is long.
+
+   No max-width/max-height: both belonged to the popover (one had to match
+   ChevronMenu's inline width, the other was derived from its control-bar snap
+   offset). A panel is sized by its own width setting and the flex row. */
+.soundboard-panel {
+  position: relative;
+  /* Width and flex come from the shared side-panel rule above. */
   padding: var(--s-3);
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  /* Must match SOUNDBOARD_POPOVER_WIDTH in SoundboardPopover.tsx — a CSS
-     max-width CLAMPS the inline width ChevronMenu applies, so changing one
-     without the other silently does nothing. */
-  max-width: 400px;
-  /* Derived, not chosen: NORMAL_MIN_HEIGHT (520) − ChevronMenu's
-     snapToControlBar bottom (76) − the title bar (36) − an 8px gap = 400. At
-     the smallest allowed window the popover's top lands at y=44, clear of the
-     title bar. Re-do this arithmetic if any of those three change. */
-  max-height: 400px;
-  overflow: hidden;
+  /* Deliberately NOT `overflow: hidden`: that clipped the divider hanging in the
+     gutter to half its width. Nothing here needs the clip — the panel's own
+     padding already keeps the scrollable (and its edge-riding scrollbar) clear
+     of the rounded corners, which is the job it does on .chat-panel__log. */
+  background: var(--card);
+  border: none;
+  border-radius: var(--r-2);
+  box-shadow: var(--sh-1);
 }
 
-/* The scrollbar rides the popover's right EDGE, and the grid must still sit
-   evenly inside the popover's padding. Two rules working together get both:
+/* The scrollbar rides the panel's right EDGE, and the grid must still sit
+   evenly inside the panel's padding. Two rules working together get both:
 
    `scrollbar-gutter: stable` reserves the gutter whether or not the content
    actually overflows, so tiles can't shift left by --scrollbar-w the moment a
-   scrollbar appears (they did, and hovering a tile in a nearly-full popover
+   scrollbar appears (they did, and hovering a tile in a nearly-full panel
    could trigger it — see the tile's no-growth hover below).
 
-   Pulling the right edge out by the popover's WHOLE right padding (--s-3, not
+   Pulling the right edge out by the panel's WHOLE right padding (--s-3, not
    just --scrollbar-w) is what puts the bar on the edge instead of floating it
    --s-3 inboard: same shape as .chat-panel__scroll inside .chat-panel__log,
    where the scroll container reaches the panel edge and the panel's own
@@ -3279,7 +3389,7 @@
    exactly --s-3 on the right, matching the left. This is why --scrollbar-w is a
    token — the compensation has to equal ::-webkit-scrollbar's width exactly or
    it just moves the asymmetry. */
-.soundboard-pop__scrollable {
+.soundboard-panel__scrollable {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
@@ -3290,7 +3400,7 @@
   padding-right: calc(var(--s-3) - var(--scrollbar-w));
 }
 
-.soundboard-pop__section-label {
+.soundboard-panel__section-label {
   font-size: var(--fs-1);
   color: var(--dim);
   text-transform: uppercase;
@@ -3298,12 +3408,12 @@
   margin-top: var(--s-2);
 }
 
-.soundboard-pop__section-label:first-child {
+.soundboard-panel__section-label:first-child {
   margin-top: 0;
 }
 
 /* A category sub-header nested under "My Sounds" when it spans >1 shared category — smaller, no top margin of its own (the parent label already spaced it). */
-.soundboard-pop__section-label--sub {
+.soundboard-panel__section-label--sub {
   font-size: var(--fs-1);
   text-transform: none;
   letter-spacing: normal;
@@ -3312,23 +3422,27 @@
 }
 
 /* A launchpad, not a word-cloud: every tile is the same size whatever its clip
-   is called. `minmax(0, 1fr)` rather than a bare `1fr` is load-bearing — `1fr`
+   is called. `minmax(0, …)` rather than a bare `1fr` is load-bearing — `1fr`
    means `minmax(auto, 1fr)`, so one long unbroken name blows its own track out
-   and the columns stop being uniform, which is the entire point of the grid. */
-.soundboard-pop__grid {
+   and the columns stop being uniform, which is the entire point of the grid.
+
+   The column COUNT is no longer fixed at 5: the panel is user-resizable, so it
+   fills instead. 72px is .ctrl-btn's width, which keeps a tile the same size as
+   a Mute/Deafen button whatever the panel width — 3 columns at 280px, 6 at the
+   2.0 scale. (The old 5 was pinned to the popover's fixed 400px shell.) */
+.soundboard-panel__grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
   gap: var(--s-2);
 }
 
-/* Fixed height so a one-line and a truncated label produce identical boxes.
-   The height is per-MODE, though: this base rule is the icons-OFF tile — a
-   lone centred label, sized down to 38px because there is no glyph to make
-   room for, which is the whole point of turning icons off. The
-   `.soundboard-pop--icons` rule below owns both icon-related values (the
-   taller box and the space-between that bottom-aligns the label under the
-   glyph), so the two modes can't half-apply. */
-.soundboard-pop__tile {
+.soundboard-panel--labels .soundboard-panel__grid {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+}
+
+/* Base rule: compact 38px-tall pad when labels are OFF (icons-only, or both off).
+   A lone centred 16px icon (or empty pad), stretching horizontally to fill the row. */
+.soundboard-panel__tile {
   /* A faint fill (same treatment as .icon-grid__item) so each pad reads as its
      own surface against --float. Transparent tiles relied entirely on the
      hairline border, which is nearly invisible in dark theme. */
@@ -3352,31 +3466,35 @@
   transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease),
     background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
     box-shadow var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-  /* Icons OFF: border-box 38 - 2 (borders) - 16 (padding) leaves 20px for a
-     14.4px label (--fs-1 x 1.2), centred with ~2.8px either side. Deliberately
-     much shorter than the icons-on box below — someone who turns icons off
-     wants a denser grid, so keeping the 56px height would spend the reclaimed
-     space on nothing. */
+  width: 100%;
   height: 38px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--s-1);
-  padding: var(--s-2) var(--s-1);
+  padding: 0;
   overflow: hidden;
 }
 
-/* Icons ON: taller box, and space-between pins the glyph to the top with the
-   label along the bottom. Sized so that split yields an EVEN rhythm rather
-   than a void — border-box, so all of it counts: 56 - 2 (borders) - 16
-   (padding) - 16 (icon) - 14.4 (label) leaves a 7.6px gap against 9px of space
-   above and below, balanced and slightly tighter in the middle, the same shape
-   .ctrl-btn has (6.8 / 4 / 6.8). This was 64 back when the icon was 22px;
-   shrinking the icon to match .ctrl-btn handed all 6 of those pixels straight
-   to the middle gap, which is what left the tiles looking hollow. Re-do this
-   arithmetic if the icon size, label size, padding or border width changes. */
-.soundboard-pop--icons .soundboard-pop__tile {
+/* When labels are ON: width spans the grid cell, with horizontal padding and 38px height (icons off). */
+.soundboard-panel--labels .soundboard-panel__tile {
+  width: 100%;
+  height: 38px;
+  padding: var(--s-2) var(--s-1);
+}
+
+/* Both Icons and Labels ON: taller box, and space-between pins the glyph to
+   the top with the label along the bottom. Sized so that split yields an
+   EVEN rhythm rather than a void — border-box, so all of it counts: 56 - 2
+   (borders) - 16 (padding) - 16 (icon) - 14.4 (label) leaves a 7.6px gap
+   against 9px of space above and below, balanced and slightly tighter in the
+   middle, the same shape .ctrl-btn has (6.8 / 4 / 6.8). This was 64 back when
+   the icon was 22px; shrinking the icon to match .ctrl-btn handed all 6 of
+   those pixels straight to the middle gap, which is what left the tiles looking
+   hollow. Re-do this arithmetic if the icon size, label size, padding or border
+   width changes. */
+.soundboard-panel--icons.soundboard-panel--labels .soundboard-panel__tile {
   height: 56px;
   justify-content: space-between;
 }
@@ -3389,7 +3507,7 @@
    reserved for secondary metadata, and this label is the ONLY text identifying
    a sound. Truncation (rather than wrapping or shrinking the tile) is what
    keeps the grid uniform; the button's `title` carries the full name. */
-.soundboard-pop__tile-label {
+.soundboard-panel__tile-label {
   width: 100%;
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
@@ -3400,6 +3518,40 @@
   white-space: nowrap;
   transition: color var(--dur-1) var(--ease);
 }
+
+/* The trigger key standing in for the tile's glyph. Sized and coloured like
+   the icon it replaces (--text-sub, matching .ctrl-btn's glyph tint) so the
+   substitution keeps the tile's rhythm — it occupies the same slot, so the
+   --icons/--labels height rules above still hold with no extra cases. --fs-1
+   because an accelerator is text, not a 16px glyph; the width clamp is what
+   stops a long combo ("Ctrl+Shift+F1") blowing out the uniform grid the tiles
+   exist to keep. The full name AND key are on the button's `title`. */
+.soundboard-panel__tile-keybind {
+  max-width: 100%;
+  /* The tile itself has no horizontal padding in the labels-off layout (it was
+     sized for a centred glyph), so the key carries its own — otherwise a long
+     combo truncates flush against the border. */
+  padding: 0 var(--s-1);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text-sub);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--dur-1) var(--ease);
+}
+
+/* Same slot, same truncation as a name — only the weight lifts, so a key reads
+   as a key rather than as a very short clip name. */
+.soundboard-panel__tile-label--keybind {
+  font-weight: var(--fw-2);
+}
+
+.soundboard-panel__tile:hover:not(:disabled) .soundboard-panel__tile-keybind {
+  color: var(--text);
+}
+
 
 /* Highlight is drawn ENTIRELY inside the tile's own border box — the border
    plus an inset shadow, never a scale-up or an outset ring.
@@ -3414,7 +3566,7 @@
    SoundboardPopover from the same resolveAccentColor the tiles and sidebar use,
    so a sound is visibly attributable to whoever shared it before you play it.
    Presets set no var and fall through to blaze — they belong to nobody. */
-.soundboard-pop__tile:hover:not(:disabled) {
+.soundboard-panel__tile:hover:not(:disabled) {
   background: var(--veil-2);
   border-color: var(--sb-accent, var(--orange));
   box-shadow: inset 0 0 0 1px var(--sb-accent, var(--orange));
@@ -3426,34 +3578,66 @@
    `filter: brightness(1.12)` expressed as plain colour changes — a filter
    would re-rasterize the tile (and tint the orange ring with it), where two
    colour props composite for free. */
-.soundboard-pop__tile:hover:not(:disabled) .soundboard-pop__tile-label {
+.soundboard-panel__tile:hover:not(:disabled) .soundboard-panel__tile-label {
   color: var(--text-sub);
 }
 
+/* Custom button surface colour (local-only). Fills the button surface while the
+   hover ring continues to display the user's identity accent colour. */
+.soundboard-panel__tile--colored {
+  background: var(--sb-btn-color);
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+.soundboard-panel__tile--colored .soundboard-panel__tile-label {
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+.soundboard-panel__tile--colored .soundboard-panel__tile-keybind {
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+.soundboard-panel__tile--colored:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sb-btn-color) 88%, white);
+  border-color: var(--sb-accent, var(--orange));
+  box-shadow: inset 0 0 0 1px var(--sb-accent, var(--orange));
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+.soundboard-panel__tile--colored:hover:not(:disabled) .soundboard-panel__tile-label {
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+/* Needs the full --colored:hover chain to outrank the generic
+   .tile:hover .tile-keybind rule above — same reason the label has its own. */
+.soundboard-panel__tile--colored:hover:not(:disabled) .soundboard-panel__tile-keybind {
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
 /* Safe to keep: shrinking can't overflow anything. */
-.soundboard-pop__tile:active:not(:disabled) {
+.soundboard-panel__tile:active:not(:disabled) {
   transform: scale(0.97);
 }
 
 /* Same reasoning for the keyboard focus ring, which the global rule draws
    OUTSIDE the border box — pulled inward so it can't be clipped either. */
-.soundboard-pop__tile:focus-visible {
+.soundboard-panel__tile:focus-visible {
   outline-offset: -2px;
 }
 
-.soundboard-pop__tile--unavailable {
+.soundboard-panel__tile--unavailable {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.soundboard-pop__tile--cooldown {
+.soundboard-panel__tile--cooldown {
   opacity: 0.5;
   cursor: not-allowed;
   pointer-events: none;
   filter: grayscale(0.5);
 }
 
-.soundboard-pop__empty {
+.soundboard-panel__empty {
   font-size: var(--fs-2);
   color: var(--dim);
   padding: var(--s-2) 0;
@@ -5547,6 +5731,43 @@ body.soundboard-manager-dragging * {
   opacity: 0.45;
 }
 
+/* Color swatch in soundboard manager row — 24x24px rounded square (matching .accent-swatch). */
+.soundboard-manager__color-swatch {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border-radius: var(--r-1);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-1);
+  color: var(--text-sub);
+  line-height: 1;
+  transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+.soundboard-manager__color-swatch:hover:not(:disabled) {
+  transform: scale(1.1);
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.soundboard-manager__color-swatch--empty {
+  background: transparent;
+  border: 1.5px dashed color-mix(in srgb, var(--text) 35%, transparent);
+  padding-bottom: 2px;
+}
+
+.soundboard-manager__color-swatch--empty:hover:not(:disabled) {
+  border-color: var(--text);
+}
+
 /* Per-clip icon picker. A nested overlay rather than an anchored popover: the
    settings body scrolls, and a position:fixed menu would detach from its row.
    Sits at --z-nested (above --z-modal) via .backdrop--nested. */
@@ -5583,6 +5804,32 @@ body.soundboard-manager-dragging * {
   text-align: center;
   color: var(--dim);
   font-size: var(--fs-1);
+}
+
+/* Per-clip color picker: nested overlay dialog matching .soundboard-icon-picker */
+.soundboard-color-picker {
+  width: 360px;
+  max-width: calc(100vw - var(--s-6));
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  background: var(--float);
+  border-radius: var(--r-2);
+  box-shadow: var(--sh-2);
+  animation: modalIn var(--dur-2) var(--ease);
+}
+
+.soundboard-color-picker__title {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.soundboard-color-picker__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--s-2);
 }
 
 .avatar-settings-remove {
@@ -5632,7 +5879,7 @@ body.soundboard-manager-dragging * {
   font-weight: var(--fw-1);
   color: var(--text-sub);
   background: transparent;
-  border: 1.5px dashed var(--border);
+  border: 1.5px dashed color-mix(in srgb, var(--text) 35%, transparent);
   line-height: 1;
   padding-bottom: 2px;
 }
@@ -5866,14 +6113,33 @@ body.soundboard-manager-dragging * {
   align-items: center;
 }
 
-/* Read-only reminder of which trigger key a clip's CURRENT position answers to.
-   Follows drag-reordering automatically, which is the point of showing it. */
-.soundboard-manager__position-key {
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
+/* The trigger key for a clip's CURRENT position, editable in place — the same
+   KeybindRow primitive the Keybindings tab uses, so the two menus are one
+   control in two places rather than a badge here and an editor there.
+
+   Only the width is residual: a clip row already carries a grip, an icon, a
+   swatch, a name field, Preview and Remove, so the 84px `.rebind` sized for a
+   full-width Keybindings row would squeeze the name field. The key itself is
+   short — accelerators are `F1`-shaped — and the button grows past this
+   whenever a long combo needs it. */
+.soundboard-manager__keybind {
+  flex-shrink: 0;
+}
+
+.soundboard-manager__keybind .rebind {
+  min-width: 60px;
+}
+
+/* A BOUND key keeps the accent ink the old read-only badge had, so a bound row
+   is still findable at a glance down a list of 25; an unbound one stays plain,
+   so a column of "Unbound" doesn't shout. KeybindRow renders its clear button
+   only when a key is set, which is what `:has()` reads here — structural, but
+   the alternative is a bound/unbound modifier prop on a primitive whose every
+   other caller is a full-width row that doesn't need one. */
+.soundboard-manager__keybind:has(.unbind-btn) .rebind {
   color: var(--accent-ink);
-  border: 1px solid var(--border);
-  border-radius: var(--r-1);
-  padding: 0 var(--s-1);
-  white-space: nowrap;
+}
+
+.soundboard-manager__keybind .rebind:disabled {
+  color: var(--dim);
 }

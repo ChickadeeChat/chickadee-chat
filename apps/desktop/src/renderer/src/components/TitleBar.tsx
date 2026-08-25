@@ -4,10 +4,40 @@ import { Logo } from './Logo';
 import { WindowControls } from './WindowControls';
 import { ChevronMenu } from './ChevronMenu';
 
+/** A horizontal, non-slanted beamed sixteenth note icon. Avoids diagonal
+ *  subpixel aliasing at small sizes (14px) on the title bar. */
+function BeamedSixteenthNote({ size = 14, className }: { size?: number; className?: string }): React.JSX.Element {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M9 18V4h12v14" />
+      <path d="M9 8h12" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="18" r="3" />
+    </svg>
+  );
+}
+
 interface TitleBarProps {
   chatOpen: boolean;
   chatUnreadCount: number;
   onToggleChat: () => void;
+  soundboardOpen: boolean;
+  onToggleSoundboard: () => void;
+  /** Caller ANDs the soundboard master enable + toggle-visibility settings into this one flag. */
+  soundboardToggleVisible: boolean;
+  /** When true, orders Soundboard before Chat to match the swapped dock order. */
+  swapSidePanels?: boolean;
   inRoom: boolean;
   compact: boolean;
   onToggleCompact: () => void;
@@ -21,6 +51,10 @@ export function TitleBar({
   chatOpen,
   chatUnreadCount,
   onToggleChat,
+  soundboardOpen,
+  onToggleSoundboard,
+  soundboardToggleVisible,
+  swapSidePanels = false,
   inRoom,
   compact,
   onToggleCompact,
@@ -36,6 +70,32 @@ export function TitleBar({
     <span className="chat-badge">{chatUnreadCount > 99 ? '99+' : chatUnreadCount}</span>
   );
 
+  /** A side-panel toggle. Icon-only in both modes: the title bar is a drag
+   *  region with the brand centred in it, and two labelled pills crowded that
+   *  centre off-balance as soon as the second panel existed. */
+  function panelToggle(
+    key: string,
+    Icon: React.ComponentType<{ size?: number; className?: string }>,
+    label: string,
+    on: boolean,
+    onToggle: () => void,
+    badge?: React.ReactNode,
+  ): React.JSX.Element {
+    const action = on ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`;
+    return (
+      <button
+        key={key}
+        className={`icon-btn title-bar__toggle-btn${on ? ' title-bar__toggle-btn--active' : ''}`}
+        onClick={onToggle}
+        title={action}
+        aria-label={action}
+      >
+        <Icon size={14} />
+        {badge}
+      </button>
+    );
+  }
+
   const collapseBtn = (
     <button
       className="icon-btn title-bar__collapse-btn"
@@ -49,6 +109,12 @@ export function TitleBar({
       />
     </button>
   );
+
+  const chatToggle = inRoom && panelToggle('chat', MessageSquare, 'Chat', chatOpen, onToggleChat, chatBadge);
+  const soundboardToggle =
+    inRoom &&
+    soundboardToggleVisible &&
+    panelToggle('soundboard', BeamedSixteenthNote, 'Sounds', soundboardOpen, onToggleSoundboard);
 
   return (
     <header className="title-bar">
@@ -97,27 +163,18 @@ export function TitleBar({
       <div className="title-bar__spacer" />
 
       <div className="title-bar__right">
-        {inRoom && !compact && (
-          <button
-            className={`pill pill--chat${chatOpen ? ' pill--chat-on' : ''}`}
-            onClick={onToggleChat}
-            style={{ marginRight: 'var(--s-2)' }}
-          >
-            <MessageSquare size={14} />
-            Chat
-            {chatBadge}
-          </button>
-        )}
-        {inRoom && compact && (
-          <button
-            className={`icon-btn title-bar__chat-btn${chatOpen ? ' title-bar__chat-btn--active' : ''}`}
-            onClick={onToggleChat}
-            title={chatOpen ? 'Hide chat' : 'Show chat'}
-            aria-label={chatOpen ? 'Hide chat' : 'Show chat'}
-          >
-            <MessageSquare size={14} />
-            {chatBadge}
-          </button>
+        {/* Ordered to match the docked panels: default is chat then soundboard;
+            swapped when swapSidePanels is active. */}
+        {swapSidePanels ? (
+          <>
+            {soundboardToggle}
+            {chatToggle}
+          </>
+        ) : (
+          <>
+            {chatToggle}
+            {soundboardToggle}
+          </>
         )}
         {collapseBtn}
         <WindowControls showMaximize={!compact} />

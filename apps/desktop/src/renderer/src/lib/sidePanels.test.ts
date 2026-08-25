@@ -1,0 +1,271 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MIN_ROOM_WIDTH,
+  PANEL_DEFAULT_WIDTH,
+  PANEL_GUTTER_PX,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH,
+  arrangePanels,
+  clampPanelWidth,
+  computePanelLayout,
+  dividerSideFor,
+  dockWidthFor,
+  panelOuterWidth,
+  resolveBalanceDivider,
+  resolveDockEdge,
+  resolveRoomDivider,
+} from './sidePanels';
+
+const NONE = {
+  inRoom: true,
+  chatOpen: false,
+  chatPanelWidth: PANEL_DEFAULT_WIDTH,
+  soundboardOpen: false,
+  soundboardPanelWidth: PANEL_DEFAULT_WIDTH,
+};
+
+const ONE_PANEL = PANEL_DEFAULT_WIDTH + PANEL_GUTTER_PX;
+
+describe('clampPanelWidth', () => {
+  it('passes a width inside the range through', () => {
+    expect(clampPanelWidth(340)).toBe(340);
+  });
+
+  it('clamps to the panel limits', () => {
+    expect(clampPanelWidth(10)).toBe(PANEL_MIN_WIDTH);
+    expect(clampPanelWidth(9999)).toBe(PANEL_MAX_WIDTH);
+  });
+
+  // "Unreadable" is not the same as "too small": answering a corrupt setting
+  // with the narrowest panel allowed would silently shrink a panel nobody
+  // touched.
+  it('falls back to the DEFAULT for an unreadable value, not the floor', () => {
+    expect(clampPanelWidth(Number.NaN)).toBe(PANEL_DEFAULT_WIDTH);
+    expect(clampPanelWidth(Number.POSITIVE_INFINITY)).toBe(PANEL_DEFAULT_WIDTH);
+  });
+});
+
+describe('computePanelLayout', () => {
+  it('reserves nothing with no panels open', () => {
+    expect(computePanelLayout(NONE)).toEqual({ totalPx: 0, count: 0 });
+  });
+
+  it('reserves a panel plus ONE gutter — the seam facing the room is the room’s own padding', () => {
+    expect(computePanelLayout({ ...NONE, chatOpen: true })).toEqual({ totalPx: ONE_PANEL, count: 1 });
+    expect(computePanelLayout({ ...NONE, soundboardOpen: true })).toEqual({
+      totalPx: ONE_PANEL,
+      count: 1,
+    });
+  });
+
+  it('adds both panels independently, each at its own width', () => {
+    expect(
+      computePanelLayout({ ...NONE, chatOpen: true, chatPanelWidth: 400, soundboardOpen: true }),
+    ).toEqual({ totalPx: 400 + PANEL_GUTTER_PX + ONE_PANEL, count: 2 });
+  });
+
+  // Both panels are room-scoped: outside a room neither renders, so reserving
+  // width for them would leave a gap where nothing is drawn.
+  it('reserves nothing outside a room, whatever the toggles say', () => {
+    expect(
+      computePanelLayout({ ...NONE, inRoom: false, chatOpen: true, soundboardOpen: true }),
+    ).toEqual({ totalPx: 0, count: 0 });
+  });
+});
+
+describe('arrangePanels', () => {
+  const OPEN = { open: true, side: 'right' as const };
+
+  it('puts each panel on its own side, room-first order left to right', () => {
+    expect(
+      arrangePanels({
+        chat: { open: true, side: 'left' },
+        soundboard: { open: true, side: 'right' },
+        swapped: false,
+      }),
+    ).toEqual({ left: ['chat'], right: ['soundboard'], order: ['chat', 'soundboard'] });
+  });
+
+  it('stacks both on one side, chat nearest the room by default', () => {
+    expect(arrangePanels({ chat: OPEN, soundboard: OPEN, swapped: false }).right).toEqual([
+      'chat',
+      'soundboard',
+    ]);
+  });
+
+  // The two side settings alone cannot express order — with one panel on each
+  // side there is nothing to reorder — which is the whole reason `swapped` is a
+  // separate setting rather than derived.
+  it('swaps the order within a side', () => {
+    expect(arrangePanels({ chat: OPEN, soundboard: OPEN, swapped: true }).right).toEqual([
+      'soundboard',
+      'chat',
+    ]);
+  });
+
+  it('swaps both sides consistently when they are stacked left', () => {
+    const left = { open: true, side: 'left' as const };
+    expect(arrangePanels({ chat: left, soundboard: left, swapped: true }).left).toEqual([
+      'soundboard',
+      'chat',
+    ]);
+  });
+
+  it('omits closed panels from every list', () => {
+    const r = arrangePanels({
+      chat: { open: false, side: 'right' },
+      soundboard: OPEN,
+      swapped: false,
+    });
+    expect(r).toEqual({ left: [], right: ['soundboard'], order: ['soundboard'] });
+  });
+
+  // `order` is DOM order, and with the room hidden that IS the dock's order —
+  // which is what decides the outermost (elastic) panel in compact.
+  it('reports DOM order across both sides', () => {
+    expect(
+      arrangePanels({
+        chat: { open: true, side: 'right' },
+        soundboard: { open: true, side: 'left' },
+        swapped: false,
+      }).order,
+    ).toEqual(['soundboard', 'chat']);
+  });
+});
+
+describe('dividerSideFor', () => {
+  // A divider faces the room, because the room is what pays for the drag.
+  it('faces the room in full view', () => {
+    expect(dividerSideFor({ compact: false, side: 'right' })).toBe('left');
+    expect(dividerSideFor({ compact: false, side: 'left' })).toBe('right');
+  });
+
+  // The dock has no room: its one divider is the seam BETWEEN the panels, owned
+  // by the outermost, so it sits on the left whatever the panel's side says.
+  it('always sits on the left in the dock', () => {
+    expect(dividerSideFor({ compact: true, side: 'right' })).toBe('left');
+    expect(dividerSideFor({ compact: true, side: 'left' })).toBe('left');
+  });
+});
+
+describe('resolveRoomDivider', () => {
+  const BASE = { startPanelWidth: PANEL_DEFAULT_WIDTH, roomWidth: 800 };
+
+  it('moves the panel 1:1 with the pointer', () => {
+    expect(resolveRoomDivider({ ...BASE, deltaPx: 60 })).toBe(340);
+    expect(resolveRoomDivider({ ...BASE, deltaPx: -60 })).toBe(220);
+  });
+
+  it('stops at the panel limits', () => {
+    expect(resolveRoomDivider({ ...BASE, deltaPx: 5000 })).toBe(PANEL_MAX_WIDTH);
+    expect(resolveRoomDivider({ ...BASE, deltaPx: -5000 })).toBe(PANEL_MIN_WIDTH);
+  });
+
+  // The room is the elastic column, so growing the panel eats it. Without this
+  // the panel could squeeze the stage down to nothing.
+  it('stops growing once the room would be squeezed past its floor', () => {
+    const r = resolveRoomDivider({ ...BASE, roomWidth: MIN_ROOM_WIDTH + 40, deltaPx: 500 });
+    expect(r).toBe(PANEL_DEFAULT_WIDTH + 40);
+  });
+
+  it('cannot grow at all when the room already sits at its floor', () => {
+    expect(resolveRoomDivider({ ...BASE, roomWidth: MIN_ROOM_WIDTH, deltaPx: 200 })).toBe(
+      PANEL_DEFAULT_WIDTH,
+    );
+  });
+
+  // Shrinking hands width BACK to the room, so a room already at its floor must
+  // not block it — only growth is bounded by headroom.
+  it('can still shrink when the room is at its floor', () => {
+    expect(resolveRoomDivider({ ...BASE, roomWidth: MIN_ROOM_WIDTH, deltaPx: -50 })).toBe(230);
+  });
+});
+
+describe('resolveBalanceDivider', () => {
+  const total = (r: { leftWidth: number; rightWidth: number }): number => r.leftWidth + r.rightWidth;
+
+  it('shifts width from one panel to the other, conserving the total', () => {
+    const r = resolveBalanceDivider({ startLeftWidth: 280, startRightWidth: 280, deltaPx: 60 });
+    expect(r).toEqual({ leftWidth: 340, rightWidth: 220 });
+    expect(total(r)).toBe(560);
+  });
+
+  it('works in the other direction too', () => {
+    const r = resolveBalanceDivider({ startLeftWidth: 420, startRightWidth: 420, deltaPx: -100 });
+    expect(r).toEqual({ leftWidth: 320, rightWidth: 520 });
+  });
+
+  // Conserving the total is the invariant that keeps the room and the window
+  // still: if one side clamped and the other did not, the pair would change size
+  // and the room would jump.
+  it('conserves the total when the left panel maxes out', () => {
+    const r = resolveBalanceDivider({ startLeftWidth: 530, startRightWidth: 530, deltaPx: 500 });
+    expect(r.leftWidth).toBe(PANEL_MAX_WIDTH);
+    expect(total(r)).toBe(1060);
+  });
+
+  it('conserves the total when the right panel bottoms out', () => {
+    const r = resolveBalanceDivider({ startLeftWidth: 300, startRightWidth: 240, deltaPx: 500 });
+    expect(r.rightWidth).toBe(PANEL_MIN_WIDTH);
+    expect(total(r)).toBe(540);
+  });
+
+  // The floor is below the default width on purpose, so two freshly-opened
+  // panels still have slack to shift between them.
+  it('can shift both ways from two default-width panels', () => {
+    const start = { startLeftWidth: PANEL_DEFAULT_WIDTH, startRightWidth: PANEL_DEFAULT_WIDTH };
+    expect(resolveBalanceDivider({ ...start, deltaPx: 70 }).leftWidth).toBe(350);
+    expect(resolveBalanceDivider({ ...start, deltaPx: -70 }).leftWidth).toBe(PANEL_MIN_WIDTH);
+  });
+});
+
+describe('dockWidthFor / resolveDockEdge', () => {
+  // The dock owes ONE more gutter than the panels carry: in full view a panel's
+  // inner gap is paid for by whatever sits there, and for the first panel that
+  // is the room's padding. The dock has no room.
+  it('adds the gutter the dock owes for its first panel', () => {
+    expect(dockWidthFor(280, panelOuterWidth(280))).toBe(280 + 292 + 12);
+    expect(dockWidthFor(280, panelOuterWidth(280) * 2)).toBe(280 + 584 + 12);
+  });
+
+  it('gives the whole change to the outermost panel', () => {
+    expect(resolveDockEdge({ dockWidth: 892, sidebarWidth: 280, innerPanelsWidth: 292 })).toBe(296);
+  });
+
+  it('handles the single-panel dock', () => {
+    expect(resolveDockEdge({ dockWidth: 600, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(296);
+  });
+
+  it('clamps to the panel limits rather than following the dock past them', () => {
+    expect(resolveDockEdge({ dockWidth: 400, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(
+      PANEL_MIN_WIDTH,
+    );
+    expect(resolveDockEdge({ dockWidth: 4000, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(
+      PANEL_MAX_WIDTH,
+    );
+  });
+
+  // The round-trip is the invariant that matters: a dock sized from the panels
+  // must invert straight back to them, or every edge-drag event would nudge the
+  // width a little and the panels would creep.
+  it('round-trips dockWidthFor for one and two panels', () => {
+    const sidebar = 280;
+    const soundboard = 360;
+    expect(
+      resolveDockEdge({
+        dockWidth: dockWidthFor(sidebar, panelOuterWidth(soundboard)),
+        sidebarWidth: sidebar,
+        innerPanelsWidth: 0,
+      }),
+    ).toBe(soundboard);
+
+    const chat = panelOuterWidth(330);
+    expect(
+      resolveDockEdge({
+        dockWidth: dockWidthFor(sidebar, chat + panelOuterWidth(soundboard)),
+        sidebarWidth: sidebar,
+        innerPanelsWidth: chat,
+      }),
+    ).toBe(soundboard);
+  });
+});

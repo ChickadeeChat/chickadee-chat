@@ -5,7 +5,7 @@ import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
 import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useChatScroll } from '../hooks/useChatScroll';
-import { useSidebarResize } from '../hooks/useSidebarResize';
+import { useDividerDrag } from '../hooks/useDividerDrag';
 import { userColor } from '../lib/userColors';
 import { ChatMessageRow } from './chat/ChatMessageRow';
 import { ChatComposer } from './chat/ChatComposer';
@@ -28,11 +28,25 @@ interface ChatPanelProps {
   memberNames: string[];
   showAvatars: boolean;
   roomId: string | null;
+  /** Stable userId of the Space Owner (gold crown), or null. */
+  ownerUserId?: string | null;
   chatFontScale?: number;
-  chatPosition?: 'left' | 'right';
-  chatWidthScale?: number;
-  /** Live width resize from the drag handle; commit=true on pointer release. */
-  onResize?: (scale: number, commit: boolean) => void;
+  /** Which side of the room this panel docks on — drives its margins. */
+  side?: 'left' | 'right';
+  /** Which edge carries the divider. Not derived from `side`: the compact dock
+   *  has no room, so its one divider always sits between the two panels. */
+  dividerSide?: 'left' | 'right';
+  /** Fixed column width in CSS px. */
+  panelWidth?: number;
+  /** Compact dock only: this panel is the outermost one, so it takes the dock's
+   *  elastic role (there is no room to play it). */
+  fillDock?: boolean;
+  /** Snapshot the values this drag is relative to (App owns them). */
+  onDividerStart?: () => void;
+  /** Cumulative pointer delta from the drag start; commit=true on release.
+   *  Positive always means "this panel grew" — App is handed an orientation-free
+   *  number so it doesn't have to re-derive which side the panel is docked on. */
+  onDividerDrag?: (deltaPx: number, commit: boolean) => void;
 }
 
 export function ChatPanel({
@@ -44,10 +58,14 @@ export function ChatPanel({
   memberNames,
   showAvatars,
   roomId,
+  ownerUserId,
   chatFontScale,
-  chatPosition,
-  chatWidthScale,
-  onResize,
+  side,
+  dividerSide,
+  panelWidth,
+  fillDock,
+  onDividerStart,
+  onDividerDrag,
 }: ChatPanelProps): React.JSX.Element {
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
@@ -60,11 +78,16 @@ export function ChatPanel({
   // entrance animations on a room switch is a paint storm, not a flourish).
   const mountedAtRef = useRef(Date.now());
 
-  const { navRef, handleResizeStart } = useSidebarResize<HTMLDivElement>(
-    chatWidthScale ?? 1,
-    onResize ?? (() => {}),
-    chatPosition === 'left' ? 1 : -1,
-  );
+  // Scopes the Ctrl+F shortcut to focus inside this panel.
+  const navRef = useRef<HTMLDivElement>(null);
+  // A divider on the panel's LEFT edge grows it with a leftward drag (negative
+  // screenX delta); on the right it is the mirror image. The sign is folded in
+  // here so App never has to know which edge we're on.
+  const growSign = dividerSide === 'right' ? 1 : -1;
+  const { handleDragStart } = useDividerDrag({
+    onStart: () => onDividerStart?.(),
+    onDrag: (dx, commit) => onDividerDrag?.(growSign * dx, commit),
+  });
 
   const messageIds = useMemo(() => messages.map((m) => m.id), [messages]);
   const newestIsSelf = messages.length > 0 && messages[messages.length - 1]!.self;
@@ -94,8 +117,9 @@ export function ChatPanel({
         name: msg.senderName,
         color: userColor(msg.userId),
         avatarUrl: null,
+        role: ownerUserId && msg.userId === ownerUserId ? 'owner' : null,
       },
-    [identities],
+    [identities, ownerUserId],
   );
 
   /**
@@ -234,23 +258,25 @@ export function ChatPanel({
   return (
     <div
       ref={navRef}
-      className={`chat-panel${chatPosition === 'left' ? ' chat-panel--left' : ''}${
+      className={`chat-panel side-panel${side === 'left' ? ' side-panel--left' : ''}${
         showAvatars ? '' : ' chat-panel--no-avatars'
-      }`}
+      }${fillDock ? ' side-panel--fill' : ''}`}
       style={
         {
           '--chat-font-scale': chatFontScale,
-          '--chat-width-scale': chatWidthScale,
+          // Shared name with the soundboard panel: one CSS rule sizes both.
+          '--panel-width': panelWidth,
         } as React.CSSProperties
       }
     >
-      {onResize && (
+      {onDividerDrag && (
         <div
-          className="resize-handle chat-panel__resize-handle"
-          onPointerDown={handleResizeStart}
+          className={`resize-handle side-panel__divider side-panel__divider--${dividerSide ?? 'left'}`}
+          onPointerDown={handleDragStart}
           title="Drag to resize chat"
           role="separator"
           aria-orientation="vertical"
+          aria-label="Resize chat panel"
         />
       )}
 
@@ -288,6 +314,7 @@ export function ChatPanel({
                   name={identity.name}
                   color={identity.color}
                   avatarUrl={identity.avatarUrl}
+                  role={identity.role}
                   showAvatar={showAvatars}
                   selfName={selfName}
                   highlight={query}

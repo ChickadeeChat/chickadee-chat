@@ -33,6 +33,57 @@ export function normalizeMidiNotes(raw: unknown, count: number = SOUNDBOARD_POSI
   });
 }
 
+export interface ClipPositionBinding {
+  /** Index into the active-clip list — the position this clip currently occupies. */
+  position: number;
+  /** The accelerator bound to that position; `''` when the position is unbound. */
+  key: string;
+}
+
+/**
+ * The position each clip currently occupies, and the key bound to it.
+ *
+ * Position N is the Nth active clip, so this is the only place the two models
+ * meet: anything keyed by CLIP (the sounds manager's per-row keybind control,
+ * the panel's tiles) resolves through here, while everything that REGISTERS a
+ * key stays purely positional. Derived on every read rather than stored, so it
+ * follows reordering and category activation for free — there is still no such
+ * thing as a stale binding.
+ *
+ * An entry exists for every clip holding a position, bound or not: presence is
+ * what tells a caller the clip CAN take a key (an inactive clip has no position
+ * to bind), which is a different question from whether one is set. Clips past
+ * the last position have neither.
+ */
+export function positionBindingsByHash(
+  clips: readonly { hash: string }[],
+  keys: readonly string[],
+  count: number = SOUNDBOARD_POSITION_COUNT,
+): Record<string, ClipPositionBinding> {
+  const out: Record<string, ClipPositionBinding> = {};
+  clips.forEach((clip, position) => {
+    if (position >= count) return;
+    out[clip.hash] = { position, key: keys[position] ?? '' };
+  });
+  return out;
+}
+
+/**
+ * The bound keys alone, keyed by clip hash — the view the panel's tiles want,
+ * where "no position" and "position with no key" are the same nothing.
+ * Built on positionBindingsByHash so the position mapping has one definition.
+ */
+export function positionKeysByHash(
+  clips: readonly { hash: string }[],
+  keys: readonly string[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [hash, binding] of Object.entries(positionBindingsByHash(clips, keys))) {
+    if (binding.key) out[hash] = binding.key;
+  }
+  return out;
+}
+
 export interface PositionKeyBinding {
   /** Index into the active-clip list. */
   position: number;

@@ -36,6 +36,10 @@
   --idle: #ffc400;
   --offline: #b5b0a8;
 
+  /* Authority badges — Space Owner gold / Room Moderator silver */
+  --crown-gold: #c68a00;
+  --crown-silver: #707e7b;
+
   /* Actions / active — solid blaze labels with near-black ink (poster style),
      shared by both themes. Orange owns "active". */
   --active-bg: var(--orange);
@@ -164,7 +168,7 @@
   /* tooltips — always on top */
 
   /* Scrollbar track width. A token, not a literal, because any layout that
-     reserves gutter space for a scrollbar (see `.soundboard-pop__scrollable`'s
+     reserves gutter space for a scrollbar (see `.soundboard-panel__scrollable`'s
      scrollbar-gutter compensation) has to agree with ::-webkit-scrollbar's
      width exactly, or content shifts by the difference. */
   --scrollbar-w: 3px;
@@ -196,6 +200,9 @@
   --red: #d6132b;
 
   --accent-ink: var(--orange);
+
+  --crown-gold: #ffd13b;
+  --crown-silver: #d4dedb;
 
   --scrollbar: #2e4242;
   --placeholder: #6e7b77;

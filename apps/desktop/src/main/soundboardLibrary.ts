@@ -35,8 +35,9 @@ import {
   renameCategory,
   reorderCategory,
   renameClip,
-  setClipIcon,
   setCategoryShared,
+  setClipColor,
+  setClipIcon,
   type CacheFileEntry,
 } from './soundboardLibraryLogic';
 import { transcodeClip } from './soundboardTranscode';
@@ -491,6 +492,19 @@ export function configureSoundboard(): void {
     const h = sanitizeSoundboardHash(hash);
     if (!h) return { ok: false };
     const result = setClipIcon(manifest, h, icon);
+    if (!result) return { ok: false };
+    manifest = result;
+    persistManifest();
+    pushManifestChanged();
+    return { ok: true };
+  });
+
+  // `color: null` or `''` clears the clip's custom accent color; any other
+  // value must be a valid #rrggbb hex string.
+  ipcMain.handle('chickadee:soundboard-set-clip-color', (_e, hash: unknown, color: unknown): { ok: boolean } => {
+    const h = sanitizeSoundboardHash(hash);
+    if (!h) return { ok: false };
+    const result = setClipColor(manifest, h, color);
     if (!result) return { ok: false };
     manifest = result;
     persistManifest();

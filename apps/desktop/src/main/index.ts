@@ -18,15 +18,17 @@ import {
   COMPACT_MIN_HEIGHT,
   COMPACT_MIN_WIDTH,
   COMPACT_WIDTH,
-  COMPACT_CHAT_MAX_WIDTH,
-  COMPACT_CHAT_MIN_WIDTH,
   DEFAULT_FULL_WIDTH,
   DEFAULT_HEIGHT,
   NORMAL_MIN_HEIGHT,
   NORMAL_MIN_WIDTH,
   OVERLAY_EXPAND_WIDTH,
   clampCompactWidth,
+  compactWidthBounds,
   displaySignature,
+  fullViewMinWidth,
+  pickWorkArea,
+  planPanelResize,
   rememberLayout,
   resolveStartupBounds,
   selectLayout,
@@ -101,9 +103,6 @@ function configureMediaPermissions(): void {
 // Sidebar-only "compact mode" (dock-style window): tracked here so the resize
 // handler and createWindow()'s initial sizing branch agree on the current state.
 let isCompact = false;
-// Compact + chat: dock widened to also show the room chat panel (see
-// App.tsx showCompactChat). Widens the dock's min/max width bounds.
-let isCompactChat = false;
 // Full-view width remembered on entering compact, so expanding restores the
 // wide layout. Height is deliberately NOT part of this transition — it stays
 // continuous across compact↔full (full view adopts whatever height the user
@@ -123,6 +122,34 @@ let savedCompactWidth: number | null = null;
 // the setWindowWidth → 'resize' → push → setWindowWidth feedback loop: an echo
 // of a width we just sent is dropped instead of bouncing back.
 let lastPushedCompactWidth: number | null = null;
+// FULL VIEW side panels. Opening the chat or soundboard panel widens the window
+// instead of squeezing the room, exactly as the compact dock already did.
+//
+// Total width the open side panels occupy, gutters included, and how many are
+// open. Panels are FIXED-WIDTH columns and the room is the elastic one, so
+// `window − panelsTotal` is reliably the room width — that is what gets
+// PERSISTED, and what the dock restores on the way back to full view.
+//
+// The COUNT is the discriminator: it changing means a panel opened or closed and
+// the window must move; the total changing on its own means a divider moved,
+// which is bookkeeping only.
+let panelsTotalWidth = 0;
+let requestedPanelCount = 0;
+// The dock width the renderer last asked for. Compared on every setCompact so a
+// divider drag while docked re-applies (the dock follows its contents), which a
+// mode-flag or panel-count comparison alone would miss.
+let lastDockWidth = 0;
+// The dock's currently allowed width range. Held here so the will-resize clamp
+// and the live width IPC agree with the constraints setCompact applied — with
+// panels docked these come from the renderer, so a static recompute would
+// disagree with the window's own min/max.
+let dockMinWidth = COMPACT_MIN_WIDTH;
+let dockMaxWidth = COMPACT_MAX_WIDTH;
+
+/** Clamp a dock width to the range currently in force. */
+function clampDockWidth(px: number): number {
+  return Math.max(dockMinWidth, Math.min(dockMaxWidth, Math.round(px)));
+}
 // True for the synchronous body of a compact↔full switch. setBounds/maximize/the
 // size-constraint calls all emit 'resize' synchronously on Windows, and every
 // intermediate width they report is a transition artifact, never a user drag —
@@ -157,7 +184,13 @@ function captureBounds(win: BrowserWindow): void {
       height: n.height,
       // Width is only meaningful in full view: the dock width lives in
       // sidebarWidthScale, and an overlay-expanded dock is a transient width.
-      width: isCompact || overlayExpanded ? (prev?.width ?? DEFAULT_FULL_WIDTH) : n.width,
+      // In full view what's recorded is the ROOM width, so a relaunch reopens at
+      // the room size and the panels re-add their own space. Persisting the
+      // combined width would compound it on every launch.
+      width:
+        isCompact || overlayExpanded
+          ? (prev?.width ?? DEFAULT_FULL_WIDTH)
+          : Math.max(NORMAL_MIN_WIDTH, n.width - panelsTotalWidth),
     },
   };
   // Written twice on purpose: keyed by the CURRENT arrangement (re-read here,
@@ -192,6 +225,46 @@ function flushBoundsSave(win: BrowserWindow): void {
   captureBounds(win);
 }
 
+/** Widen or narrow the window because a side panel opened or closed.
+ *
+ *  modeTransition suppresses the dock-width push, since the intermediate widths
+ *  a setBounds produces are ours, not a user drag. */
+function applyPanelDelta(win: BrowserWindow, deltaPx: number, panelCount: number): void {
+  if (win.isDestroyed() || isCompact || overlayExpanded) return;
+  const minWidth = fullViewMinWidth(panelCount);
+  if (win.isMaximized() || win.isFullScreen()) {
+    // No normal bounds to grow into; just record the constraint.
+    win.setMinimumSize(minWidth, NORMAL_MIN_HEIGHT);
+    return;
+  }
+  const current = win.getBounds();
+  const plan = planPanelResize(
+    current,
+    pickWorkArea(
+      current,
+      currentDisplays().map((d) => d.workArea),
+    ),
+    deltaPx,
+    minWidth,
+  );
+  modeTransition = true;
+  try {
+    if (plan.bounds.width !== current.width || plan.bounds.x !== current.x) {
+      win.setBounds(plan.bounds);
+    }
+    // The minimum is raised AFTER the width, never before, and that ordering is
+    // load-bearing: setMinimumSize immediately snaps a narrower window up to it,
+    // and that jump belongs to nobody's bookkeeping — raising it first and then
+    // adding the panel on top counted the panels twice, which drifted the
+    // persisted ROOM width upward on every compact round-trip. planPanelResize
+    // clamps to this same minimum, so by here the window already clears it and
+    // this call can never resize anything.
+    win.setMinimumSize(minWidth, NORMAL_MIN_HEIGHT);
+  } finally {
+    modeTransition = false;
+  }
+}
+
 function registerWindowControls(): void {
   ipcMain.on('chickadee:window-minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
   ipcMain.on('chickadee:window-maximize-toggle', (e) => {
@@ -203,14 +276,17 @@ function registerWindowControls(): void {
   ipcMain.on('chickadee:window-close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
   ipcMain.on(
     'chickadee:window-set-compact',
-    (e, compact: boolean, compactWidth?: number, chatWidth?: number) => {
+    (e, compact: boolean, dock?: { width: number; min: number; max: number; panelCount: number }) => {
       const win = BrowserWindow.fromWebContents(e.sender);
       if (!win) return;
-      // Skip only when neither the compact flag nor the chat sub-mode changed —
-      // a chat toggle while already compact still needs to re-apply the wider
-      // bounds below, so it can't share the old "compact === isCompact" bail-out.
-      const hasChat = chatWidth != null;
-      if (compact === isCompact && (!compact || hasChat === isCompactChat)) return;
+      const count = compact ? Math.max(0, Math.round(dock?.panelCount ?? 0) || 0) : 0;
+      // Re-apply whenever the DOCK ITSELF changed, not just on a mode flip: while
+      // docked, a divider drag resizes a panel and the dock has to follow it (in
+      // full view the room absorbs that, but the dock has no room). Comparing the
+      // width is what catches those; the count alone would not.
+      const dockWidth = compact ? Math.round(dock?.width ?? COMPACT_WIDTH) : 0;
+      if (compact === isCompact && (!compact || dockWidth === lastDockWidth)) return;
+      lastDockWidth = dockWidth;
       // A real compact enter/exit supersedes any overlay expansion — drop its saved
       // state so it can't strand the width cap or restore a stale dock width.
       overlayExpanded = false;
@@ -224,16 +300,32 @@ function registerWindowControls(): void {
           if (!isCompact) {
             wasMaximized = win.isMaximized();
             if (wasMaximized) win.unmaximize();
-            savedFullWidth = win.getBounds().width;
+            // The ROOM width, not the whole window: restoring the combined
+            // width on expand and THEN re-adding the panels would count them
+            // twice on every collapse/expand.
+            savedFullWidth = Math.max(
+              NORMAL_MIN_WIDTH,
+              win.getBounds().width - panelsTotalWidth,
+            );
           }
           isCompact = true;
-          isCompactChat = hasChat;
-          const minWidth = hasChat ? COMPACT_CHAT_MIN_WIDTH : COMPACT_MIN_WIDTH;
-          const maxWidth = hasChat ? COMPACT_CHAT_MAX_WIDTH : COMPACT_MAX_WIDTH;
+          // Leaving the dock restores the bare room width, so the ledger starts
+          // from zero and the first full-view pass re-adds every panel.
+          panelsTotalWidth = 0;
+          requestedPanelCount = 0;
+          // With panels docked the renderer supplies the range, because only it
+          // knows the individual widths: just the OUTERMOST panel is elastic
+          // here, so the floor depends on what the inner ones actually are. A
+          // static per-count budget let the edge drag past that and squeeze them.
+          const fallback = compactWidthBounds(count);
+          const minWidth = count > 0 && dock ? Math.round(dock.min) : fallback.min;
+          const maxWidth = count > 0 && dock ? Math.round(dock.max) : fallback.max;
           // Arm the echo guard BEFORE the size-constraint calls, not just before
           // setBounds: capping the maximum width below the window's current width
           // can itself resize it, and that intermediate width must not be pushed.
-          const width = clampCompactWidth((compactWidth ?? COMPACT_WIDTH) + (chatWidth ?? 0), hasChat);
+          dockMinWidth = minWidth;
+          dockMaxWidth = maxWidth;
+          const width = clampDockWidth(dockWidth);
           lastPushedCompactWidth = width; // renderer-driven; don't echo it back
           // Dock is resizable (height + width), but width is capped.
           // NOTE: the window is already resizable (constructor) and we never toggle
@@ -258,12 +350,18 @@ function registerWindowControls(): void {
           // width — which the renderer maps straight into sidebarWidthScale, snapping
           // the sidebar to its 2.0 cap and persisting it, on every single expand.
           isCompact = false;
-          isCompactChat = false;
+          lastDockWidth = 0;
+          dockMinWidth = COMPACT_MIN_WIDTH;
+          dockMaxWidth = COMPACT_MAX_WIDTH;
           lastPushedCompactWidth = null; // no dock width is in flight any more
           // Lift the dock's width cap, restore the wide layout, but keep the height.
           // (No setResizable here either — see the note above; it would reset min/max.)
           win.setMaximizable(true);
           win.setMaximumSize(0, 0);
+          // The BARE minimum, not the panel-aware one: the width restored just
+          // below is the ROOM width, which is legitimately narrower than a
+          // two-panel minimum. applyPanelDelta() re-raises it in step with the
+          // width it actually applies.
           win.setMinimumSize(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT);
           const bounds = win.getBounds();
           win.setBounds({
@@ -280,12 +378,32 @@ function registerWindowControls(): void {
       }
     },
   );
+  // Full view: a side panel opened or closed, so the window grows or shrinks by
+  // that panel's width. Fires ONLY on that transition — a divider drag moves the
+  // room and the panels against each other and must never reach the window. The
+  // compact dock computes its width outright in window-set-compact instead, so
+  // this is a no-op there.
+  ipcMain.on('chickadee:window-set-panels', (e, totalPx: number, panelCount: number) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win) return;
+    const total = Math.max(0, Math.round(totalPx) || 0);
+    const count = Math.max(0, Math.round(panelCount) || 0);
+    const countChanged = count !== requestedPanelCount;
+    const delta = total - panelsTotalWidth;
+    panelsTotalWidth = total;
+    requestedPanelCount = count;
+    if (isCompact) return;
+    // Only an open/close moves the window. A divider drag changes `total` with
+    // the count unchanged — the room absorbs it in CSS, and all main has to do
+    // is remember the new total so the persisted room width stays right.
+    applyPanelDelta(win, countChanged ? delta : 0, count);
+  });
   // Live width-only resize while docked (in-app sidebar drag handle + slider).
   ipcMain.on('chickadee:window-set-width', (e, px: number) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win || !isCompact || overlayExpanded) return;
     const bounds = win.getBounds();
-    const width = clampCompactWidth(px, isCompactChat);
+    const width = clampDockWidth(px);
     lastPushedCompactWidth = width; // renderer-driven; don't echo it back
     win.setBounds({ x: bounds.x, y: bounds.y, width, height: bounds.height });
   });
@@ -305,7 +423,7 @@ function registerWindowControls(): void {
     } else {
       if (!overlayExpanded) return;
       overlayExpanded = false;
-      win.setMaximumSize(isCompactChat ? COMPACT_CHAT_MAX_WIDTH : COMPACT_MAX_WIDTH, 0);
+      win.setMaximumSize(dockMaxWidth, 0);
       const b = win.getBounds();
       const width = savedCompactWidth ?? COMPACT_WIDTH;
       lastPushedCompactWidth = width; // restoring a width the renderer already knows
@@ -331,7 +449,7 @@ function registerWindowControls(): void {
     // No setResizable() here either — see the note in window-set-compact above.
     const width =
       isCompact && !overlayExpanded
-        ? clampCompactWidth(COMPACT_WIDTH * (getSettings().sidebarWidthScale || 1), isCompactChat)
+        ? clampDockWidth(COMPACT_WIDTH * (getSettings().sidebarWidthScale || 1))
         : DEFAULT_FULL_WIDTH;
     win.setSize(width, DEFAULT_HEIGHT);
     win.center();
@@ -442,7 +560,7 @@ function createWindow(): void {
   // edge drags, but snap/maximize can bypass it; clamp the requested bounds here.
   window.on('will-resize', (e, newBounds) => {
     if (!isCompact || overlayExpanded) return;
-    const clamped = clampCompactWidth(newBounds.width, isCompactChat);
+    const clamped = clampDockWidth(newBounds.width);
     if (clamped !== newBounds.width) {
       e.preventDefault();
     }
@@ -455,10 +573,12 @@ function createWindow(): void {
     // Dragging the dock's own window edge is a second way to resize the sidebar;
     // hand the width to the renderer so it runs through the same committed
     // handler as the in-app divider (which persists it as sidebarWidthScale).
-    // Skipped in compact+chat, where the window is sidebar + chat and the
-    // inverse mapping back to a sidebar width would be ambiguous, and during a
-    // compact↔full switch, whose intermediate widths are ours, not the user's.
-    if (!isCompact || isCompactChat || overlayExpanded || modeTransition) return;
+    // Sent with panels docked too: the renderer inverts `sidebar + panels` to
+    // resize the OUTERMOST panel, which is unambiguous (it used to be skipped
+    // because mapping the width back to a sidebar width was not). Still skipped
+    // during a compact↔full switch, whose intermediate widths are ours, not the
+    // user's.
+    if (!isCompact || overlayExpanded || modeTransition) return;
     const width = window.getBounds().width;
     if (width === lastPushedCompactWidth) return; // echo of a width we just applied
     lastPushedCompactWidth = width;

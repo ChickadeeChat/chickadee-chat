@@ -157,6 +157,11 @@ export interface SoundboardLibraryClip {
    * rather than returning undefined.
    */
   icon?: SoundboardIconName;
+  /**
+   * Optional custom accent color (#rrggbb hex) for this clip's launchpad tile.
+   * Stored strictly locally in the user's manifest — never broadcast over wire.
+   */
+  color?: string;
 }
 
 /**

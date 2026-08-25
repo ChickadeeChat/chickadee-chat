@@ -25,6 +25,7 @@ describe('settings store (bridge path)', () => {
     expect(store.getAvatarDataUrl()).toBeNull();
     expect(store.getActiveSpaceId()).toBeNull();
     expect(store.getSoundboardIconsEnabled()).toBe(true);
+    expect(store.getSoundboardLabelsEnabled()).toBe(true);
   });
 
   it('reads the persisted userId', () => {
@@ -53,6 +54,17 @@ describe('settings store (bridge path)', () => {
     store.setSoundboardIconsEnabled(false);
     expect(store.getSoundboardIconsEnabled()).toBe(false);
     expect(saveSettings).toHaveBeenCalledWith({ soundboardIconsEnabled: false });
+
+    store.setSoundboardLabelsEnabled(false);
+    expect(store.getSoundboardLabelsEnabled()).toBe(false);
+    expect(saveSettings).toHaveBeenCalledWith({ soundboardLabelsEnabled: false });
+
+    // Off by default, so the schema-default read is worth asserting too — an
+    // enum key silently defaulting to 'icon' would change every tile.
+    expect(store.getSoundboardKeybindDisplay()).toBe('off');
+    store.setSoundboardKeybindDisplay('label');
+    expect(store.getSoundboardKeybindDisplay()).toBe('label');
+    expect(saveSettings).toHaveBeenCalledWith({ soundboardKeybindDisplay: 'label' });
   });
 
   it('stamps the last-known-good endpoint with a time, keyed per space', () => {

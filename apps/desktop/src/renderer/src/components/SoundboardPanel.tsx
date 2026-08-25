@@ -1,0 +1,265 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
+import type { Peer, SoundboardCategory, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
+import { useDividerDrag } from '../hooks/useDividerDrag';
+import { PRESET_CLIPS } from '../lib/soundboardAssets';
+import {
+  buildSoundboardSections,
+  collectOwnCategoryGroups,
+  collectPeerCategoryGroups,
+  filterSoundboardSections,
+} from '../lib/soundboardSections';
+import { positionKeysByHash } from '../lib/soundboardPositions';
+import type { SoundboardClipSource } from '../lib/soundboardPlayer';
+import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
+
+/** Global (not per-clip) UI cooldown — mirrors ReactionPopover's spam guard so mashing any tile can't fire faster than one clip/second. */
+const SOUNDBOARD_COOLDOWN_MS = 1000;
+
+interface SoundboardPanelProps {
+  /** This user's own clips currently in a SHARED category (see useSoundboardLibrary.activeOwnClips) — inactive clips never appear here. */
+  ownClips: SoundboardLibraryClip[];
+  ownCategories: SoundboardCategory[];
+  peers: Peer[];
+  presetsEnabled: boolean;
+  /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
+  customEnabled: boolean;
+  /** Show a glyph on each tile. Off centres the label instead and shrinks the tile. */
+  iconsEnabled: boolean;
+  /** Show the sound name on each tile. Off centres the glyph instead (or empty pad if icons are off). */
+  labelsEnabled: boolean;
+  /** Replace a tile's icon or label with its trigger key, where it has one. */
+  keybindDisplay: SoundboardKeybindDisplay;
+  /** Index-aligned accelerators for the trigger positions; position N is ownClips[N]. */
+  hotkeys: string[];
+  /** The local user's identity colour — outlines their own clips' tiles. Peers' come off their presence entry. */
+  selfAccent: string;
+  onTrigger: (source: SoundboardClipSource, clipId: string) => void;
+  /** Which side of the room this panel docks on — drives its margins. */
+  side?: 'left' | 'right';
+  /** Which edge carries the divider. Not derived from `side`: the compact dock
+   *  has no room, so its one divider always sits between the two panels. */
+  dividerSide?: 'left' | 'right';
+  /** Fixed column width in CSS px. */
+  panelWidth?: number;
+  /** Compact dock only: this panel is the outermost one, so it takes the dock's
+   *  elastic role (there is no room to play it). */
+  fillDock?: boolean;
+  /** Snapshot the values this drag is relative to (App owns them). */
+  onDividerStart?: () => void;
+  /** Cumulative pointer delta from the drag start, oriented so positive means
+   *  this panel grew; commit=true on release. What the drag actually moves —
+   *  the room, or the chat panel beside it — is App's call, not this one's. */
+  onDividerDrag?: (deltaPx: number, commit: boolean) => void;
+}
+
+/**
+ * The Soundboard side panel: presets (bundled, no sync needed), your own active
+ * clips, and other peers' shared clips attributed by peer and category (dimmed
+ * until this device has synced their bytes).
+ *
+ * Structurally a sibling of ChatPanel — same shell, same resize handle, same
+ * `.content-area` slot — which is what makes it work unchanged in the compact
+ * dock, where a floating popover had nothing to anchor to.
+ *
+ * The content model is built by lib/soundboardSections.ts rather than inline —
+ * search is then a filter over that model instead of a fourth copy of the tile
+ * JSX. "My Sounds" and peer sections are gated by `customEnabled`, independent
+ * of `presetsEnabled`.
+ */
+export function SoundboardPanel({
+  ownClips,
+  ownCategories,
+  peers,
+  presetsEnabled,
+  customEnabled,
+  iconsEnabled,
+  labelsEnabled,
+  keybindDisplay,
+  hotkeys,
+  selfAccent,
+  onTrigger,
+  side,
+  dividerSide,
+  panelWidth,
+  fillDock,
+  onDividerStart,
+  onDividerDrag,
+}: SoundboardPanelProps): React.JSX.Element {
+  // A divider on the panel's LEFT edge grows it with a leftward drag; on the
+  // right it is the mirror image.
+  const growSign = dividerSide === 'right' ? 1 : -1;
+  const { handleDragStart } = useDividerDrag({
+    onStart: () => onDividerStart?.(),
+    onDrag: (dx, commit) => onDividerDrag?.(growSign * dx, commit),
+  });
+
+  const peerGroups = useMemo(() => collectPeerCategoryGroups(peers), [peers]);
+  const ownGroups = useMemo(() => collectOwnCategoryGroups(ownClips, ownCategories), [ownClips, ownCategories]);
+  // ownClips IS the positional list (App passes activeOwnClips, the same array
+  // the bindings index into), so this is the whole translation from positions
+  // to tiles. Empty while the feature is off, so no tile carries a key it
+  // wouldn't render.
+  const ownKeybinds = useMemo(
+    () => (keybindDisplay === 'off' ? {} : positionKeysByHash(ownClips, hotkeys)),
+    [keybindDisplay, ownClips, hotkeys],
+  );
+  // Two-step so the availability effect below keys on the hash SET, not on
+  // array identity: `peers` is rebuilt on every presence message (speaking-state
+  // fires on every VAD edge), which would otherwise re-probe the cache on every
+  // toggle. Load-bearing here in a way it never quite was in the popover — the
+  // panel stays mounted for as long as it is open, not for one menu's lifetime.
+  // Hashes are 64-char hex, so they can never contain the separator.
+  const peerHashKey = useMemo(
+    () => [...new Set(peerGroups.flatMap((g) => g.clips.map((c) => c.hash)))].join(','),
+    [peerGroups],
+  );
+  const uniquePeerHashes = useMemo(() => (peerHashKey === '' ? [] : peerHashKey.split(',')), [peerHashKey]);
+  const [availableHashes, setAvailableHashes] = useState<Set<string>>(new Set());
+  const [cooldown, setCooldown] = useState(false);
+  const [query, setQuery] = useState('');
+  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function handleTrigger(source: SoundboardClipSource, clipId: string): void {
+    if (cooldown) return;
+    onTrigger(source, clipId);
+    setCooldown(true);
+    if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+    cooldownTimerRef.current = setTimeout(() => {
+      cooldownTimerRef.current = null;
+      setCooldown(false);
+    }, SOUNDBOARD_COOLDOWN_MS);
+  }
+
+  // The popover could leak this timer harmlessly (it unmounted on close); a
+  // panel that stays mounted while open cannot.
+  useEffect(
+    () => () => {
+      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!window.chickadee || uniquePeerHashes.length === 0) {
+      setAvailableHashes(new Set());
+      return;
+    }
+    let cancelled = false;
+    void window.chickadee.soundboard.cache.hasMany(uniquePeerHashes).then((results) => {
+      if (cancelled) return;
+      const next = new Set<string>();
+      uniquePeerHashes.forEach((h, i) => {
+        if (results[i]) next.add(h);
+      });
+      setAvailableHashes(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [uniquePeerHashes]);
+
+  const allSections = useMemo(
+    () =>
+      buildSoundboardSections({
+        presets: PRESET_CLIPS,
+        selfAccent,
+        presetsEnabled,
+        customEnabled,
+        ownGroups,
+        ownKeybinds,
+        peerGroups,
+        availableHashes,
+      }),
+    [presetsEnabled, customEnabled, selfAccent, ownGroups, ownKeybinds, peerGroups, availableHashes],
+  );
+  const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
+
+  // Only worth a search box once there's enough to hunt through. Deliberately
+  // NOT autofocused: the popover grabbed focus because it was a transient menu,
+  // but a persistent panel stealing the caret on every mount is just wrong.
+  const showSearch = allSections.reduce((n, s) => n + s.tiles.length, 0) > 12;
+
+  return (
+    <div
+      className={`soundboard-panel side-panel${side === 'left' ? ' side-panel--left' : ''}${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}${fillDock ? ' side-panel--fill' : ''}`}
+      style={{ '--panel-width': panelWidth } as React.CSSProperties}
+    >
+      {onDividerDrag && (
+        <div
+          className={`resize-handle side-panel__divider side-panel__divider--${dividerSide ?? 'left'}`}
+          onPointerDown={handleDragStart}
+          title="Drag to resize soundboard"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize soundboard panel"
+        />
+      )}
+
+      {showSearch && (
+        <div className="search-field__wrap">
+          <Search size={12} className="search-field__icon" />
+          <input
+            type="text"
+            className="search-field__input"
+            placeholder="Search sounds…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // stopPropagation is load-bearing: without it Escape reaches the
+              // window-level listeners and drops out of fill-screen instead of
+              // just clearing the box.
+              if (e.key === 'Escape' && query) {
+                e.stopPropagation();
+                setQuery('');
+              }
+            }}
+          />
+          {query && (
+            <button
+              className="search-field__clear"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+            >
+              <X size={10} />
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="soundboard-panel__scrollable">
+        {sections.length === 0 && (
+          <div className="soundboard-panel__empty">
+            {query.trim() ? 'No sounds match that search.' : 'No sounds yet — add some in Settings.'}
+          </div>
+        )}
+
+        {sections.map((section) => (
+          <div key={section.key}>
+            <div
+              className={`soundboard-panel__section-label${section.sub ? ' soundboard-panel__section-label--sub' : ''}`}
+            >
+              {section.label}
+            </div>
+            {section.tiles.length > 0 && (
+              <div className="soundboard-panel__grid">
+                {section.tiles.map((tile) => (
+                  <SoundboardTileButton
+                    key={`${section.key}:${tile.ref}`}
+                    tile={tile}
+                    iconsEnabled={iconsEnabled}
+                    labelsEnabled={labelsEnabled}
+                    keybindDisplay={keybindDisplay}
+                    cooldown={cooldown}
+                    onTrigger={handleTrigger}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

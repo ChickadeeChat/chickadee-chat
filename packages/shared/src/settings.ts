@@ -74,6 +74,18 @@ export type ThemeName = 'light' | 'dark';
  */
 export type MotionPreference = 'system' | 'full' | 'reduced';
 
+/**
+ * Which soundboard tile element is replaced by the clip's trigger key.
+ *
+ * `off` leaves tiles alone; `icon` puts the key where the glyph would be;
+ * `label` puts it where the clip's name would be. It is a SUBSTITUTION, not an
+ * extra element — the tile keeps its geometry either way — so it only applies
+ * to a tile whose replaced element is actually shown (see
+ * `soundboardIconsEnabled` / `soundboardLabelsEnabled`) and which has a key
+ * bound to its current position at all. Presets and peers' clips never do.
+ */
+export type SoundboardKeybindDisplay = 'off' | 'icon' | 'label';
+
 /** A window rectangle in screen coordinates (DIP). x/y may be negative — a
  *  monitor arranged left of or above the primary has negative coordinates. */
 export interface WindowRect {
@@ -270,10 +282,14 @@ export interface PersistedSettings {
   motionPreference: MotionPreference;
   /** Chat Font Scale (relative to normal, e.g. 0.5 to 2.0). */
   chatFontScale: number;
-  /** Chat Panel Position (left or right). */
+  /** Which side of the room the chat panel docks on. */
   chatPosition: 'left' | 'right';
-  /** Chat Width Scale (relative to normal, e.g. 1.0 to 2.0). */
-  chatWidthScale: number;
+  /**
+   * Room chat panel width in PIXELS. A plain width, not a scale: the panel is a
+   * fixed-width column that the room flexes around, and the divider that sets it
+   * works in pixels. Clamped to PANEL_MIN_WIDTH..PANEL_MAX_WIDTH on read.
+   */
+  chatPanelWidth: number;
   /** Show a small avatar beside each group of chat messages; off reclaims the gutter on a narrow panel. */
   chatShowAvatars: boolean;
   /** Keep room chat on disk so it survives room switches and restarts; off also erases what's stored. */
@@ -345,12 +361,26 @@ export interface PersistedSettings {
   /** Soundboard clip playback volume (0-2) — separate from sfxVolume since these are full-fidelity user clips, not UI chimes. */
   soundboardVolume: number;
   /**
-   * Show the control-bar Soundboard button. ANDed with `soundboardEnabled` —
-   * the button only shows when both are on, so it can never open a popover
-   * for a fully-disabled feature. Lets a user hide their own trigger UI while
-   * still hearing sounds others trigger.
+   * Show the title-bar Soundboard toggle (the button that opens the soundboard
+   * side panel, beside the Chat toggle). ANDed with `soundboardEnabled` — the
+   * toggle only shows when both are on, so it can never open a panel for a
+   * fully-disabled feature. Lets a user hide their own trigger UI while still
+   * hearing sounds others trigger. Turning it off also closes an open panel,
+   * which would otherwise be stranded with no way to dismiss it.
    */
   soundboardButtonEnabled: boolean;
+  /** Soundboard side panel open (the counterpart to `chatVisible`). */
+  soundboardPanelVisible: boolean;
+  /** Soundboard panel width in PIXELS — see `chatPanelWidth`. */
+  soundboardPanelWidth: number;
+  /** Which side of the room the soundboard panel docks on. */
+  soundboardPosition: 'left' | 'right';
+  /**
+   * Order of the two side panels within a side. Only has a visible effect when
+   * both are docked on the SAME side — with one each side there is nothing to
+   * reorder, which is why the two position settings alone can't express it.
+   */
+  swapSidePanels: boolean;
   /** Show/allow the bundled preset clips; off = only your own custom clips. */
   soundboardPresetsEnabled: boolean;
   /**
@@ -367,6 +397,18 @@ export interface PersistedSettings {
    * local — it doesn't stop icons being stored, picked, or advertised.
    */
   soundboardIconsEnabled: boolean;
+  /**
+   * Show text labels on every soundboard tile. Off centres the glyph in the
+   * tile (or renders an empty pad when icons are also off). Purely
+   * presentational and purely local.
+   */
+  soundboardLabelsEnabled: boolean;
+  /**
+   * Show each tile's trigger key in place of its icon or its label. Purely
+   * presentational and purely local; only tiles bound to a trigger position
+   * (i.e. your own active clips) have a key to show.
+   */
+  soundboardKeybindDisplay: SoundboardKeybindDisplay;
   /** Index-aligned accelerators for the 12 trigger POSITIONS; '' is unbound. Readers must guard with Array.isArray. */
   soundboardHotkeys: string[];
   /** Index-aligned MIDI note numbers for the same positions; null is unbound. */
@@ -453,7 +495,7 @@ export function defaultSettings(): PersistedSettings {
     motionPreference: 'system',
     chatFontScale: 1.0,
     chatPosition: 'right',
-    chatWidthScale: 1.0,
+    chatPanelWidth: 280,
     chatShowAvatars: true,
     chatHistoryPersist: true,
     sidebarWidthScale: 1.0,
@@ -484,9 +526,15 @@ export function defaultSettings(): PersistedSettings {
     soundboardEnabled: true,
     soundboardVolume: 0.5,
     soundboardButtonEnabled: true,
+    soundboardPanelVisible: false,
+    soundboardPanelWidth: 280,
+    soundboardPosition: 'right',
+    swapSidePanels: false,
     soundboardPresetsEnabled: true,
     soundboardCustomEnabled: true,
     soundboardIconsEnabled: true,
+    soundboardLabelsEnabled: true,
+    soundboardKeybindDisplay: 'off',
     soundboardHotkeys: [],
     soundboardMidiNotes: [],
     soundboardHotkeysGlobal: true,
@@ -517,6 +565,16 @@ export function migrateLegacySettings(
   // cue handed back to them by the split.
   if (!('sfxLeaveEnabled' in stored) && typeof stored.sfxJoinLeaveEnabled === 'boolean') {
     next.sfxLeaveEnabled = stored.sfxJoinLeaveEnabled;
+  }
+
+  // The side panels were sized by a 1.0-2.0 scale of a 280px base before they
+  // became plain fixed-width columns. Carry a width the user chose across the
+  // representation change rather than snapping their panel back to the default.
+  if (!('chatPanelWidth' in stored) && typeof stored.chatWidthScale === 'number') {
+    next.chatPanelWidth = Math.round(280 * stored.chatWidthScale);
+  }
+  if (!('soundboardPanelWidth' in stored) && typeof stored.soundboardWidthScale === 'number') {
+    next.soundboardPanelWidth = Math.round(280 * stored.soundboardWidthScale);
   }
 
   return next;

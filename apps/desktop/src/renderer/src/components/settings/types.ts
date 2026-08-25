@@ -5,6 +5,7 @@ import type {
   MotionPreference,
   SoundboardCategory,
   SoundboardIconName,
+  SoundboardKeybindDisplay,
   SoundboardLibraryClip,
   SoundboardStats,
   ThemeName,
@@ -138,6 +139,12 @@ export interface SettingsModalProps {
   /** Show icons on soundboard tiles; off centres the label instead. Presentational only. */
   soundboardIconsEnabled: boolean;
   onChangeSoundboardIconsEnabled: (on: boolean) => void;
+  /** Show text labels on soundboard tiles; off centres the icon instead. Presentational only. */
+  soundboardLabelsEnabled: boolean;
+  onChangeSoundboardLabelsEnabled: (on: boolean) => void;
+  /** Replace a tile's icon or label with its trigger key. Presentational only; own bound clips only. */
+  soundboardKeybindDisplay: SoundboardKeybindDisplay;
+  onChangeSoundboardKeybindDisplay: (value: SoundboardKeybindDisplay) => void;
   soundboardOwnClips: SoundboardLibraryClip[];
   soundboardCategories: SoundboardCategory[];
   soundboardStats: SoundboardStats;
@@ -150,6 +157,8 @@ export interface SettingsModalProps {
   onRenameSoundboardCategory: (id: string, name: string) => void;
   /** Set a clip's tile icon, or `null` to clear it. Advertised to peers. */
   onSetSoundboardClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
+  /** Set a clip's custom tile accent color, or `null`/`''` to clear it (local-only). */
+  onSetSoundboardClipColor: (hash: string, color: string | null) => void;
   onDeleteSoundboardCategory: (id: string) => void;
   onSetSoundboardCategoryShared: (id: string, shared: boolean) => void;
   onMoveSoundboardClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
@@ -202,8 +211,10 @@ export interface SettingsModalProps {
   onChangeChatFontScale: (scale: number) => void;
   chatPosition: 'left' | 'right';
   onChangeChatPosition: (pos: 'left' | 'right') => void;
-  chatWidthScale: number;
-  onChangeChatWidthScale: (scale: number) => void;
+  soundboardPosition: 'left' | 'right';
+  onChangeSoundboardPosition: (pos: 'left' | 'right') => void;
+  swapSidePanels: boolean;
+  onChangeSwapSidePanels: (on: boolean) => void;
   chatShowAvatars: boolean;
   onChangeChatShowAvatars: (on: boolean) => void;
   chatHistoryPersist: boolean;

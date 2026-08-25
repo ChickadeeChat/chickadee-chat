@@ -21,10 +21,13 @@ export function KeybindRow({
   value,
   onChange,
   clearLabel = 'keybind',
+  disabled,
 }: {
   value: string;
   onChange: (k: string) => void;
   clearLabel?: string;
+  /** Greys out both buttons. Optional so existing always-live call sites are unchanged. */
+  disabled?: boolean;
 }): React.JSX.Element {
   const [capturing, setCapturing] = useState(false);
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -56,6 +59,7 @@ export function KeybindRow({
         type="button"
         className={`rebind${capturing ? ' rebind--active' : ''}`}
         title={blocked ?? undefined}
+        disabled={disabled}
         onClick={() => {
           setCapturing(true);
           setBlocked(null);
@@ -70,6 +74,7 @@ export function KeybindRow({
         <button
           type="button"
           className="btn btn--danger-soft unbind-btn"
+          disabled={disabled}
           onClick={() => onChange('')}
           title="Clear keybind"
           aria-label={`Clear ${clearLabel}`}

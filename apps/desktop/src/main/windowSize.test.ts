@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { WindowLayout } from '@chickadee/shared';
 import {
-  COMPACT_CHAT_MAX_WIDTH,
-  COMPACT_CHAT_MIN_WIDTH,
   COMPACT_MAX_WIDTH,
   COMPACT_MIN_WIDTH,
   COMPACT_MIN_HEIGHT,
   MAX_WINDOW_LAYOUTS,
   NORMAL_MIN_HEIGHT,
   NORMAL_MIN_WIDTH,
+  PANEL_GUTTER_PX,
+  PANEL_MIN_WIDTH,
   clampBoundsToWorkArea,
   clampCompactWidth,
+  compactWidthBounds,
   displaySignature,
+  fullViewMinWidth,
   pickWorkArea,
+  planPanelResize,
   rememberLayout,
   resolveStartupBounds,
   selectLayout,
@@ -35,19 +38,143 @@ describe('clampCompactWidth', () => {
   });
 });
 
-describe('clampCompactWidth with chat (hasChat=true)', () => {
-  it('passes widths inside the compact+chat range through (rounded)', () => {
-    expect(clampCompactWidth(600, true)).toBe(600);
-    expect(clampCompactWidth(600.6, true)).toBe(601);
+describe('compactWidthBounds', () => {
+  it('reproduces the sidebar-only dock bounds at zero panels', () => {
+    expect(compactWidthBounds(0)).toEqual({ min: COMPACT_MIN_WIDTH, max: COMPACT_MAX_WIDTH });
   });
 
-  it('clamps below the compact+chat minimum width', () => {
-    expect(clampCompactWidth(0, true)).toBe(COMPACT_CHAT_MIN_WIDTH);
-    expect(clampCompactWidth(300, true)).toBe(COMPACT_CHAT_MIN_WIDTH);
+  // Budgeted from each panel's OWN limits so every panel can independently reach
+  // its minimum. A floor derived from the DEFAULT width bottomed the dock out
+  // while both panels were still above their minimum, at which point shrinking
+  // one could only be paid for by growing the other.
+  it('budgets one panel from its own min/max, not its default width', () => {
+    expect(compactWidthBounds(1)).toEqual({ min: 280 + 222 + 12, max: 560 + 572 + 12 });
   });
 
-  it('clamps above the compact+chat maximum width', () => {
-    expect(clampCompactWidth(10_000, true)).toBe(COMPACT_CHAT_MAX_WIDTH);
+  it('widens by the same per-panel budget for a second panel', () => {
+    expect(compactWidthBounds(2)).toEqual({ min: 280 + 444 + 12, max: 560 + 1144 + 12 });
+  });
+
+  // The dock floor must fit the sidebar, every panel at its minimum, AND a
+  // gutter on each of the n+1 seams. Budget only n gutters and the dock lands
+  // 12px short of its own contents, quietly squeezing the panels below their
+  // minimum — which is what made one panel only shrinkable by growing the other.
+  it('leaves room for every panel to sit at its minimum, gutters included', () => {
+    const sidebar = 280;
+    for (const n of [1, 2]) {
+      expect(compactWidthBounds(n).min).toBe(
+        sidebar + n * PANEL_MIN_WIDTH + PANEL_GUTTER_PX * (n + 1),
+      );
+    }
+  });
+
+  it('treats garbage panel counts as zero rather than producing a negative floor', () => {
+    expect(compactWidthBounds(-3)).toEqual(compactWidthBounds(0));
+    expect(compactWidthBounds(Number.NaN)).toEqual(compactWidthBounds(0));
+  });
+});
+
+describe('clampCompactWidth with side panels', () => {
+  it('passes widths inside the one-panel range through (rounded)', () => {
+    expect(clampCompactWidth(600, 1)).toBe(600);
+    expect(clampCompactWidth(600.6, 1)).toBe(601);
+  });
+
+  it('clamps to the one-panel bounds', () => {
+    expect(clampCompactWidth(0, 1)).toBe(compactWidthBounds(1).min);
+    expect(clampCompactWidth(300, 1)).toBe(compactWidthBounds(1).min);
+    expect(clampCompactWidth(10_000, 1)).toBe(compactWidthBounds(1).max);
+  });
+
+  it('clamps to the two-panel bounds', () => {
+    expect(clampCompactWidth(0, 2)).toBe(compactWidthBounds(2).min);
+    expect(clampCompactWidth(10_000, 2)).toBe(compactWidthBounds(2).max);
+  });
+
+  // A width legal for two panels is BELOW the floor for two and above the cap
+  // for none — the count is what decides, never the width alone.
+  it('reads the same width differently depending on the panel count', () => {
+    expect(clampCompactWidth(600, 0)).toBe(COMPACT_MAX_WIDTH); // over the cap
+    expect(clampCompactWidth(600, 1)).toBe(600); // comfortably inside
+    expect(clampCompactWidth(600, 2)).toBe(compactWidthBounds(2).min); // under the floor
+  });
+});
+
+describe('fullViewMinWidth', () => {
+  it('is the plain minimum with no panels open', () => {
+    expect(fullViewMinWidth(0)).toBe(NORMAL_MIN_WIDTH);
+  });
+
+  // Budgeted from PANEL_MIN_WIDTH, never the panel's current width: two panels
+  // at the 2.0 scale would otherwise hand the user a floor they can't drag back
+  // from.
+  it('adds the MINIMUM width of each panel plus its gutter', () => {
+    expect(fullViewMinWidth(1)).toBe(NORMAL_MIN_WIDTH + PANEL_MIN_WIDTH + PANEL_GUTTER_PX);
+    expect(fullViewMinWidth(2)).toBe(NORMAL_MIN_WIDTH + 2 * (PANEL_MIN_WIDTH + PANEL_GUTTER_PX));
+    expect(fullViewMinWidth(2)).toBeLessThan(1300);
+  });
+});
+
+describe('planPanelResize', () => {
+  const WORK = { x: 0, y: 0, width: 1920, height: 1040 };
+  const WIN = { x: 100, y: 100, width: 1100, height: 720 };
+
+  it('grows by the requested delta and reports it as applied', () => {
+    const r = planPanelResize(WIN, WORK, 292, NORMAL_MIN_WIDTH);
+    expect(r.bounds.width).toBe(1392);
+    expect(r.applied).toBe(292);
+    expect(r.bounds.x).toBe(100); // still fits, no shift
+  });
+
+  it('shrinks back to the starting width when the panel closes', () => {
+    const opened = planPanelResize(WIN, WORK, 292, NORMAL_MIN_WIDTH);
+    const closed = planPanelResize(opened.bounds, WORK, -292, NORMAL_MIN_WIDTH);
+    expect(closed.bounds.width).toBe(WIN.width);
+    expect(closed.applied).toBe(-292);
+  });
+
+  it('leaves height and y untouched — this only ever moves width', () => {
+    const r = planPanelResize(WIN, WORK, 292, NORMAL_MIN_WIDTH);
+    expect(r.bounds.height).toBe(WIN.height);
+    expect(r.bounds.y).toBe(WIN.y);
+  });
+
+  it('shifts left rather than growing off the right edge of the work area', () => {
+    const atEdge = { x: 800, y: 0, width: 1100, height: 720 };
+    const r = planPanelResize(atEdge, WORK, 292, NORMAL_MIN_WIDTH);
+    expect(r.bounds.width).toBe(1392);
+    expect(r.bounds.x).toBe(1920 - 1392);
+    expect(r.bounds.x + r.bounds.width).toBeLessThanOrEqual(WORK.x + WORK.width);
+  });
+
+  // `applied` is returned rather than assumed so the caller can report what
+  // actually happened instead of trusting the request stuck.
+  it('reports the CLAMPED growth when the work area is too narrow', () => {
+    const small = { x: 0, y: 0, width: 1200, height: 800 };
+    const opened = planPanelResize(WIN, small, 292, NORMAL_MIN_WIDTH);
+    expect(opened.bounds.width).toBe(1200);
+    expect(opened.applied).toBe(100);
+  });
+
+  it('never shrinks below the given minimum width', () => {
+    const narrow = { x: 0, y: 0, width: 800, height: 720 };
+    const r = planPanelResize(narrow, WORK, -292, NORMAL_MIN_WIDTH);
+    expect(r.bounds.width).toBe(NORMAL_MIN_WIDTH);
+  });
+
+  it('is a no-op for a zero delta', () => {
+    const r = planPanelResize(WIN, WORK, 0, NORMAL_MIN_WIDTH);
+    expect(r.bounds).toEqual(WIN);
+    expect(r.applied).toBe(0);
+  });
+
+  it('keeps a window on a monitor arranged left of the primary (negative x)', () => {
+    const left = { x: -1920, y: 0, width: 1920, height: 1040 };
+    const win = { x: -1000, y: 50, width: 1100, height: 720 };
+    const r = planPanelResize(win, left, 292, NORMAL_MIN_WIDTH);
+    expect(r.bounds.width).toBe(1392);
+    expect(r.bounds.x).toBeLessThan(0);
+    expect(r.bounds.x).toBeGreaterThanOrEqual(left.x);
   });
 });
 

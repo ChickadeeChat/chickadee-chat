@@ -33,6 +33,18 @@ export interface SoundboardTile {
    * which belong to nobody and keep the default blaze outline.
    */
   accent?: string;
+  /**
+   * Optional custom button surface colour chosen by the local user for this
+   * specific clip (local-only).
+   */
+  color?: string;
+  /**
+   * Accelerator bound to this clip's current trigger position, if any. Own
+   * active clips only: positions index into the local active-clip list, so a
+   * preset or a peer's clip has nothing to show. Presentation only — the
+   * binding itself stays positional.
+   */
+  keybind?: string;
 }
 
 export interface SoundboardSection {
@@ -126,6 +138,8 @@ export interface BuildSectionsInput {
   presetsEnabled: boolean;
   customEnabled: boolean;
   ownGroups: readonly OwnCategoryGroup[];
+  /** Trigger key per own-clip hash (see positionKeysByHash); empty when the tiles shouldn't show one. */
+  ownKeybinds?: Readonly<Record<string, string>>;
   peerGroups: readonly PeerCategoryGroup[];
   availableHashes: ReadonlySet<string>;
 }
@@ -136,7 +150,7 @@ export interface BuildSectionsInput {
  * mid-sync.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
-  const { presets, selfAccent, presetsEnabled, customEnabled, ownGroups, peerGroups, availableHashes } = input;
+  const { presets, selfAccent, presetsEnabled, customEnabled, ownGroups, ownKeybinds, peerGroups, availableHashes } = input;
   const sections: SoundboardSection[] = [];
 
   if (presetsEnabled && presets.length > 0) {
@@ -163,6 +177,8 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
       available: true,
       icon: clip.icon,
       accent: selfAccent,
+      color: clip.color ? resolveAccentColor(clip.color, 'self') : undefined,
+      keybind: ownKeybinds?.[clip.hash],
     });
 
     if (ownGroups.length === 1) {

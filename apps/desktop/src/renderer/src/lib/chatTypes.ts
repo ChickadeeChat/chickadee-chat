@@ -50,6 +50,8 @@ export interface ChatIdentity {
   name: string;
   color: string;
   avatarUrl: string | null;
+  /** Authority badge: Space Owner (gold) / Room Moderator (silver) / null. */
+  role?: 'owner' | 'moderator' | null;
 }
 
 /** Cap on retained chat history — bounds the JS array and the DOM (rows render 1:1). */
