@@ -1,13 +1,9 @@
 import { useCallback, useState } from 'react';
 
 /**
- * State mirror for a single persisted setting. Seeds once from `read()` and, on
- * every update, writes through `write()` to the store. Collapses the repeated
- * `useState(() => store.getX())` + `applyX = (v) => { setX(v); store.setX(v); }`
- * boilerplate that otherwise multiplies across App.tsx.
- *
- * `read`/`write` are the `store.getX`/`store.setX` accessors (module-level, so
- * stable) — the returned setter persists *and* updates React state in one call.
+ * Collapses the `useState(() => store.getX())` + `applyX` boilerplate that
+ * otherwise multiplies across App.tsx. `read`/`write` are the module-level (so
+ * stable) store accessors; the returned setter persists AND sets state in one call.
  */
 export function usePersistedState<T>(
   read: () => T,

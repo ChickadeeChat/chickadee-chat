@@ -9,11 +9,9 @@ import {
 } from '../lib/customStatus';
 
 export interface CustomStatusState {
-  /** The presence enum (Online / Idle / DND). */
   selfStatus: PresenceStatus;
   /** Set the presence enum; re-sends BOTH halves. */
   applyStatus: (status: PresenceStatus) => void;
-  /** The custom status line, or null when none is set. */
   customStatus: CustomStatus | null;
   /** Local-only auto-clear deadline (epoch ms), or null for never. */
   customStatusExpiresAt: number | null;
@@ -21,9 +19,7 @@ export interface CustomStatusState {
   recentStatuses: CustomStatus[];
   /** Set (or clear, with null) the custom status; re-sends BOTH halves. */
   applyCustomStatus: (next: CustomStatus | null, expiresAt: number | null) => void;
-  /** Drop one status from the recents list. */
   removeRecentStatus: (status: CustomStatus) => void;
-  /** Whether new statuses are recorded into the recents list at all. */
   rememberRecents: boolean;
   /** Toggle recents; turning it off forgets the list that was already stored. */
   setRememberRecents: (on: boolean) => void;

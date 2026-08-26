@@ -12,7 +12,6 @@ interface UseRoomChatArgs {
   displayName: string;
   /** Local user's stable identity — the key every message is attributed by. */
   userId: string;
-  /** Current room id; chat is per-room and swaps when it changes. */
   roomId: string | null;
   /**
    * Master chat switch. Off drops inbound messages here rather than at each

@@ -14,7 +14,6 @@ export interface UseSpacesResult {
   /** Consolidated create/join handler for the space modals. */
   addSpace: (val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string) => Promise<AddSpaceResult>;
   deleteSpace: (spaceId: string) => void;
-  /** Initializes the first space during onboarding. */
   initFirstSpace: (val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string) => Promise<AddSpaceResult>;
   /** Updates settings for an existing space (supports renaming; the space id/invite code never changes). */
   updateSpaceSettings: (spaceId: string, name: string, customSignalingUrl: string, joinSecret: string) => void;

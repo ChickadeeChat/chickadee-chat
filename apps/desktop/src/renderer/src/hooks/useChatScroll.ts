@@ -2,15 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { decideScroll, isAtBottom } from '../lib/chatScroll';
 
 export interface ChatScroll {
-  /** Attach to the scrolling log container. */
   scrollRef: React.RefObject<HTMLDivElement | null>;
-  /** Pass to the container's `onScroll`. */
   onScroll: () => void;
   /** Messages that arrived while scrolled up — drives the jump-to-latest pill. */
   unread: number;
-  /** True while the viewport is away from the bottom (pill visible). */
   showJump: boolean;
-  /** Jump to the newest message and clear the counter. */
   jumpToLatest: () => void;
   /** Re-pin after the composer grows, but only if already stuck to the bottom. */
   keepPinned: () => void;

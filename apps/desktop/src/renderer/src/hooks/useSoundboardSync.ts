@@ -46,39 +46,23 @@ interface PendingRequest {
 }
 
 /**
- * Silent background P2P sync for custom soundboard clips: diffs room peers'
- * advertised manifests against the local cache, requests what's missing, and
- * — symmetrically — serves whatever a peer requests that this device
- * actually has. Reuses the file-transfer WebRTC machinery UNCHANGED
- * (createSendLink/createReceiveLink/createReceiveQueue via ReceiverIo) as a
- * silent pull instead of a user-prompted push; only the orchestration here
- * and the cache-backed IO are new. No UI surface — SoundboardPopover checks
- * cache.has() itself for the "syncing…" tile state. Gated on `enabled`
- * (master) AND `customEnabled` — there's no separate auto-sync toggle;
- * syncing is unconditional whenever custom clips are on (presets never need
- * this hook at all, since they're bundled).
+ * Reuses the file-transfer WebRTC machinery UNCHANGED as a silent pull instead
+ * of a user-prompted push; only the orchestration here and the cache-backed IO
+ * are new. Gated on `enabled` AND `customEnabled` — there is no separate
+ * auto-sync toggle, since presets never need this hook at all.
  *
- * Requester-side fan-out is throttled on TWO axes: SOUNDBOARD_REQUEST_CONCURRENCY
- * caps how many DIFFERENT possessors are contacted at once (queuedPlanRef /
- * activeRequestPeersRef / startNextRequests below), and each possessor
- * independently caps its own concurrent sends via SOUNDBOARD_FETCH_CONCURRENCY
- * (handleFetchRequest's startNext). Without the requester-side gate, a join
- * where N peers each have missing clips fires N simultaneous
- * soundboard-fetch-requests in the same tick — see soundboardSyncPolicy.ts's
- * doc comment for the concrete worst case this prevents. A short startup
- * delay (SOUNDBOARD_SYNC_STARTUP_DELAY_MS) also lets the voice/video mesh's
- * own initial SDP/ICE flurry mostly clear before this hook adds its own
- * signaling traffic on top.
+ * Fan-out is throttled on TWO axes: SOUNDBOARD_REQUEST_CONCURRENCY caps how many
+ * DIFFERENT possessors are contacted at once, and each possessor independently
+ * caps its own concurrent sends. Without the requester-side gate, a join where N
+ * peers each have missing clips fires N requests in the same tick.
  *
- * **Settlement invariant: every hash in a fetch-request must produce exactly
- * one requester-side settlement.** The requester frees a possessor's
- * concurrency slot by counting per-clip callbacks down to zero, and those
- * callbacks come from receive links that are only created on a clip's first
- * inbound signal — so a possessor that quietly declines to send one leaves the
- * count stuck forever and burns one of two slots for the whole session. Hence
- * `cancelServedClip` on every possessor-side path that skips a clip, and
- * SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS as the backstop for the cases no message
- * can cover (possessor left, request relayed to nobody).
+ * **Settlement invariant: every hash in a fetch-request must produce exactly one
+ * requester-side settlement.** Slots are freed by counting per-clip callbacks to
+ * zero, and those callbacks come from receive links created only on a clip's
+ * first inbound signal — so a possessor quietly declining to send one leaves the
+ * count stuck and burns one of two slots for the whole session. Hence
+ * `cancelServedClip` on every skip path, with the idle timeout as the backstop
+ * for what no message can cover (possessor left, request relayed to nobody).
  */
 export function useSoundboardSync({
   peers,
@@ -163,11 +147,8 @@ export function useSoundboardSync({
     }, SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS);
 
   /**
-   * Un-mark a request's still-unfetched hashes, so a later peers[] change can
-   * retry them (possibly from a different possessor) — the same courtesy the
-   * per-clip onError/onPeerCancel paths already extend. Without it, a request
-   * that dies as a UNIT leaves its hashes permanently claimed for the session
-   * and those clips stay dim forever.
+   * Without this, a request that dies as a UNIT leaves its hashes permanently
+   * claimed for the session and those clips stay dim forever.
    */
   const releaseRequestedHashes = (rootRequestId: string): void => {
     const pending = pendingRequestsRef.current.get(rootRequestId);
@@ -215,15 +196,11 @@ export function useSoundboardSync({
     pendingRequestsRef.current.clear();
   };
 
-  // --- Requester side: diff peers against the cache, queue what's missing ---
-  //
-  // Keyed on a VALUE signature of what peers advertise, NOT on the `peers`
-  // array itself: applyPresenceUpdate rebuilds that array on every presence
-  // message (speaking-state fires on every VAD edge), and since this effect
-  // arms a timer that its own cleanup clears, identity-keying starves the
-  // planner in exactly the busy room the feature is for. See
-  // advertisedManifestKey's doc comment. `peers` itself is read through a ref
-  // so the timer callback always sees the freshest roster.
+  // Requester side. Keyed on a VALUE signature of what peers advertise, NOT on
+  // the `peers` array: applyPresenceUpdate rebuilds that on every presence
+  // message (speaking-state fires on every VAD edge), and since this effect arms
+  // a timer its own cleanup clears, identity-keying starves the planner in
+  // exactly the busy room the feature is for. `peers` is read through a ref.
   const advertisedKey = useMemo(() => advertisedManifestKey(peers), [peers]);
 
   useEffect(() => {
@@ -354,16 +331,13 @@ export function useSoundboardSync({
     linksRef.current.set(derivedId, link);
   };
 
-  // --- Possessor side: serve whatever of a fetch-request this device is actually SHARING ---
-  //
-  // Two gates, in this order, before the cache is even consulted:
-  //   1. customEnabled — turning custom clips off must stop serving them, not
-  //      merely stop advertising them (a peer holding a stale manifest would
-  //      otherwise keep pulling successfully).
-  //   2. activeOwnHashes — cache possession is not authorization; see the prop's
-  //      doc comment. This is also what stops the request doubling as an
-  //      existence oracle for clips this device isn't advertising: a hash that
-  //      fails the filter is indistinguishable from one this device never had.
+  // Possessor side. Two gates, in this order, BEFORE the cache is consulted:
+  //   1. customEnabled — turning custom clips off must stop SERVING them, not
+  //      merely stop advertising them, or a peer with a stale manifest keeps
+  //      pulling successfully.
+  //   2. activeOwnHashes — possession is not authorization. It also stops the
+  //      request doubling as an existence oracle: a hash failing the filter is
+  //      indistinguishable from one this device never had.
   const handleFetchRequest = async (msg: Extract<ServerMessage, { type: 'soundboard-fetch-request' }>): Promise<void> => {
     if (!enabledRef.current || !customEnabledRef.current || !window.chickadee) return;
     const bridge = window.chickadee;
@@ -388,12 +362,9 @@ export function useSoundboardSync({
       return;
     }
 
-    // PARTIAL servability has to be reported too, per clip. The requester
-    // settles a request by counting per-clip callbacks, and those only exist
-    // once a receive link does — which happens on the first inbound signal for
-    // that clip. Say nothing about a hash we're not sending and the requester
-    // waits on a link that will never be created, holding one of its two
-    // concurrency slots for the rest of the session. Derived ids, so each
+    // PARTIAL servability must be reported per clip: say nothing about a hash
+    // we are not sending and the requester waits on a link that will never be
+    // created, holding a concurrency slot for the session. Derived ids, so each
     // cancels exactly one clip rather than the whole request.
     for (const index of msg.hashes.keys()) {
       if (haveResults[index]) continue;

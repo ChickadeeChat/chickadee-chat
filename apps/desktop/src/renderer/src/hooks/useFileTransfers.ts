@@ -40,7 +40,6 @@ export interface TransferCard {
   bytesDone: number;
   rateBps: number;
   status: TransferStatus;
-  /** Human-readable detail for error cards. */
   error?: string;
   /** Receive + done: "Show in folder" is available. */
   canReveal?: boolean;
@@ -101,35 +100,24 @@ export interface FileTransfers {
   sendFilesTo: (userId: string, files: File[]) => void;
   acceptIncoming: () => void;
   declineIncoming: () => void;
-  /** Cancel an active transfer/batch (card X while running). */
   cancel: (transferId: string) => void;
-  /** Remove a settled card (card X when terminal / auto-dismiss). */
   dismiss: (transferId: string) => void;
   showInFolder: (transferId: string) => void;
 }
 
 /**
- * P2P file transfers between Space members. Owns the offer/accept handshake
- * over the signaling relay (file-* messages, space-wide + directed by session
- * id), one dedicated WebRTC link per FILE (webrtc/fileTransferLink.ts — the
- * engine stays single-file), and the card list the TransferTray renders.
+ * One dedicated WebRTC link per FILE — the engine stays single-file, and
+ * multi-file batches are pure orchestration on top: one offer/answer keyed by
+ * the batch id, then files run sequentially over links keyed by DERIVED ids
+ * `${batchId}:${index}`, first failure aborting the rest. Receive links are
+ * created lazily on a file's first `file-signal`.
  *
- * Multi-file batches are pure orchestration: one offer/answer keyed by the
- * batch id, then the files run sequentially over independent links keyed by
- * DERIVED ids `${batchId}:${index}` (see fileTransferPolicy.makeBatchFileId).
- * First failure aborts the remainder. Receive links are created lazily when a
- * file's first `file-signal` arrives; their save streams open lazily in main
- * against the one folder the receiver authorized.
+ * A trusted sender skips the prompt; any failure to start the dialog-less save
+ * falls back to the normal prompt, NEVER a silent decline.
  *
- * Offers from trusted users (Settings → App → File sharing) skip the prompt
- * and save straight to Downloads; any failure to start the dialog-less save
- * falls back to the normal prompt, never a silent decline.
- *
- * Handshake messages address the session ids captured at offer time — if a
- * peer reconnects mid-handshake the messages drop server-side and the
- * offer/connect timeouts surface the failure (accepted limitation); an
- * already-open DataChannel is unaffected by signaling churn, which is the
- * point of the dedicated connection.
+ * Handshake messages address the session ids captured at offer time, so a peer
+ * reconnecting mid-handshake times out by design (accepted). An already-open
+ * DataChannel is unaffected by signaling churn — the point of the dedicated link.
  */
 export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const { send, subscribe, iceServers, onSettled } = args;
@@ -202,7 +190,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     [clearTimer],
   );
 
-  /** Release everything a transfer holds (links, files, timers, batch state). */
   const cleanupTransfer = useCallback(
     (id: string) => {
       linksRef.current.get(id)?.close();

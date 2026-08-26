@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { planFloat, type FloatPlan, type Rect } from '../lib/floatReactions';
 
-/**
- * What a particle represents. Both kinds share the same motion — they're told
- * apart by glyph, size and color at the render site, not by new keyframes.
- * `reaction` = a chat emoji; `note` = a soundboard clip someone triggered.
- */
+/** Both kinds share ONE set of keyframes — they are told apart by glyph, size and color at the render site. */
 export type FloatKind = 'reaction' | 'note';
 
 export interface FloatParticle {
   id: number;
   kind: FloatKind;
-  /** The emoji or note character to draw. */
   glyph: string;
   /** Tint for the glyph — the sender's accent. Only notes use it; emoji carry their own color. */
   color?: string;
@@ -46,11 +41,10 @@ export interface FloatParticles {
 }
 
 /**
- * Cap on simultaneously-live float particles (drop-oldest). Lifetimes are long
- * enough that a full room reacting at once would otherwise pile up an unbounded
- * number of animated layers — the one thing here that actually costs. It is
- * deliberately ONE budget shared across every kind: what's being bounded is
- * animated compositor layers, and those don't care why a particle exists.
+ * Drop-oldest. Lifetimes are long enough that a full room reacting at once would
+ * pile up unbounded animated layers — the one thing here that actually costs.
+ * Deliberately ONE budget across every kind: what is bounded is compositor
+ * layers, and those don't care why a particle exists.
  */
 const MAX_FLOATS = 30;
 
@@ -61,14 +55,10 @@ function readRect(el: Element | null | undefined): Rect | null {
 }
 
 /**
- * Read the layout a particle spawns against, once per particle — never per
- * frame. The decisions themselves are the pure `planFloat`; this is only the
- * DOM read feeding it. `fromId` is a peer session id, or 'self'.
- *
- * Anchors to the sender's AVATAR rather than their tile: tiles can run the full
- * height of the stage, which would leave a tile-anchored particle spawning at
- * the very top with nowhere to travel. Falls back to the tile box if the avatar
- * isn't mounted (it's swapped between two positions as the camera toggles).
+ * ONE DOM read per particle, never per frame; the decisions are the pure
+ * `planFloat`. Anchors to the sender's AVATAR, not their tile: tiles can run the
+ * full height of the stage, which would spawn the particle at the very top with
+ * nowhere to travel. Falls back to the tile box when the avatar isn't mounted.
  */
 function measureFloat(fromId: string): FloatPlan {
   const tile = document.querySelector(`[data-peer-id="${CSS.escape(fromId)}"]`);
@@ -83,14 +73,10 @@ function measureFloat(fromId: string): FloatPlan {
 }
 
 /**
- * The shell's floating-particle layer: chat reactions and soundboard notes both
- * spawn through here, so there is one list, one MAX_FLOATS budget and one
- * render site rather than a per-feature copy of the same machinery.
- *
- * Deliberately owns no feature policy — a caller decides whether its own
- * particles are enabled at all (reactions honor `reactionsEnabled`, notes ride
- * the soundboard toggles) and passes an already-resolved color. All this hook
- * guarantees is that spawning is cheap, bounded, and cancelled on a room hop.
+ * Reactions and soundboard notes both spawn through here: one list, one
+ * MAX_FLOATS budget, one render site. Deliberately owns NO feature policy — a
+ * caller decides whether its own particles are enabled and passes an
+ * already-resolved color.
  */
 export function useFloatParticles({ roomId, isVisible }: UseFloatParticlesArgs): FloatParticles {
   const [floats, setFloats] = useState<FloatParticle[]>([]);

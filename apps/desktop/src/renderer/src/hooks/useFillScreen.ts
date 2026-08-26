@@ -5,13 +5,9 @@ import { useDismissTimeout } from './useDismissTimeout';
 const AUTO_HIDE_MS = 3000;
 
 /**
- * Owns "fill screen" (the CSS-only stage-fills-the-window mode) and the
- * floating bottom control bar's reveal/auto-hide state. Reveal is driven by
- * pointer proximity to the bottom edge (rAF-throttled, mirroring the pointer
- * tracking in SoundboardManager's drag-and-drop) or by directly hovering the
- * bar itself; hiding uses the shared useDismissTimeout countdown so an open
- * ControlBar popover (suppressHide) or hovering the bar never hides it out
- * from under the user.
+ * Reveal is driven by pointer proximity to the bottom edge (rAF-throttled) or by
+ * hovering the bar; hiding runs through useDismissTimeout, so an open popover
+ * (suppressHide) or a hovered bar never hides out from under the user.
  */
 export function useFillScreen(args: {
   /** theater && stageStream != null && !compactMode — false forces fill screen off. */

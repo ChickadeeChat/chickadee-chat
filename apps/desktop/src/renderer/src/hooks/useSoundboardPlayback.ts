@@ -46,28 +46,19 @@ export interface SoundboardPlayback {
 }
 
 /**
- * Plays inbound soundboard triggers and exposes the local trigger action.
- * Concurrency (canPlayTrigger) applies to BOTH paths — rapid-clicking your
- * own tiles shouldn't stack unbounded sound any more than a spammy peer
- * should. The per-peer cooldown (shouldAcceptTrigger) only makes sense for
- * the inbound path — there's no "peer" to key a self-cooldown on for your
- * own clicks, and it would just make fast, intentional clicking feel broken.
- * The local mute gate (isSenderMuted) is inbound-only for the same reason:
- * a peer silenced via per-tile volume (volume <= 0) should be inaudible
- * everywhere, including their soundboard hits, not just their mic. An
- * inbound `source: 'custom'` trigger is additionally dropped when
- * `customEnabled` is off — presets are unaffected by that gate — and must
- * name a clip SOMEONE in the room currently advertises (isTriggerAdvertised),
- * which is what makes retracting a category actually stop peers replaying its
- * clips. Note "someone", not "the sender": the popover exists to fire other
- * people's sounds, so binding it to the sender dropped every cross-peer
- * trigger — see that function for the full account.
+ * Which gate applies to which path is deliberate. Concurrency applies to BOTH —
+ * rapid-clicking your own tiles shouldn't stack sound any more than a spammy
+ * peer. The per-peer cooldown and the mute gate are INBOUND-only: there is no
+ * "peer" to key a self-cooldown on, and a peer silenced by per-tile volume
+ * should be inaudible everywhere, including their soundboard hits.
  *
- * Every path that actually plays also raises a floating note off the sender's
- * avatar, so a clip is attributable to a person rather than arriving as
- * anonymous noise. The spawn deliberately sits AFTER every gate on both paths:
- * a trigger dropped for mute, cooldown or concurrency makes no sound, and a
- * visual for a sound nobody hears is worse than no visual at all.
+ * A custom trigger must name a clip SOMEONE in the room currently advertises —
+ * "someone", not the sender: the panel exists to fire other people's sounds, so
+ * binding it to the sender dropped every cross-peer trigger.
+ *
+ * Every path that actually plays raises a floating note off the sender's avatar,
+ * so a clip is attributable rather than anonymous noise. The spawn sits AFTER
+ * every gate: a visual for a sound nobody hears is worse than no visual.
  */
 export function useSoundboardPlayback({
   subscribe,

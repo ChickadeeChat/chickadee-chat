@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { getSharedAudioContext, getMasterBus } from '../lib/audioContext';
 
 interface AudioGraphOptions {
-  /** The stream to source audio from. */
   stream: MediaStream | null;
   /** False for a local/self stream, or whenever this stream's audio shouldn't route here. */
   active: boolean;
@@ -13,12 +12,10 @@ interface AudioGraphOptions {
 }
 
 /**
- * Stream-agnostic Web Audio plumbing shared by `usePeerAudioGraph` (voice) and
- * `ScreenView` (screen-share audio): builds a per-stream gain graph so gain > 1.0
- * is possible, applies live gain updates without rebuilding the graph, and
- * reports whether audio is routed (so the caller knows to mute its own
- * `<video>` element and avoid double playback). Does not touch the DOM —
- * callers own their own `<video>`/srcObject binding.
+ * Stream-agnostic gain plumbing shared by `usePeerAudioGraph` (voice) and
+ * `ScreenView` (screen audio), so gain > 1.0 is possible. Reports whether audio
+ * is routed, so the caller knows to mute its own `<video>` and avoid double
+ * playback. Touches no DOM — callers own their srcObject binding.
  */
 export function useAudioGraph({ stream, active, volume, normalize }: AudioGraphOptions): {
   audioRouted: boolean;

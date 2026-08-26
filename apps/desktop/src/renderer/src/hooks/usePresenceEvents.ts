@@ -27,7 +27,6 @@ export interface UsePresenceEventsOpts {
    */
   membersSignature: string;
   currentRoomId: string | null;
-  /** Room display name, for the notification body. */
   currentRoomName: string;
   connected: boolean;
   /** False while minimized — no point spawning a highlight nobody can see. */

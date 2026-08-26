@@ -6,7 +6,6 @@ import { SFX_SLOTS, playSfx, setCustomSfxBuffer } from '../lib/sfx';
 import { useAutoClearError } from './useAutoClearError';
 
 export interface CustomSfx {
-  /** Which of the 11 toggle-group slots currently have a custom sound. */
   customSfxSlots: CustomSfxSlot[];
   /** Slot with an in-flight "Choose file" pick (dialog + ffmpeg transcode). */
   customSfxBusySlot: CustomSfxSlot | null;
@@ -17,12 +16,7 @@ export interface CustomSfx {
   previewSlot: (slot: CustomSfxSlot, volume: number) => void;
 }
 
-/**
- * Owns the Settings-facing state for local per-cue SFX customization: which
- * slots are set, decoding their bytes into lib/sfx.ts's playback registry,
- * and the choose/reset/preview actions. Purely local — no P2P/signaling
- * involvement, unlike the very similarly-shaped useSoundboardLibrary.
- */
+/** Purely local — no P2P or signaling involvement, unlike the very similarly-shaped useSoundboardLibrary. */
 export function useCustomSfx(): CustomSfx {
   const [customSfxSlots, setCustomSfxSlots] = useState<CustomSfxSlot[]>([]);
   const [busySlot, setBusySlot] = useState<CustomSfxSlot | null>(null);

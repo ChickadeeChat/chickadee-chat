@@ -25,60 +25,42 @@ import {
 import { useAutoClearError } from './useAutoClearError';
 
 export interface RemoteMedia {
-  /** The peer's camera+mic stream (mic audio + optional camera video). */
   cameraStream: MediaStream | null;
   /**
-   * The id of the camera video track on `cameraStream`, or null when there's no
-   * video yet. Camera video shares the mic stream's msid, so a gated video track
-   * arriving after "Watch" lands in the *same* MediaStream object — `cameraStream`
-   * keeps a stable reference (the audio graph must not rebuild) while this scalar
-   * flips null → trackId so the tile knows to re-bind its <video>.
+   * Camera video shares the mic stream's msid, so a gated video track arriving
+   * after "Watch" lands in the SAME MediaStream object: `cameraStream` keeps a
+   * stable reference (the audio graph must not rebuild) while this scalar flips
+   * null -> trackId so the tile knows to re-bind its <video>.
    */
   cameraVideoId: string | null;
-  /** The peer's screen-share stream (screen video + optional system audio). */
   screenStream: MediaStream | null;
   connectionState: RTCPeerConnectionState;
-  /**
-   * Stats-derived link health from the monitor (connectionState can claim
-   * 'connected' while RTP is dead): 'recovering' while a restart/relink is in
-   * flight, 'failed' after the escalation ladder gives up.
-   */
+  /** Stats-derived: connectionState can claim 'connected' while RTP is dead. */
   health: HealthUi;
 }
 
 export interface PeerMesh {
   localStream: MediaStream | null;
-  /** The local screen-share stream while sharing (for self-preview), else null. */
   localScreenStream: MediaStream | null;
   /** True when the mic is live (not muted). False in listen-only mode. */
   micEnabled: boolean;
   /** Set when we couldn't get a mic (listen-only fallback). */
   micError: string | null;
-  /** True when the local camera is on and sending video. */
   cameraEnabled: boolean;
-  /** Set when the camera couldn't be turned on. */
   cameraError: string | null;
-  /** True while this client is sharing its screen. */
   sharingScreen: boolean;
-  /** Set when screen sharing couldn't be started. */
   screenError: string | null;
-  /** Per-peer media keyed by peer id. */
   remote: Record<PeerId, RemoteMedia>;
   /** Start acquiring the mic early (called on Join so the prompt shows promptly). */
   prepareMedia: () => void;
   toggleMic: () => void;
-  /** Explicitly set mic transmit state (used by push-to-talk). */
   setMicEnabled: (on: boolean) => void;
-  /** Apply Chromium's noise-suppression constraint to the local mic. */
   setNoiseSuppression: (on: boolean) => void;
-  /** Apply Chromium's echo-cancellation constraint to the local mic. */
   setEchoCancellation: (on: boolean) => void;
-  /** Apply Chromium's automatic-gain-control constraint to the local mic. */
   setAutoGainControl: (on: boolean) => void;
   /** Switch the mic input device, re-acquiring the stream and swapping senders. */
   setInputDevice: (deviceId: string) => void;
   toggleCamera: () => void;
-  /** Begin sharing the chosen desktop source (optionally with system audio). */
   startScreenShare: (sourceId: string, withAudio: boolean) => void;
   stopScreenShare: () => void;
   analyserNode: AnalyserNode | null;
@@ -88,11 +70,7 @@ export interface PeerMesh {
 
 const TERMINAL_STATUSES = new Set(['idle', 'closed', 'error', 'room-full']);
 
-/**
- * Owns the local mic stream and one RTCPeerConnection (peerLink) per remote
- * peer, driven entirely by signaling messages. The imperative WebRTC objects
- * live in refs; only render-relevant snapshots live in React state.
- */
+/** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
 export function usePeerMesh(
   signaling: Signaling,
   iceServers: RTCIceServer[],
@@ -118,7 +96,6 @@ export function usePeerMesh(
   stageWatcherCount: number,
   /** Total outbound budget (bits/sec) for the stage stream across all viewers; 0 = unlimited. */
   uploadBudgetBps: number,
-  /** Notified on every per-link health transition (for the connection SFX cue). */
   onHealthChange?: (peerId: PeerId, health: HealthUi) => void,
   /** Notified when a previously-selected input device turned out to be gone
    *  (unplugged, OS default-device swap) and the mic fell back to the system
@@ -208,11 +185,10 @@ export function usePeerMesh(
   const videoTrackRef = useRef<MediaStreamTrack | null>(null);
   const cameraEnabledRef = useRef(false);
   const screenStreamRef = useRef<MediaStream | null>(null);
-  // Persistent wire stream for the screen share: capture tracks are swapped into
-  // this single MediaStream so its id (the SDP msid) stays stable across
-  // stop/restart. Receivers match the announced screen-state id against the
-  // received stream id; replaceTrack keeps the original msid, so without a stable
-  // wire id a restart would announce a new id that never matches what's on the wire.
+  // Capture tracks are swapped into this ONE MediaStream so its id (the SDP
+  // msid) stays stable across stop/restart. Receivers match the announced
+  // screen-state id against the received stream id, and replaceTrack keeps the
+  // original msid — so a fresh stream would announce an id never on the wire.
   const screenWireStreamRef = useRef<MediaStream | null>(null);
   const sharingScreenRef = useRef(false);
   // Native per-process screen audio (see startScreenShare): a MediaStreamTrackGenerator
@@ -224,15 +200,12 @@ export function usePeerMesh(
   /** peerId -> the MediaStream id that peer is using for its screen share. */
   const screenIdsRef = useRef<Map<PeerId, string>>(new Map());
   /**
-   * peerId -> every stream id that peer has EVER announced as its screen
-   * share (kept even after they stop). Once a sender stops sharing,
-   * `setLocalScreenStream(null)` only replaceTrack(null)s the sender — it
-   * never renegotiates — so the receiver's `ontrack` never refires and the
-   * now-frozen screen MediaStream just sits in `remoteStreamsRef` forever.
-   * Without this, `classifyPeerStreams` (called with `screenId: undefined`
-   * once sharing stops) falls back to "last non-screen id wins" and can
-   * mistake that stale, silent stream for the peer's camera/mic stream —
-   * cutting off their voice for everyone until they reconnect or reshare.
+   * peerId -> every stream id that peer has EVER announced as a screen share,
+   * kept after they stop. Stopping only replaceTrack(null)s the sender and never
+   * renegotiates, so the receiver's `ontrack` never refires and the frozen
+   * stream sits in `remoteStreamsRef` forever. Without this, classifyPeerStreams
+   * falls back to "last non-screen id wins" and can mistake that stale stream for
+   * the peer's mic stream — cutting off their VOICE until they reshare.
    */
   const knownScreenIdsRef = useRef<Map<PeerId, Set<string>>>(new Map());
   /**

@@ -15,13 +15,7 @@ interface PeerAudioGraphOptions {
   windowVisible: boolean;
 }
 
-/**
- * Owns a remote peer's incoming-audio plumbing for a `ParticipantTile`: the
- * `<video>` srcObject binding, the per-peer Web Audio graph (via `useAudioGraph`,
- * so gain > 1.0 is possible), and the no-AudioContext fallback. Returns the
- * `videoRef` to attach to the element and `audioRouted` (true once audio plays
- * through the graph, so the element should be muted).
- */
+/** `audioRouted` is true once audio plays through the graph, meaning the element must be muted to avoid double playback. */
 export function usePeerAudioGraph({
   cameraStream,
   cameraVideoId,

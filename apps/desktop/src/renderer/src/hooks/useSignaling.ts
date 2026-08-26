@@ -41,24 +41,18 @@ export type ConnectionStatus =
 
 export interface SignalingState {
   status: ConnectionStatus;
-  /** This client's server-assigned id, once joined. */
   selfId: PeerId | null;
-  /** Other peers currently in the room (excludes self). */
   peers: Peer[];
   error: string | null;
-  /** Synced list of rooms for the active Space. */
   rooms: Room[];
-  /** Synced space presence. */
   spacePresence: SpacePresence[];
   /** The peer id currently holding the room's single "stage" slot, or null if free. */
   spotlightHolderId: PeerId | null;
-  /** What the stage holder is spotlighting ('screen' | 'camera'), or null if free. */
   spotlightKind: 'screen' | 'camera' | null;
   /** Session id of the current room's moderator (longest-present member), or null outside a room. */
   moderatorId: PeerId | null;
   /** Bare ids of this Space's rooms currently locked to new entrants. */
   lockedRooms: string[];
-  /** Whether this Space is locked to newcomers. */
   spaceLocked: boolean;
   /** The Space's ban list (mirrored to every member; persisted for owner re-seeding). */
   bannedUsers: BannedUser[];
@@ -126,7 +120,6 @@ export interface Signaling extends SignalingState {
    * skip the wait, not re-arm the fast exponential burst.
    */
   reconnect: () => void;
-  /** Send a message to the server (used by WebRTC negotiation + mic-state). */
   send: (message: ClientMessage) => void;
   /**
    * Non-mutating existence probe over a throwaway socket (independent of the
@@ -141,7 +134,6 @@ export interface Signaling extends SignalingState {
   subscribe: (listener: MessageListener) => () => void;
   /** Claim the room's stage for a screen/camera; `force` takes it over from the current holder. */
   claimSpotlight: (kind: 'screen' | 'camera', force?: boolean) => void;
-  /** Release the stage if this client holds it. */
   releaseSpotlight: () => void;
   /**
    * Keep the join-payload ref fresh so a future reconnect's `join` message
@@ -170,7 +162,6 @@ const INITIAL: SignalingState = {
   usingFallback: false,
 };
 
-/** The user-facing message for each moderation join-denial reason. */
 function joinDeniedMessage(
   reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict' | 'space-full',
 ): string {

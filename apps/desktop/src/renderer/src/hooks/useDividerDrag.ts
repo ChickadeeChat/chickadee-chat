@@ -1,21 +1,14 @@
 import { useRef } from 'react';
 
 /**
- * Drag a divider between two side-by-side regions, reporting the raw pointer
- * delta from where the drag started.
+ * Deliberately NOT `useSidebarResize`, which reports a 1.0-2.0 SCALE of a 280px
+ * base: a panel divider moves TWO quantities at once (the room and a panel, or
+ * one panel and the other), so the caller needs the raw delta plus its own start
+ * values, and derives any scale from them.
  *
- * Deliberately NOT `useSidebarResize`: that one reports a 1.0–2.0 *scale* of a
- * 280px base, which suits a single panel whose width is the thing being set. A
- * panel divider moves TWO quantities at once (the room and a panel, or one panel
- * and the other), so the caller needs the delta and its own start values — the
- * scale is derived from them, not the other way round.
- *
- * `onStart` fires once on pointerdown so the caller can snapshot what the drag
- * is relative to; `onDrag` then reports the cumulative delta, with `commit` true
- * on release (the persist-on-settle split every other resize here uses).
- *
- * screenX deltas, like `useSidebarResize`: the math must not depend on layout
- * reflow happening underneath the pointer mid-drag.
+ * `onStart` fires on pointerdown so the caller can snapshot what the drag is
+ * relative to; `onDrag` reports the cumulative delta, `commit` true on release.
+ * screenX deltas, so the math can't depend on layout reflow under the pointer.
  */
 export function useDividerDrag(handlers: {
   onStart: () => void;

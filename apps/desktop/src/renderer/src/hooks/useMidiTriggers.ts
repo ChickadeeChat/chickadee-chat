@@ -19,18 +19,13 @@ export interface MidiStatus {
 }
 
 /**
- * Web MIDI pad triggers for the soundboard's positions.
+ * MIDI is not keyboard input, so it needs no focus handling and no typing guard,
+ * works while a game is focused, and cannot collide with anything the OS has
+ * bound. Because POSITIONS are bound, a pad map survives swapping which
+ * categories are Active.
  *
- * A far better fit than keyboard bindings for this feature: MIDI is not
- * keyboard input, so it needs no focus handling and no typing guard, works
- * while a game is focused, and cannot collide with anything the OS or another
- * app has bound. Because positions are bound (not clip identities), a pad map
- * survives swapping which categories are Active.
- *
- * Entirely defensive: if the API is missing or access is refused, `available`
- * is false and nothing else in the app changes. Requires 'midi' in the main
- * process's GRANTED_PERMISSIONS — the permission handler is deny-by-default, so
- * without it requestMIDIAccess rejects and the feature silently never works.
+ * Requires 'midi' in main's GRANTED_PERMISSIONS: the handler is deny-by-default,
+ * so without it requestMIDIAccess rejects and the feature silently never works.
  */
 export function useMidiTriggers({
   enabled,

@@ -9,16 +9,10 @@ interface UseChatPersistenceArgs {
   roomId: string | null;
   messages: ChatMessage[];
   enabled: boolean;
-  /** Replaces the in-memory buffer with a restored log. */
   hydrate: (messages: ChatMessage[]) => void;
 }
 
-/**
- * Loads a room's saved log on entry and writes it back on a debounce.
- *
- * The renderer keeps owning the capped buffer; main just stores whatever it's
- * handed, which keeps the cap and the dedupe in exactly one place.
- */
+/** The renderer keeps owning the capped buffer; main stores whatever it is handed, keeping the cap and the dedupe in ONE place. */
 export function useChatPersistence({
   spaceId,
   roomId,

@@ -1,10 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 
-/**
- * Transient error state that auto-clears after `timeoutMs` (default 3s). Setting
- * a new message resets the timer; setting `null` clears it immediately. Used for
- * the mic/camera/screen-share error toasts in the peer mesh.
- */
+/** Setting a new message resets the timer; `null` clears it immediately. */
 export function useAutoClearError(timeoutMs = 3000): [string | null, (msg: string | null) => void] {
   const [error, setErrorState] = useState<string | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);

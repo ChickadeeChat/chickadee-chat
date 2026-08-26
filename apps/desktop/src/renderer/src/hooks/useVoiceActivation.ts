@@ -2,12 +2,10 @@ import { useEffect, useRef } from 'react';
 
 const ATTACK_MS = 5; // open near-instantly once the level crosses the threshold
 const HYSTERESIS = 0.7; // close at threshold * HYSTERESIS
-// Run the gate at a steady ~50 Hz via setInterval — NOT requestAnimationFrame.
-// rAF is tied to compositor frames, which stop when the window is minimized, so a
-// rAF-driven VAD freezes in the background and voice drops out. setInterval keeps
-// firing at full rate while minimized (Electron's backgroundThrottling:false), so
-// the mic still opens when you talk with the app minimized. ~20 ms also matches the
-// Opus 20 ms frame and caps the work below the display refresh rate (144/240 Hz).
+// setInterval, NOT requestAnimationFrame: rAF is tied to compositor frames,
+// which stop when the window is minimized, so a rAF-driven VAD freezes in the
+// background and voice drops out. ~20 ms also matches the Opus frame and caps
+// the work below the display refresh rate.
 const COMPUTE_INTERVAL_MS = 20;
 
 interface UseVoiceActivationOpts {
@@ -19,33 +17,24 @@ interface UseVoiceActivationOpts {
    *  trailing word-ends and short pauses aren't clipped. */
   releaseMs: number;
   /**
-   * The mic analyser node from the processing graph. It sits on the gain node
-   * *before* the transmit gate, so it always carries the live mic signal even
-   * while the gate (track.enabled) is closed — reading the gated output stream
-   * instead would only ever see silence and the gate could never open.
+   * Sits on the gain node BEFORE the transmit gate, so it carries the live mic
+   * signal even while the gate is closed — reading the gated output stream would
+   * only ever see silence and the gate could never open.
    */
   analyserNode: AnalyserNode | null;
-  /** Drives the mic transmit state. */
   setMicEnabled: (on: boolean) => void;
 }
 
 /**
- * Voice-activation (open-mic) gate: monitors the local mic's RMS level and
- * opens/closes the transmit gate against a sensitivity threshold.
- *
- * Transitions are smoothed by two timings, both expressed as timestamp deltas
- * inside the single rAF loop (no setTimeout — nothing to leak):
- *   - Attack: open once the level has been above the threshold for ATTACK_MS
- *     (near-instant; the short window rejects single-frame transients like clicks).
- *   - Release/hangover: stay open until the level has been below the close
- *     threshold for `releaseMs` continuously — any speech in that window resets
- *     the timer and keeps the gate open, so brief pauses don't clip speech.
+ * Two timings smooth the transitions, both expressed as timestamp deltas inside
+ * the interval above (no setTimeout — nothing to leak):
+ *   - Attack: open once the level has been above the threshold for ATTACK_MS;
+ *     the short window rejects single-frame transients like clicks.
+ *   - Release: stay open until the level has been below the CLOSE threshold for
+ *     `releaseMs` continuously, so brief pauses don't clip speech.
  *
  * Hysteresis (close threshold < open threshold) avoids chattering near the line.
- * setMicEnabled is called only on real open/close edges (and is itself a no-op
- * when unchanged), so there's no React state thrashing. While inactive (PTT/open
- * mode, deafened, or manually paused) the gate does nothing — the caller owns
- * the mic state in those cases.
+ * setMicEnabled fires only on real edges, so there is no React state thrashing.
  */
 export function useVoiceActivation({
   active,

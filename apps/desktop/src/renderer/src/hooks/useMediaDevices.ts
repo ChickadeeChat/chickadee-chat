@@ -14,12 +14,7 @@ interface MediaDevicesState {
   scanned: boolean;
 }
 
-/**
- * Enumerates audio/video input/output devices and refreshes on hot-plug
- * (`devicechange`). Labels are only populated once mic permission is granted —
- * the caller should have acquired the mic (Settings does via prepareMedia)
- * before relying on readable labels.
- */
+/** Labels are only populated once mic permission is granted, so callers must acquire the mic before relying on readable ones. */
 export function useMediaDevices(enabled: boolean): MediaDevicesState {
   const [state, setState] = useState<MediaDevicesState>({ inputs: [], outputs: [], videoInputs: [], scanned: false });
 

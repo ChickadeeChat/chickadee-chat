@@ -27,10 +27,8 @@ export interface AppUpdateActions {
 }
 
 /**
- * Bridges the main-process electron-updater (main/autoUpdate.ts) into renderer
- * state. A no-op on portable/dev builds — window.chickadee.update is still
- * present (preload always defines it) but main never emits any of these
- * events there, so status just stays 'idle' forever.
+ * A no-op on portable/dev builds: preload always defines window.chickadee.update
+ * but main never emits there, so status simply stays 'idle' forever.
  */
 export function useAppUpdate(): AppUpdateState & AppUpdateActions {
   const [state, setState] = useState<AppUpdateState>(IDLE_STATE);

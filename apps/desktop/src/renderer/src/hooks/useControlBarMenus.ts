@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/**
- * Owns the control-bar chevron popovers (input/output device, input-mode, video)
- * plus the reaction popover: their open flags, anchor rects, mutually-exclusive
- * open orchestration, and the reaction popover's auto-close timeout.
- *
- * Opening any one menu closes the others (matching the original inline handlers).
- */
+/** Opening any one menu closes the others. */
 export function useControlBarMenus() {
   const [inputMenuOpen, setInputMenuOpen] = useState(false);
   const [outputMenuOpen, setOutputMenuOpen] = useState(false);
