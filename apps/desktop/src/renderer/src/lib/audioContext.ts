@@ -36,12 +36,11 @@ function applySink(): void {
 }
 
 /**
- * Shared master output bus: a brick-wall limiter that ALL locally-played audio
- * (per-peer voice + SFX) connects to instead of `ctx.destination`, so the summed
- * signal can't clip even with boosted/normalized voices and multiple talkers.
- * It's transparent at normal levels (no gain reduction until peaks approach
- * −1 dBFS). Created once; lives with the shared context (never closed).
- * New speaker-output nodes must connect here, NOT to `ctx.destination`.
+ * A brick-wall limiter that ALL locally-played audio connects to instead of
+ * `ctx.destination`, so the summed signal can't clip with boosted voices and
+ * several talkers. Transparent until peaks approach -1 dBFS.
+ *
+ * New speaker-output nodes must connect HERE, never to `ctx.destination`.
  */
 export function getMasterBus(): AudioNode | null {
   const ctx = getSharedAudioContext();

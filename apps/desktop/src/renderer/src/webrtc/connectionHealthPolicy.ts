@@ -1,16 +1,12 @@
-// Pure decisions + constants for per-link connection health: silent-stall
-// detection over getStats() packet counts, the restartIce → relink escalation
-// ladder, and mesh↔presence reconciliation. Plain values in/out so everything
-// here is unit-testable; usePeerMesh owns the timer, the RTCPeerConnections,
-// and the getStats() calls.
+// Pure decisions for per-link health; usePeerMesh owns the timer, the
+// RTCPeerConnections and the getStats() calls.
 //
-// Why packets and not connectionState: an RTCPeerConnection can sit in
-// 'connected' with dead RTP (NAT rebind, path death) — the ICE layer never
-// notices. Opus DTX (always munged in, webrtc/sdp.ts) means even a MUTED peer
-// emits comfort-noise packets (~2.5/s; mute is track.enabled=false, the sender
-// stays), so a multi-second zero-delta in inbound-audio packets is transport
-// death, never silence. The one exception is a link that has never received
-// (peer with no mic sender): `hasReceived` gates the stall rule for it.
+// PACKETS, not connectionState: an RTCPeerConnection can sit in 'connected' with
+// dead RTP (NAT rebind, path death) and the ICE layer never notices. Opus DTX
+// means even a MUTED peer emits comfort-noise packets (~2.5/s), so a
+// multi-second zero-delta in inbound audio is transport death, never silence.
+// The one exception is a link that has never received (peer with no mic sender),
+// which `hasReceived` gates.
 
 /** Cadence of the health tick (getStats poll per link). Interval, never rAF —
  * it must keep firing while minimized (backgroundThrottling:false covers it). */
@@ -94,15 +90,13 @@ export function sumInboundAudioPackets(entries: StatsEntry[]): number {
 }
 
 /**
- * The health reducer, run once per link per tick. Returns the next health
- * state plus the action the caller must dispatch:
- *  - 'restart-ice' → link.restartIce() (in-place, cheapest remedy)
- *  - 'relink'      → tear down + recreate the one link (fresh pc both sides)
- *  - 'give-up'     → stop trying; surface 'failed'
- * A relink resets the packet baseline (a fresh pc's counters restart at 0).
- * Recovery from ANY phase = packets advancing (regardless of the state label)
- * — or, for a link that has never received (no remote mic sender), reaching
- * 'connected' at all.
+ * Run once per link per tick. Returns the next state plus the action to
+ * dispatch: 'restart-ice' (in-place, cheapest), 'relink' (rebuild the one link,
+ * fresh pc both sides), or 'give-up'.
+ *
+ * A relink resets the packet baseline, since a fresh pc's counters restart at 0.
+ * Recovery from ANY phase is packets advancing, whatever the state label — or,
+ * for a link that has never received, reaching 'connected' at all.
  */
 export function evaluateHealth(
   h: LinkHealth,
@@ -196,12 +190,10 @@ export function evaluateHealth(
 }
 
 /**
- * Reconcile the link map against the presence list: a link whose peer vanished
- * (missed peer-left) should close; a peer with no link (lost relink offer)
- * should get one. Mismatches must persist for PRESENCE_GRACE_MS before we act —
- * mesh listeners see messages before presence state updates, so instantaneous
- * disagreement is normal. `pending` carries first-seen timestamps between
- * ticks; matched/actioned entries drop out automatically.
+ * A link whose peer vanished (missed peer-left) should close; a peer with no link
+ * (lost relink offer) should get one. Mismatches must PERSIST for
+ * PRESENCE_GRACE_MS first: mesh listeners see messages before presence state
+ * updates, so instantaneous disagreement is normal.
  */
 export function reconcileMesh(
   linkIds: string[],

@@ -1,12 +1,10 @@
 import type { KeyboardEvent } from 'react';
 
 /**
- * Result of a keybind capture.
- *
- * `pending` (a lone modifier, or a key we don't support) deliberately keeps the
- * capture open — that is what makes "hold Shift, then press F1" work as one
- * gesture. `blocked` is a real combo we refuse, and carries a reason precisely
- * so it doesn't read as the control being broken.
+ * `pending` (a lone modifier, or an unsupported key) deliberately keeps the
+ * capture OPEN — that is what makes "hold Shift, then press F1" one gesture.
+ * `blocked` carries a reason precisely so a refusal doesn't read as a broken
+ * control.
  */
 export type AcceleratorCapture =
   | { status: 'ok'; accelerator: string }
@@ -14,16 +12,12 @@ export type AcceleratorCapture =
   | { status: 'blocked'; reason: string };
 
 /**
- * The base key, derived from `e.code` (the PHYSICAL key) rather than `e.key`.
- *
- * Two reasons, both load-bearing. (1) `e.key` is modifier-folded: on a US layout
- * Shift+2 arrives as '@', which no single-key pattern matches, so Shift+digit
- * combos would be silently uncapturable. (2) `e.key` is layout-dependent while
- * both dispatch paths are physical (uiohook keycodes are scancode-derived and
- * `input.code` is `KeyboardEvent.code`), so reading `e.key` mis-bound every
- * non-US layout — an AZERTY 'A' produced accelerator 'A', which then matched the
- * physical Q key. The label can now disagree with the keycap on such layouts,
- * but the binding actually fires, which it previously did not.
+ * From `e.code` (the PHYSICAL key), never `e.key`, for two load-bearing reasons.
+ * (1) `e.key` is modifier-folded — Shift+2 arrives as '@', so Shift+digit was
+ * silently uncapturable. (2) `e.key` is layout-dependent while BOTH dispatch
+ * paths are physical, so an AZERTY 'A' produced accelerator 'A' and then matched
+ * the physical Q key. The label can now disagree with the keycap on such
+ * layouts, but the binding actually fires.
  */
 function baseKeyFromCode(code: string): string | null {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
@@ -48,15 +42,10 @@ function baseKeyFromCode(code: string): string | null {
 }
 
 /**
- * Combos the OS claims before we could ever act on them, or that would do
- * something destructive as they fire.
- *
- * This matters more than it looks: the global hook only LISTENS, it never
- * consumes a key, so binding Alt+F4 doesn't stop Alt+F4 closing the app — it
- * just adds an action that runs on the way out. Ctrl+Alt+Delete is absent
- * because Windows intercepts it below any user-space hook, so it can never
- * reach this function in the first place. Reasons are terse because they
- * render inside the capture button itself.
+ * The global hook only LISTENS and never consumes a key, so binding Alt+F4
+ * wouldn't stop it closing the app — it would just add an action on the way out.
+ * Ctrl+Alt+Delete is absent because Windows intercepts it below any user-space
+ * hook. Reasons are terse because they render inside the capture button.
  */
 function blockedReason(accelerator: string, meta: boolean): string | null {
   if (meta) return 'Windows key is reserved';

@@ -2,7 +2,6 @@
 // so the backoff curve and dead-socket detection are unit-testable; useSignaling
 // owns the timers and sockets.
 
-/** How often the client pings the server. */
 export const PING_INTERVAL_MS = 8_000;
 /**
  * No pong for this long = dead/half-open socket → force-close and reconnect.
@@ -44,12 +43,10 @@ export function reconnectDelayMs(attempt: number, random: number = Math.random()
   return base / 2 + random * (base / 2);
 }
 
-/** True once the attempt counter has exhausted the reconnect budget. */
 export function reconnectExhausted(attempt: number): boolean {
   return attempt > MAX_RECONNECT_ATTEMPTS;
 }
 
-/** True when the heartbeat shows a dead socket (no pong within the timeout). */
 export function heartbeatExpired(lastPongAt: number, now: number): boolean {
   return now - lastPongAt > PONG_TIMEOUT_MS;
 }

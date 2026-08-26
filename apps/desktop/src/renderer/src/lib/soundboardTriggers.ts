@@ -19,14 +19,10 @@ export function canPlayTrigger(activeVoices: number, max: number = MAX_CONCURREN
 }
 
 /**
- * Rate gate for LOCAL triggers, enforced in useSoundboardPlayback.triggerClip
- * rather than in any one piece of UI.
- *
- * The popover's own `cooldown` state used to be the only thing stopping a user
- * flooding the room, which held exactly as long as the popover was the only
- * caller. Hotkeys and MIDI pads are two more, and neither renders a tile to
- * grey out — so the gate has to live at the shared choke point. The popover's
- * state stays, but as presentation only.
+ * Enforced in useSoundboardPlayback.triggerClip, not in any one piece of UI: the
+ * panel's own `cooldown` held only while the panel was the sole caller, and
+ * hotkeys and MIDI pads render no tile to grey out. The panel's state stays, as
+ * presentation only.
  */
 export function canTriggerLocally(now: number, lastTriggerAt: number | null, gapMs: number = MIN_LOCAL_TRIGGER_GAP_MS): boolean {
   return lastTriggerAt === null || now - lastTriggerAt >= gapMs;
@@ -47,13 +43,10 @@ export function shouldAcceptTrigger(
 }
 
 /**
- * Drop timestamps too old to gate anything, keeping the map bounded by "peers
- * who triggered in the last MIN_TRIGGER_GAP_MS_PER_PEER" rather than by every
- * session id ever seen. Keys are per-CONNECTION peer ids, reminted on every
- * reconnect, so without this the map grows for the lifetime of the app.
- *
- * Behaviour-preserving by construction: an entry this drops is one
- * `shouldAcceptTrigger` would already have accepted past.
+ * Keys are per-CONNECTION peer ids, reminted on every reconnect, so without this
+ * the map grows for the lifetime of the app. Behaviour-preserving by
+ * construction: an entry this drops is one `shouldAcceptTrigger` would already
+ * have accepted past.
  */
 export function pruneTriggerTimes(
   lastTriggerAtByPeer: Record<string, number>,

@@ -37,7 +37,6 @@ export interface ChatMessage {
   at: number;
   /** True for the local user's own messages (they never come back off the wire). */
   self: boolean;
-  /** The `id` of the message this replies to, if any. */
   replyTo?: string;
   /** The local user was @-mentioned. Derived from the text locally, never from the wire. */
   mentioned?: boolean;

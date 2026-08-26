@@ -1,11 +1,9 @@
 /**
- * Scroll decisions for the chat log — pure, so the "should this jump to the
- * bottom?" rule is testable without a DOM.
+ * Pure, so the "should this jump to the bottom?" rule is testable without a DOM.
  *
- * The panel used to call `endRef.scrollIntoView({behavior:'smooth'})` on EVERY
- * message change, unconditionally. That did three bad things: it yanked you out
- * of history while reading, it cancelled an in-progress drag-selection, and
- * (because `scrollIntoView` walks ancestors) it could scroll the shell itself.
+ * An unconditional `scrollIntoView` on every message change did three bad
+ * things: yanked you out of history while reading, cancelled an in-progress
+ * drag-selection, and — since it walks ancestors — could scroll the shell itself.
  */
 
 /**
@@ -33,37 +31,28 @@ export function isAtBottom(m: ScrollMetrics, threshold: number = STICK_THRESHOLD
 }
 
 export interface ScrollDecisionInput {
-  /** Was the viewport at the bottom before this batch landed? */
   wasAtBottom: boolean;
-  /** Is there a live, non-collapsed text selection inside the log? */
   hasSelection: boolean;
-  /** How many messages were just appended. */
   appended: number;
-  /** True when the local user sent the newest message. */
   isSelfMessage: boolean;
 }
 
 export interface ScrollDecision {
-  /** Jump the viewport to the bottom. */
   scroll: boolean;
   /** How much to add to the "N new messages" counter behind the jump pill. */
   unreadDelta: number;
 }
 
 /**
- * Decide what to do when messages are appended.
- *
  * Three rules, in order:
- * 1. The local user's own message always scrolls — you just pressed Enter, so
- *    you want to see it, even if you were reading history or had text selected.
- * 2. Otherwise, only stick if you were already at the bottom AND aren't
- *    mid-selection. Scrolling out from under a drag-selection destroys it, which
- *    is the whole reason selection didn't work in this panel before.
- * 3. Anything not scrolled to counts toward the jump pill instead.
+ * 1. Your OWN message always scrolls — you just pressed Enter.
+ * 2. Otherwise stick only if already at the bottom AND not mid-selection.
+ *    Scrolling out from under a drag-selection destroys it, which is why
+ *    selection never worked in this panel before.
+ * 3. Anything not scrolled to counts toward the jump pill.
  *
- * The scroll itself is deliberately instant, never smooth: a smooth scroll
- * animates for ~300ms, and in a burst each new message restarts it so it never
- * settles. Every mainstream chat client snaps for the same reason.
+ * The scroll is INSTANT, never smooth: a smooth scroll animates ~300ms and each
+ * new message in a burst restarts it, so it never settles.
  */
 export function decideScroll(input: ScrollDecisionInput): ScrollDecision {
   if (input.appended <= 0) return { scroll: false, unreadDelta: 0 };

@@ -1,16 +1,10 @@
 /**
- * Pure helpers that turn the user's resolution/framerate/quality settings into
- * concrete RTP sender encoding parameters (video) and Opus targets (audio). No
- * React, no WebRTC objects — plain values in, plain values out — so they're
- * trivially unit-testable (see encodingParams.test.ts), matching the
- * `meshLogic.ts` / `enableOpusDtx` convention.
+ * In a full mesh each peer encodes a SEPARATE outbound stream to every other
+ * peer, and Chromium's defaults leave video bitrate effectively uncapped — so a
+ * 4-way video room can pin the CPU and saturate the uplink. Capping per sender
+ * is the single biggest client-side performance lever in this app.
  *
- * Why this matters: in a full mesh each peer encodes a separate outbound stream
- * to every other peer. Chromium's defaults leave video bitrate effectively
- * uncapped, so a 4-way video room can pin the CPU and saturate the uplink (and
- * inflate TURN-relay egress). Capping bitrate/framerate per sender and picking a
- * sensible degradation strategy is the single biggest client-side performance
- * lever for this app.
+ * Plain values in and out, so it stays unit-testable.
  */
 
 import type { AudioQuality, VideoQuality } from '@chickadee/shared';
@@ -103,12 +97,10 @@ const THUMBNAIL_SCALE = 3;
 export const STAGE_UPLOAD_BUDGET_BPS = 12_000_000;
 
 /**
- * Compute the sender encoding for one video kind at a given resolution/framerate,
- * quality tier, and role. A `'thumbnail'` returns fixed tiny ceilings (bitrate +
- * downscale + low fps) independent of tier — every non-stage webcam is compressed.
- * A `'stage'` returns the tier-based ceiling (`'max'` leaves `maxBitrate` undefined —
- * see `applyUploadBudget`, which still bounds it). Unknown resolutions fall back to
- * the 720p row. Screen prefers `maintain-resolution`; camera prefers `balanced`.
+ * A `'thumbnail'` returns fixed tiny ceilings independent of tier — every
+ * non-stage webcam is compressed. A `'stage'` returns the tier ceiling, where
+ * `'max'` leaves `maxBitrate` undefined and `applyUploadBudget` still bounds it.
+ * Unknown resolutions fall back to the 720p row.
  */
 export function computeVideoEncoding(
   kind: 'camera' | 'screen',
@@ -138,12 +130,10 @@ export function computeVideoEncoding(
 }
 
 /**
- * Clamp a stage encoding to the per-viewer share of the upload budget:
- * `min(tierCap, floor(budget / viewers))`. The budget applies even to the `'max'`
- * tier (uncapped `maxBitrate`), so total stage upload stays bounded at ~`budget`
- * regardless of how many peers subscribe. `viewers` is floored at 1. A non-finite
- * or `<= 0` budget means "unlimited" — the encoding is returned unchanged (the
- * tier cap, if any, still applies; `'max'` stays uncapped).
+ * `min(tierCap, floor(budget / viewers))`, applied even to the `'max'` tier, so
+ * total stage upload stays bounded at ~`budget` however many peers subscribe.
+ * `viewers` floors at 1; a non-finite or <= 0 budget means unlimited and returns
+ * the encoding unchanged.
  */
 export function applyUploadBudget(
   enc: VideoEncoding,

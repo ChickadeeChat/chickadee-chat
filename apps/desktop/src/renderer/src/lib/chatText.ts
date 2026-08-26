@@ -1,12 +1,8 @@
 /**
- * Message-text tokenization: turns a raw chat string into a flat list of typed
- * tokens the renderer maps to React nodes.
- *
- * Pure and side-effect free so it's unit-testable — and it has to be, because
- * this is where an XSS would live. The renderer builds React elements from these
+ * This is where an XSS would live. The renderer builds React elements from these
  * tokens and NEVER uses `dangerouslySetInnerHTML`: React's escaping is the only
- * reason peer-supplied chat text is safe today (the signaling server does no
- * HTML stripping, only length clamping).
+ * reason peer-supplied chat text is safe, since the server does no HTML
+ * stripping, only length clamping.
  */
 import { sanitizeExternalUrl } from '@chickadee/shared';
 import { graphemes } from './emoji';
@@ -18,13 +14,9 @@ export type ChatToken =
   | { t: 'code'; v: string };
 
 /**
- * One scanner for the three inline forms, so a token can never be matched by two
- * rules at once (a URL inside a code span stays code; an `@name` inside a URL
- * stays part of the URL).
- *
- * - `` `code` `` — non-greedy, no backticks inside.
- * - a URL — explicit scheme, or a bare `www.` host.
- * - `@name` — letters/digits/._- , 1..32 chars (matching MAX_DISPLAY_NAME_LEN).
+ * ONE scanner for all three inline forms, so a token can never match two rules at
+ * once: a URL inside a code span stays code, an `@name` inside a URL stays part
+ * of the URL.
  */
 const TOKEN_RE = /`([^`\n]+)`|((?:https?:\/\/|www\.)[^\s<>"']+)|@([\w.-]{1,32})/gi;
 
@@ -84,13 +76,10 @@ function pushText(out: ChatToken[], v: string): void {
 }
 
 /**
- * Split message text into renderable tokens.
- *
- * `selfName` is the local user's display name; a mention matching it is flagged
- * `isSelf` so the row can highlight itself. Deliberately supports inline code,
- * links and mentions ONLY — no bold/italic/full markdown, which is the single
- * biggest source of "why did my message render like that" and isn't what a lean
- * chat panel needs.
+ * A mention matching `selfName` is flagged `isSelf` so the row can highlight
+ * itself. Deliberately inline code, links and mentions ONLY — no
+ * bold/italic/markdown, the single biggest source of "why did my message render
+ * like that".
  */
 export function tokenizeMessage(text: string, selfName: string): ChatToken[] {
   const out: ChatToken[] = [];

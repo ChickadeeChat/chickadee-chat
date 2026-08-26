@@ -49,7 +49,6 @@ export interface MemberDiff {
   left: string[];
 }
 
-/** Set difference both ways, in stable iteration order. */
 export function diffMembers(prev: Set<string>, next: Set<string>): MemberDiff {
   const joined: string[] = [];
   const left: string[] = [];

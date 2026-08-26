@@ -65,13 +65,10 @@ export interface PeerLink {
    */
   setLocalScreenStream: (stream: MediaStream | null) => void;
   /**
-   * Gate what media this peer receives, without renegotiation (glare-free
-   * replaceTrack). `video` controls camera + screen-share *video*; `screenAudio`
-   * controls screen-share *system audio*. Mic/voice audio is never gated. Both
-   * default to **false** (opt-in): a peer receives our video/screen-audio only
-   * once they've joined us (`video`) and aren't docked (also `video`), with
-   * screen audio while subscribed (`screenAudio`). Enabling re-applies whatever
-   * the current local tracks are; disabling stops that sender (keeps the m-line).
+   * Gates media WITHOUT renegotiation (glare-free replaceTrack). Mic/voice audio
+   * is never gated. Both default to FALSE — video and screen audio are opt-in.
+   * Enabling re-applies the current local tracks; disabling stops that sender
+   * while keeping the m-line.
    */
   setMediaActive: (active: { video: boolean; screenAudio: boolean }) => void;
   /**
@@ -126,12 +123,10 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   let lastScreenStream: MediaStream | null = null;
 
   /**
-   * Apply bitrate/framerate/degradation caps to one video sender. Mutates the
-   * existing `getParameters()` object in place (WebRTC forbids changing the
-   * encoding count), so it's a no-op until the sender has an encoding — which it
-   * does once negotiation is under way; we also re-apply on `connected`. Async
-   * `setParameters` is fire-and-forget; failures (e.g. params not ready yet) are
-   * swallowed and corrected by the next apply.
+   * Mutates the existing `getParameters()` object IN PLACE (WebRTC forbids
+   * changing the encoding count), so it no-ops until the sender has an encoding —
+   * hence the re-apply on `connected`. `setParameters` is fire-and-forget;
+   * failures are swallowed and corrected by the next apply.
    */
   function applyVideoEncoding(sender: RTCRtpSender | null, enc: VideoEncoding): void {
     if (!sender) return;

@@ -19,7 +19,6 @@
  * `uiScale` is a `setZoomFactor` and main works in window pixels.
  */
 
-/** Width a panel opens at before the user has ever resized it. */
 export const PANEL_DEFAULT_WIDTH = 280;
 /** A panel's outer margin. The seam facing the room is already reserved by
  *  .grid/.presentation's own padding, so it is counted once per panel.
@@ -49,14 +48,10 @@ export function panelOuterWidth(px: number): number {
 }
 
 /**
- * Total width the compact dock needs for a sidebar and its panels.
- *
- * `panelsTotalPx` carries ONE gutter per panel, which is exactly right in full
- * view: the gap on a panel's inner side is paid for by whatever sits there, and
- * for the first panel that is the room's own padding. The dock has no room, so
- * it owes that one extra gutter itself — the `padding` on
- * `.app--compact-panels .content-area`. Forget it and the dock lands 12px short
- * of its contents, which silently squeezes the panels below their minimum.
+ * `panelsTotalPx` carries ONE gutter per panel, right in full view because a
+ * panel's inner gap is paid for by whatever sits there — the room's padding, for
+ * the first panel. The dock has no room, so it owes that extra gutter itself.
+ * Forget it and the dock lands 12px short and squeezes the panels.
  */
 export function dockWidthFor(sidebarWidth: number, panelsTotalPx: number): number {
   return sidebarWidth + panelsTotalPx + PANEL_GUTTER_PX;
@@ -69,14 +64,10 @@ export interface DockBounds {
 }
 
 /**
- * The dock's width and the range its edge may be dragged through.
- *
- * The range has to be derived from the ACTUAL panels, not from a static "n
- * panels at their minimum": only the outermost panel is elastic here, so a dock
- * floor that assumed every panel could shrink would let the edge drag past what
- * the inner ones need and squeeze them below their own minimum — which is the
- * coupling ("I can only shrink one by growing the other") this layout exists to
- * remove.
+ * The range is derived from the ACTUAL panels, not a static "n panels at their
+ * minimum": only the OUTERMOST panel is elastic, so a floor assuming every panel
+ * could shrink lets the edge drag past what the inner ones need — the very
+ * coupling this layout exists to remove.
  */
 export function computeDockBounds(input: {
   sidebarWidth: number;
@@ -106,14 +97,11 @@ export interface PanelArrangement {
 }
 
 /**
- * The two panels left-to-right, whatever is open. Each panel picks its own side,
- * and `swapped` orders the pair WITHIN a side — the two side settings alone
- * cannot express that, since with one panel on each side there is nothing to
- * reorder, and `swapped` is correspondingly ignored (and disabled in Settings)
- * once the sides differ.
+ * `swapped` orders the pair WITHIN a side — the two side settings alone can't
+ * express that, and it is correspondingly ignored once the sides differ.
  *
- * Open state is deliberately not a factor: the title-bar toggles follow this
- * order and exist for a closed panel too, so both readers share one rule.
+ * Open state is deliberately NOT a factor: the title-bar toggles follow this same
+ * order and exist for a closed panel too.
  */
 export function orderPanels(input: {
   chatSide: PanelSide;

@@ -1,12 +1,7 @@
 /**
- * Message grouping + timestamp formatting — the density model.
- *
- * A run of messages from one sender collapses into a single header (avatar +
- * name + clock) with bare text lines under it. That, not the absence of avatars,
- * is what makes the panel read lighter than Discord: the repeated per-message
- * chrome is the cost, not the avatar itself.
- *
- * Pure so the rules are testable without rendering.
+ * A run from one sender collapses into a single header with bare text lines
+ * under it. That, not the absence of avatars, is what makes the panel read
+ * lighter than Discord: the repeated per-message chrome is the cost.
  */
 import { CHAT_GROUP_GAP_MS } from './chatTypes';
 
@@ -36,14 +31,12 @@ function sameLocalDay(a: number, b: number): boolean {
 }
 
 /**
- * Decide how one message renders relative to the one before it.
+ * Breaks on: no predecessor, a different sender, a gap wider than
+ * `CHAT_GROUP_GAP_MS`, a local-day boundary, or a reply.
  *
- * A group breaks on: no predecessor, a different sender, a gap wider than
- * `CHAT_GROUP_GAP_MS`, a local-day boundary, or this message being a reply.
- *
- * A backwards jump in `at` (clocks are per-receiver, and a persisted log can be
- * replayed alongside live messages) deliberately does NOT emit a separator or
- * break the group — it would render a spurious "Yesterday" mid-conversation.
+ * A BACKWARDS jump in `at` (clocks are per-receiver, and a persisted log replays
+ * alongside live messages) deliberately emits no separator — it would render a
+ * spurious "Yesterday" mid-conversation.
  */
 export function decideGrouping(
   prev: GroupingInput | null,
