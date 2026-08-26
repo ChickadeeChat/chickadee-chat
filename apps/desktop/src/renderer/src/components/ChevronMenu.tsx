@@ -2,18 +2,28 @@ import { useState, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
- * Centers a popover over its anchor button (above by default, or below when
- * `placement: 'below'`), clamped to stay 8px inside the viewport. Pure
- * (viewport dims passed in) so it's unit-testable in node.
+ * Centers a popover over its anchor button (above by default, below when
+ * `placement: 'below'`, or to the left when `placement: 'left'`), clamped to
+ * stay 8px inside the viewport. Pure (viewport dims passed in) so it's
+ * unit-testable in node.
  */
 export function computeChevronPosition(
   anchorRect: DOMRect,
   width: number,
   viewportWidth: number,
   viewportHeight: number,
-  placement: 'above' | 'below' = 'above',
+  placement: 'above' | 'below' | 'left' = 'above',
+  height = 320,
 ): { left: number; top?: number; bottom?: number } {
   const gap = 8;
+  if (placement === 'left') {
+    const rawLeft = anchorRect.left - width - gap;
+    const left = Math.max(8, Math.min(rawLeft, viewportWidth - width - 8));
+    const anchorCenterY = anchorRect.top + ((anchorRect as { height?: number }).height ?? 0) / 2;
+    const rawTop = anchorCenterY - height / 2;
+    const top = Math.max(8, Math.min(rawTop, viewportHeight - height - 8));
+    return { left, top };
+  }
   const rawLeft = anchorRect.left + anchorRect.width / 2 - width / 2;
   const left = Math.max(8, Math.min(rawLeft, viewportWidth - width - 8));
   if (placement === 'below') return { left, top: anchorRect.bottom + gap };
@@ -38,7 +48,7 @@ interface ChevronMenuProps {
   children: React.ReactNode;
   snapToControlBar?: boolean;
   /** Which side of the anchor the menu opens toward. Defaults to 'above' (control-bar popovers). */
-  placement?: 'above' | 'below';
+  placement?: 'above' | 'below' | 'left';
 }
 
 /**
@@ -58,17 +68,20 @@ export function ChevronMenu({
   snapToControlBar,
   placement = 'above',
 }: ChevronMenuProps): React.JSX.Element {
-  const [measuredWidth, setMeasuredWidth] = useState(0);
+  const [measuredSize, setMeasuredSize] = useState({ width: 0, height: 0 });
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    if (width === undefined && ref.current) {
-      setMeasuredWidth(ref.current.offsetWidth);
+    if (ref.current) {
+      setMeasuredSize({
+        width: ref.current.offsetWidth,
+        height: ref.current.offsetHeight,
+      });
     }
   }, [width, children]);
 
-  const activeWidth = width !== undefined ? width : measuredWidth;
-  const isMeasuring = width === undefined && measuredWidth === 0;
+  const activeWidth = width !== undefined ? width : measuredSize.width;
+  const isMeasuring = (width === undefined && measuredSize.width === 0) || (placement === 'left' && measuredSize.height === 0);
 
   const { top, bottom: computedBottom, left } = computeChevronPosition(
     anchorRect,
@@ -76,6 +89,7 @@ export function ChevronMenu({
     window.innerWidth,
     window.innerHeight,
     placement,
+    measuredSize.height || undefined,
   );
   const bottom = snapToControlBar ? 76 : computedBottom;
 

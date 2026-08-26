@@ -44,4 +44,12 @@ describe('computeChevronPosition', () => {
     const { left } = computeChevronPosition(anchorRect, 280, 1000, 1000, 'below');
     expect(left).toBe(8);
   });
+
+  it('opens to the left and vertically centers on the anchor when placement is "left"', () => {
+    const anchorRect = { top: 400, height: 40, left: 600, width: 32 } as DOMRect;
+    const { left, top, bottom } = computeChevronPosition(anchorRect, 272, 1000, 1000, 'left', 300);
+    expect(left).toBe(600 - 272 - 8); // 320
+    expect(top).toBe(420 - 150); // 270 (vertically centered on anchor Y=420)
+    expect(bottom).toBeUndefined();
+  });
 });

@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { EMOJI_DATABASE, getRandomEmoji, searchEmojis } from './emojiData';
+import { CATEGORIES, EMOJI_DATABASE, getRandomEmoji, searchEmojis } from './emojiData';
 
 describe('emojiData', () => {
-  it('searchEmojis finds matching characters by name or keywords', () => {
+  it('defines 6 populated categories with required metadata', () => {
+    expect(CATEGORIES).toHaveLength(6);
+    for (const cat of CATEGORIES) {
+      expect(cat.id).toBeTruthy();
+      expect(cat.name).toBeTruthy();
+      expect(cat.icon).toBeTruthy();
+      expect(cat.emojis.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('searchEmojis finds matching characters by name or keywords across categories', () => {
     expect(searchEmojis('smile')).toContain('😀');
     expect(searchEmojis('rocket')).toContain('🚀');
+    expect(searchEmojis('dog')).toContain('🐶');
+    expect(searchEmojis('burger')).toContain('🍔');
+    expect(searchEmojis('game')).toContain('🎮');
+    expect(searchEmojis('heart')).toContain('❤️');
     expect(searchEmojis('')).toEqual([]);
   });
 

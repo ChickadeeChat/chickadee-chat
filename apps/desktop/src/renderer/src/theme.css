@@ -254,6 +254,7 @@ textarea {
 
 ::-webkit-scrollbar {
   width: var(--scrollbar-w);
+  height: var(--scrollbar-w);
 }
 
 ::-webkit-scrollbar-track {

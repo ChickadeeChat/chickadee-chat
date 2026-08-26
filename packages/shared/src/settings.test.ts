@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, migrateLegacySettings } from './settings';
+import { DEFAULT_QUICK_REACTIONS, defaultSettings, migrateLegacySettings } from './settings';
 
 /** What loadSettings() does before the migration runs. */
 function merge(stored: Record<string, unknown>): ReturnType<typeof defaultSettings> {
@@ -65,5 +65,11 @@ describe('migrateLegacySettings', () => {
     const merged = merge(stored);
     migrateLegacySettings(stored, merged);
     expect(merged.sfxLeaveEnabled).toBe(true);
+  });
+
+  it('initializes default quickReactions with the curated 24-emoji list', () => {
+    const settings = defaultSettings();
+    expect(settings.quickReactions).toHaveLength(24);
+    expect(settings.quickReactions).toEqual(DEFAULT_QUICK_REACTIONS);
   });
 });

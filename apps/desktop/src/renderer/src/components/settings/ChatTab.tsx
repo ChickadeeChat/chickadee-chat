@@ -100,6 +100,18 @@ export function ChatTab({
       />
 
       <hr className="settings-divider" />
+      <SettingsSection id="section-chat-emojis" title="Emojis" />
+
+      <SettingsRow label="Favorite Emojis" hint="Custom emojis pinned to the top of your emoji picker.">
+        <EmojiListManager
+          emojis={customEmojis}
+          onChange={setCustomEmojis}
+          max={24}
+          hint="Pick up to 24 favorite emojis pinned to the top of your emoji menu."
+        />
+      </SettingsRow>
+
+      <hr className="settings-divider" />
       <SettingsSection id="section-chat-history" title="History" />
 
       <ToggleRow
@@ -111,13 +123,6 @@ export function ChatTab({
       />
 
       <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
-
-      <hr className="settings-divider" />
-      <SettingsSection id="section-chat-emojis" title="Emojis" />
-
-      <SettingsRow label="Favorite Emojis" hint="Custom emojis pinned to the top of your emoji picker.">
-        <EmojiListManager emojis={customEmojis} onChange={setCustomEmojis} max={24} />
-      </SettingsRow>
 
       <hr className="settings-divider" />
       <SettingsSection id="section-chat-tts" title="Text-to-Speech" />

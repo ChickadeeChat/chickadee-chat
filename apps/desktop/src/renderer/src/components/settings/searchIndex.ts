@@ -109,8 +109,8 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
   sfx: [{ label: 'Join & Leave', id: 'section-presence' }],
   chat: [
     { label: 'Chat', id: 'section-chat-settings' },
-    { label: 'History', id: 'section-chat-history' },
     { label: 'Emojis', id: 'section-chat-emojis' },
+    { label: 'History', id: 'section-chat-history' },
     { label: 'Text-to-Speech', id: 'section-chat-tts' },
     { label: 'Keybindings', id: 'section-chat-keybindings' },
   ],

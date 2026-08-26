@@ -239,8 +239,9 @@ export interface PersistedSettings {
   roomsSectionCollapsed: boolean;
   hideSpaceBanner: boolean;
   customEmojis: string[];
-  /** Exactly 6. */
   quickReactions: string[];
+  /** When true, quick reactions sync directly with customEmojis (Chat Favorites). */
+  reactionsUseFavorites: boolean;
   /** ANDed with `reactionsButtonEnabled` for the React button — off hides it, on alone isn't sufficient. */
   reactionsEnabled: boolean;
   /** Lets a user hide their own reaction UI while still seeing floating reactions others trigger. */
@@ -296,6 +297,13 @@ export const DEFAULT_ROOMS: Room[] = [
   { id: 'general', label: 'General', icon: 'chat-bubble', type: 'hybrid' },
   { id: 'gaming', label: 'Gaming', icon: 'dice-twenty-faces-twenty', type: 'hybrid' },
   { id: 'lounge', label: 'Lounge', icon: 'sofa', type: 'hybrid' },
+];
+
+export const DEFAULT_QUICK_REACTIONS: readonly string[] = [
+  '🔥', '😂', '👍', '❤️', '🎉', '💀',
+  '🚀', '👀', '👏', '💯', '🤣', '🤯',
+  '😭', '😎', '🤔', '🫡', '✨', '🙌',
+  '🥳', '🎮', '🐥', '⚡', '🤝', '💩',
 ];
 
 export function defaultSettings(): PersistedSettings {
@@ -392,7 +400,8 @@ export function defaultSettings(): PersistedSettings {
     roomsSectionCollapsed: false,
     hideSpaceBanner: false,
     customEmojis: [],
-    quickReactions: ['🔥', '😂', '👍', '❤️', '🎉', '💀'],
+    quickReactions: [...DEFAULT_QUICK_REACTIONS],
+    reactionsUseFavorites: false,
     reactionsEnabled: true,
     reactionsButtonEnabled: true,
     autoAcceptEnabled: true,

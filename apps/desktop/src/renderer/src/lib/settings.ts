@@ -315,6 +315,8 @@ export const store = {
   setCustomEmojis: setter('customEmojis'),
   getQuickReactions: getter('quickReactions'),
   setQuickReactions: setter('quickReactions'),
+  getReactionsUseFavorites: getter('reactionsUseFavorites'),
+  setReactionsUseFavorites: setter('reactionsUseFavorites'),
   getReactionsEnabled: getter('reactionsEnabled'),
   setReactionsEnabled: setter('reactionsEnabled'),
   getReactionsButtonEnabled: getter('reactionsButtonEnabled'),

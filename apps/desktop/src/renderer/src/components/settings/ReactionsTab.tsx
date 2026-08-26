@@ -17,10 +17,13 @@ export function ReactionsTab({
   onChangeReactionsButtonEnabled,
 }: ReactionsTabProps): React.JSX.Element {
   const [quickReactions, setQuickReactions] = usePersistedState(store.getQuickReactions, store.setQuickReactions);
+  const [reactionsUseFavorites, setReactionsUseFavorites] = usePersistedState(
+    store.getReactionsUseFavorites,
+    store.setReactionsUseFavorites,
+  );
 
   return (
     <>
-
       <ToggleRow
         label="Enable reactions"
         hint="See floating emoji reactions from others and send your own."
@@ -36,10 +39,31 @@ export function ReactionsTab({
         disabled={!reactionsEnabled}
       />
 
-      <SettingsRow label="Quick Reactions" hint="Exactly 6 emojis shown in the quick reaction popover.">
-        <EmojiListManager emojis={quickReactions} onChange={setQuickReactions} max={6} />
-      </SettingsRow>
+      <ToggleRow
+        label="Use Chat Favorites"
+        hint="Use your Chat Favorite Emojis for quick reactions instead of a separate reaction list."
+        value={reactionsUseFavorites}
+        onChange={setReactionsUseFavorites}
+        disabled={!reactionsEnabled}
+      />
 
+      <SettingsRow
+        label="Quick Reactions"
+        hint={
+          reactionsUseFavorites
+            ? 'Currently syncing with Chat Favorites (configured in Settings → Chat).'
+            : 'Up to 24 emojis shown in the quick reaction popover.'
+        }
+      >
+        <div style={{ opacity: reactionsUseFavorites ? 0.45 : 1, pointerEvents: reactionsUseFavorites ? 'none' : 'auto' }}>
+          <EmojiListManager
+            emojis={quickReactions}
+            onChange={setQuickReactions}
+            max={24}
+            hint="Pick up to 24 quick reaction emojis."
+          />
+        </div>
+      </SettingsRow>
     </>
   );
 }

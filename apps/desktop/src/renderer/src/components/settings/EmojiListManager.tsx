@@ -1,31 +1,34 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 import { X, Plus } from 'lucide-react';
-import { graphemes } from '../../lib/emoji';
+import { EmojiPickerPopover } from '../EmojiPickerPopover';
 
 /**
  * Editable emoji chip list used by the Chat settings tab (Favorites + Quick
- * Reactions). Typing/pasting into the trailing add-field appends any emoji
- * chars (de-duplicated, capped at `max`); each chip removes on click of its X.
+ * Reactions). Clicking the '+' button opens the full EmojiPickerPopover to
+ * select/toggle emojis without closing, letting users pick multiple at once;
+ * each chip removes on click of its X.
  */
 export function EmojiListManager({
   emojis,
   onChange,
   max,
+  hint,
+  placement = 'left',
 }: {
   emojis: string[];
   onChange: (emojis: string[]) => void;
   max: number;
+  hint?: string;
+  placement?: 'above' | 'below' | 'left';
 }): React.JSX.Element {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    // Grapheme split (not Array.from): compound emoji — ZWJ families, flags,
-    // skin tones — are multiple code points and must stay whole.
-    const chars = graphemes(e.target.value).filter((c) => c.trim().length > 0);
-    if (chars.length > 0) {
-      onChange(Array.from(new Set([...emojis, ...chars])).slice(0, max));
+  const handleToggleEmoji = (picked: string): void => {
+    if (emojis.includes(picked)) {
+      onChange(emojis.filter((e) => e !== picked));
+    } else if (emojis.length < max) {
+      onChange([...emojis, picked]);
     }
-    e.target.value = '';
   };
 
   const handleRemove = (index: number): void => {
@@ -40,17 +43,41 @@ export function EmojiListManager({
         {emojis.map((emoji, idx) => (
           <div key={`${emoji}-${idx}`} className="emoji-manager__item">
             <span>{emoji}</span>
-            <button onClick={() => handleRemove(idx)} aria-label="Remove emoji" className="emoji-manager__remove"><X size={12} /></button>
+            <button
+              type="button"
+              onClick={() => handleRemove(idx)}
+              aria-label={`Remove ${emoji}`}
+              className="emoji-manager__remove"
+            >
+              <X size={12} />
+            </button>
           </div>
         ))}
         {emojis.length < max && (
-          <div className="emoji-manager__add" onClick={() => inputRef.current?.focus()}>
+          <button
+            type="button"
+            className="emoji-manager__add-btn"
+            onClick={(e) => setPickerAnchor(e.currentTarget.getBoundingClientRect())}
+            title="Add emoji"
+            aria-label="Add emoji"
+          >
             <Plus size={14} className="emoji-manager__add-icon" />
-            <input ref={inputRef} type="text" onChange={handleInputChange} placeholder="😃" />
-          </div>
+          </button>
         )}
       </div>
-      <div className="hint">Max {max} emojis. Tip: Use OS emoji picker (Win + .)</div>
+      <div className="hint">
+        {hint ?? `Pick up to ${max} emojis pinned to the top of your emoji picker.`}
+      </div>
+
+      {pickerAnchor && (
+        <EmojiPickerPopover
+          anchorRect={pickerAnchor}
+          placement={placement}
+          selectedEmojis={emojis}
+          onSelectEmoji={handleToggleEmoji}
+          onClose={() => setPickerAnchor(null)}
+        />
+      )}
     </div>
   );
 }
