@@ -14,14 +14,12 @@ type FileRelayMessage = Extract<
 >;
 
 /**
- * Directed SPACE-scoped relay for the file-transfer handshake — unlike the
- * room-scoped `relay()` in room.ts, the target is looked up across the whole
- * space so a transfer can reach a peer in another room (the sidebar USERS list
- * is space-wide). Stateless: the server never tracks transfers, it only stamps
- * `from` and forwards. Invalid fields or unknown targets drop silently,
- * matching `relay()`'s behavior; the sender's own timeout is its feedback.
- * `file-signal` payloads (SDP/ICE) are relayed verbatim and never inspected,
- * like `offer`/`answer`/`ice-candidate`.
+ * SPACE-scoped, unlike the room-scoped `relay()` in room.ts: the target is
+ * looked up across the whole space so a transfer can reach a peer in another
+ * room (the USERS list is space-wide). Stateless — the server never tracks
+ * transfers, it stamps `from` and forwards. Invalid fields and unknown targets
+ * drop silently, matching `relay()`; the sender's own timeout is its feedback.
+ * `file-signal` payloads are relayed verbatim and never inspected.
  */
 export function relayFileMessage(conn: Connection, msg: FileRelayMessage): void {
   const to = clampString(msg.to, MAX_ID_LEN);
@@ -34,8 +32,7 @@ export function relayFileMessage(conn: Connection, msg: FileRelayMessage): void 
     case 'file-offer': {
       const meta = sanitizeFileOfferMeta(msg.name, msg.size);
       if (!meta) return;
-      // A batch offer must be wholly valid (2..MAX_BATCH_FILES clean entries);
-      // one bad entry drops the offer rather than shrinking it.
+      // One bad entry drops the whole offer rather than shrinking it.
       let files: { name: string; size: number }[] | undefined;
       if (msg.files !== undefined) {
         const sanitized = sanitizeFileOfferFiles(msg.files);

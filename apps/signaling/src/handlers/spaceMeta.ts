@@ -3,13 +3,10 @@ import { broadcastSpace, rememberBanner, send, spaceOwners, spaces, type Connect
 import { evaluateRoomsUpdate } from '../logic';
 
 /**
- * Whole-list room update, validated against the room-governance rules (see
- * evaluateRoomsUpdate): the owner manages every room; a standard member may
- * hold one self-created room (stamped `createdBy` server-side) and can only
- * rename/remove that one. Always keyed on the CONNECTION's space — the wire
- * `spaceId` is ignored, so a client can never rewrite another space's rooms.
- * On deny, the sender alone is resynced with the authoritative list so their
- * optimistic local update reverts (everyone else never sees the attempt).
+ * Always keyed on the CONNECTION's space — the wire `spaceId` is ignored, so a
+ * client can never rewrite another space's rooms. On deny, the sender ALONE is
+ * resynced with the authoritative list so their optimistic local update reverts;
+ * everyone else never sees the attempt.
  */
 export function handleUpdateRooms(conn: Connection, roomsList: unknown): void {
   const spaceId = conn.space;
@@ -26,11 +23,9 @@ export function handleUpdateRooms(conn: Connection, roomsList: unknown): void {
 }
 
 /**
- * Owner-gated (silent no-op like handleSetBanner): renaming propagates to every
- * member. Cosmetic only — the Space id (invite code) never changes, so a
- * rename can't strand offline members or previously-shared invite codes on a
- * stale, diverged copy of the Space. An unowned space stays un-renamable
- * until someone claims ownership.
+ * Owner-gated, silent no-op on deny. Cosmetic only — the Space id (invite code)
+ * never changes, so a rename can't strand offline members or shared invite codes
+ * on a diverged copy. An unowned space stays un-renamable until someone claims it.
  */
 export function handleRenameSpace(conn: Connection, newSpaceName: string): void {
   const spaceId = conn.space;
@@ -39,18 +34,17 @@ export function handleRenameSpace(conn: Connection, newSpaceName: string): void 
 
   if (!clampedName) return;
 
-  // Broadcast the space-renamed message to everyone in the current space except the sender
   broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName: clampedName }, conn);
 
   console.log(`[space-rename] space "${spaceId}" renamed to "${clampedName}"`);
 }
 
 /**
- * First-claim-wins ownership for this connection's Space. No force/take-over —
- * unlike the stage spotlight, ownership isn't meant to be disputed once set (no
- * transfer feature exists yet). Always broadcasts the resulting authoritative
- * ownerId to the whole Space (including the claimant), so a losing claim (a
- * benign two-client race) still resolves everyone's UI to the truth.
+ * First-claim-wins, with no force/take-over — unlike the stage spotlight,
+ * ownership isn't disputed once set (transfer is a separate owner-only command).
+ * Always broadcasts the resulting authoritative ownerId to the whole Space
+ * including the claimant, so a losing claim in a benign two-client race still
+ * resolves everyone's UI to the truth.
  */
 export function handleClaimOwnership(conn: Connection): void {
   const spaceId = conn.space;
@@ -61,12 +55,9 @@ export function handleClaimOwnership(conn: Connection): void {
 }
 
 /**
- * Set/clear this connection's Space banner. Owner-gated — the first
- * server-side authorization check in this codebase; kept as simple as the rest
- * of the app's soft/no-auth trust model (silent no-op on rejection, not a
- * security boundary). Sanitizes before storing/broadcasting, exactly like
- * handleAvatarState — this is the primary amplification-DoS guard since the
- * banner fans out space-wide.
+ * Owner-gated, silent no-op on deny — a deterrent, not a security boundary.
+ * Sanitizes before storing and broadcasting: this is the primary
+ * amplification-DoS guard, since the banner fans out space-wide.
  */
 export function handleSetBanner(conn: Connection, bannerDataUrl: unknown): void {
   const spaceId = conn.space;

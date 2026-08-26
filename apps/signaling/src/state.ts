@@ -3,7 +3,6 @@ import type { Peer, PeerId, Room, RoomId, ServerMessage, SpacePresence } from '@
 import { MAX_STICKY_BANNERS, MAX_STICKY_SPACES } from './config';
 import { planLruEvictions } from './logic';
 
-/** Everything we track about one connected socket. */
 export interface Connection {
   socket: WebSocket;
   peer: Peer;
@@ -15,90 +14,62 @@ export interface Connection {
 export const rooms = new Map<RoomId, Map<PeerId, Connection>>();
 
 /**
- * composite room id -> the single "stage" holder (spotlight). At most one peer
- * per room may hold the stage; a screen/camera on the stage streams at high
- * quality while everyone else's video is a compressed thumbnail. Server-arbitrated
- * so two claimants can't both win (mirror of the `room-full` reject pattern).
+ * composite room id -> the single "stage" holder. Server-arbitrated so two
+ * claimants can't both win (mirror of the `room-full` reject pattern).
  */
 export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | 'camera' }>();
 
 /**
- * space id -> owning member's stable userId. Ephemeral (in-memory only) but,
- * unlike `spaces`/`spacePresence`, deliberately NOT cleared by
- * scheduleSpaceCleanup when a Space fully empties — a Space emptying out (e.g.
- * overnight) is routine, and resetting ownership then would let whoever
- * reconnects first silently and permanently claim it (no take-over mechanic
- * exists for ownership, unlike spotlight). Only a full server restart resets
- * this map.
+ * The SPACE maps below are sticky: deliberately NOT cleared by
+ * scheduleSpaceCleanup, since a Space emptying overnight is routine and must not
+ * reset ownership, bans or identity bindings. Only a full server restart clears
+ * them, which leaves a first-claim-wins window right afterwards. Each map's own
+ * comment records only what is specific to it.
  */
+
+/** space id -> owning member's stable userId. No take-over mechanic exists, unlike spotlight. */
 export const spaceOwners = new Map<string, string>();
 
 /**
- * space id -> userId -> the identity token that claimed it (see
- * evaluateIdentityClaim). `userId` is client-asserted and visible to every
- * member via presence, while spaceOwners + the canModerate matrix + the
- * receiving client's file-transfer trust list all key on it — so this map is
- * what stops one member claiming another's authority simply by echoing their
- * userId back in a `join`.
- *
- * Sticky like spaceOwners/spaceBans (NOT cleared by scheduleSpaceCleanup): a
- * Space emptying overnight is routine and must not silently unbind everyone.
- * Only a full server restart resets it, which leaves a first-claim-wins window
- * right afterwards — the same residual limitation spaceOwners already has, and
- * unlike bans there's nothing a client could honestly re-seed here (any client
- * can assert any binding, so a seed would just move the race).
+ * space id -> userId -> the token that claimed it (see evaluateIdentityClaim).
+ * This is what stops one member claiming another's authority by echoing their
+ * userId back in a `join`. Unlike bans, there is nothing a client could honestly
+ * re-seed after a restart — any client can assert any binding, so a seed would
+ * just move the race.
  */
 export const spaceIdentities = new Map<string, Map<string, string>>();
 
 /**
- * space id -> the Space's current banner + who set it. Same "not cleared on
- * empty" reasoning as spaceOwners above — it's sticky content, not
- * per-connection presence.
- *
- * Write through `rememberBanner`, never `.set` directly: a banner is up to 400 KB
- * and this map outlives the Space's occupancy, so it's the single largest
- * unbounded allocation in the process and carries its own tighter LRU cap.
+ * space id -> the Space's current banner + who set it. Write through
+ * `rememberBanner`, never `.set`: a banner is up to 400 KB and this map outlives
+ * the Space's occupancy, so it carries its own tighter LRU cap.
  */
 export const spaceBanners = new Map<string, { dataUrl: string | null; setBy: string }>();
 
-/**
- * space id -> banned userId -> displayName captured at ban time. Sticky like
- * spaceOwners (NOT cleared by scheduleSpaceCleanup) — bans losing effect
- * whenever a Space empties overnight would defeat them. Only a full server
- * restart resets this map; the owner's client then re-seeds it from its
- * persisted copy via `seed-moderation`.
- */
+/** space id -> banned userId -> displayName at ban time. The owner's client re-seeds it after a restart. */
 export const spaceBans = new Map<string, Map<string, string>>();
 
 /**
- * space id -> locked-to-newcomers flag. Sticky like spaceOwners/spaceBans and
- * re-seeded the same way. A Map (not a Set) on purpose: "no record" (post-
- * restart) must stay distinguishable from "recorded unlocked" so the
- * apply-if-absent seed rule can tell the two apart.
+ * space id -> locked-to-newcomers flag. A Map (not a Set) on purpose: "no
+ * record" (post-restart) must stay distinguishable from "recorded unlocked", or
+ * the apply-if-absent seed rule can't tell the two apart.
  */
 export const spaceLocks = new Map<string, boolean>();
 
 /**
- * space id -> backup signaling URLs, tried in order when the Space's usual
- * server is unreachable. Sticky like spaceLocks/spaceBans and re-seeded the
- * same way, and mirrored to every member rather than held only here: the list
- * cannot be delivered through the server it exists to replace, so it has to be
- * on each client's disk BEFORE the outage it is for.
+ * space id -> backup signaling URLs. Mirrored to every member rather than held
+ * only here: the list cannot be delivered through the server it exists to
+ * replace, so it has to be on each client's disk BEFORE the outage it is for.
  */
 export const spaceFallbacks = new Map<string, string[]>();
 
-/**
- * Composite room ids currently locked to new entrants. Ephemeral room-session
- * state (like `spotlights`, unlike the sticky space maps): cleared in the two
- * room-empty paths, so a lock dies with the room session that created it.
- */
+/** Ephemeral room-session state, unlike the sticky space maps: a lock dies with the room session that created it. */
 export const roomLocks = new Set<RoomId>();
 
 /**
- * The room's moderator: the longest-present member, i.e. the first entry of
- * the room's insertion-ordered members Map. Derived on demand — a join can
- * never change it (inserts at the end), so only the leave paths need to
- * re-check and broadcast.
+ * The longest-present member, i.e. the first entry of the room's
+ * insertion-ordered members Map. Derived on demand — a join can never change it
+ * (inserts at the end), so only the leave paths re-check and broadcast.
  */
 export function roomModeratorId(roomId: RoomId | null): PeerId | null {
   if (!roomId) return null;
@@ -109,11 +80,10 @@ export function roomModeratorId(roomId: RoomId | null): PeerId | null {
 }
 
 /**
- * Broadcast `moderator-state` to `roomId` if its derived moderator changed
- * versus `prevModeratorId` (captured before a leave mutation). Skips emptied
- * rooms — they're deleted, and their next first joiner learns the role from
- * `welcome`. Lives here (not handlers/) so both room.ts leave paths and
- * moderation.ts can call it without an import cycle.
+ * `prevModeratorId` is captured before a leave mutation. Skips emptied rooms —
+ * they're deleted, and their next first joiner learns the role from `welcome`.
+ * Lives here rather than handlers/ so both room.ts leave paths and moderation.ts
+ * can call it without an import cycle.
  */
 export function syncRoomModerator(roomId: RoomId | null, prevModeratorId: PeerId | null): void {
   if (!roomId) return;
@@ -123,7 +93,7 @@ export function syncRoomModerator(roomId: RoomId | null, prevModeratorId: PeerId
   }
 }
 
-/** space id -> Room[] list. In-memory only; cleared when no users remain in the space. */
+/** space id -> Room[] list. Cleared when no users remain in the space. */
 export const spaces = new Map<string, Room[]>();
 
 /** space id -> userId -> SpacePresence */
@@ -132,23 +102,15 @@ export const spacePresence = new Map<string, Map<string, SpacePresence>>();
 /** space id -> userId -> Timeout */
 export const spaceTimeouts = new Map<string, Map<string, ReturnType<typeof setTimeout>>>();
 
-/** space id -> (peer id -> connection). In-memory only; cleared when no users remain in the space. */
+/** space id -> (peer id -> connection). Cleared when no users remain in the space. */
 export const spaceConnections = new Map<string, Map<PeerId, Connection>>();
 
-/** Grace window before a Space with no remaining connections is torn down, so a
- *  sole member reconnecting (heartbeat blip, dev same-userId handoff) doesn't make
- *  the Space momentarily report as non-existent to a check-space probe. */
+/** So a sole member reconnecting (heartbeat blip, dev same-userId handoff) doesn't make the Space briefly report as non-existent. */
 export const SPACE_EXISTENCE_GRACE_MS = 5_000;
 
-/** space id -> pending teardown timer. */
 export const spaceGraceTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-/**
- * Tear down a Space's in-memory state after a grace window, but only if it still
- * has no live connections by the time the timer fires. A (re)join cancels this
- * via `spaceGraceTimers`, so a brief reconnect of the last member keeps the Space
- * continuously "live" for `check-space` probes.
- */
+/** A (re)join cancels this via `spaceGraceTimers`, keeping the Space continuously live for `check-space` probes. */
 export function scheduleSpaceCleanup(spaceId: string): void {
   if (spaceGraceTimers.has(spaceId)) return;
   const timer = setTimeout(() => {
@@ -169,46 +131,36 @@ export function scheduleSpaceCleanup(spaceId: string): void {
   spaceGraceTimers.set(spaceId, timer);
 }
 
-// --- Sticky-state retention -----------------------------------------------
-//
-// spaceOwners/spaceIdentities/spaceBans/spaceLocks/spaceFallbacks/spaceBanners all deliberately
-// survive scheduleSpaceCleanup — a Space emptying overnight is routine and must
-// not reset ownership or bans. That stickiness has no natural end, though: on a
-// server strangers can reach, every distinct spaceId ever seen would stay
-// resident until the process restarts. These two LRUs put a ceiling on it.
+// Stickiness has no natural end: on a server strangers can reach, every distinct
+// spaceId ever seen would stay resident until the process restarts. The two LRUs
+// below put a ceiling on it.
 
-/**
- * Recency of every Space holding sticky state (insertion-ordered = oldest
- * first). The value is unused — this is a set with an ordering guarantee.
- */
+/** Insertion-ordered = oldest first. The value is unused — a set with an ordering guarantee. */
 const stickyRecency = new Map<string, true>();
 
-/** Module-private, so resetState (defined below) can drop it with the rest. */
+/** Module-private, so resetState can drop it with the rest. */
 function clearStickyRecency(): void {
   stickyRecency.clear();
 }
 
-/** True once a Space has no live connections, i.e. its sticky state is safe to drop. */
 function isSpaceIdle(spaceId: string): boolean {
   return (spaceConnections.get(spaceId)?.size ?? 0) === 0;
 }
 
 /**
- * Mark a Space as recently used and evict the least-recently-used idle Spaces
- * past the caps. Call on every join — that's the signal a Space is still real.
+ * Call on every join — that is the signal a Space is still real.
  *
  * An evicted Space reverts to unclaimed/unbanned/unlocked, exactly as if the
- * server had restarted for that one Space. That's an already-accepted outcome
- * (every one of these maps is documented as restart-clearable) and, unlike a
- * restart, it only ever reaches Spaces that are both idle and the oldest thing
- * the server still remembers.
+ * server had restarted for that one Space: an already-accepted outcome that,
+ * unlike a restart, only ever reaches Spaces that are both idle and the oldest
+ * thing the server still remembers.
  */
 export function touchStickySpace(spaceId: string): void {
   stickyRecency.delete(spaceId);
   stickyRecency.set(spaceId, true);
 
-  // Refresh the banner's own recency too, so an active Space's banner isn't
-  // aged out by a churn of new Spaces while the Space itself stays remembered.
+  // Refresh the banner's own recency too, so an active Space's banner isn't aged
+  // out by a churn of new Spaces while the Space itself stays remembered.
   const banner = spaceBanners.get(spaceId);
   if (banner) {
     spaceBanners.delete(spaceId);
@@ -228,18 +180,13 @@ export function touchStickySpace(spaceId: string): void {
   trimBanners();
 }
 
-/** Store a Space's banner, holding the banner map to its own (tighter) cap. */
 export function rememberBanner(spaceId: string, entry: { dataUrl: string | null; setBy: string }): void {
   spaceBanners.delete(spaceId);
   spaceBanners.set(spaceId, entry);
   trimBanners();
 }
 
-/**
- * Drop the least-recently-touched idle banners past MAX_STICKY_BANNERS. Safe to
- * be aggressive: handleJoin re-seeds a missing banner from the next joiner's own
- * locally cached copy, so eviction costs a round trip, never the picture.
- */
+/** Safe to be aggressive: handleJoin re-seeds a missing banner from the next joiner's own cached copy, so eviction costs a round trip, never the picture. */
 function trimBanners(): void {
   for (const evicted of planLruEvictions(spaceBanners.keys(), spaceBanners.size, MAX_STICKY_BANNERS, isSpaceIdle)) {
     spaceBanners.delete(evicted);
@@ -252,28 +199,23 @@ export function send(socket: WebSocket, message: ServerMessage): void {
   }
 }
 
-/** Send an already-serialized payload (see broadcast — one stringify, many sends). */
 function sendRaw(socket: WebSocket, payload: string): void {
   if (socket.readyState === socket.OPEN) {
     socket.send(payload);
   }
 }
 
-// Both broadcasts serialize the message ONCE and reuse the string. The naive
-// shape (calling send() per recipient) re-runs JSON.stringify for every member,
-// which for an avatar-bearing space-peer-update means re-encoding a ~256 KB
-// string per member. Serialization is lazy so a broadcast that reaches nobody —
-// common, since most carry an `except` — costs nothing at all.
+// Both broadcasts serialize the message ONCE and reuse the string. Calling
+// send() per recipient re-runs JSON.stringify for every member, which for an
+// avatar-bearing space-peer-update means re-encoding ~256 KB per member.
+// Serialization is lazy, so a broadcast reaching nobody costs nothing.
 
 /**
- * Wipe every in-memory map and cancel every pending timer.
- *
- * Only for an EMBEDDED server being stopped (see startSignalingServer's
- * close()) — the deployed process just exits. Clearing the maps alone would not
- * be enough: `spaceTimeouts` and `spaceGraceTimers` hold live setTimeout
- * handles, and a handle left armed across a stop/start fires against the NEXT
- * run's state, tearing down a Space that only shares an id with the one the
- * timer was scheduled for. Cancel first, then clear.
+ * Only for an EMBEDDED server being stopped — the deployed process just exits.
+ * Clearing the maps alone is not enough: `spaceTimeouts` and `spaceGraceTimers`
+ * hold live setTimeout handles, and a handle left armed across a stop/start
+ * fires against the NEXT run's state, tearing down a Space that merely shares an
+ * id. Cancel first, then clear.
  */
 export function resetState(): void {
   for (const timer of spaceGraceTimers.values()) clearTimeout(timer);
@@ -290,9 +232,8 @@ export function resetState(): void {
   spaceConnections.clear();
   spaceGraceTimers.clear();
 
-  // Sticky state too: it survives a Space emptying, but not the server itself
-  // stopping — that is exactly the restart boundary every one of these maps is
-  // already documented as clearing at.
+  // Sticky state survives a Space emptying, but not the server itself stopping —
+  // exactly the restart boundary these maps are already documented as clearing at.
   spaceOwners.clear();
   spaceIdentities.clear();
   spaceBanners.clear();
@@ -302,7 +243,6 @@ export function resetState(): void {
   clearStickyRecency();
 }
 
-/** Send a message to every peer in a room except `exceptId`. */
 export function broadcast(room: RoomId | null, message: ServerMessage, exceptId?: PeerId): void {
   if (!room) return;
   const members = rooms.get(room);

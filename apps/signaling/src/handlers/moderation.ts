@@ -24,14 +24,13 @@ import { canModerate, shouldAdoptSeed, type ModAction } from '../logic';
 import { handleJoinRoom } from './room';
 
 /**
- * Moderation handlers. Every entry point opens with the pure `canModerate`
- * authority matrix (extending the handleSetBanner precedent): silent no-op on
- * deny, consistent with the app's soft/no-auth trust model — a deterrent for a
- * friends app, not a security boundary. Room-scoped authority (moderator) is
- * derived on demand from the room Map's insertion order, never stored.
+ * Every entry point opens with the pure `canModerate` matrix and is a silent
+ * no-op on deny — a deterrent for a friends app, not a security boundary.
+ * Moderator authority is derived on demand from the room Map's insertion order,
+ * never stored.
  */
 
-/** The single live connection for `userId` in `spaceId` (ghost cleanup guarantees ≤1), or null. */
+/** Ghost cleanup guarantees at most one. */
 function findConnByUserId(spaceId: string, userId: string): Connection | null {
   const conns = spaceConnections.get(spaceId);
   if (!conns) return null;
@@ -41,7 +40,7 @@ function findConnByUserId(spaceId: string, userId: string): Connection | null {
   return null;
 }
 
-/** Build the `canModerate` context for `conn` acting on `targetUserId` (target may be offline). */
+/** The target may be offline. */
 function authorityCtx(conn: Connection, targetUserId: string) {
   const target = targetUserId ? findConnByUserId(conn.space, targetUserId) : null;
   return {
@@ -61,12 +60,11 @@ function allowed(conn: Connection, action: ModAction, targetUserId: string): { t
   return canModerate(action, ctx) ? { target } : null;
 }
 
-/** The bare room id of a composite `spaceId:room` key belonging to `spaceId`. */
+/** Strips the `spaceId:` prefix from a composite room key. */
 function bareRoomId(spaceId: string, fullRoomId: string): string {
   return fullRoomId.slice(spaceId.length + 1);
 }
 
-/** The full current ban list of a space in wire shape. */
 function banListOf(spaceId: string): BannedUser[] {
   const bans = spaceBans.get(spaceId);
   if (!bans) return [];
@@ -74,9 +72,8 @@ function banListOf(spaceId: string): BannedUser[] {
 }
 
 /**
- * Drop `userId` from the space's presence roster (entry + pending offline
- * eviction timer) and tell everyone. Used on ban so the banned user neither
- * lingers in the USERS list nor stays on the locked-space presence allowlist.
+ * Used on ban, so the banned user neither lingers in the USERS list nor stays on
+ * the locked-space presence allowlist.
  */
 function evictPresence(spaceId: string, userId: string): void {
   const presenceMap = spacePresence.get(spaceId);
@@ -91,8 +88,7 @@ function evictPresence(spaceId: string, userId: string): void {
   }
 }
 
-/** Close a moderated user's socket. A normal close (no listener stripping, unlike
- *  ghost cleanup) so the 'close' event runs handleDisconnect's full cleanup. */
+/** A NORMAL close (no listener stripping, unlike ghost cleanup), so 'close' runs handleDisconnect's full cleanup. */
 function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
   send(target.socket, { type: 'kicked', scope: 'space', reason });
   target.socket.close(4000, reason);
@@ -108,9 +104,8 @@ export function handleKickUser(conn: Connection, targetUserId: unknown, scope: '
   if (scope === 'room') {
     if (!target.room) return;
     send(target.socket, { type: 'kicked', scope: 'room', room: bareRoomId(conn.space, target.room), reason: 'kicked' });
-    // Existing lobby-return path: frees spotlight, broadcasts peer-left, sends
-    // an empty-peers welcome, updates presence — and the leave runs the
-    // moderator re-derivation like any other departure.
+    // The existing lobby-return path, so the leave re-derives the moderator like
+    // any other departure.
     handleJoinRoom(target, null);
     console.log(`[kick-room] ${conn.peer.displayName} kicked ${target.peer.displayName} from their room`);
   } else {
@@ -160,10 +155,9 @@ export function handleSetRoomLock(conn: Connection, room: unknown, locked: boole
   if (!grant) return;
   const fullRoomId = `${conn.space}:${bare}`;
   const isOwner = spaceOwners.get(conn.space) === conn.peer.userId;
-  // Operand rules beyond the authority matrix: a moderator may only lock their
-  // own room; and only an ACTIVE room session can be locked — room locks are
-  // ephemeral (cleared when the room empties), so locking an empty room would
-  // create a lock nothing ever clears.
+  // Operand rules beyond the authority matrix: a moderator may lock only their
+  // own room, and only an ACTIVE room session can be locked — locks are cleared
+  // when a room empties, so locking an empty one creates a lock nothing clears.
   if (!isOwner && fullRoomId !== conn.room) return;
   if (!rooms.has(fullRoomId)) return;
 
@@ -183,18 +177,16 @@ export function handleSetSpaceLock(conn: Connection, locked: boolean): void {
 }
 
 /**
- * Owner-only: set the Space's backup signaling servers.
- *
- * Broadcast space-wide so every member persists a local copy - the whole point
- * is that the list is already on disk when the primary server is unreachable,
- * and it obviously cannot be fetched from that server at that moment.
+ * Broadcast space-wide so every member persists a local copy: the point is that
+ * the list is already on disk when the primary is unreachable, and it obviously
+ * cannot be fetched from that server at that moment.
  */
 export function handleSetSpaceFallbacks(conn: Connection, urls: unknown): void {
   if (!allowed(conn, 'set-fallbacks', '')) return;
   const next = sanitizeSignalingEndpoints(urls);
   const current = spaceFallbacks.get(conn.space);
-  // Idempotent: re-broadcasting an unchanged list would fan out to the whole
-  // Space for nothing (the owner's own client re-sends on reconnect).
+  // The owner's client re-sends on reconnect, so an unchanged list must not fan
+  // out to the whole Space for nothing.
   if (current && current.length === next.length && current.every((u, i) => u === next[i])) return;
   spaceFallbacks.set(conn.space, next);
   broadcastSpace(conn.space, { type: 'space-fallbacks-state', spaceId: conn.space, urls: next });
@@ -205,8 +197,7 @@ export function handleTransferOwnership(conn: Connection, toUserId: unknown): vo
   const userId = clampString(toUserId, MAX_ID_LEN);
   if (!userId || userId === conn.peer.userId) return;
   if (!allowed(conn, 'transfer', '')) return;
-  // Hand over only to someone currently connected — transferring to an absent
-  // (or mistyped) userId would strand the Space with an unreachable owner.
+  // An absent (or mistyped) userId would strand the Space with an unreachable owner.
   if (!findConnByUserId(conn.space, userId)) return;
   spaceOwners.set(conn.space, userId);
   broadcastSpace(conn.space, { type: 'owner-state', spaceId: conn.space, ownerId: userId });
@@ -214,10 +205,9 @@ export function handleTransferOwnership(conn: Connection, toUserId: unknown): vo
 }
 
 /**
- * Post-restart restore: the confirmed owner re-seeds the ban list + space-lock
- * flag from its persisted copy. Apply-if-absent (see shouldAdoptSeed) makes
- * duplicate or late seeds harmless no-ops, so the client needs no careful
- * ordering against the ownership re-claim flow.
+ * Apply-if-absent (see shouldAdoptSeed) makes duplicate or late seeds harmless
+ * no-ops, so the client needs no careful ordering against the ownership
+ * re-claim flow.
  */
 export function handleSeedModeration(
   conn: Connection,

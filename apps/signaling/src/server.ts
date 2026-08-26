@@ -43,38 +43,31 @@ import {
   handleUnbanUser,
 } from './handlers/moderation';
 
-/** A running server: the port actually bound, and a way to shut it down. */
 export interface RunningSignalingServer {
   port: number;
   /**
-   * Resolves once the port is actually bound; rejects if it can't be (most
-   * often EADDRINUSE). Binding is asynchronous and ws reports failure as an
-   * 'error' EVENT rather than a throw, so without this a caller would see a
-   * successful-looking return and then take an unhandled 'error' that kills the
-   * process. An embedder scanning for a free port needs to await this.
+   * Binding is asynchronous and ws reports failure as an 'error' EVENT rather
+   * than a throw, so without this a caller sees a successful-looking return and
+   * then takes an unhandled 'error' that kills the process. An embedder scanning
+   * for a free port must await it.
    */
   ready: Promise<void>;
   close: () => Promise<void>;
 }
 
 /**
- * Start a signaling server on `config.port`.
- *
  * A factory rather than import-time side effects because the server is embedded
- * as well as deployed: the desktop app runs it in-process as a local backup for
- * when the hosted one is down, which needs a chosen port and a real shutdown.
- * `index.ts` calls this once with the env config, so the Docker entry is
- * unchanged.
+ * as well as deployed: the desktop app runs it in-process as a local backup,
+ * which needs a chosen port and a real shutdown.
  *
- * NOTE: module-level state in ./state means ONE server per process. Callers
- * that stop and restart must go through close(), which resets it.
+ * Module-level state in ./state means ONE server per process — callers that stop
+ * and restart must go through close(), which resets it.
  */
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
   const { port, joinSecret, allowedOrigins } = config;
 
   const wss = new WebSocketServer({
     port,
-    // Cap a single inbound frame so a huge payload can't exhaust memory.
     maxPayload: MAX_WS_PAYLOAD,
     // Optional Origin allowlist; empty = allow all (Electron sends no Origin).
     verifyClient: allowedOrigins.length === 0
@@ -82,13 +75,10 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       : ({ origin }: { origin: string }) => !origin || allowedOrigins.includes(origin),
   });
 
-  /** Liveness tracking for the ws-level heartbeat (terminates dead sockets). */
   const alive = new WeakMap<WebSocket, boolean>();
 
-  /** Per-connection sliding-window message counter for rate limiting. */
   const rate = new WeakMap<WebSocket, RateWindow>();
 
-  /** Returns true (and the socket should be dropped) when a connection floods messages. */
   const isRateLimited = (socket: WebSocket): boolean => {
     const { window, limited } = bumpRateWindow(rate.get(socket), Date.now(), MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS);
     rate.set(socket, window);
@@ -96,20 +86,17 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
   };
 
   /**
-   * Live socket count per client IP, for the per-IP connection cap.
-   *
-   * Counted here rather than in `verifyClient` on purpose: a rejection in
-   * verifyClient never fires a 'connection' event, so an increment there would
-   * have no matching decrement path and would leak on any handshake that failed
+   * Counted here rather than in `verifyClient` on purpose: a verifyClient
+   * rejection never fires a 'connection' event, so an increment there would have
+   * no matching decrement and would leak on any handshake that failed
    * afterwards. Admitting the socket and closing it immediately costs one
-   * handshake — bounded by the global cap below, and both the payload cap and
-   * rate limiter still apply in the meantime.
+   * handshake, bounded by the global cap below.
    */
   const connectionsByIp = new Map<string, number>();
 
   wss.on('connection', (socket, req) => {
-    // Refuse rather than degrade: past the global cap, everyone already connected
-    // keeps working instead of the whole process sliding into swap/OOM.
+    // Refuse rather than degrade: everyone already connected keeps working
+    // instead of the whole process sliding into swap/OOM.
     if (wss.clients.size > MAX_CONNECTIONS) {
       console.warn(`[connection] rejected: server at capacity (${MAX_CONNECTIONS})`);
       socket.close(1013, 'server at capacity');
@@ -141,7 +128,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     socket.on('pong', () => alive.set(socket, true));
 
     socket.on('message', (data) => {
-      // Drop abusive senders before doing any parsing work.
+      // Before any parsing work.
       if (isRateLimited(socket)) {
         socket.close(1008, 'rate limit exceeded');
         return;
@@ -150,15 +137,13 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       const msg = parseClientMessage(data.toString());
       if (!msg) return;
 
-      // App-level liveness ping (lets the client detect a half-open socket).
       if (msg.type === 'ping') {
         send(socket, { type: 'pong' });
         return;
       }
 
-      // Non-mutating existence probe — answerable before/without joining. A Space
-      // "exists" only while it has ≥1 connected member. On a secret mismatch we
-      // report `false` rather than leaking existence to an unauthorized prober.
+      // Answerable before/without joining. On a secret mismatch, report `false`
+      // rather than leaking existence to an unauthorized prober.
       if (msg.type === 'check-space') {
         const spaceId = clampString(msg.spaceId, MAX_ID_LEN);
         const authorized = !joinSecret || msg.secret === joinSecret;
@@ -172,8 +157,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
       if (msg.type === 'join') {
         if (conn) return; // already joined; ignore duplicate joins
-        // Optional shared-secret gate (private deployments). Silent reject on
-        // mismatch — a legitimate client always carries the configured secret.
+        // Silent reject on mismatch — a legitimate client always carries the secret.
         if (joinSecret && msg.secret !== joinSecret) {
           console.warn('[join] rejected: missing/incorrect join secret');
           socket.close(1008, 'unauthorized');
@@ -273,16 +257,9 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     });
   });
 
-  // ws-level heartbeat: ping every client; terminate any that didn't pong since
-  // the last round. Terminating fires 'close' → handleDisconnect → peer-left, so
-  // dead peers are cleaned up promptly instead of lingering until TCP timeout.
-  // 10s (silent death detected in 10–20s) so survivors close dead links fast;
-  // safe because protocol pongs are auto-replied by the client's network stack,
-  // never its (possibly busy/minimized) JS thread.
-  // Bridge the bind outcome into a promise. The 'error' listener stays attached
-  // for the server's whole life: after binding, an 'error' event with no
-  // listener is fatal in Node, so a transient post-bind error must be logged
-  // rather than left to terminate the process.
+  // The 'error' listener stays attached for the server's whole life: after
+  // binding, an 'error' event with no listener is fatal in Node, so a transient
+  // post-bind error must be logged rather than left to terminate the process.
   let settle: { resolve: () => void; reject: (err: Error) => void } | null = null;
   const ready = new Promise<void>((resolve, reject) => {
     settle = { resolve, reject };
@@ -300,6 +277,10 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     console.error('[signaling] server error:', err);
   });
 
+  // Terminating fires 'close' -> handleDisconnect -> peer-left, so dead peers go
+  // promptly instead of lingering until TCP timeout. 10s (silent death detected
+  // in 10-20s) is safe because protocol pongs are auto-replied by the client's
+  // network stack, never its (possibly busy/minimized) JS thread.
   const heartbeat = setInterval(() => {
     for (const client of wss.clients) {
       if (alive.get(client) === false) {
@@ -322,14 +303,12 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     ready,
     close: () =>
       new Promise<void>((resolve) => {
-        // terminate(), not close(): a graceful close waits on each peer's
-        // closing handshake, and a host toggling this off wants the port free
-        // now, not after a dead client's timeout.
+        // terminate(), not close(): a graceful close waits on each peer's closing
+        // handshake, and a host toggling this off wants the port free now.
         for (const client of wss.clients) client.terminate();
         wss.close(() => {
-          // Rooms/spaces/timers are module-level, so a restart in the same
-          // process would otherwise inherit the previous run's state and its
-          // pending cleanup timeouts.
+          // Module-level state, so a restart in the same process would otherwise
+          // inherit the previous run's maps and its pending cleanup timeouts.
           resetState();
           resolve();
         });

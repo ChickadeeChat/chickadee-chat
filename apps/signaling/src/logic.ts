@@ -8,8 +8,8 @@ import {
   type Room,
 } from '@chickadee/shared';
 
-// Pure decision logic, kept free of sockets and the in-memory maps so it can be
-// unit tested (the handlers own the side effects).
+// Pure decisions, kept free of sockets and the in-memory maps so they are unit
+// testable — the handlers own the side effects.
 
 export interface SpotlightSlot {
   holderId: PeerId;
@@ -18,10 +18,7 @@ export interface SpotlightSlot {
 
 export type SpotlightDecision = { grant: true } | { grant: false; busyHolderId: PeerId };
 
-/**
- * Stage-slot arbitration: grant if the slot is free, already held by the
- * claimant, or `force` (take-over); otherwise report who holds it.
- */
+/** Grant if the slot is free, already held by the claimant, or `force`; otherwise report who holds it. */
 export function evaluateSpotlightClaim(
   current: SpotlightSlot | undefined,
   claimantId: PeerId,
@@ -38,7 +35,7 @@ export interface RateWindow {
   resetAt: number;
 }
 
-/** Sliding-window rate limiter step: counts one message, resetting the window when it lapses. */
+/** Counts one message, resetting the window when it lapses. */
 export function bumpRateWindow(
   r: RateWindow | undefined,
   now: number,
@@ -57,10 +54,7 @@ export interface SanitizedJoin {
   joinRooms: Room[];
 }
 
-/**
- * Validate/clamp the identifying fields of a `join`. spaceId is used as an
- * in-memory map key, so a join without a sane one is rejected outright (null).
- */
+/** spaceId is used as an in-memory map key, so a join without a sane one is rejected outright (null). */
 export function sanitizeJoinRequest(msg: {
   spaceId: string;
   userId: string;
@@ -71,19 +65,16 @@ export function sanitizeJoinRequest(msg: {
   if (!spaceId) return null;
   const userId = clampString(msg.userId, MAX_ID_LEN);
   const room = msg.room == null ? null : clampString(msg.room, MAX_ID_LEN) || null;
-  // The joiner's local room list may seed the space (incl. `createdBy` stamps,
-  // which is how governance survives a server restart) — sanitize it like any
-  // other client field.
+  // The joiner's local list may SEED the space (incl. `createdBy` stamps, which
+  // is how governance survives a server restart), so sanitize it like any other
+  // client field.
   const joinRooms = sanitizeRoomList(msg.rooms);
   return { spaceId, userId, room, joinRooms };
 }
 
-/** The capacity of `roomId` per the space's known room list (8 for every hybrid room). */
 export function resolveRoomCap(knownRooms: readonly Room[], roomId: string | null): number {
   return capacityForType(knownRooms.find((r) => r.id === roomId)?.type);
 }
-
-// --- Moderation decisions -------------------------------------------------
 
 export type IdentityDecision =
   /** Bind `presented` to this userId — no prior record existed. */
@@ -94,18 +85,14 @@ export type IdentityDecision =
   | { verdict: 'deny' };
 
 /**
- * Identity binding for a `join`: does this connection get to claim `userId`?
- *
  * Adopt-if-absent, enforce-if-present. The token is a client-minted opaque
- * secret, so the server never needs to hand one out — which also means it
- * never travels server -> client and there is nothing on the wire for another
- * member to capture.
+ * secret, so it never travels server -> client and there is nothing on the wire
+ * for another member to capture.
  *
- * A join with NO token against an UNBOUND userId stays unbound (verdict 'ok',
- * nothing stored). That's what keeps pre-update clients working: they simply
- * don't get the protection until they update. Binding them from an empty token
- * would be worse than useless — every such client presents the same "no token",
- * so the binding would authenticate nobody while locking out the real user.
+ * A join with NO token against an UNBOUND userId stays unbound — that is what
+ * keeps pre-update clients working. Binding them from an empty token would be
+ * worse than useless: every such client presents the same "no token", so the
+ * binding would authenticate nobody while locking out the real user.
  */
 export function evaluateIdentityClaim(p: {
   stored: string | undefined;
@@ -120,10 +107,10 @@ export function evaluateIdentityClaim(p: {
 export type JoinGateDecision = 'ok' | 'banned' | 'space-locked';
 
 /**
- * Space-level admission gate for a `join`. Ban beats lock (a banned user gets
- * the honest reason even when the space is also locked). A locked space still
- * admits the owner and anyone the presence roster knows (current members and
- * <10-min-offline reconnects) — Lock Space blocks newcomers, not blips.
+ * Ban beats lock, so a banned user gets the honest reason even when the space is
+ * also locked. A locked space still admits the owner and anyone the presence
+ * roster knows (members and <10-min-offline reconnects) — Lock Space blocks
+ * newcomers, not blips.
  */
 export function evaluateJoinGate(p: {
   isBanned: boolean;
@@ -139,9 +126,8 @@ export function evaluateJoinGate(p: {
 export type RoomEntryDecision = 'ok' | 'room-locked' | 'full';
 
 /**
- * Room-level admission gate. Lock beats full (the lock is the intended
- * signal); the owner bypasses the lock but never the capacity cap — the 8-cap
- * is a mesh-safety bound, not a policy.
+ * Lock beats full (the lock is the intended signal). The owner bypasses the lock
+ * but never the capacity cap — the 8-cap is a mesh-safety bound, not a policy.
  */
 export function evaluateRoomEntry(p: {
   locked: boolean;
@@ -164,7 +150,6 @@ export type ModAction =
   | 'transfer'
   | 'set-fallbacks';
 
-/** Actions that only ever make sense for the Space owner. */
 const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   'kick-space',
   'ban',
@@ -172,19 +157,18 @@ const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   'lock-space',
   'transfer',
   // Owner-only because this list decides which servers every member's client
-  // will connect to when the primary is unreachable.
+  // connects to when the primary is unreachable.
   'set-fallbacks',
 ]);
-/** Actions aimed at a specific user (vs. a room/space toggle). */
+/** Aimed at a specific user, vs. a room/space toggle. */
 const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-space', 'ban']);
 
 /**
- * The single authority matrix for every moderation message (the server-side
- * gate every handler opens with — extends the handleSetBanner precedent).
- * Owner: everything, but never against themselves. Moderator: kick-room +
- * lock-room only, confined to their own room, never against the owner or
- * themselves. `unban`/`transfer`/locks are untargeted (no in-room/self rules
- * beyond owner-only); handlers enforce operand validity separately.
+ * The single authority matrix every moderation handler opens with. Owner:
+ * everything, but never against themselves. Moderator: kick-room + lock-room
+ * only, confined to their own room, never against the owner or themselves.
+ * `unban`/`transfer`/locks are untargeted; handlers enforce operand validity
+ * separately.
  */
 export function canModerate(
   action: ModAction,
@@ -201,24 +185,17 @@ export function canModerate(
   if (TARGETED_ACTIONS.has(action)) {
     if (ctx.targetIsSelf) return false;
     if (!ctx.isOwner) {
-      // Moderator-grade action: room-confined, and the owner is untouchable.
+      // Moderator-grade: room-confined, and the owner is untouchable.
       if (!ctx.targetInActorRoom || ctx.targetIsOwner) return false;
     }
   }
   return true;
 }
 
-// --- Room-list governance -------------------------------------------------
-
-/** Cap on a space's room list — an anti-nonsense bound for an 8-person hangout app. */
+/** An anti-nonsense bound for an 8-person hangout app. */
 export const MAX_ROOMS = 64;
 
-/**
- * Validate/clamp an untrusted room list (`update-rooms` payload and the `join`
- * room-list seed): array guard, per-entry id/label/icon clamps, legacy-type
- * normalization, de-dupe by id, list cap. `createdBy` is clamped but otherwise
- * passed through — `evaluateRoomsUpdate` decides whether to trust it.
- */
+/** `createdBy` is clamped but otherwise passed through — `evaluateRoomsUpdate` decides whether to trust it. */
 export function sanitizeRoomList(value: unknown): Room[] {
   if (!Array.isArray(value)) return [];
   const out: Room[] = [];
@@ -245,17 +222,16 @@ export function sanitizeRoomList(value: unknown): Room[] {
 export type RoomsUpdateDecision = { ok: true; rooms: Room[] } | { ok: false };
 
 /**
- * Authorize a whole-list `update-rooms` against the room-governance rules by
- * diffing proposed vs current on the stable room id:
- * - Surviving rooms keep their CURRENT `createdBy` (a sender can never
- *   re-stamp someone else's — or a legacy — room); added rooms are stamped
- *   with the sender's userId.
- * - Owner: everything goes. Non-owner: may rename/remove only rooms they
- *   created (`createdBy === userId`; legacy unstamped rooms are owner-managed),
- *   and after the update may hold at most ONE created room — which permits a
- *   delete-then-recreate in a single update but blocks a second room.
- * Deny returns `{ok:false}`; the caller resyncs the sender with the current
- * authoritative list (their optimistic local update reverts).
+ * Diffs proposed vs current on the stable room id:
+ * - Surviving rooms keep their CURRENT `createdBy`, so a sender can never
+ *   re-stamp someone else's (or a legacy) room; adds are stamped with the sender.
+ * - Owner: anything. Non-owner: may rename/remove only rooms they created
+ *   (legacy unstamped rooms are owner-managed), and may hold at most ONE created
+ *   room afterwards — which permits delete-then-recreate in one update but
+ *   blocks a second room.
+ *
+ * On deny the caller resyncs the SENDER alone, so their optimistic local update
+ * reverts.
  */
 export function evaluateRoomsUpdate(
   current: readonly Room[],
@@ -292,10 +268,9 @@ export function evaluateRoomsUpdate(
 }
 
 /**
- * Whether to adopt each part of an owner's `seed-moderation`. Apply-if-absent:
- * owners/bans/locks are all sticky and only vanish together on a full server
- * restart, so "no record" precisely identifies the restart case and late or
- * duplicate seeds become no-ops.
+ * Apply-if-absent: owners/bans/locks are sticky and only vanish together on a
+ * full server restart, so "no record" precisely identifies the restart case and
+ * late or duplicate seeds become no-ops.
  */
 export function shouldAdoptSeed(p: {
   hasBanRecord: boolean;
@@ -313,20 +288,16 @@ export function shouldAdoptSeed(p: {
   };
 }
 
-// --- Resource bounds ------------------------------------------------------
-
 /**
- * Insertion-order LRU trim: which keys to drop so a map of `size` fits `max`.
  * Callers keep recency by re-inserting on touch (delete-then-set), so a Map's
- * natural iteration order IS oldest-first — the same trick `lib/settings.ts`'s
- * windowLayouts and the soundboard decode cache already use.
+ * natural iteration order IS oldest-first.
  *
- * `isEvictable` is what stops the cap discarding state that's still in use: a
- * Space occupied continuously for days receives no new joins, so it drifts to
- * the oldest end of the recency list while very much alive. Skipping those and
- * continuing down the list means an over-cap map with nothing evictable simply
- * stays over cap, which is the right failure — dropping a live Space's owner is
- * worse than holding a few extra entries.
+ * `isEvictable` is what stops the cap discarding state still in use: a Space
+ * occupied continuously for days receives no new joins, so it drifts to the
+ * oldest end of the recency list while very much alive. Skipping those and
+ * continuing down the list means an over-cap map with nothing evictable stays
+ * over cap — the right failure, since dropping a live Space's owner is worse
+ * than holding a few extra entries.
  */
 export function planLruEvictions<K>(
   keys: Iterable<K>,
@@ -347,15 +318,11 @@ export function planLruEvictions<K>(
 }
 
 /**
- * The client IP to attribute a connection to, for the per-IP connection cap.
- *
- * Behind a reverse proxy (Render's load balancer) every socket's raw
- * remoteAddress is the proxy, so an unadjusted per-IP cap would throttle the
- * whole server as one client. `x-forwarded-for` is a comma-separated chain and
- * the proxy APPENDS what it observed, so the LAST entry is the only one it
- * vouches for — a client that sends its own forged header only pollutes the
- * earlier entries. Taking the first entry instead (the more common idiom) would
- * make the cap trivially evadable by spoofing a header.
+ * Behind a reverse proxy every socket's raw remoteAddress is the proxy, so an
+ * unadjusted per-IP cap would throttle the whole server as one client. The proxy
+ * APPENDS what it observed to `x-forwarded-for`, so the LAST entry is the only
+ * one it vouches for — a forged header only pollutes the earlier entries. Taking
+ * the FIRST entry (the more common idiom) would make the cap trivially evadable.
  */
 export function resolveClientIp(forwardedFor: string | undefined, remoteAddress: string | undefined): string {
   if (forwardedFor) {
@@ -367,10 +334,9 @@ export function resolveClientIp(forwardedFor: string | undefined, remoteAddress:
 }
 
 /**
- * Space-level capacity gate for a `join`. An existing member always gets back
- * in: a reconnect races its own not-yet-reaped ghost connection, so counting
- * them against the cap would lock people out of their own full Space on every
- * network blip. Counting is by distinct userId for the same reason.
+ * An existing member always gets back in: a reconnect races its own
+ * not-yet-reaped ghost, so counting them would lock people out of their own full
+ * Space on every network blip. Counting is by distinct userId for the same reason.
  */
 export function evaluateSpaceCapacity(p: {
   memberCount: number;
