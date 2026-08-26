@@ -1,24 +1,11 @@
-/**
- * Pure decisions for the embedded local signaling server.
- *
- * Deliberately free of any Electron or node:net import so it's unit-testable in
- * the vitest/Linux CI environment — the same split as windowSize.ts,
- * hotkeyLogic.ts and screenShareLogic.ts. The wiring (binding a port, reading
- * os.networkInterfaces) lives in localSignaling.ts.
- */
+/** Free of any Electron or node:net import, so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
 
 /** Default port for the embedded server: the same one the dev server uses. */
 export const DEFAULT_LOCAL_SIGNALING_PORT = 8080;
 
-/**
- * How many ports to try past the requested one before giving up. 8080 is a
- * common default that a dev server, another Chickadee instance or an
- * unrelated app may already hold, and failing outright there would be a
- * confusing dead end for a feature whose whole job is to be the fallback.
- */
+/** 8080 is routinely already held (dev server, another instance), and failing outright would be a dead end for a feature whose job is to BE the fallback. */
 export const PORT_SCAN_ATTEMPTS = 10;
 
-/** The ports to try, in order, when asked to bind `preferred`. */
 export function portCandidates(preferred: number): number[] {
   const base = isUsablePort(preferred) ? preferred : DEFAULT_LOCAL_SIGNALING_PORT;
   const out: number[] = [];
@@ -30,12 +17,10 @@ export function portCandidates(preferred: number): number[] {
   return out;
 }
 
-/** True for a port number that can actually be bound (a non-ephemeral TCP port). */
 export function isUsablePort(port: unknown): port is number {
   return typeof port === 'number' && Number.isInteger(port) && port > 0 && port <= 65_535;
 }
 
-/** One network interface entry, in the shape `os.networkInterfaces()` returns. */
 export interface NetworkInterfaceLike {
   address: string;
   family: string | number;
@@ -43,17 +28,11 @@ export interface NetworkInterfaceLike {
 }
 
 /**
- * LAN addresses to offer as the shareable URL, best candidate first.
- *
- * IPv4 only, and loopback/internal excluded: the point is an address a DIFFERENT
- * machine can reach, so 127.0.0.1 is exactly the wrong answer even though it is
- * the one that always works locally.
- *
- * Ordering matters because a Windows box routinely has several: a real Wi-Fi or
- * Ethernet address plus virtual adapters from Hyper-V, WSL, VirtualBox, VPNs.
- * Private ranges a home router hands out (192.168.x, 10.x, 172.16-31.x) rank
- * above anything else, and 169.254.x link-local ranks last — that address means
- * DHCP failed, so it is a sign of a broken interface rather than a usable one.
+ * IPv4 only, loopback excluded: the point is an address a DIFFERENT machine can
+ * reach, so 127.0.0.1 is exactly the wrong answer even though it always works
+ * locally. Ordering matters because a Windows box routinely has several (Wi-Fi
+ * or Ethernet plus Hyper-V, WSL, VirtualBox, VPN adapters): home-router ranges
+ * rank first, and 169.254.x link-local LAST, since it means DHCP failed.
  */
 export function pickLanAddresses(
   interfaces: Record<string, NetworkInterfaceLike[] | undefined>,
@@ -83,7 +62,6 @@ function rankAddress(address: string): number {
   return 3;
 }
 
-/** The URL to hand to peers for a server bound on `address:port`. */
 export function buildLocalSignalingUrl(address: string, port: number): string {
   return `ws://${address}:${port}`;
 }

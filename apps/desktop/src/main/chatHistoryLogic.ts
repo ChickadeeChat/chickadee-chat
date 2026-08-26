@@ -1,8 +1,4 @@
-/**
- * Pure decisions for the persisted chat log. No Electron imports, so it's
- * unit-testable — the same split as windowSize.ts / hotkeyLogic.ts /
- * soundboardLibraryLogic.ts.
- */
+/** No Electron imports, so it stays unit-testable — the usual logic/wiring split. */
 
 import type { StoredChatMessage } from '@chickadee/shared';
 
@@ -16,15 +12,9 @@ export interface ChatLogStore {
   order: string[];
 }
 
-/** Retained messages per room. */
 export const MAX_PERSISTED_MESSAGES_PER_ROOM = 200;
-/** Rooms kept before the least-recently-written is evicted. */
 export const MAX_PERSISTED_ROOMS = 20;
-/**
- * Total budget for the serialized store. The per-room and per-count caps bound
- * the common case; this bounds the pathological one (many rooms of maximum-length
- * messages), the same second-axis reasoning as MAX_SYNCED_CACHE_BYTES.
- */
+/** The per-room and per-count caps bound the common case; this bounds the pathological one (many rooms of maximum-length messages). */
 export const MAX_CHAT_HISTORY_BYTES = 2 * 1024 * 1024;
 
 export function emptyStore(): ChatLogStore {
@@ -40,13 +30,7 @@ function isFiniteNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
 
-/**
- * Validate one persisted message, or null to drop just that entry.
- *
- * A single bad entry drops itself and leaves the rest of the log intact — the
- * additive-list rule the soundboard manifest already follows. Only an
- * unparseable FILE resets everything.
- */
+/** A bad entry drops itself and leaves the rest of the log intact; only an unparseable FILE resets everything. */
 export function normalizeStoredMessage(value: unknown): StoredChatMessage | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
@@ -66,7 +50,6 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
   };
 }
 
-/** Validate a whole store read off disk, dropping anything malformed. */
 export function normalizeStore(value: unknown): ChatLogStore {
   if (!value || typeof value !== 'object') return emptyStore();
   const v = value as Record<string, unknown>;
@@ -91,13 +74,7 @@ export function normalizeStore(value: unknown): ChatLogStore {
   return { rooms, order };
 }
 
-/**
- * Write one room's messages into the store, marking it most-recently-used.
- *
- * Recency is tracked by re-inserting at the end of `order` — the same
- * insertion-order LRU idiom as `rememberLayout` in windowSize.ts and
- * `evictOldest` in soundboardPlayer.ts. Returns a new store; never mutates.
- */
+/** Recency is re-insertion at the end of `order` — the usual insertion-order LRU idiom. Returns a new store; never mutates. */
 export function putRoomLog(
   store: ChatLogStore,
   key: string,
@@ -117,7 +94,6 @@ export function putRoomLog(
   return pruneStore({ rooms, order });
 }
 
-/** Remove one room's log, or every room when `key` is undefined. */
 export function clearRoomLog(store: ChatLogStore, key?: string): ChatLogStore {
   if (key === undefined) return emptyStore();
   const rooms = { ...store.rooms };
@@ -126,9 +102,9 @@ export function clearRoomLog(store: ChatLogStore, key?: string): ChatLogStore {
 }
 
 /**
- * Enforce the room-count and byte budgets by dropping WHOLE least-recently-used
- * rooms. Never truncates a room to fit: half a conversation reads as data loss,
- * where a missing older room reads as history aging out.
+ * Drops WHOLE least-recently-used rooms, never truncating one to fit: half a
+ * conversation reads as data loss, where a missing older room reads as history
+ * aging out.
  */
 export function pruneStore(store: ChatLogStore): ChatLogStore {
   let { rooms, order } = { rooms: { ...store.rooms }, order: [...store.order] };

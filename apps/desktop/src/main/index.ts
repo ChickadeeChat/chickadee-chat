@@ -43,52 +43,34 @@ import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling'
 import { configureCustomSfx, setCustomSfxMainWindow } from './customSfx';
 import { configureAutoUpdate, setAutoUpdateMainWindow } from './autoUpdate';
 
-// In dev, override userData per "instance slot" (default 0) so settings persist
-// across restarts (a fixed dir) while two instances stay isolated — run a second
-// one with CHICKADEE_INSTANCE=1. (A per-pid dir would lose settings every launch.)
-// Packaged builds keep the real per-user userData.
+// A fixed dir per "instance slot", so settings persist across restarts while a
+// second instance (CHICKADEE_INSTANCE=1) stays isolated. A per-pid dir would
+// lose settings every launch.
 if (!app.isPackaged) {
   const slot = process.env.CHICKADEE_INSTANCE ?? '0';
   app.setPath('userData', join(app.getPath('temp'), `chickadee-dev-${slot}`));
 }
 
-// Text antialiasing: force grayscale AA for every glyph, always.
-//
-// Chromium picks per-glyph subpixel AA (ClearType) for text it can prove sits
-// on an opaque, UNCOMPOSITED surface, and silently falls back to grayscale AA
-// for text that lands in a transparent compositor layer. An opacity transition
-// merely NEXT TO text is enough to flip it: Chromium composites the animating
-// element and re-layerizes the neighbours painted above it, so overlapping text
-// is re-rasterized in the other AA mode for the duration of the transition and
-// back again after — read as the name under a speaking avatar visibly shifting
-// weight every time the ring fades in (.tile__avatar::after, whose glow
-// overlaps .tile__badge), and the same on a hovered chat row
-// (.chat-msg__actions). theme.css already asks for grayscale AA via
-// `-webkit-font-smoothing: antialiased`, but that property is implemented on
-// macOS ONLY and is a no-op on Windows — this switch is what actually delivers
-// it here. With every glyph rasterized identically whatever layer it lands in,
-// there is nothing left to flip, which fixes the whole class rather than the
-// two spots we happened to notice. Must be set before app.whenReady().
+// Forces grayscale AA for every glyph. Chromium otherwise picks subpixel AA
+// (ClearType) for text on an opaque uncomposited surface and grayscale for text
+// in a transparent compositor layer, so an opacity transition merely NEXT TO
+// text re-rasterizes it mid-transition and the glyph weight visibly shifts.
+// theme.css's `-webkit-font-smoothing: antialiased` does NOT do this — that
+// property is macOS-only and a no-op on Windows. Must precede app.whenReady().
 app.commandLine.appendSwitch('disable-lcd-text');
 
 loadDotEnv();
 
-// Single-instance lock: without it, a launch attempt while the app is already
-// running (e.g. the user double-clicking again because nothing appeared to
-// happen — see the 'ready-to-show' fallback below) silently spawns a second,
-// independently-hidden instance instead of surfacing the existing one,
-// compounding the confusion. Scoped to userData (set above), so the dev
-// per-CHICKADEE_INSTANCE-slot workflow (two isolated dev instances) is
-// unaffected — only relaunching the SAME slot/packaged install conflicts.
+// Without it, double-clicking again because nothing appeared to happen (see the
+// 'ready-to-show' fallback below) silently spawns a second, independently-hidden
+// instance. Scoped to userData, so the per-slot dev workflow is unaffected.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 }
 
-// 'notifications' powers the renderer's transfer toasts (auto-accepts + offers
-// while unfocused); without it the deny-by-default handler silently blocks them.
-// Deny-by-default: anything not listed here is refused, so a new renderer API
-// that needs permission fails silently until it's added. 'midi' backs the
-// soundboard's MIDI pad triggers (non-sysex only — we never request sysex).
+// Deny-by-default: anything not listed is refused, so a new renderer API that
+// needs permission fails SILENTLY until it is added here. 'notifications' backs
+// the transfer toasts, 'midi' the soundboard pad triggers.
 const GRANTED_PERMISSIONS = new Set(['media', 'display-capture', 'notifications', 'midi']);
 
 function configureMediaPermissions(): void {
@@ -100,49 +82,36 @@ function configureMediaPermissions(): void {
   );
 }
 
-// Sidebar-only "compact mode" (dock-style window): tracked here so the resize
-// handler and createWindow()'s initial sizing branch agree on the current state.
+// Tracked here so the resize handler and createWindow()'s initial sizing branch
+// agree on the current state.
 let isCompact = false;
-// Full-view width remembered on entering compact, so expanding restores the
-// wide layout. Height is deliberately NOT part of this transition — it stays
-// continuous across compact↔full (full view adopts whatever height the user
-// left the dock at). Height IS persisted across launches, just as one value
-// shared by both modes; only width is per-mode. Seeded from the persisted
-// bounds in createWindow() so a relaunch straight into compact can still
-// expand back to the remembered full width.
+// Only WIDTH is per-mode: height stays continuous across compact<->full by
+// design. Seeded from the persisted bounds in createWindow(), so a relaunch
+// straight into compact can still expand back to the remembered width.
 let savedFullWidth: number | null = null;
 let wasMaximized = false;
-// A sidebar modal (Settings, etc.) needs more width than the dock strip provides,
-// so while one is open the docked window temporarily widens WITHOUT leaving compact
-// mode. Distinct from the compact↔full transition above: compactMode never flips, so
-// the docked layout + detached video stay put and this restores the exact dock width.
+// A modal needs more width than the dock strip provides, so the docked window
+// widens WITHOUT leaving compact mode — compactMode never flips, so the docked
+// layout and detached video stay put and the exact dock width is restored.
 let overlayExpanded = false;
 let savedCompactWidth: number | null = null;
-// Last dock width pushed to the renderer after an OS edge-drag. Guards against
-// the setWindowWidth → 'resize' → push → setWindowWidth feedback loop: an echo
-// of a width we just sent is dropped instead of bouncing back.
+// Guards the setWindowWidth -> 'resize' -> push -> setWindowWidth feedback loop:
+// an echo of a width we just sent is dropped instead of bouncing back.
 let lastPushedCompactWidth: number | null = null;
-// FULL VIEW side panels. Opening the chat or soundboard panel widens the window
-// instead of squeezing the room, exactly as the compact dock already did.
+// Panels are FIXED-WIDTH columns and the room is elastic, so `window - total` is
+// reliably the ROOM width — which is what gets persisted.
 //
-// Total width the open side panels occupy, gutters included, and how many are
-// open. Panels are FIXED-WIDTH columns and the room is the elastic one, so
-// `window − panelsTotal` is reliably the room width — that is what gets
-// PERSISTED, and what the dock restores on the way back to full view.
-//
-// The COUNT is the discriminator: it changing means a panel opened or closed and
-// the window must move; the total changing on its own means a divider moved,
-// which is bookkeeping only.
+// The COUNT is the discriminator: a change means a panel opened or closed and the
+// window must move; the total changing alone means a divider moved, which is
+// bookkeeping only.
 let panelsTotalWidth = 0;
 let requestedPanelCount = 0;
-// The dock width the renderer last asked for. Compared on every setCompact so a
-// divider drag while docked re-applies (the dock follows its contents), which a
-// mode-flag or panel-count comparison alone would miss.
+// Compared on every setCompact so a divider drag while docked re-applies (the
+// dock follows its contents), which a mode-flag comparison alone would miss.
 let lastDockWidth = 0;
-// The dock's currently allowed width range. Held here so the will-resize clamp
-// and the live width IPC agree with the constraints setCompact applied — with
-// panels docked these come from the renderer, so a static recompute would
-// disagree with the window's own min/max.
+// Held so the will-resize clamp and the width IPC agree with the constraints
+// setCompact applied — with panels docked these come from the renderer, so a
+// static recompute would disagree with the window's own min/max.
 let dockMinWidth = COMPACT_MIN_WIDTH;
 let dockMaxWidth = COMPACT_MAX_WIDTH;
 
@@ -150,17 +119,15 @@ let dockMaxWidth = COMPACT_MAX_WIDTH;
 function clampDockWidth(px: number): number {
   return Math.max(dockMinWidth, Math.min(dockMaxWidth, Math.round(px)));
 }
-// True for the synchronous body of a compact↔full switch. setBounds/maximize/the
-// size-constraint calls all emit 'resize' synchronously on Windows, and every
-// intermediate width they report is a transition artifact, never a user drag —
-// so the dock-width push is suppressed outright for the duration. Belt-and-braces
-// with the mode flags being set before those calls (see window-set-compact): the
-// flag order alone is a silent, easy-to-reintroduce dependency.
+// setBounds/maximize/the size-constraint calls all emit 'resize' SYNCHRONOUSLY on
+// Windows, and every intermediate width they report is a transition artifact,
+// never a user drag. Belt-and-braces with the mode flags being set before those
+// calls: the flag order alone is an easy-to-reintroduce silent dependency.
 let modeTransition = false;
 
-// Persisted-geometry writer. 'resize'/'move' fire continuously during a drag and
-// saveSettings() is a synchronous writeFileSync, so every save is debounced;
-// captureBounds() itself stays callable directly to flush on close.
+// 'resize'/'move' fire continuously during a drag and saveSettings() is a
+// synchronous writeFileSync, so saves are debounced; captureBounds() stays
+// directly callable to flush on close.
 let saveBoundsTimer: NodeJS.Timeout | null = null;
 
 /** Displays in the shape displaySignature()/resolveStartupBounds() want. Only
@@ -182,22 +149,18 @@ function captureBounds(win: BrowserWindow): void {
       x: n.x,
       y: n.y,
       height: n.height,
-      // Width is only meaningful in full view: the dock width lives in
-      // sidebarWidthScale, and an overlay-expanded dock is a transient width.
-      // In full view what's recorded is the ROOM width, so a relaunch reopens at
-      // the room size and the panels re-add their own space. Persisting the
-      // combined width would compound it on every launch.
+      // Full view only: the dock width lives in sidebarWidthScale. What is
+      // recorded is the ROOM width — persisting the combined width would compound
+      // it on every launch as the panels re-add their own space.
       width:
         isCompact || overlayExpanded
           ? (prev?.width ?? DEFAULT_FULL_WIDTH)
           : Math.max(NORMAL_MIN_WIDTH, n.width - panelsTotalWidth),
     },
   };
-  // Written twice on purpose: keyed by the CURRENT arrangement (re-read here,
-  // not cached from launch — a monitor can be plugged in mid-session), and as
-  // the flat most-recent pair that an arrangement we've never seen falls back
-  // to. getAllDisplays() reads Chromium's cached screen list, and this whole
-  // function is debounced, so the re-read is not a hot path.
+  // Written twice on purpose: keyed by the CURRENT arrangement (re-read here, not
+  // cached from launch — a monitor can appear mid-session), and as the flat
+  // most-recent pair an unseen arrangement falls back to.
   saveSettings({
     windowBounds: layout.bounds,
     windowMaximized: layout.maximized,
@@ -225,10 +188,7 @@ function flushBoundsSave(win: BrowserWindow): void {
   captureBounds(win);
 }
 
-/** Widen or narrow the window because a side panel opened or closed.
- *
- *  modeTransition suppresses the dock-width push, since the intermediate widths
- *  a setBounds produces are ours, not a user drag. */
+/** modeTransition suppresses the dock-width push: the intermediate widths a setBounds produces are ours, not a user drag. */
 function applyPanelDelta(win: BrowserWindow, deltaPx: number, panelCount: number): void {
   if (win.isDestroyed() || isCompact || overlayExpanded) return;
   const minWidth = fullViewMinWidth(panelCount);
@@ -252,13 +212,10 @@ function applyPanelDelta(win: BrowserWindow, deltaPx: number, panelCount: number
     if (plan.bounds.width !== current.width || plan.bounds.x !== current.x) {
       win.setBounds(plan.bounds);
     }
-    // The minimum is raised AFTER the width, never before, and that ordering is
-    // load-bearing: setMinimumSize immediately snaps a narrower window up to it,
-    // and that jump belongs to nobody's bookkeeping — raising it first and then
-    // adding the panel on top counted the panels twice, which drifted the
-    // persisted ROOM width upward on every compact round-trip. planPanelResize
-    // clamps to this same minimum, so by here the window already clears it and
-    // this call can never resize anything.
+    // Raised AFTER the width, never before: setMinimumSize immediately snaps a
+    // narrower window up to it, and that jump belongs to nobody's bookkeeping —
+    // raising it first counted the panels twice and drifted the persisted ROOM
+    // width upward on every compact round-trip.
     win.setMinimumSize(minWidth, NORMAL_MIN_HEIGHT);
   } finally {
     modeTransition = false;
@@ -281,9 +238,8 @@ function registerWindowControls(): void {
       if (!win) return;
       const count = compact ? Math.max(0, Math.round(dock?.panelCount ?? 0) || 0) : 0;
       // Re-apply whenever the DOCK ITSELF changed, not just on a mode flip: while
-      // docked, a divider drag resizes a panel and the dock has to follow it (in
-      // full view the room absorbs that, but the dock has no room). Comparing the
-      // width is what catches those; the count alone would not.
+      // docked, a divider drag resizes a panel and the dock must follow (the dock
+      // has no room to absorb it). The count alone would not catch that.
       const dockWidth = compact ? Math.round(dock?.width ?? COMPACT_WIDTH) : 0;
       if (compact === isCompact && (!compact || dockWidth === lastDockWidth)) return;
       lastDockWidth = dockWidth;
@@ -300,9 +256,8 @@ function registerWindowControls(): void {
           if (!isCompact) {
             wasMaximized = win.isMaximized();
             if (wasMaximized) win.unmaximize();
-            // The ROOM width, not the whole window: restoring the combined
-            // width on expand and THEN re-adding the panels would count them
-            // twice on every collapse/expand.
+            // The ROOM width, not the whole window, or expanding and re-adding
+            // the panels counts them twice on every collapse/expand.
             savedFullWidth = Math.max(
               NORMAL_MIN_WIDTH,
               win.getBounds().width - panelsTotalWidth,
@@ -313,10 +268,10 @@ function registerWindowControls(): void {
           // from zero and the first full-view pass re-adds every panel.
           panelsTotalWidth = 0;
           requestedPanelCount = 0;
-          // With panels docked the renderer supplies the range, because only it
-          // knows the individual widths: just the OUTERMOST panel is elastic
-          // here, so the floor depends on what the inner ones actually are. A
-          // static per-count budget let the edge drag past that and squeeze them.
+          // The renderer supplies the range, because only it knows the individual
+          // widths: only the OUTERMOST panel is elastic, so the floor depends on
+          // what the inner ones actually are. A static per-count budget let the
+          // edge drag past it and squeeze them.
           const fallback = compactWidthBounds(count);
           const minWidth = count > 0 && dock ? Math.round(dock.min) : fallback.min;
           const maxWidth = count > 0 && dock ? Math.round(dock.max) : fallback.max;
@@ -327,11 +282,9 @@ function registerWindowControls(): void {
           dockMaxWidth = maxWidth;
           const width = clampDockWidth(dockWidth);
           lastPushedCompactWidth = width; // renderer-driven; don't echo it back
-          // Dock is resizable (height + width), but width is capped.
-          // NOTE: the window is already resizable (constructor) and we never toggle
-          // it — calling setResizable() here would silently reset the min/max size on
-          // Windows, leaving OS-edge drag unconstrained (infinite horizontal stretch).
-          // So apply the size constraints and do NOT call setResizable.
+          // Do NOT call setResizable() here: on Windows it silently resets the
+          // min/max size, leaving OS-edge drag unconstrained (infinite horizontal
+          // stretch). The window is resizable from the constructor already.
           win.setMaximizable(false);
           win.setMinimumSize(minWidth, COMPACT_MIN_HEIGHT);
           win.setMaximumSize(maxWidth, 0);
@@ -343,25 +296,22 @@ function registerWindowControls(): void {
             height: bounds.height, // keep current height — continuous across the transition
           });
         } else {
-          // Leave compact FIRST, before touching the window. setBounds/maximize below
-          // emit 'resize' synchronously on Windows, and every listener that reads these
-          // flags (the dock-width push to the renderer, the will-resize clamp,
-          // captureBounds) would otherwise read the new FULL-view width as a dock
-          // width — which the renderer maps straight into sidebarWidthScale, snapping
-          // the sidebar to its 2.0 cap and persisting it, on every single expand.
+          // Leave compact FIRST, before touching the window: setBounds/maximize
+          // below emit 'resize' synchronously, and every listener reading these
+          // flags would otherwise take the new FULL-view width for a dock width —
+          // which the renderer maps into sidebarWidthScale, snapping the sidebar to
+          // its 2.0 cap and persisting it, on every single expand.
           isCompact = false;
           lastDockWidth = 0;
           dockMinWidth = COMPACT_MIN_WIDTH;
           dockMaxWidth = COMPACT_MAX_WIDTH;
           lastPushedCompactWidth = null; // no dock width is in flight any more
-          // Lift the dock's width cap, restore the wide layout, but keep the height.
-          // (No setResizable here either — see the note above; it would reset min/max.)
+          // No setResizable here either — see above; it would reset min/max.
           win.setMaximizable(true);
           win.setMaximumSize(0, 0);
-          // The BARE minimum, not the panel-aware one: the width restored just
-          // below is the ROOM width, which is legitimately narrower than a
-          // two-panel minimum. applyPanelDelta() re-raises it in step with the
-          // width it actually applies.
+          // The BARE minimum, not the panel-aware one: the width restored below is
+          // the ROOM width, legitimately narrower than a two-panel minimum.
+          // applyPanelDelta() re-raises it in step with the width it applies.
           win.setMinimumSize(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT);
           const bounds = win.getBounds();
           win.setBounds({
@@ -378,11 +328,9 @@ function registerWindowControls(): void {
       }
     },
   );
-  // Full view: a side panel opened or closed, so the window grows or shrinks by
-  // that panel's width. Fires ONLY on that transition — a divider drag moves the
-  // room and the panels against each other and must never reach the window. The
-  // compact dock computes its width outright in window-set-compact instead, so
-  // this is a no-op there.
+  // Full view only. A divider drag moves the room and panels against each other
+  // and must never reach the window; the dock computes its width outright in
+  // window-set-compact instead.
   ipcMain.on('chickadee:window-set-panels', (e, totalPx: number, panelCount: number) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win) return;
@@ -393,9 +341,8 @@ function registerWindowControls(): void {
     panelsTotalWidth = total;
     requestedPanelCount = count;
     if (isCompact) return;
-    // Only an open/close moves the window. A divider drag changes `total` with
-    // the count unchanged — the room absorbs it in CSS, and all main has to do
-    // is remember the new total so the persisted room width stays right.
+    // A divider drag changes `total` with the count unchanged: the room absorbs
+    // it in CSS and main only records the new total.
     applyPanelDelta(win, countChanged ? delta : 0, count);
   });
   // Live width-only resize while docked (in-app sidebar drag handle + slider).
@@ -407,9 +354,8 @@ function registerWindowControls(): void {
     lastPushedCompactWidth = width; // renderer-driven; don't echo it back
     win.setBounds({ x: bounds.x, y: bounds.y, width, height: bounds.height });
   });
-  // Temporarily widen the docked window to host a modal, then restore. Keeps the
-  // app in compact mode (compactMode never flips), so only the window size changes —
-  // no room-view flash, no video re-decode, no persisted exit.
+  // compactMode never flips, so only the window size changes — no room-view
+  // flash, no video re-decode, no persisted exit.
   ipcMain.on('chickadee:window-set-overlay-expand', (e, expand: boolean) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win) return;
@@ -431,9 +377,8 @@ function registerWindowControls(): void {
       savedCompactWidth = null;
     }
   });
-  // Escape hatch for a window that ended up somewhere unusable: forget the
-  // remembered rect and recenter at the mode's default size. Worth having
-  // because the window is frameless — there's no OS title bar to drag it back.
+  // Escape hatch for a window that ended up somewhere unusable. Worth having
+  // because the window is frameless: there is no OS title bar to drag it back.
   ipcMain.on('chickadee:window-reset-position', (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win) return;
@@ -441,9 +386,8 @@ function registerWindowControls(): void {
       clearTimeout(saveBoundsTimer);
       saveBoundsTimer = null;
     }
-    // Clears EVERY arrangement, not just the current one — this is the "my
-    // window is somewhere unusable" escape hatch, so it should leave nothing
-    // stale behind to restore next time the setup changes.
+    // EVERY arrangement, not just the current one: the escape hatch should leave
+    // nothing stale to restore next time the setup changes.
     saveSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {} });
     if (win.isMaximized()) win.unmaximize();
     // No setResizable() here either — see the note in window-set-compact above.
@@ -457,8 +401,7 @@ function registerWindowControls(): void {
 }
 
 let mainWindow: BrowserWindow | null = null;
-// Set when the app is genuinely quitting, so the close-to-tray handler knows to
-// let the window actually close (vs. hiding it on a normal 'X' click).
+// Lets the close-to-tray handler distinguish a real quit from an 'X' click.
 let isQuitting = false;
 
 function createWindow(): void {
@@ -470,10 +413,8 @@ function createWindow(): void {
   isCompact = startCompact;
   const startCompactWidth = clampCompactWidth(COMPACT_WIDTH * (getSettings().sidebarWidthScale ?? 1));
 
-  // Reopen where the user left the window ON THIS DISPLAY ARRANGEMENT, clamped
-  // onto a display that actually exists right now. `screen` is only usable
-  // after app.whenReady(), which is where createWindow() is called from.
-  // null = open centered at the defaults.
+  // Clamped onto a display that actually exists right now. `screen` is only
+  // usable after app.whenReady(). null = open centered at the defaults.
   const rememberBounds = getSettings().rememberWindowBounds;
   const displays = currentDisplays();
   const layout = selectLayout(getSettings().windowLayouts, displaySignature(displays), {
@@ -513,26 +454,21 @@ function createWindow(): void {
       // "type": "module"), so the preload is index.js. Keeping these in sync
       // is essential — a wrong extension leaves window.chickadee undefined.
       preload: join(__dirname, '../preload/index.js'),
-      // Chromium sandbox on for defense-in-depth. The preload only uses
-      // sandbox-safe APIs (contextBridge/ipcRenderer/webFrame) and reads its
-      // config from process.argv (additionalArguments), both of which work in a
-      // sandboxed preload. @chickadee/shared is bundled in (pure TS, no node
+      // The preload must stay sandbox-safe: contextBridge/ipcRenderer/webFrame
+      // and process.argv only. @chickadee/shared is bundled in (pure TS, no node
       // builtins), so no disallowed require() is emitted.
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
-      // DevTools (Ctrl+Shift+I) only in development; disabled in the packaged build.
       devTools: !app.isPackaged,
       // Keep the renderer responsive (mic toggles, PTT) when unfocused/minimized.
       backgroundThrottling: false,
-      // Pass runtime config to the preload synchronously via argv.
       additionalArguments: [`--chickadee-config=${JSON.stringify(config)}`],
     },
   });
 
-  // Reopen maximized if that's how it was left. Safe to do before the window is
-  // shown ('ready-to-show' reveals it), so there's no unmaximized flash. Skipped
-  // in compact mode, which is constructed non-maximizable.
+  // Before the window is shown, so there is no unmaximized flash. Skipped in
+  // compact mode, which is constructed non-maximizable.
   if (rememberBounds && layout.maximized && !startCompact) {
     window.maximize();
   }
@@ -546,18 +482,15 @@ function createWindow(): void {
 
   window.on('ready-to-show', revealWindow);
 
-  // Fallback: on some cold starts 'ready-to-show' stalls indefinitely (observed
-  // in practice — a compositor/first-frame hiccup, not consistently
-  // reproducible) and never fires at all, leaving the window permanently
-  // invisible with only the tray icon to click. If that happens, force it
-  // visible anyway after a few seconds rather than trust 'ready-to-show' alone
-  // — a rare, brief unstyled flash beats an app stuck invisible forever.
+  // On some cold starts 'ready-to-show' never fires at all (observed; a
+  // compositor/first-frame hiccup, not reproducible on demand), leaving the window
+  // permanently invisible with only the tray icon to click. A rare brief unstyled
+  // flash beats an app stuck invisible forever.
   const readyToShowFallback = setTimeout(revealWindow, 4000);
   window.once('ready-to-show', () => clearTimeout(readyToShowFallback));
 
-  // Belt-and-suspenders: enforce the compact width cap on any user resize path
-  // (edge drag, Aero snap, double-click-maximize). setMaximumSize covers normal
-  // edge drags, but snap/maximize can bypass it; clamp the requested bounds here.
+  // setMaximumSize covers normal edge drags, but Aero snap and
+  // double-click-maximize can bypass it.
   window.on('will-resize', (e, newBounds) => {
     if (!isCompact || overlayExpanded) return;
     const clamped = clampDockWidth(newBounds.width);
@@ -566,18 +499,13 @@ function createWindow(): void {
     }
   });
 
-  // Remember the window's geometry across launches (debounced — these fire
-  // continuously while dragging).
+  // Debounced — these fire continuously while dragging.
   window.on('resize', () => {
     scheduleBoundsSave(window);
-    // Dragging the dock's own window edge is a second way to resize the sidebar;
-    // hand the width to the renderer so it runs through the same committed
-    // handler as the in-app divider (which persists it as sidebarWidthScale).
-    // Sent with panels docked too: the renderer inverts `sidebar + panels` to
-    // resize the OUTERMOST panel, which is unambiguous (it used to be skipped
-    // because mapping the width back to a sidebar width was not). Still skipped
-    // during a compact↔full switch, whose intermediate widths are ours, not the
-    // user's.
+    // The dock's own window edge is a second way to resize the sidebar, so hand
+    // the width to the renderer and let it run through the same committed handler
+    // as the in-app divider. Skipped during a compact<->full switch, whose
+    // intermediate widths are ours, not the user's.
     if (!isCompact || overlayExpanded || modeTransition) return;
     const width = window.getBounds().width;
     if (width === lastPushedCompactWidth) return; // echo of a width we just applied
@@ -588,10 +516,9 @@ function createWindow(): void {
   window.on('maximize', () => scheduleBoundsSave(window));
   window.on('unmaximize', () => scheduleBoundsSave(window));
 
-  // Tell the renderer when the window becomes invisible (minimized/hidden) so it
-  // can detach incoming video streams and stop decoding frames nobody can see.
-  // Focus/blur is *not* enough — a window on a 2nd monitor is unfocused but
-  // visible and must keep decoding; document.hidden doesn't flip on minimize.
+  // Lets the renderer stop decoding frames nobody can see. Focus/blur is NOT
+  // enough — a window on a 2nd monitor is unfocused but visible and must keep
+  // decoding — and document.hidden doesn't flip on minimize.
   const sendVisibility = (): void => {
     if (window.isDestroyed()) return;
     const visible = !window.isMinimized() && window.isVisible();
@@ -602,12 +529,9 @@ function createWindow(): void {
   window.on('hide', sendVisibility);
   window.on('show', sendVisibility);
 
-  // Close-to-tray: when the user's preference is 'tray' and we aren't quitting,
-  // hide the window instead of closing it so voice stays connected in the
-  // background. getSettings() reflects live changes from the renderer.
+  // Hiding rather than closing keeps voice connected in the background.
   window.on('close', (e) => {
-    // Flush any pending geometry write synchronously — quitting right after a
-    // move/resize would otherwise lose it with the debounce still armed.
+    // Quitting right after a move/resize would otherwise lose it with the debounce still armed.
     flushBoundsSave(window);
     if (!isQuitting && getSettings().closeBehavior === 'tray') {
       e.preventDefault();
@@ -615,26 +539,25 @@ function createWindow(): void {
     }
   });
 
-  // Surface preload load failures (they would otherwise be silent).
+  // These are otherwise silent.
   window.webContents.on('preload-error', (_e, preloadPath, error) => {
     console.error('preload-error', preloadPath, error);
   });
 
-  // PTT and Mute fallback for when the window is in the foreground: uiohook-napi's global
-  // hook doesn't fire while Chromium is the active window, so before-input-event
-  // covers the in-focus case. pttIsHeld and muteIsHeld coordinate between the two
+  // uiohook-napi's global hook doesn't fire while Chromium is the active window,
+  // so this covers the in-focus case. pttIsHeld/muteIsHeld coordinate the two
   // sources so only one sends the IPC message per physical press.
   window.webContents.on('before-input-event', (_event, input) => {
     handleBeforeInput(window, input);
   });
 
-  // Open external links in the user's browser, never inside the app window.
-  // Scheme-allowlisted: shell.openExternal hands the URL to the OS, so without
-  // this it would launch anything the shell knows how to handle (file://,
-  // smb://, ms-msdt:, ...). Today every caller is a hardcoded https link in
-  // LegalModal, but the moment chat gains linkification this becomes a
-  // one-click launcher for peer-supplied URLs, and that change wouldn't
-  // obviously touch this file.
+  // Scheme-allowlisted because shell.openExternal hands the URL to the OS, which
+  // would otherwise launch anything it knows how to handle (file://, smb://,
+  // ms-msdt:, ...). Chat linkification means PEER-CONTROLLED URLs reach here, so
+  // this is layer 3 of 3 — lib/chatText.ts only mints http(s) candidates and
+  // sanitizeExternalUrl re-checks before an <a href> exists. Layer 2 is not
+  // redundant: an in-page javascript:/data: href is executed by Chromium in the
+  // renderer and never reaches this handler at all.
   window.webContents.setWindowOpenHandler(({ url }) => {
     let protocol: string;
     try {
@@ -648,9 +571,9 @@ function createWindow(): void {
     return { action: 'deny' };
   });
 
-  // The app never navigates after load (programmatic loadURL/loadFile don't
-  // emit this). Blocks e.g. a stray OS file drop navigating to file:// —
-  // belt-and-suspenders under the renderer's own dragover/drop preventDefault.
+  // The app never navigates after load (programmatic loadURL/loadFile don't emit
+  // this). Blocks a stray OS file drop navigating to file://, under the
+  // renderer's own dragover/drop preventDefault.
   window.webContents.on('will-navigate', (event) => {
     event.preventDefault();
   });
@@ -701,9 +624,9 @@ app.on('second-instance', () => {
 app.whenReady().then(() => {
   loadSettings();
 
-  // Required on Windows for toast notifications + taskbar overlay badges to work in
-  // packaged builds (Electron does not set this automatically). Was previously set by
-  // the now-removed profiler module. Match the electron-builder appId.
+  // Required on Windows for toast notifications + taskbar overlay badges in
+  // packaged builds; Electron does not set it automatically. Must match the
+  // electron-builder appId.
   if (process.platform === 'win32') app.setAppUserModelId('com.chickadee.chat');
 
   // Reconcile OS-level prefs with the persisted settings on launch.

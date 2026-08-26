@@ -5,15 +5,12 @@ import { resolvePidFromHwnd, startCapture, stopCapture } from '@chickadee/proces
 import { parseHwndFromWindowSourceId } from './screenShareLogic';
 
 /**
- * Which audio path a share ended up using:
- * - 'process': the shared window's own audio only, via WASAPI process-loopback
- *   (native module) — architecturally can't include Chickadee's own locally-
- *   played peer audio, since that lives in a different process. Delivered to
- *   the renderer out-of-band as raw PCM frames (see below), not as part of
- *   the getDisplayMedia() stream.
- * - 'system': the pre-existing whole-system loopback fallback (full-display
- *   shares have no single owning process to isolate; also the fallback if
- *   process-loopback activation fails for a window share).
+ * - 'process': the shared window's own audio only, via WASAPI process-loopback.
+ *   Architecturally cannot include Chickadee's own peer-audio mix, which lives
+ *   in a different process. Delivered out-of-band as raw PCM frames, NOT as part
+ *   of the getDisplayMedia() stream.
+ * - 'system': whole-system loopback. Full-display shares have no single owning
+ *   process to isolate; also the fallback when process activation fails.
  * - 'none': audio wasn't requested.
  */
 export type ScreenAudioMode = 'process' | 'system' | 'none';
@@ -36,11 +33,10 @@ async function stopProcessCapture(): Promise<void> {
   }
 }
 
-// Native capture can end itself mid-share (e.g. the target process crashed) —
-// see @chickadee/process-loopback's onStopped. processCaptureActive is stale
-// at that point, so route through stopProcessCapture() to actually join/
-// release the native resources, then tell the renderer so it can drop the
-// dead audio track instead of it just going silent with no explanation.
+// Native capture can end itself mid-share (the target process crashed).
+// processCaptureActive is stale at that point, so route through
+// stopProcessCapture() to actually release the native resources, then tell the
+// renderer so it can drop the dead track instead of going silently mute.
 async function handleProcessCaptureStoppedUnexpectedly(): Promise<void> {
   if (!processCaptureActive) return; // an explicit stop already raced this
   await stopProcessCapture();
@@ -62,10 +58,9 @@ export function configureScreenShare(): void {
     }));
   });
 
-  // Decides (and, for 'process', actually starts) the audio capture strategy
-  // up front, before the renderer ever calls getDisplayMedia() — the
-  // setDisplayMediaRequestHandler callback below just reads the outcome, so
-  // it never has to await native activation mid-negotiation.
+  // Decided up front, before the renderer calls getDisplayMedia(), so the
+  // setDisplayMediaRequestHandler callback below never has to await native
+  // activation mid-negotiation.
   ipcMain.handle(
     'chickadee:set-share-source',
     async (_e, sourceId: string, audio: boolean): Promise<ScreenAudioMode> => {

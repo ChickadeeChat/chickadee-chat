@@ -14,9 +14,9 @@ import {
 } from './chatHistoryLogic';
 
 /**
- * Persisted room chat. The renderer sends the WHOLE current room buffer on a
- * debounce and main replaces that room's entry — idempotent and self-healing,
- * versus per-message appends which would need reconciliation after any drop.
+ * The renderer sends the WHOLE room buffer on a debounce and main replaces that
+ * room's entry — idempotent and self-healing, unlike per-message appends, which
+ * would need reconciliation after any drop.
  */
 
 let store: ChatLogStore = emptyStore();
@@ -25,7 +25,6 @@ let loaded = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let dirty = false;
 
-/** Coalescing window for disk writes. */
 const FLUSH_DEBOUNCE_MS = 1500;
 
 function historyPath(): string {

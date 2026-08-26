@@ -14,14 +14,11 @@ import {
 } from '@chickadee/shared';
 
 /**
- * Pure decision logic for the soundboard manifest — kept free of any
- * `electron`/filesystem import (mirrors windowSize.ts/hotkeyLogic.ts) so it's
- * unit-testable without mocking Electron; soundboardLibrary.ts owns the
- * ffmpeg/IPC wiring and calls into these. The active-clip/shared-category cap
- * math itself lives in @chickadee/shared's soundboard.ts (canShareCategory /
- * canMoveClipToCategory) so this file and the renderer's proactive-disable
- * UI can never disagree — this file only owns persistence-shape validation
- * and the mutations that delegate to those cap checks.
+ * Kept free of any electron/filesystem import (like windowSize.ts and
+ * hotkeyLogic.ts) so it is unit-testable; soundboardLibrary.ts owns the
+ * ffmpeg/IPC wiring. The cap MATH lives in @chickadee/shared so this file and
+ * the renderer's proactive-disable UI can never disagree — here it is only
+ * persistence-shape validation plus mutations that delegate to those checks.
  */
 
 export const SUPPORTED_AUDIO_EXTENSIONS = new Set([
@@ -31,37 +28,27 @@ export const SUPPORTED_AUDIO_EXTENSIONS = new Set([
 /** Extension every cached clip is stored under — see soundboardTranscode.ts for why it's MP3, not Ogg. */
 export const CACHE_EXT = '.mp3';
 
-/** Prefix of an ingest's in-progress transcode output (soundboardLibrary.ts's ingestPickedFile). */
 const TEMP_PREFIX = '.tmp-';
 
-/** Suffix of a P2P receive's in-progress partial file. */
 const PART_SUFFIX = '.part';
 
 /**
- * How long a peer-synced clip survives without being read before the startup
- * sweep drops it. Peer clips are the only unbounded thing in the cache: a
- * user's own library is hard-capped at MAX_LOCAL_SOUNDBOARD_CLIPS, but every
- * distinct clip anyone in any room ever shares lands here permanently
- * otherwise — invisible, since synced clips are deliberately NOT in the
- * manifest (they're not the user's own sounds). Eviction is safe by
- * construction: a dropped clip re-syncs automatically and silently the next
- * time a peer advertises it, at ~88KB, so the worst case of too-short a TTL
- * is one cheap refetch, not lost data.
+ * Peer clips are the only unbounded population in the cache: an own library is
+ * capped at MAX_LOCAL_SOUNDBOARD_CLIPS, but every distinct clip anyone ever
+ * shares would otherwise land here permanently and invisibly, since synced clips
+ * are deliberately NOT in the manifest. Eviction is safe by construction — a
+ * dropped clip re-syncs the next time a peer advertises it, so too short a TTL
+ * costs one cheap refetch, never data.
  */
 export const SYNCED_CLIP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
- * Hard ceiling on the peer-synced half of the cache. The TTL above bounds the
- * SLOW growth path (a long tail from people the user no longer talks to), but
- * it can't bound the fast one: a peer's advertised manifest is the only thing
- * driving what this device pulls, and re-advertising fresh hashes is cheap, so
- * a hostile peer could otherwise stream new ~88KB clips into userData
- * indefinitely — silently, since synced clips have no per-clip UI. Age alone
- * never collects those; they're all brand new.
- *
- * 256 MB is ~3000 distinct clips, far past any realistic honest usage, so a
- * normal user never reaches it and an abusive peer is capped at a nuisance.
- * Own clips are exempt (the manifest protects them) exactly as with the TTL.
+ * The TTL above bounds the SLOW growth path (a tail of people the user no longer
+ * talks to) but cannot bound the fast one: a peer's advertised manifest is the
+ * only thing driving what this device pulls and re-advertising fresh hashes is
+ * cheap, so a hostile peer could stream new clips in indefinitely — silently,
+ * since synced clips have no per-clip UI, and age collects nothing when they are
+ * all brand new. Own clips are exempt from both passes.
  */
 export const MAX_SYNCED_CACHE_BYTES = 256 * 1024 * 1024;
 
@@ -73,21 +60,14 @@ export function deriveClipName(filename: string): string {
   return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 }
 
-// --- Manifest decisions (one entry per content hash) ---
-//
 // The manifest invariant is ONE entry per hash: hashes are the clip identity
-// everywhere downstream (React keys, remove-by-hash IPC, P2P sync planning),
-// so re-adding content that's already in the library is a silent no-op
-// rather than minting a duplicate row.
+// everywhere downstream (React keys, remove-by-hash IPC, sync planning), so
+// re-adding content already in the library is a silent no-op, never a duplicate.
 
 /**
- * Validate one persisted manifest entry against the current schema.
- * Null = drop the entry (an invalid/legacy shape is simply dropped, not
- * migrated — this is also what makes an old pre-category manifest entry,
- * which has no `categoryId` field, disappear cleanly on load). A legacy
- * `categoryId: null` (from before Uncategorized became a real category) is
- * the one shape that IS migrated forward, onto the reserved Uncategorized id
- * — the clip itself shouldn't disappear just because the schema evolved.
+ * Null = drop the entry; an invalid or legacy shape is dropped, not migrated.
+ * The ONE exception is a legacy `categoryId: null`, migrated onto the reserved
+ * Uncategorized id — the clip shouldn't disappear because the schema evolved.
  */
 export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | null {
   const v = value as Partial<SoundboardLibraryClip> | null;
@@ -110,10 +90,9 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
     sizeBytes,
     categoryId: categoryId ?? UNCATEGORIZED_CATEGORY_ID,
   };
-  // Icon is validated but NEVER a rejection reason: this function destructures
-  // and rebuilds, so an unrecognized icon simply doesn't survive the rebuild.
-  // Dropping the whole entry over a cosmetic field would silently delete the
-  // user's clip — and a manifest written before icons existed has no key at all.
+  // Validated but NEVER a rejection reason: dropping a whole entry over a
+  // cosmetic field would silently delete the user's clip, and a manifest written
+  // before icons existed has no key at all.
   const icon = sanitizeSoundboardIcon(v.icon);
   const color = sanitizeAccentColor(v.color);
   let result = entry;
@@ -122,24 +101,13 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
   return result;
 }
 
-/**
- * Guarantee the permanent Uncategorized category exists — called once after
- * loading persisted categories (covers both a brand-new library with none
- * yet, and an existing one predating this category's introduction). Placed
- * first so it renders first in the sounds manager, right below "Add
- * category". A no-op if already present (e.g. every subsequent load).
- */
+/** Placed FIRST so it renders first in the sounds manager. A no-op once present. */
 export function ensureUncategorizedCategory(categories: SoundboardCategory[]): SoundboardCategory[] {
   if (categories.some((c) => c.id === UNCATEGORIZED_CATEGORY_ID)) return categories;
   return [{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: true }, ...categories];
 }
 
-/**
- * Validate one persisted category entry against the current schema. Null =
- * drop the entry. An empty/whitespace-only name is treated as invalid —
- * dropping the category also orphans its clips, which `reconcileOrphanCategories`
- * cleans up right after this runs at load time.
- */
+/** Null = drop. Dropping a category orphans its clips, which `reconcileOrphanCategories` cleans up right after. */
 export function normalizeCategoryEntry(value: unknown): SoundboardCategory | null {
   const v = value as Partial<SoundboardCategory> | null;
   if (!v || typeof v !== 'object' || typeof v.id !== 'string' || typeof v.name !== 'string' || typeof v.shared !== 'boolean') {
@@ -151,12 +119,9 @@ export function normalizeCategoryEntry(value: unknown): SoundboardCategory | nul
 }
 
 /**
- * Reset any clip's `categoryId` that no longer matches a surviving category
- * (e.g. the category row failed validation and was dropped) back to
- * Uncategorized — corrupted category metadata shouldn't destroy the clip
- * itself, unlike a corrupted clip entry which normalizeManifestEntry drops
- * outright. Assumes `categories` already includes Uncategorized (call after
- * ensureUncategorizedCategory), so the fallback always resolves.
+ * Corrupted category metadata shouldn't destroy the CLIP, unlike a corrupted
+ * clip entry which normalizeManifestEntry drops outright. Assumes `categories`
+ * already includes Uncategorized, so the fallback always resolves.
  */
 export function reconcileOrphanCategories(
   clips: SoundboardLibraryClip[],
@@ -167,12 +132,8 @@ export function reconcileOrphanCategories(
 }
 
 /**
- * Add a freshly-ingested clip to the manifest unless its hash is already
- * present (re-adding the "same" content shouldn't create a second library
- * row) or the local library is already at capacity. Lands in `categoryId`
- * (the Uncategorized default, or whichever category's own "Add Sound"
- * button was used) — caller is responsible for cap-checking a shared target
- * via canMoveClipToCategory first, same gate a drag-move uses.
+ * A hash already present is a silent no-op. The caller must cap-check a SHARED
+ * destination via canMoveClipToCategory first — the same gate a drag-move uses.
  */
 export function addManifestClip(
   manifest: SoundboardLibraryClip[],
@@ -185,13 +146,8 @@ export function addManifestClip(
   return { manifest: [...manifest, { ...clip, categoryId }], changed: true };
 }
 
-// --- Category decisions ---
 
-/**
- * Create a new, initially-unshared category. Rejects an empty/whitespace-only
- * name or once the total-category ceiling is reached (organization headroom,
- * unrelated to the much smaller shared/active caps).
- */
+/** Initially unshared. The total-category ceiling is organization headroom, unrelated to the much smaller shared/active caps. */
 export function createCategory(
   categories: SoundboardCategory[],
   id: string,
@@ -214,12 +170,9 @@ export function renameCategory(categories: SoundboardCategory[], id: string, nam
 }
 
 /**
- * Delete a category, cascading its member clips to Uncategorized rather than
- * deleting the clips themselves. A nonexistent id is a silent no-op, not an
- * error — and so is trying to delete Uncategorized itself: it's the
- * permanent fallback bucket every cascade (including this one) lands in, so
- * it can never be removed. The UI hides its Delete button for the same
- * reason; this is the defense-in-depth backstop.
+ * Clips cascade to Uncategorized rather than being deleted. Deleting
+ * Uncategorized ITSELF is a silent no-op — it is the permanent bucket every
+ * cascade lands in. The UI hides its Delete button; this is the backstop.
  */
 export function deleteCategory(
   clips: SoundboardLibraryClip[],
@@ -234,15 +187,11 @@ export function deleteCategory(
 }
 
 /**
- * Reposition a category in the list, mirroring `moveClipToCategory`'s shape:
- * `beforeId: null` moves it to the end, otherwise it lands immediately before
- * that category. A nonexistent id (either one) is a silent no-op.
- *
- * Category order is load-bearing, not cosmetic: `activeClips` orders by
- * category first, and positional trigger bindings index into that — so with two
- * categories shared, this is what decides which block of hotkeys each occupies.
- * Uncategorized is deliberately movable here (it's only undeletable), since
- * pinning it first would stop a user putting their main category on position 1.
+ * `beforeId: null` moves it to the end. Category order is load-bearing, not
+ * cosmetic: `activeClips` orders by category first and positional trigger
+ * bindings index into that, so this decides which block of hotkeys each shared
+ * category occupies. Uncategorized is deliberately MOVABLE (only undeletable),
+ * since pinning it first would stop a user putting their main category first.
  */
 export function reorderCategory(
   categories: SoundboardCategory[],
@@ -259,16 +208,10 @@ export function reorderCategory(
 }
 
 /**
- * Move a clip to a category — and, since drag position IS clip order (the
- * global array's order is what every category-filtered view renders in),
- * optionally reposition it too — subject to the shared active-clip cap when
- * the destination is itself shared. A nonexistent hash is a silent no-op.
- * `beforeHash: null` means "append to the end" (of the destination category,
- * which for a global-array append is the same thing, since everything
- * already in that category keeps its relative order); a given `beforeHash`
- * inserts immediately before that clip — `beforeHash` need not belong to the
- * destination category (a caller dropping onto a specific row already knows
- * it does).
+ * Drag position IS clip order, so this repositions as well as moves. Subject to
+ * the active-clip cap when the destination is shared. `beforeHash: null`
+ * appends; a given `beforeHash` inserts immediately before that clip and need
+ * not belong to the destination category.
  */
 export function moveClipToCategory(
   clips: SoundboardLibraryClip[],
@@ -297,13 +240,9 @@ export function renameClip(clips: SoundboardLibraryClip[], hash: string, name: u
 }
 
 /**
- * Set (or clear) a clip's tile icon. Null = rejected — an unknown hash, or an
- * icon name that isn't on the shared allowlist.
- *
- * Passing `icon: null` explicitly CLEARS it, which is how the picker's "None"
- * cell works; that has to delete the key rather than store a falsy value, so
- * the manifest keeps matching what a never-iconed clip looks like on disk and
- * on the wire.
+ * Passing `icon: null` CLEARS it (the picker's "None" cell), and must DELETE the
+ * key rather than store a falsy value, so the manifest keeps matching what a
+ * never-iconed clip looks like on disk and on the wire.
  */
 export function setClipIcon(
   clips: SoundboardLibraryClip[],
@@ -325,11 +264,7 @@ export function setClipIcon(
   });
 }
 
-/**
- * Set or clear a clip's local custom tile accent color. An invalid color
- * rejects the mutation (returns null); null or empty string clears the field so
- * the manifest entry keeps matching what an uncolored clip looks like.
- */
+/** null or '' clears the field, so the entry keeps matching what an uncolored clip looks like. */
 export function setClipColor(
   clips: SoundboardLibraryClip[],
   hash: string,
@@ -350,11 +285,7 @@ export function setClipColor(
   });
 }
 
-/**
- * Toggle a category's whole-category share state. Sharing is capped
- * (delegates to @chickadee/shared's canShareCategory); unsharing always
- * succeeds, since retracting a category can only decrease both caps.
- */
+/** Unsharing always succeeds: retracting a category can only decrease both caps. */
 export function setCategoryShared(
   clips: SoundboardLibraryClip[],
   categories: SoundboardCategory[],
@@ -368,16 +299,12 @@ export function setCategoryShared(
   return { categories: categories.map((c) => (c.id === id ? { ...c, shared } : c)) };
 }
 
-// --- Cache directory decisions ---
-//
-// The cache is content-addressed and shared by two populations with very
-// different lifetimes: the user's own clips (manifest-backed, capped,
-// user-managed) and clips pulled from peers (no manifest entry, no UI, no
-// deletion path of their own). Everything below exists to keep the second
-// population bounded and visible without a second index file to keep in sync
-// — a file's mtime IS its last-used timestamp, touched on every cache read.
+// The cache holds two populations with very different lifetimes: the user's own
+// clips (manifest-backed, capped, user-managed) and clips pulled from peers (no
+// manifest entry, no UI, no deletion path of their own). Everything below keeps
+// the second bounded WITHOUT a second index file to keep in sync — a file's
+// mtime IS its last-used timestamp, touched on every cache read.
 
-/** One entry of a cache-directory listing, reduced to just what these decisions need. */
 export interface CacheFileEntry {
   name: string;
   mtimeMs: number;
@@ -390,11 +317,7 @@ export function cacheFileHash(name: string): string | null {
   return sanitizeSoundboardHash(name.slice(0, -CACHE_EXT.length));
 }
 
-/**
- * A leftover temp/partial file from an ingest or P2P receive that never
- * finished. Both the happy path and the `will-quit` handler clean up their
- * own, so anything still here at startup is crash/kill debris.
- */
+/** Both the happy path and `will-quit` clean up their own, so anything still here at startup is crash/kill debris. */
 export function isCacheDebris(name: string): boolean {
   return name.startsWith(TEMP_PREFIX) || name.endsWith(PART_SUFFIX);
 }
@@ -411,14 +334,10 @@ export interface CachePartition {
 }
 
 /**
- * Split a cache-directory listing by provenance — the single place a cache
- * filename is interpreted, shared by the startup sweep, the storage readout,
- * and the manual "clear synced" action so the three can't disagree about what
- * counts as the user's own.
- *
- * Anything unrecognizable that ISN'T our own debris is left strictly alone
- * rather than swept: a stray file a user dropped into their own userData
- * directory is not ours to delete.
+ * The single place a cache filename is interpreted, shared by the startup sweep,
+ * the storage readout and "clear synced" so the three can't disagree about what
+ * counts as the user's own. Anything unrecognizable that ISN'T our own debris is
+ * left strictly alone: a stray file in the user's userData is not ours to delete.
  */
 export function partitionCache(entries: readonly CacheFileEntry[], manifestHashes: ReadonlySet<string>): CachePartition {
   const own: CacheFileEntry[] = [];
@@ -450,13 +369,7 @@ export interface CacheSweepPlan {
   missingOwnHashes: string[];
 }
 
-/**
- * Evict least-recently-used synced entries until the bucket fits `maxBytes`.
- * mtime is the last-used timestamp (touched on every cache read — playback
- * decode or serving a peer), so the coldest clips go first and anything in
- * active rotation survives. Own clips are never passed in; only the caller's
- * `synced` bucket is subject to this.
- */
+/** mtime is the last-used timestamp, so the coldest go first and anything in active rotation survives. Own clips are never passed in. */
 export function planSyncedEviction(
   synced: readonly CacheFileEntry[],
   maxBytes: number = MAX_SYNCED_CACHE_BYTES,
@@ -475,13 +388,10 @@ export function planSyncedEviction(
 }
 
 /**
- * The one-shot startup reconciliation between the cache directory and the
- * manifest: crash debris, then synced clips past the TTL, then — if the synced
- * bucket is STILL over MAX_SYNCED_CACHE_BYTES — its coldest entries until it
- * fits. The TTL and the size cap catch different failure modes (a slow tail of
- * stale clips vs. a fast flood of fresh ones), so both passes are needed; see
- * each constant's doc comment. Own clips are exempt from both, however old or
- * large: the manifest is what marks a clip as the user's own.
+ * Debris, then synced clips past the TTL, then — if the bucket is STILL over
+ * MAX_SYNCED_CACHE_BYTES — its coldest entries until it fits. Both passes are
+ * needed: they catch a slow tail of stale clips and a fast flood of fresh ones
+ * respectively. Own clips are exempt from both, however old or large.
  */
 export function planCacheSweep(
   entries: readonly CacheFileEntry[],

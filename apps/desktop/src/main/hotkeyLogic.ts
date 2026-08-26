@@ -1,7 +1,6 @@
-// Pure hotkey logic: accelerator→code mapping and the hold/toggle edge
-// decisions shared by the global uiohook listeners AND the in-focus
-// before-input-event path (so the two can't drift). No electron/uiohook
-// imports — the native UiohookKey map is passed in — so this is unit-testable.
+// Shared by the global uiohook listeners AND the in-focus before-input-event
+// path, so the two can't drift. The native UiohookKey map is passed in rather
+// than imported, keeping this unit-testable.
 
 /** Map an Electron accelerator key to a uiohook keycode via the given keymap (UiohookKey). */
 export function acceleratorToKeyCode(accel: string, keymap: Record<string, number | undefined>): number | null {
@@ -65,12 +64,7 @@ export interface ParsedAccelerator extends HotkeyModifiers {
   key: string;
 }
 
-/**
- * Split `Ctrl+Shift+F1` into its base key + modifier flags.
- *
- * A plain single-key accelerator parses to zero modifiers, which is what makes
- * every pre-multi-key persisted binding keep working with no migration.
- */
+/** A plain single-key accelerator parses to zero modifiers, which is what makes every pre-multi-key persisted binding work with no migration. */
 export function parseAccelerator(accel: string): ParsedAccelerator {
   const parts = accel.split('+');
   const key = parts.pop() ?? '';
@@ -90,13 +84,10 @@ export function hasModifiers(m: HotkeyModifiers): boolean {
 }
 
 /**
- * Whether a binding's modifiers accept the currently-pressed modifier state.
- *
  * The asymmetry is load-bearing. A binding with NO modifiers ignores modifier
- * state entirely — that is the pre-multi-key behavior, and keeping it is what
- * stops a bare PTT key dying the moment the user holds Shift to sprint. A
- * binding WITH modifiers requires them exactly, so `Alt+G` can't also fire on
- * `Ctrl+Alt+G`.
+ * state entirely, which is what stops a bare PTT key dying the moment the user
+ * holds Shift to sprint; a binding WITH modifiers requires them exactly, so
+ * `Alt+G` can't also fire on `Ctrl+Alt+G`.
  */
 export function matchesModifiers(binding: HotkeyModifiers, pressed: HotkeyModifiers): boolean {
   if (!hasModifiers(binding)) return true;
@@ -104,13 +95,10 @@ export function matchesModifiers(binding: HotkeyModifiers, pressed: HotkeyModifi
 }
 
 /**
- * Of the entries that already matched on base key, which should actually fire.
- *
  * Both dispatch loops fire EVERY matching entry (two actions may deliberately
  * share a key), so without this, binding both `M` and `Shift+M` would make
- * Shift+M fire both. A matching modified binding therefore suppresses the
- * bare-key ones on that same physical key; exact matching already discriminates
- * between two modified bindings, so bare-vs-modified is the only ambiguity left.
+ * Shift+M fire both. Exact matching already separates two MODIFIED bindings, so
+ * bare-vs-modified is the only ambiguity left to resolve.
  */
 export function selectMatchingHotkeys<T extends HotkeyModifiers>(
   candidates: readonly T[],

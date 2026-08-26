@@ -1,28 +1,20 @@
 // Crash-safe file replacement, shared by every JSON store main persists.
-// No Electron imports, so it's unit-testable — same split as windowSize.ts /
-// hotkeyLogic.ts.
 import { closeSync, fsyncSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 
 /**
- * Replace a file's contents atomically: write a sibling temp file, flush it,
- * then rename it over the target.
+ * Write a sibling temp file, flush it, then rename it over the target.
  *
- * A plain `writeFileSync` truncates the target before writing, so a crash,
- * force-kill, or power loss mid-write leaves a half-written file — and every
- * JSON store here treats an unparseable file as "start over" (settings fall
- * back to `defaultSettings()`, the soundboard manifest resets to empty). A torn
- * write therefore discards ALL of the user's state, not just the change in
- * flight. `rename()` is atomic on NTFS and POSIX alike, so a reader only ever
- * sees the complete old file or the complete new one.
+ * A plain `writeFileSync` truncates the target first, so a crash mid-write
+ * leaves a half-written file — and every JSON store here treats an unparseable
+ * file as "start over", so a torn write discards ALL of the user's state, not
+ * just the change in flight. `rename()` is atomic on NTFS and POSIX alike.
  *
- * The `fsync` makes the new bytes durable before the rename publishes them, and
- * is best-effort: some filesystems (network shares, a few FUSE mounts) reject
- * it, and skipping it is still strictly better than a truncating write. The
- * directory entry itself is deliberately not synced — that isn't available on
- * Windows and isn't worth a POSIX-only branch for preference data.
+ * The `fsync` is best-effort (some network/FUSE mounts reject it). The directory
+ * entry is deliberately NOT synced: unavailable on Windows, and not worth a
+ * POSIX-only branch for preference data.
  *
- * Throws on failure (leaving the previous file intact), so callers keep their
- * existing error handling.
+ * Throws on failure with the previous file intact, so callers keep their own
+ * error handling.
  */
 export function atomicWriteFileSync(path: string, data: string): void {
   const tmp = `${path}.tmp`;

@@ -9,23 +9,18 @@ import {
 } from './localSignalingLogic';
 
 /**
- * Host the signaling server from this machine, as a backup for when the hosted
- * one is unavailable.
- *
  * Signaling is only a rendezvous — it brokers the handshake and never touches
  * media — so a local one is enough to get a group talking again during an
- * outage, provided every member can reach it. On a LAN that is free. Over the
- * internet it needs a port forward or a tunnel, which is why the URL is
- * surfaced for the host to share rather than advertised automatically.
+ * outage, PROVIDED every member can reach it. Free on a LAN; over the internet
+ * it needs a port forward or tunnel, which is why the URL is surfaced for the
+ * host to share rather than advertised automatically.
  */
 
-/** What the renderer needs to render the hosting UI. */
 export interface LocalSignalingStatus {
   running: boolean;
   port: number | null;
   /** Shareable ws:// URLs, best LAN candidate first. Empty when not running. */
   urls: string[];
-  /** Why the last start attempt failed, or null. */
   error: string | null;
 }
 
@@ -44,13 +39,10 @@ function currentStatus(): LocalSignalingStatus {
 }
 
 /**
- * Bind the first free port at or above `preferred`.
- *
- * Binding is asynchronous and ws reports failure as an event, so each attempt
- * awaits the factory's `ready` promise rather than assuming construction
- * succeeded. EADDRINUSE is the expected case here (a dev server, a second app
- * instance, an unrelated app on 8080), so it walks to the next port; anything
- * else is a real failure and stops the scan.
+ * Binding is asynchronous and ws reports failure as an EVENT, so each attempt
+ * awaits the factory's `ready` rather than assuming construction succeeded.
+ * EADDRINUSE is expected here and walks to the next port; anything else is a
+ * real failure and stops the scan.
  */
 async function bindFirstFreePort(preferred: number): Promise<RunningSignalingServer> {
   let lastFailure: Error | null = null;

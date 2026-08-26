@@ -43,16 +43,11 @@ import {
 import { transcodeClip } from './soundboardTranscode';
 
 /**
- * Local soundboard asset management: a content-addressed cache of transcoded
- * clips (shared by local ingest AND P2P-synced clips — see
- * useSoundboardSync), and the manifest of "my own" clips persisted alongside
- * it. Ingest transcodes straight from a user-picked file's own path (same
- * pattern as main/customSfx.ts) — no intermediate folder. All
- * filesystem/process work lives here; the sandboxed renderer only ever sees
- * opaque hashes and clip metadata over IPC, mirroring main/fileTransfer.ts's
- * split. Pure decision logic (extension allowlist, name derivation, manifest
- * dedup) lives in soundboardLibraryLogic.ts so it's testable without an
- * Electron runtime.
+ * A content-addressed cache shared by local ingest AND P2P-synced clips, plus
+ * the manifest of "my own" clips. All filesystem and process work lives here;
+ * the sandboxed renderer only ever sees opaque hashes and clip metadata over
+ * IPC, mirroring main/fileTransfer.ts's split. Pure decisions live in
+ * soundboardLibraryLogic.ts so they are testable without Electron.
  */
 
 function cacheDir(): string {
@@ -79,18 +74,16 @@ function loadManifest(): void {
   try {
     const parsed: unknown = JSON.parse(readFileSync(manifestPath(), 'utf8'));
     const p = parsed as Partial<SoundboardManifestFile> | null;
-    // An old bare-array (pre-category) manifest fails this shape guard and
-    // loads empty (still seeded with Uncategorized below) — the intended
-    // drop-on-load behavior, no migration.
+    // An old bare-array (pre-category) manifest fails this guard and loads empty
+    // — the intended drop-on-load behaviour, no migration.
     if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.clips) || !Array.isArray(p.categories)) {
       manifest = [];
       categories = ensureUncategorizedCategory([]);
       return;
     }
-    // normalizeManifestEntry/normalizeCategoryEntry drop entries that don't
-    // match the current schema; ensureUncategorizedCategory guarantees the
-    // permanent default category exists before reconcileOrphanCategories
-    // resets any clip's categoryId left dangling by a dropped category.
+    // Ordering: ensureUncategorizedCategory must guarantee the default exists
+    // before reconcileOrphanCategories resets clips left dangling by a dropped
+    // category.
     const loadedCategories = ensureUncategorizedCategory(
       p.categories.map(normalizeCategoryEntry).filter((c): c is SoundboardCategory => c !== null),
     );
@@ -106,13 +99,11 @@ function loadManifest(): void {
 function persistManifest(): void {
   try {
     const file: SoundboardManifestFile = { clips: manifest, categories };
-    // Atomic (write-temp + rename): loadManifest() resets to an empty library on
-    // any parse failure, so a torn write would orphan every cached clip, not
-    // just lose this change.
+    // loadManifest() resets to an empty library on any parse failure, so a torn
+    // write would orphan every cached clip, not merely lose this change.
     atomicWriteFileSync(manifestPath(), JSON.stringify(file));
   } catch {
-    // Best-effort — a failed write only means the library doesn't survive this
-    // particular change; the in-memory list (and the live UI) is unaffected.
+    // Best-effort: a failed write only loses this change, not the live list.
   }
 }
 
@@ -138,16 +129,12 @@ function pushToRenderer(channel: string, payload: unknown): void {
 }
 
 function pushManifestChanged(): void {
-  // Bundles both arrays atomically so the renderer's clips/categories state
-  // is never one tick out of sync — active-clip/shared-category math reads
-  // both together.
+  // Both arrays together, so the renderer's state is never one tick out of sync
+  // — the cap math reads clips and categories as a pair.
   pushToRenderer('chickadee:soundboard-manifest-changed', { clips: manifest.slice(), categories: categories.slice() });
 }
 
-/**
- * Transcode a user-picked file straight from its own path (no copy step —
- * same pattern as main/customSfx.ts) into the content-addressed cache.
- */
+/** Straight from the picked file's own path — no copy step, same as main/customSfx.ts. */
 async function ingestPickedFile(
   srcPath: string,
 ): Promise<{ hash: string; name: string; durationMs: number; sizeBytes: number } | { error: string }> {
@@ -175,24 +162,17 @@ async function ingestPickedFile(
   }
 }
 
-/**
- * A caller (a specific category's own "Add Sound" button, or a file dropped
- * directly onto a category) may name any existing category; an
- * invalid/stale id (e.g. deleted mid-picker) falls back to the permanent
- * Uncategorized default rather than erroring.
- */
+/** A stale id (deleted mid-picker) falls back to Uncategorized rather than erroring. */
 function resolveTargetCategory(categoryId: unknown): { id: string; name: string } {
   const id = typeof categoryId === 'string' && categories.some((c) => c.id === categoryId) ? categoryId : UNCATEGORIZED_CATEGORY_ID;
   return { id, name: categories.find((c) => c.id === id)?.name ?? 'Uncategorized' };
 }
 
 /**
- * Ingest each of `filePaths` into `target` — shared by the dialog-based
- * "Add Sound" button and a direct OS file drop onto a category, so both
- * entry points get identical cap/dedupe/error handling. Sequential: ffmpeg is
- * a real child-process spawn, and a large multi-select/drop shouldn't fan
- * out unbounded concurrent transcodes. Each file is independent — one
- * failure doesn't abort the rest.
+ * Shared by the "Add Sound" dialog and a direct OS file drop, so both entry
+ * points get identical cap/dedupe/error handling. Sequential because ffmpeg is a
+ * real child-process spawn and a large multi-select shouldn't fan out unbounded
+ * transcodes. One file failing doesn't abort the rest.
  */
 async function ingestFilesIntoCategory(filePaths: string[], target: { id: string; name: string }): Promise<{ errors: string[] }> {
   const errors: string[] = [];
@@ -207,10 +187,8 @@ async function ingestFilesIntoCategory(filePaths: string[], target: { id: string
       errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: ${outcome.error}`);
       continue;
     }
-    // Re-adding already-known content is a dedupe no-op regardless of
-    // target category (addManifestClip below), so only a genuinely NEW
-    // hash needs the active-clip cap check — otherwise a harmless re-add
-    // could wrongly report "category full".
+    // Only a genuinely NEW hash needs the cap check: a re-add is a dedupe no-op,
+    // and cap-checking it would wrongly report "category full".
     const isNewHash = !manifest.some((c) => c.hash === outcome.hash);
     if (isNewHash) {
       const capCheck = canMoveClipToCategory(manifest, categories, outcome.hash, target.id);
@@ -227,9 +205,7 @@ async function ingestFilesIntoCategory(filePaths: string[], target: { id: string
       errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}) — remove a clip to add more.`);
       break;
     } else {
-      // Dedupe hit: same audio already in the library under some category.
-      // Reported rather than dropped silently — otherwise the pick just appears
-      // to do nothing, with no clue as to why.
+      // Reported rather than dropped silently, or the pick appears to do nothing.
       errors.push(`${outcome.name}: already in your library.`);
     }
   }
@@ -240,22 +216,19 @@ async function ingestFilesIntoCategory(filePaths: string[], target: { id: string
   return { errors };
 }
 
-// --- Cache directory maintenance ---
-//
-// Peer-synced clips deliberately have no manifest entry (they aren't the
-// user's own sounds), which historically meant nothing could ever delete them:
-// removeClip only unlinks manifest-backed hashes. The scan + sweep below is
-// what bounds them, using each file's mtime as its last-used timestamp rather
-// than a second persisted index that could drift out of sync with the bytes.
+// Peer-synced clips deliberately have no manifest entry, which meant nothing
+// could ever delete them: removeClip only unlinks manifest-backed hashes. The
+// scan + sweep below bounds them, using each file's mtime as its last-used
+// timestamp rather than a second index that could drift from the bytes.
 
 function manifestHashes(): Set<string> {
   return new Set(manifest.map((c) => c.hash));
 }
 
-/** Upper bound on one `cache-has-many` probe. Comfortably above any real call (a full room advertises ~84 clips). */
+/** Comfortably above any real call — a full room advertises ~84 clips. */
 const MAX_CACHE_PROBE_BATCH = 256;
 
-/** List the cache directory with the stat info the sweep/stats decisions need. Unreadable directory or entry reads as absent, never throws. */
+/** An unreadable directory or entry reads as absent; never throws. */
 async function scanCacheDir(): Promise<CacheFileEntry[]> {
   let names: string[];
   try {
@@ -277,25 +250,20 @@ async function scanCacheDir(): Promise<CacheFileEntry[]> {
 }
 
 async function unlinkAll(names: readonly string[]): Promise<void> {
-  // Best-effort per file: a Windows sharing violation (something still has the
-  // handle open) should skip that one file, not abort the rest of the sweep.
+  // A Windows sharing violation should skip that one file, not abort the sweep.
   await Promise.all(names.map((name) => unlink(join(cacheDir(), name)).catch(() => {})));
 }
 
 /**
- * One-shot startup reconciliation: drop crash-orphaned temp/partial files,
- * evict peer-synced clips past SYNCED_CLIP_TTL_MS, and drop manifest entries
- * whose cache file is gone (they'd otherwise stay listed forever and silently
- * no-op on play). Fire-and-forget from configureSoundboard — nothing else
- * waits on it, and a slow directory scan must never delay window creation.
+ * Also drops manifest entries whose cache file is gone — they would otherwise
+ * stay listed forever and silently no-op on play. Fire-and-forget: a slow
+ * directory scan must never delay window creation.
  */
 async function sweepCache(): Promise<void> {
-  // Snapshot the manifest BEFORE the scan, not after: a clip ingested while
-  // the scan is in flight has no entry in `entries` yet, so planning against
-  // the newer manifest would report it as missing-on-disk and delete the row
-  // out from under a successful add. Excluded from the snapshot it's simply
-  // classified as synced instead, and a just-written file is far inside the
-  // TTL, so neither branch touches it.
+  // BEFORE the scan, not after: a clip ingested while the scan is in flight has
+  // no entry in `entries` yet, so planning against the newer manifest would
+  // report it missing-on-disk and delete the row out from under a successful
+  // add. Excluded, it is classified as synced and is far inside the TTL.
   const hashes = manifestHashes();
   const entries = await scanCacheDir();
   const plan = planCacheSweep(entries, hashes, Date.now());
@@ -304,23 +272,18 @@ async function sweepCache(): Promise<void> {
     const missing = new Set(plan.missingOwnHashes);
     manifest = manifest.filter((c) => !missing.has(c.hash));
     persistManifest();
-    // Safe whether or not the window exists yet: pushManifestChanged no-ops
-    // before it does, and the renderer's own listLibrary() on mount reads the
-    // already-reconciled manifest in that ordering.
+    // Safe before the window exists: pushManifestChanged no-ops until it does,
+    // and the renderer's listLibrary() on mount reads the reconciled manifest.
     pushManifestChanged();
   }
 }
 
 /**
- * Keep the peer-synced bucket under MAX_SYNCED_CACHE_BYTES *during* a session,
- * not just at next launch. sweepCache only runs at startup, so without this a
- * peer flooding fresh clips would grow the cache unbounded until the app
- * restarts. Reuses planSyncedEviction — one eviction policy, two callers.
- *
- * Debounced and single-flight: it runs after each accepted clip, which arrive
- * in bursts, and a directory scan per clip would be wasteful. Errors are
- * swallowed for the same reason unlinkAll is best-effort — a locked file must
- * never surface as a failed transfer.
+ * sweepCache only runs at startup, so without this a peer flooding fresh clips
+ * grows the cache unbounded until the app restarts. Debounced and single-flight
+ * because accepted clips arrive in bursts and a directory scan per clip would be
+ * wasteful; errors are swallowed so a locked file never surfaces as a failed
+ * transfer.
  */
 let budgetTimer: ReturnType<typeof setTimeout> | null = null;
 let budgetRunning = false;
@@ -357,7 +320,6 @@ export function configureSoundboard(): void {
   loadManifest();
   void sweepCache();
 
-  // --- Own-library management ---
 
   ipcMain.handle('chickadee:soundboard-add-files', async (_e, categoryId: unknown): Promise<{ errors: string[] }> => {
     if (!mainWindow || mainWindow.isDestroyed()) return { errors: [] };
@@ -398,7 +360,6 @@ export function configureSoundboard(): void {
     }),
   );
 
-  // --- Category management ---
 
   ipcMain.handle(
     'chickadee:soundboard-create-category',
@@ -464,9 +425,8 @@ export function configureSoundboard(): void {
     },
   );
 
-  // Category order decides which block of hotkey positions each shared
-  // category occupies (see activeClips' ordering contract), so this is
-  // behaviour, not just presentation.
+  // Category order decides which block of hotkey positions each shared category
+  // occupies (see activeClips' ordering contract) — behaviour, not presentation.
   ipcMain.handle('chickadee:soundboard-reorder-category', (_e, id: unknown, beforeId: unknown): void => {
     if (typeof id !== 'string') return;
     if (typeof beforeId !== 'string' && beforeId !== null && beforeId !== undefined) return;
@@ -521,16 +481,14 @@ export function configureSoundboard(): void {
     pushManifestChanged();
   });
 
-  // --- Content-addressed cache IO (shared by local ingest output above and
-  // P2P-synced clips written by useSoundboardSync) ---
+  // Content-addressed cache IO, shared by local ingest output and by P2P-synced
+  // clips written through useSoundboardSync.
 
   /**
-   * Batched presence probe, index-aligned with the input — the contract every
-   * caller relies on. Every call site is inherently a batch (the popover probes
-   * every advertised peer clip; both sync paths probe a whole request), so a
-   * per-hash channel meant up to ~84 IPC round-trips for one question.
-   * `access` rather than `existsSync` because a synchronous stat here blocks
-   * the main process, and so every other IPC, window event and timer with it.
+   * Index-aligned with the input — the contract every caller relies on. Every
+   * call site is inherently a batch, so a per-hash channel meant up to ~84 IPC
+   * round-trips for one question. `access` rather than `existsSync` because a
+   * synchronous stat here blocks the main process and everything queued on it.
    */
   ipcMain.handle('chickadee:soundboard-cache-has-many', async (_e, hashes: unknown): Promise<boolean[]> => {
     if (!Array.isArray(hashes)) return [];

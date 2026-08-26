@@ -3,12 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { app } from 'electron';
 import { STUN_SERVERS, parseEndpointList } from '@chickadee/shared';
 
-/**
- * Minimal .env loader (no dependency): walks up looking for a `.env` file and
- * sets any KEY=VALUE lines into process.env without overwriting existing vars.
- * Lets users configure signaling/TURN with a file in dev — or, for a packaged
- * (portable) build, by dropping a `.env` next to the `.exe`.
- */
+/** Never overwrites an existing var. Lets a packaged (portable) build be configured by dropping a `.env` beside the `.exe`. */
 export function loadDotEnv(): void {
   // A portable exe runs from a temp extraction dir, so process.cwd() won't see a
   // `.env` placed beside the exe. Search the portable launch dir and the exe's
@@ -44,11 +39,9 @@ export function loadDotEnv(): void {
 export interface AppConfig {
   signalingUrl: string;
   /**
-   * Extra signaling servers tried, in order, when `signalingUrl` can't be
-   * reached (CHICKADEE_SIGNALING_URLS, comma-separated). Env-configurable
-   * specifically so a `.env` beside the exe can add a backup mid-outage
-   * without shipping a new build; the user's own list in Settings is merged
-   * on top of this in the renderer.
+   * CHICKADEE_SIGNALING_URLS, comma-separated. Env-configurable specifically so a
+   * `.env` beside the exe can add a backup MID-OUTAGE without shipping a build;
+   * the Space's own list is merged on top of this in the renderer.
    */
   fallbackSignalingUrls: string[];
   iceServers: RTCIceServer[];

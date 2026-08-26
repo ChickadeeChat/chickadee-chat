@@ -2,12 +2,7 @@ import { app, ipcMain } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import type { BrowserWindow } from 'electron';
 
-/**
- * electron-updater only knows how to update an NSIS-installed app in place —
- * there is no "installed app" for the portable .exe to replace, so it's
- * skipped entirely there (a portable user just downloads a fresh .exe).
- * electron-builder sets this env var for portable launches.
- */
+/** There is no "installed app" for the portable .exe to replace. electron-builder sets this env var for portable launches. */
 function isPortable(): boolean {
   return Boolean(process.env['PORTABLE_EXECUTABLE_FILE']);
 }
@@ -39,7 +34,6 @@ function checkForUpdates(): void {
   });
 }
 
-/** Wires up electron-updater against the GitHub releases published by `npm run release`. */
 export function configureAutoUpdate(): void {
   if (!app.isPackaged || isPortable()) return;
 

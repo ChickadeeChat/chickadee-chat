@@ -21,12 +21,9 @@ interface HotkeyState extends HotkeyModifiers {
   onToggle: string;
   onStop?: string;
   /**
-   * Extra argument sent with `onToggle`. Only the soundboard position slots
-   * use it (they all share one channel and identify themselves by index);
-   * the eight fixed actions leave it undefined, which is harmless because
-   * their preload wrappers use the argument-ignoring `subscription()`.
-   * Deliberately NOT on hotkeyLogic's HotkeyEdgeState — the pure edge
-   * decisions have no business knowing about payloads.
+   * Only the soundboard position slots use it — they share one channel and
+   * identify themselves by index. Deliberately NOT on hotkeyLogic's
+   * HotkeyEdgeState: a pure edge decision has no business knowing about payloads.
    */
   payload?: string;
 }
@@ -54,11 +51,10 @@ const hotkeys: Record<string, HotkeyState> = {
   soundboardPanel: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:soundboard-panel-toggle' },
   ttsToggle: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:tts-toggle' },
   ttsStop: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:tts-stop' },
-  // Soundboard position slots. Declared STATICALLY rather than added and
-  // removed as the user binds them: both dispatch loops already skip
-  // null-keyed entries and updateUiohookState() only counts non-null ones,
-  // so an unbound slot is completely inert — and static entries make a
-  // stale registration impossible by construction.
+  // Declared STATICALLY rather than added and removed as the user binds them:
+  // both dispatch loops skip null-keyed entries and updateUiohookState() counts
+  // only non-null ones, so an unbound slot is inert and a stale registration is
+  // impossible by construction.
   ...Object.fromEntries(
     Array.from({ length: SOUNDBOARD_SLOT_COUNT }, (_, i) => [
       `soundboard${i}`,
@@ -74,13 +70,7 @@ export function setHotkeyMainWindow(w: BrowserWindow | null): void {
   mainWindow = w;
 }
 
-/**
- * Bind (or clear) one entry from an accelerator string such as `Shift+F1`.
- *
- * `global: false` fills in the inputCode but leaves keyCode null, so only the
- * focused before-input path can match — that is the whole implementation of the
- * soundboard's focused-only setting.
- */
+/** `global: false` fills inputCode but leaves keyCode null, so only the focused before-input path matches — the whole implementation of the focused-only setting. */
 function applyAccelerator(hk: HotkeyState, accel: string | null, global = true): void {
   if (!accel) {
     Object.assign(hk, UNBOUND);
@@ -169,11 +159,9 @@ export function registerPushToTalk(): void {
   registerHotkeyIpc('chickadee:set-tts-stop-keybind', 'ttsStop', 'toggle');
 
   /**
-   * Full-replace reconcile for the soundboard slots: clear all of them, then
-   * apply whatever the renderer sent. Replace rather than per-slot updates so
-   * a renderer reload or crash-restore re-pushes the whole set and main
-   * self-heals; a per-slot channel would leave a cleared slot registered
-   * forever if its update never arrived.
+   * Full REPLACE rather than per-slot updates, so a renderer reload re-pushes the
+   * whole set and main self-heals; a per-slot channel would leave a cleared slot
+   * registered forever if its update never arrived.
    */
   ipcMain.handle(
     'chickadee:set-soundboard-keybinds',

@@ -6,16 +6,14 @@ import type { BrowserWindow } from 'electron';
 import { MAX_ID_LEN, clampString, sanitizeSaveFileName, suffixedFileName } from '@chickadee/shared';
 
 /**
- * Receiver-side disk IO for P2P file transfers. The renderer (sandboxed) moves
- * DataChannel chunks over IPC; the write streams, the native dialogs, and
- * every filesystem path live here. Data is written to `<path>.part` and only
- * renamed to the real filename on a byte-complete finish, so a torn transfer
- * can never masquerade as the finished file.
+ * The sandboxed renderer moves DataChannel chunks over IPC; the write streams,
+ * the native dialogs and every filesystem path live here. Data lands in
+ * `<path>.part` and is renamed only on a byte-complete finish, so a torn
+ * transfer can never masquerade as the finished file.
  *
- * Save destinations come in three flavors: Save As dialog (single manual
- * file), one folder pick per batch (`batchDirs` authorizes the derived
- * per-file streams), and dialog-less Downloads saves for auto-accepted
- * transfers — the latter two collision-suffix names Explorer-style.
+ * Three destinations: the Save As dialog, one folder pick per batch
+ * (`batchDirs` authorizes the derived per-file streams), and dialog-less
+ * Downloads saves for auto-accepted transfers.
  */
 
 interface ActiveSave {
@@ -61,7 +59,6 @@ function availableFileName(dir: string, suggestedName: string): string {
   return candidate;
 }
 
-/** Open the .part write stream for a claimed target and register it. */
 function openSave(transferId: string, finalPath: string): void {
   const partPath = `${finalPath}.part`;
   const entry: ActiveSave = {

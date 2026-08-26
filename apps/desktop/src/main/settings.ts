@@ -27,9 +27,9 @@ export function loadSettings(): void {
   if (typeof rawStored !== 'object' || rawStored === null) rawStored = {};
   const storedObj = rawStored as Record<string, unknown>;
 
-  // The raw object is passed alongside the merged one deliberately: renamed or
-  // split keys can only be honoured by looking at which keys the file actually
-  // had, and this merge erases that.
+  // The RAW object is passed alongside the merged one: a renamed or split key can
+  // only be honoured by looking at which keys the file actually had, which this
+  // merge erases.
   currentSettings = migrateLegacySettings(storedObj, {
     ...defaultSettings(),
     ...(storedObj as Partial<PersistedSettings>),
@@ -43,9 +43,8 @@ export function loadSettings(): void {
 
 export function persistSettings(): void {
   try {
-    // Atomic (write-temp + rename): loadSettings() falls back to
-    // defaultSettings() for anything it can't parse, so a torn write here would
-    // silently reset EVERY setting, not just the one being saved.
+    // loadSettings() falls back to defaultSettings() for anything it can't parse,
+    // so a torn write here would silently reset EVERY setting.
     atomicWriteFileSync(settingsPath(), JSON.stringify(currentSettings, null, 2));
   } catch (err) {
     console.error('failed to write settings.json', err);

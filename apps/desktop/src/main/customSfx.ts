@@ -9,21 +9,14 @@ import { SUPPORTED_AUDIO_EXTENSIONS } from './soundboardLibraryLogic';
 import { transcodeClip } from './soundboardTranscode';
 
 /**
- * Local per-cue SFX customization: a "Choose file" dialog per toggle-group
- * slot, ffmpeg-processed with the exact same trim/normalize pipeline as the
- * P2P Soundboard (soundboardTranscode.ts, reused directly — no new argv
- * logic). Unlike Soundboard this is purely local (never synced to peers), so
- * there's no inbox watcher, no content hash/manifest, no push events — a
- * fixed set of at most 12 files (`<slot>.mp3`), one per CUSTOM_SFX_SLOTS
- * entry, chosen and replaced entirely via renderer-initiated IPC calls.
+ * Purely local, never synced: no watcher, no content hash, no manifest, no push
+ * events — one `<slot>.mp3` per CUSTOM_SFX_SLOTS entry, replaced entirely
+ * through renderer-initiated IPC.
  *
- * Cues share the Soundboard's trim/normalize argv but use its `'sfx'` PROFILE,
- * which preserves the source channel layout at 192kbps instead of downmixing
- * to 96kbps mono. The soundboard's mono choice buys two things that simply
- * don't exist here: a smaller decoded buffer in a cache holding many clips,
- * and fewer bytes on a wire these files never touch. Cues are local-only, few,
- * and deliberately chosen by the user, so quality wins. See
- * soundboardTranscode.ts's profile table before changing either side.
+ * Reuses soundboardTranscode.ts's argv under its `'sfx'` profile, which keeps
+ * the source channel layout at 192kbps rather than downmixing to mono: the
+ * soundboard's mono choice buys a smaller decoded buffer and fewer bytes on a
+ * wire, neither of which applies to a local-only cue.
  */
 
 function customSfxDir(): string {
@@ -42,11 +35,9 @@ export function setCustomSfxMainWindow(w: BrowserWindow | null): void {
 
 /**
  * Arrivals and departures shared one `joinLeave` slot until they got their own
- * cues, which meant a custom file played identically in both directions. Carry
- * an existing pick onto the `join` slot rather than orphaning the file; the user
- * picks a separate departure sound if they want one. Fire-and-forget — a failure
- * here must never hold up window creation, and the worst case is the old file
- * sitting unused.
+ * cues. Carry an existing pick onto `join` rather than orphaning the file.
+ * Fire-and-forget: a failure must never hold up window creation, and the worst
+ * case is the old file sitting unused.
  */
 function migrateLegacyJoinLeaveSlot(): void {
   const legacy = join(customSfxDir(), 'joinLeave.mp3');
