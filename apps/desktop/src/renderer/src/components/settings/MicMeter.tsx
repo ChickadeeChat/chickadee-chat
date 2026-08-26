@@ -55,7 +55,6 @@ export function useSharedMicMeter(
   }, [analyserNode, bars]);
 }
 
-/** Renders one meter bar and registers it with the shared reader above. */
 export function MicLevelMeter({
   bars,
   online,

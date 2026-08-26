@@ -1,7 +1,6 @@
 import { Toggle } from './Toggle';
 import { SettingsRow } from './SettingsRow';
 
-/** A settings row whose control is an on/off `Toggle`. */
 export function ToggleRow({
   label,
   hint,

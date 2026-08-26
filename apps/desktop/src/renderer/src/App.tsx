@@ -386,16 +386,14 @@ export function App(): React.JSX.Element {
     store.getSoundboardKeybindDisplay,
     store.setSoundboardKeybindDisplay,
   );
-  // Showing a trigger key means putting it in the icon's slot or the label's,
-  // so that slot has to exist: the matching toggle is forced on for as long as
-  // it does (and locked in Settings, so the two can't contradict each other).
+  // A trigger key goes in the icon's slot or the label's, so that slot has to
+  // exist: the matching toggle is forced on for as long as it does.
   //
   // DERIVED rather than written through, which is what makes it revert on its
-  // own — the user's stored preference is untouched underneath, so setting
-  // trigger keys back to Off restores exactly what they had with no
-  // remembered-previous-value state to keep in sync. This is the single
-  // expression of the rule; the tab only asks the separate question of whether
-  // the row is currently locked.
+  // own — the stored preference is untouched underneath, so going back to Off
+  // restores exactly what the user had, with no remembered-previous-value state
+  // to keep in sync. The single expression of the rule; Settings only asks
+  // whether the row is currently locked.
   const soundboardIconsShown = soundboardIconsEnabled || soundboardKeybindDisplay === 'icon';
   const soundboardLabelsShown = soundboardLabelsEnabled || soundboardKeybindDisplay === 'label';
   // Both the panel and Settings read these EFFECTIVE values (a forced row shows
@@ -710,11 +708,9 @@ export function App(): React.JSX.Element {
     [signaling.send],
   );
   /**
-   * Repoint the active Space at a different signaling server ('' = back to the
-   * app default). A purely local write, so it is the one connection control
-   * that still works during a total outage — which is exactly when it is needed.
-   * Changing it re-runs the connection effect (it feeds signalingEndpointsKey),
-   * so the reconnect is immediate.
+   * '' = back to the app default. A purely LOCAL write, so it is the one
+   * connection control that still works during a total outage — exactly when it
+   * is needed. It feeds signalingEndpointsKey, so the reconnect is immediate.
    */
   const setActiveSpaceSignalingUrl = useCallback(
     (url: string) => {
@@ -855,12 +851,10 @@ export function App(): React.JSX.Element {
         if (msg.ownerId !== undefined) {
           const knownSpace = spaces.find((s) => s.id === currentSpaceId);
           if (msg.ownerId === null && knownSpace?.ownerId === userId) {
-            // The signaling server's in-memory ownership record is gone (e.g. a
-            // restart cleared it) but we're the space's recorded owner locally —
-            // reclaim it instead of silently demoting ourselves to unowned.
-            // First-claim-wins is already the trust model and nobody else has
-            // claimed it, so this is uncontested; the resulting `owner-state`
-            // reply applies the (re)confirmed ownerId.
+            // The server's ownership record is gone (a restart cleared it) but we
+            // are the recorded owner locally — reclaim rather than silently demote
+            // to unowned. First-claim-wins is already the trust model and nobody
+            // else has claimed it, so this is uncontested.
             signaling.send({ type: 'claim-ownership' });
           } else {
             updateSpaceOwnerId(currentSpaceId, msg.ownerId);
@@ -1071,16 +1065,14 @@ export function App(): React.JSX.Element {
 
   const toWindowPx = useCallback((cssPx: number) => Math.round(cssPx * (uiScale || 1)), [uiScale]);
 
-  // ── Panel dividers ──────────────────────────────────────────────────────
   // Every divider shifts width between the two things it sits between, and
-  // nothing else moves. The room is the elastic column, so a room/panel drag
-  // only has to change the panel — the room absorbs it and the window is never
-  // involved. (An earlier revision fed the panel width into the window's reserve,
-  // which is what made dragging one of these move the window's OPPOSITE edge.)
+  // nothing else moves. The room is the elastic column, so a room/panel drag only
+  // changes the PANEL — the room absorbs it and the window is never involved. (An
+  // earlier revision fed the panel width into the window's reserve, which made
+  // dragging one of these move the window's OPPOSITE edge.)
   //
-  // Snapshotted on pointerdown so a drag is measured from where it started
-  // rather than accumulating rounding, and so the room's headroom is read once
-  // instead of chasing its own changes mid-drag.
+  // Snapshotted on pointerdown, so a drag is measured from where it started
+  // rather than accumulating rounding, and the room's headroom is read once.
   const dividerStartRef = useRef({ chat: 0, soundboard: 0, roomWidth: 0 });
   const snapshotDivider = useCallback(() => {
     dividerStartRef.current = {
@@ -1487,18 +1479,14 @@ export function App(): React.JSX.Element {
     });
   }, [soundboardEnabled, soundboardButtonEnabled]);
 
-  // useLayoutEffect, not useEffect: this fires in the same commit that adds or
-  // removes .app--compact, so dispatching the resize request BEFORE the browser
-  // paints gives the OS resize a head start on the new layout. It narrows the
-  // frame or two where the full-view layout is painted at the still-narrow dock
-  // width (the divider jitter) — it can't close it, since main's setBounds is a
-  // separate process across an async IPC.
-  // ONE channel, and the panel COUNT is what discriminates its two jobs: a
-  // changed count means a panel opened or closed and the window must grow or
-  // shrink by exactly that panel's width; an unchanged count means a divider
-  // moved, which is pure bookkeeping (main subtracts the total to persist the
-  // room width, and must not resize). A divider drag reaching the window is the
-  // bug this whole rework exists to remove.
+  // useLayoutEffect, not useEffect: firing in the same commit that toggles
+  // .app--compact gives the OS resize a head start on the new layout. It narrows
+  // the frame or two where the full-view layout paints at the still-narrow dock
+  // width, but can't close it — main's setBounds is another process, async.
+  // ONE channel, with the panel COUNT discriminating its two jobs: a changed
+  // count means a panel opened or closed and the window must move by that
+  // panel's width; an unchanged count means a divider moved, which is pure
+  // bookkeeping and must NOT resize.
   useLayoutEffect(() => {
     const wc = window.chickadee?.windowControls;
     if (compactMode) {
@@ -1828,13 +1816,10 @@ export function App(): React.JSX.Element {
   // Audio/video device lists for Settings and the chevron menus.
   const devices = useMediaDevices(inRoom || settingsOpen || menus.inputMenuOpen || menus.outputMenuOpen || menus.videoMenuOpen);
 
-  // React to a device hot-plug/unplug (useMediaDevices already listens for
-  // `devicechange`): reconcile a selected input device that just disappeared
-  // back to system default, and retry a previously-failed mic acquisition —
-  // e.g. a headset finishing initialization, or being replugged, after the
-  // initial getUserMedia() at join failed. mesh.prepareMedia() is a no-op
-  // once the mic is already live (ensureLocalStream reuses the resolved
-  // stream), so this can't cause a retry storm or repeat permission prompts.
+  // Reconciles a selected input device that just vanished back to system
+  // default, and retries a previously-failed mic acquisition (a headset
+  // replugged after the initial getUserMedia at join failed). prepareMedia() is
+  // a no-op once the mic is live, so this can't storm or re-prompt.
   useEffect(() => {
     if (!devices.scanned) return;
     if (inputDeviceId && !devices.inputs.some((d) => d.deviceId === inputDeviceId)) {
@@ -1992,17 +1977,14 @@ export function App(): React.JSX.Element {
   const showReconnecting = signaling.status === 'reconnecting';
   const showConnError = signaling.status === 'error' && !!signaling.error;
 
-  // Live name/color/avatar per userId for the chat log — so a rename or accent
-  // change applies to old messages instead of them keeping a receive-time
-  // snapshot forever.
+  // Live name/color/avatar per userId, so a rename applies to old messages
+  // rather than them keeping a receive-time snapshot forever.
   //
-  // Keyed on a SIGNATURE, never on `signaling.peers` identity: applyPresenceUpdate
-  // rebuilds that array on every VAD edge, and a new Map identity would bust
-  // every memoized message row several times a second. The avatar contributes
-  // only its LENGTH — joining a 256 KB base64 data URL per render would cost far
-  // more than the re-renders it prevents; a swap landing on a byte-identical
-  // length is vanishingly unlikely and purely cosmetic. Same treatment as
-  // `advertisedManifestKey` in useSoundboardSync.
+  // Keyed on a SIGNATURE, never on `signaling.peers` identity: that array is
+  // rebuilt on every VAD edge, and a new Map identity would bust every memoized
+  // message row several times a second. The avatar contributes only its LENGTH —
+  // joining a 256 KB data URL per render would cost more than the re-renders it
+  // saves, and a collision is cosmetic.
   const chatIdentityKey =
     `${ownerUserId ?? ''}|${signaling.moderatorId ?? ''}|` +
     signaling.peers
@@ -2051,13 +2033,9 @@ export function App(): React.JSX.Element {
   );
 
   /**
-   * What a panel's divider does, in one place.
-   *
-   * Full view: it always takes from the ROOM, so resizing one panel never
-   * resizes the other — the other just slides. The dock has no room to pay, so
-   * its single divider (on the OUTERMOST panel, between the two) shifts their
-   * balance instead; the inner panel's own edge is the sidebar's seam, which the
-   * sidebar handle already owns.
+   * Full view: a divider always takes from the ROOM, so resizing one panel never
+   * resizes the other — it just slides. The dock has no room to pay, so its
+   * single divider shifts the two panels' balance instead.
    */
   function dividerFor(
     panel: 'chat' | 'soundboard',

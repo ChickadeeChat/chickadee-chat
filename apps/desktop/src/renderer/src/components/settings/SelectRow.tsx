@@ -1,7 +1,6 @@
 import { SettingsRow } from './SettingsRow';
 import { CustomSelect } from '../CustomSelect';
 
-/** A settings row whose control is a CustomSelect (styled via `.settings-select`). */
 export function SelectRow<T extends string>({
   label,
   hint,

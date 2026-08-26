@@ -24,7 +24,6 @@ export interface ParticipantTileProps {
    * `cameraStream`'s reference (keeping the per-peer audio graph stable).
    */
   cameraVideoId?: string | null;
-  /** This participant's assigned accent color. */
   color: string;
   /** Connection state for remote peers; omitted for self. */
   connectionState?: RTCPeerConnectionState;
@@ -34,7 +33,7 @@ export interface ParticipantTileProps {
    * dead ('recovering' = an automatic restart/relink is in flight).
    */
   health?: 'ok' | 'recovering' | 'failed';
-  /** Whether this participant is currently speaking (drives the ripple); synced from the wire. */
+  /** Synced from the wire, never measured locally for a remote peer. */
   speaking?: boolean;
   /** Remote only: output volume 0–2 (default 1, where 2 = 200% boost). */
   volume?: number;
@@ -52,7 +51,6 @@ export interface ParticipantTileProps {
   onVolumeChange?: (peerId: string, v: number) => void;
   /** Remote only: toggle silence for this peer (click the volume icon). */
   onToggleMute?: (peerId: string) => void;
-  /** Whether this participant is currently deafened. */
   deafened?: boolean;
   /** Remote only: auto-level incoming audio (compressor + makeup gain) to even out quiet/loud talkers. */
   normalize?: boolean;

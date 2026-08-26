@@ -14,7 +14,6 @@ interface ChatComposerProps {
   onSend: (text: string, replyTo?: string) => void;
   /** Display names of everyone in the room, for @-mention autocomplete. */
   memberNames: string[];
-  /** The message being replied to, or null. */
   replyToId: string | null;
   replyToName: string;
   replyToText: string;

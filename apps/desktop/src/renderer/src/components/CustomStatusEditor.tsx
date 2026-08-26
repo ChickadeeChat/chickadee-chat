@@ -15,13 +15,11 @@ import {
 } from '../lib/customStatus';
 
 interface CustomStatusEditorProps {
-  /** The currently applied status, or null when none is set. */
   status: CustomStatus | null;
   /** When the current status auto-clears (epoch ms), or null for never. */
   expiresAt: number | null;
   /** Previously used statuses, most recent first — rendered as one-tap chips. */
   recents: CustomStatus[];
-  /** Drop one status from the recents list (the chip's small x). */
   onRemoveRecent: (status: CustomStatus) => void;
   /** Apply (or clear, with null) the status. `expiresAt` is local-only, never sent to peers. */
   onApply: (status: CustomStatus | null, expiresAt: number | null) => void;

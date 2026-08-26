@@ -1,7 +1,6 @@
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SettingsRow } from './SettingsRow';
 
-/** A settings row whose control is a segmented (pill) button group. */
 export function SegmentedRow<T extends string>({
   label,
   hint,

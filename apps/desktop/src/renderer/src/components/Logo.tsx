@@ -18,7 +18,6 @@ const BASE_ANGLE = Math.atan2(-17.2, -18.29);
 const BASE_COS = Math.cos(BASE_ANGLE);
 const BASE_SIN = Math.sin(BASE_ANGLE);
 
-/** The Chickadee Chat brand logo. */
 export function Logo({ size = 24, className, staticLogo = false }: LogoProps): React.JSX.Element {
   // Unique per instance: url(#id) resolves against the whole document, so a shared id would
   // make every logo use the FIRST mounted instance's mask (the static title-bar one),

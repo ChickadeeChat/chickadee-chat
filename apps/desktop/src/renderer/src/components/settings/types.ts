@@ -50,7 +50,6 @@ export interface SettingsModalProps {
   onChangeTheme: (t: ThemeName) => void;
   motionPreference: MotionPreference;
   onChangeMotionPreference: (m: MotionPreference) => void;
-  /** Hide the space banner image and show a shorter, text-only header instead. */
   hideSpaceBanner: boolean;
   onChangeHideSpaceBanner: (on: boolean) => void;
   launchOnStartup: boolean;
@@ -59,7 +58,6 @@ export interface SettingsModalProps {
   onChangeCloseBehavior: (b: 'quit' | 'tray') => void;
   alwaysOnTop: boolean;
   onChangeAlwaysOnTop: (on: boolean) => void;
-  /** Reopen the window where it was left (size, position, maximized). */
   rememberWindowBounds: boolean;
   onChangeRememberWindowBounds: (on: boolean) => void;
   onResetWindowPosition: () => void;
@@ -108,7 +106,6 @@ export interface SettingsModalProps {
   onChangeSfxConnectionEnabled: (on: boolean) => void;
   /** Which of the 11 toggle-group slots currently play a local custom sound instead of the built-in cue. */
   customSfxSlots: CustomSfxSlot[];
-  /** Slot with an in-flight "Choose file" pick. */
   customSfxBusySlot: CustomSfxSlot | null;
   /** Transient error from a failed pick (auto-clears). */
   customSfxError: string | null;
@@ -122,7 +119,6 @@ export interface SettingsModalProps {
   onChangeAutoAcceptEnabled: (on: boolean) => void;
   autoAcceptUsers: { userId: string; displayName: string }[];
   onRemoveTrustedUser: (userId: string) => void;
-  /** Master switch for the whole P2P soundboard feature. */
   soundboardEnabled: boolean;
   onChangeSoundboardEnabled: (on: boolean) => void;
   soundboardVolume: number;
@@ -173,10 +169,8 @@ export interface SettingsModalProps {
   onChangeSoundboardHotkeysGlobal: (on: boolean) => void;
   soundboardMidiEnabled: boolean;
   onChangeSoundboardMidiEnabled: (on: boolean) => void;
-  /** Live Web MIDI status, for the settings hint. */
   midiAvailable: boolean;
   midiDeviceCount: number;
-  /** Which position is capturing a pad press, or null. */
   midiLearnPosition: number | null;
   onChangeMidiLearnPosition: (position: number | null) => void;
   /** Active clips in display order, for each position's live 'currently plays' label. */

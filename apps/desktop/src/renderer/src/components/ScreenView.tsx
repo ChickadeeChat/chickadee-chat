@@ -4,12 +4,10 @@ import { useAudioGraph } from '../hooks/useAudioGraph';
 import { TileVolumeControl } from './TileVolumeControl';
 
 export interface ScreenViewProps {
-  /** Whose stream this is, for the label. */
   displayName: string;
   isSelf: boolean;
   /** What the stage is showing: a screen share or a spotlighted camera. */
   kind?: 'screen' | 'camera';
-  /** The stage stream (screen/camera video + optional audio). */
   stream: MediaStream | null;
   /** False while the window is minimized/hidden; pauses video decode (audio kept). */
   windowVisible?: boolean;
