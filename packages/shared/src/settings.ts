@@ -280,6 +280,13 @@ export interface PersistedSettings {
   theme: ThemeName;
   /** How much animated movement to use; `system` defers to the OS preference. */
   motionPreference: MotionPreference;
+  /**
+   * Master switch for room text chat. Off removes the user from it entirely —
+   * no title-bar toggle, no panel, and inbound messages are dropped before they
+   * reach the log, the unread badges, notifications or read-aloud. Reactions
+   * ride the same wire message but are a separate feature and keep working.
+   */
+  chatEnabled: boolean;
   /** Chat Font Scale (relative to normal, e.g. 0.5 to 2.0). */
   chatFontScale: number;
   /** Which side of the room the chat panel docks on. */
@@ -316,6 +323,7 @@ export interface PersistedSettings {
   cameraKey: string;
   screenShareKey: string;
   chatPanelKey: string;
+  soundboardPanelKey: string;
   ttsToggleKey: string;
   ttsStopKey: string;
   /** Sidebar-only dock mode: window shrinks, room header/grid/control-bar hidden. */
@@ -493,6 +501,7 @@ export function defaultSettings(): PersistedSettings {
     windowLayouts: {},
     theme: 'dark',
     motionPreference: 'system',
+    chatEnabled: true,
     chatFontScale: 1.0,
     chatPosition: 'right',
     chatPanelWidth: 280,
@@ -512,6 +521,7 @@ export function defaultSettings(): PersistedSettings {
     cameraKey: '',
     screenShareKey: '',
     chatPanelKey: '',
+    soundboardPanelKey: '',
     ttsToggleKey: '',
     ttsStopKey: '',
     compactMode: false,

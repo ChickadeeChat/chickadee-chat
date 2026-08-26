@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CornerUpLeft, SendHorizontal, X } from 'lucide-react';
 import { CHAT_MAX_LEN } from '@chickadee/shared';
 import { EmojiPickerPopover } from '../EmojiPickerPopover';
+import { getRandomEmoji } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { applyMention, findMentionQuery, rankMentionCandidates } from '../../lib/chatMentions';
 import { MentionAutocomplete } from './MentionAutocomplete';
@@ -38,6 +39,7 @@ export function ChatComposer({
   onHeightChange,
 }: ChatComposerProps): React.JSX.Element {
   const [input, setInput] = useState('');
+  const [triggerEmoji, setTriggerEmoji] = useState('😊');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
@@ -208,11 +210,14 @@ export function ChatComposer({
             setPickerAnchor(e.currentTarget.getBoundingClientRect());
             setPickerOpen((prev) => !prev);
           }}
-          onMouseEnter={cancelCloseTimeout}
+          onMouseEnter={() => {
+            cancelCloseTimeout();
+            setTriggerEmoji((prev) => getRandomEmoji(prev));
+          }}
           onMouseLeave={startCloseTimeout}
           aria-label="Choose emoji"
         >
-          😊
+          {triggerEmoji}
         </button>
         <textarea
           ref={textareaRef}

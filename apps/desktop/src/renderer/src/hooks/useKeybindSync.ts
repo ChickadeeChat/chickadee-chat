@@ -25,6 +25,8 @@ interface UseKeybindSyncOpts {
   onScreenShareToggle: () => void;
   chatPanelKey: string;
   onChatPanelToggle: () => void;
+  soundboardPanelKey: string;
+  onSoundboardPanelToggle: () => void;
   ttsToggleKey: string;
   onTtsToggle: () => void;
   ttsStopKey: string;
@@ -56,6 +58,8 @@ export function useKeybindSync({
   onScreenShareToggle,
   chatPanelKey,
   onChatPanelToggle,
+  soundboardPanelKey,
+  onSoundboardPanelToggle,
   ttsToggleKey,
   onTtsToggle,
   ttsStopKey,
@@ -132,6 +136,10 @@ export function useKeybindSync({
   }, [chatPanelKey]);
 
   useEffect(() => {
+    void window.chickadee?.setSoundboardPanelKeybind?.({ enabled: soundboardPanelKey !== '', key: soundboardPanelKey, mode: 'toggle' });
+  }, [soundboardPanelKey]);
+
+  useEffect(() => {
     void window.chickadee?.setTtsToggleKeybind?.({ enabled: ttsToggleKey !== '', key: ttsToggleKey, mode: 'toggle' });
   }, [ttsToggleKey]);
 
@@ -163,6 +171,10 @@ export function useKeybindSync({
   useEffect(() => {
     return window.chickadee?.onChatPanelToggle?.(() => onChatPanelToggle());
   }, [onChatPanelToggle]);
+
+  useEffect(() => {
+    return window.chickadee?.onSoundboardPanelToggle?.(() => onSoundboardPanelToggle());
+  }, [onSoundboardPanelToggle]);
 
   useEffect(() => {
     return window.chickadee?.onTtsToggle?.(() => onTtsToggle());

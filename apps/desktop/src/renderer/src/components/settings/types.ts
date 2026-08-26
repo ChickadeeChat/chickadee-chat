@@ -217,8 +217,13 @@ export interface SettingsModalProps {
   onChangeSwapSidePanels: (on: boolean) => void;
   chatShowAvatars: boolean;
   onChangeChatShowAvatars: (on: boolean) => void;
+  /** Master chat switch; off excludes this client from text chat entirely. */
+  chatEnabled: boolean;
+  onChangeChatEnabled: (on: boolean) => void;
   chatHistoryPersist: boolean;
   onChangeChatHistoryPersist: (on: boolean) => void;
+  /** Empty the live chat buffer alongside the stored logs. */
+  onClearChatHistory: () => void;
   sidebarWidthScale: number;
   onChangeSidebarWidthScale: (scale: number) => void;
   chatTtsEnabled: boolean;
@@ -265,6 +270,8 @@ export interface SettingsModalProps {
   onChangeScreenShareKey: (key: string) => void;
   chatPanelKey: string;
   onChangeChatPanelKey: (key: string) => void;
+  soundboardPanelKey: string;
+  onChangeSoundboardPanelKey: (key: string) => void;
   ttsToggleKey: string;
   onChangeTtsToggleKey: (key: string) => void;
   ttsStopKey: string;

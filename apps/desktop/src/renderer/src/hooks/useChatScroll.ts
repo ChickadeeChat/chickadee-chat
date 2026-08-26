@@ -102,7 +102,14 @@ export function useChatScroll(
   useEffect(() => {
     const prevId = lastIdRef.current;
     lastIdRef.current = newestId;
-    if (newestId === null || newestId === prevId) return;
+    // An emptied log (room cleared from Settings) has nothing to jump to, so the
+    // pill has to go with it — no scroll event follows to retire it.
+    if (newestId === null) {
+      setUnread(0);
+      setShowJump(false);
+      return;
+    }
+    if (newestId === prevId) return;
 
     // How many landed since we last looked. Scanning back from the end finds the
     // previous newest at the second-to-last slot in the common case; a miss

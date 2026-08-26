@@ -14,9 +14,10 @@ import type { SettingsModalProps } from './types';
 
 type ChatTabProps = Pick<
   SettingsModalProps,
+  | 'chatEnabled' | 'onChangeChatEnabled'
   | 'chatFontScale' | 'onChangeChatFontScale'
   | 'chatShowAvatars' | 'onChangeChatShowAvatars'
-  | 'chatHistoryPersist' | 'onChangeChatHistoryPersist'
+  | 'chatHistoryPersist' | 'onChangeChatHistoryPersist' | 'onClearChatHistory'
   | 'chatTtsEnabled' | 'onChangeChatTtsEnabled'
   | 'chatTtsSpeakName' | 'onChangeChatTtsSpeakName'
   | 'chatTtsSpeakOwnMessages' | 'onChangeChatTtsSpeakOwnMessages'
@@ -28,12 +29,15 @@ type ChatTabProps = Pick<
 >;
 
 export function ChatTab({
+  chatEnabled,
+  onChangeChatEnabled,
   chatFontScale,
   onChangeChatFontScale,
   chatShowAvatars,
   onChangeChatShowAvatars,
   chatHistoryPersist,
   onChangeChatHistoryPersist,
+  onClearChatHistory,
   chatTtsEnabled,
   onChangeChatTtsEnabled,
   chatTtsSpeakName,
@@ -57,10 +61,18 @@ export function ChatTab({
     <>
       <SettingsSection id="section-chat-settings" title="Chat" />
 
+      <ToggleRow
+        label="Enable Chat"
+        hint="Take part in room text chat. Off removes the Chat button from the title bar and drops incoming messages entirely — no log, no unread badge, no notifications, no read-aloud. Reactions are a separate setting and keep working."
+        value={chatEnabled}
+        onChange={onChangeChatEnabled}
+      />
+
       <SliderRow
         label="Chat Font Scale"
         hint="Chat message text size."
         constrained
+        disabled={!chatEnabled}
         slider={{
           min: 0.5,
           max: 2.0,
@@ -84,6 +96,7 @@ export function ChatTab({
         hint="Show a small avatar beside each group of messages. Off reclaims the gutter on a narrow panel."
         value={chatShowAvatars}
         onChange={onChangeChatShowAvatars}
+        disabled={!chatEnabled}
       />
 
       <hr className="settings-divider" />
@@ -94,9 +107,10 @@ export function ChatTab({
         hint="Messages stay in the panel after switching rooms and restarting the app. Turning this off also erases what's already saved."
         value={chatHistoryPersist}
         onChange={onChangeChatHistoryPersist}
+        disabled={!chatEnabled}
       />
 
-      <ChatHistoryRow disabled={!chatHistoryPersist} />
+      <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
 
       <hr className="settings-divider" />
       <SettingsSection id="section-chat-emojis" title="Emojis" />
@@ -113,9 +127,10 @@ export function ChatTab({
         hint="Speaks new chat messages aloud."
         value={chatTtsEnabled}
         onChange={onChangeChatTtsEnabled}
+        disabled={!chatEnabled}
       />
 
-      {chatTtsEnabled && (
+      {chatEnabled && chatTtsEnabled && (
         <>
           <ToggleRow
             label="Speak own messages"
@@ -163,14 +178,14 @@ export function ChatTab({
       <hr className="settings-divider" />
       <SettingsSection id="section-chat-keybindings" title="Keybindings" />
 
-      <SettingsRow label="Chat Panel Key" hint="Toggle the chat panel visibility.">
-        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" />
+      <SettingsRow label="Chat Panel Key" hint="Toggle the chat panel visibility." disabled={!chatEnabled}>
+        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} />
       </SettingsRow>
-      <SettingsRow label="TTS Toggle Key" hint={'Toggle the "Read messages aloud" setting.'}>
-        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" />
+      <SettingsRow label="TTS Toggle Key" hint={'Toggle the "Read messages aloud" setting.'} disabled={!chatEnabled}>
+        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} />
       </SettingsRow>
-      <SettingsRow label="TTS Stop Key" hint="Immediately stop reading the current message.">
-        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" />
+      <SettingsRow label="TTS Stop Key" hint="Immediately stop reading the current message." disabled={!chatEnabled}>
+        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} />
       </SettingsRow>
     </>
   );

@@ -29,6 +29,8 @@ function BeamedSixteenthNote({ size = 14, className }: { size?: number; classNam
 }
 
 interface TitleBarProps {
+  /** Master chat enable — off removes the toggle, matching the soundboard's. */
+  chatToggleVisible: boolean;
   chatOpen: boolean;
   chatUnreadCount: number;
   onToggleChat: () => void;
@@ -48,6 +50,7 @@ interface TitleBarProps {
 }
 
 export function TitleBar({
+  chatToggleVisible,
   chatOpen,
   chatUnreadCount,
   onToggleChat,
@@ -110,7 +113,10 @@ export function TitleBar({
     </button>
   );
 
-  const chatToggle = inRoom && panelToggle('chat', MessageSquare, 'Chat', chatOpen, onToggleChat, chatBadge);
+  const chatToggle =
+    inRoom &&
+    chatToggleVisible &&
+    panelToggle('chat', MessageSquare, 'Chat', chatOpen, onToggleChat, chatBadge);
   const soundboardToggle =
     inRoom &&
     soundboardToggleVisible &&

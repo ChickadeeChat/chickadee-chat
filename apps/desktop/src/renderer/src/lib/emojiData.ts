@@ -226,3 +226,9 @@ export function searchEmojis(query: string): string[] {
   // Return just the characters, capped to prevent massive DOM if we had more emojis
   return results.map((e) => e.char).slice(0, 100);
 }
+
+export function getRandomEmoji(exclude?: string): string {
+  const pool = exclude ? EMOJI_DATABASE.filter((e) => e.char !== exclude) : EMOJI_DATABASE;
+  const list = pool.length > 0 ? pool : EMOJI_DATABASE;
+  return list[Math.floor(Math.random() * list.length)]?.char ?? '😊';
+}

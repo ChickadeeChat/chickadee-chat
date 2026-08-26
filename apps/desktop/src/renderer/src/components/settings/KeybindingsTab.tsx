@@ -16,6 +16,7 @@ type KeybindingsTabProps = Pick<
   | 'cameraKey' | 'onChangeCameraKey'
   | 'screenShareKey' | 'onChangeScreenShareKey'
   | 'chatPanelKey' | 'onChangeChatPanelKey'
+  | 'soundboardPanelKey' | 'onChangeSoundboardPanelKey'
   | 'ttsToggleKey' | 'onChangeTtsToggleKey'
   | 'ttsStopKey' | 'onChangeTtsStopKey'
   | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys'
@@ -51,6 +52,8 @@ export function KeybindingsTab({
   onChangeScreenShareKey,
   chatPanelKey,
   onChangeChatPanelKey,
+  soundboardPanelKey,
+  onChangeSoundboardPanelKey,
   ttsToggleKey,
   onChangeTtsToggleKey,
   ttsStopKey,
@@ -133,6 +136,9 @@ export function KeybindingsTab({
       <hr className="settings-divider" />
 
       <SoundboardPositionsSection
+        soundboardPanelKey={soundboardPanelKey}
+        onChangeSoundboardPanelKey={onChangeSoundboardPanelKey}
+        soundboardEnabled={soundboardEnabled}
         hotkeys={soundboardHotkeys}
         onChangeHotkeys={onChangeSoundboardHotkeys}
         midiNotes={soundboardMidiNotes}

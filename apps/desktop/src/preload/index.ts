@@ -388,6 +388,10 @@ const api = {
   setChatPanelKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
     ipcRenderer.invoke('chickadee:set-chat-panel-keybind', opts),
   onChatPanelToggle: subscription('chickadee:chat-panel-toggle'),
+  /** Register/unregister the soundboard panel toggle hotkey in main. */
+  setSoundboardPanelKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
+    ipcRenderer.invoke('chickadee:set-soundboard-panel-keybind', opts),
+  onSoundboardPanelToggle: subscription('chickadee:soundboard-panel-toggle'),
   /** Register/unregister the TTS toggle hotkey in main. */
   setTtsToggleKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
     ipcRenderer.invoke('chickadee:set-tts-toggle-keybind', opts),

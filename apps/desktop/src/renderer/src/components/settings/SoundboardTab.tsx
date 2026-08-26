@@ -1,4 +1,7 @@
 import { normalizeHotkeys, positionBindingsByHash } from '../../lib/soundboardPositions';
+import { KeybindRow } from '../KeybindRow';
+import { SettingsSection } from './SettingsSection';
+import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
@@ -16,6 +19,7 @@ type SoundboardTabProps = Pick<
   | 'soundboardIconsEnabled' | 'onChangeSoundboardIconsEnabled'
   | 'soundboardLabelsEnabled' | 'onChangeSoundboardLabelsEnabled'
   | 'soundboardKeybindDisplay' | 'onChangeSoundboardKeybindDisplay'
+  | 'soundboardPanelKey' | 'onChangeSoundboardPanelKey'
   | 'selfColor'
   | 'onSetSoundboardClipIcon'
   | 'onSetSoundboardClipColor'
@@ -42,6 +46,8 @@ export function SoundboardTab({
   onChangeSoundboardLabelsEnabled,
   soundboardKeybindDisplay,
   onChangeSoundboardKeybindDisplay,
+  soundboardPanelKey,
+  onChangeSoundboardPanelKey,
   selfColor,
   onSetSoundboardClipIcon,
   onSetSoundboardClipColor,
@@ -209,6 +215,18 @@ export function SoundboardTab({
       <hr className="settings-divider" />
 
       <SoundboardStorageRow clips={soundboardOwnClips} />
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-soundboard-keybindings" title="Keybindings" />
+
+      <SettingsRow label="Soundboard Panel Key" hint="Toggle the soundboard panel visibility." disabled={!soundboardEnabled}>
+        <KeybindRow
+          value={soundboardPanelKey}
+          onChange={onChangeSoundboardPanelKey}
+          clearLabel="Soundboard Panel keybind"
+          disabled={!soundboardEnabled}
+        />
+      </SettingsRow>
     </>
   );
 }

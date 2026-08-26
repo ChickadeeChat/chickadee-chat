@@ -45,6 +45,7 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Speak While Focused', description: 'Reads messages even while the app is focused', tab: 'chat', sectionId: 'section-chat-tts', keywords: ['tts', 'focus', 'focused', 'unfocused', 'background'] },
   { label: 'Speak Sender Name', description: 'Reads the sender\'s name before messages', tab: 'chat', sectionId: 'section-chat-tts', keywords: ['tts', 'name', 'sender', 'speak', 'announce'] },
   { label: 'Chat Voice', description: 'Your voice for others using TTS', tab: 'chat', sectionId: 'section-chat-tts', keywords: ['tts', 'voice', 'text to speech', 'preference', 'uk', 'female', 'male'] },
+  { label: 'Enable Chat', description: 'Take part in room text chat at all', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['chat', 'enable', 'disable', 'off', 'text', 'messages', 'panel', 'hide', 'opt out'] },
   { label: 'Chat Font Size', description: 'Chat message text size', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['font', 'size', 'scale', 'text', 'chat', 'zoom'] },
   { label: 'Chat Width', description: 'Room chat panel width', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['width', 'panel', 'chat', 'size', 'scale'] },
   { label: 'Show Avatars', description: 'Show a small avatar beside each group of chat messages', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['avatar', 'picture', 'compact', 'density', 'chat', 'grouping'] },
@@ -74,6 +75,7 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Chat Panel Key', description: 'System-wide hotkey to toggle chat', tab: 'keybindings', sectionId: 'section-kb-chat', keywords: ['chat', 'keybind', 'hotkey', 'bind'] },
   { label: 'TTS Toggle Key', description: 'System-wide hotkey to toggle TTS', tab: 'keybindings', sectionId: 'section-kb-chat', keywords: ['tts', 'keybind', 'hotkey', 'bind'] },
   { label: 'TTS Stop Key', description: 'System-wide hotkey to stop current TTS', tab: 'keybindings', sectionId: 'section-kb-chat', keywords: ['tts', 'stop', 'keybind', 'hotkey', 'bind'] },
+  { label: 'Soundboard Panel Key', description: 'System-wide hotkey to toggle soundboard', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['soundboard', 'panel', 'keybind', 'hotkey', 'bind'] },
   { label: 'Soundboard Trigger Keys', description: 'Bind keys to soundboard positions — each plays the Nth active clip', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['soundboard', 'sound', 'clip', 'position', 'slot', 'keybind', 'hotkey', 'bind', 'trigger', 'f1', 'launchpad'] },
   { label: 'MIDI Input', description: 'Trigger soundboard clips from a MIDI controller or launchpad', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['midi', 'launchpad', 'novation', 'controller', 'pad', 'note', 'soundboard', 'trigger'] },
   { label: 'Signaling Server', description: 'Which signaling server you are currently connected through', tab: 'connection', sectionId: 'section-connection-status', keywords: ['signaling', 'server', 'connection', 'status', 'connected', 'endpoint', 'host', 'offline', 'down', 'outage'] },
@@ -117,6 +119,9 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
     { label: 'Video', id: 'section-kb-video' },
     { label: 'Chat', id: 'section-kb-chat' },
     { label: 'Soundboard', id: 'section-kb-soundboard' },
+  ],
+  soundboard: [
+    { label: 'Keybindings', id: 'section-soundboard-keybindings' },
   ],
   connection: [
     { label: 'Status', id: 'section-connection-status' },

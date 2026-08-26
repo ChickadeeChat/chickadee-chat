@@ -241,7 +241,9 @@ export function App(): React.JSX.Element {
   } = useSpaces(leaveRoom, signaling.verifySpace, userId);
   const spaceJoin = useSpaceJoin(addSpace);
 
-  const [chatOpen, setChatOpen] = useState(() => store.getChatVisible());
+  // Chat off wins over a remembered-open panel at launch: the effect below would
+  // close it a frame later anyway, after the window had already been widened for it.
+  const [chatOpen, setChatOpen] = useState(() => store.getChatVisible() && store.getChatEnabled());
   const [compactMode, setCompactMode] = useState(() => store.getCompactMode());
   const [soundboardPanelOpen, setSoundboardPanelOpen] = useState(() => store.getSoundboardPanelVisible());
   const [soundboardPanelWidth, setSoundboardPanelWidth] = useState(() => store.getSoundboardPanelWidth());
@@ -281,6 +283,7 @@ export function App(): React.JSX.Element {
   const [cameraKey, applyCameraKey] = usePersistedState(store.getCameraKey, store.setCameraKey);
   const [screenShareKey, applyScreenShareKey] = usePersistedState(store.getScreenShareKey, store.setScreenShareKey);
   const [chatPanelKey, applyChatPanelKey] = usePersistedState(store.getChatPanelKey, store.setChatPanelKey);
+  const [soundboardPanelKey, applySoundboardPanelKey] = usePersistedState(store.getSoundboardPanelKey, store.setSoundboardPanelKey);
   const [ttsToggleKey, applyTtsToggleKey] = usePersistedState(store.getTtsToggleKey, store.setTtsToggleKey);
   const [ttsStopKey, applyTtsStopKey] = usePersistedState(store.getTtsStopKey, store.setTtsStopKey);
 
@@ -344,6 +347,7 @@ export function App(): React.JSX.Element {
   const [soundboardPosition, applySoundboardPosition] = usePersistedState<'left' | 'right'>(store.getSoundboardPosition, store.setSoundboardPosition);
   const [swapSidePanels, applySwapSidePanels] = usePersistedState(store.getSwapSidePanels, store.setSwapSidePanels);
   const [chatPanelWidth, setChatPanelWidth] = useState(() => store.getChatPanelWidth());
+  const [chatEnabled, applyChatEnabled] = usePersistedState(store.getChatEnabled, store.setChatEnabled);
   const [chatShowAvatars, applyChatShowAvatars] = usePersistedState(store.getChatShowAvatars, store.setChatShowAvatars);
   const [chatHistoryPersist, applyChatHistoryPersist] = usePersistedState(store.getChatHistoryPersist, store.setChatHistoryPersist);
   const [sidebarWidthScale, setSidebarWidthScale] = useState(() => store.getSidebarWidthScale());
@@ -501,6 +505,7 @@ export function App(): React.JSX.Element {
     displayName,
     userId,
     roomId: currentRoomId,
+    enabled: chatEnabled,
     spawnFloat: floatParticles.spawn,
     onNewMessage: handleNewMessage,
     onSelfMessage: handleSelfMessage,
@@ -510,9 +515,17 @@ export function App(): React.JSX.Element {
     spaceId: currentSpaceId,
     roomId: currentRoomId,
     messages: chat.messages,
-    enabled: chatHistoryPersist,
+    enabled: chatHistoryPersist && chatEnabled,
     hydrate: chat.hydrate,
   });
+
+  // Erasing the stored logs has to take the live buffer with it: the panel is
+  // the one place those messages are still visible, and a badge counting
+  // messages that no longer exist is worse than no badge.
+  const clearChatView = useCallback(() => {
+    chat.hydrate([]);
+    setChatUnreadCount(0);
+  }, [chat.hydrate]);
   // Both modes (PTT / voice activation) gate the mic, so a live mic means we're
   // transmitting — which is also exactly the local "speaking" signal driving the
   // self ripple AND the broadcast (so every client renders an identical ripple).
@@ -1449,6 +1462,19 @@ export function App(): React.JSX.Element {
     window.chickadee?.windowControls?.setOverlayExpand?.(overlayNeedsSpace);
   }, [overlayNeedsSpace]);
 
+  // Same rule as the soundboard below: turning chat off closes an open panel
+  // rather than only hiding its toggle, and drops a badge counting messages the
+  // gate in `useRoomChat` has already stopped delivering.
+  useEffect(() => {
+    if (chatEnabled) return;
+    setChatUnreadCount(0);
+    setChatOpen((open) => {
+      if (!open) return open;
+      store.setChatVisible(false);
+      return false;
+    });
+  }, [chatEnabled]);
+
   // Turning the soundboard (or just its toggle) off must CLOSE an open panel,
   // not merely hide the button — otherwise the panel is stranded with nothing
   // left to dismiss it.
@@ -1778,8 +1804,10 @@ export function App(): React.JSX.Element {
     onScreenShareToggle: () => {
       mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
     },
-    chatPanelKey,
+    chatPanelKey: chatEnabled ? chatPanelKey : '',
     onChatPanelToggle: toggleChat,
+    soundboardPanelKey: soundboardEnabled ? soundboardPanelKey : '',
+    onSoundboardPanelToggle: toggleSoundboardPanel,
     ttsToggleKey,
     onTtsToggle: () => applyChatTtsEnabled(!chatTtsEnabled),
     ttsStopKey,
@@ -2094,6 +2122,7 @@ export function App(): React.JSX.Element {
       style={{ '--sidebar-width-scale': sidebarWidthScale } as React.CSSProperties}
     >
       <TitleBar
+        chatToggleVisible={chatEnabled}
         chatOpen={chatOpen}
         chatUnreadCount={chatUnreadCount}
         onToggleChat={toggleChat}
@@ -2740,6 +2769,8 @@ export function App(): React.JSX.Element {
           onChangeScreenShareKey={applyScreenShareKey}
           chatPanelKey={chatPanelKey}
           onChangeChatPanelKey={applyChatPanelKey}
+          soundboardPanelKey={soundboardPanelKey}
+          onChangeSoundboardPanelKey={applySoundboardPanelKey}
           ttsToggleKey={ttsToggleKey}
           onChangeTtsToggleKey={applyTtsToggleKey}
           ttsStopKey={ttsStopKey}
@@ -2870,8 +2901,11 @@ export function App(): React.JSX.Element {
           onChangeChatPosition={applyChatPosition}
           chatShowAvatars={chatShowAvatars}
           onChangeChatShowAvatars={applyChatShowAvatars}
+          chatEnabled={chatEnabled}
+          onChangeChatEnabled={applyChatEnabled}
           chatHistoryPersist={chatHistoryPersist}
-          onChangeChatHistoryPersist={applyChatHistoryPersist}
+          onChangeChatHistoryPersist={(on) => { applyChatHistoryPersist(on); if (!on) clearChatView(); }}
+          onClearChatHistory={clearChatView}
           sidebarWidthScale={sidebarWidthScale}
           onChangeSidebarWidthScale={(s) => handleSidebarResize(s, true)}
           chatTtsEnabled={chatTtsEnabled}

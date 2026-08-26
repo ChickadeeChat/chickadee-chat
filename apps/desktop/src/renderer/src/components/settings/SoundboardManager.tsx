@@ -798,6 +798,15 @@ function ClipRow({
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
         }}
       />
+      <button
+        className="icon-btn icon-btn--sm"
+        title="Preview"
+        aria-label={`Preview ${clip.name}`}
+        disabled={disabled}
+        onClick={() => void playClip(clip.hash, 'custom', soundboardVolume)}
+      >
+        <Play size={14} />
+      </button>
       {/* The same KeybindRow the Keybindings tab uses, so a key can be set from
           whichever menu the user is already in — one value, two entry points,
           like customSignalingUrl. It edits the POSITION, not the clip: a clip
@@ -816,15 +825,6 @@ function ClipRow({
           />
         </div>
       )}
-      <button
-        className="icon-btn icon-btn--sm"
-        title="Preview"
-        aria-label={`Preview ${clip.name}`}
-        disabled={disabled}
-        onClick={() => void playClip(clip.hash, 'custom', soundboardVolume)}
-      >
-        <Play size={14} />
-      </button>
       <button className="seg-btn" disabled={disabled} onClick={() => onRemoveClip(clip.hash)}>
         Remove
       </button>

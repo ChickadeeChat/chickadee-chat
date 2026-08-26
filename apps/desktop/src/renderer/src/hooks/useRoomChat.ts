@@ -15,6 +15,13 @@ interface UseRoomChatArgs {
   /** Current room id; chat is per-room and swaps when it changes. */
   roomId: string | null;
   /**
+   * Master chat switch. Off drops inbound messages here rather than at each
+   * sink, so the log, the unread badges, the cue, the mention notification and
+   * read-aloud all go quiet from one gate. Reactions are deliberately outside
+   * it — they share the wire message but are their own feature.
+   */
+  enabled: boolean;
+  /**
    * Spawns a floating particle off a sender's avatar. Owned by
    * `useFloatParticles` (shared with the soundboard), which also handles the
    * minimized-window skip and the room-change clear.
@@ -49,6 +56,7 @@ export function useRoomChat({
   displayName,
   userId,
   roomId,
+  enabled,
   spawnFloat,
   onNewMessage,
   onSelfMessage,
@@ -68,6 +76,8 @@ export function useRoomChat({
   onNewMessageRef.current = onNewMessage;
   const onSelfMessageRef = useRef(onSelfMessage);
   onSelfMessageRef.current = onSelfMessage;
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   /**
    * Mint an id for one of our own messages, so the optimistic echo and the wire
    * copy agree on it.
@@ -83,11 +93,12 @@ export function useRoomChat({
       ? crypto.randomUUID()
       : `${userIdRef.current}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-  // Swap the log when the room changes. Persistence (which restores the new
-  // room's history via `hydrate`) layers on top of this clear.
+  // Swap the log when the room changes, and empty it when chat is switched off —
+  // a log left in memory would come back the moment it's switched on again.
+  // Persistence (which restores the room's history via `hydrate`) layers on top.
   useEffect(() => {
     setMessages([]);
-  }, [roomId]);
+  }, [roomId, enabled]);
 
   // Inbound chat / reactions from other peers.
   useEffect(() => {
@@ -99,6 +110,9 @@ export function useRoomChat({
         if (store.getReactionsEnabled()) spawnFloat(msg.text, msg.from, 'reaction');
         return;
       }
+      // Read through a ref rather than resubscribing: the listener is stable and
+      // a re-subscribe mid-room buys nothing.
+      if (!enabledRef.current) return;
 
       const mentioned = mentionsSelf(msg.text, nameRef.current);
 

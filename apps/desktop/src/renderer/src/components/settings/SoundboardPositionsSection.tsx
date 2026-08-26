@@ -6,6 +6,9 @@ import { ToggleRow } from './ToggleRow';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardPositionsSectionProps {
+  soundboardPanelKey: string;
+  onChangeSoundboardPanelKey: (key: string) => void;
+  soundboardEnabled: boolean;
   hotkeys: string[];
   onChangeHotkeys: (keys: string[]) => void;
   midiNotes: (number | null)[];
@@ -34,6 +37,9 @@ interface SoundboardPositionsSectionProps {
  * otherwise identical slots comprehensible — treat it as required, not decoration.
  */
 export function SoundboardPositionsSection({
+  soundboardPanelKey,
+  onChangeSoundboardPanelKey,
+  soundboardEnabled,
   hotkeys,
   onChangeHotkeys,
   midiNotes,
@@ -66,6 +72,15 @@ export function SoundboardPositionsSection({
   return (
     <>
       <SettingsSection id="section-kb-soundboard" title="Soundboard" />
+
+      <SettingsRow label="Soundboard Panel Key" disabled={!soundboardEnabled}>
+        <KeybindRow
+          value={soundboardPanelKey}
+          onChange={onChangeSoundboardPanelKey}
+          clearLabel="Soundboard Panel keybind"
+          disabled={!soundboardEnabled}
+        />
+      </SettingsRow>
 
       <ToggleRow
         label="Trigger while other apps are focused"

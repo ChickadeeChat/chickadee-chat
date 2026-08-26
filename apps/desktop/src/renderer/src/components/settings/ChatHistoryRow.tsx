@@ -7,11 +7,17 @@ import { SettingsRow } from './SettingsRow';
 /**
  * "X across N rooms" + an arm-then-confirm clear.
  *
- * Reads and mutates the bridge directly rather than threading props through
- * `SettingsModal`, since it shares no state with anything else there — the same
- * shape as `SoundboardStorageRow`.
+ * Reads the stored size straight off the bridge — nothing else here shares it —
+ * but the clear also has to empty the live buffer `useRoomChat` owns, so that
+ * half comes down as `onCleared` rather than being reached for from here.
  */
-export function ChatHistoryRow({ disabled }: { disabled: boolean }): React.JSX.Element {
+export function ChatHistoryRow({
+  disabled,
+  onCleared,
+}: {
+  disabled: boolean;
+  onCleared: () => void;
+}): React.JSX.Element {
   const [stats, setStats] = useState<{ bytes: number; rooms: number } | null>(null);
   const [armed, setArmed] = useState(false);
   const { arm, cancel } = useDismissTimeout(() => setArmed(false));
@@ -39,6 +45,7 @@ export function ChatHistoryRow({ disabled }: { disabled: boolean }): React.JSX.E
     }
     cancel();
     setArmed(false);
+    onCleared();
     void window.chickadee?.chatHistory?.clear().then(refresh);
   }
 

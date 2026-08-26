@@ -178,6 +178,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
     props.onChangeUiScale(defaults.uiScale);
     props.onChangeChatFontScale(defaults.chatFontScale);
     props.onChangeChatPosition(defaults.chatPosition);
+    props.onChangeChatEnabled(defaults.chatEnabled);
     props.onChangeChatShowAvatars(defaults.chatShowAvatars);
     props.onChangeChatHistoryPersist(defaults.chatHistoryPersist);
     props.onChangeSidebarWidthScale(defaults.sidebarWidthScale);
@@ -193,6 +194,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
     props.onChangeCameraKey(defaults.cameraKey);
     props.onChangeScreenShareKey(defaults.screenShareKey);
     props.onChangeChatPanelKey(defaults.chatPanelKey);
+    props.onChangeSoundboardPanelKey(defaults.soundboardPanelKey);
     props.onChangeTtsToggleKey(defaults.ttsToggleKey);
     props.onChangeTtsStopKey(defaults.ttsStopKey);
   }

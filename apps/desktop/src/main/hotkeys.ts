@@ -51,6 +51,7 @@ const hotkeys: Record<string, HotkeyState> = {
   camera: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:camera-toggle' },
   screenShare: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:screen-share-toggle' },
   chatPanel: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:chat-panel-toggle' },
+  soundboardPanel: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:soundboard-panel-toggle' },
   ttsToggle: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:tts-toggle' },
   ttsStop: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:tts-stop' },
   // Soundboard position slots. Declared STATICALLY rather than added and
@@ -163,6 +164,7 @@ export function registerPushToTalk(): void {
   registerHotkeyIpc('chickadee:set-camera-keybind', 'camera', 'toggle');
   registerHotkeyIpc('chickadee:set-screen-share-keybind', 'screenShare', 'toggle');
   registerHotkeyIpc('chickadee:set-chat-panel-keybind', 'chatPanel', 'toggle');
+  registerHotkeyIpc('chickadee:set-soundboard-panel-keybind', 'soundboardPanel', 'toggle');
   registerHotkeyIpc('chickadee:set-tts-toggle-keybind', 'ttsToggle', 'toggle');
   registerHotkeyIpc('chickadee:set-tts-stop-keybind', 'ttsStop', 'toggle');
 
