@@ -1,39 +1,29 @@
 /**
- * The soundboard icon allowlist — the NAME half of a deliberate split.
+ * The NAME half of a deliberate split: `lucide-react` can never be imported
+ * into shared (it is React, and the Bun signaling server has no DOM), yet
+ * `sanitize.ts` lives here and must validate what peers send. So the names live
+ * here and the name -> component map lives in the renderer. That map is
+ * annotated `Record<SoundboardIconName, LucideIcon>`, which fails typecheck on
+ * both a missing and an unknown key — that annotation IS the anti-drift guard,
+ * so do not relax it to `satisfies` or let it be inferred.
  *
- * A clip's icon travels to peers on `SoundboardClipMeta.icon`, so the set of
- * legal names has to be validated in `sanitize.ts`, which lives here in shared
- * and is consumed by the Bun signaling server. `lucide-react` can never be
- * imported into this package (it's React, and the server has no DOM), so the
- * names live here and the name -> component map lives in the renderer's own
- * `lib/soundboardIcons.ts`. That map is annotated `Record<SoundboardIconName,
- * LucideIcon>`, which makes `npm run typecheck` fail on both a missing key and
- * an unknown one — that annotation IS the anti-drift guard, so don't relax it
- * to `satisfies` or let it be inferred.
+ * Every name is a canonical lucide id. Trap: `waves` and `train` still resolve
+ * as JS exports but are DEPRECATED ALIASES — the real ids are
+ * `waves-horizontal` / `train-front`. Verify any addition against the canonical
+ * ids rather than trusting that the PascalCase export exists.
  *
- * Every name below is a canonical lucide icon id, verified against the 1713
- * ids lucide-react declares. Two traps worth knowing: `waves` and `train` still
- * resolve as JS exports but are DEPRECATED ALIASES rather than canonical ids —
- * use `waves-horizontal` / `train-front`. Verify any addition the same way
- * rather than trusting that the PascalCase export exists.
- *
- * `ban` and `music-2` are deliberately absent: the picker uses `Ban` for its
- * "None" cell and `Music2` as the render fallback, so keeping them un-pickable
- * means "no icon" can never be mimicked by a chosen one.
+ * `ban` and `music-2` are deliberately absent: the picker uses them for its
+ * "None" cell and the render fallback, so "no icon" can never be mimicked by a
+ * chosen one.
  */
 
-/**
- * Ceiling on an untrusted icon name's length, checked BEFORE the set lookup so
- * a megabyte string is rejected without being hashed. Comfortably above the
- * longest name in the list (`waves-horizontal`, 16).
- */
+/** Checked BEFORE the set lookup, so a megabyte string is rejected without being hashed. */
 export const MAX_SOUNDBOARD_ICON_NAME_LEN = 32;
 
 /**
- * The 160 pickable icons, grouped by theme and sorted within each group — the
- * picker renders them in exactly this order, so browsing keeps related icons
- * adjacent. Deliberately NOT sorted globally: alphabetical would scatter
- * `bell` between `beer` and `bird`, and the picker's search box already covers
+ * Grouped by theme and sorted within each group — the picker renders them in
+ * exactly this order. Deliberately NOT sorted globally: alphabetical would
+ * scatter `bell` between `beer` and `bird`, and the search box already covers
  * "I know the name I want".
  */
 export const SOUNDBOARD_ICON_NAMES = [
@@ -209,8 +199,6 @@ export const SOUNDBOARD_ICON_NAMES = [
   'spade',
 ] as const;
 
-/** One of the allowlisted icon names. */
 export type SoundboardIconName = (typeof SOUNDBOARD_ICON_NAMES)[number];
 
-/** O(1) membership lookup for the sanitizer. */
 export const SOUNDBOARD_ICON_NAME_SET: ReadonlySet<string> = new Set(SOUNDBOARD_ICON_NAMES);

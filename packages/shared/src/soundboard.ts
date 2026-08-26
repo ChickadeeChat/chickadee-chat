@@ -2,27 +2,23 @@ import type { SoundboardCategory, SoundboardClipMeta, SoundboardLibraryClip } fr
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_SHARED_SOUNDBOARD_CATEGORIES } from './sanitize';
 
 /**
- * Pure cap/derivation math for the soundboard category model — the single
- * source of truth shared by the main-process library (which enforces these
- * caps on every mutation) and the renderer UI (which proactively disables
- * actions that would violate them), so the two can never disagree. Sharing
- * is whole-category (SoundboardCategory.shared), not per-clip: a category's
- * clips are either all advertised to peers or none of them are.
+ * The single source of truth for the category cap math, shared by the
+ * main-process library (which enforces it on every mutation) and the renderer
+ * (which proactively disables actions that would violate it), so the two can
+ * never disagree. Sharing is whole-category, not per-clip.
  */
 
-/** Ceiling on a user's total LOCAL clip count, regardless of category/shared state — enforced on ingest, never wire-visible. */
+/** Enforced on ingest, never wire-visible. */
 export const MAX_LOCAL_SOUNDBOARD_CLIPS = 50;
 
-/** Ceiling on total categories a user may create, regardless of shared state — local-only (organization), not wire-enforced. */
+/** Local-only (organization), not wire-enforced. */
 export const MAX_SOUNDBOARD_CATEGORIES_TOTAL = 16;
 
 /**
- * Reserved id of the permanent "Uncategorized" category every library is
- * seeded with (see main/soundboardLibraryLogic.ts's ensureUncategorizedCategory).
- * It's a genuine SoundboardCategory row — renameable, shareable, the default
- * ingest target — except it can never be deleted, so there's always at least
- * one category to land a clip in. Not a valid randomUUID shape, so it can
- * never collide with a user-created category's id.
+ * The permanent category every library is seeded with. A genuine row —
+ * renameable, shareable, the default ingest target — except it can never be
+ * deleted, so there is always somewhere to land a clip. Not a valid randomUUID
+ * shape, so it can never collide with a user-created id.
  */
 export const UNCATEGORIZED_CATEGORY_ID = 'uncategorized';
 
@@ -31,21 +27,14 @@ export function sharedCategoryIds(categories: readonly SoundboardCategory[]): Se
 }
 
 /**
- * Clips belonging to a currently-shared category — what's advertised to peers,
- * shown in the trigger popover, and (crucially) what the positional trigger
- * bindings index into.
- *
- * **Order is part of the contract, not an implementation detail.** Results are
- * ordered by category position first, then by clip position within that
- * category, which is exactly the order the Settings sounds manager renders. A
- * user binding a key to "position 5" means the 5th clip they can see, so a flat
- * filter over the global clip array — which can interleave two shared
- * categories depending on ingest order — would make the whole feature
- * unpredictable. This is also why category order is user-controllable
- * (reorderCategory): with two categories shared, category order decides which
- * block of positions each occupies.
- *
- * Cap math (`activeClips(...).length`) is unaffected by ordering.
+ * **Order is part of the contract, not an implementation detail.** Ordered by
+ * category position, then clip position within it — exactly what the Settings
+ * sounds manager renders. Positional trigger bindings index into this, so
+ * "position 5" must mean the 5th clip the user can SEE; a flat filter over the
+ * global clip array can interleave two shared categories depending on ingest
+ * order and would make the whole feature unpredictable. It is also why category
+ * order is user-controllable: with two categories shared, category order decides
+ * which block of positions each occupies.
  */
 export function activeClips(
   clips: readonly SoundboardLibraryClip[],
@@ -66,17 +55,11 @@ export interface SoundboardStats {
   sharedCategoryCount: number;
 }
 
-/**
- * On-disk footprint of the soundboard clip cache, split by provenance —
- * surfaced in Settings so the peer-synced half isn't invisible. Local-only
- * (an IPC payload shape, never a wire message); it lives here purely so the
- * preload bridge and the renderer share one definition, like the rest of the
- * soundboard types.
- */
+/** An IPC payload shape, never a wire message; here so preload and the renderer share one definition. */
 export interface SoundboardStorageStats {
-  /** Bytes held by this user's own clips (the manifest) — bounded by MAX_LOCAL_SOUNDBOARD_CLIPS. */
+  /** This user's own clips — bounded by MAX_LOCAL_SOUNDBOARD_CLIPS. */
   ownBytes: number;
-  /** Bytes held by clips pulled from peers — unbounded except by the sweep's TTL and the manual clear. */
+  /** Clips pulled from peers — bounded only by the sweep's TTL, the size cap and the manual clear. */
   syncedBytes: number;
   syncedCount: number;
 }
@@ -91,12 +74,7 @@ export function computeSoundboardStats(
   };
 }
 
-/**
- * The wire manifest to advertise: only clips in shared categories, each
- * carrying its category's display name. Built on `activeClips` so peers receive
- * the same category-grouped ordering the owner sees, rather than a global-array
- * order that could interleave two shared categories.
- */
+/** Built on `activeClips` so peers receive the same category-grouped ordering the owner sees. */
 export function deriveSharedClipMeta(
   clips: readonly SoundboardLibraryClip[],
   categories: readonly SoundboardCategory[],
@@ -115,8 +93,8 @@ export function deriveSharedClipMeta(
       sizeBytes: clip.sizeBytes,
       category: name,
     };
-    // Conditional rather than `icon: clip.icon` so a clip with no icon
-    // advertises no key at all, matching what a pre-icon client sends.
+    // Conditional rather than `icon: clip.icon`, so a clip with no icon
+    // advertises no key at all — matching what a pre-icon client sends.
     out.push(clip.icon ? { ...meta, icon: clip.icon } : meta);
   }
   return out;
@@ -124,12 +102,7 @@ export function deriveSharedClipMeta(
 
 export type SoundboardCapError = 'too-many-shared-categories' | 'too-many-active-clips';
 
-/**
- * Would sharing `categoryId` (currently unshared) violate either cap?
- * Simulates the flip: the category itself must not push shared-category
- * count past MAX_SHARED_SOUNDBOARD_CATEGORIES, and its clips must not push
- * the active-clip total past MAX_ACTIVE_SOUNDBOARD_CLIPS.
- */
+/** Simulates the flip: the category must not push either cap past its limit. */
 export function canShareCategory(
   clips: readonly SoundboardLibraryClip[],
   categories: readonly SoundboardCategory[],
@@ -153,14 +126,11 @@ export function canShareCategory(
 }
 
 /**
- * Would moving (or freshly adding) `hash` into `categoryId` violate the
- * active-clip cap? Only the destination matters — leaving a shared category
- * or moving between two unshared categories can only hold or decrease the
- * active total, never increase it. A move can never trip the
- * shared-category-COUNT cap (it never creates or removes a category). Also
- * doubles as the gate for landing a brand-new clip directly in a category
- * (e.g. via that category's own "Add Sound" button): `hash` simply won't be
- * found in `clips` yet, which is equivalent to "not already counted".
+ * Only the DESTINATION matters — leaving a shared category, or moving between
+ * two unshared ones, can only hold or lower the active total. A move can never
+ * trip the category-COUNT cap either, since it creates no category. Doubles as
+ * the gate for landing a brand-new clip: an unknown `hash` simply isn't found in
+ * `clips`, which is equivalent to "not already counted".
  */
 export function canMoveClipToCategory(
   clips: readonly SoundboardLibraryClip[],
