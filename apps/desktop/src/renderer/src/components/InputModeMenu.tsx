@@ -1,5 +1,5 @@
 import { Settings } from 'lucide-react';
-import { GATE_THRESHOLD_MIN, GATE_THRESHOLD_MAX, thresholdToPct } from '../lib/audioGate';
+import { thresholdToPct, pctToThreshold } from '../lib/audioGate';
 import { KeybindControl } from './KeybindControl';
 import { ChevronMenu } from './ChevronMenu';
 import { SettingsSlider } from './SettingsSlider';
@@ -67,18 +67,18 @@ export function InputModeMenu({
           <div style={{ padding: '0 var(--s-3) var(--s-3)' }}>
             <div className="label">Threshold — {vadPct}%</div>
             <SettingsSlider
-              min={GATE_THRESHOLD_MIN}
-              max={GATE_THRESHOLD_MAX}
-              step={0.001}
-              value={vadThreshold}
-              onChange={onChangeVadThreshold}
-              markers={[GATE_THRESHOLD_MIN, 0.1, GATE_THRESHOLD_MAX]}
+              min={0}
+              max={100}
+              step={1}
+              value={vadPct}
+              onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
+              markers={[0, 50, 100]}
               labels={[
-                { value: GATE_THRESHOLD_MIN, text: 'Low' },
-                { value: 0.1, text: 'Medium' },
-                { value: GATE_THRESHOLD_MAX, text: 'High' },
+                { value: 0, text: 'Low' },
+                { value: 50, text: 'Medium' },
+                { value: 100, text: 'High' },
               ]}
-              snapThreshold={0.0005}
+              snapThreshold={1.5}
             />
           </div>
         )}

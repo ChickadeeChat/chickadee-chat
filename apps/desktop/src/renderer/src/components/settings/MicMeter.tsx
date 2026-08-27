@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { METER_FULL_SCALE } from '../../lib/audioGate';
+import { thresholdToPct } from '../../lib/audioGate';
 
 /**
  * A single rAF loop reads `analyserNode.getByteTimeDomainData` once per frame and
@@ -32,8 +32,7 @@ export function useSharedMicMeter(
       }
       const rms = Math.sqrt(sumSquares / dataArray.length);
 
-      // Normalize RMS relative to the meter's full-scale (the max gate threshold).
-      const percentage = Math.min(100, Math.round((rms / METER_FULL_SCALE) * 100));
+      const percentage = thresholdToPct(rms);
       // Clip warning if boosted audio is excessively high (clipping begins above ~0.95)
       const className = `mic-meter__fill${rms > 0.95 ? ' mic-meter__fill--clipping' : ''}`;
 
@@ -76,7 +75,7 @@ export function MicLevelMeter({
     };
   }, [bars]);
 
-  const markerPosition = threshold !== undefined ? Math.min(100, (threshold / METER_FULL_SCALE) * 100) : null;
+  const markerPosition = threshold !== undefined ? thresholdToPct(threshold) : null;
 
   return (
     <div className="mic-meter">
@@ -86,7 +85,7 @@ export function MicLevelMeter({
           <div
             className="mic-meter__gate-marker"
             style={{ left: `${markerPosition}%` }}
-            title={`Gate Threshold: ${Math.round(markerPosition)}%`}
+            title={`Gate Threshold: ${markerPosition}%`}
           />
         )}
       </div>

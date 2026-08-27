@@ -329,7 +329,7 @@ export function defaultSettings(): PersistedSettings {
     peerVolumes: {},
     peerScreenVolumes: {},
     inputMode: 'voice',
-    vadThreshold: 0.1,
+    vadThreshold: 0.0316,
     vadReleaseMs: 500,
     inputDeviceId: '',
     outputDeviceId: '',
