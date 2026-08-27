@@ -16,6 +16,7 @@ type SoundboardTabProps = Pick<
   | 'soundboardVolume' | 'onChangeSoundboardVolume'
   | 'soundboardPresetsEnabled' | 'onChangeSoundboardPresetsEnabled'
   | 'soundboardCustomEnabled' | 'onChangeSoundboardCustomEnabled'
+  | 'soundboardShowPeerSounds' | 'onChangeSoundboardShowPeerSounds'
   | 'soundboardIconsEnabled' | 'onChangeSoundboardIconsEnabled'
   | 'soundboardLabelsEnabled' | 'onChangeSoundboardLabelsEnabled'
   | 'soundboardKeybindDisplay' | 'onChangeSoundboardKeybindDisplay'
@@ -40,6 +41,8 @@ export function SoundboardTab({
   onChangeSoundboardPresetsEnabled,
   soundboardCustomEnabled,
   onChangeSoundboardCustomEnabled,
+  soundboardShowPeerSounds,
+  onChangeSoundboardShowPeerSounds,
   soundboardIconsEnabled,
   onChangeSoundboardIconsEnabled,
   soundboardLabelsEnabled,
@@ -142,6 +145,14 @@ export function SoundboardTab({
         hint="Play and share your own custom sound clips. Turn off to only use presets (your added clips stay saved but stop syncing to others)."
         value={soundboardCustomEnabled}
         onChange={onChangeSoundboardCustomEnabled}
+        disabled={!soundboardEnabled}
+      />
+
+      <ToggleRow
+        label="Show other users' sounds"
+        hint="Show sounds shared by other users in the soundboard panel. You will still hear sounds others play."
+        value={soundboardShowPeerSounds}
+        onChange={onChangeSoundboardShowPeerSounds}
         disabled={!soundboardEnabled}
       />
 

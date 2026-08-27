@@ -144,6 +144,8 @@ export interface BuildSectionsInput {
   selfAccent: string;
   presetsEnabled: boolean;
   customEnabled: boolean;
+  /** Peer clips specifically — off hides other users' shared clips; presets and own sounds are unaffected. */
+  peerSoundsEnabled?: boolean;
   /** `activeClips`' ordered list — already category-then-clip, which IS the display order. */
   ownClips: readonly SoundboardLibraryClip[];
   /** Only for resolving each own clip's category NAME onto its hidden search field. */
@@ -160,7 +162,7 @@ export interface BuildSectionsInput {
  * mid-sync.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
-  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes } = input;
+  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes } = input;
   const sections: SoundboardSection[] = [];
 
   if (presetsEnabled && presets.length > 0) {
@@ -200,23 +202,25 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
       });
     }
 
-    for (const group of peerGroups) {
-      sections.push({
-        key: group.key,
-        label: group.peerName,
-        accent: group.accent,
-        tiles: group.clips.map((clip) => ({
-          ref: clipRef('custom', clip.hash),
-          source: 'custom' as const,
-          clipId: clip.hash,
-          name: clip.name,
-          available: availableHashes.has(clip.hash),
-          icon: clip.icon,
+    if (peerSoundsEnabled) {
+      for (const group of peerGroups) {
+        sections.push({
+          key: group.key,
+          label: group.peerName,
           accent: group.accent,
-          color: clip.color,
-          category: clip.category,
-        })),
-      });
+          tiles: group.clips.map((clip) => ({
+            ref: clipRef('custom', clip.hash),
+            source: 'custom' as const,
+            clipId: clip.hash,
+            name: clip.name,
+            available: availableHashes.has(clip.hash),
+            icon: clip.icon,
+            accent: group.accent,
+            color: clip.color,
+            category: clip.category,
+          })),
+        });
+      }
     }
   }
 

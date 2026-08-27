@@ -285,6 +285,8 @@ export interface PersistedSettings {
    * stops them syncing out and stops new ones being added. Presets unaffected.
    */
   soundboardCustomEnabled: boolean;
+  /** Presentational and local only — hides other users' shared clips in the soundboard panel without disabling playback or background sync. */
+  soundboardShowPeerSounds: boolean;
   /** Presentational and local only — never stops icons being stored, picked or advertised. */
   soundboardIconsEnabled: boolean;
   /** Presentational and local only. */
@@ -423,6 +425,7 @@ export function defaultSettings(): PersistedSettings {
     swapSidePanels: false,
     soundboardPresetsEnabled: true,
     soundboardCustomEnabled: true,
+    soundboardShowPeerSounds: true,
     soundboardIconsEnabled: true,
     soundboardLabelsEnabled: true,
     soundboardKeybindDisplay: 'off',

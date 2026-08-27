@@ -376,6 +376,10 @@ export function App(): React.JSX.Element {
     store.getSoundboardCustomEnabled,
     store.setSoundboardCustomEnabled,
   );
+  const [soundboardShowPeerSounds, applySoundboardShowPeerSounds] = usePersistedState(
+    store.getSoundboardShowPeerSounds,
+    store.setSoundboardShowPeerSounds,
+  );
   const [soundboardIconsEnabled, applySoundboardIconsEnabled] = usePersistedState(
     store.getSoundboardIconsEnabled,
     store.setSoundboardIconsEnabled,
@@ -2140,6 +2144,7 @@ export function App(): React.JSX.Element {
         peers={signaling.peers}
         presetsEnabled={soundboardPresetsEnabled}
         customEnabled={soundboardCustomEnabled}
+        peerSoundsEnabled={soundboardShowPeerSounds}
         iconsEnabled={soundboardIconsShown}
         labelsEnabled={soundboardLabelsShown}
         keybindDisplay={soundboardKeybindDisplay}
@@ -2875,6 +2880,8 @@ export function App(): React.JSX.Element {
           onChangeSoundboardPresetsEnabled={applySoundboardPresetsEnabled}
           soundboardCustomEnabled={soundboardCustomEnabled}
           onChangeSoundboardCustomEnabled={applySoundboardCustomEnabled}
+          soundboardShowPeerSounds={soundboardShowPeerSounds}
+          onChangeSoundboardShowPeerSounds={applySoundboardShowPeerSounds}
           soundboardIconsEnabled={soundboardIconsShown}
           onChangeSoundboardIconsEnabled={applySoundboardIconsEnabled}
           soundboardLabelsEnabled={soundboardLabelsShown}

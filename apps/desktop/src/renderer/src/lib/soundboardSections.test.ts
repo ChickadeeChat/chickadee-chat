@@ -45,6 +45,7 @@ const base = (over: Partial<BuildSectionsInput> = {}): BuildSectionsInput => ({
   selfAccent: SELF_ACCENT,
   presetsEnabled: true,
   customEnabled: true,
+  peerSoundsEnabled: true,
   ownClips: [],
   ownCategories: [],
   peerGroups: [],
@@ -89,6 +90,18 @@ describe('buildSoundboardSections', () => {
       }),
     );
     expect(sections.map((s) => s.key)).toEqual(['presets']);
+  });
+
+  it('omits peer sections but keeps own clips when peerSoundsEnabled is false', () => {
+    const sections = buildSoundboardSections(
+      base({
+        peerSoundsEnabled: false,
+        ownClips: [clip('a', 'c1')],
+        ownCategories: [category('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party' }])]),
+      }),
+    );
+    expect(sections.map((s) => s.key)).toEqual(['presets', 'own']);
   });
 
   it('renders own clips as ONE flat section headed by the local display name', () => {

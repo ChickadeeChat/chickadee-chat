@@ -343,6 +343,8 @@ export const store = {
   setSoundboardPresetsEnabled: setter('soundboardPresetsEnabled'),
   getSoundboardCustomEnabled: getter('soundboardCustomEnabled'),
   setSoundboardCustomEnabled: setter('soundboardCustomEnabled'),
+  getSoundboardShowPeerSounds: getter('soundboardShowPeerSounds'),
+  setSoundboardShowPeerSounds: setter('soundboardShowPeerSounds'),
   getSoundboardIconsEnabled: getter('soundboardIconsEnabled'),
   setSoundboardIconsEnabled: setter('soundboardIconsEnabled'),
   getSoundboardLabelsEnabled: getter('soundboardLabelsEnabled'),

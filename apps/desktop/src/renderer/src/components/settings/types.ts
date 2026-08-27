@@ -136,6 +136,9 @@ export interface SettingsModalProps {
   /** Custom (user-added) clips specifically — playing, hearing, adding, and syncing all gate on this; presets unaffected. */
   soundboardCustomEnabled: boolean;
   onChangeSoundboardCustomEnabled: (on: boolean) => void;
+  /** Show sounds shared by other users in the soundboard panel; presentational only. */
+  soundboardShowPeerSounds: boolean;
+  onChangeSoundboardShowPeerSounds: (on: boolean) => void;
   /** Show icons on soundboard tiles; off centres the label instead. Presentational only. */
   soundboardIconsEnabled: boolean;
   onChangeSoundboardIconsEnabled: (on: boolean) => void;

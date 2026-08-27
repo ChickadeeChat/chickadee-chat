@@ -19,6 +19,8 @@ interface SoundboardPanelProps {
   presetsEnabled: boolean;
   /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
   customEnabled: boolean;
+  /** Peer clips specifically — off hides other users' shared clips; presets and own sounds are unaffected. */
+  peerSoundsEnabled?: boolean;
   /** Show a glyph on each tile. Off centres the label instead and shrinks the tile. */
   iconsEnabled: boolean;
   /** Show the sound name on each tile. Off centres the glyph instead (or empty pad if icons are off). */
@@ -71,6 +73,7 @@ export function SoundboardPanel({
   peers,
   presetsEnabled,
   customEnabled,
+  peerSoundsEnabled = true,
   iconsEnabled,
   labelsEnabled,
   keybindDisplay,
@@ -175,13 +178,14 @@ export function SoundboardPanel({
         selfAccent,
         presetsEnabled,
         customEnabled,
+        peerSoundsEnabled,
         ownClips,
         ownCategories,
         ownKeybinds,
         peerGroups,
         availableHashes,
       }),
-    [presetsEnabled, customEnabled, selfName, selfAccent, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes],
+    [presetsEnabled, customEnabled, peerSoundsEnabled, selfName, selfAccent, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes],
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 
