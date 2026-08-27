@@ -193,7 +193,7 @@ async function ingestFilesIntoCategory(filePaths: string[], target: { id: string
     if (isNewHash) {
       const capCheck = canMoveClipToCategory(manifest, categories, outcome.hash, target.id);
       if (!capCheck.ok) {
-        errors.push(`Adding to "${target.name}" would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip active limit — unshare a category or pick another first.`);
+        errors.push(`Adding to "${target.name}" would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip active limit — remove some clips or pick another category first.`);
         break; // the same target category's cap won't un-fail for the rest of this batch
       }
     }
@@ -394,7 +394,7 @@ export function configureSoundboard(): void {
 
   ipcMain.handle(
     'chickadee:soundboard-set-category-shared',
-    (_e, id: unknown, shared: unknown): { ok: true } | { ok: false; error?: 'too-many-shared-categories' | 'too-many-active-clips' } => {
+    (_e, id: unknown, shared: unknown): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
       if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false };
       const result = setCategoryShared(manifest, categories, id, shared);
       if ('error' in result) return { ok: false, error: result.error };

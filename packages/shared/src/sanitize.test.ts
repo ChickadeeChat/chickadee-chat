@@ -14,7 +14,6 @@ import {
   MAX_IDENTITY_TOKEN_LEN,
   MAX_LINK_URL_LEN,
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
-  MAX_SHARED_SOUNDBOARD_CATEGORIES,
   MAX_SOUNDBOARD_CATEGORY_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_SIZE_BYTES,
@@ -542,6 +541,46 @@ describe('sanitizeSoundboardClipMeta', () => {
     }
   });
 
+  it('carries a valid colour through, normalized to lowercase', () => {
+    // Unlike icon, colour has a canonical form — two clients writing #8B5CF6 and
+    // #8b5cf6 must produce the same advertised bytes.
+    expect(
+      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, category: 'c', color: '#8B5CF6' }),
+    ).toMatchObject({ color: '#8b5cf6' });
+  });
+
+  it('STRIPS a malformed colour rather than dropping the clip', () => {
+    const entry = sanitizeSoundboardClipMeta({
+      hash,
+      name: 'x',
+      durationMs: 100,
+      sizeBytes: 100,
+      category: 'c',
+      color: 'red; drop table',
+    });
+    expect(entry).toMatchObject({ name: 'x' });
+    expect(entry).not.toHaveProperty('color');
+  });
+
+  it('leaves the colour key ABSENT (never null or empty) when there is none', () => {
+    // Absent must be byte-identical to what a pre-colour client sends.
+    expect(
+      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, category: 'c' }),
+    ).not.toHaveProperty('color');
+    for (const bad of [null, '', 42, {}, ['#ffffff'], '#fff', 'rgb(0,0,0)']) {
+      const stripped = sanitizeSoundboardClipMeta({
+        hash,
+        name: 'x',
+        durationMs: 100,
+        sizeBytes: 100,
+        category: 'c',
+        color: bad,
+      });
+      expect(stripped).not.toBeNull();
+      expect(stripped).not.toHaveProperty('color');
+    }
+  });
+
   it('rejects a negative, non-finite, or over-cap duration', () => {
     expect(sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: -1, sizeBytes: 100, category: 'c' })).toBeNull();
     expect(
@@ -645,13 +684,15 @@ describe('sanitizeSoundboardClips', () => {
     expect(sanitizeSoundboardClips(many)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
 
-  it('accepts exactly the cap: MAX_ACTIVE_SOUNDBOARD_CLIPS clips across 2 categories', () => {
+  it('accepts exactly the cap however many categories the clips are spread over', () => {
+    // The positive proof the category axis is gone: 5 distinct categories at the
+    // clip boundary, where the old two-category rule would have kept only 2.
     const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => ({
       hash: i.toString().padStart(64, '0'),
       name: `clip-${i}`,
       durationMs: 100,
       sizeBytes: 100,
-      category: i < 6 ? 'A' : 'B',
+      category: `C${i % 5}`,
     }));
     expect(sanitizeSoundboardClips(clips)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
@@ -667,15 +708,14 @@ describe('sanitizeSoundboardClips', () => {
     expect(sanitizeSoundboardClips(clips)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
 
-  it('skips entries introducing more than MAX_SHARED_SOUNDBOARD_CATEGORIES distinct categories, but keeps later entries for already-accepted categories', () => {
-    expect(MAX_SHARED_SOUNDBOARD_CATEGORIES).toBe(2);
+  it('keeps every distinct category — the count cap is the only axis', () => {
     const result = sanitizeSoundboardClips([
       { hash: hash1, name: 'A1', durationMs: 100, sizeBytes: 100, category: 'A' },
       { hash: hash2, name: 'B1', durationMs: 100, sizeBytes: 100, category: 'B' },
       { hash: '3'.repeat(64), name: 'C1', durationMs: 100, sizeBytes: 100, category: 'C' },
       { hash: '4'.repeat(64), name: 'A2', durationMs: 100, sizeBytes: 100, category: 'A' },
     ]);
-    expect(result.map((c) => c.name)).toEqual(['A1', 'B1', 'A2']);
+    expect(result.map((c) => c.name)).toEqual(['A1', 'B1', 'C1', 'A2']);
   });
 });
 

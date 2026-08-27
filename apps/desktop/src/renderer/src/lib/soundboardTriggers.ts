@@ -87,8 +87,8 @@ export interface TriggerSourcePeer {
  *
  * **It is deliberately NOT bound to the SENDER's own manifest**, which is what
  * it checked originally and which silently broke the feature's main use case.
- * The trigger popover offers every peer's synced clips as tiles
- * (`collectPeerCategoryGroups` — that is the entire point of syncing the bytes),
+ * The trigger panel offers every peer's synced clips as tiles
+ * (`collectPeerGroups` — that is the entire point of syncing the bytes),
  * so pressing one broadcasts a hash the presser does not own; every other
  * client then dropped it, and because this gate sits ahead of the float-note
  * spawn, the trigger vanished with no sound AND no visual. Only a clip's owner

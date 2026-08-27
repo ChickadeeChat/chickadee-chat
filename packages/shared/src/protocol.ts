@@ -98,11 +98,15 @@ export interface SoundboardLibraryClip {
   categoryId: string;
   /** A bad icon must be STRIPPED, never a reason to reject the entry — that would delete the clip. */
   icon?: SoundboardIconName;
-  /** #rrggbb. Local-only, never broadcast. */
+  /** #rrggbb. Advertised to peers like `icon`, so a clip looks the same on every screen. */
   color?: string;
 }
 
-/** The wire shape. `category` is always non-empty: only clips in a SHARED category are advertised. */
+/**
+ * The wire shape. `category` is always non-empty, but is no longer RENDERED:
+ * the panel groups a peer's clips by owner, and the label only survives as a
+ * search term (SoundboardTile.category).
+ */
 export interface SoundboardClipMeta {
   hash: string;
   name: string;
@@ -111,6 +115,8 @@ export interface SoundboardClipMeta {
   category: string;
   /** Absent from a pre-icon client; an unrecognized name is STRIPPED, never a reason to drop the clip. */
   icon?: SoundboardIconName;
+  /** #rrggbb. Absent from a pre-color client; a malformed value is STRIPPED, never a reason to drop the clip. */
+  color?: string;
 }
 
 export type ClientMessage =

@@ -3,12 +3,7 @@ import { Search, X } from 'lucide-react';
 import type { Peer, SoundboardCategory, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
-import {
-  buildSoundboardSections,
-  collectOwnCategoryGroups,
-  collectPeerCategoryGroups,
-  filterSoundboardSections,
-} from '../lib/soundboardSections';
+import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections } from '../lib/soundboardSections';
 import { positionKeysByHash } from '../lib/soundboardPositions';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
@@ -32,7 +27,9 @@ interface SoundboardPanelProps {
   keybindDisplay: SoundboardKeybindDisplay;
   /** Index-aligned accelerators for the trigger positions; position N is ownClips[N]. */
   hotkeys: string[];
-  /** The local user's identity colour — outlines their own clips' tiles. Peers' come off their presence entry. */
+  /** The local user's display name — heads their own section, exactly as a peer's name heads theirs. */
+  selfName: string;
+  /** The local user's identity colour — tints their section heading and outlines their tiles. Peers' come off their presence entry. */
   selfAccent: string;
   onTrigger: (source: SoundboardClipSource, clipId: string) => void;
   /** Which side of the room this panel docks on — drives its margins. */
@@ -54,9 +51,10 @@ interface SoundboardPanelProps {
 }
 
 /**
- * The Soundboard side panel: presets (bundled, no sync needed), your own active
- * clips, and other peers' shared clips attributed by peer and category (dimmed
- * until this device has synced their bytes).
+ * The Soundboard side panel: presets (bundled, no sync needed) and then one
+ * section per PERSON — you first, then each peer — headed by their name in
+ * their identity colour, holding every clip they currently share (dimmed until
+ * this device has synced their bytes).
  *
  * Structurally a sibling of ChatPanel — same shell, same resize handle, same
  * `.content-area` slot — which is what makes it work unchanged in the compact
@@ -64,8 +62,8 @@ interface SoundboardPanelProps {
  *
  * The content model is built by lib/soundboardSections.ts rather than inline —
  * search is then a filter over that model instead of a fourth copy of the tile
- * JSX. "My Sounds" and peer sections are gated by `customEnabled`, independent
- * of `presetsEnabled`.
+ * JSX. The own and peer sections are gated by `customEnabled`, independent of
+ * `presetsEnabled`.
  */
 export function SoundboardPanel({
   ownClips,
@@ -77,6 +75,7 @@ export function SoundboardPanel({
   labelsEnabled,
   keybindDisplay,
   hotkeys,
+  selfName,
   selfAccent,
   onTrigger,
   side,
@@ -94,8 +93,7 @@ export function SoundboardPanel({
     onDrag: (dx, commit) => onDividerDrag?.(growSign * dx, commit),
   });
 
-  const peerGroups = useMemo(() => collectPeerCategoryGroups(peers), [peers]);
-  const ownGroups = useMemo(() => collectOwnCategoryGroups(ownClips, ownCategories), [ownClips, ownCategories]);
+  const peerGroups = useMemo(() => collectPeerGroups(peers), [peers]);
   // ownClips IS the positional list (App passes activeOwnClips, the same array
   // the bindings index into), so this is the whole translation from positions
   // to tiles. Empty while the feature is off, so no tile carries a key it
@@ -173,15 +171,17 @@ export function SoundboardPanel({
     () =>
       buildSoundboardSections({
         presets: PRESET_CLIPS,
+        selfName,
         selfAccent,
         presetsEnabled,
         customEnabled,
-        ownGroups,
+        ownClips,
+        ownCategories,
         ownKeybinds,
         peerGroups,
         availableHashes,
       }),
-    [presetsEnabled, customEnabled, selfAccent, ownGroups, ownKeybinds, peerGroups, availableHashes],
+    [presetsEnabled, customEnabled, selfName, selfAccent, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes],
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 
@@ -248,7 +248,8 @@ export function SoundboardPanel({
         {sections.map((section) => (
           <div key={section.key}>
             <div
-              className={`soundboard-panel__section-label${section.sub ? ' soundboard-panel__section-label--sub' : ''}`}
+              className="soundboard-panel__section-label"
+              style={section.accent ? ({ '--sb-section-accent': section.accent } as React.CSSProperties) : undefined}
             >
               {section.label}
             </div>

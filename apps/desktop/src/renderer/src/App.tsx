@@ -2083,6 +2083,7 @@ export function App(): React.JSX.Element {
         labelsEnabled={soundboardLabelsShown}
         keybindDisplay={soundboardKeybindDisplay}
         hotkeys={soundboardHotkeys}
+        selfName={displayName}
         selfAccent={selfColor}
         onTrigger={soundboardPlayback.triggerClip}
         side={soundboardPosition}

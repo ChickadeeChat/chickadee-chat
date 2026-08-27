@@ -3560,9 +3560,14 @@
   padding-right: calc(var(--s-3) - var(--scrollbar-w));
 }
 
+/* --sb-section-accent is a RUNTIME var injected per section by SoundboardPanel
+   (the shape ParticipantTile uses for --accent), never a theme token: a section
+   is headed by its OWNER, tinted with their identity colour so a block of tiles
+   is attributable before you read the name. Presets and Search Results belong
+   to nobody and set nothing, falling through to --dim. */
 .soundboard-panel__section-label {
   font-size: var(--fs-1);
-  color: var(--dim);
+  color: var(--sb-section-accent, var(--dim));
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-top: var(--s-2);
@@ -3570,15 +3575,6 @@
 
 .soundboard-panel__section-label:first-child {
   margin-top: 0;
-}
-
-/* A category sub-header nested under "My Sounds" when it spans >1 shared category — smaller, no top margin of its own (the parent label already spaced it). */
-.soundboard-panel__section-label--sub {
-  font-size: var(--fs-1);
-  text-transform: none;
-  letter-spacing: normal;
-  margin-top: var(--s-1);
-  opacity: 0.8;
 }
 
 /* A launchpad, not a word-cloud: every tile is the same size whatever its clip
@@ -4753,6 +4749,23 @@
   z-index: 1;
 }
 
+/* The affirmative action in a row of seg-btns — the solid-fill treatment a
+   standalone .btn--primary gets, at .seg-btn's smaller row-button size.
+   --on-accent (not raw text color) since it sits on a solid orange fill in both
+   themes. Distinct from --active, which means "currently selected", not "this
+   is the button you want". Must stay BELOW the .seg-btn base rule: a modifier
+   is one class like the base, so equal specificity makes source order decide. */
+.seg-btn--primary {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--on-accent);
+  font-weight: var(--fw-2);
+}
+
+.seg-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
 .seg-btn__cap {
   font-weight: var(--fw-1);
 }
@@ -5858,6 +5871,18 @@
   color: var(--danger-fg);
 }
 
+/* Why this category's Active toggle is disabled. Inline rather than only the
+   button's `title`, since a disabled button is easy to hover past and this is
+   the one message that says what to do about the cap. */
+.soundboard-manager__blocked {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-top: var(--s-1);
+  font-size: var(--fs-1);
+  color: var(--danger-fg);
+}
+
 /* One category section (header row + its nested clip rows). */
 .soundboard-manager__category {
   margin-top: var(--s-3);
@@ -5941,20 +5966,6 @@
   border-color: var(--red);
   color: var(--danger-fg);
   background: var(--danger-bg);
-}
-
-/* Add Sound — the solid-fill treatment the original standalone .btn--primary
-   "Add Sound" button had, at .seg-btn's smaller row-button size. --on-accent
-   (not raw text color) since it sits on a solid orange fill in both themes. */
-.seg-btn--soundboard-add {
-  border-color: var(--orange);
-  background: var(--orange);
-  color: var(--on-accent);
-  font-weight: var(--fw-2);
-}
-
-.seg-btn--soundboard-add:hover:not(:disabled) {
-  filter: brightness(1.08);
 }
 
 /* Arm-then-confirm delete (mirrors .space-header__delete-btn--armed): one
@@ -6120,6 +6131,7 @@ body.soundboard-manager-dragging * {
 
 .soundboard-color-picker__actions {
   display: flex;
+  gap: var(--s-3);
   justify-content: flex-end;
   margin-top: var(--s-2);
 }

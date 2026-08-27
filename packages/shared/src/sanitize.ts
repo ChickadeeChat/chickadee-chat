@@ -215,10 +215,10 @@ export const MAX_SOUNDBOARD_CATEGORY_NAME_LEN = 40;
  * The true "active clips" limit, not slack above it: a compliant client only
  * advertises clips from its shared categories, which it caps at this same number
  * (`canShareCategory`). Also SOUNDBOARD_POSITION_COUNT, since a trigger position
- * IS an index into this list, and it fills the popover's 5-column grid exactly.
+ * IS an index into this list. The SOLE cap on sharing — how many categories are
+ * shared is a local organization detail that never reaches the wire.
  */
 export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 25;
-export const MAX_SHARED_SOUNDBOARD_CATEGORIES = 2;
 /** The 10s ingest trim (MAX_CLIP_DURATION_S) plus slack — must stay ahead of it. */
 export const MAX_SOUNDBOARD_DURATION_MS = 10_500;
 /**
@@ -243,9 +243,9 @@ export function sanitizeSoundboardIcon(value: unknown): SoundboardIconName | und
  * null drops just this entry: a manifest is an additive, resilient list, not a
  * one-shot transactional offer like a file-offer batch.
  *
- * `icon` is the one field STRIPPED rather than rejected on — an unrecognized
- * name means a newer peer picked an icon this build doesn't know, and losing
- * their whole clip over a cosmetic field would be absurd.
+ * `icon` and `color` are the fields STRIPPED rather than rejected on — an
+ * unrecognized value means a newer peer picked something this build doesn't
+ * know, and losing their whole clip over a cosmetic field would be absurd.
  */
 export function sanitizeSoundboardClipMeta(value: unknown): SoundboardClipMeta | null {
   if (!value || typeof value !== 'object') return null;
@@ -269,28 +269,29 @@ export function sanitizeSoundboardClipMeta(value: unknown): SoundboardClipMeta |
     return null;
   }
   const icon = sanitizeSoundboardIcon((value as { icon?: unknown }).icon);
+  // sanitizeAccentColor yields '' for anything invalid, so the truthiness spread
+  // IS the strip rule — and an absent color is byte-identical to what a
+  // pre-color client sends.
+  const color = sanitizeAccentColor((value as { color?: unknown }).color);
   const meta: SoundboardClipMeta = { hash, name, durationMs, sizeBytes, category };
-  return icon ? { ...meta, icon } : meta;
+  return { ...meta, ...(icon ? { icon } : {}), ...(color ? { color } : {}) };
 }
 
 /**
- * TWO independent caps: at most MAX_ACTIVE_SOUNDBOARD_CLIPS entries total, and
- * at most MAX_SHARED_SOUNDBOARD_CATEGORIES distinct `category` labels among
- * them. A compliant client never exceeds either, so this is defense-in-depth
- * against a stale/malicious sender, not a limit real clients hit.
+ * ONE cap: at most MAX_ACTIVE_SOUNDBOARD_CLIPS entries. A compliant client never
+ * exceeds it, so this is defense-in-depth against a stale/malicious sender, not
+ * a limit real clients hit. Distinct categories need no cap of their own — one
+ * category per clip is the worst case, so the count cap already bounds them.
  */
 export function sanitizeSoundboardClips(value: unknown): SoundboardClipMeta[] {
   if (!Array.isArray(value)) return [];
   const out: SoundboardClipMeta[] = [];
   const seenHashes = new Set<string>();
-  const seenCategories = new Set<string>();
   for (const entry of value) {
     if (out.length >= MAX_ACTIVE_SOUNDBOARD_CLIPS) break;
     const meta = sanitizeSoundboardClipMeta(entry);
     if (!meta || seenHashes.has(meta.hash)) continue;
-    if (!seenCategories.has(meta.category) && seenCategories.size >= MAX_SHARED_SOUNDBOARD_CATEGORIES) continue;
     seenHashes.add(meta.hash);
-    seenCategories.add(meta.category);
     out.push(meta);
   }
   return out;

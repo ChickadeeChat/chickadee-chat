@@ -1,15 +1,23 @@
-import type { Peer, SoundboardCategory, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
+import { sanitizeAccentColor, type Peer, type SoundboardCategory, type SoundboardIconName, type SoundboardLibraryClip } from '@chickadee/shared';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 import { resolveAccentColor } from './userColors';
 
 /**
- * The trigger popover's content model, kept pure and out of the component.
+ * The trigger panel's content model, kept pure and out of the component.
  *
- * The popover previously built four near-identical tile-rendering blocks
+ * The panel previously built four near-identical tile-rendering blocks
  * (presets, own-flat, own-grouped, per-peer) inline. Collapsing them into one
  * ordered list of sections is what lets search be a filter over that model
  * rather than a fifth copy of the same JSX — and it makes the whole thing
  * testable without rendering React.
+ *
+ * One section per OWNER, never per category: categories are a local
+ * organization tool that stops at the Settings manager. Per-clip icons and
+ * colours already carry the visual grouping a header used to, and splitting one
+ * person's clips across several headers made the panel read as a list of
+ * categories rather than of people — which is the attribution that matters in a
+ * room. It is also what makes an uncapped number of shared categories safe: the
+ * old 2-category cap was partly a bound on headers per peer.
  */
 
 export interface SoundboardTile {
@@ -34,10 +42,16 @@ export interface SoundboardTile {
    */
   accent?: string;
   /**
-   * Optional custom button surface colour chosen by the local user for this
-   * specific clip (local-only).
+   * Custom button surface colour the clip's OWNER picked — advertised over the
+   * wire like `icon`, so a clip looks the same on every screen.
    */
   color?: string;
+  /**
+   * Owning category name. Never rendered — it is the only thing keeping search
+   * by category alive now that a section is headed by an owner rather than by
+   * "<peer>: <category>".
+   */
+  category?: string;
   /**
    * Accelerator bound to this clip's current trigger position, if any. Own
    * active clips only: positions index into the local active-clip list, so a
@@ -50,8 +64,8 @@ export interface SoundboardTile {
 export interface SoundboardSection {
   key: string;
   label: string;
-  /** A category sub-heading nested under "My Sounds", rendered smaller. */
-  sub?: boolean;
+  /** The owner's identity colour, tinting the label. Absent for presets and search results, which belong to nobody. */
+  accent?: string;
   tiles: SoundboardTile[];
 }
 
@@ -59,98 +73,94 @@ interface PeerClip {
   hash: string;
   name: string;
   icon?: SoundboardIconName;
+  category: string;
+  color?: string;
 }
 
-export interface PeerCategoryGroup {
+export interface PeerGroup {
   key: string;
   peerName: string;
   /** The owning peer's resolved identity colour, shared by every clip in the group. */
   accent: string;
-  category: string;
   clips: PeerClip[];
 }
 
-export interface OwnCategoryGroup {
-  categoryId: string;
-  categoryName: string;
-  clips: SoundboardLibraryClip[];
-}
-
 /**
- * One group per (peer, shared category) — e.g. "Alice: Party Sounds" — so a
- * peer's clips are always attributed, never pooled anonymously. Deliberately
- * NOT deduped across peers by hash (unlike the sync layer's
- * planMissingClipFetches, which dedupes fetches to one possessor per hash for
- * bandwidth — a display-layer concern, not this one): two peers sharing
- * byte-identical audio each get their own attributed group.
+ * One group per peer, holding every clip they advertise in advertised order
+ * (which is their own category-then-clip order). Deliberately NOT deduped
+ * across peers by hash (unlike the sync layer's planMissingClipFetches, which
+ * dedupes fetches to one possessor per hash for bandwidth — a display-layer
+ * concern, not this one): two peers sharing byte-identical audio each get their
+ * own attributed group.
  */
-export function collectPeerCategoryGroups(peers: readonly Peer[]): PeerCategoryGroup[] {
-  const groups: PeerCategoryGroup[] = [];
-  const byKey = new Map<string, PeerCategoryGroup>();
+export function collectPeerGroups(peers: readonly Peer[]): PeerGroup[] {
+  const groups: PeerGroup[] = [];
+  const byKey = new Map<string, PeerGroup>();
   for (const peer of peers) {
     for (const clip of peer.soundboardClips) {
-      const key = `${peer.id}:${clip.category}`;
-      let group = byKey.get(key);
+      let group = byKey.get(peer.id);
       if (!group) {
         group = {
-          key,
+          key: peer.id,
           peerName: peer.displayName,
           // Resolved here rather than per clip: it's the same value for every
           // clip a peer advertises, and resolveAccentColor re-validates the
           // wire accent (a Space may point at any signaling URL).
           accent: resolveAccentColor(peer.accentColor, peer.userId),
-          category: clip.category,
           clips: [],
         };
-        byKey.set(key, group);
+        byKey.set(peer.id, group);
         groups.push(group);
       }
-      group.clips.push({ hash: clip.hash, name: clip.name, icon: clip.icon });
+      group.clips.push({
+        hash: clip.hash,
+        name: clip.name,
+        icon: clip.icon,
+        category: clip.category,
+        color: clipColor(clip.color),
+      });
     }
   }
   return groups;
 }
 
-/** Own active clips grouped by category, preserving the caller's clip order (which is `activeClips`' display order). */
-export function collectOwnCategoryGroups(
-  ownClips: readonly SoundboardLibraryClip[],
-  categories: readonly SoundboardCategory[],
-): OwnCategoryGroup[] {
-  const nameById = new Map(categories.map((c) => [c.id, c.name] as const));
-  const byId = new Map<string, OwnCategoryGroup>();
-  const order: string[] = [];
-  for (const clip of ownClips) {
-    let group = byId.get(clip.categoryId);
-    if (!group) {
-      group = { categoryId: clip.categoryId, categoryName: nameById.get(clip.categoryId) ?? 'Sounds', clips: [] };
-      byId.set(clip.categoryId, group);
-      order.push(clip.categoryId);
-    }
-    group.clips.push(clip);
-  }
-  return order.map((id) => byId.get(id)!);
+/**
+ * A clip's own colour, or none — deliberately NOT resolveAccentColor, whose
+ * fallback would paint a derived fill on a clip nobody coloured. `useSignaling`
+ * writes peer clips into `peers` verbatim and a Space may point at ANY signaling
+ * URL, so this is the same defense-in-depth the accent/avatar render sites
+ * already do: unvalidated, the value reaches a `style` attribute and feeds
+ * `contrastInk`'s parseInt NaN channels.
+ */
+function clipColor(color: string | undefined): string | undefined {
+  return sanitizeAccentColor(color) || undefined;
 }
 
 export interface BuildSectionsInput {
   presets: readonly { id: string; name: string; icon?: SoundboardIconName }[];
-  /** The local user's identity colour, applied to every "My Sounds" tile. */
+  /** The local user's display name — their own section's heading, symmetric with a peer's. */
+  selfName: string;
+  /** The local user's identity colour, applied to their heading and every own tile. */
   selfAccent: string;
   presetsEnabled: boolean;
   customEnabled: boolean;
-  ownGroups: readonly OwnCategoryGroup[];
+  /** `activeClips`' ordered list — already category-then-clip, which IS the display order. */
+  ownClips: readonly SoundboardLibraryClip[];
+  /** Only for resolving each own clip's category NAME onto its hidden search field. */
+  ownCategories: readonly SoundboardCategory[];
   /** Trigger key per own-clip hash (see positionKeysByHash); empty when the tiles shouldn't show one. */
   ownKeybinds?: Readonly<Record<string, string>>;
-  peerGroups: readonly PeerCategoryGroup[];
+  peerGroups: readonly PeerGroup[];
   availableHashes: ReadonlySet<string>;
 }
 
 /**
- * Build the ordered section list the popover renders. Own and preset tiles are
+ * Build the ordered section list the panel renders. Own and preset tiles are
  * always available (you have the bytes by definition); only peer tiles can be
  * mid-sync.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
-  const { presets, selfAccent, presetsEnabled, customEnabled, ownGroups, ownKeybinds, peerGroups, availableHashes } = input;
+  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes } = input;
   const sections: SoundboardSection[] = [];
 
   if (presetsEnabled && presets.length > 0) {
@@ -169,37 +179,32 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
   }
 
   if (customEnabled) {
-    const ownTile = (clip: SoundboardLibraryClip): SoundboardTile => ({
-      ref: clipRef('custom', clip.hash),
-      source: 'custom',
-      clipId: clip.hash,
-      name: clip.name,
-      available: true,
-      icon: clip.icon,
-      accent: selfAccent,
-      color: clip.color ? resolveAccentColor(clip.color, 'self') : undefined,
-      keybind: ownKeybinds?.[clip.hash],
-    });
-
-    if (ownGroups.length === 1) {
-      // A single category needs no sub-heading — "My Sounds" already says it.
-      sections.push({ key: 'own', label: 'My Sounds', tiles: ownGroups[0].clips.map(ownTile) });
-    } else if (ownGroups.length > 1) {
-      sections.push({ key: 'own', label: 'My Sounds', tiles: [] });
-      for (const group of ownGroups) {
-        sections.push({
-          key: `own:${group.categoryId}`,
-          label: group.categoryName,
-          sub: true,
-          tiles: group.clips.map(ownTile),
-        });
-      }
+    if (ownClips.length > 0) {
+      const categoryNameById = new Map(ownCategories.map((c) => [c.id, c.name] as const));
+      sections.push({
+        key: 'own',
+        label: selfName,
+        accent: selfAccent,
+        tiles: ownClips.map((clip) => ({
+          ref: clipRef('custom', clip.hash),
+          source: 'custom' as const,
+          clipId: clip.hash,
+          name: clip.name,
+          available: true,
+          icon: clip.icon,
+          accent: selfAccent,
+          color: clipColor(clip.color),
+          category: categoryNameById.get(clip.categoryId),
+          keybind: ownKeybinds?.[clip.hash],
+        })),
+      });
     }
 
     for (const group of peerGroups) {
       sections.push({
         key: group.key,
-        label: `${group.peerName}: ${group.category}`,
+        label: group.peerName,
+        accent: group.accent,
         tiles: group.clips.map((clip) => ({
           ref: clipRef('custom', clip.hash),
           source: 'custom' as const,
@@ -208,6 +213,8 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
           available: availableHashes.has(clip.hash),
           icon: clip.icon,
           accent: group.accent,
+          color: clip.color,
+          category: clip.category,
         })),
       });
     }
@@ -219,16 +226,18 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
 /**
  * Filter sections to one flat "Search Results" section.
  *
- * Matches a tile on its own name OR its section label. Because a peer section's
- * label is already `"<peer>: <category>"`, that one rule covers searching by
- * peer name and by category name with no extra fields on the tile.
+ * Matches a tile on its own name, its section label (the owner) or its hidden
+ * `category` field. Category is a tile field rather than part of the label
+ * because a section is headed by an owner now — without it, searching a
+ * category name would silently stop working exactly as it starts mattering
+ * more, since one peer can put up to 25 clips in a single block.
  *
  * Results are deduped by ref: two peers advertising the same hash are correctly
  * two attributed tiles in the grouped view, but would be a confusing duplicate
  * once attribution is stripped in a flat list.
  *
  * An empty/whitespace query returns the input ARRAY ITSELF, so the common case
- * of an unfiltered popover creates no new identity for React to reconcile.
+ * of an unfiltered panel creates no new identity for React to reconcile.
  */
 export function filterSoundboardSections(sections: SoundboardSection[], query: string): SoundboardSection[] {
   const q = query.trim().toLowerCase();
@@ -239,7 +248,7 @@ export function filterSoundboardSections(sections: SoundboardSection[], query: s
   for (const section of sections) {
     const labelMatches = section.label.toLowerCase().includes(q);
     for (const tile of section.tiles) {
-      if (!labelMatches && !tile.name.toLowerCase().includes(q)) continue;
+      if (!labelMatches && !tile.name.toLowerCase().includes(q) && !tile.category?.toLowerCase().includes(q)) continue;
       if (seen.has(tile.ref)) continue;
       seen.add(tile.ref);
       tiles.push(tile);

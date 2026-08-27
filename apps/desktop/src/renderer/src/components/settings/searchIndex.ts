@@ -1,4 +1,4 @@
-import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_SHARED_SOUNDBOARD_CATEGORIES } from '@chickadee/shared';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from '@chickadee/shared';
 import type { TabId, SearchEntry } from './types';
 
 export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
@@ -38,7 +38,7 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Show Trigger Keys', description: "Show a clip's trigger key on its tile instead of the icon or the name", tab: 'soundboard', keywords: ['keybind', 'key', 'keys', 'hotkey', 'shortcut', 'trigger', 'binding', 'soundboard', 'tile', 'show', 'icon', 'label'] },
   { label: 'Custom Sounds', description: 'Add or remove your own soundboard clips', tab: 'soundboard', keywords: ['soundboard', 'custom', 'add sound', 'clips'] },
   { label: 'Sounds Manager', description: 'Organize your soundboard clips into categories', tab: 'soundboard', keywords: ['soundboard', 'categories', 'organize', 'manager', 'groups'] },
-  { label: 'Share a Category', description: `Share a soundboard category with the room (up to ${MAX_SHARED_SOUNDBOARD_CATEGORIES} categories, ${MAX_ACTIVE_SOUNDBOARD_CLIPS} clips)`, tab: 'soundboard', keywords: ['soundboard', 'share', 'active', 'category', 'unshare'] },
+  { label: 'Share a Category', description: `Share a soundboard category with the room (up to ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active clips)`, tab: 'soundboard', keywords: ['soundboard', 'share', 'active', 'category', 'unshare'] },
   { label: 'Sound Storage', description: 'Disk used by your clips and those synced from others, and clearing the synced ones', tab: 'soundboard', keywords: ['storage', 'disk', 'space', 'cache', 'clear', 'size', 'cleanup', 'delete', 'synced', 'bloat', 'mb'] },
   { label: 'Text-to-Speech', description: 'Speaks new chat messages aloud', tab: 'chat', sectionId: 'section-chat-tts', keywords: ['tts', 'text to speech', 'read aloud', 'voice', 'speak', 'speech'] },
   { label: 'Speak Own Messages', description: 'Also reads your own sent messages', tab: 'chat', sectionId: 'section-chat-tts', keywords: ['tts', 'own', 'self', 'sent', 'my messages'] },

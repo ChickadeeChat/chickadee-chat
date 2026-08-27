@@ -50,16 +50,13 @@ export interface SoundboardLibrary {
   renameClip: (hash: string, name: string) => void;
   /** Set a clip's tile icon, or `null` to clear it. Advertised to peers, so it also re-broadcasts the manifest. */
   setClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
-  /** Set a clip's custom tile accent color, or `null`/`''` to clear it (local-only). */
+  /** Set a clip's custom tile color, or `null`/`''` to clear it. Advertised to peers, so it also re-broadcasts the manifest. */
   setClipColor: (hash: string, color: string | null) => void;
-  /** Surfaces why a category/move action was blocked (e.g. hit the active-clip or shared-category cap). */
+  /** Surfaces why a category/move action was blocked (i.e. it hit the active-clip cap). */
   actionError: string | null;
 }
 
-const CAP_ERROR_MESSAGES: Record<string, string> = {
-  'too-many-shared-categories': 'You can already share 2 categories — unshare one first.',
-  'too-many-active-clips': `That would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip limit — remove or move some clips first.`,
-};
+const CAP_ERROR_MESSAGE = `That would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip limit — remove or move some clips first.`;
 
 /**
  * Owns "my own" soundboard clips + categories: mirrors the main-process
@@ -112,12 +109,13 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   // adding a clip to one. Identity-keyed, every one of those re-broadcast a
   // byte-identical manifest to every member of the space.
   //
-  // Every advertised field must appear here. `icon` in particular: without it
-  // the signature is unchanged by an icon edit, this effect short-circuits, and
-  // peers keep rendering the old glyph until some unrelated change happens to
-  // move the key.
+  // Every advertised field must appear here. `icon` and `color` in particular:
+  // without them the signature is unchanged by a cosmetic edit, this effect
+  // short-circuits, and peers keep rendering the old glyph or fill until some
+  // unrelated change happens to move the key. Colours are `#rrggbb`, so they
+  // can't contain either separator.
   const metaKey = useMemo(
-    () => meta.map((c) => `${c.hash}:${c.name}:${c.category}:${c.icon ?? ''}`).join('|'),
+    () => meta.map((c) => `${c.hash}:${c.name}:${c.category}:${c.icon ?? ''}:${c.color ?? ''}`).join('|'),
     [meta],
   );
   const sentKeyRef = useRef<string | null>(null);
@@ -199,7 +197,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     (id: string, shared: boolean) => {
       if (!enabled) return;
       void window.chickadee?.soundboard.setCategoryShared(id, shared).then((result) => {
-        if (!result?.ok && result?.error) setActionError(CAP_ERROR_MESSAGES[result.error]);
+        if (!result?.ok && result?.error) setActionError(CAP_ERROR_MESSAGE);
       });
     },
     [enabled, setActionError],
@@ -209,7 +207,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     (hash: string, categoryId: string, beforeHash: string | null) => {
       if (!enabled) return;
       void window.chickadee?.soundboard.moveClip(hash, categoryId, beforeHash).then((result) => {
-        if (!result?.ok && result?.error) setActionError(CAP_ERROR_MESSAGES[result.error]);
+        if (!result?.ok && result?.error) setActionError(CAP_ERROR_MESSAGE);
       });
     },
     [enabled, setActionError],

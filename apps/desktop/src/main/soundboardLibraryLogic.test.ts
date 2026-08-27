@@ -457,15 +457,15 @@ describe('setClipColor', () => {
 });
 
 describe('setCategoryShared', () => {
-  it('shares a category under the caps', () => {
+  it('shares a category under the cap', () => {
     const result = setCategoryShared([clip('h1', 'a')], [category('a', false)], 'a', true);
     expect(result).toEqual({ categories: [category('a', true)] });
   });
 
-  it('rejects sharing a 3rd category', () => {
+  it('allows sharing a 3rd category — only the clip total is capped', () => {
     const categories = [category('a', true), category('b', true), category('c', false)];
     const result = setCategoryShared([], categories, 'c', true);
-    expect(result).toEqual({ error: 'too-many-shared-categories' });
+    expect(result).toEqual({ categories: [category('a', true), category('b', true), category('c', true)] });
   });
 
   it('rejects sharing a category that would push active clips over the cap', () => {

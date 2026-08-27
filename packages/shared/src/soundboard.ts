@@ -1,8 +1,8 @@
 import type { SoundboardCategory, SoundboardClipMeta, SoundboardLibraryClip } from './protocol';
-import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_SHARED_SOUNDBOARD_CATEGORIES } from './sanitize';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
 
 /**
- * The single source of truth for the category cap math, shared by the
+ * The single source of truth for the active-clip cap math, shared by the
  * main-process library (which enforces it on every mutation) and the renderer
  * (which proactively disables actions that would violate it), so the two can
  * never disagree. Sharing is whole-category, not per-clip.
@@ -11,7 +11,11 @@ import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_SHARED_SOUNDBOARD_CATEGORIES } from '.
 /** Enforced on ingest, never wire-visible. */
 export const MAX_LOCAL_SOUNDBOARD_CLIPS = 50;
 
-/** Local-only (organization), not wire-enforced. */
+/**
+ * Local-only (organization), not wire-enforced, and deliberately not raised now
+ * that any number of categories can be shared: MAX_ACTIVE_SOUNDBOARD_CLIPS is
+ * already the bound, since at most that many categories can hold a clip.
+ */
 export const MAX_SOUNDBOARD_CATEGORIES_TOTAL = 16;
 
 /**
@@ -31,10 +35,10 @@ export function sharedCategoryIds(categories: readonly SoundboardCategory[]): Se
  * category position, then clip position within it — exactly what the Settings
  * sounds manager renders. Positional trigger bindings index into this, so
  * "position 5" must mean the 5th clip the user can SEE; a flat filter over the
- * global clip array can interleave two shared categories depending on ingest
- * order and would make the whole feature unpredictable. It is also why category
- * order is user-controllable: with two categories shared, category order decides
- * which block of positions each occupies.
+ * global clip array can interleave shared categories depending on ingest order
+ * and would make the whole feature unpredictable. It is also why category order
+ * is user-controllable: it decides which block of positions each occupies, and
+ * — since peers see one flat list per owner — the order they read it in.
  */
 export function activeClips(
   clips: readonly SoundboardLibraryClip[],
@@ -93,28 +97,21 @@ export function deriveSharedClipMeta(
       sizeBytes: clip.sizeBytes,
       category: name,
     };
-    // Conditional rather than `icon: clip.icon`, so a clip with no icon
-    // advertises no key at all — matching what a pre-icon client sends.
-    out.push(clip.icon ? { ...meta, icon: clip.icon } : meta);
+    // Conditional rather than `icon: clip.icon`, so a clip with no icon or
+    // colour advertises no key at all — matching what an older client sends.
+    out.push({ ...meta, ...(clip.icon ? { icon: clip.icon } : {}), ...(clip.color ? { color: clip.color } : {}) });
   }
   return out;
 }
 
-export type SoundboardCapError = 'too-many-shared-categories' | 'too-many-active-clips';
-
-/** Simulates the flip: the category must not push either cap past its limit. */
+/** Simulates the flip: the category must not push the active total past its cap. */
 export function canShareCategory(
   clips: readonly SoundboardLibraryClip[],
   categories: readonly SoundboardCategory[],
   categoryId: string,
-): { ok: true } | { ok: false; reason: SoundboardCapError } {
+): { ok: true } | { ok: false; reason: 'too-many-active-clips' } {
   const target = categories.find((c) => c.id === categoryId);
   if (!target || target.shared) return { ok: true };
-
-  const currentSharedCount = categories.filter((c) => c.shared).length;
-  if (currentSharedCount >= MAX_SHARED_SOUNDBOARD_CATEGORIES) {
-    return { ok: false, reason: 'too-many-shared-categories' };
-  }
 
   const currentActive = activeClips(clips, categories).length;
   const thisCategoryClipCount = clips.filter((c) => c.categoryId === categoryId).length;
@@ -127,9 +124,8 @@ export function canShareCategory(
 
 /**
  * Only the DESTINATION matters — leaving a shared category, or moving between
- * two unshared ones, can only hold or lower the active total. A move can never
- * trip the category-COUNT cap either, since it creates no category. Doubles as
- * the gate for landing a brand-new clip: an unknown `hash` simply isn't found in
+ * two unshared ones, can only hold or lower the active total. Doubles as the
+ * gate for landing a brand-new clip: an unknown `hash` simply isn't found in
  * `clips`, which is equivalent to "not already counted".
  */
 export function canMoveClipToCategory(

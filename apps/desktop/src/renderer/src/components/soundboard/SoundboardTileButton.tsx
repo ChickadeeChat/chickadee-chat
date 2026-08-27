@@ -61,8 +61,9 @@ export function SoundboardTileButton({
   return (
     <button
       className={`soundboard-panel__tile${tile.available ? '' : ' soundboard-panel__tile--unavailable'}${cooldown ? ' soundboard-panel__tile--cooldown' : ''}${tile.color ? ' soundboard-panel__tile--colored' : ''}`}
-      // Whose sound this is, as a colour (outline/highlight ring), plus optional
-      // custom button surface background for own clips.
+      // Whose sound this is, as a colour (outline/highlight ring), plus the
+      // optional custom surface fill its OWNER picked — synced, so a clip looks
+      // the same on every screen.
       style={Object.keys(style).length > 0 ? style : undefined}
       title={title}
       disabled={disabled}

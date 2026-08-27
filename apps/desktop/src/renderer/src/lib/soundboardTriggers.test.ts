@@ -10,11 +10,7 @@ import {
   shouldAcceptTrigger,
 } from './soundboardTriggers';
 import type { Peer } from '@chickadee/shared';
-import {
-  buildSoundboardSections,
-  collectOwnCategoryGroups,
-  collectPeerCategoryGroups,
-} from './soundboardSections';
+import { buildSoundboardSections, collectPeerGroups } from './soundboardSections';
 
 describe('canPlayTrigger', () => {
   it('allows play under the default cap', () => {
@@ -173,17 +169,16 @@ describe('popover tiles agree with the inbound gate', () => {
   const dev = asPeer('dev', []);
   const self = asPeer('self', [clip(ownHash)]);
 
-  // What SELF's popover renders: its own shared category plus Cara's, both synced.
+  // What SELF's panel renders: its own active clips plus Cara's, both synced.
   const pressable = buildSoundboardSections({
     presets: [],
+    selfName: 'self',
     selfAccent: '#fff',
     presetsEnabled: false,
     customEnabled: true,
-    ownGroups: collectOwnCategoryGroups(
-      [{ hash: ownHash, name: 'mine', durationMs: 1000, sizeBytes: 1000, categoryId: 'cat-1' }] as never,
-      [{ id: 'cat-1', name: 'Mine', shared: true }],
-    ),
-    peerGroups: collectPeerCategoryGroups([cara]),
+    ownClips: [{ hash: ownHash, name: 'mine', durationMs: 1000, sizeBytes: 1000, categoryId: 'cat-1' }],
+    ownCategories: [{ id: 'cat-1', name: 'Mine', shared: true }],
+    peerGroups: collectPeerGroups([cara]),
     availableHashes: new Set([ownHash, peerHash]),
   })
     .flatMap((s) => s.tiles)

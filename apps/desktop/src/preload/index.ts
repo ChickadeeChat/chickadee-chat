@@ -172,11 +172,11 @@ const api = {
       ipcRenderer.invoke('chickadee:soundboard-rename-category', id, name),
     /** Delete a category — its clips cascade to Uncategorized, not deleted. A no-op for the permanent Uncategorized category itself. */
     deleteCategory: (id: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-delete-category', id),
-    /** Toggle a category's whole-category share state (including Uncategorized); rejected if it would exceed the shared-category or active-clip cap. */
+    /** Toggle a category's whole-category share state (including Uncategorized); rejected if it would exceed the active-clip cap. */
     setCategoryShared: (
       id: string,
       shared: boolean,
-    ): Promise<{ ok: true } | { ok: false; error?: 'too-many-shared-categories' | 'too-many-active-clips' }> =>
+    ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
       ipcRenderer.invoke('chickadee:soundboard-set-category-shared', id, shared),
     /**
      * Move a clip to a category and/or reposition it — drag position IS clip

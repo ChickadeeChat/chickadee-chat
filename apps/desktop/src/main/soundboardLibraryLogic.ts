@@ -285,13 +285,13 @@ export function setClipColor(
   });
 }
 
-/** Unsharing always succeeds: retracting a category can only decrease both caps. */
+/** Unsharing always succeeds: retracting a category can only decrease the active total. */
 export function setCategoryShared(
   clips: SoundboardLibraryClip[],
   categories: SoundboardCategory[],
   id: string,
   shared: boolean,
-): { categories: SoundboardCategory[] } | { error: 'too-many-shared-categories' | 'too-many-active-clips' } {
+): { categories: SoundboardCategory[] } | { error: 'too-many-active-clips' } {
   if (shared) {
     const check = canShareCategory(clips, categories, id);
     if (!check.ok) return { error: check.reason };

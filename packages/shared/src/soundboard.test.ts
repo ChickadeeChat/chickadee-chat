@@ -115,10 +115,21 @@ describe('deriveSharedClipMeta', () => {
     const categories = [category('a', true, 'Party')];
     expect(deriveSharedClipMeta([clip('1', 'a')], categories)[0]).not.toHaveProperty('icon');
   });
+
+  it('advertises a clip colour so peers see the tile its owner coloured', () => {
+    const categories = [category('a', true, 'Party')];
+    const clips = [clip('1', 'a', { color: '#8b5cf6' })];
+    expect(deriveSharedClipMeta(clips, categories)[0]).toMatchObject({ color: '#8b5cf6' });
+  });
+
+  it('omits the colour key entirely for a clip with none', () => {
+    const categories = [category('a', true, 'Party')];
+    expect(deriveSharedClipMeta([clip('1', 'a')], categories)[0]).not.toHaveProperty('color');
+  });
 });
 
 describe('canShareCategory', () => {
-  it('allows sharing when under both caps', () => {
+  it('allows sharing when under the active-clip cap', () => {
     const categories = [category('a', false)];
     expect(canShareCategory([clip('1', 'a')], categories, 'a')).toEqual({ ok: true });
   });
@@ -132,14 +143,12 @@ describe('canShareCategory', () => {
     expect(canShareCategory([], [], 'missing')).toEqual({ ok: true });
   });
 
-  it('rejects when 2 categories are already shared', () => {
-    const categories = [category('a', true), category('b', true), category('c', false)];
-    expect(canShareCategory([], categories, 'c')).toEqual({ ok: false, reason: 'too-many-shared-categories' });
-  });
-
-  it('accepts exactly at the shared-category boundary (2)', () => {
-    const categories = [category('a', true), category('b', false)];
-    expect(canShareCategory([], categories, 'b')).toEqual({ ok: true });
+  it('allows an arbitrary number of shared categories — only the clip total is capped', () => {
+    // Categories are local organization; peers see one flat list per owner, so
+    // how many categories it was assembled from is nobody else's business.
+    const categories = Array.from({ length: 8 }, (_, i) => category(`c${i}`, i < 7));
+    const clips = Array.from({ length: 8 }, (_, i) => clip(String(i), `c${i}`));
+    expect(canShareCategory(clips, categories, 'c7')).toEqual({ ok: true });
   });
 
   it('rejects when the category itself would push active clips over the cap', () => {

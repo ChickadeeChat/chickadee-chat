@@ -452,24 +452,47 @@ check(
   mystery !== undefined && mystery.name === 'Mystery' && mystery.icon === undefined,
 );
 
-// Active-clip / shared-category caps are enforced live by the server, not just
-// the unit-level sanitizer — a compliant client never exceeds either, so this
-// defends a stale/malicious sender.
+// Clip COLOURS ride the manifest exactly like icons, with one extra property
+// icons don't have: a canonical form, so the relay lowercases. A malformed
+// value is stripped while the clip survives.
+const COLOR_OK_HASH = '4'.repeat(64);
+const COLOR_BAD_HASH = '5'.repeat(64);
+c.ws.send(
+  JSON.stringify({
+    type: 'soundboard-manifest-state',
+    clips: [
+      { hash: COLOR_OK_HASH, name: 'Violet', durationMs: 500, sizeBytes: 20_000, category: 'Party', color: '#FF6700' },
+      { hash: COLOR_BAD_HASH, name: 'Mystery', durationMs: 500, sizeBytes: 20_000, category: 'Party', color: 'red; drop table' },
+    ],
+  }),
+);
+await wait(200);
+const colorManifest = a.events.filter((ev) => cManifest(ev) && ev.clips.some((cl) => cl.hash === COLOR_OK_HASH)).pop();
+check(
+  'a valid clip colour is relayed, normalized to lowercase',
+  colorManifest?.clips.find((cl) => cl.hash === COLOR_OK_HASH)?.color === '#ff6700',
+);
+const badColor = colorManifest?.clips.find((cl) => cl.hash === COLOR_BAD_HASH);
+check(
+  'a malformed clip colour is stripped but the clip survives',
+  badColor !== undefined && badColor.name === 'Mystery' && badColor.color === undefined,
+);
+
+// The active-clip cap is enforced live by the server, not just the unit-level
+// sanitizer — a compliant client never exceeds it, so this defends a
+// stale/malicious sender.
 //
 // Mirrors MAX_ACTIVE_SOUNDBOARD_CLIPS from @chickadee/shared. It can't be
 // imported: shared ships a TypeScript entry and this script runs on bare node.
 // Kept as ONE local so bumping the cap is a one-line change here rather than
 // four scattered literals (it was, and they drifted).
 const MAX_ACTIVE = 25;
-// One clip OVER the cap, with the overflow in a second category so the total
-// axis is what trips first (the sanitizer breaks on count before it considers
-// the category axis).
 const manyClips = Array.from({ length: MAX_ACTIVE + 1 }, (_, i) => ({
   hash: i.toString().padStart(64, '0'),
   name: `clip-${i}`,
   durationMs: 100,
   sizeBytes: 100,
-  category: i < MAX_ACTIVE ? 'A' : 'B',
+  category: 'A',
 }));
 c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: manyClips }));
 await wait(200);
@@ -478,6 +501,8 @@ check(
   a.events.some((ev) => cManifest(ev) && ev.clips.length === MAX_ACTIVE),
 );
 
+// Categories are local organization now — peers render one flat list per owner,
+// so the server must NOT truncate by category. (It used to keep only 2.)
 const threeCategoryClips = [
   { hash: 'a'.repeat(64), name: 'A1', durationMs: 100, sizeBytes: 100, category: 'A' },
   { hash: 'b'.repeat(64), name: 'B1', durationMs: 100, sizeBytes: 100, category: 'B' },
@@ -486,8 +511,8 @@ const threeCategoryClips = [
 c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: threeCategoryClips }));
 await wait(200);
 check(
-  'server truncates a manifest spanning >2 categories to MAX_SHARED_SOUNDBOARD_CATEGORIES (2)',
-  a.events.some((ev) => cManifest(ev) && ev.clips.length === 2 && new Set(ev.clips.map((cl) => cl.category)).size === 2),
+  'server relays a manifest spanning 3 categories intact — no category axis',
+  a.events.some((ev) => cManifest(ev) && ev.clips.length === 3 && new Set(ev.clips.map((cl) => cl.category)).size === 3),
 );
 
 // Soundboard trigger relay — C triggers a preset, A/D told (room-only, like

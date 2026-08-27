@@ -9,7 +9,6 @@ import type {
 import {
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
-  MAX_SHARED_SOUNDBOARD_CATEGORIES,
   UNCATEGORIZED_CATEGORY_ID,
   canShareCategory,
 } from '@chickadee/shared';
@@ -157,21 +156,31 @@ function statClass(current: number, max: number): string {
   return `soundboard-manager__stat${current >= max ? ' soundboard-manager__stat--max' : ''}`;
 }
 
-/** Why sharing `categoryId` is currently blocked, or null if it's allowed — mirrors the main-process guard exactly (@chickadee/shared's canShareCategory) so the UI can never disagree with the enforced result. */
-function blockedShareReason(clips: SoundboardLibraryClip[], categories: SoundboardCategory[], categoryId: string): string | null {
-  const check = canShareCategory(clips, categories, categoryId);
-  if (check.ok) return null;
-  return check.reason === 'too-many-shared-categories'
-    ? 'You can already share 2 categories — unshare one first.'
-    : `Sharing this would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip active limit.`;
+/**
+ * Why activating `categoryId` is currently blocked, or null if it's allowed —
+ * mirrors the main-process guard exactly (@chickadee/shared's canShareCategory)
+ * so the UI can never disagree with the enforced result. Names the overage
+ * rather than restating the limit: the fix is "move or remove N clips", and the
+ * user shouldn't have to do the subtraction to find N.
+ */
+function blockedShareReason(
+  clips: SoundboardLibraryClip[],
+  categories: SoundboardCategory[],
+  activeClipCount: number,
+  categoryId: string,
+): string | null {
+  if (canShareCategory(clips, categories, categoryId).ok) return null;
+  const over = activeClipCount + clipsInCategory(clips, categoryId).length - MAX_ACTIVE_SOUNDBOARD_CLIPS;
+  return `${over} clip${over === 1 ? '' : 's'} over the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit — move or remove some first.`;
 }
 
 /**
  * The "sounds manager" in Settings → Soundboard: a lightweight category
- * organizer over the user's local clip library (up to 48 clips). Sharing is
- * whole-category (one Share/Unshare toggle per category, capped at 2 shared
- * categories / 24 active clips total — see @chickadee/shared's soundboard.ts)
- * — there's no per-clip enable switch.
+ * organizer over the user's local clip library (up to MAX_LOCAL_SOUNDBOARD_CLIPS
+ * clips). Sharing is whole-category (one Active/Inactive toggle per category)
+ * with no per-clip enable switch, and no cap on how MANY categories are active —
+ * only on the MAX_ACTIVE_SOUNDBOARD_CLIPS total they add up to. Categories never
+ * reach the trigger panel: they are organization here and ordering on the wire.
  *
  * Every library always has the permanent "Uncategorized" category
  * (UNCATEGORIZED_CATEGORY_ID) at `categories[0]` — main seeds it on load
@@ -313,11 +322,8 @@ export function SoundboardManager({
         <strong className={statClass(stats.activeClipCount, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
           {stats.activeClipCount}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
         </strong>{' '}
-        active clips across{' '}
-        <strong className={statClass(stats.sharedCategoryCount, MAX_SHARED_SOUNDBOARD_CATEGORIES)}>
-          {stats.sharedCategoryCount}/{MAX_SHARED_SOUNDBOARD_CATEGORIES}
-        </strong>{' '}
-        shared categories (
+        active clips across <strong className="soundboard-manager__stat">{stats.sharedCategoryCount}</strong> categories
+        (
         <strong className={statClass(clips.length, MAX_LOCAL_SOUNDBOARD_CLIPS)}>
           {clips.length}/{MAX_LOCAL_SOUNDBOARD_CLIPS}
         </strong>{' '}
@@ -347,7 +353,7 @@ export function SoundboardManager({
           clips={clipsInCategory(clips, category.id)}
           disabled={disabled}
           soundboardVolume={soundboardVolume}
-          blockedReason={category.shared ? null : blockedShareReason(clips, categories, category.id)}
+          blockedReason={category.shared ? null : blockedShareReason(clips, categories, stats.activeClipCount, category.id)}
           onAddFiles={onAddFiles}
           onAddFilesFromPaths={onAddFilesFromPaths}
           isAddingFiles={isAddingFiles}
@@ -554,7 +560,7 @@ function CategoryGroup({
           {category.shared ? 'Active' : 'Inactive'}
         </button>
         <button
-          className="seg-btn seg-btn--soundboard-add"
+          className="seg-btn seg-btn--primary"
           disabled={disabled || isAddingFiles}
           title={`Add sound to "${category.name}"`}
           onClick={() => onAddFiles(category.id)}
@@ -579,6 +585,16 @@ function CategoryGroup({
           </button>
         )}
       </div>
+
+      {/* Inline, not just the button's `title`: a disabled button is easy to
+          hover past, and this is the one message that tells the user what to
+          DO about the cap. */}
+      {shareBlocked && (
+        <div className="soundboard-manager__blocked">
+          <AlertTriangle size={12} />
+          <span>{blockedReason}</span>
+        </div>
+      )}
 
       <ClipDropZone
         dropKey={category.id}
