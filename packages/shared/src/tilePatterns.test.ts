@@ -29,7 +29,7 @@ describe('tilePatterns', () => {
   });
 
   it('normalizes case and surrounding whitespace', () => {
-    expect(sanitizeTilePattern('JIGSAW')).toBe('jigsaw');
+    expect(sanitizeTilePattern('TICTACTOE')).toBe('tictactoe');
     expect(sanitizeTilePattern('  leaves  ')).toBe('leaves');
   });
 });

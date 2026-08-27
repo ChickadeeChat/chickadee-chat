@@ -408,9 +408,9 @@ const patternOutsider = client('PatternOutsider', { room: 'pattern-other-room', 
 await patternOutsider.ready;
 a.events.length = 0;
 d.events.length = 0;
-c.ws.send(JSON.stringify({ type: 'tile-pattern-state', tilePattern: 'JIGSAW' }));
+c.ws.send(JSON.stringify({ type: 'tile-pattern-state', tilePattern: 'TICTACTOE' }));
 await wait(200);
-const cPattern = (ev) => ev.type === 'tile-pattern-state' && ev.from === wc.selfId && ev.tilePattern === 'jigsaw';
+const cPattern = (ev) => ev.type === 'tile-pattern-state' && ev.from === wc.selfId && ev.tilePattern === 'tictactoe';
 check('A receives C tile-pattern-state (lowercased)', a.events.some(cPattern));
 check('D receives C tile-pattern-state', d.events.some(cPattern));
 check('C does not receive its own tile-pattern-state', !c.events.some((ev) => ev.type === 'tile-pattern-state'));
@@ -430,7 +430,7 @@ const wPatternJoiner = await patternJoiner.ready;
 check(
   'a mid-joiner sees an existing peer tile pattern in welcome',
   wPatternJoiner.type === 'welcome' &&
-    wPatternJoiner.peers.some((p) => p.userId === 'uid-Charlie' && p.tilePattern === 'jigsaw'),
+    wPatternJoiner.peers.some((p) => p.userId === 'uid-Charlie' && p.tilePattern === 'tictactoe'),
 );
 patternJoiner.ws.close();
 patternOutsider.ws.close();
