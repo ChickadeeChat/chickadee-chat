@@ -91,6 +91,5 @@ export function useChatPersistence({
       // before its buffer is replaced. `pendingRef` still names the old room here.
       flush();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages, spaceId, roomId, enabled]);
 }

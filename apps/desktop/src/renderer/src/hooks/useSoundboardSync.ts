@@ -516,6 +516,5 @@ export function useSoundboardSync({
       linksRef.current.clear();
       clearPendingRequests();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

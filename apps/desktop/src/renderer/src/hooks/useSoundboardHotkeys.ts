@@ -85,7 +85,6 @@ export function useSoundboardHotkeys({
     });
     // signature covers the bindings + global flag by value; enabled/customEnabled
     // gate whether they're pushed at all.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, enabled, customEnabled, global]);
 
   useEffect(() => {

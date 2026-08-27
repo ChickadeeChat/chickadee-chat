@@ -306,7 +306,6 @@ export function SoundboardManager({
     };
     // dragStart is only ever set once per gesture (a fresh object at pointerdown,
     // null at drag end) so it's a stable effect-identity, not a per-frame dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragStart, onMoveClip, onReorderCategory]);
 
   const dragContext = { draggingHash, dragOverKey, onGripPointerDown: handleGripPointerDown };

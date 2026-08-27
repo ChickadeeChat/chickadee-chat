@@ -112,7 +112,7 @@ export function ConnectionTab({
     onChangeActiveSpaceSignalingUrl(trimmed);
   };
 
-  const useHostedUrl = (url: string): void => {
+  const applyHostedUrl = (url: string): void => {
     setOverride(url);
     setOverrideError(null);
     onChangeActiveSpaceSignalingUrl(url);
@@ -256,7 +256,7 @@ export function ConnectionTab({
                     {activeSpaceName && (
                       <button
                         className="seg-btn"
-                        onClick={() => useHostedUrl(url)}
+                        onClick={() => applyHostedUrl(url)}
                         disabled={activeSpaceSignalingUrl === url}
                         title={`Point "${activeSpaceName}" at this signaling server`}
                       >
