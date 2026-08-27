@@ -138,10 +138,6 @@ export function ProfileTab({
       <hr className="settings-divider" />
 
       <SettingsSection id="section-custom-status" title="Custom Status" />
-      <span className="hint">
-        A short line shown under your name. The same editor lives in the status popover on your
-        sidebar avatar &mdash; one setting, two places to reach it.
-      </span>
       <CustomStatusEditor
         status={customStatus}
         expiresAt={customStatusExpiresAt}
@@ -152,7 +148,6 @@ export function ProfileTab({
 
       <ToggleRow
         label="Remember recent statuses"
-        hint="Offer statuses you've used before as one-tap chips. Turning this off also forgets the ones already remembered."
         value={rememberRecentStatuses}
         onChange={onChangeRememberRecentStatuses}
       />

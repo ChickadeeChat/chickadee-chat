@@ -171,7 +171,7 @@ function blockedShareReason(
 ): string | null {
   if (canShareCategory(clips, categories, categoryId).ok) return null;
   const over = activeClipCount + clipsInCategory(clips, categoryId).length - MAX_ACTIVE_SOUNDBOARD_CLIPS;
-  return `${over} clip${over === 1 ? '' : 's'} over the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit — move or remove some first.`;
+  return `${over} clip${over === 1 ? '' : 's'} over the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit: move or remove some first.`;
 }
 
 /**
@@ -785,7 +785,7 @@ function ClipRow({
           edit is committed, not lost. */}
       <button
         className={`icon-btn icon-btn--sm${ClipIcon ? '' : ' soundboard-manager__icon-btn--empty'}`}
-        title={clip.icon ? `Icon: ${clip.icon.replace(/-/g, ' ')} — click to change` : 'Choose an icon'}
+        title={clip.icon ? `Icon: ${clip.icon.replace(/-/g, ' ')} (click to change)` : 'Choose an icon'}
         aria-label={`Choose an icon for ${clip.name}`}
         disabled={disabled}
         onClick={() => onEditIcon(clip.hash)}
@@ -796,7 +796,7 @@ function ClipRow({
         type="button"
         className={`soundboard-manager__color-swatch${clip.color ? '' : ' soundboard-manager__color-swatch--empty'}`}
         style={clip.color ? { background: clip.color } : undefined}
-        title={clip.color ? `Color: ${clip.color} — click to change` : 'Choose a color'}
+        title={clip.color ? `Color: ${clip.color} (click to change)` : 'Choose a color'}
         aria-label={`Choose a color for ${clip.name}`}
         disabled={disabled}
         onClick={() => onEditColor(clip.hash)}

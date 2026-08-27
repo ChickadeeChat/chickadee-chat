@@ -63,7 +63,7 @@ export function ChatTab({
 
       <ToggleRow
         label="Enable Chat"
-        hint="Take part in room text chat. Off removes the Chat button from the title bar and drops incoming messages entirely — no log, no unread badge, no notifications, no read-aloud. Reactions are a separate setting and keep working."
+        hint="Take part in room text chat. Off removes the Chat button from the title bar and drops incoming messages entirely (no logs, unread badges, notifications, or read-aloud). Reactions are a separate setting and keep working."
         value={chatEnabled}
         onChange={onChangeChatEnabled}
       />
@@ -116,7 +116,7 @@ export function ChatTab({
 
       <ToggleRow
         label="Keep chat history"
-        hint="Messages stay in the panel after switching rooms and restarting the app. Turning this off also erases what's already saved."
+        hint="Save messages across room switches and restarts."
         value={chatHistoryPersist}
         onChange={onChangeChatHistoryPersist}
         disabled={!chatEnabled}

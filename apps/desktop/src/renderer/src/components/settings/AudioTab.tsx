@@ -241,12 +241,12 @@ export function AudioTab({
 
       <SelectRow
         label="Quality"
-        hint="Caps outbound Opus bitrate for your voice. Lower tiers save bandwidth in busy rooms."
+        hint="Caps outbound bitrate for your voice. Lower settings save bandwidth."
         value={audioQuality}
         onChange={(v) => onChangeAudioQuality(v as AudioQuality)}
         options={[
           { value: 'max', label: 'Maximum (stereo, uncapped)' },
-          { value: 'high', label: 'High' },
+          { value: 'high', label: 'High (recommended)' },
           { value: 'balanced', label: 'Balanced' },
           { value: 'saver', label: 'Data saver' },
         ]}
@@ -261,7 +261,7 @@ export function AudioTab({
             hint={
               <>
                 Voice: <strong>{label}</strong> · {enc.mono ? 'mono' : 'stereo'}<br />
-                <em>Maximum</em> sends stereo Opus at full quality; lower tiers use mono to halve audio bandwidth.
+                <em>Maximum</em> sends stereo audio at full quality; lower settings use mono to halve audio bandwidth.
               </>
             }
           />

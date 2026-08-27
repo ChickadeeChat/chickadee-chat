@@ -50,7 +50,7 @@ export function VideoTab({
 
       <SelectRow
         label="Quality"
-        hint={<><strong>Per-stream</strong> bitrate ceiling for stage camera or screen. Lower tiers save bandwidth and CPU.</>}
+        hint={<><strong>Per-stream</strong> bitrate ceiling for stage camera or screen. Lower settings save bandwidth and CPU.</>}
         value={videoQuality}
         onChange={(v) => onChangeVideoQuality(v as VideoQuality)}
         options={[
@@ -115,7 +115,7 @@ export function VideoTab({
         onChange={onChangeScreenFramerate}
         options={[
           { value: '15', label: '15 fps' },
-          { value: '30', label: '30 fps' },
+          { value: '30', label: '30 fps (recommended)' },
           { value: '60', label: '60 fps' },
         ]}
       />

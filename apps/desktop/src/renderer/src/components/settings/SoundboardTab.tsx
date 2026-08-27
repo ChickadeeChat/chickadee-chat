@@ -139,7 +139,7 @@ export function SoundboardTab({
 
       <ToggleRow
         label="Enable custom sounds"
-        hint="Play and share your own custom sound clips. Turn off to only use presets — your added clips stay saved but stop syncing to others."
+        hint="Play and share your own custom sound clips. Turn off to only use presets (your added clips stay saved but stop syncing to others)."
         value={soundboardCustomEnabled}
         onChange={onChangeSoundboardCustomEnabled}
         disabled={!soundboardEnabled}
@@ -171,7 +171,7 @@ export function SoundboardTab({
 
       <SegmentedRow
         label="Show trigger keys"
-        hint="Show a clip's trigger key on its tile, in place of the icon or the name — whichever you pick is kept on while this is set. Only your own clips bound to a trigger position have one."
+        hint="Show keybinds on tiles in place of the icon or name."
         value={soundboardKeybindDisplay}
         onChange={onChangeSoundboardKeybindDisplay}
         options={[

@@ -84,7 +84,7 @@ export function SoundboardPositionsSection({
 
       <ToggleRow
         label="Trigger while other apps are focused"
-        hint="Lets sounds fire while you're in a game. Note these keys aren't consumed — a bound F5 still refreshes whatever app you're in, and a bound letter fires while you type. Function keys are safest."
+        hint="Trigger soundboard hotkeys globally while in other apps."
         value={global}
         onChange={onChangeGlobal}
         disabled={disabled}
