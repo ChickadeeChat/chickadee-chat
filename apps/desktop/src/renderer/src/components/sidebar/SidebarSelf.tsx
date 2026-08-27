@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Settings, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff } from 'lucide-react';
 import type { CustomStatus, PresenceStatus } from '@chickadee/shared';
 import { AvatarBadge } from '../AvatarBadge';
+import { RoleStar } from '../RoleStar';
 import { SelfStatusMenu } from './SelfStatusMenu';
 import { INPUT_MODE_ICONS } from '../../lib/inputModeIcons';
 import { formatStatusExpiry, formatStatusLine } from '../../lib/customStatus';
@@ -35,6 +36,8 @@ interface SidebarSelfProps {
   selfSpeaking: boolean;
   inRoom: boolean;
   onLeaveRoom: () => void;
+  /** Whether the local user is the Space Owner (renders the gold crown beside their name). */
+  isOwner?: boolean;
 }
 
 /** Sidebar footer: self avatar + presence dot, name, custom status, settings cog. */
@@ -63,6 +66,7 @@ export function SidebarSelf({
   selfSpeaking,
   inRoom,
   onLeaveRoom,
+  isOwner = false,
 }: SidebarSelfProps): React.JSX.Element {
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
   const InputModeIcon = INPUT_MODE_ICONS[inputMode];
@@ -100,6 +104,7 @@ export function SidebarSelf({
           title={selfName || 'You'}
         >
           {selfName || 'You'}
+          {isOwner && <RoleStar role="owner" />}
         </div>
         {statusLine && (
           <div className="self__status" title={statusLine}>

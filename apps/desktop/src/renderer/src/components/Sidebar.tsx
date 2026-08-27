@@ -319,6 +319,7 @@ export function Sidebar({
         selfSpeaking={selfSpeaking}
         inRoom={currentRoomId !== null}
         onLeaveRoom={onLeaveRoom}
+        isOwner={amOwner}
       />
 
       {menu && (
