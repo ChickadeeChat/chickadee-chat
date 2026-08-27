@@ -1,0 +1,21 @@
+# Pin every text file to LF in the repository AND in the working tree,
+# regardless of anyone's core.autocrlf.
+#
+# The blobs were already LF (core.autocrlf=true had been normalizing on commit
+# all along); it was the WORKING TREE that was mixed -- 183 of 330 tracked text
+# files carried CRLF on disk, because a checkout wrote CRLF while tools that
+# rewrote a file afterwards wrote LF. Nothing showed up in `git diff`, which is
+# precisely why it went unnoticed, but it cost any tool comparing `git show`
+# output (always LF) against a working file: the comment-sweep verifier reported
+# every .tsx as changed until it stripped CR from both sides.
+#
+# eol=lf rather than a bare text=auto, so the working tree matches the blob, the
+# Linux CI checkout and `git show` alike. Nothing in this toolchain needs CRLF
+# on disk.
+* text=auto eol=lf
+
+# Binary: never convert, never diff as text.
+*.png  binary
+*.ico  binary
+*.mp3  binary
+*.node binary
