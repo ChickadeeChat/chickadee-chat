@@ -21,6 +21,8 @@ export interface UseSpacesResult {
   updateRooms: (rooms: Room[]) => void;
   /** Applies a Space banner update (from a live `banner-state`/`welcome`, or a local owner edit) to state + persisted store. */
   updateSpaceBanner: (spaceId: string, bannerDataUrl: string | null) => void;
+  /** Applies a Space UI accent color update (from a live `space-ui-accent-state`/`welcome`, or a local owner edit) to state + persisted store. */
+  updateSpaceUiAccent: (spaceId: string, uiAccentColor: string | null) => void;
   /** Applies a Space owner update (from a live `owner-state`/`welcome`) to state + persisted store. */
   updateSpaceOwnerId: (spaceId: string, ownerId: string | null) => void;
   /**
@@ -204,6 +206,14 @@ export function useSpaces(
     });
   }, []);
 
+  const updateSpaceUiAccent = useCallback((spaceId: string, uiAccentColor: string | null): void => {
+    setSpaces((prev) => {
+      const next = prev.map((s) => (s.id === spaceId ? { ...s, uiAccentColor } : s));
+      store.setSpaces(next);
+      return next;
+    });
+  }, []);
+
   const updateSpaceOwnerId = useCallback((spaceId: string, ownerId: string | null): void => {
     setSpaces((prev) => {
       const next = prev.map((s) => (s.id === spaceId ? { ...s, ownerId } : s));
@@ -254,6 +264,7 @@ export function useSpaces(
     updateRooms,
     updateSpaceSettings,
     updateSpaceBanner,
+    updateSpaceUiAccent,
     updateSpaceOwnerId,
     updateSpaceModeration,
     ensureSpaceIdentityToken,

@@ -638,10 +638,11 @@ noSpace.close();
 const OWNER_SPACE = 'owner-banner-space';
 const VALID_BANNER = 'data:image/webp;base64,aGVsbG8=';
 
-const ownerA = client('OwnerA', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-a', bannerDataUrl: null });
+const ownerA = client('OwnerA', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-a', bannerDataUrl: null, uiAccentColor: null });
 const wOwnerA = await ownerA.ready;
 check('fresh space -> welcome ownerId is null', wOwnerA.ownerId === null);
 check('fresh space -> welcome bannerDataUrl is null', wOwnerA.bannerDataUrl === null);
+check('fresh space -> welcome uiAccentColor is null', wOwnerA.uiAccentColor === null);
 
 const ownerB = client('OwnerB', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-b' });
 await ownerB.ready;
@@ -669,6 +670,15 @@ check(
   !ownerA.events.slice(beforeBBanner).some((ev) => ev.type === 'banner-state'),
 );
 
+// Non-owner set-space-ui-accent is silently ignored — no space-ui-accent-state broadcast at all.
+const beforeBAccent = ownerA.events.length;
+ownerB.ws.send(JSON.stringify({ type: 'set-space-ui-accent', uiAccentColor: '#00ffff' }));
+await wait(150);
+check(
+  'non-owner set-space-ui-accent is silently ignored (no space-ui-accent-state broadcast)',
+  !ownerA.events.slice(beforeBAccent).some((ev) => ev.type === 'space-ui-accent-state'),
+);
+
 // Owner's set-banner broadcasts to everyone, including self (self-confirm).
 ownerA.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: VALID_BANNER }));
 await wait(150);
@@ -676,6 +686,14 @@ const bannerSet = (ev) =>
   ev.type === 'banner-state' && ev.spaceId === OWNER_SPACE && ev.bannerDataUrl === VALID_BANNER && ev.updatedBy === 'uid-owner-a';
 check('OwnerA (self) receives banner-state after setting', ownerA.events.some(bannerSet));
 check('OwnerB receives banner-state after the owner sets it', ownerB.events.some(bannerSet));
+
+// Owner's set-space-ui-accent broadcasts to everyone, including self (self-confirm).
+ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', uiAccentColor: '#00ffff' }));
+await wait(150);
+const accentSet = (ev) =>
+  ev.type === 'space-ui-accent-state' && ev.spaceId === OWNER_SPACE && ev.uiAccentColor === '#00ffff' && ev.updatedBy === 'uid-owner-a';
+check('OwnerA (self) receives space-ui-accent-state after setting', ownerA.events.some(accentSet));
+check('OwnerB receives space-ui-accent-state after the owner sets it', ownerB.events.some(accentSet));
 
 // Invalid banner (bad scheme) sanitizes to null.
 ownerA.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: 'javascript:alert(1)' }));
@@ -685,15 +703,25 @@ check(
   ownerB.events.some((ev) => ev.type === 'banner-state' && ev.bannerDataUrl === null),
 );
 
-// Restore a known banner, then confirm a mid-joiner's welcome reflects owner + banner.
+// Invalid accent color (bad format) sanitizes to null.
+ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', uiAccentColor: 'not-a-color' }));
+await wait(150);
+check(
+  'invalid space UI accent is sanitized to null',
+  ownerB.events.some((ev) => ev.type === 'space-ui-accent-state' && ev.uiAccentColor === null),
+);
+
+// Restore a known banner and UI accent, then confirm a mid-joiner's welcome reflects owner + banner + uiAccent.
 ownerA.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: VALID_BANNER }));
+ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', uiAccentColor: '#00ffff' }));
 await wait(150);
 const ownerC = client('OwnerC', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-c' });
 const wOwnerC = await ownerC.ready;
 check('mid-joiner welcome reflects the claimed owner', wOwnerC.ownerId === 'uid-owner-a');
 check('mid-joiner welcome reflects the current banner', wOwnerC.bannerDataUrl === VALID_BANNER);
+check('mid-joiner welcome reflects the current uiAccentColor', wOwnerC.uiAccentColor === '#00ffff');
 
-// Regression guard: a same-space room-switch welcome must OMIT ownerId/bannerDataUrl
+// Regression guard: a same-space room-switch welcome must OMIT ownerId/bannerDataUrl/uiAccentColor
 // entirely (not send them as null) — absence means "no update," since these fields
 // are Space-scoped and must survive a room switch (unlike the room-scoped spotlight).
 ownerC.ws.send(JSON.stringify({ type: 'join-room', room: 'some-room' }));
@@ -701,8 +729,8 @@ await wait(150);
 const ownerCWelcomes = ownerC.events.filter((ev) => ev.type === 'welcome');
 const roomSwitchWelcome = ownerCWelcomes[ownerCWelcomes.length - 1];
 check(
-  'room-switch welcome omits ownerId/bannerDataUrl entirely (not just null)',
-  !('ownerId' in roomSwitchWelcome) && !('bannerDataUrl' in roomSwitchWelcome),
+  'room-switch welcome omits ownerId/bannerDataUrl/uiAccentColor entirely (not just null)',
+  !('ownerId' in roomSwitchWelcome) && !('bannerDataUrl' in roomSwitchWelcome) && !('uiAccentColor' in roomSwitchWelcome),
 );
 
 ownerA.ws.close();

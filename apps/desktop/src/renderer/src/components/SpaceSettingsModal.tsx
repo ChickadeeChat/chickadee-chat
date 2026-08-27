@@ -5,9 +5,9 @@ import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
 import { FallbackServerList } from './FallbackServerList';
 import { AvatarCropModal } from './AvatarCropModal';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
-import { userColor } from '../lib/userColors';
+import { USER_COLORS, SELF_COLOR, userColor } from '../lib/userColors';
 import { SIDEBAR_HEADER_HEIGHT_PX, SIDEBAR_MAX_WIDTH_PX } from '../lib/spaceHeader';
-import { MAX_BANNER_DATA_URL_LEN, sanitizeBannerDataUrl, type SpaceInfo } from '@chickadee/shared';
+import { MAX_BANNER_DATA_URL_LEN, sanitizeBannerDataUrl, sanitizeUiAccentColor, type SpaceInfo } from '@chickadee/shared';
 
 /** An online space member offered as a transfer-of-ownership target. */
 export interface TransferCandidate {
@@ -30,6 +30,8 @@ interface SpaceSettingsModalProps {
   onSave: (name: string, customSignalingUrl: string, joinSecret: string) => void;
   /** Owner-only: set/change/clear the Space banner. Live-sends immediately (not batched into onSave). */
   onSaveBanner: (spaceId: string, bannerDataUrl: string | null) => void;
+  /** Owner-only: set/change/clear the Space UI accent color. Live-sends immediately (not batched into onSave). */
+  onSaveUiAccent: (spaceId: string, uiAccentColor: string | null) => void;
   /** First-claim-wins ownership claim, shown when the Space has no recorded owner yet. */
   onClaimOwnership: (spaceId: string) => void;
   onClose: () => void;
@@ -51,11 +53,12 @@ interface SpaceSettingsModalProps {
   onSaveFallbacks: (urls: string[]) => void;
 }
 
-export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onClaimOwnership, onClose, isLive, spaceLocked, onToggleSpaceLock, onlineMembers, onTransferOwnership, onUnban, fallbackSignalingUrls, onSaveFallbacks }: SpaceSettingsModalProps): React.JSX.Element {
+export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onSaveUiAccent, onClaimOwnership, onClose, isLive, spaceLocked, onToggleSpaceLock, onlineMembers, onTransferOwnership, onUnban, fallbackSignalingUrls, onSaveFallbacks }: SpaceSettingsModalProps): React.JSX.Element {
   const [name, setName] = useState(space.name);
   const [customSignalingUrl, setCustomSignalingUrl] = useState(space.customSignalingUrl ?? '');
   const [joinSecret, setJoinSecret] = useState(space.joinSecret ?? '');
   const [bannerDataUrl, setBannerDataUrl] = useState<string | null>(sanitizeBannerDataUrl(space.bannerDataUrl));
+  const [uiAccentColor, setUiAccentColor] = useState<string | null>(sanitizeUiAccentColor(space.uiAccentColor));
   const [bannerCropOpen, setBannerCropOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState('');
@@ -151,6 +154,70 @@ export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onCl
                 Claim ownership
               </button>
             )}
+          </span>
+        )}
+      </div>
+
+      <div className="field">
+        <label className="field-label">Space UI Accent Color</label>
+        {isOwner ? (
+          <>
+            <span className="hint">
+              Customize the theme accent color for everyone in this Space who follows Space theme settings.
+            </span>
+            <div className="accent-swatches" style={{ marginTop: 'var(--s-2)' }}>
+              {USER_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`accent-swatch${(uiAccentColor || SELF_COLOR).toLowerCase() === c.toLowerCase() ? ' accent-swatch--active' : ''}`}
+                  style={{ background: c }}
+                  onClick={() => {
+                    setUiAccentColor(c);
+                    onSaveUiAccent(space.id, c);
+                  }}
+                  aria-label={`Use Space UI accent color ${c}`}
+                />
+              ))}
+              {uiAccentColor && !USER_COLORS.some((c) => c.toLowerCase() === uiAccentColor.toLowerCase()) && (
+                <button
+                  type="button"
+                  className="accent-swatch accent-swatch--active"
+                  style={{ background: uiAccentColor }}
+                  onClick={() => {}}
+                  aria-label={`Use custom Space UI accent color ${uiAccentColor}`}
+                />
+              )}
+              <label
+                className="accent-swatch accent-swatch--custom"
+                aria-label="Pick a custom Space UI accent color"
+              >
+                +
+                <input
+                  type="color"
+                  value={uiAccentColor || SELF_COLOR}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setUiAccentColor(next);
+                    onSaveUiAccent(space.id, next);
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="seg-btn accent-reset"
+                onClick={() => {
+                  setUiAccentColor(null);
+                  onSaveUiAccent(space.id, null);
+                }}
+              >
+                Reset
+              </button>
+            </div>
+          </>
+        ) : (
+          <span className="hint">
+            Only the Space Owner can set the Space UI accent color.
           </span>
         )}
       </div>

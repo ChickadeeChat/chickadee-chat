@@ -14,6 +14,7 @@ import {
   capacityForType,
   freshEndpointPreference,
   resolveEndpoints,
+  sanitizeUiAccentColor,
   type MotionPreference,
   type Room,
   type SoundboardKeybindDisplay,
@@ -49,7 +50,7 @@ import { useWindowFocus } from './hooks/useWindowFocus';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useFillScreen } from './hooks/useFillScreen';
 import { selectStage } from './lib/stageSelection';
-import { contrastInk, resolveAccentColor, withAlpha } from './lib/userColors';
+import { contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
 import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import {
@@ -233,6 +234,7 @@ export function App(): React.JSX.Element {
     updateRooms,
     updateSpaceSettings,
     updateSpaceBanner,
+    updateSpaceUiAccent,
     updateSpaceOwnerId,
     updateSpaceModeration,
     ensureSpaceIdentityToken,
@@ -401,6 +403,21 @@ export function App(): React.JSX.Element {
   // underneath can't drift out from under the derivation.
 
   const [theme, applyTheme] = usePersistedState<ThemeName>(store.getTheme, store.setTheme);
+  const [uiAccentColor, setUiAccentColorState] = usePersistedState<string>(
+    store.getUiAccentColor,
+    store.setUiAccentColor,
+  );
+  const [useSpaceUiAccentColor, setUseSpaceUiAccentColorState] = usePersistedState<boolean>(
+    store.getUseSpaceUiAccentColor,
+    store.setUseSpaceUiAccentColor,
+  );
+  const handleChangeUiAccent = useCallback(
+    (color: string) => {
+      setUiAccentColorState(color);
+      setUseSpaceUiAccentColorState(false);
+    },
+    [setUiAccentColorState, setUseSpaceUiAccentColorState],
+  );
   const [motionPreference, applyMotionPreference] = usePersistedState<MotionPreference>(
     store.getMotionPreference,
     store.setMotionPreference,
@@ -414,6 +431,37 @@ export function App(): React.JSX.Element {
     store.setRememberWindowBounds,
   );
   const [activeVideoMode, setActiveVideoMode] = usePersistedState<'camera' | 'screen'>(store.getDefaultVideoAction, store.setDefaultVideoAction);
+
+  // Connection params for the active space — defined early so effectiveUiAccentColor can read it.
+  const activeSpace = spaces.find((s) => s.id === currentSpaceId);
+
+  const effectiveUiAccentColor = useMemo(() => {
+    if (useSpaceUiAccentColor && activeSpace?.uiAccentColor) {
+      return sanitizeUiAccentColor(activeSpace.uiAccentColor) || '#ff6700';
+    }
+    if (uiAccentColor) {
+      return sanitizeUiAccentColor(uiAccentColor) || '#ff6700';
+    }
+    return '#ff6700';
+  }, [useSpaceUiAccentColor, activeSpace?.uiAccentColor, uiAccentColor]);
+
+  // Apply effective UI accent color to root CSS variables
+  useEffect(() => {
+    const root = document.documentElement;
+    if (effectiveUiAccentColor.toLowerCase() === '#ff6700') {
+      root.style.removeProperty('--orange');
+      root.style.removeProperty('--on-accent');
+      root.style.removeProperty('--accent-ink');
+    } else {
+      root.style.setProperty('--orange', effectiveUiAccentColor);
+      root.style.setProperty('--on-accent', resolveOnAccent(effectiveUiAccentColor));
+      if (theme === 'dark') {
+        root.style.setProperty('--accent-ink', effectiveUiAccentColor);
+      } else {
+        root.style.removeProperty('--accent-ink');
+      }
+    }
+  }, [effectiveUiAccentColor, theme]);
 
   // Apply initial UI scale and whenever it changes
   useEffect(() => {
@@ -603,6 +651,16 @@ export function App(): React.JSX.Element {
     [currentSpaceId, signaling.status, signaling.send, updateSpaceBanner],
   );
 
+  const handleSaveSpaceUiAccent = useCallback(
+    (spaceId: string, spaceUiAccent: string | null) => {
+      updateSpaceUiAccent(spaceId, spaceUiAccent);
+      if (spaceId === currentSpaceId && signaling.status === 'connected') {
+        signaling.send({ type: 'set-space-ui-accent', uiAccentColor: spaceUiAccent });
+      }
+    },
+    [currentSpaceId, signaling.status, signaling.send, updateSpaceUiAccent],
+  );
+
   const handleClaimOwnership = useCallback(
     (spaceId: string) => {
       if (spaceId === currentSpaceId && signaling.status === 'connected') {
@@ -615,7 +673,6 @@ export function App(): React.JSX.Element {
   // Connection params for the active space — depend on these (not the whole
   // `spaces` array) so editing/deleting OTHER spaces doesn't tear down + reconnect
   // the active call (signaling.join always closes the socket and rebuilds the mesh).
-  const activeSpace = spaces.find((s) => s.id === currentSpaceId);
   const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
   const activeSpaceJoinSecret = activeSpace?.joinSecret || '';
 
@@ -757,6 +814,7 @@ export function App(): React.JSX.Element {
         identityToken: ensureSpaceIdentityToken(currentSpaceId),
         signalingUrls: signalingEndpoints,
         bannerDataUrl: activeSpace?.bannerDataUrl ?? null,
+        uiAccentColor: activeSpace?.uiAccentColor ?? null,
       });
     } else {
       signaling.leave();
@@ -816,6 +874,8 @@ export function App(): React.JSX.Element {
         if (msg.spaceId === currentSpaceId) maybeSeedModeration(msg.ownerId);
       } else if (msg.type === 'banner-state') {
         updateSpaceBanner(msg.spaceId, msg.bannerDataUrl);
+      } else if (msg.type === 'space-ui-accent-state') {
+        updateSpaceUiAccent(msg.spaceId, msg.uiAccentColor);
       } else if (msg.type === 'kicked') {
         if (sfxEnabled && sfxModerationEnabled) playSfx('kicked', sfxVolume);
         // Space-scope is terminal and handled in the reducer; room-scope just
@@ -862,6 +922,7 @@ export function App(): React.JSX.Element {
           }
         }
         if (msg.bannerDataUrl !== undefined) updateSpaceBanner(currentSpaceId, msg.bannerDataUrl);
+        if (msg.uiAccentColor !== undefined) updateSpaceUiAccent(currentSpaceId, msg.uiAccentColor);
         // Same fresh-space-join-only convention: persist the moderation mirror
         // every member carries (what lets a future owner re-seed post-restart).
         if (
@@ -880,7 +941,7 @@ export function App(): React.JSX.Element {
       }
     });
     return unsubscribe;
-  }, [signaling.subscribe, spaces, updateSpaceSettings, updateSpaceOwnerId, updateSpaceBanner, updateSpaceModeration, currentSpaceId, currentRoomId, userId, signaling.send, leaveRoom, setModNotice, sfxEnabled, sfxModerationEnabled, sfxVolume]);
+  }, [signaling.subscribe, spaces, updateSpaceSettings, updateSpaceOwnerId, updateSpaceBanner, updateSpaceUiAccent, updateSpaceModeration, currentSpaceId, currentRoomId, userId, signaling.send, leaveRoom, setModNotice, sfxEnabled, sfxModerationEnabled, sfxVolume]);
 
   // One-shot: right after a brand-new space's first successful connection,
   // auto-claim ownership (guaranteed to win — the space is empty at this point).
@@ -2719,6 +2780,10 @@ export function App(): React.JSX.Element {
           onChangeVadReleaseMs={applyVadReleaseMs}
           theme={theme}
           onChangeTheme={applyTheme}
+          uiAccentColor={uiAccentColor}
+          onChangeUiAccentColor={handleChangeUiAccent}
+          useSpaceUiAccentColor={useSpaceUiAccentColor}
+          onChangeUseSpaceUiAccentColor={setUseSpaceUiAccentColorState}
           motionPreference={motionPreference}
           onChangeMotionPreference={applyMotionPreference}
           launchOnStartup={launchOnStartup}
@@ -2936,6 +3001,7 @@ export function App(): React.JSX.Element {
             space={space}
             myUserId={userId}
             onSaveBanner={handleSaveBanner}
+            onSaveUiAccent={handleSaveSpaceUiAccent}
             onClaimOwnership={handleClaimOwnership}
             isLive={isLive}
             spaceLocked={isLive ? signaling.spaceLocked : space.locked ?? false}

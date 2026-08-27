@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { contrastInk, hslToHex, randomAccentColor, resolveAccentColor, userColor, withAlpha } from './userColors';
+import { contrastInk, hslToHex, randomAccentColor, resolveAccentColor, resolveOnAccent, userColor, withAlpha } from './userColors';
 
 describe('withAlpha', () => {
   it('wraps a hex color in a color-mix with the given opacity percent', () => {
@@ -95,5 +95,17 @@ describe('contrastInk', () => {
     // Matches the ratios already called out in CLAUDE.md: white-on-#FF6700 is 2.9:1
     // (too low), near-black wins by a wide margin.
     expect(contrastInk('#ff6700')).toBe('var(--on-accent)');
+  });
+});
+
+describe('resolveOnAccent', () => {
+  it('returns #070d0d for light fills and blaze orange', () => {
+    expect(resolveOnAccent('#ffffff')).toBe('#070d0d');
+    expect(resolveOnAccent('#ff6700')).toBe('#070d0d');
+  });
+
+  it('returns #ffffff for dark fills', () => {
+    expect(resolveOnAccent('#000000')).toBe('#ffffff');
+    expect(resolveOnAccent('#121826')).toBe('#ffffff');
   });
 });

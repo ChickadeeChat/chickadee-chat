@@ -23,6 +23,7 @@ import {
   clampString,
   sanitizeCustomStatus,
   sanitizeAccentColor,
+  sanitizeUiAccentColor,
   sanitizeAvatarDataUrl,
   sanitizeBannedUsers,
   sanitizeSignalingEndpoints,
@@ -162,6 +163,21 @@ describe('sanitizeAccentColor', () => {
     expect(sanitizeAccentColor('red')).toBe('');
     expect(sanitizeAccentColor('#a1b2c3; background:url(x)')).toBe('');
     expect(sanitizeAccentColor(null)).toBe('');
+  });
+});
+
+describe('sanitizeUiAccentColor', () => {
+  it('passes valid #rrggbb through lowercased', () => {
+    expect(sanitizeUiAccentColor('#A1B2C3')).toBe('#a1b2c3');
+    expect(sanitizeUiAccentColor('#ff6700')).toBe('#ff6700');
+  });
+
+  it('maps unset and invalid values to null', () => {
+    expect(sanitizeUiAccentColor('')).toBeNull();
+    expect(sanitizeUiAccentColor('#fff')).toBeNull();
+    expect(sanitizeUiAccentColor('blue')).toBeNull();
+    expect(sanitizeUiAccentColor(null)).toBeNull();
+    expect(sanitizeUiAccentColor(undefined)).toBeNull();
   });
 });
 

@@ -48,6 +48,10 @@ export interface SettingsModalProps {
   onChangeVadReleaseMs: (v: number) => void;
   theme: ThemeName;
   onChangeTheme: (t: ThemeName) => void;
+  uiAccentColor: string;
+  onChangeUiAccentColor: (color: string) => void;
+  useSpaceUiAccentColor: boolean;
+  onChangeUseSpaceUiAccentColor: (use: boolean) => void;
   motionPreference: MotionPreference;
   onChangeMotionPreference: (m: MotionPreference) => void;
   hideSpaceBanner: boolean;

@@ -128,3 +128,14 @@ export function contrastInk(hex: string): string {
   const lightInkContrast = contrastRatio(luminance, ON_MEDIA_LUMINANCE);
   return lightInkContrast > darkInkContrast ? 'var(--on-media)' : 'var(--on-accent)';
 }
+
+/**
+ * Resolves the raw hex ink color (#070d0d or #ffffff) for high contrast on a
+ * given hex fill, suitable for setting the root CSS custom property `--on-accent`.
+ */
+export function resolveOnAccent(hex: string): string {
+  const luminance = relativeLuminance(hexToRgb(hex));
+  const darkInkContrast = contrastRatio(luminance, ON_ACCENT_LUMINANCE);
+  const lightInkContrast = contrastRatio(luminance, ON_MEDIA_LUMINANCE);
+  return lightInkContrast > darkInkContrast ? '#ffffff' : '#070d0d';
+}

@@ -31,7 +31,7 @@ import {
   handleSoundboardTrigger,
   relaySoundboardFetchMessage,
 } from './handlers/soundboard';
-import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleUpdateRooms } from './handlers/spaceMeta';
+import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './handlers/spaceMeta';
 import {
   handleBanUser,
   handleKickUser,
@@ -225,6 +225,8 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         handleClaimOwnership(conn);
       } else if (msg.type === 'set-banner') {
         handleSetBanner(conn, msg.bannerDataUrl);
+      } else if (msg.type === 'set-space-ui-accent') {
+        handleSetSpaceUiAccent(conn, msg.uiAccentColor);
       } else if (msg.type === 'kick-user') {
         handleKickUser(conn, msg.userId, msg.scope === 'space' ? 'space' : 'room');
       } else if (msg.type === 'ban-user') {

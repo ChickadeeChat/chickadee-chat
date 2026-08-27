@@ -97,7 +97,7 @@ export function ProfileTab({
 
       <hr className="settings-divider" />
 
-      <SettingsSection id="section-accent" title="Accent Color" />
+      <SettingsSection id="section-accent" title="User Accent Color" />
       <span className="hint">Avatar ring and speaking glow color. Randomly generated until you pick one.</span>
       <div className="accent-swatches">
         {USER_COLORS.map((c) => (

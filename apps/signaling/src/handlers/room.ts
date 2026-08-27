@@ -7,6 +7,7 @@ import {
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
   sanitizeBannerDataUrl,
+  sanitizeUiAccentColor,
   sanitizeCustomStatus,
   sanitizeIdentityToken,
   sanitizeSoundboardClips,
@@ -22,12 +23,14 @@ import {
   broadcast,
   broadcastSpace,
   rememberBanner,
+  rememberUiAccent,
   roomLocks,
   roomModeratorId,
   rooms,
   scheduleSpaceCleanup,
   send,
   spaceBanners,
+  spaceUiAccents,
   spaceBans,
   spaceConnections,
   spaceGraceTimers,
@@ -236,6 +239,10 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
     rememberBanner(spaceId, { dataUrl: sanitizeBannerDataUrl(msg.bannerDataUrl), setBy: peer.userId });
   }
 
+  if (!spaceUiAccents.has(spaceId) && msg.uiAccentColor != null) {
+    rememberUiAccent(spaceId, sanitizeUiAccentColor(msg.uiAccentColor));
+  }
+
   // Demonstrably in use — refresh recency and evict whatever idle Space is now
   // the oldest thing still held.
   touchStickySpace(spaceId);
@@ -255,6 +262,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
     spotlightKind: joinSpotlight?.kind ?? null,
     ownerId: spaceOwners.get(spaceId) ?? null,
     bannerDataUrl: spaceBanners.get(spaceId)?.dataUrl ?? null,
+    uiAccentColor: spaceUiAccents.get(spaceId) ?? null,
     // Computed after members.set above, so a first joiner sees themselves as moderator.
     moderatorId: roomModeratorId(fullRoomId),
     lockedRooms: [...roomLocks].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),

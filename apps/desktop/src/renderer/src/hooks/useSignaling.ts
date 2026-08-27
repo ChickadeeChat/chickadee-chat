@@ -107,6 +107,7 @@ export interface JoinParams {
    */
   signalingUrls?: string[];
   bannerDataUrl?: string | null;
+  uiAccentColor?: string | null;
 }
 
 export interface Signaling extends SignalingState {
@@ -400,6 +401,7 @@ export function useSignaling(): Signaling {
   const customStatusRef = useRef<CustomStatus | null>(null);
   const avatarDataUrlRef = useRef<string | null>(null);
   const bannerDataUrlRef = useRef<string | null>(null);
+  const uiAccentColorRef = useRef<string | null>(null);
   // Written ONLY by setSoundboardClips — deliberately not reset by join(),
   // unlike every other ref here. useSoundboardLibrary's broadcast fires on a
   // manifest CHANGE, which a reconnect isn't, so a reset would advertise an
@@ -518,6 +520,7 @@ export function useSignaling(): Signaling {
           secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
           identityToken: identityTokenRef.current,
           bannerDataUrl: bannerDataUrlRef.current,
+          uiAccentColor: uiAccentColorRef.current,
           soundboardClips: soundboardClipsRef.current,
         }),
       );
@@ -615,6 +618,7 @@ export function useSignaling(): Signaling {
         endpointIndexRef.current = 0;
       }
       bannerDataUrlRef.current = params.bannerDataUrl ?? null;
+      uiAccentColorRef.current = params.uiAccentColor ?? null;
       setState({ ...INITIAL, status: 'connecting', rooms: params.rooms });
       connect();
     },

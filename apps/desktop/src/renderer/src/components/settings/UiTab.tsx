@@ -1,11 +1,15 @@
 import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
+import { SettingsSection } from './SettingsSection';
+import { USER_COLORS, SELF_COLOR } from '../../lib/userColors';
 import type { SettingsModalProps } from './types';
 
 type UiTabProps = Pick<
   SettingsModalProps,
   | 'theme' | 'onChangeTheme'
+  | 'uiAccentColor' | 'onChangeUiAccentColor'
+  | 'useSpaceUiAccentColor' | 'onChangeUseSpaceUiAccentColor'
   | 'motionPreference' | 'onChangeMotionPreference'
   | 'hideSpaceBanner' | 'onChangeHideSpaceBanner'
   | 'uiScale' | 'onChangeUiScale'
@@ -18,6 +22,10 @@ type UiTabProps = Pick<
 export function UiTab({
   theme,
   onChangeTheme,
+  uiAccentColor,
+  onChangeUiAccentColor,
+  useSpaceUiAccentColor,
+  onChangeUseSpaceUiAccentColor,
   motionPreference,
   onChangeMotionPreference,
   hideSpaceBanner,
@@ -48,6 +56,59 @@ export function UiTab({
           { value: 'dark', label: 'Dark' },
         ]}
       />
+
+      <ToggleRow
+        label="Use Space’s UI Accent Color"
+        hint="Follow the active Space’s custom UI accent color when set, or default to Blaze Orange."
+        value={useSpaceUiAccentColor}
+        onChange={onChangeUseSpaceUiAccentColor}
+      />
+
+      <SettingsSection id="section-ui-accent" title="UI Accent Color" />
+      <span className="hint">
+        Choose a custom accent color for the interface. Picking a color disables following the Space’s UI accent color.
+      </span>
+      <div className="accent-swatches">
+        {USER_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={`accent-swatch${(uiAccentColor || SELF_COLOR).toLowerCase() === c.toLowerCase() ? ' accent-swatch--active' : ''}`}
+            style={{ background: c }}
+            onClick={() => onChangeUiAccentColor(c)}
+            aria-label={`Use UI accent color ${c}`}
+          />
+        ))}
+        {uiAccentColor && !USER_COLORS.some((c) => c.toLowerCase() === uiAccentColor.toLowerCase()) && (
+          <button
+            type="button"
+            className="accent-swatch accent-swatch--active"
+            style={{ background: uiAccentColor }}
+            onClick={() => {}}
+            aria-label={`Use custom UI accent color ${uiAccentColor}`}
+          />
+        )}
+        <label
+          className="accent-swatch accent-swatch--custom"
+          aria-label="Pick a custom UI accent color"
+        >
+          +
+          <input
+            type="color"
+            value={uiAccentColor || SELF_COLOR}
+            onChange={(e) => onChangeUiAccentColor(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="seg-btn accent-reset"
+          onClick={() => onChangeUiAccentColor(SELF_COLOR)}
+        >
+          Reset
+        </button>
+      </div>
+
+      <hr className="settings-divider" />
 
       <SegmentedRow
         label="Motion"

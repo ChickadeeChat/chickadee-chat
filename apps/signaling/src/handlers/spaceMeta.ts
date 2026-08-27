@@ -1,5 +1,5 @@
-import { MAX_DISPLAY_NAME_LEN, clampString, sanitizeBannerDataUrl } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, send, spaceOwners, spaces, type Connection } from '../state';
+import { MAX_DISPLAY_NAME_LEN, clampString, sanitizeBannerDataUrl, sanitizeUiAccentColor } from '@chickadee/shared';
+import { broadcastSpace, rememberBanner, rememberUiAccent, send, spaceOwners, spaces, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 
 /**
@@ -65,4 +65,15 @@ export function handleSetBanner(conn: Connection, bannerDataUrl: unknown): void 
   const safe = sanitizeBannerDataUrl(bannerDataUrl);
   rememberBanner(spaceId, { dataUrl: safe, setBy: conn.peer.userId });
   broadcastSpace(spaceId, { type: 'banner-state', spaceId, bannerDataUrl: safe, updatedBy: conn.peer.userId });
+}
+
+/**
+ * Owner-gated, silent no-op on deny. Sanitizes before storing and broadcasting.
+ */
+export function handleSetSpaceUiAccent(conn: Connection, uiAccentColor: unknown): void {
+  const spaceId = conn.space;
+  if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
+  const safe = sanitizeUiAccentColor(uiAccentColor);
+  rememberUiAccent(spaceId, safe);
+  broadcastSpace(spaceId, { type: 'space-ui-accent-state', spaceId, uiAccentColor: safe, updatedBy: conn.peer.userId });
 }

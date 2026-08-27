@@ -81,6 +81,12 @@ export function sanitizeAccentColor(value: unknown): string {
   return ACCENT_COLOR_RE.test(value) ? value.toLowerCase() : '';
 }
 
+/** null = unset (default blaze orange) and is also what anything invalid collapses to. */
+export function sanitizeUiAccentColor(value: unknown): string | null {
+  const safe = sanitizeAccentColor(value);
+  return safe || null;
+}
+
 export const MAX_FILE_NAME_LEN = 160;
 /** An anti-nonsense bound far above real use (64 GiB). */
 export const MAX_FILE_SIZE_BYTES = 64 * 1024 ** 3;

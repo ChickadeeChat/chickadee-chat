@@ -124,7 +124,7 @@ export type ClientMessage =
   // it in this space. The whole authority model keys on userId, so unbound,
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken?: string; bannerDataUrl?: string | null; soundboardClips?: SoundboardClipMeta[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken?: string; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips?: SoundboardClipMeta[] }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -178,6 +178,7 @@ export type ClientMessage =
   // First-claim-wins; no force/take-over.
   | { type: 'claim-ownership' }
   | { type: 'set-banner'; bannerDataUrl: string | null }
+  | { type: 'set-space-ui-accent'; uiAccentColor: string | null }
   // Moderation commands are server-authorized: a denied one is a silent no-op.
   // Room kick = owner, or the room's own moderator; space kick = owner only.
   | { type: 'kick-user'; userId: string; scope: 'room' | 'space' }
@@ -215,7 +216,7 @@ export type ServerMessage =
   // bannedUsers/fallbackSignalingUrls) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId` is room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; wasEmpty?: boolean; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; moderatorId?: PeerId | null; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[] }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; wasEmpty?: boolean; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[] }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   | { type: 'room-full'; room: RoomId }
@@ -259,6 +260,7 @@ export type ServerMessage =
   | { type: 'space-renamed'; spaceId: string; newSpaceName: string }
   | { type: 'owner-state'; spaceId: string; ownerId: string | null }
   | { type: 'banner-state'; spaceId: string; bannerDataUrl: string | null; updatedBy: string }
+  | { type: 'space-ui-accent-state'; spaceId: string; uiAccentColor: string | null; updatedBy: string }
   // null only transiently — a room that empties is deleted.
   | { type: 'moderator-state'; holderId: PeerId | null }
   // Space-wide: sidebar lock icons must reach members outside the room.

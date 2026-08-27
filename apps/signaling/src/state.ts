@@ -46,6 +46,9 @@ export const spaceIdentities = new Map<string, Map<string, string>>();
  */
 export const spaceBanners = new Map<string, { dataUrl: string | null; setBy: string }>();
 
+/** space id -> the Space's custom UI accent color (#rrggbb or null). */
+export const spaceUiAccents = new Map<string, string | null>();
+
 /** space id -> banned userId -> displayName at ban time. The owner's client re-seeds it after a restart. */
 export const spaceBans = new Map<string, Map<string, string>>();
 
@@ -175,9 +178,14 @@ export function touchStickySpace(spaceId: string): void {
     spaceLocks.delete(evicted);
     spaceFallbacks.delete(evicted);
     spaceBanners.delete(evicted);
+    spaceUiAccents.delete(evicted);
     console.log(`[sticky-evict] space "${evicted}" idle + least-recently-used; sticky state dropped`);
   }
   trimBanners();
+}
+
+export function rememberUiAccent(spaceId: string, color: string | null): void {
+  spaceUiAccents.set(spaceId, color);
 }
 
 export function rememberBanner(spaceId: string, entry: { dataUrl: string | null; setBy: string }): void {
@@ -237,6 +245,7 @@ export function resetState(): void {
   spaceOwners.clear();
   spaceIdentities.clear();
   spaceBanners.clear();
+  spaceUiAccents.clear();
   spaceBans.clear();
   spaceLocks.clear();
   spaceFallbacks.clear();

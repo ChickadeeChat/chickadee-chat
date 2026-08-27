@@ -127,6 +127,8 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
     props.onChangeVadThreshold(defaults.vadThreshold);
     props.onChangeVadReleaseMs(defaults.vadReleaseMs);
     props.onChangeTheme(defaults.theme);
+    props.onChangeUiAccentColor(defaults.uiAccentColor);
+    props.onChangeUseSpaceUiAccentColor(defaults.useSpaceUiAccentColor);
     props.onChangeMotionPreference(defaults.motionPreference);
     props.onChangeHideSpaceBanner(defaults.hideSpaceBanner);
     props.onChangeLaunchOnStartup(defaults.launchOnStartup);

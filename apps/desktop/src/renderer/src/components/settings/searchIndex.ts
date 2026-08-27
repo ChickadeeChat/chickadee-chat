@@ -4,7 +4,7 @@ import type { TabId, SearchEntry } from './types';
 export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Avatar', description: 'Set or change your profile picture', tab: 'profile', sectionId: 'section-avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
   { label: 'Display Name', description: 'Change your name shown to others', tab: 'profile', sectionId: 'section-display-name', keywords: ['name', 'username', 'handle'] },
-  { label: 'Accent Color', description: 'Your avatar ring and speaking glow color', tab: 'profile', sectionId: 'section-accent', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring'] },
+  { label: 'User Accent Color', description: 'Your avatar ring and speaking glow color', tab: 'profile', sectionId: 'section-accent', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent'] },
   { label: 'Custom Status', description: 'A short line shown under your name', tab: 'profile', sectionId: 'section-custom-status', keywords: ['status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'] },
   { label: 'Recent Statuses', description: 'Remember statuses you have used before', tab: 'profile', sectionId: 'section-custom-status', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'] },
   { label: 'Input Device', description: 'Select your active microphone', tab: 'audio', sectionId: 'section-devices', keywords: ['microphone', 'mic', 'input', 'device'] },
@@ -54,6 +54,8 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Enable Reactions', description: 'See floating emoji reactions from others and send your own', tab: 'reactions', keywords: ['reactions', 'react', 'emoji', 'floating', 'disable', 'hide'] },
   { label: 'Show React Button', description: 'Show or hide the React button in the control bar', tab: 'reactions', keywords: ['reactions', 'react', 'button', 'show', 'hide', 'control bar'] },
   { label: 'Theme', description: 'Application color theme', tab: 'ui', keywords: ['theme', 'color', 'light', 'dark', 'blaze', 'orange', 'midnight', 'appearance', 'colours'] },
+  { label: 'UI Accent Color', description: 'Custom accent color for the interface', tab: 'ui', sectionId: 'section-ui-accent', keywords: ['ui accent', 'accent', 'color', 'colour', 'orange', 'custom color', 'interface color', 'theme'] },
+  { label: "Use Space's UI Accent Color", description: 'Follow the active Space custom UI accent color', tab: 'ui', sectionId: 'section-ui-accent', keywords: ['space accent', 'accent', 'color', 'colour', 'space color', 'ui accent', 'theme'] },
   { label: 'Motion', description: 'Reduce animated movement, or follow the system setting', tab: 'ui', keywords: ['motion', 'reduced motion', 'animation', 'animations', 'accessibility', 'a11y', 'vestibular', 'float', 'reactions', 'effects', 'movement'] },
   { label: 'Chat Panel Position', description: 'Dock the chat panel left or right of the room', tab: 'ui', keywords: ['chat', 'panel', 'position', 'left', 'right', 'layout', 'side', 'dock'] },
   { label: 'Soundboard Panel Position', description: 'Dock the soundboard panel left or right of the room', tab: 'ui', keywords: ['soundboard', 'sounds', 'panel', 'position', 'left', 'right', 'layout', 'side', 'dock'] },
@@ -88,10 +90,7 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
   profile: [
     { label: 'Avatar', id: 'section-avatar' },
     { label: 'Display Name', id: 'section-display-name' },
-    // section-accent has existed since the accent picker shipped but was never
-    // registered here, so Accent Color was reachable by neither the sidebar
-    // jump nor search. Added alongside the custom-status section below.
-    { label: 'Accent Color', id: 'section-accent' },
+    { label: 'User Accent Color', id: 'section-accent' },
     { label: 'Custom Status', id: 'section-custom-status' },
   ],
   audio: [
@@ -122,6 +121,9 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
   ],
   soundboard: [
     { label: 'Keybindings', id: 'section-soundboard-keybindings' },
+  ],
+  ui: [
+    { label: 'UI Accent Color', id: 'section-ui-accent' },
   ],
   connection: [
     { label: 'Status', id: 'section-connection-status' },
