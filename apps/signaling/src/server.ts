@@ -23,6 +23,7 @@ import {
   handleSinkState,
   handleSpeakingState,
   handleStatusState,
+  handleTilePatternState,
   handleVoiceState,
 } from './handlers/mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './handlers/spotlight';
@@ -207,6 +208,8 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         handleReleaseSpotlight(conn);
       } else if (msg.type === 'accent-state') {
         handleAccentState(conn, msg.accentColor);
+      } else if (msg.type === 'tile-pattern-state') {
+        handleTilePatternState(conn, msg.tilePattern);
       } else if (msg.type === 'soundboard-manifest-state') {
         handleSoundboardManifestState(conn, msg.clips);
       } else if (msg.type === 'soundboard-trigger') {

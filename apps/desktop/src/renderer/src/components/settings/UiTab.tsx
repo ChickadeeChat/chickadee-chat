@@ -12,6 +12,8 @@ type UiTabProps = Pick<
   | 'useSpaceUiAccentColor' | 'onChangeUseSpaceUiAccentColor'
   | 'motionPreference' | 'onChangeMotionPreference'
   | 'hideSpaceBanner' | 'onChangeHideSpaceBanner'
+  | 'tilePatternsEnabled' | 'onChangeTilePatternsEnabled'
+  | 'tilePatternsMonochrome' | 'onChangeTilePatternsMonochrome'
   | 'uiScale' | 'onChangeUiScale'
   | 'sidebarWidthScale' | 'onChangeSidebarWidthScale'
   | 'chatPosition' | 'onChangeChatPosition'
@@ -30,6 +32,10 @@ export function UiTab({
   onChangeMotionPreference,
   hideSpaceBanner,
   onChangeHideSpaceBanner,
+  tilePatternsEnabled,
+  onChangeTilePatternsEnabled,
+  tilePatternsMonochrome,
+  onChangeTilePatternsMonochrome,
   uiScale,
   onChangeUiScale,
   sidebarWidthScale,
@@ -127,6 +133,21 @@ export function UiTab({
         hint="Show a compact, text-only space header instead of the banner photo."
         value={hideSpaceBanner}
         onChange={onChangeHideSpaceBanner}
+      />
+
+      <ToggleRow
+        label="Tile backgrounds"
+        hint="Show custom background patterns on participant tiles."
+        value={tilePatternsEnabled}
+        onChange={onChangeTilePatternsEnabled}
+      />
+
+      <ToggleRow
+        label="Monochrome tile backgrounds"
+        hint="Use a neutral color for background patterns instead of accent colors."
+        value={tilePatternsMonochrome}
+        onChange={onChangeTilePatternsMonochrome}
+        disabled={!tilePatternsEnabled}
       />
 
       <SliderRow

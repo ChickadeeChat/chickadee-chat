@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react';
 import { MicOff, VolumeX, Play, EyeOff, Maximize2 } from 'lucide-react';
-import { sanitizeAvatarDataUrl } from '@chickadee/shared';
+import { sanitizeAvatarDataUrl, sanitizeTilePattern, type TilePatternId } from '@chickadee/shared';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { contrastInk, withAlpha } from '../lib/userColors';
 import { formatStatusLine } from '../lib/customStatus';
@@ -25,6 +25,9 @@ export interface ParticipantTileProps {
    */
   cameraVideoId?: string | null;
   color: string;
+  /** Peer-supplied, so re-validated below before it reaches a `data-` attribute. */
+  tilePattern?: TilePatternId;
+  tilePatternMono?: boolean;
   /** Connection state for remote peers; omitted for self. */
   connectionState?: RTCPeerConnectionState;
   /**
@@ -106,6 +109,8 @@ function ParticipantTileImpl({
   cameraStream,
   cameraVideoId,
   color,
+  tilePattern,
+  tilePatternMono = false,
   connectionState,
   health = 'ok',
   speaking = false,
@@ -132,6 +137,7 @@ function ParticipantTileImpl({
   statusText = '',
 }: ParticipantTileProps): React.JSX.Element {
   const statusLine = formatStatusLine(statusEmoji, statusText);
+  const safePattern = sanitizeTilePattern(tilePattern);
   // Validate peer-supplied avatar data URLs before rendering (defense in depth;
   // the server already sanitizes, but never trust an <img src> from the wire).
   // Memoized so the base64 validation doesn't re-run on unrelated re-renders
@@ -212,6 +218,8 @@ function ParticipantTileImpl({
       /* Identifies whose tile this is, so a reaction can find the avatar anchor
          inside it (see data-reaction-anchor below). */
       data-peer-id={isSelf ? 'self' : peerId}
+      data-tile-pattern={safePattern !== 'none' ? safePattern : undefined}
+      data-tile-pattern-mono={tilePatternMono ? '' : undefined}
       style={{ '--accent': color, '--accent-glow': withAlpha(color, 44) } as React.CSSProperties}
       onContextMenu={
         !isSelf && onUserContextMenu && userId != null

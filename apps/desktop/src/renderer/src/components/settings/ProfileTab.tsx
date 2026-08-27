@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AvatarCropModal } from '../AvatarCropModal';
 import { USER_COLORS, contrastInk, randomAccentColor } from '../../lib/userColors';
+import { TILE_PATTERNS } from '@chickadee/shared';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
 import { CustomStatusEditor } from '../CustomStatusEditor';
@@ -13,6 +14,8 @@ type ProfileTabProps = Pick<
   | 'onChangeAvatar'
   | 'accentColor'
   | 'onChangeAccent'
+  | 'tilePattern'
+  | 'onChangeTilePattern'
   | 'customStatus'
   | 'customStatusExpiresAt'
   | 'recentStatuses'
@@ -35,6 +38,8 @@ export function ProfileTab({
   onChangeAvatar,
   accentColor,
   onChangeAccent,
+  tilePattern,
+  onChangeTilePattern,
   customStatus,
   customStatusExpiresAt,
   recentStatuses,
@@ -151,6 +156,34 @@ export function ProfileTab({
         value={rememberRecentStatuses}
         onChange={onChangeRememberRecentStatuses}
       />
+
+      <hr className="settings-divider" />
+
+      <SettingsSection id="section-tile-pattern" title="Tile Background" />
+      <span className="hint">Subtle background pattern for your room tile, tinted in your user accent color.</span>
+      <div className="tile-pattern-grid" style={{ '--accent': accentColor || selfColor } as React.CSSProperties}>
+        {TILE_PATTERNS.map((p) => {
+          const isActive = tilePattern === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className={`tile-pattern-btn${isActive ? ' tile-pattern-btn--active' : ''}`}
+              onClick={() => onChangeTilePattern(p.id)}
+              aria-label={`Use ${p.label} tile pattern`}
+              aria-pressed={isActive}
+            >
+              <div
+                className="tile-pattern-preview"
+                data-tile-pattern={p.id !== 'none' ? p.id : undefined}
+              >
+                {p.id === 'none' && <span className="tile-pattern-preview__none">None</span>}
+              </div>
+              <span className="tile-pattern-label">{p.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {cropOpen && (
         <AvatarCropModal

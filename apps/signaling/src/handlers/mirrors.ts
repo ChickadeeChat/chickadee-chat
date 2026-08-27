@@ -10,6 +10,7 @@ import {
   sanitizeChatId,
   sanitizeCustomStatus,
   sanitizeStatus,
+  sanitizeTilePattern,
 } from '@chickadee/shared';
 import { broadcast, broadcastSpace, spacePresence, type Connection } from '../state';
 
@@ -66,6 +67,18 @@ export function handleAccentState(conn: Connection, accentColor: string): void {
     const p = pMap.get(conn.peer.userId);
     if (p) broadcastSpace(conn.space, { type: 'space-peer-update', presence: p }, conn);
   }
+}
+
+/**
+ * ROOM-only, unlike accent — the pattern is read solely by `ParticipantTile`, off
+ * room `peers`. `conn.peer` is the same object `spacePresence` holds, so a later
+ * room join still gets the current value via `peer-joined`; adding the space
+ * fan-out would re-send every member's avatar for a field nobody reads there.
+ */
+export function handleTilePatternState(conn: Connection, tilePattern: unknown): void {
+  const safe = sanitizeTilePattern(tilePattern);
+  conn.peer.tilePattern = safe;
+  broadcast(conn.room, { type: 'tile-pattern-state', from: conn.peer.id, tilePattern: safe }, conn.peer.id);
 }
 
 /** Room-only — chat and TTS are room-scoped. */

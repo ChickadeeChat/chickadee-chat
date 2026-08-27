@@ -1,6 +1,7 @@
 import type { RoomType } from './capacity';
 import type { SoundboardIconName } from './soundboardIcons';
 import type { CustomStatus, PresenceStatus } from './sanitize';
+import type { TilePatternId } from './tilePatterns';
 
 export type RoomId = string;
 export type PeerId = string;
@@ -25,6 +26,8 @@ export interface Peer {
   voicePreference: string;
   /** '#rrggbb', or '' to fall back to the auto-assigned color. */
   accentColor: string;
+  /** Background SVG pattern for the user's participant tile. 'none' = default. */
+  tilePattern?: TilePatternId;
   /** false = docked/compact: senders pause this peer's subscribed VIDEO but keep its audio flowing. */
   wantsVideo: boolean;
   /** Stable userIds this peer has opted into watching; empty = nobody (the opt-in default). */
@@ -124,7 +127,7 @@ export type ClientMessage =
   // it in this space. The whole authority model keys on userId, so unbound,
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken?: string; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips?: SoundboardClipMeta[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken?: string; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips?: SoundboardClipMeta[]; tilePattern?: TilePatternId }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -156,6 +159,7 @@ export type ClientMessage =
   | { type: 'avatar-state'; avatarDataUrl: string | null }
   | { type: 'voice-state'; voicePreference: string }
   | { type: 'accent-state'; accentColor: string }
+  | { type: 'tile-pattern-state'; tilePattern: TilePatternId }
   // Space-wide (like avatar/accent): a library is identity-level, not room-level.
   | { type: 'soundboard-manifest-state'; clips: SoundboardClipMeta[] }
   // ROOM-only, unlike the manifest — playback should only reach the current room.
@@ -243,6 +247,8 @@ export type ServerMessage =
   | { type: 'voice-state'; from: PeerId; voicePreference: string }
   // Space-wide.
   | { type: 'accent-state'; from: PeerId; accentColor: string }
+  // Room-only: the pattern renders on participant tiles, which are room-scoped.
+  | { type: 'tile-pattern-state'; from: PeerId; tilePattern: TilePatternId }
   // Space-wide.
   | { type: 'soundboard-manifest-state'; from: PeerId; clips: SoundboardClipMeta[] }
   // Room-only.

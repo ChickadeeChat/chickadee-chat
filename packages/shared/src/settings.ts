@@ -1,6 +1,7 @@
 import type { BannedUser, Room } from './protocol';
 import type { CustomStatus, PresenceStatus } from './sanitize';
 import type { EndpointPreference } from './signalingEndpoints';
+import type { TilePatternId } from './tilePatterns';
 
 export interface SpaceInfo {
   id: string;
@@ -227,6 +228,12 @@ export interface PersistedSettings {
   avatarDataUrl: string | null;
   /** '#rrggbb', or '' to fall back to the auto-assigned color. */
   accentColor: string;
+  /** Background SVG pattern for the user's participant tile. 'none' = default dark card. */
+  tilePattern: TilePatternId;
+  /** When false, disables rendering background patterns on participant tiles client-side. Default true. */
+  tilePatternsEnabled: boolean;
+  /** When true, renders tile background patterns in a monochrome tone instead of user accent colors. Default false. */
+  tilePatternsMonochrome: boolean;
   /** Custom UI accent color ('#rrggbb') or '' for default (Blaze Orange). */
   uiAccentColor: string;
   /** When true, follows the active Space's UI accent color if set. Default true. */
@@ -395,6 +402,9 @@ export function defaultSettings(): PersistedSettings {
     voicePreference: '',
     avatarDataUrl: null,
     accentColor: '',
+    tilePattern: 'none',
+    tilePatternsEnabled: true,
+    tilePatternsMonochrome: false,
     uiAccentColor: '',
     useSpaceUiAccentColor: true,
     defaultVideoAction: 'screen',

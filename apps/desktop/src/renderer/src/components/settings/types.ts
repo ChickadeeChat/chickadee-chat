@@ -9,6 +9,7 @@ import type {
   SoundboardLibraryClip,
   SoundboardStats,
   ThemeName,
+  TilePatternId,
   VideoQuality,
 } from '@chickadee/shared';
 import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
@@ -56,6 +57,10 @@ export interface SettingsModalProps {
   onChangeMotionPreference: (m: MotionPreference) => void;
   hideSpaceBanner: boolean;
   onChangeHideSpaceBanner: (on: boolean) => void;
+  tilePatternsEnabled: boolean;
+  onChangeTilePatternsEnabled: (on: boolean) => void;
+  tilePatternsMonochrome: boolean;
+  onChangeTilePatternsMonochrome: (on: boolean) => void;
   launchOnStartup: boolean;
   onChangeLaunchOnStartup: (on: boolean) => void;
   closeBehavior: 'quit' | 'tray';
@@ -250,6 +255,9 @@ export interface SettingsModalProps {
   /** Chosen accent color (`#rrggbb`), or '' for auto-assigned. */
   accentColor: string;
   onChangeAccent: (color: string) => void;
+  /** Chosen tile pattern ('none' | 'jigsaw' | ...). */
+  tilePattern: TilePatternId;
+  onChangeTilePattern: (pattern: TilePatternId) => void;
   /** The applied custom status line, or null when none is set. */
   customStatus: CustomStatus | null;
   /** Local-only auto-clear deadline (epoch ms), or null for never. */
