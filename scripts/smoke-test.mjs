@@ -2,11 +2,12 @@
 // unified hybrid room cap (8), the stage spotlight (claim/busy/take-over/release/
 // leave-frees), the per-peer state broadcasts, the moderation layer (room
 // moderator derivation, kick/ban, room/space locks, ownership transfer, seed),
-// and identity binding (a claimed userId can only be re-claimed with its token)
+// identity binding (a claimed userId can only be re-claimed with its token), and
+// the sticky Space name (a rename reaches members who were offline for it)
 // against a running signaling server on ws://localhost:8080.
 //
-// The moderation, governance and identity phases all exercise STICKY server
-// maps that are never cleared short of a process restart, so run this against a
+// The moderation, governance, identity and space-name phases all exercise STICKY
+// server maps that are never cleared short of a process restart, so run this against a
 // freshly-started server — re-running it against an already-exercised one
 // produces unrelated false failures, not real regressions.
 import { WebSocket } from 'ws';
@@ -1157,8 +1158,8 @@ check('denied update-rooms resyncs the sender with the authoritative list',
 govOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 
-// Non-owner rename-space is a silent no-op; the owner's goes through. Renaming
-// is cosmetic-only — the Space id (invite code) never changes.
+// Non-owner rename-space is a silent no-op; the owner's goes through. The Space
+// id (invite code) never changes — only the name, which Phase 12 covers sticking.
 govUser.ws.send(JSON.stringify({ type: 'rename-space', spaceId: GOV_SPACE, newSpaceName: 'Hax' }));
 await wait(150);
 check('non-owner rename-space is silently ignored',
@@ -1382,6 +1383,79 @@ check("the owner's seed restores a backup list the server had no record of",
   JSON.stringify(wFbSeedWatcher.fallbackSignalingUrls) === JSON.stringify(['wss://seeded.example.com']));
 
 for (const cl of [fbOwner, fbMember, fbLate, fbOther, fbSeedOwner, fbSeedWatcher]) cl.ws.close();
+await wait(100);
+
+// Phase 12: Space name stickiness — the reported bug was that a rename reached
+// only the sockets open at that instant, so anyone offline at the time kept the
+// old name forever. The record + welcome field is the re-sync path.
+console.log('\n--- space name ---');
+const NAME_SPACE = 'name-space';
+const NAME_ROOM = 'general';
+
+const nameOwner = client('NameOwner', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-owner' });
+const wNameOwner = await nameOwner.ready;
+check('a space with no name record omits spaceName entirely (omit means keep)',
+  !('spaceName' in wNameOwner));
+nameOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
+await wait(150);
+
+// The member is present for the join, then goes offline BEFORE the rename —
+// exactly the case that used to strand them on the old name.
+const nameMember = client('NameMember', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-member' });
+await nameMember.ready;
+await wait(100);
+nameMember.ws.close();
+await wait(200);
+
+nameOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: NAME_SPACE, newSpaceName: 'Renamed While Away' }));
+await wait(150);
+
+const nameMemberBack = client('NameMember', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-member' });
+const wNameBack = await nameMemberBack.ready;
+check('a member offline at the rename gets the new name from their next welcome',
+  wNameBack.spaceName === 'Renamed While Away');
+
+const nameNewcomer = client('NameNewcomer', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-newcomer' });
+const wNameNewcomer = await nameNewcomer.ready;
+check('a newcomer joining by invite code gets the current name, not the code slug',
+  wNameNewcomer.spaceName === 'Renamed While Away');
+
+// A non-owner rename is already known to broadcast nothing; it must not reach
+// the record either, or the next joiner would pick it up anyway.
+nameNewcomer.ws.send(JSON.stringify({ type: 'rename-space', spaceId: NAME_SPACE, newSpaceName: 'Hax' }));
+await wait(150);
+const nameProbe = client('NameProbe', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-probe' });
+const wNameProbe = await nameProbe.ready;
+check('a non-owner rename never reaches the stored name', wNameProbe.spaceName === 'Renamed While Away');
+
+check('the name is scoped per space', !('spaceName' in (await client('NameOther', {
+  room: NAME_ROOM, spaceId: 'name-other-space', userId: 'uid-name-other',
+}).ready)));
+
+// Owner seed restores a name the server has no record of (the restart case).
+const nameSeedSpace = 'name-seed-space';
+const nameSeedOwner = client('NameSeedOwner', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed' });
+await nameSeedOwner.ready;
+nameSeedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
+await wait(150);
+nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], locked: false, spaceName: 'Seeded Name' }));
+await wait(150);
+const nameSeedWatcher = client('NameSeedWatcher', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed-watch' });
+const wNameSeedWatcher = await nameSeedWatcher.ready;
+check("the owner's seed restores a name the server had no record of",
+  wNameSeedWatcher.spaceName === 'Seeded Name');
+
+// Apply-if-absent: a later seed carrying a stale name must not undo a rename.
+nameSeedOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: nameSeedSpace, newSpaceName: 'Renamed After Seed' }));
+await wait(150);
+nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], locked: false, spaceName: 'Seeded Name' }));
+await wait(150);
+const nameSeedLate = client('NameSeedLate', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed-late' });
+const wNameSeedLate = await nameSeedLate.ready;
+check('a stale seed cannot undo a rename the server already recorded',
+  wNameSeedLate.spaceName === 'Renamed After Seed');
+
+for (const cl of [nameOwner, nameMemberBack, nameNewcomer, nameProbe, nameSeedOwner, nameSeedWatcher, nameSeedLate]) cl.ws.close();
 await wait(100);
 
 for (const cl of [a, c, d, e]) cl.ws.close();

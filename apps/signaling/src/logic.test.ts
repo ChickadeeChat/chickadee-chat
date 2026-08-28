@@ -274,19 +274,24 @@ describe('evaluateRoomsUpdate', () => {
 
 describe('shouldAdoptSeed', () => {
   it('adopts only the parts the server has no record of', () => {
-    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false }))
-      .toEqual({ adoptBans: true, adoptLock: true, adoptFallbacks: true });
-    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: false, hasFallbackRecord: true }))
-      .toEqual({ adoptBans: false, adoptLock: true, adoptFallbacks: false });
-    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: true, hasFallbackRecord: false }))
-      .toEqual({ adoptBans: true, adoptLock: false, adoptFallbacks: true });
-    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true, hasFallbackRecord: true }))
-      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: false });
+    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false, hasNameRecord: false }))
+      .toEqual({ adoptBans: true, adoptLock: true, adoptFallbacks: true, adoptName: true });
+    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: false, hasFallbackRecord: true, hasNameRecord: true }))
+      .toEqual({ adoptBans: false, adoptLock: true, adoptFallbacks: false, adoptName: false });
+    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: true, hasFallbackRecord: false, hasNameRecord: true }))
+      .toEqual({ adoptBans: true, adoptLock: false, adoptFallbacks: true, adoptName: false });
+    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true, hasFallbackRecord: true, hasNameRecord: true }))
+      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: false, adoptName: false });
   });
 
-  it('adopts fallbacks when a pre-update client omits them, so the other parts still restore', () => {
+  it('adopts fallbacks and the name when a pre-update client omits them, so the other parts still restore', () => {
     expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true }))
-      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: true });
+      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: true, adoptName: true });
+  });
+
+  it('leaves a recorded name alone, so a stale seed cannot undo a live rename', () => {
+    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasNameRecord: true }).adoptName)
+      .toBe(false);
   });
 });
 

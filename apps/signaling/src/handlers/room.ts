@@ -37,6 +37,7 @@ import {
   spaceIdentities,
   spaceFallbacks,
   spaceLocks,
+  spaceNames,
   spaceOwners,
   spacePresence,
   spaceTimeouts,
@@ -271,6 +272,9 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
     // Space-scoped like the two above, so it rides the fresh-join welcome only
     // (a room-switch welcome omits it, and omission means "no update").
     fallbackSignalingUrls: spaceFallbacks.get(spaceId) ?? [],
+    // Omitted entirely when the server has no record, so a post-restart welcome
+    // can't overwrite a client's own name with a blank before the owner reseeds.
+    ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
   });
 
   const presenceMap = spacePresence.get(spaceId) ?? new Map<string, SpacePresence>();

@@ -1,5 +1,5 @@
 import { MAX_DISPLAY_NAME_LEN, clampString, sanitizeBannerDataUrl, sanitizeUiAccentColor } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, rememberUiAccent, send, spaceOwners, spaces, type Connection } from '../state';
+import { broadcastSpace, rememberBanner, rememberUiAccent, send, spaceNames, spaceOwners, spaces, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 
 /**
@@ -23,9 +23,14 @@ export function handleUpdateRooms(conn: Connection, roomsList: unknown): void {
 }
 
 /**
- * Owner-gated, silent no-op on deny. Cosmetic only — the Space id (invite code)
- * never changes, so a rename can't strand offline members or shared invite codes
- * on a diverged copy. An unowned space stays un-renamable until someone claims it.
+ * Owner-gated, silent no-op on deny. The Space id (invite code) never changes,
+ * so a rename can't strand offline members or shared invite codes on a diverged
+ * copy. An unowned space stays un-renamable until someone claims it.
+ *
+ * Stored before broadcasting: the broadcast reaches only the sockets open right
+ * now, so the record is what lets `welcome` re-sync everyone else on their next
+ * connect. Sticky like the owner and banner — a Space emptying overnight must
+ * not revert its name.
  */
 export function handleRenameSpace(conn: Connection, newSpaceName: string): void {
   const spaceId = conn.space;
@@ -34,6 +39,7 @@ export function handleRenameSpace(conn: Connection, newSpaceName: string): void 
 
   if (!clampedName) return;
 
+  spaceNames.set(spaceId, clampedName);
   broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName: clampedName }, conn);
 
   console.log(`[space-rename] space "${spaceId}" renamed to "${clampedName}"`);

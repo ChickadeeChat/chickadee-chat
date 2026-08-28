@@ -242,7 +242,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       } else if (msg.type === 'transfer-ownership') {
         handleTransferOwnership(conn, msg.toUserId);
       } else if (msg.type === 'seed-moderation') {
-        handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls);
+        handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls, msg.spaceName);
       } else if (msg.type === 'chat') {
         handleChat(conn, msg.text, msg.reaction, msg.mid, msg.replyTo);
       }

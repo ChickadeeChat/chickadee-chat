@@ -852,6 +852,7 @@ export function App(): React.JSX.Element {
         bannedUsers: known?.bannedUsers ?? [],
         locked: known?.locked ?? false,
         fallbackUrls: known?.fallbackSignalingUrls ?? [],
+        spaceName: known?.name,
       });
       seededModerationRef.current = true;
     };
@@ -927,6 +928,20 @@ export function App(): React.JSX.Element {
         }
         if (msg.bannerDataUrl !== undefined) updateSpaceBanner(currentSpaceId, msg.bannerDataUrl);
         if (msg.uiAccentColor !== undefined) updateSpaceUiAccent(currentSpaceId, msg.uiAccentColor);
+        // The one re-sync path for a rename we were offline for: the broadcast
+        // reached only the sockets open at the time. Same omit-means-keep rule,
+        // so a Space the server has no name record for keeps ours.
+        if (msg.spaceName !== undefined) {
+          const known = spaces.find((sp) => sp.id === currentSpaceId);
+          if (known && known.name !== msg.spaceName) {
+            updateSpaceSettings(
+              currentSpaceId,
+              msg.spaceName,
+              known.customSignalingUrl || '',
+              known.joinSecret || '',
+            );
+          }
+        }
         // Same fresh-space-join-only convention: persist the moderation mirror
         // every member carries (what lets a future owner re-seed post-restart).
         if (

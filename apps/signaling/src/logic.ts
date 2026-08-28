@@ -276,15 +276,18 @@ export function shouldAdoptSeed(p: {
   hasBanRecord: boolean;
   hasLockRecord: boolean;
   hasFallbackRecord?: boolean;
+  hasNameRecord?: boolean;
 }): {
   adoptBans: boolean;
   adoptLock: boolean;
   adoptFallbacks: boolean;
+  adoptName: boolean;
 } {
   return {
     adoptBans: !p.hasBanRecord,
     adoptLock: !p.hasLockRecord,
     adoptFallbacks: !p.hasFallbackRecord,
+    adoptName: !p.hasNameRecord,
   };
 }
 

@@ -173,7 +173,8 @@ export type ClientMessage =
   | { type: 'claim-spotlight'; kind: 'screen' | 'camera'; force?: boolean }
   | { type: 'release-spotlight' }
   | { type: 'update-rooms'; spaceId: string; rooms: Room[] }
-  // Cosmetic only — the Space id (invite code) never changes.
+  // The Space id (invite code) never changes; the name is sticky server-side so
+  // members offline at the rename still get it from their next `welcome`.
   | { type: 'rename-space'; spaceId: string; newSpaceName: string }
   // First-claim-wins; no force/take-over.
   | { type: 'claim-ownership' }
@@ -196,7 +197,7 @@ export type ClientMessage =
   // Post-restart restore from the owner's persisted copy. The server adopts each
   // part only if it has no record, so duplicate/late seeds are no-ops.
   // `fallbackUrls` is optional so a pre-update client's seed still restores the rest.
-  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls?: string[] }
+  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls?: string[]; spaceName?: string }
   // A Space "exists" only while >=1 member is connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
   // Ephemeral on the SERVER — it relays and forgets; each client persists its own
@@ -213,10 +214,10 @@ export type ServerMessage =
   // member's avatar across the Space for a one-word change.
   | { type: 'space-peer-status'; userId: string; status: PresenceStatus; customStatus: CustomStatus | null }
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/spaceLocked/
-  // bannedUsers/fallbackSignalingUrls) are populated only on a fresh Space join:
+  // bannedUsers/fallbackSignalingUrls/spaceName) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId` is room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; wasEmpty?: boolean; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[] }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; wasEmpty?: boolean; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   | { type: 'room-full'; room: RoomId }

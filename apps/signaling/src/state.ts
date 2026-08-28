@@ -49,6 +49,13 @@ export const spaceBanners = new Map<string, { dataUrl: string | null; setBy: str
 /** space id -> the Space's custom UI accent color (#rrggbb or null). */
 export const spaceUiAccents = new Map<string, string | null>();
 
+/**
+ * space id -> the Space's display name. Sticky because a rename reaches only the
+ * sockets open at that instant: without a record here, a member offline at the
+ * time has nothing to re-sync from and keeps the old name forever.
+ */
+export const spaceNames = new Map<string, string>();
+
 /** space id -> banned userId -> displayName at ban time. The owner's client re-seeds it after a restart. */
 export const spaceBans = new Map<string, Map<string, string>>();
 
@@ -179,6 +186,7 @@ export function touchStickySpace(spaceId: string): void {
     spaceFallbacks.delete(evicted);
     spaceBanners.delete(evicted);
     spaceUiAccents.delete(evicted);
+    spaceNames.delete(evicted);
     console.log(`[sticky-evict] space "${evicted}" idle + least-recently-used; sticky state dropped`);
   }
   trimBanners();
@@ -246,6 +254,7 @@ export function resetState(): void {
   spaceIdentities.clear();
   spaceBanners.clear();
   spaceUiAccents.clear();
+  spaceNames.clear();
   spaceBans.clear();
   spaceLocks.clear();
   spaceFallbacks.clear();

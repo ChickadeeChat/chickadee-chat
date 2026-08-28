@@ -1,4 +1,5 @@
 import {
+  MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
   clampString,
   sanitizeBannedUsers,
@@ -15,6 +16,7 @@ import {
   spaceConnections,
   spaceFallbacks,
   spaceLocks,
+  spaceNames,
   spaceOwners,
   spacePresence,
   spaceTimeouts,
@@ -214,13 +216,15 @@ export function handleSeedModeration(
   bannedUsers: unknown,
   locked: unknown,
   fallbackUrls?: unknown,
+  spaceName?: unknown,
 ): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  const { adoptBans, adoptLock, adoptFallbacks } = shouldAdoptSeed({
+  const { adoptBans, adoptLock, adoptFallbacks, adoptName } = shouldAdoptSeed({
     hasBanRecord: spaceBans.has(spaceId),
     hasLockRecord: spaceLocks.has(spaceId),
     hasFallbackRecord: spaceFallbacks.has(spaceId),
+    hasNameRecord: spaceNames.has(spaceId),
   });
   if (adoptBans) {
     const seed = sanitizeBannedUsers(bannedUsers);
@@ -243,7 +247,19 @@ export function handleSeedModeration(
       broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: seed });
     }
   }
-  if (adoptBans || adoptLock || adoptFallbacks) {
+  // Owner-only, unlike the banner's any-joiner reseed: a non-owner's local copy
+  // may be a parseSpaceName guess off the invite-code slug, which would outrank
+  // a real name the seeder simply never saw.
+  let adoptedName = false;
+  if (adoptName) {
+    const seed = clampString(spaceName, MAX_DISPLAY_NAME_LEN);
+    if (seed) {
+      spaceNames.set(spaceId, seed);
+      broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName: seed });
+      adoptedName = true;
+    }
+  }
+  if (adoptBans || adoptLock || adoptFallbacks || adoptedName) {
     console.log(`[seed-moderation] space "${spaceId}" restored from owner's persisted copy`);
   }
 }
