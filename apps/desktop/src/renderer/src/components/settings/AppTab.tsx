@@ -1,3 +1,4 @@
+import { useSetting } from '../../hooks/useSetting';
 import { SettingsRow } from './SettingsRow';
 import { ToggleRow } from './ToggleRow';
 import { SegmentedRow } from './SegmentedRow';
@@ -6,11 +7,8 @@ import type { SettingsModalProps } from './types';
 type AppTabProps = Pick<
   SettingsModalProps,
   | 'launchOnStartup' | 'onChangeLaunchOnStartup'
-  | 'closeBehavior' | 'onChangeCloseBehavior'
   | 'alwaysOnTop' | 'onChangeAlwaysOnTop'
   | 'rememberWindowBounds' | 'onChangeRememberWindowBounds' | 'onResetWindowPosition'
-  | 'badgeNotificationsEnabled' | 'onChangeBadgeNotificationsEnabled'
-  | 'autoAcceptEnabled' | 'onChangeAutoAcceptEnabled'
   | 'autoAcceptUsers' | 'onRemoveTrustedUser'
 > & {
   onResetSettings: () => void;
@@ -19,21 +17,18 @@ type AppTabProps = Pick<
 export function AppTab({
   launchOnStartup,
   onChangeLaunchOnStartup,
-  closeBehavior,
-  onChangeCloseBehavior,
   alwaysOnTop,
   onChangeAlwaysOnTop,
   rememberWindowBounds,
   onChangeRememberWindowBounds,
   onResetWindowPosition,
-  badgeNotificationsEnabled,
-  onChangeBadgeNotificationsEnabled,
-  autoAcceptEnabled,
-  onChangeAutoAcceptEnabled,
   autoAcceptUsers,
   onRemoveTrustedUser,
   onResetSettings,
 }: AppTabProps): React.JSX.Element {
+  const [autoAcceptEnabled, onChangeAutoAcceptEnabled] = useSetting('autoAcceptEnabled');
+  const [badgeNotificationsEnabled, onChangeBadgeNotificationsEnabled] = useSetting('badgeNotificationsEnabled');
+  const [closeBehavior, onChangeCloseBehavior] = useSetting('closeBehavior');
   return (
     <>
       <ToggleRow

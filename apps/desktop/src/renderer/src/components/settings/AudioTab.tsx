@@ -1,3 +1,4 @@
+import { useSetting } from '../../hooks/useSetting';
 import type { AudioQuality } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
@@ -16,21 +17,13 @@ type AudioTabProps = Pick<
   | 'inputDevices' | 'outputDevices'
   | 'inputDeviceId' | 'onChangeInputDevice'
   | 'outputDeviceId' | 'onChangeOutputDevice'
-  | 'micVolume' | 'onChangeMicVolume'
-  | 'outputVolume' | 'onChangeOutputVolume'
-  | 'inputMode' | 'onChangeInputMode'
-  | 'vadThreshold' | 'onChangeVadThreshold'
-  | 'vadReleaseMs' | 'onChangeVadReleaseMs'
-  | 'pttMode' | 'onChangePttMode'
-  | 'pushToTalkKey' | 'onChangePushToTalkKey'
   | 'noiseSuppression' | 'onChangeNoiseSuppression'
   | 'echoCancellation' | 'onChangeEchoCancellation'
   | 'autoGainControl' | 'onChangeAutoGainControl'
-  | 'normalizeVoices' | 'onChangeNormalizeVoices'
-  | 'audioQuality' | 'onChangeAudioQuality'
   | 'analyserNode'
 > & {
-  micBars: React.MutableRefObject<Set<HTMLDivElement>>;
+  micBars: React.MutableRefObject<Set<HTMLDivElement>
+>;
 };
 
 export function AudioTab({
@@ -40,33 +33,24 @@ export function AudioTab({
   onChangeInputDevice,
   outputDeviceId,
   onChangeOutputDevice,
-  micVolume,
-  onChangeMicVolume,
-  outputVolume,
-  onChangeOutputVolume,
-  inputMode,
-  onChangeInputMode,
-  vadThreshold,
-  onChangeVadThreshold,
-  vadReleaseMs,
-  onChangeVadReleaseMs,
-  pttMode,
-  onChangePttMode,
-  pushToTalkKey,
-  onChangePushToTalkKey,
   noiseSuppression,
   onChangeNoiseSuppression,
   echoCancellation,
   onChangeEchoCancellation,
   autoGainControl,
   onChangeAutoGainControl,
-  normalizeVoices,
-  onChangeNormalizeVoices,
-  audioQuality,
-  onChangeAudioQuality,
   analyserNode,
   micBars,
 }: AudioTabProps): React.JSX.Element {
+  const [audioQuality, onChangeAudioQuality] = useSetting('audioQuality');
+  const [inputMode, onChangeInputMode] = useSetting('inputMode');
+  const [micVolume, onChangeMicVolume] = useSetting('micVolume');
+  const [normalizeVoices, onChangeNormalizeVoices] = useSetting('normalizeVoices');
+  const [outputVolume, onChangeOutputVolume] = useSetting('outputVolume');
+  const [pttMode, onChangePttMode] = useSetting('pttMode');
+  const [pushToTalkKey, onChangePushToTalkKey] = useSetting('pushToTalkKey');
+  const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
+  const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
   return (
     <>
       <SettingsSection id="section-devices" title="Devices" />

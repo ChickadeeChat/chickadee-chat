@@ -42,6 +42,7 @@ import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx, setCustomSfxMainWindow } from './customSfx';
 import { configureAutoUpdate, setAutoUpdateMainWindow } from './autoUpdate';
+import { handleInvoke } from './ipcHandle';
 
 // A fixed dir per "instance slot", so settings persist across restarts while a
 // second instance (CHICKADEE_INSTANCE=1) stays isolated. A per-pid dir would
@@ -638,19 +639,19 @@ app.whenReady().then(() => {
   ipcMain.on('chickadee:get-settings', (e) => {
     e.returnValue = getSettings();
   });
-  ipcMain.handle('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) =>
+  handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) =>
     saveSettings(partial),
   );
-  ipcMain.handle('chickadee:set-login-item', (_e, openAtLogin: boolean) => {
+  handleInvoke('chickadee:set-login-item', (_e, openAtLogin: boolean) => {
     app.setLoginItemSettings({ openAtLogin });
   });
-  ipcMain.handle('chickadee:set-always-on-top', (_e, on: boolean) => {
+  handleInvoke('chickadee:set-always-on-top', (_e, on: boolean) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setAlwaysOnTop(on);
   });
-  ipcMain.handle('chickadee:write-clipboard', (_e, text: string) => {
+  handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);
   });
-  ipcMain.handle('chickadee:set-badge', (_e, count: number, dataUrl: string | null) => {
+  handleInvoke('chickadee:set-badge', (_e, count: number, dataUrl: string | null) => {
     if (process.platform === 'darwin') {
       app.setBadgeCount(count);
     }

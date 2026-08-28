@@ -1,0 +1,127 @@
+# CONTEXT
+
+The domain language of Chickadee Chat. Terms here are the ones to use in code,
+commits and docs; where a term names a module, that module is the single place
+the concept lives.
+
+Architecture vocabulary (module, interface, depth, seam, adapter, leverage,
+locality) is defined in the `codebase-design` skill and is deliberately not
+repeated here — this file is the *domain*, not the method.
+
+## Space
+
+A group of people. Holds rooms, membership, an owner, and its own connection
+settings (signaling URL, backup endpoints, join secret). Shareable by invite
+code. A Space "exists" only while at least one member is connected — the
+signaling server is in-memory and resurrects a Space from a joining client's
+local room list.
+
+## Room
+
+A call inside a Space. Unified `hybrid` type, capped at 8 people. Every room is
+audio plus optional video; there is no voice/video distinction any more, and
+`RoomType` retains its old members for wire back-compat only.
+
+## Peer
+
+One connected participant as the room sees them: session id, stable `userId`,
+and the presence fields everyone mirrors (muted, speaking, camera, screen,
+deafened, status, avatar, accent, voice preference, soundboard manifest, video
+subscriptions).
+
+`userId` is stable across reconnects and is what every authority decision keys
+on; the session `id` is reminted on every socket. Diff membership on `userId`,
+never on the session id.
+
+## Peer mirror
+
+A per-peer state change that the server records on the `Peer` and relays to
+everyone who needs it — muting your mic, turning on your camera, changing your
+avatar.
+
+Every mirror is described once, in `packages/shared/src/peerMirrors.ts`:
+
+- **`wire`** clamps the inbound payload into a fresh literal. Building a new
+  object rather than spreading the parsed message is what stops a client
+  smuggling extra properties into a room-wide fan-out.
+- **`patch`** maps that payload onto `Peer` fields. Both the signaling server
+  and the renderer's presence reducer use it, so the two cannot drift.
+- **`scope`** is how far it fans out (see below).
+
+Adding a mirror means adding a row plus its two protocol union members. It does
+*not* mean writing a handler, a dispatch arm, or a reducer case.
+
+Join-time defaults are deliberately not in the table: `handleJoin` reads them off
+a differently-shaped join payload, and driving it from the table would mean
+inventing a second field mapping to keep in step with the first.
+
+## Mirror scope
+
+How far a peer mirror travels:
+
+- **`room`** — the room only. Media and voice state, which is meaningless
+  outside the current room.
+- **`space-full`** — the room, plus the whole `SpacePresence` record to every
+  space member. Correct when the Peer genuinely changed: avatar, accent,
+  soundboard manifest.
+- **`space-delta`** — the room, plus only the changed fields space-wide. Status
+  uses this because it flips on an idle timer with no user action; a full
+  fan-out would re-send every member's avatar across the Space on a timer.
+
+## Stage / spotlight
+
+At most one high-quality stream per room — a spotlighted screen or camera.
+Everyone else's webcam is a compressed thumbnail. The stage is a
+server-arbitrated single slot (claim / release / take-over), not a peer mirror:
+it follows the `room-full` reject pattern instead.
+
+The layout follows the stage: **Voice Lounge** (no video) → **Gallery** (video,
+none spotlighted) → **Theater** (one stage tile plus a filmstrip).
+
+## Media profile
+
+How this client captures and encodes, resolved from settings plus live stage
+state into one value (`webrtc/mediaProfile.ts`): mic constraints for a given
+device, camera and screen capture constraints, and the outbound `MeshEncoding`.
+
+`usePeerMesh` holds it in a single ref and memoises it on a **value signature**,
+never object identity — so a caller may build the settings object inline, and a
+re-render that changes nothing cannot re-acquire the mic. A second, narrower
+signature covers only the encoding inputs, because re-applying sender parameters
+is not free.
+
+## Space Owner / Room Moderator
+
+The Space Owner (gold crown) is first-claim-wins and transferable, and holds
+every moderation power. The Room Moderator (silver crown) is *derived, never
+stored*: the longest-present member of a room, read off the room Map's insertion
+order. The owner outranks the moderator rather than displacing the slot.
+
+## Invoke channel
+
+One request/response call from the renderer into main. Declared once in
+`apps/desktop/src/ipc/channels.ts` (`InvokeChannels`) with its name, arguments
+and resolved value; preload calls it through `invoke()` and main registers it
+through `handleInvoke()`, so both sides of the process seam derive from the same
+declaration.
+
+Distinct from an **event channel** (`ipcRenderer.on`), which is one-way,
+carries no arguments worth typing, and stays on the `subscription()` helper.
+
+## Setting
+
+One persisted user preference. The schema is `PersistedSettings` in
+`packages/shared/src/settings.ts` and is the single source of truth for what
+exists and what its default is.
+
+Two total maps hang off that schema, both typed `Record<keyof PersistedSettings, …>`
+so a new key cannot skip either:
+
+- **Reset policy** (`SETTING_RESET_POLICY`, beside the schema) — whether "Reset to
+  defaults" touches the key. `preserve` is for what a reset must not destroy:
+  identity, the user's Spaces, authored content, per-person data.
+- **Search coverage** (`SETTINGS_SEARCH_COVERAGE`, in the renderer) — which search
+  entry surfaces the key, or `null` for deliberately unsearchable.
+
+Values are read through `useSetting('key')`, which subscribes per key: a write
+re-renders only what reads that key.

@@ -94,6 +94,118 @@ describe('applyPresenceUpdate', () => {
     expect(next.peers.find((p) => p.id === 'b')?.soundboardClips).toEqual(clips);
   });
 
+  it('speaking-state updates only the addressed peer and only its speaking flag', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const next = applyPresenceUpdate(start, { type: 'speaking-state', from: 'b', speaking: true } as ServerMessage);
+    expect(next.peers.find((p) => p.id === 'a')?.speaking).toBe(false);
+    const b = next.peers.find((p) => p.id === 'b');
+    expect(b?.speaking).toBe(true);
+    expect(b?.muted).toBe(false);
+  });
+
+  it('cam-state writes the on flag onto cameraOn', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const next = applyPresenceUpdate(start, { type: 'cam-state', from: 'b', on: true } as ServerMessage);
+    expect(next.peers.find((p) => p.id === 'a')?.cameraOn).toBe(false);
+    const b = next.peers.find((p) => p.id === 'b');
+    expect(b?.cameraOn).toBe(true);
+    expect(b?.speaking).toBe(false);
+  });
+
+  it('screen-state writes streamId onto screenStreamId, and clears it on null', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const sharing = applyPresenceUpdate(start, { type: 'screen-state', from: 'b', streamId: 'stream-1' } as ServerMessage);
+    expect(sharing.peers.find((p) => p.id === 'a')?.screenStreamId).toBeNull();
+    expect(sharing.peers.find((p) => p.id === 'b')?.screenStreamId).toBe('stream-1');
+
+    const stopped = applyPresenceUpdate(sharing, { type: 'screen-state', from: 'b', streamId: null } as ServerMessage);
+    expect(stopped.peers.find((p) => p.id === 'b')?.screenStreamId).toBeNull();
+  });
+
+  it('deafen-state updates only the addressed peer and only its deafened flag', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const next = applyPresenceUpdate(start, { type: 'deafen-state', from: 'b', deafened: true } as ServerMessage);
+    expect(next.peers.find((p) => p.id === 'a')?.deafened).toBe(false);
+    const b = next.peers.find((p) => p.id === 'b');
+    expect(b?.deafened).toBe(true);
+    expect(b?.muted).toBe(false);
+  });
+
+  it('status-state applies both halves together', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const custom = { emoji: '🎮', text: 'in a raid' };
+    const next = applyPresenceUpdate(start, {
+      type: 'status-state',
+      from: 'b',
+      status: 'dnd',
+      customStatus: custom,
+    } as ServerMessage);
+    expect(next.peers.find((p) => p.id === 'a')?.status).toBe('online');
+    const b = next.peers.find((p) => p.id === 'b');
+    expect(b?.status).toBe('dnd');
+    expect(b?.customStatus).toEqual(custom);
+  });
+
+  it('status-state with an absent customStatus means none, not unchanged', () => {
+    const start: SignalingState = {
+      ...BASE_STATE,
+      peers: [makePeer({ id: 'b', customStatus: { emoji: '', text: 'brb' } })],
+    };
+    const next = applyPresenceUpdate(start, { type: 'status-state', from: 'b', status: 'idle' } as ServerMessage);
+    expect(next.peers[0].customStatus).toBeNull();
+    expect(next.peers[0].status).toBe('idle');
+  });
+
+  it('avatar-state updates only the addressed peer and only its avatar', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const url = 'data:image/webp;base64,AAAA';
+    const next = applyPresenceUpdate(start, { type: 'avatar-state', from: 'b', avatarDataUrl: url } as ServerMessage);
+    expect(next.peers.find((p) => p.id === 'a')?.avatarDataUrl).toBeNull();
+    const b = next.peers.find((p) => p.id === 'b');
+    expect(b?.avatarDataUrl).toBe(url);
+    expect(b?.accentColor).toBe('');
+  });
+
+  it('voice-state updates only the addressed peer and only its voice preference', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const next = applyPresenceUpdate(start, { type: 'voice-state', from: 'b', voicePreference: 'uk-female' } as ServerMessage);
+    expect(next.peers.find((p) => p.id === 'a')?.voicePreference).toBe('');
+    const b = next.peers.find((p) => p.id === 'b');
+    expect(b?.voicePreference).toBe('uk-female');
+    expect(b?.accentColor).toBe('');
+  });
+
+  it('accent-state updates only the addressed peer and only its accent color', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const next = applyPresenceUpdate(start, { type: 'accent-state', from: 'b', accentColor: '#ff6700' } as ServerMessage);
+    expect(next.peers.find((p) => p.id === 'a')?.accentColor).toBe('');
+    const b = next.peers.find((p) => p.id === 'b');
+    expect(b?.accentColor).toBe('#ff6700');
+    expect(b?.voicePreference).toBe('');
+  });
+
+  it('sink-state writes both subscription fields onto the addressed peer', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const next = applyPresenceUpdate(start, {
+      type: 'sink-state',
+      from: 'b',
+      subscriptions: ['uid-a'],
+      wantsVideo: false,
+    } as ServerMessage);
+    const a = next.peers.find((p) => p.id === 'a');
+    expect(a?.wantsVideo).toBe(true);
+    expect(a?.videoSubscriptions).toEqual([]);
+    const b = next.peers.find((p) => p.id === 'b');
+    expect(b?.wantsVideo).toBe(false);
+    expect(b?.videoSubscriptions).toEqual(['uid-a']);
+  });
+
+  it('a mirror for an unknown peer leaves every peer untouched', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
+    const next = applyPresenceUpdate(start, { type: 'mic-state', from: 'ghost', muted: true } as ServerMessage);
+    expect(next.peers).toEqual(start.peers);
+  });
+
   it('room-full resets peers/selfId but keeps the room list', () => {
     const start: SignalingState = {
       ...BASE_STATE,

@@ -1,26 +1,13 @@
-import { usePersistedState } from '../../hooks/usePersistedState';
-import { store } from '../../lib/settings';
+import { useSetting } from '../../hooks/useSetting';
 import { EmojiListManager } from './EmojiListManager';
 import { SettingsRow } from './SettingsRow';
 import { ToggleRow } from './ToggleRow';
-import type { SettingsModalProps } from './types';
 
-type ReactionsTabProps = Pick<
-  SettingsModalProps,
-  'reactionsEnabled' | 'onChangeReactionsEnabled' | 'reactionsButtonEnabled' | 'onChangeReactionsButtonEnabled'
->;
-
-export function ReactionsTab({
-  reactionsEnabled,
-  onChangeReactionsEnabled,
-  reactionsButtonEnabled,
-  onChangeReactionsButtonEnabled,
-}: ReactionsTabProps): React.JSX.Element {
-  const [quickReactions, setQuickReactions] = usePersistedState(store.getQuickReactions, store.setQuickReactions);
-  const [reactionsUseFavorites, setReactionsUseFavorites] = usePersistedState(
-    store.getReactionsUseFavorites,
-    store.setReactionsUseFavorites,
-  );
+export function ReactionsTab(): React.JSX.Element {
+  const [reactionsButtonEnabled, onChangeReactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
+  const [reactionsEnabled, onChangeReactionsEnabled] = useSetting('reactionsEnabled');
+  const [quickReactions, setQuickReactions] = useSetting('quickReactions');
+  const [reactionsUseFavorites, setReactionsUseFavorites] = useSetting('reactionsUseFavorites');
 
   return (
     <>

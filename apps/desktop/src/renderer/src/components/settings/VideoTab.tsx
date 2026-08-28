@@ -1,3 +1,4 @@
+import { useSetting } from '../../hooks/useSetting';
 import type { VideoQuality } from '@chickadee/shared';
 import type { SettingsModalProps } from './types';
 import { SettingsSection } from './SettingsSection';
@@ -8,34 +9,19 @@ import { computeVideoEncoding, formatBitrate } from '../../webrtc/encodingParams
 
 type VideoTabProps = Pick<
   SettingsModalProps,
-
   | 'hasCamera'
-
-  | 'cameraResolution' | 'onChangeCameraResolution'
-  | 'cameraFramerate' | 'onChangeCameraFramerate'
-  | 'screenResolution' | 'onChangeScreenResolution'
-  | 'screenFramerate' | 'onChangeScreenFramerate'
-  | 'videoQuality' | 'onChangeVideoQuality'
-  | 'uploadBudgetMbps' | 'onChangeUploadBudgetMbps'
 >;
 
 export function VideoTab({
 
   hasCamera = true,
-
-  cameraResolution,
-  onChangeCameraResolution,
-  cameraFramerate,
-  onChangeCameraFramerate,
-  screenResolution,
-  onChangeScreenResolution,
-  screenFramerate,
-  onChangeScreenFramerate,
-  videoQuality,
-  onChangeVideoQuality,
-  uploadBudgetMbps,
-  onChangeUploadBudgetMbps,
 }: VideoTabProps): React.JSX.Element {
+  const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
+  const [cameraResolution, onChangeCameraResolution] = useSetting('cameraResolution');
+  const [screenFramerate, onChangeScreenFramerate] = useSetting('screenFramerate');
+  const [screenResolution, onChangeScreenResolution] = useSetting('screenResolution');
+  const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
+  const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
   const cameraControlsEnabled = hasCamera;
 
   // Stage (spotlighted) per-viewer caps and the compressed gallery thumbnail cap.

@@ -469,3 +469,151 @@ export function migrateLegacySettings(
 
   return next;
 }
+
+/**
+ * Whether "Reset to defaults" touches a key. `preserve` is for things a reset
+ * must not destroy — identity, the user's Spaces, and content they authored —
+ * as opposed to preferences, which is what a reset is for.
+ *
+ * Typed as a TOTAL map: a new key with no entry here is a compile error. The
+ * hand-written reset this replaced silently skipped five preferences, and
+ * nothing could have caught that, because a missing line looks like every other
+ * missing line.
+ */
+export type SettingResetPolicy = 'reset' | 'preserve';
+
+export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetPolicy> = {
+  // Identity. Regenerating userId would forfeit ownership and re-open bans.
+  userId: 'preserve',
+  displayName: 'preserve',
+  avatarDataUrl: 'preserve',
+  accentColor: 'preserve',
+  // The user's Spaces and how to reach them. Wiping these is unrecoverable —
+  // an invite code can't be re-derived from nothing.
+  spaces: 'preserve',
+  activeSpaceId: 'preserve',
+  lastGoodSignalingUrl: 'preserve',
+  // Authored content and per-person data, not preferences.
+  customStatusEmoji: 'preserve',
+  customStatusText: 'preserve',
+  customStatusExpiresAt: 'preserve',
+  recentCustomStatuses: 'preserve',
+  customEmojis: 'preserve',
+  peerVolumes: 'preserve',
+  peerScreenVolumes: 'preserve',
+  autoAcceptUsers: 'preserve',
+  // Window geometry has its own dedicated "Reset window position" control, so
+  // it stays out of the blanket reset rather than being reset from two places.
+  windowBounds: 'preserve',
+  windowMaximized: 'preserve',
+  windowLayouts: 'preserve',
+
+  chatVisible: 'reset',
+  noiseSuppression: 'reset',
+  echoCancellation: 'reset',
+  autoGainControl: 'reset',
+  normalizeVoices: 'reset',
+  inputMode: 'reset',
+  vadThreshold: 'reset',
+  vadReleaseMs: 'reset',
+  inputDeviceId: 'reset',
+  outputDeviceId: 'reset',
+  pushToTalkKey: 'reset',
+  pttMode: 'reset',
+  sfxEnabled: 'reset',
+  sfxVolume: 'reset',
+  sfxJoinLeaveEnabled: 'reset',
+  sfxLeaveEnabled: 'reset',
+  sfxMuteEnabled: 'reset',
+  sfxMuteOtherEnabled: 'reset',
+  sfxTransmitEnabled: 'reset',
+  sfxChatEnabled: 'reset',
+  sfxDeafenEnabled: 'reset',
+  sfxModerationEnabled: 'reset',
+  sfxSpotlightEnabled: 'reset',
+  sfxScreenShareEnabled: 'reset',
+  sfxTransferEnabled: 'reset',
+  sfxConnectionEnabled: 'reset',
+  badgeNotificationsEnabled: 'reset',
+  presenceTtsEnabled: 'reset',
+  presencePulseEnabled: 'reset',
+  presenceNotifyEnabled: 'reset',
+  status: 'reset',
+  rememberRecentStatuses: 'reset',
+  micVolume: 'reset',
+  outputVolume: 'reset',
+  muteKey: 'reset',
+  muteMode: 'reset',
+  cameraResolution: 'reset',
+  cameraFramerate: 'reset',
+  screenResolution: 'reset',
+  screenFramerate: 'reset',
+  videoQuality: 'reset',
+  audioQuality: 'reset',
+  uploadBudgetMbps: 'reset',
+  uiScale: 'reset',
+  launchOnStartup: 'reset',
+  closeBehavior: 'reset',
+  alwaysOnTop: 'reset',
+  rememberWindowBounds: 'reset',
+  theme: 'reset',
+  motionPreference: 'reset',
+  chatEnabled: 'reset',
+  chatFontScale: 'reset',
+  chatPosition: 'reset',
+  chatPanelWidth: 'reset',
+  chatShowAvatars: 'reset',
+  chatHistoryPersist: 'reset',
+  sidebarWidthScale: 'reset',
+  chatTtsEnabled: 'reset',
+  chatTtsSpeakName: 'reset',
+  chatTtsSpeakOwnMessages: 'reset',
+  chatTtsSpeakWhenFocused: 'reset',
+  voicePreference: 'reset',
+  uiAccentColor: 'reset',
+  useSpaceUiAccentColor: 'reset',
+  defaultVideoAction: 'reset',
+  deafenKey: 'reset',
+  deafenMode: 'reset',
+  cameraKey: 'reset',
+  screenShareKey: 'reset',
+  chatPanelKey: 'reset',
+  soundboardPanelKey: 'reset',
+  ttsToggleKey: 'reset',
+  ttsStopKey: 'reset',
+  compactMode: 'reset',
+  roomsSectionCollapsed: 'reset',
+  hideSpaceBanner: 'reset',
+  quickReactions: 'reset',
+  reactionsUseFavorites: 'reset',
+  reactionsEnabled: 'reset',
+  reactionsButtonEnabled: 'reset',
+  autoAcceptEnabled: 'reset',
+  soundboardEnabled: 'reset',
+  soundboardVolume: 'reset',
+  soundboardButtonEnabled: 'reset',
+  soundboardPanelVisible: 'reset',
+  soundboardPanelWidth: 'reset',
+  soundboardPosition: 'reset',
+  swapSidePanels: 'reset',
+  soundboardPresetsEnabled: 'reset',
+  soundboardCustomEnabled: 'reset',
+  soundboardShowPeerSounds: 'reset',
+  soundboardIconsEnabled: 'reset',
+  soundboardLabelsEnabled: 'reset',
+  soundboardKeybindDisplay: 'reset',
+  soundboardHotkeys: 'reset',
+  soundboardMidiNotes: 'reset',
+  soundboardHotkeysGlobal: 'reset',
+  soundboardMidiEnabled: 'reset',
+};
+
+/** The patch a "Reset to defaults" applies: every `reset` key at its default. */
+export function resetSettingsPatch(): Partial<PersistedSettings> {
+  const defaults = defaultSettings();
+  const patch: Record<string, unknown> = {};
+  for (const key of Object.keys(defaults) as (keyof PersistedSettings)[]) {
+    if (SETTING_RESET_POLICY[key] === 'reset') patch[key] = defaults[key];
+  }
+  return patch as Partial<PersistedSettings>;
+}

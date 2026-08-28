@@ -1,5 +1,4 @@
 import { networkInterfaces } from 'node:os';
-import { ipcMain } from 'electron';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import {
   DEFAULT_LOCAL_SIGNALING_PORT,
@@ -7,6 +6,7 @@ import {
   pickLanAddresses,
   portCandidates,
 } from './localSignalingLogic';
+import { handleInvoke } from './ipcHandle';
 
 /**
  * Signaling is only a rendezvous — it brokers the handshake and never touches
@@ -94,7 +94,7 @@ export function isLocalSignalingRunning(): boolean {
 }
 
 export function registerLocalSignalingIpc(): void {
-  ipcMain.handle('chickadee:local-signaling-start', (_e, port?: number) => startLocalSignaling(port));
-  ipcMain.handle('chickadee:local-signaling-stop', () => stopLocalSignaling());
-  ipcMain.handle('chickadee:local-signaling-status', () => currentStatus());
+  handleInvoke('chickadee:local-signaling-start', (_e, port?: number) => startLocalSignaling(port));
+  handleInvoke('chickadee:local-signaling-stop', () => stopLocalSignaling());
+  handleInvoke('chickadee:local-signaling-status', () => currentStatus());
 }

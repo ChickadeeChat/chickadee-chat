@@ -1,4 +1,5 @@
-import { ipcMain } from 'electron';
+import { handleInvoke } from './ipcHandle';
+import type { KeybindChannel } from '../ipc/channels';
 import type { BrowserWindow, Input } from 'electron';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from '@chickadee/shared';
@@ -132,9 +133,13 @@ export function registerPushToTalk(): void {
     }
   });
 
-  const registerHotkeyIpc = (channel: string, key: string, defaultMode: 'hold' | 'toggle') => {
-    ipcMain.handle(
-      channel,
+  // All nine keybind channels share one signature in InvokeChannels, which is
+  // what makes the cast safe: TypeScript can't resolve Awaited<ReturnType<...>>
+  // through the union, but the table guarantees every member returns void. The
+  // channel NAME is still checked at each call site.
+  const registerHotkeyIpc = (channel: KeybindChannel, key: string, defaultMode: 'hold' | 'toggle') => {
+    handleInvoke(
+      channel as 'chickadee:set-ptt',
       (_e, opts: { enabled: boolean; key: string; mode?: 'hold' | 'toggle' }) => {
         const hk = hotkeys[key];
         applyAccelerator(hk, opts.enabled ? opts.key : null);
@@ -163,7 +168,7 @@ export function registerPushToTalk(): void {
    * whole set and main self-heals; a per-slot channel would leave a cleared slot
    * registered forever if its update never arrived.
    */
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:set-soundboard-keybinds',
     (_e, opts: { global: boolean; bindings: { position: number; key: string }[] }) => {
       for (let i = 0; i < SOUNDBOARD_SLOT_COUNT; i += 1) {

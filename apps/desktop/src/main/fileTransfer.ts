@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 import { rename, unlink } from 'node:fs/promises';
 import { createWriteStream, existsSync, unlinkSync, type WriteStream } from 'node:fs';
-import { app, dialog, ipcMain, shell } from 'electron';
+import { app, dialog, shell } from 'electron';
+import { handleInvoke } from './ipcHandle';
 import type { BrowserWindow } from 'electron';
 import { MAX_ID_LEN, clampString, sanitizeSaveFileName, suffixedFileName } from '@chickadee/shared';
 
@@ -74,7 +75,7 @@ function openSave(transferId: string, finalPath: string): void {
 }
 
 export function configureFileTransfer(): void {
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:begin-file-save',
     async (_e, transferId: unknown, suggestedName: unknown): Promise<string | null> => {
       const id = clampString(transferId, MAX_ID_LEN);
@@ -96,7 +97,7 @@ export function configureFileTransfer(): void {
 
   // One folder pick authorizes a whole batch; per-file streams open lazily via
   // begin-batch-file-save as each file's transfer starts.
-  ipcMain.handle('chickadee:begin-batch-save', async (_e, batchId: unknown): Promise<string | null> => {
+  handleInvoke('chickadee:begin-batch-save', async (_e, batchId: unknown): Promise<string | null> => {
     const id = clampString(batchId, MAX_ID_LEN);
     if (!id || batchDirs.has(id) || !mainWindow || mainWindow.isDestroyed()) return null;
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
@@ -111,7 +112,7 @@ export function configureFileTransfer(): void {
   });
 
   // Trusted senders: authorize Downloads as the batch dir with no dialog.
-  ipcMain.handle('chickadee:authorize-auto-batch', (_e, batchId: unknown): string | null => {
+  handleInvoke('chickadee:authorize-auto-batch', (_e, batchId: unknown): string | null => {
     const id = clampString(batchId, MAX_ID_LEN);
     if (!id || batchDirs.has(id)) return null;
     const dir = app.getPath('downloads');
@@ -120,7 +121,7 @@ export function configureFileTransfer(): void {
   });
 
   // Trusted senders, single file: dialog-less save into Downloads.
-  ipcMain.handle('chickadee:begin-auto-save', (_e, transferId: unknown, suggestedName: unknown): string | null => {
+  handleInvoke('chickadee:begin-auto-save', (_e, transferId: unknown, suggestedName: unknown): string | null => {
     const id = clampString(transferId, MAX_ID_LEN);
     if (!id || saves.has(id)) return null;
     const dir = app.getPath('downloads');
@@ -130,7 +131,7 @@ export function configureFileTransfer(): void {
   });
 
   // Open one batch file's stream inside its authorized dir (collision-suffixed).
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:begin-batch-file-save',
     (_e, batchId: unknown, fileTransferId: unknown, suggestedName: unknown): string | null => {
       const batch = clampString(batchId, MAX_ID_LEN);
@@ -145,7 +146,7 @@ export function configureFileTransfer(): void {
   );
 
   // Batch settled (done/cancelled/error): drop its authorization + id links.
-  ipcMain.handle('chickadee:release-batch', (_e, batchId: unknown): void => {
+  handleInvoke('chickadee:release-batch', (_e, batchId: unknown): void => {
     const id = clampString(batchId, MAX_ID_LEN);
     batchDirs.delete(id);
     for (const [fileId, batch] of fileBatch) {
@@ -153,7 +154,7 @@ export function configureFileTransfer(): void {
     }
   });
 
-  ipcMain.handle('chickadee:write-file-chunk', async (_e, transferId: unknown, chunk: unknown): Promise<void> => {
+  handleInvoke('chickadee:write-file-chunk', async (_e, transferId: unknown, chunk: unknown): Promise<void> => {
     const save = saves.get(clampString(transferId, MAX_ID_LEN));
     if (!save) throw new Error('unknown transfer');
     if (save.failed) throw save.failed;
@@ -165,7 +166,7 @@ export function configureFileTransfer(): void {
     });
   });
 
-  ipcMain.handle('chickadee:end-file-save', async (_e, transferId: unknown): Promise<string> => {
+  handleInvoke('chickadee:end-file-save', async (_e, transferId: unknown): Promise<string> => {
     const id = clampString(transferId, MAX_ID_LEN);
     const save = saves.get(id);
     if (!save) throw new Error('unknown transfer');
@@ -189,7 +190,7 @@ export function configureFileTransfer(): void {
     return save.finalPath;
   });
 
-  ipcMain.handle('chickadee:abort-file-save', async (_e, transferId: unknown): Promise<void> => {
+  handleInvoke('chickadee:abort-file-save', async (_e, transferId: unknown): Promise<void> => {
     const id = clampString(transferId, MAX_ID_LEN);
     const save = saves.get(id);
     if (!save) return;
@@ -207,7 +208,7 @@ export function configureFileTransfer(): void {
     }
   });
 
-  ipcMain.handle('chickadee:show-file-in-folder', (_e, transferId: unknown): void => {
+  handleInvoke('chickadee:show-file-in-folder', (_e, transferId: unknown): void => {
     const path = completed.get(clampString(transferId, MAX_ID_LEN));
     if (path) shell.showItemInFolder(path);
   });

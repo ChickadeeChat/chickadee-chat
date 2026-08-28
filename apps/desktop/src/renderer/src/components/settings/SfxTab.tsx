@@ -1,3 +1,4 @@
+import { useSetting } from '../../hooks/useSetting';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SettingsSection } from './SettingsSection';
@@ -9,9 +10,6 @@ type SfxTabProps = Pick<
   | 'sfxEnabled' | 'onChangeSfxEnabled'
   | 'sfxJoinLeaveEnabled' | 'onChangeSfxJoinLeaveEnabled'
   | 'sfxLeaveEnabled' | 'onChangeSfxLeaveEnabled'
-  | 'presenceTtsEnabled' | 'onChangePresenceTtsEnabled'
-  | 'presencePulseEnabled' | 'onChangePresencePulseEnabled'
-  | 'presenceNotifyEnabled' | 'onChangePresenceNotifyEnabled'
   | 'sfxMuteEnabled' | 'onChangeSfxMuteEnabled'
   | 'sfxMuteOtherEnabled' | 'onChangeSfxMuteOtherEnabled'
   | 'sfxTransmitEnabled' | 'onChangeSfxTransmitEnabled'
@@ -34,12 +32,6 @@ export function SfxTab({
   onChangeSfxJoinLeaveEnabled,
   sfxLeaveEnabled,
   onChangeSfxLeaveEnabled,
-  presenceTtsEnabled,
-  onChangePresenceTtsEnabled,
-  presencePulseEnabled,
-  onChangePresencePulseEnabled,
-  presenceNotifyEnabled,
-  onChangePresenceNotifyEnabled,
   sfxMuteEnabled,
   onChangeSfxMuteEnabled,
   sfxMuteOtherEnabled,
@@ -69,6 +61,9 @@ export function SfxTab({
   onResetCustomSfx,
   onPreviewCustomSfx,
 }: SfxTabProps): React.JSX.Element {
+  const [presenceNotifyEnabled, onChangePresenceNotifyEnabled] = useSetting('presenceNotifyEnabled');
+  const [presencePulseEnabled, onChangePresencePulseEnabled] = useSetting('presencePulseEnabled');
+  const [presenceTtsEnabled, onChangePresenceTtsEnabled] = useSetting('presenceTtsEnabled');
   const hasCustom = (slot: (typeof customSfxSlots)[number]): boolean => customSfxSlots.includes(slot);
 
   return (

@@ -1,0 +1,179 @@
+import type {
+  CustomSfxSlot,
+  PersistedSettings,
+  ScreenSource,
+  SoundboardCategory,
+  SoundboardIconName,
+  SoundboardLibraryClip,
+  SoundboardStorageStats,
+  StoredChatMessage,
+} from '@chickadee/shared';
+
+/**
+ * Type-only, and imported by BOTH main and preload — which is the point. It also
+ * gives the two sides a place to share a type across the process seam, instead
+ * of preload keeping a hand-copied mirror of one of main's.
+ */
+export interface LocalSignalingStatus {
+  running: boolean;
+  port: number | null;
+  /** Shareable ws:// URLs, best LAN candidate first. Empty when not running. */
+  urls: string[];
+  error: string | null;
+}
+
+export interface KeybindOptions {
+  enabled: boolean;
+  key: string;
+  mode: 'hold' | 'toggle';
+}
+
+/** A keybind that only makes sense as a toggle — there is nothing to hold. */
+export interface ToggleKeybindOptions {
+  enabled: boolean;
+  key: string;
+  mode: 'toggle';
+}
+
+export type SoundboardWriteResult = { ok: true } | { ok: false; error?: 'too-many-active-clips' };
+
+/**
+ * Every `ipcRenderer.invoke` channel, with its arguments and its resolved value.
+ *
+ * Both sides of the process seam derive from this: preload calls through
+ * `invoke()` and main registers through `handleInvoke()`, so a renamed channel,
+ * a changed argument or a changed return is a compile error on both sides at
+ * once. Before this, each side asserted its own half and nothing compared them —
+ * establishing that all 64 channels were even reachable took three different
+ * greps, because main registers them through three different idioms.
+ *
+ * Event channels (`ipcRenderer.on`) are deliberately NOT here: they share one
+ * `subscription()` helper already and carry no arguments to mistype.
+ */
+export interface InvokeChannels {
+  'chickadee:save-settings': (partial: Partial<PersistedSettings>) => Promise<void>;
+  'chickadee:write-clipboard': (text: string) => Promise<void>;
+
+  'chickadee:get-screen-sources': () => Promise<ScreenSource[]>;
+  'chickadee:set-share-source': (
+    sourceId: string,
+    audio: boolean,
+  ) => Promise<'process' | 'system' | 'none'>;
+  'chickadee:stop-screen-audio-capture': () => Promise<void>;
+
+  'chickadee:chat-history-load': (spaceId: string, roomId: string) => Promise<StoredChatMessage[]>;
+  'chickadee:chat-history-clear': (spaceId?: string, roomId?: string) => Promise<void>;
+  'chickadee:chat-history-stats': () => Promise<{ bytes: number; rooms: number }>;
+
+  'chickadee:begin-file-save': (transferId: string, suggestedName: string) => Promise<string | null>;
+  'chickadee:write-file-chunk': (transferId: string, chunk: Uint8Array) => Promise<void>;
+  'chickadee:end-file-save': (transferId: string) => Promise<string>;
+  'chickadee:abort-file-save': (transferId: string) => Promise<void>;
+  'chickadee:show-file-in-folder': (transferId: string) => Promise<void>;
+  'chickadee:begin-batch-save': (batchId: string) => Promise<string | null>;
+  'chickadee:authorize-auto-batch': (batchId: string) => Promise<string | null>;
+  'chickadee:begin-auto-save': (transferId: string, suggestedName: string) => Promise<string | null>;
+  'chickadee:begin-batch-file-save': (
+    batchId: string,
+    fileTransferId: string,
+    suggestedName: string,
+  ) => Promise<string | null>;
+  'chickadee:release-batch': (batchId: string) => Promise<void>;
+
+  'chickadee:soundboard-add-files': (categoryId?: string) => Promise<{ errors: string[] }>;
+  'chickadee:soundboard-add-files-from-paths': (
+    paths: string[],
+    categoryId?: string,
+  ) => Promise<{ errors: string[] }>;
+  'chickadee:soundboard-list-library': () => Promise<{
+    clips: SoundboardLibraryClip[];
+    categories: SoundboardCategory[];
+  }>;
+  'chickadee:soundboard-remove-clip': (hash: string) => Promise<void>;
+  'chickadee:soundboard-create-category': (
+    name: string,
+  ) => Promise<
+    | { ok: true; category: SoundboardCategory }
+    | { ok: false; error: 'invalid-name' | 'too-many-categories' }
+  >;
+  'chickadee:soundboard-rename-category': (id: string, name: string) => Promise<{ ok: boolean }>;
+  'chickadee:soundboard-delete-category': (id: string) => Promise<void>;
+  'chickadee:soundboard-set-category-shared': (
+    id: string,
+    shared: boolean,
+  ) => Promise<SoundboardWriteResult>;
+  'chickadee:soundboard-move-clip': (
+    hash: string,
+    categoryId: string,
+    beforeHash: string | null,
+  ) => Promise<SoundboardWriteResult>;
+  'chickadee:soundboard-reorder-category': (id: string, beforeId: string | null) => Promise<void>;
+  'chickadee:soundboard-rename-clip': (hash: string, name: string) => Promise<{ ok: boolean }>;
+  'chickadee:soundboard-set-clip-icon': (
+    hash: string,
+    icon: SoundboardIconName | null,
+  ) => Promise<{ ok: boolean }>;
+  'chickadee:soundboard-set-clip-color': (
+    hash: string,
+    color: string | null,
+  ) => Promise<{ ok: boolean }>;
+  'chickadee:soundboard-cache-has-many': (hashes: string[]) => Promise<boolean[]>;
+  'chickadee:soundboard-cache-read': (hash: string) => Promise<Uint8Array | null>;
+  'chickadee:soundboard-cache-begin-write': (hash: string) => Promise<boolean>;
+  'chickadee:soundboard-cache-write-chunk': (hash: string, chunk: Uint8Array) => Promise<void>;
+  'chickadee:soundboard-cache-end-write': (hash: string) => Promise<void>;
+  'chickadee:soundboard-cache-abort-write': (hash: string) => Promise<void>;
+  'chickadee:soundboard-storage-stats': () => Promise<SoundboardStorageStats>;
+  'chickadee:soundboard-clear-synced': () => Promise<SoundboardStorageStats>;
+
+  'chickadee:custom-sfx-choose': (
+    slot: CustomSfxSlot,
+  ) => Promise<{ durationMs: number } | { error: string } | null>;
+  'chickadee:custom-sfx-reset': (slot: CustomSfxSlot) => Promise<void>;
+  'chickadee:custom-sfx-list': () => Promise<CustomSfxSlot[]>;
+  'chickadee:custom-sfx-read': (slot: CustomSfxSlot) => Promise<Uint8Array | null>;
+
+  'chickadee:set-ptt': (opts: KeybindOptions) => Promise<void>;
+  'chickadee:set-mute-keybind': (opts: KeybindOptions) => Promise<void>;
+  'chickadee:set-deafen-keybind': (opts: KeybindOptions) => Promise<void>;
+  'chickadee:set-camera-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
+  'chickadee:set-screen-share-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
+  'chickadee:set-chat-panel-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
+  'chickadee:set-soundboard-panel-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
+  'chickadee:set-tts-toggle-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
+  'chickadee:set-tts-stop-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
+  'chickadee:set-soundboard-keybinds': (opts: {
+    global: boolean;
+    bindings: { position: number; key: string }[];
+  }) => Promise<void>;
+
+  'chickadee:local-signaling-start': (port?: number) => Promise<LocalSignalingStatus>;
+  'chickadee:local-signaling-stop': () => Promise<LocalSignalingStatus>;
+  'chickadee:local-signaling-status': () => Promise<LocalSignalingStatus>;
+
+  'chickadee:set-tray-icon': (dataUrl: string) => Promise<void>;
+  'chickadee:set-tray-room': (label: string | null) => Promise<void>;
+  'chickadee:set-badge': (count: number, dataUrl: string | null) => Promise<void>;
+  'chickadee:set-login-item': (open: boolean) => Promise<void>;
+  'chickadee:set-always-on-top': (on: boolean) => Promise<void>;
+
+  'chickadee:check-for-updates': () => Promise<void>;
+  'chickadee:download-update': () => Promise<void>;
+  'chickadee:install-update': () => Promise<void>;
+}
+
+export type InvokeChannel = keyof InvokeChannels;
+export type InvokeArgs<C extends InvokeChannel> = Parameters<InvokeChannels[C]>;
+export type InvokeResult<C extends InvokeChannel> = Awaited<ReturnType<InvokeChannels[C]>>;
+
+/** The channels `registerHotkeyIpc` covers — all nine share one handler shape. */
+export type KeybindChannel =
+  | 'chickadee:set-ptt'
+  | 'chickadee:set-mute-keybind'
+  | 'chickadee:set-deafen-keybind'
+  | 'chickadee:set-camera-keybind'
+  | 'chickadee:set-screen-share-keybind'
+  | 'chickadee:set-chat-panel-keybind'
+  | 'chickadee:set-soundboard-panel-keybind'
+  | 'chickadee:set-tts-toggle-keybind'
+  | 'chickadee:set-tts-stop-keybind';

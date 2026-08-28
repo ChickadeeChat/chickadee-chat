@@ -1,3 +1,4 @@
+import { useSetting } from '../../hooks/useSetting';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
@@ -7,25 +8,11 @@ import type { SettingsModalProps } from './types';
 
 type KeybindingsTabProps = Pick<
   SettingsModalProps,
-  | 'muteMode' | 'onChangeMuteMode'
-  | 'deafenMode' | 'onChangeDeafenMode'
-  | 'pttMode' | 'onChangePttMode'
-  | 'muteKey' | 'onChangeMuteKey'
-  | 'deafenKey' | 'onChangeDeafenKey'
-  | 'pushToTalkKey' | 'onChangePushToTalkKey'
-  | 'cameraKey' | 'onChangeCameraKey'
-  | 'screenShareKey' | 'onChangeScreenShareKey'
-  | 'chatPanelKey' | 'onChangeChatPanelKey'
-  | 'soundboardPanelKey' | 'onChangeSoundboardPanelKey'
-  | 'ttsToggleKey' | 'onChangeTtsToggleKey'
-  | 'ttsStopKey' | 'onChangeTtsStopKey'
   | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys'
   | 'soundboardMidiNotes' | 'onChangeSoundboardMidiNotes'
-  | 'soundboardHotkeysGlobal' | 'onChangeSoundboardHotkeysGlobal'
-  | 'soundboardMidiEnabled' | 'onChangeSoundboardMidiEnabled'
   | 'midiAvailable' | 'midiDeviceCount'
   | 'midiLearnPosition' | 'onChangeMidiLearnPosition'
-  | 'soundboardActiveOwnClips' | 'soundboardEnabled' | 'soundboardCustomEnabled'
+  | 'soundboardActiveOwnClips'
 >;
 
 const HOLD_TOGGLE = [
@@ -34,46 +21,32 @@ const HOLD_TOGGLE = [
 ];
 
 export function KeybindingsTab({
-  muteMode,
-  onChangeMuteMode,
-  deafenMode,
-  onChangeDeafenMode,
-  pttMode,
-  onChangePttMode,
-  muteKey,
-  onChangeMuteKey,
-  deafenKey,
-  onChangeDeafenKey,
-  pushToTalkKey,
-  onChangePushToTalkKey,
-  cameraKey,
-  onChangeCameraKey,
-  screenShareKey,
-  onChangeScreenShareKey,
-  chatPanelKey,
-  onChangeChatPanelKey,
-  soundboardPanelKey,
-  onChangeSoundboardPanelKey,
-  ttsToggleKey,
-  onChangeTtsToggleKey,
-  ttsStopKey,
-  onChangeTtsStopKey,
   soundboardHotkeys,
   onChangeSoundboardHotkeys,
   soundboardMidiNotes,
   onChangeSoundboardMidiNotes,
-  soundboardHotkeysGlobal,
-  onChangeSoundboardHotkeysGlobal,
-  soundboardMidiEnabled,
-  onChangeSoundboardMidiEnabled,
   midiAvailable,
   midiDeviceCount,
   midiLearnPosition,
   onChangeMidiLearnPosition,
   soundboardActiveOwnClips,
-  soundboardEnabled,
-  soundboardCustomEnabled,
 }: KeybindingsTabProps): React.JSX.Element {
+  const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
+  const [soundboardEnabled] = useSetting('soundboardEnabled');
+  const [cameraKey, onChangeCameraKey] = useSetting('cameraKey');
+  const [chatPanelKey, onChangeChatPanelKey] = useSetting('chatPanelKey');
+  const [deafenKey, onChangeDeafenKey] = useSetting('deafenKey');
+  const [deafenMode, onChangeDeafenMode] = useSetting('deafenMode');
+  const [muteKey, onChangeMuteKey] = useSetting('muteKey');
+  const [muteMode, onChangeMuteMode] = useSetting('muteMode');
+  const [pttMode, onChangePttMode] = useSetting('pttMode');
+  const [pushToTalkKey, onChangePushToTalkKey] = useSetting('pushToTalkKey');
+  const [screenShareKey, onChangeScreenShareKey] = useSetting('screenShareKey');
+  const [soundboardHotkeysGlobal, onChangeSoundboardHotkeysGlobal] = useSetting('soundboardHotkeysGlobal');
+  const [soundboardMidiEnabled, onChangeSoundboardMidiEnabled] = useSetting('soundboardMidiEnabled');
+  const [soundboardPanelKey, onChangeSoundboardPanelKey] = useSetting('soundboardPanelKey');
+  const [ttsStopKey, onChangeTtsStopKey] = useSetting('ttsStopKey');
+  const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
   return (
     <>
       <SettingsSection id="section-kb-voice" title="Voice & Audio" />

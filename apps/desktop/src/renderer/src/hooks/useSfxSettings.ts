@@ -1,6 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { usePersistedState } from './usePersistedState';
-import { store } from '../lib/settings';
+import { useSetting } from '../hooks/useSetting';
 import { playSfx } from '../lib/sfx';
 
 export interface SfxSettings {
@@ -40,20 +39,20 @@ export interface SfxSettings {
 // The persisted SFX toggles + volume, plus the "mute other" cue used when
 // silencing a peer from a tile or the compact sidebar.
 export function useSfxSettings(): SfxSettings {
-  const [sfxEnabled, applySfxEnabled] = usePersistedState(store.getSfxEnabled, store.setSfxEnabled);
-  const [sfxVolume, applySfxVolume] = usePersistedState(store.getSfxVolume, store.setSfxVolume);
-  const [sfxJoinLeaveEnabled, applySfxJoinLeaveEnabled] = usePersistedState(store.getSfxJoinLeaveEnabled, store.setSfxJoinLeaveEnabled);
-  const [sfxLeaveEnabled, applySfxLeaveEnabled] = usePersistedState(store.getSfxLeaveEnabled, store.setSfxLeaveEnabled);
-  const [sfxMuteEnabled, applySfxMuteEnabled] = usePersistedState(store.getSfxMuteEnabled, store.setSfxMuteEnabled);
-  const [sfxMuteOtherEnabled, applySfxMuteOtherEnabled] = usePersistedState(store.getSfxMuteOtherEnabled, store.setSfxMuteOtherEnabled);
-  const [sfxTransmitEnabled, applySfxTransmitEnabled] = usePersistedState(store.getSfxTransmitEnabled, store.setSfxTransmitEnabled);
-  const [sfxChatEnabled, applySfxChatEnabled] = usePersistedState(store.getSfxChatEnabled, store.setSfxChatEnabled);
-  const [sfxDeafenEnabled, applySfxDeafenEnabled] = usePersistedState(store.getSfxDeafenEnabled, store.setSfxDeafenEnabled);
-  const [sfxModerationEnabled, applySfxModerationEnabled] = usePersistedState(store.getSfxModerationEnabled, store.setSfxModerationEnabled);
-  const [sfxSpotlightEnabled, applySfxSpotlightEnabled] = usePersistedState(store.getSfxSpotlightEnabled, store.setSfxSpotlightEnabled);
-  const [sfxScreenShareEnabled, applySfxScreenShareEnabled] = usePersistedState(store.getSfxScreenShareEnabled, store.setSfxScreenShareEnabled);
-  const [sfxTransferEnabled, applySfxTransferEnabled] = usePersistedState(store.getSfxTransferEnabled, store.setSfxTransferEnabled);
-  const [sfxConnectionEnabled, applySfxConnectionEnabled] = usePersistedState(store.getSfxConnectionEnabled, store.setSfxConnectionEnabled);
+  const [sfxEnabled, applySfxEnabled] = useSetting('sfxEnabled');
+  const [sfxVolume, applySfxVolume] = useSetting('sfxVolume');
+  const [sfxJoinLeaveEnabled, applySfxJoinLeaveEnabled] = useSetting('sfxJoinLeaveEnabled');
+  const [sfxLeaveEnabled, applySfxLeaveEnabled] = useSetting('sfxLeaveEnabled');
+  const [sfxMuteEnabled, applySfxMuteEnabled] = useSetting('sfxMuteEnabled');
+  const [sfxMuteOtherEnabled, applySfxMuteOtherEnabled] = useSetting('sfxMuteOtherEnabled');
+  const [sfxTransmitEnabled, applySfxTransmitEnabled] = useSetting('sfxTransmitEnabled');
+  const [sfxChatEnabled, applySfxChatEnabled] = useSetting('sfxChatEnabled');
+  const [sfxDeafenEnabled, applySfxDeafenEnabled] = useSetting('sfxDeafenEnabled');
+  const [sfxModerationEnabled, applySfxModerationEnabled] = useSetting('sfxModerationEnabled');
+  const [sfxSpotlightEnabled, applySfxSpotlightEnabled] = useSetting('sfxSpotlightEnabled');
+  const [sfxScreenShareEnabled, applySfxScreenShareEnabled] = useSetting('sfxScreenShareEnabled');
+  const [sfxTransferEnabled, applySfxTransferEnabled] = useSetting('sfxTransferEnabled');
+  const [sfxConnectionEnabled, applySfxConnectionEnabled] = useSetting('sfxConnectionEnabled');
 
   // Live config read through a ref so the cue callback stays identity-stable
   // (deps []) — it's threaded into per-tile callbacks that must not churn.

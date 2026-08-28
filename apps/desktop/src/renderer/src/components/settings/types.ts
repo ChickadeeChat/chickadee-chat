@@ -1,15 +1,10 @@
 import type {
-  AudioQuality,
   CustomSfxSlot,
   CustomStatus,
-  MotionPreference,
   SoundboardCategory,
   SoundboardIconName,
-  SoundboardKeybindDisplay,
   SoundboardLibraryClip,
   SoundboardStats,
-  ThemeName,
-  VideoQuality,
 } from '@chickadee/shared';
 import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 
@@ -32,47 +27,21 @@ export interface SettingsModalProps {
   onChangeEchoCancellation: (on: boolean) => void;
   autoGainControl: boolean;
   onChangeAutoGainControl: (on: boolean) => void;
-  normalizeVoices: boolean;
-  onChangeNormalizeVoices: (on: boolean) => void;
   inputDevices: MediaDeviceOption[];
   outputDevices: MediaDeviceOption[];
   inputDeviceId: string;
   onChangeInputDevice: (id: string) => void;
   outputDeviceId: string;
   onChangeOutputDevice: (id: string) => void;
-  inputMode: 'voice' | 'ptt';
-  onChangeInputMode: (mode: 'voice' | 'ptt') => void;
-  vadThreshold: number;
-  onChangeVadThreshold: (v: number) => void;
-  vadReleaseMs: number;
-  onChangeVadReleaseMs: (v: number) => void;
-  theme: ThemeName;
-  onChangeTheme: (t: ThemeName) => void;
   uiAccentColor: string;
   onChangeUiAccentColor: (color: string) => void;
-  useSpaceUiAccentColor: boolean;
-  onChangeUseSpaceUiAccentColor: (use: boolean) => void;
-  motionPreference: MotionPreference;
-  onChangeMotionPreference: (m: MotionPreference) => void;
-  hideSpaceBanner: boolean;
-  onChangeHideSpaceBanner: (on: boolean) => void;
   launchOnStartup: boolean;
   onChangeLaunchOnStartup: (on: boolean) => void;
-  closeBehavior: 'quit' | 'tray';
-  onChangeCloseBehavior: (b: 'quit' | 'tray') => void;
   alwaysOnTop: boolean;
   onChangeAlwaysOnTop: (on: boolean) => void;
   rememberWindowBounds: boolean;
   onChangeRememberWindowBounds: (on: boolean) => void;
   onResetWindowPosition: () => void;
-  pushToTalkKey: string;
-  onChangePushToTalkKey: (key: string) => void;
-  pttMode: 'hold' | 'toggle';
-  onChangePttMode: (mode: 'hold' | 'toggle') => void;
-  muteKey: string;
-  onChangeMuteKey: (key: string) => void;
-  muteMode: 'hold' | 'toggle';
-  onChangeMuteMode: (mode: 'hold' | 'toggle') => void;
   sfxEnabled: boolean;
   onChangeSfxEnabled: (on: boolean) => void;
   sfxVolume: number;
@@ -82,12 +51,6 @@ export interface SettingsModalProps {
   onChangeSfxJoinLeaveEnabled: (on: boolean) => void;
   sfxLeaveEnabled: boolean;
   onChangeSfxLeaveEnabled: (on: boolean) => void;
-  presenceTtsEnabled: boolean;
-  onChangePresenceTtsEnabled: (on: boolean) => void;
-  presencePulseEnabled: boolean;
-  onChangePresencePulseEnabled: (on: boolean) => void;
-  presenceNotifyEnabled: boolean;
-  onChangePresenceNotifyEnabled: (on: boolean) => void;
   sfxMuteEnabled: boolean;
   onChangeSfxMuteEnabled: (on: boolean) => void;
   sfxMuteOtherEnabled: boolean;
@@ -116,29 +79,13 @@ export interface SettingsModalProps {
   onChooseCustomSfx: (slot: CustomSfxSlot) => void;
   onResetCustomSfx: (slot: CustomSfxSlot) => void;
   onPreviewCustomSfx: (slot: CustomSfxSlot) => void;
-  badgeNotificationsEnabled: boolean;
-  onChangeBadgeNotificationsEnabled: (on: boolean) => void;
   /** File sharing: auto-accept transfers from the trusted-users list. */
-  autoAcceptEnabled: boolean;
-  onChangeAutoAcceptEnabled: (on: boolean) => void;
   autoAcceptUsers: { userId: string; displayName: string }[];
   onRemoveTrustedUser: (userId: string) => void;
-  soundboardEnabled: boolean;
-  onChangeSoundboardEnabled: (on: boolean) => void;
-  soundboardVolume: number;
-  onChangeSoundboardVolume: (vol: number) => void;
   /** Show the control-bar Soundboard button; ANDed with soundboardEnabled. */
-  soundboardButtonEnabled: boolean;
-  onChangeSoundboardButtonEnabled: (on: boolean) => void;
   /** Show/allow the bundled preset clips; off = only your own custom clips. */
-  soundboardPresetsEnabled: boolean;
-  onChangeSoundboardPresetsEnabled: (on: boolean) => void;
   /** Custom (user-added) clips specifically — playing, hearing, adding, and syncing all gate on this; presets unaffected. */
-  soundboardCustomEnabled: boolean;
-  onChangeSoundboardCustomEnabled: (on: boolean) => void;
   /** Show sounds shared by other users in the soundboard panel; presentational only. */
-  soundboardShowPeerSounds: boolean;
-  onChangeSoundboardShowPeerSounds: (on: boolean) => void;
   /** Show icons on soundboard tiles; off centres the label instead. Presentational only. */
   soundboardIconsEnabled: boolean;
   onChangeSoundboardIconsEnabled: (on: boolean) => void;
@@ -146,8 +93,6 @@ export interface SettingsModalProps {
   soundboardLabelsEnabled: boolean;
   onChangeSoundboardLabelsEnabled: (on: boolean) => void;
   /** Replace a tile's icon or label with its trigger key. Presentational only; own bound clips only. */
-  soundboardKeybindDisplay: SoundboardKeybindDisplay;
-  onChangeSoundboardKeybindDisplay: (value: SoundboardKeybindDisplay) => void;
   soundboardOwnClips: SoundboardLibraryClip[];
   soundboardCategories: SoundboardCategory[];
   soundboardStats: SoundboardStats;
@@ -172,10 +117,6 @@ export interface SettingsModalProps {
   onChangeSoundboardHotkeys: (keys: string[]) => void;
   soundboardMidiNotes: (number | null)[];
   onChangeSoundboardMidiNotes: (notes: (number | null)[]) => void;
-  soundboardHotkeysGlobal: boolean;
-  onChangeSoundboardHotkeysGlobal: (on: boolean) => void;
-  soundboardMidiEnabled: boolean;
-  onChangeSoundboardMidiEnabled: (on: boolean) => void;
   midiAvailable: boolean;
   midiDeviceCount: number;
   midiLearnPosition: number | null;
@@ -185,42 +126,10 @@ export interface SettingsModalProps {
   onRenameSoundboardClip: (hash: string, name: string) => void;
   soundboardActionError: string | null;
   initialTab?: string;
-  micVolume: number;
-  onChangeMicVolume: (vol: number) => void;
-  outputVolume: number;
-  onChangeOutputVolume: (vol: number) => void;
 
-  cameraResolution: string;
-  onChangeCameraResolution: (res: string) => void;
 
-  cameraFramerate: string;
-  onChangeCameraFramerate: (fps: string) => void;
-  screenResolution: string;
-  onChangeScreenResolution: (res: string) => void;
-  screenFramerate: string;
-  onChangeScreenFramerate: (fps: string) => void;
-  videoQuality: VideoQuality;
-  onChangeVideoQuality: (q: VideoQuality) => void;
   /** Total stage-stream upload budget in Mbps (0 = unlimited). */
-  uploadBudgetMbps: number;
-  onChangeUploadBudgetMbps: (mbps: number) => void;
-  audioQuality: AudioQuality;
-  onChangeAudioQuality: (q: AudioQuality) => void;
-  uiScale: number;
-  onChangeUiScale: (scale: number) => void;
-  chatFontScale: number;
-  onChangeChatFontScale: (scale: number) => void;
-  chatPosition: 'left' | 'right';
-  onChangeChatPosition: (pos: 'left' | 'right') => void;
-  soundboardPosition: 'left' | 'right';
-  onChangeSoundboardPosition: (pos: 'left' | 'right') => void;
-  swapSidePanels: boolean;
-  onChangeSwapSidePanels: (on: boolean) => void;
-  chatShowAvatars: boolean;
-  onChangeChatShowAvatars: (on: boolean) => void;
   /** Master chat switch; off excludes this client from text chat entirely. */
-  chatEnabled: boolean;
-  onChangeChatEnabled: (on: boolean) => void;
   chatHistoryPersist: boolean;
   onChangeChatHistoryPersist: (on: boolean) => void;
   /** Empty the live chat buffer alongside the stored logs. */
@@ -229,17 +138,7 @@ export interface SettingsModalProps {
   onChangeSidebarWidthScale: (scale: number) => void;
   chatTtsEnabled: boolean;
   onChangeChatTtsEnabled: (on: boolean) => void;
-  chatTtsSpeakName: boolean;
-  onChangeChatTtsSpeakName: (on: boolean) => void;
-  chatTtsSpeakOwnMessages: boolean;
-  onChangeChatTtsSpeakOwnMessages: (on: boolean) => void;
-  chatTtsSpeakWhenFocused: boolean;
-  onChangeChatTtsSpeakWhenFocused: (on: boolean) => void;
-  reactionsEnabled: boolean;
-  onChangeReactionsEnabled: (on: boolean) => void;
   /** Show the control-bar React button; ANDed with reactionsEnabled. */
-  reactionsButtonEnabled: boolean;
-  onChangeReactionsButtonEnabled: (on: boolean) => void;
   voicePreference: string;
   onChangeVoicePreference: (id: string) => void;
   analyserNode: AnalyserNode | null;
@@ -261,22 +160,6 @@ export interface SettingsModalProps {
   rememberRecentStatuses: boolean;
   onChangeRememberRecentStatuses: (on: boolean) => void;
   hasCamera?: boolean;
-  deafenKey: string;
-  onChangeDeafenKey: (key: string) => void;
-  deafenMode: 'hold' | 'toggle';
-  onChangeDeafenMode: (mode: 'hold' | 'toggle') => void;
-  cameraKey: string;
-  onChangeCameraKey: (key: string) => void;
-  screenShareKey: string;
-  onChangeScreenShareKey: (key: string) => void;
-  chatPanelKey: string;
-  onChangeChatPanelKey: (key: string) => void;
-  soundboardPanelKey: string;
-  onChangeSoundboardPanelKey: (key: string) => void;
-  ttsToggleKey: string;
-  onChangeTtsToggleKey: (key: string) => void;
-  ttsStopKey: string;
-  onChangeTtsStopKey: (key: string) => void;
   /** Live signaling connection state, for the Connection tab's status row. */
   signalingStatus: string;
   /** The signaling endpoint currently in use ('' before the first attempt). */

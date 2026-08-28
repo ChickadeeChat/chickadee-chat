@@ -2,8 +2,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, X } from 'lucide-react';
 import { ChevronMenu } from './ChevronMenu';
 import { CATEGORIES, searchEmojis } from '../lib/emojiData';
-import { store } from '../lib/settings';
-import { usePersistedState } from '../hooks/usePersistedState';
+import { useSetting } from '../hooks/useSetting';
 
 interface EmojiPickerPopoverProps {
   onSelectEmoji: (emoji: string) => void;
@@ -26,7 +25,7 @@ export function EmojiPickerPopover({
 }: EmojiPickerPopoverProps): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [customEmojis] = usePersistedState(store.getCustomEmojis, store.setCustomEmojis);
+  const [customEmojis] = useSetting('customEmojis');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const scrollableRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Map<string, HTMLDivElement>>(new Map());

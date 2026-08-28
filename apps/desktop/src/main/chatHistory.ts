@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { app, ipcMain } from 'electron';
+import { handleInvoke } from './ipcHandle';
 import { atomicWriteFileSync } from './atomicWrite';
 import {
   type ChatLogStore,
@@ -74,7 +75,7 @@ function scheduleFlush(): void {
 export function configureChatHistory(): void {
   load();
 
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:chat-history-load',
     (_e, spaceId: unknown, roomId: unknown): StoredChatMessage[] => {
       if (typeof spaceId !== 'string' || typeof roomId !== 'string') return [];
@@ -99,7 +100,7 @@ export function configureChatHistory(): void {
     },
   );
 
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:chat-history-clear',
     (_e, spaceId: unknown, roomId: unknown): void => {
       load();
@@ -114,7 +115,7 @@ export function configureChatHistory(): void {
     },
   );
 
-  ipcMain.handle('chickadee:chat-history-stats', (): { bytes: number; rooms: number } => {
+  handleInvoke('chickadee:chat-history-stats', (): { bytes: number; rooms: number } => {
     load();
     return { bytes: JSON.stringify(store).length, rooms: store.order.length };
   });

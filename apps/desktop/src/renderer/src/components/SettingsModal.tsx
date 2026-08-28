@@ -1,7 +1,8 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi } from 'lucide-react';
-import { defaultSettings } from '@chickadee/shared';
+import { resetSettingsPatch, type PersistedSettings } from '@chickadee/shared';
 
+import { writeSetting } from '../lib/settings';
 import type { SettingsModalProps, TabId } from './settings/types';
 import { SUBSECTIONS, TAB_LABELS, getSearchResults } from './settings/searchIndex';
 
@@ -116,90 +117,11 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   }
 
   function resetAppSettings(): void {
-    const defaults = defaultSettings();
-    props.onChangeNoiseSuppression(defaults.noiseSuppression);
-    props.onChangeEchoCancellation(defaults.echoCancellation);
-    props.onChangeAutoGainControl(defaults.autoGainControl);
-    props.onChangeNormalizeVoices(defaults.normalizeVoices);
-    props.onChangeInputDevice(defaults.inputDeviceId);
-    props.onChangeOutputDevice(defaults.outputDeviceId);
-    props.onChangeInputMode(defaults.inputMode);
-    props.onChangeVadThreshold(defaults.vadThreshold);
-    props.onChangeVadReleaseMs(defaults.vadReleaseMs);
-    props.onChangeTheme(defaults.theme);
-    props.onChangeUiAccentColor(defaults.uiAccentColor);
-    props.onChangeUseSpaceUiAccentColor(defaults.useSpaceUiAccentColor);
-    props.onChangeMotionPreference(defaults.motionPreference);
-    props.onChangeHideSpaceBanner(defaults.hideSpaceBanner);
-    props.onChangeLaunchOnStartup(defaults.launchOnStartup);
-    props.onChangeCloseBehavior(defaults.closeBehavior);
-    props.onChangeAlwaysOnTop(defaults.alwaysOnTop);
-    props.onChangePushToTalkKey(defaults.pushToTalkKey);
-    props.onChangePttMode(defaults.pttMode);
-    props.onChangeMuteKey(defaults.muteKey);
-    props.onChangeMuteMode(defaults.muteMode);
-    props.onChangeSfxEnabled(defaults.sfxEnabled);
-    props.onChangeSfxVolume(defaults.sfxVolume);
-    props.onChangeSfxJoinLeaveEnabled(defaults.sfxJoinLeaveEnabled);
-    props.onChangeSfxLeaveEnabled(defaults.sfxLeaveEnabled);
-    props.onChangePresenceTtsEnabled(defaults.presenceTtsEnabled);
-    props.onChangePresencePulseEnabled(defaults.presencePulseEnabled);
-    props.onChangePresenceNotifyEnabled(defaults.presenceNotifyEnabled);
-    props.onChangeSfxMuteEnabled(defaults.sfxMuteEnabled);
-    props.onChangeSfxMuteOtherEnabled(defaults.sfxMuteOtherEnabled);
-    props.onChangeSfxTransmitEnabled(defaults.sfxTransmitEnabled);
-    props.onChangeSfxChatEnabled(defaults.sfxChatEnabled);
-    props.onChangeSfxDeafenEnabled(defaults.sfxDeafenEnabled);
-    props.onChangeSfxModerationEnabled(defaults.sfxModerationEnabled);
-    props.onChangeSfxSpotlightEnabled(defaults.sfxSpotlightEnabled);
-    props.onChangeSfxScreenShareEnabled(defaults.sfxScreenShareEnabled);
-    props.onChangeSfxTransferEnabled(defaults.sfxTransferEnabled);
-    props.onChangeSfxConnectionEnabled(defaults.sfxConnectionEnabled);
-    props.onChangeBadgeNotificationsEnabled(defaults.badgeNotificationsEnabled);
-    props.onChangeSoundboardEnabled(defaults.soundboardEnabled);
-    props.onChangeSoundboardVolume(defaults.soundboardVolume);
-    props.onChangeSoundboardButtonEnabled(defaults.soundboardButtonEnabled);
-    props.onChangeSoundboardPresetsEnabled(defaults.soundboardPresetsEnabled);
-    props.onChangeSoundboardCustomEnabled(defaults.soundboardCustomEnabled);
-    props.onChangeSoundboardShowPeerSounds(defaults.soundboardShowPeerSounds);
-    props.onChangeSoundboardIconsEnabled(defaults.soundboardIconsEnabled);
-    props.onChangeSoundboardLabelsEnabled(defaults.soundboardLabelsEnabled);
-    props.onChangeSoundboardKeybindDisplay(defaults.soundboardKeybindDisplay);
-    props.onChangeSoundboardHotkeys(defaults.soundboardHotkeys);
-    props.onChangeSoundboardMidiNotes(defaults.soundboardMidiNotes);
-    props.onChangeSoundboardHotkeysGlobal(defaults.soundboardHotkeysGlobal);
-    props.onChangeSoundboardMidiEnabled(defaults.soundboardMidiEnabled);
-    props.onChangeMicVolume(defaults.micVolume);
-
-    props.onChangeCameraResolution(defaults.cameraResolution);
-    props.onChangeCameraFramerate(defaults.cameraFramerate);
-    props.onChangeScreenResolution(defaults.screenResolution);
-    props.onChangeScreenFramerate(defaults.screenFramerate);
-    props.onChangeVideoQuality(defaults.videoQuality);
-    props.onChangeUploadBudgetMbps(defaults.uploadBudgetMbps);
-    props.onChangeAudioQuality(defaults.audioQuality);
-    props.onChangeUiScale(defaults.uiScale);
-    props.onChangeChatFontScale(defaults.chatFontScale);
-    props.onChangeChatPosition(defaults.chatPosition);
-    props.onChangeChatEnabled(defaults.chatEnabled);
-    props.onChangeChatShowAvatars(defaults.chatShowAvatars);
-    props.onChangeChatHistoryPersist(defaults.chatHistoryPersist);
-    props.onChangeSidebarWidthScale(defaults.sidebarWidthScale);
-    props.onChangeChatTtsEnabled(defaults.chatTtsEnabled);
-    props.onChangeChatTtsSpeakName(defaults.chatTtsSpeakName);
-    props.onChangeChatTtsSpeakOwnMessages(defaults.chatTtsSpeakOwnMessages);
-    props.onChangeChatTtsSpeakWhenFocused(defaults.chatTtsSpeakWhenFocused);
-    props.onChangeReactionsEnabled(defaults.reactionsEnabled);
-    props.onChangeReactionsButtonEnabled(defaults.reactionsButtonEnabled);
-    props.onChangeVoicePreference(defaults.voicePreference);
-    props.onChangeDeafenKey(defaults.deafenKey);
-    props.onChangeDeafenMode(defaults.deafenMode);
-    props.onChangeCameraKey(defaults.cameraKey);
-    props.onChangeScreenShareKey(defaults.screenShareKey);
-    props.onChangeChatPanelKey(defaults.chatPanelKey);
-    props.onChangeSoundboardPanelKey(defaults.soundboardPanelKey);
-    props.onChangeTtsToggleKey(defaults.ttsToggleKey);
-    props.onChangeTtsStopKey(defaults.ttsStopKey);
+    // Derived from SETTING_RESET_POLICY rather than listed by hand: the list
+    // this replaced had silently stopped resetting five preferences.
+    for (const [key, value] of Object.entries(resetSettingsPatch())) {
+      writeSetting(key as keyof PersistedSettings, value as never);
+    }
   }
 
   const searchResults = getSearchResults(searchQuery);
@@ -309,7 +231,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
             {activeTab === 'sfx' && <SfxTab {...props} />}
             {activeTab === 'soundboard' && <SoundboardTab {...props} />}
             {activeTab === 'chat' && <ChatTab {...props} />}
-            {activeTab === 'reactions' && <ReactionsTab {...props} />}
+            {activeTab === 'reactions' && <ReactionsTab />}
             {activeTab === 'ui' && <UiTab {...props} />}
             {activeTab === 'keybindings' && (
               <KeybindingsTab {...props} />

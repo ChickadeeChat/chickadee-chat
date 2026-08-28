@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, type WriteStream } from 'node:fs';
 import { access, readFile, readdir, rename, stat, unlink, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
-import { app, dialog, ipcMain } from 'electron';
+import { app, dialog } from 'electron';
 import type { BrowserWindow } from 'electron';
 import {
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
@@ -41,6 +41,7 @@ import {
   type CacheFileEntry,
 } from './soundboardLibraryLogic';
 import { transcodeClip } from './soundboardTranscode';
+import { handleInvoke } from './ipcHandle';
 
 /**
  * A content-addressed cache shared by local ingest AND P2P-synced clips, plus
@@ -321,7 +322,7 @@ export function configureSoundboard(): void {
   void sweepCache();
 
 
-  ipcMain.handle('chickadee:soundboard-add-files', async (_e, categoryId: unknown): Promise<{ errors: string[] }> => {
+  handleInvoke('chickadee:soundboard-add-files', async (_e, categoryId: unknown): Promise<{ errors: string[] }> => {
     if (!mainWindow || mainWindow.isDestroyed()) return { errors: [] };
     const target = resolveTargetCategory(categoryId);
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
@@ -333,7 +334,7 @@ export function configureSoundboard(): void {
     return ingestFilesIntoCategory(filePaths, target);
   });
 
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:soundboard-add-files-from-paths',
     async (_e, paths: unknown, categoryId: unknown): Promise<{ errors: string[] }> => {
       if (!Array.isArray(paths) || paths.length === 0 || !paths.every((p) => typeof p === 'string')) return { errors: [] };
@@ -352,7 +353,7 @@ export function configureSoundboard(): void {
     },
   );
 
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:soundboard-list-library',
     (): { clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] } => ({
       clips: manifest.slice(),
@@ -361,7 +362,7 @@ export function configureSoundboard(): void {
   );
 
 
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:soundboard-create-category',
     (_e, name: unknown): { ok: true; category: SoundboardCategory } | { ok: false; error: 'invalid-name' | 'too-many-categories' } => {
       const result = createCategory(categories, randomUUID(), name);
@@ -373,7 +374,7 @@ export function configureSoundboard(): void {
     },
   );
 
-  ipcMain.handle('chickadee:soundboard-rename-category', (_e, id: unknown, name: unknown): { ok: boolean } => {
+  handleInvoke('chickadee:soundboard-rename-category', (_e, id: unknown, name: unknown): { ok: boolean } => {
     if (typeof id !== 'string') return { ok: false };
     const result = renameCategory(categories, id, name);
     if (!result) return { ok: false };
@@ -383,7 +384,7 @@ export function configureSoundboard(): void {
     return { ok: true };
   });
 
-  ipcMain.handle('chickadee:soundboard-delete-category', (_e, id: unknown): void => {
+  handleInvoke('chickadee:soundboard-delete-category', (_e, id: unknown): void => {
     if (typeof id !== 'string') return;
     const result = deleteCategory(manifest, categories, id);
     manifest = result.clips;
@@ -392,7 +393,7 @@ export function configureSoundboard(): void {
     pushManifestChanged();
   });
 
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:soundboard-set-category-shared',
     (_e, id: unknown, shared: unknown): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
       if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false };
@@ -405,7 +406,7 @@ export function configureSoundboard(): void {
     },
   );
 
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:soundboard-move-clip',
     (
       _e,
@@ -427,7 +428,7 @@ export function configureSoundboard(): void {
 
   // Category order decides which block of hotkey positions each shared category
   // occupies (see activeClips' ordering contract) — behaviour, not presentation.
-  ipcMain.handle('chickadee:soundboard-reorder-category', (_e, id: unknown, beforeId: unknown): void => {
+  handleInvoke('chickadee:soundboard-reorder-category', (_e, id: unknown, beforeId: unknown): void => {
     if (typeof id !== 'string') return;
     if (typeof beforeId !== 'string' && beforeId !== null && beforeId !== undefined) return;
     categories = reorderCategory(categories, id, beforeId ?? null);
@@ -435,7 +436,7 @@ export function configureSoundboard(): void {
     pushManifestChanged();
   });
 
-  ipcMain.handle('chickadee:soundboard-rename-clip', (_e, hash: unknown, name: unknown): { ok: boolean } => {
+  handleInvoke('chickadee:soundboard-rename-clip', (_e, hash: unknown, name: unknown): { ok: boolean } => {
     const h = sanitizeSoundboardHash(hash);
     if (!h) return { ok: false };
     const result = renameClip(manifest, h, name);
@@ -448,7 +449,7 @@ export function configureSoundboard(): void {
 
   // `icon: null` clears the clip's icon (the picker's "None" cell); any other
   // value must be an allowlisted name or the call is a no-op.
-  ipcMain.handle('chickadee:soundboard-set-clip-icon', (_e, hash: unknown, icon: unknown): { ok: boolean } => {
+  handleInvoke('chickadee:soundboard-set-clip-icon', (_e, hash: unknown, icon: unknown): { ok: boolean } => {
     const h = sanitizeSoundboardHash(hash);
     if (!h) return { ok: false };
     const result = setClipIcon(manifest, h, icon);
@@ -461,7 +462,7 @@ export function configureSoundboard(): void {
 
   // `color: null` or `''` clears the clip's custom accent color; any other
   // value must be a valid #rrggbb hex string.
-  ipcMain.handle('chickadee:soundboard-set-clip-color', (_e, hash: unknown, color: unknown): { ok: boolean } => {
+  handleInvoke('chickadee:soundboard-set-clip-color', (_e, hash: unknown, color: unknown): { ok: boolean } => {
     const h = sanitizeSoundboardHash(hash);
     if (!h) return { ok: false };
     const result = setClipColor(manifest, h, color);
@@ -472,7 +473,7 @@ export function configureSoundboard(): void {
     return { ok: true };
   });
 
-  ipcMain.handle('chickadee:soundboard-remove-clip', async (_e, hash: unknown): Promise<void> => {
+  handleInvoke('chickadee:soundboard-remove-clip', async (_e, hash: unknown): Promise<void> => {
     const h = sanitizeSoundboardHash(hash);
     if (!h || !manifest.some((c) => c.hash === h)) return;
     manifest = manifest.filter((c) => c.hash !== h);
@@ -490,7 +491,7 @@ export function configureSoundboard(): void {
    * round-trips for one question. `access` rather than `existsSync` because a
    * synchronous stat here blocks the main process and everything queued on it.
    */
-  ipcMain.handle('chickadee:soundboard-cache-has-many', async (_e, hashes: unknown): Promise<boolean[]> => {
+  handleInvoke('chickadee:soundboard-cache-has-many', async (_e, hashes: unknown): Promise<boolean[]> => {
     if (!Array.isArray(hashes)) return [];
     // Bounded so a renderer bug can't open an unbounded number of file handles
     // in one tick — the same anti-nonsense habit as MAX_SOUNDBOARD_FETCH_HASHES.
@@ -508,7 +509,7 @@ export function configureSoundboard(): void {
     );
   });
 
-  ipcMain.handle('chickadee:soundboard-cache-read', async (_e, hash: unknown): Promise<Uint8Array | null> => {
+  handleInvoke('chickadee:soundboard-cache-read', async (_e, hash: unknown): Promise<Uint8Array | null> => {
     const h = sanitizeSoundboardHash(hash);
     if (!h) return null;
     try {
@@ -527,9 +528,9 @@ export function configureSoundboard(): void {
 
   // --- Storage readout + manual reclaim (Settings -> Soundboard) ---
 
-  ipcMain.handle('chickadee:soundboard-storage-stats', (): Promise<SoundboardStorageStats> => storageStats());
+  handleInvoke('chickadee:soundboard-storage-stats', (): Promise<SoundboardStorageStats> => storageStats());
 
-  ipcMain.handle('chickadee:soundboard-clear-synced', async (): Promise<SoundboardStorageStats> => {
+  handleInvoke('chickadee:soundboard-clear-synced', async (): Promise<SoundboardStorageStats> => {
     const { synced } = partitionCache(await scanCacheDir(), manifestHashes());
     await unlinkAll(synced.map((e) => e.name));
     // The renderer's sync hook caches "already have this hash" in memory, so
@@ -539,7 +540,7 @@ export function configureSoundboard(): void {
     return storageStats();
   });
 
-  ipcMain.handle('chickadee:soundboard-cache-begin-write', (_e, hash: unknown): boolean => {
+  handleInvoke('chickadee:soundboard-cache-begin-write', (_e, hash: unknown): boolean => {
     const h = sanitizeSoundboardHash(hash);
     if (!h || cacheWrites.has(h) || existsSync(cachePath(h))) return false;
     const finalPath = cachePath(h);
@@ -552,7 +553,7 @@ export function configureSoundboard(): void {
     return true;
   });
 
-  ipcMain.handle('chickadee:soundboard-cache-write-chunk', async (_e, hash: unknown, chunk: unknown): Promise<void> => {
+  handleInvoke('chickadee:soundboard-cache-write-chunk', async (_e, hash: unknown, chunk: unknown): Promise<void> => {
     const entry = cacheWrites.get(clampString(hash, 64));
     if (!entry) throw new Error('unknown cache write');
     if (entry.failed) throw entry.failed;
@@ -562,7 +563,7 @@ export function configureSoundboard(): void {
     });
   });
 
-  ipcMain.handle('chickadee:soundboard-cache-end-write', async (_e, hash: unknown): Promise<void> => {
+  handleInvoke('chickadee:soundboard-cache-end-write', async (_e, hash: unknown): Promise<void> => {
     const h = clampString(hash, 64);
     const entry = cacheWrites.get(h);
     if (!entry) throw new Error('unknown cache write');
@@ -590,7 +591,7 @@ export function configureSoundboard(): void {
     scheduleSyncedBudgetCheck();
   });
 
-  ipcMain.handle('chickadee:soundboard-cache-abort-write', async (_e, hash: unknown): Promise<void> => {
+  handleInvoke('chickadee:soundboard-cache-abort-write', async (_e, hash: unknown): Promise<void> => {
     const h = clampString(hash, 64);
     const entry = cacheWrites.get(h);
     if (!entry) return;

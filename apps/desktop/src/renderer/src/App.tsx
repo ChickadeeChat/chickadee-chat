@@ -15,10 +15,7 @@ import {
   freshEndpointPreference,
   resolveEndpoints,
   sanitizeUiAccentColor,
-  type MotionPreference,
   type Room,
-  type SoundboardKeybindDisplay,
-  type ThemeName,
 } from '@chickadee/shared';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
@@ -27,11 +24,12 @@ import { useChatPersistence } from './hooks/useChatPersistence';
 import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
 import { useCustomStatus } from './hooks/useCustomStatus';
+import { useSetting } from './hooks/useSetting';
+import { normalizeHotkeys, normalizeMidiNotes } from './lib/soundboardPositions';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceJoin } from './hooks/useSpaceJoin';
 import { useAutoClearError } from './hooks/useAutoClearError';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
-import { usePersistedState } from './hooks/usePersistedState';
 import { useKeybindSync } from './hooks/useKeybindSync';
 import { useVoiceActivation } from './hooks/useVoiceActivation';
 import { useMediaDevices } from './hooks/useMediaDevices';
@@ -126,25 +124,24 @@ export function App(): React.JSX.Element {
   const iceServers = useMemo(() => window.chickadee?.iceServers ?? DEFAULT_ICE_SERVERS, []);
   const signaling = useSignaling();
   // Media-constraint settings with side effects (mesh.*) keep explicit apply handlers below;
-  // plain persisted mirrors use usePersistedState (seed from store + persist on change).
-  const [noiseSuppression, setNoiseSuppression] = useState(() => store.getNoiseSuppression());
-  const [echoCancellation, setEchoCancellation] = useState(() => store.getEchoCancellation());
-  const [autoGainControl, setAutoGainControl] = useState(() => store.getAutoGainControl());
-  const [normalizeVoices, applyNormalizeVoices] = usePersistedState(store.getNormalizeVoices, store.setNormalizeVoices);
-  const [inputDeviceId, setInputDeviceId] = useState(() => store.getInputDeviceId());
-  const [outputDeviceId, setOutputDeviceId] = useState(() => store.getOutputDeviceId());
-  const [micVolume, applyMicVolume] = usePersistedState(store.getMicVolume, store.setMicVolume);
-  const [outputVolume, applyOutputVolume] = usePersistedState(store.getOutputVolume, store.setOutputVolume);
+  const [noiseSuppression, setNoiseSuppression] = useSetting('noiseSuppression');
+  const [echoCancellation, setEchoCancellation] = useSetting('echoCancellation');
+  const [autoGainControl, setAutoGainControl] = useSetting('autoGainControl');
+  const [normalizeVoices] = useSetting('normalizeVoices');
+  const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
+  const [outputDeviceId, setOutputDeviceId] = useSetting('outputDeviceId');
+  const [micVolume, applyMicVolume] = useSetting('micVolume');
+  const [outputVolume, applyOutputVolume] = useSetting('outputVolume');
 
-  const [cameraResolution, applyCameraResolution] = usePersistedState(store.getCameraResolution, store.setCameraResolution);
-  const [cameraFramerate, applyCameraFramerate] = usePersistedState(store.getCameraFramerate, store.setCameraFramerate);
-  const [screenResolution, applyScreenResolution] = usePersistedState(store.getScreenResolution, store.setScreenResolution);
-  const [screenFramerate, applyScreenFramerate] = usePersistedState(store.getScreenFramerate, store.setScreenFramerate);
-  const [videoQuality, applyVideoQuality] = usePersistedState(store.getVideoQuality, store.setVideoQuality);
-  const [audioQuality, applyAudioQuality] = usePersistedState(store.getAudioQuality, store.setAudioQuality);
-  const [uploadBudgetMbps, applyUploadBudgetMbps] = usePersistedState(store.getUploadBudgetMbps, store.setUploadBudgetMbps);
+  const [cameraResolution, applyCameraResolution] = useSetting('cameraResolution');
+  const [cameraFramerate, applyCameraFramerate] = useSetting('cameraFramerate');
+  const [screenResolution, applyScreenResolution] = useSetting('screenResolution');
+  const [screenFramerate, applyScreenFramerate] = useSetting('screenFramerate');
+  const [videoQuality] = useSetting('videoQuality');
+  const [audioQuality] = useSetting('audioQuality');
+  const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const [localAvatarUrl, setLocalAvatarUrl] = useState<string | null>(() => store.getAvatarDataUrl());
-  const [localVoicePreference, setLocalVoicePreference] = useState(() => store.getVoicePreference());
+  const [localVoicePreference, setLocalVoicePreference] = useSetting('voicePreference');
   const [localAccentColor, setLocalAccentColor] = useState(() => store.getAccentColor());
   const userId = useMemo(() => store.getUserId(), []);
   // Our effective accent color: the chosen one, else a deterministic hash of our userId —
@@ -209,12 +206,29 @@ export function App(): React.JSX.Element {
     },
     [sfxEnabled, sfxConnectionEnabled, sfxVolume],
   );
-  const mesh = usePeerMesh(signaling, iceServers, noiseSuppression, micVolume, cameraResolution, cameraFramerate, screenResolution, screenFramerate, videoQuality, audioQuality, echoCancellation, autoGainControl, inputDeviceId, localAvatarUrl, localVoicePreference, localAccentColor, userId, myStageKind, selfWatcherCount, uploadBudgetBps, onLinkHealthChange, () => {
-    // The selected input device vanished (unplugged, OS default-device swap)
-    // and the mic fell back to the system default — clear the now-stale
-    // persisted choice so future attempts don't keep re-pinning a dead id.
-    setInputDeviceId('');
-    store.setInputDeviceId('');
+  const mesh = usePeerMesh(signaling, {
+    iceServers,
+    // A fresh object each render is fine: usePeerMesh memoises on a value
+    // signature, so only an actual settings change re-derives the profile.
+    media: {
+      noiseSuppression, echoCancellation, autoGainControl, inputDeviceId, micVolume,
+      cameraResolution, cameraFramerate, screenResolution, screenFramerate,
+      videoQuality, audioQuality,
+      stageKind: myStageKind, stageWatcherCount: selfWatcherCount, uploadBudgetBps,
+    },
+    identity: {
+      userId,
+      avatarDataUrl: localAvatarUrl,
+      voicePreference: localVoicePreference,
+      accentColor: localAccentColor,
+    },
+    onHealthChange: onLinkHealthChange,
+    onInputDeviceStale: () => {
+      // The selected input device vanished (unplugged, OS default-device swap)
+      // and the mic fell back to the system default — clear the now-stale
+      // persisted choice so future attempts don't keep re-pinning a dead id.
+      setInputDeviceId('');
+    },
   });
 
   const [displayName, setDisplayName] = useState(() => store.getName());
@@ -269,25 +283,25 @@ export function App(): React.JSX.Element {
   const [legalOpen, setLegalOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [inputMode, applyInputMode] = usePersistedState<'voice' | 'ptt'>(store.getInputMode, store.setInputMode);
-  const [vadThreshold, applyVadThreshold] = usePersistedState(store.getVadThreshold, store.setVadThreshold);
-  const [vadReleaseMs, applyVadReleaseMs] = usePersistedState(store.getVadReleaseMs, store.setVadReleaseMs);
+  const [inputMode, applyInputMode] = useSetting('inputMode');
+  const [vadThreshold, applyVadThreshold] = useSetting('vadThreshold');
+  const [vadReleaseMs] = useSetting('vadReleaseMs');
   // Persistent mute intent — a single master switch that survives input-mode
   // switches (open/voice/PTT). The mic gate (mesh.micEnabled) is forced off while
   // muted, regardless of mode; modes only manage the gate when unmuted.
   const [micMuted, setMicMuted] = useState(false);
-  const [pushToTalkKey, applyPushToTalkKey] = usePersistedState(store.getPushToTalkKey, store.setPushToTalkKey);
-  const [pttMode, applyPttMode] = usePersistedState<'hold' | 'toggle'>(store.getPttMode, store.setPttMode);
-  const [muteKey, applyMuteKey] = usePersistedState(store.getMuteKey, store.setMuteKey);
-  const [muteMode, applyMuteMode] = usePersistedState<'hold' | 'toggle'>(store.getMuteMode, store.setMuteMode);
-  const [deafenKey, applyDeafenKey] = usePersistedState(store.getDeafenKey, store.setDeafenKey);
-  const [deafenMode, applyDeafenMode] = usePersistedState<'hold' | 'toggle'>(store.getDeafenMode, store.setDeafenMode);
-  const [cameraKey, applyCameraKey] = usePersistedState(store.getCameraKey, store.setCameraKey);
-  const [screenShareKey, applyScreenShareKey] = usePersistedState(store.getScreenShareKey, store.setScreenShareKey);
-  const [chatPanelKey, applyChatPanelKey] = usePersistedState(store.getChatPanelKey, store.setChatPanelKey);
-  const [soundboardPanelKey, applySoundboardPanelKey] = usePersistedState(store.getSoundboardPanelKey, store.setSoundboardPanelKey);
-  const [ttsToggleKey, applyTtsToggleKey] = usePersistedState(store.getTtsToggleKey, store.setTtsToggleKey);
-  const [ttsStopKey, applyTtsStopKey] = usePersistedState(store.getTtsStopKey, store.setTtsStopKey);
+  const [pushToTalkKey, applyPushToTalkKey] = useSetting('pushToTalkKey');
+  const [pttMode, applyPttMode] = useSetting('pttMode');
+  const [muteKey, applyMuteKey] = useSetting('muteKey');
+  const [muteMode, applyMuteMode] = useSetting('muteMode');
+  const [deafenKey, applyDeafenKey] = useSetting('deafenKey');
+  const [deafenMode, applyDeafenMode] = useSetting('deafenMode');
+  const [cameraKey] = useSetting('cameraKey');
+  const [screenShareKey] = useSetting('screenShareKey');
+  const [chatPanelKey] = useSetting('chatPanelKey');
+  const [soundboardPanelKey] = useSetting('soundboardPanelKey');
+  const [ttsToggleKey] = useSetting('ttsToggleKey');
+  const [ttsStopKey] = useSetting('ttsStopKey');
 
   // Per-peer volume + click-to-silence (silence = volume 0, persisted by userId).
   const { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds } =
@@ -314,10 +328,10 @@ export function App(): React.JSX.Element {
   const [deafened, setDeafened] = useState(false);
   const lastJoinTimeRef = useRef<number>(0);
 
-  const [badgeNotificationsEnabled, applyBadgeNotificationsEnabled] = usePersistedState(store.getBadgeNotificationsEnabled, store.setBadgeNotificationsEnabled);
-  const [presenceTtsEnabled, applyPresenceTtsEnabled] = usePersistedState(store.getPresenceTtsEnabled, store.setPresenceTtsEnabled);
-  const [presencePulseEnabled, applyPresencePulseEnabled] = usePersistedState(store.getPresencePulseEnabled, store.setPresencePulseEnabled);
-  const [presenceNotifyEnabled, applyPresenceNotifyEnabled] = usePersistedState(store.getPresenceNotifyEnabled, store.setPresenceNotifyEnabled);
+  const [badgeNotificationsEnabled] = useSetting('badgeNotificationsEnabled');
+  const [presenceTtsEnabled] = useSetting('presenceTtsEnabled');
+  const [presencePulseEnabled] = useSetting('presencePulseEnabled');
+  const [presenceNotifyEnabled] = useSetting('presenceNotifyEnabled');
   const [unreadCount, setUnreadCount] = useState(0);
   // Messages missed while the chat panel itself is closed (independent of OS
   // window focus, unlike unreadCount above) — drives the title-bar Chat badge.
@@ -325,7 +339,6 @@ export function App(): React.JSX.Element {
 
   // File-transfer trust list. The store cache is what useFileTransfers reads at
   // offer time; this state mirror keeps the Settings list + modal checkbox live.
-  const [autoAcceptEnabled, applyAutoAcceptEnabled] = usePersistedState(store.getAutoAcceptEnabled, store.setAutoAcceptEnabled);
   const [autoAcceptUsers, setAutoAcceptUsers] = useState(() => store.getAutoAcceptUsers());
   const handleTrustUser = useCallback((userId: string, displayName: string) => {
     store.addAutoAcceptUser(userId, displayName);
@@ -343,55 +356,35 @@ export function App(): React.JSX.Element {
     cancelSpeech();
   }, []);
   const { windowFocused, windowVisible } = useWindowFocus(handleWindowFocus);
-  const [uiScale, applyUiScale] = usePersistedState(store.getUiScale, store.setUiScale);
-  const [chatFontScale, applyChatFontScale] = usePersistedState(store.getChatFontScale, store.setChatFontScale);
-  const [chatPosition, applyChatPosition] = usePersistedState<'left' | 'right'>(store.getChatPosition, store.setChatPosition);
-  const [soundboardPosition, applySoundboardPosition] = usePersistedState<'left' | 'right'>(store.getSoundboardPosition, store.setSoundboardPosition);
-  const [swapSidePanels, applySwapSidePanels] = usePersistedState(store.getSwapSidePanels, store.setSwapSidePanels);
+  const [uiScale] = useSetting('uiScale');
+  const [chatFontScale] = useSetting('chatFontScale');
+  const [chatPosition] = useSetting('chatPosition');
+  const [soundboardPosition] = useSetting('soundboardPosition');
+  const [swapSidePanels] = useSetting('swapSidePanels');
   const [chatPanelWidth, setChatPanelWidth] = useState(() => store.getChatPanelWidth());
-  const [chatEnabled, applyChatEnabled] = usePersistedState(store.getChatEnabled, store.setChatEnabled);
-  const [chatShowAvatars, applyChatShowAvatars] = usePersistedState(store.getChatShowAvatars, store.setChatShowAvatars);
-  const [chatHistoryPersist, applyChatHistoryPersist] = usePersistedState(store.getChatHistoryPersist, store.setChatHistoryPersist);
-  const [sidebarWidthScale, setSidebarWidthScale] = useState(() => store.getSidebarWidthScale());
-  const [chatTtsEnabled, setChatTtsEnabled] = useState(() => store.getChatTtsEnabled());
-  const [chatTtsSpeakName, applyChatTtsSpeakName] = usePersistedState(store.getChatTtsSpeakName, store.setChatTtsSpeakName);
-  const [chatTtsSpeakOwnMessages, applyChatTtsSpeakOwnMessages] = usePersistedState(store.getChatTtsSpeakOwnMessages, store.setChatTtsSpeakOwnMessages);
-  const [chatTtsSpeakWhenFocused, applyChatTtsSpeakWhenFocused] = usePersistedState(store.getChatTtsSpeakWhenFocused, store.setChatTtsSpeakWhenFocused);
-  const [reactionsEnabled, applyReactionsEnabled] = usePersistedState(store.getReactionsEnabled, store.setReactionsEnabled);
-  const [reactionsButtonEnabled, applyReactionsButtonEnabled] = usePersistedState(
-    store.getReactionsButtonEnabled,
-    store.setReactionsButtonEnabled,
-  );
-  const [soundboardEnabled, applySoundboardEnabled] = usePersistedState(store.getSoundboardEnabled, store.setSoundboardEnabled);
-  const [soundboardVolume, applySoundboardVolume] = usePersistedState(store.getSoundboardVolume, store.setSoundboardVolume);
-  const [soundboardButtonEnabled, applySoundboardButtonEnabled] = usePersistedState(
-    store.getSoundboardButtonEnabled,
-    store.setSoundboardButtonEnabled,
-  );
-  const [soundboardPresetsEnabled, applySoundboardPresetsEnabled] = usePersistedState(
-    store.getSoundboardPresetsEnabled,
-    store.setSoundboardPresetsEnabled,
-  );
-  const [soundboardCustomEnabled, applySoundboardCustomEnabled] = usePersistedState(
-    store.getSoundboardCustomEnabled,
-    store.setSoundboardCustomEnabled,
-  );
-  const [soundboardShowPeerSounds, applySoundboardShowPeerSounds] = usePersistedState(
-    store.getSoundboardShowPeerSounds,
-    store.setSoundboardShowPeerSounds,
-  );
-  const [soundboardIconsEnabled, applySoundboardIconsEnabled] = usePersistedState(
-    store.getSoundboardIconsEnabled,
-    store.setSoundboardIconsEnabled,
-  );
-  const [soundboardLabelsEnabled, applySoundboardLabelsEnabled] = usePersistedState(
-    store.getSoundboardLabelsEnabled,
-    store.setSoundboardLabelsEnabled,
-  );
-  const [soundboardKeybindDisplay, applySoundboardKeybindDisplay] = usePersistedState<SoundboardKeybindDisplay>(
-    store.getSoundboardKeybindDisplay,
-    store.setSoundboardKeybindDisplay,
-  );
+  const [chatEnabled] = useSetting('chatEnabled');
+  const [chatShowAvatars] = useSetting('chatShowAvatars');
+  const [chatHistoryPersist] = useSetting('chatHistoryPersist');
+  // Writes stay on the store: this setter also clears the stored logs.
+  const applyChatHistoryPersist = store.setChatHistoryPersist;
+  // Dragged live, persisted only on release, so this keeps local state rather
+  // than writing through useSetting on every pointer frame. The sync effect is
+  // what still lets an external write — a settings reset — reach it.
+  const [storedSidebarWidthScale] = useSetting('sidebarWidthScale');
+  const [sidebarWidthScale, setSidebarWidthScale] = useState(storedSidebarWidthScale);
+  useEffect(() => setSidebarWidthScale(storedSidebarWidthScale), [storedSidebarWidthScale]);
+  const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
+  const [reactionsEnabled] = useSetting('reactionsEnabled');
+  const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
+  const [soundboardEnabled] = useSetting('soundboardEnabled');
+  const [soundboardVolume] = useSetting('soundboardVolume');
+  const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
+  const [soundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
+  const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
+  const [soundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
+  const [soundboardIconsEnabled, applySoundboardIconsEnabled] = useSetting('soundboardIconsEnabled');
+  const [soundboardLabelsEnabled, applySoundboardLabelsEnabled] = useSetting('soundboardLabelsEnabled');
+  const [soundboardKeybindDisplay] = useSetting('soundboardKeybindDisplay');
   // A trigger key goes in the icon's slot or the label's, so that slot has to
   // exist: the matching toggle is forced on for as long as it does.
   //
@@ -406,15 +399,9 @@ export function App(): React.JSX.Element {
   // on); the row's writer is disabled while forced, so the stored preference
   // underneath can't drift out from under the derivation.
 
-  const [theme, applyTheme] = usePersistedState<ThemeName>(store.getTheme, store.setTheme);
-  const [uiAccentColor, setUiAccentColorState] = usePersistedState<string>(
-    store.getUiAccentColor,
-    store.setUiAccentColor,
-  );
-  const [useSpaceUiAccentColor, setUseSpaceUiAccentColorState] = usePersistedState<boolean>(
-    store.getUseSpaceUiAccentColor,
-    store.setUseSpaceUiAccentColor,
-  );
+  const [theme] = useSetting('theme');
+  const [uiAccentColor, setUiAccentColorState] = useSetting('uiAccentColor');
+  const [useSpaceUiAccentColor, setUseSpaceUiAccentColorState] = useSetting('useSpaceUiAccentColor');
   const handleChangeUiAccent = useCallback(
     (color: string) => {
       setUiAccentColorState(color);
@@ -422,19 +409,14 @@ export function App(): React.JSX.Element {
     },
     [setUiAccentColorState, setUseSpaceUiAccentColorState],
   );
-  const [motionPreference, applyMotionPreference] = usePersistedState<MotionPreference>(
-    store.getMotionPreference,
-    store.setMotionPreference,
-  );
-  const [hideSpaceBanner, applyHideSpaceBanner] = usePersistedState(store.getHideSpaceBanner, store.setHideSpaceBanner);
-  const [launchOnStartup, setLaunchOnStartup] = useState(() => store.getLaunchOnStartup());
-  const [closeBehavior, applyCloseBehavior] = usePersistedState<'quit' | 'tray'>(store.getCloseBehavior, store.setCloseBehavior);
-  const [alwaysOnTop, setAlwaysOnTop] = useState(() => store.getAlwaysOnTop());
-  const [rememberWindowBounds, applyRememberWindowBounds] = usePersistedState(
-    store.getRememberWindowBounds,
-    store.setRememberWindowBounds,
-  );
-  const [activeVideoMode, setActiveVideoMode] = usePersistedState<'camera' | 'screen'>(store.getDefaultVideoAction, store.setDefaultVideoAction);
+  const [motionPreference] = useSetting('motionPreference');
+  const [hideSpaceBanner] = useSetting('hideSpaceBanner');
+  const [launchOnStartup, setLaunchOnStartup] = useSetting('launchOnStartup');
+  const [alwaysOnTop, setAlwaysOnTop] = useSetting('alwaysOnTop');
+  const [rememberWindowBounds] = useSetting('rememberWindowBounds');
+  // Writes stay on the store: turning this off also clears the saved geometry.
+  const applyRememberWindowBounds = store.setRememberWindowBounds;
+  const [activeVideoMode, setActiveVideoMode] = useSetting('defaultVideoAction');
 
   // Connection params for the active space — defined early so effectiveUiAccentColor can read it.
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
@@ -621,7 +603,6 @@ export function App(): React.JSX.Element {
   const applyVoicePreference = useCallback(
     (pref: string) => {
       setLocalVoicePreference(pref);
-      store.setVoicePreference(pref);
       // Tell the room how to read our chat aloud (live update; also sent in join + on reconnect).
       if (signaling.status === 'connected') {
         signaling.send({ type: 'voice-state', voicePreference: pref });
@@ -1092,31 +1073,26 @@ export function App(): React.JSX.Element {
 
   function applyNoiseSuppression(on: boolean): void {
     setNoiseSuppression(on);
-    store.setNoiseSuppression(on);
     mesh.setNoiseSuppression(on);
   }
 
   function applyEchoCancellation(on: boolean): void {
     setEchoCancellation(on);
-    store.setEchoCancellation(on);
     mesh.setEchoCancellation(on);
   }
 
   function applyAutoGainControl(on: boolean): void {
     setAutoGainControl(on);
-    store.setAutoGainControl(on);
     mesh.setAutoGainControl(on);
   }
 
   const applyInputDevice = useCallback((id: string) => {
     setInputDeviceId(id);
-    store.setInputDeviceId(id);
     mesh.setInputDevice(id);
   }, [mesh.setInputDevice]);
 
   const applyOutputDevice = useCallback((id: string) => {
     setOutputDeviceId(id);
-    store.setOutputDeviceId(id);
   }, []);
 
 
@@ -1426,22 +1402,12 @@ export function App(): React.JSX.Element {
     activeOwnHashes,
   });
 
-  const [soundboardHotkeys, applySoundboardHotkeys] = usePersistedState(
-    store.getSoundboardHotkeys,
-    store.setSoundboardHotkeys,
-  );
-  const [soundboardMidiNotes, applySoundboardMidiNotes] = usePersistedState(
-    store.getSoundboardMidiNotes,
-    store.setSoundboardMidiNotes,
-  );
-  const [soundboardHotkeysGlobal, applySoundboardHotkeysGlobal] = usePersistedState(
-    store.getSoundboardHotkeysGlobal,
-    store.setSoundboardHotkeysGlobal,
-  );
-  const [soundboardMidiEnabled, applySoundboardMidiEnabled] = usePersistedState(
-    store.getSoundboardMidiEnabled,
-    store.setSoundboardMidiEnabled,
-  );
+  const [rawSoundboardHotkeys, applySoundboardHotkeys] = useSetting('soundboardHotkeys');
+  const soundboardHotkeys = useMemo(() => normalizeHotkeys(rawSoundboardHotkeys), [rawSoundboardHotkeys]);
+  const [rawSoundboardMidiNotes, applySoundboardMidiNotes] = useSetting('soundboardMidiNotes');
+  const soundboardMidiNotes = useMemo(() => normalizeMidiNotes(rawSoundboardMidiNotes), [rawSoundboardMidiNotes]);
+  const [soundboardHotkeysGlobal] = useSetting('soundboardHotkeysGlobal');
+  const [soundboardMidiEnabled] = useSetting('soundboardMidiEnabled');
   const [midiLearnPosition, setMidiLearnPosition] = useState<number | null>(null);
 
   const soundboardPositions = useSoundboardHotkeys({
@@ -1609,19 +1575,16 @@ export function App(): React.JSX.Element {
 
   function applyChatTtsEnabled(on: boolean): void {
     setChatTtsEnabled(on);
-    store.setChatTtsEnabled(on);
     if (!on) cancelSpeech(); // stop any in-progress speech when disabled
   }
 
   function applyLaunchOnStartup(on: boolean): void {
     setLaunchOnStartup(on);
-    store.setLaunchOnStartup(on);
     void window.chickadee?.setLoginItem?.(on);
   }
 
   function applyAlwaysOnTop(on: boolean): void {
     setAlwaysOnTop(on);
-    store.setAlwaysOnTop(on);
     void window.chickadee?.setAlwaysOnTop?.(on);
   }
 
@@ -1904,7 +1867,6 @@ export function App(): React.JSX.Element {
     if (!devices.scanned) return;
     if (inputDeviceId && !devices.inputs.some((d) => d.deviceId === inputDeviceId)) {
       setInputDeviceId('');
-      store.setInputDeviceId('');
     }
     if ((inRoom || settingsOpen) && !mesh.localStream) {
       mesh.prepareMedia();
@@ -2783,62 +2745,21 @@ export function App(): React.JSX.Element {
           onChangeEchoCancellation={applyEchoCancellation}
           autoGainControl={autoGainControl}
           onChangeAutoGainControl={applyAutoGainControl}
-          normalizeVoices={normalizeVoices}
-          onChangeNormalizeVoices={applyNormalizeVoices}
           inputDevices={devices.inputs}
           outputDevices={devices.outputs}
           inputDeviceId={inputDeviceId}
           onChangeInputDevice={applyInputDevice}
           outputDeviceId={outputDeviceId}
           onChangeOutputDevice={applyOutputDevice}
-
-          inputMode={inputMode}
-          onChangeInputMode={applyInputMode}
-          vadThreshold={vadThreshold}
-          onChangeVadThreshold={applyVadThreshold}
-          vadReleaseMs={vadReleaseMs}
-          onChangeVadReleaseMs={applyVadReleaseMs}
-          theme={theme}
-          onChangeTheme={applyTheme}
           uiAccentColor={uiAccentColor}
           onChangeUiAccentColor={handleChangeUiAccent}
-          useSpaceUiAccentColor={useSpaceUiAccentColor}
-          onChangeUseSpaceUiAccentColor={setUseSpaceUiAccentColorState}
-          motionPreference={motionPreference}
-          onChangeMotionPreference={applyMotionPreference}
           launchOnStartup={launchOnStartup}
           onChangeLaunchOnStartup={applyLaunchOnStartup}
-          closeBehavior={closeBehavior}
-          onChangeCloseBehavior={applyCloseBehavior}
           alwaysOnTop={alwaysOnTop}
           onChangeAlwaysOnTop={applyAlwaysOnTop}
           rememberWindowBounds={rememberWindowBounds}
           onChangeRememberWindowBounds={applyRememberWindowBounds}
           onResetWindowPosition={handleResetWindowPosition}
-          pushToTalkKey={pushToTalkKey}
-          onChangePushToTalkKey={applyPushToTalkKey}
-          pttMode={pttMode}
-          onChangePttMode={applyPttMode}
-          muteKey={muteKey}
-          onChangeMuteKey={applyMuteKey}
-          muteMode={muteMode}
-          onChangeMuteMode={applyMuteMode}
-          deafenKey={deafenKey}
-          onChangeDeafenKey={applyDeafenKey}
-          deafenMode={deafenMode}
-          onChangeDeafenMode={applyDeafenMode}
-          cameraKey={cameraKey}
-          onChangeCameraKey={applyCameraKey}
-          screenShareKey={screenShareKey}
-          onChangeScreenShareKey={applyScreenShareKey}
-          chatPanelKey={chatPanelKey}
-          onChangeChatPanelKey={applyChatPanelKey}
-          soundboardPanelKey={soundboardPanelKey}
-          onChangeSoundboardPanelKey={applySoundboardPanelKey}
-          ttsToggleKey={ttsToggleKey}
-          onChangeTtsToggleKey={applyTtsToggleKey}
-          ttsStopKey={ttsStopKey}
-          onChangeTtsStopKey={applyTtsStopKey}
           sfxEnabled={sfxEnabled}
           onChangeSfxEnabled={applySfxEnabled}
           sfxVolume={sfxVolume}
@@ -2847,12 +2768,6 @@ export function App(): React.JSX.Element {
           onChangeSfxJoinLeaveEnabled={applySfxJoinLeaveEnabled}
           sfxLeaveEnabled={sfxLeaveEnabled}
           onChangeSfxLeaveEnabled={applySfxLeaveEnabled}
-          presenceTtsEnabled={presenceTtsEnabled}
-          onChangePresenceTtsEnabled={applyPresenceTtsEnabled}
-          presencePulseEnabled={presencePulseEnabled}
-          onChangePresencePulseEnabled={applyPresencePulseEnabled}
-          presenceNotifyEnabled={presenceNotifyEnabled}
-          onChangePresenceNotifyEnabled={applyPresenceNotifyEnabled}
           sfxMuteEnabled={sfxMuteEnabled}
           onChangeSfxMuteEnabled={applySfxMuteEnabled}
           sfxMuteOtherEnabled={sfxMuteOtherEnabled}
@@ -2879,30 +2794,12 @@ export function App(): React.JSX.Element {
           onChooseCustomSfx={chooseCustomSfxFile}
           onResetCustomSfx={resetCustomSfxSlot}
           onPreviewCustomSfx={(slot) => previewCustomSfxSlot(slot, sfxVolume)}
-          badgeNotificationsEnabled={badgeNotificationsEnabled}
-          onChangeBadgeNotificationsEnabled={applyBadgeNotificationsEnabled}
-          autoAcceptEnabled={autoAcceptEnabled}
-          onChangeAutoAcceptEnabled={applyAutoAcceptEnabled}
           autoAcceptUsers={autoAcceptUsers}
           onRemoveTrustedUser={handleRemoveTrustedUser}
-          soundboardEnabled={soundboardEnabled}
-          onChangeSoundboardEnabled={applySoundboardEnabled}
-          soundboardVolume={soundboardVolume}
-          onChangeSoundboardVolume={applySoundboardVolume}
-          soundboardButtonEnabled={soundboardButtonEnabled}
-          onChangeSoundboardButtonEnabled={applySoundboardButtonEnabled}
-          soundboardPresetsEnabled={soundboardPresetsEnabled}
-          onChangeSoundboardPresetsEnabled={applySoundboardPresetsEnabled}
-          soundboardCustomEnabled={soundboardCustomEnabled}
-          onChangeSoundboardCustomEnabled={applySoundboardCustomEnabled}
-          soundboardShowPeerSounds={soundboardShowPeerSounds}
-          onChangeSoundboardShowPeerSounds={applySoundboardShowPeerSounds}
           soundboardIconsEnabled={soundboardIconsShown}
           onChangeSoundboardIconsEnabled={applySoundboardIconsEnabled}
           soundboardLabelsEnabled={soundboardLabelsShown}
           onChangeSoundboardLabelsEnabled={applySoundboardLabelsEnabled}
-          soundboardKeybindDisplay={soundboardKeybindDisplay}
-          onChangeSoundboardKeybindDisplay={applySoundboardKeybindDisplay}
           soundboardOwnClips={soundboardLibrary.ownClips}
           soundboardCategories={soundboardLibrary.categories}
           soundboardStats={soundboardLibrary.stats}
@@ -2921,10 +2818,6 @@ export function App(): React.JSX.Element {
           onChangeSoundboardHotkeys={applySoundboardHotkeys}
           soundboardMidiNotes={soundboardMidiNotes}
           onChangeSoundboardMidiNotes={applySoundboardMidiNotes}
-          soundboardHotkeysGlobal={soundboardHotkeysGlobal}
-          onChangeSoundboardHotkeysGlobal={applySoundboardHotkeysGlobal}
-          soundboardMidiEnabled={soundboardMidiEnabled}
-          onChangeSoundboardMidiEnabled={applySoundboardMidiEnabled}
           midiAvailable={midiStatus.available}
           midiDeviceCount={midiStatus.deviceCount}
           midiLearnPosition={midiLearnPosition}
@@ -2934,41 +2827,6 @@ export function App(): React.JSX.Element {
           onSetSoundboardClipIcon={soundboardLibrary.setClipIcon}
           onSetSoundboardClipColor={soundboardLibrary.setClipColor}
           soundboardActionError={soundboardLibrary.actionError}
-          micVolume={micVolume}
-          onChangeMicVolume={applyMicVolume}
-          outputVolume={outputVolume}
-          onChangeOutputVolume={applyOutputVolume}
-
-          cameraResolution={cameraResolution}
-          onChangeCameraResolution={applyCameraResolution}
-          cameraFramerate={cameraFramerate}
-          onChangeCameraFramerate={applyCameraFramerate}
-          screenResolution={screenResolution}
-          onChangeScreenResolution={applyScreenResolution}
-          screenFramerate={screenFramerate}
-          onChangeScreenFramerate={applyScreenFramerate}
-          videoQuality={videoQuality}
-          onChangeVideoQuality={applyVideoQuality}
-          uploadBudgetMbps={uploadBudgetMbps}
-          onChangeUploadBudgetMbps={applyUploadBudgetMbps}
-          audioQuality={audioQuality}
-          onChangeAudioQuality={applyAudioQuality}
-          uiScale={uiScale}
-          onChangeUiScale={applyUiScale}
-          hideSpaceBanner={hideSpaceBanner}
-          onChangeHideSpaceBanner={applyHideSpaceBanner}
-          chatFontScale={chatFontScale}
-          onChangeChatFontScale={applyChatFontScale}
-          chatPosition={chatPosition}
-          soundboardPosition={soundboardPosition}
-          onChangeSoundboardPosition={applySoundboardPosition}
-          swapSidePanels={swapSidePanels}
-          onChangeSwapSidePanels={applySwapSidePanels}
-          onChangeChatPosition={applyChatPosition}
-          chatShowAvatars={chatShowAvatars}
-          onChangeChatShowAvatars={applyChatShowAvatars}
-          chatEnabled={chatEnabled}
-          onChangeChatEnabled={applyChatEnabled}
           chatHistoryPersist={chatHistoryPersist}
           onChangeChatHistoryPersist={(on) => { applyChatHistoryPersist(on); if (!on) clearChatView(); }}
           onClearChatHistory={clearChatView}
@@ -2976,16 +2834,6 @@ export function App(): React.JSX.Element {
           onChangeSidebarWidthScale={(s) => handleSidebarResize(s, true)}
           chatTtsEnabled={chatTtsEnabled}
           onChangeChatTtsEnabled={applyChatTtsEnabled}
-          chatTtsSpeakName={chatTtsSpeakName}
-          onChangeChatTtsSpeakName={applyChatTtsSpeakName}
-          chatTtsSpeakOwnMessages={chatTtsSpeakOwnMessages}
-          onChangeChatTtsSpeakOwnMessages={applyChatTtsSpeakOwnMessages}
-          chatTtsSpeakWhenFocused={chatTtsSpeakWhenFocused}
-          onChangeChatTtsSpeakWhenFocused={applyChatTtsSpeakWhenFocused}
-          reactionsEnabled={reactionsEnabled}
-          onChangeReactionsEnabled={applyReactionsEnabled}
-          reactionsButtonEnabled={reactionsButtonEnabled}
-          onChangeReactionsButtonEnabled={applyReactionsButtonEnabled}
           voicePreference={localVoicePreference}
           onChangeVoicePreference={applyVoicePreference}
           analyserNode={mesh.analyserNode}

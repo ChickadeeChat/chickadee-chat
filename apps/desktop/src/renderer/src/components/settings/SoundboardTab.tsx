@@ -1,3 +1,4 @@
+import { useSetting } from '../../hooks/useSetting';
 import { normalizeHotkeys, positionBindingsByHash } from '../../lib/soundboardPositions';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
@@ -11,16 +12,8 @@ import type { SettingsModalProps } from './types';
 
 type SoundboardTabProps = Pick<
   SettingsModalProps,
-  | 'soundboardEnabled' | 'onChangeSoundboardEnabled'
-  | 'soundboardButtonEnabled' | 'onChangeSoundboardButtonEnabled'
-  | 'soundboardVolume' | 'onChangeSoundboardVolume'
-  | 'soundboardPresetsEnabled' | 'onChangeSoundboardPresetsEnabled'
-  | 'soundboardCustomEnabled' | 'onChangeSoundboardCustomEnabled'
-  | 'soundboardShowPeerSounds' | 'onChangeSoundboardShowPeerSounds'
   | 'soundboardIconsEnabled' | 'onChangeSoundboardIconsEnabled'
   | 'soundboardLabelsEnabled' | 'onChangeSoundboardLabelsEnabled'
-  | 'soundboardKeybindDisplay' | 'onChangeSoundboardKeybindDisplay'
-  | 'soundboardPanelKey' | 'onChangeSoundboardPanelKey'
   | 'selfColor'
   | 'onSetSoundboardClipIcon'
   | 'onSetSoundboardClipColor'
@@ -31,26 +24,10 @@ type SoundboardTabProps = Pick<
 >;
 
 export function SoundboardTab({
-  soundboardEnabled,
-  onChangeSoundboardEnabled,
-  soundboardButtonEnabled,
-  onChangeSoundboardButtonEnabled,
-  soundboardVolume,
-  onChangeSoundboardVolume,
-  soundboardPresetsEnabled,
-  onChangeSoundboardPresetsEnabled,
-  soundboardCustomEnabled,
-  onChangeSoundboardCustomEnabled,
-  soundboardShowPeerSounds,
-  onChangeSoundboardShowPeerSounds,
   soundboardIconsEnabled,
   onChangeSoundboardIconsEnabled,
   soundboardLabelsEnabled,
   onChangeSoundboardLabelsEnabled,
-  soundboardKeybindDisplay,
-  onChangeSoundboardKeybindDisplay,
-  soundboardPanelKey,
-  onChangeSoundboardPanelKey,
   selfColor,
   onSetSoundboardClipIcon,
   onSetSoundboardClipColor,
@@ -74,6 +51,14 @@ export function SoundboardTab({
   onRenameSoundboardClip,
   soundboardActionError,
 }: SoundboardTabProps): React.JSX.Element {
+  const [soundboardButtonEnabled, onChangeSoundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
+  const [soundboardCustomEnabled, onChangeSoundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
+  const [soundboardEnabled, onChangeSoundboardEnabled] = useSetting('soundboardEnabled');
+  const [soundboardKeybindDisplay, onChangeSoundboardKeybindDisplay] = useSetting('soundboardKeybindDisplay');
+  const [soundboardPanelKey, onChangeSoundboardPanelKey] = useSetting('soundboardPanelKey');
+  const [soundboardPresetsEnabled, onChangeSoundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
+  const [soundboardShowPeerSounds, onChangeSoundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
+  const [soundboardVolume, onChangeSoundboardVolume] = useSetting('soundboardVolume');
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
   // Position N is the Nth ACTIVE clip, so a row's key follows reordering for
   // free — that visible link is the point of showing it here at all. A clip

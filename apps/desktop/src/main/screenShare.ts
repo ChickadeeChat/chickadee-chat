@@ -1,8 +1,9 @@
-import { app, desktopCapturer, ipcMain, session } from 'electron';
+import { app, desktopCapturer, session } from 'electron';
 import type { BrowserWindow } from 'electron';
 import type { ScreenSource } from '@chickadee/shared';
 import { resolvePidFromHwnd, startCapture, stopCapture } from '@chickadee/process-loopback';
 import { parseHwndFromWindowSourceId } from './screenShareLogic';
+import { handleInvoke } from './ipcHandle';
 
 /**
  * - 'process': the shared window's own audio only, via WASAPI process-loopback.
@@ -44,7 +45,7 @@ async function handleProcessCaptureStoppedUnexpectedly(): Promise<void> {
 }
 
 export function configureScreenShare(): void {
-  ipcMain.handle('chickadee:get-screen-sources', async (): Promise<ScreenSource[]> => {
+  handleInvoke('chickadee:get-screen-sources', async (): Promise<ScreenSource[]> => {
     const sources = await desktopCapturer.getSources({
       types: ['screen', 'window'],
       thumbnailSize: { width: 320, height: 180 },
@@ -61,7 +62,7 @@ export function configureScreenShare(): void {
   // Decided up front, before the renderer calls getDisplayMedia(), so the
   // setDisplayMediaRequestHandler callback below never has to await native
   // activation mid-negotiation.
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:set-share-source',
     async (_e, sourceId: string, audio: boolean): Promise<ScreenAudioMode> => {
       await stopProcessCapture(); // one audio source at a time; always start clean
@@ -99,7 +100,7 @@ export function configureScreenShare(): void {
     },
   );
 
-  ipcMain.handle('chickadee:stop-screen-audio-capture', async (): Promise<void> => {
+  handleInvoke('chickadee:stop-screen-audio-capture', async (): Promise<void> => {
     await stopProcessCapture();
   });
 

@@ -2,30 +2,11 @@ import {
   MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
   clampString,
-  sanitizeSoundboardClips,
   sanitizeSoundboardFetchHashes,
   sanitizeSoundboardTriggerSource,
   type ClientMessage,
 } from '@chickadee/shared';
-import { broadcast, broadcastSpace, spaceConnections, spacePresence, send, type Connection } from '../state';
-
-/**
- * The manifest mirror (space-wide, like avatar/accent), the trigger relay
- * (room-only, like chat), and the clip-fetch relay (directed and space-scoped,
- * like file transfer). Clip BYTES never touch this file — they flow over a
- * dedicated RTCDataChannel.
- */
-
-export function handleSoundboardManifestState(conn: Connection, clips: unknown): void {
-  const safe = sanitizeSoundboardClips(clips);
-  conn.peer.soundboardClips = safe;
-  broadcast(conn.room, { type: 'soundboard-manifest-state', from: conn.peer.id, clips: safe }, conn.peer.id);
-  const pMap = spacePresence.get(conn.space);
-  if (pMap) {
-    const p = pMap.get(conn.peer.userId);
-    if (p) broadcastSpace(conn.space, { type: 'space-peer-update', presence: p }, conn);
-  }
-}
+import { broadcast, spaceConnections, send, type Connection } from '../state';
 
 export function handleSoundboardTrigger(conn: Connection, source: unknown, clipId: unknown): void {
   const safeSource = sanitizeSoundboardTriggerSource(source);

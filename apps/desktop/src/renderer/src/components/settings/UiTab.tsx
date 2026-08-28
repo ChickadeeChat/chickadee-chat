@@ -1,3 +1,4 @@
+import { useSetting } from '../../hooks/useSetting';
 import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
@@ -7,40 +8,24 @@ import type { SettingsModalProps } from './types';
 
 type UiTabProps = Pick<
   SettingsModalProps,
-  | 'theme' | 'onChangeTheme'
   | 'uiAccentColor' | 'onChangeUiAccentColor'
-  | 'useSpaceUiAccentColor' | 'onChangeUseSpaceUiAccentColor'
-  | 'motionPreference' | 'onChangeMotionPreference'
-  | 'hideSpaceBanner' | 'onChangeHideSpaceBanner'
-  | 'uiScale' | 'onChangeUiScale'
   | 'sidebarWidthScale' | 'onChangeSidebarWidthScale'
-  | 'chatPosition' | 'onChangeChatPosition'
-  | 'soundboardPosition' | 'onChangeSoundboardPosition'
-  | 'swapSidePanels' | 'onChangeSwapSidePanels'
 >;
 
 export function UiTab({
-  theme,
-  onChangeTheme,
   uiAccentColor,
   onChangeUiAccentColor,
-  useSpaceUiAccentColor,
-  onChangeUseSpaceUiAccentColor,
-  motionPreference,
-  onChangeMotionPreference,
-  hideSpaceBanner,
-  onChangeHideSpaceBanner,
-  uiScale,
-  onChangeUiScale,
   sidebarWidthScale,
   onChangeSidebarWidthScale,
-  chatPosition,
-  onChangeChatPosition,
-  soundboardPosition,
-  onChangeSoundboardPosition,
-  swapSidePanels,
-  onChangeSwapSidePanels,
 }: UiTabProps): React.JSX.Element {
+  const [chatPosition, onChangeChatPosition] = useSetting('chatPosition');
+  const [hideSpaceBanner, onChangeHideSpaceBanner] = useSetting('hideSpaceBanner');
+  const [motionPreference, onChangeMotionPreference] = useSetting('motionPreference');
+  const [soundboardPosition, onChangeSoundboardPosition] = useSetting('soundboardPosition');
+  const [swapSidePanels, onChangeSwapSidePanels] = useSetting('swapSidePanels');
+  const [theme, onChangeTheme] = useSetting('theme');
+  const [uiScale, onChangeUiScale] = useSetting('uiScale');
+  const [useSpaceUiAccentColor, onChangeUseSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
   // Only one panel can be innermost on a given side, so the swap is meaningless
   // with one on each — say so by disabling it rather than letting it look broken.
   const sameSide = chatPosition === soundboardPosition;

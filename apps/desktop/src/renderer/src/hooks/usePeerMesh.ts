@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AudioQuality, PeerId, VideoQuality } from '@chickadee/shared';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PeerId } from '@chickadee/shared';
 import { createPeerLink, type PeerLink } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
 import { getSharedAudioContext } from '../lib/audioContext';
+import { createMicProcessingGraph, isStaleDeviceError } from '../webrtc/mediaConstraints';
 import {
-  buildMicAudioConstraints,
-  buildVideoCaptureConstraints,
-  createMicProcessingGraph,
-  isStaleDeviceError,
-} from '../webrtc/mediaConstraints';
+  deriveMediaProfile,
+  encodingSignature,
+  mediaSettingsSignature,
+  type MediaSettings,
+} from '../webrtc/mediaProfile';
 import { deriveWants, classifyPeerStreams } from '../webrtc/meshLogic';
-import { computeMeshEncoding, type MeshEncoding } from '../webrtc/encodingParams';
 import {
   HEALTH_TICK_MS,
   deriveHealthUi,
@@ -70,39 +70,35 @@ export interface PeerMesh {
 
 const TERMINAL_STATUSES = new Set(['idle', 'closed', 'error', 'room-full']);
 
+/** This client's own profile fields, mirrored to peers on join and on reconnect. */
+export interface LocalIdentity {
+  /** Stable across reconnects; decides whether a viewer's subscription set includes us. */
+  userId: string;
+  avatarDataUrl: string | null;
+  voicePreference: string;
+  accentColor: string;
+}
+
 /** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
-export function usePeerMesh(
-  signaling: Signaling,
-  iceServers: RTCIceServer[],
-  noiseSuppression: boolean,
-  micVolume: number,
-  cameraResolution: string,
-  cameraFramerate: string,
-  screenResolution: string,
-  screenFramerate: string,
-  videoQuality: VideoQuality,
-  audioQuality: AudioQuality,
-  echoCancellation: boolean,
-  autoGainControl: boolean,
-  inputDeviceId: string,
-  localAvatarUrl: string | null,
-  localVoicePreference: string,
-  localAccentColor: string,
-  localUserId: string,
-  /** Which of our streams (if any) currently holds the room stage — its encoding
-   *  becomes high-quality (budget-clamped); everything else is a thumbnail. */
-  stageKind: 'screen' | 'camera' | null,
-  /** How many peers are subscribed to our stage stream (drives the adaptive budget). */
-  stageWatcherCount: number,
-  /** Total outbound budget (bits/sec) for the stage stream across all viewers; 0 = unlimited. */
-  uploadBudgetBps: number,
-  onHealthChange?: (peerId: PeerId, health: HealthUi) => void,
-  /** Notified when a previously-selected input device turned out to be gone
-   *  (unplugged, OS default-device swap) and the mic fell back to the system
-   *  default — lets the caller clear the now-stale persisted deviceId. */
-  onInputDeviceStale?: () => void,
-): PeerMesh {
+export interface PeerMeshOptions {
+  iceServers: RTCIceServer[];
+  /** Capture + encoding settings; may be a fresh object each render (see mediaSettingsSignature). */
+  media: MediaSettings;
+  identity: LocalIdentity;
+  onHealthChange?: (peerId: PeerId, health: HealthUi) => void;
+  /**
+   * Notified when a previously-selected input device turned out to be gone
+   * (unplugged, OS default-device swap) and the mic fell back to the system
+   * default — lets the caller clear the now-stale persisted deviceId.
+   */
+  onInputDeviceStale?: () => void;
+}
+
+/** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
+export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): PeerMesh {
   const { subscribe, send, status, peers } = signaling;
+
+  const { iceServers, media, identity, onHealthChange, onInputDeviceStale } = options;
 
   const onHealthChangeRef = useRef(onHealthChange);
   onHealthChangeRef.current = onHealthChange;
@@ -114,44 +110,32 @@ export function usePeerMesh(
   const peersRef = useRef(peers);
   peersRef.current = peers;
 
-  // Our stable userId, used to decide whether a viewer's subscription set
-  // includes us (so we should send them video/screen-audio). In a ref so the
-  // stable message handler/ensureLink always read the latest value.
-  const localUserIdRef = useRef(localUserId);
-  localUserIdRef.current = localUserId;
-
   // Kept in a ref so the stable ensureLink callback always sees the latest set.
   const iceServersRef = useRef(iceServers);
   iceServersRef.current = iceServers;
-  const nsRef = useRef(noiseSuppression);
-  nsRef.current = noiseSuppression;
-  const ecRef = useRef(echoCancellation);
-  ecRef.current = echoCancellation;
-  const agcRef = useRef(autoGainControl);
-  agcRef.current = autoGainControl;
-  const inputDeviceIdRef = useRef(inputDeviceId);
-  inputDeviceIdRef.current = inputDeviceId;
-  const micVolumeRef = useRef(micVolume);
-  micVolumeRef.current = micVolume;
 
-  // Current outbound encoding config (bitrate/framerate caps + Opus target),
-  // derived from the video settings + quality tier. Kept in a ref so each
-  // peerLink reads the latest via getEncoding without being recreated, and so a
-  // live quality change is picked up on the next apply/negotiation.
-  const encodingRef = useRef<MeshEncoding>(
-    computeMeshEncoding(cameraResolution, cameraFramerate, screenResolution, screenFramerate, videoQuality, audioQuality),
-  );
-  encodingRef.current = computeMeshEncoding(
-    cameraResolution,
-    cameraFramerate,
-    screenResolution,
-    screenFramerate,
-    videoQuality,
-    audioQuality,
-    stageKind,
-    stageWatcherCount,
-    uploadBudgetBps,
-  );
+  // Memoised HERE rather than by the caller, so passing a fresh object literal
+  // every render is safe: keyed on a value signature, a re-render that changes
+  // nothing cannot re-acquire the mic or renegotiate.
+  const mediaSignature = mediaSettingsSignature(media);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the signature IS the dependency
+  const profile = useMemo(() => deriveMediaProfile(media), [mediaSignature]);
+
+  // One ref for every capture/encoding decision. The stable callbacks below
+  // (ensureLink, toggleCamera, startScreenShare) read the latest through it;
+  // closing over the values directly left a resolution change unseen until some
+  // unrelated dependency happened to recreate the callback.
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+
+  // Narrower than the profile: pushing sender parameters is not free, so a
+  // mic-volume change must not renegotiate encoding on every link.
+  const encodingKey = encodingSignature(media);
+
+  // Our stable userId plus the profile fields peers mirror. In a ref so the
+  // stable message handler/ensureLink always read the latest values.
+  const identityRef = useRef(identity);
+  identityRef.current = identity;
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const gainNodeRef = useRef<GainNode | null>(null);
@@ -159,13 +143,6 @@ export function usePeerMesh(
   const rawStreamRef = useRef<MediaStream | null>(null);
 
   const [analyserNode, setAnalyserNode] = useState<AnalyserNode | null>(null);
-
-  const localAvatarUrlRef = useRef<string | null>(localAvatarUrl);
-  localAvatarUrlRef.current = localAvatarUrl;
-  const localVoicePreferenceRef = useRef<string>(localVoicePreference);
-  localVoicePreferenceRef.current = localVoicePreference;
-  const localAccentColorRef = useRef<string>(localAccentColor);
-  localAccentColorRef.current = localAccentColor;
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [localScreenStream, setLocalScreenStream] = useState<MediaStream | null>(null);
@@ -253,15 +230,15 @@ export function usePeerMesh(
   const acquireMicStream = useCallback(async (deviceId: string): Promise<MediaStream> => {
     try {
       return await navigator.mediaDevices.getUserMedia({
-        audio: buildMicAudioConstraints(deviceId, ecRef.current, agcRef.current, nsRef.current),
+        audio: profileRef.current.micConstraintsFor(deviceId),
         video: false,
       });
     } catch (err) {
       if (deviceId && isStaleDeviceError(err)) {
-        inputDeviceIdRef.current = '';
+        profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, inputDeviceId: '' });
         onInputDeviceStaleRef.current?.();
         return navigator.mediaDevices.getUserMedia({
-          audio: buildMicAudioConstraints('', ecRef.current, agcRef.current, nsRef.current),
+          audio: profileRef.current.micConstraintsFor(''),
           video: false,
         });
       }
@@ -273,7 +250,7 @@ export function usePeerMesh(
     if (localStreamPromiseRef.current) return localStreamPromiseRef.current;
     disposedRef.current = false;
 
-    const promise = acquireMicStream(inputDeviceIdRef.current)
+    const promise = acquireMicStream(profileRef.current.inputDeviceId)
       .then((stream) => {
         // The call may have ended while the permission prompt was open; if so,
         // stop the freshly-acquired mic instead of leaving it live.
@@ -296,7 +273,7 @@ export function usePeerMesh(
         }
 
         const { gainNode, analyserNode: analyserNodeObj, processedStream } =
-          createMicProcessingGraph(ctx, stream, micVolumeRef.current);
+          createMicProcessingGraph(ctx, stream, profileRef.current.micVolume);
 
         audioContextRef.current = ctx;
         gainNodeRef.current = gainNode;
@@ -344,9 +321,9 @@ export function usePeerMesh(
 
   useEffect(() => {
     if (gainNodeRef.current) {
-      gainNodeRef.current.gain.value = micVolume;
+      gainNodeRef.current.gain.value = profile.micVolume;
     }
-  }, [micVolume]);
+  }, [profile.micVolume]);
 
   // Re-apply video bitrate/framerate caps to every live sender when the quality
   // tier / capture resolution/framerate changes, OR when our stage role or the
@@ -355,7 +332,7 @@ export function usePeerMesh(
   // the fresh config; this pushes it to existing senders without renegotiation.
   useEffect(() => {
     for (const link of linksRef.current.values()) link.applyEncoding();
-  }, [videoQuality, audioQuality, cameraResolution, cameraFramerate, screenResolution, screenFramerate, stageKind, stageWatcherCount, uploadBudgetBps]);
+  }, [encodingKey]);
 
   const prepareMedia = useCallback(() => {
     void ensureLocalStream();
@@ -421,7 +398,7 @@ export function usePeerMesh(
   // subscribed AND rendering (not docked). Camera + screen video move together.
   const computeWants = useCallback(
     (subscriptions: string[] | undefined, wantsVideo: boolean): { video: boolean; screenAudio: boolean } =>
-      deriveWants(subscriptions, wantsVideo, localUserIdRef.current),
+      deriveWants(subscriptions, wantsVideo, identityRef.current.userId),
     [],
   );
 
@@ -442,7 +419,7 @@ export function usePeerMesh(
         send,
         onRemoteStream: (stream) => recordRemoteStream(peerId, stream),
         onConnectionState: (connectionState) => patchRemote(peerId, { connectionState }),
-        getEncoding: () => encodingRef.current,
+        getEncoding: () => profileRef.current.encoding,
       });
 
       linksRef.current.set(peerId, link);
@@ -637,17 +614,17 @@ export function usePeerMesh(
   }, []);
 
   const setNoiseSuppression = useCallback((on: boolean) => {
-    nsRef.current = on;
+    profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, noiseSuppression: on });
     applyMicConstraint({ noiseSuppression: on });
   }, [applyMicConstraint]);
 
   const setEchoCancellation = useCallback((on: boolean) => {
-    ecRef.current = on;
+    profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, echoCancellation: on });
     applyMicConstraint({ echoCancellation: on });
   }, [applyMicConstraint]);
 
   const setAutoGainControl = useCallback((on: boolean) => {
-    agcRef.current = on;
+    profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, autoGainControl: on });
     applyMicConstraint({ autoGainControl: on });
   }, [applyMicConstraint]);
 
@@ -655,7 +632,7 @@ export function usePeerMesh(
   // processing graph, carry over any camera video track, swap the audio track
   // on every live link, then dispose the old device + graph.
   const setInputDevice = useCallback((deviceId: string) => {
-    inputDeviceIdRef.current = deviceId;
+    profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, inputDeviceId: deviceId });
     const oldRaw = rawStreamRef.current;
     if (!oldRaw) return; // not yet acquired — applies on next ensureLocalStream
     void (async () => {
@@ -673,7 +650,7 @@ export function usePeerMesh(
         let nextStream: MediaStream;
         if (ctx) {
           const { gainNode, analyserNode: newAnalyser, processedStream } =
-            createMicProcessingGraph(ctx, newRaw, micVolumeRef.current);
+            createMicProcessingGraph(ctx, newRaw, profileRef.current.micVolume);
           if (gainNodeRef.current) gainNodeRef.current.disconnect();
           if (analyserNodeRef.current) analyserNodeRef.current.disconnect();
           gainNodeRef.current = gainNode;
@@ -743,7 +720,7 @@ export function usePeerMesh(
     void (async () => {
       try {
         const camStream = await navigator.mediaDevices.getUserMedia({
-          video: buildVideoCaptureConstraints(cameraResolution, cameraFramerate, '720p'),
+          video: profileRef.current.cameraConstraints,
         });
         const videoTrack = camStream.getVideoTracks()[0];
         if (!videoTrack) return;
@@ -830,7 +807,7 @@ export function usePeerMesh(
           // or 'none'.
           const audioMode = await window.chickadee.setShareSource(sourceId, withAudio);
 
-          const videoConstraints = buildVideoCaptureConstraints(screenResolution, screenFramerate, '1080p');
+          const videoConstraints = profileRef.current.screenConstraints;
           let screen: MediaStream;
           try {
             screen = await navigator.mediaDevices.getDisplayMedia({
@@ -941,11 +918,11 @@ export function usePeerMesh(
       send({ type: 'screen-state', streamId: screenWireStreamRef.current.id });
     }
     // Re-broadcast avatar so the server's fresh peer record reflects the current avatar.
-    send({ type: 'avatar-state', avatarDataUrl: localAvatarUrlRef.current });
+    send({ type: 'avatar-state', avatarDataUrl: identityRef.current.avatarDataUrl });
     // Re-broadcast voice preference so peers read our chat aloud in the right voice after reconnect.
-    send({ type: 'voice-state', voicePreference: localVoicePreferenceRef.current });
+    send({ type: 'voice-state', voicePreference: identityRef.current.voicePreference });
     // Re-broadcast accent color so the server's fresh peer record reflects the chosen color.
-    send({ type: 'accent-state', accentColor: localAccentColorRef.current });
+    send({ type: 'accent-state', accentColor: identityRef.current.accentColor });
   }, [send]);
 
   // React to signaling messages: set up / tear down links and route negotiation.

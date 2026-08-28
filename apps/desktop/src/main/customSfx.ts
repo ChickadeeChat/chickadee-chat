@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { app, dialog, ipcMain } from 'electron';
+import { app, dialog } from 'electron';
+import { handleInvoke } from './ipcHandle';
 import type { BrowserWindow } from 'electron';
 import { CUSTOM_SFX_SLOTS, sanitizeCustomSfxSlot, type CustomSfxSlot } from '@chickadee/shared';
 import { SUPPORTED_AUDIO_EXTENSIONS } from './soundboardLibraryLogic';
@@ -49,7 +50,7 @@ export function configureCustomSfx(): void {
   mkdirSync(customSfxDir(), { recursive: true });
   migrateLegacyJoinLeaveSlot();
 
-  ipcMain.handle(
+  handleInvoke(
     'chickadee:custom-sfx-choose',
     async (_e, slotArg: unknown): Promise<{ durationMs: number } | { error: string } | null> => {
       const slot = sanitizeCustomSfxSlot(slotArg);
@@ -76,17 +77,17 @@ export function configureCustomSfx(): void {
     },
   );
 
-  ipcMain.handle('chickadee:custom-sfx-reset', async (_e, slotArg: unknown): Promise<void> => {
+  handleInvoke('chickadee:custom-sfx-reset', async (_e, slotArg: unknown): Promise<void> => {
     const slot = sanitizeCustomSfxSlot(slotArg);
     if (!slot) return;
     await unlink(slotPath(slot)).catch(() => {});
   });
 
-  ipcMain.handle('chickadee:custom-sfx-list', (): CustomSfxSlot[] =>
+  handleInvoke('chickadee:custom-sfx-list', (): CustomSfxSlot[] =>
     CUSTOM_SFX_SLOTS.filter((slot) => existsSync(slotPath(slot))),
   );
 
-  ipcMain.handle('chickadee:custom-sfx-read', async (_e, slotArg: unknown): Promise<Uint8Array | null> => {
+  handleInvoke('chickadee:custom-sfx-read', async (_e, slotArg: unknown): Promise<Uint8Array | null> => {
     const slot = sanitizeCustomSfxSlot(slotArg);
     if (!slot) return null;
     try {

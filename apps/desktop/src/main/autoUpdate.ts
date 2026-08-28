@@ -1,4 +1,5 @@
-import { app, ipcMain } from 'electron';
+import { app } from 'electron';
+import { handleInvoke } from './ipcHandle';
 import { autoUpdater } from 'electron-updater';
 import type { BrowserWindow } from 'electron';
 
@@ -68,7 +69,7 @@ export function configureAutoUpdate(): void {
     send('chickadee:update-downloaded', { version: info.version });
   });
 
-  ipcMain.handle('chickadee:check-for-updates', () => {
+  handleInvoke('chickadee:check-for-updates', () => {
     // Bypasses the updateFound guard: a manual click must always re-run, even
     // if a background check already found (and the user dismissed) this same
     // update, so "Check for Updates" in About never silently does nothing.
@@ -77,12 +78,12 @@ export function configureAutoUpdate(): void {
       console.error('autoUpdater: checkForUpdates failed', err);
     });
   });
-  ipcMain.handle('chickadee:download-update', () => {
+  handleInvoke('chickadee:download-update', () => {
     autoUpdater.downloadUpdate().catch((err: unknown) => {
       console.error('autoUpdater: downloadUpdate failed', err);
     });
   });
-  ipcMain.handle('chickadee:install-update', () => {
+  handleInvoke('chickadee:install-update', () => {
     autoUpdater.quitAndInstall();
   });
 

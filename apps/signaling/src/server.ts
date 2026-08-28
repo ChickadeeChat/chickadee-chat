@@ -1,5 +1,5 @@
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MAX_ID_LEN, clampString, parseClientMessage } from '@chickadee/shared';
+import { MAX_ID_LEN, clampString, isPeerMirror, parseClientMessage } from '@chickadee/shared';
 import {
   MAX_CONNECTIONS,
   MAX_CONNECTIONS_PER_IP,
@@ -12,25 +12,9 @@ import { resetState, send, spaceConnections, type Connection } from './state';
 import { bumpRateWindow, resolveClientIp, type RateWindow } from './logic';
 import { handleDisconnect, handleJoin, handleJoinRoom, relay } from './handlers/room';
 import { relayFileMessage } from './handlers/fileTransfer';
-import {
-  handleAccentState,
-  handleAvatarState,
-  handleCamState,
-  handleChat,
-  handleDeafenState,
-  handleMicState,
-  handleScreenState,
-  handleSinkState,
-  handleSpeakingState,
-  handleStatusState,
-  handleVoiceState,
-} from './handlers/mirrors';
+import { applyPeerMirror, handleChat } from './handlers/mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './handlers/spotlight';
-import {
-  handleSoundboardManifestState,
-  handleSoundboardTrigger,
-  relaySoundboardFetchMessage,
-} from './handlers/soundboard';
+import { handleSoundboardTrigger, relaySoundboardFetchMessage } from './handlers/soundboard';
 import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './handlers/spaceMeta';
 import {
   handleBanUser,
@@ -183,32 +167,12 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         msg.type === 'file-cancel'
       ) {
         relayFileMessage(conn, msg);
-      } else if (msg.type === 'mic-state') {
-        handleMicState(conn, msg.muted);
-      } else if (msg.type === 'speaking-state') {
-        handleSpeakingState(conn, msg.speaking);
-      } else if (msg.type === 'cam-state') {
-        handleCamState(conn, msg.on);
-      } else if (msg.type === 'screen-state') {
-        handleScreenState(conn, msg.streamId);
-      } else if (msg.type === 'deafen-state') {
-        handleDeafenState(conn, msg.deafened);
-      } else if (msg.type === 'status-state') {
-        handleStatusState(conn, msg.status, msg.customStatus);
-      } else if (msg.type === 'avatar-state') {
-        handleAvatarState(conn, msg.avatarDataUrl);
-      } else if (msg.type === 'voice-state') {
-        handleVoiceState(conn, msg.voicePreference);
-      } else if (msg.type === 'sink-state') {
-        handleSinkState(conn, msg.subscriptions, msg.wantsVideo);
+      } else if (isPeerMirror(msg)) {
+        applyPeerMirror(conn, msg);
       } else if (msg.type === 'claim-spotlight') {
         handleClaimSpotlight(conn, msg.kind === 'camera' ? 'camera' : 'screen', Boolean(msg.force));
       } else if (msg.type === 'release-spotlight') {
         handleReleaseSpotlight(conn);
-      } else if (msg.type === 'accent-state') {
-        handleAccentState(conn, msg.accentColor);
-      } else if (msg.type === 'soundboard-manifest-state') {
-        handleSoundboardManifestState(conn, msg.clips);
       } else if (msg.type === 'soundboard-trigger') {
         handleSoundboardTrigger(conn, msg.source, msg.clipId);
       } else if (

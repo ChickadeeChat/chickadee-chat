@@ -1,4 +1,10 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
+import type {
+  InvokeArgs,
+  InvokeChannel,
+  InvokeResult,
+  LocalSignalingStatus,
+} from '../ipc/channels';
 import {
   DEFAULT_ICE_SERVERS,
   defaultSettings,
@@ -12,20 +18,24 @@ import {
   type StoredChatMessage,
 } from '@chickadee/shared';
 
-/** Mirror of main/localSignaling.ts's LocalSignalingStatus (preload can't import main). */
-export interface LocalSignalingStatus {
-  running: boolean;
-  port: number | null;
-  urls: string[];
-  error: string | null;
-}
-
 interface AppConfig {
   signalingUrl: string;
   fallbackSignalingUrls: string[];
   iceServers: RTCIceServer[];
   appVersion: string;
   joinSecret: string;
+}
+
+/**
+ * The one way preload reaches main. Typed from InvokeChannels, so a channel
+ * name, an argument or a return value that main disagrees with fails to compile
+ * rather than rejecting at runtime with "No handler registered".
+ */
+function invoke<C extends InvokeChannel>(
+  channel: C,
+  ...args: InvokeArgs<C>
+): Promise<InvokeResult<C>> {
+  return ipcRenderer.invoke(channel, ...args) as Promise<InvokeResult<C>>;
 }
 
 function readConfig(): AppConfig {
@@ -85,14 +95,14 @@ const api = {
     defaultSettings(),
   appVersion: config.appVersion,
   saveSettings: (partial: Partial<PersistedSettings>): Promise<void> =>
-    ipcRenderer.invoke('chickadee:save-settings', partial),
+    invoke('chickadee:save-settings', partial),
   writeClipboard: (text: string): Promise<void> =>
-    ipcRenderer.invoke('chickadee:write-clipboard', text),
+    invoke('chickadee:write-clipboard', text),
   platform: process.platform,
   /** Sandbox-safe replacement for the deprecated File.path — resolves the real filesystem path backing an OS-dragged File (e.g. dropped from Explorer). '' for a File with no backing path. */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   getScreenSources: (): Promise<ScreenSource[]> =>
-    ipcRenderer.invoke('chickadee:get-screen-sources'),
+    invoke('chickadee:get-screen-sources'),
   /**
    * Resolves with which audio path will actually be used: 'process' (frames
    * arrive separately via onScreenAudioFrame and the renderer builds its own
@@ -100,8 +110,8 @@ const api = {
    * 'none'.
    */
   setShareSource: (sourceId: string, audio: boolean): Promise<'process' | 'system' | 'none'> =>
-    ipcRenderer.invoke('chickadee:set-share-source', sourceId, audio),
-  stopScreenAudioCapture: (): Promise<void> => ipcRenderer.invoke('chickadee:stop-screen-audio-capture'),
+    invoke('chickadee:set-share-source', sourceId, audio),
+  stopScreenAudioCapture: (): Promise<void> => invoke('chickadee:stop-screen-audio-capture'),
   /** Raw PCM frames (16-bit stereo 48kHz) from native per-process audio capture. */
   onScreenAudioFrame: payloadSubscription<Uint8Array>('chickadee:screen-audio-frame'),
   /** Fires if native per-process audio capture ends itself mid-share (e.g. the shared window's process crashed) — never for a deliberate stopScreenAudioCapture(). */
@@ -110,15 +120,15 @@ const api = {
   chatHistory: {
     /** Restore a room's saved log, oldest first. Empty when nothing is stored. */
     load: (spaceId: string, roomId: string): Promise<StoredChatMessage[]> =>
-      ipcRenderer.invoke('chickadee:chat-history-load', spaceId, roomId),
+      invoke('chickadee:chat-history-load', spaceId, roomId),
     /** Replace a room's saved log. Fire-and-forget: the next save corrects a dropped one. */
     save: (spaceId: string, roomId: string, messages: StoredChatMessage[]): void =>
       ipcRenderer.send('chickadee:chat-history-save', spaceId, roomId, messages),
     /** Erase one room's log, or every room when called with no arguments. */
     clear: (spaceId?: string, roomId?: string): Promise<void> =>
-      ipcRenderer.invoke('chickadee:chat-history-clear', spaceId, roomId),
+      invoke('chickadee:chat-history-clear', spaceId, roomId),
     stats: (): Promise<{ bytes: number; rooms: number }> =>
-      ipcRenderer.invoke('chickadee:chat-history-stats'),
+      invoke('chickadee:chat-history-stats'),
   },
   /**
    * Write streams, the Save dialog and all filesystem paths live in main; the
@@ -128,56 +138,56 @@ const api = {
   fileTransfer: {
     /** Show "Save As" and open a .part write stream. Resolves the chosen path, or null = declined. */
     beginSave: (transferId: string, suggestedName: string): Promise<string | null> =>
-      ipcRenderer.invoke('chickadee:begin-file-save', transferId, suggestedName),
+      invoke('chickadee:begin-file-save', transferId, suggestedName),
     writeChunk: (transferId: string, chunk: Uint8Array): Promise<void> =>
-      ipcRenderer.invoke('chickadee:write-file-chunk', transferId, chunk),
+      invoke('chickadee:write-file-chunk', transferId, chunk),
     endSave: (transferId: string): Promise<string> =>
-      ipcRenderer.invoke('chickadee:end-file-save', transferId),
+      invoke('chickadee:end-file-save', transferId),
     abortSave: (transferId: string): Promise<void> =>
-      ipcRenderer.invoke('chickadee:abort-file-save', transferId),
+      invoke('chickadee:abort-file-save', transferId),
     showInFolder: (transferId: string): Promise<void> =>
-      ipcRenderer.invoke('chickadee:show-file-in-folder', transferId),
+      invoke('chickadee:show-file-in-folder', transferId),
     /** Pick ONE folder for a whole batch; per-file streams open lazily against it. */
     beginBatchSave: (batchId: string): Promise<string | null> =>
-      ipcRenderer.invoke('chickadee:begin-batch-save', batchId),
+      invoke('chickadee:begin-batch-save', batchId),
     /** Trusted sender: authorize Downloads as the batch folder, no dialog. */
     authorizeAutoBatch: (batchId: string): Promise<string | null> =>
-      ipcRenderer.invoke('chickadee:authorize-auto-batch', batchId),
+      invoke('chickadee:authorize-auto-batch', batchId),
     /** Trusted sender, single file: dialog-less save into Downloads (collision-suffixed). */
     beginAutoSave: (transferId: string, suggestedName: string): Promise<string | null> =>
-      ipcRenderer.invoke('chickadee:begin-auto-save', transferId, suggestedName),
+      invoke('chickadee:begin-auto-save', transferId, suggestedName),
     /** Open one batch file's .part stream inside the authorized folder; resolves the (suffixed) name. */
     beginBatchFileSave: (batchId: string, fileTransferId: string, suggestedName: string): Promise<string | null> =>
-      ipcRenderer.invoke('chickadee:begin-batch-file-save', batchId, fileTransferId, suggestedName),
+      invoke('chickadee:begin-batch-file-save', batchId, fileTransferId, suggestedName),
     /** Batch settled: drop its folder authorization. */
     releaseBatch: (batchId: string): Promise<void> =>
-      ipcRenderer.invoke('chickadee:release-batch', batchId),
+      invoke('chickadee:release-batch', batchId),
   },
   /** Ingest (ffmpeg transcode + hashing) runs entirely in main; the renderer only moves opaque hash-keyed bytes. */
   soundboard: {
     /** Ingests each pick into `categoryId` (Uncategorized if omitted or stale); resolves with any per-file failures, including hitting the local or active-clip cap. */
-    addFiles: (categoryId?: string): Promise<{ errors: string[] }> => ipcRenderer.invoke('chickadee:soundboard-add-files', categoryId),
+    addFiles: (categoryId?: string): Promise<{ errors: string[] }> => invoke('chickadee:soundboard-add-files', categoryId),
     /** Same ingest pipeline as addFiles, skipping the picker — for files dropped directly onto a category (paths resolved via getPathForFile). */
     addFilesFromPaths: (paths: string[], categoryId?: string): Promise<{ errors: string[] }> =>
-      ipcRenderer.invoke('chickadee:soundboard-add-files-from-paths', paths, categoryId),
+      invoke('chickadee:soundboard-add-files-from-paths', paths, categoryId),
     listLibrary: (): Promise<{ clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] }> =>
-      ipcRenderer.invoke('chickadee:soundboard-list-library'),
-    removeClip: (hash: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-remove-clip', hash),
+      invoke('chickadee:soundboard-list-library'),
+    removeClip: (hash: string): Promise<void> => invoke('chickadee:soundboard-remove-clip', hash),
     /** Create a new, initially-unshared category. */
     createCategory: (
       name: string,
     ): Promise<{ ok: true; category: SoundboardCategory } | { ok: false; error: 'invalid-name' | 'too-many-categories' }> =>
-      ipcRenderer.invoke('chickadee:soundboard-create-category', name),
+      invoke('chickadee:soundboard-create-category', name),
     renameCategory: (id: string, name: string): Promise<{ ok: boolean }> =>
-      ipcRenderer.invoke('chickadee:soundboard-rename-category', id, name),
+      invoke('chickadee:soundboard-rename-category', id, name),
     /** Delete a category — its clips cascade to Uncategorized, not deleted. A no-op for the permanent Uncategorized category itself. */
-    deleteCategory: (id: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-delete-category', id),
+    deleteCategory: (id: string): Promise<void> => invoke('chickadee:soundboard-delete-category', id),
     /** Toggle a category's whole-category share state (including Uncategorized); rejected if it would exceed the active-clip cap. */
     setCategoryShared: (
       id: string,
       shared: boolean,
     ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
-      ipcRenderer.invoke('chickadee:soundboard-set-category-shared', id, shared),
+      invoke('chickadee:soundboard-set-category-shared', id, shared),
     /**
      * Move a clip to a category and/or reposition it — drag position IS clip
      * order. `beforeHash: null` appends to the end (of the destination
@@ -189,41 +199,41 @@ const api = {
       categoryId: string,
       beforeHash: string | null,
     ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
-      ipcRenderer.invoke('chickadee:soundboard-move-clip', hash, categoryId, beforeHash),
+      invoke('chickadee:soundboard-move-clip', hash, categoryId, beforeHash),
     /** Reposition a category. `beforeId: null` moves it to the end. Category order decides which hotkey positions its clips occupy. */
     reorderCategory: (id: string, beforeId: string | null): Promise<void> =>
-      ipcRenderer.invoke('chickadee:soundboard-reorder-category', id, beforeId),
+      invoke('chickadee:soundboard-reorder-category', id, beforeId),
     renameClip: (hash: string, name: string): Promise<{ ok: boolean }> =>
-      ipcRenderer.invoke('chickadee:soundboard-rename-clip', hash, name),
+      invoke('chickadee:soundboard-rename-clip', hash, name),
     /** Set one of this user's own clips' tile icon; `null` clears it. */
     setClipIcon: (hash: string, icon: SoundboardIconName | null): Promise<{ ok: boolean }> =>
-      ipcRenderer.invoke('chickadee:soundboard-set-clip-icon', hash, icon),
+      invoke('chickadee:soundboard-set-clip-icon', hash, icon),
     /** Set one of this user's own clips' custom tile accent color; `null` or `''` clears it. */
     setClipColor: (hash: string, color: string | null): Promise<{ ok: boolean }> =>
-      ipcRenderer.invoke('chickadee:soundboard-set-clip-color', hash, color),
+      invoke('chickadee:soundboard-set-clip-color', hash, color),
     onLibraryChanged: payloadSubscription<{ clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] }>(
       'chickadee:soundboard-manifest-changed',
     ),
     cache: {
       /** Which of these content hashes are already cached locally, index-aligned with the input. Batched because every caller asks about a whole set at once. */
       hasMany: (hashes: string[]): Promise<boolean[]> =>
-        ipcRenderer.invoke('chickadee:soundboard-cache-has-many', hashes),
-      read: (hash: string): Promise<Uint8Array | null> => ipcRenderer.invoke('chickadee:soundboard-cache-read', hash),
+        invoke('chickadee:soundboard-cache-has-many', hashes),
+      read: (hash: string): Promise<Uint8Array | null> => invoke('chickadee:soundboard-cache-read', hash),
       /** Open a `.part` write stream for a hash a P2P sync is about to receive. */
-      beginWrite: (hash: string): Promise<boolean> => ipcRenderer.invoke('chickadee:soundboard-cache-begin-write', hash),
+      beginWrite: (hash: string): Promise<boolean> => invoke('chickadee:soundboard-cache-begin-write', hash),
       writeChunk: (hash: string, chunk: Uint8Array): Promise<void> =>
-        ipcRenderer.invoke('chickadee:soundboard-cache-write-chunk', hash, chunk),
+        invoke('chickadee:soundboard-cache-write-chunk', hash, chunk),
       /** Finish the stream; re-hashes and verifies against `hash` before renaming .part into the cache. */
-      endWrite: (hash: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-cache-end-write', hash),
-      abortWrite: (hash: string): Promise<void> => ipcRenderer.invoke('chickadee:soundboard-cache-abort-write', hash),
+      endWrite: (hash: string): Promise<void> => invoke('chickadee:soundboard-cache-end-write', hash),
+      abortWrite: (hash: string): Promise<void> => invoke('chickadee:soundboard-cache-abort-write', hash),
       /** Fired with a hash once its bytes are verified and in the cache, so an open panel can un-dim that tile without re-probing. */
       onAdded: payloadSubscription<string>('chickadee:soundboard-cache-added'),
     },
     /** Synced clips have no per-clip UI by design, so this is their only user-facing control beyond the startup sweep. */
     storage: {
-      stats: (): Promise<SoundboardStorageStats> => ipcRenderer.invoke('chickadee:soundboard-storage-stats'),
+      stats: (): Promise<SoundboardStorageStats> => invoke('chickadee:soundboard-storage-stats'),
       /** Delete every peer-synced clip; resolves with the post-clear stats. Clips re-sync automatically when peers next advertise them. */
-      clearSynced: (): Promise<SoundboardStorageStats> => ipcRenderer.invoke('chickadee:soundboard-clear-synced'),
+      clearSynced: (): Promise<SoundboardStorageStats> => invoke('chickadee:soundboard-clear-synced'),
       /** Fired after a clear so the sync hook can forget its in-memory "already cached" set and re-plan. */
       onCleared: subscription('chickadee:soundboard-cache-cleared'),
     },
@@ -232,16 +242,16 @@ const api = {
   customSfx: {
     /** Open a native single-file picker, ffmpeg-process the pick (trim/normalize, same pipeline as Soundboard), and store it for this slot. Null = dialog cancelled. */
     choose: (slot: CustomSfxSlot): Promise<{ durationMs: number } | { error: string } | null> =>
-      ipcRenderer.invoke('chickadee:custom-sfx-choose', slot),
+      invoke('chickadee:custom-sfx-choose', slot),
     /** Delete this slot's custom sound, reverting it to the built-in synthesized cue. */
-    reset: (slot: CustomSfxSlot): Promise<void> => ipcRenderer.invoke('chickadee:custom-sfx-reset', slot),
-    listSlots: (): Promise<CustomSfxSlot[]> => ipcRenderer.invoke('chickadee:custom-sfx-list'),
-    read: (slot: CustomSfxSlot): Promise<Uint8Array | null> => ipcRenderer.invoke('chickadee:custom-sfx-read', slot),
+    reset: (slot: CustomSfxSlot): Promise<void> => invoke('chickadee:custom-sfx-reset', slot),
+    listSlots: (): Promise<CustomSfxSlot[]> => invoke('chickadee:custom-sfx-list'),
+    read: (slot: CustomSfxSlot): Promise<Uint8Array | null> => invoke('chickadee:custom-sfx-read', slot),
   },
   /** One full-replace push of every bound slot. Positions map to clips at trigger time in the renderer, so main never needs the library. */
   soundboardKeybinds: {
     set: (opts: { global: boolean; bindings: { position: number; key: string }[] }): Promise<void> =>
-      ipcRenderer.invoke('chickadee:set-soundboard-keybinds', opts),
+      invoke('chickadee:set-soundboard-keybinds', opts),
     onSlot: payloadSubscription<string>('chickadee:soundboard-slot'),
   },
   /**
@@ -251,9 +261,9 @@ const api = {
    */
   localSignaling: {
     start: (port?: number): Promise<LocalSignalingStatus> =>
-      ipcRenderer.invoke('chickadee:local-signaling-start', port),
-    stop: (): Promise<LocalSignalingStatus> => ipcRenderer.invoke('chickadee:local-signaling-stop'),
-    status: (): Promise<LocalSignalingStatus> => ipcRenderer.invoke('chickadee:local-signaling-status'),
+      invoke('chickadee:local-signaling-start', port),
+    stop: (): Promise<LocalSignalingStatus> => invoke('chickadee:local-signaling-stop'),
+    status: (): Promise<LocalSignalingStatus> => invoke('chickadee:local-signaling-status'),
   },
   windowControls: {
     minimize: (): void => ipcRenderer.send('chickadee:window-minimize'),
@@ -293,59 +303,59 @@ const api = {
     return () => ipcRenderer.removeListener('chickadee:window-visibility', listener);
   },
   setPushToTalk: (opts: { enabled: boolean; key: string; mode: 'hold' | 'toggle' }): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-ptt', opts),
+    invoke('chickadee:set-ptt', opts),
   onPushToTalk: subscription('chickadee:ptt-toggle'),
   onPttStart: subscription('chickadee:ptt-start'),
   onPttStop: subscription('chickadee:ptt-stop'),
   setMuteKeybind: (opts: { enabled: boolean; key: string; mode: 'hold' | 'toggle' }): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-mute-keybind', opts),
+    invoke('chickadee:set-mute-keybind', opts),
   onMuteToggle: subscription('chickadee:mute-toggle'),
   onMuteStart: subscription('chickadee:mute-start'),
   onMuteStop: subscription('chickadee:mute-stop'),
   setDeafenKeybind: (opts: { enabled: boolean; key: string; mode: 'hold' | 'toggle' }): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-deafen-keybind', opts),
+    invoke('chickadee:set-deafen-keybind', opts),
   onDeafenToggle: subscription('chickadee:deafen-toggle'),
   onDeafenStart: subscription('chickadee:deafen-start'),
   onDeafenStop: subscription('chickadee:deafen-stop'),
   setCameraKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-camera-keybind', opts),
+    invoke('chickadee:set-camera-keybind', opts),
   onCameraToggle: subscription('chickadee:camera-toggle'),
   /** Register/unregister the screen share toggle hotkey in main. */
   setScreenShareKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-screen-share-keybind', opts),
+    invoke('chickadee:set-screen-share-keybind', opts),
   onScreenShareToggle: subscription('chickadee:screen-share-toggle'),
   /** Register/unregister the chat panel toggle hotkey in main. */
   setChatPanelKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-chat-panel-keybind', opts),
+    invoke('chickadee:set-chat-panel-keybind', opts),
   onChatPanelToggle: subscription('chickadee:chat-panel-toggle'),
   /** Register/unregister the soundboard panel toggle hotkey in main. */
   setSoundboardPanelKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-soundboard-panel-keybind', opts),
+    invoke('chickadee:set-soundboard-panel-keybind', opts),
   onSoundboardPanelToggle: subscription('chickadee:soundboard-panel-toggle'),
   /** Register/unregister the TTS toggle hotkey in main. */
   setTtsToggleKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-tts-toggle-keybind', opts),
+    invoke('chickadee:set-tts-toggle-keybind', opts),
   onTtsToggle: subscription('chickadee:tts-toggle'),
   /** Register/unregister the TTS stop hotkey in main. */
   setTtsStopKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-tts-stop-keybind', opts),
+    invoke('chickadee:set-tts-stop-keybind', opts),
   onTtsStop: subscription('chickadee:tts-stop'),
   /** Tray: set its icon (data URL), current room label, and mute-from-tray. */
-  setTrayIcon: (dataUrl: string): Promise<void> => ipcRenderer.invoke('chickadee:set-tray-icon', dataUrl),
+  setTrayIcon: (dataUrl: string): Promise<void> => invoke('chickadee:set-tray-icon', dataUrl),
   setTrayRoom: (label: string | null): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-tray-room', label),
+    invoke('chickadee:set-tray-room', label),
   onTrayMute: subscription('chickadee:tray-mute'),
   onTrayDeafen: subscription('chickadee:tray-deafen'),
   setBadge: (count: number, dataUrl: string | null): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-badge', count, dataUrl),
+    invoke('chickadee:set-badge', count, dataUrl),
   /** Adjust the UI zoom factor */
   setZoomFactor: (factor: number): void => webFrame.setZoomFactor(factor),
   /** Toggle launch-on-system-startup (packaged builds). */
   setLoginItem: (open: boolean): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-login-item', open),
+    invoke('chickadee:set-login-item', open),
   /** Pin/unpin the window above all other apps. */
   setAlwaysOnTop: (on: boolean): Promise<void> =>
-    ipcRenderer.invoke('chickadee:set-always-on-top', on),
+    invoke('chickadee:set-always-on-top', on),
   /**
    * electron-updater against GitHub releases (NSIS-installed builds only —
    * main is a silent no-op for portable/dev, so these calls/events just never
@@ -354,10 +364,10 @@ const api = {
    */
   update: {
     /** Manually trigger a check (Settings/About "Check for Updates"). */
-    check: (): Promise<void> => ipcRenderer.invoke('chickadee:check-for-updates'),
-    download: (): Promise<void> => ipcRenderer.invoke('chickadee:download-update'),
+    check: (): Promise<void> => invoke('chickadee:check-for-updates'),
+    download: (): Promise<void> => invoke('chickadee:download-update'),
     /** Quits and installs the already-downloaded update. */
-    install: (): Promise<void> => ipcRenderer.invoke('chickadee:install-update'),
+    install: (): Promise<void> => invoke('chickadee:install-update'),
     /** Manual-check-only feedback: fires right after a manual check() call. */
     onChecking: subscription('chickadee:update-checking'),
     /** Fires for both silent and manual checks whenever a newer version exists. */

@@ -2,8 +2,7 @@ import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
 import { VOICE_CATEGORIES } from '../../lib/voices';
 import { previewVoice } from '../../lib/tts';
-import { store } from '../../lib/settings';
-import { usePersistedState } from '../../hooks/usePersistedState';
+import { useSetting } from '../../hooks/useSetting';
 import { EmojiListManager } from './EmojiListManager';
 import { ChatHistoryRow } from './ChatHistoryRow';
 import { SettingsSection } from './SettingsSection';
@@ -14,48 +13,30 @@ import type { SettingsModalProps } from './types';
 
 type ChatTabProps = Pick<
   SettingsModalProps,
-  | 'chatEnabled' | 'onChangeChatEnabled'
-  | 'chatFontScale' | 'onChangeChatFontScale'
-  | 'chatShowAvatars' | 'onChangeChatShowAvatars'
   | 'chatHistoryPersist' | 'onChangeChatHistoryPersist' | 'onClearChatHistory'
   | 'chatTtsEnabled' | 'onChangeChatTtsEnabled'
-  | 'chatTtsSpeakName' | 'onChangeChatTtsSpeakName'
-  | 'chatTtsSpeakOwnMessages' | 'onChangeChatTtsSpeakOwnMessages'
-  | 'chatTtsSpeakWhenFocused' | 'onChangeChatTtsSpeakWhenFocused'
   | 'voicePreference' | 'onChangeVoicePreference'
-  | 'chatPanelKey' | 'onChangeChatPanelKey'
-  | 'ttsToggleKey' | 'onChangeTtsToggleKey'
-  | 'ttsStopKey' | 'onChangeTtsStopKey'
 >;
 
 export function ChatTab({
-  chatEnabled,
-  onChangeChatEnabled,
-  chatFontScale,
-  onChangeChatFontScale,
-  chatShowAvatars,
-  onChangeChatShowAvatars,
   chatHistoryPersist,
   onChangeChatHistoryPersist,
   onClearChatHistory,
   chatTtsEnabled,
   onChangeChatTtsEnabled,
-  chatTtsSpeakName,
-  onChangeChatTtsSpeakName,
-  chatTtsSpeakOwnMessages,
-  onChangeChatTtsSpeakOwnMessages,
-  chatTtsSpeakWhenFocused,
-  onChangeChatTtsSpeakWhenFocused,
   voicePreference,
   onChangeVoicePreference,
-  chatPanelKey,
-  onChangeChatPanelKey,
-  ttsToggleKey,
-  onChangeTtsToggleKey,
-  ttsStopKey,
-  onChangeTtsStopKey,
 }: ChatTabProps): React.JSX.Element {
-  const [customEmojis, setCustomEmojis] = usePersistedState(store.getCustomEmojis, store.setCustomEmojis);
+  const [chatEnabled, onChangeChatEnabled] = useSetting('chatEnabled');
+  const [chatFontScale, onChangeChatFontScale] = useSetting('chatFontScale');
+  const [chatPanelKey, onChangeChatPanelKey] = useSetting('chatPanelKey');
+  const [chatShowAvatars, onChangeChatShowAvatars] = useSetting('chatShowAvatars');
+  const [chatTtsSpeakName, onChangeChatTtsSpeakName] = useSetting('chatTtsSpeakName');
+  const [chatTtsSpeakOwnMessages, onChangeChatTtsSpeakOwnMessages] = useSetting('chatTtsSpeakOwnMessages');
+  const [chatTtsSpeakWhenFocused, onChangeChatTtsSpeakWhenFocused] = useSetting('chatTtsSpeakWhenFocused');
+  const [ttsStopKey, onChangeTtsStopKey] = useSetting('ttsStopKey');
+  const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
+  const [customEmojis, setCustomEmojis] = useSetting('customEmojis');
 
   return (
     <>

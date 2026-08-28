@@ -1,0 +1,142 @@
+import { MAX_SINK_SUBSCRIPTIONS } from './capacity';
+import type { ClientMessage, Peer } from './protocol';
+import {
+  MAX_ID_LEN,
+  MAX_VOICE_PREF_LEN,
+  clampString,
+  sanitizeAccentColor,
+  sanitizeAvatarDataUrl,
+  sanitizeCustomStatus,
+  sanitizeSoundboardClips,
+  sanitizeStatus,
+} from './sanitize';
+
+/**
+ * How far a mirror fans out. `space-full` ships the whole `SpacePresence`;
+ * `space-delta` ships only the changed fields, which is what keeps an idle-timer
+ * status flip from re-sending every member's avatar across the Space.
+ */
+export type MirrorScope = 'room' | 'space-full' | 'space-delta';
+
+export type PeerMirrorType =
+  | 'mic-state'
+  | 'speaking-state'
+  | 'cam-state'
+  | 'screen-state'
+  | 'deafen-state'
+  | 'status-state'
+  | 'avatar-state'
+  | 'voice-state'
+  | 'accent-state'
+  | 'soundboard-manifest-state'
+  | 'sink-state';
+
+/** What travels: the message minus its discriminant, which the relay re-stamps. */
+type MirrorPayload<T extends PeerMirrorType> = Omit<Extract<ClientMessage, { type: T }>, 'type'>;
+
+interface PeerMirror<P> {
+  readonly scope: MirrorScope;
+  /**
+   * Server-only: clamps the inbound payload into a FRESH literal. Building a new
+   * object rather than spreading the parsed message is what stops a client
+   * smuggling extra properties into a room-wide (or space-wide) fan-out.
+   */
+  readonly wire: (msg: P) => P;
+  /** Payload → Peer fields. The one statement of the mapping, used by both sides. */
+  readonly patch: (payload: P) => Partial<Peer>;
+}
+
+type PeerMirrorTable = { [T in PeerMirrorType]: PeerMirror<MirrorPayload<T>> };
+
+/**
+ * The single description of every per-peer mirror: what it puts on the wire, which
+ * Peer field it writes, and how far it fans out. The signaling server's dispatch
+ * and the renderer's presence reducer both read it, so a new mirror cannot arrive
+ * on one side and silently not the other.
+ *
+ * Typed against `ClientMessage`: the server union differs only by the `from`
+ * stamp, and is structurally assignable, so one entry serves both directions.
+ *
+ * Join-time defaults are deliberately NOT here — `handleJoin` reads them off a
+ * differently-shaped join payload, so driving it from this table would mean
+ * inventing a second field mapping to keep in step with the first.
+ */
+export const PEER_MIRRORS: PeerMirrorTable = {
+  'mic-state': {
+    scope: 'room',
+    wire: (m) => ({ muted: Boolean(m.muted) }),
+    patch: (p) => ({ muted: p.muted }),
+  },
+  'speaking-state': {
+    scope: 'room',
+    wire: (m) => ({ speaking: Boolean(m.speaking) }),
+    patch: (p) => ({ speaking: p.speaking }),
+  },
+  'cam-state': {
+    scope: 'room',
+    wire: (m) => ({ on: Boolean(m.on) }),
+    patch: (p) => ({ cameraOn: p.on }),
+  },
+  'screen-state': {
+    scope: 'room',
+    wire: (m) => ({ streamId: m.streamId === null ? null : clampString(String(m.streamId), MAX_ID_LEN) }),
+    patch: (p) => ({ screenStreamId: p.streamId }),
+  },
+  'deafen-state': {
+    scope: 'room',
+    wire: (m) => ({ deafened: Boolean(m.deafened) }),
+    patch: (p) => ({ deafened: p.deafened }),
+  },
+  'status-state': {
+    scope: 'space-delta',
+    wire: (m) => ({ status: sanitizeStatus(m.status), customStatus: sanitizeCustomStatus(m.customStatus) }),
+    // An absent customStatus means "none", not "unchanged" — the two halves ride
+    // one message precisely so they can never be applied out of order.
+    patch: (p) => ({ status: p.status, customStatus: p.customStatus ?? null }),
+  },
+  'avatar-state': {
+    scope: 'space-full',
+    // Clamped before storing or relaying: this one fans out space-wide, so it is
+    // the primary amplification-DoS guard.
+    wire: (m) => ({ avatarDataUrl: sanitizeAvatarDataUrl(m.avatarDataUrl) }),
+    patch: (p) => ({ avatarDataUrl: p.avatarDataUrl }),
+  },
+  'voice-state': {
+    scope: 'room',
+    wire: (m) => ({ voicePreference: clampString(m.voicePreference, MAX_VOICE_PREF_LEN) }),
+    patch: (p) => ({ voicePreference: p.voicePreference }),
+  },
+  'accent-state': {
+    scope: 'space-full',
+    wire: (m) => ({ accentColor: sanitizeAccentColor(m.accentColor) }),
+    patch: (p) => ({ accentColor: p.accentColor }),
+  },
+  'soundboard-manifest-state': {
+    scope: 'space-full',
+    wire: (m) => ({ clips: sanitizeSoundboardClips(m.clips) }),
+    patch: (p) => ({ soundboardClips: p.clips }),
+  },
+  'sink-state': {
+    scope: 'room',
+    // `subscriptions` is typed string[] but arrives off the wire, so the array
+    // itself is re-checked, not just its entries.
+    wire: (m) => ({
+      wantsVideo: Boolean(m.wantsVideo),
+      subscriptions: Array.isArray(m.subscriptions)
+        ? m.subscriptions
+            .filter((s): s is string => typeof s === 'string')
+            .slice(0, MAX_SINK_SUBSCRIPTIONS)
+            .map((s) => clampString(s, MAX_ID_LEN))
+            .filter((s) => s.length > 0)
+        : [],
+    }),
+    patch: (p) => ({ wantsVideo: p.wantsVideo, videoSubscriptions: p.subscriptions }),
+  },
+};
+
+/** Narrows a message from either union — the two differ only by the `from` stamp. */
+export function isPeerMirror<M extends { type: string }>(
+  msg: M,
+): msg is M & { type: PeerMirrorType } {
+  return msg.type in PEER_MIRRORS;
+}

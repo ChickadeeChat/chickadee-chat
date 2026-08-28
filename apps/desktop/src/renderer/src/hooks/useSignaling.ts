@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  PEER_MIRRORS,
   endpointLabel,
+  isPeerMirror,
   nextEndpointIndex,
   parseServerMessage,
   type BannedUser,
@@ -185,6 +187,16 @@ function joinDeniedMessage(
 
 /** Pure reducer: maps an inbound server message to a new SignalingState. Exported for unit tests. */
 export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): SignalingState {
+  if (isPeerMirror(msg)) {
+    // PEER_MIRRORS is keyed by message type, so TypeScript can't correlate the
+    // narrowed `msg` with the entry it selects. One cast here beats the eleven
+    // hand-written cases this replaced.
+    const patch = (PEER_MIRRORS[msg.type].patch as (m: typeof msg) => Partial<Peer>)(msg);
+    return {
+      ...state,
+      peers: state.peers.map((p) => (p.id === msg.from ? { ...p, ...patch } : p)),
+    };
+  }
   switch (msg.type) {
     case 'welcome':
       return {
@@ -289,84 +301,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         status: 'kicked',
         error: joinDeniedMessage(msg.reason),
         rooms: state.rooms,
-      };
-    case 'mic-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) => (p.id === msg.from ? { ...p, muted: msg.muted } : p)),
-      };
-    case 'speaking-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) => (p.id === msg.from ? { ...p, speaking: msg.speaking } : p)),
-      };
-    case 'cam-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) => (p.id === msg.from ? { ...p, cameraOn: msg.on } : p)),
-      };
-    case 'screen-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) =>
-          p.id === msg.from ? { ...p, screenStreamId: msg.streamId } : p,
-        ),
-      };
-    case 'deafen-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) =>
-          p.id === msg.from ? { ...p, deafened: msg.deafened } : p,
-        ),
-      };
-    case 'status-state':
-      // The presence enum and the custom status line ride one message, so both
-      // are applied together (see protocol.ts) — an absent customStatus means
-      // "none", not "unchanged".
-      return {
-        ...state,
-        peers: state.peers.map((p) =>
-          p.id === msg.from
-            ? { ...p, status: msg.status, customStatus: msg.customStatus ?? null }
-            : p,
-        ),
-      };
-    case 'avatar-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) =>
-          p.id === msg.from ? { ...p, avatarDataUrl: msg.avatarDataUrl } : p,
-        ),
-      };
-    case 'voice-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) =>
-          p.id === msg.from ? { ...p, voicePreference: msg.voicePreference } : p,
-        ),
-      };
-    case 'accent-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) =>
-          p.id === msg.from ? { ...p, accentColor: msg.accentColor } : p,
-        ),
-      };
-    case 'soundboard-manifest-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) =>
-          p.id === msg.from ? { ...p, soundboardClips: msg.clips } : p,
-        ),
-      };
-    case 'sink-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) =>
-          p.id === msg.from
-            ? { ...p, wantsVideo: msg.wantsVideo, videoSubscriptions: msg.subscriptions }
-            : p,
-        ),
       };
     case 'room-full':
       return {

@@ -3,8 +3,7 @@ import { Search, X } from 'lucide-react';
 import { DEFAULT_QUICK_REACTIONS } from '@chickadee/shared';
 import { ChevronMenu } from './ChevronMenu';
 import { searchEmojis } from '../lib/emojiData';
-import { store } from '../lib/settings';
-import { usePersistedState } from '../hooks/usePersistedState';
+import { useSetting } from '../hooks/useSetting';
 
 interface ReactionPopoverProps {
   onReact: (emoji: string) => void;
@@ -24,12 +23,9 @@ export function ReactionPopover({
   const [cooldown, setCooldown] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [quickReactions] = usePersistedState(store.getQuickReactions, store.setQuickReactions);
-  const [customEmojis] = usePersistedState(store.getCustomEmojis, store.setCustomEmojis);
-  const [reactionsUseFavorites] = usePersistedState(
-    store.getReactionsUseFavorites,
-    store.setReactionsUseFavorites,
-  );
+  const [quickReactions] = useSetting('quickReactions');
+  const [customEmojis] = useSetting('customEmojis');
+  const [reactionsUseFavorites] = useSetting('reactionsUseFavorites');
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 

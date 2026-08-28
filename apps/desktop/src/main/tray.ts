@@ -1,5 +1,6 @@
-import { ipcMain, Menu, nativeImage, Tray, app } from 'electron';
+import { Menu, nativeImage, Tray, app } from 'electron';
 import type { BrowserWindow } from 'electron';
+import { handleInvoke } from './ipcHandle';
 
 let tray: Tray | null = null;
 let trayRoom: string | null = null;
@@ -36,7 +37,7 @@ function rebuildTrayMenu(): void {
 }
 
 export function configureTray(): void {
-  ipcMain.handle('chickadee:set-tray-icon', (_e, dataUrl: string) => {
+  handleInvoke('chickadee:set-tray-icon', (_e, dataUrl: string) => {
     const image = nativeImage.createFromDataURL(dataUrl);
     if (tray) tray.setImage(image);
     else {
@@ -46,7 +47,7 @@ export function configureTray(): void {
       tray.on('double-click', showMainWindow);
     }
   });
-  ipcMain.handle('chickadee:set-tray-room', (_e, label: string | null) => {
+  handleInvoke('chickadee:set-tray-room', (_e, label: string | null) => {
     trayRoom = label;
     rebuildTrayMenu();
   });
