@@ -93,6 +93,20 @@ npm test               # vitest unit tests (pure logic; runs in apps/desktop, pa
 node scripts/smoke-test.mjs   # protocol test — start the server first
 ```
 
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as **GitHub issues** on `AshesX/chickadee-chat`, driven through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical roles, each label string equal to its name (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root — neither exists yet, and both are created lazily rather than upfront. See `docs/agents/domain.md`.
+
 ## Architecture
 
 **Full mesh:** every peer holds a direct `RTCPeerConnection` to every other peer. The signaling server only relays SDP/ICE and presence; once connected, media flows directly P2P.
