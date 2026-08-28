@@ -1,0 +1,64 @@
+import { MAX_CONNECTIONS_PER_IP, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
+import { bumpRateWindow, type RateWindow } from './logic';
+
+export interface IpSlot {
+  admitted: boolean;
+  /** Idempotent — a socket can end via both 'close' and 'error'. */
+  release: () => void;
+}
+
+export interface ConnectionGuards {
+  /** True once this socket exceeds the message rate window. */
+  isRateLimited: (socket: object, now?: number) => boolean;
+  admitIp: (ip: string) => IpSlot;
+  /** Live slot count for an address; test seam, not used by the server. */
+  ipCount: (ip: string) => number;
+}
+
+/**
+ * Per-server admission state: the message rate window per socket and the
+ * concurrent-connection count per address. A factory rather than module state
+ * because the server is embeddable — the desktop app starts and stops one
+ * in-process — and two servers must not share a counter.
+ *
+ * The rate-window arithmetic itself is the pure `bumpRateWindow` in logic.ts.
+ */
+export function createConnectionGuards(): ConnectionGuards {
+  const rate = new WeakMap<object, RateWindow>();
+  const connectionsByIp = new Map<string, number>();
+
+  return {
+    isRateLimited(socket, now = Date.now()) {
+      const { window, limited } = bumpRateWindow(rate.get(socket), now, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS);
+      rate.set(socket, window);
+      return limited;
+    },
+
+    /**
+     * Counted here rather than in `verifyClient` on purpose: a verifyClient
+     * rejection never fires a 'connection' event, so an increment there would
+     * have no matching decrement and would leak on any handshake that failed
+     * afterwards. Admitting the socket and closing it immediately costs one
+     * handshake, bounded by the global cap in the server.
+     */
+    admitIp(ip) {
+      const count = (connectionsByIp.get(ip) ?? 0) + 1;
+      if (count > MAX_CONNECTIONS_PER_IP) return { admitted: false, release: () => {} };
+      connectionsByIp.set(ip, count);
+
+      let released = false;
+      return {
+        admitted: true,
+        release: () => {
+          if (released) return;
+          released = true;
+          const remaining = (connectionsByIp.get(ip) ?? 1) - 1;
+          if (remaining > 0) connectionsByIp.set(ip, remaining);
+          else connectionsByIp.delete(ip);
+        },
+      };
+    },
+
+    ipCount: (ip) => connectionsByIp.get(ip) ?? 0,
+  };
+}

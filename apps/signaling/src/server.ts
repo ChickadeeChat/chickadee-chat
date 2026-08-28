@@ -1,31 +1,16 @@
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MAX_ID_LEN, clampString, isPeerMirror, parseClientMessage } from '@chickadee/shared';
+import { MAX_ID_LEN, clampString, parseClientMessage } from '@chickadee/shared';
 import {
   MAX_CONNECTIONS,
   MAX_CONNECTIONS_PER_IP,
   MAX_WS_PAYLOAD,
-  MSG_RATE_LIMIT,
-  MSG_RATE_WINDOW_MS,
   type SignalingConfig,
 } from './config';
 import { resetState, send, spaceConnections, type Connection } from './state';
-import { bumpRateWindow, resolveClientIp, type RateWindow } from './logic';
-import { handleDisconnect, handleJoin, handleJoinRoom, relay } from './handlers/room';
-import { relayFileMessage } from './handlers/fileTransfer';
-import { applyPeerMirror, handleChat } from './handlers/mirrors';
-import { handleClaimSpotlight, handleReleaseSpotlight } from './handlers/spotlight';
-import { handleSoundboardTrigger, relaySoundboardFetchMessage } from './handlers/soundboard';
-import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './handlers/spaceMeta';
-import {
-  handleBanUser,
-  handleKickUser,
-  handleSeedModeration,
-  handleSetRoomLock,
-  handleSetSpaceFallbacks,
-  handleSetSpaceLock,
-  handleTransferOwnership,
-  handleUnbanUser,
-} from './handlers/moderation';
+import { resolveClientIp } from './logic';
+import { createConnectionGuards } from './guards';
+import { handleDisconnect, handleJoin } from './handlers/room';
+import { dispatchClientMessage } from './handlers/dispatch';
 
 export interface RunningSignalingServer {
   port: number;
@@ -61,22 +46,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
   const alive = new WeakMap<WebSocket, boolean>();
 
-  const rate = new WeakMap<WebSocket, RateWindow>();
-
-  const isRateLimited = (socket: WebSocket): boolean => {
-    const { window, limited } = bumpRateWindow(rate.get(socket), Date.now(), MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS);
-    rate.set(socket, window);
-    return limited;
-  };
-
-  /**
-   * Counted here rather than in `verifyClient` on purpose: a verifyClient
-   * rejection never fires a 'connection' event, so an increment there would have
-   * no matching decrement and would leak on any handshake that failed
-   * afterwards. Admitting the socket and closing it immediately costs one
-   * handshake, bounded by the global cap below.
-   */
-  const connectionsByIp = new Map<string, number>();
+  const guards = createConnectionGuards();
 
   wss.on('connection', (socket, req) => {
     // Refuse rather than degrade: everyone already connected keeps working
@@ -88,23 +58,13 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     }
 
     const ip = resolveClientIp(req.headers['x-forwarded-for'] as string | undefined, req.socket.remoteAddress);
-    const ipCount = (connectionsByIp.get(ip) ?? 0) + 1;
-    if (ipCount > MAX_CONNECTIONS_PER_IP) {
+    const slot = guards.admitIp(ip);
+    if (!slot.admitted) {
       console.warn(`[connection] rejected: ${MAX_CONNECTIONS_PER_IP} concurrent connections already from one address`);
       socket.close(1013, 'too many connections');
       return;
     }
-    connectionsByIp.set(ip, ipCount);
-
-    let released = false;
-    /** Drop this socket's slot exactly once, however the socket ends. */
-    const releaseIp = (): void => {
-      if (released) return;
-      released = true;
-      const remaining = (connectionsByIp.get(ip) ?? 1) - 1;
-      if (remaining > 0) connectionsByIp.set(ip, remaining);
-      else connectionsByIp.delete(ip);
-    };
+    const releaseIp = slot.release;
 
     // A connection has no identity until it sends a valid `join`.
     let conn: Connection | null = null;
@@ -113,7 +73,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
     socket.on('message', (data) => {
       // Before any parsing work.
-      if (isRateLimited(socket)) {
+      if (guards.isRateLimited(socket)) {
         socket.close(1008, 'rate limit exceeded');
         return;
       }
@@ -153,63 +113,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
       if (!conn) return; // must join before doing anything else
 
-      if (msg.type === 'join-room') {
-        handleJoinRoom(conn, msg.room);
-        return;
-      }
-
-      if (msg.type === 'offer' || msg.type === 'answer' || msg.type === 'ice-candidate' || msg.type === 'relink') {
-        relay(conn, msg);
-      } else if (
-        msg.type === 'file-offer' ||
-        msg.type === 'file-answer' ||
-        msg.type === 'file-signal' ||
-        msg.type === 'file-cancel'
-      ) {
-        relayFileMessage(conn, msg);
-      } else if (isPeerMirror(msg)) {
-        applyPeerMirror(conn, msg);
-      } else if (msg.type === 'claim-spotlight') {
-        handleClaimSpotlight(conn, msg.kind === 'camera' ? 'camera' : 'screen', Boolean(msg.force));
-      } else if (msg.type === 'release-spotlight') {
-        handleReleaseSpotlight(conn);
-      } else if (msg.type === 'soundboard-trigger') {
-        handleSoundboardTrigger(conn, msg.source, msg.clipId);
-      } else if (
-        msg.type === 'soundboard-fetch-request' ||
-        msg.type === 'soundboard-fetch-signal' ||
-        msg.type === 'soundboard-fetch-cancel'
-      ) {
-        relaySoundboardFetchMessage(conn, msg);
-      } else if (msg.type === 'update-rooms') {
-        handleUpdateRooms(conn, msg.rooms);
-      } else if (msg.type === 'rename-space') {
-        handleRenameSpace(conn, msg.newSpaceName);
-      } else if (msg.type === 'claim-ownership') {
-        handleClaimOwnership(conn);
-      } else if (msg.type === 'set-banner') {
-        handleSetBanner(conn, msg.bannerDataUrl);
-      } else if (msg.type === 'set-space-ui-accent') {
-        handleSetSpaceUiAccent(conn, msg.uiAccentColor);
-      } else if (msg.type === 'kick-user') {
-        handleKickUser(conn, msg.userId, msg.scope === 'space' ? 'space' : 'room');
-      } else if (msg.type === 'ban-user') {
-        handleBanUser(conn, msg.userId);
-      } else if (msg.type === 'unban-user') {
-        handleUnbanUser(conn, msg.userId);
-      } else if (msg.type === 'set-room-lock') {
-        handleSetRoomLock(conn, msg.room, msg.locked === true);
-      } else if (msg.type === 'set-space-lock') {
-        handleSetSpaceLock(conn, msg.locked === true);
-      } else if (msg.type === 'set-space-fallbacks') {
-        handleSetSpaceFallbacks(conn, msg.urls);
-      } else if (msg.type === 'transfer-ownership') {
-        handleTransferOwnership(conn, msg.toUserId);
-      } else if (msg.type === 'seed-moderation') {
-        handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls, msg.spaceName);
-      } else if (msg.type === 'chat') {
-        handleChat(conn, msg.text, msg.reaction, msg.mid, msg.replyTo);
-      }
+      dispatchClientMessage(conn, msg);
     });
 
     socket.on('close', () => {
