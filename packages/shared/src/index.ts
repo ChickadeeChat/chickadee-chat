@@ -10,4 +10,3 @@ export * from './sfxSlots';
 export * from './soundboard';
 export * from './soundboardIcons';
 export * from './chat';
-export * from './tilePatterns';

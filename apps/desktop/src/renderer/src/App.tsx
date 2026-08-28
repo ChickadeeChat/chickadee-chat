@@ -14,13 +14,11 @@ import {
   capacityForType,
   freshEndpointPreference,
   resolveEndpoints,
-  sanitizeTilePattern,
   sanitizeUiAccentColor,
   type MotionPreference,
   type Room,
   type SoundboardKeybindDisplay,
   type ThemeName,
-  type TilePatternId,
 } from '@chickadee/shared';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
@@ -148,7 +146,6 @@ export function App(): React.JSX.Element {
   const [localAvatarUrl, setLocalAvatarUrl] = useState<string | null>(() => store.getAvatarDataUrl());
   const [localVoicePreference, setLocalVoicePreference] = useState(() => store.getVoicePreference());
   const [localAccentColor, setLocalAccentColor] = useState(() => store.getAccentColor());
-  const [localTilePattern, setLocalTilePattern] = useState<TilePatternId>(() => sanitizeTilePattern(store.getTilePattern()));
   const userId = useMemo(() => store.getUserId(), []);
   // Our effective accent color: the chosen one, else a deterministic hash of our userId —
   // the same rule every peer applies to us, so self and remote views always agree.
@@ -430,14 +427,6 @@ export function App(): React.JSX.Element {
     store.setMotionPreference,
   );
   const [hideSpaceBanner, applyHideSpaceBanner] = usePersistedState(store.getHideSpaceBanner, store.setHideSpaceBanner);
-  const [tilePatternsEnabled, applyTilePatternsEnabled] = usePersistedState(
-    store.getTilePatternsEnabled,
-    store.setTilePatternsEnabled,
-  );
-  const [tilePatternsMonochrome, applyTilePatternsMonochrome] = usePersistedState(
-    store.getTilePatternsMonochrome,
-    store.setTilePatternsMonochrome,
-  );
   const [launchOnStartup, setLaunchOnStartup] = useState(() => store.getLaunchOnStartup());
   const [closeBehavior, applyCloseBehavior] = usePersistedState<'quit' | 'tray'>(store.getCloseBehavior, store.setCloseBehavior);
   const [alwaysOnTop, setAlwaysOnTop] = useState(() => store.getAlwaysOnTop());
@@ -653,17 +642,6 @@ export function App(): React.JSX.Element {
     [signaling.status, signaling.send],
   );
 
-  const handleSaveTilePattern = useCallback(
-    (pattern: TilePatternId) => {
-      setLocalTilePattern(pattern);
-      store.setTilePattern(pattern);
-      if (signaling.status === 'connected') {
-        signaling.send({ type: 'tile-pattern-state', tilePattern: pattern });
-      }
-    },
-    [signaling.status, signaling.send],
-  );
-
   // Space Owner sets/clears the banner: persist locally immediately, and live-sync
   // only while connected to that same space (the server's owner check keys off
   // the current connection, so a sync while viewing another space would be a no-op anyway).
@@ -834,7 +812,6 @@ export function App(): React.JSX.Element {
         avatarDataUrl: localAvatarUrl,
         voicePreference: localVoicePreference,
         accentColor: localAccentColor,
-        tilePattern: localTilePattern,
         joinSecret: activeSpaceJoinSecret,
         // Minted here on first join to this Space and persisted, so it's
         // available before the socket opens and on every later reconnect.
@@ -1943,8 +1920,6 @@ export function App(): React.JSX.Element {
         cameraStream={mesh.localStream}
         cameraVideoId={mesh.localStream?.getVideoTracks()[0]?.id ?? null}
         color={selfColor}
-        tilePattern={tilePatternsEnabled ? localTilePattern : 'none'}
-        tilePatternMono={tilePatternsEnabled && tilePatternsMonochrome}
         speaking={selfSpeaking}
         deafened={deafened}
         avatarUrl={localAvatarUrl}
@@ -1973,8 +1948,6 @@ export function App(): React.JSX.Element {
             cameraStream={media?.cameraStream ?? null}
             cameraVideoId={media?.cameraVideoId ?? null}
             color={resolveAccentColor(peer.accentColor, peer.userId)}
-            tilePattern={tilePatternsEnabled ? peer.tilePattern : 'none'}
-            tilePatternMono={tilePatternsEnabled && tilePatternsMonochrome}
             connectionState={media?.connectionState ?? 'new'}
             health={media?.health ?? 'ok'}
             avatarUrl={peer.avatarDataUrl ?? null}
@@ -2969,10 +2942,6 @@ export function App(): React.JSX.Element {
           onChangeUiScale={applyUiScale}
           hideSpaceBanner={hideSpaceBanner}
           onChangeHideSpaceBanner={applyHideSpaceBanner}
-          tilePatternsEnabled={tilePatternsEnabled}
-          onChangeTilePatternsEnabled={applyTilePatternsEnabled}
-          tilePatternsMonochrome={tilePatternsMonochrome}
-          onChangeTilePatternsMonochrome={applyTilePatternsMonochrome}
           chatFontScale={chatFontScale}
           onChangeChatFontScale={applyChatFontScale}
           chatPosition={chatPosition}
@@ -3011,8 +2980,6 @@ export function App(): React.JSX.Element {
           onChangeAvatar={handleSaveAvatar}
           accentColor={localAccentColor}
           onChangeAccent={handleSaveAccent}
-          tilePattern={localTilePattern}
-          onChangeTilePattern={handleSaveTilePattern}
           customStatus={customStatus}
           customStatusExpiresAt={customStatusExpiresAt}
           recentStatuses={recentStatuses}

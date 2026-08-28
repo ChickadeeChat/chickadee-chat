@@ -401,50 +401,6 @@ check(
   a.events.some((ev) => ev.type === 'accent-state' && ev.from === wc.selfId && ev.accentColor === ''),
 );
 
-// Tile pattern mirror — ROOM-only, unlike accent above: the pattern renders on
-// participant tiles, so a space-wide fan-out would re-send every member's whole
-// Peer (avatar included) for a field nobody outside the room reads.
-const patternOutsider = client('PatternOutsider', { room: 'pattern-other-room', userId: 'uid-pattern-outsider' });
-await patternOutsider.ready;
-a.events.length = 0;
-d.events.length = 0;
-c.ws.send(JSON.stringify({ type: 'tile-pattern-state', tilePattern: 'TICTACTOE' }));
-await wait(200);
-const cPattern = (ev) => ev.type === 'tile-pattern-state' && ev.from === wc.selfId && ev.tilePattern === 'tictactoe';
-check('A receives C tile-pattern-state (lowercased)', a.events.some(cPattern));
-check('D receives C tile-pattern-state', d.events.some(cPattern));
-check('C does not receive its own tile-pattern-state', !c.events.some((ev) => ev.type === 'tile-pattern-state'));
-check(
-  'a peer in another room does NOT receive tile-pattern-state',
-  !patternOutsider.events.some((ev) => ev.type === 'tile-pattern-state'),
-);
-check(
-  'a tile pattern does NOT fan out a full space-peer-update',
-  !a.events.some((ev) => ev.type === 'space-peer-update'),
-);
-
-// Room-only costs nothing on the join path: the server mutates the live Peer,
-// which is the same object `welcome` and `peer-joined` are built from.
-const patternJoiner = client('PatternJoiner', { userId: 'uid-pattern-joiner' });
-const wPatternJoiner = await patternJoiner.ready;
-check(
-  'a mid-joiner sees an existing peer tile pattern in welcome',
-  wPatternJoiner.type === 'welcome' &&
-    wPatternJoiner.peers.some((p) => p.userId === 'uid-Charlie' && p.tilePattern === 'tictactoe'),
-);
-patternJoiner.ws.close();
-patternOutsider.ws.close();
-await wait(100);
-
-// An unknown id collapses to 'none' rather than reaching a CSS attribute selector.
-a.events.length = 0;
-c.ws.send(JSON.stringify({ type: 'tile-pattern-state', tilePattern: 'topography' }));
-await wait(200);
-check(
-  'an unknown tile pattern is sanitized to "none"',
-  a.events.some((ev) => ev.type === 'tile-pattern-state' && ev.from === wc.selfId && ev.tilePattern === 'none'),
-);
-
 // Soundboard manifest mirror — C advertises a custom-clip library, A/D told
 // (room broadcast, like avatar/accent), C not echoed. One malformed entry
 // (bad hash) and one missing/empty `category` are dropped while the

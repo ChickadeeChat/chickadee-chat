@@ -13,7 +13,6 @@ import {
   type ServerMessage,
   type SoundboardClipMeta,
   type SpacePresence,
-  type TilePatternId,
 } from '@chickadee/shared';
 import {
   COOLDOWN_RECONNECT_MS,
@@ -93,7 +92,6 @@ export interface JoinParams {
   avatarDataUrl?: string | null;
   voicePreference?: string;
   accentColor?: string;
-  tilePattern?: TilePatternId;
   joinSecret?: string;
   /**
    * Per-space secret proving this client owns `userId` (see the protocol's
@@ -354,13 +352,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
           p.id === msg.from ? { ...p, accentColor: msg.accentColor } : p,
         ),
       };
-    case 'tile-pattern-state':
-      return {
-        ...state,
-        peers: state.peers.map((p) =>
-          p.id === msg.from ? { ...p, tilePattern: msg.tilePattern } : p,
-        ),
-      };
     case 'soundboard-manifest-state':
       return {
         ...state,
@@ -418,7 +409,6 @@ export function useSignaling(): Signaling {
   const soundboardClipsRef = useRef<SoundboardClipMeta[]>([]);
   const voicePreferenceRef = useRef<string>('');
   const accentColorRef = useRef<string>('');
-  const tilePatternRef = useRef<TilePatternId>('none');
   const joinSecretRef = useRef<string>('');
   // Replayed on every socket open below, so an auto-reconnect re-proves this
   // client's claim to userId without any extra plumbing. '' = not yet minted.
@@ -526,7 +516,6 @@ export function useSignaling(): Signaling {
           avatarDataUrl: avatarDataUrlRef.current,
           voicePreference: voicePreferenceRef.current,
           accentColor: accentColorRef.current,
-          tilePattern: tilePatternRef.current,
           // Use space-specific secret if provided, else fallback to global.
           secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
           identityToken: identityTokenRef.current,
@@ -622,7 +611,6 @@ export function useSignaling(): Signaling {
       avatarDataUrlRef.current = params.avatarDataUrl ?? null;
       voicePreferenceRef.current = params.voicePreference ?? '';
       accentColorRef.current = params.accentColor ?? '';
-      tilePatternRef.current = params.tilePattern ?? 'none';
       joinSecretRef.current = params.joinSecret ?? '';
       identityTokenRef.current = params.identityToken ?? '';
       if (params.signalingUrls?.length) {
