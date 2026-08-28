@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import type { PersistedSettings } from '@chickadee/shared';
+import { store } from '../lib/settings';
+import type { IncomingOffer } from './useFileTransfers';
+
+type AutoAcceptUser = PersistedSettings['autoAcceptUsers'][number];
+
+export interface FileTransferGlueArgs {
+  sendFilesTo: (userId: string, files: File[]) => void;
+  incomingOffer: IncomingOffer | null;
+  acceptIncoming: () => void;
+}
+
+export interface FileTransferGlue {
+  autoAcceptUsers: AutoAcceptUser[];
+  removeTrustedUser: (userId: string) => void;
+  sendFileTo: (userId: string) => void;
+  dropFiles: (userId: string, files: File[]) => void;
+  /** "Always accept files from X" on the incoming prompt; resets per offer. */
+  trustSender: boolean;
+  setTrustSender: Dispatch<SetStateAction<boolean>>;
+  acceptIncomingOffer: () => void;
+}
+
+/**
+ * App-side glue around useFileTransfers: the two ways a send starts (picker,
+ * drop), the window-level drop guard, and the trust list the accept prompt
+ * writes to.
+ */
+export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlue {
+  const { sendFilesTo, incomingOffer, acceptIncoming } = args;
+
+  // The store cache is what useFileTransfers reads at offer time; this state
+  // mirror keeps the Settings list + modal checkbox live.
+  const [autoAcceptUsers, setAutoAcceptUsers] = useState(() => store.getAutoAcceptUsers());
+  const trustUser = useCallback((userId: string, displayName: string) => {
+    store.addAutoAcceptUser(userId, displayName);
+    setAutoAcceptUsers(store.getAutoAcceptUsers());
+  }, []);
+  const removeTrustedUser = useCallback((userId: string) => {
+    store.removeAutoAcceptUser(userId);
+    setAutoAcceptUsers(store.getAutoAcceptUsers());
+  }, []);
+
+  // Transient picker per gesture: input.click() must run synchronously inside
+  // the user's click for Chromium to open the dialog; no persistent DOM node.
+  const sendFileTo = useCallback(
+    (userId: string) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.multiple = true; // more than one selection becomes a batch
+      input.onchange = () => {
+        const files = Array.from(input.files ?? []);
+        if (files.length > 0) sendFilesTo(userId, files);
+      };
+      input.click();
+    },
+    [sendFilesTo],
+  );
+
+  // OS files dropped on a USERS row (FriendRow validates online + Files-drag).
+  const dropFiles = useCallback(
+    (userId: string, files: File[]) => sendFilesTo(userId, files),
+    [sendFilesTo],
+  );
+
+  // A drop that misses a USERS row must never navigate the window (Electron's
+  // default opens the dropped file); main's will-navigate guard is the backstop.
+  useEffect(() => {
+    const prevent = (e: DragEvent): void => e.preventDefault();
+    window.addEventListener('dragover', prevent);
+    window.addEventListener('drop', prevent);
+    return () => {
+      window.removeEventListener('dragover', prevent);
+      window.removeEventListener('drop', prevent);
+    };
+  }, []);
+
+  const [trustSender, setTrustSender] = useState(false);
+  const incomingOfferId = incomingOffer?.transferId ?? null;
+  useEffect(() => setTrustSender(false), [incomingOfferId]);
+
+  const acceptIncomingOffer = useCallback(() => {
+    if (incomingOffer && trustSender && incomingOffer.fromUserId) {
+      trustUser(incomingOffer.fromUserId, incomingOffer.fromName);
+    }
+    acceptIncoming();
+  }, [incomingOffer, trustSender, trustUser, acceptIncoming]);
+
+  return {
+    autoAcceptUsers,
+    removeTrustedUser,
+    sendFileTo,
+    dropFiles,
+    trustSender,
+    setTrustSender,
+    acceptIncomingOffer,
+  };
+}

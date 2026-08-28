@@ -20,6 +20,11 @@ export const USER_COLORS = [
 ] as const;
 export const SELF_COLOR = USER_COLORS[0];
 
+/** The UI accent baked into theme.css as `--orange`. Must stay equal to it:
+ *  matching this value is how the accent effect knows to drop its overrides
+ *  and let the stylesheet's own token stand. Lowercase — call sites compare. */
+export const DEFAULT_UI_ACCENT = '#ff6700';
+
 /**
  * A translucent variant of a solid color, for accent glows / ambient washes.
  * `percent` is the opacity (0–100). Uses `color-mix` so it reads clearly and works

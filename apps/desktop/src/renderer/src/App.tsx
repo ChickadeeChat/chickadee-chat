@@ -3,7 +3,6 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -28,8 +27,11 @@ import { useSetting } from './hooks/useSetting';
 import { normalizeHotkeys, normalizeMidiNotes } from './lib/soundboardPositions';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceJoin } from './hooks/useSpaceJoin';
-import { useAutoClearError } from './hooks/useAutoClearError';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
+import { useModerationActions } from './hooks/useModerationActions';
+import { usePanelLayout } from './hooks/usePanelLayout';
+import { useProfileActions } from './hooks/useProfileActions';
+import { useFileTransferGlue } from './hooks/useFileTransferGlue';
 import { useKeybindSync } from './hooks/useKeybindSync';
 import { useVoiceActivation } from './hooks/useVoiceActivation';
 import { useMediaDevices } from './hooks/useMediaDevices';
@@ -48,20 +50,10 @@ import { useWindowFocus } from './hooks/useWindowFocus';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useFillScreen } from './hooks/useFillScreen';
 import { selectStage } from './lib/stageSelection';
-import { contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
+import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
 import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
-import {
-  arrangePanels,
-  computeDockBounds,
-  computePanelLayout,
-  dividerSideFor,
-  orderPanels,
-  panelOuterWidth,
-  resolveBalanceDivider,
-  resolveDockEdge,
-  resolveRoomDivider,
-} from './lib/sidePanels';
+import { dividerSideFor } from './lib/sidePanels';
 import { store } from './lib/settings';
 import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
@@ -77,7 +69,7 @@ import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
 import { formatBytes } from './webrtc/fileTransferPolicy';
 import { ReactionPopover } from './components/ReactionPopover';
-import { UserContextMenu, type UserMenuTarget } from './components/UserContextMenu';
+import { UserContextMenu } from './components/UserContextMenu';
 import { AudioDeviceMenu } from './components/AudioDeviceMenu';
 import { InputModeMenu } from './components/InputModeMenu';
 import { VideoMenu } from './components/VideoMenu';
@@ -85,7 +77,7 @@ import { Logo } from './components/Logo';
 import { generateBadgeOverlay } from './lib/trayIcon';
 import { Modal } from './components/Modal';
 import { playSfx } from './lib/sfx';
-import { AdvancedConnectionSettings } from './components/AdvancedConnectionSettings';
+import { SpaceJoinDialogs } from './components/SpaceJoinDialogs';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
 // cold start — each chunk loads the first time the modal opens. Named exports are
@@ -140,9 +132,14 @@ export function App(): React.JSX.Element {
   const [videoQuality] = useSetting('videoQuality');
   const [audioQuality] = useSetting('audioQuality');
   const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
-  const [localAvatarUrl, setLocalAvatarUrl] = useState<string | null>(() => store.getAvatarDataUrl());
-  const [localVoicePreference, setLocalVoicePreference] = useSetting('voicePreference');
-  const [localAccentColor, setLocalAccentColor] = useState(() => store.getAccentColor());
+  const {
+    localAvatarUrl,
+    localVoicePreference,
+    localAccentColor,
+    handleSaveAvatar,
+    applyVoicePreference,
+    handleSaveAccent,
+  } = useProfileActions({ status: signaling.status, send: signaling.send });
   const userId = useMemo(() => store.getUserId(), []);
   // Our effective accent color: the chosen one, else a deterministic hash of our userId —
   // the same rule every peer applies to us, so self and remote views always agree.
@@ -262,7 +259,6 @@ export function App(): React.JSX.Element {
   const [chatOpen, setChatOpen] = useState(() => store.getChatVisible() && store.getChatEnabled());
   const [compactMode, setCompactMode] = useState(() => store.getCompactMode());
   const [soundboardPanelOpen, setSoundboardPanelOpen] = useState(() => store.getSoundboardPanelVisible());
-  const [soundboardPanelWidth, setSoundboardPanelWidth] = useState(() => store.getSoundboardPanelWidth());
   const [roomsSectionCollapsed, setRoomsSectionCollapsed] = useState(() => store.getRoomsSectionCollapsed());
   // Opt-in video: stable userIds whose video/screen we've joined ("Watch").
   // Session-only (cleared on room change); broadcast to the room via sink-state.
@@ -337,17 +333,6 @@ export function App(): React.JSX.Element {
   // window focus, unlike unreadCount above) — drives the title-bar Chat badge.
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
-  // File-transfer trust list. The store cache is what useFileTransfers reads at
-  // offer time; this state mirror keeps the Settings list + modal checkbox live.
-  const [autoAcceptUsers, setAutoAcceptUsers] = useState(() => store.getAutoAcceptUsers());
-  const handleTrustUser = useCallback((userId: string, displayName: string) => {
-    store.addAutoAcceptUser(userId, displayName);
-    setAutoAcceptUsers(store.getAutoAcceptUsers());
-  }, []);
-  const handleRemoveTrustedUser = useCallback((userId: string) => {
-    store.removeAutoAcceptUser(userId);
-    setAutoAcceptUsers(store.getAutoAcceptUsers());
-  }, []);
 
   // Focus/visibility (gates animations + video decode). On focus gain: clear the
   // unread badge and stop any queued TTS backlog.
@@ -360,19 +345,11 @@ export function App(): React.JSX.Element {
   const [chatFontScale] = useSetting('chatFontScale');
   const [chatPosition] = useSetting('chatPosition');
   const [soundboardPosition] = useSetting('soundboardPosition');
-  const [swapSidePanels] = useSetting('swapSidePanels');
-  const [chatPanelWidth, setChatPanelWidth] = useState(() => store.getChatPanelWidth());
   const [chatEnabled] = useSetting('chatEnabled');
   const [chatShowAvatars] = useSetting('chatShowAvatars');
   const [chatHistoryPersist] = useSetting('chatHistoryPersist');
   // Writes stay on the store: this setter also clears the stored logs.
   const applyChatHistoryPersist = store.setChatHistoryPersist;
-  // Dragged live, persisted only on release, so this keeps local state rather
-  // than writing through useSetting on every pointer frame. The sync effect is
-  // what still lets an external write — a settings reset — reach it.
-  const [storedSidebarWidthScale] = useSetting('sidebarWidthScale');
-  const [sidebarWidthScale, setSidebarWidthScale] = useState(storedSidebarWidthScale);
-  useEffect(() => setSidebarWidthScale(storedSidebarWidthScale), [storedSidebarWidthScale]);
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
@@ -423,18 +400,18 @@ export function App(): React.JSX.Element {
 
   const effectiveUiAccentColor = useMemo(() => {
     if (useSpaceUiAccentColor && activeSpace?.uiAccentColor) {
-      return sanitizeUiAccentColor(activeSpace.uiAccentColor) || '#ff6700';
+      return sanitizeUiAccentColor(activeSpace.uiAccentColor) || DEFAULT_UI_ACCENT;
     }
     if (uiAccentColor) {
-      return sanitizeUiAccentColor(uiAccentColor) || '#ff6700';
+      return sanitizeUiAccentColor(uiAccentColor) || DEFAULT_UI_ACCENT;
     }
-    return '#ff6700';
+    return DEFAULT_UI_ACCENT;
   }, [useSpaceUiAccentColor, activeSpace?.uiAccentColor, uiAccentColor]);
 
   // Apply effective UI accent color to root CSS variables
   useEffect(() => {
     const root = document.documentElement;
-    if (effectiveUiAccentColor.toLowerCase() === '#ff6700') {
+    if (effectiveUiAccentColor.toLowerCase() === DEFAULT_UI_ACCENT) {
       root.style.removeProperty('--orange');
       root.style.removeProperty('--on-accent');
       root.style.removeProperty('--accent-ink');
@@ -589,40 +566,6 @@ export function App(): React.JSX.Element {
     [rawUsers, userId],
   );
 
-  const handleSaveAvatar = useCallback(
-    (dataUrl: string | null) => {
-      setLocalAvatarUrl(dataUrl);
-      store.setAvatarDataUrl(dataUrl);
-      if (signaling.status === 'connected') {
-        signaling.send({ type: 'avatar-state', avatarDataUrl: dataUrl });
-      }
-    },
-    [signaling.status, signaling.send],
-  );
-
-  const applyVoicePreference = useCallback(
-    (pref: string) => {
-      setLocalVoicePreference(pref);
-      // Tell the room how to read our chat aloud (live update; also sent in join + on reconnect).
-      if (signaling.status === 'connected') {
-        signaling.send({ type: 'voice-state', voicePreference: pref });
-      }
-    },
-    [signaling.status, signaling.send],
-  );
-
-  const handleSaveAccent = useCallback(
-    (color: string) => {
-      setLocalAccentColor(color);
-      store.setAccentColor(color);
-      // Sync our accent color space-wide so everyone recolors our tile/sidebar entry.
-      if (signaling.status === 'connected') {
-        signaling.send({ type: 'accent-state', accentColor: color });
-      }
-    },
-    [signaling.status, signaling.send],
-  );
-
   // Space Owner sets/clears the banner: persist locally immediately, and live-sync
   // only while connected to that same space (the server's owner check keys off
   // the current connection, so a sync while viewing another space would be a no-op anyway).
@@ -692,63 +635,34 @@ export function App(): React.JSX.Element {
   );
   const signalingEndpointsKey = signalingEndpoints.join('|');
 
-  // --- Moderation: local authority + action senders ---
-  // Owner (gold) is space-wide and persisted; moderator (silver) is the current
-  // room's longest-present member, known only for the room we're in (the server
-  // broadcasts moderator-state room-scoped, like the spotlight).
-  const ownerUserId = activeSpace?.ownerId ?? null;
-  const amOwner = !!userId && ownerUserId === userId;
-  const amModerator = signaling.selfId != null && signaling.moderatorId === signaling.selfId;
-  const moderatorUserId = amModerator
-    ? userId
-    : signaling.peers.find((p) => p.id === signaling.moderatorId)?.userId ?? null;
+  const {
+    ownerUserId,
+    amOwner,
+    amModerator,
+    moderatorUserId,
+    modNotice,
+    setModNotice,
+    userMenu,
+    setUserMenu,
+    openUserMenu,
+    kickFromRoom,
+    kickFromSpace,
+    banUser,
+    unbanUser,
+    toggleRoomLock,
+    toggleSpaceLock,
+    transferOwnership,
+    saveSpaceFallbacks,
+    canManageRoom,
+  } = useModerationActions({
+    spaceOwnerId: activeSpace?.ownerId ?? null,
+    userId,
+    selfId: signaling.selfId,
+    moderatorId: signaling.moderatorId,
+    peers: signaling.peers,
+    send: signaling.send,
+  });
 
-  // Transient moderation notice (room-kick received, locked-room pre-block).
-  const [modNotice, setModNotice] = useAutoClearError(4000);
-  // Right-click moderation menu target (from a USERS row or a participant tile).
-  // Inert for plain members, so unauthorized right-clicks never set state (the
-  // render site re-checks the full per-target authority matrix anyway).
-  const [userMenu, setUserMenu] = useState<UserMenuTarget | null>(null);
-  const openUserMenu = useCallback(
-    (targetUserId: string, name: string, x: number, y: number) => {
-      if (!amOwner && !amModerator) return;
-      setUserMenu({ userId: targetUserId, name, x, y });
-    },
-    [amOwner, amModerator],
-  );
-
-  // Thin senders — authority is enforced server-side (canModerate); the UI only
-  // hides what the local user isn't allowed to do.
-  const kickUser = useCallback(
-    (targetUserId: string, scope: 'room' | 'space') => signaling.send({ type: 'kick-user', userId: targetUserId, scope }),
-    [signaling.send],
-  );
-  const kickFromRoom = useCallback((targetUserId: string) => kickUser(targetUserId, 'room'), [kickUser]);
-  const kickFromSpace = useCallback((targetUserId: string) => kickUser(targetUserId, 'space'), [kickUser]);
-  const banUser = useCallback(
-    (targetUserId: string) => signaling.send({ type: 'ban-user', userId: targetUserId }),
-    [signaling.send],
-  );
-  const unbanUser = useCallback(
-    (targetUserId: string) => signaling.send({ type: 'unban-user', userId: targetUserId }),
-    [signaling.send],
-  );
-  const toggleRoomLock = useCallback(
-    (roomId: string, locked: boolean) => signaling.send({ type: 'set-room-lock', room: roomId, locked }),
-    [signaling.send],
-  );
-  const toggleSpaceLock = useCallback(
-    (locked: boolean) => signaling.send({ type: 'set-space-lock', locked }),
-    [signaling.send],
-  );
-  const transferOwnership = useCallback(
-    (toUserId: string) => signaling.send({ type: 'transfer-ownership', toUserId }),
-    [signaling.send],
-  );
-  const saveSpaceFallbacks = useCallback(
-    (urls: string[]) => signaling.send({ type: 'set-space-fallbacks', urls }),
-    [signaling.send],
-  );
   /**
    * '' = back to the app default. A purely LOCAL write, so it is the one
    * connection control that still works during a total outage — exactly when it
@@ -760,14 +674,6 @@ export function App(): React.JSX.Element {
       updateSpaceSettings(activeSpace.id, activeSpace.name, url.trim(), activeSpace.joinSecret ?? '');
     },
     [activeSpace, updateSpaceSettings],
-  );
-
-  // Room governance: the owner manages every room; a standard member manages
-  // only the one room they created (Room.createdBy). Legacy/default rooms have
-  // no stamp → owner-managed only. Mirrors the server's evaluateRoomsUpdate.
-  const canManageRoom = useCallback(
-    (room: Room): boolean => amOwner || (!!room.createdBy && room.createdBy === userId),
-    [amOwner, userId],
   );
 
   // One seed per connection: once this connection confirms us as owner, restore
@@ -1095,220 +1001,22 @@ export function App(): React.JSX.Element {
     setOutputDeviceId(id);
   }, []);
 
-
-  // What the open side panels (chat, soundboard) cost in window width, and how
-  // many are open. ONE number drives both modes: main adds it to the dock width
-  // in compact, and applies it as a delta to the window in full view. Fully
-  // derived — no new persisted flag — so collapsing with a panel open, toggling
-  // a panel while compact, and leaving the room all just fall out of it.
-  const panelLayout = useMemo(
-    () =>
-      computePanelLayout({
-        inRoom,
-        chatOpen,
-        chatPanelWidth,
-        soundboardOpen: soundboardPanelOpen,
-        soundboardPanelWidth,
-      }),
-    [inRoom, chatOpen, chatPanelWidth, soundboardPanelOpen, soundboardPanelWidth],
-  );
-  const chatShown = inRoom && chatOpen;
-  const soundboardShown = inRoom && soundboardPanelOpen;
-
-  // Compact + panels: docked width, but the side panels stay visible (video
-  // grid/stage/control-bar hidden).
-  const showCompactPanels = compactMode && panelLayout.count > 0;
-
-  const toWindowPx = useCallback((cssPx: number) => Math.round(cssPx * (uiScale || 1)), [uiScale]);
-
-  // Every divider shifts width between the two things it sits between, and
-  // nothing else moves. The room is the elastic column, so a room/panel drag only
-  // changes the PANEL — the room absorbs it and the window is never involved. (An
-  // earlier revision fed the panel width into the window's reserve, which made
-  // dragging one of these move the window's OPPOSITE edge.)
-  //
-  // Snapshotted on pointerdown, so a drag is measured from where it started
-  // rather than accumulating rounding, and the room's headroom is read once.
-  const dividerStartRef = useRef({ chat: 0, soundboard: 0, roomWidth: 0 });
-  const snapshotDivider = useCallback(() => {
-    dividerStartRef.current = {
-      chat: chatPanelWidth,
-      soundboard: soundboardPanelWidth,
-      // The room is whatever the window has left over. Derived rather than
-      // measured: no DOM read, and it cannot disagree with what CSS will do.
-      roomWidth: window.innerWidth - 280 * sidebarWidthScale - panelLayout.totalPx,
-    };
-  }, [chatPanelWidth, soundboardPanelWidth, sidebarWidthScale, panelLayout.totalPx]);
-
-  const applyPanelWidth = useCallback((panel: 'chat' | 'soundboard', px: number, commit: boolean) => {
-    if (panel === 'chat') {
-      setChatPanelWidth(px);
-      if (commit) store.setChatPanelWidth(px);
-    } else {
-      setSoundboardPanelWidth(px);
-      if (commit) store.setSoundboardPanelWidth(px);
-    }
-  }, []);
-
-  /** Divider between the ROOM and a panel: the panel grows inward and the room
-   *  gives way. The window never moves. */
-  const handleRoomDivider = useCallback(
-    (panel: 'chat' | 'soundboard', deltaPx: number, commit: boolean) => {
-      const start = dividerStartRef.current;
-      applyPanelWidth(
-        panel,
-        resolveRoomDivider({
-          startPanelWidth: panel === 'chat' ? start.chat : start.soundboard,
-          deltaPx,
-          roomWidth: start.roomWidth,
-        }),
-        commit,
-      );
-    },
-    [applyPanelWidth],
-  );
-
-  /** Divider BETWEEN the two panels: shifts width from one to the other and
-   *  conserves their total, so neither the room nor the window moves. */
-  const balanceRolesRef = useRef<{ inner: 'chat' | 'soundboard'; outer: 'chat' | 'soundboard' } | null>(null);
-  const handleBalanceDivider = useCallback(
-    (deltaPx: number, commit: boolean) => {
-      const roles = balanceRolesRef.current;
-      if (!roles) return;
-      const start = dividerStartRef.current;
-      // deltaPx arrives oriented as "the OUTER panel grew" — the divider lives on
-      // its inner edge — so the inner one (the left of the pair) gives that up.
-      const next = resolveBalanceDivider({
-        startLeftWidth: start[roles.inner],
-        startRightWidth: start[roles.outer],
-        deltaPx: -deltaPx,
-      });
-      applyPanelWidth(roles.inner, next.leftWidth, commit);
-      applyPanelWidth(roles.outer, next.rightWidth, commit);
-    },
-    [applyPanelWidth],
-  );
-
-  // In full view EVERY panel divider takes from the room, so resizing one panel
-  // never resizes the other — it just slides. The compact dock has no room to
-  // pay, so there the seam between the two panels has to shift their balance
-  // instead; that is the one place a drag moves two panels at once.
-  // The two panels left-to-right whether open or not: the title-bar toggles
-  // follow it, and a toggle is there for a closed panel too.
-  const panelOrder = useMemo(
-    () =>
-      orderPanels({
-        chatSide: chatPosition,
-        soundboardSide: soundboardPosition,
-        swapped: swapSidePanels,
-      }),
-    [chatPosition, soundboardPosition, swapSidePanels],
-  );
-  // Where the open panels sit, and in what order. `order` is DOM order, which
-  // — the room being hidden — is also the compact dock's order.
-  const arrangement = useMemo(
-    () =>
-      arrangePanels({
-        chat: { open: chatShown, side: chatPosition },
-        soundboard: { open: soundboardShown, side: soundboardPosition },
-        swapped: swapSidePanels,
-      }),
-    [chatShown, chatPosition, soundboardShown, soundboardPosition, swapSidePanels],
-  );
-  // The panel playing the room's elastic role in the dock: the outermost one.
-  const dockOutermost = arrangement.order[arrangement.order.length - 1] ?? null;
-  const dockInner = arrangement.order.length > 1 ? arrangement.order[0]! : null;
-  balanceRolesRef.current =
-    compactMode && dockInner && dockOutermost ? { inner: dockInner, outer: dockOutermost } : null;
-
-  // Unified sidebar width: drives the CSS var everywhere. In full view and
-  // compact+chat it's a pure splitter (the sidebar/chat flex split absorbs the
-  // change, window width untouched); in plain compact — where the sidebar IS
-  // the whole window — it also drives the OS dock width via IPC. Persist on
-  // commit only.
-  const handleSidebarResize = useCallback(
-    (scale: number, commit: boolean) => {
-      const clamped = Math.max(1.0, Math.min(2.0, scale));
-      setSidebarWidthScale(clamped);
-      if (compactMode && !showCompactPanels) {
-        window.chickadee?.windowControls?.setWindowWidth?.(Math.round(280 * clamped));
-      }
-      if (commit) store.setSidebarWidthScale(clamped);
-    },
-    [compactMode, showCompactPanels],
-  );
-
-  // The docked window can also be resized by dragging its OS edge — main pushes
-  // the new width here so it lands in the same place an in-app divider drag
-  // does. Deliberately does NOT call setWindowWidth back: the window is already
-  // that wide, and pushing bounds mid-drag makes the OS resize loop stutter.
-  // Same live-update/persist-on-settle split as handleSidebarResize's `commit`.
-  // Read through a ref rather than a dep: the subscription is deliberately
-  // mount-once, and re-subscribing would clear the pending commit timer below.
-  const compactModeRef = useRef(compactMode);
-  compactModeRef.current = compactMode;
-  // What the dock is currently made of, so the push below can invert it without
-  // a DOM read. Through a ref because the subscription is mount-once.
-  const dockLayoutRef = useRef<{
-    sidebar: number;
-    outer: 'chat' | 'soundboard' | null;
-    innerWidth: number;
-    uiScale: number;
-  }>({ sidebar: 280, outer: null, innerWidth: 0, uiScale: 1 });
-  dockLayoutRef.current = {
-    sidebar: 280 * sidebarWidthScale,
-    // The dock's edge resizes its OUTERMOST panel, so what the push has to
-    // invert is "everything inside that one".
-    outer: dockOutermost,
-    innerWidth: dockInner
-      ? panelOuterWidth(dockInner === 'chat' ? chatPanelWidth : soundboardPanelWidth)
-      : 0,
-    uiScale: uiScale || 1,
-  };
-  const dockWidthCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    const unsubscribe = window.chickadee?.windowControls?.onCompactWidthChanged?.((px) => {
-      // A width arriving while we're NOT docked isn't a dock width. Independent
-      // of main's own guards on purpose: this is the side of the IPC that knows
-      // what the width would be used for.
-      if (!compactModeRef.current) return;
-      const dock = dockLayoutRef.current;
-      const cssWidth = px / dock.uiScale; // main speaks window px, CSS speaks CSS px
-      if (dockWidthCommitRef.current) clearTimeout(dockWidthCommitRef.current);
-
-      // With a panel docked alongside, the OUTERMOST panel is the elastic one —
-      // the dock's edge resizes it, exactly as the window's edge resizes the room
-      // in full view. Without one the sidebar IS the dock, so the edge resizes
-      // that instead.
-      if (dock.outer) {
-        const outer = dock.outer;
-        const width = resolveDockEdge({
-          dockWidth: cssWidth,
-          sidebarWidth: dock.sidebar,
-          innerPanelsWidth: dock.innerWidth,
-        });
-        if (outer === 'chat') setChatPanelWidth(width);
-        else setSoundboardPanelWidth(width);
-        dockWidthCommitRef.current = setTimeout(() => {
-          dockWidthCommitRef.current = null;
-          if (outer === 'chat') store.setChatPanelWidth(width);
-          else store.setSoundboardPanelWidth(width);
-        }, 400);
-        return;
-      }
-
-      const clamped = Math.max(1.0, Math.min(2.0, cssWidth / 280));
-      setSidebarWidthScale(clamped);
-      dockWidthCommitRef.current = setTimeout(() => {
-        dockWidthCommitRef.current = null;
-        store.setSidebarWidthScale(clamped);
-      }, 400);
-    });
-    return () => {
-      unsubscribe?.();
-      if (dockWidthCommitRef.current) clearTimeout(dockWidthCommitRef.current);
-    };
-  }, []);
+  // Side-panel + sidebar geometry: the dragged widths, the divider handlers and
+  // the two IPC edges that keep the OS window in step.
+  const {
+    showCompactPanels,
+    chatPanelWidth,
+    soundboardPanelWidth,
+    sidebarWidthScale,
+    panelOrder,
+    arrangement,
+    dockOutermost,
+    dockInner,
+    snapshotDivider,
+    handleRoomDivider,
+    handleBalanceDivider,
+    handleSidebarResize,
+  } = usePanelLayout({ inRoom, chatOpen, soundboardPanelOpen, compactMode });
 
   const cycleInputMode = useCallback(() => {
     const order = ['voice', 'ptt'] as const;
@@ -1434,50 +1142,20 @@ export function App(): React.JSX.Element {
     onLearned: handleMidiLearned,
   });
 
-  // Transient picker per gesture: input.click() must run synchronously inside
-  // the user's click for Chromium to open the dialog; no persistent DOM node.
-  const handleSendFileTo = useCallback(
-    (userId: string) => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.multiple = true; // more than one selection becomes a batch
-      input.onchange = () => {
-        const files = Array.from(input.files ?? []);
-        if (files.length > 0) sendFilesTo(userId, files);
-      };
-      input.click();
-    },
-    [sendFilesTo],
-  );
-
-  // OS files dropped on a USERS row (FriendRow validates online + Files-drag).
-  const handleDropFiles = useCallback(
-    (userId: string, files: File[]) => sendFilesTo(userId, files),
-    [sendFilesTo],
-  );
-
-  // A drop that misses a USERS row must never navigate the window (Electron's
-  // default opens the dropped file); main's will-navigate guard is the backstop.
-  useEffect(() => {
-    const prevent = (e: DragEvent): void => e.preventDefault();
-    window.addEventListener('dragover', prevent);
-    window.addEventListener('drop', prevent);
-    return () => {
-      window.removeEventListener('dragover', prevent);
-      window.removeEventListener('drop', prevent);
-    };
-  }, []);
-
-  // "Always accept files from X" checkbox on the incoming prompt; resets per offer.
-  const [trustSender, setTrustSender] = useState(false);
-  const incomingOfferId = incomingOffer?.transferId ?? null;
-  useEffect(() => setTrustSender(false), [incomingOfferId]);
-  const handleAcceptIncoming = useCallback(() => {
-    if (incomingOffer && trustSender && incomingOffer.fromUserId) {
-      handleTrustUser(incomingOffer.fromUserId, incomingOffer.fromName);
-    }
-    fileTransfers.acceptIncoming();
-  }, [incomingOffer, trustSender, handleTrustUser, fileTransfers.acceptIncoming]);
+  // Send/drop entry points, the window-level drop guard, and the trust list.
+  const {
+    autoAcceptUsers,
+    removeTrustedUser,
+    sendFileTo,
+    dropFiles,
+    trustSender,
+    setTrustSender,
+    acceptIncomingOffer,
+  } = useFileTransferGlue({
+    sendFilesTo,
+    incomingOffer,
+    acceptIncoming: fileTransfers.acceptIncoming,
+  });
 
   // Sidebar actions open a real modal (Settings, Create/Rename Room, Space Settings,
   // Create/Join Space) that needs more width than the compact dock strip. Rather than
@@ -1525,53 +1203,6 @@ export function App(): React.JSX.Element {
     });
   }, [soundboardEnabled, soundboardButtonEnabled]);
 
-  // useLayoutEffect, not useEffect: firing in the same commit that toggles
-  // .app--compact gives the OS resize a head start on the new layout. It narrows
-  // the frame or two where the full-view layout paints at the still-narrow dock
-  // width, but can't close it — main's setBounds is another process, async.
-  // ONE channel, with the panel COUNT discriminating its two jobs: a changed
-  // count means a panel opened or closed and the window must move by that
-  // panel's width; an unchanged count means a divider moved, which is pure
-  // bookkeeping and must NOT resize.
-  useLayoutEffect(() => {
-    const wc = window.chickadee?.windowControls;
-    if (compactMode) {
-      const sidebarWidth = 280 * sidebarWidthScale;
-      // The dock is sized from its contents, and only the OUTERMOST panel is
-      // elastic — so the range its edge may be dragged through depends on the
-      // inner panels' ACTUAL widths, which is why the renderer computes it.
-      const bounds = dockOutermost
-        ? computeDockBounds({
-            sidebarWidth,
-            innerPanelsWidth: dockInner
-              ? panelOuterWidth(dockInner === 'chat' ? chatPanelWidth : soundboardPanelWidth)
-              : 0,
-            outermostWidth: dockOutermost === 'chat' ? chatPanelWidth : soundboardPanelWidth,
-          })
-        : { width: sidebarWidth, min: sidebarWidth, max: sidebarWidth };
-      wc?.setCompact?.(true, {
-        width: toWindowPx(bounds.width),
-        min: toWindowPx(bounds.min),
-        max: toWindowPx(bounds.max),
-        panelCount: panelLayout.count,
-      });
-      return;
-    }
-    // Order matters: leave compact first so main restores the full-view
-    // constraints and the bare room width, then account for the panels.
-    wc?.setCompact?.(false);
-    wc?.setPanels?.(toWindowPx(panelLayout.totalPx), panelLayout.count);
-  }, [
-    compactMode,
-    panelLayout.totalPx,
-    panelLayout.count,
-    sidebarWidthScale,
-    toWindowPx,
-    dockOutermost,
-    dockInner,
-    chatPanelWidth,
-    soundboardPanelWidth,
-  ]);
 
   function applyChatTtsEnabled(on: boolean): void {
     setChatTtsEnabled(on);
@@ -1952,10 +1583,10 @@ export function App(): React.JSX.Element {
     </>
   );
 
-  // --- Stage (spotlight) derivation: at most ONE large tile per room ---
-  // The decision (who's on stage, whether we've opted in, which stream kind) is
-  // the pure, unit-tested selectStage; here we only resolve ids back to the live
-  // Peer/MediaStream objects. Null source → large "Watch" placeholder.
+  // At most ONE large tile per room. The decision (who's on stage, whether we've
+  // opted in, which stream kind) is the pure, unit-tested selectStage; here we
+  // only resolve ids back to the live Peer/MediaStream objects. Null source →
+  // large "Watch" placeholder.
   const stageSel = selectStage({
     myStageKind,
     spotlightHolderId: signaling.spotlightHolderId,
@@ -2241,8 +1872,8 @@ export function App(): React.JSX.Element {
           mutedUserIds={mutedUserIds}
           onTogglePeerMute={togglePeerMuteByUserId}
           onLeaveRoom={leaveRoom}
-          onSendFile={handleSendFileTo}
-          onDropFiles={handleDropFiles}
+          onSendFile={sendFileTo}
+          onDropFiles={dropFiles}
           ownerUserId={ownerUserId}
           moderatorUserId={moderatorUserId}
           amOwner={amOwner}
@@ -2593,7 +2224,7 @@ export function App(): React.JSX.Element {
           )}
           <div style={{ display: 'flex', gap: 'var(--s-2)', justifyContent: 'flex-end' }}>
             <button className="btn btn--ghost" onClick={fileTransfers.declineIncoming}>Decline</button>
-            <button className="btn btn--primary" onClick={handleAcceptIncoming}>Accept</button>
+            <button className="btn btn--primary" onClick={acceptIncomingOffer}>Accept</button>
           </div>
         </Modal>
       )}
@@ -2621,76 +2252,7 @@ export function App(): React.JSX.Element {
         </Suspense>
       )}
 
-      {spaceJoin.createSpaceOpen && (
-        <Modal title="Create a Space" onClose={spaceJoin.closeCreateSpace}>
-          <div className="field">
-            <label className="field-label">Space Name</label>
-            <input
-              className="welcome__input"
-              value={spaceJoin.newSpaceName}
-              onChange={(e) => spaceJoin.setNewSpaceName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') spaceJoin.submitCreateSpace();
-              }}
-              placeholder="e.g. Midnight Lounge"
-              autoFocus
-              maxLength={32}
-            />
-          </div>
-          <AdvancedConnectionSettings
-            customSignalingUrl={spaceJoin.customSignalingUrl}
-            setCustomSignalingUrl={spaceJoin.setCustomSignalingUrl}
-            joinSecret={spaceJoin.joinSecret}
-            setJoinSecret={spaceJoin.setJoinSecret}
-            advancedOpen={spaceJoin.advancedOpen}
-            setAdvancedOpen={spaceJoin.setAdvancedOpen}
-            onEnterKeyDown={spaceJoin.submitCreateSpace}
-          />
-          <button
-            className="btn btn--primary"
-            onClick={spaceJoin.submitCreateSpace}
-            disabled={!spaceJoin.newSpaceName.trim()}
-          >
-            Create Space
-          </button>
-        </Modal>
-      )}
-
-      {spaceJoin.joinSpaceOpen && (
-        <Modal title="Join a Space" onClose={spaceJoin.closeJoinSpace}>
-          <div className="field">
-            <label className="field-label">Invite Code / Space ID</label>
-            <input
-              className="welcome__input"
-              value={spaceJoin.inviteCodeInput}
-              onChange={(e) => { spaceJoin.setInviteCodeInput(e.target.value); spaceJoin.setJoinError(null); }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void spaceJoin.submitJoinSpace();
-              }}
-              placeholder="e.g. midnight-lounge-7f8a3"
-              autoFocus
-              disabled={spaceJoin.joinChecking}
-            />
-          </div>
-          {spaceJoin.joinError && <p className="field-error">{spaceJoin.joinError}</p>}
-          <AdvancedConnectionSettings
-            customSignalingUrl={spaceJoin.customSignalingUrl}
-            setCustomSignalingUrl={spaceJoin.setCustomSignalingUrl}
-            joinSecret={spaceJoin.joinSecret}
-            setJoinSecret={spaceJoin.setJoinSecret}
-            advancedOpen={spaceJoin.advancedOpen}
-            setAdvancedOpen={spaceJoin.setAdvancedOpen}
-            onEnterKeyDown={() => void spaceJoin.submitJoinSpace()}
-          />
-          <button
-            className="btn btn--primary"
-            onClick={() => void spaceJoin.submitJoinSpace()}
-            disabled={!spaceJoin.inviteCodeInput.trim() || spaceJoin.joinChecking}
-          >
-            {spaceJoin.joinChecking ? 'Checking…' : 'Join Space'}
-          </button>
-        </Modal>
-      )}
+      <SpaceJoinDialogs spaceJoin={spaceJoin} />
 
       {(createOpen || renameTarget) && (
         <Suspense fallback={null}>
@@ -2795,7 +2357,7 @@ export function App(): React.JSX.Element {
           onResetCustomSfx={resetCustomSfxSlot}
           onPreviewCustomSfx={(slot) => previewCustomSfxSlot(slot, sfxVolume)}
           autoAcceptUsers={autoAcceptUsers}
-          onRemoveTrustedUser={handleRemoveTrustedUser}
+          onRemoveTrustedUser={removeTrustedUser}
           soundboardIconsEnabled={soundboardIconsShown}
           onChangeSoundboardIconsEnabled={applySoundboardIconsEnabled}
           soundboardLabelsEnabled={soundboardLabelsShown}
