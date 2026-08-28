@@ -2,7 +2,7 @@
 
 Guidance for coding agents (the Gemini agent system and other AGENTS.md-aware tools) when working with code in this repository.
 
-> **Doc sync:** this file mirrors [CLAUDE.md](../CLAUDE.md) at the repo root. When you change one, apply the same change to both — they are identical apart from this intro.
+> **Doc sync:** this file is the COMPLETE guidance as one document. [CLAUDE.md](../CLAUDE.md) at the repo root carries the same content split up: its four largest sections live in [.claude/rules/](../.claude/rules/) as path-scoped rules, so Claude Code loads them only when a matching file is touched. When you change a section here, apply the same change to CLAUDE.md or to the rule file that owns it — apart from that split and their intros, the two are identical. Sections split out: Deployment, ICE & hardening; Electron shell & config; Soundboard; What the automated suites cover.
 
 **Chickadee Chat** is a lightweight P2P desktop **voice / video / screen-share** app — "Discord Lite" — for small groups of **up to 8 users per room** (one unified "hybrid" room type: audio + optional golden-ratio video). Built to call friends and share a game screen. **Windows-first.** The media core, the high-contrast "Blaze" UI (Almost Black `#070D0D` + Blaze Orange `#FF6700`), and a portable Windows build are all complete; the renderer's large files have been decomposed and a `vitest` unit-test net guards the pure logic.
 
