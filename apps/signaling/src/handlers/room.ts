@@ -15,6 +15,7 @@ import {
   type ClientMessage,
   type Peer,
   type PeerId,
+  type Room,
   type RoomId,
   type SpacePresence,
 } from '@chickadee/shared';
@@ -58,127 +59,118 @@ import {
 } from '../logic';
 import { clearSpotlightIfHeld } from './spotlight';
 
-export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type: 'join' }>): Connection | null {
-  const sanitized = sanitizeJoinRequest(msg);
-  if (!sanitized) return null;
-  const { spaceId, userId, room, joinRooms } = sanitized;
-
-  // Decided BEFORE the ghost cleanup below, so a rejected join can never tear
-  // down the target's live connection. A locked space still admits the owner and
-  // anyone the presence roster knows (members + <10-min-offline reconnects).
-  const isOwner = !!userId && spaceOwners.get(spaceId) === userId;
+/**
+ * Ban list + space lock. A locked space still admits the owner and anyone the
+ * presence roster knows (members and <10-min-offline reconnects).
+ */
+function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean): boolean {
   const gate = evaluateJoinGate({
     isBanned: !!userId && (spaceBans.get(spaceId)?.has(userId) ?? false),
     spaceLocked: spaceLocks.get(spaceId) ?? false,
     isOwner,
     knownToPresence: !!userId && (spacePresence.get(spaceId)?.has(userId) ?? false),
   });
-  if (gate !== 'ok') {
-    send(socket, { type: 'join-denied', spaceId, reason: gate });
-    return null;
-  }
+  if (gate === 'ok') return true;
+  send(socket, { type: 'join-denied', spaceId, reason: gate });
+  return false;
+}
 
-  // Also before the ghost cleanup, same reasoning. Counted by distinct userId,
-  // and an existing member is always readmitted, so a reconnect racing its own
-  // ghost can't be locked out of a full Space.
-  const spaceMembers = spaceConnections.get(spaceId);
+/**
+ * Counted by distinct userId, and an existing member is always readmitted, so a
+ * reconnect racing its own ghost can't be locked out of a full Space.
+ */
+function admitSpaceCapacity(socket: WebSocket, spaceId: string, userId: string): boolean {
   const memberUserIds = new Set<string>();
-  if (spaceMembers) {
-    for (const c of spaceMembers.values()) memberUserIds.add(c.peer.userId);
+  for (const c of spaceConnections.get(spaceId)?.values() ?? []) memberUserIds.add(c.peer.userId);
+  const verdict = evaluateSpaceCapacity({
+    memberCount: memberUserIds.size,
+    alreadyMember: !!userId && memberUserIds.has(userId),
+    cap: MAX_SPACE_MEMBERS,
+  });
+  if (verdict !== 'space-full') return true;
+  console.warn(`[join] rejected: space "${spaceId}" at capacity (${memberUserIds.size}/${MAX_SPACE_MEMBERS})`);
+  send(socket, { type: 'join-denied', spaceId, reason: 'space-full' });
+  return false;
+}
+
+/** Binds userId to its per-space token: adopt-if-absent, enforce-if-present. */
+function claimIdentity(socket: WebSocket, spaceId: string, userId: string, presented: unknown): boolean {
+  if (!userId) return true;
+  const identities = spaceIdentities.get(spaceId);
+  const claim = evaluateIdentityClaim({
+    stored: identities?.get(userId),
+    presented: sanitizeIdentityToken(presented),
+  });
+  if (claim.verdict === 'deny') {
+    console.warn(`[join] rejected: identity conflict for userId ${userId} in space "${spaceId}"`);
+    send(socket, { type: 'join-denied', spaceId, reason: 'identity-conflict' });
+    return false;
   }
-  if (
-    evaluateSpaceCapacity({
-      memberCount: memberUserIds.size,
-      alreadyMember: !!userId && memberUserIds.has(userId),
-      cap: MAX_SPACE_MEMBERS,
-    }) === 'space-full'
-  ) {
-    console.warn(`[join] rejected: space "${spaceId}" at capacity (${memberUserIds.size}/${MAX_SPACE_MEMBERS})`);
-    send(socket, { type: 'join-denied', spaceId, reason: 'space-full' });
-    return null;
+  if (claim.verdict === 'adopt') {
+    const map = identities ?? new Map<string, string>();
+    map.set(userId, claim.token);
+    spaceIdentities.set(spaceId, map);
+    // Unlike bans, this map grows with every distinct userId that has ever
+    // joined, so a client cycling userIds could inflate one Space indefinitely.
+    // Evicting a binding just makes that userId claimable again.
+    for (const stale of planLruEvictions(map.keys(), map.size, MAX_IDENTITIES_PER_SPACE)) {
+      map.delete(stale);
+    }
+  } else if (identities && claim.verdict === 'ok' && identities.has(userId)) {
+    // Refresh LRU recency, so the eviction above reaches dormant identities
+    // rather than the earliest-bound ones.
+    const token = identities.get(userId)!;
+    identities.delete(userId);
+    identities.set(userId, token);
   }
+  return true;
+}
 
-  // This ordering is load-bearing, not incidental. The ghost cleanup below
-  // evicts any live connection holding the same userId — correct for a genuine
-  // reconnect on a half-open socket — so running it FIRST would let an impostor
-  // forcibly disconnect the real user on every attempt, even though the join
-  // itself goes on to be rejected. Gated first, a failed claim costs nothing.
-  if (userId) {
-    const identities = spaceIdentities.get(spaceId);
-    const claim = evaluateIdentityClaim({
-      stored: identities?.get(userId),
-      presented: sanitizeIdentityToken(msg.identityToken),
-    });
-    if (claim.verdict === 'deny') {
-      console.warn(`[join] rejected: identity conflict for userId ${userId} in space "${spaceId}"`);
-      send(socket, { type: 'join-denied', spaceId, reason: 'identity-conflict' });
-      return null;
-    }
-    if (claim.verdict === 'adopt') {
-      const map = identities ?? new Map<string, string>();
-      map.set(userId, claim.token);
-      spaceIdentities.set(spaceId, map);
-      // Unlike bans, this map grows with every distinct userId that has ever
-      // joined, so a client cycling userIds could inflate one Space indefinitely.
-      // Evicting a binding just makes that userId claimable again.
-      for (const stale of planLruEvictions(map.keys(), map.size, MAX_IDENTITIES_PER_SPACE)) {
-        map.delete(stale);
-      }
-    } else if (identities && claim.verdict === 'ok' && identities.has(userId)) {
-      // Refresh LRU recency, so the eviction above reaches dormant identities
-      // rather than the earliest-bound ones.
-      const token = identities.get(userId)!;
-      identities.delete(userId);
-      identities.set(userId, token);
-    }
+/** Closes any live connection already holding this userId — a reconnect on a
+ *  half-open socket the server hasn't reaped yet. */
+function evictGhosts(spaceId: string, userId: string): void {
+  if (!userId) return;
+  const spaceConns = spaceConnections.get(spaceId);
+  if (!spaceConns) return;
+  const ghosts = [...spaceConns.values()].filter((conn) => conn.peer.userId === userId);
+  for (const ghost of ghosts) {
+    console.log(`[join-cleanup] closing ghost connection for userId ${userId} (${ghost.peer.id})`);
+    ghost.socket.removeAllListeners('close');
+    ghost.socket.removeAllListeners('error');
+    ghost.socket.close();
+    handleDisconnect(ghost);
   }
+}
 
-  if (userId) {
-    const spaceConns = spaceConnections.get(spaceId);
-    if (spaceConns) {
-      const ghosts: Connection[] = [];
-      for (const conn of spaceConns.values()) {
-        if (conn.peer.userId === userId) {
-          ghosts.push(conn);
-        }
-      }
-      for (const ghost of ghosts) {
-        console.log(`[join-cleanup] closing ghost connection for userId ${userId} (${ghost.peer.id})`);
-        ghost.socket.removeAllListeners('close');
-        ghost.socket.removeAllListeners('error');
-        ghost.socket.close();
-        handleDisconnect(ghost);
-      }
-    }
+/** Room lock beats the cap; the owner bypasses the lock but never the cap. */
+function admitToRoom(
+  socket: WebSocket,
+  spaceId: string,
+  room: string,
+  fullRoomId: RoomId,
+  memberCount: number,
+  isOwner: boolean,
+  cap: number,
+): boolean {
+  const entry = evaluateRoomEntry({
+    locked: roomLocks.has(fullRoomId),
+    isOwner,
+    memberCount,
+    cap,
+  });
+  if (entry === 'room-locked') {
+    send(socket, { type: 'join-denied', spaceId, reason: 'room-locked' });
+    return false;
   }
-
-  const fullRoomId = room ? `${spaceId}:${room}` : null;
-  const members = fullRoomId ? (rooms.get(fullRoomId) ?? new Map<PeerId, Connection>()) : null;
-
-  // Existing list, else the joiner's own — the room's type drives the capacity.
-  const knownRooms = spaces.get(spaceId) ?? joinRooms;
-  const roomCap = resolveRoomCap(knownRooms, room);
-
-  if (members && fullRoomId) {
-    const entry = evaluateRoomEntry({
-      locked: roomLocks.has(fullRoomId),
-      isOwner,
-      memberCount: members.size,
-      cap: roomCap,
-    });
-    if (entry === 'room-locked') {
-      send(socket, { type: 'join-denied', spaceId, reason: 'room-locked' });
-      return null;
-    }
-    if (entry === 'full') {
-      // members is non-null only when fullRoomId (and thus room) is non-null.
-      send(socket, { type: 'room-full', room: room! });
-      return null;
-    }
+  if (entry === 'full') {
+    send(socket, { type: 'room-full', room });
+    return false;
   }
+  return true;
+}
 
-  const id = randomUUID();
-  const peer: Peer = {
+function buildPeer(id: PeerId, userId: string, msg: Extract<ClientMessage, { type: 'join' }>): Peer {
+  return {
     id,
     // Tolerant: fall back to the session id if a client omits a stable userId.
     userId: userId || id,
@@ -197,10 +189,102 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
     videoSubscriptions: [],
     soundboardClips: sanitizeSoundboardClips(msg.soundboardClips),
   };
+}
+
+/**
+ * Resurrect-from-the-joining-client, the same discipline as the room-list seed.
+ * Any joiner may seed these: unlike ownership, a wrong seed is a stale picture
+ * until the owner re-sends, not a trust concern. Only a NON-NULL value seeds — a
+ * joiner with no cached banner must not lock the map to "no banner" ahead of the
+ * owner's rejoin, wiping a real one it never saw.
+ *
+ * Runs after the connection is registered in spaceConnections and before
+ * `welcome` reads the banner back. That ordering is load-bearing: both LRUs
+ * treat "no live connections" as evictable, so running it while the joiner is
+ * still unregistered leaves the Space looking idle — and a full map whose older
+ * entries are all live would evict the sticky state of the Space being joined.
+ */
+function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { type: 'join' }>, userId: string): void {
+  if (!spaceBanners.has(spaceId) && msg.bannerDataUrl != null) {
+    rememberBanner(spaceId, { dataUrl: sanitizeBannerDataUrl(msg.bannerDataUrl), setBy: userId });
+  }
+  if (!spaceUiAccents.has(spaceId) && msg.uiAccentColor != null) {
+    rememberUiAccent(spaceId, sanitizeUiAccentColor(msg.uiAccentColor));
+  }
+  // Demonstrably in use — refresh recency and evict whatever idle Space is now
+  // the oldest thing still held.
+  touchStickySpace(spaceId);
+}
+
+/** The joiner persists the ban list, so a future owner can re-seed it after a
+ *  server restart. */
+function sendWelcome(
+  conn: Connection,
+  spaceId: string,
+  fullRoomId: RoomId | null,
+  existingPeers: Peer[],
+  spaceRooms: Room[],
+  wasEmpty: boolean,
+): void {
+  const joinSpotlight = fullRoomId ? spotlights.get(fullRoomId) : undefined;
+  const spaceBanList = spaceBans.get(spaceId);
+  const spacePrefix = `${spaceId}:`;
+  send(conn.socket, {
+    type: 'welcome',
+    selfId: conn.peer.id,
+    peers: existingPeers,
+    rooms: spaceRooms,
+    wasEmpty,
+    spotlightHolderId: joinSpotlight?.holderId ?? null,
+    spotlightKind: joinSpotlight?.kind ?? null,
+    ownerId: spaceOwners.get(spaceId) ?? null,
+    bannerDataUrl: spaceBanners.get(spaceId)?.dataUrl ?? null,
+    uiAccentColor: spaceUiAccents.get(spaceId) ?? null,
+    // Computed after the joiner is in the room map, so a first joiner sees
+    // themselves as moderator.
+    moderatorId: roomModeratorId(fullRoomId),
+    lockedRooms: [...roomLocks].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
+    spaceLocked: spaceLocks.get(spaceId) ?? false,
+    bannedUsers: spaceBanList ? [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) : [],
+    // Space-scoped like the two above, so it rides the fresh-join welcome only
+    // (a room-switch welcome omits it, and omission means "no update").
+    fallbackSignalingUrls: spaceFallbacks.get(spaceId) ?? [],
+    // Omitted entirely when the server has no record, so a post-restart welcome
+    // can't overwrite a client's own name with a blank before the owner reseeds.
+    ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
+  });
+}
+
+export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type: 'join' }>): Connection | null {
+  const sanitized = sanitizeJoinRequest(msg);
+  if (!sanitized) return null;
+  const { spaceId, userId, room, joinRooms } = sanitized;
+  const isOwner = !!userId && spaceOwners.get(spaceId) === userId;
+
+  // Every gate runs BEFORE evictGhosts, and that order is load-bearing rather
+  // than incidental: the cleanup closes any live connection holding this userId,
+  // so a gate running after it would let an impostor forcibly disconnect the real
+  // user on every attempt even though the join itself goes on to be rejected.
+  if (!admitToSpace(socket, spaceId, userId, isOwner)) return null;
+  if (!admitSpaceCapacity(socket, spaceId, userId)) return null;
+  if (!claimIdentity(socket, spaceId, userId, msg.identityToken)) return null;
+
+  evictGhosts(spaceId, userId);
+
+  const fullRoomId = room ? `${spaceId}:${room}` : null;
+  const members = fullRoomId ? (rooms.get(fullRoomId) ?? new Map<PeerId, Connection>()) : null;
+  // Existing list, else the joiner's own — the room's type drives the capacity.
+  const knownRooms = spaces.get(spaceId) ?? joinRooms;
+  const roomCap = resolveRoomCap(knownRooms, room);
+
+  if (members && fullRoomId && room) {
+    if (!admitToRoom(socket, spaceId, room, fullRoomId, members.size, isOwner, roomCap)) return null;
+  }
+
+  const peer = buildPeer(randomUUID(), userId, msg);
   const conn: Connection = { socket, peer, space: spaceId, room: fullRoomId };
 
   const wasEmpty = !spaces.has(spaceId);
-
   if (wasEmpty && joinRooms.length > 0) {
     spaces.set(spaceId, joinRooms);
   }
@@ -225,63 +309,11 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
     spaceGraceTimers.delete(spaceId);
   }
 
-  // Runs HERE, after the connection is registered in spaceConnections and before
-  // `welcome` reads the banner back. That ordering is load-bearing: both LRUs
-  // treat "no live connections" as evictable, so running it while the joiner is
-  // still unregistered leaves the Space looking idle — and a full map whose older
-  // entries are all live would evict the sticky state of the Space being joined.
-
-  // Same "resurrect from the joining client" discipline as the room-list seed.
-  // Any joiner may seed it: unlike ownership, a wrong seed is a stale picture
-  // until the owner re-sends set-banner, not a trust concern. Only a NON-NULL
-  // value seeds — a joiner with no cached banner must not lock the map to "no
-  // banner" ahead of the owner's rejoin, wiping a real one it never saw.
-  if (!spaceBanners.has(spaceId) && msg.bannerDataUrl != null) {
-    rememberBanner(spaceId, { dataUrl: sanitizeBannerDataUrl(msg.bannerDataUrl), setBy: peer.userId });
-  }
-
-  if (!spaceUiAccents.has(spaceId) && msg.uiAccentColor != null) {
-    rememberUiAccent(spaceId, sanitizeUiAccentColor(msg.uiAccentColor));
-  }
-
-  // Demonstrably in use — refresh recency and evict whatever idle Space is now
-  // the oldest thing still held.
-  touchStickySpace(spaceId);
-
-  // The joiner persists the ban list, so a future owner can re-seed it after a
-  // server restart.
-  const joinSpotlight = fullRoomId ? spotlights.get(fullRoomId) : undefined;
-  const spaceBanList = spaceBans.get(spaceId);
-  const spacePrefix = `${spaceId}:`;
-  send(socket, {
-    type: 'welcome',
-    selfId: peer.id,
-    peers: existingPeers,
-    rooms: spaceRooms,
-    wasEmpty,
-    spotlightHolderId: joinSpotlight?.holderId ?? null,
-    spotlightKind: joinSpotlight?.kind ?? null,
-    ownerId: spaceOwners.get(spaceId) ?? null,
-    bannerDataUrl: spaceBanners.get(spaceId)?.dataUrl ?? null,
-    uiAccentColor: spaceUiAccents.get(spaceId) ?? null,
-    // Computed after members.set above, so a first joiner sees themselves as moderator.
-    moderatorId: roomModeratorId(fullRoomId),
-    lockedRooms: [...roomLocks].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
-    spaceLocked: spaceLocks.get(spaceId) ?? false,
-    bannedUsers: spaceBanList ? [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) : [],
-    // Space-scoped like the two above, so it rides the fresh-join welcome only
-    // (a room-switch welcome omits it, and omission means "no update").
-    fallbackSignalingUrls: spaceFallbacks.get(spaceId) ?? [],
-    // Omitted entirely when the server has no record, so a post-restart welcome
-    // can't overwrite a client's own name with a blank before the owner reseeds.
-    ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
-  });
+  seedStickySpaceState(spaceId, msg, peer.userId);
+  sendWelcome(conn, spaceId, fullRoomId, existingPeers, spaceRooms, wasEmpty);
 
   const presenceMap = spacePresence.get(spaceId) ?? new Map<string, SpacePresence>();
-  const presence: SpacePresence = {
-    peer,
-    roomId: room,
-  };
+  const presence: SpacePresence = { peer, roomId: room };
   presenceMap.set(peer.userId, presence);
   spacePresence.set(spaceId, presenceMap);
 
@@ -294,9 +326,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
     }
   }
 
-  const allSpacePresence = Array.from(presenceMap.values());
-  send(socket, { type: 'space-presence', presence: allSpacePresence });
-
+  send(socket, { type: 'space-presence', presence: Array.from(presenceMap.values()) });
   broadcastSpace(spaceId, { type: 'space-peer-update', presence }, conn);
 
   if (fullRoomId) {

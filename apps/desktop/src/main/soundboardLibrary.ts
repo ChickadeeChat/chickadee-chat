@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, type WriteStream } from 'node:fs';
-import { access, readFile, readdir, rename, stat, unlink, utimes } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, dialog } from 'electron';
 import type { BrowserWindow } from 'electron';
@@ -9,7 +9,6 @@ import {
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   UNCATEGORIZED_CATEGORY_ID,
   canMoveClipToCategory,
-  clampString,
   sanitizeSoundboardHash,
   type SoundboardCategory,
   type SoundboardLibraryClip,
@@ -28,9 +27,6 @@ import {
   moveClipToCategory,
   normalizeCategoryEntry,
   normalizeManifestEntry,
-  partitionCache,
-  planCacheSweep,
-  planSyncedEviction,
   reconcileOrphanCategories,
   renameCategory,
   reorderCategory,
@@ -38,9 +34,24 @@ import {
   setCategoryShared,
   setClipColor,
   setClipIcon,
-  type CacheFileEntry,
 } from './soundboardLibraryLogic';
 import { transcodeClip } from './soundboardTranscode';
+import {
+  abortCacheWrite,
+  beginCacheWrite,
+  cacheDir,
+  cachePath,
+  cacheHasMany,
+  clearSyncedCache,
+  configureSoundboardCache,
+  destroyCacheWrites,
+  endCacheWrite,
+  readCachedClip,
+  removeCachedClip,
+  storageStats,
+  sweepCache,
+  writeCacheChunk,
+} from './soundboardCache';
 import { handleInvoke } from './ipcHandle';
 
 /**
@@ -50,14 +61,6 @@ import { handleInvoke } from './ipcHandle';
  * IPC, mirroring main/fileTransfer.ts's split. Pure decisions live in
  * soundboardLibraryLogic.ts so they are testable without Electron.
  */
-
-function cacheDir(): string {
-  return join(app.getPath('userData'), 'soundboard-cache');
-}
-
-function cachePath(hash: string): string {
-  return join(cacheDir(), `${hash}${CACHE_EXT}`);
-}
 
 function manifestPath(): string {
   return join(app.getPath('userData'), 'soundboard-manifest.json');
@@ -108,15 +111,6 @@ function persistManifest(): void {
   }
 }
 
-interface ActiveCacheWrite {
-  stream: WriteStream;
-  partPath: string;
-  finalPath: string;
-  failed: Error | null;
-}
-
-/** hash -> open .part write stream for an in-progress P2P-synced clip. */
-const cacheWrites = new Map<string, ActiveCacheWrite>();
 let mainWindow: BrowserWindow | null = null;
 
 export function setSoundboardMainWindow(w: BrowserWindow | null): void {
@@ -226,100 +220,21 @@ function manifestHashes(): Set<string> {
   return new Set(manifest.map((c) => c.hash));
 }
 
-/** Comfortably above any real call — a full room advertises ~84 clips. */
-const MAX_CACHE_PROBE_BATCH = 256;
-
-/** An unreadable directory or entry reads as absent; never throws. */
-async function scanCacheDir(): Promise<CacheFileEntry[]> {
-  let names: string[];
-  try {
-    names = await readdir(cacheDir());
-  } catch {
-    return [];
-  }
-  const entries = await Promise.all(
-    names.map(async (name): Promise<CacheFileEntry | null> => {
-      try {
-        const info = await stat(join(cacheDir(), name));
-        return info.isFile() ? { name, mtimeMs: info.mtimeMs, sizeBytes: info.size } : null;
-      } catch {
-        return null;
-      }
-    }),
-  );
-  return entries.filter((e): e is CacheFileEntry => e !== null);
-}
-
-async function unlinkAll(names: readonly string[]): Promise<void> {
-  // A Windows sharing violation should skip that one file, not abort the sweep.
-  await Promise.all(names.map((name) => unlink(join(cacheDir(), name)).catch(() => {})));
-}
-
-/**
- * Also drops manifest entries whose cache file is gone — they would otherwise
- * stay listed forever and silently no-op on play. Fire-and-forget: a slow
- * directory scan must never delay window creation.
- */
-async function sweepCache(): Promise<void> {
-  // BEFORE the scan, not after: a clip ingested while the scan is in flight has
-  // no entry in `entries` yet, so planning against the newer manifest would
-  // report it missing-on-disk and delete the row out from under a successful
-  // add. Excluded, it is classified as synced and is far inside the TTL.
-  const hashes = manifestHashes();
-  const entries = await scanCacheDir();
-  const plan = planCacheSweep(entries, hashes, Date.now());
-  await unlinkAll(plan.unlink);
-  if (plan.missingOwnHashes.length > 0) {
-    const missing = new Set(plan.missingOwnHashes);
-    manifest = manifest.filter((c) => !missing.has(c.hash));
+export function configureSoundboard(): void {
+  loadManifest();
+  configureSoundboardCache(manifestHashes);
+  // Fire-and-forget: a directory scan must never delay window creation. Drops
+  // manifest rows whose cache file is gone — they would otherwise stay listed
+  // forever and silently no-op on play.
+  void sweepCache().then((missing) => {
+    if (missing.length === 0) return;
+    const gone = new Set(missing);
+    manifest = manifest.filter((c) => !gone.has(c.hash));
     persistManifest();
     // Safe before the window exists: pushManifestChanged no-ops until it does,
     // and the renderer's listLibrary() on mount reads the reconciled manifest.
     pushManifestChanged();
-  }
-}
-
-/**
- * sweepCache only runs at startup, so without this a peer flooding fresh clips
- * grows the cache unbounded until the app restarts. Debounced and single-flight
- * because accepted clips arrive in bursts and a directory scan per clip would be
- * wasteful; errors are swallowed so a locked file never surfaces as a failed
- * transfer.
- */
-let budgetTimer: ReturnType<typeof setTimeout> | null = null;
-let budgetRunning = false;
-
-async function enforceSyncedBudget(): Promise<void> {
-  if (budgetRunning) return;
-  budgetRunning = true;
-  try {
-    const { synced } = partitionCache(await scanCacheDir(), manifestHashes());
-    await unlinkAll(planSyncedEviction(synced).map((e) => e.name));
-  } catch {
-    // Best-effort: the startup sweep is the backstop.
-  } finally {
-    budgetRunning = false;
-  }
-}
-
-function scheduleSyncedBudgetCheck(): void {
-  if (budgetTimer) return;
-  budgetTimer = setTimeout(() => {
-    budgetTimer = null;
-    void enforceSyncedBudget();
-  }, 5_000);
-}
-
-async function storageStats(): Promise<SoundboardStorageStats> {
-  const { own, synced } = partitionCache(await scanCacheDir(), manifestHashes());
-  const sum = (entries: CacheFileEntry[]): number => entries.reduce((total, e) => total + e.sizeBytes, 0);
-  return { ownBytes: sum(own), syncedBytes: sum(synced), syncedCount: synced.length };
-}
-
-export function configureSoundboard(): void {
-  mkdirSync(cacheDir(), { recursive: true });
-  loadManifest();
-  void sweepCache();
+  });
 
 
   handleInvoke('chickadee:soundboard-add-files', async (_e, categoryId: unknown): Promise<{ errors: string[] }> => {
@@ -478,7 +393,7 @@ export function configureSoundboard(): void {
     if (!h || !manifest.some((c) => c.hash === h)) return;
     manifest = manifest.filter((c) => c.hash !== h);
     persistManifest();
-    await unlink(cachePath(h)).catch(() => {});
+    await removeCachedClip(h);
     pushManifestChanged();
   });
 
@@ -491,39 +406,11 @@ export function configureSoundboard(): void {
    * round-trips for one question. `access` rather than `existsSync` because a
    * synchronous stat here blocks the main process and everything queued on it.
    */
-  handleInvoke('chickadee:soundboard-cache-has-many', async (_e, hashes: unknown): Promise<boolean[]> => {
-    if (!Array.isArray(hashes)) return [];
-    // Bounded so a renderer bug can't open an unbounded number of file handles
-    // in one tick — the same anti-nonsense habit as MAX_SOUNDBOARD_FETCH_HASHES.
-    return Promise.all(
-      hashes.slice(0, MAX_CACHE_PROBE_BATCH).map(async (hash) => {
-        const h = sanitizeSoundboardHash(hash);
-        if (!h) return false;
-        try {
-          await access(cachePath(h));
-          return true;
-        } catch {
-          return false;
-        }
-      }),
-    );
-  });
+  handleInvoke('chickadee:soundboard-cache-has-many', (_e, hashes: unknown): Promise<boolean[]> => cacheHasMany(hashes));
 
   handleInvoke('chickadee:soundboard-cache-read', async (_e, hash: unknown): Promise<Uint8Array | null> => {
     const h = sanitizeSoundboardHash(hash);
-    if (!h) return null;
-    try {
-      const bytes = await readFile(cachePath(h));
-      // Touch: mtime IS the last-used timestamp sweepCache evicts peer clips
-      // by, so every real use (playback decode, or serving the clip to another
-      // peer) keeps it alive. Un-awaited and best-effort — a locked or
-      // read-only file must never delay or fail the playback this read is for.
-      const now = new Date();
-      void utimes(cachePath(h), now, now).catch(() => {});
-      return bytes;
-    } catch {
-      return null;
-    }
+    return h ? readCachedClip(h) : null;
   });
 
   // --- Storage readout + manual reclaim (Settings -> Soundboard) ---
@@ -531,8 +418,7 @@ export function configureSoundboard(): void {
   handleInvoke('chickadee:soundboard-storage-stats', (): Promise<SoundboardStorageStats> => storageStats());
 
   handleInvoke('chickadee:soundboard-clear-synced', async (): Promise<SoundboardStorageStats> => {
-    const { synced } = partitionCache(await scanCacheDir(), manifestHashes());
-    await unlinkAll(synced.map((e) => e.name));
+    await clearSyncedCache();
     // The renderer's sync hook caches "already have this hash" in memory, so
     // without this it would never re-request what was just deleted (peer clips
     // would stay dim until an app restart). It clears those sets and re-plans.
@@ -540,79 +426,21 @@ export function configureSoundboard(): void {
     return storageStats();
   });
 
-  handleInvoke('chickadee:soundboard-cache-begin-write', (_e, hash: unknown): boolean => {
-    const h = sanitizeSoundboardHash(hash);
-    if (!h || cacheWrites.has(h) || existsSync(cachePath(h))) return false;
-    const finalPath = cachePath(h);
-    const partPath = `${finalPath}.part`;
-    const entry: ActiveCacheWrite = { stream: createWriteStream(partPath), partPath, finalPath, failed: null };
-    entry.stream.on('error', (err) => {
-      entry.failed = err;
-    });
-    cacheWrites.set(h, entry);
-    return true;
-  });
+  handleInvoke('chickadee:soundboard-cache-begin-write', (_e, hash: unknown): boolean => beginCacheWrite(hash));
 
-  handleInvoke('chickadee:soundboard-cache-write-chunk', async (_e, hash: unknown, chunk: unknown): Promise<void> => {
-    const entry = cacheWrites.get(clampString(hash, 64));
-    if (!entry) throw new Error('unknown cache write');
-    if (entry.failed) throw entry.failed;
-    if (!(chunk instanceof Uint8Array)) throw new Error('invalid chunk');
-    await new Promise<void>((resolve, reject) => {
-      entry.stream.write(chunk, (err) => (err ? reject(err) : resolve()));
-    });
-  });
+  handleInvoke('chickadee:soundboard-cache-write-chunk', (_e, hash: unknown, chunk: unknown): Promise<void> =>
+    writeCacheChunk(hash, chunk),
+  );
 
   handleInvoke('chickadee:soundboard-cache-end-write', async (_e, hash: unknown): Promise<void> => {
-    const h = clampString(hash, 64);
-    const entry = cacheWrites.get(h);
-    if (!entry) throw new Error('unknown cache write');
-    if (entry.failed) throw entry.failed;
-    await new Promise<void>((resolve, reject) => {
-      entry.stream.once('error', reject);
-      entry.stream.end(() => resolve());
-    });
-    cacheWrites.delete(h);
-    // Integrity check: the cache filename IS the claimed hash, so a corrupted
-    // or spoofed P2P transfer must never be accepted under a false name.
-    const bytes = await readFile(entry.partPath);
-    const actualHash = await sha256Hex(bytes);
-    if (actualHash !== h) {
-      await unlink(entry.partPath).catch(() => {});
-      throw new Error('soundboard clip hash mismatch');
-    }
-    await rename(entry.partPath, entry.finalPath);
-    // The panel probes the cache once per advertised hash SET, which a
-    // completed fetch doesn't change — without this its tiles stay dim at
-    // "syncing..." until the peer roster moves or the panel remounts.
+    const h = await endCacheWrite(hash);
+    // The panel probes the cache once per advertised hash SET, which a completed
+    // fetch doesn't change — without this its tiles stay dim at "syncing..."
+    // until the peer roster moves or the panel remounts.
     pushToRenderer('chickadee:soundboard-cache-added', h);
-    // A clip was just accepted into the synced bucket — the only path that
-    // grows it, so it's the only one that needs to re-check the budget.
-    scheduleSyncedBudgetCheck();
   });
 
-  handleInvoke('chickadee:soundboard-cache-abort-write', async (_e, hash: unknown): Promise<void> => {
-    const h = clampString(hash, 64);
-    const entry = cacheWrites.get(h);
-    if (!entry) return;
-    cacheWrites.delete(h);
-    await new Promise<void>((resolve) => {
-      if (entry.stream.closed) return resolve();
-      entry.stream.once('close', () => resolve());
-      entry.stream.destroy();
-    });
-    await unlink(entry.partPath).catch(() => {});
-  });
+  handleInvoke('chickadee:soundboard-cache-abort-write', (_e, hash: unknown): Promise<void> => abortCacheWrite(hash));
 
-  app.on('will-quit', () => {
-    if (budgetTimer) {
-      clearTimeout(budgetTimer);
-      budgetTimer = null;
-    }
-    for (const entry of cacheWrites.values()) {
-      entry.stream.destroy();
-      void unlink(entry.partPath).catch(() => {});
-    }
-    cacheWrites.clear();
-  });
+  app.on('will-quit', destroyCacheWrites);
 }
