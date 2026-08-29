@@ -281,7 +281,7 @@ export function App(): React.JSX.Element {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [inputMode, applyInputMode] = useSetting('inputMode');
   const [vadThreshold, applyVadThreshold] = useSetting('vadThreshold');
-  const [vadReleaseMs] = useSetting('vadReleaseMs');
+  const [vadReleaseMs, applyVadReleaseMs] = useSetting('vadReleaseMs');
   // Persistent mute intent — a single master switch that survives input-mode
   // switches (open/voice/PTT). The mic gate (mesh.micEnabled) is forced off while
   // muted, regardless of mode; modes only manage the gate when unmuted.
@@ -2031,6 +2031,8 @@ export function App(): React.JSX.Element {
                 onChangePushToTalkKey={applyPushToTalkKey}
                 vadThreshold={vadThreshold}
                 onChangeVadThreshold={applyVadThreshold}
+                vadReleaseMs={vadReleaseMs}
+                onChangeVadReleaseMs={applyVadReleaseMs}
                 onOpenVoiceSettings={() => { menus.closeInputModeMenu(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
                 onClose={menus.closeInputModeMenu}
                 anchorRect={menus.inputModeMenuAnchor}

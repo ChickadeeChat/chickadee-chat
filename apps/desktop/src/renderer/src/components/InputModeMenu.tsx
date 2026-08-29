@@ -13,6 +13,8 @@ interface InputModeMenuProps {
   onChangePushToTalkKey: (k: string) => void;
   vadThreshold: number;
   onChangeVadThreshold: (v: number) => void;
+  vadReleaseMs: number;
+  onChangeVadReleaseMs: (ms: number) => void;
   onOpenVoiceSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
@@ -32,6 +34,8 @@ export function InputModeMenu({
   onChangePushToTalkKey,
   vadThreshold,
   onChangeVadThreshold,
+  vadReleaseMs,
+  onChangeVadReleaseMs,
   onOpenVoiceSettings,
   onClose,
   anchorRect,
@@ -64,7 +68,7 @@ export function InputModeMenu({
         )}
 
         {inputMode === 'voice' && (
-          <div style={{ padding: '0 var(--s-3) var(--s-3)' }}>
+          <>
             <div className="label">Threshold — {vadPct}%</div>
             <SettingsSlider
               min={0}
@@ -80,7 +84,21 @@ export function InputModeMenu({
               ]}
               snapThreshold={1.5}
             />
-          </div>
+
+            <div className="label" style={{ marginTop: 'var(--s-2)' }}>
+              Voice hold time — {vadReleaseMs} ms
+            </div>
+            <SettingsSlider
+              value={vadReleaseMs}
+              onChange={onChangeVadReleaseMs}
+              snapValues={[100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000]}
+              labels={[
+                { value: 100, text: 'Short' },
+                { value: 1000, text: 'Medium' },
+                { value: 3000, text: 'Long' },
+              ]}
+            />
+          </>
         )}
 
         <hr className="audio-menu__divider" />
