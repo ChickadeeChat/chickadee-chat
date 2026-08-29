@@ -73,6 +73,22 @@ export const spaceLocks = new Map<string, boolean>();
  */
 export const spaceFallbacks = new Map<string, string[]>();
 
+/**
+ * Every sticky space map, in one place. Eviction and reset both walk this rather
+ * than repeating the list, so a new sticky map cannot be dropped from one of
+ * them and silently outlive the Space it belongs to.
+ */
+const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): void }[] = [
+  spaceOwners,
+  spaceIdentities,
+  spaceBanners,
+  spaceUiAccents,
+  spaceNames,
+  spaceBans,
+  spaceLocks,
+  spaceFallbacks,
+];
+
 /** Ephemeral room-session state, unlike the sticky space maps: a lock dies with the room session that created it. */
 export const roomLocks = new Set<RoomId>();
 
@@ -179,14 +195,7 @@ export function touchStickySpace(spaceId: string): void {
 
   for (const evicted of planLruEvictions(stickyRecency.keys(), stickyRecency.size, MAX_STICKY_SPACES, isSpaceIdle)) {
     stickyRecency.delete(evicted);
-    spaceOwners.delete(evicted);
-    spaceIdentities.delete(evicted);
-    spaceBans.delete(evicted);
-    spaceLocks.delete(evicted);
-    spaceFallbacks.delete(evicted);
-    spaceBanners.delete(evicted);
-    spaceUiAccents.delete(evicted);
-    spaceNames.delete(evicted);
+    for (const map of STICKY_SPACE_MAPS) map.delete(evicted);
     console.log(`[sticky-evict] space "${evicted}" idle + least-recently-used; sticky state dropped`);
   }
   trimBanners();
@@ -250,14 +259,7 @@ export function resetState(): void {
 
   // Sticky state survives a Space emptying, but not the server itself stopping —
   // exactly the restart boundary these maps are already documented as clearing at.
-  spaceOwners.clear();
-  spaceIdentities.clear();
-  spaceBanners.clear();
-  spaceUiAccents.clear();
-  spaceNames.clear();
-  spaceBans.clear();
-  spaceLocks.clear();
-  spaceFallbacks.clear();
+  for (const map of STICKY_SPACE_MAPS) map.clear();
   clearStickyRecency();
 }
 

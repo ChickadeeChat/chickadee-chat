@@ -413,8 +413,6 @@ export function configureSoundboard(): void {
     return h ? readCachedClip(h) : null;
   });
 
-  // --- Storage readout + manual reclaim (Settings -> Soundboard) ---
-
   handleInvoke('chickadee:soundboard-storage-stats', (): Promise<SoundboardStorageStats> => storageStats());
 
   handleInvoke('chickadee:soundboard-clear-synced', async (): Promise<SoundboardStorageStats> => {

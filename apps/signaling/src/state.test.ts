@@ -1,0 +1,246 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { WebSocket } from 'ws';
+import type { Peer, PeerId } from '@chickadee/shared';
+import { MAX_STICKY_SPACES } from './config';
+import {
+  SPACE_EXISTENCE_GRACE_MS,
+  resetState,
+  rememberBanner,
+  roomModeratorId,
+  rooms,
+  scheduleSpaceCleanup,
+  spaceBans,
+  spaceConnections,
+  spaceFallbacks,
+  spaceGraceTimers,
+  spaceIdentities,
+  spaceLocks,
+  spaceNames,
+  spaceOwners,
+  spacePresence,
+  spaceUiAccents,
+  spaces,
+  syncRoomModerator,
+  touchStickySpace,
+  type Connection,
+} from './state';
+
+const socket = (): WebSocket => {
+  const sent: string[] = [];
+  return { readyState: 1, OPEN: 1, send: (p: string) => sent.push(p), sentPayloads: sent } as unknown as WebSocket;
+};
+
+const conn = (id: string): Connection => ({
+  socket: socket(),
+  peer: { id, userId: `user-${id}` } as Peer,
+  space: 'space-1',
+  room: 'space-1:general',
+});
+
+/** Put `ids` in a room in insertion order — the order moderator derivation reads. */
+function seedRoom(roomId: string, ids: string[]): void {
+  const members = new Map<PeerId, Connection>();
+  for (const id of ids) members.set(id, conn(id));
+  rooms.set(roomId, members);
+}
+
+afterEach(() => {
+  resetState();
+  vi.useRealTimers();
+});
+
+describe('roomModeratorId', () => {
+  it('is the first (longest-present) member of the room', () => {
+    seedRoom('space-1:general', ['a', 'b', 'c']);
+    expect(roomModeratorId('space-1:general')).toBe('a');
+  });
+
+  it('is null for no room, an unknown room, and an empty one', () => {
+    expect(roomModeratorId(null)).toBeNull();
+    expect(roomModeratorId('space-1:nope')).toBeNull();
+    rooms.set('space-1:empty', new Map());
+    expect(roomModeratorId('space-1:empty')).toBeNull();
+  });
+
+  it('a later joiner never displaces the holder', () => {
+    seedRoom('space-1:general', ['a']);
+    expect(roomModeratorId('space-1:general')).toBe('a');
+    rooms.get('space-1:general')!.set('b', conn('b'));
+    expect(roomModeratorId('space-1:general')).toBe('a');
+  });
+
+  it('the role passes to the next-longest-present when the holder leaves', () => {
+    seedRoom('space-1:general', ['a', 'b']);
+    rooms.get('space-1:general')!.delete('a');
+    expect(roomModeratorId('space-1:general')).toBe('b');
+  });
+});
+
+describe('syncRoomModerator', () => {
+  const broadcastsFrom = (roomId: string): string[] =>
+    [...(rooms.get(roomId)?.values() ?? [])].flatMap(
+      (c) => (c.socket as unknown as { sentPayloads: string[] }).sentPayloads,
+    );
+
+  it('broadcasts moderator-state when the holder changed', () => {
+    seedRoom('space-1:general', ['a', 'b']);
+    rooms.get('space-1:general')!.delete('a');
+    syncRoomModerator('space-1:general', 'a');
+    const msgs = broadcastsFrom('space-1:general').map((p) => JSON.parse(p));
+    expect(msgs).toContainEqual({ type: 'moderator-state', holderId: 'b' });
+  });
+
+  it('says nothing when the holder is unchanged', () => {
+    seedRoom('space-1:general', ['a', 'b']);
+    syncRoomModerator('space-1:general', 'a');
+    expect(broadcastsFrom('space-1:general')).toEqual([]);
+  });
+
+  it('says nothing for an emptied room — its next joiner learns the role from welcome', () => {
+    rooms.set('space-1:general', new Map());
+    expect(() => syncRoomModerator('space-1:general', 'a')).not.toThrow();
+    expect(broadcastsFrom('space-1:general')).toEqual([]);
+  });
+});
+
+describe('scheduleSpaceCleanup', () => {
+  it('drops an empty Space once the grace window closes', () => {
+    vi.useFakeTimers();
+    spaceConnections.set('space-1', new Map());
+    spaces.set('space-1', []);
+    spacePresence.set('space-1', new Map());
+
+    scheduleSpaceCleanup('space-1');
+    expect(spaces.has('space-1')).toBe(true); // still inside the grace window
+
+    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
+    expect(spaceConnections.has('space-1')).toBe(false);
+    expect(spaces.has('space-1')).toBe(false);
+    expect(spacePresence.has('space-1')).toBe(false);
+  });
+
+  it('keeps a Space someone rejoined during the grace window', () => {
+    vi.useFakeTimers();
+    spaceConnections.set('space-1', new Map());
+    spaces.set('space-1', []);
+
+    scheduleSpaceCleanup('space-1');
+    spaceConnections.get('space-1')!.set('a', conn('a')); // the rejoin
+
+    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
+    expect(spaces.has('space-1')).toBe(true);
+  });
+
+  it('a second call does not re-arm the timer', () => {
+    vi.useFakeTimers();
+    spaceConnections.set('space-1', new Map());
+    scheduleSpaceCleanup('space-1');
+    const first = spaceGraceTimers.get('space-1');
+    scheduleSpaceCleanup('space-1');
+    expect(spaceGraceTimers.get('space-1')).toBe(first);
+  });
+
+  it('sticky state survives the cleanup — that is what sticky means', () => {
+    vi.useFakeTimers();
+    spaceConnections.set('space-1', new Map());
+    spaceOwners.set('space-1', 'user-a');
+    spaceBans.set('space-1', new Map([['user-b', 'Bob']]));
+
+    scheduleSpaceCleanup('space-1');
+    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
+
+    expect(spaceOwners.get('space-1')).toBe('user-a');
+    expect(spaceBans.get('space-1')?.has('user-b')).toBe(true);
+  });
+});
+
+describe('touchStickySpace', () => {
+  it('evicts every sticky map for the same Space, not just some of them', () => {
+    // One idle Space carrying a full set of sticky state, then enough newer
+    // Spaces to push it past the cap.
+    spaceOwners.set('old', 'user-a');
+    spaceIdentities.set('old', new Map([['user-a', 'token']]));
+    spaceBans.set('old', new Map([['user-b', 'Bob']]));
+    spaceLocks.set('old', true);
+    spaceFallbacks.set('old', ['ws://backup']);
+    spaceUiAccents.set('old', '#ff6700');
+    spaceNames.set('old', 'Old Space');
+    rememberBanner('old', { dataUrl: 'data:image/webp;base64,AA', setBy: 'user-a' });
+    touchStickySpace('old');
+
+    for (let i = 0; i < MAX_STICKY_SPACES; i++) touchStickySpace(`new-${i}`);
+
+    for (const [label, present] of [
+      ['owners', spaceOwners.has('old')],
+      ['identities', spaceIdentities.has('old')],
+      ['bans', spaceBans.has('old')],
+      ['locks', spaceLocks.has('old')],
+      ['fallbacks', spaceFallbacks.has('old')],
+      ['uiAccents', spaceUiAccents.has('old')],
+      ['names', spaceNames.has('old')],
+    ] as const) {
+      expect(present, `${label} should have been evicted`).toBe(false);
+    }
+  });
+
+  it('never evicts a Space that still has connections, however stale', () => {
+    spaceOwners.set('busy', 'user-a');
+    spaceConnections.set('busy', new Map([['a', conn('a')]]));
+    touchStickySpace('busy');
+
+    for (let i = 0; i < MAX_STICKY_SPACES + 5; i++) touchStickySpace(`new-${i}`);
+
+    expect(spaceOwners.get('busy')).toBe('user-a');
+  });
+
+  it('a re-touch refreshes recency, so the next-oldest goes instead', () => {
+    spaceOwners.set('first', 'user-a');
+    spaceOwners.set('second', 'user-b');
+    touchStickySpace('first');
+    touchStickySpace('second');
+    touchStickySpace('first'); // first is now the most recent of the two
+
+    for (let i = 0; i < MAX_STICKY_SPACES - 1; i++) touchStickySpace(`new-${i}`);
+
+    expect(spaceOwners.has('second')).toBe(false);
+    expect(spaceOwners.get('first')).toBe('user-a');
+  });
+});
+
+describe('resetState', () => {
+  it('clears sticky state, which scheduleSpaceCleanup deliberately does not', () => {
+    spaceOwners.set('space-1', 'user-a');
+    spaceIdentities.set('space-1', new Map([['user-a', 'token']]));
+    spaceBans.set('space-1', new Map());
+    spaceLocks.set('space-1', true);
+    spaceFallbacks.set('space-1', ['ws://backup']);
+    spaceNames.set('space-1', 'Space One');
+    spaceUiAccents.set('space-1', '#ff6700');
+    rememberBanner('space-1', { dataUrl: null, setBy: 'user-a' });
+
+    resetState();
+
+    expect(spaceOwners.size).toBe(0);
+    expect(spaceIdentities.size).toBe(0);
+    expect(spaceBans.size).toBe(0);
+    expect(spaceLocks.size).toBe(0);
+    expect(spaceFallbacks.size).toBe(0);
+    expect(spaceNames.size).toBe(0);
+    expect(spaceUiAccents.size).toBe(0);
+  });
+
+  it('cancels armed grace timers, so one cannot fire against the next run', () => {
+    vi.useFakeTimers();
+    spaceConnections.set('space-1', new Map());
+    scheduleSpaceCleanup('space-1');
+    expect(spaceGraceTimers.size).toBe(1);
+
+    resetState();
+    expect(spaceGraceTimers.size).toBe(0);
+
+    // The next run's Space shares the id; the old timer must not tear it down.
+    spaces.set('space-1', []);
+    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
+    expect(spaces.has('space-1')).toBe(true);
+  });
+});
