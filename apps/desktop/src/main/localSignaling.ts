@@ -7,6 +7,7 @@ import {
   portCandidates,
 } from './localSignalingLogic';
 import { handleInvoke } from './ipcHandle';
+import type { LocalSignalingStatus } from '../ipc/channels';
 
 /**
  * Signaling is only a rendezvous — it brokers the handshake and never touches
@@ -15,14 +16,6 @@ import { handleInvoke } from './ipcHandle';
  * it needs a port forward or tunnel, which is why the URL is surfaced for the
  * host to share rather than advertised automatically.
  */
-
-export interface LocalSignalingStatus {
-  running: boolean;
-  port: number | null;
-  /** Shareable ws:// URLs, best LAN candidate first. Empty when not running. */
-  urls: string[];
-  error: string | null;
-}
 
 let server: RunningSignalingServer | null = null;
 let lastError: string | null = null;

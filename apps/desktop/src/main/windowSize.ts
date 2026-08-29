@@ -1,6 +1,12 @@
 // Shared by createWindow()'s initial-size branch and the compact-mode handlers
 // so they can't drift. No Electron imports, so it stays unit-testable.
-import type { WindowLayout, WindowRect } from '@chickadee/shared';
+import {
+  PANEL_GUTTER_PX,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH,
+  type WindowLayout,
+  type WindowRect,
+} from '@chickadee/shared';
 
 export const NORMAL_MIN_WIDTH = 760;
 export const NORMAL_MIN_HEIGHT = 520;
@@ -26,16 +32,9 @@ export const DEFAULT_FULL_WIDTH = 1100;
 export const DEFAULT_HEIGHT = 720;
 
 // Side panels (room chat, soundboard). Opening one WIDENS the window rather
-// than squeezing the room, in full view and in the compact dock alike.
-
-/** Counted ONCE per panel: the gap facing the stage is already paid for by
- *  .grid/.presentation's own padding. Hand-synced with the panel margins in
- *  styles.css — CSS can't be imported here. */
-export const PANEL_GUTTER_PX = 12;
-/** Hand-synced with PANEL_MIN_WIDTH in lib/sidePanels.ts and `min-width` in CSS. */
-export const PANEL_MIN_WIDTH = 210;
-/** Hand-synced with PANEL_MAX_WIDTH in lib/sidePanels.ts and `max-width` in CSS. */
-export const PANEL_MAX_WIDTH = 560;
+// than squeezing the room, in full view and in the compact dock alike. Their
+// width bounds are shared with the renderer, which clamps drags against the
+// same numbers this budgets the window and dock minimums from.
 
 /** Enough to host the settings panel above its 900px fullscreen breakpoint. The
  *  app stays in compact mode and snaps back to the dock width on close. */

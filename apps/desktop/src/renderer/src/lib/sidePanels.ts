@@ -19,17 +19,9 @@
  * `uiScale` is a `setZoomFactor` and main works in window pixels.
  */
 
+import { PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
+
 export const PANEL_DEFAULT_WIDTH = 280;
-/** A panel's outer margin. The seam facing the room is already reserved by
- *  .grid/.presentation's own padding, so it is counted once per panel.
- *  Hand-synced with PANEL_GUTTER_PX in main/windowSize.ts and the panel margins
- *  in styles.css. */
-export const PANEL_GUTTER_PX = 12;
-/** Narrowest a panel may be dragged to. Mirrored by `min-width` in styles.css,
- *  and by PANEL_MIN_WIDTH in main/windowSize.ts, which budgets the window's and
- *  the dock's minimum widths from it. */
-export const PANEL_MIN_WIDTH = 210;
-export const PANEL_MAX_WIDTH = 560;
 /** Narrowest the room may be squeezed to by a divider drag. Not a CSS floor —
  *  just the point where dragging a panel wider stops. */
 export const MIN_ROOM_WIDTH = 320;

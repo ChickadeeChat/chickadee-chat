@@ -2,9 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   MIN_ROOM_WIDTH,
   PANEL_DEFAULT_WIDTH,
-  PANEL_GUTTER_PX,
-  PANEL_MAX_WIDTH,
-  PANEL_MIN_WIDTH,
   arrangePanels,
   orderPanels,
   clampPanelWidth,
@@ -16,6 +13,7 @@ import {
   resolveDockEdge,
   resolveRoomDivider,
 } from './sidePanels';
+import { PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 
 const NONE = {
   inRoom: true,

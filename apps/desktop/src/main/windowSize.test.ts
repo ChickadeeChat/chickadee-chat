@@ -7,8 +7,6 @@ import {
   MAX_WINDOW_LAYOUTS,
   NORMAL_MIN_HEIGHT,
   NORMAL_MIN_WIDTH,
-  PANEL_GUTTER_PX,
-  PANEL_MIN_WIDTH,
   clampBoundsToWorkArea,
   clampCompactWidth,
   compactWidthBounds,
@@ -20,6 +18,7 @@ import {
   resolveStartupBounds,
   selectLayout,
 } from './windowSize';
+import { PANEL_GUTTER_PX, PANEL_MIN_WIDTH } from '@chickadee/shared';
 
 describe('clampCompactWidth', () => {
   it('passes widths inside the dock range through (rounded)', () => {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 import {
   arrangePanels,
   computeDockBounds,
@@ -53,6 +54,14 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   const [chatPosition] = useSetting('chatPosition');
   const [soundboardPosition] = useSetting('soundboardPosition');
   const [swapSidePanels] = useSetting('swapSidePanels');
+
+  // Publish the shared width bounds so styles.css clamps against the same
+  // numbers a divider drag does, rather than its own copy of them.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--panel-min-width', String(PANEL_MIN_WIDTH));
+    root.style.setProperty('--panel-max-width', String(PANEL_MAX_WIDTH));
+  }, []);
 
   const [chatPanelWidth, setChatPanelWidth] = useState(() => store.getChatPanelWidth());
   const [soundboardPanelWidth, setSoundboardPanelWidth] = useState(() => store.getSoundboardPanelWidth());

@@ -2836,8 +2836,10 @@
   flex-shrink: 1;
   flex-basis: auto;
   width: calc(var(--panel-width, 280) * 1px);
-  min-width: 210px;
-  max-width: 560px;
+  /* Published by usePanelLayout from the shared bounds; the literals are the
+     pre-script fallback, not a second copy to keep in step. */
+  min-width: calc(var(--panel-min-width, 210) * 1px);
+  max-width: calc(var(--panel-max-width, 560) * 1px);
   /* A fully floating tile, same as .tile: all four corners rounded and the same
      var(--s-3) gap on every side (.content-area has no padding of its own, and
      align-items: stretch turns a plain margin into that gap on all four edges).
