@@ -4,7 +4,8 @@ import { createWriteStream, existsSync, unlinkSync, type WriteStream } from 'nod
 import { app, dialog, shell } from 'electron';
 import { handleInvoke } from './ipcHandle';
 import type { BrowserWindow } from 'electron';
-import { MAX_ID_LEN, clampString, sanitizeSaveFileName, suffixedFileName } from '@chickadee/shared';
+import { MAX_ID_LEN, clampString, sanitizeSaveFileName } from '@chickadee/shared';
+import { availableFileName } from './fileTransferLogic';
 
 /**
  * The sandboxed renderer moves DataChannel chunks over IPC; the write streams,
@@ -48,16 +49,9 @@ function isTargetTaken(finalPath: string): boolean {
   return false;
 }
 
-/** Explorer-style free name inside `dir` ("clip.mp4" -> "clip (2).mp4" ...). */
-function availableFileName(dir: string, suggestedName: string): string {
-  const base = sanitizeSaveFileName(suggestedName);
-  let candidate = base;
-  for (let n = 2; isTargetTaken(join(dir, candidate)); n++) {
-    // A pathological directory could exhaust suffixes; a timestamp always frees us.
-    if (n > 999) return `${Date.now()}-${base}`;
-    candidate = suffixedFileName(base, n);
-  }
-  return candidate;
+/** Explorer-style free name inside `dir`; the loop itself is fileTransferLogic's. */
+function availableFileNameIn(dir: string, suggestedName: string): string {
+  return availableFileName(suggestedName, (candidate) => isTargetTaken(join(dir, candidate)));
 }
 
 function openSave(transferId: string, finalPath: string): void {
@@ -125,7 +119,7 @@ export function configureFileTransfer(): void {
     const id = clampString(transferId, MAX_ID_LEN);
     if (!id || saves.has(id)) return null;
     const dir = app.getPath('downloads');
-    const finalPath = join(dir, availableFileName(dir, clampString(suggestedName, 255) || 'download'));
+    const finalPath = join(dir, availableFileNameIn(dir, clampString(suggestedName, 255) || 'download'));
     openSave(id, finalPath);
     return finalPath;
   });
@@ -138,7 +132,7 @@ export function configureFileTransfer(): void {
       const id = clampString(fileTransferId, MAX_ID_LEN);
       const dir = batchDirs.get(batch);
       if (!dir || !id || saves.has(id)) return null;
-      const fileName = availableFileName(dir, clampString(suggestedName, 255) || 'download');
+      const fileName = availableFileNameIn(dir, clampString(suggestedName, 255) || 'download');
       openSave(id, join(dir, fileName));
       fileBatch.set(id, batch);
       return fileName;

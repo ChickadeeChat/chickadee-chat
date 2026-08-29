@@ -1,13 +1,17 @@
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import { Modal } from './Modal';
 import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
+import { SpaceModerationSection } from './SpaceModerationSection';
 import { FallbackServerList } from './FallbackServerList';
 import { AvatarCropModal } from './AvatarCropModal';
-import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { USER_COLORS, SELF_COLOR, userColor } from '../lib/userColors';
 import { SIDEBAR_HEADER_HEIGHT_PX, SIDEBAR_MAX_WIDTH_PX } from '../lib/spaceHeader';
-import { MAX_BANNER_DATA_URL_LEN, sanitizeBannerDataUrl, sanitizeUiAccentColor, type SpaceInfo } from '@chickadee/shared';
+import {
+  MAX_BANNER_DATA_URL_LEN,
+  sanitizeBannerDataUrl,
+  sanitizeUiAccentColor,
+  type SpaceInfo,
+} from '@chickadee/shared';
 
 /** An online space member offered as a transfer-of-ownership target. */
 export interface TransferCandidate {
@@ -61,30 +65,6 @@ export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onSa
   const [uiAccentColor, setUiAccentColor] = useState<string | null>(sanitizeUiAccentColor(space.uiAccentColor));
   const [bannerCropOpen, setBannerCropOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [transferTarget, setTransferTarget] = useState('');
-  const [transferArmed, setTransferArmed] = useState(false);
-  const { arm: armTransfer, cancel: cancelArmTransfer } = useDismissTimeout(() => setTransferArmed(false));
-
-  function disarmTransfer(): void {
-    cancelArmTransfer();
-    setTransferArmed(false);
-  }
-
-  // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button): one
-  // click grows Transfer into a labeled danger state instead of a native
-  // window.confirm(); a second click (or the timeout lapsing) resolves it.
-  function handleTransferClick(): void {
-    const target = onlineMembers.find((m) => m.userId === transferTarget);
-    if (!target) return;
-    if (transferArmed) {
-      disarmTransfer();
-      onTransferOwnership(target.userId);
-      setTransferTarget('');
-    } else {
-      setTransferArmed(true);
-      armTransfer(4000);
-    }
-  }
   const isOwner = space.ownerId === myUserId;
   const bannedUsers = space.bannedUsers ?? [];
 
@@ -223,77 +203,15 @@ export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onSa
       </div>
 
       {isOwner && (
-        <div className="field">
-          <label className="field-label">Moderation</label>
-          {!isLive && (
-            <span className="hint" style={{ display: 'block', marginBottom: 'var(--s-2)' }}>
-              Connect to this Space to change moderation settings.
-            </span>
-          )}
-
-          <div className="mod-row">
-            <span className="mod-row__label">
-              {spaceLocked ? 'Space is locked — newcomers can’t join.' : 'Space is open to anyone with the invite code.'}
-            </span>
-            <button className="seg-btn" disabled={!isLive} onClick={() => onToggleSpaceLock(!spaceLocked)}>
-              {spaceLocked ? 'Unlock Space' : 'Lock Space'}
-            </button>
-          </div>
-
-          <div className="mod-row">
-            <select
-              className="input mod-row__select"
-              value={transferTarget}
-              disabled={!isLive || onlineMembers.length === 0}
-              onChange={(e) => {
-                // A stale armed confirmation for the PREVIOUS target would be
-                // surprising to resolve against a newly-picked one — require
-                // a fresh click-to-arm whenever the selection changes.
-                if (transferArmed) disarmTransfer();
-                setTransferTarget(e.target.value);
-              }}
-            >
-              <option value="">
-                {onlineMembers.length === 0 ? 'No online members to transfer to' : 'Transfer ownership to…'}
-              </option>
-              {onlineMembers.map((m) => (
-                <option key={m.userId} value={m.userId}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-            <button
-              className={`seg-btn${transferArmed ? ' seg-btn--armed-danger' : ''}`}
-              disabled={!isLive || !transferTarget}
-              title={transferArmed ? undefined : 'You will lose owner powers.'}
-              onClick={handleTransferClick}
-            >
-              {transferArmed ? (
-                <>
-                  <AlertTriangle size={12} />
-                  <span>Confirm transfer?</span>
-                </>
-              ) : (
-                'Transfer'
-              )}
-            </button>
-          </div>
-
-          {bannedUsers.length > 0 && (
-            <div className="mod-banlist">
-              {bannedUsers.map((b) => (
-                <div key={b.userId} className="mod-row">
-                  <span className="mod-row__label" title={b.userId}>
-                    {b.displayName || b.userId}
-                  </span>
-                  <button className="seg-btn" disabled={!isLive} onClick={() => onUnban(b.userId)}>
-                    Unban
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <SpaceModerationSection
+          isLive={isLive}
+          spaceLocked={spaceLocked}
+          onToggleSpaceLock={onToggleSpaceLock}
+          onlineMembers={onlineMembers}
+          onTransferOwnership={onTransferOwnership}
+          bannedUsers={bannedUsers}
+          onUnban={onUnban}
+        />
       )}
 
       <AdvancedConnectionSettings
