@@ -1,0 +1,97 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Room } from '@chickadee/shared';
+
+// The settings store reads window.chickadee at module load, so the bridge is
+// stubbed before the dynamic import (jsdom's localStorage is unusable here).
+let useSpaces: typeof import('./useSpaces').useSpaces;
+let store: typeof import('../lib/settings').store;
+const saveSettings = vi.fn();
+
+beforeAll(async () => {
+  window.chickadee = {
+    settings: { userId: 'u-test', signalingUrl: 'ws://localhost:8080' },
+    saveSettings,
+    signalingUrl: 'ws://localhost:8080',
+  } as unknown as typeof window.chickadee;
+  ({ useSpaces } = await import('./useSpaces'));
+  ({ store } = await import('../lib/settings'));
+});
+
+const ROOMS: Room[] = [
+  { id: 'general', label: 'General', icon: 'hash', type: 'hybrid' },
+  { id: 'gaming', label: 'Gaming', icon: 'gamepad', type: 'hybrid' },
+];
+
+const mount = () =>
+  renderHook(() => useSpaces(vi.fn(), vi.fn().mockResolvedValue('exists'), 'u-test'));
+
+/**
+ * Rooms are stored ON the active space, not as a flat key — so a test that never
+ * activates one is writing into nothing.
+ */
+beforeEach(() => {
+  saveSettings.mockClear();
+  store.setSpaces([{ id: 'space-1', name: 'Space One', rooms: [] } as never]);
+  store.setActiveSpaceId('space-1');
+});
+
+describe('useSpaces.updateRooms — the single writer for room persistence', () => {
+  it('writes state and disk together', () => {
+    const { result } = mount();
+    act(() => result.current.updateRooms(ROOMS));
+
+    expect(result.current.rooms).toEqual(ROOMS);
+    expect(store.getRooms()).toEqual(ROOMS);
+  });
+
+  it('a later write fully replaces the list rather than merging', () => {
+    const { result } = mount();
+    act(() => result.current.updateRooms(ROOMS));
+    act(() => result.current.updateRooms([ROOMS[0]]));
+
+    expect(result.current.rooms).toEqual([ROOMS[0]]);
+    expect(store.getRooms()).toEqual([ROOMS[0]]);
+  });
+
+  it('an empty list is a real value, not a no-op', () => {
+    const { result } = mount();
+    act(() => result.current.updateRooms(ROOMS));
+    act(() => result.current.updateRooms([]));
+
+    expect(result.current.rooms).toEqual([]);
+    expect(store.getRooms()).toEqual([]);
+  });
+
+  /** Identity is stable so effects keyed on it (the rooms-updated sync) don't re-run. */
+  it('keeps a stable identity across re-renders', () => {
+    const { result, rerender } = mount();
+    const first = result.current.updateRooms;
+    rerender();
+    expect(result.current.updateRooms).toBe(first);
+  });
+
+  it('a fresh mount reads the rooms back from the store', () => {
+    const { result } = mount();
+    act(() => result.current.updateRooms(ROOMS));
+
+    const second = mount();
+    expect(second.result.current.rooms).toEqual(ROOMS);
+  });
+});
+
+describe('useSpaces — persistence surface', () => {
+  it('seeds from the store on mount', () => {
+    store.setRooms([ROOMS[0]]);
+    const { result } = mount();
+    expect(result.current.rooms).toEqual([ROOMS[0]]);
+  });
+
+  it('every room write reaches the persisted settings', () => {
+    const { result } = mount();
+    saveSettings.mockClear();
+    act(() => result.current.updateRooms(ROOMS));
+    expect(saveSettings).toHaveBeenCalled();
+  });
+});
