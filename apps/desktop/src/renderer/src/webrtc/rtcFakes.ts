@@ -1,0 +1,140 @@
+/**
+ * Minimal stand-ins for the WebRTC objects the link modules construct directly.
+ * Imported only by tests, so nothing here reaches the app bundle.
+ *
+ * They are deliberately shallow: enough surface for the link code to run, with
+ * the events left for a test to fire, so what is being asserted is the link's
+ * own state machine rather than a simulated browser.
+ */
+
+export class FakeDataChannel {
+  binaryType = 'blob';
+  bufferedAmount = 0;
+  bufferedAmountLowThreshold = 0;
+  readyState: RTCDataChannelState = 'connecting';
+  /** Everything send() was given, in order — strings are control frames. */
+  readonly sent: (string | ArrayBuffer)[] = [];
+  /** Set when send() should throw, to exercise the best-effort paths. */
+  throwOnSend: Error | null = null;
+
+  onopen: (() => void) | null = null;
+  onclose: (() => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  onbufferedamountlow: (() => void) | null = null;
+
+  constructor(public readonly label: string) {}
+
+  send(data: string | ArrayBuffer): void {
+    if (this.throwOnSend) throw this.throwOnSend;
+    this.sent.push(data);
+  }
+  close(): void {
+    this.readyState = 'closed';
+  }
+
+  /** Control frames the link sent, parsed. */
+  controls(): Record<string, unknown>[] {
+    return this.sent
+      .filter((d): d is string => typeof d === 'string')
+      .map((d) => JSON.parse(d) as Record<string, unknown>);
+  }
+
+  open(): void {
+    this.readyState = 'open';
+    this.onopen?.();
+  }
+  deliver(data: unknown): void {
+    this.onmessage?.({ data });
+  }
+  /** Deliver a JSON control frame the way the wire would. */
+  deliverControl(msg: Record<string, unknown>): void {
+    this.deliver(JSON.stringify(msg));
+  }
+  drain(): void {
+    this.bufferedAmount = 0;
+    this.onbufferedamountlow?.();
+  }
+}
+
+export class FakePeerConnection {
+  static instances: FakePeerConnection[] = [];
+
+  connectionState: RTCPeerConnectionState = 'new';
+  signalingState: RTCSignalingState = 'stable';
+  localDescription: RTCSessionDescriptionInit | null = null;
+  remoteDescription: RTCSessionDescriptionInit | null = null;
+  readonly channels: FakeDataChannel[] = [];
+  readonly addedCandidates: RTCIceCandidateInit[] = [];
+  closed = false;
+  restartIceCalls = 0;
+
+  onicecandidate: ((ev: { candidate: RTCIceCandidate | null }) => void) | null = null;
+  onconnectionstatechange: (() => void) | null = null;
+  onnegotiationneeded: (() => void) | null = null;
+  ondatachannel: ((ev: { channel: FakeDataChannel }) => void) | null = null;
+  ontrack: ((ev: unknown) => void) | null = null;
+
+  constructor(public readonly config?: RTCConfiguration) {
+    FakePeerConnection.instances.push(this);
+  }
+
+  createDataChannel(label: string): FakeDataChannel {
+    const dc = new FakeDataChannel(label);
+    this.channels.push(dc);
+    return dc;
+  }
+  async createOffer(): Promise<RTCSessionDescriptionInit> {
+    return { type: 'offer', sdp: 'fake-offer' };
+  }
+  async createAnswer(): Promise<RTCSessionDescriptionInit> {
+    return { type: 'answer', sdp: 'fake-answer' };
+  }
+  async setLocalDescription(desc?: RTCSessionDescriptionInit): Promise<void> {
+    this.localDescription = desc ?? { type: 'offer', sdp: 'fake-offer' };
+    this.signalingState = this.localDescription.type === 'offer' ? 'have-local-offer' : 'stable';
+  }
+  async setRemoteDescription(desc: RTCSessionDescriptionInit): Promise<void> {
+    this.remoteDescription = desc;
+    this.signalingState = desc.type === 'offer' ? 'have-remote-offer' : 'stable';
+  }
+  async addIceCandidate(c: RTCIceCandidateInit): Promise<void> {
+    this.addedCandidates.push(c);
+  }
+  addTrack(): unknown {
+    return {};
+  }
+  getSenders(): unknown[] {
+    return [];
+  }
+  restartIce(): void {
+    this.restartIceCalls += 1;
+  }
+  close(): void {
+    this.closed = true;
+    this.connectionState = 'closed';
+  }
+
+  /** Drive the connection-state watch. */
+  setConnectionState(state: RTCPeerConnectionState): void {
+    this.connectionState = state;
+    this.onconnectionstatechange?.();
+  }
+}
+
+/** Install the fakes as globals; returns a restore function. */
+export function installRtcFakes(): () => void {
+  const prevPc = (globalThis as Record<string, unknown>).RTCPeerConnection;
+  FakePeerConnection.instances = [];
+  (globalThis as Record<string, unknown>).RTCPeerConnection = FakePeerConnection;
+  return () => {
+    (globalThis as Record<string, unknown>).RTCPeerConnection = prevPc;
+    FakePeerConnection.instances = [];
+  };
+}
+
+/** The most recently constructed fake connection. */
+export function lastPeerConnection(): FakePeerConnection {
+  const pc = FakePeerConnection.instances.at(-1);
+  if (!pc) throw new Error('no RTCPeerConnection was constructed');
+  return pc;
+}

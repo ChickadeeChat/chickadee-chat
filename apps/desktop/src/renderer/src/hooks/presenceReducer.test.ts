@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Peer, PeerId, ServerMessage } from '@chickadee/shared';
-import { applyPresenceUpdate, type SignalingState } from './useSignaling';
+import { applyPresenceUpdate } from './presenceReducer';
+import type { SignalingState } from './useSignaling';
 
 const BASE_STATE: SignalingState = {
   status: 'idle',

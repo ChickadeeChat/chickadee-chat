@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClientMessage } from '@chickadee/shared';
+import { createPeerLink } from './peerLink';
+import { installRtcFakes, lastPeerConnection, type FakePeerConnection } from './rtcFakes';
+
+let restore: () => void;
+beforeEach(() => { restore = installRtcFakes(); });
+afterEach(() => { restore(); vi.restoreAllMocks(); });
+
+function makeLink(polite: boolean) {
+  const send = vi.fn<(message: ClientMessage) => void>();
+  const onConnectionState = vi.fn<(state: RTCPeerConnectionState) => void>();
+  const link = createPeerLink({
+    peerId: 'peer-1',
+    polite,
+    localStream: null,
+    iceServers: [],
+    send,
+    onRemoteStream: vi.fn<(stream: MediaStream) => void>(),
+    onConnectionState,
+  });
+  return { link, send, onConnectionState, pc: lastPeerConnection() as FakePeerConnection };
+}
+
+const OFFER = { type: 'offer', sdp: 'v=0\r\n' } as RTCSessionDescriptionInit;
+const ANSWER = { type: 'answer', sdp: 'v=0\r\n' } as RTCSessionDescriptionInit;
+
+describe('perfect negotiation — glare', () => {
+  /**
+   * Both sides offered at once. Exactly one must back down, or the connection
+   * deadlocks; the impolite peer is the one that keeps its own offer.
+   */
+  it('the impolite peer ignores a colliding offer', async () => {
+    const { link, pc, send } = makeLink(false);
+    pc.signalingState = 'have-local-offer'; // our offer is already out
+    await link.handleSignal({ type: 'offer', sdp: OFFER } as never);
+    expect(pc.remoteDescription).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('the polite peer yields to a colliding offer and answers it', async () => {
+    const { link, pc, send } = makeLink(true);
+    pc.signalingState = 'have-local-offer';
+    await link.handleSignal({ type: 'offer', sdp: OFFER } as never);
+    expect(pc.remoteDescription).toEqual(OFFER);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'answer', to: 'peer-1' }));
+  });
+
+  it('an offer with no collision is answered by either role', async () => {
+    for (const polite of [true, false]) {
+      restore();
+      restore = installRtcFakes();
+      const { link, pc, send } = makeLink(polite);
+      pc.signalingState = 'stable';
+      await link.handleSignal({ type: 'offer', sdp: OFFER } as never);
+      expect(pc.remoteDescription, `polite=${polite}`).toEqual(OFFER);
+      expect(send, `polite=${polite}`).toHaveBeenCalledWith(expect.objectContaining({ type: 'answer' }));
+    }
+  });
+
+  it('an answer is applied without producing another answer', async () => {
+    const { link, pc, send } = makeLink(false);
+    pc.signalingState = 'have-local-offer';
+    await link.handleSignal({ type: 'answer', sdp: ANSWER } as never);
+    expect(pc.remoteDescription).toEqual(ANSWER);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  /** After ignoring an offer, the peer's trailing candidates are expected noise. */
+  it('swallows candidate errors while an offer is being ignored', async () => {
+    const { link, pc } = makeLink(false);
+    pc.signalingState = 'have-local-offer';
+    await link.handleSignal({ type: 'offer', sdp: OFFER } as never); // sets ignoreOffer
+    pc.addIceCandidate = vi.fn().mockRejectedValue(new Error('unknown ufrag'));
+    await expect(link.handleSignal({ type: 'ice-candidate', candidate: {} } as never)).resolves.toBeUndefined();
+  });
+
+  it('applies a candidate that arrives normally', async () => {
+    const { link, pc } = makeLink(true);
+    await link.handleSignal({ type: 'ice-candidate', candidate: { candidate: 'x' } } as never);
+    expect(pc.addedCandidates).toEqual([{ candidate: 'x' }]);
+  });
+
+  it('a failing setRemoteDescription is contained, not thrown', async () => {
+    const { link, pc } = makeLink(true);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    pc.setRemoteDescription = vi.fn().mockRejectedValue(new Error('bad sdp'));
+    await expect(link.handleSignal({ type: 'offer', sdp: OFFER } as never)).resolves.toBeUndefined();
+  });
+});
+
+describe('peer link lifecycle', () => {
+  it('reports connection-state changes', () => {
+    const { pc, onConnectionState } = makeLink(true);
+    pc.setConnectionState('connected');
+    expect(onConnectionState).toHaveBeenCalledWith('connected');
+  });
+
+  it('close() closes the underlying connection', () => {
+    const { link, pc } = makeLink(true);
+    link.close();
+    expect(pc.closed).toBe(true);
+  });
+
+  it('restartIce() reaches the connection', () => {
+    const { link, pc } = makeLink(true);
+    pc.connectionState = 'failed';
+    link.restartIce();
+    expect(pc.restartIceCalls).toBeGreaterThan(0);
+  });
+
+  it('applyEncoding is safe with no senders yet', () => {
+    const { link } = makeLink(true);
+    expect(() => link.applyEncoding()).not.toThrow();
+  });
+});

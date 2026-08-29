@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, Copy, Lock, LockOpen, LogOut, Menu, Plus, Settings, Trash2, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Lock,
+  LockOpen,
+  LogOut,
+  Menu,
+  Settings,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { SpaceManagePanel } from './SpaceManagePanel';
 import { sanitizeBannerDataUrl, type SpaceInfo } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 
@@ -312,50 +324,14 @@ export function SpaceSwitcher({
         )}
       </div>
 
-      <div className={`space-manage-panel${menuOpen ? ' space-manage-panel--open' : ''}`}>
-        <div className="space-manage-panel__inner">
-          <div className="space-manage-panel__card">
-            {otherSpaces.length > 0 && (
-              <div className="space-manage-panel__list">
-                {otherSpaces.map((s) => (
-                  <button
-                    key={s.id}
-                    className="menu-item"
-                    onClick={() => {
-                      onSelectSpace(s.id);
-                      setMenuOpen(false);
-                    }}
-                  >
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="space-manage-panel__footer">
-              <button
-                className="menu-item"
-                onClick={() => {
-                  onCreateSpace();
-                  setMenuOpen(false);
-                }}
-              >
-                <Plus size={12} />
-                <span>Create Space</span>
-              </button>
-              <button
-                className="menu-item"
-                onClick={() => {
-                  onJoinSpace();
-                  setMenuOpen(false);
-                }}
-              >
-                <Plus size={12} />
-                <span>Join Space</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <SpaceManagePanel
+        open={menuOpen}
+        otherSpaces={otherSpaces}
+        onSelectSpace={onSelectSpace}
+        onCreateSpace={onCreateSpace}
+        onJoinSpace={onJoinSpace}
+        onClose={() => setMenuOpen(false)}
+      />
     </div>
   );
 }
