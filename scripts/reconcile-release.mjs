@@ -157,31 +157,58 @@ if (real.draft) {
 
 // --- verify, rather than trust the mutations above ---
 
-const after = await listReleasesForTag();
-if (after.length !== 1) fail(`expected exactly 1 release for ${tag} after reconciling, found ${after.length}`);
-if (after[0].draft) fail(`release ${after[0].id} is still a draft — electron-updater ignores drafts`);
-if (!after[0].assets.some((a) => a.name === MANIFEST)) fail(`release ${after[0].id} lost ${MANIFEST}`);
-
-const latest = await api(`/repos/${repo}/releases/latest`);
-if (latest.id !== real.id) {
-  fail(`releases/latest resolves to id=${latest.id} (tag ${latest.tag_name}), expected id=${real.id}`);
+// These reads come off replicas that lag GitHub's own writes: for seconds after
+// the orphan DELETE, /releases/latest 404s or still resolves to the deleted
+// object, and the tag can still list two releases. That turned v0.6.0's run red
+// over a release that was completely fine — the worse failure, because a red run
+// on a good release trains you to ignore the step. Retrying costs a genuine
+// failure 20s and nothing else.
+async function settled(read) {
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    try {
+      return await read();
+    } catch (err) {
+      if (attempt === 5) fail(`${err.message} (after ${attempt} attempts)`);
+      await new Promise((r) => setTimeout(r, attempt * 2000));
+    }
+  }
 }
+
+const after = await settled(async () => {
+  const found = await listReleasesForTag();
+  if (found.length !== 1) {
+    throw new Error(`expected exactly 1 release for ${tag} after reconciling, found ${found.length}`);
+  }
+  if (found[0].draft) {
+    throw new Error(`release ${found[0].id} is still a draft — electron-updater ignores drafts`);
+  }
+  if (!found[0].assets.some((a) => a.name === MANIFEST)) {
+    throw new Error(`release ${found[0].id} lost ${MANIFEST}`);
+  }
+  return found;
+});
+
+// Deliberately not api(): it fail()s on the first non-ok response, which here is
+// the lag itself rather than a verdict.
+await settled(async () => {
+  const res = await fetch(`${API}/repos/${repo}/releases/latest`, { headers: authHeaders });
+  if (!res.ok) throw new Error(`GET /releases/latest -> HTTP ${res.status}`);
+  const latest = await res.json();
+  if (latest.id !== real.id) {
+    throw new Error(`releases/latest resolves to id=${latest.id} (tag ${latest.tag_name}), expected id=${real.id}`);
+  }
+});
 
 // The real gate: the anonymous, unauthenticated fetch electron-updater performs.
 // A packaged app ships no token, so this is the only check that proves clients
 // can see the update at all (a private repo 404s here, for one).
 const expectedVersion = tag.replace(/^v/, '');
 const manifestUrl = `https://github.com/${repo}/releases/latest/download/${MANIFEST}`;
-let manifest = null;
-for (let attempt = 1; attempt <= 5; attempt += 1) {
+const manifest = await settled(async () => {
   const res = await fetch(manifestUrl);
-  if (res.ok) {
-    manifest = await res.text();
-    break;
-  }
-  if (attempt === 5) fail(`anonymous ${manifestUrl} -> HTTP ${res.status} after ${attempt} attempts`);
-  await new Promise((r) => setTimeout(r, attempt * 2000));
-}
+  if (!res.ok) throw new Error(`anonymous ${manifestUrl} -> HTTP ${res.status}`);
+  return res.text();
+});
 
 const declared = manifest.match(/^version:\s*(.+)$/m)?.[1]?.trim();
 if (declared !== expectedVersion) {
