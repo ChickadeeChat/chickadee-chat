@@ -1,4 +1,4 @@
-import { sanitizeAccentColor, type Peer, type SoundboardCategory, type SoundboardIconName, type SoundboardLibraryClip } from '@chickadee/shared';
+import { sanitizeAccentColor, type Peer, type SoundboardCategory, type SoundboardIconName, type SoundboardKeybindDisplay, type SoundboardLibraryClip } from '@chickadee/shared';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 import { resolveAccentColor } from './userColors';
 
@@ -248,6 +248,30 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
   }
 
   return sections;
+}
+
+/**
+ * Whether this section drops the icon slot because its OWNER set no icon on any
+ * of their clips.
+ *
+ * Such a section renders a wall of identical fallback glyphs standing over the
+ * names that actually identify the clips — a taller tile carrying no
+ * information. Dropping the slot gives that owner the compact label-only tile
+ * instead, per section rather than per panel, since one peer's blank library
+ * says nothing about the next one's.
+ *
+ * Two things outrank an information-free glyph, because both LOSE information
+ * instead: with the label suppressed there is nothing left to identify a clip
+ * by (an empty pad is worse than a repeated glyph), and with the trigger key
+ * rendered into that slot the fallback glyph isn't what's in it.
+ */
+export function sectionDropsIcons(
+  section: SoundboardSection,
+  labelsShown: boolean,
+  keybindDisplay: SoundboardKeybindDisplay,
+): boolean {
+  if (!labelsShown || keybindDisplay === 'icon') return false;
+  return !section.tiles.some((tile) => tile.icon !== undefined);
 }
 
 /**

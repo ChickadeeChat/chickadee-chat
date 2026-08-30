@@ -3,7 +3,7 @@ import { ChevronDown, Search, X } from 'lucide-react';
 import type { Peer, SoundboardCategory, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
-import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections } from '../lib/soundboardSections';
+import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections, sectionDropsIcons } from '../lib/soundboardSections';
 import { positionKeysByHash } from '../lib/soundboardPositions';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
@@ -272,6 +272,14 @@ export function SoundboardPanel({
         {sections.map((section) => {
           const { hideKey } = section;
           const collapsed = hideKey !== undefined && hiddenSections.includes(hideKey);
+          // Search Results mixes owners, so it falls through to the panel-wide
+          // flags — the per-tile expressions below still scope themselves.
+          const peerScoped = section.tiles.every((tile) => tile.peerOwned);
+          const dropIcons = sectionDropsIcons(
+            section,
+            labelsEnabled && (peerLabelsEnabled || !peerScoped),
+            keybindDisplay,
+          );
           // Search Results is the one section nobody owns, so it is the one
           // header that doesn't fold — the whole row is the control otherwise,
           // as in the sidebar's ROOMS/USERS headers.
@@ -300,12 +308,12 @@ export function SoundboardPanel({
                 )}
               </div>
               {section.tiles.length > 0 && !collapsed && (
-                <div className="soundboard-panel__grid">
+                <div className={`soundboard-panel__grid${dropIcons ? ' soundboard-panel__grid--no-icons' : ''}`}>
                   {section.tiles.map((tile) => (
                     <SoundboardTileButton
                       key={`${section.key}:${tile.ref}`}
                       tile={tile}
-                      iconsEnabled={iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
+                      iconsEnabled={!dropIcons && iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
                       labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
                       keybindDisplay={keybindDisplay}
                       cooldown={cooldown}

@@ -4,7 +4,9 @@ import {
   buildSoundboardSections,
   collectPeerGroups,
   filterSoundboardSections,
+  sectionDropsIcons,
   type BuildSectionsInput,
+  type SoundboardSection,
 } from './soundboardSections';
 import { userColor } from './userColors';
 
@@ -436,5 +438,37 @@ describe('tile accent (whose sound is this)', () => {
       }),
     );
     expect(sections.flatMap((s) => s.tiles).every((t) => t.keybind === undefined)).toBe(true);
+  });
+});
+
+describe('sectionDropsIcons', () => {
+  const section = (icons: (SoundboardIconName | undefined)[]): SoundboardSection => ({
+    key: 'own',
+    label: 'You',
+    tiles: icons.map((icon, i) => ({
+      ref: `custom:${i}`,
+      source: 'custom' as const,
+      clipId: String(i),
+      name: `Clip ${i}`,
+      available: true,
+      icon,
+    })),
+  });
+
+  it('drops the slot when the owner set no icon on any clip', () => {
+    expect(sectionDropsIcons(section([undefined, undefined]), true, 'off')).toBe(true);
+  });
+
+  it('keeps it as soon as ONE clip carries an icon', () => {
+    expect(sectionDropsIcons(section([undefined, 'bell']), true, 'off')).toBe(false);
+  });
+
+  it('keeps it when the label is suppressed, since nothing else identifies the clip', () => {
+    expect(sectionDropsIcons(section([undefined]), false, 'off')).toBe(false);
+  });
+
+  it("keeps it when the trigger key rides that slot — it isn't the fallback glyph in there", () => {
+    expect(sectionDropsIcons(section([undefined]), true, 'icon')).toBe(false);
+    expect(sectionDropsIcons(section([undefined]), true, 'label')).toBe(true);
   });
 });
