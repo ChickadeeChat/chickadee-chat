@@ -206,8 +206,8 @@ export interface PersistedSettings {
    * separate feature and keep working.
    */
   chatEnabled: boolean;
-  /** Relative to normal (0.5–2.0). */
-  chatFontScale: number;
+  /** Chat message text size in PIXELS, not a scale. One of CHAT_FONT_SIZES. */
+  chatFontSize: number;
   chatPosition: 'left' | 'right';
   /** PIXELS, not a scale: the panel is a fixed-width column the room flexes around. Clamped to PANEL_MIN_WIDTH..PANEL_MAX_WIDTH on read. */
   chatPanelWidth: number;
@@ -319,6 +319,15 @@ export const DEFAULT_ROOMS: Room[] = [
   { id: 'lounge', label: 'Lounge', icon: 'sofa', type: 'hybrid' },
 ];
 
+/**
+ * The chat font-size slider's detents, px. Absolute sizes rather than a
+ * percentage, so the number on the slider is the number on screen. 14 is the
+ * default; 13 stays a detent because it was what the old 1.0 scale rendered,
+ * and the migration lands existing users back on it. The rest of the panel is
+ * sized as ratios of this one value (CSS derives `--chat-font-scale` from it).
+ */
+export const CHAT_FONT_SIZES: number[] = [12, 13, 14, 15, 16, 18, 20, 24];
+
 export const DEFAULT_QUICK_REACTIONS: readonly string[] = [
   '🔥', '😂', '👍', '❤️', '🎉', '💀',
   '🚀', '👀', '👏', '💯', '🤣', '🤯',
@@ -394,7 +403,7 @@ export function defaultSettings(): PersistedSettings {
     theme: 'dark',
     motionPreference: 'system',
     chatEnabled: true,
-    chatFontScale: 1.0,
+    chatFontSize: 14,
     chatPosition: 'right',
     chatPanelWidth: 280,
     chatShowAvatars: true,
@@ -481,6 +490,15 @@ export function migrateLegacySettings(
   }
   if (!('soundboardPanelWidth' in stored) && typeof stored.soundboardWidthScale === 'number') {
     next.soundboardPanelWidth = Math.round(280 * stored.soundboardWidthScale);
+  }
+
+  // Chat text was a 0.5-2.0 scale of a 13px base before the slider started
+  // naming absolute pixel sizes. Carry the chosen size onto the nearest detent.
+  if (!('chatFontSize' in stored) && typeof stored.chatFontScale === 'number') {
+    const px = 13 * stored.chatFontScale;
+    next.chatFontSize = CHAT_FONT_SIZES.reduce((a, b) =>
+      Math.abs(b - px) < Math.abs(a - px) ? b : a,
+    );
   }
 
   return next;
@@ -575,7 +593,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   theme: 'reset',
   motionPreference: 'reset',
   chatEnabled: 'reset',
-  chatFontScale: 'reset',
+  chatFontSize: 'reset',
   chatPosition: 'reset',
   chatPanelWidth: 'reset',
   chatShowAvatars: 'reset',

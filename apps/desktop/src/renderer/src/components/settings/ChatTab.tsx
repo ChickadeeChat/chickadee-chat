@@ -1,3 +1,4 @@
+import { CHAT_FONT_SIZES } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
 import { VOICE_CATEGORIES } from '../../lib/voices';
@@ -28,7 +29,7 @@ export function ChatTab({
   onChangeVoicePreference,
 }: ChatTabProps): React.JSX.Element {
   const [chatEnabled, onChangeChatEnabled] = useSetting('chatEnabled');
-  const [chatFontScale, onChangeChatFontScale] = useSetting('chatFontScale');
+  const [chatFontSize, onChangeChatFontSize] = useSetting('chatFontSize');
   const [chatPanelKey, onChangeChatPanelKey] = useSetting('chatPanelKey');
   const [chatShowAvatars, onChangeChatShowAvatars] = useSetting('chatShowAvatars');
   const [chatTtsSpeakName, onChangeChatTtsSpeakName] = useSetting('chatTtsSpeakName');
@@ -50,25 +51,20 @@ export function ChatTab({
       />
 
       <SliderRow
-        label="Chat Font Scale"
-        hint="Chat message text size."
-        constrained
+        label="Chat Font Size"
+        hint={<>Size of chat message text, and of the box you type it in. <strong>Currently {chatFontSize}px.</strong></>}
         disabled={!chatEnabled}
         slider={{
-          min: 0.5,
-          max: 2.0,
-          step: 0.1,
-          value: chatFontScale,
-          onChange: onChangeChatFontScale,
-          markers: [0.5, 1.0, 1.5, 2.0],
+          value: chatFontSize,
+          onChange: onChangeChatFontSize,
+          snapValues: CHAT_FONT_SIZES,
           labels: [
-            { value: 0.5, text: '50%' },
-            { value: 1.0, text: '100% (Default)' },
-            { value: 1.5, text: '150%' },
-            { value: 2.0, text: '200%' },
+            { value: 12, text: '12px' },
+            { value: 14, text: '14px' },
+            { value: 16, text: '16px' },
+            { value: 20, text: '20px' },
+            { value: 24, text: '24px' },
           ],
-          snapThreshold: 0.08,
-          commitOnRelease: false,
         }}
       />
 

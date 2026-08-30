@@ -30,7 +30,8 @@ interface ChatPanelProps {
   roomId: string | null;
   /** Stable userId of the Space Owner (gold crown), or null. */
   ownerUserId?: string | null;
-  chatFontScale?: number;
+  /** Message text size in px; the panel derives its whole type scale from it. */
+  chatFontSize?: number;
   /** Which side of the room this panel docks on — drives its margins. */
   side?: 'left' | 'right';
   /** Which edge carries the divider. Not derived from `side`: the compact dock
@@ -59,7 +60,7 @@ export function ChatPanel({
   showAvatars,
   roomId,
   ownerUserId,
-  chatFontScale,
+  chatFontSize,
   side,
   dividerSide,
   panelWidth,
@@ -263,7 +264,7 @@ export function ChatPanel({
       }${fillDock ? ' side-panel--fill' : ''}`}
       style={
         {
-          '--chat-font-scale': chatFontScale,
+          '--chat-font-size': chatFontSize,
           // Shared name with the soundboard panel: one CSS rule sizes both.
           '--panel-width': panelWidth,
         } as React.CSSProperties

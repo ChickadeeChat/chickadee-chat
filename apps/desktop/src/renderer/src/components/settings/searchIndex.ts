@@ -235,7 +235,7 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   theme: 'Theme',
   motionPreference: 'Motion',
   chatEnabled: 'Enable Chat',
-  chatFontScale: 'Chat Font Size',
+  chatFontSize: 'Chat Font Size',
   chatPosition: 'Chat Panel Position',
   chatPanelWidth: 'Chat Width',
   chatShowAvatars: 'Show Avatars',

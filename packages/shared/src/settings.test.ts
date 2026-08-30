@@ -60,6 +60,23 @@ describe('migrateLegacySettings', () => {
     );
   });
 
+  // Chat text was a 0.5-2.0 scale of a 13px base before the slider named pixels.
+  it('carries a legacy chat font SCALE onto the nearest pixel detent', () => {
+    // The migration base is 13 (what the old 1.0 rendered), NOT the 14 that new
+    // installs now default to: moving the default must not resize anyone who
+    // already had a size on file.
+    expect(defaultSettings().chatFontSize).toBe(14);
+    expect(migrateLegacySettings({ chatFontScale: 1 }, merge({ chatFontScale: 1 })).chatFontSize).toBe(13);
+    expect(migrateLegacySettings({ chatFontScale: 1.5 }, merge({ chatFontScale: 1.5 })).chatFontSize).toBe(20);
+    // 0.5 was 6.5px, below anything the pixel slider offers.
+    expect(migrateLegacySettings({ chatFontScale: 0.5 }, merge({ chatFontScale: 0.5 })).chatFontSize).toBe(12);
+  });
+
+  it('leaves a pixel font size already on file alone', () => {
+    const stored = { chatFontScale: 2, chatFontSize: 15 };
+    expect(migrateLegacySettings(stored, merge(stored)).chatFontSize).toBe(15);
+  });
+
   it('does not mutate the object it was given', () => {
     const stored = { sfxJoinLeaveEnabled: false };
     const merged = merge(stored);

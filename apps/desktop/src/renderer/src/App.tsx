@@ -342,7 +342,7 @@ export function App(): React.JSX.Element {
   }, []);
   const { windowFocused, windowVisible } = useWindowFocus(handleWindowFocus);
   const [uiScale] = useSetting('uiScale');
-  const [chatFontScale] = useSetting('chatFontScale');
+  const [chatFontSize] = useSetting('chatFontSize');
   const [chatPosition] = useSetting('chatPosition');
   const [soundboardPosition] = useSetting('soundboardPosition');
   const [chatEnabled] = useSetting('chatEnabled');
@@ -1731,7 +1731,7 @@ export function App(): React.JSX.Element {
         showAvatars={chatShowAvatars}
         roomId={currentRoomId}
         ownerUserId={ownerUserId}
-        chatFontScale={chatFontScale}
+        chatFontSize={chatFontSize}
         side={chatPosition}
         dividerSide={dividerSideFor({ compact: compactMode, side: chatPosition })}
         panelWidth={chatPanelWidth}

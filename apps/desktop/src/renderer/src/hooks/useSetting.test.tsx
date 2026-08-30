@@ -19,25 +19,25 @@ function renderHook<T>(use: () => T): { current: () => T; root: Root } {
 
 describe('useSetting', () => {
   beforeEach(() => {
-    writeSetting('chatFontScale', 1);
+    writeSetting('chatFontSize', 13);
     writeSetting('normalizeVoices', true);
   });
 
   it('reads the current value and writes through', () => {
-    const { current, root } = renderHook(() => useSetting('chatFontScale'));
-    expect(current()[0]).toBe(1);
+    const { current, root } = renderHook(() => useSetting('chatFontSize'));
+    expect(current()[0]).toBe(13);
 
-    act(() => current()[1](1.5));
-    expect(current()[0]).toBe(1.5);
-    expect(readSetting('chatFontScale')).toBe(1.5);
+    act(() => current()[1](16));
+    expect(current()[0]).toBe(16);
+    expect(readSetting('chatFontSize')).toBe(16);
 
     act(() => root.unmount());
   });
 
   it('re-renders on an external write to the same key', () => {
-    const { current, root } = renderHook(() => useSetting('chatFontScale'));
-    act(() => writeSetting('chatFontScale', 1.75));
-    expect(current()[0]).toBe(1.75);
+    const { current, root } = renderHook(() => useSetting('chatFontSize'));
+    act(() => writeSetting('chatFontSize', 18));
+    expect(current()[0]).toBe(18);
     act(() => root.unmount());
   });
 
@@ -55,7 +55,7 @@ describe('useSetting', () => {
     let renders = 0;
     const { root } = renderHook(() => {
       renders += 1;
-      return useSetting('chatFontScale');
+      return useSetting('chatFontSize');
     });
     const before = renders;
     act(() => writeSetting('normalizeVoices', false));
@@ -64,9 +64,9 @@ describe('useSetting', () => {
   });
 
   it('stops listening after unmount', () => {
-    const { root } = renderHook(() => useSetting('chatFontScale'));
+    const { root } = renderHook(() => useSetting('chatFontSize'));
     act(() => root.unmount());
     // Would throw if the store still notified a torn-down root.
-    expect(() => writeSetting('chatFontScale', 2)).not.toThrow();
+    expect(() => writeSetting('chatFontSize', 20)).not.toThrow();
   });
 });
