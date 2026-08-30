@@ -66,6 +66,13 @@ export interface SoundboardSection {
   label: string;
   /** The owner's identity colour, tinting the label. Absent for presets and search results, which belong to nobody. */
   accent?: string;
+  /**
+   * Identity this section is collapsed under in `soundboardHiddenSections` —
+   * a peer's stable userId, never `key` (a session id, reminted per socket, so
+   * a collapse keyed on it would forget itself on the peer's next reconnect).
+   * Absent for search results, which are somebody else's clips by definition.
+   */
+  hideKey?: string;
   tiles: SoundboardTile[];
 }
 
@@ -79,6 +86,8 @@ interface PeerClip {
 
 export interface PeerGroup {
   key: string;
+  /** Stable across reconnects, unlike `key` — see SoundboardSection.hideKey. */
+  userId: string;
   peerName: string;
   /** The owning peer's resolved identity colour, shared by every clip in the group. */
   accent: string;
@@ -102,6 +111,7 @@ export function collectPeerGroups(peers: readonly Peer[]): PeerGroup[] {
       if (!group) {
         group = {
           key: peer.id,
+          userId: peer.userId,
           peerName: peer.displayName,
           // Resolved here rather than per clip: it's the same value for every
           // clip a peer advertises, and resolveAccentColor re-validates the
@@ -146,6 +156,8 @@ export interface BuildSectionsInput {
   customEnabled: boolean;
   /** Peer clips specifically — off hides other users' shared clips; presets and own sounds are unaffected. */
   peerSoundsEnabled?: boolean;
+  /** Off drops the colour a peer picked for their own clip, leaving it the default surface. Own clips keep theirs. */
+  peerColorsEnabled?: boolean;
   /** `activeClips`' ordered list — already category-then-clip, which IS the display order. */
   ownClips: readonly SoundboardLibraryClip[];
   /** Only for resolving each own clip's category NAME onto its hidden search field. */
@@ -162,13 +174,14 @@ export interface BuildSectionsInput {
  * mid-sync.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
-  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes } = input;
+  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, peerColorsEnabled = true, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes } = input;
   const sections: SoundboardSection[] = [];
 
   if (presetsEnabled && presets.length > 0) {
     sections.push({
       key: 'presets',
       label: 'Presets',
+      hideKey: 'presets',
       tiles: presets.map((p) => ({
         ref: clipRef('preset', p.id),
         source: 'preset' as const,
@@ -187,6 +200,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
         key: 'own',
         label: selfName,
         accent: selfAccent,
+        hideKey: 'own',
         tiles: ownClips.map((clip) => ({
           ref: clipRef('custom', clip.hash),
           source: 'custom' as const,
@@ -208,6 +222,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
           key: group.key,
           label: group.peerName,
           accent: group.accent,
+          hideKey: group.userId,
           tiles: group.clips.map((clip) => ({
             ref: clipRef('custom', clip.hash),
             source: 'custom' as const,
@@ -216,7 +231,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
             available: availableHashes.has(clip.hash),
             icon: clip.icon,
             accent: group.accent,
-            color: clip.color,
+            color: peerColorsEnabled ? clip.color : undefined,
             category: clip.category,
           })),
         });

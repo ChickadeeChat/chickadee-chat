@@ -359,6 +359,7 @@ export function App(): React.JSX.Element {
   const [soundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
+  const [soundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
   const [soundboardIconsEnabled, applySoundboardIconsEnabled] = useSetting('soundboardIconsEnabled');
   const [soundboardLabelsEnabled, applySoundboardLabelsEnabled] = useSetting('soundboardLabelsEnabled');
   const [soundboardKeybindDisplay] = useSetting('soundboardKeybindDisplay');
@@ -1753,6 +1754,7 @@ export function App(): React.JSX.Element {
         presetsEnabled={soundboardPresetsEnabled}
         customEnabled={soundboardCustomEnabled}
         peerSoundsEnabled={soundboardShowPeerSounds}
+        peerColorsEnabled={soundboardShowPeerColors}
         iconsEnabled={soundboardIconsShown}
         labelsEnabled={soundboardLabelsShown}
         keybindDisplay={soundboardKeybindDisplay}

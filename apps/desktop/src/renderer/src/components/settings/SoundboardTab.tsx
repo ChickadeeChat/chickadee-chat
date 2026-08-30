@@ -59,6 +59,7 @@ export function SoundboardTab({
   const [soundboardPanelKey, onChangeSoundboardPanelKey] = useSetting('soundboardPanelKey');
   const [soundboardPresetsEnabled, onChangeSoundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
   const [soundboardShowPeerSounds, onChangeSoundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
+  const [soundboardShowPeerColors, onChangeSoundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
   const [soundboardVolume, onChangeSoundboardVolume] = useSetting('soundboardVolume');
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
 
@@ -134,6 +135,14 @@ export function SoundboardTab({
         hint="Show sounds shared by other users in the soundboard panel. You will still hear sounds others play."
         value={soundboardShowPeerSounds}
         onChange={onChangeSoundboardShowPeerSounds}
+        disabled={!soundboardEnabled}
+      />
+
+      <ToggleRow
+        label="Show other users' button colors"
+        hint="Paint other users' tiles in the color they picked. Off leaves them the default; your own colors are unaffected."
+        value={soundboardShowPeerColors}
+        onChange={onChangeSoundboardShowPeerColors}
         disabled={!soundboardEnabled}
       />
 

@@ -37,6 +37,7 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Preset Sounds', description: 'Show or hide the bundled preset clips', tab: 'soundboard', keywords: ['soundboard', 'presets', 'default sounds', 'custom only'] },
   { label: 'Enable Custom Sounds', description: 'Play and share your own custom soundboard clips', tab: 'soundboard', keywords: ['soundboard', 'custom', 'enable', 'disable', 'sync'] },
   { label: 'Show Peer Sounds', description: "Show other people's custom clips in the soundboard panel", tab: 'soundboard', keywords: ['peer', 'others', 'hide', 'show', 'soundboard', 'clips', 'panel'] },
+  { label: 'Show Peer Colors', description: 'Use the tile colors other people picked for their clips', tab: 'soundboard', keywords: ['peer', 'others', 'color', 'colour', 'tile', 'button', 'soundboard', 'hide', 'show'] },
   { label: 'Sound Icons', description: 'Show or hide icons on soundboard tiles', tab: 'soundboard', keywords: ['icon', 'icons', 'symbol', 'glyph', 'picture', 'tile', 'grid', 'launchpad', 'label'] },
   { label: 'Sound Labels', description: 'Show or hide the sound name on each soundboard tile', tab: 'soundboard', keywords: ['label', 'labels', 'name', 'text', 'soundboard', 'tile', 'hide', 'show'] },
   { label: 'Show Trigger Keys', description: "Show a clip's trigger key on its tile instead of the icon or the name", tab: 'soundboard', keywords: ['keybind', 'key', 'keys', 'hotkey', 'shortcut', 'trigger', 'binding', 'soundboard', 'tile', 'show', 'icon', 'label'] },
@@ -278,6 +279,9 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   soundboardPresetsEnabled: 'Preset Sounds',
   soundboardCustomEnabled: 'Enable Custom Sounds',
   soundboardShowPeerSounds: 'Show Peer Sounds',
+  // Collapsed per section from the panel's own headers, never from Settings.
+  soundboardHiddenSections: null,
+  soundboardShowPeerColors: 'Show Peer Colors',
   soundboardIconsEnabled: 'Sound Icons',
   soundboardLabelsEnabled: 'Sound Labels',
   soundboardKeybindDisplay: 'Show Trigger Keys',

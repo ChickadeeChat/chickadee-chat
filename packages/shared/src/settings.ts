@@ -287,6 +287,14 @@ export interface PersistedSettings {
   soundboardCustomEnabled: boolean;
   /** Presentational and local only — hides other users' shared clips in the soundboard panel without disabling playback or background sync. */
   soundboardShowPeerSounds: boolean;
+  /**
+   * Section ids collapsed in the soundboard panel: 'presets', 'own', or a
+   * peer's stable userId (never their session id, which is minted per socket).
+   * Display only — a collapsed clip still plays and still syncs.
+   */
+  soundboardHiddenSections: string[];
+  /** Presentational and local only — drops the tile color a peer picked for their clip; your own clips keep theirs. */
+  soundboardShowPeerColors: boolean;
   /** Presentational and local only — never stops icons being stored, picked or advertised. */
   soundboardIconsEnabled: boolean;
   /** Presentational and local only. */
@@ -426,6 +434,8 @@ export function defaultSettings(): PersistedSettings {
     soundboardPresetsEnabled: true,
     soundboardCustomEnabled: true,
     soundboardShowPeerSounds: true,
+    soundboardHiddenSections: [],
+    soundboardShowPeerColors: true,
     soundboardIconsEnabled: true,
     soundboardLabelsEnabled: true,
     soundboardKeybindDisplay: 'off',
@@ -599,6 +609,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardPresetsEnabled: 'reset',
   soundboardCustomEnabled: 'reset',
   soundboardShowPeerSounds: 'reset',
+  soundboardHiddenSections: 'reset',
+  soundboardShowPeerColors: 'reset',
   soundboardIconsEnabled: 'reset',
   soundboardLabelsEnabled: 'reset',
   soundboardKeybindDisplay: 'reset',

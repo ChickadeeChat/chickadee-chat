@@ -105,6 +105,19 @@ describe('buildSoundboardSections', () => {
     expect(sections.map((s) => s.key)).toEqual(['presets', 'own']);
   });
 
+  it("drops a peer clip's own colour but keeps yours when peerColorsEnabled is false", () => {
+    const sections = buildSoundboardSections(
+      base({
+        presetsEnabled: false,
+        peerColorsEnabled: false,
+        ownClips: [{ ...clip('a', 'c1'), color: '#123456' }],
+        ownCategories: [category('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party', color: '#654321' }])]),
+      }),
+    );
+    expect(sections.map((s) => s.tiles[0].color)).toEqual(['#123456', undefined]);
+  });
+
   it('renders own clips as ONE flat section headed by the local display name', () => {
     const sections = buildSoundboardSections(
       base({
@@ -117,6 +130,17 @@ describe('buildSoundboardSections', () => {
     expect(sections[0].label).toBe(SELF_NAME);
     expect(sections[0].accent).toBe(SELF_ACCENT);
     expect(sections[0].tiles).toHaveLength(2);
+  });
+
+  it('collapses a peer section under their stable userId, never their session id', () => {
+    const sections = buildSoundboardSections(
+      base({
+        ownClips: [clip('a', 'c1')],
+        ownCategories: [category('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party' }])]),
+      }),
+    );
+    expect(sections.map((s) => s.hideKey)).toEqual(['presets', 'own', 'u-p1']);
   });
 
   it('omits the own section entirely when there are no active clips', () => {
@@ -390,6 +414,7 @@ describe('tile accent (whose sound is this)', () => {
         peerGroups: [
           {
             key: 'p1',
+            userId: 'u-p1',
             peerName: 'Alice',
             accent: '#123456',
             clips: [{ hash: hash('a'), name: 'Horn', category: 'Party' }],

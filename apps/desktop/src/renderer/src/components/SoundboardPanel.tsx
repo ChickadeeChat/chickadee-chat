@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { ChevronDown, Search, X } from 'lucide-react';
 import type { Peer, SoundboardCategory, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
@@ -7,6 +7,7 @@ import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections } 
 import { positionKeysByHash } from '../lib/soundboardPositions';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
+import { useSetting } from '../hooks/useSetting';
 
 /** Global (not per-clip) UI cooldown — mirrors ReactionPopover's spam guard so mashing any tile can't fire faster than one clip/second. */
 const SOUNDBOARD_COOLDOWN_MS = 1000;
@@ -21,6 +22,8 @@ interface SoundboardPanelProps {
   customEnabled: boolean;
   /** Peer clips specifically — off hides other users' shared clips; presets and own sounds are unaffected. */
   peerSoundsEnabled?: boolean;
+  /** Off paints peers' tiles the default surface, ignoring the colour their owner picked. Own tiles keep theirs. */
+  peerColorsEnabled?: boolean;
   /** Show a glyph on each tile. Off centres the label instead and shrinks the tile. */
   iconsEnabled: boolean;
   /** Show the sound name on each tile. Off centres the glyph instead (or empty pad if icons are off). */
@@ -74,6 +77,7 @@ export function SoundboardPanel({
   presetsEnabled,
   customEnabled,
   peerSoundsEnabled = true,
+  peerColorsEnabled = true,
   iconsEnabled,
   labelsEnabled,
   keybindDisplay,
@@ -119,9 +123,18 @@ export function SoundboardPanel({
   const [availableHashes, setAvailableHashes] = useState<Set<string>>(new Set());
   /** Bumped when a peer clip's bytes land in the cache, to re-run the availability probe. */
   const [syncedNonce, setSyncedNonce] = useState(0);
+  // Read here rather than passed down: collapsing a section persists and does
+  // nothing else, so App has no part in it.
+  const [hiddenSections, setHiddenSections] = useSetting('soundboardHiddenSections');
   const [cooldown, setCooldown] = useState(false);
   const [query, setQuery] = useState('');
   const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function toggleSection(hideKey: string): void {
+    setHiddenSections(
+      hiddenSections.includes(hideKey) ? hiddenSections.filter((k) => k !== hideKey) : [...hiddenSections, hideKey],
+    );
+  }
 
   function handleTrigger(source: SoundboardClipSource, clipId: string): void {
     if (cooldown) return;
@@ -179,13 +192,14 @@ export function SoundboardPanel({
         presetsEnabled,
         customEnabled,
         peerSoundsEnabled,
+        peerColorsEnabled,
         ownClips,
         ownCategories,
         ownKeybinds,
         peerGroups,
         availableHashes,
       }),
-    [presetsEnabled, customEnabled, peerSoundsEnabled, selfName, selfAccent, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes],
+    [presetsEnabled, customEnabled, peerSoundsEnabled, peerColorsEnabled, selfName, selfAccent, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes],
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 
@@ -249,31 +263,54 @@ export function SoundboardPanel({
           </div>
         )}
 
-        {sections.map((section) => (
-          <div key={section.key}>
-            <div
-              className="soundboard-panel__section-label"
-              style={section.accent ? ({ '--sb-section-accent': section.accent } as React.CSSProperties) : undefined}
-            >
-              {section.label}
-            </div>
-            {section.tiles.length > 0 && (
-              <div className="soundboard-panel__grid">
-                {section.tiles.map((tile) => (
-                  <SoundboardTileButton
-                    key={`${section.key}:${tile.ref}`}
-                    tile={tile}
-                    iconsEnabled={iconsEnabled}
-                    labelsEnabled={labelsEnabled}
-                    keybindDisplay={keybindDisplay}
-                    cooldown={cooldown}
-                    onTrigger={handleTrigger}
+        {sections.map((section) => {
+          const { hideKey } = section;
+          const collapsed = hideKey !== undefined && hiddenSections.includes(hideKey);
+          // Search Results is the one section nobody owns, so it is the one
+          // header that doesn't fold — the whole row is the control otherwise,
+          // as in the sidebar's ROOMS/USERS headers.
+          const foldProps: React.HTMLAttributes<HTMLDivElement> =
+            hideKey === undefined
+              ? {}
+              : {
+                  onClick: () => toggleSection(hideKey),
+                  role: 'button',
+                  tabIndex: 0,
+                  title: `${collapsed ? 'Show' : 'Hide'} ${section.label}`,
+                };
+          return (
+            <div key={section.key}>
+              <div
+                className={`soundboard-panel__section-head${collapsed ? ' soundboard-panel__section-head--collapsed' : ''}`}
+                style={section.accent ? ({ '--sb-section-accent': section.accent } as React.CSSProperties) : undefined}
+                {...foldProps}
+              >
+                <span className="soundboard-panel__section-label">{section.label}</span>
+                {hideKey !== undefined && (
+                  <ChevronDown
+                    size={14}
+                    className={`soundboard-panel__section-chevron${collapsed ? ' soundboard-panel__section-chevron--collapsed' : ''}`}
                   />
-                ))}
+                )}
               </div>
-            )}
-          </div>
-        ))}
+              {section.tiles.length > 0 && !collapsed && (
+                <div className="soundboard-panel__grid">
+                  {section.tiles.map((tile) => (
+                    <SoundboardTileButton
+                      key={`${section.key}:${tile.ref}`}
+                      tile={tile}
+                      iconsEnabled={iconsEnabled}
+                      labelsEnabled={labelsEnabled}
+                      keybindDisplay={keybindDisplay}
+                      cooldown={cooldown}
+                      onTrigger={handleTrigger}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
