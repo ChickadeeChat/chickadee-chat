@@ -1,5 +1,5 @@
 import { useSetting } from '../../hooks/useSetting';
-import { normalizeHotkeys, positionBindingsByHash } from '../../lib/soundboardPositions';
+import { normalizeHotkeys } from '../../lib/soundboardPositions';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
@@ -61,11 +61,6 @@ export function SoundboardTab({
   const [soundboardShowPeerSounds, onChangeSoundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
   const [soundboardVolume, onChangeSoundboardVolume] = useSetting('soundboardVolume');
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
-  // Position N is the Nth ACTIVE clip, so a row's key follows reordering for
-  // free — that visible link is the point of showing it here at all. An
-  // INACTIVE clip holds no position and gets no entry, which is what the
-  // manager reads as "nothing to bind here".
-  const positionBindings = positionBindingsByHash(soundboardActiveOwnClips, soundboardHotkeys);
 
   // The same array Settings → Keybindings writes — one value, two entry points.
   // Normalized first because the persisted default is `[]`: mapping over a
@@ -204,7 +199,8 @@ export function SoundboardTab({
         onSetCategoryShared={onSetSoundboardCategoryShared}
         onMoveClip={onMoveSoundboardClip}
         onReorderCategory={onReorderSoundboardCategory}
-        positionBindings={positionBindings}
+        activeOwnClips={soundboardActiveOwnClips}
+        hotkeys={soundboardHotkeys}
         onBindPositionKey={setPositionKey}
         onRenameClip={onRenameSoundboardClip}
         selfColor={selfColor}

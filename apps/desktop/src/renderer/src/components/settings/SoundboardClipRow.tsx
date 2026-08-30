@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
-import { GripVertical, Play, Shapes } from 'lucide-react';
+import { GripVertical, Play, Shapes, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
+import { MAX_SOUNDBOARD_CLIP_NAME_LEN } from '@chickadee/shared';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
 import { playClip } from '../../lib/soundboardPlayer';
-import type { ClipPositionBinding } from '../../lib/soundboardPositions';
-import { KeybindRow } from '../KeybindRow';
 
 interface ClipRowProps {
   clip: SoundboardLibraryClip;
-  /** The trigger position this clip occupies + its key. Absent when the clip holds no position, which is the one case with nothing to bind. */
-  binding?: ClipPositionBinding;
-  onBindPositionKey: (position: number, key: string) => void;
   disabled: boolean;
   soundboardVolume: number;
   onRemoveClip: (hash: string) => void;
@@ -27,8 +23,6 @@ interface ClipRowProps {
 
 export function ClipRow({
   clip,
-  binding,
-  onBindPositionKey,
   disabled,
   soundboardVolume,
   onRemoveClip,
@@ -95,10 +89,14 @@ export function ClipRow({
       >
         {!clip.color && '+'}
       </button>
+      {/* An <input> scrolls rather than ellipsising, so the title is the only
+          way to read a name longer than this column at rest. */}
       <input
         className="input mod-row__label"
         value={name}
+        title={clip.name}
         disabled={disabled}
+        maxLength={MAX_SOUNDBOARD_CLIP_NAME_LEN}
         onChange={(e) => setName(e.target.value)}
         onBlur={commitRename}
         onKeyDown={(e) => {
@@ -114,38 +112,27 @@ export function ClipRow({
       >
         <Play size={14} />
       </button>
-      {/* Immediately left of the keybind, so activating visibly hands the clip
-          the control next to it. A blocked activation keeps the reason on the
-          button's title AND on the category's inline message — a disabled
-          button alone is easy to hover past. */}
+      {/* The trigger key that used to sit here now lives in the hotkey-profile
+          column, where the whole position -> clip mapping is readable at once.
+          A blocked activation keeps its reason on the title, since the row has
+          no space for an inline message and the cap is explained in the totals
+          line above either way. */}
       <button
-        className={`seg-btn ${clip.shared ? 'seg-btn--soundboard-active' : 'seg-btn--soundboard-inactive'}`}
+        className={`seg-btn soundboard-manager__state-btn ${clip.shared ? 'seg-btn--soundboard-active' : 'seg-btn--soundboard-inactive'}`}
         disabled={disabled || (!clip.shared && blockedReason !== null)}
         title={!clip.shared && blockedReason ? blockedReason : `${clip.shared ? 'Retract' : 'Share'} "${clip.name}"`}
         onClick={() => onSetShared(clip.hash, !clip.shared)}
       >
-        {clip.shared ? 'Active' : 'Inactive'}
+        <span>{clip.shared ? 'Active' : 'Inactive'}</span>
       </button>
-      {/* The same KeybindRow the Keybindings tab uses, so a key can be set from
-          whichever menu the user is already in — one value, two entry points,
-          like customSignalingUrl. It edits the POSITION, not the clip: an
-          inactive clip holds no position, so the control is absent rather than
-          dead. */}
-      {binding && (
-        <div
-          className="soundboard-manager__keybind"
-          title={`Trigger key for position ${binding.position + 1}, which currently plays ${clip.name}. Reordering moves it.`}
-        >
-          <KeybindRow
-            value={binding.key}
-            onChange={(key) => onBindPositionKey(binding.position, key)}
-            clearLabel={`Position ${binding.position + 1} keybind`}
-            disabled={disabled}
-          />
-        </div>
-      )}
-      <button className="seg-btn" disabled={disabled} onClick={() => onRemoveClip(clip.hash)}>
-        Remove
+      <button
+        className="icon-btn icon-btn--sm soundboard-manager__remove-btn"
+        disabled={disabled}
+        title={`Remove "${clip.name}" from your library`}
+        aria-label={`Remove ${clip.name}`}
+        onClick={() => onRemoveClip(clip.hash)}
+      >
+        <X size={14} />
       </button>
     </div>
   );

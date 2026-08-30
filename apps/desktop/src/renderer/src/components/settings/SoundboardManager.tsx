@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, GripVertical } from 'lucide-react';
 import type { SoundboardCategory, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS, remainingActiveSlots } from '@chickadee/shared';
-import type { ClipPositionBinding } from '../../lib/soundboardPositions';
 import { SoundboardIconPicker } from './SoundboardIconPicker';
 import { SoundboardColorPicker } from './SoundboardColorPicker';
 import { CategoryGroup } from './SoundboardCategoryGroup';
+import { SoundboardHotkeyProfile } from './SoundboardHotkeyProfile';
 import { resolveDropTarget, type DragStart, type DragTarget } from './soundboardDragTargets';
 
 interface SoundboardManagerProps {
@@ -27,8 +27,10 @@ interface SoundboardManagerProps {
   onSetCategoryShared: (id: string, shared: boolean) => void;
   onMoveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
   onReorderCategory: (id: string, beforeId: string | null) => void;
-  /** clip hash -> the trigger position it occupies + the key bound there; absent when the clip holds no position (i.e. it is Inactive). */
-  positionBindings: Record<string, ClipPositionBinding>;
+  /** Active clips in display order — index N is what trigger position N plays. Drives the hotkey-profile column. */
+  activeOwnClips: SoundboardLibraryClip[];
+  /** Index-aligned accelerators for the trigger positions, already normalized. */
+  hotkeys: string[];
   /** Bind (or clear, with '') the key for one position — the same value Settings → Keybindings edits. */
   onBindPositionKey: (position: number, key: string) => void;
   onRenameClip: (hash: string, name: string) => void;
@@ -66,12 +68,12 @@ function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
  * control here is an individual clip's own switch. Categories never reach the
  * trigger panel: they are organization here and ordering on the wire.
  *
- * Every library always has the permanent "Uncategorized" category
- * (UNCATEGORIZED_CATEGORY_ID) at `categories[0]` — main seeds it on load
- * (ensureUncategorizedCategory) and it's otherwise a completely normal row
- * here (renameable, reorderable, gets its own "Add Sound" button), just
- * un-deletable, so the manager always has at least one real category to show
- * — even before the user has added a single sound.
+ * A first run is seeded with one "Uncategorized" category so a new user has
+ * somewhere to drop a sound, but nothing is permanent: every row is renameable,
+ * reorderable and deletable, and deleting them all is a legal state the user
+ * leaves by adding one. Deleting the LAST category is the one case worth
+ * flagging, since its clips have nowhere to cascade to and go with it — which is
+ * why that button's armed state reads "Delete sounds?" rather than "Confirm?".
  *
  * Clips move between categories, and reorder within one, via a CUSTOM
  * pointer-events drag (deliberately NOT native HTML5 drag-and-drop, which was
@@ -107,7 +109,8 @@ export function SoundboardManager({
   onSetCategoryShared,
   onMoveClip,
   onReorderCategory,
-  positionBindings,
+  activeOwnClips,
+  hotkeys,
   onBindPositionKey,
   onRenameClip,
   selfColor,
@@ -229,48 +232,84 @@ export function SoundboardManager({
         )}
       </p>
 
-      <div className="mod-row">
-        <input
-          className="input mod-row__select"
-          placeholder="New category name"
-          value={newCategoryName}
-          disabled={disabled}
-          onChange={(e) => setNewCategoryName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') handleCreate();
-          }}
-        />
-        <button className="seg-btn" disabled={disabled || !newCategoryName.trim()} onClick={handleCreate}>
-          Add Category
-        </button>
-      </div>
 
-      {categories.map((category) => (
-        <CategoryGroup
-          key={category.id}
-          category={category}
-          clips={clipsInCategory(clips, category.id)}
-          disabled={disabled}
-          soundboardVolume={soundboardVolume}
-          clipBlockedReason={clipBlocked}
-          onAddFiles={onAddFiles}
-          onAddFilesFromPaths={onAddFilesFromPaths}
-          isAddingFiles={isAddingFiles}
-          onRemoveClip={onRemoveClip}
-          onRenameClip={onRenameClip}
-          onEditIcon={setIconEditHash}
-          onRenameCategory={onRenameCategory}
-          onDeleteCategory={onDeleteCategory}
-          onSetClipShared={onSetClipShared}
-          onSetCategoryShared={onSetCategoryShared}
-          positionBindings={positionBindings}
-          onBindPositionKey={onBindPositionKey}
-          onCategoryGripPointerDown={handleCategoryGripPointerDown}
-          isCategoryDragging={draggingCategoryId === category.id}
-          onEditColor={setColorEditHash}
-          {...dragContext}
-        />
-      ))}
+      {/* Two columns, two scrollbars: the catalog on the left and every
+          trigger position on the right. Positional bindings re-point
+          themselves whenever clips are activated or reordered, which is the
+          launchpad behaviour the feature wants — but it was previously
+          readable only by scanning the whole catalog for active clips and
+          reading a key off each row. Putting the positions in their own list
+          beside it makes the whole mapping visible at a glance, and is why
+          the per-clip keybind control in a catalog row is gone. */}
+      <div className="soundboard-manager__columns">
+        <section className="soundboard-manager__column">
+          <h4 className="soundboard-manager__column-title">Sound Catalog</h4>
+          <div className="soundboard-manager__column-body">
+          <div className="mod-row">
+            <input
+              className="input mod-row__select"
+              placeholder="New category name"
+              value={newCategoryName}
+              disabled={disabled}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleCreate();
+              }}
+            />
+            <button className="seg-btn" disabled={disabled || !newCategoryName.trim()} onClick={handleCreate}>
+              Add Category
+            </button>
+          </div>
+
+          {/* Deleting every category is allowed, so this is a state the user
+              can reach deliberately — say what to do rather than leaving an
+              empty column. */}
+          {categories.length === 0 && (
+            <p className="soundboard-manager__empty-hint">
+              No categories yet — add one above to start building your soundboard.
+            </p>
+          )}
+
+          {categories.map((category) => (
+            <CategoryGroup
+              key={category.id}
+              category={category}
+              clips={clipsInCategory(clips, category.id)}
+              disabled={disabled}
+              soundboardVolume={soundboardVolume}
+              clipBlockedReason={clipBlocked}
+              onAddFiles={onAddFiles}
+              onAddFilesFromPaths={onAddFilesFromPaths}
+              isAddingFiles={isAddingFiles}
+              onRemoveClip={onRemoveClip}
+              onRenameClip={onRenameClip}
+              onEditIcon={setIconEditHash}
+              onRenameCategory={onRenameCategory}
+              onDeleteCategory={onDeleteCategory}
+              onSetClipShared={onSetClipShared}
+              onSetCategoryShared={onSetCategoryShared}
+              isLastCategory={categories.length === 1}
+              onCategoryGripPointerDown={handleCategoryGripPointerDown}
+              isCategoryDragging={draggingCategoryId === category.id}
+              onEditColor={setColorEditHash}
+              {...dragContext}
+            />
+          ))}
+          </div>
+        </section>
+
+        <section className="soundboard-manager__column">
+          <h4 className="soundboard-manager__column-title">Hotkey Profile</h4>
+          <div className="soundboard-manager__column-body">
+            <SoundboardHotkeyProfile
+              activeOwnClips={activeOwnClips}
+              hotkeys={hotkeys}
+              onBindPositionKey={onBindPositionKey}
+              disabled={disabled}
+            />
+          </div>
+        </section>
+      </div>
 
       {dragStart && dragPos && (
         <div className="soundboard-manager__drag-ghost" style={{ left: dragPos.x, top: dragPos.y }}>

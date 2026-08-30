@@ -3,6 +3,7 @@ import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/share
 import {
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
+  MAX_SOUNDBOARD_CLIP_NAME_LEN,
   UNCATEGORIZED_CATEGORY_ID,
 } from '@chickadee/shared';
 import {
@@ -13,7 +14,7 @@ import {
   createCategory,
   deleteCategory,
   deriveClipName,
-  ensureUncategorizedCategory,
+  defaultCategories,
   isCacheDebris,
   legacySharedCategoryIds,
   moveClipToCategory,
@@ -62,6 +63,13 @@ describe('deriveClipName', () => {
 
   it('strips only the final extension', () => {
     expect(deriveClipName('my.clip.name.ogg')).toBe('My.clip.name');
+  });
+
+  // A filename is the one name source the user never typed, so it is the one
+  // that routinely overruns the cap the manager's two columns are sized for.
+  it('clamps a long filename to the clip-name cap', () => {
+    const derived = deriveClipName(`${'a'.repeat(200)}.mp3`);
+    expect(derived).toHaveLength(MAX_SOUNDBOARD_CLIP_NAME_LEN);
   });
 
   it('falls back to a generic name for an empty/symbol-only basename', () => {
@@ -154,19 +162,15 @@ describe('normalizeManifestEntry', () => {
   });
 });
 
-describe('ensureUncategorizedCategory', () => {
-  it('prepends the permanent Uncategorized category when none exists', () => {
-    const result = ensureUncategorizedCategory([category('a')]);
-    expect(result).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized' }, category('a')]);
+describe('defaultCategories', () => {
+  // A first-run seed, deliberately NOT re-applied on load: zero categories is a
+  // legal state, and re-seeding would resurrect one the user had just deleted.
+  it('is a single Uncategorized category', () => {
+    expect(defaultCategories()).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized' }]);
   });
 
-  it('is a no-op once Uncategorized already exists', () => {
-    const existing = [category(UNCATEGORIZED_CATEGORY_ID, 'Renamed'), category('a')];
-    expect(ensureUncategorizedCategory(existing)).toBe(existing);
-  });
-
-  it('seeds it for a brand-new (empty) library', () => {
-    expect(ensureUncategorizedCategory([])).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized' }]);
+  it('returns a fresh array each call, so callers can mutate their own copy', () => {
+    expect(defaultCategories()).not.toBe(defaultCategories());
   });
 });
 
@@ -180,7 +184,7 @@ describe('legacySharedCategoryIds', () => {
     expect(legacySharedCategoryIds(raw)).toEqual(new Set(['a']));
   });
 
-  // ensureUncategorizedCategory used to seed that row `shared: true`, so a
+  // The seed row used to be `shared: true`, so a
   // manifest with no row for it had shared clips sitting in it.
   it('adds Uncategorized when the raw list has no row for it', () => {
     expect(legacySharedCategoryIds([{ id: 'a', name: 'A', shared: true }])).toEqual(
@@ -231,16 +235,22 @@ describe('normalizeCategoryEntry', () => {
 });
 
 describe('reconcileOrphanCategories', () => {
-  it('resets categoryId to Uncategorized for clips referencing a category that no longer exists', () => {
+  // The FIRST category, not the reserved id — which the user may have deleted.
+  it('resets a clip referencing a category that no longer exists to the first one', () => {
     const clips = [clip('h1', 'gone'), clip('h2', 'kept')];
-    const result = reconcileOrphanCategories(clips, [category('kept'), category(UNCATEGORIZED_CATEGORY_ID)]);
-    expect(result).toEqual([clip('h1', UNCATEGORIZED_CATEGORY_ID), clip('h2', 'kept')]);
+    const cats = [category('kept'), category(UNCATEGORIZED_CATEGORY_ID)];
+    expect(reconcileOrphanCategories(clips, cats)).toEqual([clip('h1', 'kept'), clip('h2', 'kept')]);
   });
 
-  it('leaves already-uncategorized clips and valid references untouched', () => {
-    const clips = [clip('h1'), clip('h2', 'kept')];
-    const result = reconcileOrphanCategories(clips, [category('kept'), category(UNCATEGORIZED_CATEGORY_ID)]);
-    expect(result).toEqual(clips);
+  it('falls back to the first category even when the reserved one is absent', () => {
+    const cats = [category('party'), category('rare')];
+    expect(reconcileOrphanCategories([clip('h1', 'gone')], cats)).toEqual([clip('h1', 'party')]);
+  });
+
+  it('leaves valid references untouched', () => {
+    const clips = [clip('h1', 'kept'), clip('h2', UNCATEGORIZED_CATEGORY_ID)];
+    const cats = [category('kept'), category(UNCATEGORIZED_CATEGORY_ID)];
+    expect(reconcileOrphanCategories(clips, cats)).toEqual(clips);
   });
 });
 
@@ -334,36 +344,73 @@ describe('renameCategory', () => {
 });
 
 describe('deleteCategory', () => {
-  it('removes the category and cascades its clips to Uncategorized', () => {
+  it('removes the category and cascades its clips to the first survivor', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
-    const categories = [category('a'), category('b')];
-    const result = deleteCategory(clips, categories, 'a');
+    const result = deleteCategory(clips, [category('a'), category('b')], 'a');
     expect(result.categories).toEqual([category('b')]);
-    expect(result.clips).toEqual([clip('h1'), clip('h2'), clip('h3', 'b')]);
+    expect(result.clips).toEqual([clip('h1', 'b'), clip('h2', 'b'), clip('h3', 'b')]);
+    expect(result.removed).toEqual([]);
+  });
+
+  it('cascades to the FIRST survivor in category order, not the reserved id', () => {
+    const clips = [clip('h1', 'gone')];
+    const cats = [category('first'), category('gone'), category(UNCATEGORIZED_CATEGORY_ID)];
+    expect(deleteCategory(clips, cats, 'gone').clips).toEqual([clip('h1', 'first')]);
+  });
+
+  // Once a second category exists the reserved row is just another category.
+  it('deletes the reserved Uncategorized category like any other', () => {
+    const clips = [clip('h1'), clip('h2', 'a')];
+    const cats = [category(UNCATEGORIZED_CATEGORY_ID), category('a')];
+    const result = deleteCategory(clips, cats, UNCATEGORIZED_CATEGORY_ID);
+    expect(result.categories).toEqual([category('a')]);
+    expect(result.clips).toEqual([clip('h1', 'a'), clip('h2', 'a')]);
+    expect(result.removed).toEqual([]);
   });
 
   it('is a no-op for a nonexistent id', () => {
     const clips = [clip('h1', 'a')];
-    const categories = [category('a')];
-    const result = deleteCategory(clips, categories, 'missing');
-    expect(result.clips).toEqual(clips);
-    expect(result.categories).toEqual(categories);
+    const cats = [category('a')];
+    const result = deleteCategory(clips, cats, 'missing');
+    expect(result.clips).toBe(clips);
+    expect(result.categories).toBe(cats);
+    expect(result.removed).toEqual([]);
   });
 
   it('is a no-op cascade for an empty category', () => {
     const clips = [clip('h1', 'b')];
-    const categories = [category('a'), category('b')];
-    const result = deleteCategory(clips, categories, 'a');
+    const result = deleteCategory(clips, [category('a'), category('b')], 'a');
     expect(result.clips).toEqual(clips);
     expect(result.categories).toEqual([category('b')]);
   });
 
-  it('refuses to delete the permanent Uncategorized category', () => {
-    const clips = [clip('h1')];
-    const categories = [category(UNCATEGORIZED_CATEGORY_ID), category('a')];
-    const result = deleteCategory(clips, categories, UNCATEGORIZED_CATEGORY_ID);
-    expect(result.clips).toEqual(clips);
-    expect(result.categories).toEqual(categories);
+  // Nothing survives to cascade onto, so the clips go with it — and nothing is
+  // reseeded: an empty library is a state the user can deliberately reach.
+  it('deleting the LAST category takes its clips and leaves no categories', () => {
+    const clips = [clip('h1', 'party'), clip('h2', 'party')];
+    const result = deleteCategory(clips, [category('party', 'Party Sounds')], 'party');
+    expect(result.clips).toEqual([]);
+    expect(result.categories).toEqual([]);
+  });
+
+  it('deletes the reserved Uncategorized row even as the last one', () => {
+    const result = deleteCategory([clip('h1')], [category(UNCATEGORIZED_CATEGORY_ID)], UNCATEGORIZED_CATEGORY_ID);
+    expect(result.categories).toEqual([]);
+    expect(result.removed).toEqual(['h1']);
+  });
+
+  // The caller unlinks these: it is the one clip-deleting path that doesn't go
+  // through removeClip, and the bytes would otherwise look like peer-synced
+  // clips until the 30-day sweep collected them.
+  it('reports the dropped clips so their cache files can be unlinked', () => {
+    const clips = [clip('h1', 'party'), clip('h2', 'party')];
+    expect(deleteCategory(clips, [category('party')], 'party').removed).toEqual(['h1', 'h2']);
+  });
+
+  it('empties an already-clipless last category with nothing to unlink', () => {
+    const result = deleteCategory([], [category(UNCATEGORIZED_CATEGORY_ID)], UNCATEGORIZED_CATEGORY_ID);
+    expect(result.categories).toEqual([]);
+    expect(result.removed).toEqual([]);
   });
 });
 
@@ -857,9 +904,9 @@ describe('reorderCategory', () => {
     expect(before.map((x) => x.id)).toEqual(snapshot);
   });
 
-  // Uncategorized is undeletable but deliberately NOT pinned to position 0 —
+  // The seeded Uncategorized row is deliberately NOT pinned to position 0 —
   // otherwise a user could never put their main category on hotkey position 1.
-  it('can move the permanent Uncategorized category', () => {
+  it('can move the seeded Uncategorized category', () => {
     const list = [category(UNCATEGORIZED_CATEGORY_ID), category('a')];
     expect(reorderCategory(list, UNCATEGORIZED_CATEGORY_ID, null).map((x) => x.id)).toEqual([
       'a',

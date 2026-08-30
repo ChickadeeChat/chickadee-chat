@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
-import type { ClipPositionBinding } from '../../lib/soundboardPositions';
 import { ClipRow } from './SoundboardClipRow';
 import type { DragContext } from './SoundboardCategoryGroup';
 
@@ -28,16 +27,12 @@ interface ClipDropZoneProps extends DragContext {
   onSetClipShared: (hash: string, shared: boolean) => void;
   /** Why activating anything here is blocked (the active-clip cap), or null. */
   blockedReason: string | null;
-  positionBindings: Record<string, ClipPositionBinding>;
-  onBindPositionKey: (position: number, key: string) => void;
 }
 
 /** One category's clip list — always rendered, even empty, so it's always a valid drop target (both for the internal pointer-based clip drag, and for OS files dragged in from Explorer). */
 export function ClipDropZone({
   dropKey,
   clips,
-  positionBindings,
-  onBindPositionKey,
   disabled,
   soundboardVolume,
   onAddFilesFromPaths,
@@ -107,8 +102,6 @@ export function ClipDropZone({
           <ClipRow
             key={clip.hash}
             clip={clip}
-            binding={positionBindings[clip.hash]}
-            onBindPositionKey={onBindPositionKey}
             disabled={disabled}
             soundboardVolume={soundboardVolume}
             onRemoveClip={onRemoveClip}

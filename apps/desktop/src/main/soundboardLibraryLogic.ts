@@ -1,5 +1,6 @@
 import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
 import {
+  DEFAULT_CATEGORY_NAME,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   MAX_SOUNDBOARD_CATEGORIES_TOTAL,
   MAX_SOUNDBOARD_CATEGORY_NAME_LEN,
@@ -51,12 +52,17 @@ export const SYNCED_CLIP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  */
 export const MAX_SYNCED_CACHE_BYTES = 256 * 1024 * 1024;
 
-/** 'air-horn_02.wav' -> 'Air Horn 02' — a cosmetic display-name guess, not a slug/identity. */
+/**
+ * 'air-horn_02.wav' -> 'Air Horn 02' — a cosmetic display-name guess, not a
+ * slug/identity. Clamped like a rename: a filename is the one name source the
+ * user never typed, so it is also the one that routinely overruns the cap.
+ */
 export function deriveClipName(filename: string): string {
   const base = filename.replace(/\.[^./\\]+$/, '');
   const words = base.replace(/[_-]+/g, ' ').trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 'Sound';
-  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+  const name = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+  return clampString(name, MAX_SOUNDBOARD_CLIP_NAME_LEN);
 }
 
 // The manifest invariant is ONE entry per hash: hashes are the clip identity
@@ -70,7 +76,7 @@ export function deriveClipName(filename: string): string {
  * Same raw-vs-merged shape as settings' `migrateLegacySettings`, and for the
  * same reason: once normalization erases the old field there is nothing left to
  * migrate from. Uncategorized is added when the raw list has no row for it,
- * mirroring the `shared: true` that `ensureUncategorizedCategory` seeded.
+ * mirroring the `shared: true` the seeded Uncategorized row used to carry.
  */
 export function legacySharedCategoryIds(rawCategories: unknown): Set<string> {
   const ids = new Set<string>();
@@ -130,10 +136,14 @@ export function normalizeManifestEntry(
   return result;
 }
 
-/** Placed FIRST so it renders first in the sounds manager. A no-op once present. */
-export function ensureUncategorizedCategory(categories: SoundboardCategory[]): SoundboardCategory[] {
-  if (categories.some((c) => c.id === UNCATEGORIZED_CATEGORY_ID)) return categories;
-  return [{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized' }, ...categories];
+/**
+ * The FIRST-RUN library: one category so a new user has somewhere to drop a
+ * sound. Deliberately not an invariant anyone re-applies on load — zero
+ * categories is a legal state, and re-seeding would resurrect a category the
+ * user had just deleted.
+ */
+export function defaultCategories(): SoundboardCategory[] {
+  return [{ id: UNCATEGORIZED_CATEGORY_ID, name: DEFAULT_CATEGORY_NAME }];
 }
 
 /** Null = drop. Dropping a category orphans its clips, which `reconcileOrphanCategories` cleans up right after. */
@@ -149,15 +159,18 @@ export function normalizeCategoryEntry(value: unknown): SoundboardCategory | nul
 
 /**
  * Corrupted category metadata shouldn't destroy the CLIP, unlike a corrupted
- * clip entry which normalizeManifestEntry drops outright. Assumes `categories`
- * already includes Uncategorized, so the fallback always resolves.
+ * clip entry which normalizeManifestEntry drops outright. Falls back to the
+ * FIRST category rather than the reserved id, which may no longer exist. Only
+ * reachable with a category to land on: a clip-bearing manifest with none is
+ * repaired by the caller before this runs.
  */
 export function reconcileOrphanCategories(
   clips: SoundboardLibraryClip[],
   categories: SoundboardCategory[],
 ): SoundboardLibraryClip[] {
+  const fallback = categories[0]?.id ?? UNCATEGORIZED_CATEGORY_ID;
   const ids = new Set(categories.map((c) => c.id));
-  return clips.map((c) => (ids.has(c.categoryId) ? c : { ...c, categoryId: UNCATEGORIZED_CATEGORY_ID }));
+  return clips.map((c) => (ids.has(c.categoryId) ? c : { ...c, categoryId: fallback }));
 }
 
 /**
@@ -201,19 +214,36 @@ export function renameCategory(categories: SoundboardCategory[], id: string, nam
 }
 
 /**
- * Clips cascade to Uncategorized rather than being deleted. Deleting
- * Uncategorized ITSELF is a silent no-op — it is the permanent bucket every
- * cascade lands in. The UI hides its Delete button; this is the backstop.
+ * Two shapes, decided by whether anything would survive.
+ *
+ * With other categories present, this is the ordinary case: the row goes and its
+ * clips cascade to the FIRST surviving category, so deleting a category never
+ * destroys sounds. Any category can be deleted this way, the reserved one
+ * included — once a second exists it is just another category.
+ *
+ * Deleting the LAST one has nowhere to cascade to, so its clips go with it and
+ * the library is left with no categories at all — a legal state the user leaves
+ * by adding one. `removed` names the clips whose cache files the caller must
+ * unlink: this is the one path that deletes clips without going through
+ * `removeClip`, and without it their bytes would sit in the cache looking like
+ * peer-synced clips until the 30-day sweep collected them.
  */
 export function deleteCategory(
   clips: SoundboardLibraryClip[],
   categories: SoundboardCategory[],
   id: string,
-): { clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] } {
-  if (id === UNCATEGORIZED_CATEGORY_ID) return { clips, categories };
+): { clips: SoundboardLibraryClip[]; categories: SoundboardCategory[]; removed: string[] } {
+  if (!categories.some((c) => c.id === id)) return { clips, categories, removed: [] };
+
+  const survivors = categories.filter((c) => c.id !== id);
+  if (survivors.length === 0) {
+    return { clips: [], categories: [], removed: clips.map((c) => c.hash) };
+  }
+  const fallback = survivors[0]!.id;
   return {
-    clips: clips.map((c) => (c.categoryId === id ? { ...c, categoryId: UNCATEGORIZED_CATEGORY_ID } : c)),
-    categories: categories.filter((c) => c.id !== id),
+    clips: clips.map((c) => (c.categoryId === id ? { ...c, categoryId: fallback } : c)),
+    categories: survivors,
+    removed: [],
   };
 }
 
@@ -221,8 +251,9 @@ export function deleteCategory(
  * `beforeId: null` moves it to the end. Category order is load-bearing, not
  * cosmetic: `activeClips` orders by category first and positional trigger
  * bindings index into that, so this decides which block of hotkeys each
- * category occupies. Uncategorized is deliberately MOVABLE (only undeletable),
- * since pinning it first would stop a user putting their main category first.
+ * category occupies. The seeded Uncategorized row is deliberately MOVABLE and
+ * (once a second category exists) deletable, since pinning it first would stop a
+ * user putting their main category first.
  */
 export function reorderCategory(
   categories: SoundboardCategory[],

@@ -21,12 +21,14 @@ export const MAX_LOCAL_SOUNDBOARD_CLIPS = 50;
 export const MAX_SOUNDBOARD_CATEGORIES_TOTAL = 16;
 
 /**
- * The permanent category every library is seeded with. A genuine row —
- * renameable, reorderable, the default ingest target — except it can never be
- * deleted, so there is always somewhere to land a clip. Not a valid randomUUID
- * shape, so it can never collide with a user-created id.
+ * The id and name a library is seeded with on FIRST RUN — nothing more. There is
+ * no permanent category and no minimum: every row is renameable, reorderable and
+ * deletable, and deleting the last one leaves the library with none until the
+ * user adds one. The id is not a valid randomUUID shape, so it can never collide
+ * with a user-created one.
  */
 export const UNCATEGORIZED_CATEGORY_ID = 'uncategorized';
+export const DEFAULT_CATEGORY_NAME = 'Uncategorized';
 
 /**
  * **Order is part of the contract, not an implementation detail.** Ordered by

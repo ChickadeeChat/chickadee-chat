@@ -23,7 +23,7 @@ import {
   createCategory,
   deleteCategory,
   deriveClipName,
-  ensureUncategorizedCategory,
+  defaultCategories,
   legacySharedCategoryIds,
   moveClipToCategory,
   normalizeCategoryEntry,
@@ -84,27 +84,31 @@ function loadManifest(): void {
     // — the intended drop-on-load behaviour, no migration.
     if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.clips) || !Array.isArray(p.categories)) {
       manifest = [];
-      categories = ensureUncategorizedCategory([]);
+      categories = defaultCategories();
       return;
     }
     // Read off the RAW categories first: normalizeCategoryEntry drops the
     // pre-per-clip `shared` field, and a clip written before that field moved
     // has nothing else to inherit its state from.
     const legacyShared = legacySharedCategoryIds(p.categories);
-    // Ordering: ensureUncategorizedCategory must guarantee the default exists
-    // before reconcileOrphanCategories resets clips left dangling by a dropped
-    // category.
-    const loadedCategories = ensureUncategorizedCategory(
-      p.categories.map(normalizeCategoryEntry).filter((c): c is SoundboardCategory => c !== null),
-    );
+    const parsedCategories = p.categories
+      .map(normalizeCategoryEntry)
+      .filter((c): c is SoundboardCategory => c !== null);
     const loadedClips = p.clips
       .map((c) => normalizeManifestEntry(c, legacyShared))
       .filter((e): e is SoundboardLibraryClip => e !== null);
+    // Zero categories is LEGAL — the user may delete them all — but only
+    // alongside zero clips, since a clip has to live in one. A manifest that
+    // still lists clips with no category left is corrupt, not deliberate, so it
+    // gets the default back for reconcileOrphanCategories to land them on.
+    // Seeding unconditionally is what would resurrect a deleted category.
+    const loadedCategories =
+      parsedCategories.length === 0 && loadedClips.length > 0 ? defaultCategories() : parsedCategories;
     categories = loadedCategories;
     manifest = reconcileOrphanCategories(loadedClips, loadedCategories);
   } catch {
     manifest = [];
-    categories = ensureUncategorizedCategory([]);
+    categories = defaultCategories();
   }
 }
 
@@ -165,11 +169,14 @@ async function ingestPickedFile(
   }
 }
 
-/** A stale id (deleted mid-picker) falls back to Uncategorized rather than erroring. */
+/**
+ * A stale id (deleted mid-picker) falls back to the FIRST category, not the
+ * reserved one — which the user may have deleted, and pointing an ingest at a
+ * category that isn't there would orphan the clip until the next load.
+ */
 function resolveTargetCategoryId(categoryId: unknown): string {
-  return typeof categoryId === 'string' && categories.some((c) => c.id === categoryId)
-    ? categoryId
-    : UNCATEGORIZED_CATEGORY_ID;
+  if (typeof categoryId === 'string' && categories.some((c) => c.id === categoryId)) return categoryId;
+  return categories[0]?.id ?? UNCATEGORIZED_CATEGORY_ID;
 }
 
 /**
@@ -302,13 +309,18 @@ export function configureSoundboard(): void {
     return { ok: true };
   });
 
-  handleInvoke('chickadee:soundboard-delete-category', (_e, id: unknown): void => {
+  // Deleting the LAST category drops its clips (see deleteCategory), so this is
+  // the one path besides remove-clip that has cache files to unlink. Persist and
+  // push FIRST: the manifest is the source of truth and the unlinks are
+  // best-effort, so a failed unlink must not leave a listed clip with no bytes.
+  handleInvoke('chickadee:soundboard-delete-category', async (_e, id: unknown): Promise<void> => {
     if (typeof id !== 'string') return;
     const result = deleteCategory(manifest, categories, id);
     manifest = result.clips;
     categories = result.categories;
     persistManifest();
     pushManifestChanged();
+    for (const hash of result.removed) await removeCachedClip(hash);
   });
 
   handleInvoke(

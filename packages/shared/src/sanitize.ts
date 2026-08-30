@@ -214,7 +214,15 @@ export function sanitizeSoundboardHash(value: unknown): string | null {
   return typeof value === 'string' && SOUNDBOARD_HASH_RE.test(value) ? value : null;
 }
 
-export const MAX_SOUNDBOARD_CLIP_NAME_LEN = 80;
+/**
+ * Short on purpose: a name is rendered twice in the sounds manager — once in the
+ * catalog row and once against its hotkey slot — and both are fixed-width
+ * columns that ellipsise. 80 produced names that were never readable in either.
+ * Enforced at every write (ingest, rename) and on the wire, so local and peer
+ * views agree; a longer name from an older build is clamped on arrival rather
+ * than rewritten on disk, which would edit the user's library behind their back.
+ */
+export const MAX_SOUNDBOARD_CLIP_NAME_LEN = 32;
 /** Relayed space-wide via SoundboardClipMeta.category. */
 export const MAX_SOUNDBOARD_CATEGORY_NAME_LEN = 40;
 /**

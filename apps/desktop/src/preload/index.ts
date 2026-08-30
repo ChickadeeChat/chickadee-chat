@@ -180,7 +180,7 @@ const api = {
       invoke('chickadee:soundboard-create-category', name),
     renameCategory: (id: string, name: string): Promise<{ ok: boolean }> =>
       invoke('chickadee:soundboard-rename-category', id, name),
-    /** Delete a category — its clips cascade to Uncategorized, not deleted. A no-op for the permanent Uncategorized category itself. */
+    /** Delete a category — its clips cascade to the first surviving one. Deleting the LAST category has nowhere to cascade to, so its clips go with it and the library is left with none. */
     deleteCategory: (id: string): Promise<void> => invoke('chickadee:soundboard-delete-category', id),
     /** Advertise or retract ONE clip; rejected if it would exceed the active-clip cap. */
     setClipShared: (

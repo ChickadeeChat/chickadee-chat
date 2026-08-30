@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, GripVertical, Pencil } from 'lucide-react';
+import { AlertTriangle, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
-import { UNCATEGORIZED_CATEGORY_ID, categoryShareState } from '@chickadee/shared';
+import { categoryShareState } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
-import type { ClipPositionBinding } from '../../lib/soundboardPositions';
 import { ClipDropZone } from './SoundboardClipDropZone';
 
 export interface DragContext {
@@ -32,17 +31,15 @@ interface CategoryGroupProps extends DragContext {
   onDeleteCategory: (id: string) => void;
   onSetClipShared: (hash: string, shared: boolean) => void;
   onSetCategoryShared: (id: string, shared: boolean) => void;
+  /** The last category can't cascade its clips anywhere, so deleting it takes them with it. */
+  isLastCategory: boolean;
   onCategoryGripPointerDown: (id: string, e: React.PointerEvent) => void;
-  positionBindings: Record<string, ClipPositionBinding>;
-  onBindPositionKey: (position: number, key: string) => void;
   isCategoryDragging: boolean;
 }
 
 export function CategoryGroup({
   category,
   clips,
-  positionBindings,
-  onBindPositionKey,
   onCategoryGripPointerDown,
   isCategoryDragging,
   disabled,
@@ -59,13 +56,17 @@ export function CategoryGroup({
   onDeleteCategory,
   onSetClipShared,
   onSetCategoryShared,
+  isLastCategory,
   ...dragContext
 }: CategoryGroupProps): React.JSX.Element {
   const [name, setName] = useState(category.name);
   const [isEditingName, setIsEditingName] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
   const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
-  const isPermanent = category.id === UNCATEGORIZED_CATEGORY_ID;
+  // Deleting the last category has nowhere to cascade to, so its clips go with
+  // it — a different enough outcome to say so on the button itself, not only in
+  // the title a hover would reveal.
+  const deleteDestroysClips = isLastCategory && clips.length > 0;
 
   // Keep the local edit buffer in sync with confirmed renames (incl. this
   // device's own, once the main-process round trip lands) or another source
@@ -112,7 +113,7 @@ export function CategoryGroup({
   const shareState = categoryShareState(clips, category.id);
   const shareTurnsOn = shareState === 'none';
   const shareLabel = shareState === 'all' ? 'Active' : shareState === 'partial' ? 'Partial' : 'Inactive';
-  const shareClass = `seg-btn seg-btn--soundboard-${shareLabel.toLowerCase()}`;
+  const shareClass = `seg-btn soundboard-manager__state-btn seg-btn--soundboard-${shareLabel.toLowerCase()}`;
 
   return (
     <div
@@ -168,41 +169,49 @@ export function CategoryGroup({
             title={`${shareTurnsOn ? 'Share' : 'Retract'} every sound in "${category.name}"`}
             onClick={() => onSetCategoryShared(category.id, shareTurnsOn)}
           >
-            {shareLabel}
+            <span>{shareLabel}</span>
           </button>
         )}
+        {/* Icon-only from here on: the catalog is one of two columns now, and
+            "Add Sound" + "Delete" as text left almost nothing for the category
+            name. Both keep their titles, and Delete still expands to a labelled
+            danger state when armed — a bare icon is no place to confirm. */}
         <button
-          className="seg-btn seg-btn--primary"
+          className="icon-btn icon-btn--sm"
           disabled={disabled || isAddingFiles}
-          title={`Add sound to "${category.name}"`}
+          title={`Add a sound to "${category.name}"`}
+          aria-label={`Add a sound to ${category.name}`}
           onClick={() => onAddFiles(category.id)}
         >
-          Add Sound
+          <Plus size={14} />
         </button>
-        {!isPermanent && (
-          <button
-            className={`seg-btn${deleteArmed ? ' seg-btn--armed-danger' : ''}`}
-            disabled={disabled}
-            title={deleteArmed ? undefined : `Delete category "${category.name}"? Its clips move to Uncategorized.`}
-            onClick={handleDeleteClick}
-          >
-            {deleteArmed ? (
-              <>
-                <AlertTriangle size={12} />
-                <span>Confirm delete?</span>
-              </>
-            ) : (
-              'Delete'
-            )}
-          </button>
-        )}
+        <button
+          className={deleteArmed ? 'seg-btn seg-btn--armed-danger' : 'icon-btn icon-btn--sm soundboard-manager__remove-btn'}
+          disabled={disabled}
+          title={
+            deleteArmed
+              ? undefined
+              : isLastCategory
+                ? `Delete "${category.name}"? It's your last category, so its ${clips.length} sound${clips.length === 1 ? '' : 's'} are deleted with it.`
+                : `Delete category "${category.name}"? Its clips move to the first category.`
+          }
+          aria-label={`Delete category ${category.name}`}
+          onClick={handleDeleteClick}
+        >
+          {deleteArmed ? (
+            <>
+              <AlertTriangle size={12} />
+              <span>{deleteDestroysClips ? 'Delete sounds?' : 'Confirm?'}</span>
+            </>
+          ) : (
+            <Trash2 size={14} />
+          )}
+        </button>
       </div>
 
 
       <ClipDropZone
         dropKey={category.id}
-        positionBindings={positionBindings}
-        onBindPositionKey={onBindPositionKey}
         clips={clips}
         disabled={disabled}
         soundboardVolume={soundboardVolume}

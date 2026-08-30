@@ -5385,11 +5385,16 @@
 }
 
 /* ── Settings Panel Layout (Discord-inspired) ──────────────── */
+/* 940, not the old 858: the sounds manager is a two-column surface now (catalog
+   + hotkey profile), and at 858 the catalog's name field was down to ~11
+   characters. Every other tab just gains breathing room. Still clears the 92vw
+   cap at the app's own DEFAULT_FULL_WIDTH (1100), and narrower windows fall back
+   to the fullscreen rules below. */
 .settings-panel {
   position: relative;
   z-index: 100;
   display: flex;
-  width: 858px;
+  width: 940px;
   height: 594px;
   max-width: 92vw;
   max-height: 85vh;
@@ -5911,6 +5916,107 @@
   flex: none;
 }
 
+/* Two columns, two scrollbars. A fixed height is what gives each column its own
+   scrollbar inside the tab's own scroll container; the tab scrolls past the
+   whole block, and the columns chain their wheel to it once they hit an end
+   (so no overscroll-behavior here — containing it would trap the wheel). The
+   catalog gets the wider share: it carries a grip, an icon, a swatch, a name, a
+   preview, the Active switch and a remove button, against three items on the
+   right. */
+.soundboard-manager__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  /* `height` bounds the CONTAINER, not the track. An implicit row is
+     `grid-auto-rows: auto` = max-content, so the columns sized to their full
+     content (760px against a 360px box), overflowed it, and painted straight
+     over the Sound storage and Keybindings rows below — their bodies never
+     scrolled, because nothing had constrained them. `minmax(0, 1fr)` is what
+     ties the row to the container's height; the `min-height: 0` below is the
+     other half, since a grid item's automatic minimum would otherwise let it
+     grow past the bounded track anyway. */
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--s-3);
+  height: 360px;
+  margin-top: var(--s-2);
+}
+
+.soundboard-manager__column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  /* Recessed well, matching an input's ground: the columns are content areas
+     inside the settings float, not floating surfaces of their own. */
+  background: var(--bg);
+  border-radius: var(--r-2);
+  padding: var(--s-2);
+}
+
+.soundboard-manager__column-title {
+  margin: 0 0 var(--s-1);
+  padding: 0 var(--s-1);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--dim);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  flex: none;
+}
+
+/* Scrollbar rides the column's inner edge, the shape .chat-panel__scroll uses:
+   the negative margin pulls the container out to the padding box and the
+   padding hands that space back to the content, so the gutter can't shift rows. */
+.soundboard-manager__column-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin-right: calc(-1 * var(--s-2));
+  padding-right: calc(var(--s-2) - var(--scrollbar-w));
+  scrollbar-gutter: stable;
+}
+
+/* One trigger position: its number, its key, and whatever clip is in it now. */
+.soundboard-profile__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-top: var(--s-1);
+}
+
+/* Tabular so 1 and 25 occupy the same box and the keys below stay in a column. */
+.soundboard-profile__slot {
+  flex: none;
+  width: 20px;
+  text-align: right;
+  font-size: var(--fs-1);
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+
+.soundboard-profile__clip {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-1);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An empty slot is still a real row — it is where a key can be parked ahead of
+   the clip that will fill it — so it dims rather than disappearing. */
+.soundboard-profile__row--empty .soundboard-profile__clip {
+  color: var(--dim);
+  font-style: italic;
+}
+
+/* Destructive icon buttons (remove a clip, delete a category): neutral until
+   hovered, so a column of them doesn't read as a wall of warnings. */
+.soundboard-manager__remove-btn:hover:not(:disabled) {
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+}
+
 /* One category section (header row + its nested clip rows). */
 .soundboard-manager__category {
   margin-top: var(--s-3);
@@ -5936,7 +6042,7 @@
    Overrides .mod-banlist's own top border/spacing (a divider line there would
    visually detach the clips from the header they belong to). */
 .soundboard-manager__clips {
-  margin-left: var(--s-4);
+  margin-left: var(--s-2);
   margin-top: var(--s-1);
   padding-top: 0;
   border-top: none;
@@ -5956,6 +6062,14 @@
   color: var(--dim);
   font-size: var(--fs-1);
   font-style: italic;
+}
+
+/* Tighter than .mod-row's --s-2: these rows carry six controls beside a name
+   field in half a settings panel, and the gaps were costing the name ~24px.
+   Scoped to the manager so the moderation lists that share .mod-row keep theirs. */
+.soundboard-manager__category > .mod-row,
+.soundboard-manager__clip-row {
+  gap: var(--s-1);
 }
 
 .soundboard-manager__clip-row {
@@ -5980,6 +6094,28 @@
    category's clips occupy (see activeClips' ordering contract). */
 .soundboard-manager__category--dragging {
   opacity: 0.4;
+}
+
+/* The state button must not RESIZE when its state changes: "Inactive" is wider
+   than "Active", so a plain label swap nudged the name field beside it and
+   everything after it on every toggle. The label and a hidden copy of the
+   LONGEST state share one grid cell, so the button is always that wide whatever
+   it currently reads — exact and self-maintaining, where a px min-width would
+   drift the moment the font or a label changed. The reserved string lives here
+   and nowhere else; keep it equal to the longest state label. */
+.soundboard-manager__state-btn {
+  display: inline-grid;
+  place-items: center;
+}
+
+.soundboard-manager__state-btn::before {
+  content: 'Inactive';
+  visibility: hidden;
+}
+
+.soundboard-manager__state-btn::before,
+.soundboard-manager__state-btn > span {
+  grid-area: 1 / 1;
 }
 
 /* Active/Inactive state, on a clip row and on the category row's bulk switch —
@@ -6452,15 +6588,15 @@ body.soundboard-manager-dragging * {
   align-items: center;
 }
 
-/* The trigger key for a clip's CURRENT position, editable in place — the same
-   KeybindRow primitive the Keybindings tab uses, so the two menus are one
-   control in two places rather than a badge here and an editor there.
+/* The key control in the hotkey-profile column — the same KeybindRow primitive
+   the Keybindings tab uses, so the two menus are one control in two places
+   rather than a badge here and an editor there.
 
-   Only the width is residual: a clip row already carries a grip, an icon, a
-   swatch, a name field, Preview and Remove, so the 84px `.rebind` sized for a
-   full-width Keybindings row would squeeze the name field. The key itself is
-   short — accelerators are `F1`-shaped — and the button grows past this
-   whenever a long combo needs it. */
+   Only the width is residual: a profile row carries a slot number, this, and the
+   clip name in half a settings panel, so the 84px `.rebind` sized for a
+   full-width Keybindings row would squeeze the name. The key itself is short —
+   accelerators are `F1`-shaped — and the button grows past this whenever a long
+   combo needs it. */
 .soundboard-manager__keybind {
   flex-shrink: 0;
 }
