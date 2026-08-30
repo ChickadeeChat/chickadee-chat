@@ -183,12 +183,14 @@ export function SoundboardTab({
 
       {soundboardAddError && <p className="field-error">{soundboardAddError}</p>}
 
-      {soundboardActionError && <p className="field-error">{soundboardActionError}</p>}
-
+      {/* Not a row of its own: an appearing/vanishing line above the manager
+          pushed the whole clip list down and back. The manager renders it in
+          its always-present totals line instead. */}
       <SoundboardManager
         clips={soundboardOwnClips}
         categories={soundboardCategories}
         activeClipCount={soundboardActiveClipCount}
+        notice={soundboardActionError}
         disabled={customDisabled}
         soundboardVolume={soundboardVolume}
         onAddFiles={onAddSoundboardFiles}

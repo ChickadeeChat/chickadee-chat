@@ -5873,16 +5873,42 @@
   color: var(--danger-fg);
 }
 
-/* Why this category's Active toggle is disabled. Inline rather than only the
-   button's `title`, since a disabled button is easy to hover past and this is
-   the one message that says what to do about the cap. */
-.soundboard-manager__blocked {
+/* The totals line doubles as the manager's one feedback slot. Both halves are
+   single-line and never wrap, so this row is exactly one line high whether or
+   not there is a notice — which is the whole point: the message it replaced was
+   a block between a category header and its clips, so it shoved the list down
+   and back every time it appeared. The counts get min-width: 0 + ellipsis so a
+   long notice truncates the notice, never reflows the row. */
+.soundboard-manager__totals {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: nowrap;
+}
+
+.soundboard-manager__counts {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.soundboard-manager__notice {
   display: flex;
   align-items: center;
   gap: var(--s-1);
-  margin-top: var(--s-1);
-  font-size: var(--fs-1);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--danger-fg);
+  animation: popIn var(--dur-2) var(--ease);
+}
+
+.soundboard-manager__notice > svg {
+  flex: none;
 }
 
 /* One category section (header row + its nested clip rows). */

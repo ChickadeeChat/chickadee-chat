@@ -7,8 +7,8 @@ import type { BrowserWindow } from 'electron';
 import {
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   UNCATEGORIZED_CATEGORY_ID,
-  canActivate,
   defaultSharedForCategory,
+  remainingActiveSlots,
   sanitizeSoundboardHash,
   type SoundboardCategory,
   type SoundboardLibraryClip,
@@ -194,8 +194,7 @@ async function ingestFilesIntoCategory(filePaths: string[], categoryId: string):
     // The cap decides how the clip LANDS, never whether the pick is refused:
     // an inactive clip is always legal, so hitting 25 costs the user one switch
     // rather than the whole ingest.
-    const shared =
-      defaultSharedForCategory(manifest, categoryId) && canActivate(manifest, [outcome.hash]).ok;
+    const shared = defaultSharedForCategory(manifest, categoryId) && remainingActiveSlots(manifest) > 0;
     const added = addManifestClip(manifest, outcome, MAX_LOCAL_SOUNDBOARD_CLIPS, categoryId, shared);
     if (added.changed) {
       manifest = added.manifest;
@@ -328,16 +327,17 @@ export function configureSoundboard(): void {
 
   // The bulk arm of the same switch: ONE mutation for the whole category, so a
   // "share all of these" click costs one persist and one space-wide broadcast.
+  // It fills to the cap instead of refusing, so `skipped` — not an error — is
+  // what the renderer reports.
   handleInvoke(
     'chickadee:soundboard-set-category-shared',
-    (_e, id: unknown, shared: unknown): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
-      if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false };
+    (_e, id: unknown, shared: unknown): { ok: boolean; skipped: number } => {
+      if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false, skipped: 0 };
       const result = setCategoryShared(manifest, id, shared);
-      if ('error' in result) return { ok: false, error: result.error };
       manifest = result.clips;
       persistManifest();
       pushManifestChanged();
-      return { ok: true };
+      return { ok: true, skipped: result.skipped };
     },
   );
 

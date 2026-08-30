@@ -3,10 +3,10 @@ import type { SoundboardCategory, SoundboardLibraryClip } from './protocol';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
 import {
   activeClips,
-  canActivate,
   categoryShareState,
   defaultSharedForCategory,
   deriveSharedClipMeta,
+  remainingActiveSlots,
 } from './soundboard';
 
 function clip(
@@ -106,56 +106,32 @@ describe('deriveSharedClipMeta', () => {
   });
 });
 
-describe('canActivate', () => {
-  it('allows activating one clip when under the cap', () => {
-    expect(canActivate([clip('1', 'a', false)], ['1'])).toEqual({ ok: true });
+describe('remainingActiveSlots', () => {
+  it('counts the free slots under the cap', () => {
+    const clips = Array.from({ length: 4 }, (_, i) => clip(String(i), 'a', i < 3));
+    expect(remainingActiveSlots(clips)).toBe(MAX_ACTIVE_SOUNDBOARD_CLIPS - 3);
   });
 
-  it('is a no-op success for a clip that is already active', () => {
+  it('is the whole cap for a library with nothing active', () => {
+    expect(remainingActiveSlots([])).toBe(MAX_ACTIVE_SOUNDBOARD_CLIPS);
+    expect(remainingActiveSlots([clip('1', 'a', false)])).toBe(MAX_ACTIVE_SOUNDBOARD_CLIPS);
+  });
+
+  it('is 0 exactly at the cap', () => {
     const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(String(i), 'a'));
-    expect(canActivate(clips, ['0'])).toEqual({ ok: true });
+    expect(remainingActiveSlots(clips)).toBe(0);
   });
 
-  it('charges a hash the library has never seen, so it doubles as the ingest gate', () => {
-    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(String(i), 'a'));
-    expect(canActivate(clips, ['brand-new'])).toEqual({ ok: false, reason: 'too-many-active-clips', over: 1 });
+  // A manifest from a peer-era build, or a hand-edited one, could exceed it;
+  // a negative slot count would read as "room for -3 more" everywhere upstream.
+  it('never goes negative when a library is somehow over the cap', () => {
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS + 5 }, (_, i) => clip(String(i), 'a'));
+    expect(remainingActiveSlots(clips)).toBe(0);
   });
 
-  it('accepts exactly at the boundary (MAX_ACTIVE_SOUNDBOARD_CLIPS)', () => {
-    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(String(i), 'a', false));
-    expect(canActivate(clips, clips.map((c) => c.hash))).toEqual({ ok: true });
-  });
-
-  it('reports the overage so the UI can name what to remove', () => {
-    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS + 3 }, (_, i) => clip(String(i), 'a', false));
-    expect(canActivate(clips, clips.map((c) => c.hash))).toEqual({
-      ok: false,
-      reason: 'too-many-active-clips',
-      over: 3,
-    });
-  });
-
-  it('counts only the not-yet-active members of a bulk flip', () => {
-    // A category half of whose clips are already live costs only the rest —
-    // otherwise "Partial -> Active" would be blocked by its own clips.
-    const clips = [
-      ...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS - 2 }, (_, i) => clip(`on${i}`, 'a', true)),
-      clip('off1', 'a', false),
-      clip('off2', 'a', false),
-    ];
-    expect(canActivate(clips, clips.map((c) => c.hash))).toEqual({ ok: true });
-  });
-
-  it('ignores duplicate hashes in the request', () => {
-    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS - 1 }, (_, i) => clip(String(i), 'a'));
-    expect(canActivate([...clips, clip('x', 'a', false)], ['x', 'x', 'x'])).toEqual({ ok: true });
-  });
-
-  it('allows an arbitrary number of categories — only the clip total is capped', () => {
-    // Categories are local organization; peers see one flat list per owner, so
-    // how many categories it was assembled from is nobody else's business.
-    const clips = Array.from({ length: 8 }, (_, i) => clip(String(i), `c${i}`, false));
-    expect(canActivate(clips, clips.map((c) => c.hash))).toEqual({ ok: true });
+  it('ignores which category the active clips are in', () => {
+    const clips = [clip('1', 'a'), clip('2', 'b'), clip('3', 'c', false)];
+    expect(remainingActiveSlots(clips)).toBe(MAX_ACTIVE_SOUNDBOARD_CLIPS - 2);
   });
 });
 

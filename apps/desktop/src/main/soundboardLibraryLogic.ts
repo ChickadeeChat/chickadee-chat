@@ -5,8 +5,8 @@ import {
   MAX_SOUNDBOARD_CATEGORY_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   UNCATEGORIZED_CATEGORY_ID,
-  canActivate,
   clampString,
+  remainingActiveSlots,
   sanitizeAccentColor,
   sanitizeSoundboardHash,
   sanitizeSoundboardIcon,
@@ -314,36 +314,53 @@ export function setClipColor(
   });
 }
 
-/** Deactivating always succeeds: retracting can only decrease the active total. */
+/**
+ * One clip, all or nothing — unlike the category arm below there is nothing to
+ * partially fill, so a full library is a plain refusal. Deactivating always
+ * succeeds: retracting can only lower the active total.
+ */
 export function setClipShared(
   clips: SoundboardLibraryClip[],
   hash: string,
   shared: boolean,
 ): { clips: SoundboardLibraryClip[] } | { error: 'too-many-active-clips' } {
-  if (!clips.some((c) => c.hash === hash)) return { clips };
-  if (shared) {
-    const check = canActivate(clips, [hash]);
-    if (!check.ok) return { error: check.reason };
-  }
+  const clip = clips.find((c) => c.hash === hash);
+  if (!clip) return { clips };
+  if (shared && !clip.shared && remainingActiveSlots(clips) === 0) return { error: 'too-many-active-clips' };
   return { clips: clips.map((c) => (c.hash === hash ? { ...c, shared } : c)) };
 }
 
 /**
- * The bulk half of the same switch: one call rewrites every clip in the
- * category, so a "share this whole category" click stays ONE persist and ONE
+ * The bulk arm of the same switch: one call rewrites every clip in the
+ * category, so a "share all of these" click stays ONE persist and ONE
  * space-wide manifest broadcast rather than one per clip.
+ *
+ * **It FILLS rather than refuses.** More clips than free slots activates as
+ * many as fit, in list order, and leaves the category Partial — refusing
+ * outright made a large category's button simply dead, when turning twelve of
+ * its clips on by hand was already allowed one switch at a time. `skipped` is
+ * all a caller needs to explain the outcome; there is no failure mode left.
  */
 export function setCategoryShared(
   clips: SoundboardLibraryClip[],
   categoryId: string,
   shared: boolean,
-): { clips: SoundboardLibraryClip[] } | { error: 'too-many-active-clips' } {
-  if (shared) {
-    const hashes = clips.filter((c) => c.categoryId === categoryId).map((c) => c.hash);
-    const check = canActivate(clips, hashes);
-    if (!check.ok) return { error: check.reason };
+): { clips: SoundboardLibraryClip[]; skipped: number } {
+  if (!shared) {
+    return { clips: clips.map((c) => (c.categoryId === categoryId ? { ...c, shared: false } : c)), skipped: 0 };
   }
-  return { clips: clips.map((c) => (c.categoryId === categoryId ? { ...c, shared } : c)) };
+  let slots = remainingActiveSlots(clips);
+  let skipped = 0;
+  const next = clips.map((c) => {
+    if (c.categoryId !== categoryId || c.shared) return c;
+    if (slots === 0) {
+      skipped += 1;
+      return c;
+    }
+    slots -= 1;
+    return { ...c, shared: true };
+  });
+  return { clips: next, skipped };
 }
 
 // The cache holds two populations with very different lifetimes: the user's own

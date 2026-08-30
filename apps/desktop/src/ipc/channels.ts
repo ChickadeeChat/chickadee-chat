@@ -102,10 +102,11 @@ export interface InvokeChannels {
     hash: string,
     shared: boolean,
   ) => Promise<SoundboardWriteResult>;
+  /** Fills to the active cap rather than refusing; `skipped` is what didn't fit. */
   'chickadee:soundboard-set-category-shared': (
     id: string,
     shared: boolean,
-  ) => Promise<SoundboardWriteResult>;
+  ) => Promise<{ ok: boolean; skipped: number }>;
   /** Void: `shared` travels with the clip, so a move can't breach the active cap. */
   'chickadee:soundboard-move-clip': (
     hash: string,

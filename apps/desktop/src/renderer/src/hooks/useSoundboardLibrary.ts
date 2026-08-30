@@ -48,7 +48,7 @@ export interface SoundboardLibrary {
   deleteCategory: (id: string) => void;
   /** Advertise or retract ONE clip. */
   setClipShared: (hash: string, shared: boolean) => void;
-  /** The bulk arm of the same switch, over every clip in a category. */
+  /** The bulk arm of the same switch, over every clip in a category. Fills to the cap; whatever didn't fit is reported through `actionError`. */
   setCategoryShared: (id: string, shared: boolean) => void;
   /** Move a clip to a category and/or reposition it — drag position IS clip order. `beforeHash: null` appends to the end. */
   moveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
@@ -63,7 +63,12 @@ export interface SoundboardLibrary {
   actionError: string | null;
 }
 
-const CAP_ERROR_MESSAGE = `That would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip limit — deactivate or remove some clips first.`;
+const CAP_ERROR_MESSAGE = `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use — deactivate or remove a sound first.`;
+
+/** A bulk activation that hit the cap is a partial success, not a failure — say what didn't fit, not what went wrong. */
+function skippedMessage(skipped: number): string {
+  return `${skipped} clip${skipped === 1 ? '' : 's'} could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`;
+}
 
 /**
  * Owns "my own" soundboard clips + categories: mirrors the main-process
@@ -229,7 +234,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     (id: string, shared: boolean) => {
       if (!enabled) return;
       void window.chickadee?.soundboard.setCategoryShared(id, shared).then((result) => {
-        if (!result?.ok && result?.error) setActionError(CAP_ERROR_MESSAGE);
+        if (result?.skipped) setActionError(skippedMessage(result.skipped));
       });
     },
     [enabled, setActionError],

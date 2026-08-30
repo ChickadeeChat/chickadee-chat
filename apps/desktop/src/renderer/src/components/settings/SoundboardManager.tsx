@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { GripVertical } from 'lucide-react';
+import { AlertTriangle, GripVertical } from 'lucide-react';
 import type { SoundboardCategory, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
-import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS, canActivate } from '@chickadee/shared';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS, remainingActiveSlots } from '@chickadee/shared';
 import type { ClipPositionBinding } from '../../lib/soundboardPositions';
 import { SoundboardIconPicker } from './SoundboardIconPicker';
 import { SoundboardColorPicker } from './SoundboardColorPicker';
@@ -12,6 +12,8 @@ interface SoundboardManagerProps {
   clips: SoundboardLibraryClip[];
   categories: SoundboardCategory[];
   activeClipCount: number;
+  /** Transient feedback for the last action — rendered in the totals row, which is always one line, so it can never shift the list. */
+  notice: string | null;
   disabled: boolean;
   soundboardVolume: number;
   onAddFiles: (categoryId?: string) => void;
@@ -45,25 +47,24 @@ function statClass(current: number, max: number): string {
 }
 
 /**
- * Why activating `hashes` is currently blocked, or null if it's allowed —
- * runs the same `canActivate` the main process enforces with, so the UI can
- * never disagree with the result. Names the overage rather than restating the
- * limit: the fix is "deactivate or remove N clips", and the user shouldn't have
- * to do the subtraction to find N.
+ * Why a single clip can't be activated, or null. Library-wide — one more clip is
+ * the same question on every inactive row — and the ONLY disabled-with-a-reason
+ * state left: the CATEGORY button fills to the cap instead of refusing, so it is
+ * never blocked and reports what didn't fit afterwards.
  */
-function blockedShareReason(clips: SoundboardLibraryClip[], hashes: string[]): string | null {
-  const check = canActivate(clips, hashes);
-  if (check.ok) return null;
-  return `${check.over} clip${check.over === 1 ? '' : 's'} over the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit: deactivate or remove some first.`;
+function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
+  if (remainingActiveSlots(clips) > 0) return null;
+  return `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use — deactivate another sound first.`;
 }
 
 /**
  * The "sounds manager" in Settings → Soundboard: a lightweight category
  * organizer over the user's local clip library (up to MAX_LOCAL_SOUNDBOARD_CLIPS
  * clips). Sharing is PER CLIP; a category's Active/Partial/Inactive button is
- * derived from its clips and bulk-writes them, so the only cap is the
- * MAX_ACTIVE_SOUNDBOARD_CLIPS total. Categories never reach the trigger panel:
- * they are organization here and ordering on the wire.
+ * derived from its clips and bulk-writes them, filling to the
+ * MAX_ACTIVE_SOUNDBOARD_CLIPS cap rather than refusing, so the only blocked
+ * control here is an individual clip's own switch. Categories never reach the
+ * trigger panel: they are organization here and ordering on the wire.
  *
  * Every library always has the permanent "Uncategorized" category
  * (UNCATEGORIZED_CATEGORY_ID) at `categories[0]` — main seeds it on load
@@ -92,6 +93,7 @@ export function SoundboardManager({
   clips,
   categories,
   activeClipCount,
+  notice,
   disabled,
   soundboardVolume,
   onAddFiles,
@@ -193,10 +195,7 @@ export function SoundboardManager({
   }, [dragStart, onMoveClip, onReorderCategory]);
 
   const dragContext = { draggingHash, dragOverKey, onGripPointerDown: handleGripPointerDown };
-  // "One more clip" is the same question on every inactive row, so it's asked
-  // once — with a hash no clip can have, since canActivate charges any hash it
-  // doesn't already see as shared, which is exactly what's being asked.
-  const clipBlockedReason = blockedShareReason(clips, ['']);
+  const clipBlocked = clipBlockedReason(clips);
   // Resolved from the live list rather than snapshotted, so the picker reflects
   // the icon it just set and closes on its own if the clip is removed
   // underneath it (e.g. the manifest changes while it's open).
@@ -205,15 +204,29 @@ export function SoundboardManager({
 
   return (
     <div className="soundboard-manager">
-      <p className="hint">
-        <strong className={statClass(activeClipCount, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
-          {activeClipCount}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
-        </strong>{' '}
-        active clips (
-        <strong className={statClass(clips.length, MAX_LOCAL_SOUNDBOARD_CLIPS)}>
-          {clips.length}/{MAX_LOCAL_SOUNDBOARD_CLIPS}
-        </strong>{' '}
-        total clips)
+      {/* The notice shares the ALWAYS-PRESENT totals line rather than getting a
+          row of its own: a row that appears and vanishes pushes the whole clip
+          list down and back, which is exactly what made the old per-category
+          message disruptive. Both halves are single-line and nowrap, so this
+          row's height is fixed whether or not there is anything to say — and
+          the notice lands beside the counter it is explaining. */}
+      <p className="hint soundboard-manager__totals">
+        <span className="soundboard-manager__counts">
+          <strong className={statClass(activeClipCount, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
+            {activeClipCount}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
+          </strong>{' '}
+          active clips (
+          <strong className={statClass(clips.length, MAX_LOCAL_SOUNDBOARD_CLIPS)}>
+            {clips.length}/{MAX_LOCAL_SOUNDBOARD_CLIPS}
+          </strong>{' '}
+          total clips)
+        </span>
+        {notice && (
+          <span className="soundboard-manager__notice" role="status" title={notice}>
+            <AlertTriangle size={12} />
+            {notice}
+          </span>
+        )}
       </p>
 
       <div className="mod-row">
@@ -239,8 +252,7 @@ export function SoundboardManager({
           clips={clipsInCategory(clips, category.id)}
           disabled={disabled}
           soundboardVolume={soundboardVolume}
-          blockedReason={blockedShareReason(clips, clipsInCategory(clips, category.id).map((c) => c.hash))}
-          clipBlockedReason={clipBlockedReason}
+          clipBlockedReason={clipBlocked}
           onAddFiles={onAddFiles}
           onAddFilesFromPaths={onAddFilesFromPaths}
           isAddingFiles={isAddingFiles}

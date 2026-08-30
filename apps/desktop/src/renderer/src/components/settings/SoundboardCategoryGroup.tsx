@@ -17,8 +17,6 @@ interface CategoryGroupProps extends DragContext {
   clips: SoundboardLibraryClip[];
   disabled: boolean;
   soundboardVolume: number;
-  /** Why activating this WHOLE category is blocked, or null — a different question from one clip's. */
-  blockedReason: string | null;
   /** Why activating ONE more clip is blocked, or null. Library-wide, so it's the same string for every row. */
   clipBlockedReason: string | null;
   onAddFiles: (categoryId?: string) => void;
@@ -49,7 +47,6 @@ export function CategoryGroup({
   isCategoryDragging,
   disabled,
   soundboardVolume,
-  blockedReason,
   clipBlockedReason,
   onAddFiles,
   onAddFilesFromPaths,
@@ -106,12 +103,14 @@ export function CategoryGroup({
 
   // Derived from the clips, never stored: a category is order plus this bulk
   // switch, so "Active" has to mean "all of these are", not a flag that can
-  // disagree with them. Partial flips the rest ON — the only reading where one
-  // click can't silently retract clips the user just activated by hand, and the
-  // reason a Partial category at the cap is disabled: its only action is the
-  // blocked one, and blockedReason points at the per-clip switches below.
+  // disagree with them. **Only a fully-inactive category turns ON** — anything
+  // partly lit turns fully off, the way a tri-state checkbox behaves: the
+  // button reads as one switch, and "some are on" is nearer on than off. It is
+  // never disabled by the cap: main fills as many as fit and reports the rest,
+  // so a category too big for the free slots still activates as far as it can
+  // (landing on Partial, from which one more click clears it).
   const shareState = categoryShareState(clips, category.id);
-  const shareBlocked = shareState !== 'all' && blockedReason !== null;
+  const shareTurnsOn = shareState === 'none';
   const shareLabel = shareState === 'all' ? 'Active' : shareState === 'partial' ? 'Partial' : 'Inactive';
   const shareClass = `seg-btn seg-btn--soundboard-${shareLabel.toLowerCase()}`;
 
@@ -165,13 +164,9 @@ export function CategoryGroup({
         {shareState !== 'empty' && (
           <button
             className={shareClass}
-            disabled={disabled || shareBlocked}
-            title={
-              shareBlocked
-                ? (blockedReason ?? undefined)
-                : `${shareState === 'all' ? 'Retract' : 'Share'} every sound in "${category.name}"`
-            }
-            onClick={() => onSetCategoryShared(category.id, shareState !== 'all')}
+            disabled={disabled}
+            title={`${shareTurnsOn ? 'Share' : 'Retract'} every sound in "${category.name}"`}
+            onClick={() => onSetCategoryShared(category.id, shareTurnsOn)}
           >
             {shareLabel}
           </button>
@@ -203,15 +198,6 @@ export function CategoryGroup({
         )}
       </div>
 
-      {/* Inline, not just the button's `title`: a disabled button is easy to
-          hover past, and this is the one message that tells the user what to
-          DO about the cap. */}
-      {shareBlocked && (
-        <div className="soundboard-manager__blocked">
-          <AlertTriangle size={12} />
-          <span>{blockedReason}</span>
-        </div>
-      )}
 
       <ClipDropZone
         dropKey={category.id}

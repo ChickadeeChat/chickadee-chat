@@ -6,8 +6,8 @@ import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
  * main-process library (which enforces it on every mutation) and the renderer
  * (which proactively disables actions that would violate it), so the two can
  * never disagree. Sharing is per-clip; a category is order plus a bulk toggle,
- * which is why there is exactly ONE gate here (`canActivate`) rather than one
- * for sharing and another for moving.
+ * which is why the whole gate here is ONE number (`remainingActiveSlots`)
+ * rather than a check for sharing and another for moving.
  */
 
 /** Enforced on ingest, never wire-visible. */
@@ -95,25 +95,13 @@ export function deriveSharedClipMeta(
 }
 
 /**
- * The ONE cap gate, covering a single clip and a whole-category bulk flip
- * alike. Already-active hashes cost nothing, so re-activating is always a
- * no-op success — and an unknown hash simply isn't found in `clips`, which
- * makes this the ingest gate too. `over` is the overage the UI names, since
- * the fix is "move or remove N clips" and nobody should have to subtract.
+ * Free slots under the cap. The gate is a COUNT, not a yes/no, because the
+ * category bulk toggle fills as many as fit rather than refusing outright —
+ * "activate these twelve" with three slots left is a partial success, not an
+ * error. Callers that can only activate one thing just test `> 0`.
  */
-export function canActivate(
-  clips: readonly SoundboardLibraryClip[],
-  hashes: readonly string[],
-): { ok: true } | { ok: false; reason: 'too-many-active-clips'; over: number } {
-  const activating = new Set(hashes);
-  for (const clip of clips) {
-    if (clip.shared) activating.delete(clip.hash);
-  }
-  const total = activeClipCount(clips) + activating.size;
-  if (total > MAX_ACTIVE_SOUNDBOARD_CLIPS) {
-    return { ok: false, reason: 'too-many-active-clips', over: total - MAX_ACTIVE_SOUNDBOARD_CLIPS };
-  }
-  return { ok: true };
+export function remainingActiveSlots(clips: readonly SoundboardLibraryClip[]): number {
+  return Math.max(0, MAX_ACTIVE_SOUNDBOARD_CLIPS - activeClipCount(clips));
 }
 
 /** What the sounds manager's category button shows, and what its click flips. */

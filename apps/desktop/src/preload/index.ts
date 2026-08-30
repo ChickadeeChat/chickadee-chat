@@ -188,11 +188,8 @@ const api = {
       shared: boolean,
     ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
       invoke('chickadee:soundboard-set-clip-shared', hash, shared),
-    /** The bulk arm of setClipShared, over every clip in a category (including Uncategorized) in one write. */
-    setCategoryShared: (
-      id: string,
-      shared: boolean,
-    ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
+    /** The bulk arm of setClipShared, over every clip in a category (including Uncategorized) in one write. Activating fills to the cap and reports how many clips didn't fit. */
+    setCategoryShared: (id: string, shared: boolean): Promise<{ ok: boolean; skipped: number }> =>
       invoke('chickadee:soundboard-set-category-shared', id, shared),
     /**
      * Move a clip to a category and/or reposition it — drag position IS clip

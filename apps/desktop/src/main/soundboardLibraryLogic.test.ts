@@ -562,7 +562,8 @@ describe('setClipColor', () => {
 });
 
 describe('setCategoryShared', () => {
-  const filled = (n: number, shared: boolean) => Array.from({ length: n }, (_, i) => clip(`a${i}`, 'a', 'Clip', shared));
+  const filled = (n: number, shared: boolean, categoryId = 'a') =>
+    Array.from({ length: n }, (_, i) => clip(`${categoryId}${i}`, categoryId, 'Clip', shared));
 
   // The bulk arm: ONE call rewrites every clip in the category, which is what
   // keeps a "share all of these" click at one persist and one broadcast.
@@ -570,6 +571,7 @@ describe('setCategoryShared', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
     expect(setCategoryShared(clips, 'a', true)).toEqual({
       clips: [clip('h1', 'a', 'Clip', true), clip('h2', 'a', 'Clip', true), clip('h3', 'b')],
+      skipped: 0,
     });
   });
 
@@ -577,41 +579,73 @@ describe('setCategoryShared', () => {
     const clips = [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true)];
     expect(setCategoryShared(clips, 'a', false)).toEqual({
       clips: [clip('h1', 'a'), clip('h2', 'b', 'Clip', true)],
+      skipped: 0,
     });
   });
 
   it('activates an arbitrary number of categories — only the clip total is capped', () => {
     const clips = [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true), clip('h3', 'c')];
-    expect(setCategoryShared(clips, 'c', true)).toEqual({
-      clips: [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true), clip('h3', 'c', 'Clip', true)],
-    });
+    expect(setCategoryShared(clips, 'c', true).clips).toEqual([
+      clip('h1', 'a', 'Clip', true),
+      clip('h2', 'b', 'Clip', true),
+      clip('h3', 'c', 'Clip', true),
+    ]);
   });
 
-  it('rejects a bulk activation that would push active clips over the cap', () => {
-    expect(setCategoryShared(filled(MAX_ACTIVE_SOUNDBOARD_CLIPS + 1, false), 'a', true)).toEqual({
-      error: 'too-many-active-clips',
-    });
+  // The whole point of the bulk arm filling rather than refusing: a category
+  // bigger than the free space still activates as far as it can.
+  it('FILLS to the cap in list order and reports what did not fit', () => {
+    const clips = filled(MAX_ACTIVE_SOUNDBOARD_CLIPS + 3, false);
+    const result = setCategoryShared(clips, 'a', true);
+    expect(result.skipped).toBe(3);
+    expect(result.clips.filter((c) => c.shared)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
+    // In order: the first N fit, the tail is what gets skipped.
+    expect(result.clips.map((c) => c.shared)).toEqual(
+      clips.map((_, i) => i < MAX_ACTIVE_SOUNDBOARD_CLIPS),
+    );
   });
 
-  // Partial -> Active must not be blocked by the category's OWN live clips: a
-  // naive count would charge all 25 on top of the 24 already live.
+  it('accounts for clips already active in OTHER categories when filling', () => {
+    const clips = [...filled(MAX_ACTIVE_SOUNDBOARD_CLIPS - 2, true, 'b'), ...filled(5, false, 'a')];
+    const result = setCategoryShared(clips, 'a', true);
+    expect(result.skipped).toBe(3);
+    expect(result.clips.filter((c) => c.shared)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
+  });
+
+  // A contract of the mutation, not of any UI path: the category button only
+  // ever activates from fully-off. A naive count would still charge all 25 on
+  // top of the 24 already active and refuse a call that costs one slot.
   it('charges only the clips that are not already active', () => {
     const clips = [...filled(MAX_ACTIVE_SOUNDBOARD_CLIPS - 1, true), clip('x', 'a', 'Clip', false)];
-    expect('error' in setCategoryShared(clips, 'a', true)).toBe(false);
+    const result = setCategoryShared(clips, 'a', true);
+    expect(result.skipped).toBe(0);
+    expect(result.clips.every((c) => c.shared)).toBe(true);
   });
 
-  it('always allows deactivating', () => {
-    expect('error' in setCategoryShared(filled(40, true), 'a', false)).toBe(false);
+  it('skips everything, changing nothing, when the library is already full', () => {
+    const clips = [...filled(MAX_ACTIVE_SOUNDBOARD_CLIPS, true, 'b'), ...filled(2, false, 'a')];
+    const result = setCategoryShared(clips, 'a', true);
+    expect(result.skipped).toBe(2);
+    expect(result.clips).toEqual(clips);
+  });
+
+  it('always allows deactivating, however many are active', () => {
+    const result = setCategoryShared(filled(40, true), 'a', false);
+    expect(result.skipped).toBe(0);
+    expect(result.clips.some((c) => c.shared)).toBe(false);
   });
 
   it('is a no-op for a category with no clips', () => {
     const clips = [clip('h1', 'a')];
-    expect(setCategoryShared(clips, 'empty', true)).toEqual({ clips });
+    expect(setCategoryShared(clips, 'empty', true)).toEqual({ clips, skipped: 0 });
   });
 
   it('deactivating Uncategorized works like any other category', () => {
     const clips = [clip('h1', UNCATEGORIZED_CATEGORY_ID, 'Clip', true)];
-    expect(setCategoryShared(clips, UNCATEGORIZED_CATEGORY_ID, false)).toEqual({ clips: [clip('h1')] });
+    expect(setCategoryShared(clips, UNCATEGORIZED_CATEGORY_ID, false)).toEqual({
+      clips: [clip('h1')],
+      skipped: 0,
+    });
   });
 });
 
