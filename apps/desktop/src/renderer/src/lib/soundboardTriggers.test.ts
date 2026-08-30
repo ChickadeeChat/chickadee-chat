@@ -176,8 +176,8 @@ describe('popover tiles agree with the inbound gate', () => {
     selfAccent: '#fff',
     presetsEnabled: false,
     customEnabled: true,
-    ownClips: [{ hash: ownHash, name: 'mine', durationMs: 1000, sizeBytes: 1000, categoryId: 'cat-1' }],
-    ownCategories: [{ id: 'cat-1', name: 'Mine', shared: true }],
+    ownClips: [{ hash: ownHash, name: 'mine', durationMs: 1000, sizeBytes: 1000, categoryId: 'cat-1', shared: true }],
+    ownCategories: [{ id: 'cat-1', name: 'Mine' }],
     peerGroups: collectPeerGroups([cara]),
     availableHashes: new Set([ownHash, peerHash]),
   })

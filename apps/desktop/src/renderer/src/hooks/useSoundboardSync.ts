@@ -13,11 +13,11 @@ export interface SoundboardSyncArgs {
   /** Custom clips specifically — sync is meaningless for presets (bundled, no sync needed), so this scopes the whole hook. */
   customEnabled: boolean;
   /**
-   * Hashes of this device's OWN clips in a currently-shared category — the
-   * only thing it will serve to a requester. Possessing a hash in the cache is
-   * NOT authorization to hand it out: the cache also holds clips retracted
-   * since (Inactive categories) and clips synced from third parties, neither of
-   * which are this device's to redistribute.
+   * Hashes of this device's OWN clips currently marked shared — the only thing
+   * it will serve to a requester. Possessing a hash in the cache is NOT
+   * authorization to hand it out: the cache also holds clips deactivated since
+   * and clips synced from third parties, neither of which are this device's to
+   * redistribute.
    */
   activeOwnHashes: ReadonlySet<string>;
 }

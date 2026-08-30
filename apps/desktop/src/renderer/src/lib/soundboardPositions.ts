@@ -4,9 +4,9 @@ import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from '@chickadee/shared';
  * Pure decisions for the soundboard's POSITIONAL trigger model.
  *
  * A binding names a position, not a clip. Position N triggers the Nth active
- * clip in display order (see `activeClips`' ordering contract), so swapping
- * which categories are Active re-points the same keys and pads at a whole new
- * set of sounds with no rebinding — exactly how a hardware launchpad behaves.
+ * clip in display order (see `activeClips`' ordering contract), so activating
+ * or deactivating clips re-points the same keys and pads at a whole new set of
+ * sounds with no rebinding — exactly how a hardware launchpad behaves.
  *
  * That choice is why nothing here persists or resolves clip references: there
  * is no such thing as a binding going stale, no "this hotkey points at a clip

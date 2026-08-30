@@ -173,7 +173,7 @@ const api = {
     listLibrary: (): Promise<{ clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] }> =>
       invoke('chickadee:soundboard-list-library'),
     removeClip: (hash: string): Promise<void> => invoke('chickadee:soundboard-remove-clip', hash),
-    /** Create a new, initially-unshared category. */
+    /** Create a new, initially-empty category. */
     createCategory: (
       name: string,
     ): Promise<{ ok: true; category: SoundboardCategory } | { ok: false; error: 'invalid-name' | 'too-many-categories' }> =>
@@ -182,7 +182,13 @@ const api = {
       invoke('chickadee:soundboard-rename-category', id, name),
     /** Delete a category — its clips cascade to Uncategorized, not deleted. A no-op for the permanent Uncategorized category itself. */
     deleteCategory: (id: string): Promise<void> => invoke('chickadee:soundboard-delete-category', id),
-    /** Toggle a category's whole-category share state (including Uncategorized); rejected if it would exceed the active-clip cap. */
+    /** Advertise or retract ONE clip; rejected if it would exceed the active-clip cap. */
+    setClipShared: (
+      hash: string,
+      shared: boolean,
+    ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
+      invoke('chickadee:soundboard-set-clip-shared', hash, shared),
+    /** The bulk arm of setClipShared, over every clip in a category (including Uncategorized) in one write. */
     setCategoryShared: (
       id: string,
       shared: boolean,
@@ -191,14 +197,10 @@ const api = {
     /**
      * Move a clip to a category and/or reposition it — drag position IS clip
      * order. `beforeHash: null` appends to the end (of the destination
-     * category); a given hash inserts immediately before that clip. Rejected
-     * if the destination is shared and at capacity.
+     * category); a given hash inserts immediately before that clip. Cannot
+     * fail: `shared` travels with the clip, so the active total is unchanged.
      */
-    moveClip: (
-      hash: string,
-      categoryId: string,
-      beforeHash: string | null,
-    ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
+    moveClip: (hash: string, categoryId: string, beforeHash: string | null): Promise<void> =>
       invoke('chickadee:soundboard-move-clip', hash, categoryId, beforeHash),
     /** Reposition a category. `beforeId: null` moves it to the end. Category order decides which hotkey positions its clips occupy. */
     reorderCategory: (id: string, beforeId: string | null): Promise<void> =>

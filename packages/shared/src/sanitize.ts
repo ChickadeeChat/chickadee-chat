@@ -219,10 +219,10 @@ export const MAX_SOUNDBOARD_CLIP_NAME_LEN = 80;
 export const MAX_SOUNDBOARD_CATEGORY_NAME_LEN = 40;
 /**
  * The true "active clips" limit, not slack above it: a compliant client only
- * advertises clips from its shared categories, which it caps at this same number
- * (`canShareCategory`). Also SOUNDBOARD_POSITION_COUNT, since a trigger position
- * IS an index into this list. The SOLE cap on sharing — how many categories are
- * shared is a local organization detail that never reaches the wire.
+ * advertises clips it has marked shared, which it caps at this same number
+ * (`canActivate`). Also SOUNDBOARD_POSITION_COUNT, since a trigger position IS
+ * an index into this list. The SOLE cap on sharing — how clips are grouped into
+ * categories is a local organization detail that never reaches the wire.
  */
 export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 25;
 /** The 10s ingest trim (MAX_CLIP_DURATION_S) plus slack — must stay ahead of it. */

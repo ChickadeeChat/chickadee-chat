@@ -5956,12 +5956,19 @@
   opacity: 0.4;
 }
 
-/* Share/Unshare button, relabeled Active/Inactive — colored so the state
-   reads at a glance instead of relying on the label text alone. */
+/* Active/Inactive state, on a clip row and on the category row's bulk switch —
+   colored so the state reads at a glance instead of relying on the label text
+   alone. `partial` is category-only (a clip is never half-shared). */
 .seg-btn--soundboard-active {
   border-color: var(--green);
   color: var(--green);
   background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+
+.seg-btn--soundboard-partial {
+  border-color: var(--orange);
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--orange) 14%, transparent);
 }
 
 .seg-btn--soundboard-inactive {

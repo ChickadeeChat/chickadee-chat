@@ -5,8 +5,7 @@ import {
   MAX_SOUNDBOARD_CATEGORY_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   UNCATEGORIZED_CATEGORY_ID,
-  canMoveClipToCategory,
-  canShareCategory,
+  canActivate,
   clampString,
   sanitizeAccentColor,
   sanitizeSoundboardHash,
@@ -65,11 +64,39 @@ export function deriveClipName(filename: string): string {
 // re-adding content already in the library is a silent no-op, never a duplicate.
 
 /**
- * Null = drop the entry; an invalid or legacy shape is dropped, not migrated.
- * The ONE exception is a legacy `categoryId: null`, migrated onto the reserved
- * Uncategorized id — the clip shouldn't disappear because the schema evolved.
+ * Reads `shared: true` off the RAW parsed categories — before
+ * `normalizeCategoryEntry` drops the field — so a library written when sharing
+ * was whole-category keeps advertising exactly what it did before the upgrade.
+ * Same raw-vs-merged shape as settings' `migrateLegacySettings`, and for the
+ * same reason: once normalization erases the old field there is nothing left to
+ * migrate from. Uncategorized is added when the raw list has no row for it,
+ * mirroring the `shared: true` that `ensureUncategorizedCategory` seeded.
  */
-export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | null {
+export function legacySharedCategoryIds(rawCategories: unknown): Set<string> {
+  const ids = new Set<string>();
+  if (!Array.isArray(rawCategories)) return ids.add(UNCATEGORIZED_CATEGORY_ID);
+  let sawUncategorized = false;
+  for (const entry of rawCategories) {
+    const c = entry as { id?: unknown; shared?: unknown } | null;
+    if (!c || typeof c !== 'object' || typeof c.id !== 'string') continue;
+    if (c.id === UNCATEGORIZED_CATEGORY_ID) sawUncategorized = true;
+    if (c.shared === true) ids.add(c.id);
+  }
+  if (!sawUncategorized) ids.add(UNCATEGORIZED_CATEGORY_ID);
+  return ids;
+}
+
+/**
+ * Null = drop the entry; an invalid or legacy shape is dropped, not migrated.
+ * Two exceptions, both because the clip shouldn't disappear over a schema
+ * change: a legacy `categoryId: null` moves onto the reserved Uncategorized id,
+ * and a missing `shared` inherits its category's old whole-category flag via
+ * `legacyShared`. Self-erasing — the next persist writes explicit flags.
+ */
+export function normalizeManifestEntry(
+  value: unknown,
+  legacyShared: ReadonlySet<string> = new Set(),
+): SoundboardLibraryClip | null {
   const v = value as Partial<SoundboardLibraryClip> | null;
   if (
     !v ||
@@ -83,12 +110,14 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
     return null;
   }
   const { hash, name, durationMs, sizeBytes, categoryId } = v;
+  const resolvedCategoryId = categoryId ?? UNCATEGORIZED_CATEGORY_ID;
   const entry: SoundboardLibraryClip = {
     hash,
     name,
     durationMs,
     sizeBytes,
-    categoryId: categoryId ?? UNCATEGORIZED_CATEGORY_ID,
+    categoryId: resolvedCategoryId,
+    shared: typeof v.shared === 'boolean' ? v.shared : legacyShared.has(resolvedCategoryId),
   };
   // Validated but NEVER a rejection reason: dropping a whole entry over a
   // cosmetic field would silently delete the user's clip, and a manifest written
@@ -104,18 +133,18 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
 /** Placed FIRST so it renders first in the sounds manager. A no-op once present. */
 export function ensureUncategorizedCategory(categories: SoundboardCategory[]): SoundboardCategory[] {
   if (categories.some((c) => c.id === UNCATEGORIZED_CATEGORY_ID)) return categories;
-  return [{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: true }, ...categories];
+  return [{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized' }, ...categories];
 }
 
 /** Null = drop. Dropping a category orphans its clips, which `reconcileOrphanCategories` cleans up right after. */
 export function normalizeCategoryEntry(value: unknown): SoundboardCategory | null {
   const v = value as Partial<SoundboardCategory> | null;
-  if (!v || typeof v !== 'object' || typeof v.id !== 'string' || typeof v.name !== 'string' || typeof v.shared !== 'boolean') {
-    return null;
-  }
+  if (!v || typeof v !== 'object' || typeof v.id !== 'string' || typeof v.name !== 'string') return null;
   const name = clampString(v.name, MAX_SOUNDBOARD_CATEGORY_NAME_LEN);
   if (!name) return null;
-  return { id: v.id, name, shared: v.shared };
+  // A legacy `shared` is dropped here, not read — legacySharedCategoryIds took
+  // it off the raw object before this ran.
+  return { id: v.id, name };
 }
 
 /**
@@ -132,22 +161,24 @@ export function reconcileOrphanCategories(
 }
 
 /**
- * A hash already present is a silent no-op. The caller must cap-check a SHARED
- * destination via canMoveClipToCategory first — the same gate a drag-move uses.
+ * A hash already present is a silent no-op. `shared` is the caller's decision
+ * (see `defaultSharedForCategory`), already cap-checked — landing a clip
+ * INACTIVE is always legal, so this never fails on the active cap.
  */
 export function addManifestClip(
   manifest: SoundboardLibraryClip[],
   clip: { hash: string; name: string; durationMs: number; sizeBytes: number },
   maxClips: number = MAX_LOCAL_SOUNDBOARD_CLIPS,
   categoryId: string = UNCATEGORIZED_CATEGORY_ID,
+  shared = false,
 ): { manifest: SoundboardLibraryClip[]; changed: boolean; error?: 'cap' } {
   if (manifest.some((c) => c.hash === clip.hash)) return { manifest, changed: false };
   if (manifest.length >= maxClips) return { manifest, changed: false, error: 'cap' };
-  return { manifest: [...manifest, { ...clip, categoryId }], changed: true };
+  return { manifest: [...manifest, { ...clip, categoryId, shared }], changed: true };
 }
 
 
-/** Initially unshared. The total-category ceiling is organization headroom, unrelated to the much smaller shared/active caps. */
+/** The total-category ceiling is organization headroom, unrelated to the much smaller active-clip cap. */
 export function createCategory(
   categories: SoundboardCategory[],
   id: string,
@@ -157,7 +188,7 @@ export function createCategory(
   const clamped = clampString(name, MAX_SOUNDBOARD_CATEGORY_NAME_LEN);
   if (!clamped) return { error: 'invalid-name' };
   if (categories.length >= maxCategories) return { error: 'too-many-categories' };
-  const category: SoundboardCategory = { id, name: clamped, shared: false };
+  const category: SoundboardCategory = { id, name: clamped };
   return { categories: [...categories, category], category };
 }
 
@@ -189,7 +220,7 @@ export function deleteCategory(
 /**
  * `beforeId: null` moves it to the end. Category order is load-bearing, not
  * cosmetic: `activeClips` orders by category first and positional trigger
- * bindings index into that, so this decides which block of hotkeys each shared
+ * bindings index into that, so this decides which block of hotkeys each
  * category occupies. Uncategorized is deliberately MOVABLE (only undeletable),
  * since pinning it first would stop a user putting their main category first.
  */
@@ -208,27 +239,25 @@ export function reorderCategory(
 }
 
 /**
- * Drag position IS clip order, so this repositions as well as moves. Subject to
- * the active-clip cap when the destination is shared. `beforeHash: null`
- * appends; a given `beforeHash` inserts immediately before that clip and need
- * not belong to the destination category.
+ * Drag position IS clip order, so this repositions as well as moves. It cannot
+ * fail: `shared` travels with the clip, so a move never changes the active
+ * total and there is nothing to cap-check. `beforeHash: null` appends; a given
+ * `beforeHash` inserts immediately before that clip and need not belong to the
+ * destination category.
  */
 export function moveClipToCategory(
   clips: SoundboardLibraryClip[],
-  categories: SoundboardCategory[],
   hash: string,
   categoryId: string,
   beforeHash: string | null = null,
-): { clips: SoundboardLibraryClip[] } | { error: 'too-many-active-clips' } {
-  const check = canMoveClipToCategory(clips, categories, hash, categoryId);
-  if (!check.ok) return { error: check.reason };
+): SoundboardLibraryClip[] {
   const clip = clips.find((c) => c.hash === hash);
-  if (!clip || hash === beforeHash) return { clips };
+  if (!clip || hash === beforeHash) return clips;
   const moved: SoundboardLibraryClip = { ...clip, categoryId };
   const rest = clips.filter((c) => c.hash !== hash);
   const insertAt = beforeHash === null ? rest.length : rest.findIndex((c) => c.hash === beforeHash);
   const at = insertAt === -1 ? rest.length : insertAt;
-  return { clips: [...rest.slice(0, at), moved, ...rest.slice(at)] };
+  return [...rest.slice(0, at), moved, ...rest.slice(at)];
 }
 
 /** Rename a clip. Null = rejected (unknown hash, or empty/whitespace-only name). */
@@ -285,18 +314,36 @@ export function setClipColor(
   });
 }
 
-/** Unsharing always succeeds: retracting a category can only decrease the active total. */
-export function setCategoryShared(
+/** Deactivating always succeeds: retracting can only decrease the active total. */
+export function setClipShared(
   clips: SoundboardLibraryClip[],
-  categories: SoundboardCategory[],
-  id: string,
+  hash: string,
   shared: boolean,
-): { categories: SoundboardCategory[] } | { error: 'too-many-active-clips' } {
+): { clips: SoundboardLibraryClip[] } | { error: 'too-many-active-clips' } {
+  if (!clips.some((c) => c.hash === hash)) return { clips };
   if (shared) {
-    const check = canShareCategory(clips, categories, id);
+    const check = canActivate(clips, [hash]);
     if (!check.ok) return { error: check.reason };
   }
-  return { categories: categories.map((c) => (c.id === id ? { ...c, shared } : c)) };
+  return { clips: clips.map((c) => (c.hash === hash ? { ...c, shared } : c)) };
+}
+
+/**
+ * The bulk half of the same switch: one call rewrites every clip in the
+ * category, so a "share this whole category" click stays ONE persist and ONE
+ * space-wide manifest broadcast rather than one per clip.
+ */
+export function setCategoryShared(
+  clips: SoundboardLibraryClip[],
+  categoryId: string,
+  shared: boolean,
+): { clips: SoundboardLibraryClip[] } | { error: 'too-many-active-clips' } {
+  if (shared) {
+    const hashes = clips.filter((c) => c.categoryId === categoryId).map((c) => c.hash);
+    const check = canActivate(clips, hashes);
+    if (!check.ok) return { error: check.reason };
+  }
+  return { clips: clips.map((c) => (c.categoryId === categoryId ? { ...c, shared } : c)) };
 }
 
 // The cache holds two populations with very different lifetimes: the user's own

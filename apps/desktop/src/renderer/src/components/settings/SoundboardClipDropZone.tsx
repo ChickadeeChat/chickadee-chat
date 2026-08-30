@@ -25,6 +25,9 @@ interface ClipDropZoneProps extends DragContext {
   onRenameClip: (hash: string, name: string) => void;
   onEditIcon: (hash: string) => void;
   onEditColor: (hash: string) => void;
+  onSetClipShared: (hash: string, shared: boolean) => void;
+  /** Why activating anything here is blocked (the active-clip cap), or null. */
+  blockedReason: string | null;
   positionBindings: Record<string, ClipPositionBinding>;
   onBindPositionKey: (position: number, key: string) => void;
 }
@@ -42,6 +45,8 @@ export function ClipDropZone({
   onRenameClip,
   onEditIcon,
   onEditColor,
+  onSetClipShared,
+  blockedReason,
   draggingHash,
   dragOverKey,
   onGripPointerDown,
@@ -110,6 +115,8 @@ export function ClipDropZone({
             onRenameClip={onRenameClip}
             onEditIcon={onEditIcon}
             onEditColor={onEditColor}
+            onSetShared={onSetClipShared}
+            blockedReason={blockedReason}
             isDragging={draggingHash === clip.hash}
             isDragOver={dragOverKey === clip.hash}
             onGripPointerDown={onGripPointerDown}

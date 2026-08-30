@@ -72,7 +72,7 @@ describe('settings search coverage', () => {
         'Custom Sounds',
         'Host a Signaling Server',
         'Reset Window Position',
-        'Share a Category',
+        'Share Sounds',
         'Signaling Server',
         'Sound Storage',
         'Sounds Manager',

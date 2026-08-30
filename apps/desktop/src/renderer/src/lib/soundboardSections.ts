@@ -16,8 +16,8 @@ import { resolveAccentColor } from './userColors';
  * colours already carry the visual grouping a header used to, and splitting one
  * person's clips across several headers made the panel read as a list of
  * categories rather than of people — which is the attribution that matters in a
- * room. It is also what makes an uncapped number of shared categories safe: the
- * old 2-category cap was partly a bound on headers per peer.
+ * room. It is also what makes an uncapped number of categories safe: the old
+ * 2-category cap was partly a bound on headers per peer.
  */
 
 export interface SoundboardTile {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, GripVertical, Pencil } from 'lucide-react';
 import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
-import { UNCATEGORIZED_CATEGORY_ID } from '@chickadee/shared';
+import { UNCATEGORIZED_CATEGORY_ID, categoryShareState } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import type { ClipPositionBinding } from '../../lib/soundboardPositions';
 import { ClipDropZone } from './SoundboardClipDropZone';
@@ -17,7 +17,10 @@ interface CategoryGroupProps extends DragContext {
   clips: SoundboardLibraryClip[];
   disabled: boolean;
   soundboardVolume: number;
+  /** Why activating this WHOLE category is blocked, or null — a different question from one clip's. */
   blockedReason: string | null;
+  /** Why activating ONE more clip is blocked, or null. Library-wide, so it's the same string for every row. */
+  clipBlockedReason: string | null;
   onAddFiles: (categoryId?: string) => void;
   onAddFilesFromPaths: (paths: string[], categoryId?: string) => void;
   isAddingFiles: boolean;
@@ -29,6 +32,7 @@ interface CategoryGroupProps extends DragContext {
   onEditColor: (hash: string) => void;
   onRenameCategory: (id: string, name: string) => void;
   onDeleteCategory: (id: string) => void;
+  onSetClipShared: (hash: string, shared: boolean) => void;
   onSetCategoryShared: (id: string, shared: boolean) => void;
   onCategoryGripPointerDown: (id: string, e: React.PointerEvent) => void;
   positionBindings: Record<string, ClipPositionBinding>;
@@ -46,6 +50,7 @@ export function CategoryGroup({
   disabled,
   soundboardVolume,
   blockedReason,
+  clipBlockedReason,
   onAddFiles,
   onAddFilesFromPaths,
   isAddingFiles,
@@ -55,6 +60,7 @@ export function CategoryGroup({
   onEditColor,
   onRenameCategory,
   onDeleteCategory,
+  onSetClipShared,
   onSetCategoryShared,
   ...dragContext
 }: CategoryGroupProps): React.JSX.Element {
@@ -98,7 +104,16 @@ export function CategoryGroup({
     }
   }
 
-  const shareBlocked = !category.shared && blockedReason !== null;
+  // Derived from the clips, never stored: a category is order plus this bulk
+  // switch, so "Active" has to mean "all of these are", not a flag that can
+  // disagree with them. Partial flips the rest ON — the only reading where one
+  // click can't silently retract clips the user just activated by hand, and the
+  // reason a Partial category at the cap is disabled: its only action is the
+  // blocked one, and blockedReason points at the per-clip switches below.
+  const shareState = categoryShareState(clips, category.id);
+  const shareBlocked = shareState !== 'all' && blockedReason !== null;
+  const shareLabel = shareState === 'all' ? 'Active' : shareState === 'partial' ? 'Partial' : 'Inactive';
+  const shareClass = `seg-btn seg-btn--soundboard-${shareLabel.toLowerCase()}`;
 
   return (
     <div
@@ -147,14 +162,20 @@ export function CategoryGroup({
         <span className="hint" title={`${clips.length} clip${clips.length === 1 ? '' : 's'}`}>
           {clips.length}
         </span>
-        <button
-          className={`seg-btn ${category.shared ? 'seg-btn--soundboard-active' : 'seg-btn--soundboard-inactive'}`}
-          disabled={disabled || shareBlocked}
-          title={shareBlocked ? (blockedReason ?? undefined) : undefined}
-          onClick={() => onSetCategoryShared(category.id, !category.shared)}
-        >
-          {category.shared ? 'Active' : 'Inactive'}
-        </button>
+        {shareState !== 'empty' && (
+          <button
+            className={shareClass}
+            disabled={disabled || shareBlocked}
+            title={
+              shareBlocked
+                ? (blockedReason ?? undefined)
+                : `${shareState === 'all' ? 'Retract' : 'Share'} every sound in "${category.name}"`
+            }
+            onClick={() => onSetCategoryShared(category.id, shareState !== 'all')}
+          >
+            {shareLabel}
+          </button>
+        )}
         <button
           className="seg-btn seg-btn--primary"
           disabled={disabled || isAddingFiles}
@@ -204,6 +225,8 @@ export function CategoryGroup({
         onRenameClip={onRenameClip}
         onEditIcon={onEditIcon}
         onEditColor={onEditColor}
+        onSetClipShared={onSetClipShared}
+        blockedReason={clipBlockedReason}
         {...dragContext}
       />
     </div>

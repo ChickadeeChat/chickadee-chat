@@ -21,8 +21,8 @@ export interface MidiStatus {
 /**
  * MIDI is not keyboard input, so it needs no focus handling and no typing guard,
  * works while a game is focused, and cannot collide with anything the OS has
- * bound. Because POSITIONS are bound, a pad map survives swapping which
- * categories are Active.
+ * bound. Because POSITIONS are bound, a pad map survives activating and
+ * deactivating clips.
  *
  * Requires 'midi' in main's GRANTED_PERMISSIONS: the handler is deny-by-default,
  * so without it requestMIDIAccess rejects and the feature silently never works.

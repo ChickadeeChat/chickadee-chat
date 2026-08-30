@@ -98,15 +98,20 @@ export interface InvokeChannels {
   >;
   'chickadee:soundboard-rename-category': (id: string, name: string) => Promise<{ ok: boolean }>;
   'chickadee:soundboard-delete-category': (id: string) => Promise<void>;
+  'chickadee:soundboard-set-clip-shared': (
+    hash: string,
+    shared: boolean,
+  ) => Promise<SoundboardWriteResult>;
   'chickadee:soundboard-set-category-shared': (
     id: string,
     shared: boolean,
   ) => Promise<SoundboardWriteResult>;
+  /** Void: `shared` travels with the clip, so a move can't breach the active cap. */
   'chickadee:soundboard-move-clip': (
     hash: string,
     categoryId: string,
     beforeHash: string | null,
-  ) => Promise<SoundboardWriteResult>;
+  ) => Promise<void>;
   'chickadee:soundboard-reorder-category': (id: string, beforeId: string | null) => Promise<void>;
   'chickadee:soundboard-rename-clip': (hash: string, name: string) => Promise<{ ok: boolean }>;
   'chickadee:soundboard-set-clip-icon': (

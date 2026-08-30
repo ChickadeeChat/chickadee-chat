@@ -5,10 +5,10 @@ import { join } from 'node:path';
 import { app, dialog } from 'electron';
 import type { BrowserWindow } from 'electron';
 import {
-  MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   UNCATEGORIZED_CATEGORY_ID,
-  canMoveClipToCategory,
+  canActivate,
+  defaultSharedForCategory,
   sanitizeSoundboardHash,
   type SoundboardCategory,
   type SoundboardLibraryClip,
@@ -24,6 +24,7 @@ import {
   deleteCategory,
   deriveClipName,
   ensureUncategorizedCategory,
+  legacySharedCategoryIds,
   moveClipToCategory,
   normalizeCategoryEntry,
   normalizeManifestEntry,
@@ -34,6 +35,7 @@ import {
   setCategoryShared,
   setClipColor,
   setClipIcon,
+  setClipShared,
 } from './soundboardLibraryLogic';
 import { transcodeClip } from './soundboardTranscode';
 import {
@@ -85,13 +87,19 @@ function loadManifest(): void {
       categories = ensureUncategorizedCategory([]);
       return;
     }
+    // Read off the RAW categories first: normalizeCategoryEntry drops the
+    // pre-per-clip `shared` field, and a clip written before that field moved
+    // has nothing else to inherit its state from.
+    const legacyShared = legacySharedCategoryIds(p.categories);
     // Ordering: ensureUncategorizedCategory must guarantee the default exists
     // before reconcileOrphanCategories resets clips left dangling by a dropped
     // category.
     const loadedCategories = ensureUncategorizedCategory(
       p.categories.map(normalizeCategoryEntry).filter((c): c is SoundboardCategory => c !== null),
     );
-    const loadedClips = p.clips.map(normalizeManifestEntry).filter((e): e is SoundboardLibraryClip => e !== null);
+    const loadedClips = p.clips
+      .map((c) => normalizeManifestEntry(c, legacyShared))
+      .filter((e): e is SoundboardLibraryClip => e !== null);
     categories = loadedCategories;
     manifest = reconcileOrphanCategories(loadedClips, loadedCategories);
   } catch {
@@ -158,9 +166,10 @@ async function ingestPickedFile(
 }
 
 /** A stale id (deleted mid-picker) falls back to Uncategorized rather than erroring. */
-function resolveTargetCategory(categoryId: unknown): { id: string; name: string } {
-  const id = typeof categoryId === 'string' && categories.some((c) => c.id === categoryId) ? categoryId : UNCATEGORIZED_CATEGORY_ID;
-  return { id, name: categories.find((c) => c.id === id)?.name ?? 'Uncategorized' };
+function resolveTargetCategoryId(categoryId: unknown): string {
+  return typeof categoryId === 'string' && categories.some((c) => c.id === categoryId)
+    ? categoryId
+    : UNCATEGORIZED_CATEGORY_ID;
 }
 
 /**
@@ -169,7 +178,7 @@ function resolveTargetCategory(categoryId: unknown): { id: string; name: string 
  * real child-process spawn and a large multi-select shouldn't fan out unbounded
  * transcodes. One file failing doesn't abort the rest.
  */
-async function ingestFilesIntoCategory(filePaths: string[], target: { id: string; name: string }): Promise<{ errors: string[] }> {
+async function ingestFilesIntoCategory(filePaths: string[], categoryId: string): Promise<{ errors: string[] }> {
   const errors: string[] = [];
   let changed = false;
   for (const src of filePaths) {
@@ -182,17 +191,12 @@ async function ingestFilesIntoCategory(filePaths: string[], target: { id: string
       errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: ${outcome.error}`);
       continue;
     }
-    // Only a genuinely NEW hash needs the cap check: a re-add is a dedupe no-op,
-    // and cap-checking it would wrongly report "category full".
-    const isNewHash = !manifest.some((c) => c.hash === outcome.hash);
-    if (isNewHash) {
-      const capCheck = canMoveClipToCategory(manifest, categories, outcome.hash, target.id);
-      if (!capCheck.ok) {
-        errors.push(`Adding to "${target.name}" would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip active limit — remove some clips or pick another category first.`);
-        break; // the same target category's cap won't un-fail for the rest of this batch
-      }
-    }
-    const added = addManifestClip(manifest, outcome, MAX_LOCAL_SOUNDBOARD_CLIPS, target.id);
+    // The cap decides how the clip LANDS, never whether the pick is refused:
+    // an inactive clip is always legal, so hitting 25 costs the user one switch
+    // rather than the whole ingest.
+    const shared =
+      defaultSharedForCategory(manifest, categoryId) && canActivate(manifest, [outcome.hash]).ok;
+    const added = addManifestClip(manifest, outcome, MAX_LOCAL_SOUNDBOARD_CLIPS, categoryId, shared);
     if (added.changed) {
       manifest = added.manifest;
       changed = true;
@@ -239,7 +243,7 @@ export function configureSoundboard(): void {
 
   handleInvoke('chickadee:soundboard-add-files', async (_e, categoryId: unknown): Promise<{ errors: string[] }> => {
     if (!mainWindow || mainWindow.isDestroyed()) return { errors: [] };
-    const target = resolveTargetCategory(categoryId);
+    const target = resolveTargetCategoryId(categoryId);
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
       title: 'Add sounds',
       properties: ['openFile', 'multiSelections'],
@@ -253,7 +257,7 @@ export function configureSoundboard(): void {
     'chickadee:soundboard-add-files-from-paths',
     async (_e, paths: unknown, categoryId: unknown): Promise<{ errors: string[] }> => {
       if (!Array.isArray(paths) || paths.length === 0 || !paths.every((p) => typeof p === 'string')) return { errors: [] };
-      const target = resolveTargetCategory(categoryId);
+      const target = resolveTargetCategoryId(categoryId);
       const filePaths = paths as string[];
       const errors: string[] = [];
       const supported = filePaths.filter((src) => {
@@ -309,30 +313,11 @@ export function configureSoundboard(): void {
   });
 
   handleInvoke(
-    'chickadee:soundboard-set-category-shared',
-    (_e, id: unknown, shared: unknown): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
-      if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false };
-      const result = setCategoryShared(manifest, categories, id, shared);
-      if ('error' in result) return { ok: false, error: result.error };
-      categories = result.categories;
-      persistManifest();
-      pushManifestChanged();
-      return { ok: true };
-    },
-  );
-
-  handleInvoke(
-    'chickadee:soundboard-move-clip',
-    (
-      _e,
-      hash: unknown,
-      categoryId: unknown,
-      beforeHash: unknown,
-    ): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
+    'chickadee:soundboard-set-clip-shared',
+    (_e, hash: unknown, shared: unknown): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
       const h = sanitizeSoundboardHash(hash);
-      if (!h || typeof categoryId !== 'string') return { ok: false };
-      if (typeof beforeHash !== 'string' && beforeHash !== null && beforeHash !== undefined) return { ok: false };
-      const result = moveClipToCategory(manifest, categories, h, categoryId, beforeHash ?? null);
+      if (!h || typeof shared !== 'boolean') return { ok: false };
+      const result = setClipShared(manifest, h, shared);
       if ('error' in result) return { ok: false, error: result.error };
       manifest = result.clips;
       persistManifest();
@@ -341,7 +326,34 @@ export function configureSoundboard(): void {
     },
   );
 
-  // Category order decides which block of hotkey positions each shared category
+  // The bulk arm of the same switch: ONE mutation for the whole category, so a
+  // "share all of these" click costs one persist and one space-wide broadcast.
+  handleInvoke(
+    'chickadee:soundboard-set-category-shared',
+    (_e, id: unknown, shared: unknown): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
+      if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false };
+      const result = setCategoryShared(manifest, id, shared);
+      if ('error' in result) return { ok: false, error: result.error };
+      manifest = result.clips;
+      persistManifest();
+      pushManifestChanged();
+      return { ok: true };
+    },
+  );
+
+  handleInvoke(
+    'chickadee:soundboard-move-clip',
+    (_e, hash: unknown, categoryId: unknown, beforeHash: unknown): void => {
+      const h = sanitizeSoundboardHash(hash);
+      if (!h || typeof categoryId !== 'string') return;
+      if (typeof beforeHash !== 'string' && beforeHash !== null && beforeHash !== undefined) return;
+      manifest = moveClipToCategory(manifest, h, categoryId, beforeHash ?? null);
+      persistManifest();
+      pushManifestChanged();
+    },
+  );
+
+  // Category order decides which block of hotkey positions each category
   // occupies (see activeClips' ordering contract) — behaviour, not presentation.
   handleInvoke('chickadee:soundboard-reorder-category', (_e, id: unknown, beforeId: unknown): void => {
     if (typeof id !== 'string') return;

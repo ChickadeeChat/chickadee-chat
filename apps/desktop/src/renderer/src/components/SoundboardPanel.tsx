@@ -12,7 +12,7 @@ import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 const SOUNDBOARD_COOLDOWN_MS = 1000;
 
 interface SoundboardPanelProps {
-  /** This user's own clips currently in a SHARED category (see useSoundboardLibrary.activeOwnClips) — inactive clips never appear here. */
+  /** This user's own clips currently marked SHARED (see useSoundboardLibrary.activeOwnClips) — inactive clips never appear here. */
   ownClips: SoundboardLibraryClip[];
   ownCategories: SoundboardCategory[];
   peers: Peer[];

@@ -16,9 +16,10 @@ const clip = (h: string, categoryId: string, name = h): SoundboardLibraryClip =>
   durationMs: 1000,
   sizeBytes: 66_000,
   categoryId,
+  shared: true,
 });
 
-const category = (id: string, name = id): SoundboardCategory => ({ id, name, shared: true });
+const category = (id: string, name = id): SoundboardCategory => ({ id, name });
 
 const SELF_ACCENT = '#ff6700';
 const SELF_NAME = 'You';

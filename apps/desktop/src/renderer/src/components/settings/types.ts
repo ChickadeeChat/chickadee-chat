@@ -4,7 +4,6 @@ import type {
   SoundboardCategory,
   SoundboardIconName,
   SoundboardLibraryClip,
-  SoundboardStats,
 } from '@chickadee/shared';
 import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 
@@ -95,7 +94,7 @@ export interface SettingsModalProps {
   /** Replace a tile's icon or label with its trigger key. Presentational only; own bound clips only. */
   soundboardOwnClips: SoundboardLibraryClip[];
   soundboardCategories: SoundboardCategory[];
-  soundboardStats: SoundboardStats;
+  soundboardActiveClipCount: number;
   onAddSoundboardFiles: (categoryId?: string) => void;
   onAddSoundboardFilesFromPaths: (paths: string[], categoryId?: string) => void;
   isAddingSoundboardFiles: boolean;
@@ -108,6 +107,8 @@ export interface SettingsModalProps {
   /** Set a clip's custom tile accent color, or `null`/`''` to clear it (local-only). */
   onSetSoundboardClipColor: (hash: string, color: string | null) => void;
   onDeleteSoundboardCategory: (id: string) => void;
+  /** Advertise or retract ONE clip; the category toggle is the bulk arm of the same switch. */
+  onSetSoundboardClipShared: (hash: string, shared: boolean) => void;
   onSetSoundboardCategoryShared: (id: string, shared: boolean) => void;
   onMoveSoundboardClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
   /** Reposition a category. Order decides which hotkey positions its clips occupy (see activeClips). */

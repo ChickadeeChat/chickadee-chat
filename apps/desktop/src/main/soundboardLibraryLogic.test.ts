@@ -15,6 +15,7 @@ import {
   deriveClipName,
   ensureUncategorizedCategory,
   isCacheDebris,
+  legacySharedCategoryIds,
   moveClipToCategory,
   normalizeCategoryEntry,
   normalizeManifestEntry,
@@ -28,20 +29,27 @@ import {
   setCategoryShared,
   setClipColor,
   setClipIcon,
+  setClipShared,
   type CacheFileEntry,
 } from './soundboardLibraryLogic';
 
-const clip = (hash: string, categoryId: string = UNCATEGORIZED_CATEGORY_ID, name = 'Clip'): SoundboardLibraryClip => ({
+const clip = (
+  hash: string,
+  categoryId: string = UNCATEGORIZED_CATEGORY_ID,
+  name = 'Clip',
+  shared = false,
+): SoundboardLibraryClip => ({
   hash,
   name,
   durationMs: 1000,
   sizeBytes: 80_000,
   categoryId,
+  shared,
 });
 
 const ingested = (hash: string, name = 'Clip') => ({ hash, name, durationMs: 1000, sizeBytes: 80_000 });
 
-const category = (id: string, shared: boolean, name = id): SoundboardCategory => ({ id, name, shared });
+const category = (id: string, name = id): SoundboardCategory => ({ id, name });
 
 // Imported, not a literal: this pinned 48 and silently went stale when the cap moved.
 const MAX_LOCAL_CAP = MAX_LOCAL_SOUNDBOARD_CLIPS;
@@ -63,14 +71,42 @@ describe('deriveClipName', () => {
 });
 
 describe('normalizeManifestEntry', () => {
-  const base = { hash: 'h1', name: 'Clip', durationMs: 1000, sizeBytes: 80_000, categoryId: 'cat1' };
+  const base = { hash: 'h1', name: 'Clip', durationMs: 1000, sizeBytes: 80_000, categoryId: 'cat1', shared: false };
 
   it('accepts a well-formed entry with a string categoryId', () => {
     expect(normalizeManifestEntry(base)).toEqual(base);
   });
 
+  it('preserves an explicit shared flag', () => {
+    expect(normalizeManifestEntry({ ...base, shared: true })).toEqual({ ...base, shared: true });
+  });
+
+  // The whole-category -> per-clip migration. A library written before the flag
+  // moved has no `shared` on the clip, so it inherits the category's old one.
+  it('inherits a missing shared flag from the legacy shared-category set', () => {
+    const { shared: _shared, ...legacy } = base;
+    expect(normalizeManifestEntry(legacy, new Set(['cat1']))).toEqual({ ...base, shared: true });
+    expect(normalizeManifestEntry(legacy, new Set(['other']))).toEqual({ ...base, shared: false });
+  });
+
+  it('defaults a missing shared flag to inactive when no legacy set is given', () => {
+    const { shared: _shared, ...legacy } = base;
+    expect(normalizeManifestEntry(legacy)).toEqual({ ...base, shared: false });
+  });
+
   it('migrates a legacy categoryId: null onto the reserved Uncategorized id', () => {
     expect(normalizeManifestEntry({ ...base, categoryId: null })).toEqual({ ...base, categoryId: UNCATEGORIZED_CATEGORY_ID });
+  });
+
+  // The inherit lookup must use the RESOLVED id, or a legacy null-category clip
+  // silently loses the shared-by-default Uncategorized row it belongs to.
+  it('inherits via the RESOLVED category id for a legacy categoryId: null', () => {
+    const { shared: _shared, ...legacy } = base;
+    expect(normalizeManifestEntry({ ...legacy, categoryId: null }, new Set([UNCATEGORIZED_CATEGORY_ID]))).toEqual({
+      ...base,
+      categoryId: UNCATEGORIZED_CATEGORY_ID,
+      shared: true,
+    });
   });
 
   it('rejects entries missing required fields or with wrong types', () => {
@@ -78,6 +114,10 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry({ ...base, hash: 5 })).toBeNull();
     expect(normalizeManifestEntry({ name: 'Clip', durationMs: 1000, sizeBytes: 80_000, categoryId: 'cat1' })).toBeNull();
     expect(normalizeManifestEntry({ ...base, durationMs: '1000' })).toBeNull();
+  });
+
+  it('treats a non-boolean shared as absent rather than dropping the clip', () => {
+    expect(normalizeManifestEntry({ ...base, shared: 'yes' }, new Set(['cat1']))).toEqual({ ...base, shared: true });
   });
 
   it('rejects a pre-category (old-shape) entry missing categoryId — the intended drop-on-load behavior, no migration', () => {
@@ -115,39 +155,76 @@ describe('normalizeManifestEntry', () => {
 });
 
 describe('ensureUncategorizedCategory', () => {
-  it('prepends a shared-by-default Uncategorized category when none exists', () => {
-    const result = ensureUncategorizedCategory([category('a', false)]);
-    expect(result).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: true }, category('a', false)]);
+  it('prepends the permanent Uncategorized category when none exists', () => {
+    const result = ensureUncategorizedCategory([category('a')]);
+    expect(result).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized' }, category('a')]);
   });
 
   it('is a no-op once Uncategorized already exists', () => {
-    const existing = [category(UNCATEGORIZED_CATEGORY_ID, false, 'Renamed'), category('a', false)];
+    const existing = [category(UNCATEGORIZED_CATEGORY_ID, 'Renamed'), category('a')];
     expect(ensureUncategorizedCategory(existing)).toBe(existing);
   });
 
   it('seeds it for a brand-new (empty) library', () => {
-    expect(ensureUncategorizedCategory([])).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: true }]);
+    expect(ensureUncategorizedCategory([])).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized' }]);
+  });
+});
+
+describe('legacySharedCategoryIds', () => {
+  it('collects the ids a pre-per-clip manifest marked shared', () => {
+    const raw = [
+      { id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: false },
+      { id: 'a', name: 'A', shared: true },
+      { id: 'b', name: 'B', shared: false },
+    ];
+    expect(legacySharedCategoryIds(raw)).toEqual(new Set(['a']));
+  });
+
+  // ensureUncategorizedCategory used to seed that row `shared: true`, so a
+  // manifest with no row for it had shared clips sitting in it.
+  it('adds Uncategorized when the raw list has no row for it', () => {
+    expect(legacySharedCategoryIds([{ id: 'a', name: 'A', shared: true }])).toEqual(
+      new Set(['a', UNCATEGORIZED_CATEGORY_ID]),
+    );
+    expect(legacySharedCategoryIds([])).toEqual(new Set([UNCATEGORIZED_CATEGORY_ID]));
+    expect(legacySharedCategoryIds('not an array')).toEqual(new Set([UNCATEGORIZED_CATEGORY_ID]));
+  });
+
+  it('respects an explicitly unshared Uncategorized row', () => {
+    const raw = [{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: false }];
+    expect(legacySharedCategoryIds(raw)).toEqual(new Set());
+  });
+
+  it('ignores malformed entries and a non-boolean shared', () => {
+    const raw = [null, 'x', { name: 'no id', shared: true }, { id: 'a', shared: 'yes' }, { id: 'b', shared: true }];
+    expect(legacySharedCategoryIds(raw)).toEqual(new Set(['b', UNCATEGORIZED_CATEGORY_ID]));
   });
 });
 
 describe('normalizeCategoryEntry', () => {
   it('accepts a well-formed entry', () => {
-    expect(normalizeCategoryEntry({ id: 'c1', name: 'Party', shared: true })).toEqual({ id: 'c1', name: 'Party', shared: true });
+    expect(normalizeCategoryEntry({ id: 'c1', name: 'Party' })).toEqual({ id: 'c1', name: 'Party' });
+  });
+
+  it('DROPS a legacy shared flag rather than rejecting the category', () => {
+    // legacySharedCategoryIds read it off the raw object before this ran.
+    expect(normalizeCategoryEntry({ id: 'c1', name: 'Party', shared: true })).toEqual({ id: 'c1', name: 'Party' });
   });
 
   it('rejects entries missing required fields or with wrong types', () => {
     expect(normalizeCategoryEntry(null)).toBeNull();
-    expect(normalizeCategoryEntry({ id: 'c1', name: 'Party' })).toBeNull();
-    expect(normalizeCategoryEntry({ id: 'c1', name: 'Party', shared: 'yes' })).toBeNull();
+    expect(normalizeCategoryEntry({ id: 'c1' })).toBeNull();
+    expect(normalizeCategoryEntry({ name: 'Party' })).toBeNull();
+    expect(normalizeCategoryEntry({ id: 5, name: 'Party' })).toBeNull();
   });
 
   it('rejects an empty/whitespace-only name', () => {
-    expect(normalizeCategoryEntry({ id: 'c1', name: '', shared: false })).toBeNull();
-    expect(normalizeCategoryEntry({ id: 'c1', name: '   ', shared: false })).toBeNull();
+    expect(normalizeCategoryEntry({ id: 'c1', name: '' })).toBeNull();
+    expect(normalizeCategoryEntry({ id: 'c1', name: '   ' })).toBeNull();
   });
 
   it('trims and clamps an over-long name', () => {
-    const entry = normalizeCategoryEntry({ id: 'c1', name: `  ${'x'.repeat(500)}  `, shared: false });
+    const entry = normalizeCategoryEntry({ id: 'c1', name: `  ${'x'.repeat(500)}  ` });
     expect(entry).not.toBeNull();
     expect(entry!.name.length).toBeLessThanOrEqual(40);
   });
@@ -156,13 +233,13 @@ describe('normalizeCategoryEntry', () => {
 describe('reconcileOrphanCategories', () => {
   it('resets categoryId to Uncategorized for clips referencing a category that no longer exists', () => {
     const clips = [clip('h1', 'gone'), clip('h2', 'kept')];
-    const result = reconcileOrphanCategories(clips, [category('kept', false), category(UNCATEGORIZED_CATEGORY_ID, true)]);
+    const result = reconcileOrphanCategories(clips, [category('kept'), category(UNCATEGORIZED_CATEGORY_ID)]);
     expect(result).toEqual([clip('h1', UNCATEGORIZED_CATEGORY_ID), clip('h2', 'kept')]);
   });
 
   it('leaves already-uncategorized clips and valid references untouched', () => {
     const clips = [clip('h1'), clip('h2', 'kept')];
-    const result = reconcileOrphanCategories(clips, [category('kept', false), category(UNCATEGORIZED_CATEGORY_ID, true)]);
+    const result = reconcileOrphanCategories(clips, [category('kept'), category(UNCATEGORIZED_CATEGORY_ID)]);
     expect(result).toEqual(clips);
   });
 });
@@ -178,6 +255,11 @@ describe('addManifestClip', () => {
     const { manifest, changed } = addManifestClip([], ingested('h1'), MAX_LOCAL_CAP, 'cat1');
     expect(changed).toBe(true);
     expect(manifest).toEqual([clip('h1', 'cat1')]);
+  });
+
+  it('carries the caller\'s shared decision onto the new entry', () => {
+    const { manifest } = addManifestClip([], ingested('h1'), MAX_LOCAL_CAP, 'cat1', true);
+    expect(manifest).toEqual([clip('h1', 'cat1', 'Clip', true)]);
   });
 
   it('is a no-op when the hash already exists, regardless of a different name', () => {
@@ -211,11 +293,11 @@ describe('addManifestClip', () => {
 });
 
 describe('createCategory', () => {
-  it('creates a new, initially-unshared category', () => {
+  it('creates a new, empty category', () => {
     const result = createCategory([], 'c1', 'Party');
     expect('error' in result).toBe(false);
     if ('error' in result) return;
-    expect(result.category).toEqual({ id: 'c1', name: 'Party', shared: false });
+    expect(result.category).toEqual({ id: 'c1', name: 'Party' });
     expect(result.categories).toEqual([result.category]);
   });
 
@@ -225,44 +307,44 @@ describe('createCategory', () => {
   });
 
   it('rejects once the total-category ceiling is reached', () => {
-    const existing = [category('a', false), category('b', false)];
+    const existing = [category('a'), category('b')];
     expect(createCategory(existing, 'c', 'New', 2)).toEqual({ error: 'too-many-categories' });
   });
 });
 
 describe('renameCategory', () => {
   it('renames an existing category', () => {
-    const result = renameCategory([category('a', false, 'Old')], 'a', 'New');
-    expect(result).toEqual([category('a', false, 'New')]);
+    const result = renameCategory([category('a', 'Old')], 'a', 'New');
+    expect(result).toEqual([category('a', 'New')]);
   });
 
   it('renames Uncategorized like any other category', () => {
-    const result = renameCategory([category(UNCATEGORIZED_CATEGORY_ID, true, 'Uncategorized')], UNCATEGORIZED_CATEGORY_ID, 'Memes');
-    expect(result).toEqual([category(UNCATEGORIZED_CATEGORY_ID, true, 'Memes')]);
+    const result = renameCategory([category(UNCATEGORIZED_CATEGORY_ID, 'Uncategorized')], UNCATEGORIZED_CATEGORY_ID, 'Memes');
+    expect(result).toEqual([category(UNCATEGORIZED_CATEGORY_ID, 'Memes')]);
   });
 
   it('rejects a nonexistent id', () => {
-    expect(renameCategory([category('a', false)], 'missing', 'New')).toBeNull();
+    expect(renameCategory([category('a')], 'missing', 'New')).toBeNull();
   });
 
   it('rejects an empty/whitespace-only name', () => {
-    expect(renameCategory([category('a', false)], 'a', '')).toBeNull();
-    expect(renameCategory([category('a', false)], 'a', '   ')).toBeNull();
+    expect(renameCategory([category('a')], 'a', '')).toBeNull();
+    expect(renameCategory([category('a')], 'a', '   ')).toBeNull();
   });
 });
 
 describe('deleteCategory', () => {
   it('removes the category and cascades its clips to Uncategorized', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
-    const categories = [category('a', true), category('b', false)];
+    const categories = [category('a'), category('b')];
     const result = deleteCategory(clips, categories, 'a');
-    expect(result.categories).toEqual([category('b', false)]);
+    expect(result.categories).toEqual([category('b')]);
     expect(result.clips).toEqual([clip('h1'), clip('h2'), clip('h3', 'b')]);
   });
 
   it('is a no-op for a nonexistent id', () => {
     const clips = [clip('h1', 'a')];
-    const categories = [category('a', false)];
+    const categories = [category('a')];
     const result = deleteCategory(clips, categories, 'missing');
     expect(result.clips).toEqual(clips);
     expect(result.categories).toEqual(categories);
@@ -270,15 +352,15 @@ describe('deleteCategory', () => {
 
   it('is a no-op cascade for an empty category', () => {
     const clips = [clip('h1', 'b')];
-    const categories = [category('a', false), category('b', false)];
+    const categories = [category('a'), category('b')];
     const result = deleteCategory(clips, categories, 'a');
     expect(result.clips).toEqual(clips);
-    expect(result.categories).toEqual([category('b', false)]);
+    expect(result.categories).toEqual([category('b')]);
   });
 
   it('refuses to delete the permanent Uncategorized category', () => {
     const clips = [clip('h1')];
-    const categories = [category(UNCATEGORIZED_CATEGORY_ID, true), category('a', false)];
+    const categories = [category(UNCATEGORIZED_CATEGORY_ID), category('a')];
     const result = deleteCategory(clips, categories, UNCATEGORIZED_CATEGORY_ID);
     expect(result.clips).toEqual(clips);
     expect(result.categories).toEqual(categories);
@@ -287,61 +369,84 @@ describe('deleteCategory', () => {
 
 describe('moveClipToCategory', () => {
   it('moves a clip to a new category, appended to the end', () => {
-    const result = moveClipToCategory([clip('h1')], [category('a', false)], 'h1', 'a');
-    expect(result).toEqual({ clips: [clip('h1', 'a')] });
+    expect(moveClipToCategory([clip('h1')], 'h1', 'a')).toEqual([clip('h1', 'a')]);
   });
 
   it('moves a clip back to Uncategorized', () => {
-    const result = moveClipToCategory([clip('h1', 'a')], [category('a', false)], 'h1', UNCATEGORIZED_CATEGORY_ID);
-    expect(result).toEqual({ clips: [clip('h1')] });
+    expect(moveClipToCategory([clip('h1', 'a')], 'h1', UNCATEGORIZED_CATEGORY_ID)).toEqual([clip('h1')]);
   });
 
   it('is a no-op for a nonexistent hash', () => {
     const clips = [clip('h1')];
-    const result = moveClipToCategory(clips, [category('a', false)], 'missing', 'a');
-    expect(result).toEqual({ clips });
+    expect(moveClipToCategory(clips, 'missing', 'a')).toBe(clips);
   });
 
   it('with no beforeHash, moves a clip to the END of the whole list (so also the end of its category once filtered) — true even when already in that category', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
-    const result = moveClipToCategory(clips, [category('a', true), category('b', false)], 'h1', 'a');
-    expect(result).toEqual({ clips: [clip('h2', 'a'), clip('h3', 'b'), clip('h1', 'a')] });
+    expect(moveClipToCategory(clips, 'h1', 'a')).toEqual([clip('h2', 'a'), clip('h3', 'b'), clip('h1', 'a')]);
   });
 
   it('is a true no-op when moving to the same category immediately before itself', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a')];
-    const result = moveClipToCategory(clips, [category('a', false)], 'h1', 'a', 'h1');
-    expect(result).toEqual({ clips });
+    expect(moveClipToCategory(clips, 'h1', 'a', 'h1')).toBe(clips);
   });
 
   it('reorders within the same category by inserting before another clip', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'a')];
-    const result = moveClipToCategory(clips, [category('a', false)], 'h3', 'a', 'h1');
-    expect(result).toEqual({ clips: [clip('h3', 'a'), clip('h1', 'a'), clip('h2', 'a')] });
+    expect(moveClipToCategory(clips, 'h3', 'a', 'h1')).toEqual([clip('h3', 'a'), clip('h1', 'a'), clip('h2', 'a')]);
   });
 
   it('moves across categories AND positions it before a specific clip in the destination', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'b'), clip('h3', 'b')];
-    const result = moveClipToCategory(clips, [category('a', false), category('b', false)], 'h1', 'b', 'h3');
-    expect(result).toEqual({ clips: [clip('h2', 'b'), clip('h1', 'b'), clip('h3', 'b')] });
+    expect(moveClipToCategory(clips, 'h1', 'b', 'h3')).toEqual([clip('h2', 'b'), clip('h1', 'b'), clip('h3', 'b')]);
   });
 
   it('falls back to appending at the end if beforeHash does not exist', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a')];
-    const result = moveClipToCategory(clips, [category('a', false)], 'h1', 'a', 'missing');
-    expect(result).toEqual({ clips: [clip('h2', 'a'), clip('h1', 'a')] });
+    expect(moveClipToCategory(clips, 'h1', 'a', 'missing')).toEqual([clip('h2', 'a'), clip('h1', 'a')]);
   });
 
-  it('rejects moving into a shared category at capacity', () => {
-    const clips = [...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(`a${i}`, 'a')), clip('x')];
-    const result = moveClipToCategory(clips, [category('a', true)], 'x', 'a');
-    expect(result).toEqual({ error: 'too-many-active-clips' });
+  // `shared` travels with the clip, so there is no destination that can breach
+  // the cap and nothing left for a move to fail on.
+  it('carries the clip\'s active state across a move, even at capacity', () => {
+    const clips = [
+      ...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(`a${i}`, 'a', 'Clip', true)),
+      clip('x', UNCATEGORIZED_CATEGORY_ID, 'Clip', false),
+    ];
+    const moved = moveClipToCategory(clips, 'x', 'a');
+    expect(moved.find((c) => c.hash === 'x')).toEqual(clip('x', 'a', 'Clip', false));
+    expect(moved.filter((c) => c.shared)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
+  });
+});
+
+describe('setClipShared', () => {
+  it('activates a clip under the cap', () => {
+    const result = setClipShared([clip('h1', 'a')], 'h1', true);
+    expect(result).toEqual({ clips: [clip('h1', 'a', 'Clip', true)] });
   });
 
-  it('allows pure reordering within an already-full shared category (cap check treats it as already counted)', () => {
-    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(String(i), 'a'));
-    const result = moveClipToCategory(clips, [category('a', true)], '5', 'a', '0');
+  it('deactivates without a cap check, since retracting can only lower the total', () => {
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(String(i), 'a', 'Clip', true));
+    const result = setClipShared(clips, '0', false);
     expect('error' in result).toBe(false);
+  });
+
+  it('rejects activating one more at capacity', () => {
+    const clips = [
+      ...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(`a${i}`, 'a', 'Clip', true)),
+      clip('x'),
+    ];
+    expect(setClipShared(clips, 'x', true)).toEqual({ error: 'too-many-active-clips' });
+  });
+
+  it('is a no-op for a nonexistent hash', () => {
+    const clips = [clip('h1')];
+    expect(setClipShared(clips, 'missing', true)).toEqual({ clips });
+  });
+
+  it('leaves every other clip untouched', () => {
+    const clips = [clip('h1', 'a'), clip('h2', 'a')];
+    expect(setClipShared(clips, 'h2', true)).toEqual({ clips: [clip('h1', 'a'), clip('h2', 'a', 'Clip', true)] });
   });
 });
 
@@ -457,32 +562,56 @@ describe('setClipColor', () => {
 });
 
 describe('setCategoryShared', () => {
-  it('shares a category under the cap', () => {
-    const result = setCategoryShared([clip('h1', 'a')], [category('a', false)], 'a', true);
-    expect(result).toEqual({ categories: [category('a', true)] });
+  const filled = (n: number, shared: boolean) => Array.from({ length: n }, (_, i) => clip(`a${i}`, 'a', 'Clip', shared));
+
+  // The bulk arm: ONE call rewrites every clip in the category, which is what
+  // keeps a "share all of these" click at one persist and one broadcast.
+  it('activates every clip in the category in one write', () => {
+    const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
+    expect(setCategoryShared(clips, 'a', true)).toEqual({
+      clips: [clip('h1', 'a', 'Clip', true), clip('h2', 'a', 'Clip', true), clip('h3', 'b')],
+    });
   });
 
-  it('allows sharing a 3rd category — only the clip total is capped', () => {
-    const categories = [category('a', true), category('b', true), category('c', false)];
-    const result = setCategoryShared([], categories, 'c', true);
-    expect(result).toEqual({ categories: [category('a', true), category('b', true), category('c', true)] });
+  it('leaves other categories untouched', () => {
+    const clips = [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true)];
+    expect(setCategoryShared(clips, 'a', false)).toEqual({
+      clips: [clip('h1', 'a'), clip('h2', 'b', 'Clip', true)],
+    });
   });
 
-  it('rejects sharing a category that would push active clips over the cap', () => {
-    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS + 1 }, (_, i) => clip(String(i), 'a'));
-    const result = setCategoryShared(clips, [category('a', false)], 'a', true);
-    expect(result).toEqual({ error: 'too-many-active-clips' });
+  it('activates an arbitrary number of categories — only the clip total is capped', () => {
+    const clips = [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true), clip('h3', 'c')];
+    expect(setCategoryShared(clips, 'c', true)).toEqual({
+      clips: [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true), clip('h3', 'c', 'Clip', true)],
+    });
   });
 
-  it('always allows unsharing', () => {
-    const clips = Array.from({ length: 20 }, (_, i) => clip(String(i), 'a'));
-    const result = setCategoryShared(clips, [category('a', true)], 'a', false);
-    expect(result).toEqual({ categories: [category('a', false)] });
+  it('rejects a bulk activation that would push active clips over the cap', () => {
+    expect(setCategoryShared(filled(MAX_ACTIVE_SOUNDBOARD_CLIPS + 1, false), 'a', true)).toEqual({
+      error: 'too-many-active-clips',
+    });
   });
 
-  it('unsharing Uncategorized works like any other category', () => {
-    const result = setCategoryShared([], [category(UNCATEGORIZED_CATEGORY_ID, true)], UNCATEGORIZED_CATEGORY_ID, false);
-    expect(result).toEqual({ categories: [category(UNCATEGORIZED_CATEGORY_ID, false)] });
+  // Partial -> Active must not be blocked by the category's OWN live clips: a
+  // naive count would charge all 25 on top of the 24 already live.
+  it('charges only the clips that are not already active', () => {
+    const clips = [...filled(MAX_ACTIVE_SOUNDBOARD_CLIPS - 1, true), clip('x', 'a', 'Clip', false)];
+    expect('error' in setCategoryShared(clips, 'a', true)).toBe(false);
+  });
+
+  it('always allows deactivating', () => {
+    expect('error' in setCategoryShared(filled(40, true), 'a', false)).toBe(false);
+  });
+
+  it('is a no-op for a category with no clips', () => {
+    const clips = [clip('h1', 'a')];
+    expect(setCategoryShared(clips, 'empty', true)).toEqual({ clips });
+  });
+
+  it('deactivating Uncategorized works like any other category', () => {
+    const clips = [clip('h1', UNCATEGORIZED_CATEGORY_ID, 'Clip', true)];
+    expect(setCategoryShared(clips, UNCATEGORIZED_CATEGORY_ID, false)).toEqual({ clips: [clip('h1')] });
   });
 });
 
@@ -663,7 +792,7 @@ describe('planSyncedEviction', () => {
 });
 
 describe('reorderCategory', () => {
-  const cats = () => [category('a', true), category('b', false), category('c', true)];
+  const cats = () => [category('a'), category('b'), category('c')];
 
   it('moves a category before the target', () => {
     expect(reorderCategory(cats(), 'c', 'a').map((x) => x.id)).toEqual(['c', 'a', 'b']);
@@ -697,7 +826,7 @@ describe('reorderCategory', () => {
   // Uncategorized is undeletable but deliberately NOT pinned to position 0 —
   // otherwise a user could never put their main category on hotkey position 1.
   it('can move the permanent Uncategorized category', () => {
-    const list = [category(UNCATEGORIZED_CATEGORY_ID, true), category('a', true)];
+    const list = [category(UNCATEGORIZED_CATEGORY_ID), category('a')];
     expect(reorderCategory(list, UNCATEGORIZED_CATEGORY_ID, null).map((x) => x.id)).toEqual([
       'a',
       UNCATEGORIZED_CATEGORY_ID,

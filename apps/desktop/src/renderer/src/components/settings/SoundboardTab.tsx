@@ -17,10 +17,10 @@ type SoundboardTabProps = Pick<
   | 'selfColor'
   | 'onSetSoundboardClipIcon'
   | 'onSetSoundboardClipColor'
-  | 'soundboardOwnClips' | 'soundboardCategories' | 'soundboardStats'
+  | 'soundboardOwnClips' | 'soundboardCategories' | 'soundboardActiveClipCount'
   | 'onAddSoundboardFiles' | 'onAddSoundboardFilesFromPaths' | 'isAddingSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
   | 'onCreateSoundboardCategory' | 'onRenameSoundboardCategory' | 'onDeleteSoundboardCategory'
-  | 'onSetSoundboardCategoryShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardCategory' | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
+  | 'onSetSoundboardClipShared' | 'onSetSoundboardCategoryShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardCategory' | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
 >;
 
 export function SoundboardTab({
@@ -33,7 +33,7 @@ export function SoundboardTab({
   onSetSoundboardClipColor,
   soundboardOwnClips,
   soundboardCategories,
-  soundboardStats,
+  soundboardActiveClipCount,
   onAddSoundboardFiles,
   onAddSoundboardFilesFromPaths,
   isAddingSoundboardFiles,
@@ -42,6 +42,7 @@ export function SoundboardTab({
   onCreateSoundboardCategory,
   onRenameSoundboardCategory,
   onDeleteSoundboardCategory,
+  onSetSoundboardClipShared,
   onSetSoundboardCategoryShared,
   onMoveSoundboardClip,
   onReorderSoundboardCategory,
@@ -61,9 +62,9 @@ export function SoundboardTab({
   const [soundboardVolume, onChangeSoundboardVolume] = useSetting('soundboardVolume');
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
   // Position N is the Nth ACTIVE clip, so a row's key follows reordering for
-  // free — that visible link is the point of showing it here at all. A clip
-  // whose category is Inactive holds no position and gets no entry, which is
-  // what the manager reads as "nothing to bind here".
+  // free — that visible link is the point of showing it here at all. An
+  // INACTIVE clip holds no position and gets no entry, which is what the
+  // manager reads as "nothing to bind here".
   const positionBindings = positionBindingsByHash(soundboardActiveOwnClips, soundboardHotkeys);
 
   // The same array Settings → Keybindings writes — one value, two entry points.
@@ -187,7 +188,7 @@ export function SoundboardTab({
       <SoundboardManager
         clips={soundboardOwnClips}
         categories={soundboardCategories}
-        stats={soundboardStats}
+        activeClipCount={soundboardActiveClipCount}
         disabled={customDisabled}
         soundboardVolume={soundboardVolume}
         onAddFiles={onAddSoundboardFiles}
@@ -197,6 +198,7 @@ export function SoundboardTab({
         onCreateCategory={onCreateSoundboardCategory}
         onRenameCategory={onRenameSoundboardCategory}
         onDeleteCategory={onDeleteSoundboardCategory}
+        onSetClipShared={onSetSoundboardClipShared}
         onSetCategoryShared={onSetSoundboardCategoryShared}
         onMoveClip={onMoveSoundboardClip}
         onReorderCategory={onReorderSoundboardCategory}

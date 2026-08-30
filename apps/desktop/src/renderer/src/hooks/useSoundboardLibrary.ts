@@ -6,14 +6,18 @@ import type {
   SoundboardIconName,
   SoundboardLibraryClip,
 } from '@chickadee/shared';
-import {
-  MAX_ACTIVE_SOUNDBOARD_CLIPS,
-  activeClips,
-  computeSoundboardStats,
-  deriveSharedClipMeta,
-  type SoundboardStats,
-} from '@chickadee/shared';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS, activeClips, deriveSharedClipMeta } from '@chickadee/shared';
 import { useAutoClearError } from './useAutoClearError';
+
+/**
+ * A manifest send is a `space-full` mirror: the server answers it with the whole
+ * SpacePresence — avatar included — to every member of the Space. Toggling clips
+ * one at a time is a burst by nature, so the wire is coalesced while everything
+ * local (disk, the serving gate, the playback gate, trigger positions, both
+ * panels) still lands on the click. Safe because retraction is enforced by those
+ * LOCAL gates, not by what peers currently believe.
+ */
+const BROADCAST_DEBOUNCE_MS = 300;
 
 export interface SoundboardLibraryArgs {
   send: (message: ClientMessage) => void;
@@ -25,12 +29,12 @@ export interface SoundboardLibraryArgs {
 }
 
 export interface SoundboardLibrary {
-  /** The user's full local library, up to MAX_LOCAL_SOUNDBOARD_CLIPS regardless of category/shared state — what Settings' sounds manager lists. */
+  /** The user's full local library, up to MAX_LOCAL_SOUNDBOARD_CLIPS regardless of active state — what Settings' sounds manager lists. */
   ownClips: SoundboardLibraryClip[];
   categories: SoundboardCategory[];
-  /** Clips in a currently-shared category — what the trigger popover shows and what's advertised to peers. */
+  /** Clips this user has marked shared, in display order — what the panel shows and what's advertised to peers. */
   activeOwnClips: SoundboardLibraryClip[];
-  stats: SoundboardStats;
+  activeClipCount: number;
   /** Opens the native picker and ingests into `categoryId` (omit for Uncategorized) — e.g. that category's own "Add Sound" button. */
   addFiles: (categoryId?: string) => void;
   /** Same ingest pipeline, skipping the picker — for files dropped directly onto a category's drop zone. */
@@ -42,6 +46,9 @@ export interface SoundboardLibrary {
   createCategory: (name: string) => void;
   renameCategory: (id: string, name: string) => void;
   deleteCategory: (id: string) => void;
+  /** Advertise or retract ONE clip. */
+  setClipShared: (hash: string, shared: boolean) => void;
+  /** The bulk arm of the same switch, over every clip in a category. */
   setCategoryShared: (id: string, shared: boolean) => void;
   /** Move a clip to a category and/or reposition it — drag position IS clip order. `beforeHash: null` appends to the end. */
   moveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
@@ -52,11 +59,11 @@ export interface SoundboardLibrary {
   setClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
   /** Set a clip's custom tile color, or `null`/`''` to clear it. Advertised to peers, so it also re-broadcasts the manifest. */
   setClipColor: (hash: string, color: string | null) => void;
-  /** Surfaces why a category/move action was blocked (i.e. it hit the active-clip cap). */
+  /** Surfaces why an action was blocked (i.e. it hit the active-clip cap). */
   actionError: string | null;
 }
 
-const CAP_ERROR_MESSAGE = `That would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip limit — remove or move some clips first.`;
+const CAP_ERROR_MESSAGE = `That would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip limit — deactivate or remove some clips first.`;
 
 /**
  * Owns "my own" soundboard clips + categories: mirrors the main-process
@@ -64,9 +71,10 @@ const CAP_ERROR_MESSAGE = `That would exceed the ${MAX_ACTIVE_SOUNDBOARD_CLIPS} 
  * state, and keeps the SHARED subset synced to peers via the manifest mirror
  * pattern (CLAUDE.md Pattern 1, like avatar-state) — both a live `send()`
  * for the current connection and the join-payload ref for the next one.
- * Sharing is whole-category (SoundboardCategory.shared) — see
- * @chickadee/shared's soundboard.ts for the cap math this hook delegates to
- * via the main-process IPC handlers, which enforce it authoritatively.
+ * Sharing is per-clip (SoundboardLibraryClip.shared), with the category toggle
+ * as a bulk write over its clips — see @chickadee/shared's soundboard.ts for
+ * the cap math this hook delegates to via the main-process IPC handlers, which
+ * enforce it authoritatively.
  * Custom-clip BYTES are synced separately (useSoundboardSync); this hook
  * only ever moves small metadata.
  */
@@ -120,14 +128,28 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   );
   const sentKeyRef = useRef<string | null>(null);
 
+  // The join-payload ref is written IMMEDIATELY, never debounced: it feeds the
+  // next join(), and a reconnect landing inside the debounce window would
+  // otherwise advertise a manifest the user has already changed.
+  useEffect(() => {
+    setSoundboardClips(meta);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metaKey, setSoundboardClips]);
+
+  // `sentKeyRef` is written when the timer FIRES, not when it's armed, so a
+  // toggle-on-then-off inside the window re-runs this effect, matches the
+  // last-sent key and cancels the pending send outright — the burst costs zero
+  // fan-outs rather than two.
   useEffect(() => {
     if (sentKeyRef.current === metaKey) return;
-    sentKeyRef.current = metaKey;
-    setSoundboardClips(meta);
-    send({ type: 'soundboard-manifest-state', clips: meta });
+    const timer = setTimeout(() => {
+      sentKeyRef.current = metaKey;
+      send({ type: 'soundboard-manifest-state', clips: meta });
+    }, BROADCAST_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
     // `meta` is the value `metaKey` summarizes — keying on both would defeat the point.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [metaKey, send, setSoundboardClips]);
+  }, [metaKey, send]);
 
   const addFiles = useCallback(
     (categoryId?: string) => {
@@ -193,6 +215,16 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled],
   );
 
+  const setClipShared = useCallback(
+    (hash: string, shared: boolean) => {
+      if (!enabled) return;
+      void window.chickadee?.soundboard.setClipShared(hash, shared).then((result) => {
+        if (!result?.ok && result?.error) setActionError(CAP_ERROR_MESSAGE);
+      });
+    },
+    [enabled, setActionError],
+  );
+
   const setCategoryShared = useCallback(
     (id: string, shared: boolean) => {
       if (!enabled) return;
@@ -206,11 +238,9 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const moveClip = useCallback(
     (hash: string, categoryId: string, beforeHash: string | null) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.moveClip(hash, categoryId, beforeHash).then((result) => {
-        if (!result?.ok && result?.error) setActionError(CAP_ERROR_MESSAGE);
-      });
+      void window.chickadee?.soundboard.moveClip(hash, categoryId, beforeHash);
     },
-    [enabled, setActionError],
+    [enabled],
   );
 
   const reorderCategory = useCallback(
@@ -255,13 +285,12 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   // activeOwnClips into refs and feed it to memos of their own (see App's
   // activeOwnHashes), which a fresh array identity every render would defeat.
   const activeOwnClips = useMemo(() => activeClips(library.clips, library.categories), [library]);
-  const stats = useMemo(() => computeSoundboardStats(library.clips, library.categories), [library]);
 
   return {
     ownClips: library.clips,
     categories: library.categories,
     activeOwnClips,
-    stats,
+    activeClipCount: activeOwnClips.length,
     addFiles,
     addFilesFromPaths,
     isAddingFiles,
@@ -270,6 +299,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     createCategory,
     renameCategory,
     deleteCategory,
+    setClipShared,
     setCategoryShared,
     moveClip,
     reorderCategory,

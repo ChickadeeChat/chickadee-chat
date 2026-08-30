@@ -1082,8 +1082,8 @@ export function App(): React.JSX.Element {
     customEnabled: soundboardCustomEnabled,
   });
   // The only clips this device will serve to a peer, and the only ones a peer
-  // may trigger on it beyond what the room advertises: its own, in a currently-
-  // shared category. Memoized so both hooks' ref mirrors are stable.
+  // may trigger on it beyond what the room advertises: its own, currently
+  // marked shared. Memoized so both hooks' ref mirrors are stable.
   const activeOwnHashes = useMemo(
     () => new Set(soundboardLibrary.activeOwnClips.map((c) => c.hash)),
     [soundboardLibrary.activeOwnClips],
@@ -2366,7 +2366,7 @@ export function App(): React.JSX.Element {
           onChangeSoundboardLabelsEnabled={applySoundboardLabelsEnabled}
           soundboardOwnClips={soundboardLibrary.ownClips}
           soundboardCategories={soundboardLibrary.categories}
-          soundboardStats={soundboardLibrary.stats}
+          soundboardActiveClipCount={soundboardLibrary.activeClipCount}
           onAddSoundboardFiles={soundboardLibrary.addFiles}
           onAddSoundboardFilesFromPaths={soundboardLibrary.addFilesFromPaths}
           isAddingSoundboardFiles={soundboardLibrary.isAddingFiles}
@@ -2375,6 +2375,7 @@ export function App(): React.JSX.Element {
           onCreateSoundboardCategory={soundboardLibrary.createCategory}
           onRenameSoundboardCategory={soundboardLibrary.renameCategory}
           onDeleteSoundboardCategory={soundboardLibrary.deleteCategory}
+          onSetSoundboardClipShared={soundboardLibrary.setClipShared}
           onSetSoundboardCategoryShared={soundboardLibrary.setCategoryShared}
           onMoveSoundboardClip={soundboardLibrary.moveClip}
           onReorderSoundboardCategory={soundboardLibrary.reorderCategory}

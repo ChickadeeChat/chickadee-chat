@@ -17,6 +17,9 @@ interface ClipRowProps {
   onRenameClip: (hash: string, name: string) => void;
   onEditIcon: (hash: string) => void;
   onEditColor: (hash: string) => void;
+  onSetShared: (hash: string, shared: boolean) => void;
+  /** Why activating is currently blocked (the active-clip cap), or null. Never blocks DEactivating. */
+  blockedReason: string | null;
   isDragging: boolean;
   isDragOver: boolean;
   onGripPointerDown: (hash: string, e: React.PointerEvent) => void;
@@ -32,6 +35,8 @@ export function ClipRow({
   onRenameClip,
   onEditIcon,
   onEditColor,
+  onSetShared,
+  blockedReason,
   isDragging,
   isDragOver,
   onGripPointerDown,
@@ -109,11 +114,23 @@ export function ClipRow({
       >
         <Play size={14} />
       </button>
+      {/* Immediately left of the keybind, so activating visibly hands the clip
+          the control next to it. A blocked activation keeps the reason on the
+          button's title AND on the category's inline message — a disabled
+          button alone is easy to hover past. */}
+      <button
+        className={`seg-btn ${clip.shared ? 'seg-btn--soundboard-active' : 'seg-btn--soundboard-inactive'}`}
+        disabled={disabled || (!clip.shared && blockedReason !== null)}
+        title={!clip.shared && blockedReason ? blockedReason : `${clip.shared ? 'Retract' : 'Share'} "${clip.name}"`}
+        onClick={() => onSetShared(clip.hash, !clip.shared)}
+      >
+        {clip.shared ? 'Active' : 'Inactive'}
+      </button>
       {/* The same KeybindRow the Keybindings tab uses, so a key can be set from
           whichever menu the user is already in — one value, two entry points,
-          like customSignalingUrl. It edits the POSITION, not the clip: a clip
-          with no position (Inactive category) has nothing to bind, so the
-          control is absent rather than dead. */}
+          like customSignalingUrl. It edits the POSITION, not the clip: an
+          inactive clip holds no position, so the control is absent rather than
+          dead. */}
       {binding && (
         <div
           className="soundboard-manager__keybind"

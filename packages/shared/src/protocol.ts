@@ -72,15 +72,16 @@ export interface ScreenSource {
 }
 
 /**
- * Sharing is whole-category: `shared` gates every clip in it at once — there is
- * no per-clip flag. The reserved UNCATEGORIZED_CATEGORY_ID row always exists
- * and is the only one that cannot be deleted, since it is what other
- * categories cascade to.
+ * Organization and ORDER only — sharing is per-clip. Category position decides
+ * which block of trigger positions its clips occupy (see `activeClips`), and the
+ * sounds manager's Active/Inactive button is a bulk write over those clips, not
+ * a gate above them. The reserved UNCATEGORIZED_CATEGORY_ID row always exists
+ * and is the only one that cannot be deleted, since it is what other categories
+ * cascade to.
  */
 export interface SoundboardCategory {
   id: string;
   name: string;
-  shared: boolean;
 }
 
 /**
@@ -96,6 +97,12 @@ export interface SoundboardLibraryClip {
   sizeBytes: number;
   /** Always a real category id (Uncategorized by default), never null. */
   categoryId: string;
+  /**
+   * The SOLE authority on whether this clip is advertised, synced and playable.
+   * A category contributes order, not permission, so moving a clip can never
+   * change the active total — which is what leaves exactly one cap gate.
+   */
+  shared: boolean;
   /** A bad icon must be STRIPPED, never a reason to reject the entry — that would delete the clip. */
   icon?: SoundboardIconName;
   /** #rrggbb. Advertised to peers like `icon`, so a clip looks the same on every screen. */

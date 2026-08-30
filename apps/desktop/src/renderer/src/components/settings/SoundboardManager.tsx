@@ -1,16 +1,7 @@
 import { useEffect, useState } from 'react';
 import { GripVertical } from 'lucide-react';
-import type {
-  SoundboardCategory,
-  SoundboardIconName,
-  SoundboardLibraryClip,
-  SoundboardStats,
-} from '@chickadee/shared';
-import {
-  MAX_ACTIVE_SOUNDBOARD_CLIPS,
-  MAX_LOCAL_SOUNDBOARD_CLIPS,
-  canShareCategory,
-} from '@chickadee/shared';
+import type { SoundboardCategory, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS, canActivate } from '@chickadee/shared';
 import type { ClipPositionBinding } from '../../lib/soundboardPositions';
 import { SoundboardIconPicker } from './SoundboardIconPicker';
 import { SoundboardColorPicker } from './SoundboardColorPicker';
@@ -20,7 +11,7 @@ import { resolveDropTarget, type DragStart, type DragTarget } from './soundboard
 interface SoundboardManagerProps {
   clips: SoundboardLibraryClip[];
   categories: SoundboardCategory[];
-  stats: SoundboardStats;
+  activeClipCount: number;
   disabled: boolean;
   soundboardVolume: number;
   onAddFiles: (categoryId?: string) => void;
@@ -30,10 +21,11 @@ interface SoundboardManagerProps {
   onCreateCategory: (name: string) => void;
   onRenameCategory: (id: string, name: string) => void;
   onDeleteCategory: (id: string) => void;
+  onSetClipShared: (hash: string, shared: boolean) => void;
   onSetCategoryShared: (id: string, shared: boolean) => void;
   onMoveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
   onReorderCategory: (id: string, beforeId: string | null) => void;
-  /** clip hash -> the trigger position it occupies + the key bound there; absent when the clip holds no position (i.e. its category is Inactive). */
+  /** clip hash -> the trigger position it occupies + the key bound there; absent when the clip holds no position (i.e. it is Inactive). */
   positionBindings: Record<string, ClipPositionBinding>;
   /** Bind (or clear, with '') the key for one position — the same value Settings → Keybindings edits. */
   onBindPositionKey: (position: number, key: string) => void;
@@ -43,7 +35,6 @@ interface SoundboardManagerProps {
   onSetClipColor: (hash: string, color: string | null) => void;
 }
 
-/** Resolve OS filesystem paths for dropped Files (drag-and-drop from Explorer) via the sandbox-safe getPathForFile bridge; a File with no backing path (e.g. synthesized, not really dragged from disk) is silently skipped rather than failing the whole drop. */
 function clipsInCategory(clips: SoundboardLibraryClip[], categoryId: string): SoundboardLibraryClip[] {
   return clips.filter((c) => c.categoryId === categoryId);
 }
@@ -54,35 +45,30 @@ function statClass(current: number, max: number): string {
 }
 
 /**
- * Why activating `categoryId` is currently blocked, or null if it's allowed —
- * mirrors the main-process guard exactly (@chickadee/shared's canShareCategory)
- * so the UI can never disagree with the enforced result. Names the overage
- * rather than restating the limit: the fix is "move or remove N clips", and the
- * user shouldn't have to do the subtraction to find N.
+ * Why activating `hashes` is currently blocked, or null if it's allowed —
+ * runs the same `canActivate` the main process enforces with, so the UI can
+ * never disagree with the result. Names the overage rather than restating the
+ * limit: the fix is "deactivate or remove N clips", and the user shouldn't have
+ * to do the subtraction to find N.
  */
-function blockedShareReason(
-  clips: SoundboardLibraryClip[],
-  categories: SoundboardCategory[],
-  activeClipCount: number,
-  categoryId: string,
-): string | null {
-  if (canShareCategory(clips, categories, categoryId).ok) return null;
-  const over = activeClipCount + clipsInCategory(clips, categoryId).length - MAX_ACTIVE_SOUNDBOARD_CLIPS;
-  return `${over} clip${over === 1 ? '' : 's'} over the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit: move or remove some first.`;
+function blockedShareReason(clips: SoundboardLibraryClip[], hashes: string[]): string | null {
+  const check = canActivate(clips, hashes);
+  if (check.ok) return null;
+  return `${check.over} clip${check.over === 1 ? '' : 's'} over the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit: deactivate or remove some first.`;
 }
 
 /**
  * The "sounds manager" in Settings → Soundboard: a lightweight category
  * organizer over the user's local clip library (up to MAX_LOCAL_SOUNDBOARD_CLIPS
- * clips). Sharing is whole-category (one Active/Inactive toggle per category)
- * with no per-clip enable switch, and no cap on how MANY categories are active —
- * only on the MAX_ACTIVE_SOUNDBOARD_CLIPS total they add up to. Categories never
- * reach the trigger panel: they are organization here and ordering on the wire.
+ * clips). Sharing is PER CLIP; a category's Active/Partial/Inactive button is
+ * derived from its clips and bulk-writes them, so the only cap is the
+ * MAX_ACTIVE_SOUNDBOARD_CLIPS total. Categories never reach the trigger panel:
+ * they are organization here and ordering on the wire.
  *
  * Every library always has the permanent "Uncategorized" category
  * (UNCATEGORIZED_CATEGORY_ID) at `categories[0]` — main seeds it on load
  * (ensureUncategorizedCategory) and it's otherwise a completely normal row
- * here (renameable, shareable, gets its own "Add Sound" button), just
+ * here (renameable, reorderable, gets its own "Add Sound" button), just
  * un-deletable, so the manager always has at least one real category to show
  * — even before the user has added a single sound.
  *
@@ -105,7 +91,7 @@ function blockedShareReason(
 export function SoundboardManager({
   clips,
   categories,
-  stats,
+  activeClipCount,
   disabled,
   soundboardVolume,
   onAddFiles,
@@ -115,6 +101,7 @@ export function SoundboardManager({
   onCreateCategory,
   onRenameCategory,
   onDeleteCategory,
+  onSetClipShared,
   onSetCategoryShared,
   onMoveClip,
   onReorderCategory,
@@ -206,6 +193,10 @@ export function SoundboardManager({
   }, [dragStart, onMoveClip, onReorderCategory]);
 
   const dragContext = { draggingHash, dragOverKey, onGripPointerDown: handleGripPointerDown };
+  // "One more clip" is the same question on every inactive row, so it's asked
+  // once — with a hash no clip can have, since canActivate charges any hash it
+  // doesn't already see as shared, which is exactly what's being asked.
+  const clipBlockedReason = blockedShareReason(clips, ['']);
   // Resolved from the live list rather than snapshotted, so the picker reflects
   // the icon it just set and closes on its own if the clip is removed
   // underneath it (e.g. the manifest changes while it's open).
@@ -215,11 +206,10 @@ export function SoundboardManager({
   return (
     <div className="soundboard-manager">
       <p className="hint">
-        <strong className={statClass(stats.activeClipCount, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
-          {stats.activeClipCount}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
+        <strong className={statClass(activeClipCount, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
+          {activeClipCount}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
         </strong>{' '}
-        active clips across <strong className="soundboard-manager__stat">{stats.sharedCategoryCount}</strong> categories
-        (
+        active clips (
         <strong className={statClass(clips.length, MAX_LOCAL_SOUNDBOARD_CLIPS)}>
           {clips.length}/{MAX_LOCAL_SOUNDBOARD_CLIPS}
         </strong>{' '}
@@ -249,7 +239,8 @@ export function SoundboardManager({
           clips={clipsInCategory(clips, category.id)}
           disabled={disabled}
           soundboardVolume={soundboardVolume}
-          blockedReason={category.shared ? null : blockedShareReason(clips, categories, stats.activeClipCount, category.id)}
+          blockedReason={blockedShareReason(clips, clipsInCategory(clips, category.id).map((c) => c.hash))}
+          clipBlockedReason={clipBlockedReason}
           onAddFiles={onAddFiles}
           onAddFilesFromPaths={onAddFilesFromPaths}
           isAddingFiles={isAddingFiles}
@@ -258,6 +249,7 @@ export function SoundboardManager({
           onEditIcon={setIconEditHash}
           onRenameCategory={onRenameCategory}
           onDeleteCategory={onDeleteCategory}
+          onSetClipShared={onSetClipShared}
           onSetCategoryShared={onSetCategoryShared}
           positionBindings={positionBindings}
           onBindPositionKey={onBindPositionKey}

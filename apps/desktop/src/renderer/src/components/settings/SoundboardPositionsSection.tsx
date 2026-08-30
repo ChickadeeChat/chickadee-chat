@@ -30,8 +30,8 @@ interface SoundboardPositionsSectionProps {
 /**
  * Positional soundboard triggers: SOUNDBOARD_POSITION_COUNT slots that fire the
  * Nth active clip in the order the sounds manager shows. Nothing here
- * references a specific clip, so swapping which categories are Active
- * re-points every binding at once.
+ * references a specific clip, so activating or deactivating clips re-points
+ * every binding at once.
  *
  * The live "currently plays" name on each row is what makes a long column of
  * otherwise identical slots comprehensible — treat it as required, not decoration.

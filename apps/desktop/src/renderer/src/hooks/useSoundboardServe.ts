@@ -12,10 +12,10 @@ export interface SoundboardServeArgs {
   enabled: boolean;
   customEnabled: boolean;
   /**
-   * Hashes of this device's OWN clips in a currently-shared category — the only
-   * thing it will serve. Possessing a hash in the cache is NOT authorization to
-   * hand it out: the cache also holds clips retracted since (Inactive
-   * categories) and clips synced from third parties.
+   * Hashes of this device's OWN clips currently marked shared — the only thing
+   * it will serve. Possessing a hash in the cache is NOT authorization to hand
+   * it out: the cache also holds clips deactivated since and clips synced from
+   * third parties.
    */
   activeOwnHashes: ReadonlySet<string>;
 }
