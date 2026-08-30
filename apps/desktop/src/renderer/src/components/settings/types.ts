@@ -135,8 +135,6 @@ export interface SettingsModalProps {
   onChangeChatHistoryPersist: (on: boolean) => void;
   /** Empty the live chat buffer alongside the stored logs. */
   onClearChatHistory: () => void;
-  sidebarWidthScale: number;
-  onChangeSidebarWidthScale: (scale: number) => void;
   chatTtsEnabled: boolean;
   onChangeChatTtsEnabled: (on: boolean) => void;
   /** Show the control-bar React button; ANDed with reactionsEnabled. */

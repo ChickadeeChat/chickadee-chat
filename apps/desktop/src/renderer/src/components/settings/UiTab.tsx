@@ -6,17 +6,11 @@ import { SettingsSection } from './SettingsSection';
 import { USER_COLORS, SELF_COLOR } from '../../lib/userColors';
 import type { SettingsModalProps } from './types';
 
-type UiTabProps = Pick<
-  SettingsModalProps,
-  | 'uiAccentColor' | 'onChangeUiAccentColor'
-  | 'sidebarWidthScale' | 'onChangeSidebarWidthScale'
->;
+type UiTabProps = Pick<SettingsModalProps, 'uiAccentColor' | 'onChangeUiAccentColor'>;
 
 export function UiTab({
   uiAccentColor,
   onChangeUiAccentColor,
-  sidebarWidthScale,
-  onChangeSidebarWidthScale,
 }: UiTabProps): React.JSX.Element {
   const [chatPosition, onChangeChatPosition] = useSetting('chatPosition');
   const [hideSpaceBanner, onChangeHideSpaceBanner] = useSetting('hideSpaceBanner');
@@ -168,29 +162,6 @@ export function UiTab({
         value={swapSidePanels}
         onChange={onChangeSwapSidePanels}
         disabled={!sameSide}
-      />
-
-      <SliderRow
-        label="Sidebar Width Scale"
-        hint="Sidebar width (100% - 200%)."
-        constrained
-        slider={{
-          min: 1.0,
-          max: 2.0,
-          step: 0.05,
-          value: sidebarWidthScale,
-          onChange: onChangeSidebarWidthScale,
-          markers: [1.0, 1.25, 1.5, 1.75, 2.0],
-          labels: [
-            { value: 1.0, text: '100% (Default)' },
-            { value: 1.25, text: '125%' },
-            { value: 1.5, text: '150%' },
-            { value: 1.75, text: '175%' },
-            { value: 2.0, text: '200%' },
-          ],
-          snapThreshold: 0.04,
-          commitOnRelease: false,
-        }}
       />
     </>
   );

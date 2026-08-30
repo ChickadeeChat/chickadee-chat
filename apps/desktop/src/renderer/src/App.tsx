@@ -2397,8 +2397,6 @@ export function App(): React.JSX.Element {
           chatHistoryPersist={chatHistoryPersist}
           onChangeChatHistoryPersist={(on) => { applyChatHistoryPersist(on); if (!on) clearChatView(); }}
           onClearChatHistory={clearChatView}
-          sidebarWidthScale={sidebarWidthScale}
-          onChangeSidebarWidthScale={(s) => handleSidebarResize(s, true)}
           chatTtsEnabled={chatTtsEnabled}
           onChangeChatTtsEnabled={applyChatTtsEnabled}
           voicePreference={localVoicePreference}
