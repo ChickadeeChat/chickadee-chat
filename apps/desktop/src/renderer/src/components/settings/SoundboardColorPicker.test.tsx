@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
 import { SoundboardColorPicker } from './SoundboardColorPicker';
+import { writeSetting } from '../../lib/settings';
 
 /**
  * The invariant worth a test here is a NEGATIVE one: dragging the OS colour
@@ -27,6 +28,10 @@ const buttonByText = (panel: Element, text: string): Element =>
 const doneButton = (panel: Element): Element => buttonByText(panel, 'Done');
 
 describe('SoundboardColorPicker', () => {
+  // ColorPicker's remembered palette is a module-level store, so a draft left
+  // by one case would otherwise show up as a swatch in the next.
+  beforeEach(() => writeSetting('customColors', []));
+
   it('commits a swatch click immediately — one click is one intent', () => {
     const { onPick } = setup();
     fireEvent.click(document.querySelector('[aria-label="Use color #14a38f"]')!);
@@ -93,11 +98,11 @@ describe('SoundboardColorPicker', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('previews the draft in the swatch row before it is committed', () => {
+  it('previews the draft in the add slot before it is committed', () => {
     const { colorInput, panel } = setup();
-    expect(panel.querySelector('[aria-label^="Use custom color"]')).toBeNull();
+    expect(panel.querySelector('[aria-label="Pick a custom color"]')).not.toBeNull();
     fireEvent.change(colorInput, { target: { value: '#abcdef' } });
-    expect(panel.querySelector('[aria-label="Use custom color #abcdef"]')).not.toBeNull();
+    expect(panel.querySelector('[aria-label="Custom color #abcdef"]')).not.toBeNull();
   });
 
   it('resets to default immediately, discarding any draft', () => {

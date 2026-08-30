@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { USER_COLORS } from '../../lib/userColors';
+import { ColorPicker } from '../ColorPicker';
 
 interface SoundboardColorPickerProps {
   /** Shown in the header so it's obvious which row was clicked. */
@@ -21,14 +21,11 @@ interface SoundboardColorPickerProps {
  * overlay and Escape-scoping mechanics so it cannot collide with drag drop-targets
  * or SettingsModal's window-level Escape listener.
  *
- * A swatch commits on click, but the native picker only DRAFTS: Chromium fires
- * `input` continuously while the OS color wheel is dragged, and since a commit
- * persists the manifest (a synchronous write in main) and re-broadcasts it
- * space-wide, committing per event would fan one drag out to every space member.
- * Drafting locally and committing once on close is deliberately independent of
- * which DOM event the OS chooser fires and when — `change` is not a dependable
- * "done" signal for a color input. It also fixes the drag being unusable: a
- * commit closes this overlay, so the first twitch of the wheel used to win.
+ * This is the one ColorPicker caller that takes `onDraft`: a commit persists the
+ * manifest (a synchronous write in main) and re-broadcasts it space-wide, so
+ * committing per `input` event would fan one wheel drag out to every space
+ * member. Holding the draft until close is also independent of which DOM event
+ * the OS chooser fires and when — `change` is not a dependable "done" signal.
  *
  * Done is the explicit commit; dismissing (backdrop or Escape) does exactly the
  * same thing rather than cancelling. There is deliberately no Cancel — every
@@ -65,38 +62,13 @@ export function SoundboardColorPicker({
         <div className="soundboard-color-picker__title">Color for &ldquo;{clipName}&rdquo;</div>
         <span className="hint">Custom launchpad tile color. Peers see it too.</span>
 
-        <div className="accent-swatches">
-          {USER_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className={`accent-swatch${shown && shown.toLowerCase() === c.toLowerCase() ? ' accent-swatch--active' : ''}`}
-              style={{ background: c }}
-              onClick={() => onPick(c)}
-              aria-label={`Use color ${c}`}
-            />
-          ))}
-          {shown && !USER_COLORS.some((c) => c.toLowerCase() === shown.toLowerCase()) && (
-            <button
-              type="button"
-              className="accent-swatch accent-swatch--active"
-              style={{ background: shown }}
-              onClick={() => {}}
-              aria-label={`Use custom color ${shown}`}
-            />
-          )}
-          <label
-            className="accent-swatch accent-swatch--custom"
-            aria-label="Pick a custom color"
-          >
-            +
-            <input
-              type="color"
-              value={shown || selfColor}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-          </label>
-        </div>
+        <ColorPicker
+          value={shown}
+          onPick={onPick}
+          onDraft={setDraft}
+          fallback={selfColor}
+          label="color"
+        />
 
         <div className="soundboard-color-picker__actions">
           <button

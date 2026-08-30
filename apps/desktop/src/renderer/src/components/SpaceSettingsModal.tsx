@@ -4,7 +4,8 @@ import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
 import { SpaceModerationSection } from './SpaceModerationSection';
 import { FallbackServerList } from './FallbackServerList';
 import { AvatarCropModal } from './AvatarCropModal';
-import { USER_COLORS, SELF_COLOR, userColor } from '../lib/userColors';
+import { SELF_COLOR, userColor } from '../lib/userColors';
+import { ColorPicker } from './ColorPicker';
 import { SIDEBAR_HEADER_HEIGHT_PX, SIDEBAR_MAX_WIDTH_PX } from '../lib/spaceHeader';
 import {
   MAX_BANNER_DATA_URL_LEN,
@@ -145,44 +146,15 @@ export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onSa
             <span className="hint">
               Customize the accent color for everyone in this Space who follows Space theme settings. Their own Settings window keeps their own color.
             </span>
-            <div className="accent-swatches" style={{ marginTop: 'var(--s-2)' }}>
-              {USER_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`accent-swatch${(uiAccentColor || SELF_COLOR).toLowerCase() === c.toLowerCase() ? ' accent-swatch--active' : ''}`}
-                  style={{ background: c }}
-                  onClick={() => {
-                    setUiAccentColor(c);
-                    onSaveUiAccent(space.id, c);
-                  }}
-                  aria-label={`Use Space UI accent color ${c}`}
-                />
-              ))}
-              {uiAccentColor && !USER_COLORS.some((c) => c.toLowerCase() === uiAccentColor.toLowerCase()) && (
-                <button
-                  type="button"
-                  className="accent-swatch accent-swatch--active"
-                  style={{ background: uiAccentColor }}
-                  onClick={() => {}}
-                  aria-label={`Use custom Space UI accent color ${uiAccentColor}`}
-                />
-              )}
-              <label
-                className="accent-swatch accent-swatch--custom"
-                aria-label="Pick a custom Space UI accent color"
-              >
-                +
-                <input
-                  type="color"
-                  value={uiAccentColor || SELF_COLOR}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setUiAccentColor(next);
-                    onSaveUiAccent(space.id, next);
-                  }}
-                />
-              </label>
+            <ColorPicker
+              value={uiAccentColor || SELF_COLOR}
+              onPick={(c) => {
+                setUiAccentColor(c);
+                onSaveUiAccent(space.id, c);
+              }}
+              fallback={SELF_COLOR}
+              label="Space UI accent color"
+            >
               <button
                 type="button"
                 className="seg-btn accent-reset"
@@ -193,7 +165,7 @@ export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onSa
               >
                 Reset
               </button>
-            </div>
+            </ColorPicker>
           </>
         ) : (
           <span className="hint">

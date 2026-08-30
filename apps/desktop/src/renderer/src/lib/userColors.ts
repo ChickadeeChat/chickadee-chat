@@ -20,6 +20,20 @@ export const USER_COLORS = [
 ] as const;
 export const SELF_COLOR = USER_COLORS[0];
 
+/** One row's worth, mirroring the eight presets above. Full hides the add slot,
+ *  so nothing the user curated is ever evicted to make room. */
+export const MAX_CUSTOM_COLORS = 8;
+
+/**
+ * Appends a finished custom pick to the remembered palette. A color already on
+ * offer — a preset or an earlier pick — is left exactly where it is rather than
+ * moved to the end: the row is a palette the user reads by position.
+ */
+export function rememberColor(list: string[], color: string): string[] {
+  const known = [...USER_COLORS, ...list].some((c) => c.toLowerCase() === color.toLowerCase());
+  return known || list.length >= MAX_CUSTOM_COLORS ? list : [...list, color];
+}
+
 /** The UI accent baked into theme.css as `--orange`. Must stay equal to it:
  *  matching this value is how the accent effect knows to drop its overrides
  *  and let the stylesheet's own token stand. Lowercase — call sites compare. */

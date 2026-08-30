@@ -3,7 +3,8 @@ import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
 import { SettingsSection } from './SettingsSection';
-import { USER_COLORS, SELF_COLOR } from '../../lib/userColors';
+import { SELF_COLOR } from '../../lib/userColors';
+import { ColorPicker } from '../ColorPicker';
 import type { SettingsModalProps } from './types';
 
 type UiTabProps = Pick<SettingsModalProps, 'uiAccentColor' | 'onChangeUiAccentColor'>;
@@ -47,37 +48,12 @@ export function UiTab({
       <span className="hint">
         Your own accent color. Always used for Settings, and for the rest of the app unless you follow the Space’s accent above.
       </span>
-      <div className="accent-swatches">
-        {USER_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className={`accent-swatch${(uiAccentColor || SELF_COLOR).toLowerCase() === c.toLowerCase() ? ' accent-swatch--active' : ''}`}
-            style={{ background: c }}
-            onClick={() => onChangeUiAccentColor(c)}
-            aria-label={`Use UI accent color ${c}`}
-          />
-        ))}
-        {uiAccentColor && !USER_COLORS.some((c) => c.toLowerCase() === uiAccentColor.toLowerCase()) && (
-          <button
-            type="button"
-            className="accent-swatch accent-swatch--active"
-            style={{ background: uiAccentColor }}
-            onClick={() => {}}
-            aria-label={`Use custom UI accent color ${uiAccentColor}`}
-          />
-        )}
-        <label
-          className="accent-swatch accent-swatch--custom"
-          aria-label="Pick a custom UI accent color"
-        >
-          +
-          <input
-            type="color"
-            value={uiAccentColor || SELF_COLOR}
-            onChange={(e) => onChangeUiAccentColor(e.target.value)}
-          />
-        </label>
+      <ColorPicker
+        value={uiAccentColor || SELF_COLOR}
+        onPick={onChangeUiAccentColor}
+        fallback={SELF_COLOR}
+        label="UI accent color"
+      >
         <button
           type="button"
           className="seg-btn accent-reset"
@@ -85,7 +61,7 @@ export function UiTab({
         >
           Reset
         </button>
-      </div>
+      </ColorPicker>
 
       <hr className="settings-divider" />
 

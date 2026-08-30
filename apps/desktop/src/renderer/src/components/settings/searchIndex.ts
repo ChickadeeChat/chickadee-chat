@@ -5,7 +5,7 @@ import type { TabId, SearchEntry } from './types';
 export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Avatar', description: 'Set or change your profile picture', tab: 'profile', sectionId: 'section-avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
   { label: 'Display Name', description: 'Change your name shown to others', tab: 'profile', sectionId: 'section-display-name', keywords: ['name', 'username', 'handle'] },
-  { label: 'User Accent Color', description: 'Your avatar ring and speaking glow color', tab: 'profile', sectionId: 'section-accent', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent'] },
+  { label: 'User Accent Color', description: 'Your avatar ring and speaking glow color', tab: 'profile', sectionId: 'section-accent', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'] },
   { label: 'Custom Status', description: 'A short line shown under your name', tab: 'profile', sectionId: 'section-custom-status', keywords: ['status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'] },
   { label: 'Recent Statuses', description: 'Remember statuses you have used before', tab: 'profile', sectionId: 'section-custom-status', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'] },
   { label: 'Input Device', description: 'Select your active microphone', tab: 'audio', sectionId: 'section-devices', keywords: ['microphone', 'mic', 'input', 'device'] },
@@ -250,6 +250,9 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   avatarDataUrl: 'Avatar',
   accentColor: 'User Accent Color',
   uiAccentColor: 'UI Accent Color',
+  // The shared custom palette every picker in the app fills; surfaced under the
+  // first of them rather than as a setting of its own.
+  customColors: 'User Accent Color',
   useSpaceUiAccentColor: "Use Space's UI Accent Color",
   // Remembered from the control bar's last use, never shown in Settings.
   defaultVideoAction: null,

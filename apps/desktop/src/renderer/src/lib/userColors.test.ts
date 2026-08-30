@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { contrastInk, hslToHex, randomAccentColor, resolveAccentColor, resolveOnAccent, userColor, withAlpha } from './userColors';
+import { MAX_CUSTOM_COLORS, USER_COLORS, contrastInk, hslToHex, randomAccentColor, rememberColor, resolveAccentColor, resolveOnAccent, userColor, withAlpha } from './userColors';
 
 describe('withAlpha', () => {
   it('wraps a hex color in a color-mix with the given opacity percent', () => {
@@ -107,5 +107,25 @@ describe('resolveOnAccent', () => {
   it('returns #ffffff for dark fills', () => {
     expect(resolveOnAccent('#000000')).toBe('#ffffff');
     expect(resolveOnAccent('#121826')).toBe('#ffffff');
+  });
+});
+
+describe('rememberColor', () => {
+  it('appends a finished pick, newest last', () => {
+    expect(rememberColor(['#111111'], '#222222')).toEqual(['#111111', '#222222']);
+  });
+
+  it('leaves an already-remembered color where it is — the row is read by position', () => {
+    expect(rememberColor(['#111111', '#222222'], '#111111')).toEqual(['#111111', '#222222']);
+  });
+
+  it('does not remember a color the preset row already offers', () => {
+    expect(rememberColor([], USER_COLORS[3])).toEqual([]);
+    expect(rememberColor([], USER_COLORS[3].toUpperCase())).toEqual([]);
+  });
+
+  it('evicts nothing at the cap — the add slot is hidden instead', () => {
+    const full = Array.from({ length: MAX_CUSTOM_COLORS }, (_, i) => `#0000${i}${i}`);
+    expect(rememberColor(full, '#abcdef')).toEqual(full);
   });
 });

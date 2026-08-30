@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AvatarCropModal } from '../AvatarCropModal';
-import { USER_COLORS, contrastInk, randomAccentColor } from '../../lib/userColors';
+import { contrastInk } from '../../lib/userColors';
+import { ColorPicker } from '../ColorPicker';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
 import { CustomStatusEditor } from '../CustomStatusEditor';
@@ -99,41 +100,7 @@ export function ProfileTab({
 
       <SettingsSection id="section-accent" title="User Accent Color" />
       <span className="hint">Avatar ring and speaking glow color. Randomly generated until you pick one.</span>
-      <div className="accent-swatches">
-        {USER_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            className={`accent-swatch${accentColor.toLowerCase() === c.toLowerCase() ? ' accent-swatch--active' : ''}`}
-            style={{ background: c }}
-            onClick={() => onChangeAccent(c)}
-            aria-label={`Use accent color ${c}`}
-          />
-        ))}
-        {accentColor && !USER_COLORS.some((c) => c.toLowerCase() === accentColor.toLowerCase()) && (
-          <button
-            type="button"
-            className="accent-swatch accent-swatch--active"
-            style={{ background: accentColor }}
-            onClick={() => {}}
-            aria-label={`Use custom accent color ${accentColor}`}
-          />
-        )}
-        <label
-          className="accent-swatch accent-swatch--custom"
-          aria-label="Pick a custom accent color"
-        >
-          +
-          <input
-            type="color"
-            value={accentColor || selfColor}
-            onChange={(e) => onChangeAccent(e.target.value)}
-          />
-        </label>
-        <button type="button" className="seg-btn accent-reset" onClick={() => onChangeAccent(randomAccentColor())}>
-          Random
-        </button>
-      </div>
+      <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={selfColor} label="accent color" random />
 
       <hr className="settings-divider" />
 
