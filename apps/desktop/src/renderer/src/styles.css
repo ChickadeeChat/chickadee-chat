@@ -2853,6 +2853,12 @@
      happens to sit earlier in the file than the soundboard's. */
   margin: var(--s-3);
   margin-left: 0;
+  /* No box-shadow, unlike .tile: a full-height docked column doesn't read as
+     floating, and --sh-1's 28px blur crossed the 12px gutter to wash ~20px of
+     the stage's live video at 11% black (and doubled to ~37% where two panels
+     face each other). It was also the only thing putting a panel's visual rect
+     over the video's compositor layer — the border boxes never touch. --card on
+     --bg already separates them. */
 }
 
 /* The compact dock has no room to be elastic, so the OUTERMOST panel takes that
@@ -2873,7 +2879,6 @@
   background: var(--card);
   border: none;
   border-radius: var(--r-2);
-  box-shadow: var(--sh-1);
 }
 
 /* Docked left: the outer margin flips to the other edge. Shared by both panels,
@@ -3529,7 +3534,6 @@
   background: var(--card);
   border: none;
   border-radius: var(--r-2);
-  box-shadow: var(--sh-1);
 }
 
 /* The scrollbar rides the panel's right EDGE, and the grid must still sit
