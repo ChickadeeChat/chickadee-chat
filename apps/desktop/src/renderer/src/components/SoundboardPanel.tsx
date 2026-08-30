@@ -24,6 +24,10 @@ interface SoundboardPanelProps {
   peerSoundsEnabled?: boolean;
   /** Off paints peers' tiles the default surface, ignoring the colour their owner picked. Own tiles keep theirs. */
   peerColorsEnabled?: boolean;
+  /** Off drops the glyph from peers' tiles only — the panel-wide `iconsEnabled` still decides the grid's geometry. */
+  peerIconsEnabled?: boolean;
+  /** Off drops the name from peers' tiles only — same division of labour as `peerIconsEnabled`. */
+  peerLabelsEnabled?: boolean;
   /** Show a glyph on each tile. Off centres the label instead and shrinks the tile. */
   iconsEnabled: boolean;
   /** Show the sound name on each tile. Off centres the glyph instead (or empty pad if icons are off). */
@@ -78,6 +82,8 @@ export function SoundboardPanel({
   customEnabled,
   peerSoundsEnabled = true,
   peerColorsEnabled = true,
+  peerIconsEnabled = true,
+  peerLabelsEnabled = true,
   iconsEnabled,
   labelsEnabled,
   keybindDisplay,
@@ -299,8 +305,8 @@ export function SoundboardPanel({
                     <SoundboardTileButton
                       key={`${section.key}:${tile.ref}`}
                       tile={tile}
-                      iconsEnabled={iconsEnabled}
-                      labelsEnabled={labelsEnabled}
+                      iconsEnabled={iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
+                      labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
                       keybindDisplay={keybindDisplay}
                       cooldown={cooldown}
                       onTrigger={handleTrigger}

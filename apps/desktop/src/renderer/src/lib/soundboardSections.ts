@@ -47,6 +47,13 @@ export interface SoundboardTile {
    */
   color?: string;
   /**
+   * Someone else's clip, not this user's own or a preset. Carried on the TILE
+   * rather than read off the section because search flattens every section into
+   * one, which is exactly where the peer-display toggles would otherwise stop
+   * applying.
+   */
+  peerOwned?: boolean;
+  /**
    * Owning category name. Never rendered — it is the only thing keeping search
    * by category alive now that a section is headed by an owner rather than by
    * "<peer>: <category>".
@@ -232,6 +239,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
             icon: clip.icon,
             accent: group.accent,
             color: peerColorsEnabled ? clip.color : undefined,
+            peerOwned: true,
             category: clip.category,
           })),
         });

@@ -143,7 +143,7 @@ export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onSa
         {isOwner ? (
           <>
             <span className="hint">
-              Customize the theme accent color for everyone in this Space who follows Space theme settings.
+              Customize the accent color for everyone in this Space who follows Space theme settings. Their own Settings window keeps their own color.
             </span>
             <div className="accent-swatches" style={{ marginTop: 'var(--s-2)' }}>
               {USER_COLORS.map((c) => (

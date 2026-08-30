@@ -360,6 +360,8 @@ export function App(): React.JSX.Element {
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
   const [soundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
+  const [soundboardShowPeerIcons] = useSetting('soundboardShowPeerIcons');
+  const [soundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
   const [soundboardIconsEnabled, applySoundboardIconsEnabled] = useSetting('soundboardIconsEnabled');
   const [soundboardLabelsEnabled, applySoundboardLabelsEnabled] = useSetting('soundboardLabelsEnabled');
   const [soundboardKeybindDisplay] = useSetting('soundboardKeybindDisplay');
@@ -378,15 +380,8 @@ export function App(): React.JSX.Element {
   // underneath can't drift out from under the derivation.
 
   const [theme] = useSetting('theme');
-  const [uiAccentColor, setUiAccentColorState] = useSetting('uiAccentColor');
-  const [useSpaceUiAccentColor, setUseSpaceUiAccentColorState] = useSetting('useSpaceUiAccentColor');
-  const handleChangeUiAccent = useCallback(
-    (color: string) => {
-      setUiAccentColorState(color);
-      setUseSpaceUiAccentColorState(false);
-    },
-    [setUiAccentColorState, setUseSpaceUiAccentColorState],
-  );
+  const [uiAccentColor, setUiAccentColor] = useSetting('uiAccentColor');
+  const [useSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
   const [motionPreference] = useSetting('motionPreference');
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
   const [launchOnStartup, setLaunchOnStartup] = useSetting('launchOnStartup');
@@ -399,6 +394,9 @@ export function App(): React.JSX.Element {
   // Connection params for the active space — defined early so effectiveUiAccentColor can read it.
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
 
+  // The SHELL's accent only. Settings scopes `uiAccentColor` to itself (see
+  // SettingsModal), so following the Space and owning a personal color are
+  // independent choices rather than one overwriting the other.
   const effectiveUiAccentColor = useMemo(() => {
     if (useSpaceUiAccentColor && activeSpace?.uiAccentColor) {
       return sanitizeUiAccentColor(activeSpace.uiAccentColor) || DEFAULT_UI_ACCENT;
@@ -1755,6 +1753,8 @@ export function App(): React.JSX.Element {
         customEnabled={soundboardCustomEnabled}
         peerSoundsEnabled={soundboardShowPeerSounds}
         peerColorsEnabled={soundboardShowPeerColors}
+        peerIconsEnabled={soundboardShowPeerIcons}
+        peerLabelsEnabled={soundboardShowPeerLabels}
         iconsEnabled={soundboardIconsShown}
         labelsEnabled={soundboardLabelsShown}
         keybindDisplay={soundboardKeybindDisplay}
@@ -2318,7 +2318,7 @@ export function App(): React.JSX.Element {
           outputDeviceId={outputDeviceId}
           onChangeOutputDevice={applyOutputDevice}
           uiAccentColor={uiAccentColor}
-          onChangeUiAccentColor={handleChangeUiAccent}
+          onChangeUiAccentColor={setUiAccentColor}
           launchOnStartup={launchOnStartup}
           onChangeLaunchOnStartup={applyLaunchOnStartup}
           alwaysOnTop={alwaysOnTop}

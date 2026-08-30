@@ -3699,6 +3699,15 @@
   justify-content: space-between;
 }
 
+/* One slot suppressed on this tile alone (the peer icon/label toggles), inside
+   the both-on grid: space-between would pin the survivor to an edge and leave
+   the other 40px void. Centring is what the compact modes already do, and the
+   height is deliberately unchanged — a shorter tile here would break the one
+   thing the uniform grid exists for. */
+.soundboard-panel--icons.soundboard-panel--labels .soundboard-panel__tile--solo {
+  justify-content: center;
+}
+
 /* Type matches .ctrl-btn__label (--fs-1 / --fw-1) so a tile and a control-bar
    button read as one control family. The weight is NOT inheritable here: the
    global `button` reset sets font-family but not font-weight, so without this

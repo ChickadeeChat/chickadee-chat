@@ -120,7 +120,7 @@ export function TitleBar({
   const soundboardToggle =
     inRoom &&
     soundboardToggleVisible &&
-    panelToggle('soundboard', BeamedSixteenthNote, 'Sounds', soundboardOpen, onToggleSoundboard);
+    panelToggle('soundboard', BeamedSixteenthNote, 'Soundboard', soundboardOpen, onToggleSoundboard);
 
   return (
     <header className="title-bar">

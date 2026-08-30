@@ -174,6 +174,23 @@
   --scrollbar-w: 3px;
 }
 
+/* ── Accent scope ────────────────────────────────────────────
+   Settings carries the user's OWN UI accent while the shell may be carrying the
+   Space's, so it re-declares --orange/--on-accent on its own root. A custom
+   property's var() is substituted where the property is DECLARED, so anything
+   :root derives from the accent computed against the SHELL's value and is
+   inherited already-resolved — it has to be re-derived here or an accented
+   Settings keeps the Space's active-row fill. --glow needs no companion: it
+   only reaches `.screen`, which Settings never renders. */
+.accent-scope {
+  --active-bg: var(--orange);
+  --active-text: var(--on-accent);
+}
+
+:root[data-theme="dark"] .accent-scope {
+  --accent-ink: var(--orange);
+}
+
 /* ── Dark theme — "Blaze" ────────────────────────────────────
    Color tokens only; the Ultra-Lean primitives above (radius/spacing/type/
    weight/motion/z-index) are theme-agnostic and stay shared. The whole

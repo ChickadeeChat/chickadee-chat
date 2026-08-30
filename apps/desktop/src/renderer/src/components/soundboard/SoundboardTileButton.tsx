@@ -49,6 +49,13 @@ export function SoundboardTileButton({
   // crashing the whole panel.
   const Icon = iconsEnabled && !keyInIcon ? resolveSoundboardIcon(tile.icon) : null;
 
+  // A tile showing only one of the two slots must centre it: the both-on grid
+  // pins children to the top and bottom of a 56px box, so a peer tile with its
+  // icon or its label suppressed would otherwise sit against one edge with the
+  // rest void. Height is untouched — no new size case, just the centring the
+  // compact modes already use.
+  const solo = !iconsEnabled || !labelsEnabled;
+
   const style: React.CSSProperties = {};
   if (tile.accent) {
     (style as Record<string, string>)['--sb-accent'] = tile.accent;
@@ -60,7 +67,7 @@ export function SoundboardTileButton({
 
   return (
     <button
-      className={`soundboard-panel__tile${tile.available ? '' : ' soundboard-panel__tile--unavailable'}${cooldown ? ' soundboard-panel__tile--cooldown' : ''}${tile.color ? ' soundboard-panel__tile--colored' : ''}`}
+      className={`soundboard-panel__tile${tile.available ? '' : ' soundboard-panel__tile--unavailable'}${cooldown ? ' soundboard-panel__tile--cooldown' : ''}${tile.color ? ' soundboard-panel__tile--colored' : ''}${solo ? ' soundboard-panel__tile--solo' : ''}`}
       // Whose sound this is, as a colour (outline/highlight ring), plus the
       // optional custom surface fill its OWNER picked — synced, so a clip looks
       // the same on every screen.

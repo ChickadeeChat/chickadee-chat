@@ -1,7 +1,9 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
 import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi } from 'lucide-react';
-import { resetSettingsPatch, type PersistedSettings } from '@chickadee/shared';
+import { resetSettingsPatch, sanitizeUiAccentColor, type PersistedSettings } from '@chickadee/shared';
 
+import { useSetting } from '../hooks/useSetting';
+import { DEFAULT_UI_ACCENT, resolveOnAccent } from '../lib/userColors';
 import { writeSetting } from '../lib/settings';
 import type { SettingsModalProps, TabId } from './settings/types';
 import { SUBSECTIONS, TAB_LABELS, getSearchResults } from './settings/searchIndex';
@@ -60,6 +62,15 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
    * the target exists.
    */
   const [pendingSectionId, setPendingSectionId] = useState<string | null>(null);
+
+  /**
+   * Settings always wears the user's OWN accent, never the Space's — the Space
+   * styles the shell, not the window you configure yourself in. Applied as a
+   * scoped override of the same two raw vars App.tsx sets on :root, with the
+   * tokens derived from them re-declared by `.accent-scope` (theme.css).
+   */
+  const [ownUiAccentColor] = useSetting('uiAccentColor');
+  const accent = sanitizeUiAccentColor(ownUiAccentColor) || DEFAULT_UI_ACCENT;
 
   function scrollToSection(id: string): void {
     setPendingSectionId(id);
@@ -128,7 +139,11 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   const showResults = searchFocused && searchQuery.trim().length > 0;
 
   return (
-    <div className="backdrop backdrop--scrim backdrop--modal" onClick={onClose}>
+    <div
+      className="backdrop backdrop--scrim backdrop--modal accent-scope"
+      style={{ '--orange': accent, '--on-accent': resolveOnAccent(accent) } as React.CSSProperties}
+      onClick={onClose}
+    >
       <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
 
         {/* Left Sidebar Menu */}

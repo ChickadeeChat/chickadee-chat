@@ -118,6 +118,17 @@ describe('buildSoundboardSections', () => {
     expect(sections.map((s) => s.tiles[0].color)).toEqual(['#123456', undefined]);
   });
 
+  it('flags only peer tiles as peerOwned, so search-flattened results stay attributable', () => {
+    const sections = buildSoundboardSections(
+      base({
+        ownClips: [clip('a', 'c1')],
+        ownCategories: [category('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party' }])]),
+      }),
+    );
+    expect(sections.map((s) => s.tiles[0].peerOwned)).toEqual([undefined, undefined, true]);
+  });
+
   it('renders own clips as ONE flat section headed by the local display name', () => {
     const sections = buildSoundboardSections(
       base({

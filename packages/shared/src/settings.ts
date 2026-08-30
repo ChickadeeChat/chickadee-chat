@@ -295,6 +295,10 @@ export interface PersistedSettings {
   soundboardHiddenSections: string[];
   /** Presentational and local only — drops the tile color a peer picked for their clip; your own clips keep theirs. */
   soundboardShowPeerColors: boolean;
+  /** Presentational and local only — hides the glyph on a peer's tiles; your own tiles keep theirs. */
+  soundboardShowPeerIcons: boolean;
+  /** Presentational and local only — hides the clip name on a peer's tiles; your own tiles keep theirs. */
+  soundboardShowPeerLabels: boolean;
   /** Presentational and local only — never stops icons being stored, picked or advertised. */
   soundboardIconsEnabled: boolean;
   /** Presentational and local only. */
@@ -436,6 +440,8 @@ export function defaultSettings(): PersistedSettings {
     soundboardShowPeerSounds: true,
     soundboardHiddenSections: [],
     soundboardShowPeerColors: true,
+    soundboardShowPeerIcons: true,
+    soundboardShowPeerLabels: true,
     soundboardIconsEnabled: true,
     soundboardLabelsEnabled: true,
     soundboardKeybindDisplay: 'off',
@@ -611,6 +617,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardShowPeerSounds: 'reset',
   soundboardHiddenSections: 'reset',
   soundboardShowPeerColors: 'reset',
+  soundboardShowPeerIcons: 'reset',
+  soundboardShowPeerLabels: 'reset',
   soundboardIconsEnabled: 'reset',
   soundboardLabelsEnabled: 'reset',
   soundboardKeybindDisplay: 'reset',

@@ -60,6 +60,8 @@ export function SoundboardTab({
   const [soundboardPresetsEnabled, onChangeSoundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
   const [soundboardShowPeerSounds, onChangeSoundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
   const [soundboardShowPeerColors, onChangeSoundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
+  const [soundboardShowPeerIcons, onChangeSoundboardShowPeerIcons] = useSetting('soundboardShowPeerIcons');
+  const [soundboardShowPeerLabels, onChangeSoundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
   const [soundboardVolume, onChangeSoundboardVolume] = useSetting('soundboardVolume');
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
 
@@ -116,7 +118,7 @@ export function SoundboardTab({
 
       <ToggleRow
         label="Preset sounds"
-        hint="Show the bundled preset clips. Turn off to only use your own custom sounds."
+        hint="Show the bundled preset clips."
         value={soundboardPresetsEnabled}
         onChange={onChangeSoundboardPresetsEnabled}
         disabled={!soundboardEnabled}
@@ -143,6 +145,22 @@ export function SoundboardTab({
         hint="Paint other users' tiles in the color they picked. Off leaves them the default; your own colors are unaffected."
         value={soundboardShowPeerColors}
         onChange={onChangeSoundboardShowPeerColors}
+        disabled={!soundboardEnabled}
+      />
+
+      <ToggleRow
+        label="Show other users' button icons"
+        hint="Show a glyph on other users' tiles. Off leaves them label-only; your own tiles are unaffected."
+        value={soundboardShowPeerIcons}
+        onChange={onChangeSoundboardShowPeerIcons}
+        disabled={!soundboardEnabled}
+      />
+
+      <ToggleRow
+        label="Show other users' button labels"
+        hint="Show the sound name on other users' tiles. Off leaves them icon-only; your own tiles are unaffected."
+        value={soundboardShowPeerLabels}
+        onChange={onChangeSoundboardShowPeerLabels}
         disabled={!soundboardEnabled}
       />
 

@@ -44,14 +44,14 @@ export function UiTab({
 
       <ToggleRow
         label="Use Space’s UI Accent Color"
-        hint="Follow the active Space’s custom UI accent color when set, or default to Blaze Orange."
+        hint="Follow the active Space’s accent in the main window when it sets one. Settings always keeps your own color."
         value={useSpaceUiAccentColor}
         onChange={onChangeUseSpaceUiAccentColor}
       />
 
       <SettingsSection id="section-ui-accent" title="UI Accent Color" />
       <span className="hint">
-        Choose a custom accent color for the interface. Picking a color disables following the Space’s UI accent color.
+        Your own accent color. Always used for Settings, and for the rest of the app unless you follow the Space’s accent above.
       </span>
       <div className="accent-swatches">
         {USER_COLORS.map((c) => (
@@ -162,7 +162,7 @@ export function UiTab({
         label="Swap Chat and Soundboard panels"
         hint={
           sameSide
-            ? 'Put the soundboard nearer the room, and chat on the outside.'
+            ? 'Swap position of panels.'
             : 'Only applies when both panels are docked on the same side.'
         }
         value={swapSidePanels}
