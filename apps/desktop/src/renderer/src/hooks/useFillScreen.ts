@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { shouldRevealControlBar } from '../lib/fillScreenLogic';
 import { useDismissTimeout } from './useDismissTimeout';
 
-const AUTO_HIDE_MS = 3000;
+const AUTO_HIDE_MS = 1500;
 
 /**
  * Reveal is driven by pointer proximity to the bottom edge (rAF-throttled) or by
@@ -77,9 +77,27 @@ export function useFillScreen(args: {
       });
     }
 
+    // A pointer that leaves the window (or a window that loses focus) sends no
+    // further mousemove, so a reveal latched near the bottom edge would hold the
+    // bar up forever. Both hold flags are cleared, since the exit can happen
+    // straight off the bar itself. Drop any queued frame too: it carries the
+    // last in-window position and would re-latch the zone right after.
+    function releasePointer(): void {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      setInRevealZone(false);
+      setHoveringBar(false);
+    }
+
     window.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseleave', releasePointer);
+    window.addEventListener('blur', releasePointer);
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseleave', releasePointer);
+      window.removeEventListener('blur', releasePointer);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     };

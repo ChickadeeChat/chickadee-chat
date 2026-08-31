@@ -2465,7 +2465,9 @@
    (full-width, 76px, flush to .main's bottom edge) so ChevronMenu's
    snapToControlBar (bottom: 76, hardcoded) still anchors every control-bar
    popover correctly — only the inner .control-bar pill gets the floating
-   treatment + the reveal/hide transition. */
+   treatment + the reveal/hide transition. The pill's own box must stay inside
+   that 76px (48px buttons + 2x --s-2 + --s-3 margin), or it grows up under the
+   popovers the snap puts at exactly 76. */
 .control-bar-dock--overlay {
   position: absolute;
   inset: auto 0 0 0;
@@ -2476,7 +2478,10 @@
   width: auto;
   height: auto;
   align-self: flex-end;
-  margin: 0 auto var(--s-4);
+  margin: 0 auto var(--s-3);
+  /* Even on all four sides — the docked bar's 0 var(--s-3) is sized by the
+     76px deck, which this pill hugs instead. */
+  padding: var(--s-2);
   border-radius: var(--r-2);
   box-shadow: var(--sh-1);
   opacity: 0;

@@ -10,6 +10,13 @@ function setup(initial: { active: boolean; suppressHide?: boolean; escapeReserve
   );
 }
 
+function revealByPointer(y = window.innerHeight - 10): void {
+  act(() => {
+    window.dispatchEvent(new MouseEvent('mousemove', { clientY: y }));
+    vi.advanceTimersByTime(20);
+  });
+}
+
 describe('useFillScreen', () => {
   afterEach(() => vi.useRealTimers());
 
@@ -46,7 +53,7 @@ describe('useFillScreen', () => {
     const { result } = setup({ active: true });
     act(() => result.current.toggleFillScreen());
     expect(result.current.controlBarVisible).toBe(true);
-    act(() => vi.advanceTimersByTime(2999));
+    act(() => vi.advanceTimersByTime(1499));
     expect(result.current.controlBarVisible).toBe(true);
     act(() => vi.advanceTimersByTime(1));
     expect(result.current.controlBarVisible).toBe(false);
@@ -67,6 +74,43 @@ describe('useFillScreen', () => {
     act(() => result.current.onMouseEnterBar());
     act(() => vi.advanceTimersByTime(10000));
     expect(result.current.controlBarVisible).toBe(true);
+  });
+
+  it('a pointer that leaves the window releases the reveal hold', () => {
+    vi.useFakeTimers();
+    const { result } = setup({ active: true });
+    act(() => result.current.toggleFillScreen());
+    revealByPointer();
+    act(() => vi.advanceTimersByTime(10000));
+    expect(result.current.controlBarVisible).toBe(true);
+
+    act(() => document.dispatchEvent(new MouseEvent('mouseleave')));
+    act(() => vi.advanceTimersByTime(3000));
+    expect(result.current.controlBarVisible).toBe(false);
+  });
+
+  it('losing window focus releases the reveal hold', () => {
+    vi.useFakeTimers();
+    const { result } = setup({ active: true });
+    act(() => result.current.toggleFillScreen());
+    revealByPointer();
+    act(() => result.current.onMouseEnterBar());
+    act(() => vi.advanceTimersByTime(10000));
+    expect(result.current.controlBarVisible).toBe(true);
+
+    act(() => window.dispatchEvent(new Event('blur')));
+    act(() => vi.advanceTimersByTime(3000));
+    expect(result.current.controlBarVisible).toBe(false);
+  });
+
+  it('a frame queued before the pointer left cannot re-reveal the bar', () => {
+    vi.useFakeTimers();
+    const { result } = setup({ active: true });
+    act(() => result.current.toggleFillScreen());
+    act(() => window.dispatchEvent(new MouseEvent('mousemove', { clientY: window.innerHeight - 10 })));
+    act(() => document.dispatchEvent(new MouseEvent('mouseleave')));
+    act(() => vi.advanceTimersByTime(10000));
+    expect(result.current.controlBarVisible).toBe(false);
   });
 
   it('leaving the bar re-arms the hide countdown', () => {
