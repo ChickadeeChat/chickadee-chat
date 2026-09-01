@@ -202,6 +202,7 @@ export function SoundboardTab({
       />
 
       <hr className="settings-divider" />
+      <SettingsSection id="section-soundboard-catalog" title="Sound Catalog" />
 
       {soundboardAddError && <p className="field-error">{soundboardAddError}</p>}
 

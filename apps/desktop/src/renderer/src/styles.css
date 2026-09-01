@@ -5681,9 +5681,12 @@
 .settings-content__body {
   flex: 1;
   overflow-y: auto;
-  /* The side inset doubles as the buffer keeping focus-ring outlines + the active
-     accent swatch's 4px halo from clipping at x=0 in this scroll container. */
-  padding: var(--s-3) var(--s-6) 0;
+  /* Every side of this is load-bearing. The inset doubles as the buffer keeping
+     focus-ring outlines + the active accent swatch's 4px halo from clipping at
+     x=0, and the trailing space belongs here rather than on the parent: bottom
+     padding on a scroll container is scrollable, so the last row clears the panel
+     edge at the end of the scroll while the top of the list still runs to it. */
+  padding: var(--s-3) var(--s-6) var(--s-6);
   display: flex;
   flex-direction: column;
   gap: var(--s-3);

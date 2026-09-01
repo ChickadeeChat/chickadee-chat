@@ -43,9 +43,9 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Sound Icons', description: 'Show or hide icons on soundboard tiles', tab: 'soundboard', keywords: ['icon', 'icons', 'symbol', 'glyph', 'picture', 'tile', 'grid', 'launchpad', 'label'] },
   { label: 'Sound Labels', description: 'Show or hide the sound name on each soundboard tile', tab: 'soundboard', keywords: ['label', 'labels', 'name', 'text', 'soundboard', 'tile', 'hide', 'show'] },
   { label: 'Show Trigger Keys', description: "Show a clip's trigger key on its tile instead of the icon or the name", tab: 'soundboard', keywords: ['keybind', 'key', 'keys', 'hotkey', 'shortcut', 'trigger', 'binding', 'soundboard', 'tile', 'show', 'icon', 'label'] },
-  { label: 'Custom Sounds', description: 'Add or remove your own soundboard clips', tab: 'soundboard', keywords: ['soundboard', 'custom', 'add sound', 'clips'] },
-  { label: 'Sounds Manager', description: 'Organize your soundboard clips into categories', tab: 'soundboard', keywords: ['soundboard', 'categories', 'organize', 'manager', 'groups'] },
-  { label: 'Share Sounds', description: `Choose which of your sounds the room can hear (up to ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active clips)`, tab: 'soundboard', keywords: ['soundboard', 'share', 'active', 'inactive', 'clip', 'category', 'unshare'] },
+  { label: 'Custom Sounds', description: 'Add or remove your own soundboard clips', tab: 'soundboard', sectionId: 'section-soundboard-catalog', keywords: ['soundboard', 'custom', 'add sound', 'clips'] },
+  { label: 'Sounds Manager', description: 'Organize your soundboard clips into categories', tab: 'soundboard', sectionId: 'section-soundboard-catalog', keywords: ['soundboard', 'categories', 'organize', 'manager', 'groups', 'catalog', 'sound catalog'] },
+  { label: 'Share Sounds', description: `Choose which of your sounds the room can hear (up to ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active clips)`, tab: 'soundboard', sectionId: 'section-soundboard-catalog', keywords: ['soundboard', 'share', 'active', 'inactive', 'clip', 'category', 'unshare'] },
   { label: 'Sound Storage', description: 'Disk used by your clips and those synced from others, and clearing the synced ones', tab: 'soundboard', keywords: ['storage', 'disk', 'space', 'cache', 'clear', 'size', 'cleanup', 'delete', 'synced', 'bloat', 'mb'] },
   { label: 'Custom Emojis', description: 'Add or remove your own emojis for chat and reactions', tab: 'chat', sectionId: 'section-chat-emojis', keywords: ['emoji', 'emojis', 'custom', 'add', 'remove', 'reactions', 'sticker'] },
   { label: 'Text-to-Speech', description: 'Speaks new chat messages aloud', tab: 'chat', sectionId: 'section-chat-tts', keywords: ['tts', 'text to speech', 'read aloud', 'voice', 'speak', 'speech'] },
@@ -129,6 +129,7 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
     { label: 'Soundboard', id: 'section-kb-soundboard' },
   ],
   soundboard: [
+    { label: 'Sound Catalog', id: 'section-soundboard-catalog' },
     { label: 'Keybindings', id: 'section-soundboard-keybindings' },
   ],
   ui: [
