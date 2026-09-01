@@ -6077,6 +6077,26 @@
   font-style: italic;
 }
 
+/* The one affirmative action in a category row, so it carries accent ink
+   rather than sitting in the neutral run of icon buttons beside it. The hover
+   selector is a restatement, not a second state: .icon-btn:hover would
+   otherwise pull the glyph back to --text on the way past. */
+.soundboard-manager__add-btn,
+.soundboard-manager__add-btn:hover {
+  color: var(--accent-ink);
+}
+
+/* Flexbox centers the counter's line BOX perfectly, but Outfit's ascent and
+   descent are asymmetric, so a digit's ink — cap height, no descender — lands
+   0.075em above that box's middle and reads as riding high beside the icon
+   buttons. Nudging the glyph rather than the layout leaves the row's geometry
+   exactly as flexbox computed it. The offset is a font constant rather than a
+   size one — (ascent − descent − capHeight) / 2 — so em keeps it correct if the
+   counter is ever resized. */
+.soundboard-manager__count {
+  transform: translateY(0.075em);
+}
+
 /* Destructive icon buttons (remove a clip, delete a category): neutral until
    hovered, so a column of them doesn't read as a wall of warnings. */
 .soundboard-manager__remove-btn:hover:not(:disabled) {
