@@ -41,15 +41,14 @@ export function ReactionsTab(): React.JSX.Element {
             ? 'Currently syncing with Chat Favorites (configured in Settings → Chat).'
             : 'Up to 24 emojis shown in the quick reaction popover.'
         }
+        disabled={!reactionsEnabled || reactionsUseFavorites}
       >
-        <div style={{ opacity: reactionsUseFavorites ? 0.45 : 1, pointerEvents: reactionsUseFavorites ? 'none' : 'auto' }}>
-          <EmojiListManager
-            emojis={quickReactions}
-            onChange={setQuickReactions}
-            max={24}
-            hint="Pick up to 24 quick reaction emojis."
-          />
-        </div>
+        <EmojiListManager
+          emojis={quickReactions}
+          onChange={setQuickReactions}
+          max={24}
+          hint="Pick up to 24 quick reaction emojis."
+        />
       </SettingsRow>
     </>
   );
