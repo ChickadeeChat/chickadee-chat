@@ -5997,16 +5997,22 @@
 /* Two columns, two scrollbars. A fixed height is what gives each column its own
    scrollbar inside the tab's own scroll container; the tab scrolls past the
    whole block, and the columns chain their wheel to it once they hit an end
-   (so no overscroll-behavior here — containing it would trap the wheel). The
-   catalog gets the wider share: it carries a grip, an icon, a swatch, a name, a
-   preview, the Active switch and a remove button, against three items on the
-   right. */
+   (so no overscroll-behavior here — containing it would trap the wheel).
+
+   The right track is sized so both clip-name fields end up the SAME width, and
+   that takes a fixed offset, not a ratio: every other control in either row is
+   fixed-size, so a catalog row carries ~114px more chrome than a profile row.
+   Halving that out of the right track and letting 1fr take the rest holds the
+   two names equal at every panel width — an fr ratio only matches at one. The
+   offset is measured against an UNBOUND row, the narrower key control, so a
+   bound key eats into its own name rather than the profile ever showing more of
+   a name than the catalog does. */
 .soundboard-manager__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc((100% - var(--s-3) - 114px) / 2));
   /* `height` bounds the CONTAINER, not the track. An implicit row is
      `grid-auto-rows: auto` = max-content, so the columns sized to their full
-     content (760px against a 360px box), overflowed it, and painted straight
+     content (760px against the bounded box), overflowed it, and painted straight
      over the Sound storage and Keybindings rows below — their bodies never
      scrolled, because nothing had constrained them. `minmax(0, 1fr)` is what
      ties the row to the container's height; the `min-height: 0` below is the
@@ -6014,7 +6020,7 @@
      grow past the bounded track anyway. */
   grid-template-rows: minmax(0, 1fr);
   gap: var(--s-3);
-  height: 360px;
+  height: 460px;
   margin-top: var(--s-2);
 }
 

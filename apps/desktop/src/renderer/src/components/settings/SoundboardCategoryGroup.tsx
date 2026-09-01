@@ -162,17 +162,7 @@ export function CategoryGroup({
         <span className="hint" title={`${clips.length} clip${clips.length === 1 ? '' : 's'}`}>
           {clips.length}
         </span>
-        {shareState !== 'empty' && (
-          <button
-            className={shareClass}
-            disabled={disabled}
-            title={`${shareTurnsOn ? 'Share' : 'Retract'} every sound in "${category.name}"`}
-            onClick={() => onSetCategoryShared(category.id, shareTurnsOn)}
-          >
-            <span>{shareLabel}</span>
-          </button>
-        )}
-        {/* Icon-only from here on: the catalog is one of two columns now, and
+        {/* Add and Delete are icon-only: the catalog is one of two columns now, and
             "Add Sound" + "Delete" as text left almost nothing for the category
             name. Both keep their titles, and Delete still expands to a labelled
             danger state when armed — a bare icon is no place to confirm. */}
@@ -185,6 +175,16 @@ export function CategoryGroup({
         >
           <Plus size={14} />
         </button>
+        {shareState !== 'empty' && (
+          <button
+            className={shareClass}
+            disabled={disabled}
+            title={`${shareTurnsOn ? 'Share' : 'Retract'} every sound in "${category.name}"`}
+            onClick={() => onSetCategoryShared(category.id, shareTurnsOn)}
+          >
+            <span>{shareLabel}</span>
+          </button>
+        )}
         <button
           className={deleteArmed ? 'seg-btn seg-btn--armed-danger' : 'icon-btn icon-btn--sm soundboard-manager__remove-btn'}
           disabled={disabled}
