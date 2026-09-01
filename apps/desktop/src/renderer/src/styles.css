@@ -5488,7 +5488,7 @@
 .settings-sidebar {
   width: 210px;
   background: var(--veil-1);
-  padding: var(--s-6) var(--s-3) var(--s-2);
+  padding: var(--s-6) var(--s-3) 0;
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
@@ -5510,34 +5510,6 @@
 
 .settings-sidebar__nav:hover {
   scrollbar-color: var(--veil-1) transparent;
-}
-
-.settings-sidebar__footer {
-  margin-top: auto;
-  padding: var(--s-2) 0 0;
-  display: flex;
-  align-items: center;
-}
-
-.settings-sidebar__version-btn {
-  font-size: var(--fs-0);
-  font-weight: var(--fw-1);
-  color: var(--dim);
-  opacity: 0.82;
-  cursor: pointer;
-  transition: opacity var(--dur-1) var(--ease), color var(--dur-1) var(--ease), background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-  padding: var(--s-1) var(--s-2);
-  border-radius: var(--r-1);
-}
-
-.settings-sidebar__version-btn:hover {
-  opacity: 1;
-  color: var(--text);
-  background: var(--veil-1);
-}
-
-.settings-sidebar__version-btn:active {
-  transform: scale(0.96);
 }
 
 .settings-sidebar__title {
@@ -5668,17 +5640,36 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: var(--s-4) var(--s-6);
   min-width: 0;
   position: relative;
 }
 
+/* Wears the sidebar's --veil-1 so the two read as one continuous chrome frame
+   around the body. Full-bleed to the panel edges, so it carries the horizontal
+   inset .settings-content used to hold for both children. */
 .settings-content__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: var(--s-4);
-  padding-bottom: var(--s-2);
+  position: relative;
+  padding: var(--s-2) var(--s-6);
+  background: var(--veil-1);
+}
+
+/* Concave fillet at the one inner corner of the chrome L, so the sidebar and the
+   band turn into the body instead of meeting at a right angle. The square is
+   chrome except for a quarter-disc at its bottom-right corner, which IS the
+   body's rounded corner — hence the gradient rather than a border-radius: the
+   curve has to be cut OUT of the veil, not applied to it. */
+.settings-content__head::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: var(--r-2);
+  height: var(--r-2);
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-2) - 0.5px), var(--veil-1) var(--r-2));
+  pointer-events: none;
 }
 
 .settings-content__title {
@@ -5690,10 +5681,9 @@
 .settings-content__body {
   flex: 1;
   overflow-y: auto;
-  padding-right: var(--s-2);
-  /* Left buffer so focus-ring outlines + the active accent swatch's 4px halo aren't
-     clipped at x=0 by this scroll container's overflow. */
-  padding-left: var(--s-2);
+  /* The side inset doubles as the buffer keeping focus-ring outlines + the active
+     accent swatch's 4px halo from clipping at x=0 in this scroll container. */
+  padding: var(--s-3) var(--s-6) 0;
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
@@ -5704,12 +5694,6 @@
 
 .settings-content__body:hover {
   scrollbar-color: var(--veil-1) transparent;
-}
-
-.settings-content__foot {
-  margin-top: var(--s-4);
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* ── Responsive Styling ────────────────────────────────────── */
@@ -5747,12 +5731,6 @@
     overflow-x: auto;
   }
 
-  .settings-sidebar__footer {
-    margin-top: 0;
-    margin-left: auto;
-    padding-left: var(--s-3);
-  }
-
   .settings-sidebar__title {
     display: none;
   }
@@ -5772,13 +5750,15 @@
     border-bottom-right-radius: 0;
   }
 
-  .settings-content {
-    padding: var(--s-4) var(--s-5);
+  /* Sidebar sits above, not beside — there is no inner corner to fillet. */
+  .settings-content__head::after {
+    display: none;
   }
 
-  .settings-content__head {
-    margin-bottom: var(--s-4);
-    padding-bottom: var(--s-2);
+  .settings-content__head,
+  .settings-content__body {
+    padding-left: var(--s-5);
+    padding-right: var(--s-5);
   }
 }
 

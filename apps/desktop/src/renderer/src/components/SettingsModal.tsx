@@ -254,12 +254,6 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
             {activeTab === 'connection' && <ConnectionTab {...props} openSectionId={pendingSectionId} />}
             {activeTab === 'app' && <AppTab {...props} onResetSettings={resetAppSettings} />}
           </div>
-
-          <div className="settings-content__foot">
-            <button className="btn btn--primary" onClick={() => { commitName(); onClose(); }}>
-              Done
-            </button>
-          </div>
         </div>
 
       </div>
