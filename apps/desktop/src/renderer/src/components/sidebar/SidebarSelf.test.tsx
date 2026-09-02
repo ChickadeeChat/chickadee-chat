@@ -50,6 +50,24 @@ describe('SidebarSelf', () => {
     expect(container.querySelector('.role-star')).toBeNull();
   });
 
+  it('swaps the control grid for the settings cog once the Control Bar takes over', () => {
+    const { container, rerender } = render(<SidebarSelf {...baseProps} />);
+    expect(container.querySelector('.self__mini-grid')).not.toBeNull();
+    expect(container.querySelector('.self__settings')).toBeNull();
+
+    rerender(<SidebarSelf {...baseProps} inRoom={true} />);
+    expect(container.querySelector('.self__mini-grid')).toBeNull();
+    expect(container.querySelector('.self__settings')).not.toBeNull();
+
+    rerender(<SidebarSelf {...baseProps} inRoom={true} compact={true} />);
+    expect(container.querySelector('.self__mini-grid')).not.toBeNull();
+  });
+
+  it('keeps the mute button live before a room join, where there is no mic stream', () => {
+    const { container } = render(<SidebarSelf {...baseProps} hasMic={false} />);
+    expect(container.querySelector<HTMLButtonElement>('.self__mini-btn')?.disabled).toBe(false);
+  });
+
   it('renders self username correctly', () => {
     const { container } = render(<SidebarSelf {...baseProps} selfName="Alice" />);
     const nameEl = container.querySelector('.self__name');

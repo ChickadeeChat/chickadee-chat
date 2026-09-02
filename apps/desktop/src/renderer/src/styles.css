@@ -1169,7 +1169,8 @@
 }
 
 
-/* Compact mode only: mute / deafen / input-mode / settings, one quadrant each —
+/* Mute / deafen / input-mode / settings, one quadrant each — shown wherever
+   the Control Bar isn't (the compact dock, and full view before a room join) —
    sized to match the 48px self-avatar so the footer reads as two even blocks.
    The divider between cells is a real grid `gap` revealing the container's
    own --border background, not a box-shadow seam between flush, differently-
@@ -1178,7 +1179,7 @@
    anti-aliasing bleed where they touch. A real gap has no shared edge to
    bleed across. Each button also rounds only its own outer corner, so no
    parent clip mask is needed either. */
-.self__compact-controls {
+.self__controls {
   display: flex;
   align-items: center;
   gap: var(--s-1);
@@ -5984,15 +5985,20 @@
 
    The right track is sized so both clip-name fields end up the SAME width, and
    that takes a fixed offset, not a ratio: every other control in either row is
-   fixed-size, so a catalog row carries ~114px more chrome than a profile row.
+   fixed-size, so a catalog row carries ~105px more chrome than a profile row.
    Halving that out of the right track and letting 1fr take the rest holds the
    two names equal at every panel width — an fr ratio only matches at one. The
    offset is measured against an UNBOUND row, the narrower key control, so a
    bound key eats into its own name rather than the profile ever showing more of
-   a name than the catalog does. */
+   a name than the catalog does. Re-measure this (headless harness pinning
+   .settings-panel to its real 940px, then reading getBoundingClientRect() on a
+   name long enough to actually clamp in both columns — the mismatch is invisible
+   until a name is long enough to hit the ellipsis) if a catalog row's fixed
+   chrome changes width, as it did when the clip counter went from a bare digit
+   to "N clips" (114 → 105). */
 .soundboard-manager__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, calc((100% - var(--s-3) - 114px) / 2));
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc((100% - var(--s-3) - 105px) / 2));
   /* `height` bounds the CONTAINER, not the track. An implicit row is
      `grid-auto-rows: auto` = max-content, so the columns sized to their full
      content (760px against the bounded box), overflowed it, and painted straight
@@ -6077,24 +6083,12 @@
   font-style: italic;
 }
 
-/* The one affirmative action in a category row, so it carries accent ink
-   rather than sitting in the neutral run of icon buttons beside it. The hover
-   selector is a restatement, not a second state: .icon-btn:hover would
-   otherwise pull the glyph back to --text on the way past. */
-.soundboard-manager__add-btn,
-.soundboard-manager__add-btn:hover {
-  color: var(--accent-ink);
-}
-
-/* Flexbox centers the counter's line BOX perfectly, but Outfit's ascent and
-   descent are asymmetric, so a digit's ink — cap height, no descender — lands
-   0.075em above that box's middle and reads as riding high beside the icon
-   buttons. Nudging the glyph rather than the layout leaves the row's geometry
-   exactly as flexbox computed it. The offset is a font constant rather than a
-   size one — (ascent − descent − capHeight) / 2 — so em keeps it correct if the
-   counter is ever resized. */
+/* Spelled-out ("7 clips", not "7") so it needs no title to explain itself.
+   Fixed-size like every other control in the row — the two-column width split
+   below depends on that. */
 .soundboard-manager__count {
-  transform: translateY(0.075em);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* Destructive icon buttons (remove a clip, delete a category): neutral until

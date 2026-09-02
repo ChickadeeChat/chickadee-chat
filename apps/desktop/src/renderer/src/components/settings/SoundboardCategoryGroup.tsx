@@ -159,15 +159,15 @@ export function CategoryGroup({
             </button>
           </span>
         )}
-        <span className="hint soundboard-manager__count" title={`${clips.length} clip${clips.length === 1 ? '' : 's'}`}>
-          {clips.length}
+        <span className="hint soundboard-manager__count">
+          {clips.length} clip{clips.length === 1 ? '' : 's'}
         </span>
         {/* Add and Delete are icon-only: the catalog is one of two columns now, and
             "Add Sound" + "Delete" as text left almost nothing for the category
             name. Both keep their titles, and Delete still expands to a labelled
             danger state when armed — a bare icon is no place to confirm. */}
         <button
-          className="icon-btn icon-btn--sm soundboard-manager__add-btn"
+          className="icon-btn icon-btn--sm"
           disabled={disabled || isAddingFiles}
           title={`Add a sound to "${category.name}"`}
           aria-label={`Add a sound to ${category.name}`}

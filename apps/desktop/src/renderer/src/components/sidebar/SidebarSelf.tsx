@@ -23,8 +23,7 @@ interface SidebarSelfProps {
   onRemoveRecentStatus: (status: CustomStatus) => void;
   onApplyCustomStatus: (status: CustomStatus | null, expiresAt: number | null) => void;
   onOpenSettings: () => void;
-  /** Compact (sidebar-only dock) mode — swaps the settings-only button for the
-      2x2 mute/deafen/input-mode/settings grid (the main Control Bar is hidden). */
+  /** Compact (sidebar-only dock) mode — the main Control Bar is hidden. */
   compact: boolean;
   micEnabled: boolean;
   hasMic: boolean;
@@ -70,6 +69,11 @@ export function SidebarSelf({
 }: SidebarSelfProps): React.JSX.Element {
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
   const InputModeIcon = INPUT_MODE_ICONS[inputMode];
+  // The 2x2 grid stands in for the Control Bar wherever there isn't one: the
+  // compact dock hides it, and out of a room there is none — where the mic
+  // button also can't be gated on `hasMic`, since the mesh is torn down and the
+  // mute intent only reaches the track when the stream is acquired at join.
+  const showControls = compact || !inRoom;
 
   const statusLine = formatStatusLine(customStatus?.emoji ?? '', customStatus?.text ?? '');
   // Only the local user sees the countdown: the deadline is a client-only
@@ -113,13 +117,13 @@ export function SidebarSelf({
           </div>
         )}
       </div>
-      {compact ? (
-        <div className="self__compact-controls">
+      {showControls ? (
+        <div className="self__controls">
           <div className="self__mini-grid">
             <button
               className={`self__mini-btn${micEnabled ? '' : ' self__mini-btn--active'}`}
               onClick={onToggleMic}
-              disabled={!hasMic}
+              disabled={inRoom && !hasMic}
               title={micEnabled ? 'Mute' : 'Unmute'}
               aria-label={micEnabled ? 'Mute' : 'Unmute'}
             >
