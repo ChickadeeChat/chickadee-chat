@@ -58,6 +58,7 @@ import { store } from './lib/settings';
 import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
+import { SidebarLive } from './components/sidebar/SidebarLive';
 import { TitleBar } from './components/TitleBar';
 import { ControlBar } from './components/ControlBar';
 import { ParticipantTile } from './components/ParticipantTile';
@@ -1619,6 +1620,16 @@ export function App(): React.JSX.Element {
   const stageScreenAudioLevel = stagePeer ? screenVolumes[stagePeer.id] ?? 1 : 1;
   const stageScreenAudioVolume = deafened ? 0 : stageScreenAudioLevel * outputVolume;
 
+  // Watch from the compact dock. Leaving compact is not a convenience here: the
+  // dock broadcasts wantsVideo:false, so senders pause our video while docked
+  // and there is nothing to render until we're out. Both setStates batch, so the
+  // sink-state effect sends the subscription and wantsVideo:true in one message.
+  const watchStage = useCallback(() => {
+    if (stageUserId) joinVideo(stageUserId);
+    setCompactMode(false);
+    store.setCompactMode(false);
+  }, [stageUserId, joinVideo]);
+
   const fillScreenAvailable = theater && stageStream != null;
   const anyMenuOpen =
     menus.inputMenuOpen ||
@@ -1885,6 +1896,20 @@ export function App(): React.JSX.Element {
           spaceLocked={signaling.spaceLocked}
           onToggleSpaceLock={signaling.status === 'connected' ? toggleSpaceLock : undefined}
           onUserContextMenu={openUserMenu}
+          live={
+            compactMode ? (
+              <SidebarLive
+                selfScreen={mesh.sharingScreen}
+                selfCamera={mesh.cameraEnabled}
+                onStopScreen={mesh.stopScreenShare}
+                onStopCamera={mesh.toggleCamera}
+                stageName={stagePeer ? stageName : ''}
+                stageAvatarUrl={stagePeer ? stageAvatarUrl : null}
+                stageColor={stagePlaceholderColor}
+                onWatch={watchStage}
+              />
+            ) : null
+          }
         />
 
         <div className="main">

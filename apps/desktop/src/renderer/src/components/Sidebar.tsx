@@ -111,6 +111,10 @@ interface SidebarProps {
   onToggleSpaceLock?: (locked: boolean) => void;
   /** Open the moderation context menu for a USERS-list entry (right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
+  /** Compact-dock live strip, rendered above the footer. A slot rather than the
+   *  usual threaded props: it needs nine, and this keeps the Sidebar free of any
+   *  stage/spotlight knowledge. */
+  live?: React.ReactNode;
 }
 
 export function Sidebar({
@@ -177,6 +181,7 @@ export function Sidebar({
   spaceLocked = false,
   onToggleSpaceLock,
   onUserContextMenu,
+  live,
 }: SidebarProps): React.JSX.Element {
   const selfInitial = selfName.trim().charAt(0).toUpperCase() || 'Y';
   const [menu, setMenu] = useState<{ room: Room; x: number; y: number } | null>(null);
@@ -293,6 +298,8 @@ export function Sidebar({
           </>
         )}
       </div>
+
+      {live}
 
       <SidebarSelf
         selfName={selfName}
