@@ -6111,11 +6111,34 @@
   border-top: 1px solid var(--border);
 }
 
+/* The rename affordance belongs ON the name, not at the row's right edge: the
+   pencil trails the last letter and only surfaces on hover, so a column of
+   categories reads as names rather than a row of buttons. `margin-right: auto`
+   — not `flex: 1` — absorbs the free space, which keeps the hover target the
+   width of the name itself while the trailing controls stay right-aligned. */
+.soundboard-manager__category-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  margin-right: auto;
+}
+
+.soundboard-manager__rename-btn {
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.soundboard-manager__category-title:hover .soundboard-manager__rename-btn,
+.soundboard-manager__rename-btn:focus-visible {
+  opacity: 1;
+}
+
 /* Category name at rest: reads as a header label, not an open text field —
    the rename <input> only mounts once the pencil button is clicked, so the
    name doesn't perpetually look like an unsaved edit-in-progress. */
 .soundboard-manager__category-name {
-  flex: 1;
   min-width: 0;
   font-size: var(--fs-2);
   font-weight: var(--fw-2);

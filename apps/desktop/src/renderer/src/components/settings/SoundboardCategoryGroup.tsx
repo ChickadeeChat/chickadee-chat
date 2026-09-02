@@ -144,12 +144,12 @@ export function CategoryGroup({
             }}
           />
         ) : (
-          <>
+          <span className="soundboard-manager__category-title">
             <span className="soundboard-manager__category-name" title={category.name}>
               {category.name}
             </span>
             <button
-              className="icon-btn icon-btn--sm"
+              className="icon-btn icon-btn--sm soundboard-manager__rename-btn"
               disabled={disabled}
               title={`Rename category "${category.name}"`}
               aria-label={`Rename category ${category.name}`}
@@ -157,7 +157,7 @@ export function CategoryGroup({
             >
               <Pencil size={13} />
             </button>
-          </>
+          </span>
         )}
         <span className="hint soundboard-manager__count" title={`${clips.length} clip${clips.length === 1 ? '' : 's'}`}>
           {clips.length}
