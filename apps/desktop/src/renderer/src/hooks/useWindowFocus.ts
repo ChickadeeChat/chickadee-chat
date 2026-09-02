@@ -6,9 +6,11 @@ export interface WindowFocusState {
 }
 
 // Window focus + visibility tracking.
-// - `windowFocused`: false while another app has focus — gates infinite CSS
-//   animations via `.app--unfocused`. Uses window focus/blur, NOT document.hidden,
-//   which doesn't flip when the Electron window is merely minimized.
+// - `windowFocused`: false while another app has focus — gates OS notifications,
+//   chat TTS and the custom-status expiry re-check. It also toggles
+//   `.app--unfocused`, which no CSS rule uses today (see CLAUDE.md). Uses window
+//   focus/blur, NOT document.hidden, which doesn't flip when the Electron window
+//   is merely minimized.
 // - `windowVisible`: false only while minimized/hidden (signalled from main) —
 //   gates incoming video decode so frames nobody can see aren't decoded.
 // `onFocus` fires on every focus gain (read through a ref so callers don't have
