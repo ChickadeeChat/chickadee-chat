@@ -1130,15 +1130,19 @@
   background: currentColor;
 }
 
+/* Rests a step ABOVE the footer's --veil-1 rather than matching it: at the same
+   veil the two bands read as one surface, and the watch row looked like part of
+   the self area instead of its own thing. Hover then has to leave the neutral
+   ladder entirely — an accent wash, which also says the row is the live one. */
 .live-row--watch {
   width: 100%;
-  background: var(--veil-1);
+  background: var(--veil-2);
   text-align: left;
   transition: background var(--dur-1) var(--ease);
 }
 
 .live-row--watch:hover {
-  background: var(--veil-2);
+  background: color-mix(in srgb, var(--orange) 16%, transparent);
 }
 
 .live-row__play {
