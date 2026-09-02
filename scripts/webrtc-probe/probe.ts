@@ -1,0 +1,374 @@
+/**
+ * Measures what Chromium ACTUALLY does with our Opus and video encoding config,
+ * by running two RTCPeerConnections in loopback inside a hidden Electron window.
+ *
+ * It imports the REAL `sdp.ts` and `encodingParams.ts` rather than a copy, so a
+ * renamed export fails the bundle instead of silently probing stale logic.
+ * (Their only cross-package import is `import type` from @chickadee/shared,
+ * which esbuild erases — so no workspace resolution is needed here.)
+ *
+ * Every check states the answer it expects. A run that prints only PASS means
+ * the encoding assumptions in CLAUDE.md still hold on this Chromium.
+ */
+
+import { tuneOpusSdp } from '../../apps/desktop/src/renderer/src/webrtc/sdp';
+import {
+  computeAudioEncoding,
+  computeScreenAudioEncoding,
+  computeVideoEncoding,
+} from '../../apps/desktop/src/renderer/src/webrtc/encodingParams';
+
+const RAMP_MS = Number(new URLSearchParams(location.search).get('ramp') ?? 4000);
+const MEASURE_MS = Number(new URLSearchParams(location.search).get('measure') ?? 6000);
+
+/** Hard-panned tones, so any mono downmix anywhere in the pipeline is visible. */
+const LEFT_HZ = 440;
+const RIGHT_HZ = 1320;
+
+type Check = { name: string; expected: string; actual: string; pass: boolean };
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+function stereoSource(ctx: AudioContext): MediaStream {
+  const l = ctx.createOscillator();
+  const r = ctx.createOscillator();
+  l.frequency.value = LEFT_HZ;
+  r.frequency.value = RIGHT_HZ;
+  const merger = ctx.createChannelMerger(2);
+  const gl = ctx.createGain();
+  const gr = ctx.createGain();
+  gl.gain.value = 0.5;
+  gr.gain.value = 0.5;
+  l.connect(gl).connect(merger, 0, 0);
+  r.connect(gr).connect(merger, 0, 1);
+  const dest = ctx.createMediaStreamDestination();
+  merger.connect(dest);
+  l.start();
+  r.start();
+  return dest.stream;
+}
+
+/**
+ * Split the received track and compare each channel's own tone against the other's.
+ * True stereo separates by ~100 dB; any downmix lands both tones in both channels.
+ */
+function channelVerdict(ctx: AudioContext, stream: MediaStream): () => string {
+  const splitter = ctx.createChannelSplitter(2);
+  ctx.createMediaStreamSource(stream).connect(splitter);
+  const a0 = ctx.createAnalyser();
+  const a1 = ctx.createAnalyser();
+  a0.fftSize = 8192;
+  a1.fftSize = 8192;
+  splitter.connect(a0, 0);
+  splitter.connect(a1, 1);
+  const peak = (d: Float32Array, hz: number): number => {
+    const c = Math.round((hz / (ctx.sampleRate / 2)) * d.length);
+    let best = -Infinity;
+    for (let i = Math.max(0, c - 3); i <= Math.min(d.length - 1, c + 3); i++) {
+      if (d[i] > best) best = d[i];
+    }
+    return best;
+  };
+  return () => {
+    const d0 = new Float32Array(a0.frequencyBinCount);
+    const d1 = new Float32Array(a1.frequencyBinCount);
+    a0.getFloatFrequencyData(d0);
+    a1.getFloatFrequencyData(d1);
+    const sep0 = peak(d0, LEFT_HZ) - peak(d0, RIGHT_HZ);
+    const sep1 = peak(d1, RIGHT_HZ) - peak(d1, LEFT_HZ);
+    return sep0 > 15 && sep1 > 15 ? 'stereo' : 'mono';
+  };
+}
+
+function noisyCanvasStream(): MediaStream {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280;
+  canvas.height = 720;
+  const ctx = canvas.getContext('2d')!;
+  // Fresh noise every frame, so the encoder cannot compress its way under the cap
+  // and a measured rate reflects the cap rather than a static source.
+  setInterval(() => {
+    for (let y = 0; y < 720; y += 40) {
+      for (let x = 0; x < 1280; x += 40) {
+        ctx.fillStyle = `rgb(${(Math.random() * 255) | 0},${(Math.random() * 255) | 0},${(Math.random() * 255) | 0})`;
+        ctx.fillRect(x, y, 40, 40);
+      }
+    }
+  }, 1000 / 30);
+  return canvas.captureStream(30);
+}
+
+interface Wired {
+  pc1: RTCPeerConnection;
+  pc2: RTCPeerConnection;
+  received: MediaStream[];
+}
+
+async function wire(
+  tracks: MediaStream[],
+  mungeOffer: (s: string) => string,
+  mungeAnswer: (s: string) => string,
+): Promise<Wired> {
+  const pc1 = new RTCPeerConnection();
+  const pc2 = new RTCPeerConnection();
+  pc1.onicecandidate = (e) => e.candidate && pc2.addIceCandidate(e.candidate);
+  pc2.onicecandidate = (e) => e.candidate && pc1.addIceCandidate(e.candidate);
+
+  const received: MediaStream[] = [];
+  const allArrived = new Promise<void>((resolve) => {
+    pc2.ontrack = (e) => {
+      received.push(new MediaStream([e.track]));
+      if (received.length === tracks.length) resolve();
+    };
+  });
+
+  for (const s of tracks) for (const t of s.getTracks()) pc1.addTrack(t, s);
+
+  const offer = await pc1.createOffer();
+  offer.sdp = mungeOffer(offer.sdp ?? '');
+  await pc1.setLocalDescription(offer);
+  await pc2.setRemoteDescription(offer);
+  const answer = await pc2.createAnswer();
+  answer.sdp = mungeAnswer(answer.sdp ?? '');
+  await pc2.setLocalDescription(answer);
+  await pc1.setRemoteDescription(answer);
+
+  await allArrived;
+  // Chromium runs a remote audio pipeline only once the stream is attached to an
+  // element; muted so a probe run stays silent.
+  for (const s of received) {
+    if (s.getAudioTracks().length === 0) continue;
+    const el = document.createElement('audio');
+    el.srcObject = s;
+    el.muted = true;
+    document.body.appendChild(el);
+    void el.play().catch(() => {});
+  }
+  const t0 = Date.now();
+  while (pc1.connectionState !== 'connected' && Date.now() - t0 < 10_000) await sleep(100);
+  return { pc1, pc2, received };
+}
+
+/** kbps per outbound-rtp of the given kind, ordered by stats id (stable per m-line). */
+async function rates(pc: RTCPeerConnection, kind: 'audio' | 'video', ms: number): Promise<number[]> {
+  const snap = async (): Promise<{ id: string; bytes: number; ts: number }[]> => {
+    const rows: { id: string; bytes: number; ts: number }[] = [];
+    (await pc.getStats()).forEach((r: any) => {
+      if (r.type === 'outbound-rtp' && r.kind === kind) {
+        rows.push({ id: r.id, bytes: r.bytesSent, ts: r.timestamp });
+      }
+    });
+    return rows.sort((a, b) => a.id.localeCompare(b.id));
+  };
+  const a = await snap();
+  await sleep(ms);
+  const b = await snap();
+  // bytes * 8 / milliseconds is already kbps.
+  return b.map((cur) => {
+    const prev = a.find((p) => p.id === cur.id);
+    return prev ? Math.round(((cur.bytes - prev.bytes) * 8) / (cur.ts - prev.ts)) : 0;
+  });
+}
+
+async function audioChecks(ctx: AudioContext, checks: Check[]): Promise<void> {
+  const id = (s: string): string => s;
+
+  // Chromium's untouched offer, for the record: it declares no stereo capability,
+  // which is why omitting our own stereo params silently means mono.
+  {
+    const pc = new RTCPeerConnection();
+    const s = stereoSource(ctx);
+    pc.addTrack(s.getAudioTracks()[0], s);
+    const offer = await pc.createOffer();
+    const fmtp = (offer.sdp ?? '').split(/\r\n|\n/).find((l) => l.includes('minptime')) ?? '';
+    checks.push({
+      name: 'Chromium offers no stereo=1 of its own',
+      expected: 'no stereo param',
+      actual: fmtp.includes('stereo') ? fmtp : 'absent',
+      pass: !fmtp.includes('stereo'),
+    });
+    pc.close();
+    s.getTracks().forEach((t) => t.stop());
+  }
+
+  // Each shipped mic tier should hit its stated number, mono.
+  for (const tier of ['high', 'balanced', 'saver'] as const) {
+    const enc = computeAudioEncoding(tier);
+    const src = stereoSource(ctx);
+    const tuning = { mic: enc };
+    const { pc1, received } = await wire([src], (s) => tuneOpusSdp(s, tuning), (s) => tuneOpusSdp(s, tuning));
+    const verdict = channelVerdict(ctx, received[0]);
+    await sleep(RAMP_MS);
+    const [kbps] = await rates(pc1, 'audio', MEASURE_MS);
+    const want = enc.maxAverageBitrate / 1000;
+    checks.push({
+      name: `mic tier '${tier}' sends its stated bitrate, mono`,
+      expected: `~${want} kbps, mono`,
+      actual: `${kbps} kbps, ${verdict()}`,
+      pass: Math.abs(kbps - want) <= Math.max(4, want * 0.15) && verdict() === 'mono',
+    });
+    pc1.close();
+    src.getTracks().forEach((t) => t.stop());
+  }
+
+  // The whole point of the m-line split: one call, two different fmtp lines, and
+  // a screen-audio track that survives as real stereo.
+  {
+    const tuning = { mic: computeAudioEncoding('high'), screenAudio: computeScreenAudioEncoding() };
+    const mic = stereoSource(ctx);
+    const share = stereoSource(ctx);
+    const { pc1, received } = await wire([mic, share], (s) => tuneOpusSdp(s, tuning), (s) => tuneOpusSdp(s, tuning));
+    const micVerdict = channelVerdict(ctx, received[0]);
+    const shareVerdict = channelVerdict(ctx, received[1]);
+    await sleep(RAMP_MS);
+    const [micKbps, shareKbps] = await rates(pc1, 'audio', MEASURE_MS);
+    const wantShare = tuning.screenAudio.maxAverageBitrate / 1000;
+    checks.push({
+      name: 'first Opus m-line (mic) stays mono at the voice tier',
+      expected: '~48 kbps, mono',
+      actual: `${micKbps} kbps, ${micVerdict()}`,
+      pass: micVerdict() === 'mono' && Math.abs(micKbps - 48) <= 8,
+    });
+    checks.push({
+      name: 'second Opus m-line (screen audio) is STEREO at its own bitrate',
+      expected: `~${wantShare} kbps, stereo`,
+      actual: `${shareKbps} kbps, ${shareVerdict()}`,
+      pass: shareVerdict() === 'stereo' && Math.abs(shareKbps - wantShare) <= wantShare * 0.2,
+    });
+    pc1.close();
+    mic.getTracks().forEach((t) => t.stop());
+    share.getTracks().forEach((t) => t.stop());
+  }
+
+  // Directionality. This is why peerLink ALSO caps via setParameters: the SDP
+  // half alone would bound download and leave upload at the codec default.
+  {
+    const tuning = { mic: computeAudioEncoding('saver') }; // 24 kbps
+    const src = stereoSource(ctx);
+    const { pc1 } = await wire([src], (s) => tuneOpusSdp(s, tuning), id);
+    await sleep(RAMP_MS);
+    const [kbps] = await rates(pc1, 'audio', MEASURE_MS);
+    checks.push({
+      name: 'a cap only in our LOCAL description does not bind our encoder',
+      expected: 'ignored (codec default, ~32 kbps)',
+      actual: `${kbps} kbps`,
+      pass: kbps > 28,
+    });
+    pc1.close();
+    src.getTracks().forEach((t) => t.stop());
+  }
+  {
+    const tuning = { mic: computeAudioEncoding('saver') };
+    const src = stereoSource(ctx);
+    const { pc1 } = await wire([src], id, (s) => tuneOpusSdp(s, tuning));
+    await sleep(RAMP_MS);
+    const [kbps] = await rates(pc1, 'audio', MEASURE_MS);
+    checks.push({
+      name: 'a cap in our REMOTE description DOES bind our encoder',
+      expected: '~24 kbps',
+      actual: `${kbps} kbps`,
+      pass: Math.abs(kbps - 24) <= 5,
+    });
+    pc1.close();
+    src.getTracks().forEach((t) => t.stop());
+  }
+
+  // And that setParameters is what actually bounds our own upload.
+  {
+    const src = stereoSource(ctx);
+    const { pc1 } = await wire([src], id, id);
+    const sender = pc1.getSenders().find((s) => s.track?.kind === 'audio')!;
+    const p = sender.getParameters();
+    if (p.encodings?.length) {
+      p.encodings[0].maxBitrate = 16_000;
+      await sender.setParameters(p);
+    }
+    await sleep(RAMP_MS);
+    const [kbps] = await rates(pc1, 'audio', MEASURE_MS);
+    checks.push({
+      name: 'setParameters maxBitrate bounds our own audio upload',
+      expected: '~16 kbps',
+      actual: `${kbps} kbps`,
+      pass: kbps <= 22,
+    });
+    pc1.close();
+    src.getTracks().forEach((t) => t.stop());
+  }
+}
+
+async function videoChecks(checks: Check[]): Promise<void> {
+  const id = (s: string): string => s;
+  const stream = noisyCanvasStream();
+
+  // The encoder must honour the caps the tier table produces. Only the low ones
+  // are asserted: in loopback the bandwidth estimator has not ramped far enough
+  // in one measurement window to reach the high ones, so those say nothing.
+  for (const cap of [2_400_000, 1_710_000]) {
+    const { pc1 } = await wire([stream], id, id);
+    const sender = pc1.getSenders().find((s) => s.track?.kind === 'video')!;
+    const p = sender.getParameters();
+    if (p.encodings?.length) {
+      p.encodings[0].maxBitrate = cap;
+      p.encodings[0].maxFramerate = 30;
+      await sender.setParameters(p);
+    }
+    await sleep(RAMP_MS);
+    const [kbps] = await rates(pc1, 'video', MEASURE_MS);
+    const want = cap / 1000;
+    checks.push({
+      name: `video honours a ${want} kbps cap`,
+      expected: `<= ~${Math.round(want * 1.1)} kbps`,
+      actual: `${kbps} kbps`,
+      pass: kbps <= want * 1.1,
+    });
+    pc1.close();
+  }
+
+  // The two encoding-parameter traps: undefined must CLEAR a cap, and a stage
+  // encoding (which omits scaleResolutionDownBy) must not inherit a thumbnail's.
+  {
+    const { pc1 } = await wire([stream], id, id);
+    const sender = pc1.getSenders().find((s) => s.track?.kind === 'video')!;
+
+    const thumb = computeVideoEncoding('camera', '720p', '30', 'high', 'thumbnail');
+    const pt = sender.getParameters();
+    pt.encodings[0].maxBitrate = thumb.maxBitrate;
+    pt.encodings[0].maxFramerate = thumb.maxFramerate;
+    pt.encodings[0].scaleResolutionDownBy = thumb.scaleResolutionDownBy;
+    await sender.setParameters(pt);
+
+    // Mirrors peerLink.applyVideoEncoding — keep these three lines in step with it.
+    const stage = computeVideoEncoding('camera', '720p', '30', 'max', 'stage');
+    const ps = sender.getParameters();
+    ps.encodings[0].maxBitrate = stage.maxBitrate;
+    ps.encodings[0].maxFramerate = stage.maxFramerate;
+    ps.encodings[0].scaleResolutionDownBy = stage.scaleResolutionDownBy ?? 1;
+    await sender.setParameters(ps);
+
+    const after = sender.getParameters().encodings[0];
+    checks.push({
+      name: 'maxBitrate = undefined clears a previous cap',
+      expected: 'cleared',
+      actual: after.maxBitrate == null ? 'cleared' : `still ${after.maxBitrate}`,
+      pass: after.maxBitrate == null,
+    });
+    checks.push({
+      name: 'thumbnail -> stage promotion restores full resolution',
+      expected: 'scaleResolutionDownBy 1',
+      actual: `scaleResolutionDownBy ${after.scaleResolutionDownBy ?? 1}`,
+      pass: (after.scaleResolutionDownBy ?? 1) === 1,
+    });
+    pc1.close();
+  }
+
+  stream.getTracks().forEach((t) => t.stop());
+}
+
+(window as unknown as { runProbe: () => Promise<Check[]> }).runProbe = async () => {
+  const ctx = new AudioContext({ sampleRate: 48000 });
+  await ctx.resume();
+  const checks: Check[] = [];
+  await audioChecks(ctx, checks);
+  await videoChecks(checks);
+  return checks;
+};

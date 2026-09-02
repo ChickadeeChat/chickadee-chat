@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   computeVideoEncoding,
   computeAudioEncoding,
+  computeScreenAudioEncoding,
   computeMeshEncoding,
   applyUploadBudget,
   formatBitrate,
@@ -103,7 +104,8 @@ describe('computeMeshEncoding', () => {
     const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'balanced', 'balanced');
     expect(mesh.camera).toEqual(computeVideoEncoding('camera', '720p', '30', 'balanced', 'thumbnail'));
     expect(mesh.screen).toEqual(computeVideoEncoding('screen', '1080p', '60', 'balanced', 'thumbnail'));
-    expect(mesh.audio).toEqual(computeAudioEncoding('balanced'));
+    expect(mesh.mic).toEqual(computeAudioEncoding('balanced'));
+    expect(mesh.screenAudio).toEqual(computeScreenAudioEncoding());
   });
 
   it('promotes only the spotlighted kind to a budget-clamped stage encoding', () => {
@@ -123,17 +125,38 @@ describe('computeMeshEncoding', () => {
 });
 
 describe('computeAudioEncoding', () => {
-  it('forces mono + caps bitrate below the max tier', () => {
-    const high = computeAudioEncoding('high');
-    expect(high.mono).toBe(true);
-    expect(high.maxAverageBitrate).toBe(48_000);
-    expect(computeAudioEncoding('saver').maxAverageBitrate).toBe(24_000);
+  it('pins every mic tier — mono, DTX on, explicitly capped', () => {
+    // Every tier states a number: the tier that left this undefined fell back to
+    // libwebrtc's 32 kbps default, i.e. below the tier beneath it (measured).
+    for (const [tier, bps] of [
+      ['high', 48_000],
+      ['balanced', 40_000],
+      ['saver', 24_000],
+    ] as const) {
+      const enc = computeAudioEncoding(tier);
+      expect(enc.maxAverageBitrate).toBe(bps);
+      expect(enc.stereo).toBe(false);
+      expect(enc.dtx).toBe(true);
+    }
   });
 
-  it("stays stereo + uncapped at the 'max' tier", () => {
-    const max = computeAudioEncoding('max');
-    expect(max.mono).toBe(false);
-    expect(max.maxAverageBitrate).toBeUndefined();
+  it('is always capped — no tier may fall through to the codec default', () => {
+    for (const tier of ['high', 'balanced', 'saver'] as const) {
+      expect(computeAudioEncoding(tier).maxAverageBitrate).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('computeScreenAudioEncoding', () => {
+  it('is stereo, DTX-free, and richer than any mic tier', () => {
+    const enc = computeScreenAudioEncoding();
+    expect(enc.stereo).toBe(true);
+    expect(enc.dtx).toBe(false); // DTX chops music
+    expect(enc.maxAverageBitrate).toBeGreaterThan(computeAudioEncoding('high').maxAverageBitrate);
+  });
+
+  it('does not vary with the mic tier — it is not a user setting', () => {
+    expect(computeScreenAudioEncoding()).toEqual(computeScreenAudioEncoding());
   });
 });
 

@@ -4,8 +4,9 @@ import {
   type PeerId,
   type ServerMessage,
 } from '@chickadee/shared';
-import type { MeshEncoding, VideoEncoding } from './encodingParams';
+import type { AudioEncoding, MeshEncoding, VideoEncoding } from './encodingParams';
 import { tuneOpusSdp } from './sdp';
+import type { SdpTuning } from './sdp';
 
 /** Don't fire ICE restarts more often than this (ms) per connection. */
 const ICE_RESTART_COOLDOWN_MS = 4000;
@@ -72,10 +73,10 @@ export interface PeerLink {
    */
   setMediaActive: (active: { video: boolean; screenAudio: boolean }) => void;
   /**
-   * Re-apply the current encoding config (from `getEncoding`) to the live video
-   * + screen senders. Call after the quality setting changes; audio is applied
-   * via SDP on the next negotiation, so it isn't touched here. No-op without
-   * `getEncoding` or before any video sender exists.
+   * Re-apply the current encoding config (from `getEncoding`) to every live
+   * sender. Call after a quality setting changes. Both audio and video land
+   * without renegotiation; the SDP half of the audio config (channel count, and
+   * the cap peers apply to what they send US) rides the next offer/answer.
    */
   applyEncoding: () => void;
   /**
@@ -136,7 +137,9 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       const e = params.encodings[0];
       e.maxBitrate = enc.maxBitrate; // undefined clears any prior cap
       e.maxFramerate = enc.maxFramerate;
-      if (enc.scaleResolutionDownBy != null) e.scaleResolutionDownBy = enc.scaleResolutionDownBy;
+      // Assign unconditionally: a stage encoding omits this, and skipping it left a
+      // promoted thumbnail stuck at its 1/3 downscale (measured: 427x240 on stage).
+      e.scaleResolutionDownBy = enc.scaleResolutionDownBy ?? 1;
       params.degradationPreference = enc.degradationPreference;
       void sender.setParameters(params);
     } catch (err) {
@@ -144,19 +147,45 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     }
   }
 
-  /** Re-apply the current encoding to both video senders (camera + screen). */
+  /**
+   * Our own send cap. The SDP's `maxaveragebitrate` is a receiver-side field, so
+   * ours only caps what peers send US — without this the voice tier bounded
+   * download and left upload at the codec default. Needs no renegotiation, so a
+   * tier change lands live rather than waiting for the next unrelated offer.
+   */
+  function applyAudioEncoding(sender: RTCRtpSender | null, enc: AudioEncoding): void {
+    if (!sender) return;
+    try {
+      const params = sender.getParameters();
+      if (!params.encodings || params.encodings.length === 0) return; // not tunable yet
+      params.encodings[0].maxBitrate = enc.maxAverageBitrate;
+      void sender.setParameters(params);
+    } catch (err) {
+      console.error(`[peerLink ${peerId}] audio setParameters failed`, err);
+    }
+  }
+
+  /** The per-m-line Opus tuning for the current encoding (see sdp.ts). */
+  function opusTuning(): SdpTuning {
+    const enc = opts.getEncoding?.();
+    return enc ? { mic: enc.mic, screenAudio: enc.screenAudio } : {};
+  }
+
+  /** Re-apply the current encoding to every live sender (video + audio). */
   function reapplyAllEncodings(): void {
     const enc = opts.getEncoding?.();
     if (!enc) return;
     applyVideoEncoding(videoSender, enc.camera);
     applyVideoEncoding(screenVideoSender, enc.screen);
+    applyAudioEncoding(audioSender, enc.mic);
+    applyAudioEncoding(screenAudioSender, enc.screenAudio);
   }
 
   pc.onnegotiationneeded = async () => {
     try {
       makingOffer = true;
       const offer = await pc.createOffer();
-      offer.sdp = tuneOpusSdp(offer.sdp ?? '', opts.getEncoding?.().audio ?? {});
+      offer.sdp = tuneOpusSdp(offer.sdp ?? '', opusTuning());
       await pc.setLocalDescription(offer);
       if (pc.localDescription) {
         send({ type: 'offer', to: peerId, sdp: pc.localDescription });
@@ -211,6 +240,8 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     for (const track of localStream.getAudioTracks()) {
       audioSender = pc.addTrack(track, localStream);
     }
+    const enc = opts.getEncoding?.();
+    if (enc) applyAudioEncoding(audioSender, enc.mic);
   }
 
   function setLocalAudioTrack(track: MediaStreamTrack | null, stream: MediaStream): void {
@@ -258,6 +289,8 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     // video only while subscribed AND not docked. Held (not applied) otherwise.
     if (screenAudioActive) {
       screenAudioSender = applyTrack(screenAudioSender, audioTrack, stream);
+      const audioEnc = opts.getEncoding?.();
+      if (audioEnc) applyAudioEncoding(screenAudioSender, audioEnc.screenAudio);
     }
     if (videoActive) {
       screenVideoSender = applyTrack(screenVideoSender, videoTrack, stream);
@@ -272,6 +305,8 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       if (screenAudioActive) {
         // Re-apply the current screen audio track (if sharing).
         screenAudioSender = applyTrack(screenAudioSender, lastScreenStream?.getAudioTracks()[0] ?? null, lastScreenStream);
+        const audioEnc = opts.getEncoding?.();
+        if (audioEnc) applyAudioEncoding(screenAudioSender, audioEnc.screenAudio);
       } else if (screenAudioSender) {
         void screenAudioSender.replaceTrack(null);
       }
@@ -318,7 +353,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
 
       if (description.type === 'offer') {
         const answer = await pc.createAnswer();
-        answer.sdp = tuneOpusSdp(answer.sdp ?? '', opts.getEncoding?.().audio ?? {});
+        answer.sdp = tuneOpusSdp(answer.sdp ?? '', opusTuning());
         await pc.setLocalDescription(answer);
         if (pc.localDescription) {
           send({ type: 'answer', to: peerId, sdp: pc.localDescription });

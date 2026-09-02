@@ -129,7 +129,6 @@ export interface SettingsModalProps {
   initialTab?: string;
 
 
-  /** Total stage-stream upload budget in Mbps (0 = unlimited). */
   /** Master chat switch; off excludes this client from text chat entirely. */
   chatHistoryPersist: boolean;
   onChangeChatHistoryPersist: (on: boolean) => void;

@@ -3,7 +3,7 @@ import type { AudioQuality } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
 import { thresholdToPct, pctToThreshold } from '../../lib/audioGate';
-import { computeAudioEncoding, formatBitrate } from '../../webrtc/encodingParams';
+import { computeAudioEncoding, computeScreenAudioEncoding, formatBitrate } from '../../webrtc/encodingParams';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SelectRow } from './SelectRow';
@@ -225,27 +225,26 @@ export function AudioTab({
 
       <SelectRow
         label="Quality"
-        hint="Caps outbound bitrate for your voice. Lower settings save bandwidth."
+        hint="Caps the bitrate of your voice, in both directions: what you send, and what you ask each person to send you."
         value={audioQuality}
         onChange={(v) => onChangeAudioQuality(v as AudioQuality)}
         options={[
-          { value: 'max', label: 'Maximum (stereo, uncapped)' },
           { value: 'high', label: 'High (recommended)' },
-          { value: 'balanced', label: 'Balanced' },
-          { value: 'saver', label: 'Data saver' },
+          { value: 'balanced', label: 'Medium' },
+          { value: 'saver', label: 'Low' },
         ]}
       />
 
       {(() => {
         const enc = computeAudioEncoding(audioQuality);
-        const label = enc.maxAverageBitrate == null ? 'Uncapped' : formatBitrate(enc.maxAverageBitrate);
+        const screen = computeScreenAudioEncoding();
         return (
           <SettingsRow
             label="What this sends"
             hint={
               <>
-                Voice: <strong>{label}</strong> · {enc.mono ? 'mono' : 'stereo'}<br />
-                <em>Maximum</em> sends stereo audio at full quality; lower settings use mono to halve audio bandwidth.
+                Voice: <strong>{formatBitrate(enc.maxAverageBitrate)}</strong> · mono — your mic captures one channel, so stereo would only duplicate it.<br />
+                Screen-share audio is separate and always <strong>{formatBitrate(screen.maxAverageBitrate)} · stereo</strong>, so game and music shares keep both channels.
               </>
             }
           />

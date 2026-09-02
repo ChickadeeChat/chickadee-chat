@@ -16,7 +16,8 @@
     "dist": "npm run dist:win --workspace @chickadee/desktop",
     "release": "npm run dist:win:publish --workspace @chickadee/desktop",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "probe:webrtc": "node scripts/webrtc-probe/run.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.2.1",

@@ -64,9 +64,10 @@ export interface WindowLayout {
   maximized: boolean;
 }
 
-/** `'max'` leaves video uncapped and audio stereo (Chromium defaults); lower tiers trade quality for mesh bandwidth/CPU. */
+/** `'max'` drops the per-stream video cap; the upload budget still bounds the stage. Lower tiers trade quality for mesh bandwidth/CPU. */
 export type VideoQuality = 'max' | 'high' | 'balanced' | 'saver';
-export type AudioQuality = 'max' | 'high' | 'balanced' | 'saver';
+/** Mic tiers. Screen-share audio is not a user tier — it has one fixed stereo profile. */
+export type AudioQuality = 'high' | 'balanced' | 'saver';
 
 export interface PersistedSettings {
   /** Generated once in main if missing. */
@@ -494,6 +495,12 @@ export function migrateLegacySettings(
   if (!('soundboardPanelWidth' in stored) && typeof stored.soundboardWidthScale === 'number') {
     next.soundboardPanelWidth = Math.round(280 * stored.soundboardWidthScale);
   }
+
+  // The 'max' voice tier is gone: measured, it sent 32 kbps mono (libwebrtc's
+  // default) against 48 kbps for 'high', i.e. the top tier was the worst one and
+  // its "stereo" never existed. This is a VALUE migration, not a key-presence one
+  // like the three above — the key is still written, it just can't hold 'max'.
+  if (stored.audioQuality === 'max') next.audioQuality = 'high';
 
   // Chat text was a 0.5-2.0 scale of a 13px base before the slider started
   // naming absolute pixel sizes. Carry the chosen size onto the nearest detent.

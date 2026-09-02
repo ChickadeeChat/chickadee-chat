@@ -21,19 +21,32 @@ export interface VideoEncoding {
   degradationPreference: RTCDegradationPreference;
 }
 
-/** Opus targets applied via SDP munging (no `setParameters` equivalent for these). */
+/**
+ * Opus targets. The bitrate reaches the encoder two ways, and both are needed:
+ * `maxaveragebitrate` in the SDP is a RECEIVER-side declaration, so ours governs
+ * what peers send US, while `setParameters` on our own sender governs what we
+ * send. Measured: a cap present only in our local description is ignored.
+ * Channel count has no `setParameters` equivalent and is SDP-only.
+ */
 export interface AudioEncoding {
-  /** Opus `maxaveragebitrate` in bits/sec; `undefined` = uncapped. */
-  maxAverageBitrate?: number;
-  /** Force mono (`stereo=0;sprop-stereo=0`) — right for voice, halves audio bandwidth. */
-  mono: boolean;
+  /** Opus `maxaveragebitrate` in bits/sec, and the sender's `maxBitrate`. */
+  maxAverageBitrate: number;
+  /** `stereo=1;sprop-stereo=1` when true, else `stereo=0;sprop-stereo=0`. */
+  stereo: boolean;
+  /** DTX drops frames during silence. Right for voice, wrong for music. */
+  dtx: boolean;
 }
 
-/** Full per-link encoding config (camera + screen video, plus shared audio target). */
+/**
+ * Full per-link encoding config. The two audio lines are tuned separately: the
+ * mic is a mono source on a user-chosen tier, while screen-share audio arrives
+ * from WASAPI as genuine 48 kHz stereo and is wasted by a mono voice cap.
+ */
 export interface MeshEncoding {
   camera: VideoEncoding;
   screen: VideoEncoding;
-  audio: AudioEncoding;
+  mic: AudioEncoding;
+  screenAudio: AudioEncoding;
 }
 
 /**
@@ -65,13 +78,20 @@ const QUALITY_MULTIPLIER: Record<Exclude<VideoQuality, 'max'>, number> = {
   saver: 0.35,
 };
 
-/** Opus `maxaveragebitrate` (bits/sec) per quality tier; `'max'` = uncapped/stereo. */
-const AUDIO_BPS: Record<AudioQuality, number | undefined> = {
-  max: undefined,
+/** Opus `maxaveragebitrate` (bits/sec) per mic tier. */
+const AUDIO_BPS: Record<AudioQuality, number> = {
   high: 48_000,
   balanced: 40_000,
   saver: 24_000,
 };
+
+/**
+ * Screen-share audio is deliberately NOT a user tier. Its source is stereo by
+ * construction (`useScreenCapture` builds the WASAPI track at 48 kHz / 2ch), so
+ * the mono voice cap that used to land on this m-line was throwing away half the
+ * signal on every game and music share.
+ */
+const SCREEN_AUDIO_BPS = 128_000;
 
 /**
  * A video sender's role in the golden-ratio model. Exactly one stream per room is
@@ -146,9 +166,14 @@ export function applyUploadBudget(
   return { ...enc, maxBitrate: capped };
 }
 
-/** Compute the Opus audio target for a quality tier (mono + bitrate cap below `'max'`). */
+/** The mic's Opus target: always mono (the capture is), always explicitly capped. */
 export function computeAudioEncoding(quality: AudioQuality): AudioEncoding {
-  return { maxAverageBitrate: AUDIO_BPS[quality], mono: quality !== 'max' };
+  return { maxAverageBitrate: AUDIO_BPS[quality], stereo: false, dtx: true };
+}
+
+/** The screen-share audio target: fixed stereo, no DTX (it chops music). */
+export function computeScreenAudioEncoding(): AudioEncoding {
+  return { maxAverageBitrate: SCREEN_AUDIO_BPS, stereo: true, dtx: false };
 }
 
 /**
@@ -190,5 +215,10 @@ export function computeMeshEncoding(
   let screen = computeVideoEncoding('screen', screenResolution, screenFramerate, videoQuality, screenRole);
   if (cameraRole === 'stage') camera = applyUploadBudget(camera, watcherCount, budget);
   if (screenRole === 'stage') screen = applyUploadBudget(screen, watcherCount, budget);
-  return { camera, screen, audio: computeAudioEncoding(audioQuality) };
+  return {
+    camera,
+    screen,
+    mic: computeAudioEncoding(audioQuality),
+    screenAudio: computeScreenAudioEncoding(),
+  };
 }

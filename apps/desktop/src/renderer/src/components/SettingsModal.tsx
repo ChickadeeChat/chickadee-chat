@@ -242,7 +242,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
             {activeTab === 'audio' && (
               <AudioTab {...props} micBars={micBars} />
             )}
-            {activeTab === 'video' && <VideoTab {...props} />}
+            {activeTab === 'video' && <VideoTab {...props} openSectionId={pendingSectionId} />}
             {activeTab === 'sfx' && <SfxTab {...props} />}
             {activeTab === 'soundboard' && <SoundboardTab {...props} />}
             {activeTab === 'chat' && <ChatTab {...props} />}

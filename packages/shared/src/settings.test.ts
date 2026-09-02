@@ -40,6 +40,21 @@ describe('migrateLegacySettings', () => {
     expect(migrateLegacySettings(stored, merge(stored)).sfxLeaveEnabled).toBe(true);
   });
 
+  // The 'max' voice tier is gone. Unlike the migrations around it this keys on a
+  // VALUE, not on key presence: audioQuality is always written, it just cannot
+  // hold 'max' any more, and left alone it would index an undefined bitrate.
+  it("moves the retired 'max' voice tier onto high", () => {
+    const stored = { audioQuality: 'max' };
+    expect(migrateLegacySettings(stored, merge(stored)).audioQuality).toBe('high');
+  });
+
+  it('leaves a still-valid voice tier alone', () => {
+    for (const tier of ['high', 'balanced', 'saver'] as const) {
+      const stored = { audioQuality: tier };
+      expect(migrateLegacySettings(stored, merge(stored)).audioQuality).toBe(tier);
+    }
+  });
+
   // The side panels were sized by a 1.0-2.0 scale of a 280px base before they
   // became plain fixed-width columns.
   it('carries a legacy panel width SCALE across to the pixel width', () => {

@@ -26,3 +26,6 @@ npm-debug.log*
 Thumbs.db
 .idea/
 *.tsbuildinfo
+
+# Built on demand by scripts/webrtc-probe/run.mjs
+scripts/webrtc-probe/probe-bundle.js
