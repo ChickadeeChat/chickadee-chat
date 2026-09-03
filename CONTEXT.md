@@ -97,6 +97,24 @@ every moderation power. The Room Moderator (silver crown) is *derived, never
 stored*: the longest-present member of a room, read off the room Map's insertion
 order. The owner outranks the moderator rather than displacing the slot.
 
+## Cue
+
+One short sound the app plays at a moment: an arrival, a mute, a failed link.
+Every cue belongs to exactly one **slot** — the row in Settings that can replace
+it with a custom sound file — and a slot maps to exactly one on/off setting.
+
+`playCue(cue)` is the whole interface: it resolves the master toggle, the cue's
+slot toggle and the volume itself, so a caller names a cue and nothing else. It
+reports whether the cue was actually heard, which callers that space cues apart
+in time need.
+
+Distinct from `playSfx(cue, volume)`, the unconditional primitive beneath it.
+That exists for auditioning a sound while its category is switched off, and has
+no other legitimate caller.
+
+Deciding WHICH cue an edge implies is separate again, and pure
+(`lib/sfxTriggers.ts`). Those decisions never see the toggles.
+
 ## Invoke channel
 
 One request/response call from the renderer into main. Declared once in
