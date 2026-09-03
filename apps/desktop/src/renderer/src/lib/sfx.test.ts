@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { CUSTOM_SFX_SLOTS } from '@chickadee/shared';
-import { CUE_TO_SLOT, SFX_SLOTS, type SfxType } from './sfx';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { CUSTOM_SFX_SLOTS, defaultSettings } from '@chickadee/shared';
+import { CUE_TO_SLOT, SFX_SLOTS, SLOT_TO_SETTING, playCue, type SfxType } from './sfx';
+import { writeSetting } from './settings';
 
 // Every cue the app can play, kept in sync with SfxType by hand (there's no
 // runtime array to derive it from) — this is the regression guard for a
@@ -37,6 +39,51 @@ describe('CUE_TO_SLOT', () => {
   it('has an entry for every SfxType', () => {
     for (const type of ALL_SFX_TYPES) {
       expect(CUE_TO_SLOT[type]).toBeDefined();
+    }
+  });
+});
+
+describe('SLOT_TO_SETTING', () => {
+  it('names a real setting for every customizable slot, and no others', () => {
+    expect(Object.keys(SLOT_TO_SETTING).sort()).toEqual([...CUSTOM_SFX_SLOTS].sort());
+    const schema = defaultSettings();
+    for (const [slot, key] of Object.entries(SLOT_TO_SETTING)) {
+      expect(key in schema, `${slot} -> ${key}`).toBe(true);
+      expect(typeof schema[key], `${slot} -> ${key}`).toBe('boolean');
+    }
+  });
+});
+
+describe('playCue', () => {
+  // jsdom has no AudioContext, so playSfx is a no-op here and the return value
+  // is the observable: whether the gate let the cue through.
+  beforeEach(() => {
+    writeSetting('sfxEnabled', true);
+    for (const key of Object.values(SLOT_TO_SETTING)) writeSetting(key, true);
+  });
+
+  it('plays when the master and the cue category are both on', () => {
+    expect(playCue('kicked')).toBe(true);
+  });
+
+  it('is silent while the master toggle is off, whatever the category says', () => {
+    writeSetting('sfxEnabled', false);
+    for (const cue of ALL_SFX_TYPES) expect(playCue(cue), cue).toBe(false);
+  });
+
+  it('gates each cue on its own category and nothing else', () => {
+    for (const cue of ALL_SFX_TYPES) {
+      const own = SLOT_TO_SETTING[CUE_TO_SLOT[cue]];
+      writeSetting(own, false);
+      expect(playCue(cue), `${cue} with ${own} off`).toBe(false);
+      writeSetting(own, true);
+
+      for (const other of Object.values(SLOT_TO_SETTING)) {
+        if (other === own) continue;
+        writeSetting(other, false);
+        expect(playCue(cue), `${cue} with unrelated ${other} off`).toBe(true);
+        writeSetting(other, true);
+      }
     }
   });
 });

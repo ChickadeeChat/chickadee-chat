@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { playSfx } from '../lib/sfx';
+import { playCue } from '../lib/sfx';
 import {
   decideLocalRoomCue,
   decideMuteCue,
@@ -9,17 +9,6 @@ import {
 } from '../lib/sfxTriggers';
 
 interface UseSfxEventsOpts {
-  sfxEnabled: boolean;
-  sfxVolume: number;
-  /** Arrival cue toggle — covers the local user's own room join/switch here. */
-  sfxJoinLeaveEnabled: boolean;
-  /** Departure cue toggle — covers the local user leaving a room here. */
-  sfxLeaveEnabled: boolean;
-  sfxMuteEnabled: boolean;
-  /** Whether the separate transmission-gate sound is enabled (VAD open/close, PTT key). */
-  sfxTransmitEnabled: boolean;
-  sfxScreenShareEnabled: boolean;
-  sfxSpotlightEnabled: boolean;
   currentRoomId: string | null;
   /** Raw mic-enabled state — drives the transmission SFX (VAD gate / PTT key). */
   micEnabled: boolean;
@@ -43,14 +32,6 @@ interface UseSfxEventsOpts {
  * lib/sfxTriggers; this hook only tracks previous values and timestamps.
  */
 export function useSfxEvents({
-  sfxEnabled,
-  sfxVolume,
-  sfxJoinLeaveEnabled,
-  sfxLeaveEnabled,
-  sfxMuteEnabled,
-  sfxTransmitEnabled,
-  sfxScreenShareEnabled,
-  sfxSpotlightEnabled,
   currentRoomId,
   micEnabled,
   micButtonOn,
@@ -77,16 +58,13 @@ export function useSfxEvents({
   // departures are usePresenceEvents' job — see decideLocalRoomCue's note.
   useEffect(() => {
     const decision = decideLocalRoomCue({
-      sfxEnabled,
-      joinEnabled: sfxJoinLeaveEnabled,
-      leaveEnabled: sfxLeaveEnabled,
       roomId: currentRoomId,
       prevRoomId: prevRoomIdRef.current,
     });
     if (decision.roomChanged) lastRoomChangeRef.current = Date.now();
-    if (decision.cue) playSfx(decision.cue, sfxVolume);
+    if (decision.cue) playCue(decision.cue);
     prevRoomIdRef.current = currentRoomId;
-  }, [currentRoomId, sfxEnabled, sfxVolume, sfxJoinLeaveEnabled, sfxLeaveEnabled]);
+  }, [currentRoomId]);
 
   // Mute/unmute sound — watches micButtonOn (user intent).
   useEffect(() => {
@@ -96,13 +74,11 @@ export function useSfxEvents({
 
     const cue = decideMuteCue(micButtonOn, {
       inRoom,
-      sfxEnabled,
-      muteEnabled: sfxMuteEnabled,
       inputMode,
       msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
     });
-    if (cue) playSfx(cue, sfxVolume);
-  }, [micButtonOn, inRoom, sfxEnabled, sfxVolume, sfxMuteEnabled, inputMode]);
+    if (cue) playCue(cue);
+  }, [micButtonOn, inRoom, inputMode]);
 
   // Transmission sound — watches micEnabled in gated modes (VAD open/close, PTT key).
   useEffect(() => {
@@ -112,42 +88,36 @@ export function useSfxEvents({
 
     const cue = decideTransmitCue(micEnabled, {
       inRoom,
-      sfxEnabled,
-      transmitEnabled: sfxTransmitEnabled,
       inputMode,
       micButtonOn,
       msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
     });
-    if (cue) playSfx(cue, sfxVolume);
-  }, [micEnabled, sfxEnabled, sfxTransmitEnabled, sfxVolume, inRoom, inputMode, micButtonOn]);
+    if (cue) playCue(cue);
+  }, [micEnabled, inRoom, inputMode, micButtonOn]);
 
   // Screen-share start/stop — self or any peer in the room.
   useEffect(() => {
     const cue = decideScreenShareCue({
-      sfxEnabled,
-      screenShareEnabled: sfxScreenShareEnabled,
       inRoom,
       sharingIds,
       prevSharingIds: prevSharingIdsRef.current,
       now: Date.now(),
       lastRoomChangeAt: lastRoomChangeRef.current,
     });
-    if (cue) playSfx(cue, sfxVolume);
+    if (cue) playCue(cue);
     prevSharingIdsRef.current = sharingIds;
-  }, [sharingIds, sfxEnabled, sfxScreenShareEnabled, sfxVolume, inRoom]);
+  }, [sharingIds, inRoom]);
 
   // Camera-stage spotlight claim/lose.
   useEffect(() => {
     const prev = prevSpotlightRef.current;
     const cue = decideSpotlightCue({
-      sfxEnabled,
-      spotlightEnabled: sfxSpotlightEnabled,
       prevHolderId: prev.holderId,
       prevKind: prev.kind,
       holderId: spotlightHolderId,
       kind: spotlightKind,
     });
-    if (cue) playSfx(cue, sfxVolume);
+    if (cue) playCue(cue);
     prevSpotlightRef.current = { holderId: spotlightHolderId, kind: spotlightKind };
-  }, [spotlightHolderId, spotlightKind, sfxEnabled, sfxSpotlightEnabled, sfxVolume]);
+  }, [spotlightHolderId, spotlightKind]);
 }

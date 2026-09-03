@@ -4,7 +4,7 @@ import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
-import { playSfx } from '../lib/sfx';
+import { playCue } from '../lib/sfx';
 import { store } from '../lib/settings';
 
 interface UseRoomChatArgs {
@@ -115,9 +115,7 @@ export function useRoomChat({
 
       const mentioned = mentionsSelf(msg.text, nameRef.current);
 
-      if (store.getSfxEnabled() && store.getSfxChatEnabled()) {
-        playSfx(mentioned ? 'chat-mention' : 'chat', store.getSfxVolume());
-      }
+      playCue(mentioned ? 'chat-mention' : 'chat');
 
       // The server stamps `userId` from the (identity-bound) connection, so
       // attribution survives a sender's reconnect or departure — the peer

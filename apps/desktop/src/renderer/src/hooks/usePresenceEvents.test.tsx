@@ -3,11 +3,11 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Peer } from '@chickadee/shared';
 
-const playSfx = vi.fn();
+const playCue = vi.fn((..._a: unknown[]) => true);
 const notify = vi.fn();
 const speakChatMessage = vi.fn();
 
-vi.mock('../lib/sfx', () => ({ playSfx: (...a: unknown[]) => playSfx(...a) }));
+vi.mock('../lib/sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
 vi.mock('../lib/notify', () => ({ notify: (...a: unknown[]) => notify(...a) }));
 vi.mock('../lib/tts', () => ({ speakChatMessage: (...a: unknown[]) => speakChatMessage(...a) }));
 
@@ -23,10 +23,6 @@ const OPTS = {
   connected: true,
   windowVisible: true,
   windowFocused: false,
-  sfxEnabled: true,
-  sfxVolume: 1,
-  sfxJoinEnabled: true,
-  sfxLeaveEnabled: true,
   presenceTtsEnabled: true,
   presencePulseEnabled: true,
   presenceNotifyEnabled: true,
@@ -42,7 +38,7 @@ function mountWith(peers: Peer[]) {
     { initialProps: { peers } },
   );
   vi.advanceTimersByTime(5_000); // past ROSTER_SETTLE_MS
-  playSfx.mockClear();
+  playCue.mockClear();
   notify.mockClear();
   speakChatMessage.mockClear();
   return view;
@@ -51,7 +47,7 @@ function mountWith(peers: Peer[]) {
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   vi.useRealTimers();
-  playSfx.mockClear();
+  playCue.mockClear();
   notify.mockClear();
   speakChatMessage.mockClear();
 });
@@ -74,7 +70,7 @@ describe('leave grace window', () => {
     view.rerender({ peers: [alice, peer('bob', 'sess-bob-2')] });
     vi.advanceTimersByTime(PRESENCE_LEAVE_GRACE_MS + PRESENCE_BURST_WINDOW_MS + 100);
 
-    expect(playSfx).not.toHaveBeenCalled();
+    expect(playCue).not.toHaveBeenCalled();
     expect(speakChatMessage).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
   });
@@ -87,8 +83,8 @@ describe('leave grace window', () => {
     view.rerender({ peers: [alice] });
     vi.advanceTimersByTime(PRESENCE_LEAVE_GRACE_MS + PRESENCE_BURST_WINDOW_MS + 100);
 
-    expect(playSfx).toHaveBeenCalled();
-    expect(playSfx.mock.calls[0][0]).toBe('leave');
+    expect(playCue).toHaveBeenCalled();
+    expect(playCue.mock.calls[0][0]).toBe('leave');
   });
 
   it('a genuinely new member still announces as a join', () => {
@@ -98,7 +94,7 @@ describe('leave grace window', () => {
     view.rerender({ peers: [alice, peer('carol')] });
     vi.advanceTimersByTime(PRESENCE_BURST_WINDOW_MS + 100);
 
-    expect(playSfx.mock.calls.some(([cue]) => cue === 'join')).toBe(true);
+    expect(playCue.mock.calls.some(([cue]) => cue === 'join')).toBe(true);
   });
 
   it('marks an arrival for the pulse and clears it again', () => {

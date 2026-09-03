@@ -41,35 +41,6 @@ export interface SettingsModalProps {
   rememberWindowBounds: boolean;
   onChangeRememberWindowBounds: (on: boolean) => void;
   onResetWindowPosition: () => void;
-  sfxEnabled: boolean;
-  onChangeSfxEnabled: (on: boolean) => void;
-  sfxVolume: number;
-  onChangeSfxVolume: (vol: number) => void;
-  /** The arrival cue (historic key name — it used to cover both directions). */
-  sfxJoinLeaveEnabled: boolean;
-  onChangeSfxJoinLeaveEnabled: (on: boolean) => void;
-  sfxLeaveEnabled: boolean;
-  onChangeSfxLeaveEnabled: (on: boolean) => void;
-  sfxMuteEnabled: boolean;
-  onChangeSfxMuteEnabled: (on: boolean) => void;
-  sfxMuteOtherEnabled: boolean;
-  onChangeSfxMuteOtherEnabled: (on: boolean) => void;
-  sfxTransmitEnabled: boolean;
-  onChangeSfxTransmitEnabled: (on: boolean) => void;
-  sfxChatEnabled: boolean;
-  onChangeSfxChatEnabled: (on: boolean) => void;
-  sfxDeafenEnabled: boolean;
-  onChangeSfxDeafenEnabled: (on: boolean) => void;
-  sfxModerationEnabled: boolean;
-  onChangeSfxModerationEnabled: (on: boolean) => void;
-  sfxSpotlightEnabled: boolean;
-  onChangeSfxSpotlightEnabled: (on: boolean) => void;
-  sfxScreenShareEnabled: boolean;
-  onChangeSfxScreenShareEnabled: (on: boolean) => void;
-  sfxTransferEnabled: boolean;
-  onChangeSfxTransferEnabled: (on: boolean) => void;
-  sfxConnectionEnabled: boolean;
-  onChangeSfxConnectionEnabled: (on: boolean) => void;
   /** Which of the 11 toggle-group slots currently play a local custom sound instead of the built-in cue. */
   customSfxSlots: CustomSfxSlot[];
   customSfxBusySlot: CustomSfxSlot | null;

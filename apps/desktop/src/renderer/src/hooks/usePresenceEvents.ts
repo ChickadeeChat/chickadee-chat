@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Peer } from '@chickadee/shared';
-import { playSfx } from '../lib/sfx';
+import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
 import { speakChatMessage } from '../lib/tts';
 import { ROSTER_SETTLE_MS } from '../lib/sfxTriggers';
@@ -32,10 +32,6 @@ export interface UsePresenceEventsOpts {
   /** False while minimized — no point spawning a highlight nobody can see. */
   windowVisible: boolean;
   windowFocused: boolean;
-  sfxEnabled: boolean;
-  sfxVolume: number;
-  sfxJoinEnabled: boolean;
-  sfxLeaveEnabled: boolean;
   presenceTtsEnabled: boolean;
   presencePulseEnabled: boolean;
   presenceNotifyEnabled: boolean;
@@ -117,14 +113,12 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
   );
 
   const playPresenceCue = useCallback((kind: 'join' | 'leave'): void => {
-    const o = optsRef.current;
-    if (!o.sfxEnabled) return;
-    if (kind === 'join' ? !o.sfxJoinEnabled : !o.sfxLeaveEnabled) return;
     // Coalesce near-simultaneous events so two cues can't overlap and distort.
+    // The window is consumed only by a cue that was actually heard, so a
+    // switched-off arrival can't silence the departure behind it.
     const now = Date.now();
     if (now - lastCueAtRef.current <= PRESENCE_CUE_GAP_MS) return;
-    lastCueAtRef.current = now;
-    playSfx(kind, o.sfxVolume);
+    if (playCue(kind)) lastCueAtRef.current = now;
   }, []);
 
   const pulse = useCallback((userId: string): void => {

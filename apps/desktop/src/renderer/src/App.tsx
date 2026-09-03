@@ -36,7 +36,6 @@ import { useKeybindSync } from './hooks/useKeybindSync';
 import { useVoiceActivation } from './hooks/useVoiceActivation';
 import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
-import { useSfxSettings } from './hooks/useSfxSettings';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { useCustomSfx } from './hooks/useCustomSfx';
 import { useTraySync } from './hooks/useTraySync';
@@ -77,7 +76,7 @@ import { VideoMenu } from './components/VideoMenu';
 import { Logo } from './components/Logo';
 import { generateBadgeOverlay } from './lib/trayIcon';
 import { Modal } from './components/Modal';
-import { playSfx } from './lib/sfx';
+import { playCue } from './lib/sfx';
 import { SpaceJoinDialogs } from './components/SpaceJoinDialogs';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
@@ -108,6 +107,10 @@ import { initVoices } from './lib/voices';
 /** Stable empty list, so a Space with no backups configured doesn't remint an
  *  array identity every render and churn the endpoint memo. */
 const EMPTY_FALLBACKS: string[] = [];
+
+// Module scope keeps it identity-stable: it is threaded into per-tile callbacks
+// that must not churn. usePeerScreenVolumes deliberately takes no cue.
+const playMuteOtherCue = (): void => void playCue('mute-other');
 
 function slugify(label: string): string {
   return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
@@ -161,49 +164,12 @@ export function App(): React.JSX.Element {
       : null;
   // The stage upload budget in bits/sec (0 = unlimited), from the user's Mbps setting.
   const uploadBudgetBps = uploadBudgetMbps > 0 ? uploadBudgetMbps * 1_000_000 : 0;
-  // SFX toggles/volume + the "mute other" cue (also threaded into usePeerVolumes).
-  // Read ahead of usePeerMesh so its onHealthChange callback below can use them.
-  const {
-    sfxEnabled,
-    applySfxEnabled,
-    sfxVolume,
-    applySfxVolume,
-    sfxJoinLeaveEnabled,
-    applySfxJoinLeaveEnabled,
-    sfxLeaveEnabled,
-    applySfxLeaveEnabled,
-    sfxMuteEnabled,
-    applySfxMuteEnabled,
-    sfxMuteOtherEnabled,
-    applySfxMuteOtherEnabled,
-    sfxTransmitEnabled,
-    applySfxTransmitEnabled,
-    sfxChatEnabled,
-    applySfxChatEnabled,
-    sfxDeafenEnabled,
-    applySfxDeafenEnabled,
-    sfxModerationEnabled,
-    applySfxModerationEnabled,
-    sfxSpotlightEnabled,
-    applySfxSpotlightEnabled,
-    sfxScreenShareEnabled,
-    applySfxScreenShareEnabled,
-    sfxTransferEnabled,
-    applySfxTransferEnabled,
-    sfxConnectionEnabled,
-    applySfxConnectionEnabled,
-    playMuteOtherCue,
-  } = useSfxSettings();
   const { customSfxSlots, customSfxBusySlot, customSfxError, chooseFile: chooseCustomSfxFile, resetSlot: resetCustomSfxSlot, previewSlot: previewCustomSfxSlot } = useCustomSfx();
-  const onLinkHealthChange = useCallback(
-    (_peerId: string, health: 'ok' | 'recovering' | 'failed') => {
-      if (!sfxEnabled || !sfxConnectionEnabled) return;
-      if (health === 'recovering') playSfx('connection-warn', sfxVolume);
-      else if (health === 'failed') playSfx('connection-lost', sfxVolume);
-      else playSfx('connection-restored', sfxVolume);
-    },
-    [sfxEnabled, sfxConnectionEnabled, sfxVolume],
-  );
+  const onLinkHealthChange = useCallback((_peerId: string, health: 'ok' | 'recovering' | 'failed') => {
+    if (health === 'recovering') playCue('connection-warn');
+    else if (health === 'failed') playCue('connection-lost');
+    else playCue('connection-restored');
+  }, []);
   const mesh = usePeerMesh(signaling, {
     iceServers,
     // A fresh object each render is fine: usePeerMesh memoises on a value
@@ -760,7 +726,7 @@ export function App(): React.JSX.Element {
         // A real transfer-in (not our own creation/reclaim confirming) — the
         // locally-known owner wasn't already us.
         if (msg.ownerId === userId && spaces.find((s) => s.id === msg.spaceId)?.ownerId !== userId) {
-          if (sfxEnabled && sfxModerationEnabled) playSfx('ownership', sfxVolume);
+          playCue('ownership');
         }
         updateSpaceOwnerId(msg.spaceId, msg.ownerId);
         if (msg.spaceId === currentSpaceId) maybeSeedModeration(msg.ownerId);
@@ -769,7 +735,7 @@ export function App(): React.JSX.Element {
       } else if (msg.type === 'space-ui-accent-state') {
         updateSpaceUiAccent(msg.spaceId, msg.uiAccentColor);
       } else if (msg.type === 'kicked') {
-        if (sfxEnabled && sfxModerationEnabled) playSfx('kicked', sfxVolume);
+        playCue('kicked');
         // Space-scope is terminal and handled in the reducer; room-scope just
         // returns us to the lobby with a notice (the space connection survives).
         if (msg.scope === 'room') {
@@ -781,8 +747,8 @@ export function App(): React.JSX.Element {
           updateSpaceModeration(msg.spaceId, { bannedUsers: msg.bannedUsers });
         }
       } else if (msg.type === 'room-lock-state') {
-        if (msg.spaceId === currentSpaceId && msg.room === currentRoomId && sfxEnabled && sfxModerationEnabled) {
-          playSfx(msg.locked ? 'locked' : 'unlocked', sfxVolume);
+        if (msg.spaceId === currentSpaceId && msg.room === currentRoomId) {
+          playCue(msg.locked ? 'locked' : 'unlocked');
         }
       } else if (msg.type === 'space-fallbacks-state') {
         // Persisted by EVERY member, not just the owner: the list has to be on
@@ -794,7 +760,7 @@ export function App(): React.JSX.Element {
       } else if (msg.type === 'space-lock-state') {
         if (msg.spaceId === currentSpaceId) {
           updateSpaceModeration(msg.spaceId, { locked: msg.locked });
-          if (sfxEnabled && sfxModerationEnabled) playSfx(msg.locked ? 'locked' : 'unlocked', sfxVolume);
+          playCue(msg.locked ? 'locked' : 'unlocked');
         }
       } else if (msg.type === 'welcome' && currentSpaceId) {
         // Fresh space-join only — a same-space room-switch welcome omits these
@@ -847,7 +813,7 @@ export function App(): React.JSX.Element {
       }
     });
     return unsubscribe;
-  }, [signaling.subscribe, spaces, updateSpaceSettings, updateSpaceOwnerId, updateSpaceBanner, updateSpaceUiAccent, updateSpaceModeration, currentSpaceId, currentRoomId, userId, signaling.send, leaveRoom, setModNotice, sfxEnabled, sfxModerationEnabled, sfxVolume]);
+  }, [signaling.subscribe, spaces, updateSpaceSettings, updateSpaceOwnerId, updateSpaceBanner, updateSpaceUiAccent, updateSpaceModeration, currentSpaceId, currentRoomId, userId, signaling.send, leaveRoom, setModNotice]);
 
   // One-shot: right after a brand-new space's first successful connection,
   // auto-claim ownership (guaranteed to win — the space is empty at this point).
@@ -1064,9 +1030,8 @@ export function App(): React.JSX.Element {
     iceServers,
     windowFocused,
     onSettled: (status) => {
-      if (!sfxEnabled || !sfxTransferEnabled) return;
-      if (status === 'done') playSfx('transfer-done', sfxVolume);
-      else if (status === 'error') playSfx('transfer-failed', sfxVolume);
+      if (status === 'done') playCue('transfer-done');
+      else if (status === 'error') playCue('transfer-failed');
     },
   });
   const { sendFilesTo } = fileTransfers;
@@ -1247,9 +1212,7 @@ export function App(): React.JSX.Element {
   const toggleDeafen = useCallback(() => {
     setDeafened((d) => {
       const nextDeaf = !d;
-      if (store.getSfxEnabled() && store.getSfxDeafenEnabled()) {
-        playSfx(nextDeaf ? 'deafen' : 'undeafen', store.getSfxVolume());
-      }
+      playCue(nextDeaf ? 'deafen' : 'undeafen');
       if (signaling.status === 'connected') {
         signaling.send({ type: 'deafen-state', deafened: nextDeaf });
       }
@@ -1371,10 +1334,6 @@ export function App(): React.JSX.Element {
     connected: signaling.status === 'connected',
     windowVisible,
     windowFocused,
-    sfxEnabled,
-    sfxVolume,
-    sfxJoinEnabled: sfxJoinLeaveEnabled,
-    sfxLeaveEnabled,
     presenceTtsEnabled,
     presencePulseEnabled,
     presenceNotifyEnabled,
@@ -1389,14 +1348,6 @@ export function App(): React.JSX.Element {
   }, [signaling.peers, mesh.sharingScreen]);
 
   useSfxEvents({
-    sfxEnabled,
-    sfxVolume,
-    sfxJoinLeaveEnabled,
-    sfxLeaveEnabled,
-    sfxMuteEnabled,
-    sfxTransmitEnabled,
-    sfxScreenShareEnabled,
-    sfxSpotlightEnabled,
     currentRoomId,
     micEnabled: mesh.micEnabled,
     micButtonOn,
@@ -1411,11 +1362,11 @@ export function App(): React.JSX.Element {
   // must survive a stray key press, not just the mode-change gating effect.
   const onPttStart = useCallback(() => {
     if (micMuted) {
-      if (sfxEnabled && sfxMuteEnabled) playSfx('ptt-blocked', sfxVolume);
+      playCue('ptt-blocked');
       return;
     }
     mesh.setMicEnabled(true);
-  }, [micMuted, sfxEnabled, sfxMuteEnabled, sfxVolume, mesh.setMicEnabled]);
+  }, [micMuted, mesh.setMicEnabled]);
 
   const onPttStop = useCallback(() => {
     mesh.setMicEnabled(false);
@@ -1423,11 +1374,11 @@ export function App(): React.JSX.Element {
 
   const onPttToggle = useCallback(() => {
     if (micMuted) {
-      if (sfxEnabled && sfxMuteEnabled) playSfx('ptt-blocked', sfxVolume);
+      playCue('ptt-blocked');
       return;
     }
     mesh.toggleMic();
-  }, [micMuted, sfxEnabled, sfxMuteEnabled, sfxVolume, mesh.toggleMic]);
+  }, [micMuted, mesh.toggleMic]);
 
   const onMuteStart = useCallback(() => {
     setMicMuted(true);
@@ -2351,40 +2302,12 @@ export function App(): React.JSX.Element {
           rememberWindowBounds={rememberWindowBounds}
           onChangeRememberWindowBounds={applyRememberWindowBounds}
           onResetWindowPosition={handleResetWindowPosition}
-          sfxEnabled={sfxEnabled}
-          onChangeSfxEnabled={applySfxEnabled}
-          sfxVolume={sfxVolume}
-          onChangeSfxVolume={applySfxVolume}
-          sfxJoinLeaveEnabled={sfxJoinLeaveEnabled}
-          onChangeSfxJoinLeaveEnabled={applySfxJoinLeaveEnabled}
-          sfxLeaveEnabled={sfxLeaveEnabled}
-          onChangeSfxLeaveEnabled={applySfxLeaveEnabled}
-          sfxMuteEnabled={sfxMuteEnabled}
-          onChangeSfxMuteEnabled={applySfxMuteEnabled}
-          sfxMuteOtherEnabled={sfxMuteOtherEnabled}
-          onChangeSfxMuteOtherEnabled={applySfxMuteOtherEnabled}
-          sfxTransmitEnabled={sfxTransmitEnabled}
-          onChangeSfxTransmitEnabled={applySfxTransmitEnabled}
-          sfxChatEnabled={sfxChatEnabled}
-          onChangeSfxChatEnabled={applySfxChatEnabled}
-          sfxDeafenEnabled={sfxDeafenEnabled}
-          onChangeSfxDeafenEnabled={applySfxDeafenEnabled}
-          sfxModerationEnabled={sfxModerationEnabled}
-          onChangeSfxModerationEnabled={applySfxModerationEnabled}
-          sfxSpotlightEnabled={sfxSpotlightEnabled}
-          onChangeSfxSpotlightEnabled={applySfxSpotlightEnabled}
-          sfxScreenShareEnabled={sfxScreenShareEnabled}
-          onChangeSfxScreenShareEnabled={applySfxScreenShareEnabled}
-          sfxTransferEnabled={sfxTransferEnabled}
-          onChangeSfxTransferEnabled={applySfxTransferEnabled}
-          sfxConnectionEnabled={sfxConnectionEnabled}
-          onChangeSfxConnectionEnabled={applySfxConnectionEnabled}
           customSfxSlots={customSfxSlots}
           customSfxBusySlot={customSfxBusySlot}
           customSfxError={customSfxError}
           onChooseCustomSfx={chooseCustomSfxFile}
           onResetCustomSfx={resetCustomSfxSlot}
-          onPreviewCustomSfx={(slot) => previewCustomSfxSlot(slot, sfxVolume)}
+          onPreviewCustomSfx={previewCustomSfxSlot}
           autoAcceptUsers={autoAcceptUsers}
           onRemoveTrustedUser={removeTrustedUser}
           soundboardIconsEnabled={soundboardIconsShown}

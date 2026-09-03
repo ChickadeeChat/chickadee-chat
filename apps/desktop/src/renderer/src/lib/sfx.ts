@@ -1,5 +1,6 @@
-import type { CustomSfxSlot } from '@chickadee/shared';
+import type { CustomSfxSlot, PersistedSettings } from '@chickadee/shared';
 import { getSharedAudioContext, getMasterBus } from './audioContext';
+import { readSetting } from './settings';
 
 export type SfxType =
   | 'join'
@@ -195,6 +196,25 @@ export const CUE_TO_SLOT: Record<SfxType, CustomSfxSlot> = Object.fromEntries(
 ) as Record<SfxType, CustomSfxSlot>;
 
 /**
+ * The Settings toggle governing each slot. `join` keeps the historic key name
+ * from when one toggle covered both directions.
+ */
+export const SLOT_TO_SETTING: Record<CustomSfxSlot, keyof PersistedSettings> = {
+  join: 'sfxJoinLeaveEnabled',
+  leave: 'sfxLeaveEnabled',
+  mute: 'sfxMuteEnabled',
+  muteOther: 'sfxMuteOtherEnabled',
+  transmit: 'sfxTransmitEnabled',
+  chat: 'sfxChatEnabled',
+  deafen: 'sfxDeafenEnabled',
+  moderation: 'sfxModerationEnabled',
+  spotlight: 'sfxSpotlightEnabled',
+  screenShare: 'sfxScreenShareEnabled',
+  transfer: 'sfxTransferEnabled',
+  connection: 'sfxConnectionEnabled',
+};
+
+/**
  * Decoded custom-sound buffers, keyed by slot — populated by
  * hooks/useCustomSfx.ts (which owns the IPC read + decode). At most 12
  * entries by construction, so no LRU eviction is needed. A slot with no
@@ -246,6 +266,23 @@ function playTone(ctx: AudioContext, out: AudioNode, now: number, tone: Tone): v
   gain.connect(out);
   osc.start(start);
   osc.stop(start + tone.duration);
+}
+
+/**
+ * Play a cue if the user wants it: resolves the master toggle, the cue's own
+ * category toggle and the volume here rather than at the call site. `playSfx`
+ * below stays the unconditional primitive, for auditioning a sound whose
+ * category toggle is currently off.
+ *
+ * Returns whether it actually played, which the presence cue needs: its
+ * anti-overlap window must be consumed by a cue that was heard, never by one
+ * the user has switched off.
+ */
+export function playCue(type: SfxType): boolean {
+  if (!readSetting('sfxEnabled')) return false;
+  if (!readSetting(SLOT_TO_SETTING[CUE_TO_SLOT[type]])) return false;
+  playSfx(type, readSetting('sfxVolume'));
+  return true;
 }
 
 export function playSfx(type: SfxType, volume: number): void {

@@ -7,53 +7,11 @@ import type { SettingsModalProps } from './types';
 
 type SfxTabProps = Pick<
   SettingsModalProps,
-  | 'sfxEnabled' | 'onChangeSfxEnabled'
-  | 'sfxJoinLeaveEnabled' | 'onChangeSfxJoinLeaveEnabled'
-  | 'sfxLeaveEnabled' | 'onChangeSfxLeaveEnabled'
-  | 'sfxMuteEnabled' | 'onChangeSfxMuteEnabled'
-  | 'sfxMuteOtherEnabled' | 'onChangeSfxMuteOtherEnabled'
-  | 'sfxTransmitEnabled' | 'onChangeSfxTransmitEnabled'
-  | 'sfxChatEnabled' | 'onChangeSfxChatEnabled'
-  | 'sfxDeafenEnabled' | 'onChangeSfxDeafenEnabled'
-  | 'sfxModerationEnabled' | 'onChangeSfxModerationEnabled'
-  | 'sfxSpotlightEnabled' | 'onChangeSfxSpotlightEnabled'
-  | 'sfxScreenShareEnabled' | 'onChangeSfxScreenShareEnabled'
-  | 'sfxTransferEnabled' | 'onChangeSfxTransferEnabled'
-  | 'sfxConnectionEnabled' | 'onChangeSfxConnectionEnabled'
-  | 'sfxVolume' | 'onChangeSfxVolume'
   | 'customSfxSlots' | 'customSfxBusySlot' | 'customSfxError'
   | 'onChooseCustomSfx' | 'onResetCustomSfx' | 'onPreviewCustomSfx'
 >;
 
 export function SfxTab({
-  sfxEnabled,
-  onChangeSfxEnabled,
-  sfxJoinLeaveEnabled,
-  onChangeSfxJoinLeaveEnabled,
-  sfxLeaveEnabled,
-  onChangeSfxLeaveEnabled,
-  sfxMuteEnabled,
-  onChangeSfxMuteEnabled,
-  sfxMuteOtherEnabled,
-  onChangeSfxMuteOtherEnabled,
-  sfxTransmitEnabled,
-  onChangeSfxTransmitEnabled,
-  sfxChatEnabled,
-  onChangeSfxChatEnabled,
-  sfxDeafenEnabled,
-  onChangeSfxDeafenEnabled,
-  sfxModerationEnabled,
-  onChangeSfxModerationEnabled,
-  sfxSpotlightEnabled,
-  onChangeSfxSpotlightEnabled,
-  sfxScreenShareEnabled,
-  onChangeSfxScreenShareEnabled,
-  sfxTransferEnabled,
-  onChangeSfxTransferEnabled,
-  sfxConnectionEnabled,
-  onChangeSfxConnectionEnabled,
-  sfxVolume,
-  onChangeSfxVolume,
   customSfxSlots,
   customSfxBusySlot,
   customSfxError,
@@ -61,6 +19,20 @@ export function SfxTab({
   onResetCustomSfx,
   onPreviewCustomSfx,
 }: SfxTabProps): React.JSX.Element {
+  const [sfxEnabled, onChangeSfxEnabled] = useSetting('sfxEnabled');
+  const [sfxVolume, onChangeSfxVolume] = useSetting('sfxVolume');
+  const [sfxJoinLeaveEnabled, onChangeSfxJoinLeaveEnabled] = useSetting('sfxJoinLeaveEnabled');
+  const [sfxLeaveEnabled, onChangeSfxLeaveEnabled] = useSetting('sfxLeaveEnabled');
+  const [sfxMuteEnabled, onChangeSfxMuteEnabled] = useSetting('sfxMuteEnabled');
+  const [sfxMuteOtherEnabled, onChangeSfxMuteOtherEnabled] = useSetting('sfxMuteOtherEnabled');
+  const [sfxTransmitEnabled, onChangeSfxTransmitEnabled] = useSetting('sfxTransmitEnabled');
+  const [sfxChatEnabled, onChangeSfxChatEnabled] = useSetting('sfxChatEnabled');
+  const [sfxDeafenEnabled, onChangeSfxDeafenEnabled] = useSetting('sfxDeafenEnabled');
+  const [sfxModerationEnabled, onChangeSfxModerationEnabled] = useSetting('sfxModerationEnabled');
+  const [sfxSpotlightEnabled, onChangeSfxSpotlightEnabled] = useSetting('sfxSpotlightEnabled');
+  const [sfxScreenShareEnabled, onChangeSfxScreenShareEnabled] = useSetting('sfxScreenShareEnabled');
+  const [sfxTransferEnabled, onChangeSfxTransferEnabled] = useSetting('sfxTransferEnabled');
+  const [sfxConnectionEnabled, onChangeSfxConnectionEnabled] = useSetting('sfxConnectionEnabled');
   const [presenceNotifyEnabled, onChangePresenceNotifyEnabled] = useSetting('presenceNotifyEnabled');
   const [presencePulseEnabled, onChangePresencePulseEnabled] = useSetting('presencePulseEnabled');
   const [presenceTtsEnabled, onChangePresenceTtsEnabled] = useSetting('presenceTtsEnabled');

@@ -10,9 +10,6 @@ import {
 } from './sfxTriggers';
 
 const base = {
-  sfxEnabled: true,
-  joinEnabled: true,
-  leaveEnabled: true,
   roomId: 'general' as string | null,
   prevRoomId: 'general' as string | null,
 };
@@ -33,23 +30,6 @@ describe('decideLocalRoomCue', () => {
     expect(decideLocalRoomCue({ ...base, roomId: 'lounge' }).cue).toBe('join');
   });
 
-  it('still stamps the room change when the arrival cue is disabled', () => {
-    const d = decideLocalRoomCue({ ...base, prevRoomId: null, joinEnabled: false });
-    expect(d).toEqual({ cue: null, roomChanged: true });
-  });
-
-  it('honours the two direction toggles independently', () => {
-    expect(decideLocalRoomCue({ ...base, prevRoomId: null, leaveEnabled: false }).cue).toBe('join');
-    expect(
-      decideLocalRoomCue({ ...base, roomId: null, joinEnabled: false }).cue,
-    ).toBe('leave');
-  });
-
-  it('does nothing at all while sfx are disabled', () => {
-    const d = decideLocalRoomCue({ ...base, prevRoomId: null, sfxEnabled: false });
-    expect(d).toEqual({ cue: null, roomChanged: false });
-  });
-
   it('stays silent when the room did not change', () => {
     expect(decideLocalRoomCue(base)).toEqual({ cue: null, roomChanged: false });
   });
@@ -57,8 +37,6 @@ describe('decideLocalRoomCue', () => {
 
 const muteCtx = {
   inRoom: true,
-  sfxEnabled: true,
-  muteEnabled: true,
   inputMode: 'voice' as const,
   msSinceRoomChange: POST_ROOM_CHANGE_SUPPRESS_MS + 1,
 };
@@ -73,14 +51,11 @@ describe('decideMuteCue', () => {
     expect(decideMuteCue(false, { ...muteCtx, inputMode: 'ptt' })).toBeNull();
     expect(decideMuteCue(false, { ...muteCtx, inRoom: false })).toBeNull();
     expect(decideMuteCue(false, { ...muteCtx, msSinceRoomChange: 500 })).toBeNull();
-    expect(decideMuteCue(false, { ...muteCtx, muteEnabled: false })).toBeNull();
   });
 });
 
 const txCtx = {
   inRoom: true,
-  sfxEnabled: true,
-  transmitEnabled: true,
   inputMode: 'voice' as const,
   micButtonOn: true,
   msSinceRoomChange: POST_ROOM_CHANGE_SUPPRESS_MS + 1,
@@ -100,16 +75,13 @@ describe('decideTransmitCue', () => {
     expect(decideTransmitCue(true, { ...txCtx, inputMode: 'ptt', micButtonOn: false })).toBe('transmit-open');
   });
 
-  it('is silent when disabled, out of room, or right after a room change', () => {
-    expect(decideTransmitCue(true, { ...txCtx, transmitEnabled: false })).toBeNull();
+  it('is silent out of room, or right after a room change', () => {
     expect(decideTransmitCue(true, { ...txCtx, inRoom: false })).toBeNull();
     expect(decideTransmitCue(true, { ...txCtx, msSinceRoomChange: 100 })).toBeNull();
   });
 });
 
 const screenBase = {
-  sfxEnabled: true,
-  screenShareEnabled: true,
   inRoom: true,
   sharingIds: '',
   prevSharingIds: '',
@@ -127,9 +99,7 @@ describe('decideScreenShareCue', () => {
     expect(decideScreenShareCue({ ...screenBase, sharingIds: 'p2', prevSharingIds: 'p1' })).toBeNull();
   });
 
-  it('is silent when disabled, out of room, or inside the roster-settle window', () => {
-    expect(decideScreenShareCue({ ...screenBase, sharingIds: 'p1', screenShareEnabled: false })).toBeNull();
-    expect(decideScreenShareCue({ ...screenBase, sharingIds: 'p1', sfxEnabled: false })).toBeNull();
+  it('is silent out of room, or inside the roster-settle window', () => {
     expect(decideScreenShareCue({ ...screenBase, sharingIds: 'p1', inRoom: false })).toBeNull();
     expect(
       decideScreenShareCue({ ...screenBase, sharingIds: 'p1', lastRoomChangeAt: screenBase.now - ROSTER_SETTLE_MS + 50 }),
@@ -138,8 +108,6 @@ describe('decideScreenShareCue', () => {
 });
 
 const spotlightBase = {
-  sfxEnabled: true,
-  spotlightEnabled: true,
   prevHolderId: null as string | null,
   prevKind: null as 'screen' | 'camera' | null,
   holderId: null as string | null,
@@ -163,10 +131,8 @@ describe('decideSpotlightCue', () => {
     expect(decideSpotlightCue({ ...held, holderId: null, kind: null })).toBeNull();
   });
 
-  it('is silent when unchanged or disabled', () => {
+  it('is silent when unchanged', () => {
     const held = { ...spotlightBase, prevHolderId: 'p1', prevKind: 'camera' as const, holderId: 'p1', kind: 'camera' as const };
     expect(decideSpotlightCue(held)).toBeNull();
-    expect(decideSpotlightCue({ ...spotlightBase, holderId: 'p1', kind: 'camera', spotlightEnabled: false })).toBeNull();
-    expect(decideSpotlightCue({ ...spotlightBase, holderId: 'p1', kind: 'camera', sfxEnabled: false })).toBeNull();
   });
 });

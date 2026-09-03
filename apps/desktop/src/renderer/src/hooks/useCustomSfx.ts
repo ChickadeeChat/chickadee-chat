@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CustomSfxSlot } from '@chickadee/shared';
 import { getSharedAudioContext } from '../lib/audioContext';
+import { readSetting } from '../lib/settings';
 import { loadAndDecodeSlot } from '../lib/customSfxPlayer';
 import { SFX_SLOTS, playSfx, setCustomSfxBuffer } from '../lib/sfx';
 import { useAutoClearError } from './useAutoClearError';
@@ -13,7 +14,7 @@ export interface CustomSfx {
   customSfxError: string | null;
   chooseFile: (slot: CustomSfxSlot) => void;
   resetSlot: (slot: CustomSfxSlot) => void;
-  previewSlot: (slot: CustomSfxSlot, volume: number) => void;
+  previewSlot: (slot: CustomSfxSlot) => void;
 }
 
 /** Purely local — no P2P or signaling involvement, unlike the very similarly-shaped useSoundboardLibrary. */
@@ -71,8 +72,10 @@ export function useCustomSfx(): CustomSfx {
   // Plays the slot's first cue so the user can hear what they just picked,
   // over the exact same playback path (custom buffer or synth fallback) a
   // real trigger uses.
-  const previewSlot = useCallback((slot: CustomSfxSlot, volume: number) => {
-    playSfx(SFX_SLOTS[slot][0], volume);
+  // Deliberately playSfx, not playCue: auditioning a sound must work while its
+  // category toggle is off, which is exactly when you are here to change it.
+  const previewSlot = useCallback((slot: CustomSfxSlot) => {
+    playSfx(SFX_SLOTS[slot][0], readSetting('sfxVolume'));
   }, []);
 
   return {
