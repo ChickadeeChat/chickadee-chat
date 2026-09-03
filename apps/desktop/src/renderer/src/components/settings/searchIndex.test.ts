@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { defaultSettings, type PersistedSettings } from '@chickadee/shared';
 import { SETTINGS_SEARCH_COVERAGE, SETTINGS_SEARCH_INDEX, SUBSECTIONS, getSearchResults } from './searchIndex';
 
@@ -83,5 +85,109 @@ describe('settings search coverage', () => {
 
   it('entries carry no duplicate labels, since coverage points at them by label', () => {
     expect(LABELS.size).toBe(SETTINGS_SEARCH_INDEX.length);
+  });
+});
+
+/**
+ * Reachability: a search result must land somewhere the setting can actually be
+ * changed. The checks above prove the coverage map and the index agree with each
+ * other; nothing tied either to the tabs. `chatPanelWidth` sat in both for
+ * months pointing at a section whose width slider had become the divider drag.
+ *
+ * Parsed from source rather than rendered, following ipc/channels.test.ts: the
+ * question is which keys a tab's component tree can touch at all, which is
+ * static, and rendering would drag Electron and a live settings store in.
+ */
+describe('search entries point at a tab that can change the setting', () => {
+  const SETTINGS_DIR = __dirname;
+  const COMPONENTS = join(SETTINGS_DIR, '..');
+
+  /**
+   * Bound through App's hooks rather than a settings read, so the key name never
+   * appears in the tab's tree. The control is real — these are ProfileTab's name
+   * field and its CustomStatusEditor, which take composed props (`customStatus`,
+   * `recentStatuses`, `name`) instead of key names.
+   */
+  const BOUND_THROUGH_PROPS: (keyof PersistedSettings)[] = [
+    'displayName',
+    'customStatusEmoji',
+    'customStatusText',
+    'recentCustomStatuses',
+  ];
+
+  function keysTouchedBy(entryFile: string): Set<string> {
+    const seen = new Set<string>();
+    const keys = new Set<string>();
+    const stack = [entryFile];
+
+    while (stack.length > 0) {
+      const file = stack.pop()!;
+      if (seen.has(file) || !existsSync(file)) continue;
+      seen.add(file);
+      const src = readFileSync(file, 'utf8');
+
+      for (const m of src.matchAll(/(?:useSetting|readSetting|writeSetting)\(\s*'([^']+)'/g)) keys.add(m[1]);
+      for (const m of src.matchAll(/store\.(?:get|set)([A-Z]\w*)\(/g)) {
+        keys.add(m[1][0].toLowerCase() + m[1].slice(1));
+      }
+      // Props picked off SettingsModalProps count too: 19 keys still arrive that
+      // way, because their write does more than persist.
+      const pick = src.match(/Pick<\s*SettingsModalProps,([\s\S]*?)>\s*(?:;|&)/);
+      if (pick) {
+        for (const m of pick[1].matchAll(/'([^']+)'/g)) {
+          keys.add(m[1]);
+          const onChange = m[1].match(/^onChange(\w)(\w*)$/);
+          if (onChange) keys.add(onChange[1].toLowerCase() + onChange[2]);
+        }
+      }
+
+      // Follow relative imports that stay inside components/, which is the tab's
+      // own tree — the rows, editors and pickers it renders.
+      for (const m of src.matchAll(/from\s+'(\.[^']+)'/g)) {
+        const resolved = resolve(dirname(file), m[1]);
+        for (const ext of ['.tsx', '.ts']) {
+          if (existsSync(resolved + ext) && resolved.startsWith(COMPONENTS)) stack.push(resolved + ext);
+        }
+      }
+    }
+    return keys;
+  }
+
+  const TAB_KEYS = new Map<string, Set<string>>(
+    readdirSync(SETTINGS_DIR)
+      .filter((f) => f.endsWith('Tab.tsx'))
+      .map((f) => [f.replace('Tab.tsx', '').toLowerCase(), keysTouchedBy(join(SETTINGS_DIR, f))]),
+  );
+
+  it('finds every tab', () => {
+    expect([...TAB_KEYS.keys()].sort()).toEqual(
+      ['app', 'audio', 'chat', 'connection', 'keybindings', 'profile', 'reactions', 'sfx', 'soundboard', 'ui', 'video'].sort(),
+    );
+  });
+
+  it('every searchable key is reachable from the tab its entry names', () => {
+    const byLabel = new Map(SETTINGS_SEARCH_INDEX.map((e) => [e.label, e]));
+    const unreachable: string[] = [];
+
+    for (const [key, label] of Object.entries(SETTINGS_SEARCH_COVERAGE)) {
+      if (label == null) continue;
+      if (BOUND_THROUGH_PROPS.includes(key as keyof PersistedSettings)) continue;
+      const entry = byLabel.get(label);
+      if (!entry) continue; // the orphan-label test above owns this case
+      if (!TAB_KEYS.get(entry.tab)?.has(key)) unreachable.push(`${key} -> '${label}' (${entry.tab} tab)`);
+    }
+
+    expect(unreachable).toEqual([]);
+  });
+
+  it('every key pinned as prop-bound really is absent from its tab', () => {
+    // Guards the escape hatch: once such a control reads its own key, the pin
+    // should go, or it silently exempts a key that no longer needs exempting.
+    for (const key of BOUND_THROUGH_PROPS) {
+      const label = SETTINGS_SEARCH_COVERAGE[key];
+      expect(label, `${key} should still be searchable`).toBeTruthy();
+      const entry = SETTINGS_SEARCH_INDEX.find((e) => e.label === label)!;
+      expect(TAB_KEYS.get(entry.tab)?.has(key), `${key} is reachable now — drop the pin`).toBe(false);
+    }
   });
 });

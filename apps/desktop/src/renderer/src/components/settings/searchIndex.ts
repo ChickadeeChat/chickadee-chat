@@ -55,7 +55,6 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Chat Voice', description: 'Your voice for others using TTS', tab: 'chat', sectionId: 'section-chat-tts', keywords: ['tts', 'voice', 'text to speech', 'preference', 'uk', 'female', 'male'] },
   { label: 'Enable Chat', description: 'Take part in room text chat at all', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['chat', 'enable', 'disable', 'off', 'text', 'messages', 'panel', 'hide', 'opt out'] },
   { label: 'Chat Font Size', description: 'Chat message text size', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['font', 'size', 'scale', 'text', 'chat', 'zoom'] },
-  { label: 'Chat Width', description: 'Room chat panel width', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['width', 'panel', 'chat', 'size', 'scale'] },
   { label: 'Show Avatars', description: 'Show a small avatar beside each group of chat messages', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['avatar', 'picture', 'compact', 'density', 'chat', 'grouping'] },
   { label: 'Keep Chat History', description: 'Keep messages between room switches and restarts', tab: 'chat', sectionId: 'section-chat-history', keywords: ['history', 'persist', 'save', 'scrollback', 'log', 'restart', 'remember', 'privacy'] },
   { label: 'Clear Chat History', description: 'Delete every saved room log from this device', tab: 'chat', sectionId: 'section-chat-history', keywords: ['clear', 'delete', 'history', 'wipe', 'purge', 'privacy', 'log', 'storage', 'disk'] },
@@ -238,10 +237,11 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   chatEnabled: 'Enable Chat',
   chatFontSize: 'Chat Font Size',
   chatPosition: 'Chat Panel Position',
-  chatPanelWidth: 'Chat Width',
   chatShowAvatars: 'Show Avatars',
   chatHistoryPersist: 'Keep Chat History',
-  // Dragged, not a Settings control.
+  // Dragged, not Settings controls: the chat panel width is the divider, the
+  // sidebar width its own drag handle.
+  chatPanelWidth: null,
   sidebarWidthScale: null,
   chatTtsEnabled: 'Text-to-Speech',
   chatTtsSpeakName: 'Speak Sender Name',
