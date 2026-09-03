@@ -5,6 +5,9 @@ import {
   computeScreenAudioEncoding,
   computeMeshEncoding,
   applyUploadBudget,
+  applyResolutionDerate,
+  computeStageEncoding,
+  resolutionLabel,
   formatBitrate,
   STAGE_UPLOAD_BUDGET_BPS,
 } from './encodingParams';
@@ -42,6 +45,25 @@ describe('computeVideoEncoding', () => {
   it('carries the selected framerate through and defaults bad input to 30', () => {
     expect(computeVideoEncoding('camera', '720p', '60', 'high').maxFramerate).toBe(60);
     expect(computeVideoEncoding('camera', '720p', 'nonsense', 'high').maxFramerate).toBe(30);
+  });
+
+  it('prices framerate into the bitrate — 60 fps costs more than 30, sub-linearly', () => {
+    // Pricing it at nothing let 60 fps share the 30 fps ceiling, halving the
+    // per-frame budget; maintain-resolution then paid it back in dropped frames.
+    const at15 = computeVideoEncoding('screen', '1080p', '15', 'high').maxBitrate!;
+    const at30 = computeVideoEncoding('screen', '1080p', '30', 'high').maxBitrate!;
+    const at60 = computeVideoEncoding('screen', '1080p', '60', 'high').maxBitrate!;
+    expect(at15).toBeLessThan(at30);
+    expect(at60).toBeGreaterThan(at30);
+    expect(at60).toBeLessThan(at30 * 2); // inter-frame prediction absorbs most of it
+    expect(at30).toBe(4_500_000); // 30 fps is the base row: the table is unchanged there
+  });
+
+  it('leaves the framerate price off the uncapped and thumbnail paths', () => {
+    expect(computeVideoEncoding('screen', '1080p', '60', 'max').maxBitrate).toBeUndefined();
+    expect(computeVideoEncoding('camera', '1080p', '60', 'high', 'thumbnail')).toEqual(
+      computeVideoEncoding('camera', '1080p', '30', 'high', 'thumbnail'),
+    );
   });
 
   it('falls back to the 720p row for unknown resolutions', () => {
@@ -99,6 +121,93 @@ describe('applyUploadBudget', () => {
   });
 });
 
+describe('applyResolutionDerate', () => {
+  const enc = (maxBitrate: number, maxFramerate: number) => ({
+    maxBitrate,
+    maxFramerate,
+    degradationPreference: 'maintain-resolution' as const,
+  });
+
+  it('leaves a healthy bitrate-per-pixel alone', () => {
+    // 1080p30 at 4.5 Mbps = 0.072 bpp, well clear of the screen floor.
+    const enc1080 = applyResolutionDerate(enc(4_500_000, 30), 'screen', '1080p');
+    expect(enc1080.scaleResolutionDownBy).toBeUndefined();
+  });
+
+  it('downscales when the bitrate cannot carry the pixels', () => {
+    // The headline case: 4K to 4 watchers on the default budget is 3 Mbps = 0.012 bpp.
+    const scale = applyResolutionDerate(enc(3_000_000, 30), 'screen', '4K').scaleResolutionDownBy!;
+    expect(scale).toBeGreaterThan(1);
+    // Lands near 1080p, which is what that bitrate can actually hold.
+    expect(2160 / scale).toBeGreaterThan(900);
+    expect(2160 / scale).toBeLessThan(1200);
+  });
+
+  it('counts framerate, so 60 fps derates where 30 fps does not', () => {
+    const at30 = applyResolutionDerate(enc(3_000_000, 30), 'screen', '1080p');
+    const at60 = applyResolutionDerate(enc(3_000_000, 60), 'screen', '1080p');
+    expect(at30.scaleResolutionDownBy).toBeUndefined();
+    expect(at60.scaleResolutionDownBy).toBeGreaterThan(1);
+  });
+
+  it('holds camera to a looser floor than screen', () => {
+    const bps = 2_100_000; // 0.034 bpp at 1080p30 — past screen's deadband, inside camera's
+    expect(applyResolutionDerate(enc(bps, 30), 'camera', '1080p').scaleResolutionDownBy)
+      .toBeUndefined();
+    expect(applyResolutionDerate(enc(bps, 30), 'screen', '1080p').scaleResolutionDownBy)
+      .toBeGreaterThan(1);
+  });
+
+  it('caps the derate and never derates an uncapped encoding', () => {
+    expect(applyResolutionDerate(enc(50_000, 60), 'screen', '4K').scaleResolutionDownBy).toBe(4);
+    const uncapped = { maxFramerate: 30, degradationPreference: 'balanced' as const };
+    expect(applyResolutionDerate(uncapped, 'screen', '4K')).toEqual(uncapped);
+  });
+
+  it('falls back to the 720p pixel count for an unknown resolution', () => {
+    expect(applyResolutionDerate(enc(3_000_000, 30), 'screen', 'weird')).toEqual(
+      applyResolutionDerate(enc(3_000_000, 30), 'screen', '720p'),
+    );
+  });
+});
+
+describe('computeStageEncoding', () => {
+  it('composes tier cap, budget share and derate in that order', () => {
+    const tier = computeVideoEncoding('screen', '4K', '30', 'high');
+    const budgeted = applyUploadBudget(tier, 4, 12_000_000);
+    expect(computeStageEncoding('screen', '4K', '30', 'high', 4, 12_000_000)).toEqual(
+      applyResolutionDerate(budgeted, 'screen', '4K'),
+    );
+  });
+
+  it('stops a higher resolution costing quality once the budget binds', () => {
+    // The trap this exists for: at a fixed budget share more pixels meant fewer
+    // bits each, so raising the setting made the picture strictly worse.
+    const at1080 = computeStageEncoding('screen', '1080p', '30', 'high', 4, 12_000_000);
+    const at4k = computeStageEncoding('screen', '4K', '30', 'high', 4, 12_000_000);
+    expect(at4k.maxBitrate).toBe(at1080.maxBitrate); // the same share of the budget
+    expect(2160 / (at4k.scaleResolutionDownBy ?? 1)).toBeGreaterThan(900);
+  });
+
+  it('leaves a comfortable stage untouched', () => {
+    const solo = computeStageEncoding('screen', '1080p', '30', 'high', 1, 12_000_000);
+    expect(solo.maxBitrate).toBe(4_500_000);
+    expect(solo.scaleResolutionDownBy).toBeUndefined();
+  });
+});
+
+describe('resolutionLabel', () => {
+  it('keeps the preset name when nothing was derated', () => {
+    expect(resolutionLabel('4K')).toBe('4K');
+    expect(resolutionLabel('1080p', 1)).toBe('1080p');
+  });
+
+  it('reports the height actually encoded when derated', () => {
+    expect(resolutionLabel('4K', 2)).toBe('1080p');
+    expect(resolutionLabel('1080p', 4)).toBe('270p');
+  });
+});
+
 describe('computeMeshEncoding', () => {
   it('makes both camera + screen thumbnails when we hold no stage', () => {
     const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'balanced', 'balanced');
@@ -110,9 +219,10 @@ describe('computeMeshEncoding', () => {
 
   it('promotes only the spotlighted kind to a budget-clamped stage encoding', () => {
     const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'screen', 3);
-    // Screen is the stage: tier cap clamped by budget / 3 watchers.
-    const stageBase = computeVideoEncoding('screen', '1080p', '60', 'high');
-    expect(mesh.screen).toEqual(applyUploadBudget(stageBase, 3, STAGE_UPLOAD_BUDGET_BPS));
+    // Screen is the stage: the whole pipeline, budget split across 3 watchers.
+    expect(mesh.screen).toEqual(
+      computeStageEncoding('screen', '1080p', '60', 'high', 3, STAGE_UPLOAD_BUDGET_BPS),
+    );
     // Camera stays a thumbnail.
     expect(mesh.camera).toEqual(computeVideoEncoding('camera', '720p', '30', 'high', 'thumbnail'));
   });

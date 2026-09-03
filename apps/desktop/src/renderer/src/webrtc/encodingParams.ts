@@ -8,6 +8,7 @@
  */
 
 import type { AudioQuality, VideoQuality } from '@chickadee/shared';
+import { RESOLUTION_MAP } from './mediaConstraints';
 
 /** The subset of `RTCRtpEncodingParameters` we set, plus the top-level degradation pref. */
 export interface VideoEncoding {
@@ -50,8 +51,8 @@ export interface MeshEncoding {
 }
 
 /**
- * Quality-first base bitrate ceilings (bits/sec) at the `'high'` tier, keyed by
- * resolution. Tuned to preserve sharpness while still cutting well below
+ * Quality-first base bitrate ceilings (bits/sec) at the `'high'` tier and 30 fps,
+ * keyed by resolution. Tuned to preserve sharpness while still cutting well below
  * Chromium's uncapped defaults. Screen runs higher than camera at the same
  * resolution because shared content (text/UI/games) wants detail.
  */
@@ -77,6 +78,17 @@ const QUALITY_MULTIPLIER: Record<Exclude<VideoQuality, 'max'>, number> = {
   balanced: 0.6,
   saver: 0.35,
 };
+
+/**
+ * Framerate priced against the 30 fps base as `sqrt(fps / 30)` — 60 fps costs
+ * ~1.4x, not 2x, because inter-frame prediction absorbs most of the extra frames.
+ * Pricing it at nothing (which it was) let 60 fps share the 30 fps ceiling, halving
+ * the per-frame budget; screen's `maintain-resolution` then paid the shortfall back
+ * in dropped frames, so choosing 60 fps bought encode CPU and little else.
+ */
+function framerateMultiplier(fps: number): number {
+  return Math.sqrt(fps / 30);
+}
 
 /** Opus `maxaveragebitrate` (bits/sec) per mic tier. */
 const AUDIO_BPS: Record<AudioQuality, number> = {
@@ -139,9 +151,11 @@ export function computeVideoEncoding(
   }
   const base = kind === 'camera' ? CAMERA_BASE_BPS : SCREEN_BASE_BPS;
   const baseBps = base[resolution] ?? base['720p'];
-  const maxBitrate =
-    quality === 'max' ? undefined : Math.round(baseBps * QUALITY_MULTIPLIER[quality]);
   const fps = parseInt(framerate, 10) || 30;
+  const maxBitrate =
+    quality === 'max'
+      ? undefined
+      : Math.round(baseBps * QUALITY_MULTIPLIER[quality] * framerateMultiplier(fps));
   return {
     maxBitrate,
     maxFramerate: fps,
@@ -164,6 +178,87 @@ export function applyUploadBudget(
   const perViewer = Math.floor(budget / Math.max(1, viewers));
   const capped = enc.maxBitrate == null ? perViewer : Math.min(enc.maxBitrate, perViewer);
   return { ...enc, maxBitrate: capped };
+}
+
+/**
+ * Bits per pixel per frame below which an encoder can no longer hold a frame
+ * together at full resolution. Screen content (text, UI edges, HUDs) breaks up
+ * sooner than camera content, which is soft to begin with.
+ */
+const MIN_BPP: Record<'camera' | 'screen', number> = { camera: 0.04, screen: 0.05 };
+
+/**
+ * Ceiling on the derate — 4K lands at 540p here. Past this the stage would be
+ * smaller than the gallery thumbnails it sits above, and the encoder's own
+ * degradation handling is the better tool for whatever bitrate is left.
+ */
+const MAX_DERATE = 4;
+
+/**
+ * Deadband. A few percent off the frame recovers no meaningful bpp but still
+ * costs a re-scale, and the defaults sit just under the floor at 4 watchers
+ * (0.048 vs 0.05) — without this they would read as a permanent "1061p – 1080p"
+ * with nothing actually wrong.
+ */
+const MIN_DERATE = 1.15;
+
+/** Pixels in a resolution preset, falling back to the 720p row like the bitrate tables. */
+function pixelsFor(resolution: string): number {
+  const res = RESOLUTION_MAP[resolution] ?? RESOLUTION_MAP['720p'];
+  return res.width * res.height;
+}
+
+/**
+ * Downscale the stage when the budget share cannot carry the chosen resolution.
+ * Without this, raising resolution while the budget binds made the picture
+ * strictly WORSE: `budget / viewers` fixes the bitrate, so extra pixels only thin
+ * it out (4K to 4 watchers on the default budget is 0.012 bpp) — and screen's
+ * `maintain-resolution` then spends the shortfall on framerate, turning a game
+ * share into a slideshow. Deciding the trade here makes it explicit and
+ * predictable, and pairs correctly with `maintain-resolution`, which now holds
+ * the derated size rather than an unaffordable one.
+ *
+ * bpp falls with the square of the scale factor, hence the square root.
+ */
+export function applyResolutionDerate(
+  enc: VideoEncoding,
+  kind: 'camera' | 'screen',
+  resolution: string,
+): VideoEncoding {
+  if (enc.maxBitrate == null) return enc; // uncapped: nothing to price the pixels against
+  const bpp = enc.maxBitrate / (pixelsFor(resolution) * enc.maxFramerate);
+  const scale = Math.sqrt(MIN_BPP[kind] / bpp);
+  if (scale < MIN_DERATE) return enc;
+  return { ...enc, scaleResolutionDownBy: Math.min(MAX_DERATE, scale) };
+}
+
+/**
+ * The whole stage pipeline: tier ceiling, clamped by this viewer's share of the
+ * upload budget, then derated to a resolution that share can carry. One function
+ * because the Settings summary has to quote the same numbers the mesh sends.
+ */
+export function computeStageEncoding(
+  kind: 'camera' | 'screen',
+  resolution: string,
+  framerate: string,
+  quality: VideoQuality,
+  watchers: number,
+  budget: number = STAGE_UPLOAD_BUDGET_BPS,
+): VideoEncoding {
+  const tier = computeVideoEncoding(kind, resolution, framerate, quality, 'stage');
+  return applyResolutionDerate(applyUploadBudget(tier, watchers, budget), kind, resolution);
+}
+
+/**
+ * How a stage encoding's resolution should be labelled: the user's own preset name
+ * when nothing was derated, else the vertical resolution actually encoded. Settings
+ * quotes this so a derate is visible instead of silently contradicting the picker
+ * above it.
+ */
+export function resolutionLabel(resolution: string, scale?: number): string {
+  if (scale == null || scale <= 1) return resolution;
+  const res = RESOLUTION_MAP[resolution] ?? RESOLUTION_MAP['720p'];
+  return `${Math.round(res.height / scale)}p`;
 }
 
 /** The mic's Opus target: always mono (the capture is), always explicitly capped. */
@@ -194,9 +289,9 @@ export function formatBitrate(bps?: number): string {
 /**
  * Build the full mesh encoding config from the current settings + quality tiers,
  * given which of our streams (if any) currently holds the room stage and how many
- * peers are watching it. The spotlighted kind is `'stage'` (tier cap clamped by the
- * upload budget); the other kind, if published, is a compressed `'thumbnail'`. With
- * `stageKind = null` (we don't hold the stage) both camera + screen are thumbnails.
+ * peers are watching it. The spotlighted kind gets the full stage pipeline
+ * (`computeStageEncoding`); the other kind, if published, is a compressed
+ * `'thumbnail'`. With `stageKind = null` both camera + screen are thumbnails.
  */
 export function computeMeshEncoding(
   cameraResolution: string,
@@ -209,12 +304,14 @@ export function computeMeshEncoding(
   watcherCount = 0,
   budget: number = STAGE_UPLOAD_BUDGET_BPS,
 ): MeshEncoding {
-  const cameraRole: VideoRole = stageKind === 'camera' ? 'stage' : 'thumbnail';
-  const screenRole: VideoRole = stageKind === 'screen' ? 'stage' : 'thumbnail';
-  let camera = computeVideoEncoding('camera', cameraResolution, cameraFramerate, videoQuality, cameraRole);
-  let screen = computeVideoEncoding('screen', screenResolution, screenFramerate, videoQuality, screenRole);
-  if (cameraRole === 'stage') camera = applyUploadBudget(camera, watcherCount, budget);
-  if (screenRole === 'stage') screen = applyUploadBudget(screen, watcherCount, budget);
+  const camera =
+    stageKind === 'camera'
+      ? computeStageEncoding('camera', cameraResolution, cameraFramerate, videoQuality, watcherCount, budget)
+      : computeVideoEncoding('camera', cameraResolution, cameraFramerate, videoQuality, 'thumbnail');
+  const screen =
+    stageKind === 'screen'
+      ? computeStageEncoding('screen', screenResolution, screenFramerate, videoQuality, watcherCount, budget)
+      : computeVideoEncoding('screen', screenResolution, screenFramerate, videoQuality, 'thumbnail');
   return {
     camera,
     screen,

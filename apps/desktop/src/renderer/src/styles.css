@@ -4789,6 +4789,22 @@
   width: 220px;
 }
 
+/* Settings: the figures a section's controls actually produce — Video's stage
+   output at both ends of the watcher split, Audio's two Opus lines. Two columns
+   so they line up down the tab, and the same 220px as the selects above so the
+   whole right column shares one left edge. */
+.settings-sends {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--s-1) var(--s-2);
+  min-width: 220px;
+  font-size: var(--fs-1);
+}
+
+.settings-sends__when {
+  color: var(--dim);
+}
+
 .settings-row__label {
   display: flex;
   flex-direction: column;

@@ -130,10 +130,10 @@ export function App(): React.JSX.Element {
   const [micVolume, applyMicVolume] = useSetting('micVolume');
   const [outputVolume, applyOutputVolume] = useSetting('outputVolume');
 
-  const [cameraResolution, applyCameraResolution] = useSetting('cameraResolution');
-  const [cameraFramerate, applyCameraFramerate] = useSetting('cameraFramerate');
-  const [screenResolution, applyScreenResolution] = useSetting('screenResolution');
-  const [screenFramerate, applyScreenFramerate] = useSetting('screenFramerate');
+  const [cameraResolution] = useSetting('cameraResolution');
+  const [cameraFramerate] = useSetting('cameraFramerate');
+  const [screenResolution] = useSetting('screenResolution');
+  const [screenFramerate] = useSetting('screenFramerate');
   const [videoQuality] = useSetting('videoQuality');
   const [audioQuality] = useSetting('audioQuality');
   const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
@@ -1904,15 +1904,6 @@ export function App(): React.JSX.Element {
             )}
             {menus.videoMenuOpen && menus.videoMenuAnchor && (
               <VideoMenu
-
-                cameraResolution={cameraResolution}
-                onChangeCameraResolution={applyCameraResolution}
-                cameraFramerate={cameraFramerate}
-                onChangeCameraFramerate={applyCameraFramerate}
-                screenResolution={screenResolution}
-                onChangeScreenResolution={applyScreenResolution}
-                screenFramerate={screenFramerate}
-                onChangeScreenFramerate={applyScreenFramerate}
                 onOpenVideoSettings={() => { menus.closeVideoMenu(); setSettingsInitialTab('video'); setSettingsOpen(true); }}
                 onClose={menus.closeVideoMenu}
                 anchorRect={menus.videoMenuAnchor}

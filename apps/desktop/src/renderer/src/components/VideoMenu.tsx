@@ -1,17 +1,12 @@
 import { Settings } from 'lucide-react';
+import type { VideoQuality } from '@chickadee/shared';
 import { CustomSelect } from './CustomSelect';
 import { ChevronMenu } from './ChevronMenu';
+import { useSetting } from '../hooks/useSetting';
+import { computeStageEncoding, resolutionLabel } from '../webrtc/encodingParams';
+import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './settings/qualityPresets';
 
 interface VideoMenuProps {
-
-  cameraResolution: string;
-  onChangeCameraResolution: (res: string) => void;
-  cameraFramerate: string;
-  onChangeCameraFramerate: (fps: string) => void;
-  screenResolution: string;
-  onChangeScreenResolution: (res: string) => void;
-  screenFramerate: string;
-  onChangeScreenFramerate: (fps: string) => void;
   onOpenVideoSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
@@ -20,16 +15,23 @@ interface VideoMenuProps {
   onSelectVideoMode: (mode: 'camera' | 'screen') => void;
 }
 
-export function VideoMenu({
+const CAMERA_RESOLUTIONS = [
+  { value: '4K', label: '4K' },
+  { value: '1440p', label: '1440p' },
+  { value: '1080p', label: '1080p' },
+  { value: '720p', label: '720p' },
+  { value: '480p', label: '480p' },
+];
 
-  cameraResolution,
-  onChangeCameraResolution,
-  cameraFramerate,
-  onChangeCameraFramerate,
-  screenResolution,
-  onChangeScreenResolution,
-  screenFramerate,
-  onChangeScreenFramerate,
+const SCREEN_RESOLUTIONS = CAMERA_RESOLUTIONS.filter((o) => o.value !== '480p');
+
+const FRAMERATES = [
+  { value: '60', label: '60 fps' },
+  { value: '30', label: '30 fps' },
+  { value: '15', label: '15 fps' },
+];
+
+export function VideoMenu({
   onOpenVideoSettings,
   onClose,
   anchorRect,
@@ -37,32 +39,35 @@ export function VideoMenu({
   activeVideoMode,
   onSelectVideoMode,
 }: VideoMenuProps): React.JSX.Element {
-  const cameraResolutionOptions = [
-    { value: '4K', label: '4K' },
-    { value: '1440p', label: '1440p' },
-    { value: '1080p', label: '1080p' },
-    { value: '720p', label: '720p' },
-    { value: '480p', label: '480p' },
-  ];
+  const [cameraResolution, onChangeCameraResolution] = useSetting('cameraResolution');
+  const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
+  const [screenResolution, onChangeScreenResolution] = useSetting('screenResolution');
+  const [screenFramerate, onChangeScreenFramerate] = useSetting('screenFramerate');
+  const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
+  const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
 
-  const cameraFramerateOptions = [
-    { value: '60', label: '60 fps' },
-    { value: '30', label: '30 fps' },
-    { value: '15', label: '15 fps' },
-  ];
+  const camera = activeVideoMode === 'camera' && hasCamera;
+  const resolution = camera ? cameraResolution : screenResolution;
+  const framerate = camera ? cameraFramerate : screenFramerate;
+  const presetId = presetIdFor(videoQuality, uploadBudgetMbps);
 
-  const screenResolutionOptions = [
-    { value: '4K', label: 'Unlimited (4K)' },
-    { value: '1440p', label: '1440p' },
-    { value: '1080p', label: '1080p' },
-    { value: '720p', label: '720p' },
-  ];
-
-  const screenFramerateOptions = [
-    { value: '60', label: '60 fps' },
-    { value: '30', label: '30 fps' },
-    { value: '15', label: '15 fps' },
-  ];
+  // What a given Quality would actually send at the current resolution/framerate,
+  // judged at ONE watcher (the same rule as the Settings notice). Carrying it in
+  // each option's label puts the trade in front of the choice being made, and
+  // CustomSelect renders the selected label on the closed trigger — so it states
+  // permanently what a separate warning line only said once something was wrong.
+  const sentAt = (quality: VideoQuality, budgetMbps: number): string =>
+    resolutionLabel(
+      resolution,
+      computeStageEncoding(
+        camera ? 'camera' : 'screen',
+        resolution,
+        framerate,
+        quality,
+        1,
+        budgetMbps > 0 ? budgetMbps * 1_000_000 : 0,
+      ).scaleResolutionDownBy,
+    );
 
   return (
     <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={240} className="audio-menu menu-surface" snapToControlBar={true}>
@@ -85,43 +90,42 @@ export function VideoMenu({
           </button>
         </div>
 
-        {activeVideoMode === 'camera' && hasCamera ? (
-          <>
-            <div className="label" style={{ marginBottom: 'var(--s-1)' }}>Resolution</div>
-            <CustomSelect
-              value={cameraResolution}
-              onChange={onChangeCameraResolution}
-              options={cameraResolutionOptions}
-              className="settings-device-select"
-            />
+        <div className="label" style={{ marginBottom: 'var(--s-1)' }}>{camera ? 'Resolution' : 'Max Resolution'}</div>
+        <CustomSelect
+          value={resolution}
+          onChange={camera ? onChangeCameraResolution : onChangeScreenResolution}
+          options={camera ? CAMERA_RESOLUTIONS : SCREEN_RESOLUTIONS}
+          className="settings-device-select"
+        />
 
-            <div className="label" style={{ marginTop: 'var(--s-2)', marginBottom: 'var(--s-1)' }}>Framerate</div>
-            <CustomSelect
-              value={cameraFramerate}
-              onChange={onChangeCameraFramerate}
-              options={cameraFramerateOptions}
-              className="settings-device-select"
-            />
-          </>
-        ) : (
-          <>
-            <div className="label" style={{ marginBottom: 'var(--s-1)' }}>Max Resolution</div>
-            <CustomSelect
-              value={screenResolution}
-              onChange={onChangeScreenResolution}
-              options={screenResolutionOptions}
-              className="settings-device-select"
-            />
+        <div className="label" style={{ marginTop: 'var(--s-2)', marginBottom: 'var(--s-1)' }}>{camera ? 'Framerate' : 'Max Framerate'}</div>
+        <CustomSelect
+          value={framerate}
+          onChange={camera ? onChangeCameraFramerate : onChangeScreenFramerate}
+          options={FRAMERATES}
+          className="settings-device-select"
+        />
 
-            <div className="label" style={{ marginTop: 'var(--s-2)', marginBottom: 'var(--s-1)' }}>Max Framerate</div>
-            <CustomSelect
-              value={screenFramerate}
-              onChange={onChangeScreenFramerate}
-              options={screenFramerateOptions}
-              className="settings-device-select"
-            />
-          </>
-        )}
+        <div className="label" style={{ marginTop: 'var(--s-2)', marginBottom: 'var(--s-1)' }}>Quality</div>
+        <CustomSelect
+          value={presetId}
+          onChange={(id) => {
+            const preset = presetById(id);
+            if (!preset) return; // 'Custom' is a state, not a choice
+            onChangeVideoQuality(preset.videoQuality);
+            onChangeUploadBudgetMbps(preset.uploadBudgetMbps);
+          }}
+          options={[
+            ...QUALITY_PRESETS.map((p) => ({
+              value: p.id,
+              label: `${p.short} — ${sentAt(p.videoQuality, p.uploadBudgetMbps)}`,
+            })),
+            ...(presetId === CUSTOM_PRESET_ID
+              ? [{ value: CUSTOM_PRESET_ID, label: `Custom — ${sentAt(videoQuality, uploadBudgetMbps)}` }]
+              : []),
+          ]}
+          className="settings-device-select"
+        />
 
         <hr className="audio-menu__divider" />
 

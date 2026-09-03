@@ -15,6 +15,8 @@ import type { VideoQuality } from '@chickadee/shared';
 export interface QualityPreset {
   id: string;
   label: string;
+  /** For the control-bar Video menu, which is 240px wide and has no room for the Mbps figure. */
+  short: string;
   videoQuality: VideoQuality;
   uploadBudgetMbps: number;
 }
@@ -23,10 +25,10 @@ export const CUSTOM_PRESET_ID = 'custom';
 
 /** Best-first, like the other tier lists (resolution/framerate lists ascend; tiers descend). */
 export const QUALITY_PRESETS: readonly QualityPreset[] = [
-  { id: 'maximum', label: 'Maximum — up to 30 Mbps up', videoQuality: 'max', uploadBudgetMbps: 30 },
-  { id: 'high', label: 'High — up to 12 Mbps up (recommended)', videoQuality: 'high', uploadBudgetMbps: 12 },
-  { id: 'medium', label: 'Medium — up to 10 Mbps up', videoQuality: 'balanced', uploadBudgetMbps: 10 },
-  { id: 'low', label: 'Low — up to 5 Mbps up', videoQuality: 'saver', uploadBudgetMbps: 5 },
+  { id: 'maximum', label: 'Maximum — up to 30 Mbps up', short: 'Maximum', videoQuality: 'max', uploadBudgetMbps: 30 },
+  { id: 'high', label: 'High — up to 12 Mbps up (recommended)', short: 'High', videoQuality: 'high', uploadBudgetMbps: 12 },
+  { id: 'medium', label: 'Medium — up to 10 Mbps up', short: 'Medium', videoQuality: 'balanced', uploadBudgetMbps: 10 },
+  { id: 'low', label: 'Low — up to 5 Mbps up', short: 'Low', videoQuality: 'saver', uploadBudgetMbps: 5 },
 ];
 
 export function presetIdFor(videoQuality: VideoQuality, uploadBudgetMbps: number): string {

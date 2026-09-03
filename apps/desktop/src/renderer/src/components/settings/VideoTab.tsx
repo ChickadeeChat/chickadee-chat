@@ -8,10 +8,11 @@ import { SettingsDisclosure } from './SettingsDisclosure';
 import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './qualityPresets';
 
 import {
-  applyUploadBudget,
   computeAudioEncoding,
+  computeStageEncoding,
   computeVideoEncoding,
   formatBitrate,
+  resolutionLabel,
 } from '../../webrtc/encodingParams';
 
 type VideoTabProps = Pick<
@@ -36,21 +37,47 @@ export function VideoTab({
   const presetId = presetIdFor(videoQuality, uploadBudgetMbps);
   const budgetBps = uploadBudgetMbps > 0 ? uploadBudgetMbps * 1_000_000 : 0;
 
-  // The stage cap is min(tier, budget / watchers), so it is a RANGE, not a number.
-  // Quoting only the tier is what let "Maximum (uncapped)" sit three lines above
-  // "total stays under 12 Mbps".
-  const stageAt = (kind: 'camera' | 'screen', watchers: number) => {
-    const resolution = kind === 'camera' ? cameraResolution : screenResolution;
-    const framerate = kind === 'camera' ? cameraFramerate : screenFramerate;
-    const base = computeVideoEncoding(kind, resolution, framerate, videoQuality, 'stage');
-    return applyUploadBudget(base, watchers, budgetBps);
+  const stageAt = (kind: 'camera' | 'screen', watchers: number) =>
+    computeStageEncoding(
+      kind,
+      kind === 'camera' ? cameraResolution : screenResolution,
+      kind === 'camera' ? cameraFramerate : screenFramerate,
+      videoQuality,
+      watchers,
+      budgetBps,
+    );
+
+  /**
+   * What a stage stream actually sends, at both ends of the watcher split. This
+   * lives in the section whose controls produce it rather than in one summary
+   * under Quality: the figures depend on THAT section's resolution and framerate,
+   * and gathering every combination in one place is what turned the old summary
+   * into a paragraph nobody reads.
+   */
+  const sends = (kind: 'camera' | 'screen'): React.JSX.Element => {
+    const setting = kind === 'camera' ? cameraResolution : screenResolution;
+    const line = (watchers: number): string => {
+      const enc = stageAt(kind, watchers);
+      return `${resolutionLabel(setting, enc.scaleResolutionDownBy)} · ${formatBitrate(enc.maxBitrate)}`;
+    };
+    return (
+      <div className="settings-sends">
+        <span className="settings-sends__when">1 watcher</span>
+        <strong>{line(1)}</strong>
+        <span className="settings-sends__when">Full room</span>
+        <strong>{line(7)}</strong>
+      </div>
+    );
   };
+
+  // Judged ALONE: a derate at one watcher means the resolution and the quality
+  // disagree outright, rather than the room simply having filled up.
+  const overQuality = (kind: 'camera' | 'screen'): React.ReactNode =>
+    (stageAt(kind, 1).scaleResolutionDownBy ?? 1) > 1 ? (
+      <span style={{ color: 'var(--danger-fg)' }}>Above what this quality can carry.</span>
+    ) : undefined;
+
   const thumbEnc = computeVideoEncoding('camera', cameraResolution, cameraFramerate, videoQuality, 'thumbnail');
-  const range = (kind: 'camera' | 'screen'): string => {
-    const alone = formatBitrate(stageAt(kind, 1).maxBitrate);
-    const full = formatBitrate(stageAt(kind, 7).maxBitrate);
-    return alone === full ? alone : `${full} – ${alone}`;
-  };
   // The budget bounds the STAGE only, so quoting it as a total is what made the
   // old "Total outbound bandwidth" hint wrong. Seven peers each get a thumbnail
   // and a copy of our mic, and none of that is in the budget.
@@ -64,7 +91,13 @@ export function VideoTab({
 
       <SelectRow
         label="Quality"
-        hint="Sets both the per-stream ceiling and how much upload the app may use for it. The Mbps figure is the total across everyone watching you."
+        hint={
+          <>
+            One setting for the per-stream ceiling and your total upload limit, split between
+            everyone watching you. Voice and gallery thumbnails add about{' '}
+            <strong>{formatBitrate(otherUploadBps)}</strong> on top of it in a full room.
+          </>
+        }
         value={presetId}
         onChange={(id) => {
           const preset = presetById(id);
@@ -78,22 +111,6 @@ export function VideoTab({
             ? [{ value: CUSTOM_PRESET_ID, label: 'Custom' }]
             : []),
         ]}
-      />
-
-      <SettingsRow
-        label="What this sends"
-        hint={
-          <>
-            On the <strong>stage</strong> (spotlighted): screen <strong>{range('screen')}</strong> · {screenResolution} · {stageAt('screen', 1).maxFramerate} fps
-            {hasCamera && (
-              <> · camera <strong>{range('camera')}</strong> · {cameraResolution} · {stageAt('camera', 1).maxFramerate} fps</>
-            )}
-            <br />
-            The range is per watcher: the budget is split as more people watch, so the lower figure is a full room.<br />
-            In the <strong>gallery</strong>: other webcams compress to <strong>~{formatBitrate(thumbEnc.maxBitrate)}</strong> each.<br />
-            Voice and gallery thumbnails sit <em>outside</em> this budget — about <strong>{formatBitrate(otherUploadBps)}</strong> more in a full room.
-          </>
-        }
       />
 
       <SettingsDisclosure
@@ -147,8 +164,7 @@ export function VideoTab({
       <SettingsSection id="section-screen-share" title="Screen Share" />
 
       <SelectRow
-        label="Screen resolution limit"
-        hint="Maximum resolution for screen sharing."
+        label="Max resolution"
         value={screenResolution}
         onChange={onChangeScreenResolution}
         options={[
@@ -160,8 +176,7 @@ export function VideoTab({
       />
 
       <SelectRow
-        label="Screen framerate limit"
-        hint="Maximum framerate for screen sharing."
+        label="Max framerate"
         value={screenFramerate}
         onChange={onChangeScreenFramerate}
         options={[
@@ -170,6 +185,10 @@ export function VideoTab({
           { value: '15', label: '15 fps' },
         ]}
       />
+
+      <SettingsRow label="Sends" hint={overQuality('screen')}>
+        {sends('screen')}
+      </SettingsRow>
 
       <hr className="settings-divider" />
 
@@ -183,8 +202,7 @@ export function VideoTab({
       </div>
 
       <SelectRow
-        label="Streaming resolution"
-        hint="Higher resolutions require more bandwidth."
+        label="Resolution"
         value={cameraResolution}
         onChange={onChangeCameraResolution}
         disabled={!cameraControlsEnabled}
@@ -199,7 +217,6 @@ export function VideoTab({
 
       <SelectRow
         label="Framerate"
-        hint="Camera stream framerate."
         value={cameraFramerate}
         onChange={onChangeCameraFramerate}
         disabled={!cameraControlsEnabled}
@@ -209,7 +226,18 @@ export function VideoTab({
           { value: '15', label: '15 fps' },
         ]}
       />
+
+      <SettingsRow
+        label="Sends spotlighted"
+        hint={
+          overQuality('camera') ?? (
+            <>Unspotlighted, in the gallery, it compresses to ~{formatBitrate(thumbEnc.maxBitrate)}.</>
+          )
+        }
+        disabled={!cameraControlsEnabled}
+      >
+        {sends('camera')}
+      </SettingsRow>
     </>
   );
 }
-

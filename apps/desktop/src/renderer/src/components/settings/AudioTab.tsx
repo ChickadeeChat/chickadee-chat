@@ -49,6 +49,10 @@ export function AudioTab({
   const [pushToTalkKey, onChangePushToTalkKey] = useSetting('pushToTalkKey');
   const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
   const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
+
+  const voiceEnc = computeAudioEncoding(audioQuality);
+  const screenAudioEnc = computeScreenAudioEncoding();
+
   return (
     <>
       <SettingsSection id="section-devices" title="Devices" />
@@ -233,21 +237,17 @@ export function AudioTab({
         ]}
       />
 
-      {(() => {
-        const enc = computeAudioEncoding(audioQuality);
-        const screen = computeScreenAudioEncoding();
-        return (
-          <SettingsRow
-            label="What this sends"
-            hint={
-              <>
-                Voice: <strong>{formatBitrate(enc.maxAverageBitrate)}</strong> · mono — your mic captures one channel, so stereo would only duplicate it.<br />
-                Screen-share audio is separate and always <strong>{formatBitrate(screen.maxAverageBitrate)} · stereo</strong>, so game and music shares keep both channels.
-              </>
-            }
-          />
-        );
-      })()}
+      <SettingsRow
+        label="Sends"
+        hint="Screen-share audio is fixed — the Quality setting above only applies to your voice."
+      >
+        <div className="settings-sends">
+          <span className="settings-sends__when">Voice</span>
+          <strong>{formatBitrate(voiceEnc.maxAverageBitrate)} · mono</strong>
+          <span className="settings-sends__when">Screen audio</span>
+          <strong>{formatBitrate(screenAudioEnc.maxAverageBitrate)} · stereo</strong>
+        </div>
+      </SettingsRow>
     </>
   );
 }
