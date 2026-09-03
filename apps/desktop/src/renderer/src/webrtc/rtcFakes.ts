@@ -109,6 +109,17 @@ export class FakePeerConnection {
   restartIce(): void {
     this.restartIceCalls += 1;
   }
+  /**
+   * Inbound audio packets this connection reports. The health monitor treats a
+   * frozen count as transport death, so a test drives a stall by leaving this
+   * alone across ticks rather than by faking a connection state.
+   */
+  inboundAudioPackets = 0;
+  async getStats(): Promise<Map<string, unknown>> {
+    return new Map([
+      ['inbound-audio', { type: 'inbound-rtp', kind: 'audio', packetsReceived: this.inboundAudioPackets }],
+    ]);
+  }
   close(): void {
     this.closed = true;
     this.connectionState = 'closed';
