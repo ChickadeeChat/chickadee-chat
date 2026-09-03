@@ -38,30 +38,30 @@ export function VideoMenu({
   onSelectVideoMode,
 }: VideoMenuProps): React.JSX.Element {
   const cameraResolutionOptions = [
-    { value: '480p', label: '480p' },
-    { value: '720p', label: '720p' },
-    { value: '1080p', label: '1080p' },
-    { value: '1440p', label: '1440p' },
     { value: '4K', label: '4K' },
+    { value: '1440p', label: '1440p' },
+    { value: '1080p', label: '1080p' },
+    { value: '720p', label: '720p' },
+    { value: '480p', label: '480p' },
   ];
 
   const cameraFramerateOptions = [
-    { value: '15', label: '15 fps' },
-    { value: '30', label: '30 fps' },
     { value: '60', label: '60 fps' },
+    { value: '30', label: '30 fps' },
+    { value: '15', label: '15 fps' },
   ];
 
   const screenResolutionOptions = [
-    { value: '720p', label: '720p' },
-    { value: '1080p', label: '1080p' },
-    { value: '1440p', label: '1440p' },
     { value: '4K', label: 'Unlimited (4K)' },
+    { value: '1440p', label: '1440p' },
+    { value: '1080p', label: '1080p' },
+    { value: '720p', label: '720p' },
   ];
 
   const screenFramerateOptions = [
-    { value: '15', label: '15 fps' },
-    { value: '30', label: '30 fps' },
     { value: '60', label: '60 fps' },
+    { value: '30', label: '30 fps' },
+    { value: '15', label: '15 fps' },
   ];
 
   return (

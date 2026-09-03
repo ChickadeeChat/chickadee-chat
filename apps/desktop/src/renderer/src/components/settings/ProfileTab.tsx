@@ -50,8 +50,8 @@ export function ProfileTab({
     <>
       <SettingsSection id="section-display-name" title="Display Name" />
       <label className="field">
-        <span>Display name</span>
         <input
+          aria-label="Display name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={commitName}

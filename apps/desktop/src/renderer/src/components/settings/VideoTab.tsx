@@ -152,10 +152,10 @@ export function VideoTab({
         value={screenResolution}
         onChange={onChangeScreenResolution}
         options={[
-          { value: '720p', label: '720p' },
-          { value: '1080p', label: '1080p' },
-          { value: '1440p', label: '1440p' },
           { value: '4K', label: '4K' },
+          { value: '1440p', label: '1440p' },
+          { value: '1080p', label: '1080p' },
+          { value: '720p', label: '720p' },
         ]}
       />
 
@@ -165,9 +165,9 @@ export function VideoTab({
         value={screenFramerate}
         onChange={onChangeScreenFramerate}
         options={[
-          { value: '15', label: '15 fps' },
-          { value: '30', label: '30 fps (recommended)' },
           { value: '60', label: '60 fps' },
+          { value: '30', label: '30 fps (recommended)' },
+          { value: '15', label: '15 fps' },
         ]}
       />
 
@@ -189,11 +189,11 @@ export function VideoTab({
         onChange={onChangeCameraResolution}
         disabled={!cameraControlsEnabled}
         options={[
-          { value: '480p', label: '480p' },
-          { value: '720p', label: '720p' },
-          { value: '1080p', label: '1080p' },
-          { value: '1440p', label: '1440p' },
           { value: '4K', label: '4K' },
+          { value: '1440p', label: '1440p' },
+          { value: '1080p', label: '1080p' },
+          { value: '720p', label: '720p' },
+          { value: '480p', label: '480p' },
         ]}
       />
 
@@ -204,9 +204,9 @@ export function VideoTab({
         onChange={onChangeCameraFramerate}
         disabled={!cameraControlsEnabled}
         options={[
-          { value: '15', label: '15 fps' },
-          { value: '30', label: '30 fps' },
           { value: '60', label: '60 fps' },
+          { value: '30', label: '30 fps' },
+          { value: '15', label: '15 fps' },
         ]}
       />
     </>
