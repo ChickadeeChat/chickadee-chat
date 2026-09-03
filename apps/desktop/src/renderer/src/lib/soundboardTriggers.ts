@@ -9,7 +9,7 @@ export const MIN_TRIGGER_GAP_MS_PER_PEER = 250;
 
 /**
  * Minimum spacing between this user's OWN accepted triggers, whatever set them
- * off. Matches the popover's visual cooldown so the two read as one rule.
+ * off. Matches the panel's visual cooldown so the two read as one rule.
  */
 export const MIN_LOCAL_TRIGGER_GAP_MS = 1000;
 

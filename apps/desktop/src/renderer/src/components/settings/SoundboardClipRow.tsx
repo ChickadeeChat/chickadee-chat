@@ -38,7 +38,7 @@ export function ClipRow({
   const [name, setName] = useState(clip.name);
   // Exact lookup, NOT resolveSoundboardIcon: here "no icon" must stay visually
   // distinct from "has an icon", so an unset clip gets the Shapes placeholder
-  // rather than the popover's fallback glyph.
+  // rather than the panel's fallback glyph.
   const ClipIcon = clip.icon ? SOUNDBOARD_ICONS[clip.icon] : null;
 
   useEffect(() => {

@@ -368,7 +368,7 @@ export const SOUNDBOARD_FALLBACK_ICON: LucideIcon = Music2;
  * `soundboardClips` verbatim into `peers` with no renderer-side re-sanitize, so
  * a peer on a newer build naming an icon this one lacks would otherwise yield
  * `undefined` — which React reports as "Element type is invalid", crashing the
- * entire popover rather than degrading one tile.
+ * entire panel rather than degrading one tile.
  *
  * The gate is the shared allowlist SET, deliberately not a bare
  * `SOUNDBOARD_ICONS[name] ?? fallback`: the map is an object literal, so a name

@@ -240,7 +240,7 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
   // The user cleared the synced cache from Settings. Both hash sets are pure
   // in-memory shortcuts around the cache.has() IPC, so they now claim clips
   // that no longer exist on disk — drop them and re-plan, or every cleared
-  // clip stays dim in the popover until the app restarts.
+  // clip stays dim in the panel until the app restarts.
   useEffect(() => {
     return window.chickadee?.soundboard.storage.onCleared(() => {
       cachedHashesRef.current.clear();

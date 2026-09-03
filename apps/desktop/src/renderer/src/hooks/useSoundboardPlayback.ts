@@ -147,7 +147,7 @@ export function useSoundboardPlayback({
   const triggerClip = useCallback(
     (source: SoundboardClipSource, clipId: string) => {
       if (!enabled || !canPlayTrigger(activeVoicesRef.current)) return;
-      // Rate gate lives HERE, not in the popover: hotkeys and MIDI pads are
+      // Rate gate lives HERE, not in the panel: hotkeys and MIDI pads are
       // call sites with no tile to grey out, and without this a held or
       // mashed pad would flood the room. A ref, not state — App-level state
       // would re-render the whole tree twice per trigger.
@@ -157,7 +157,7 @@ export function useSoundboardPlayback({
       play(source, clipId);
       // The server never echoes a trigger back to its sender, so this is the
       // only self path — and the only confirmation a hotkey or MIDI pad gets,
-      // neither of which has a popover tile to grey out.
+      // neither of which has a panel tile to grey out.
       spawnFloat(pickNoteGlyph(Math.random()), 'self', 'note', selfColor);
       send({ type: 'soundboard-trigger', source, clipId });
     },

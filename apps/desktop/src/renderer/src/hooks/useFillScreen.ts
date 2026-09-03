@@ -12,7 +12,7 @@ const AUTO_HIDE_MS = 1500;
 export function useFillScreen(args: {
   /** theater && stageStream != null && !compactMode — false forces fill screen off. */
   active: boolean;
-  /** A ControlBar popover (audio/input-mode/video/reaction/soundboard) is open. */
+  /** A ControlBar popover (audio/input-mode/video/reaction) is open. */
   suppressHide: boolean;
   /** Some other overlay (modal, takeover prompt, a popover) is open — Escape belongs to it, not us. */
   escapeReserved: boolean;
