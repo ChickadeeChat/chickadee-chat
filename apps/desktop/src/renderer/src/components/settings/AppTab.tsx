@@ -9,7 +9,7 @@ type AppTabProps = Pick<
   | 'launchOnStartup' | 'onChangeLaunchOnStartup'
   | 'alwaysOnTop' | 'onChangeAlwaysOnTop'
   | 'rememberWindowBounds' | 'onChangeRememberWindowBounds' | 'onResetWindowPosition'
-  | 'autoAcceptUsers' | 'onRemoveTrustedUser'
+  | 'onRemoveTrustedUser'
 > & {
   onResetSettings: () => void;
 };
@@ -22,10 +22,10 @@ export function AppTab({
   rememberWindowBounds,
   onChangeRememberWindowBounds,
   onResetWindowPosition,
-  autoAcceptUsers,
   onRemoveTrustedUser,
   onResetSettings,
 }: AppTabProps): React.JSX.Element {
+  const [autoAcceptUsers] = useSetting('autoAcceptUsers');
   const [autoAcceptEnabled, onChangeAutoAcceptEnabled] = useSetting('autoAcceptEnabled');
   const [badgeNotificationsEnabled, onChangeBadgeNotificationsEnabled] = useSetting('badgeNotificationsEnabled');
   const [closeBehavior, onChangeCloseBehavior] = useSetting('closeBehavior');

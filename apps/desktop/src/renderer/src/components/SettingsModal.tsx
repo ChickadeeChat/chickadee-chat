@@ -247,7 +247,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
             {activeTab === 'soundboard' && <SoundboardTab {...props} />}
             {activeTab === 'chat' && <ChatTab {...props} />}
             {activeTab === 'reactions' && <ReactionsTab />}
-            {activeTab === 'ui' && <UiTab {...props} />}
+            {activeTab === 'ui' && <UiTab />}
             {activeTab === 'keybindings' && (
               <KeybindingsTab {...props} />
             )}

@@ -30,10 +30,6 @@ export interface SettingsModalProps {
   outputDevices: MediaDeviceOption[];
   inputDeviceId: string;
   onChangeInputDevice: (id: string) => void;
-  outputDeviceId: string;
-  onChangeOutputDevice: (id: string) => void;
-  uiAccentColor: string;
-  onChangeUiAccentColor: (color: string) => void;
   launchOnStartup: boolean;
   onChangeLaunchOnStartup: (on: boolean) => void;
   alwaysOnTop: boolean;
@@ -49,13 +45,7 @@ export interface SettingsModalProps {
   onChooseCustomSfx: (slot: CustomSfxSlot) => void;
   onResetCustomSfx: (slot: CustomSfxSlot) => void;
   onPreviewCustomSfx: (slot: CustomSfxSlot) => void;
-  /** File sharing: auto-accept transfers from the trusted-users list. */
-  autoAcceptUsers: { userId: string; displayName: string }[];
   onRemoveTrustedUser: (userId: string) => void;
-  /** Show the control-bar Soundboard button; ANDed with soundboardEnabled. */
-  /** Show/allow the bundled preset clips; off = only your own custom clips. */
-  /** Custom (user-added) clips specifically — playing, hearing, adding, and syncing all gate on this; presets unaffected. */
-  /** Show sounds shared by other users in the soundboard panel; presentational only. */
   /** Show icons on soundboard tiles; off centres the label instead. Presentational only. */
   soundboardIconsEnabled: boolean;
   onChangeSoundboardIconsEnabled: (on: boolean) => void;

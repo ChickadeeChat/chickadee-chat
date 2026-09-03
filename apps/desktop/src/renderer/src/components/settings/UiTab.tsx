@@ -5,14 +5,9 @@ import { ToggleRow } from './ToggleRow';
 import { SettingsSection } from './SettingsSection';
 import { SELF_COLOR } from '../../lib/userColors';
 import { ColorPicker } from '../ColorPicker';
-import type { SettingsModalProps } from './types';
 
-type UiTabProps = Pick<SettingsModalProps, 'uiAccentColor' | 'onChangeUiAccentColor'>;
-
-export function UiTab({
-  uiAccentColor,
-  onChangeUiAccentColor,
-}: UiTabProps): React.JSX.Element {
+export function UiTab(): React.JSX.Element {
+  const [uiAccentColor, onChangeUiAccentColor] = useSetting('uiAccentColor');
   const [chatPosition, onChangeChatPosition] = useSetting('chatPosition');
   const [hideSpaceBanner, onChangeHideSpaceBanner] = useSetting('hideSpaceBanner');
   const [motionPreference, onChangeMotionPreference] = useSetting('motionPreference');

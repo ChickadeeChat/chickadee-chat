@@ -16,7 +16,6 @@ type AudioTabProps = Pick<
   SettingsModalProps,
   | 'inputDevices' | 'outputDevices'
   | 'inputDeviceId' | 'onChangeInputDevice'
-  | 'outputDeviceId' | 'onChangeOutputDevice'
   | 'noiseSuppression' | 'onChangeNoiseSuppression'
   | 'echoCancellation' | 'onChangeEchoCancellation'
   | 'autoGainControl' | 'onChangeAutoGainControl'
@@ -31,8 +30,6 @@ export function AudioTab({
   outputDevices,
   inputDeviceId,
   onChangeInputDevice,
-  outputDeviceId,
-  onChangeOutputDevice,
   noiseSuppression,
   onChangeNoiseSuppression,
   echoCancellation,
@@ -42,6 +39,7 @@ export function AudioTab({
   analyserNode,
   micBars,
 }: AudioTabProps): React.JSX.Element {
+  const [outputDeviceId, onChangeOutputDevice] = useSetting('outputDeviceId');
   const [audioQuality, onChangeAudioQuality] = useSetting('audioQuality');
   const [inputMode, onChangeInputMode] = useSetting('inputMode');
   const [micVolume, onChangeMicVolume] = useSetting('micVolume');

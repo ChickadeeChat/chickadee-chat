@@ -347,7 +347,7 @@ export function App(): React.JSX.Element {
   // underneath can't drift out from under the derivation.
 
   const [theme] = useSetting('theme');
-  const [uiAccentColor, setUiAccentColor] = useSetting('uiAccentColor');
+  const [uiAccentColor] = useSetting('uiAccentColor');
   const [useSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
   const [motionPreference] = useSetting('motionPreference');
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
@@ -963,10 +963,6 @@ export function App(): React.JSX.Element {
     mesh.setInputDevice(id);
   }, [mesh.setInputDevice]);
 
-  const applyOutputDevice = useCallback((id: string) => {
-    setOutputDeviceId(id);
-  }, []);
-
   // Side-panel + sidebar geometry: the dragged widths, the divider handlers and
   // the two IPC edges that keep the OS window in step.
   const {
@@ -1109,7 +1105,6 @@ export function App(): React.JSX.Element {
 
   // Send/drop entry points, the window-level drop guard, and the trust list.
   const {
-    autoAcceptUsers,
     removeTrustedUser,
     sendFileTo,
     dropFiles,
@@ -2291,10 +2286,6 @@ export function App(): React.JSX.Element {
           outputDevices={devices.outputs}
           inputDeviceId={inputDeviceId}
           onChangeInputDevice={applyInputDevice}
-          outputDeviceId={outputDeviceId}
-          onChangeOutputDevice={applyOutputDevice}
-          uiAccentColor={uiAccentColor}
-          onChangeUiAccentColor={setUiAccentColor}
           launchOnStartup={launchOnStartup}
           onChangeLaunchOnStartup={applyLaunchOnStartup}
           alwaysOnTop={alwaysOnTop}
@@ -2308,7 +2299,6 @@ export function App(): React.JSX.Element {
           onChooseCustomSfx={chooseCustomSfxFile}
           onResetCustomSfx={resetCustomSfxSlot}
           onPreviewCustomSfx={previewCustomSfxSlot}
-          autoAcceptUsers={autoAcceptUsers}
           onRemoveTrustedUser={removeTrustedUser}
           soundboardIconsEnabled={soundboardIconsShown}
           onChangeSoundboardIconsEnabled={applySoundboardIconsEnabled}
