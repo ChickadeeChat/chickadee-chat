@@ -181,22 +181,22 @@ export function useSpaces(
     store.setRooms(nextRooms);
   }, []);
 
+  /**
+   * Functional, like every other per-Space patcher here, and that is
+   * load-bearing rather than style: a `welcome` can deliver a rename alongside
+   * an owner, a banner and a UI accent, which all land in one batch. Mapping a
+   * closure-captured `spaces` and replacing the whole array discarded whichever
+   * of those had already been queued — on disk as well as in state.
+   */
   const updateSpaceSettings = useCallback((spaceId: string, name: string, customSignalingUrl: string, joinSecret: string): void => {
-    const nextSpaces = spaces.map(s => {
-      if (s.id === spaceId) {
-        return {
-          ...s,
-          name: name.trim(),
-          customSignalingUrl,
-          joinSecret,
-        };
-      }
-      return s;
+    setSpaces((prev) => {
+      const next = prev.map((s) =>
+        s.id === spaceId ? { ...s, name: name.trim(), customSignalingUrl, joinSecret } : s,
+      );
+      store.setSpaces(next);
+      return next;
     });
-
-    store.setSpaces(nextSpaces);
-    setSpaces(nextSpaces);
-  }, [spaces]);
+  }, []);
 
   const updateSpaceBanner = useCallback((spaceId: string, bannerDataUrl: string | null): void => {
     setSpaces((prev) => {

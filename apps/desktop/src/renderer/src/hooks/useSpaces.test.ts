@@ -95,3 +95,51 @@ describe('useSpaces — persistence surface', () => {
     expect(saveSettings).toHaveBeenCalled();
   });
 });
+
+/**
+ * A `welcome` on a fresh space-join can carry an owner, a banner, a UI accent
+ * and a renamed Space at once, so every per-Space patcher fires in one batch.
+ * updateSpaceSettings used to map a closure-captured `spaces` and replace the
+ * whole array, discarding whichever siblings had already been queued — in state
+ * and, because it writes through in the same call, on disk too.
+ */
+describe('useSpaces — per-Space patches compose within one batch', () => {
+  it('a rename batched with an owner, banner and accent keeps all four', () => {
+    const { result } = mount();
+
+    act(() => {
+      result.current.updateSpaceOwnerId('space-1', 'u-owner');
+      result.current.updateSpaceBanner('space-1', 'data:image/webp;base64,AAA');
+      result.current.updateSpaceUiAccent('space-1', '#ff6700');
+      result.current.updateSpaceSettings('space-1', 'Renamed', '', '');
+    });
+
+    const space = result.current.spaces.find((s) => s.id === 'space-1')!;
+    expect(space.name).toBe('Renamed');
+    expect(space.ownerId).toBe('u-owner');
+    expect(space.bannerDataUrl).toBe('data:image/webp;base64,AAA');
+    expect(space.uiAccentColor).toBe('#ff6700');
+
+    // Disk has to agree: the clobber wrote the stale array straight through.
+    const persisted = store.getSpaces().find((s) => s.id === 'space-1')!;
+    expect(persisted.name).toBe('Renamed');
+    expect(persisted.ownerId).toBe('u-owner');
+    expect(persisted.bannerDataUrl).toBe('data:image/webp;base64,AAA');
+    expect(persisted.uiAccentColor).toBe('#ff6700');
+  });
+
+  it('holds in the other order too, so no caller has to know the safe one', () => {
+    const { result } = mount();
+
+    act(() => {
+      result.current.updateSpaceSettings('space-1', 'Renamed', '', '');
+      result.current.updateSpaceModeration('space-1', { locked: true });
+      result.current.updateSpaceOwnerId('space-1', 'u-owner');
+    });
+
+    const space = result.current.spaces.find((s) => s.id === 'space-1')!;
+    expect(space.name).toBe('Renamed');
+    expect(space.locked).toBe(true);
+    expect(space.ownerId).toBe('u-owner');
+  });
+});
