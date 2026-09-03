@@ -7,6 +7,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 // the schema-default fallbacks (there are no read-time migrations — stale
 // schemas are handled by the main process's version-gated wipe).
 let store: typeof import('./settings').store;
+let readSetting: typeof import('./settings').readSetting;
+let writeSetting: typeof import('./settings').writeSetting;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
@@ -14,18 +16,22 @@ beforeAll(async () => {
     settings: { userId: 'u-test', inputMode: 'ptt', micVolume: 1.5 },
     saveSettings,
   } as unknown as typeof window.chickadee;
-  ({ store } = await import('./settings'));
+  ({ store, readSetting, writeSetting } = await import('./settings'));
 });
 
 describe('settings store (bridge path)', () => {
   it('falls back to schema defaults for keys missing from an old settings file', () => {
-    expect(store.getSfxVolume()).toBe(0.25);
-    expect(store.getCloseBehavior()).toBe('quit');
-    expect(store.getUploadBudgetMbps()).toBe(12);
+    expect(readSetting('sfxVolume')).toBe(0.25);
+    expect(readSetting('closeBehavior')).toBe('quit');
+    expect(readSetting('uploadBudgetMbps')).toBe(12);
+    expect(readSetting('soundboardIconsEnabled')).toBe(true);
+    expect(readSetting('soundboardLabelsEnabled')).toBe(true);
+    // Off by default: an enum key silently defaulting to 'icon' would change
+    // the geometry of every soundboard tile.
+    expect(readSetting('soundboardKeybindDisplay')).toBe('off');
+    // Same fallback, reached through the store's remaining hand-written accessors.
     expect(store.getAvatarDataUrl()).toBeNull();
     expect(store.getActiveSpaceId()).toBeNull();
-    expect(store.getSoundboardIconsEnabled()).toBe(true);
-    expect(store.getSoundboardLabelsEnabled()).toBe(true);
   });
 
   it('reads the persisted userId', () => {
@@ -33,9 +39,9 @@ describe('settings store (bridge path)', () => {
   });
 
   it('returns persisted values as-is (no read-time migration)', () => {
-    expect(store.getInputMode()).toBe('ptt');
-    expect(store.getMicVolume()).toBe(1.5);
-    expect(store.getTheme()).toBe('dark'); // omitted key → schema default
+    expect(readSetting('inputMode')).toBe('ptt');
+    expect(readSetting('micVolume')).toBe(1.5);
+    expect(readSetting('theme')).toBe('dark'); // omitted key → schema default
   });
 
   it('roundtrips writes through the factory accessors and saves over IPC', () => {
@@ -51,19 +57,8 @@ describe('settings store (bridge path)', () => {
     expect(store.getPeerScreenVolumes()).toEqual({ u1: 0.5 });
     expect(saveSettings).toHaveBeenCalledWith({ peerScreenVolumes: { u1: 0.5 } });
 
-    store.setSoundboardIconsEnabled(false);
-    expect(store.getSoundboardIconsEnabled()).toBe(false);
-    expect(saveSettings).toHaveBeenCalledWith({ soundboardIconsEnabled: false });
-
-    store.setSoundboardLabelsEnabled(false);
-    expect(store.getSoundboardLabelsEnabled()).toBe(false);
-    expect(saveSettings).toHaveBeenCalledWith({ soundboardLabelsEnabled: false });
-
-    // Off by default, so the schema-default read is worth asserting too — an
-    // enum key silently defaulting to 'icon' would change every tile.
-    expect(store.getSoundboardKeybindDisplay()).toBe('off');
-    store.setSoundboardKeybindDisplay('label');
-    expect(store.getSoundboardKeybindDisplay()).toBe('label');
+    writeSetting('soundboardKeybindDisplay', 'label');
+    expect(readSetting('soundboardKeybindDisplay')).toBe('label');
     expect(saveSettings).toHaveBeenCalledWith({ soundboardKeybindDisplay: 'label' });
   });
 

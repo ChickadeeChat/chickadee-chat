@@ -44,10 +44,10 @@ describe('useSetting', () => {
   it('picks up a write made through the legacy store accessors', () => {
     // Both paths funnel through persist(), which is what keeps the two halves
     // consistent while tabs are migrated one at a time.
-    const { current, root } = renderHook(() => useSetting('normalizeVoices'));
-    expect(current()[0]).toBe(true);
-    act(() => store.setNormalizeVoices(false));
+    const { current, root } = renderHook(() => useSetting('chatVisible'));
     expect(current()[0]).toBe(false);
+    act(() => store.setChatVisible(true));
+    expect(current()[0]).toBe(true);
     act(() => root.unmount());
   });
 

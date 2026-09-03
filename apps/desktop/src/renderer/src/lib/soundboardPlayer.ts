@@ -11,9 +11,9 @@ const decodedCache = new Map<string, AudioBuffer>();
 /**
  * Cap on retained decoded clips — the single largest thing the soundboard
  * costs at runtime. A decoded AudioBuffer is `channels * samples * 4` bytes of
- * Float32, so a 5s 48kHz mono clip is ~0.96MB (stereo, as clips ingested before
- * the mono switch are, is double that). At 12 that's ~11MB resident worst case;
- * it was 24, which allowed ~46MB of stereo clips to sit in memory indefinitely.
+ * Float32, so a clip at the 10s ceiling is ~1.8MB mono (stereo, as clips
+ * ingested before the mono switch are, is double that). At 12 that's ~22MB
+ * resident worst case, or ~44MB if every one of them is a legacy stereo clip.
  * Users cycle through a handful of favourites, so a deeper cache bought very
  * little beyond the first few plays.
  */

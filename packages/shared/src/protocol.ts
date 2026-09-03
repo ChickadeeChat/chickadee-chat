@@ -75,9 +75,11 @@ export interface ScreenSource {
  * Organization and ORDER only — sharing is per-clip. Category position decides
  * which block of trigger positions its clips occupy (see `activeClips`), and the
  * sounds manager's Active/Inactive button is a bulk write over those clips, not
- * a gate above them. The reserved UNCATEGORIZED_CATEGORY_ID row always exists
- * and is the only one that cannot be deleted, since it is what other categories
- * cascade to.
+ * a gate above them. UNCATEGORIZED_CATEGORY_ID is reserved as the landing spot
+ * for a clip with no category of its own, but it is deletable like any other
+ * row: `deleteCategory` cascades a deleted category's clips onto the first
+ * survivor, and deleting the last one drops the clips with it. Zero categories
+ * is a legal state, which the user leaves by adding one.
  */
 export interface SoundboardCategory {
   id: string;

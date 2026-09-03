@@ -142,7 +142,6 @@ export const store = {
   },
   getChatVisible: getter('chatVisible'),
   setChatVisible: setter('chatVisible'),
-  setNormalizeVoices: setter('normalizeVoices'),
   getPeerVolumes: getter('peerVolumes'),
   setPeerVolume: (userId: string, volume: number): void =>
     persist({ peerVolumes: { ...(cache.peerVolumes ?? {}), [userId]: volume } }),
@@ -158,17 +157,12 @@ export const store = {
   },
   removeAutoAcceptUser: (userId: string): void =>
     persist({ autoAcceptUsers: (cache.autoAcceptUsers ?? []).filter((u) => u.userId !== userId) }),
-  getInputMode: getter('inputMode'),
   setInputDeviceId: setter('inputDeviceId'),
   setOutputDeviceId: setter('outputDeviceId'),
-  getSfxEnabled: getter('sfxEnabled'),
-  getSfxVolume: getter('sfxVolume'),
   // A plain mirror on purpose: the "inherit the old combined toggle" fallback
   // can't live here. Main merges defaultSettings() into the snapshot before the
   // renderer sees it, so by this point "never written" and "written as the
   // default" are indistinguishable — it runs in migrateLegacySettings instead.
-  getSfxChatEnabled: getter('sfxChatEnabled'),
-  getSfxDeafenEnabled: getter('sfxDeafenEnabled'),
   getStatus: getter('status'),
   setStatus: setter('status'),
   getCustomStatusEmoji: getter('customStatusEmoji'),
@@ -189,9 +183,6 @@ export const store = {
   setRecentCustomStatuses: setter('recentCustomStatuses'),
   getRememberRecentStatuses: getter('rememberRecentStatuses'),
   setRememberRecentStatuses: setter('rememberRecentStatuses'),
-  getMicVolume: getter('micVolume'),
-  getUploadBudgetMbps: getter('uploadBudgetMbps'),
-  getCloseBehavior: getter('closeBehavior'),
   // Turning it off clears the stored rect in the same write, so "off" really is
   // off and re-enabling starts from the current window, not a stale rect. (Main
   // owns writing windowBounds; this is the one place the renderer touches it.)
@@ -206,7 +197,6 @@ export const store = {
             windowLayouts: {},
           },
     ),
-  getTheme: getter('theme'),
   getChatEnabled: getter('chatEnabled'),
   getChatPanelWidth: getter('chatPanelWidth'),
   setChatPanelWidth: setter('chatPanelWidth'),
@@ -237,10 +227,4 @@ export const store = {
   setSoundboardPanelVisible: setter('soundboardPanelVisible'),
   getSoundboardPanelWidth: getter('soundboardPanelWidth'),
   setSoundboardPanelWidth: setter('soundboardPanelWidth'),
-  getSoundboardIconsEnabled: getter('soundboardIconsEnabled'),
-  setSoundboardIconsEnabled: setter('soundboardIconsEnabled'),
-  getSoundboardLabelsEnabled: getter('soundboardLabelsEnabled'),
-  setSoundboardLabelsEnabled: setter('soundboardLabelsEnabled'),
-  getSoundboardKeybindDisplay: getter('soundboardKeybindDisplay'),
-  setSoundboardKeybindDisplay: setter('soundboardKeybindDisplay'),
 };
