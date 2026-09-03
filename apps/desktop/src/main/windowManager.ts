@@ -311,11 +311,17 @@ export function registerWindowControls(): void {
       const b = win.getBounds();
       savedCompactWidth = b.width;
       win.setMaximumSize(0, 0); // lift the compact cap so the overlay gets room
+      // Raise the floor too, not just the cap — the compact dock's minimum (as low
+      // as COMPACT_MIN_WIDTH) otherwise stays registered, so an interactive drag
+      // (or Aero snap) can shrink the window out from under the overlay's layout,
+      // which has no responsive treatment below the normal-mode floor.
+      win.setMinimumSize(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT);
       win.setBounds({ x: b.x, y: b.y, width: OVERLAY_EXPAND_WIDTH, height: b.height });
     } else {
       if (!overlayExpanded) return;
       overlayExpanded = false;
       win.setMaximumSize(dockMaxWidth, 0);
+      win.setMinimumSize(dockMinWidth, COMPACT_MIN_HEIGHT);
       const b = win.getBounds();
       const width = savedCompactWidth ?? COMPACT_WIDTH;
       lastPushedCompactWidth = width; // restoring a width the renderer already knows
