@@ -1,0 +1,166 @@
+import { describe, expect, it } from 'vitest';
+import type { ServerMessage, SpaceInfo } from '@chickadee/shared';
+import { decideSpaceSync, type SpaceSyncContext } from './spaceSync';
+
+const ME = 'user-me';
+const SPACE = 'space-1';
+
+const space = (over: Partial<SpaceInfo> = {}): SpaceInfo => ({
+  id: SPACE,
+  name: 'Lounge',
+  rooms: [],
+  ...over,
+});
+
+const ctx = (over: Partial<SpaceSyncContext> = {}): SpaceSyncContext => ({
+  currentSpaceId: SPACE,
+  currentRoomId: 'general',
+  userId: ME,
+  findSpace: (id) => (id === SPACE ? space() : undefined),
+  seeded: false,
+  ...over,
+});
+
+const welcome = (fields: Record<string, unknown>): ServerMessage =>
+  ({ type: 'welcome', selfId: 's1', peers: [], rooms: [], ...fields }) as unknown as ServerMessage;
+
+describe('space-renamed', () => {
+  it('renames a Space we know about', () => {
+    const r = decideSpaceSync({ type: 'space-renamed', spaceId: SPACE, newSpaceName: 'Den' }, ctx());
+    expect(r.rename).toEqual({ spaceId: SPACE, name: 'Den' });
+  });
+
+  it('ignores a rename for a Space this client has no record of', () => {
+    const r = decideSpaceSync({ type: 'space-renamed', spaceId: 'other', newSpaceName: 'Den' }, ctx());
+    expect(r.rename).toBeUndefined();
+  });
+});
+
+describe('owner-state', () => {
+  const ownerState = (ownerId: string | null, spaceId = SPACE): ServerMessage =>
+    ({ type: 'owner-state', spaceId, ownerId });
+
+  it('records the owner and cues a real transfer-in', () => {
+    const r = decideSpaceSync(ownerState(ME), ctx({ findSpace: () => space({ ownerId: 'someone-else' }) }));
+    expect(r.ownerId).toEqual({ spaceId: SPACE, ownerId: ME });
+    expect(r.cue).toBe('ownership');
+  });
+
+  it('stays silent when our own claim is merely confirming', () => {
+    const r = decideSpaceSync(ownerState(ME), ctx({ findSpace: () => space({ ownerId: ME }) }));
+    expect(r.cue).toBeUndefined();
+    expect(r.ownerId).toEqual({ spaceId: SPACE, ownerId: ME });
+  });
+
+  it('stays silent when somebody else becomes owner', () => {
+    const r = decideSpaceSync(ownerState('them'), ctx());
+    expect(r.cue).toBeUndefined();
+  });
+
+  it('seeds moderation once the connection confirms us as owner', () => {
+    expect(decideSpaceSync(ownerState(ME), ctx()).seed).toBe(true);
+  });
+
+  it('does not seed twice on one connection', () => {
+    expect(decideSpaceSync(ownerState(ME), ctx({ seeded: true })).seed).toBeUndefined();
+  });
+
+  it('does not seed for a Space we are not connected to', () => {
+    const r = decideSpaceSync(ownerState(ME, 'other'), ctx());
+    expect(r.seed).toBeUndefined();
+    expect(r.ownerId).toEqual({ spaceId: 'other', ownerId: ME });
+  });
+});
+
+describe('kicked', () => {
+  it('returns to the lobby with a notice on a room kick', () => {
+    const r = decideSpaceSync({ type: 'kicked', scope: 'room', reason: 'kicked' }, ctx());
+    expect(r.cue).toBe('kicked');
+    expect(r.roomKickNotice).toBeTruthy();
+  });
+
+  it('leaves a space kick to the presence reducer, cue only', () => {
+    const r = decideSpaceSync({ type: 'kicked', scope: 'space', reason: 'banned' }, ctx());
+    expect(r.cue).toBe('kicked');
+    expect(r.roomKickNotice).toBeUndefined();
+  });
+});
+
+describe('scoping', () => {
+  it('ignores moderation state for another Space', () => {
+    const other = ctx({ currentSpaceId: 'other' });
+    expect(decideSpaceSync({ type: 'ban-state', spaceId: SPACE, bannedUsers: [] }, other).moderation).toBeUndefined();
+    expect(
+      decideSpaceSync({ type: 'space-lock-state', spaceId: SPACE, locked: true }, other).moderation,
+    ).toBeUndefined();
+    expect(
+      decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://a'] }, other).moderation,
+    ).toBeUndefined();
+  });
+
+  it('cues a room lock only for the room we are actually in', () => {
+    const lock = (room: string): ServerMessage => ({ type: 'room-lock-state', spaceId: SPACE, room, locked: true });
+    expect(decideSpaceSync(lock('general'), ctx()).cue).toBe('locked');
+    expect(decideSpaceSync(lock('other-room'), ctx()).cue).toBeUndefined();
+  });
+
+  it('persists the fallback list every member carries', () => {
+    const r = decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://b'] }, ctx());
+    expect(r.moderation).toEqual({ spaceId: SPACE, patch: { fallbackSignalingUrls: ['wss://b'] } });
+  });
+});
+
+describe('welcome', () => {
+  it('changes nothing on an ordinary room switch, which omits every field', () => {
+    expect(decideSpaceSync(welcome({}), ctx())).toEqual({});
+  });
+
+  it('reclaims ownership when the server forgot a record we still hold', () => {
+    const r = decideSpaceSync(welcome({ ownerId: null }), ctx({ findSpace: () => space({ ownerId: ME }) }));
+    expect(r.claimOwnership).toBe(true);
+    // Crucially NOT a demote to unowned while the reclaim is in flight.
+    expect(r.ownerId).toBeUndefined();
+  });
+
+  it('accepts an unowned Space we never owned', () => {
+    const r = decideSpaceSync(welcome({ ownerId: null }), ctx());
+    expect(r.claimOwnership).toBeUndefined();
+    expect(r.ownerId).toEqual({ spaceId: SPACE, ownerId: null });
+  });
+
+  it('picks up a rename we were offline for', () => {
+    const r = decideSpaceSync(welcome({ spaceName: 'Den' }), ctx());
+    expect(r.rename).toEqual({ spaceId: SPACE, name: 'Den' });
+  });
+
+  it('keeps our name when the server has no record of one', () => {
+    expect(decideSpaceSync(welcome({}), ctx()).rename).toBeUndefined();
+  });
+
+  it('does not churn when the name already matches', () => {
+    expect(decideSpaceSync(welcome({ spaceName: 'Lounge' }), ctx()).rename).toBeUndefined();
+  });
+
+  it('patches only the moderation fields the welcome actually carried', () => {
+    const r = decideSpaceSync(welcome({ spaceLocked: true }), ctx());
+    expect(r.moderation).toEqual({ spaceId: SPACE, patch: { locked: true } });
+  });
+
+  it('omits the moderation patch entirely when none of its fields are present', () => {
+    expect(decideSpaceSync(welcome({ bannerDataUrl: null }), ctx()).moderation).toBeUndefined();
+  });
+
+  it('carries banner and accent through, including an explicit clear', () => {
+    const r = decideSpaceSync(welcome({ bannerDataUrl: null, uiAccentColor: '#ff6700' }), ctx());
+    expect(r.banner).toEqual({ spaceId: SPACE, bannerDataUrl: null });
+    expect(r.uiAccent).toEqual({ spaceId: SPACE, uiAccentColor: '#ff6700' });
+  });
+
+  it('seeds moderation when the welcome confirms us as owner', () => {
+    expect(decideSpaceSync(welcome({ ownerId: ME }), ctx()).seed).toBe(true);
+  });
+
+  it('does nothing at all before a Space is joined', () => {
+    expect(decideSpaceSync(welcome({ ownerId: ME }), ctx({ currentSpaceId: null }))).toEqual({});
+  });
+});

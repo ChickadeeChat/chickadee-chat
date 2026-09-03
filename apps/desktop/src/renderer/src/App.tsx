@@ -26,6 +26,7 @@ import { useCustomStatus } from './hooks/useCustomStatus';
 import { useSetting } from './hooks/useSetting';
 import { normalizeHotkeys, normalizeMidiNotes } from './lib/soundboardPositions';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
+import { useSpaceSync } from './hooks/useSpaceSync';
 import { useSpaceJoin } from './hooks/useSpaceJoin';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
 import { useModerationActions } from './hooks/useModerationActions';
@@ -646,11 +647,6 @@ export function App(): React.JSX.Element {
   // the server's (possibly restart-emptied) ban list + space lock from our
   // persisted copy. Idempotent server-side (apply-if-absent), so a duplicate or
   // late send is a harmless no-op.
-  const seededModerationRef = useRef(false);
-  useEffect(() => {
-    if (signaling.status !== 'connected') seededModerationRef.current = false;
-  }, [signaling.status]);
-
   // Maintain a continuous space-level WebSocket connection to the signaling server
   useEffect(() => {
     if (currentSpaceId && displayName && userId) {
@@ -693,127 +689,22 @@ export function App(): React.JSX.Element {
     }
   }, [signaling.status, signaling.endpoint, currentSpaceId]);
 
-  // Listen for space renames + owner/banner/moderation sync from other clients (and our own welcome).
-  useEffect(() => {
-    // Fires the one-shot moderation seed once a message confirms us as owner
-    // on this connection (welcome.ownerId or a subsequent owner-state).
-    const maybeSeedModeration = (confirmedOwnerId: string | null): void => {
-      if (!currentSpaceId || seededModerationRef.current || !userId || confirmedOwnerId !== userId) return;
-      const known = spaces.find((s) => s.id === currentSpaceId);
-      signaling.send({
-        type: 'seed-moderation',
-        bannedUsers: known?.bannedUsers ?? [],
-        locked: known?.locked ?? false,
-        fallbackUrls: known?.fallbackSignalingUrls ?? [],
-        spaceName: known?.name,
-      });
-      seededModerationRef.current = true;
-    };
-
-    const unsubscribe = signaling.subscribe((msg) => {
-      if (msg.type === 'space-renamed') {
-        const { spaceId, newSpaceName } = msg;
-        const existingSpace = spaces.find((s) => s.id === spaceId);
-        if (existingSpace) {
-          updateSpaceSettings(
-            spaceId,
-            newSpaceName,
-            existingSpace.customSignalingUrl || '',
-            existingSpace.joinSecret || ''
-          );
-        }
-      } else if (msg.type === 'owner-state') {
-        // A real transfer-in (not our own creation/reclaim confirming) — the
-        // locally-known owner wasn't already us.
-        if (msg.ownerId === userId && spaces.find((s) => s.id === msg.spaceId)?.ownerId !== userId) {
-          playCue('ownership');
-        }
-        updateSpaceOwnerId(msg.spaceId, msg.ownerId);
-        if (msg.spaceId === currentSpaceId) maybeSeedModeration(msg.ownerId);
-      } else if (msg.type === 'banner-state') {
-        updateSpaceBanner(msg.spaceId, msg.bannerDataUrl);
-      } else if (msg.type === 'space-ui-accent-state') {
-        updateSpaceUiAccent(msg.spaceId, msg.uiAccentColor);
-      } else if (msg.type === 'kicked') {
-        playCue('kicked');
-        // Space-scope is terminal and handled in the reducer; room-scope just
-        // returns us to the lobby with a notice (the space connection survives).
-        if (msg.scope === 'room') {
-          leaveRoom();
-          setModNotice('You were removed from the room.');
-        }
-      } else if (msg.type === 'ban-state') {
-        if (msg.spaceId === currentSpaceId) {
-          updateSpaceModeration(msg.spaceId, { bannedUsers: msg.bannedUsers });
-        }
-      } else if (msg.type === 'room-lock-state') {
-        if (msg.spaceId === currentSpaceId && msg.room === currentRoomId) {
-          playCue(msg.locked ? 'locked' : 'unlocked');
-        }
-      } else if (msg.type === 'space-fallbacks-state') {
-        // Persisted by EVERY member, not just the owner: the list has to be on
-        // disk before the outage it exists for, since it can't be fetched from
-        // the server it replaces.
-        if (msg.spaceId === currentSpaceId) {
-          updateSpaceModeration(msg.spaceId, { fallbackSignalingUrls: msg.urls });
-        }
-      } else if (msg.type === 'space-lock-state') {
-        if (msg.spaceId === currentSpaceId) {
-          updateSpaceModeration(msg.spaceId, { locked: msg.locked });
-          playCue(msg.locked ? 'locked' : 'unlocked');
-        }
-      } else if (msg.type === 'welcome' && currentSpaceId) {
-        // Fresh space-join only — a same-space room-switch welcome omits these
-        // fields entirely, so `!== undefined` (not `?? null`) avoids wiping known
-        // owner/banner state on ordinary room switches.
-        if (msg.ownerId !== undefined) {
-          const knownSpace = spaces.find((s) => s.id === currentSpaceId);
-          if (msg.ownerId === null && knownSpace?.ownerId === userId) {
-            // The server's ownership record is gone (a restart cleared it) but we
-            // are the recorded owner locally — reclaim rather than silently demote
-            // to unowned. First-claim-wins is already the trust model and nobody
-            // else has claimed it, so this is uncontested.
-            signaling.send({ type: 'claim-ownership' });
-          } else {
-            updateSpaceOwnerId(currentSpaceId, msg.ownerId);
-            maybeSeedModeration(msg.ownerId);
-          }
-        }
-        if (msg.bannerDataUrl !== undefined) updateSpaceBanner(currentSpaceId, msg.bannerDataUrl);
-        if (msg.uiAccentColor !== undefined) updateSpaceUiAccent(currentSpaceId, msg.uiAccentColor);
-        // The one re-sync path for a rename we were offline for: the broadcast
-        // reached only the sockets open at the time. Same omit-means-keep rule,
-        // so a Space the server has no name record for keeps ours.
-        if (msg.spaceName !== undefined) {
-          const known = spaces.find((sp) => sp.id === currentSpaceId);
-          if (known && known.name !== msg.spaceName) {
-            updateSpaceSettings(
-              currentSpaceId,
-              msg.spaceName,
-              known.customSignalingUrl || '',
-              known.joinSecret || '',
-            );
-          }
-        }
-        // Same fresh-space-join-only convention: persist the moderation mirror
-        // every member carries (what lets a future owner re-seed post-restart).
-        if (
-          msg.bannedUsers !== undefined ||
-          msg.spaceLocked !== undefined ||
-          msg.fallbackSignalingUrls !== undefined
-        ) {
-          updateSpaceModeration(currentSpaceId, {
-            ...(msg.bannedUsers !== undefined ? { bannedUsers: msg.bannedUsers } : {}),
-            ...(msg.spaceLocked !== undefined ? { locked: msg.spaceLocked } : {}),
-            ...(msg.fallbackSignalingUrls !== undefined
-              ? { fallbackSignalingUrls: msg.fallbackSignalingUrls }
-              : {}),
-          });
-        }
-      }
-    });
-    return unsubscribe;
-  }, [signaling.subscribe, spaces, updateSpaceSettings, updateSpaceOwnerId, updateSpaceBanner, updateSpaceUiAccent, updateSpaceModeration, currentSpaceId, currentRoomId, userId, signaling.send, leaveRoom, setModNotice]);
+  useSpaceSync({
+    subscribe: signaling.subscribe,
+    send: signaling.send,
+    currentSpaceId,
+    currentRoomId,
+    connected: signaling.status === 'connected',
+    userId,
+    spaces,
+    updateSpaceSettings,
+    updateSpaceOwnerId,
+    updateSpaceBanner,
+    updateSpaceUiAccent,
+    updateSpaceModeration,
+    leaveRoom,
+    setModNotice,
+  });
 
   // One-shot: right after a brand-new space's first successful connection,
   // auto-claim ownership (guaranteed to win — the space is empty at this point).
