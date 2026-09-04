@@ -57,7 +57,6 @@ export function ProfileTab({
           onBlur={commitName}
           onKeyDown={(e) => e.key === 'Enter' && commitName()}
           maxLength={32}
-          autoFocus
           style={{ maxWidth: '240px' }}
         />
       </label>
