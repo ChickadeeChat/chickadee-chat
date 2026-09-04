@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Ban, Search, X } from 'lucide-react';
 import { SOUNDBOARD_ICON_NAMES, type SoundboardIconName } from '@chickadee/shared';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
+import { iconMatchesQuery } from '../../lib/soundboardIconSearch';
 
 interface SoundboardIconPickerProps {
   /** Shown in the header so it's obvious which row was clicked. */
@@ -38,7 +39,7 @@ export function SoundboardIconPicker({
   const [query, setQuery] = useState('');
 
   const q = query.trim().toLowerCase();
-  const matches = q ? SOUNDBOARD_ICON_NAMES.filter((name) => name.includes(q)) : SOUNDBOARD_ICON_NAMES;
+  const matches = q ? SOUNDBOARD_ICON_NAMES.filter((name) => iconMatchesQuery(name, q)) : SOUNDBOARD_ICON_NAMES;
 
   return (
     <div className="backdrop backdrop--scrim backdrop--nested" onClick={onClose}>

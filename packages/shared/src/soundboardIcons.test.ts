@@ -17,7 +17,7 @@ describe('SOUNDBOARD_ICON_NAMES', () => {
   });
 
   it('is the documented size', () => {
-    expect(SOUNDBOARD_ICON_NAMES).toHaveLength(160);
+    expect(SOUNDBOARD_ICON_NAMES).toHaveLength(322);
   });
 
   it('uses lowercase kebab-case ids only', () => {
