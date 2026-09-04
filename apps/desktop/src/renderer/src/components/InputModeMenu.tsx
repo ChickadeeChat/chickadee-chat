@@ -64,6 +64,7 @@ export function InputModeMenu({
             value={pushToTalkKey}
             onChange={onChangePushToTalkKey}
             clearLabel="Push-to-talk keybind"
+            modeLabel="PTT Mode"
           />
         )}
 

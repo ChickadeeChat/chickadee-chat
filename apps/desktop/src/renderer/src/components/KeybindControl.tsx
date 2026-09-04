@@ -11,17 +11,19 @@ export function KeybindControl({
   value,
   onChange,
   clearLabel,
+  modeLabel = 'Mode',
 }: {
   mode: 'hold' | 'toggle';
   onChangeMode: (m: 'hold' | 'toggle') => void;
   value: string;
   onChange: (k: string) => void;
   clearLabel?: string;
+  modeLabel?: string;
 }): React.JSX.Element {
   return (
     <div className="kb-control">
       <div className="kb-control__col">
-        <div className="label">Mode</div>
+        <div className="label">{modeLabel}</div>
         <SegmentedGroup
           value={mode}
           onChange={onChangeMode}

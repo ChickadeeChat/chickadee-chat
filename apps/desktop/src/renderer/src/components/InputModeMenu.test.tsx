@@ -70,12 +70,13 @@ describe('InputModeMenu', () => {
   });
 
   it('renders PTT mode controls and hides voice sliders', () => {
-    const { queryByText, baseElement } = render(
+    const { queryByText, getByText, baseElement } = render(
       <InputModeMenu {...defaultProps} inputMode="ptt" />
     );
 
     expect(queryByText(/Voice hold time/)).toBeNull();
     expect(queryByText(/Threshold —/)).toBeNull();
+    expect(getByText('PTT Mode')).not.toBeNull();
     expect(baseElement.querySelector('.kb-control')).not.toBeNull();
   });
 

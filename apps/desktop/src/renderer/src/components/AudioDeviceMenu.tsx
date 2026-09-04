@@ -84,6 +84,7 @@ export function AudioDeviceMenu({
             value={keybindValue ?? ''}
             onChange={onChangeKeybind}
             clearLabel={`${keybindLabel} keybind`}
+            modeLabel={isInput ? 'Mute Mode' : 'Deafen Mode'}
           />
         )}
 
