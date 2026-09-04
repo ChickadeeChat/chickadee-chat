@@ -24,10 +24,10 @@ export interface QualityPreset {
 export const CUSTOM_PRESET_ID = 'custom';
 
 export const QUALITY_PRESETS: readonly QualityPreset[] = [
-  { id: 'very-high', label: 'Very High — up to 50 Mbps upload', short: 'Very High', videoQuality: 'max', uploadBudgetMbps: 50 },
-  { id: 'high', label: 'High — up to 30 Mbps upload', short: 'High', videoQuality: 'high', uploadBudgetMbps: 30 },
-  { id: 'medium', label: 'Medium — 20 Mbps upload', short: 'Medium', videoQuality: 'high', uploadBudgetMbps: 20 },
-  { id: 'low', label: 'Low — 10 Mbps upload', short: 'Low', videoQuality: 'saver', uploadBudgetMbps: 10 },
+  { id: 'very-high', label: 'Very High — (up to) 50 Mbps upload', short: 'Very High', videoQuality: 'max', uploadBudgetMbps: 50 },
+  { id: 'high', label: 'High — (up to) 30 Mbps upload', short: 'High', videoQuality: 'high', uploadBudgetMbps: 30 },
+  { id: 'medium', label: 'Medium — (up to) 20 Mbps upload', short: 'Medium', videoQuality: 'high', uploadBudgetMbps: 20 },
+  { id: 'low', label: 'Low — (up to) 10 Mbps upload', short: 'Low', videoQuality: 'saver', uploadBudgetMbps: 10 },
 ];
 
 export function presetIdFor(videoQuality: VideoQuality, uploadBudgetMbps: number): string {
