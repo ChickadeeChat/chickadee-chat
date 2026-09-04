@@ -83,7 +83,7 @@ export function AudioTab({
           markers: [0, 0.5, 1.0, 1.5, 2.0],
           labels: [
             { value: 0, text: '0%' },
-            { value: 1.0, text: '100% (Normal)' },
+            { value: 1.0, text: '100%' },
             { value: 2.0, text: '200%' },
           ],
           defaultValue: DEFAULTS.micVolume,
