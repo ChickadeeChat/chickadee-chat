@@ -126,7 +126,7 @@ const THUMBNAIL_SCALE = 3;
  * budget no matter how many watch (quality degrades gracefully as more subscribe).
  * A hard ceiling even for the `'max'` tier — the mesh-safety lever for 8-user rooms.
  */
-export const STAGE_UPLOAD_BUDGET_BPS = 12_000_000;
+export const STAGE_UPLOAD_BUDGET_BPS = 20_000_000;
 
 /**
  * A `'thumbnail'` returns fixed tiny ceilings independent of tier — every

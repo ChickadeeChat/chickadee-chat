@@ -4,7 +4,7 @@ import type { VideoQuality } from '@chickadee/shared';
  * Video quality and upload limit are one decision, not two. They used to be
  * separate selects sitting next to each other, which was misleading in both
  * directions: the budget is a `min()` over the tier cap, so above ~3 watchers
- * the tier stops changing anything, and a fixed "12 Mbps (recommended)" was
+ * the tier stops changing anything, and a fixed recommended budget was
  * recommended even under the tier that cannot use it.
  *
  * A preset is DERIVED from the two stored keys rather than stored itself — no
@@ -23,12 +23,11 @@ export interface QualityPreset {
 
 export const CUSTOM_PRESET_ID = 'custom';
 
-/** Best-first, like the other tier lists (resolution/framerate lists ascend; tiers descend). */
 export const QUALITY_PRESETS: readonly QualityPreset[] = [
-  { id: 'maximum', label: 'Maximum — up to 30 Mbps up', short: 'Maximum', videoQuality: 'max', uploadBudgetMbps: 30 },
-  { id: 'high', label: 'High — up to 12 Mbps up (recommended)', short: 'High', videoQuality: 'high', uploadBudgetMbps: 12 },
-  { id: 'medium', label: 'Medium — up to 10 Mbps up', short: 'Medium', videoQuality: 'balanced', uploadBudgetMbps: 10 },
-  { id: 'low', label: 'Low — up to 5 Mbps up', short: 'Low', videoQuality: 'saver', uploadBudgetMbps: 5 },
+  { id: 'very-high', label: 'Very High — up to 50 Mbps upload', short: 'Very High', videoQuality: 'max', uploadBudgetMbps: 50 },
+  { id: 'high', label: 'High — up to 30 Mbps upload', short: 'High', videoQuality: 'high', uploadBudgetMbps: 30 },
+  { id: 'medium', label: 'Medium — 20 Mbps upload', short: 'Medium', videoQuality: 'high', uploadBudgetMbps: 20 },
+  { id: 'low', label: 'Low — 10 Mbps upload', short: 'Low', videoQuality: 'saver', uploadBudgetMbps: 10 },
 ];
 
 export function presetIdFor(videoQuality: VideoQuality, uploadBudgetMbps: number): string {

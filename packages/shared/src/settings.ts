@@ -394,7 +394,7 @@ export function defaultSettings(): PersistedSettings {
     screenFramerate: '30',
     videoQuality: 'high',
     audioQuality: 'high',
-    uploadBudgetMbps: 12,
+    uploadBudgetMbps: 20,
     uiScale: 1.0,
     launchOnStartup: false,
     closeBehavior: 'quit',

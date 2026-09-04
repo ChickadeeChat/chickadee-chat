@@ -23,7 +23,7 @@ describe('settings store (bridge path)', () => {
   it('falls back to schema defaults for keys missing from an old settings file', () => {
     expect(readSetting('sfxVolume')).toBe(0.25);
     expect(readSetting('closeBehavior')).toBe('quit');
-    expect(readSetting('uploadBudgetMbps')).toBe(12);
+    expect(readSetting('uploadBudgetMbps')).toBe(20);
     expect(readSetting('soundboardIconsEnabled')).toBe(true);
     expect(readSetting('soundboardLabelsEnabled')).toBe(true);
     // Off by default: an enum key silently defaulting to 'icon' would change

@@ -19,8 +19,8 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Auto Gain Control', description: 'Automatically adjusts mic volume to a consistent level', tab: 'audio', sectionId: 'section-processing', keywords: ['agc', 'auto gain', 'automatic', 'level', 'processing'] },
   { label: 'Normalize Voices', description: 'Auto-levels loud and quiet talkers to a consistent volume', tab: 'audio', sectionId: 'section-processing', keywords: ['normalize', 'normalise', 'level', 'loudness', 'compressor', 'auto level', 'quiet', 'loud', 'processing'] },
   { label: 'Output Volume', description: 'Master playback volume for other people', tab: 'audio', sectionId: 'section-devices', keywords: ['output', 'volume', 'speaker', 'playback', 'loudness', 'master'] },
-  { label: 'Video Quality', description: 'One preset setting both the per-stream ceiling and your upload limit', tab: 'video', sectionId: 'section-video-quality', keywords: ['quality', 'bitrate', 'bandwidth', 'data saver', 'cpu', 'performance', 'video', 'streaming', 'preset'] },
-  { label: 'Upload Limit', description: 'Cap total upload of your spotlighted stage stream (under Custom)', tab: 'video', sectionId: 'section-video-quality', keywords: ['upload', 'bandwidth', 'budget', 'limit', 'mbps', 'bitrate', 'stage', 'spotlight', 'uplink', 'internet speed', 'custom', 'unlimited'] },
+  { label: 'Video Upload Bandwidth', description: 'One preset setting both the per-stream ceiling and your upload limit', tab: 'video', sectionId: 'section-video-quality', keywords: ['quality', 'bitrate', 'bandwidth', 'data saver', 'cpu', 'performance', 'video', 'streaming', 'preset', 'upload'] },
+  { label: 'Total Upload Limit', description: 'Cap total upload of your spotlighted stage stream (under Custom)', tab: 'video', sectionId: 'section-video-quality', keywords: ['upload', 'bandwidth', 'budget', 'limit', 'mbps', 'bitrate', 'stage', 'spotlight', 'uplink', 'internet speed', 'custom', 'unlimited'] },
 
   { label: 'Camera Resolution', description: 'Set streaming resolution for your camera', tab: 'video', sectionId: 'section-camera', keywords: ['camera', 'resolution', '720p', '1080p', '4k', 'quality', 'fps', 'framerate'] },
   { label: 'Screen Share Quality', description: 'Maximum resolution and framerate for screen sharing', tab: 'video', sectionId: 'section-screen-share', keywords: ['screen share', 'screen capture', 'resolution', 'framerate', 'fps', 'quality'] },
@@ -108,7 +108,7 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
     { label: 'Voice Quality', id: 'section-voice-quality' },
   ],
   video: [
-    { label: 'Video Quality', id: 'section-video-quality' },
+    { label: 'Video Upload Bandwidth', id: 'section-video-quality' },
     { label: 'Camera', id: 'section-camera' },
     { label: 'Screen Share', id: 'section-screen-share' },
 
@@ -221,9 +221,9 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   cameraFramerate: 'Camera Resolution',
   screenResolution: 'Screen Share Quality',
   screenFramerate: 'Screen Share Quality',
-  videoQuality: 'Video Quality',
+  videoQuality: 'Video Upload Bandwidth',
   audioQuality: 'Voice Quality',
-  uploadBudgetMbps: 'Upload Limit',
+  uploadBudgetMbps: 'Total Upload Limit',
   uiScale: 'UI Scale',
   launchOnStartup: 'Launch on Startup',
   closeBehavior: 'Minimize to Tray',

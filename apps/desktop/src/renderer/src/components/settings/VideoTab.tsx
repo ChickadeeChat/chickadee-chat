@@ -8,7 +8,6 @@ import { SettingsDisclosure } from './SettingsDisclosure';
 import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './qualityPresets';
 
 import {
-  computeAudioEncoding,
   computeStageEncoding,
   computeVideoEncoding,
   formatBitrate,
@@ -31,7 +30,6 @@ export function VideoTab({
   const [screenResolution, onChangeScreenResolution] = useSetting('screenResolution');
   const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
-  const [audioQuality] = useSetting('audioQuality');
   const cameraControlsEnabled = hasCamera;
 
   const presetId = presetIdFor(videoQuality, uploadBudgetMbps);
@@ -78,26 +76,15 @@ export function VideoTab({
     ) : undefined;
 
   const thumbEnc = computeVideoEncoding('camera', cameraResolution, cameraFramerate, videoQuality, 'thumbnail');
-  // The budget bounds the STAGE only, so quoting it as a total is what made the
-  // old "Total outbound bandwidth" hint wrong. Seven peers each get a thumbnail
-  // and a copy of our mic, and none of that is in the budget.
-  const otherUploadBps =
-    7 * ((thumbEnc.maxBitrate ?? 0) + computeAudioEncoding(audioQuality).maxAverageBitrate);
   const uncapped = videoQuality === 'max' && uploadBudgetMbps === 0;
 
   return (
     <>
-      <SettingsSection id="section-video-quality" title="Video Quality" />
+      <SettingsSection id="section-video-quality" title="Video Upload Bandwidth" />
 
       <SelectRow
-        label="Quality"
-        hint={
-          <>
-            One setting for the per-stream ceiling and your total upload limit, split between
-            everyone watching you. Voice and gallery thumbnails add about{' '}
-            <strong>{formatBitrate(otherUploadBps)}</strong> on top of it in a full room.
-          </>
-        }
+        label="Upload bandwidth"
+        hint="Sets your per-stream bitrate and total upload limit, split between viewers. Aim for ~70% of your upload speed to leave room for voice and online games."
         value={presetId}
         onChange={(id) => {
           const preset = presetById(id);
@@ -119,29 +106,29 @@ export function VideoTab({
         openSectionId={openSectionId}
       >
         <SelectRow
-          label="Per-stream quality"
+          label="Per-stream bitrate"
           hint="The ceiling for one stage stream, before the upload limit is applied."
           value={videoQuality}
           onChange={(v) => onChangeVideoQuality(v as VideoQuality)}
           options={[
-            { value: 'max', label: 'Maximum (no per-stream cap)' },
-            { value: 'high', label: 'High' },
-            { value: 'balanced', label: 'Medium' },
-            { value: 'saver', label: 'Low' },
+            { value: 'max', label: 'Maximum (uncapped)' },
+            { value: 'high', label: 'High (full fidelity)' },
+            { value: 'balanced', label: 'Medium (balanced)' },
+            { value: 'saver', label: 'Low (data saver)' },
           ]}
         />
 
         <SelectRow
-          label="Upload limit"
+          label="Total upload limit"
           hint="How much upload the stage stream may use in total, across everyone watching you."
           value={String(uploadBudgetMbps)}
           onChange={(v) => onChangeUploadBudgetMbps(Number(v))}
           options={[
             { value: '0', label: 'No limit — use my full connection' },
+            { value: '100', label: '100 Mbps' },
             { value: '50', label: '50 Mbps' },
             { value: '30', label: '30 Mbps' },
             { value: '20', label: '20 Mbps' },
-            { value: '12', label: '12 Mbps' },
             { value: '10', label: '10 Mbps' },
             { value: '5', label: '5 Mbps' },
           ]}

@@ -106,7 +106,7 @@ export function VideoMenu({
           className="settings-device-select"
         />
 
-        <div className="label" style={{ marginTop: 'var(--s-2)', marginBottom: 'var(--s-1)' }}>Quality</div>
+        <div className="label" style={{ marginTop: 'var(--s-2)', marginBottom: 'var(--s-1)' }}>Upload bandwidth</div>
         <CustomSelect
           value={presetId}
           onChange={(id) => {
@@ -118,10 +118,15 @@ export function VideoMenu({
           options={[
             ...QUALITY_PRESETS.map((p) => ({
               value: p.id,
-              label: `${p.short} — ${sentAt(p.videoQuality, p.uploadBudgetMbps)}`,
+              label: `${p.short} (${p.uploadBudgetMbps} Mbps) — ${sentAt(p.videoQuality, p.uploadBudgetMbps)}`,
             })),
             ...(presetId === CUSTOM_PRESET_ID
-              ? [{ value: CUSTOM_PRESET_ID, label: `Custom — ${sentAt(videoQuality, uploadBudgetMbps)}` }]
+              ? [
+                  {
+                    value: CUSTOM_PRESET_ID,
+                    label: `Custom${uploadBudgetMbps > 0 ? ` (${uploadBudgetMbps} Mbps)` : ''} — ${sentAt(videoQuality, uploadBudgetMbps)}`,
+                  },
+                ]
               : []),
           ]}
           className="settings-device-select"

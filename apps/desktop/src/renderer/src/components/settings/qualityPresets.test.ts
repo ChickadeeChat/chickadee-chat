@@ -45,17 +45,14 @@ describe('the preset table', () => {
     }
   });
 
-  it("the shipped defaults land on a preset, not on Custom", () => {
+  it('the shipped defaults land on the medium preset', () => {
     const d = defaultSettings();
-    expect(presetIdFor(d.videoQuality, d.uploadBudgetMbps)).not.toBe(CUSTOM_PRESET_ID);
+    expect(presetIdFor(d.videoQuality, d.uploadBudgetMbps)).toBe('medium');
   });
 
-  it('exactly one preset is marked recommended, and it is the default pair', () => {
+  it('no presets are marked with (recommended) — upload choice is connection-dependent', () => {
     const recommended = QUALITY_PRESETS.filter((p) => p.label.includes('(recommended)'));
-    expect(recommended).toHaveLength(1);
-    const d = defaultSettings();
-    expect(recommended[0].videoQuality).toBe(d.videoQuality);
-    expect(recommended[0].uploadBudgetMbps).toBe(d.uploadBudgetMbps);
+    expect(recommended).toHaveLength(0);
   });
 });
 
