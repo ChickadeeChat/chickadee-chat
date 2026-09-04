@@ -354,7 +354,7 @@ export function defaultSettings(): PersistedSettings {
     peerScreenVolumes: {},
     inputMode: 'voice',
     vadThreshold: 0.0316,
-    vadReleaseMs: 500,
+    vadReleaseMs: 1000,
     inputDeviceId: '',
     outputDeviceId: '',
     pushToTalkKey: '',

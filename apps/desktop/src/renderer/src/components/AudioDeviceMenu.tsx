@@ -2,6 +2,7 @@ import { Settings } from 'lucide-react';
 import type { MediaDeviceOption } from '../hooks/useMediaDevices';
 import { CustomSelect } from './CustomSelect';
 import { KeybindControl } from './KeybindControl';
+import { DEFAULTS } from '../lib/settings';
 import { SettingsSlider } from './SettingsSlider';
 import { ChevronMenu } from './ChevronMenu';
 
@@ -75,6 +76,7 @@ export function AudioDeviceMenu({
             { value: 1, text: '100%' },
             { value: 2, text: '200%' },
           ]}
+          defaultValue={isInput ? DEFAULTS.micVolume : DEFAULTS.outputVolume}
         />
 
         {onChangeKeybind && onChangeKeybindMode && (

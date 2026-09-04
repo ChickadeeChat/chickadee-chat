@@ -1,5 +1,6 @@
 import { useSetting } from '../../hooks/useSetting';
 import { normalizeHotkeys } from '../../lib/soundboardPositions';
+import { DEFAULTS } from '../../lib/settings';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
@@ -107,12 +108,15 @@ export function SoundboardTab({
           step: 0.05,
           value: soundboardVolume,
           onChange: onChangeSoundboardVolume,
-          markers: [0, 0.5, 1.0],
+          markers: [0, 0.25, 0.5, 0.75, 1],
           labels: [
             { value: 0, text: '0%' },
+            { value: 0.25, text: '25%' },
             { value: 0.5, text: '50%' },
-            { value: 1.0, text: '100%' },
+            { value: 0.75, text: '75%' },
+            { value: 1, text: '100%' },
           ],
+          defaultValue: DEFAULTS.soundboardVolume,
         }}
       />
 

@@ -4,6 +4,7 @@ import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
 import { SettingsSection } from './SettingsSection';
 import { SELF_COLOR } from '../../lib/userColors';
+import { DEFAULTS } from '../../lib/settings';
 import { ColorPicker } from '../ColorPicker';
 
 export function UiTab(): React.JSX.Element {
@@ -80,7 +81,7 @@ export function UiTab(): React.JSX.Element {
       />
 
       <SliderRow
-        label="UI Scale Slider"
+        label="UI Scale"
         hint="Adjust overall application size."
         constrained
         slider={{
@@ -92,10 +93,11 @@ export function UiTab(): React.JSX.Element {
           markers: [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5],
           labels: [
             { value: 0.8, text: '80%' },
-            { value: 1.0, text: '100% (Default)' },
+            { value: 1.0, text: '100%' },
             { value: 1.2, text: '120%' },
             { value: 1.5, text: '150%' },
           ],
+          defaultValue: DEFAULTS.uiScale,
           snapThreshold: 0.05,
           commitOnRelease: true,
         }}

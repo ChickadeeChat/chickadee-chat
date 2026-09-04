@@ -5471,20 +5471,24 @@
 }
 
 .settings-slider-labels {
-  display: flex;
-  justify-content: space-between;
   font-size: var(--fs-0);
   font-weight: var(--fw-1);
   color: var(--dim);
   opacity: 0.8;
-  margin-top: -6px;
+  margin-top: var(--s-1);
   position: relative;
+  height: 14px;
 }
 
 .settings-slider-labels__center {
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;
+}
+
+.settings-slider-labels__center--default {
+  color: var(--green);
+  opacity: 1;
 }
 
 .mic-meter {

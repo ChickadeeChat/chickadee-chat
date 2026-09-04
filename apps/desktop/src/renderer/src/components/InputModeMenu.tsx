@@ -1,5 +1,6 @@
 import { Settings } from 'lucide-react';
 import { thresholdToPct, pctToThreshold } from '../lib/audioGate';
+import { DEFAULTS } from '../lib/settings';
 import { KeybindControl } from './KeybindControl';
 import { ChevronMenu } from './ChevronMenu';
 import { SettingsSlider } from './SettingsSlider';
@@ -83,6 +84,7 @@ export function InputModeMenu({
                 { value: 50, text: 'Medium' },
                 { value: 100, text: 'High' },
               ]}
+              defaultValue={thresholdToPct(DEFAULTS.vadThreshold)}
               snapThreshold={1.5}
             />
 
@@ -98,6 +100,7 @@ export function InputModeMenu({
                 { value: 1000, text: 'Medium' },
                 { value: 3000, text: 'Long' },
               ]}
+              defaultValue={DEFAULTS.vadReleaseMs}
             />
           </>
         )}

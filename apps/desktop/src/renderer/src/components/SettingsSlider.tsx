@@ -19,6 +19,7 @@ export function SettingsSlider({
   commitOnRelease = false,
   snapValues,
   boostFrom,
+  defaultValue,
 }: {
   min?: number;
   max?: number;
@@ -35,6 +36,8 @@ export function SettingsSlider({
   /** When set (non-discrete sliders only), the filled track turns orange for the
    *  portion of the value above this point — a visual cue that it's beyond normal. */
   boostFrom?: number;
+  /** Value the app ships with: its `labels` entry, if there is one, renders green. */
+  defaultValue?: number;
 }): React.JSX.Element {
   const [localValue, setLocalValue] = useState(value);
 
@@ -142,14 +145,14 @@ export function SettingsSlider({
         })}
       </div>
       {labels.length > 0 && (
-        <div className="settings-slider-labels" style={{ position: 'relative', height: '14px', marginTop: '-6px' }}>
+        <div className="settings-slider-labels">
           {labels.map((l) => {
             const percent = posPercent(l.value);
             const leftCalc = `calc(${percent}% + ${8 - (percent / 100) * 16}px)`;
             return (
               <span
                 key={l.value}
-                className="settings-slider-labels__center"
+                className={`settings-slider-labels__center${l.value === defaultValue ? ' settings-slider-labels__center--default' : ''}`}
                 style={{ left: leftCalc }}
               >
                 {l.text}

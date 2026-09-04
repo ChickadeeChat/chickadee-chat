@@ -98,7 +98,7 @@ export function subscribeSetting(key: SettingsKey, notify: () => void): () => vo
 }
 
 /** Schema defaults, used as read fallbacks for settings files written before a key existed. */
-const DEFAULTS = defaultSettings();
+export const DEFAULTS = defaultSettings();
 
 /** Typed getter for one settings key: cached value, else the schema default. */
 function getter<K extends keyof PersistedSettings>(key: K): () => PersistedSettings[K] {

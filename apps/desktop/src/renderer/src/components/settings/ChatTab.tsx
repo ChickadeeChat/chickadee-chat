@@ -4,6 +4,7 @@ import { KeybindRow } from '../KeybindRow';
 import { VOICE_CATEGORIES } from '../../lib/voices';
 import { previewVoice } from '../../lib/tts';
 import { useSetting } from '../../hooks/useSetting';
+import { DEFAULTS } from '../../lib/settings';
 import { EmojiListManager } from './EmojiListManager';
 import { ChatHistoryRow } from './ChatHistoryRow';
 import { SettingsSection } from './SettingsSection';
@@ -65,6 +66,7 @@ export function ChatTab({
             { value: 20, text: '20px' },
             { value: 24, text: '24px' },
           ],
+          defaultValue: DEFAULTS.chatFontSize,
         }}
       />
 

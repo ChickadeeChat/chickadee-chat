@@ -3,6 +3,7 @@ import type { AudioQuality } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
 import { thresholdToPct, pctToThreshold } from '../../lib/audioGate';
+import { DEFAULTS } from '../../lib/settings';
 import { computeAudioEncoding, computeScreenAudioEncoding, formatBitrate } from '../../webrtc/encodingParams';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
@@ -85,6 +86,7 @@ export function AudioTab({
             { value: 1.0, text: '100% (Normal)' },
             { value: 2.0, text: '200%' },
           ],
+          defaultValue: DEFAULTS.micVolume,
           snapThreshold: 0.08,
         }}
         meter={{ bars: micBars, online: !!analyserNode }}
@@ -118,6 +120,7 @@ export function AudioTab({
             { value: 1.0, text: '100%' },
             { value: 2.0, text: '200%' },
           ],
+          defaultValue: DEFAULTS.outputVolume,
           snapThreshold: 0.04,
         }}
       />
@@ -153,6 +156,7 @@ export function AudioTab({
                 { value: 50, text: 'Medium' },
                 { value: 100, text: 'High' },
               ],
+              defaultValue: thresholdToPct(DEFAULTS.vadThreshold),
               snapThreshold: 1.5,
             }}
             meter={{ bars: micBars, online: !!analyserNode, threshold: vadThreshold }}
@@ -170,6 +174,7 @@ export function AudioTab({
                 { value: 1000, text: 'Medium' },
                 { value: 3000, text: 'Long' },
               ],
+              defaultValue: DEFAULTS.vadReleaseMs,
             }}
           />
         </>
