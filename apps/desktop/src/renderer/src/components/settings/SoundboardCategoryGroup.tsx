@@ -173,7 +173,7 @@ export function CategoryGroup({
           aria-label={`Add a sound to ${category.name}`}
           onClick={() => onAddFiles(category.id)}
         >
-          <Plus size={14} />
+          <Plus size={14} strokeWidth={2.5} />
         </button>
         {shareState !== 'empty' && (
           <button

@@ -6166,6 +6166,7 @@
 .soundboard-manager__count {
   flex-shrink: 0;
   white-space: nowrap;
+  font-weight: var(--fw-2);
 }
 
 /* Destructive icon buttons (remove a clip, delete a category): neutral until
