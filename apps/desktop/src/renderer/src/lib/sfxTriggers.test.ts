@@ -36,7 +36,6 @@ describe('decideLocalRoomCue', () => {
 });
 
 const muteCtx = {
-  inRoom: true,
   inputMode: 'voice' as const,
   msSinceRoomChange: POST_ROOM_CHANGE_SUPPRESS_MS + 1,
 };
@@ -47,9 +46,8 @@ describe('decideMuteCue', () => {
     expect(decideMuteCue(true, muteCtx)).toBe('unmute');
   });
 
-  it('is silent in PTT mode, out of room, and right after a room change', () => {
+  it('is silent in PTT mode and right after a room change', () => {
     expect(decideMuteCue(false, { ...muteCtx, inputMode: 'ptt' })).toBeNull();
-    expect(decideMuteCue(false, { ...muteCtx, inRoom: false })).toBeNull();
     expect(decideMuteCue(false, { ...muteCtx, msSinceRoomChange: 500 })).toBeNull();
   });
 });

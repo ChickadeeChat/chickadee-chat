@@ -66,19 +66,19 @@ export function useSfxEvents({
     prevRoomIdRef.current = currentRoomId;
   }, [currentRoomId]);
 
-  // Mute/unmute sound — watches micButtonOn (user intent).
+  // Mute/unmute sound — watches micButtonOn (user intent), in a room or not:
+  // the sidebar footer's button is how you join pre-muted.
   useEffect(() => {
     const prev = prevMicButtonOnRef.current;
     prevMicButtonOnRef.current = micButtonOn;
     if (prev === null || micButtonOn === prev) return;
 
     const cue = decideMuteCue(micButtonOn, {
-      inRoom,
       inputMode,
       msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
     });
     if (cue) playCue(cue);
-  }, [micButtonOn, inRoom, inputMode]);
+  }, [micButtonOn, inputMode]);
 
   // Transmission sound — watches micEnabled in gated modes (VAD open/close, PTT key).
   useEffect(() => {

@@ -45,7 +45,6 @@ export function decideLocalRoomCue(i: LocalRoomCueInput): LocalRoomCueDecision {
 }
 
 export interface MuteCueContext {
-  inRoom: boolean;
   inputMode: 'voice' | 'ptt';
   msSinceRoomChange: number;
 }
@@ -53,9 +52,13 @@ export interface MuteCueContext {
 /**
  * Mute/unmute cue for a just-flipped micButtonOn (user intent). Excluded in PTT
  * mode, where the PTT key and the mute button look identical at this level.
+ *
+ * Deliberately NOT gated on being in a room: the sidebar footer's mute button
+ * stands in for the control bar before a room join (joining pre-muted), and the
+ * cue is the only feedback that intent landed while there's no mic stream yet.
  */
 export function decideMuteCue(micButtonOn: boolean, ctx: MuteCueContext): 'mute' | 'unmute' | null {
-  if (!ctx.inRoom || ctx.msSinceRoomChange <= POST_ROOM_CHANGE_SUPPRESS_MS) return null;
+  if (ctx.msSinceRoomChange <= POST_ROOM_CHANGE_SUPPRESS_MS) return null;
   if (ctx.inputMode === 'ptt') return null;
   return micButtonOn ? 'unmute' : 'mute';
 }
