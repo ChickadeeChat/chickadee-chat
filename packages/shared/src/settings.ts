@@ -402,7 +402,7 @@ export function defaultSettings(): PersistedSettings {
     cameraDeviceId: '',
     pushToTalkKey: '',
     pttMode: 'hold',
-    pttReleaseMs: 200,
+    pttReleaseMs: 300,
     sfxEnabled: true,
     sfxVolume: 0.25,
     sfxJoinLeaveEnabled: true,

@@ -5,6 +5,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS, readSetting, writeSetting } from '../../lib/settings';
 import { buildSettingsBackup, readSettingsBackup, type PersistedSettings } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
+import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
 import { SegmentedRow } from './SegmentedRow';
 import type { SettingsModalProps } from './types';
@@ -111,6 +112,8 @@ export function AppTab({
   };
   return (
     <>
+      <SettingsSection id="section-app-window" title="Startup & Window" />
+
       <ToggleRow
         label="Launch on startup"
         hint="Start app when Windows boots."
@@ -158,6 +161,7 @@ export function AppTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
+      <SettingsSection id="section-app-files" title="File Sharing" />
 
       <ToggleRow
         label="Auto-accept files from trusted users"
@@ -165,6 +169,28 @@ export function AppTab({
         value={autoAcceptEnabled}
         onChange={onChangeAutoAcceptEnabled}
       />
+
+      <SettingsRow
+        label="Save received files to"
+        hint={
+          downloadDirectory ? (
+            <><strong>{downloadDirectory}</strong>. Location for received files and default folder for save dialogs.</>
+          ) : (
+            'Your Downloads folder. Location for received files and default folder for save dialogs.'
+          )
+        }
+      >
+        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+          {downloadDirectory && (
+            <button className="seg-btn" onClick={() => setDownloadDirectory('')}>
+              Use Downloads
+            </button>
+          )}
+          <button className="seg-btn" onClick={chooseFolder}>
+            Change…
+          </button>
+        </div>
+      </SettingsRow>
 
       <SettingsRow
         label="Trusted users"
@@ -190,46 +216,8 @@ export function AppTab({
         ) : null}
       </SettingsRow>
 
-      <SettingsRow
-        label="Per-person volumes"
-        hint={
-          savedVolumeCount === 0
-            ? 'No custom volume or silence levels saved.'
-            : `${savedVolumeCount} custom volume ${savedVolumeCount === 1 ? 'level' : 'levels'} saved. Reset restores everyone to 100%.`
-        }
-      >
-        <button
-          className={`seg-btn${resetArmed ? ' seg-btn--armed-danger' : ''}`}
-          onClick={onResetVolumesClick}
-          disabled={savedVolumeCount === 0}
-        >
-          {resetArmed ? 'Confirm reset' : 'Reset all'}
-        </button>
-      </SettingsRow>
-
-      <SettingsRow
-        label="Save received files to"
-        hint={
-          downloadDirectory ? (
-            <><strong>{downloadDirectory}</strong>. Location for received files and default folder for save dialogs.</>
-          ) : (
-            'Your Downloads folder. Location for received files and default folder for save dialogs.'
-          )
-        }
-      >
-        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-          {downloadDirectory && (
-            <button className="seg-btn" onClick={() => setDownloadDirectory('')}>
-              Use Downloads
-            </button>
-          )}
-          <button className="seg-btn" onClick={chooseFolder}>
-            Change…
-          </button>
-        </div>
-      </SettingsRow>
-
       <hr className="settings-divider" />
+      <SettingsSection id="section-app-backup" title="Backup & Restore" />
 
       <SettingsRow
         label="Back up settings"
@@ -253,6 +241,24 @@ export function AppTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
+      <SettingsSection id="section-app-reset" title="Reset" />
+
+      <SettingsRow
+        label="Per-person volumes"
+        hint={
+          savedVolumeCount === 0
+            ? 'No custom volume or silence levels saved.'
+            : `${savedVolumeCount} custom volume ${savedVolumeCount === 1 ? 'level' : 'levels'} saved. Reset restores everyone to 100%.`
+        }
+      >
+        <button
+          className={`seg-btn${resetArmed ? ' seg-btn--armed-danger' : ''}`}
+          onClick={onResetVolumesClick}
+          disabled={savedVolumeCount === 0}
+        >
+          {resetArmed ? 'Confirm reset' : 'Reset all'}
+        </button>
+      </SettingsRow>
 
       <SettingsRow
         label={<span style={{ color: 'var(--red)', fontWeight: 'var(--fw-2)' }}>Reset Application Settings</span>}

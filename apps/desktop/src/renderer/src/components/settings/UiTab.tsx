@@ -22,6 +22,8 @@ export function UiTab(): React.JSX.Element {
   const sameSide = chatPosition === soundboardPosition;
   return (
     <>
+      <SettingsSection id="section-ui-appearance" title="Appearance" />
+
       <SegmentedRow
         label="Theme"
         hint="Application color theme."
@@ -40,45 +42,29 @@ export function UiTab(): React.JSX.Element {
         onChange={onChangeUseSpaceUiAccentColor}
       />
 
-      <SettingsSection id="section-ui-accent" title="UI Accent Color" />
-      <span className="hint">
-        Your personal accent color, always applied in Settings.
-      </span>
-      <ColorPicker
-        value={uiAccentColor || SELF_COLOR}
-        onPick={onChangeUiAccentColor}
-        fallback={SELF_COLOR}
-        label="UI accent color"
-      >
-        <button
-          type="button"
-          className="seg-btn accent-reset"
-          onClick={() => onChangeUiAccentColor(SELF_COLOR)}
+      <div>
+        <div className="settings-row__label">
+          <span>UI Accent Color</span>
+          <span className="hint">Your personal accent color, always applied in Settings.</span>
+        </div>
+        <ColorPicker
+          value={uiAccentColor || SELF_COLOR}
+          onPick={onChangeUiAccentColor}
+          fallback={SELF_COLOR}
+          label="UI accent color"
         >
-          Reset
-        </button>
-      </ColorPicker>
+          <button
+            type="button"
+            className="seg-btn accent-reset"
+            onClick={() => onChangeUiAccentColor(SELF_COLOR)}
+          >
+            Reset
+          </button>
+        </ColorPicker>
+      </div>
 
       <hr className="settings-divider" />
-
-      <SegmentedRow
-        label="Motion"
-        hint="Reduced minimizes motion effects. System follows Windows animation settings."
-        value={motionPreference}
-        onChange={onChangeMotionPreference}
-        options={[
-          { value: 'system', label: 'System' },
-          { value: 'full', label: 'Full' },
-          { value: 'reduced', label: 'Reduced' },
-        ]}
-      />
-
-      <ToggleRow
-        label="Hide space banner image"
-        hint="Show a compact, text-only space header instead of the banner photo."
-        value={hideSpaceBanner}
-        onChange={onChangeHideSpaceBanner}
-      />
+      <SettingsSection id="section-ui-display" title="Display & Motion" />
 
       <SliderRow
         label="UI Scale"
@@ -102,6 +88,28 @@ export function UiTab(): React.JSX.Element {
           commitOnRelease: true,
         }}
       />
+
+      <SegmentedRow
+        label="Motion"
+        hint="Reduced minimizes motion effects. System follows Windows animation settings."
+        value={motionPreference}
+        onChange={onChangeMotionPreference}
+        options={[
+          { value: 'system', label: 'System' },
+          { value: 'full', label: 'Full' },
+          { value: 'reduced', label: 'Reduced' },
+        ]}
+      />
+
+      <ToggleRow
+        label="Hide space banner image"
+        hint="Show a compact, text-only space header instead of the banner photo."
+        value={hideSpaceBanner}
+        onChange={onChangeHideSpaceBanner}
+      />
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-ui-panels" title="Side Panels" />
 
       <SegmentedRow
         label="Chat panel position"
