@@ -11,7 +11,7 @@ import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
  */
 
 /** Enforced on ingest, never wire-visible. */
-export const MAX_LOCAL_SOUNDBOARD_CLIPS = 50;
+export const MAX_LOCAL_SOUNDBOARD_CLIPS = 200;
 
 /**
  * Local-only (organization), not wire-enforced. MAX_ACTIVE_SOUNDBOARD_CLIPS is
