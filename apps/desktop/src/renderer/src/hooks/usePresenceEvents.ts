@@ -34,7 +34,6 @@ export interface UsePresenceEventsOpts {
   windowFocused: boolean;
   presenceTtsEnabled: boolean;
   presencePulseEnabled: boolean;
-  presenceNotifyEnabled: boolean;
 }
 
 export interface PresenceEventsState {
@@ -96,9 +95,9 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
       speakChatMessage('', summary.speech, summary.voicePreference, false);
     }
     // Only worth interrupting the desktop for someone who showed up, and only
-    // when the in-app pulse can't be seen anyway.
-    if (o.presenceNotifyEnabled && !o.windowFocused && summary.notice) {
-      notify(summary.notice, o.currentRoomName);
+    // when the in-app pulse can't be seen anyway; the setting is notify()'s.
+    if (!o.windowFocused && summary.notice) {
+      notify('presence', summary.notice, o.currentRoomName);
     }
   }, []);
 

@@ -1,5 +1,5 @@
 import { Fragment, useState, useEffect, useRef } from 'react';
-import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi } from 'lucide-react';
+import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi, Bell } from 'lucide-react';
 import { resetSettingsPatch, sanitizeUiAccentColor, type PersistedSettings } from '@chickadee/shared';
 
 import { useSetting } from '../hooks/useSetting';
@@ -21,6 +21,7 @@ const NAV_SECTIONS: { title: string; tabs: { id: TabId; icon: typeof User }[] }[
       { id: 'soundboard', icon: Music2 },
       { id: 'chat', icon: MessageSquare },
       { id: 'reactions', icon: Smile },
+      { id: 'notifications', icon: Bell },
       { id: 'keybindings', icon: Keyboard },
       { id: 'ui', icon: Monitor },
       { id: 'connection', icon: Wifi },
@@ -36,6 +37,7 @@ import { SfxTab } from './settings/SfxTab';
 import { SoundboardTab } from './settings/SoundboardTab';
 import { ChatTab } from './settings/ChatTab';
 import { ReactionsTab } from './settings/ReactionsTab';
+import { NotificationsTab } from './settings/NotificationsTab';
 import { UiTab } from './settings/UiTab';
 import { KeybindingsTab } from './settings/KeybindingsTab';
 import { AppTab } from './settings/AppTab';
@@ -247,6 +249,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
             {activeTab === 'soundboard' && <SoundboardTab {...props} />}
             {activeTab === 'chat' && <ChatTab {...props} />}
             {activeTab === 'reactions' && <ReactionsTab />}
+            {activeTab === 'notifications' && <NotificationsTab />}
             {activeTab === 'ui' && <UiTab />}
             {activeTab === 'keybindings' && (
               <KeybindingsTab {...props} />

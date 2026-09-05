@@ -36,6 +36,16 @@ describe('buildVideoCaptureConstraints', () => {
   it('falls back to 30 fps for an unparsable framerate', () => {
     expect(buildVideoCaptureConstraints('480p', 'auto', '720p').frameRate).toEqual({ ideal: 30 });
   });
+
+  it('pins the exact camera when one is chosen', () => {
+    expect(buildVideoCaptureConstraints('720p', '30', '720p', 'cam-1').deviceId).toEqual({ exact: 'cam-1' });
+  });
+
+  it('pins no device when the id is omitted or empty', () => {
+    // The screen path omits the argument entirely and must stay byte-identical.
+    expect(buildVideoCaptureConstraints('720p', '30', '720p').deviceId).toBeUndefined();
+    expect(buildVideoCaptureConstraints('720p', '30', '720p', '').deviceId).toBeUndefined();
+  });
 });
 
 describe('isStaleDeviceError', () => {

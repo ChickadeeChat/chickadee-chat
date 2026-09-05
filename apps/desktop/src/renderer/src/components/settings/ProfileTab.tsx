@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { AvatarCropModal } from '../AvatarCropModal';
 import { contrastInk } from '../../lib/userColors';
 import { ColorPicker } from '../ColorPicker';
+import { useSetting } from '../../hooks/useSetting';
+import { SelectRow } from './SelectRow';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
 import { CustomStatusEditor } from '../CustomStatusEditor';
@@ -45,6 +47,7 @@ export function ProfileTab({
   onChangeRememberRecentStatuses,
 }: ProfileTabProps): React.JSX.Element {
   const [cropOpen, setCropOpen] = useState(false);
+  const [autoIdleMinutes, onChangeAutoIdleMinutes] = useSetting('autoIdleMinutes');
 
   return (
     <>
@@ -116,6 +119,21 @@ export function ProfileTab({
         label="Remember recent statuses"
         value={rememberRecentStatuses}
         onChange={onChangeRememberRecentStatuses}
+      />
+
+      <SelectRow
+        label="Go idle automatically"
+        hint="Shows you as Idle after this long without keyboard or mouse input, and back to Online when you return. Never touches Do Not Disturb, or an Idle you chose yourself."
+        value={String(autoIdleMinutes)}
+        onChange={(v) => onChangeAutoIdleMinutes(Number(v))}
+        options={[
+          { value: '0', label: 'Never' },
+          { value: '5', label: 'After 5 minutes' },
+          { value: '10', label: 'After 10 minutes' },
+          { value: '15', label: 'After 15 minutes' },
+          { value: '30', label: 'After 30 minutes' },
+          { value: '60', label: 'After an hour' },
+        ]}
       />
 
       {cropOpen && (

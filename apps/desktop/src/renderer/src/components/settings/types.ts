@@ -1,3 +1,4 @@
+import type { SpaceInfo } from '@chickadee/shared';
 import type {
   CustomSfxSlot,
   CustomStatus,
@@ -7,7 +8,7 @@ import type {
 } from '@chickadee/shared';
 import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 
-export type TabId = 'profile' | 'audio' | 'video' | 'sfx' | 'chat' | 'reactions' | 'ui' | 'app' | 'keybindings' | 'soundboard' | 'connection';
+export type TabId = 'profile' | 'audio' | 'video' | 'sfx' | 'chat' | 'reactions' | 'notifications' | 'ui' | 'app' | 'keybindings' | 'soundboard' | 'connection';
 
 export interface SearchEntry {
   label: string;
@@ -28,6 +29,7 @@ export interface SettingsModalProps {
   onChangeAutoGainControl: (on: boolean) => void;
   inputDevices: MediaDeviceOption[];
   outputDevices: MediaDeviceOption[];
+  videoInputDevices: MediaDeviceOption[];
   inputDeviceId: string;
   onChangeInputDevice: (id: string) => void;
   launchOnStartup: boolean;
@@ -46,6 +48,10 @@ export interface SettingsModalProps {
   onResetCustomSfx: (slot: CustomSfxSlot) => void;
   onPreviewCustomSfx: (slot: CustomSfxSlot) => void;
   onRemoveTrustedUser: (userId: string) => void;
+  /** Clears every saved per-person voice AND screen-audio level, live maps included. */
+  onResetPeerVolumes: () => void;
+  /** Restores Spaces from a backup through useSpaces, the single writer, so the live list updates too. */
+  onImportSpaces: (spaces: SpaceInfo[]) => void;
   /** Show icons on soundboard tiles; off centres the label instead. Presentational only. */
   soundboardIconsEnabled: boolean;
   onChangeSoundboardIconsEnabled: (on: boolean) => void;
@@ -119,6 +125,8 @@ export interface SettingsModalProps {
   rememberRecentStatuses: boolean;
   onChangeRememberRecentStatuses: (on: boolean) => void;
   hasCamera?: boolean;
+  /** The mesh camera is live; the Video tab's preview yields to it rather than opening a second handle. */
+  cameraOn?: boolean;
   /** Live signaling connection state, for the Connection tab's status row. */
   signalingStatus: string;
   /** The signaling endpoint currently in use ('' before the first attempt). */

@@ -1,10 +1,15 @@
+import { useState } from 'react';
+
+import { useCameraPreview } from '../../hooks/useCameraPreview';
 import { useSetting } from '../../hooks/useSetting';
 import type { VideoQuality } from '@chickadee/shared';
 import type { SettingsModalProps } from './types';
 import { SettingsSection } from './SettingsSection';
+import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from './SettingsRow';
 import { SelectRow } from './SelectRow';
 import { SettingsDisclosure } from './SettingsDisclosure';
+import { ToggleRow } from './ToggleRow';
 import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './qualityPresets';
 
 import {
@@ -16,21 +21,35 @@ import {
 
 type VideoTabProps = Pick<
   SettingsModalProps,
-  | 'hasCamera'
+  | 'hasCamera' | 'videoInputDevices' | 'cameraOn'
 > & { openSectionId?: string | null };
 
 
 export function VideoTab({
   hasCamera = true,
+  videoInputDevices,
+  cameraOn = false,
   openSectionId,
 }: VideoTabProps): React.JSX.Element {
+  const [cameraDeviceId, onChangeCameraDeviceId] = useSetting('cameraDeviceId');
   const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
   const [cameraResolution, onChangeCameraResolution] = useSetting('cameraResolution');
   const [screenFramerate, onChangeScreenFramerate] = useSetting('screenFramerate');
   const [screenResolution, onChangeScreenResolution] = useSetting('screenResolution');
   const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
+  const [screenShareAudio, onChangeScreenShareAudio] = useSetting('screenShareAudio');
   const cameraControlsEnabled = hasCamera;
+  // Behind a button, never auto-started: opening Settings must not light the
+  // webcam LED. Yields to a live camera rather than opening a second handle.
+  const [previewing, setPreviewing] = useState(false);
+  const previewActive = previewing && !cameraOn;
+  const preview = useCameraPreview({
+    active: previewActive,
+    deviceId: cameraDeviceId,
+    resolution: cameraResolution,
+    framerate: cameraFramerate,
+  });
 
   const presetId = presetIdFor(videoQuality, uploadBudgetMbps);
   const budgetBps = uploadBudgetMbps > 0 ? uploadBudgetMbps * 1_000_000 : 0;
@@ -175,6 +194,13 @@ export function VideoTab({
         ]}
       />
 
+      <ToggleRow
+        label="Share system / game audio"
+        hint="How the share picker starts. Sharing a whole screen shares all system audio, including voice chat — a single window shares only that window's own sound."
+        value={screenShareAudio}
+        onChange={onChangeScreenShareAudio}
+      />
+
       <SettingsRow label="Sends" hint={overQuality('screen')}>
         {sends('screen')}
       </SettingsRow>
@@ -189,6 +215,49 @@ export function VideoTab({
           </span>
         )}
       </div>
+
+      <SettingsRow label="Camera" hint="Which camera to send. System Default is whatever Windows picks." disabled={!cameraControlsEnabled}>
+        <CustomSelect
+          value={cameraDeviceId}
+          onChange={onChangeCameraDeviceId}
+          options={[
+            { value: '', label: 'System Default' },
+            ...videoInputDevices.map((d) => ({ value: d.deviceId, label: d.label })),
+          ]}
+          className="settings-device-select"
+        />
+      </SettingsRow>
+
+      <SettingsRow
+        label="Preview"
+        hint={
+          cameraOn
+            ? 'Your camera is already on — the room is seeing it.'
+            : preview.error ?? 'Opens the camera locally, at the settings above, so you can check framing before the room sees it.'
+        }
+        disabled={!cameraControlsEnabled}
+      >
+        <div className="camera-preview">
+          {preview.stream && (
+            <video
+              className="camera-preview__video"
+              autoPlay
+              muted
+              playsInline
+              ref={(el) => {
+                if (el && el.srcObject !== preview.stream) el.srcObject = preview.stream;
+              }}
+            />
+          )}
+          <button
+            className="seg-btn"
+            onClick={() => setPreviewing((p) => !p)}
+            disabled={!cameraControlsEnabled || cameraOn}
+          >
+            {previewActive ? 'Stop' : 'Test camera'}
+          </button>
+        </div>
+      </SettingsRow>
 
       <SelectRow
         label="Resolution"

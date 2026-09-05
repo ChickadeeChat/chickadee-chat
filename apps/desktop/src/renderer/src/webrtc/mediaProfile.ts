@@ -9,6 +9,7 @@ export interface MediaSettings {
   autoGainControl: boolean;
   inputDeviceId: string;
   micVolume: number;
+  cameraDeviceId: string;
   cameraResolution: string;
   cameraFramerate: string;
   screenResolution: string;
@@ -34,7 +35,10 @@ export interface MediaProfile {
    * turns out to be gone passes '' to stop re-pinning the id that failed.
    */
   micConstraintsFor: (deviceId: string) => MediaTrackConstraints;
-  cameraConstraints: MediaTrackConstraints;
+  cameraDeviceId: string;
+  /** Parameterised for the same reason as `micConstraintsFor`: the stale-device retry passes ''. */
+  cameraConstraintsFor: (deviceId: string) => MediaTrackConstraints;
+  /** A plain value: a screen source comes from the picker, not a device enumeration. */
   screenConstraints: MediaTrackConstraints;
   encoding: MeshEncoding;
   /** The inputs this was derived from, so an imperative fast-path setter can re-derive. */
@@ -47,7 +51,9 @@ export function deriveMediaProfile(s: MediaSettings): MediaProfile {
     inputDeviceId: s.inputDeviceId,
     micConstraintsFor: (deviceId: string) =>
       buildMicAudioConstraints(deviceId, s.echoCancellation, s.autoGainControl, s.noiseSuppression),
-    cameraConstraints: buildVideoCaptureConstraints(s.cameraResolution, s.cameraFramerate, '720p'),
+    cameraDeviceId: s.cameraDeviceId,
+    cameraConstraintsFor: (deviceId: string) =>
+      buildVideoCaptureConstraints(s.cameraResolution, s.cameraFramerate, '720p', deviceId),
     screenConstraints: buildVideoCaptureConstraints(s.screenResolution, s.screenFramerate, '1080p'),
     encoding: computeMeshEncoding(
       s.cameraResolution,
@@ -76,6 +82,7 @@ export function mediaSettingsSignature(s: MediaSettings): string {
     s.autoGainControl,
     s.inputDeviceId,
     s.micVolume,
+    s.cameraDeviceId,
     s.cameraResolution,
     s.cameraFramerate,
     s.screenResolution,

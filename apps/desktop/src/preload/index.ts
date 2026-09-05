@@ -150,10 +150,13 @@ const api = {
     /** Pick ONE folder for a whole batch; per-file streams open lazily against it. */
     beginBatchSave: (batchId: string): Promise<string | null> =>
       invoke('chickadee:begin-batch-save', batchId),
-    /** Trusted sender: authorize Downloads as the batch folder, no dialog. */
+    /** Pick the folder auto-accepted files land in; resolves null when dismissed. */
+    chooseDownloadDirectory: (): Promise<string | null> =>
+      invoke('chickadee:choose-download-directory'),
+    /** Trusted sender: authorize the download folder as the batch folder, no dialog. */
     authorizeAutoBatch: (batchId: string): Promise<string | null> =>
       invoke('chickadee:authorize-auto-batch', batchId),
-    /** Trusted sender, single file: dialog-less save into Downloads (collision-suffixed). */
+    /** Trusted sender, single file: dialog-less save into the download folder (collision-suffixed). */
     beginAutoSave: (transferId: string, suggestedName: string): Promise<string | null> =>
       invoke('chickadee:begin-auto-save', transferId, suggestedName),
     /** Open one batch file's .part stream inside the authorized folder; resolves the (suffixed) name. */
@@ -258,6 +261,17 @@ const api = {
    * one is down. Returns the bound port + shareable LAN URLs so the host can
    * pass one to the people they're calling.
    */
+  settingsBackup: {
+    /** Save dialog + write; resolves the path, or null when dismissed. The renderer serialises. */
+    exportJson: (json: string): Promise<string | null> => invoke('chickadee:export-settings', json),
+    /** Open dialog + read; resolves the raw text, or null. Parsing and validation stay in the renderer. */
+    importJson: (): Promise<string | null> => invoke('chickadee:import-settings'),
+  },
+  idle: {
+    /** 0 disables. Main polls powerMonitor and pushes transitions only; the renderer decides what they mean. */
+    setThreshold: (seconds: number): Promise<void> => invoke('chickadee:set-idle-threshold', seconds),
+    onSystemIdle: payloadSubscription<boolean>('chickadee:system-idle'),
+  },
   localSignaling: {
     start: (port?: number): Promise<LocalSignalingStatus> =>
       invoke('chickadee:local-signaling-start', port),

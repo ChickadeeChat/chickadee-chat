@@ -105,9 +105,17 @@ export interface PersistedSettings {
   inputDeviceId: string;
   /** setSinkId target; '' = system default. */
   outputDeviceId: string;
+  /** '' = whatever Chromium picks. Mirrors `inputDeviceId`, incl. the stale-device fallback. */
+  cameraDeviceId: string;
   pushToTalkKey: string;
   /** 'hold' = mic live while key held; 'toggle' = press to unmute/mute. */
   pttMode: 'hold' | 'toggle';
+  /**
+   * How long the mic stays open after a Push-to-Talk key is RELEASED, ms.
+   * Releasing on the last syllable otherwise clips it. 0 disables the delay.
+   * Voice activation's equivalent is `vadReleaseMs`.
+   */
+  pttReleaseMs: number;
   sfxEnabled: boolean;
   sfxVolume: number;
   /**
@@ -134,6 +142,10 @@ export interface PersistedSettings {
   presencePulseEnabled: boolean;
   /** The only channel besides audio that reaches a fullscreen game. Off by default. */
   presenceNotifyEnabled: boolean;
+  /** Desktop toast when someone names you in chat while the window is unfocused. */
+  notifyMentions: boolean;
+  /** Desktop toast for an incoming offer, or a trusted sender's transfer starting, while unfocused. */
+  notifyTransfers: boolean;
   status: PresenceStatus;
   /**
    * '' = none. Flat rather than nested so the renderer's getter/setter factory
@@ -153,16 +165,34 @@ export interface PersistedSettings {
   recentCustomStatuses: CustomStatus[];
   /** Off clears `recentCustomStatuses` in the same write — a stale list surviving is what turning this off asks to prevent. */
   rememberRecentStatuses: boolean;
+  /**
+   * Minutes without keyboard or mouse input before this client shows Idle; 0 =
+   * never. Only ever moves 'online' → 'idle' and only restores what it set —
+   * an explicit DND or a hand-picked Idle is never touched.
+   */
+  autoIdleMinutes: number;
   micVolume: number;
   /** 0–1, applied to all peer audio. */
   outputVolume: number;
   muteKey: string;
   muteMode: 'hold' | 'toggle';
+  /**
+   * Mic muted at launch. A PREFERENCE, deliberately not a remembered transient:
+   * mute is edge-driven from four sources including hold-mode keys, so quitting
+   * with the key down would silently mute the next launch with nothing on screen
+   * saying why. Announced for free — the mic-state effect is keyed on
+   * `signaling.status`, so a started-muted client tells the room on join.
+   */
+  startMuted: boolean;
+  /** Deafened at launch. See `startMuted`. */
+  startDeafened: boolean;
 
   cameraResolution: string;
   cameraFramerate: string;
   screenResolution: string;
   screenFramerate: string;
+  /** Whether the screen-share picker starts with "share system / game audio" ticked. */
+  screenShareAudio: boolean;
   videoQuality: VideoQuality;
   audioQuality: AudioQuality;
   /**
@@ -173,6 +203,12 @@ export interface PersistedSettings {
   uiScale: number;
   /** Packaged builds only. */
   launchOnStartup: boolean;
+  /**
+   * Every launch opens minimized to the taskbar — MINIMIZED, never hidden: the
+   * Tray is created lazily on the renderer's first set-tray-icon, so a window
+   * hidden that early would have nothing to come back from.
+   */
+  startMinimized: boolean;
   closeBehavior: 'quit' | 'tray';
   alwaysOnTop: boolean;
   /** Off also clears `windowBounds`/`windowMaximized`, so re-enabling starts from the current window, not a stale rect. */
@@ -262,6 +298,12 @@ export interface PersistedSettings {
    * granted, so the Settings list renders offline users too.
    */
   autoAcceptUsers: { userId: string; displayName: string }[];
+  /**
+   * Where dialog-less (trusted-sender) saves land, and where the Save dialog
+   * starts. '' = the OS Downloads folder. Main falls back to Downloads when the
+   * path no longer exists, so an unplugged drive can't silently fail a transfer.
+   */
+  downloadDirectory: string;
   /** Master switch: background manifest sync, playback and the ingest pipeline all gate on this. */
   soundboardEnabled: boolean;
   /** 0–2. Separate from `sfxVolume` — these are full-fidelity user clips, not UI chimes. */
@@ -357,8 +399,10 @@ export function defaultSettings(): PersistedSettings {
     vadReleaseMs: 1000,
     inputDeviceId: '',
     outputDeviceId: '',
+    cameraDeviceId: '',
     pushToTalkKey: '',
     pttMode: 'hold',
+    pttReleaseMs: 200,
     sfxEnabled: true,
     sfxVolume: 0.25,
     sfxJoinLeaveEnabled: true,
@@ -377,26 +421,33 @@ export function defaultSettings(): PersistedSettings {
     presenceTtsEnabled: false,
     presencePulseEnabled: true,
     presenceNotifyEnabled: false,
+    notifyMentions: true,
+    notifyTransfers: true,
     status: 'online',
     customStatusEmoji: '',
     customStatusText: '',
     customStatusExpiresAt: null,
     recentCustomStatuses: [],
     rememberRecentStatuses: true,
+    autoIdleMinutes: 10,
     micVolume: 1.0,
     outputVolume: 1.0,
     muteKey: '',
     muteMode: 'toggle',
+    startMuted: false,
+    startDeafened: false,
 
     cameraResolution: '720p',
     cameraFramerate: '30',
     screenResolution: '1080p',
     screenFramerate: '30',
+    screenShareAudio: true,
     videoQuality: 'high',
     audioQuality: 'high',
     uploadBudgetMbps: 20,
     uiScale: 1.0,
     launchOnStartup: false,
+    startMinimized: false,
     closeBehavior: 'quit',
     alwaysOnTop: false,
     rememberWindowBounds: true,
@@ -441,6 +492,7 @@ export function defaultSettings(): PersistedSettings {
     reactionsButtonEnabled: true,
     autoAcceptEnabled: true,
     autoAcceptUsers: [],
+    downloadDirectory: '',
     soundboardEnabled: true,
     soundboardVolume: 0.5,
     soundboardButtonEnabled: true,
@@ -563,8 +615,10 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   vadReleaseMs: 'reset',
   inputDeviceId: 'reset',
   outputDeviceId: 'reset',
+  cameraDeviceId: 'reset',
   pushToTalkKey: 'reset',
   pttMode: 'reset',
+  pttReleaseMs: 'reset',
   sfxEnabled: 'reset',
   sfxVolume: 'reset',
   sfxJoinLeaveEnabled: 'reset',
@@ -583,21 +637,28 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   presenceTtsEnabled: 'reset',
   presencePulseEnabled: 'reset',
   presenceNotifyEnabled: 'reset',
+  notifyMentions: 'reset',
+  notifyTransfers: 'reset',
   status: 'reset',
   rememberRecentStatuses: 'reset',
+  autoIdleMinutes: 'reset',
   micVolume: 'reset',
   outputVolume: 'reset',
   muteKey: 'reset',
   muteMode: 'reset',
+  startMuted: 'reset',
+  startDeafened: 'reset',
   cameraResolution: 'reset',
   cameraFramerate: 'reset',
   screenResolution: 'reset',
   screenFramerate: 'reset',
+  screenShareAudio: 'reset',
   videoQuality: 'reset',
   audioQuality: 'reset',
   uploadBudgetMbps: 'reset',
   uiScale: 'reset',
   launchOnStartup: 'reset',
+  startMinimized: 'reset',
   closeBehavior: 'reset',
   alwaysOnTop: 'reset',
   rememberWindowBounds: 'reset',
@@ -634,6 +695,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   reactionsEnabled: 'reset',
   reactionsButtonEnabled: 'reset',
   autoAcceptEnabled: 'reset',
+  downloadDirectory: 'reset',
   soundboardEnabled: 'reset',
   soundboardVolume: 'reset',
   soundboardButtonEnabled: 'reset',
@@ -665,4 +727,227 @@ export function resetSettingsPatch(): Partial<PersistedSettings> {
     if (SETTING_RESET_POLICY[key] === 'reset') patch[key] = defaults[key];
   }
   return patch as Partial<PersistedSettings>;
+}
+
+/**
+ * Whether a key travels in a settings backup. A THIRD total map, because reset
+ * answers a different question: `peerVolumes` is preserve-on-reset and should
+ * export, `userId` is preserve-on-reset and must never. `skip` is identity
+ * (`userId`), anything bound to THIS machine (device ids, window geometry, the
+ * download folder), transient view state, and per-connection ordering hints.
+ * `spaces` exports with every `identityToken` stripped — the token only proves
+ * you may claim a `userId` the backup does not carry, so it is worthless on
+ * another machine and a credential on this one.
+ */
+export type SettingExportPolicy = 'export' | 'skip';
+
+export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExportPolicy> = {
+  userId: 'skip',
+  activeSpaceId: 'skip',
+  lastGoodSignalingUrl: 'skip',
+  inputDeviceId: 'skip',
+  outputDeviceId: 'skip',
+  cameraDeviceId: 'skip',
+  windowBounds: 'skip',
+  windowMaximized: 'skip',
+  windowLayouts: 'skip',
+  downloadDirectory: 'skip',
+  chatVisible: 'skip',
+  compactMode: 'skip',
+  soundboardPanelVisible: 'skip',
+  roomsSectionCollapsed: 'skip',
+  customStatusExpiresAt: 'skip',
+  soundboardHiddenSections: 'skip',
+  status: 'skip',
+
+  displayName: 'export',
+  spaces: 'export',
+  noiseSuppression: 'export',
+  echoCancellation: 'export',
+  autoGainControl: 'export',
+  normalizeVoices: 'export',
+  peerVolumes: 'export',
+  peerScreenVolumes: 'export',
+  inputMode: 'export',
+  vadThreshold: 'export',
+  vadReleaseMs: 'export',
+  pushToTalkKey: 'export',
+  pttMode: 'export',
+  pttReleaseMs: 'export',
+  sfxEnabled: 'export',
+  sfxVolume: 'export',
+  sfxJoinLeaveEnabled: 'export',
+  sfxLeaveEnabled: 'export',
+  sfxMuteEnabled: 'export',
+  sfxMuteOtherEnabled: 'export',
+  sfxTransmitEnabled: 'export',
+  sfxChatEnabled: 'export',
+  sfxDeafenEnabled: 'export',
+  sfxModerationEnabled: 'export',
+  sfxSpotlightEnabled: 'export',
+  sfxScreenShareEnabled: 'export',
+  sfxTransferEnabled: 'export',
+  sfxConnectionEnabled: 'export',
+  badgeNotificationsEnabled: 'export',
+  presenceTtsEnabled: 'export',
+  presencePulseEnabled: 'export',
+  presenceNotifyEnabled: 'export',
+  notifyMentions: 'export',
+  notifyTransfers: 'export',
+  customStatusEmoji: 'export',
+  customStatusText: 'export',
+  recentCustomStatuses: 'export',
+  rememberRecentStatuses: 'export',
+  autoIdleMinutes: 'export',
+  micVolume: 'export',
+  outputVolume: 'export',
+  muteKey: 'export',
+  muteMode: 'export',
+  startMuted: 'export',
+  startDeafened: 'export',
+  cameraResolution: 'export',
+  cameraFramerate: 'export',
+  screenResolution: 'export',
+  screenFramerate: 'export',
+  screenShareAudio: 'export',
+  videoQuality: 'export',
+  audioQuality: 'export',
+  uploadBudgetMbps: 'export',
+  uiScale: 'export',
+  launchOnStartup: 'export',
+  startMinimized: 'export',
+  closeBehavior: 'export',
+  alwaysOnTop: 'export',
+  rememberWindowBounds: 'export',
+  theme: 'export',
+  motionPreference: 'export',
+  chatEnabled: 'export',
+  chatFontSize: 'export',
+  chatPosition: 'export',
+  chatPanelWidth: 'export',
+  chatShowAvatars: 'export',
+  chatHistoryPersist: 'export',
+  sidebarWidthScale: 'export',
+  chatTtsEnabled: 'export',
+  chatTtsSpeakName: 'export',
+  chatTtsSpeakOwnMessages: 'export',
+  chatTtsSpeakWhenFocused: 'export',
+  voicePreference: 'export',
+  avatarDataUrl: 'export',
+  accentColor: 'export',
+  uiAccentColor: 'export',
+  customColors: 'export',
+  useSpaceUiAccentColor: 'export',
+  defaultVideoAction: 'export',
+  deafenKey: 'export',
+  deafenMode: 'export',
+  cameraKey: 'export',
+  screenShareKey: 'export',
+  chatPanelKey: 'export',
+  soundboardPanelKey: 'export',
+  ttsToggleKey: 'export',
+  ttsStopKey: 'export',
+  hideSpaceBanner: 'export',
+  customEmojis: 'export',
+  quickReactions: 'export',
+  reactionsUseFavorites: 'export',
+  reactionsEnabled: 'export',
+  reactionsButtonEnabled: 'export',
+  autoAcceptEnabled: 'export',
+  autoAcceptUsers: 'export',
+  soundboardEnabled: 'export',
+  soundboardVolume: 'export',
+  soundboardButtonEnabled: 'export',
+  soundboardPanelWidth: 'export',
+  soundboardPosition: 'export',
+  swapSidePanels: 'export',
+  soundboardPresetsEnabled: 'export',
+  soundboardCustomEnabled: 'export',
+  soundboardShowPeerSounds: 'export',
+  soundboardShowPeerColors: 'export',
+  soundboardShowPeerIcons: 'export',
+  soundboardShowPeerLabels: 'export',
+  soundboardIconsEnabled: 'export',
+  soundboardLabelsEnabled: 'export',
+  soundboardKeybindDisplay: 'export',
+  soundboardHotkeys: 'export',
+  soundboardMidiNotes: 'export',
+  soundboardHotkeysGlobal: 'export',
+  soundboardMidiEnabled: 'export',
+};
+
+export const SETTINGS_BACKUP_KIND = 'chickadee-settings-backup';
+
+export interface SettingsBackup {
+  kind: typeof SETTINGS_BACKUP_KIND;
+  version: 1;
+  exportedAt: string;
+  settings: Partial<PersistedSettings>;
+}
+
+function stripIdentity(spaces: SpaceInfo[]): SpaceInfo[] {
+  return spaces.map(({ identityToken: _token, ...rest }) => rest);
+}
+
+/** The exportable subset of `s`, tokens stripped from every Space. */
+export function exportableSettings(s: PersistedSettings): Partial<PersistedSettings> {
+  const out: Partial<PersistedSettings> = {};
+  for (const key of Object.keys(s) as (keyof PersistedSettings)[]) {
+    if (SETTING_EXPORT_POLICY[key] === 'export') (out as Record<string, unknown>)[key] = s[key];
+  }
+  if (out.spaces) out.spaces = stripIdentity(out.spaces);
+  return out;
+}
+
+export function buildSettingsBackup(s: PersistedSettings, now: Date = new Date()): SettingsBackup {
+  return { kind: SETTINGS_BACKUP_KIND, version: 1, exportedAt: now.toISOString(), settings: exportableSettings(s) };
+}
+
+function sameShape(value: unknown, reference: unknown): boolean {
+  if (reference === null) return value === null || typeof value === 'string';
+  if (Array.isArray(reference)) return Array.isArray(value);
+  return value !== null && typeof value === typeof reference;
+}
+
+/**
+ * The settings a backup file carries, or null when it is not one. Validated per
+ * key against the schema defaults so one bad entry drops alone rather than
+ * rejecting the file (the `normalizeManifestEntry` rule), and re-filtered by the
+ * export policy so a hand-edited file can't smuggle in a `userId` or a device
+ * id. Tokens are stripped again on the way in: a foreign token is never trusted.
+ */
+export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const envelope = raw as Record<string, unknown>;
+  if (envelope.kind !== SETTINGS_BACKUP_KIND) return null;
+  if (typeof envelope.settings !== 'object' || envelope.settings === null) return null;
+  const source = envelope.settings as Record<string, unknown>;
+  const defaults = defaultSettings();
+  const out: Partial<PersistedSettings> = {};
+  for (const key of Object.keys(defaults) as (keyof PersistedSettings)[]) {
+    if (SETTING_EXPORT_POLICY[key] !== 'export' || !(key in source)) continue;
+    const value = source[key];
+    if (!sameShape(value, defaults[key])) continue;
+    (out as Record<string, unknown>)[key] = value;
+  }
+  if (out.spaces) {
+    out.spaces = stripIdentity(
+      out.spaces.filter(
+        (sp): sp is SpaceInfo =>
+          typeof sp === 'object' && sp !== null && typeof sp.id === 'string' && typeof sp.name === 'string',
+      ),
+    );
+  }
+  return out;
+}
+
+/**
+ * Union by id with the LOCAL record winning on overlap: it is fresher and holds
+ * this machine's identityToken, which a backup never carries. Replacing it
+ * would re-mint a token, present it against the server's existing binding, and
+ * deny the user their own Space until that server restarts.
+ */
+export function mergeImportedSpaces(local: SpaceInfo[], imported: SpaceInfo[]): SpaceInfo[] {
+  const known = new Set(local.map((sp) => sp.id));
+  return [...local, ...stripIdentity(imported.filter((sp) => !known.has(sp.id)))];
 }

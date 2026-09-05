@@ -78,6 +78,10 @@ describe('settings search coverage', () => {
         'Signaling Server',
         'Sound Storage',
         'Sounds Manager',
+    'Export Settings',
+    'Import Settings',
+    'Test Camera',
+    'Test Speakers',
         'Use a Different Signaling Server',
       ].sort(),
     );
@@ -161,7 +165,7 @@ describe('search entries point at a tab that can change the setting', () => {
 
   it('finds every tab', () => {
     expect([...TAB_KEYS.keys()].sort()).toEqual(
-      ['app', 'audio', 'chat', 'connection', 'keybindings', 'profile', 'reactions', 'sfx', 'soundboard', 'ui', 'video'].sort(),
+      ['app', 'audio', 'chat', 'connection', 'keybindings', 'notifications', 'profile', 'reactions', 'sfx', 'soundboard', 'ui', 'video'].sort(),
     );
   });
 

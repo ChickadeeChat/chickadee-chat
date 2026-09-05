@@ -140,6 +140,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
     setOfferQueue((prev) => [...prev, offer]);
     if (!windowFocusedRef.current) {
       notify(
+        'transfer',
         'Incoming file',
         offer.files
           ? `${offer.fromName} wants to send you ${offer.files.length} files (${formatBytes(offer.size)})`
@@ -228,12 +229,17 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         return;
       }
       startReceive(offer);
-      notify(
-        'Receiving files',
-        offer.files
-          ? `Receiving ${offer.files.length} files from ${offer.fromName} (${formatBytes(offer.size)})`
-          : `Receiving ${offer.name} from ${offer.fromName} (${formatBytes(offer.size)})`,
-      );
+      // A background action the user never clicked, so the toast is the only
+      // sign it began — but only while the progress card can't be seen.
+      if (!windowFocusedRef.current) {
+        notify(
+          'transfer',
+          'Receiving files',
+          offer.files
+            ? `Receiving ${offer.files.length} files from ${offer.fromName} (${formatBytes(offer.size)})`
+            : `Receiving ${offer.name} from ${offer.fromName} (${formatBytes(offer.size)})`,
+        );
+      }
     },
     [iceServers, send, linkCallbacks, enqueueOffer, startReceive],
   );

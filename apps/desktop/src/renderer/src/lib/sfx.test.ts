@@ -59,6 +59,7 @@ describe('playCue', () => {
   // is the observable: whether the gate let the cue through.
   beforeEach(() => {
     writeSetting('sfxEnabled', true);
+    writeSetting('status', 'online');
     for (const key of Object.values(SLOT_TO_SETTING)) writeSetting(key, true);
   });
 
@@ -84,6 +85,46 @@ describe('playCue', () => {
         expect(playCue(cue), `${cue} with unrelated ${other} off`).toBe(true);
         writeSetting(other, true);
       }
+    }
+  });
+});
+
+describe('playCue under Do Not Disturb', () => {
+  // The partition is the whole point: DND silences what other people cause and
+  // leaves the user's own feedback alone. Listed by cue rather than by slot so a
+  // cue moved between slots has to be re-read here too.
+  const SILENCED: SfxType[] = [
+    'join', 'leave', 'chat', 'chat-mention', 'spotlight-claim', 'spotlight-lose',
+    'screen-share-start', 'screen-share-stop', 'transfer-done', 'transfer-failed',
+  ];
+  const STILL_AUDIBLE: SfxType[] = [
+    'mute', 'unmute', 'ptt-blocked', 'mute-other', 'transmit-open', 'transmit-close',
+    'deafen', 'undeafen', 'kicked', 'locked', 'unlocked', 'ownership',
+    'connection-warn', 'connection-lost', 'connection-restored',
+  ];
+
+  beforeEach(() => {
+    writeSetting('sfxEnabled', true);
+    writeSetting('status', 'dnd');
+    for (const key of Object.values(SLOT_TO_SETTING)) writeSetting(key, true);
+  });
+
+  it('silences the cues other people cause', () => {
+    for (const cue of SILENCED) expect(playCue(cue), cue).toBe(false);
+  });
+
+  it('leaves the user their own feedback and the consequential cues', () => {
+    for (const cue of STILL_AUDIBLE) expect(playCue(cue), cue).toBe(true);
+  });
+
+  it('accounts for every cue, so a new one cannot land in neither list', () => {
+    expect([...SILENCED, ...STILL_AUDIBLE].sort()).toEqual([...ALL_SFX_TYPES].sort());
+  });
+
+  it('does not silence anything while idle or online', () => {
+    for (const status of ['online', 'idle'] as const) {
+      writeSetting('status', status);
+      for (const cue of SILENCED) expect(playCue(cue), `${cue} while ${status}`).toBe(true);
     }
   });
 });

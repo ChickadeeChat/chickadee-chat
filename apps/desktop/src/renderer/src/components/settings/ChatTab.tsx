@@ -3,6 +3,7 @@ import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
 import { VOICE_CATEGORIES } from '../../lib/voices';
 import { previewVoice } from '../../lib/tts';
+import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS } from '../../lib/settings';
 import { EmojiListManager } from './EmojiListManager';
@@ -39,6 +40,7 @@ export function ChatTab({
   const [ttsStopKey, onChangeTtsStopKey] = useSetting('ttsStopKey');
   const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
   const [customEmojis, setCustomEmojis] = useSetting('customEmojis');
+  const conflictFor = useKeybindConflicts();
 
   return (
     <>
@@ -163,13 +165,13 @@ export function ChatTab({
       <SettingsSection id="section-chat-keybindings" title="Keybindings" />
 
       <SettingsRow label="Chat Panel Key" hint="Toggle the chat panel visibility." disabled={!chatEnabled}>
-        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} />
+        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} conflict={conflictFor('chatPanelKey')} />
       </SettingsRow>
       <SettingsRow label="TTS Toggle Key" hint={'Toggle the "Read messages aloud" setting.'} disabled={!chatEnabled}>
-        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} />
+        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
       </SettingsRow>
       <SettingsRow label="TTS Stop Key" hint="Immediately stop reading the current message." disabled={!chatEnabled}>
-        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} />
+        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} conflict={conflictFor('ttsStopKey')} />
       </SettingsRow>
     </>
   );

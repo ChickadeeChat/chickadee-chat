@@ -7,6 +7,7 @@ const BASE: MediaSettings = {
   autoGainControl: true,
   inputDeviceId: 'mic-1',
   micVolume: 1,
+  cameraDeviceId: '',
   cameraResolution: '720p',
   cameraFramerate: '30',
   screenResolution: '1080p',
@@ -41,15 +42,23 @@ describe('deriveMediaProfile', () => {
       screenResolution: '1440p',
       screenFramerate: '60',
     });
-    expect(p.cameraConstraints.frameRate).toEqual({ ideal: 15 });
+    expect(p.cameraConstraintsFor('').frameRate).toEqual({ ideal: 15 });
     expect(p.screenConstraints.frameRate).toEqual({ ideal: 60 });
-    expect(p.cameraConstraints.width).not.toEqual(p.screenConstraints.width);
+    expect(p.cameraConstraintsFor('').width).not.toEqual(p.screenConstraints.width);
   });
 
   it('falls back to the per-kind default resolution for an unknown value', () => {
     const p = deriveMediaProfile({ ...BASE, cameraResolution: 'nonsense', screenResolution: 'nonsense' });
-    expect(p.cameraConstraints.height).toEqual({ ideal: 720 });
+    expect(p.cameraConstraintsFor('').height).toEqual({ ideal: 720 });
     expect(p.screenConstraints.height).toEqual({ ideal: 1080 });
+  });
+
+  it('pins the chosen camera, and the retry after it vanishes pins nothing', () => {
+    const p = deriveMediaProfile({ ...BASE, cameraDeviceId: 'cam-1' });
+    expect(p.cameraConstraintsFor('cam-1').deviceId).toEqual({ exact: 'cam-1' });
+    expect(p.cameraConstraintsFor('').deviceId).toBeUndefined();
+    // The screen path never takes a device and must not inherit the camera's.
+    expect(p.screenConstraints.deviceId).toBeUndefined();
   });
 
   it('keeps the settings it was derived from, so a fast-path setter can re-derive', () => {
@@ -84,6 +93,7 @@ describe('mediaSettingsSignature', () => {
       { autoGainControl: false },
       { inputDeviceId: 'mic-2' },
       { micVolume: 1.5 },
+      { cameraDeviceId: 'cam-2' },
       { cameraResolution: '1080p' },
       { cameraFramerate: '60' },
       { screenResolution: '720p' },
@@ -125,6 +135,8 @@ describe('encodingSignature', () => {
     for (const v of [
       { micVolume: 2 },
       { inputDeviceId: 'mic-9' },
+      // A camera pick must not push setParameters to every link either.
+      { cameraDeviceId: 'cam-9' },
       { noiseSuppression: false },
       { echoCancellation: false },
       { autoGainControl: false },

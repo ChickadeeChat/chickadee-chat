@@ -25,7 +25,6 @@ const OPTS = {
   windowFocused: false,
   presenceTtsEnabled: true,
   presencePulseEnabled: true,
-  presenceNotifyEnabled: true,
 };
 
 const sig = (peers: Peer[]) => peers.map((p) => p.userId).sort().join(',');

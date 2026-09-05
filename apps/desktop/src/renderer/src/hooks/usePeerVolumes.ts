@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { store } from '../lib/settings';
+import { store, writeSetting } from '../lib/settings';
 
 interface VolumePeer {
   id: string;
@@ -9,6 +9,7 @@ interface VolumePeer {
 interface VolumeStore {
   get: () => Record<string, number>;
   set: (userId: string, volume: number) => void;
+  clear: () => void;
 }
 
 export interface PeerVolumes {
@@ -17,6 +18,8 @@ export interface PeerVolumes {
   togglePeerMute: (peerId: string) => void;
   togglePeerMuteByUserId: (uid: string) => void;
   mutedUserIds: Set<string>;
+  /** Forgets every saved level, live and persisted — the one way to find a peer silenced by a stray click months ago. */
+  resetAll: () => void;
 }
 
 // Per-peer playback volume + click-to-silence, generic over which persisted
@@ -81,6 +84,12 @@ function usePeerVolumeControl(
     [peers, togglePeerMute],
   );
 
+  const resetAll = useCallback(() => {
+    setVolumes({});
+    lastNonZeroVolumeRef.current = {};
+    volumeStore.clear();
+  }, [volumeStore]);
+
   // Hydrate per-peer volume from persisted (userId-keyed) values when peers
   // appear. Fill-missing-only so an in-session edit is never clobbered.
   useEffect(() => {
@@ -100,11 +109,19 @@ function usePeerVolumeControl(
     });
   }, [peers, volumeStore]);
 
-  return { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds };
+  return { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds, resetAll };
 }
 
-const VOICE_STORE: VolumeStore = { get: store.getPeerVolumes, set: store.setPeerVolume };
-const SCREEN_STORE: VolumeStore = { get: store.getPeerScreenVolumes, set: store.setPeerScreenVolume };
+const VOICE_STORE: VolumeStore = {
+  get: store.getPeerVolumes,
+  set: store.setPeerVolume,
+  clear: () => writeSetting('peerVolumes', {}),
+};
+const SCREEN_STORE: VolumeStore = {
+  get: store.getPeerScreenVolumes,
+  set: store.setPeerScreenVolume,
+  clear: () => writeSetting('peerScreenVolumes', {}),
+};
 
 export function usePeerVolumes(peers: readonly VolumePeer[], onMuteOtherCue?: () => void): PeerVolumes {
   return usePeerVolumeControl(peers, VOICE_STORE, onMuteOtherCue);

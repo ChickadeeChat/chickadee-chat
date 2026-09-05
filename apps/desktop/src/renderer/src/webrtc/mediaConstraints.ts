@@ -43,16 +43,20 @@ export function isStaleDeviceError(err: unknown): boolean {
 /**
  * The camera/screen video capture constraints for a resolution preset +
  * framerate setting, falling back to `fallback` (a RESOLUTION_MAP key) for an
- * unknown preset and 30 fps for an unparsable framerate.
+ * unknown preset and 30 fps for an unparsable framerate. `deviceId` pins a
+ * camera the way the mic constraints do; the screen path passes nothing, since
+ * a screen source is chosen by the picker, not enumerated.
  */
 export function buildVideoCaptureConstraints(
   resolution: string,
   framerate: string,
   fallback: string,
+  deviceId = '',
 ): MediaTrackConstraints {
   const res = RESOLUTION_MAP[resolution] || RESOLUTION_MAP[fallback];
   const fps = parseInt(framerate, 10) || 30;
   return {
+    deviceId: deviceId ? { exact: deviceId } : undefined,
     width: { ideal: res.width },
     height: { ideal: res.height },
     frameRate: { ideal: fps },

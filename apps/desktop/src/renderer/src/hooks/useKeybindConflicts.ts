@@ -1,0 +1,62 @@
+import { useMemo } from 'react';
+
+import {
+  type KeybindSettingKey,
+  collectKeybindEntries,
+  findKeybindConflicts,
+} from '../lib/keybindConflicts';
+import { normalizeHotkeys } from '../lib/soundboardPositions';
+import { useSetting } from './useSetting';
+
+/**
+ * One view of every binding in the app, so an editor can say what else already
+ * claims the key it is about to take. Five of the nine settings have two
+ * editors each and the soundboard positions have two more, but they all write
+ * the same keys — so this reads the keys rather than being threaded down, and
+ * every editor sees the same answer.
+ */
+export function useKeybindConflicts(): (id: KeybindSettingKey | string) => string | undefined {
+  const [pushToTalkKey] = useSetting('pushToTalkKey');
+  const [muteKey] = useSetting('muteKey');
+  const [deafenKey] = useSetting('deafenKey');
+  const [cameraKey] = useSetting('cameraKey');
+  const [screenShareKey] = useSetting('screenShareKey');
+  const [chatPanelKey] = useSetting('chatPanelKey');
+  const [soundboardPanelKey] = useSetting('soundboardPanelKey');
+  const [ttsToggleKey] = useSetting('ttsToggleKey');
+  const [ttsStopKey] = useSetting('ttsStopKey');
+  const [soundboardHotkeys] = useSetting('soundboardHotkeys');
+
+  const conflicts = useMemo(
+    () =>
+      findKeybindConflicts(
+        collectKeybindEntries(
+          {
+            pushToTalkKey,
+            muteKey,
+            deafenKey,
+            cameraKey,
+            screenShareKey,
+            chatPanelKey,
+            soundboardPanelKey,
+            ttsToggleKey,
+            ttsStopKey,
+          },
+          normalizeHotkeys(soundboardHotkeys),
+        ),
+      ),
+    [
+      pushToTalkKey, muteKey, deafenKey, cameraKey, screenShareKey,
+      chatPanelKey, soundboardPanelKey, ttsToggleKey, ttsStopKey, soundboardHotkeys,
+    ],
+  );
+
+  return (id) => {
+    const conflict = conflicts.get(id);
+    if (!conflict) return undefined;
+    const names = conflict.others.join(', ');
+    return conflict.kind === 'shadowed'
+      ? `Never fires — ${names} already uses this key`
+      : `Also bound to ${names}`;
+  };
+}

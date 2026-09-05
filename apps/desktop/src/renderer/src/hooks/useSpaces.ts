@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { DEFAULT_ROOMS, resolveEndpoints, type BannedUser, type SpaceInfo, type Room } from '@chickadee/shared';
+import { DEFAULT_ROOMS, mergeImportedSpaces, resolveEndpoints, type BannedUser, type SpaceInfo, type Room } from '@chickadee/shared';
 import { store } from '../lib/settings';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 
@@ -40,6 +40,8 @@ export interface UseSpacesResult {
    * Synchronous so the join effect can put it on the wire in the same tick.
    */
   ensureSpaceIdentityToken: (spaceId: string) => string;
+  /** Restores Spaces from a settings backup — a union by id, the local record (and its token) winning. */
+  importSpaces: (imported: SpaceInfo[]) => void;
   /** Set right after creating a brand-new space, so the app can auto-send `claim-ownership` once connected. */
   pendingOwnerClaimSpaceId: string | null;
   clearPendingOwnerClaim: () => void;
@@ -253,6 +255,20 @@ export function useSpaces(
     });
   }, []);
 
+  /**
+   * The local record wins on overlap because it is fresher and holds THIS
+   * machine's identityToken, which a backup never carries: replacing it would
+   * re-mint a token, present it against the server's existing binding, and deny
+   * the user their own Space until that server restarts.
+   */
+  const importSpaces = useCallback((imported: SpaceInfo[]) => {
+    setSpaces((prev) => {
+      const next = mergeImportedSpaces(prev, imported);
+      store.setSpaces(next);
+      return next;
+    });
+  }, []);
+
   return {
     spaces,
     currentSpaceId,
@@ -268,6 +284,7 @@ export function useSpaces(
     updateSpaceOwnerId,
     updateSpaceModeration,
     ensureSpaceIdentityToken,
+    importSpaces,
     pendingOwnerClaimSpaceId,
     clearPendingOwnerClaim,
   };

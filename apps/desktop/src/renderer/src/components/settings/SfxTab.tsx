@@ -2,7 +2,6 @@ import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS } from '../../lib/settings';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
-import { SettingsSection } from './SettingsSection';
 import { SfxCueRow } from './SfxCueRow';
 import type { SettingsModalProps } from './types';
 
@@ -34,9 +33,6 @@ export function SfxTab({
   const [sfxScreenShareEnabled, onChangeSfxScreenShareEnabled] = useSetting('sfxScreenShareEnabled');
   const [sfxTransferEnabled, onChangeSfxTransferEnabled] = useSetting('sfxTransferEnabled');
   const [sfxConnectionEnabled, onChangeSfxConnectionEnabled] = useSetting('sfxConnectionEnabled');
-  const [presenceNotifyEnabled, onChangePresenceNotifyEnabled] = useSetting('presenceNotifyEnabled');
-  const [presencePulseEnabled, onChangePresencePulseEnabled] = useSetting('presencePulseEnabled');
-  const [presenceTtsEnabled, onChangePresenceTtsEnabled] = useSetting('presenceTtsEnabled');
   const hasCustom = (slot: (typeof customSfxSlots)[number]): boolean => customSfxSlots.includes(slot);
 
   return (
@@ -229,29 +225,6 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
 
-      {/* The non-cue half of the same feature. It lives here rather than being
-          split across the Chat/UI/App tabs because "did I notice someone arrive"
-          is one decision, and these are the knobs for it. */}
-      <SettingsSection id="section-presence" title="Join & leave announcements" />
-
-      <ToggleRow
-        label="Highlight arrivals"
-        hint="Briefly highlights the new arrival's row and tile."
-        value={presencePulseEnabled}
-        onChange={onChangePresencePulseEnabled}
-      />
-      <ToggleRow
-        label="Read arrivals aloud"
-        hint="Speaks “Alice joined the room” in their own voice, just after the sound."
-        value={presenceTtsEnabled}
-        onChange={onChangePresenceTtsEnabled}
-      />
-      <ToggleRow
-        label="Notify when unfocused"
-        hint="Desktop notification when someone joins while you're in another app or a game."
-        value={presenceNotifyEnabled}
-        onChange={onChangePresenceNotifyEnabled}
-      />
     </>
   );
 }

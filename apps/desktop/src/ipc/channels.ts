@@ -44,7 +44,7 @@ export type SoundboardWriteResult = { ok: true } | { ok: false; error?: 'too-man
  * `invoke()` and main registers through `handleInvoke()`, so a renamed channel,
  * a changed argument or a changed return is a compile error on both sides at
  * once. Before this, each side asserted its own half and nothing compared them —
- * establishing that all 64 channels were even reachable took three different
+ * establishing that every channel were even reachable took three different
  * greps, because main registers them through three different idioms.
  *
  * Event channels (`ipcRenderer.on`) are deliberately NOT here: they share one
@@ -71,6 +71,10 @@ export interface InvokeChannels {
   'chickadee:abort-file-save': (transferId: string) => Promise<void>;
   'chickadee:show-file-in-folder': (transferId: string) => Promise<void>;
   'chickadee:begin-batch-save': (batchId: string) => Promise<string | null>;
+  'chickadee:choose-download-directory': () => Promise<string | null>;
+  'chickadee:set-idle-threshold': (seconds: number) => Promise<void>;
+  'chickadee:export-settings': (json: string) => Promise<string | null>;
+  'chickadee:import-settings': () => Promise<string | null>;
   'chickadee:authorize-auto-batch': (batchId: string) => Promise<string | null>;
   'chickadee:begin-auto-save': (transferId: string, suggestedName: string) => Promise<string | null>;
   'chickadee:begin-batch-file-save': (

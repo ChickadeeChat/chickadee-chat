@@ -6,6 +6,7 @@ import { handleInvoke } from './ipcHandle';
 import type { BrowserWindow } from 'electron';
 import { MAX_ID_LEN, clampString, sanitizeSaveFileName } from '@chickadee/shared';
 import { availableFileName } from './fileTransferLogic';
+import { getSettings } from './settings';
 
 /**
  * The sandboxed renderer moves DataChannel chunks over IPC; the write streams,
@@ -15,7 +16,8 @@ import { availableFileName } from './fileTransferLogic';
  *
  * Three destinations: the Save As dialog, one folder pick per batch
  * (`batchDirs` authorizes the derived per-file streams), and dialog-less
- * Downloads saves for auto-accepted transfers.
+ * download-folder saves (Downloads unless `downloadDirectory` is set) for
+ * auto-accepted transfers.
  */
 
 interface ActiveSave {
@@ -68,14 +70,35 @@ function openSave(transferId: string, finalPath: string): void {
   saves.set(transferId, entry);
 }
 
+/**
+ * Where dialog-less saves land and where the dialogs start. The existsSync
+ * fallback is load-bearing, not defensive: the chosen folder can be an
+ * unplugged drive or a deleted directory, and the alternative is a silently
+ * failed auto-accept for a transfer the sender believes is running.
+ */
+function autoSaveDir(): string {
+  const dir = getSettings().downloadDirectory;
+  return dir && existsSync(dir) ? dir : app.getPath('downloads');
+}
+
 export function configureFileTransfer(): void {
+  handleInvoke('chickadee:choose-download-directory', async (): Promise<string | null> => {
+    if (!mainWindow || mainWindow.isDestroyed()) return null;
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: 'Save received files to',
+      properties: ['openDirectory', 'createDirectory'],
+      defaultPath: autoSaveDir(),
+    });
+    return canceled ? null : (filePaths[0] ?? null);
+  });
+
   handleInvoke(
     'chickadee:begin-file-save',
     async (_e, transferId: unknown, suggestedName: unknown): Promise<string | null> => {
       const id = clampString(transferId, MAX_ID_LEN);
       if (!id || saves.has(id) || !mainWindow || mainWindow.isDestroyed()) return null;
       const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-        defaultPath: join(app.getPath('downloads'), sanitizeSaveFileName(suggestedName)),
+        defaultPath: join(autoSaveDir(), sanitizeSaveFileName(suggestedName)),
       });
       if (canceled || !filePath) return null;
       // The dialog is async: re-check the id and reject a path another active
@@ -97,7 +120,7 @@ export function configureFileTransfer(): void {
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
       title: 'Save files to folder',
       properties: ['openDirectory', 'createDirectory'],
-      defaultPath: app.getPath('downloads'),
+      defaultPath: autoSaveDir(),
     });
     const dir = canceled ? undefined : filePaths[0];
     if (!dir || batchDirs.has(id)) return null;
@@ -105,20 +128,20 @@ export function configureFileTransfer(): void {
     return dir;
   });
 
-  // Trusted senders: authorize Downloads as the batch dir with no dialog.
+  // Trusted senders: authorize the download folder as the batch dir with no dialog.
   handleInvoke('chickadee:authorize-auto-batch', (_e, batchId: unknown): string | null => {
     const id = clampString(batchId, MAX_ID_LEN);
     if (!id || batchDirs.has(id)) return null;
-    const dir = app.getPath('downloads');
+    const dir = autoSaveDir();
     batchDirs.set(id, dir);
     return dir;
   });
 
-  // Trusted senders, single file: dialog-less save into Downloads.
+  // Trusted senders, single file: dialog-less save into the download folder.
   handleInvoke('chickadee:begin-auto-save', (_e, transferId: unknown, suggestedName: unknown): string | null => {
     const id = clampString(transferId, MAX_ID_LEN);
     if (!id || saves.has(id)) return null;
-    const dir = app.getPath('downloads');
+    const dir = autoSaveDir();
     const finalPath = join(dir, availableFileNameIn(dir, clampString(suggestedName, 255) || 'download'));
     openSave(id, finalPath);
     return finalPath;

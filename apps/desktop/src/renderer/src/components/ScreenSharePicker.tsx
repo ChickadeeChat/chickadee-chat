@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+
+import { useSetting } from '../hooks/useSetting';
 import type { ScreenSource } from '@chickadee/shared';
 
 export interface ScreenSharePickerProps {
@@ -14,7 +16,7 @@ export interface ScreenSharePickerProps {
 export function ScreenSharePicker({ onPick, onClose }: ScreenSharePickerProps): React.JSX.Element {
   const [sources, setSources] = useState<ScreenSource[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [withAudio, setWithAudio] = useState(true);
+  const [withAudio, setWithAudio] = useSetting('screenShareAudio');
 
   useEffect(() => {
     let cancelled = false;

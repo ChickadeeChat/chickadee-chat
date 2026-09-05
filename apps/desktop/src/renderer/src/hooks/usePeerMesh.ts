@@ -8,6 +8,7 @@ import {
   mediaSettingsSignature,
   type MediaSettings,
 } from '../webrtc/mediaProfile';
+import { isStaleDeviceError } from '../webrtc/mediaConstraints';
 import { deriveWants, classifyPeerStreams } from '../webrtc/meshLogic';
 import {
   HEALTH_TICK_MS,
@@ -92,18 +93,22 @@ export interface PeerMeshOptions {
    * default — lets the caller clear the now-stale persisted deviceId.
    */
   onInputDeviceStale?: () => void;
+  /** The camera twin of `onInputDeviceStale`. */
+  onCameraDeviceStale?: () => void;
 }
 
 /** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
 export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): PeerMesh {
   const { subscribe, send, status, peers } = signaling;
 
-  const { iceServers, media, identity, onHealthChange, onInputDeviceStale } = options;
+  const { iceServers, media, identity, onHealthChange, onInputDeviceStale, onCameraDeviceStale } = options;
 
   const onHealthChangeRef = useRef(onHealthChange);
   onHealthChangeRef.current = onHealthChange;
   const onInputDeviceStaleRef = useRef(onInputDeviceStale);
   onInputDeviceStaleRef.current = onInputDeviceStale;
+  const onCameraDeviceStaleRef = useRef(onCameraDeviceStale);
+  onCameraDeviceStaleRef.current = onCameraDeviceStale;
 
   // Presence mirror for the health monitor's reconciliation backstop (the
   // stable tick callback must read the latest roster without re-subscribing).
@@ -438,6 +443,31 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
   }, []);
 
 
+  /** The id the live camera was ACTUALLY opened with, '' after a stale-device fallback. */
+  const openedCameraDeviceIdRef = useRef('');
+
+  // Mirrors useLocalMedia's acquireMicStream: one retry against the default
+  // device when the pinned one turns out to be gone, telling the caller so the
+  // persisted id is cleared rather than re-pinned on every attempt.
+  const acquireCameraStream = useCallback(async (deviceId: string): Promise<MediaStream> => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: profileRef.current.cameraConstraintsFor(deviceId),
+      });
+      openedCameraDeviceIdRef.current = deviceId;
+      return stream;
+    } catch (err) {
+      if (!deviceId || !isStaleDeviceError(err)) throw err;
+      profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, cameraDeviceId: '' });
+      onCameraDeviceStaleRef.current?.();
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: profileRef.current.cameraConstraintsFor(''),
+      });
+      openedCameraDeviceIdRef.current = '';
+      return stream;
+    }
+  }, []);
+
   const stopCamera = useCallback(() => {
     const videoTrack = videoTrackRef.current;
     for (const link of linksRef.current.values()) {
@@ -461,9 +491,7 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
     setCameraError(null);
     void (async () => {
       try {
-        const camStream = await navigator.mediaDevices.getUserMedia({
-          video: profileRef.current.cameraConstraints,
-        });
+        const camStream = await acquireCameraStream(profileRef.current.cameraDeviceId);
         const videoTrack = camStream.getVideoTracks()[0];
         if (!videoTrack) return;
         // Hint the encoder this is camera motion (favor smooth frame rate /
@@ -491,7 +519,20 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
         setCameraError('Could not start the camera.');
       }
     })();
-  }, [send, ensureLocalStream, stopCamera]);
+  }, [send, ensureLocalStream, stopCamera, acquireCameraStream]);
+
+  // A camera pick while the camera is live restarts it — stop + start, not a
+  // hot-swap: unlike the mic there is no audio graph to rebuild and no sender
+  // that must not drop, so a brief black frame is the whole cost. Compared
+  // against the id ACTUALLY opened rather than the previous setting, so the
+  // stale-device fallback (which re-derives to '' and then persists '') can't
+  // trigger a second, pointless restart on an already-degraded path.
+  useEffect(() => {
+    if (!cameraEnabledRef.current) return;
+    if (openedCameraDeviceIdRef.current === profile.cameraDeviceId) return;
+    stopCamera();
+    toggleCamera();
+  }, [profile.cameraDeviceId, stopCamera, toggleCamera]);
 
 
   // After a reconnect the server reset our peer to defaults; re-broadcast any

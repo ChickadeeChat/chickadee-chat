@@ -10,7 +10,7 @@ import {
   shell,
 } from 'electron';
 import { type PersistedSettings } from '@chickadee/shared';
-import { loadSettings, saveSettings, getSettings } from './settings';
+import { loadSettings, saveSettings, getSettings, configureSettingsIo, setSettingsMainWindow } from './settings';
 import { loadDotEnv, buildConfig } from './config';
 import {
   COMPACT_MAX_WIDTH,
@@ -30,6 +30,7 @@ import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx, setCustomSfxMainWindow } from './customSfx';
 import { configureAutoUpdate, setAutoUpdateMainWindow } from './autoUpdate';
+import { configureIdle, setIdleMainWindow } from './idle';
 import { handleInvoke } from './ipcHandle';
 import {
   attachWindowGeometry,
@@ -144,13 +145,27 @@ function createWindow(): void {
     window.focus();
   };
 
-  window.on('ready-to-show', revealWindow);
+  // Minimize, never hide: the Tray is created lazily on the renderer's first
+  // set-tray-icon, so a window hidden this early would have nothing to come back
+  // from — minimizing leaves the taskbar button. Applies to EVERY launch (no
+  // --hidden login-item arg), so boot-launch and a manual launch behave alike.
+  const initialReveal = (): void => {
+    if (window.isDestroyed()) return;
+    if (getSettings().startMinimized) {
+      window.showInactive();
+      window.minimize();
+      return;
+    }
+    revealWindow();
+  };
+
+  window.on('ready-to-show', initialReveal);
 
   // On some cold starts 'ready-to-show' never fires at all (observed; a
   // compositor/first-frame hiccup, not reproducible on demand), leaving the window
   // permanently invisible with only the tray icon to click. A rare brief unstyled
   // flash beats an app stuck invisible forever.
-  const readyToShowFallback = setTimeout(revealWindow, 4000);
+  const readyToShowFallback = setTimeout(initialReveal, 4000);
   window.once('ready-to-show', () => clearTimeout(readyToShowFallback));
 
   attachWindowGeometry(window);
@@ -235,6 +250,8 @@ function createWindow(): void {
     setCustomSfxMainWindow(null);
     setAutoUpdateMainWindow(null);
     setScreenShareMainWindow(null);
+    setIdleMainWindow(null);
+    setSettingsMainWindow(null);
   });
 
   setHotkeyMainWindow(window);
@@ -244,6 +261,8 @@ function createWindow(): void {
   setCustomSfxMainWindow(window);
   setAutoUpdateMainWindow(window);
   setScreenShareMainWindow(window);
+  setIdleMainWindow(window);
+  setSettingsMainWindow(window);
 }
 
 app.on('render-process-gone', (_e, _wc, details) => {
@@ -309,6 +328,8 @@ app.whenReady().then(() => {
   configureChatHistory();
   configureCustomSfx();
   configureAutoUpdate();
+  configureIdle();
+  configureSettingsIo();
   registerWindowControls();
   registerLocalSignalingIpc();
   registerPushToTalk();

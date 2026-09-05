@@ -5901,7 +5901,34 @@
 .keybind-row {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.camera-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+
+.camera-preview__video {
+  width: 240px;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-2);
+  background: var(--media);
+  object-fit: cover;
+}
+
+/* Its own line, so a long collision message can't squeeze the buttons. Never
+   wraps when absent — the two buttons have always fitted one line. */
+.keybind-row__conflict {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: var(--fs-1);
+  color: var(--danger-fg);
 }
 
 

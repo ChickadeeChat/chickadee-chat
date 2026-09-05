@@ -16,6 +16,7 @@ import {
   sanitizeUiAccentColor,
   type Room,
 } from '@chickadee/shared';
+import { useAutoIdle } from './hooks/useAutoIdle';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
@@ -54,7 +55,7 @@ import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, wi
 import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
-import { store } from './lib/settings';
+import { readSetting, store } from './lib/settings';
 import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -126,6 +127,7 @@ export function App(): React.JSX.Element {
   const [autoGainControl, setAutoGainControl] = useSetting('autoGainControl');
   const [normalizeVoices] = useSetting('normalizeVoices');
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
+  const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
   const [outputDeviceId, setOutputDeviceId] = useSetting('outputDeviceId');
   const [micVolume, applyMicVolume] = useSetting('micVolume');
   const [outputVolume, applyOutputVolume] = useSetting('outputVolume');
@@ -177,7 +179,7 @@ export function App(): React.JSX.Element {
     // signature, so only an actual settings change re-derives the profile.
     media: {
       noiseSuppression, echoCancellation, autoGainControl, inputDeviceId, micVolume,
-      cameraResolution, cameraFramerate, screenResolution, screenFramerate,
+      cameraDeviceId, cameraResolution, cameraFramerate, screenResolution, screenFramerate,
       videoQuality, audioQuality,
       stageKind: myStageKind, stageWatcherCount: selfWatcherCount, uploadBudgetBps,
     },
@@ -194,6 +196,7 @@ export function App(): React.JSX.Element {
       // persisted choice so future attempts don't keep re-pinning a dead id.
       setInputDeviceId('');
     },
+    onCameraDeviceStale: () => setCameraDeviceId(''),
   });
 
   const [displayName, setDisplayName] = useState(() => store.getName());
@@ -219,6 +222,7 @@ export function App(): React.JSX.Element {
     ensureSpaceIdentityToken,
     pendingOwnerClaimSpaceId,
     clearPendingOwnerClaim,
+    importSpaces,
   } = useSpaces(leaveRoom, signaling.verifySpace, userId);
   const spaceJoin = useSpaceJoin(addSpace);
 
@@ -253,9 +257,11 @@ export function App(): React.JSX.Element {
   // Persistent mute intent — a single master switch that survives input-mode
   // switches (open/voice/PTT). The mic gate (mesh.micEnabled) is forced off while
   // muted, regardless of mode; modes only manage the gate when unmuted.
-  const [micMuted, setMicMuted] = useState(false);
+  // Seeded once from the preference; a live useSetting binding would fight every toggle.
+  const [micMuted, setMicMuted] = useState(() => readSetting('startMuted'));
   const [pushToTalkKey, applyPushToTalkKey] = useSetting('pushToTalkKey');
   const [pttMode, applyPttMode] = useSetting('pttMode');
+  const [pttReleaseMs] = useSetting('pttReleaseMs');
   const [muteKey, applyMuteKey] = useSetting('muteKey');
   const [muteMode, applyMuteMode] = useSetting('muteMode');
   const [deafenKey, applyDeafenKey] = useSetting('deafenKey');
@@ -268,7 +274,7 @@ export function App(): React.JSX.Element {
   const [ttsStopKey] = useSetting('ttsStopKey');
 
   // Per-peer volume + click-to-silence (silence = volume 0, persisted by userId).
-  const { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds } =
+  const { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds, resetAll: resetPeerVolumes } =
     usePeerVolumes(signaling.peers, playMuteOtherCue);
 
   // Per-peer screen-share audio volume + click-to-silence — fully independent
@@ -277,6 +283,7 @@ export function App(): React.JSX.Element {
     volumes: screenVolumes,
     handleVolumeChange: handleScreenVolumeChange,
     togglePeerMute: toggleScreenMute,
+    resetAll: resetPeerScreenVolumes,
   } = usePeerScreenVolumes(signaling.peers);
 
   // Output device is a single global property of the shared audio context (all
@@ -289,13 +296,12 @@ export function App(): React.JSX.Element {
   const menus = useControlBarMenus();
 
   const [settingsInitialTab, setSettingsInitialTab] = useState('profile');
-  const [deafened, setDeafened] = useState(false);
+  const [deafened, setDeafened] = useState(() => readSetting('startDeafened'));
   const lastJoinTimeRef = useRef<number>(0);
 
   const [badgeNotificationsEnabled] = useSetting('badgeNotificationsEnabled');
   const [presenceTtsEnabled] = useSetting('presenceTtsEnabled');
   const [presencePulseEnabled] = useSetting('presencePulseEnabled');
-  const [presenceNotifyEnabled] = useSetting('presenceNotifyEnabled');
   const [unreadCount, setUnreadCount] = useState(0);
   // Messages missed while the chat panel itself is closed (independent of OS
   // window focus, unlike unreadCount above) — drives the title-bar Chat badge.
@@ -435,7 +441,7 @@ export function App(): React.JSX.Element {
     // Chat has no OS notification of its own (it would be far too noisy), but
     // being named directly while you're in another window is exactly the case
     // that warrants one.
-    if (msg.mentioned && !focused) notify(`${msg.senderName} mentioned you`, msg.text);
+    if (msg.mentioned && !focused) notify('mention', `${msg.senderName} mentioned you`, msg.text);
     if (
       shouldSpeakChatMessage({
         chatTtsEnabled: store.getChatTtsEnabled(),
@@ -729,6 +735,7 @@ export function App(): React.JSX.Element {
     rememberRecents,
     setRememberRecents,
   } = useCustomStatus(signaling.send, signaling.status === 'connected', windowFocused);
+  useAutoIdle(selfStatus, applyStatus);
 
   function joinRoom(id: string): void {
     if (!currentSpaceId) return;
@@ -1106,15 +1113,31 @@ export function App(): React.JSX.Element {
     });
   }, [signaling.status, signaling.send]);
 
+  /**
+   * Holds the mic open for `pttReleaseMs` after the key comes up, so releasing
+   * on the last syllable doesn't clip it. Cleared by anything that must cut
+   * transmission NOW — a re-press, and either mute path — or the delay would
+   * outlive the intent that ended it.
+   */
+  const pttReleaseTimerRef = useRef<number | null>(null);
+  const cancelPttRelease = useCallback(() => {
+    if (pttReleaseTimerRef.current == null) return;
+    window.clearTimeout(pttReleaseTimerRef.current);
+    pttReleaseTimerRef.current = null;
+  }, []);
+
+  useEffect(() => cancelPttRelease, [cancelPttRelease]);
+
   const handleToggleMic = useCallback(() => {
     // Flip the persistent mute intent; the baseline gating effect re-derives the
     // transmit gate per mode. Cut transmit immediately on mute so it feels instant.
+    cancelPttRelease();
     setMicMuted((m) => {
       const next = !m;
       if (next) mesh.setMicEnabled(false);
       return next;
     });
-  }, [mesh.setMicEnabled]);
+  }, [mesh.setMicEnabled, cancelPttRelease]);
 
   // Acquire mic for test when settings is open, release if not in room when closed.
   useEffect(() => {
@@ -1222,7 +1245,6 @@ export function App(): React.JSX.Element {
     windowFocused,
     presenceTtsEnabled,
     presencePulseEnabled,
-    presenceNotifyEnabled,
   });
 
   // Comma-joined ids currently sharing their screen (a '_self' sentinel plus
@@ -1247,16 +1269,25 @@ export function App(): React.JSX.Element {
   // The PTT key is a no-op while manually muted — mute is the master switch and
   // must survive a stray key press, not just the mode-change gating effect.
   const onPttStart = useCallback(() => {
+    cancelPttRelease();
     if (micMuted) {
       playCue('ptt-blocked');
       return;
     }
     mesh.setMicEnabled(true);
-  }, [micMuted, mesh.setMicEnabled]);
+  }, [micMuted, mesh.setMicEnabled, cancelPttRelease]);
 
   const onPttStop = useCallback(() => {
-    mesh.setMicEnabled(false);
-  }, [mesh.setMicEnabled]);
+    cancelPttRelease();
+    if (pttReleaseMs <= 0) {
+      mesh.setMicEnabled(false);
+      return;
+    }
+    pttReleaseTimerRef.current = window.setTimeout(() => {
+      pttReleaseTimerRef.current = null;
+      mesh.setMicEnabled(false);
+    }, pttReleaseMs);
+  }, [mesh.setMicEnabled, pttReleaseMs, cancelPttRelease]);
 
   const onPttToggle = useCallback(() => {
     if (micMuted) {
@@ -1267,9 +1298,10 @@ export function App(): React.JSX.Element {
   }, [micMuted, mesh.toggleMic]);
 
   const onMuteStart = useCallback(() => {
+    cancelPttRelease();
     setMicMuted(true);
     mesh.setMicEnabled(false); // cut transmit immediately; the gating effect reasserts
-  }, [mesh.setMicEnabled]);
+  }, [mesh.setMicEnabled, cancelPttRelease]);
 
   const onMuteStop = useCallback(() => {
     setMicMuted(false); // the baseline gating effect re-opens per the current mode
@@ -1336,10 +1368,13 @@ export function App(): React.JSX.Element {
     if (inputDeviceId && !devices.inputs.some((d) => d.deviceId === inputDeviceId)) {
       setInputDeviceId('');
     }
+    if (cameraDeviceId && !devices.videoInputs.some((d) => d.deviceId === cameraDeviceId)) {
+      setCameraDeviceId('');
+    }
     if ((inRoom || settingsOpen) && !mesh.localStream) {
       mesh.prepareMedia();
     }
-  }, [devices.inputs, devices.scanned, inputDeviceId, inRoom, settingsOpen, mesh.localStream, mesh.prepareMedia]);
+  }, [devices.inputs, devices.videoInputs, devices.scanned, inputDeviceId, cameraDeviceId, inRoom, settingsOpen, mesh.localStream, mesh.prepareMedia]);
   // Optimistic until the first device scan resolves, so the UI doesn't flash
   // "(No camera detected)" / disabled controls before enumerateDevices() returns.
   const hasCamera = !devices.scanned || devices.videoInputs.length > 0;
@@ -2149,6 +2184,7 @@ export function App(): React.JSX.Element {
         <SettingsModal
           initialTab={settingsInitialTab}
           hasCamera={hasCamera}
+          cameraOn={mesh.cameraEnabled}
           displayName={displayName}
           onChangeName={saveName}
           signalingStatus={signaling.status}
@@ -2165,6 +2201,7 @@ export function App(): React.JSX.Element {
           autoGainControl={autoGainControl}
           onChangeAutoGainControl={applyAutoGainControl}
           inputDevices={devices.inputs}
+          videoInputDevices={devices.videoInputs}
           outputDevices={devices.outputs}
           inputDeviceId={inputDeviceId}
           onChangeInputDevice={applyInputDevice}
@@ -2182,6 +2219,11 @@ export function App(): React.JSX.Element {
           onResetCustomSfx={resetCustomSfxSlot}
           onPreviewCustomSfx={previewCustomSfxSlot}
           onRemoveTrustedUser={removeTrustedUser}
+          onImportSpaces={importSpaces}
+          onResetPeerVolumes={() => {
+            resetPeerVolumes();
+            resetPeerScreenVolumes();
+          }}
           soundboardIconsEnabled={soundboardIconsShown}
           onChangeSoundboardIconsEnabled={applySoundboardIconsEnabled}
           soundboardLabelsEnabled={soundboardLabelsShown}

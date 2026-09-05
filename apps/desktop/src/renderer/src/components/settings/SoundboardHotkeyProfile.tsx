@@ -1,5 +1,7 @@
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { KeybindRow } from '../KeybindRow';
+import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
+import { positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardHotkeyProfileProps {
@@ -37,6 +39,7 @@ export function SoundboardHotkeyProfile({
   onBindPositionKey,
   disabled,
 }: SoundboardHotkeyProfileProps): React.JSX.Element {
+  const conflictFor = useKeybindConflicts();
   return (
     <>
       {Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, position) => {
@@ -55,6 +58,7 @@ export function SoundboardHotkeyProfile({
                 onChange={(key) => onBindPositionKey(position, key)}
                 clearLabel={`Position ${position + 1} keybind`}
                 disabled={disabled}
+                conflict={conflictFor(positionId(position))}
               />
             </div>
             {/* `title` carries the full name, since the column ellipsises. */}

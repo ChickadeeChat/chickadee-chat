@@ -1,9 +1,11 @@
+import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import type { AudioQuality } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
 import { thresholdToPct, pctToThreshold } from '../../lib/audioGate';
 import { DEFAULTS } from '../../lib/settings';
+import { playSfx } from '../../lib/sfx';
 import { computeAudioEncoding, computeScreenAudioEncoding, formatBitrate } from '../../webrtc/encodingParams';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
@@ -47,9 +49,13 @@ export function AudioTab({
   const [normalizeVoices, onChangeNormalizeVoices] = useSetting('normalizeVoices');
   const [outputVolume, onChangeOutputVolume] = useSetting('outputVolume');
   const [pttMode, onChangePttMode] = useSetting('pttMode');
+  const [pttReleaseMs, onChangePttReleaseMs] = useSetting('pttReleaseMs');
+  const [startMuted, onChangeStartMuted] = useSetting('startMuted');
+  const [startDeafened, onChangeStartDeafened] = useSetting('startDeafened');
   const [pushToTalkKey, onChangePushToTalkKey] = useSetting('pushToTalkKey');
   const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
   const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
+  const conflictFor = useKeybindConflicts();
 
   const voiceEnc = computeAudioEncoding(audioQuality);
   const screenAudioEnc = computeScreenAudioEncoding();
@@ -93,15 +99,24 @@ export function AudioTab({
       />
 
       <SettingsRow label="Output device (speakers)" hint="Select your speakers or headphones.">
-        <CustomSelect
-          value={outputDeviceId}
-          onChange={onChangeOutputDevice}
-          options={[
-            { value: '', label: 'System Default' },
-            ...outputDevices.map((d) => ({ value: d.deviceId, label: d.label })),
-          ]}
-          className="settings-device-select"
-        />
+        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+          {/* playSfx, not playCue, and a fixed volume: a speaker test has to
+              work with every cue toggle off and the SFX volume at zero. It hits
+              the selected device by construction — the master bus is already
+              sinked to outputDeviceId. */}
+          <button className="seg-btn" onClick={() => playSfx('join', 0.5)}>
+            Test
+          </button>
+          <CustomSelect
+            value={outputDeviceId}
+            onChange={onChangeOutputDevice}
+            options={[
+              { value: '', label: 'System Default' },
+              ...outputDevices.map((d) => ({ value: d.deviceId, label: d.label })),
+            ]}
+            className="settings-device-select"
+          />
+        </div>
       </SettingsRow>
 
       <SliderRow
@@ -194,10 +209,39 @@ export function AudioTab({
           />
 
           <SettingsRow label="Push-to-talk key" hint="System-wide hotkey. Pick an unused key.">
-            <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" />
+            <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
           </SettingsRow>
+
+          <SliderRow
+            label="Release delay"
+            hint={<>Keeps the mic open briefly after you let go, so the last word isn&apos;t cut off. <strong>Currently {pttReleaseMs} ms.</strong></>}
+            slider={{
+              value: pttReleaseMs,
+              onChange: onChangePttReleaseMs,
+              snapValues: [0, 100, 200, 300, 500, 750, 1000],
+              labels: [
+                { value: 0, text: 'Off' },
+                { value: 300, text: 'Medium' },
+                { value: 1000, text: 'Long' },
+              ],
+              defaultValue: DEFAULTS.pttReleaseMs,
+            }}
+          />
         </>
       )}
+
+      <ToggleRow
+        label="Start muted"
+        hint="Mic muted every time the app launches. Unmute as usual once you're ready."
+        value={startMuted}
+        onChange={onChangeStartMuted}
+      />
+      <ToggleRow
+        label="Start deafened"
+        hint="Nobody is audible until you undeafen."
+        value={startDeafened}
+        onChange={onChangeStartDeafened}
+      />
 
       <hr className="settings-divider" />
       <SettingsSection id="section-processing" title="Processing" />

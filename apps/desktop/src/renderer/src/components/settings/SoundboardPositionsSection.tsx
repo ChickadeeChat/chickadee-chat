@@ -3,6 +3,8 @@ import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { ToggleRow } from './ToggleRow';
+import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
+import { positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardPositionsSectionProps {
@@ -63,6 +65,8 @@ export function SoundboardPositionsSection({
     onChangeMidiNotes(midiNotes.map((n, i) => (i === position ? note : n)));
   }
 
+  const conflictFor = useKeybindConflicts();
+
   const midiHint = !midiEnabled
     ? 'Trigger sounds from a MIDI controller such as a launchpad. Works while other apps are focused, with no key conflicts.'
     : midiAvailable
@@ -79,6 +83,7 @@ export function SoundboardPositionsSection({
           onChange={onChangeSoundboardPanelKey}
           clearLabel="Soundboard Panel keybind"
           disabled={!soundboardEnabled}
+          conflict={conflictFor('soundboardPanelKey')}
         />
       </SettingsRow>
 
@@ -107,6 +112,7 @@ export function SoundboardPositionsSection({
                 value={hotkeys[position] ?? ''}
                 onChange={(key) => setKeyAt(position, key)}
                 clearLabel={`Position ${position + 1} keybind`}
+                conflict={conflictFor(positionId(position))}
               />
               {midiEnabled && (
                 <button

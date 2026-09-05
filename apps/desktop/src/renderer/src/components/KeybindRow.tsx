@@ -22,12 +22,15 @@ export function KeybindRow({
   onChange,
   clearLabel = 'keybind',
   disabled,
+  conflict,
 }: {
   value: string;
   onChange: (k: string) => void;
   clearLabel?: string;
   /** Greys out both buttons. Optional so existing always-live call sites are unchanged. */
   disabled?: boolean;
+  /** What else claims this key, from useKeybindConflicts. Warns; never blocks. */
+  conflict?: string;
 }): React.JSX.Element {
   const [capturing, setCapturing] = useState(false);
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -82,6 +85,7 @@ export function KeybindRow({
           <X size={14} />
         </button>
       )}
+      {conflict && !capturing && <span className="keybind-row__conflict">{conflict}</span>}
     </div>
   );
 }

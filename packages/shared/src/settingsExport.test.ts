@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import {
+  SETTINGS_BACKUP_KIND,
+  SETTING_EXPORT_POLICY,
+  buildSettingsBackup,
+  defaultSettings,
+  exportableSettings,
+  mergeImportedSpaces,
+  readSettingsBackup,
+  type SpaceInfo,
+} from './settings';
+
+const space = (id: string, token?: string): SpaceInfo => ({
+  id,
+  name: `Space ${id}`,
+  rooms: [],
+  ...(token ? { identityToken: token } : {}),
+});
+
+function sample() {
+  const s = defaultSettings();
+  s.userId = 'user-1';
+  s.displayName = 'Alice';
+  s.inputDeviceId = 'mic-9';
+  s.downloadDirectory = 'D:/drops';
+  s.spaces = [space('a', 'tok-a'), space('b', 'tok-b')];
+  s.peerVolumes = { bob: 0.5 };
+  return s;
+}
+
+describe('SETTING_EXPORT_POLICY', () => {
+  it('records a decision for every settings key, and no others', () => {
+    const keys = Object.keys(defaultSettings()).sort();
+    expect(Object.keys(SETTING_EXPORT_POLICY).sort()).toEqual(keys);
+  });
+
+  it('never exports identity or anything bound to this machine', () => {
+    for (const key of [
+      'userId', 'inputDeviceId', 'outputDeviceId', 'cameraDeviceId',
+      'windowBounds', 'windowMaximized', 'windowLayouts', 'downloadDirectory',
+    ] as const) {
+      expect(SETTING_EXPORT_POLICY[key], key).toBe('skip');
+    }
+  });
+});
+
+describe('exportableSettings', () => {
+  it('drops every skip key and keeps the rest', () => {
+    const out = exportableSettings(sample());
+    expect(out).not.toHaveProperty('userId');
+    expect(out).not.toHaveProperty('inputDeviceId');
+    expect(out).not.toHaveProperty('downloadDirectory');
+    expect(out.displayName).toBe('Alice');
+    expect(out.peerVolumes).toEqual({ bob: 0.5 });
+  });
+
+  it('strips the identity token from every Space but keeps the Space', () => {
+    const out = exportableSettings(sample());
+    expect(out.spaces?.map((sp) => sp.id)).toEqual(['a', 'b']);
+    for (const sp of out.spaces ?? []) expect(sp).not.toHaveProperty('identityToken');
+  });
+});
+
+describe('readSettingsBackup', () => {
+  it('round-trips what buildSettingsBackup wrote', () => {
+    const backup = JSON.parse(JSON.stringify(buildSettingsBackup(sample(), new Date(0))));
+    expect(backup.kind).toBe(SETTINGS_BACKUP_KIND);
+    expect(backup.exportedAt).toBe('1970-01-01T00:00:00.000Z');
+    const back = readSettingsBackup(backup);
+    expect(back?.displayName).toBe('Alice');
+    expect(back?.spaces?.map((sp) => sp.id)).toEqual(['a', 'b']);
+  });
+
+  it('rejects anything that is not a backup envelope', () => {
+    expect(readSettingsBackup(null)).toBeNull();
+    expect(readSettingsBackup('{}')).toBeNull();
+    expect(readSettingsBackup({ kind: 'something-else', settings: {} })).toBeNull();
+    expect(readSettingsBackup({ kind: SETTINGS_BACKUP_KIND })).toBeNull();
+  });
+
+  it('drops a wrong-typed key alone and keeps the rest', () => {
+    const back = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      settings: { displayName: 42, sfxVolume: 0.7, theme: null },
+    });
+    expect(back).toEqual({ sfxVolume: 0.7 });
+  });
+
+  // A hand-edited file must not be a way to plant an identity or a device id.
+  it('refuses skip keys even when the file carries them', () => {
+    const back = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      settings: { userId: 'stolen', inputDeviceId: 'mic-x', displayName: 'Mallory' },
+    });
+    expect(back).toEqual({ displayName: 'Mallory' });
+  });
+
+  it('strips a token that somehow made it into the file, and drops malformed Spaces', () => {
+    const back = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      settings: { spaces: [space('a', 'leaked'), { id: 7 }, 'junk'] },
+    });
+    expect(back?.spaces).toEqual([{ id: 'a', name: 'Space a', rooms: [] }]);
+  });
+
+  it('accepts null for a nullable key', () => {
+    expect(readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { avatarDataUrl: null } })).toEqual({
+      avatarDataUrl: null,
+    });
+  });
+});
+
+describe('mergeImportedSpaces', () => {
+  it('keeps the local record, token included, when both sides know a Space', () => {
+    const merged = mergeImportedSpaces([space('a', 'tok-local')], [{ ...space('a'), name: 'Renamed' }]);
+    expect(merged).toEqual([space('a', 'tok-local')]);
+  });
+
+  it('appends Spaces only the backup knows, without a token', () => {
+    const merged = mergeImportedSpaces([space('a', 'tok-a')], [space('b', 'foreign'), space('a')]);
+    expect(merged.map((sp) => sp.id)).toEqual(['a', 'b']);
+    expect(merged[1]).not.toHaveProperty('identityToken');
+  });
+
+  it('does not mutate its inputs', () => {
+    const local = [space('a', 'tok-a')];
+    const imported = [space('b', 'x')];
+    mergeImportedSpaces(local, imported);
+    expect(local[0].identityToken).toBe('tok-a');
+    expect(imported[0].identityToken).toBe('x');
+  });
+});

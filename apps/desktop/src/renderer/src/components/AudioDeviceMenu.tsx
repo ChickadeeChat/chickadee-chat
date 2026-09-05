@@ -2,6 +2,7 @@ import { Settings } from 'lucide-react';
 import type { MediaDeviceOption } from '../hooks/useMediaDevices';
 import { CustomSelect } from './CustomSelect';
 import { KeybindControl } from './KeybindControl';
+import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
 import { DEFAULTS } from '../lib/settings';
 import { SettingsSlider } from './SettingsSlider';
 import { ChevronMenu } from './ChevronMenu';
@@ -40,6 +41,7 @@ export function AudioDeviceMenu({
   onClose,
   anchorRect,
 }: AudioDeviceMenuProps): React.JSX.Element {
+  const conflictFor = useKeybindConflicts();
   const isInput = mode === 'input';
   const volumeMax = 2;
   const volumePct = Math.round(volume * 100);
@@ -87,6 +89,7 @@ export function AudioDeviceMenu({
             onChange={onChangeKeybind}
             clearLabel={`${keybindLabel} keybind`}
             modeLabel={isInput ? 'Mute Mode' : 'Deafen Mode'}
+            conflict={conflictFor(isInput ? 'muteKey' : 'deafenKey')}
           />
         )}
 

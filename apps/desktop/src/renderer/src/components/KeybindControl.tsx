@@ -12,6 +12,7 @@ export function KeybindControl({
   onChange,
   clearLabel,
   modeLabel = 'Mode',
+  conflict,
 }: {
   mode: 'hold' | 'toggle';
   onChangeMode: (m: 'hold' | 'toggle') => void;
@@ -19,6 +20,7 @@ export function KeybindControl({
   onChange: (k: string) => void;
   clearLabel?: string;
   modeLabel?: string;
+  conflict?: string;
 }): React.JSX.Element {
   return (
     <div className="kb-control">
@@ -35,7 +37,7 @@ export function KeybindControl({
       </div>
       <div className="kb-control__col kb-control__col--key">
         <div className="label">Key</div>
-        <KeybindRow value={value} onChange={onChange} clearLabel={clearLabel} />
+        <KeybindRow value={value} onChange={onChange} clearLabel={clearLabel} conflict={conflict} />
       </div>
     </div>
   );

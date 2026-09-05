@@ -1,3 +1,4 @@
+import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { normalizeHotkeys } from '../../lib/soundboardPositions';
 import { DEFAULTS } from '../../lib/settings';
@@ -65,6 +66,7 @@ export function SoundboardTab({
   const [soundboardShowPeerLabels, onChangeSoundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
   const [soundboardVolume, onChangeSoundboardVolume] = useSetting('soundboardVolume');
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
+  const conflictFor = useKeybindConflicts();
 
   // The same array Settings → Keybindings writes — one value, two entry points.
   // Normalized first because the persisted default is `[]`: mapping over a
@@ -259,6 +261,7 @@ export function SoundboardTab({
           onChange={onChangeSoundboardPanelKey}
           clearLabel="Soundboard Panel keybind"
           disabled={!soundboardEnabled}
+          conflict={conflictFor('soundboardPanelKey')}
         />
       </SettingsRow>
     </>

@@ -1,3 +1,4 @@
+import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
@@ -47,6 +48,7 @@ export function KeybindingsTab({
   const [soundboardPanelKey, onChangeSoundboardPanelKey] = useSetting('soundboardPanelKey');
   const [ttsStopKey, onChangeTtsStopKey] = useSetting('ttsStopKey');
   const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
+  const conflictFor = useKeybindConflicts();
   return (
     <>
       <SettingsSection id="section-kb-voice" title="Voice & Audio" />
@@ -74,36 +76,36 @@ export function KeybindingsTab({
       />
 
       <SettingsRow label="Mute key">
-        <KeybindRow value={muteKey} onChange={onChangeMuteKey} clearLabel="Mute keybind" />
+        <KeybindRow value={muteKey} onChange={onChangeMuteKey} clearLabel="Mute keybind" conflict={conflictFor('muteKey')} />
       </SettingsRow>
       <SettingsRow label="Deafen key">
-        <KeybindRow value={deafenKey} onChange={onChangeDeafenKey} clearLabel="Deafen keybind" />
+        <KeybindRow value={deafenKey} onChange={onChangeDeafenKey} clearLabel="Deafen keybind" conflict={conflictFor('deafenKey')} />
       </SettingsRow>
       <SettingsRow label="Push-to-talk key">
-        <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" />
+        <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
       </SettingsRow>
 
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-video" title="Video" />
 
       <SettingsRow label="Camera Toggle Key">
-        <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" />
+        <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
       </SettingsRow>
       <SettingsRow label="Screen Share Toggle Key">
-        <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" />
+        <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
       </SettingsRow>
 
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-chat" title="Chat" />
 
       <SettingsRow label="Chat Panel Key">
-        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" />
+        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" conflict={conflictFor('chatPanelKey')} />
       </SettingsRow>
       <SettingsRow label="TTS Toggle Key">
-        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" />
+        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" conflict={conflictFor('ttsToggleKey')} />
       </SettingsRow>
       <SettingsRow label="TTS Stop Key">
-        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" />
+        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" conflict={conflictFor('ttsStopKey')} />
       </SettingsRow>
 
       <hr className="settings-divider" />

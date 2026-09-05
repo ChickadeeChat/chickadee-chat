@@ -2,6 +2,7 @@ import { Settings } from 'lucide-react';
 import { thresholdToPct, pctToThreshold } from '../lib/audioGate';
 import { DEFAULTS } from '../lib/settings';
 import { KeybindControl } from './KeybindControl';
+import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
 import { ChevronMenu } from './ChevronMenu';
 import { SettingsSlider } from './SettingsSlider';
 
@@ -41,6 +42,7 @@ export function InputModeMenu({
   onClose,
   anchorRect,
 }: InputModeMenuProps): React.JSX.Element {
+  const conflictFor = useKeybindConflicts();
   const vadPct = thresholdToPct(vadThreshold);
 
   return (
@@ -66,6 +68,7 @@ export function InputModeMenu({
             onChange={onChangePushToTalkKey}
             clearLabel="Push-to-talk keybind"
             modeLabel="PTT Mode"
+            conflict={conflictFor('pushToTalkKey')}
           />
         )}
 

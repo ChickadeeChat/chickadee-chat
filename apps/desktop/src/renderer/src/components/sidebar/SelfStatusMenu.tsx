@@ -2,10 +2,10 @@ import type { CustomStatus, PresenceStatus } from '@chickadee/shared';
 import { ChevronMenu } from '../ChevronMenu';
 import { CustomStatusEditor } from '../CustomStatusEditor';
 
-const STATUS_OPTIONS: { value: PresenceStatus; label: string }[] = [
+const STATUS_OPTIONS: { value: PresenceStatus; label: string; hint?: string }[] = [
   { value: 'online', label: 'Online' },
   { value: 'idle', label: 'Idle' },
-  { value: 'dnd', label: 'Do Not Disturb' },
+  { value: 'dnd', label: 'Do Not Disturb', hint: 'Silences desktop notifications and the sounds other people cause' },
 ];
 
 interface SelfStatusMenuProps {
@@ -50,6 +50,7 @@ export function SelfStatusMenu({
           key={opt.value}
           type="button"
           className={`menu-item${selfStatus === opt.value ? ' menu-item--active' : ''}`}
+          title={opt.hint}
           onClick={() => {
             onChangeStatus(opt.value);
             onClose();

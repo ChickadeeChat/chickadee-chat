@@ -215,6 +215,22 @@ export const SLOT_TO_SETTING: Record<CustomSfxSlot, keyof PersistedSettings> = {
 };
 
 /**
+ * Slots Do Not Disturb silences: the ones other people cause. The rest stay
+ * audible on purpose — `mute`/`deafen`/`transmit`/`muteOther` are feedback for
+ * the user's OWN press (docked with no meter and no stream, the mute cue is the
+ * only sign it registered), and `moderation`/`connection` are rare and
+ * consequential enough that going quiet about them would be a bug, not courtesy.
+ */
+const DND_SILENCED_SLOTS = new Set<CustomSfxSlot>([
+  'join',
+  'leave',
+  'chat',
+  'spotlight',
+  'screenShare',
+  'transfer',
+]);
+
+/**
  * Decoded custom-sound buffers, keyed by slot — populated by
  * hooks/useCustomSfx.ts (which owns the IPC read + decode). At most 12
  * entries by construction, so no LRU eviction is needed. A slot with no
@@ -279,8 +295,10 @@ function playTone(ctx: AudioContext, out: AudioNode, now: number, tone: Tone): v
  * the user has switched off.
  */
 export function playCue(type: SfxType): boolean {
+  const slot = CUE_TO_SLOT[type];
   if (!readSetting('sfxEnabled')) return false;
-  if (!readSetting(SLOT_TO_SETTING[CUE_TO_SLOT[type]])) return false;
+  if (!readSetting(SLOT_TO_SETTING[slot])) return false;
+  if (DND_SILENCED_SLOTS.has(slot) && readSetting('status') === 'dnd') return false;
   playSfx(type, readSetting('sfxVolume'));
   return true;
 }
