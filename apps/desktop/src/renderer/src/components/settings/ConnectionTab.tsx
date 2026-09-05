@@ -138,8 +138,8 @@ export function ConnectionTab({
           signalingUsingFallback
             ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
             : activeSpaceSignalingUrl
-              ? 'This Space uses a signaling server you set, not the default one. The signaling server is only used to find each other - calls, video and files always flow directly between you.'
-              : 'Only used to find each other - calls, video and files always flow directly between you.'
+              ? 'Using a custom signaling server for this Space. Calls, video, and files stream directly between peers.'
+              : 'Used for connection setup. Media and files stream directly between peers.'
         }
       >
         <span className="hint" style={signalingUsingFallback ? { color: 'var(--accent-ink)' } : undefined}>
@@ -151,8 +151,8 @@ export function ConnectionTab({
         label="Backup signaling servers"
         hint={
           spaceFallbackCount > 0
-            ? "Tried automatically if the one above can't be reached. Set for the whole Space, so everyone ends up in the same place. The Space Owner edits them in the Space's settings."
-            : "None set for this Space. These have to be arranged in advance - they're shared through the signaling server itself, so they can't be added once it's already down. To recover right now, set a different signaling server under Advanced Connection Settings."
+            ? "Tried automatically if the primary server is unreachable. Configured in Space Settings."
+            : "None configured. Space owners can configure backup servers in Space Settings."
         }
       >
         <span className="hint">
@@ -187,10 +187,10 @@ export function ConnectionTab({
                 // quit, or a temporary one was taken down) leaves the Space stuck
                 // pointing at nothing, with no obvious way back. Say the way back.
                 activeSpaceSignalingUrl && signalingStatus === 'error'
-                ? `"${activeSpaceName}" is pointed at a signaling server that isn't responding. Clear the box and save to go back to the default one.`
+                ? `"${activeSpaceName}" cannot reach this server. Clear and save to restore the default.`
                 : activeSpaceSignalingUrl
-                  ? `"${activeSpaceName}" uses this signaling server instead of the default one. Everyone in the Space needs the same one set. Clear it to go back to the default.`
-                  : `"${activeSpaceName}" uses the default signaling server. Enter another one - a friend hosting one, or a temporary one you've been given - to move just this Space to it. Applies as soon as you save, and works even when nothing is reachable. Everyone in the Space needs to set the same one.`
+                  ? `"${activeSpaceName}" uses a custom server. Clear and save to restore the default.`
+                  : `Set an alternate signaling server for "${activeSpaceName}". All members must use the same server to connect.`
             )
           }
         >
@@ -224,7 +224,7 @@ export function ConnectionTab({
 
         <ToggleRow
           label="Host a signaling server on this PC"
-          hint="Runs one on this machine so your group has somewhere to meet when the usual signaling server is down. It only brokers the handshake - calls still go directly between you."
+          hint="Run a local signaling server on this PC for your group during outages."
           value={host.running}
           onChange={(on) => void toggleHost(on)}
           disabled={hostBusy}
@@ -241,7 +241,7 @@ export function ConnectionTab({
             label="Share this address"
             hint={
               host.urls.length > 0
-                ? 'Send this to the others so they can set it as their signaling server too. Works for people on your network; over the internet it needs a port forward on your router.'
+                ? 'Share with peers on your local network. Internet connections require port forwarding.'
                 : 'No network address found. Connect to a network, or turn hosting off and on again.'
             }
           >
@@ -273,14 +273,14 @@ export function ConnectionTab({
         {host.running && activeSpaceName && activeSpaceSignalingUrl !== '' && host.urls.includes(activeSpaceSignalingUrl) && (
           <SettingsRow
             label="While you're hosting"
-            hint={`"${activeSpaceName}" is pointed at this PC. If you turn hosting off, everyone pointed here loses the Space until they change signaling server again - so tell them before you stop.`}
+            hint={`"${activeSpaceName}" is pointed here. Stopping hosting will disconnect connected peers.`}
           />
         )}
 
         {host.running && (
           <SettingsRow
             label="Windows Firewall"
-            hint="The first time you host, Windows asks whether to allow Chickadee on your network. If nobody can connect, that prompt was probably dismissed - re-allow it in Windows Defender Firewall settings."
+            hint="If peers cannot connect, verify that Chickadee is allowed through Windows Defender Firewall."
           />
         )}
       </SettingsDisclosure>

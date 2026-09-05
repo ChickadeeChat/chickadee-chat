@@ -78,7 +78,7 @@ export function AudioTab({
 
       <SliderRow
         label="Mic volume"
-        hint="Adjust mic level. >100% boosts gain and threshold sensitivity."
+        hint="Adjust mic input level. Values above 100% boost gain."
         slider={{
           min: 0,
           max: 2,
@@ -158,7 +158,7 @@ export function AudioTab({
         <>
           <SliderRow
             label="Voice threshold"
-            hint="Minimum volume required to transmit. Higher requires louder speech."
+            hint="Minimum microphone volume required to transmit."
             slider={{
               min: 0,
               max: 100,
@@ -214,7 +214,7 @@ export function AudioTab({
 
           <SliderRow
             label="Release delay"
-            hint={<>Keeps the mic open briefly after you let go, so the last word isn&apos;t cut off. <strong>Currently {pttReleaseMs} ms.</strong></>}
+            hint={<>Keeps the mic open briefly after releasing the key. <strong>Currently {pttReleaseMs} ms.</strong></>}
             slider={{
               value: pttReleaseMs,
               onChange: onChangePttReleaseMs,
@@ -232,13 +232,13 @@ export function AudioTab({
 
       <ToggleRow
         label="Start muted"
-        hint="Mic muted every time the app launches. Unmute as usual once you're ready."
+        hint="Mute your microphone on startup."
         value={startMuted}
         onChange={onChangeStartMuted}
       />
       <ToggleRow
         label="Start deafened"
-        hint="Nobody is audible until you undeafen."
+        hint="Deafen incoming audio on startup."
         value={startDeafened}
         onChange={onChangeStartDeafened}
       />
@@ -276,7 +276,7 @@ export function AudioTab({
 
       <SelectRow
         label="Quality"
-        hint="Caps the bitrate of your voice, in both directions: what you send, and what you ask each person to send you."
+        hint="Caps voice bitrate for sent and received audio."
         value={audioQuality}
         onChange={(v) => onChangeAudioQuality(v as AudioQuality)}
         options={[
@@ -288,7 +288,7 @@ export function AudioTab({
 
       <SettingsRow
         label="Sends"
-        hint="Screen-share audio is fixed — the Quality setting above only applies to your voice."
+        hint="Screen-share audio is fixed. Quality applies only to your voice."
       >
         <div className="settings-sends">
           <span className="settings-sends__when">Voice</span>

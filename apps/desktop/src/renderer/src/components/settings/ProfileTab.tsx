@@ -101,7 +101,7 @@ export function ProfileTab({
       <hr className="settings-divider" />
 
       <SettingsSection id="section-accent" title="User Accent Color" />
-      <span className="hint">Avatar ring and speaking glow color. Randomly generated until you pick one.</span>
+      <span className="hint">Avatar ring and speaking glow color.</span>
       <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={selfColor} label="accent color" random />
 
       <hr className="settings-divider" />
@@ -123,7 +123,7 @@ export function ProfileTab({
 
       <SelectRow
         label="Go idle automatically"
-        hint="Shows you as Idle after this long without keyboard or mouse input, and back to Online when you return. Never touches Do Not Disturb, or an Idle you chose yourself."
+        hint="Automatically sets status to Idle after inactivity. Manual status and Do Not Disturb are preserved."
         value={String(autoIdleMinutes)}
         onChange={(v) => onChangeAutoIdleMinutes(Number(v))}
         options={[

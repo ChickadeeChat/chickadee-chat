@@ -20,14 +20,14 @@ export function NotificationsTab(): React.JSX.Element {
         label={dnd ? 'Do Not Disturb is on' : 'Do Not Disturb'}
         hint={
           dnd
-            ? 'Every desktop notification below and the sounds other people cause — joins, leaves, chat, spotlight, screen share, file transfers — are silenced until you switch back from your avatar menu. Your own mute and deafen cues, and moderation or connection warnings, still play.'
-            : 'Set from your avatar menu. While on, it silences every desktop notification below and the sounds other people cause — joins, leaves, chat, spotlight, screen share, file transfers. Your own mute and deafen cues, and moderation or connection warnings, still play.'
+            ? 'Active. Silences desktop notifications and incoming sounds until turned off in your avatar menu. Mic cues and system alerts still play.'
+            : 'Managed from your avatar menu. Silences desktop notifications and incoming sounds while active. Mic cues and system alerts still play.'
         }
       />
 
       <hr className="settings-divider" />
       <SettingsSection id="section-notify-desktop" title="Desktop notifications" />
-      <span className="hint">Only while the window is not focused — in the app, the panel or tile is the feedback.</span>
+      <span className="hint">Only shown while Chickadee is not focused.</span>
 
       <ToggleRow
         label="Mentions"
@@ -43,7 +43,7 @@ export function NotificationsTab(): React.JSX.Element {
       />
       <ToggleRow
         label="Someone arrives"
-        hint="When someone joins your room. The only channel besides sound that reaches a fullscreen game."
+        hint="Notify when someone joins your room."
         value={presenceNotifyEnabled}
         onChange={onChangePresenceNotifyEnabled}
       />
@@ -65,7 +65,7 @@ export function NotificationsTab(): React.JSX.Element {
       />
       <ToggleRow
         label="Read arrivals aloud"
-        hint="Speaks “Alice joined the room” in their own voice, just after the join sound."
+        hint="Announce member arrivals using text-to-speech."
         value={presenceTtsEnabled}
         onChange={onChangePresenceTtsEnabled}
       />

@@ -56,7 +56,7 @@ function statClass(current: number, max: number): string {
  */
 function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
   if (remainingActiveSlots(clips) > 0) return null;
-  return `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use — deactivate another sound first.`;
+  return `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active slots are in use. Deactivate another sound first.`;
 }
 
 /**
@@ -266,7 +266,7 @@ export function SoundboardManager({
               empty column. */}
           {categories.length === 0 && (
             <p className="soundboard-manager__empty-hint">
-              No categories yet — add one above to start building your soundboard.
+              No categories yet. Add one above to start building your soundboard.
             </p>
           )}
 

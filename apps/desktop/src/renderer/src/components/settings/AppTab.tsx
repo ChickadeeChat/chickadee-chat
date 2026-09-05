@@ -120,7 +120,7 @@ export function AppTab({
 
       <ToggleRow
         label="Start minimized"
-        hint="Every launch — at startup or by hand — opens to the taskbar without taking focus."
+        hint="Opens minimized to the taskbar on launch without taking focus."
         value={startMinimized}
         onChange={onChangeStartMinimized}
         nested
@@ -194,8 +194,8 @@ export function AppTab({
         label="Per-person volumes"
         hint={
           savedVolumeCount === 0
-            ? 'Nobody has a saved volume or silence. Adjust someone from their tile and it is remembered here by user.'
-            : `${savedVolumeCount} ${savedVolumeCount === 1 ? 'person has' : 'people have'} a saved voice or screen-audio level, including anyone silenced. Reset returns everyone to 100%.`
+            ? 'No custom volume or silence levels saved.'
+            : `${savedVolumeCount} custom volume ${savedVolumeCount === 1 ? 'level' : 'levels'} saved. Reset restores everyone to 100%.`
         }
       >
         <button
@@ -211,9 +211,9 @@ export function AppTab({
         label="Save received files to"
         hint={
           downloadDirectory ? (
-            <><strong>{downloadDirectory}</strong> — where auto-accepted files land and where the Save dialog starts. Falls back to Downloads if the folder is unplugged or gone.</>
+            <><strong>{downloadDirectory}</strong>. Location for received files and default folder for save dialogs.</>
           ) : (
-            'Your Downloads folder — where auto-accepted files land and where the Save dialog starts.'
+            'Your Downloads folder. Location for received files and default folder for save dialogs.'
           )
         }
       >
@@ -235,7 +235,7 @@ export function AppTab({
         label="Back up settings"
         hint={
           backupNotice ??
-          'Saves your preferences, keybinds, profile and Space list to a file. Your identity, device choices, window layout and download folder stay on this PC, so a restored Space is rejoined as a member — transfer ownership from the old machine first if you own one.'
+          'Export preferences, keybinds, profile, and Spaces to a file. Device and local machine settings are not included.'
         }
       >
         <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>

@@ -105,7 +105,7 @@ export function VideoTab({
 
       <SelectRow
         label="Upload bandwidth"
-        hint="Sets your per-stream bitrate and total upload limit, split between viewers. Aim for ~70% of your upload speed to leave room for voice and online games."
+        hint="Sets your per-stream bitrate and total upload limit across viewers."
         value={presetId}
         onChange={(id) => {
           const preset = presetById(id);
@@ -128,7 +128,7 @@ export function VideoTab({
       >
         <SelectRow
           label="Per-stream bitrate"
-          hint="The ceiling for one stage stream, before the upload limit is applied."
+          hint="Maximum bitrate for a single stage stream."
           value={videoQuality}
           onChange={(v) => onChangeVideoQuality(v as VideoQuality)}
           options={[
@@ -141,11 +141,11 @@ export function VideoTab({
 
         <SelectRow
           label="Total upload limit"
-          hint="How much upload the stage stream may use in total, across everyone watching you."
+          hint="Maximum total upload bandwidth for your stage stream."
           value={String(uploadBudgetMbps)}
           onChange={(v) => onChangeUploadBudgetMbps(Number(v))}
           options={[
-            { value: '0', label: 'No limit — use my full connection' },
+            { value: '0', label: 'No limit (use full connection)' },
             { value: '100', label: '100 Mbps' },
             { value: '50', label: '50 Mbps' },
             { value: '30', label: '30 Mbps' },
@@ -160,8 +160,7 @@ export function VideoTab({
             label={<span style={{ color: 'var(--danger-fg)' }}>No ceiling at all</span>}
             hint={
               <span style={{ color: 'var(--danger-fg)' }}>
-                Maximum removes the per-stream cap and No limit removes the total, so nothing bounds your
-                upload. On a 4K share to a full room this can saturate a home connection.
+                Upload is uncapped. Streaming to multiple viewers may saturate your connection.
               </span>
             }
           />
@@ -196,7 +195,7 @@ export function VideoTab({
 
       <ToggleRow
         label="Share system / game audio"
-        hint="How the share picker starts. Sharing a whole screen shares all system audio, including voice chat — a single window shares only that window's own sound."
+        hint="Default picker selection. Full screens capture all system audio; windows capture only their own sound."
         value={screenShareAudio}
         onChange={onChangeScreenShareAudio}
       />
@@ -232,8 +231,8 @@ export function VideoTab({
         label="Preview"
         hint={
           cameraOn
-            ? 'Your camera is already on — the room is seeing it.'
-            : preview.error ?? 'Opens the camera locally, at the settings above, so you can check framing before the room sees it.'
+            ? 'Your camera is active and visible to the room.'
+            : preview.error ?? 'Preview your camera locally to check framing before sharing.'
         }
         disabled={!cameraControlsEnabled}
       >

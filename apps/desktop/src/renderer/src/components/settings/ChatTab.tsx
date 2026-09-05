@@ -48,14 +48,14 @@ export function ChatTab({
 
       <ToggleRow
         label="Enable Chat"
-        hint="Take part in room text chat. Off removes the Chat button from the title bar and drops incoming messages entirely (no logs, unread badges, notifications, or read-aloud). Reactions are a separate setting and keep working."
+        hint="Enable room text chat. Disabling hides the chat panel and stops incoming message processing."
         value={chatEnabled}
         onChange={onChangeChatEnabled}
       />
 
       <SliderRow
         label="Chat Font Size"
-        hint={<>Size of chat message text, and of the box you type it in. <strong>Currently {chatFontSize}px.</strong></>}
+        hint={<>Text size for chat messages and the input field. <strong>Currently {chatFontSize}px.</strong></>}
         disabled={!chatEnabled}
         slider={{
           value: chatFontSize,
@@ -74,7 +74,7 @@ export function ChatTab({
 
       <ToggleRow
         label="Show avatars"
-        hint="Show a small avatar beside each group of messages. Off reclaims the gutter on a narrow panel."
+        hint="Show avatars beside message groups."
         value={chatShowAvatars}
         onChange={onChangeChatShowAvatars}
         disabled={!chatEnabled}
@@ -88,7 +88,7 @@ export function ChatTab({
           emojis={customEmojis}
           onChange={setCustomEmojis}
           max={24}
-          hint="Pick up to 24 favorite emojis pinned to the top of your emoji menu."
+          hint="Pick up to 24 favorite emojis pinned to the top of the emoji picker."
         />
       </SettingsRow>
 
@@ -141,7 +141,7 @@ export function ChatTab({
 
           <SettingsRow
             label="My chat voice"
-            hint="Your voice for others using TTS. Listeners match this to their closest system voice."
+            hint="Voice heard by other users when reading your messages aloud."
           >
             <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
               <CustomSelect

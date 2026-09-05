@@ -68,7 +68,7 @@ export function SoundboardPositionsSection({
   const conflictFor = useKeybindConflicts();
 
   const midiHint = !midiEnabled
-    ? 'Trigger sounds from a MIDI controller such as a launchpad. Works while other apps are focused, with no key conflicts.'
+    ? 'Trigger sounds from a connected MIDI controller or launchpad.'
     : midiAvailable
       ? `${midiDeviceCount} device${midiDeviceCount === 1 ? '' : 's'} connected.`
       : 'MIDI is unavailable in this environment.';
@@ -89,7 +89,7 @@ export function SoundboardPositionsSection({
 
       <ToggleRow
         label="Trigger while other apps are focused"
-        hint="Trigger soundboard hotkeys globally while in other apps."
+        hint="Allow soundboard hotkeys to trigger while other apps are focused."
         value={global}
         onChange={onChangeGlobal}
         disabled={disabled}

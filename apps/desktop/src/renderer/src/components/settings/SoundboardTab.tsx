@@ -89,14 +89,14 @@ export function SoundboardTab({
 
       <ToggleRow
         label="Enable Soundboard"
-        hint="Hear soundboard clips others trigger, and enables playing your own. Turns on background sync."
+        hint="Hear and play soundboard clips, and enable background sync."
         value={soundboardEnabled}
         onChange={onChangeSoundboardEnabled}
       />
 
       <ToggleRow
         label="Show Soundboard button"
-        hint="Show the Soundboard button in the title bar to open the soundboard panel. Turn off if you only want to hear sounds others trigger."
+        hint="Show the Soundboard button in the title bar."
         value={soundboardButtonEnabled}
         onChange={onChangeSoundboardButtonEnabled}
         disabled={!soundboardEnabled}
@@ -134,7 +134,7 @@ export function SoundboardTab({
 
       <ToggleRow
         label="Custom sounds"
-        hint="Play and share your own custom sound clips. Turn off to only use presets (your added clips stay saved but stop syncing to others)."
+        hint="Play and share custom sound clips. Turning off restricts playback to presets."
         value={soundboardCustomEnabled}
         onChange={onChangeSoundboardCustomEnabled}
         disabled={!soundboardEnabled}
@@ -142,7 +142,7 @@ export function SoundboardTab({
 
       <ToggleRow
         label="Other users' sounds"
-        hint="Show sounds shared by other users in the soundboard panel. You will still hear sounds others play."
+        hint="Show clips shared by other users in the panel. Sounds remain audible."
         value={soundboardShowPeerSounds}
         onChange={onChangeSoundboardShowPeerSounds}
         disabled={!soundboardEnabled}
@@ -155,7 +155,7 @@ export function SoundboardTab({
         label="Tile icons"
         hint={
           iconsForced
-            ? 'Kept on while trigger keys take the icon’s place. Set "Show trigger keys" to Off to change it.'
+            ? 'Locked on while trigger keys replace icons. Set "Show trigger keys" to Off to change.'
             : 'Show an icon on every soundboard tile.'
         }
         value={soundboardIconsEnabled}
@@ -167,7 +167,7 @@ export function SoundboardTab({
         label="Tile labels"
         hint={
           labelsForced
-            ? 'Kept on while trigger keys take the name’s place. Set "Show trigger keys" to Off to change it.'
+            ? 'Locked on while trigger keys replace labels. Set "Show trigger keys" to Off to change.'
             : 'Show the sound name on every soundboard tile.'
         }
         value={soundboardLabelsEnabled}
@@ -190,7 +190,7 @@ export function SoundboardTab({
 
       <ToggleRow
         label="Other users' tile icons"
-        hint="Show a glyph on other users' tiles. Off leaves them label-only; your own tiles are unaffected."
+        hint="Show icons on clips shared by other users."
         value={soundboardShowPeerIcons}
         onChange={onChangeSoundboardShowPeerIcons}
         disabled={!soundboardEnabled}
@@ -198,7 +198,7 @@ export function SoundboardTab({
 
       <ToggleRow
         label="Other users' tile labels"
-        hint="Show the sound name on other users' tiles. Off leaves them icon-only; your own tiles are unaffected."
+        hint="Show sound names on clips shared by other users."
         value={soundboardShowPeerLabels}
         onChange={onChangeSoundboardShowPeerLabels}
         disabled={!soundboardEnabled}
@@ -206,7 +206,7 @@ export function SoundboardTab({
 
       <ToggleRow
         label="Other users' tile colors"
-        hint="Paint other users' tiles in the color they picked. Off leaves them the default; your own colors are unaffected."
+        hint="Show colors chosen by other users on their clips."
         value={soundboardShowPeerColors}
         onChange={onChangeSoundboardShowPeerColors}
         disabled={!soundboardEnabled}

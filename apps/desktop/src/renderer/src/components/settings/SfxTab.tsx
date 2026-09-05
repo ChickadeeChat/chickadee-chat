@@ -161,7 +161,7 @@ export function SfxTab({
       />
       <SfxCueRow
         label="Moderation & Space events"
-        hint="Plays when kicked/banned, a room or Space locks or unlocks, or ownership is transferred to you."
+        hint="Plays on kicks, bans, locks, or ownership transfers."
         value={sfxModerationEnabled}
         onChange={onChangeSfxModerationEnabled}
         disabled={!sfxEnabled}

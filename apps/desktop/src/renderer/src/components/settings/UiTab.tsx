@@ -35,14 +35,14 @@ export function UiTab(): React.JSX.Element {
 
       <ToggleRow
         label="Use Space’s UI Accent Color"
-        hint="Follow the active Space’s accent in the main window when it sets one. Settings always keeps your own color."
+        hint="Use the active Space's accent in the main window. Settings keeps your personal color."
         value={useSpaceUiAccentColor}
         onChange={onChangeUseSpaceUiAccentColor}
       />
 
       <SettingsSection id="section-ui-accent" title="UI Accent Color" />
       <span className="hint">
-        Your own accent color. Always used for Settings, and for the rest of the app unless you follow the Space’s accent above.
+        Your personal accent color, always applied in Settings.
       </span>
       <ColorPicker
         value={uiAccentColor || SELF_COLOR}
@@ -63,7 +63,7 @@ export function UiTab(): React.JSX.Element {
 
       <SegmentedRow
         label="Motion"
-        hint="Reduced keeps animations but removes the extra movement (drift, sway, overshoot). System follows Windows' animation-effects setting."
+        hint="Reduced minimizes motion effects. System follows Windows animation settings."
         value={motionPreference}
         onChange={onChangeMotionPreference}
         options={[

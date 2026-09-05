@@ -66,9 +66,9 @@ export function SoundboardStorageRow({ clips }: SoundboardStorageRowProps): Reac
       <strong>{formatBytes(stats.ownBytes + stats.syncedBytes)}</strong> on disk
       {stats.syncedCount > 0 ? (
         <>
-          {', '}
-          <strong>{formatBytes(stats.syncedBytes)}</strong> across {stats.syncedCount} clip
-          {stats.syncedCount === 1 ? '' : 's'} synced from others. They re-sync automatically if still shared.
+          {' '}
+          (<strong>{formatBytes(stats.syncedBytes)}</strong> across {stats.syncedCount} synced clip
+          {stats.syncedCount === 1 ? '' : 's'}).
         </>
       ) : (
         ', nothing synced from others.'

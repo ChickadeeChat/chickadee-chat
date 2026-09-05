@@ -20,7 +20,7 @@ export function ReactionsTab(): React.JSX.Element {
 
       <ToggleRow
         label="Show React button"
-        hint="Show the React button in the control bar. Turn off if you'd rather not send reactions yourself but still want to see others'."
+        hint="Show the React button in the control bar."
         value={reactionsButtonEnabled}
         onChange={onChangeReactionsButtonEnabled}
         disabled={!reactionsEnabled}
@@ -28,7 +28,7 @@ export function ReactionsTab(): React.JSX.Element {
 
       <ToggleRow
         label="Use Chat Favorites"
-        hint="Use your Chat Favorite Emojis for quick reactions instead of a separate reaction list."
+        hint="Use Chat Favorite Emojis for quick reactions."
         value={reactionsUseFavorites}
         onChange={setReactionsUseFavorites}
         disabled={!reactionsEnabled}
