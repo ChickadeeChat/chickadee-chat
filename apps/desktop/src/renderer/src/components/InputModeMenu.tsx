@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Settings } from 'lucide-react';
 import { thresholdToPct, pctToThreshold } from '../lib/audioGate';
 import { DEFAULTS } from '../lib/settings';
@@ -5,6 +6,8 @@ import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
 import { ChevronMenu } from './ChevronMenu';
 import { SettingsSlider } from './SettingsSlider';
+import { UnifiedSensitivitySlider } from './settings/UnifiedSensitivitySlider';
+import { useSharedMicMeter } from './settings/MicMeter';
 
 interface InputModeMenuProps {
   inputMode: 'voice' | 'ptt';
@@ -20,6 +23,7 @@ interface InputModeMenuProps {
   onOpenVoiceSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
+  analyserNode?: AnalyserNode | null;
 }
 
 const MODE_LABELS: Record<'voice' | 'ptt', string> = {
@@ -41,9 +45,12 @@ export function InputModeMenu({
   onOpenVoiceSettings,
   onClose,
   anchorRect,
+  analyserNode,
 }: InputModeMenuProps): React.JSX.Element {
   const conflictFor = useKeybindConflicts();
   const vadPct = thresholdToPct(vadThreshold);
+  const micBars = useRef<Set<HTMLDivElement>>(new Set());
+  useSharedMicMeter(inputMode === 'voice' ? (analyserNode ?? null) : null, micBars);
 
   return (
     <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={280} className="audio-menu menu-surface" snapToControlBar={true}>
@@ -75,20 +82,10 @@ export function InputModeMenu({
         {inputMode === 'voice' && (
           <>
             <div className="label">Threshold — {vadPct}%</div>
-            <SettingsSlider
-              min={0}
-              max={100}
-              step={1}
+            <UnifiedSensitivitySlider
               value={vadPct}
               onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
-              markers={[0, 50, 100]}
-              labels={[
-                { value: 0, text: 'Low' },
-                { value: 50, text: 'Medium' },
-                { value: 100, text: 'High' },
-              ]}
-              defaultValue={thresholdToPct(DEFAULTS.vadThreshold)}
-              snapThreshold={1.5}
+              bars={micBars}
             />
 
             <div className="label" style={{ marginTop: 'var(--s-2)' }}>

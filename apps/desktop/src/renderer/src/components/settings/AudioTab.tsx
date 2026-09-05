@@ -1,8 +1,10 @@
+import { useState, useEffect } from 'react';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import type { AudioQuality } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
+import { getMasterBus } from '../../lib/audioContext';
 import { thresholdToPct, pctToThreshold } from '../../lib/audioGate';
 import { DEFAULTS } from '../../lib/settings';
 import { playSfx } from '../../lib/sfx';
@@ -13,6 +15,8 @@ import { SelectRow } from './SelectRow';
 import { SliderRow } from './SliderRow';
 import { SegmentedRow } from './SegmentedRow';
 import { ToggleRow } from './ToggleRow';
+import { MicLevelMeter } from './MicMeter';
+import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
 import type { SettingsModalProps } from './types';
 
 type AudioTabProps = Pick<
@@ -24,8 +28,7 @@ type AudioTabProps = Pick<
   | 'autoGainControl' | 'onChangeAutoGainControl'
   | 'analyserNode'
 > & {
-  micBars: React.MutableRefObject<Set<HTMLDivElement>
->;
+  micBars: React.MutableRefObject<Set<HTMLDivElement>>;
 };
 
 export function AudioTab({
@@ -57,6 +60,26 @@ export function AudioTab({
   const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
   const conflictFor = useKeybindConflicts();
 
+  const [micTestActive, setMicTestActive] = useState(false);
+
+  useEffect(() => {
+    if (!micTestActive || !analyserNode) return;
+    const bus = getMasterBus();
+    if (!bus) return;
+    try {
+      analyserNode.connect(bus);
+    } catch {
+      // Audio node connection safety
+    }
+    return () => {
+      try {
+        analyserNode.disconnect(bus);
+      } catch {
+        // Disconnect safety
+      }
+    };
+  }, [micTestActive, analyserNode]);
+
   const voiceEnc = computeAudioEncoding(audioQuality);
   const screenAudioEnc = computeScreenAudioEncoding();
 
@@ -65,20 +88,41 @@ export function AudioTab({
       <SettingsSection id="section-devices" title="Devices" />
 
       <SettingsRow label="Input device (microphone)" hint="Select your active microphone.">
-        <CustomSelect
-          value={inputDeviceId}
-          onChange={onChangeInputDevice}
-          options={[
-            { value: '', label: 'System Default' },
-            ...inputDevices.map((d) => ({ value: d.deviceId, label: d.label })),
-          ]}
-          className="settings-device-select"
-        />
+        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+          <button
+            className={`seg-btn${micTestActive ? ' seg-btn--active' : ''}`}
+            onClick={() => setMicTestActive((v) => !v)}
+            disabled={!analyserNode && !micTestActive}
+          >
+            {micTestActive ? 'Stop' : 'Test'}
+          </button>
+          <CustomSelect
+            value={inputDeviceId}
+            onChange={onChangeInputDevice}
+            options={[
+              { value: '', label: 'System Default' },
+              ...inputDevices.map((d) => ({ value: d.deviceId, label: d.label })),
+            ]}
+            className="settings-device-select"
+          />
+        </div>
       </SettingsRow>
+
+      {micTestActive && (
+        <SettingsRow
+          nested
+          label="Mic test"
+          hint="Speak to test your input. Audio is played back through your speakers."
+        >
+          <div style={{ width: '220px', flexShrink: 0 }}>
+            <MicLevelMeter bars={micBars} online={!!analyserNode} />
+          </div>
+        </SettingsRow>
+      )}
 
       <SliderRow
         label="Mic volume"
-        hint="Adjust mic input level. Values above 100% boost gain."
+        hint="Input level for your microphone. Values above 100% boost gain."
         slider={{
           min: 0,
           max: 2,
@@ -95,7 +139,6 @@ export function AudioTab({
           defaultValue: DEFAULTS.micVolume,
           snapThreshold: 0.08,
         }}
-        meter={{ bars: micBars, online: !!analyserNode }}
       />
 
       <SettingsRow label="Output device (speakers)" hint="Select your speakers or headphones.">
@@ -121,7 +164,7 @@ export function AudioTab({
 
       <SliderRow
         label="Output volume"
-        hint="Master volume for incoming audio. >100% may distort."
+        hint="Master volume for incoming audio. Values above 100% may distort."
         slider={{
           min: 0,
           max: 2,
@@ -156,26 +199,16 @@ export function AudioTab({
 
       {inputMode === 'voice' && (
         <>
-          <SliderRow
+          <SettingsRow
             label="Voice threshold"
             hint="Minimum microphone volume required to transmit."
-            slider={{
-              min: 0,
-              max: 100,
-              step: 1,
-              value: thresholdToPct(vadThreshold),
-              onChange: (pct) => onChangeVadThreshold(pctToThreshold(pct)),
-              markers: [0, 50, 100],
-              labels: [
-                { value: 0, text: 'Low' },
-                { value: 50, text: 'Medium' },
-                { value: 100, text: 'High' },
-              ],
-              defaultValue: thresholdToPct(DEFAULTS.vadThreshold),
-              snapThreshold: 1.5,
-            }}
-            meter={{ bars: micBars, online: !!analyserNode, threshold: vadThreshold }}
-          />
+          >
+            <UnifiedSensitivitySlider
+              value={thresholdToPct(vadThreshold)}
+              onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
+              bars={micBars}
+            />
+          </SettingsRow>
 
           <SliderRow
             label="Voice hold time"
@@ -229,19 +262,6 @@ export function AudioTab({
           />
         </>
       )}
-
-      <ToggleRow
-        label="Start muted"
-        hint="Mute your microphone on startup."
-        value={startMuted}
-        onChange={onChangeStartMuted}
-      />
-      <ToggleRow
-        label="Start deafened"
-        hint="Deafen incoming audio on startup."
-        value={startDeafened}
-        onChange={onChangeStartDeafened}
-      />
 
       <hr className="settings-divider" />
       <SettingsSection id="section-processing" title="Processing" />
@@ -297,6 +317,22 @@ export function AudioTab({
           <strong>{formatBitrate(screenAudioEnc.maxAverageBitrate)} · stereo</strong>
         </div>
       </SettingsRow>
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-default-states" title="Default States" />
+
+      <ToggleRow
+        label="Start muted"
+        hint="Mute your microphone on startup."
+        value={startMuted}
+        onChange={onChangeStartMuted}
+      />
+      <ToggleRow
+        label="Start deafened"
+        hint="Deafen incoming audio on startup."
+        value={startDeafened}
+        onChange={onChangeStartDeafened}
+      />
     </>
   );
 }

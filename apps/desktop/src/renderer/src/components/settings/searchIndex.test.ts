@@ -81,6 +81,7 @@ describe('settings search coverage', () => {
     'Export Settings',
     'Import Settings',
     'Test Camera',
+    'Test Microphone',
     'Test Speakers',
         'Use a Different Signaling Server',
       ].sort(),

@@ -15,6 +15,9 @@ export function useSharedMicMeter(
     if (!analyserNode) {
       bars.current.forEach((b) => {
         b.style.width = '0%';
+        if (b.dataset.threshold !== undefined) {
+          b.className = 'mic-meter__fill mic-meter__fill--closed';
+        }
       });
       return;
     }
@@ -33,14 +36,16 @@ export function useSharedMicMeter(
       const rms = Math.sqrt(sumSquares / dataArray.length);
 
       const percentage = thresholdToPct(rms);
-      // Clip warning if boosted audio is excessively high (clipping begins above ~0.95)
-      const className = `mic-meter__fill${rms > 0.95 ? ' mic-meter__fill--clipping' : ''}`;
+      const isClipping = rms > 0.95;
 
-      // Read the live Set each frame so a meter that mounts later (the
-      // conditional voice section) is picked up immediately.
+      // Read the live Set each frame so a meter that mounts later is picked up immediately.
       bars.current.forEach((b) => {
         b.style.width = `${percentage}%`;
-        b.className = className;
+        if (b.classList.contains('unified-sensitivity-slider__fill')) {
+          b.className = `unified-sensitivity-slider__fill${isClipping ? ' mic-meter__fill--clipping' : ''}`;
+        } else {
+          b.className = `mic-meter__fill${isClipping ? ' mic-meter__fill--clipping' : ''}`;
+        }
       });
 
       animationFrameId = requestAnimationFrame(updateMeter);

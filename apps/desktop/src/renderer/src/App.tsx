@@ -1935,6 +1935,7 @@ export function App(): React.JSX.Element {
                 onOpenVoiceSettings={() => { menus.closeInputModeMenu(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
                 onClose={menus.closeInputModeMenu}
                 anchorRect={menus.inputModeMenuAnchor}
+                analyserNode={mesh.analyserNode}
               />
             )}
             {menus.videoMenuOpen && menus.videoMenuAnchor && (
