@@ -4,6 +4,7 @@
  * markup repeated across every tab. `disabled` dims + disables the row via `.is-disabled`.
  */
 export function SettingsRow({
+  id,
   label,
   hint,
   disabled = false,
@@ -11,6 +12,7 @@ export function SettingsRow({
   leading,
   children,
 }: {
+  id?: string;
   label: React.ReactNode;
   hint?: React.ReactNode;
   disabled?: boolean;
@@ -21,6 +23,7 @@ export function SettingsRow({
 }): React.JSX.Element {
   return (
     <div
+      id={id}
       className={`settings-row${nested ? ' settings-row--nested' : ''}${leading ? ' settings-row--wide' : ''}${disabled ? ' is-disabled' : ''}`}
     >
       {leading && <div className="settings-row__leading">{leading}</div>}

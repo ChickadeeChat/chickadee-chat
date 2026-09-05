@@ -3,12 +3,12 @@ import type { PersistedSettings } from '@chickadee/shared';
 import type { TabId, SearchEntry } from './types';
 
 export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
-  { label: 'Avatar', description: 'Set or change your profile picture', tab: 'profile', sectionId: 'section-avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
-  { label: 'Display Name', description: 'Change your name shown to others', tab: 'profile', sectionId: 'section-display-name', keywords: ['name', 'username', 'handle'] },
-  { label: 'User Accent Color', description: 'Your avatar ring and speaking glow color', tab: 'profile', sectionId: 'section-accent', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'] },
-  { label: 'Custom Status', description: 'A short line shown under your name', tab: 'profile', sectionId: 'section-custom-status', keywords: ['status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'] },
-  { label: 'Recent Statuses', description: 'Remember statuses you have used before', tab: 'profile', sectionId: 'section-custom-status', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'] },
-  { label: 'Auto Idle', description: 'Show as Idle after a period without keyboard or mouse input', tab: 'profile', sectionId: 'section-custom-status', keywords: ['idle', 'away', 'afk', 'auto', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
+  { label: 'Display Name', description: 'Change your name shown to others', tab: 'profile', sectionId: 'section-identity', keywords: ['name', 'username', 'handle'] },
+  { label: 'Avatar', description: 'Set or change your profile picture', tab: 'profile', sectionId: 'section-identity', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
+  { label: 'User Accent Color', description: 'Your avatar ring and speaking glow color', tab: 'profile', sectionId: 'section-identity', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'] },
+  { label: 'Custom Status', description: 'A short line shown under your name', tab: 'profile', sectionId: 'section-status', keywords: ['status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'] },
+  { label: 'Recent Statuses', description: 'Remember statuses you have used before', tab: 'profile', sectionId: 'section-status', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'] },
+  { label: 'Auto Idle', description: 'Show as Idle after a period without keyboard or mouse input', tab: 'profile', sectionId: 'section-status', keywords: ['idle', 'away', 'afk', 'auto', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
   { label: 'Input Device', description: 'Select your active microphone', tab: 'audio', sectionId: 'section-devices', keywords: ['microphone', 'mic', 'input', 'device'] },
   { label: 'Output Device', description: 'Select your speakers or headphones', tab: 'audio', sectionId: 'section-devices', keywords: ['speaker', 'headphones', 'output', 'device', 'playback'] },
   { label: 'Test Speakers', description: 'Play a sound through the selected output device', tab: 'audio', sectionId: 'section-devices', keywords: ['test', 'speaker', 'output', 'check', 'hear', 'sound', 'preview', 'audio test'] },
@@ -110,10 +110,8 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
 
 export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]>> = {
   profile: [
-    { label: 'Avatar', id: 'section-avatar' },
-    { label: 'Display Name', id: 'section-display-name' },
-    { label: 'User Accent Color', id: 'section-accent' },
-    { label: 'Custom Status', id: 'section-custom-status' },
+    { label: 'Identity', id: 'section-identity' },
+    { label: 'Status & Presence', id: 'section-status' },
   ],
   audio: [
     { label: 'Devices', id: 'section-devices' },

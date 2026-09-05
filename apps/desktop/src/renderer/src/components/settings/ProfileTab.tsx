@@ -51,62 +51,67 @@ export function ProfileTab({
 
   return (
     <>
-      <SettingsSection id="section-display-name" title="Display Name" />
-      <label className="field">
+      <SettingsSection id="section-identity" title="Identity" />
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
+        <label className="settings-row__label">Display Name</label>
         <input
+          className="input"
           aria-label="Display name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={commitName}
           onKeyDown={(e) => e.key === 'Enter' && commitName()}
           maxLength={32}
-          style={{ maxWidth: '240px' }}
+          style={{ width: '220px' }}
         />
-      </label>
+      </div>
 
-      <hr className="settings-divider" />
-
-      <SettingsSection id="section-avatar" title="Avatar" />
-      <div className="avatar-settings-row">
-        <div
-          className="avatar-settings-preview"
-          style={avatarDataUrl ? undefined : { background: selfColor }}
-        >
-          {avatarDataUrl ? (
-            <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
-          ) : (
-            <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
-              {name.trim().charAt(0).toUpperCase() || '?'}
-            </span>
-          )}
-        </div>
-        <div className="avatar-settings-actions">
-          <button
-            className="seg-btn"
-            onClick={() => setCropOpen(true)}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
+        <span className="settings-row__label">Avatar</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)' }}>
+          <div
+            className="avatar-settings-preview"
+            style={avatarDataUrl ? undefined : { background: selfColor }}
           >
-            {avatarDataUrl ? 'Change Avatar' : 'Set Avatar'}
-          </button>
-          {avatarDataUrl && (
+            {avatarDataUrl ? (
+              <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
+            ) : (
+              <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
+                {name.trim().charAt(0).toUpperCase() || '?'}
+              </span>
+            )}
+          </div>
+          <div className="avatar-settings-actions">
             <button
-              className="seg-btn avatar-settings-remove"
-              onClick={() => onChangeAvatar(null)}
+              className="seg-btn"
+              onClick={() => setCropOpen(true)}
             >
-              Remove
+              {avatarDataUrl ? 'Change Avatar' : 'Set Avatar'}
             </button>
-          )}
+            {avatarDataUrl && (
+              <button
+                className="seg-btn avatar-settings-remove"
+                onClick={() => onChangeAvatar(null)}
+              >
+                Remove
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
+      <div>
+        <div className="settings-row__label">
+          <span>User Accent Color</span>
+          <span className="hint">Avatar ring and speaking glow color.</span>
+        </div>
+        <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={selfColor} label="accent color" random />
+      </div>
+
       <hr className="settings-divider" />
+      <SettingsSection id="section-status" title="Status & Presence" />
 
-      <SettingsSection id="section-accent" title="User Accent Color" />
-      <span className="hint">Avatar ring and speaking glow color.</span>
-      <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={selfColor} label="accent color" random />
-
-      <hr className="settings-divider" />
-
-      <SettingsSection id="section-custom-status" title="Custom Status" />
       <CustomStatusEditor
         status={customStatus}
         expiresAt={customStatusExpiresAt}
@@ -117,6 +122,7 @@ export function ProfileTab({
 
       <ToggleRow
         label="Remember recent statuses"
+        hint="Offer previously used statuses as quick one-tap choices."
         value={rememberRecentStatuses}
         onChange={onChangeRememberRecentStatuses}
       />
