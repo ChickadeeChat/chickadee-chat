@@ -83,6 +83,8 @@ export function SoundboardTab({
 
   return (
     <>
+      <SettingsSection id="section-soundboard-general" title="General" />
+
       <ToggleRow
         label="Enable Soundboard"
         hint="Hear soundboard clips others trigger, and enables playing your own. Turns on background sync."
@@ -91,8 +93,8 @@ export function SoundboardTab({
       />
 
       <ToggleRow
-        label="Show Soundboard toggle"
-        hint="Show the Sounds button in the title bar, which opens the soundboard panel. Turn off if you'd rather not trigger sounds yourself but still want to hear others'."
+        label="Show Soundboard button"
+        hint="Show the Soundboard button in the title bar to open the soundboard panel. Turn off if you only want to hear sounds others trigger."
         value={soundboardButtonEnabled}
         onChange={onChangeSoundboardButtonEnabled}
         disabled={!soundboardEnabled}
@@ -129,7 +131,7 @@ export function SoundboardTab({
       />
 
       <ToggleRow
-        label="Enable custom sounds"
+        label="Custom sounds"
         hint="Play and share your own custom sound clips. Turn off to only use presets (your added clips stay saved but stop syncing to others)."
         value={soundboardCustomEnabled}
         onChange={onChangeSoundboardCustomEnabled}
@@ -137,39 +139,18 @@ export function SoundboardTab({
       />
 
       <ToggleRow
-        label="Show other users' sounds"
+        label="Other users' sounds"
         hint="Show sounds shared by other users in the soundboard panel. You will still hear sounds others play."
         value={soundboardShowPeerSounds}
         onChange={onChangeSoundboardShowPeerSounds}
         disabled={!soundboardEnabled}
       />
 
-      <ToggleRow
-        label="Show other users' button colors"
-        hint="Paint other users' tiles in the color they picked. Off leaves them the default; your own colors are unaffected."
-        value={soundboardShowPeerColors}
-        onChange={onChangeSoundboardShowPeerColors}
-        disabled={!soundboardEnabled}
-      />
+      <hr className="settings-divider" />
+      <SettingsSection id="section-soundboard-appearance" title="Tile Appearance" />
 
       <ToggleRow
-        label="Show other users' button icons"
-        hint="Show a glyph on other users' tiles. Off leaves them label-only; your own tiles are unaffected."
-        value={soundboardShowPeerIcons}
-        onChange={onChangeSoundboardShowPeerIcons}
-        disabled={!soundboardEnabled}
-      />
-
-      <ToggleRow
-        label="Show other users' button labels"
-        hint="Show the sound name on other users' tiles. Off leaves them icon-only; your own tiles are unaffected."
-        value={soundboardShowPeerLabels}
-        onChange={onChangeSoundboardShowPeerLabels}
-        disabled={!soundboardEnabled}
-      />
-
-      <ToggleRow
-        label="Sound icons"
+        label="Tile icons"
         hint={
           iconsForced
             ? 'Kept on while trigger keys take the icon’s place. Set "Show trigger keys" to Off to change it.'
@@ -181,7 +162,7 @@ export function SoundboardTab({
       />
 
       <ToggleRow
-        label="Sound labels"
+        label="Tile labels"
         hint={
           labelsForced
             ? 'Kept on while trigger keys take the name’s place. Set "Show trigger keys" to Off to change it.'
@@ -202,6 +183,30 @@ export function SoundboardTab({
           { value: 'icon', label: 'Icon' },
           { value: 'label', label: 'Label' },
         ]}
+        disabled={!soundboardEnabled}
+      />
+
+      <ToggleRow
+        label="Other users' tile icons"
+        hint="Show a glyph on other users' tiles. Off leaves them label-only; your own tiles are unaffected."
+        value={soundboardShowPeerIcons}
+        onChange={onChangeSoundboardShowPeerIcons}
+        disabled={!soundboardEnabled}
+      />
+
+      <ToggleRow
+        label="Other users' tile labels"
+        hint="Show the sound name on other users' tiles. Off leaves them icon-only; your own tiles are unaffected."
+        value={soundboardShowPeerLabels}
+        onChange={onChangeSoundboardShowPeerLabels}
+        disabled={!soundboardEnabled}
+      />
+
+      <ToggleRow
+        label="Other users' tile colors"
+        hint="Paint other users' tiles in the color they picked. Off leaves them the default; your own colors are unaffected."
+        value={soundboardShowPeerColors}
+        onChange={onChangeSoundboardShowPeerColors}
         disabled={!soundboardEnabled}
       />
 
@@ -241,6 +246,7 @@ export function SoundboardTab({
       />
 
       <hr className="settings-divider" />
+      <SettingsSection id="section-soundboard-storage" title="Storage" />
 
       <SoundboardStorageRow clips={soundboardOwnClips} />
 

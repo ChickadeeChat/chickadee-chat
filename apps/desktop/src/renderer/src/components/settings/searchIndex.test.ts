@@ -69,9 +69,9 @@ describe('settings search coverage', () => {
     // deliberately; anything else is an entry nothing can reach.
     expect(orphans.sort()).toEqual(
       [
+        'Add Custom Sounds',
         'Backup Signaling Servers',
         'Clear Chat History',
-        'Custom Sounds',
         'Host a Signaling Server',
         'Reset Window Position',
         'Share Sounds',
