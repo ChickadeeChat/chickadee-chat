@@ -68,11 +68,13 @@ export function VideoTab({
     );
   };
 
-  // Judged ALONE: a derate at one watcher means the resolution and the quality
-  // disagree outright, rather than the room simply having filled up.
+  // Judged ALONE: a derate at one watcher means the resolution and the upload
+  // bandwidth disagree outright, rather than the room simply having filled up.
   const overQuality = (kind: 'camera' | 'screen'): React.ReactNode =>
     (stageAt(kind, 1).scaleResolutionDownBy ?? 1) > 1 ? (
-      <span style={{ color: 'var(--danger-fg)' }}>Above what this quality can carry.</span>
+      <span style={{ color: 'var(--danger-fg)' }}>
+        Too high for your upload bandwidth. Lower the resolution or framerate, or raise Upload bandwidth.
+      </span>
     ) : undefined;
 
   const thumbEnc = computeVideoEncoding('camera', cameraResolution, cameraFramerate, videoQuality, 'thumbnail');

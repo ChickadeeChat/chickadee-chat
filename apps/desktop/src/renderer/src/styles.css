@@ -3658,10 +3658,7 @@
   align-items: center;
   gap: var(--s-2);
   min-height: 20px;
-  /* Owner then their tiles: without this the name reads as part of the first row
-     of buttons. Folded there are no tiles to separate from, and leaving it would
-     park an empty header in a double-width pocket. */
-  margin-bottom: var(--s-3);
+  margin-bottom: var(--s-1);
 }
 
 .soundboard-panel__section-head--collapsed {
