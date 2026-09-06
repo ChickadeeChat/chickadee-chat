@@ -5,6 +5,8 @@ interface ChatMessageTextProps {
   text: string;
   /** Local display name, so a mention of it can render as "you". */
   selfName: string;
+  /** Known display names in the room, so names containing spaces are recognized. */
+  knownNames?: readonly string[];
   /** Case-insensitive search query to highlight, or '' for none. */
   highlight?: string;
 }
@@ -46,11 +48,15 @@ function withHighlight(text: string, query: string, keyBase: string): React.Reac
 export const ChatMessageText = memo(function ChatMessageText({
   text,
   selfName,
+  knownNames,
   highlight = '',
 }: ChatMessageTextProps): React.JSX.Element {
   // Tokenizing 400 messages on every parent render would be the single most
   // expensive thing in the panel, so it's memoized per message.
-  const tokens = useMemo(() => tokenizeMessage(text, selfName), [text, selfName]);
+  const tokens = useMemo(
+    () => tokenizeMessage(text, selfName, knownNames),
+    [text, selfName, knownNames],
+  );
   const jumbo = useMemo(() => isEmojiOnly(text), [text]);
 
   return (

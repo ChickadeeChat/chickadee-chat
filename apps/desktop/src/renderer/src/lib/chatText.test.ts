@@ -108,6 +108,40 @@ describe('tokenizeMessage — mentions', () => {
       { t: 'link', href: 'https://example.com/@Alice', label: 'https://example.com/@Alice' },
     ]);
   });
+
+  it('tokenizes a mention of a display name with spaces', () => {
+    const out = tokenizeMessage('hello @Your Name!', 'Your Name');
+    expect(out).toEqual([
+      { t: 'text', v: 'hello ' },
+      { t: 'mention', name: 'Your Name', isSelf: true },
+      { t: 'text', v: '!' },
+    ]);
+  });
+
+  it('tokenizes a mention with spaces for peers from knownNames', () => {
+    const out = tokenizeMessage('hey @Your Name and @Bob Smith look', 'Alice', [
+      'Your Name',
+      'Bob Smith',
+    ]);
+    expect(out).toEqual([
+      { t: 'text', v: 'hey ' },
+      { t: 'mention', name: 'Your Name', isSelf: false },
+      { t: 'text', v: ' and ' },
+      { t: 'mention', name: 'Bob Smith', isSelf: false },
+      { t: 'text', v: ' look' },
+    ]);
+  });
+
+  it('does not match a partial word when a name with spaces is followed by letters', () => {
+    const out = tokenizeMessage('@Your Namesake', 'Your Name');
+    expect(out[0]).toEqual({ t: 'mention', name: 'Your', isSelf: false });
+    expect(out[1]).toEqual({ t: 'text', v: ' Namesake' });
+  });
+
+  it('does not treat an email address as a mention', () => {
+    const out = tokenizeMessage('contact support@example.com for help', 'Alice');
+    expect(out).toEqual([{ t: 'text', v: 'contact support@example.com for help' }]);
+  });
 });
 
 describe('tokenizeMessage — code', () => {
@@ -140,6 +174,11 @@ describe('mentionsSelf', () => {
     expect(mentionsSelf('hey @ALICE!', 'alice')).toBe(true);
   });
 
+  it('detects a self mention with spaces in display name', () => {
+    expect(mentionsSelf('hey @Your Name look', 'Your Name')).toBe(true);
+    expect(mentionsSelf('hey @YOUR NAME!', 'your name')).toBe(true);
+  });
+
   it('ignores other names and bare @', () => {
     expect(mentionsSelf('hey @Bob', 'Alice')).toBe(false);
     expect(mentionsSelf('email me @ work', 'Alice')).toBe(false);
@@ -156,9 +195,17 @@ describe('mentionsSelf', () => {
     expect(mentionsSelf(text, 'Alice')).toBe(viaTokens);
   });
 
+  it('agrees with tokenizeMessage for names with spaces', () => {
+    const text = 'ping @Your Name and @Bob';
+    const viaTokens = tokenizeMessage(text, 'Your Name').some((t) => t.t === 'mention' && t.isSelf);
+    expect(mentionsSelf(text, 'Your Name')).toBe(viaTokens);
+  });
+
   it('is stateless across calls (the shared regex is reset)', () => {
     expect(mentionsSelf('@Alice', 'Alice')).toBe(true);
     expect(mentionsSelf('@Alice', 'Alice')).toBe(true);
+    expect(mentionsSelf('@Your Name', 'Your Name')).toBe(true);
+    expect(mentionsSelf('@Your Name', 'Your Name')).toBe(true);
   });
 });
 

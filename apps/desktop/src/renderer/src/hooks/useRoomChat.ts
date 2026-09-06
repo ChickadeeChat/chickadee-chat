@@ -113,7 +113,8 @@ export function useRoomChat({
       // a re-subscribe mid-room buys nothing.
       if (!enabledRef.current) return;
 
-      const mentioned = mentionsSelf(msg.text, nameRef.current);
+      const peerNames = peersRef.current.map((p) => p.displayName).filter(Boolean);
+      const mentioned = mentionsSelf(msg.text, nameRef.current, peerNames);
 
       playCue(mentioned ? 'chat-mention' : 'chat');
 

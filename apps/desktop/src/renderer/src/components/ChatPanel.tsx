@@ -123,6 +123,18 @@ export function ChatPanel({
     [identities, ownerUserId],
   );
 
+  const knownNames = useMemo(() => {
+    const names = new Set<string>();
+    if (selfName) names.add(selfName);
+    for (const name of memberNames) {
+      if (name) names.add(name);
+    }
+    for (const id of identities.values()) {
+      if (id.name) names.add(id.name);
+    }
+    return Array.from(names);
+  }, [selfName, memberNames, identities]);
+
   /**
    * Grouping + day separators + resolved reply targets, in one pass.
    *
@@ -318,6 +330,7 @@ export function ChatPanel({
                   role={identity.role}
                   showAvatar={showAvatars}
                   selfName={selfName}
+                  knownNames={knownNames}
                   highlight={query}
                   replyName={replyName}
                   replyText={replyText}

@@ -18,10 +18,30 @@ export type ChatToken =
  * once: a URL inside a code span stays code, an `@name` inside a URL stays part
  * of the URL.
  */
-const TOKEN_RE = /`([^`\n]+)`|((?:https?:\/\/|www\.)[^\s<>"']+)|@([\w.-]{1,32})/gi;
+const BASE_RE = /`([^`\n]+)`|((?:https?:\/\/|www\.)[^\s<>"']+)|@([\w.-]{1,32})/gi;
 
-/** Just the mention half, for the cheap receive-time "was I mentioned?" scan. */
-const MENTION_RE = /@([\w.-]{1,32})/gi;
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const REGEX_CACHE = new Map<string, RegExp>();
+
+function getTokenRegex(namesWithSpaces: readonly string[]): RegExp {
+  const key = namesWithSpaces.join('\0');
+  let re = REGEX_CACHE.get(key);
+  if (!re) {
+    if (REGEX_CACHE.size >= 16) REGEX_CACHE.clear();
+    const custom = namesWithSpaces
+      .map((n) => n.trim().split(/\s+/).map(escapeRegex).join('\\s+'))
+      .join('|');
+    re = new RegExp(
+      `\`([^\`\\n]+)\`|((?:https?:\\/\\/|www\\.)[^\\s<>"']+)|@(?:(${custom})(?=[^\\w]|$)|([\\w.-]{1,32}))`,
+      'gi',
+    );
+    REGEX_CACHE.set(key, re);
+  }
+  return re;
+}
 
 /**
  * Trailing characters that are almost always sentence punctuation rather than
@@ -64,7 +84,8 @@ function trimUrlTail(url: string): { kept: string; rest: string } {
 }
 
 function namesMatch(a: string, b: string): boolean {
-  return a.length > 0 && a.toLowerCase() === b.toLowerCase();
+  if (!a || !b) return false;
+  return a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 /** Append text to the tail token when it's also text, so runs don't fragment. */
@@ -81,16 +102,38 @@ function pushText(out: ChatToken[], v: string): void {
  * bold/italic/markdown, the single biggest source of "why did my message render
  * like that".
  */
-export function tokenizeMessage(text: string, selfName: string): ChatToken[] {
+export function tokenizeMessage(
+  text: string,
+  selfName: string,
+  knownNames?: readonly string[],
+): ChatToken[] {
   const out: ChatToken[] = [];
   if (!text) return out;
 
+  const namesWithSpaces = Array.from(
+    new Set([selfName, ...(knownNames ?? [])].filter((n) => n && /\s/.test(n))),
+  ).sort((a, b) => b.length - a.length);
+
+  const re = namesWithSpaces.length === 0 ? BASE_RE : getTokenRegex(namesWithSpaces);
+  re.lastIndex = 0;
+
   let cursor = 0;
-  TOKEN_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = TOKEN_RE.exec(text)) !== null) {
-    const [whole, code, url, mention] = match;
+  while ((match = re.exec(text)) !== null) {
+    const [whole, code, url] = match;
+    const mention = match[3] ?? match[4];
+
+    if (mention !== undefined) {
+      const before = match.index === 0 ? '' : text[match.index - 1]!;
+      if (before && /[\w]/.test(before)) {
+        pushText(out, text.slice(cursor, match.index + 1));
+        cursor = match.index + 1;
+        re.lastIndex = cursor;
+        continue;
+      }
+    }
+
     pushText(out, text.slice(cursor, match.index));
     cursor = match.index + whole.length;
 
@@ -121,19 +164,16 @@ export function tokenizeMessage(text: string, selfName: string): ChatToken[] {
 }
 
 /**
- * Whether `text` @-mentions `selfName`. A dedicated one-pass scan rather than
- * tokenizing at receive time: this runs once per inbound message (where we only
- * need the boolean), while full tokenization runs at render inside a memoized
- * row. Both share `MENTION_RE`, so there's one matcher, not two.
+ * Whether `text` @-mentions `selfName`. Delegated to tokenizeMessage so the
+ * detection and rendering share one source of truth.
  */
-export function mentionsSelf(text: string, selfName: string): boolean {
+export function mentionsSelf(
+  text: string,
+  selfName: string,
+  knownNames?: readonly string[],
+): boolean {
   if (!selfName) return false;
-  MENTION_RE.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = MENTION_RE.exec(text)) !== null) {
-    if (namesMatch(match[1]!, selfName)) return true;
-  }
-  return false;
+  return tokenizeMessage(text, selfName, knownNames).some((t) => t.t === 'mention' && t.isSelf);
 }
 
 /** Emoji-only messages up to this many glyphs render jumbo. */

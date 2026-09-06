@@ -24,6 +24,7 @@ export interface ChatRowProps {
   role?: 'owner' | 'moderator' | null;
   showAvatar: boolean;
   selfName: string;
+  knownNames?: readonly string[];
   highlight: string;
   /** The message being replied to, already resolved from the local buffer. */
   replyName?: string;
@@ -59,6 +60,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   role,
   showAvatar,
   selfName,
+  knownNames,
   highlight,
   replyName,
   replyText,
@@ -137,7 +139,12 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           </button>
         )}
 
-        <ChatMessageText text={text} selfName={selfName} highlight={highlight} />
+        <ChatMessageText
+          text={text}
+          selfName={selfName}
+          knownNames={knownNames}
+          highlight={highlight}
+        />
       </div>
 
       <div className="chat-msg__actions">
