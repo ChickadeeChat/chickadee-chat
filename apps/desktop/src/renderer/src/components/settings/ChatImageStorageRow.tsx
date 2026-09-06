@@ -54,8 +54,7 @@ export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): Rea
   const hint = stats ? (
     <>
       <strong>{formatBytes(stats.bytes)}</strong> across {stats.count} image
-      {stats.count === 1 ? '' : 's'}. Images are stored only on the devices that received them, so
-      they age out after 30 days — including ones you sent.
+      {stats.count === 1 ? '' : 's'}. Cached images are deleted after 30 days, including ones you sent.
     </>
   ) : (
     'Reading...'

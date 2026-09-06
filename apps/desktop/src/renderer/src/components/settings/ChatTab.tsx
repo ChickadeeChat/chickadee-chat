@@ -88,7 +88,7 @@ export function ChatTab({
 
       <SegmentedRow
         label="Download images"
-        hint="Images others post are downloaded directly from them, so they arrive while the sender is still in the room — including when the chat panel is closed. On click defers that until you ask."
+        hint="Images come straight from whoever posted them, so they have to still be in the room."
         value={chatImageDownload}
         onChange={onChangeChatImageDownload}
         disabled={!chatEnabled}

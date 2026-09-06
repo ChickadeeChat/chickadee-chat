@@ -256,10 +256,13 @@ export function useChatImageFetch(args: ChatImageFetchArgs): ChatImageFetch {
     if (!enabled || mode === 'off') return 'hidden';
     if (cachedHashesRef.current.has(hash)) return 'ready';
     if (requestedHashesRef.current.has(hash)) return 'loading';
+    // Only a real attempt that came back with nothing, so its "Retry" is honest.
     if (failedHashesRef.current.has(hash)) return 'unavailable';
-    // Never queued: a restored message in auto mode (retryable), or anything at
-    // all in manual mode (click to load).
-    return mode === 'manual' ? 'manual' : 'unavailable';
+    // Never attempted: manual mode, restored history (deliberately not re-pulled),
+    // or a cache the user just cleared. None of those are failures, so they offer
+    // to load rather than reporting an error the reader cannot act on — clearing
+    // the cache is a deliberate act, and "unavailable, retry" reads as a fault.
+    return 'manual';
   };
 
   // Both hash sets are in-memory shortcuts around the cache probe, so after a

@@ -276,6 +276,16 @@ export function ChatComposer({
       )}
 
       <div className="chat-panel__input-row">
+        {imagesEnabled && (
+          <button
+            className="emoji-trigger-btn"
+            onClick={pickImages}
+            aria-label="Attach an image"
+            title="Attach an image"
+          >
+            <ImagePlus size={14} />
+          </button>
+        )}
         <button
           className="emoji-trigger-btn"
           onClick={(e) => {
@@ -291,16 +301,6 @@ export function ChatComposer({
         >
           {triggerEmoji}
         </button>
-        {imagesEnabled && (
-          <button
-            className="emoji-trigger-btn"
-            onClick={pickImages}
-            aria-label="Attach an image"
-            title="Attach an image"
-          >
-            <ImagePlus size={14} />
-          </button>
-        )}
         <textarea
           ref={textareaRef}
           value={input}

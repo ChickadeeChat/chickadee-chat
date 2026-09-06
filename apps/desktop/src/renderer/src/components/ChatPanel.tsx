@@ -353,7 +353,7 @@ export function ChatPanel({
       ref={navRef}
       className={`chat-panel side-panel${side === 'left' ? ' side-panel--left' : ''}${
         showAvatars ? '' : ' chat-panel--no-avatars'
-      }${fillDock ? ' side-panel--fill' : ''}`}
+      }${fillDock ? ' side-panel--fill' : ''}${dropActive ? ' chat-panel--drop' : ''}`}
       style={
         {
           '--chat-font-size': chatFontSize,
@@ -361,7 +361,35 @@ export function ChatPanel({
           '--panel-width': panelWidth,
         } as React.CSSProperties
       }
+      // The WHOLE panel is the drop target, composer included: that is where a
+      // drag instinctively lands, and a target that excluded it silently did
+      // nothing at the spot people aim for first.
+      onDragEnter={(e) => {
+        if (!imagesEnabled || !isFileDrag(e)) return;
+        dragDepth.current += 1;
+        setDropActive(true);
+      }}
+      onDragOver={(e) => {
+        if (!imagesEnabled || !isFileDrag(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDropActive(false);
+      }}
+      onDrop={(e) => {
+        dragDepth.current = 0;
+        setDropActive(false);
+        if (!imagesEnabled || !isFileDrag(e)) return;
+        e.preventDefault();
+        // stopPropagation as well as preventDefault, so this drop never reaches
+        // the window-level guard or main's will-navigate backstop.
+        e.stopPropagation();
+        attachRef.current?.(Array.from(e.dataTransfer.files));
+      }}
     >
+      {dropActive && <div className="chat-panel__drop-hint">Drop an image to attach</div>}
       {onDividerDrag && (
         <div
           className={`resize-handle side-panel__divider side-panel__divider--${dividerSide ?? 'left'}`}
@@ -384,34 +412,7 @@ export function ChatPanel({
         />
       )}
 
-      <div
-        className={`chat-panel__log${dropActive ? ' chat-panel__log--drop' : ''}`}
-        onDragEnter={(e) => {
-          if (!imagesEnabled || !isFileDrag(e)) return;
-          dragDepth.current += 1;
-          setDropActive(true);
-        }}
-        onDragOver={(e) => {
-          if (!imagesEnabled || !isFileDrag(e)) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'copy';
-        }}
-        onDragLeave={() => {
-          dragDepth.current = Math.max(0, dragDepth.current - 1);
-          if (dragDepth.current === 0) setDropActive(false);
-        }}
-        onDrop={(e) => {
-          dragDepth.current = 0;
-          setDropActive(false);
-          if (!imagesEnabled || !isFileDrag(e)) return;
-          e.preventDefault();
-          // stopPropagation as well as preventDefault, so this drop never reaches
-          // the window-level guard or main's will-navigate backstop.
-          e.stopPropagation();
-          attachRef.current?.(Array.from(e.dataTransfer.files));
-        }}
-      >
-        {dropActive && <div className="chat-panel__drop-hint">Drop an image to attach</div>}
+      <div className="chat-panel__log">
         <div className="chat-panel__scroll" ref={scrollRef} onScroll={onScroll}>
           {messages.length === 0 && <p className="chat-panel__empty">No messages yet</p>}
           {rows.map(({ msg, startsGroup, daySeparatorLabel, replyName, replyText, replyIsImage, replyMissing }) => {
@@ -447,9 +448,11 @@ export function ChatPanel({
                   imageMime={msg.image?.mime}
                   imageW={msg.image?.width}
                   imageH={msg.image?.height}
+                  imageSize={msg.image?.sizeBytes}
                   imageState={msg.image ? imageStateFor(msg.image.hash) : undefined}
                   onLoadImage={handleLoadImage}
                   onOpenImage={handleOpenImage}
+                  onImageLoad={keepPinned}
                   onCopy={handleCopy}
                   onReply={handleReply}
                   onDelete={handleDelete}

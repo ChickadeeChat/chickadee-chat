@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Copy, CornerUpLeft, ImageOff, ImageIcon, Trash2 } from 'lucide-react';
 import { sanitizeAvatarDataUrl, type ChatImageMime } from '@chickadee/shared';
 import { chatImageUrl } from '../../lib/chatImageUrl';
+import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import type { ChatImageState } from '../../hooks/useChatImageFetch';
 import { contrastInk } from '../../lib/userColors';
 import { formatClock, formatFullTimestamp } from '../../lib/chatGrouping';
@@ -40,9 +41,12 @@ export interface ChatRowProps {
   imageMime?: ChatImageMime;
   imageW?: number;
   imageH?: number;
+  imageSize?: number;
   imageState?: ChatImageState;
   onLoadImage: (id: string) => void;
   onOpenImage: (id: string) => void;
+  /** Re-pins the log after an image paints, so expanding one from a line doesn't scroll the reader off the bottom. */
+  onImageLoad: () => void;
   onCopy: (id: string) => void;
   onReply: (id: string) => void;
   onDelete: (id: string) => void;
@@ -88,9 +92,11 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   imageMime,
   imageW,
   imageH,
+  imageSize,
   imageState,
   onLoadImage,
   onOpenImage,
+  onImageLoad,
   onCopy,
   onReply,
   onDelete,
@@ -174,40 +180,63 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           />
         )}
 
-        {imageHash && imageMime && imageState && imageState !== 'hidden' && (
-          // Sized entirely from --img-ar, and IDENTICAL in all four states, so
-          // arriving bytes cause no layout shift and useChatScroll's pin needs
-          // no involvement. The <img> must never be what sizes this box.
-          <div
-            className={`chat-img chat-img--${imageState}`}
-            style={{ '--img-ar': `${imageW} / ${imageH}` } as React.CSSProperties}
-          >
-            {imageState === 'ready' ? (
-              <img
-                src={chatImageUrl(imageHash, imageMime)}
-                alt=""
-                // lazy is load-bearing, not a nicety: a 1600x900 image is ~5.8 MB
-                // decoded however few bytes it arrived as, and the log holds up
-                // to MAX_MESSAGES rows.
-                loading="lazy"
-                decoding="async"
-                // Pairs with the protocol handler's ACAO header — without BOTH,
-                // this still renders and only "Copy image" throws SecurityError
-                // on a tainted canvas.
-                crossOrigin="anonymous"
-                onClick={() => onOpenImage(id)}
-              />
-            ) : imageState === 'loading' ? (
-              <span className="chat-img__note">
-                <ImageIcon size={13} /> Loading…
-              </span>
-            ) : (
-              <button type="button" className="chat-img__load" onClick={() => onLoadImage(id)}>
-                {imageState === 'manual' ? <ImageIcon size={13} /> : <ImageOff size={13} />}
-                {imageState === 'manual' ? 'Load image' : 'Unavailable — retry'}
-              </button>
-            )}
-          </div>
+        {/*
+          Only the two states that are ACTUALLY going to hold pixels reserve the
+          picture-sized box, and those two are identical, so bytes arriving over
+          the wire never shift the log. The other three collapse to one line:
+          a placeholder the size of a photo, for a photo the reader has declined
+          or can't have, is the bulk this setting exists to avoid. Going from a
+          line to the box is a real shift, but only ever on the reader's own
+          click, and `onImageLoad` re-pins the log if they were at the bottom.
+        */}
+        {imageHash && imageMime && imageState && (
+          imageState === 'ready' || imageState === 'loading' ? (
+            <div
+              className={`chat-img chat-img--${imageState}`}
+              style={{ '--img-ar': `${imageW} / ${imageH}` } as React.CSSProperties}
+            >
+              {imageState === 'ready' ? (
+                <img
+                  src={chatImageUrl(imageHash, imageMime)}
+                  alt=""
+                  // lazy is load-bearing, not a nicety: a 1600x900 image is ~5.8 MB
+                  // decoded however few bytes it arrived as, and the log holds up
+                  // to MAX_MESSAGES rows.
+                  loading="lazy"
+                  decoding="async"
+                  // Pairs with the scheme's corsEnabled privilege and the
+                  // handler's ACAO header. Without all three this still renders
+                  // and only "Copy image" throws SecurityError on a tainted canvas.
+                  crossOrigin="anonymous"
+                  onLoad={onImageLoad}
+                  onClick={() => onOpenImage(id)}
+                />
+              ) : (
+                <span className="chat-img__note">
+                  <ImageIcon size={13} /> Loading…
+                </span>
+              )}
+            </div>
+          ) : imageState === 'hidden' ? (
+            <span className="chat-img-line">
+              <ImageOff size={12} />
+              Image hidden
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="chat-img-line chat-img-line--action"
+              onClick={() => onLoadImage(id)}
+            >
+              {imageState === 'manual' ? <ImageIcon size={12} /> : <ImageOff size={12} />}
+              {imageState === 'manual' ? 'Load image' : 'Image unavailable. Retry'}
+              {imageState === 'manual' && imageSize ? (
+                // The size is the whole point of choosing "On click": it is what
+                // makes declining an informed choice rather than a guess.
+                <span className="chat-img-line__size">{formatBytes(imageSize)}</span>
+              ) : null}
+            </button>
+          )
         )}
       </div>
 

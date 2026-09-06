@@ -3381,12 +3381,13 @@
 /* ── Composer ─────────────────────────────────────────────── */
 /* Embedded chat images.
 
-   .chat-img is sized ENTIRELY from --img-ar, so its box is identical whether the
-   bytes are here, loading, awaiting a click, or gone — which is what lets an
-   arriving image cause no layout shift and keeps useChatScroll's
-   stick-to-bottom out of it. Measured across all of those states plus a broken
-   <img>, at both panel widths, before relying on it. px rather than em on
-   purpose: --chat-font-size scales the text, not the pictures. */
+   .chat-img is sized ENTIRELY from --img-ar, so the box is identical while the
+   bytes are still arriving and once they land: that is what makes an image
+   appear without shifting the log, and keeps useChatScroll's stick-to-bottom
+   out of it. Measured across both states plus a broken <img>, at both panel
+   widths, before relying on it. Only those two states get this box; a declined,
+   hidden or unavailable image collapses to .chat-img-line instead. px rather
+   than em on purpose: --chat-font-size scales the text, not the pictures. */
 .chat-img {
   aspect-ratio: var(--img-ar);
   max-width: min(100%, 400px);
@@ -3433,6 +3434,40 @@
   color: var(--text-sub);
 }
 
+/* The one-line stand-in for an image that is not going to be shown: declined,
+   unavailable, or hidden by the download setting. Deliberately text-sized rather
+   than picture-sized, since sparing the reader a screen of placeholder is the
+   entire reason those states exist. */
+.chat-img-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-top: 2px;
+  padding: 2px var(--s-2) 2px var(--s-1);
+  border-radius: var(--r-1);
+  background: none;
+  border: none;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: var(--fs-1);
+  text-align: left;
+}
+
+.chat-img-line--action {
+  cursor: pointer;
+  background: var(--veil-1);
+}
+
+.chat-img-line--action:hover {
+  background: var(--veil-2);
+  color: var(--text-sub);
+}
+
+.chat-img-line__size {
+  color: var(--dim);
+  opacity: 0.7;
+}
+
 /* Staged attachments, above the input row. */
 .chat-attachments {
   display: flex;
@@ -3465,9 +3500,10 @@
   color: var(--on-media);
 }
 
-/* Drop target. An overlay rather than a border on the log, so nothing in the
-   message list shifts while a file is dragged over it. */
-.chat-panel__log--drop::after {
+/* Drop target: the whole panel, composer included, since that is where a drag
+   instinctively lands. An overlay rather than a border, so nothing inside the
+   panel shifts while a file is dragged over it. */
+.chat-panel--drop::after {
   content: '';
   position: absolute;
   inset: var(--s-1);

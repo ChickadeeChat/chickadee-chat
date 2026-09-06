@@ -19,6 +19,7 @@ const baseProps: ChatRowProps = {
   highlight: '',
   onLoadImage: vi.fn(),
   onOpenImage: vi.fn(),
+  onImageLoad: vi.fn(),
   onCopy: vi.fn(),
   onReply: vi.fn(),
   onDelete: vi.fn(),
