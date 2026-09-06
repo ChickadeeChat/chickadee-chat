@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CornerUpLeft, SendHorizontal, X } from 'lucide-react';
-import { CHAT_MAX_LEN } from '@chickadee/shared';
+import { CornerUpLeft, ImagePlus, SendHorizontal, X } from 'lucide-react';
+import { CHAT_MAX_LEN, type ChatImageMeta } from '@chickadee/shared';
+import { MAX_CHAT_IMAGE_ATTACHMENTS, ingestChatImage } from '../../lib/chatImageIngest';
+import { chatImageUrl } from '../../lib/chatImageUrl';
 import { EmojiPickerPopover } from '../EmojiPickerPopover';
 import { getRandomEmoji } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
@@ -11,7 +13,12 @@ import { MentionAutocomplete } from './MentionAutocomplete';
 const MAX_TEXTAREA_PX = 120;
 
 interface ChatComposerProps {
-  onSend: (text: string, replyTo?: string) => void;
+  onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  /** Off hides the attach button and refuses paste/drop, matching the master chat switch. */
+  imagesEnabled: boolean;
+  onImageError: (message: string) => void;
+  /** Filled with this composer's file-attach entry point, so the panel's drop zone can reach it without a re-render. */
+  attachRef: React.MutableRefObject<((files: File[]) => void) | null>;
   /** Display names of everyone in the room, for @-mention autocomplete. */
   memberNames: string[];
   replyToId: string | null;
@@ -30,6 +37,9 @@ interface ChatComposerProps {
  */
 export function ChatComposer({
   onSend,
+  imagesEnabled,
+  onImageError,
+  attachRef,
   memberNames,
   replyToId,
   replyToName,
@@ -38,6 +48,7 @@ export function ChatComposer({
   onHeightChange,
 }: ChatComposerProps): React.JSX.Element {
   const [input, setInput] = useState('');
+  const [attachments, setAttachments] = useState<ChatImageMeta[]>([]);
   const [triggerEmoji, setTriggerEmoji] = useState('😊');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -84,11 +95,55 @@ export function ChatComposer({
 
   function submit(): void {
     const text = input.trim();
-    if (!text) return;
-    onSend(text, replyToId ?? undefined);
+    if (!text && attachments.length === 0) return;
+    if (attachments.length === 0) {
+      onSend(text, replyToId ?? undefined);
+    } else {
+      // One image PER MESSAGE, so a chat row's props stay primitives and its
+      // shallow memo survives. Sender-grouping collapses the run into one header,
+      // so a multi-image post still reads as a single post.
+      attachments.forEach((image, i) =>
+        onSend(i === 0 ? text : '', i === 0 ? (replyToId ?? undefined) : undefined, image),
+      );
+    }
     setInput('');
+    setAttachments([]);
     setMention(null);
     onCancelReply();
+  }
+
+  /** Paste, drop and the attach button all land here. */
+  const attachFiles = useCallback(
+    async (files: File[]): Promise<void> => {
+      const images = files.filter((f) => f.type.startsWith('image/'));
+      if (images.length === 0) return;
+      for (const file of images.slice(0, MAX_CHAT_IMAGE_ATTACHMENTS)) {
+        const result = await ingestChatImage(file);
+        if ('error' in result) {
+          onImageError(result.error);
+          continue;
+        }
+        setAttachments((prev) =>
+          prev.length >= MAX_CHAT_IMAGE_ATTACHMENTS || prev.some((a) => a.hash === result.image.hash)
+            ? prev
+            : [...prev, result.image],
+        );
+      }
+    },
+    [onImageError],
+  );
+
+  attachRef.current = imagesEnabled ? (files) => void attachFiles(files) : null;
+
+  // Transient picker per gesture: input.click() must run synchronously inside the
+  // user's click for Chromium to open the dialog; no persistent DOM node.
+  function pickImages(): void {
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = 'image/*';
+    picker.multiple = true;
+    picker.onchange = () => void attachFiles(Array.from(picker.files ?? []));
+    picker.click();
   }
 
   /** Recompute the mention picker from the draft + caret after any edit. */
@@ -202,6 +257,24 @@ export function ChatComposer({
         </div>
       )}
 
+      {attachments.length > 0 && (
+        <div className="chat-attachments">
+          {attachments.map((image) => (
+            <div key={image.hash} className="chat-attachments__chip">
+              <img src={chatImageUrl(image.hash, image.mime)} alt="" />
+              <button
+                type="button"
+                className="icon-btn icon-btn--sm"
+                onClick={() => setAttachments((prev) => prev.filter((a) => a.hash !== image.hash))}
+                aria-label="Remove image"
+              >
+                <X size={11} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="chat-panel__input-row">
         <button
           className="emoji-trigger-btn"
@@ -218,6 +291,16 @@ export function ChatComposer({
         >
           {triggerEmoji}
         </button>
+        {imagesEnabled && (
+          <button
+            className="emoji-trigger-btn"
+            onClick={pickImages}
+            aria-label="Attach an image"
+            title="Attach an image"
+          >
+            <ImagePlus size={14} />
+          </button>
+        )}
         <textarea
           ref={textareaRef}
           value={input}
@@ -234,11 +317,26 @@ export function ChatComposer({
             syncMention(el.value, el.selectionStart ?? el.value.length);
           }}
           onBlur={() => setMention(null)}
+          // The paste EVENT, never navigator.clipboard.read(): GRANTED_PERMISSIONS
+          // is deny-by-default and has no 'clipboard-read', so the async API is
+          // silently refused. A paste with no image falls through untouched.
+          onPaste={(e) => {
+            if (!imagesEnabled) return;
+            const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/'));
+            if (files.length === 0) return;
+            e.preventDefault();
+            void attachFiles(files);
+          }}
           placeholder="Message…"
           maxLength={CHAT_MAX_LEN}
           rows={1}
         />
-        <button className="send-btn" onClick={submit} aria-label="Send" disabled={!input.trim()}>
+        <button
+          className="send-btn"
+          onClick={submit}
+          aria-label="Send"
+          disabled={!input.trim() && attachments.length === 0}
+        >
           <SendHorizontal size={14} />
         </button>
       </div>

@@ -103,13 +103,17 @@ export function canStartRequest(activeCount: number, max: number = SOUNDBOARD_RE
   return activeCount < max;
 }
 
-/** Pure planning: the caller tracks which peers are active and removes queued entries once started. */
-export function nextRequestsToStart(
-  queued: readonly PlannedFetch[],
+/**
+ * Pure planning: the caller tracks which peers are active and removes queued
+ * entries once started. Generic over the request shape because only `toPeerId`
+ * is read — the chat image pull queues a different payload against the same rule.
+ */
+export function nextRequestsToStart<T extends { toPeerId: string }>(
+  queued: readonly T[],
   activePeerIds: ReadonlySet<string>,
   max: number = SOUNDBOARD_REQUEST_CONCURRENCY,
-): PlannedFetch[] {
-  const toStart: PlannedFetch[] = [];
+): T[] {
+  const toStart: T[] = [];
   let activeCount = activePeerIds.size;
   for (const request of queued) {
     if (!canStartRequest(activeCount, max)) break;

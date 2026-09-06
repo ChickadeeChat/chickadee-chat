@@ -3379,6 +3379,139 @@
 }
 
 /* ── Composer ─────────────────────────────────────────────── */
+/* Embedded chat images.
+
+   .chat-img is sized ENTIRELY from --img-ar, so its box is identical whether the
+   bytes are here, loading, awaiting a click, or gone — which is what lets an
+   arriving image cause no layout shift and keeps useChatScroll's
+   stick-to-bottom out of it. Measured across all of those states plus a broken
+   <img>, at both panel widths, before relying on it. px rather than em on
+   purpose: --chat-font-size scales the text, not the pictures. */
+.chat-img {
+  aspect-ratio: var(--img-ar);
+  max-width: min(100%, 400px);
+  max-height: 320px;
+  width: auto;
+  margin-top: 2px;
+  border-radius: var(--r-2);
+  overflow: hidden;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-img > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  cursor: zoom-in;
+}
+
+.chat-img__note,
+.chat-img__load {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-2);
+  background: none;
+  border: none;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: var(--fs-1);
+  text-align: center;
+}
+
+.chat-img__load {
+  cursor: pointer;
+  border-radius: var(--r-1);
+}
+
+.chat-img__load:hover {
+  background: var(--veil-1);
+  color: var(--text-sub);
+}
+
+/* Staged attachments, above the input row. */
+.chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  padding: 0 var(--s-2) var(--s-1);
+}
+
+.chat-attachments__chip {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-1);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.chat-attachments__chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.chat-attachments__chip .icon-btn {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  background: var(--scrim-media-2);
+  color: var(--on-media);
+}
+
+/* Drop target. An overlay rather than a border on the log, so nothing in the
+   message list shifts while a file is dragged over it. */
+.chat-panel__log--drop::after {
+  content: '';
+  position: absolute;
+  inset: var(--s-1);
+  border: 1px dashed var(--accent-ink);
+  border-radius: var(--r-2);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.chat-panel__drop-hint {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--s-3);
+  z-index: 3;
+  margin-inline: auto;
+  width: fit-content;
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-1);
+  background: var(--float);
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  box-shadow: var(--sh-1);
+  pointer-events: none;
+}
+
+/* Full-size image view. Not a Modal — see ImageLightbox for why. */
+.lightbox {
+  z-index: var(--z-modal);
+}
+
+.lightbox__img {
+  max-width: 92vw;
+  max-height: 92vh;
+  object-fit: contain;
+  border-radius: var(--r-2);
+}
+
+.lightbox__close {
+  position: absolute;
+  top: var(--s-3);
+  right: var(--s-3);
+  color: var(--on-media);
+}
+
 .chat-composer {
   display: flex;
   flex-direction: column;

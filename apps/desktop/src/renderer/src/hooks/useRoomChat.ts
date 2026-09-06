@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Peer } from '@chickadee/shared';
+import { sanitizeChatImage, type ChatImageMeta, type Peer } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import type { FloatParticles } from './useFloatParticles';
@@ -32,7 +32,7 @@ interface UseRoomChatArgs {
 
 export interface RoomChat {
   messages: ChatMessage[];
-  sendChat: (text: string, replyTo?: string) => void;
+  sendChat: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
   react: (emoji: string) => void;
   /** Drop one message from this device's view only (no protocol message exists). */
   deleteLocal: (id: string) => void;
@@ -122,6 +122,10 @@ export function useRoomChat({
       // attribution survives a sender's reconnect or departure — the peer
       // lookup is only for the name snapshot.
       const peer = peersRef.current.find((p) => p.id === msg.from);
+      // Re-sanitized rather than trusted: a Space may point at ANY signaling
+      // server, so "the server validated it" is not an invariant here — and this
+      // metadata sizes a layout box and names a cache file.
+      const image = sanitizeChatImage(msg.image);
       const message: ChatMessage = {
         id: msg.mid,
         userId: msg.userId,
@@ -133,6 +137,7 @@ export function useRoomChat({
         mentioned,
         // The sender's synced voice preference, so TTS reads them in their voice.
         voicePreference: peer?.voicePreference ?? '',
+        ...(image ? { image } : {}),
       };
       setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
       onNewMessageRef.current?.(message);
@@ -141,9 +146,10 @@ export function useRoomChat({
   }, [subscribe, spawnFloat]);
 
   const sendChat = useCallback(
-    (text: string, replyTo?: string) => {
+    (text: string, replyTo?: string, image?: ChatImageMeta) => {
       const trimmed = text.trim();
-      if (!trimmed) return;
+      // An image-only post has no text, so emptiness alone is no longer a drop.
+      if (!trimmed && !image) return;
       const message: ChatMessage = {
         id: nextSelfId(),
         userId: userIdRef.current,
@@ -152,10 +158,11 @@ export function useRoomChat({
         at: Date.now(),
         self: true,
         replyTo,
+        ...(image ? { image } : {}),
       };
       setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
       onSelfMessageRef.current?.(message);
-      send({ type: 'chat', text: trimmed, mid: message.id, replyTo });
+      send({ type: 'chat', text: trimmed, mid: message.id, replyTo, ...(image ? { image } : {}) });
     },
     [send],
   );

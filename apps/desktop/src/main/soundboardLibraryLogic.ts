@@ -9,7 +9,7 @@ import {
   clampString,
   remainingActiveSlots,
   sanitizeAccentColor,
-  sanitizeSoundboardHash,
+  sanitizeContentHash,
   sanitizeSoundboardIcon,
 } from '@chickadee/shared';
 
@@ -409,7 +409,7 @@ export interface CacheFileEntry {
 /** The content hash a cache filename encodes, or null if it isn't a well-formed `<sha256>.mp3`. */
 export function cacheFileHash(name: string): string | null {
   if (!name.endsWith(CACHE_EXT)) return null;
-  return sanitizeSoundboardHash(name.slice(0, -CACHE_EXT.length));
+  return sanitizeContentHash(name.slice(0, -CACHE_EXT.length));
 }
 
 /** Both the happy path and `will-quit` clean up their own, so anything still here at startup is crash/kill debris. */

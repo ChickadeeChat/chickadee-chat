@@ -17,6 +17,8 @@ const baseProps: ChatRowProps = {
   showAvatar: true,
   selfName: 'Bob',
   highlight: '',
+  onLoadImage: vi.fn(),
+  onOpenImage: vi.fn(),
   onCopy: vi.fn(),
   onReply: vi.fn(),
   onDelete: vi.fn(),

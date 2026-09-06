@@ -51,6 +51,7 @@ export function useChatPersistence({
         self: m.self,
         ...(m.replyTo ? { replyTo: m.replyTo } : {}),
         ...(m.mentioned ? { mentioned: true } : {}),
+        ...(m.image ? { image: m.image } : {}),
       })),
     );
   };

@@ -13,7 +13,7 @@ import {
   type PlannedFetch,
 } from '../webrtc/soundboardSyncPolicy';
 import { shouldAutoSyncFrom } from '../lib/soundboardTrust';
-import type { SoundboardLinkRegistry } from './soundboardLinkRegistry';
+import type { FileLinkRegistry } from './linkRegistry';
 
 interface PendingRequest {
   toPeerId: string;
@@ -28,7 +28,7 @@ interface PendingRequest {
 }
 
 export interface SoundboardFetchArgs {
-  links: SoundboardLinkRegistry;
+  links: FileLinkRegistry;
   peers: Peer[];
   send: (message: ClientMessage) => void;
   iceServers: RTCIceServer[];

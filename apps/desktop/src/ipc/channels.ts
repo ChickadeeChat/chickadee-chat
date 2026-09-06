@@ -1,4 +1,5 @@
 import type {
+  ChatImageMime,
   CustomSfxSlot,
   PersistedSettings,
   ScreenSource,
@@ -20,6 +21,11 @@ export interface LocalSignalingStatus {
   /** Shareable ws:// URLs, best LAN candidate first. Empty when not running. */
   urls: string[];
   error: string | null;
+}
+
+export interface ChatImageStorageStats {
+  bytes: number;
+  count: number;
 }
 
 export interface KeybindOptions {
@@ -64,6 +70,23 @@ export interface InvokeChannels {
   'chickadee:chat-history-load': (spaceId: string, roomId: string) => Promise<StoredChatMessage[]>;
   'chickadee:chat-history-clear': (spaceId?: string, roomId?: string) => Promise<void>;
   'chickadee:chat-history-stats': () => Promise<{ bytes: number; rooms: number }>;
+
+  // Content-addressed chat image cache. `store` is the local-ingest path (main
+  // hashes and names the file); the begin/write/end/abort quartet is the P2P
+  // receive path, byte-for-byte the soundboard cache shape.
+  'chickadee:chat-image-store': (bytes: Uint8Array, mime: ChatImageMime) => Promise<string | null>;
+  'chickadee:chat-image-has-many': (items: { hash: string; mime: ChatImageMime }[]) => Promise<boolean[]>;
+  'chickadee:chat-image-read': (hash: string, mime: ChatImageMime) => Promise<Uint8Array | null>;
+  'chickadee:chat-image-begin-write': (hash: string, mime: ChatImageMime) => Promise<boolean>;
+  'chickadee:chat-image-write-chunk': (hash: string, chunk: Uint8Array) => Promise<void>;
+  'chickadee:chat-image-end-write': (hash: string) => Promise<void>;
+  'chickadee:chat-image-abort-write': (hash: string) => Promise<void>;
+  'chickadee:chat-image-storage-stats': () => Promise<ChatImageStorageStats>;
+  'chickadee:chat-image-clear': () => Promise<ChatImageStorageStats>;
+  'chickadee:chat-image-save-as': (hash: string, mime: ChatImageMime) => Promise<void>;
+  // Via main so the renderer needs no clipboard-write permission, which
+  // GRANTED_PERMISSIONS deliberately does not grant.
+  'chickadee:copy-image': (dataUrl: string) => Promise<void>;
 
   'chickadee:begin-file-save': (transferId: string, suggestedName: string) => Promise<string | null>;
   'chickadee:write-file-chunk': (transferId: string, chunk: Uint8Array) => Promise<void>;

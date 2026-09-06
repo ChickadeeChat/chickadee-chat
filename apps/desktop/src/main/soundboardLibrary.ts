@@ -9,7 +9,7 @@ import {
   UNCATEGORIZED_CATEGORY_ID,
   defaultSharedForCategory,
   remainingActiveSlots,
-  sanitizeSoundboardHash,
+  sanitizeContentHash,
   type SoundboardCategory,
   type SoundboardLibraryClip,
   type SoundboardStorageStats,
@@ -326,7 +326,7 @@ export function configureSoundboard(): void {
   handleInvoke(
     'chickadee:soundboard-set-clip-shared',
     (_e, hash: unknown, shared: unknown): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
-      const h = sanitizeSoundboardHash(hash);
+      const h = sanitizeContentHash(hash);
       if (!h || typeof shared !== 'boolean') return { ok: false };
       const result = setClipShared(manifest, h, shared);
       if ('error' in result) return { ok: false, error: result.error };
@@ -356,7 +356,7 @@ export function configureSoundboard(): void {
   handleInvoke(
     'chickadee:soundboard-move-clip',
     (_e, hash: unknown, categoryId: unknown, beforeHash: unknown): void => {
-      const h = sanitizeSoundboardHash(hash);
+      const h = sanitizeContentHash(hash);
       if (!h || typeof categoryId !== 'string') return;
       if (typeof beforeHash !== 'string' && beforeHash !== null && beforeHash !== undefined) return;
       manifest = moveClipToCategory(manifest, h, categoryId, beforeHash ?? null);
@@ -376,7 +376,7 @@ export function configureSoundboard(): void {
   });
 
   handleInvoke('chickadee:soundboard-rename-clip', (_e, hash: unknown, name: unknown): { ok: boolean } => {
-    const h = sanitizeSoundboardHash(hash);
+    const h = sanitizeContentHash(hash);
     if (!h) return { ok: false };
     const result = renameClip(manifest, h, name);
     if (!result) return { ok: false };
@@ -389,7 +389,7 @@ export function configureSoundboard(): void {
   // `icon: null` clears the clip's icon (the picker's "None" cell); any other
   // value must be an allowlisted name or the call is a no-op.
   handleInvoke('chickadee:soundboard-set-clip-icon', (_e, hash: unknown, icon: unknown): { ok: boolean } => {
-    const h = sanitizeSoundboardHash(hash);
+    const h = sanitizeContentHash(hash);
     if (!h) return { ok: false };
     const result = setClipIcon(manifest, h, icon);
     if (!result) return { ok: false };
@@ -402,7 +402,7 @@ export function configureSoundboard(): void {
   // `color: null` or `''` clears the clip's custom accent color; any other
   // value must be a valid #rrggbb hex string.
   handleInvoke('chickadee:soundboard-set-clip-color', (_e, hash: unknown, color: unknown): { ok: boolean } => {
-    const h = sanitizeSoundboardHash(hash);
+    const h = sanitizeContentHash(hash);
     if (!h) return { ok: false };
     const result = setClipColor(manifest, h, color);
     if (!result) return { ok: false };
@@ -413,7 +413,7 @@ export function configureSoundboard(): void {
   });
 
   handleInvoke('chickadee:soundboard-remove-clip', async (_e, hash: unknown): Promise<void> => {
-    const h = sanitizeSoundboardHash(hash);
+    const h = sanitizeContentHash(hash);
     if (!h || !manifest.some((c) => c.hash === h)) return;
     manifest = manifest.filter((c) => c.hash !== h);
     persistManifest();
@@ -433,7 +433,7 @@ export function configureSoundboard(): void {
   handleInvoke('chickadee:soundboard-cache-has-many', (_e, hashes: unknown): Promise<boolean[]> => cacheHasMany(hashes));
 
   handleInvoke('chickadee:soundboard-cache-read', async (_e, hash: unknown): Promise<Uint8Array | null> => {
-    const h = sanitizeSoundboardHash(hash);
+    const h = sanitizeContentHash(hash);
     return h ? readCachedClip(h) : null;
   });
 

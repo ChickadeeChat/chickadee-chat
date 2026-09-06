@@ -3,6 +3,8 @@
  * layers handle it: main owns the file, preload types the bridge, and the
  * renderer maps it to and from its own `ChatMessage`.
  */
+import type { ChatImageMeta } from './sanitize';
+
 export interface StoredChatMessage {
   /** Minted by the sender, or by the server for a pre-update sender. */
   id: string;
@@ -16,4 +18,6 @@ export interface StoredChatMessage {
   self: boolean;
   replyTo?: string;
   mentioned?: boolean;
+  /** Metadata only — bytes live in the content-addressed chat-image-cache, never here. */
+  image?: ChatImageMeta;
 }

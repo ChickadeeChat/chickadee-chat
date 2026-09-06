@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown } from 'lucide-react';
+import type { ChatImageMeta } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
@@ -11,6 +12,8 @@ import { ChatMessageRow } from './chat/ChatMessageRow';
 import { ChatComposer } from './chat/ChatComposer';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
 import { ChatSearchBar } from './chat/ChatSearchBar';
+import { ImageLightbox } from './chat/ImageLightbox';
+import type { ChatImageState } from '../hooks/useChatImageFetch';
 
 /** How long a jumped-to message stays highlighted. */
 const FLASH_MS = 1600;
@@ -19,8 +22,15 @@ const REPLY_EXCERPT_LEN = 80;
 
 interface ChatPanelProps {
   messages: ChatMessage[];
-  onSend: (text: string, replyTo?: string) => void;
+  onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
   onDeleteLocal: (id: string) => void;
+  /** How a given image hash currently renders. A function, not a map, so what reaches a row is a string. */
+  imageStateFor: (hash: string) => ChatImageState;
+  /** Explicit user request for one image — click-to-load, and the retry. */
+  onLoadImage: (image: ChatImageMeta, fromUserId: string) => void;
+  /** Off hides the attach button and refuses paste/drop. */
+  imagesEnabled: boolean;
+  onImageError: (message: string) => void;
   /** Live name/color/avatar per userId, including the local user. Memoized upstream. */
   identities: Map<string, ChatIdentity>;
   selfName: string;
@@ -54,6 +64,10 @@ export function ChatPanel({
   messages,
   onSend,
   onDeleteLocal,
+  imageStateFor,
+  onLoadImage,
+  imagesEnabled,
+  onImageError,
   identities,
   selfName,
   memberNames,
@@ -156,10 +170,14 @@ export function ChatPanel({
         daySeparatorLabel: daySeparator === null ? null : formatDaySeparator(daySeparator, now),
         replyName: target ? (identities.get(target.userId)?.name ?? target.senderName) : undefined,
         replyText: target ? target.text.slice(0, REPLY_EXCERPT_LEN) : undefined,
+        replyIsImage: target !== undefined && !target.text && target.image !== undefined,
         replyMissing: msg.replyTo !== undefined && target === undefined,
       };
     });
   }, [messages, identities]);
+
+  const [lightbox, setLightbox] = useState<ChatImageMeta | null>(null);
+  const [dropActive, setDropActive] = useState(false);
 
   const replyTarget = replyToId ? messages.find((m) => m.id === replyToId) : undefined;
 
@@ -196,9 +214,18 @@ export function ChatPanel({
     (id: string, x: number, y: number, linkHref: string | null) => {
       const msg = messages.find((m) => m.id === id);
       if (!msg) return;
-      setMenu({ id, x, y, linkHref, self: msg.self });
+      setMenu({
+        id,
+        x,
+        y,
+        linkHref,
+        self: msg.self,
+        // Only offer the image actions once the bytes are actually here.
+        imageHash: msg.image && imageStateFor(msg.image.hash) === 'ready' ? msg.image.hash : null,
+        imageMime: msg.image && imageStateFor(msg.image.hash) === 'ready' ? msg.image.mime : null,
+      });
     },
-    [messages],
+    [messages, imageStateFor],
   );
 
   const matches = useMemo(
@@ -268,6 +295,50 @@ export function ChatPanel({
     else void navigator.clipboard?.writeText(href);
   }, []);
 
+  const handleLoadImage = useCallback(
+    (id: string) => {
+      const msg = messages.find((m) => m.id === id);
+      if (msg?.image) onLoadImage(msg.image, msg.userId);
+    },
+    [messages, onLoadImage],
+  );
+
+  const handleOpenImage = useCallback(
+    (id: string) => {
+      const msg = messages.find((m) => m.id === id);
+      if (msg?.image) setLightbox(msg.image);
+    },
+    [messages],
+  );
+
+  /**
+   * Draws the ALREADY-DECODED <img> to a canvas rather than re-reading the
+   * bytes, then hands main a PNG: nativeImage cannot decode WebP, and going
+   * through main is what avoids needing a clipboard-write permission the
+   * deny-by-default handler does not grant. Depends on the <img>'s
+   * crossOrigin="anonymous" plus the protocol handler's ACAO header — without
+   * both, toDataURL throws SecurityError on a tainted canvas.
+   */
+  const handleCopyImage = useCallback((id: string) => {
+    const img = document.querySelector<HTMLImageElement>(`[data-chat-msg="${id}"] .chat-img img`);
+    if (!img || !window.chickadee) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.getContext('2d')?.drawImage(img, 0, 0);
+    void window.chickadee.copyImage(canvas.toDataURL('image/png'));
+  }, []);
+
+  const handleSaveImage = useCallback((hash: string, mime: ChatImageMeta['mime']) => {
+    void window.chickadee?.chatImages.saveAs(hash, mime);
+  }, []);
+
+  // Depth-counted so a dragenter on a child doesn't read as a leave from the
+  // panel. Files only — an internal drag must not light this up.
+  const dragDepth = useRef(0);
+  const attachRef = useRef<((files: File[]) => void) | null>(null);
+  const isFileDrag = (e: React.DragEvent): boolean => e.dataTransfer.types.includes('Files');
+
   return (
     <div
       ref={navRef}
@@ -304,10 +375,37 @@ export function ChatPanel({
         />
       )}
 
-      <div className="chat-panel__log">
+      <div
+        className={`chat-panel__log${dropActive ? ' chat-panel__log--drop' : ''}`}
+        onDragEnter={(e) => {
+          if (!imagesEnabled || !isFileDrag(e)) return;
+          dragDepth.current += 1;
+          setDropActive(true);
+        }}
+        onDragOver={(e) => {
+          if (!imagesEnabled || !isFileDrag(e)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+        }}
+        onDragLeave={() => {
+          dragDepth.current = Math.max(0, dragDepth.current - 1);
+          if (dragDepth.current === 0) setDropActive(false);
+        }}
+        onDrop={(e) => {
+          dragDepth.current = 0;
+          setDropActive(false);
+          if (!imagesEnabled || !isFileDrag(e)) return;
+          e.preventDefault();
+          // stopPropagation as well as preventDefault, so this drop never reaches
+          // the window-level guard or main's will-navigate backstop.
+          e.stopPropagation();
+          attachRef.current?.(Array.from(e.dataTransfer.files));
+        }}
+      >
+        {dropActive && <div className="chat-panel__drop-hint">Drop an image to attach</div>}
         <div className="chat-panel__scroll" ref={scrollRef} onScroll={onScroll}>
           {messages.length === 0 && <p className="chat-panel__empty">No messages yet</p>}
-          {rows.map(({ msg, startsGroup, daySeparatorLabel, replyName, replyText, replyMissing }) => {
+          {rows.map(({ msg, startsGroup, daySeparatorLabel, replyName, replyText, replyIsImage, replyMissing }) => {
             const identity = identityFor(msg);
             return (
               <div key={msg.id} className="chat-msg-wrap">
@@ -334,7 +432,15 @@ export function ChatPanel({
                   highlight={query}
                   replyName={replyName}
                   replyText={replyText}
+                  replyIsImage={replyIsImage}
                   replyMissing={replyMissing}
+                  imageHash={msg.image?.hash}
+                  imageMime={msg.image?.mime}
+                  imageW={msg.image?.width}
+                  imageH={msg.image?.height}
+                  imageState={msg.image ? imageStateFor(msg.image.hash) : undefined}
+                  onLoadImage={handleLoadImage}
+                  onOpenImage={handleOpenImage}
                   onCopy={handleCopy}
                   onReply={handleReply}
                   onDelete={handleDelete}
@@ -357,6 +463,9 @@ export function ChatPanel({
 
       <ChatComposer
         onSend={onSend}
+        imagesEnabled={imagesEnabled}
+        onImageError={onImageError}
+        attachRef={attachRef}
         memberNames={memberNames}
         replyToId={replyToId}
         replyToName={replyTarget ? identityFor(replyTarget).name : ''}
@@ -372,8 +481,14 @@ export function ChatPanel({
           onCopyLink={handleCopyLink}
           onReply={handleReply}
           onDelete={handleDelete}
+          onCopyImage={handleCopyImage}
+          onSaveImage={handleSaveImage}
           onClose={() => setMenu(null)}
         />
+      )}
+
+      {lightbox && (
+        <ImageLightbox hash={lightbox.hash} mime={lightbox.mime} onClose={() => setLightbox(null)} />
       )}
     </div>
   );

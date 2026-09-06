@@ -249,6 +249,12 @@ export interface PersistedSettings {
   /** PIXELS, not a scale: the panel is a fixed-width column the room flexes around. Clamped to PANEL_MIN_WIDTH..PANEL_MAX_WIDTH on read. */
   chatPanelWidth: number;
   chatShowAvatars: boolean;
+  /**
+   * 'off' hides embedded images entirely; 'manual' shows a click-to-load
+   * placeholder. One tri-state rather than an enabled+auto pair, whose four
+   * states include one meaningless combination.
+   */
+  chatImageDownload: 'auto' | 'manual' | 'off';
   /** Off also erases what is already stored. */
   chatHistoryPersist: boolean;
   /** Relative to normal (1.0–2.0). */
@@ -461,6 +467,7 @@ export function defaultSettings(): PersistedSettings {
     chatPosition: 'right',
     chatPanelWidth: 280,
     chatShowAvatars: true,
+    chatImageDownload: 'auto',
     chatHistoryPersist: true,
     sidebarWidthScale: 1.0,
     chatTtsEnabled: false,
@@ -669,6 +676,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatPosition: 'reset',
   chatPanelWidth: 'reset',
   chatShowAvatars: 'reset',
+  chatImageDownload: 'reset',
   chatHistoryPersist: 'reset',
   sidebarWidthScale: 'reset',
   chatTtsEnabled: 'reset',
@@ -826,6 +834,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatPosition: 'export',
   chatPanelWidth: 'export',
   chatShowAvatars: 'export',
+  chatImageDownload: 'export',
   chatHistoryPersist: 'export',
   sidebarWidthScale: 'export',
   chatTtsEnabled: 'export',

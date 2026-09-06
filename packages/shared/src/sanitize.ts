@@ -49,6 +49,78 @@ export function sanitizeChatId(value: unknown): string | undefined {
   return safe || undefined;
 }
 
+/**
+ * Ingest re-encodes to a 1600px long edge, which lands at 120–400 KB, so this
+ * only ever binds on the animated-GIF passthrough — and a GIF above it is one
+ * nobody wants seven peers auto-downloading. It is also the per-peer session
+ * fetch budget and the disk cap expressed once: 8 peers x
+ * MAX_CHAT_IMAGE_FETCHES_PER_PEER x this = MAX_CHAT_IMAGE_CACHE_BYTES.
+ */
+export const MAX_CHAT_IMAGE_BYTES = 1024 * 1024;
+/** Sanity bound on the advertised aspect box only — our encoder never approaches it. */
+export const MAX_CHAT_IMAGE_DIM = 4096;
+/** Smaller than MAX_SOUNDBOARD_FETCH_HASHES: an image is up to 8x a clip. */
+export const MAX_CHAT_IMAGE_FETCH_HASHES = 8;
+/**
+ * Two entries, not four: ingest only ever produces WebP or a passthrough GIF, so
+ * PNG/JPEG on the wire would widen what a hostile peer can feed a decoder for no
+ * legitimate traffic.
+ */
+export const CHAT_IMAGE_MIMES = ['image/webp', 'image/gif'] as const;
+export type ChatImageMime = (typeof CHAT_IMAGE_MIMES)[number];
+
+/**
+ * The on-disk extension per mime, and therefore the tail of a chickadee-img://
+ * URL. Lives here rather than beside the cache because BOTH sides need it: main
+ * names the file, the renderer builds the src that resolves it.
+ */
+export const CHAT_IMAGE_EXTS: Record<ChatImageMime, string> = {
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+};
+
+/** Metadata only — the bytes ride a DataChannel and are addressed by `hash`. */
+export interface ChatImageMeta {
+  hash: string;
+  mime: ChatImageMime;
+  width: number;
+  height: number;
+  sizeBytes: number;
+}
+
+function isBoundedInt(value: unknown, max: number): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= max;
+}
+
+/**
+ * null drops the IMAGE, never the message — a chat line without its picture is
+ * still a message. Unlike `sanitizeSoundboardClipMeta` nothing here is stripped
+ * on failure: every field is load-bearing (the hash addresses the bytes, w/h
+ * reserve the layout box before they arrive, sizeBytes sizes the receive link),
+ * so there is nothing cosmetic to drop.
+ */
+export function sanitizeChatImage(value: unknown): ChatImageMeta | null {
+  if (!value || typeof value !== 'object') return null;
+  const hash = sanitizeContentHash((value as { hash?: unknown }).hash);
+  if (!hash) return null;
+  const mime = (value as { mime?: unknown }).mime;
+  if (!CHAT_IMAGE_MIMES.includes(mime as ChatImageMime)) return null;
+  const { width, height, sizeBytes } = value as {
+    width?: unknown;
+    height?: unknown;
+    sizeBytes?: unknown;
+  };
+  if (!isBoundedInt(width, MAX_CHAT_IMAGE_DIM) || !isBoundedInt(height, MAX_CHAT_IMAGE_DIM)) return null;
+  if (!isBoundedInt(sizeBytes, MAX_CHAT_IMAGE_BYTES)) return null;
+  return {
+    hash,
+    mime: mime as ChatImageMime,
+    width: width as number,
+    height: height as number,
+    sizeBytes: sizeBytes as number,
+  };
+}
+
 export const MAX_LINK_URL_LEN = 2048;
 
 /**
@@ -204,14 +276,15 @@ export function sanitizeSignalingEndpoints(value: unknown): string[] {
   return out;
 }
 
-const SOUNDBOARD_HASH_RE = /^[0-9a-f]{64}$/;
+const CONTENT_HASH_RE = /^[0-9a-f]{64}$/;
 
 /**
- * Guards every path where a hash becomes a cache filename or a wire field, so a
- * malformed value can never reach a filesystem path (path-traversal defense).
+ * Guards every path where a content hash becomes a cache filename or a wire
+ * field, so a malformed value can never reach a filesystem path (path-traversal
+ * defense). Shared by the soundboard clip cache and the chat image cache.
  */
-export function sanitizeSoundboardHash(value: unknown): string | null {
-  return typeof value === 'string' && SOUNDBOARD_HASH_RE.test(value) ? value : null;
+export function sanitizeContentHash(value: unknown): string | null {
+  return typeof value === 'string' && CONTENT_HASH_RE.test(value) ? value : null;
 }
 
 /**
@@ -263,7 +336,7 @@ export function sanitizeSoundboardIcon(value: unknown): SoundboardIconName | und
  */
 export function sanitizeSoundboardClipMeta(value: unknown): SoundboardClipMeta | null {
   if (!value || typeof value !== 'object') return null;
-  const hash = sanitizeSoundboardHash((value as { hash?: unknown }).hash);
+  const hash = sanitizeContentHash((value as { hash?: unknown }).hash);
   if (!hash) return null;
   const name = clampString((value as { name?: unknown }).name, MAX_SOUNDBOARD_CLIP_NAME_LEN);
   if (!name) return null;
@@ -314,14 +387,18 @@ export function sanitizeSoundboardClips(value: unknown): SoundboardClipMeta[] {
 /** Mirrors MAX_BATCH_FILES. */
 export const MAX_SOUNDBOARD_FETCH_HASHES = 32;
 
-/** Like the manifest, never rejects the whole request over one bad hash. */
-export function sanitizeSoundboardFetchHashes(value: unknown): string[] {
+/**
+ * Like the manifest, never rejects the whole request over one bad hash. The cap
+ * is a parameter because a chat image is up to 8x a clip, so its fetch batches
+ * are correspondingly smaller (MAX_CHAT_IMAGE_FETCH_HASHES).
+ */
+export function sanitizeContentHashes(value: unknown, max = MAX_SOUNDBOARD_FETCH_HASHES): string[] {
   if (!Array.isArray(value)) return [];
   const out: string[] = [];
   const seen = new Set<string>();
   for (const entry of value) {
-    if (out.length >= MAX_SOUNDBOARD_FETCH_HASHES) break;
-    const hash = sanitizeSoundboardHash(entry);
+    if (out.length >= max) break;
+    const hash = sanitizeContentHash(entry);
     if (!hash || seen.has(hash)) continue;
     seen.add(hash);
     out.push(hash);

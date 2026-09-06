@@ -13,6 +13,14 @@ import {
   putRoomLog,
 } from './chatHistoryLogic';
 
+const image = {
+  hash: 'a'.repeat(64),
+  mime: 'image/webp',
+  width: 800,
+  height: 600,
+  sizeBytes: 40_000,
+} as const;
+
 const msg = (id: string, over: Partial<StoredChatMessage> = {}): StoredChatMessage => ({
   id,
   userId: 'u1',
@@ -44,6 +52,7 @@ describe('normalizeStoredMessage', () => {
     expect(normalizeStoredMessage(null)).toBeNull();
     expect(normalizeStoredMessage('nope')).toBeNull();
     expect(normalizeStoredMessage({ ...msg('a'), id: '' })).toBeNull();
+    // Empty text drops only when there is no image to carry the message.
     expect(normalizeStoredMessage({ ...msg('a'), text: '' })).toBeNull();
     expect(normalizeStoredMessage({ ...msg('a'), at: Number.NaN })).toBeNull();
     expect(normalizeStoredMessage({ ...msg('a'), at: 'soon' })).toBeNull();
@@ -60,6 +69,28 @@ describe('normalizeStoredMessage', () => {
 
   it('drops a falsy replyTo rather than storing an empty string', () => {
     expect(normalizeStoredMessage({ ...msg('a'), replyTo: '' })!.replyTo).toBeUndefined();
+  });
+
+  it('round-trips an image, storing the hash and never the bytes', () => {
+    const m = msg('a', { image });
+    expect(normalizeStoredMessage(m)).toEqual(m);
+  });
+
+  it('keeps an image-only message, whose text is legitimately empty', () => {
+    const out = normalizeStoredMessage({ ...msg('a'), text: '', image })!;
+    expect(out.text).toBe('');
+    expect(out.image).toEqual(image);
+  });
+
+  it('drops a malformed image but keeps the message text', () => {
+    const out = normalizeStoredMessage({ ...msg('a'), image: { ...image, mime: 'image/png' } })!;
+    expect(out.text).toBe('text a');
+    expect(out.image).toBeUndefined();
+  });
+
+  it('drops a message with neither text nor a usable image', () => {
+    expect(normalizeStoredMessage({ ...msg('a'), text: '', image: { hash: 'nope' } })).toBeNull();
+    expect(normalizeStoredMessage({ ...msg('a'), text: '' })).toBeNull();
   });
 });
 

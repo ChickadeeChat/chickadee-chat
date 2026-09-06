@@ -1,6 +1,8 @@
 import { memo } from 'react';
-import { Copy, CornerUpLeft, Trash2 } from 'lucide-react';
-import { sanitizeAvatarDataUrl } from '@chickadee/shared';
+import { Copy, CornerUpLeft, ImageOff, ImageIcon, Trash2 } from 'lucide-react';
+import { sanitizeAvatarDataUrl, type ChatImageMime } from '@chickadee/shared';
+import { chatImageUrl } from '../../lib/chatImageUrl';
+import type { ChatImageState } from '../../hooks/useChatImageFetch';
 import { contrastInk } from '../../lib/userColors';
 import { formatClock, formatFullTimestamp } from '../../lib/chatGrouping';
 import { RoleStar } from '../RoleStar';
@@ -31,6 +33,16 @@ export interface ChatRowProps {
   replyText?: string;
   /** Set when this message replies to something no longer in the buffer. */
   replyMissing?: boolean;
+  /** True when the replied-to message was a caption-less image, so the chip has no text to quote. */
+  replyIsImage?: boolean;
+  /** An embedded image, flattened to primitives so the shallow memo below still holds. */
+  imageHash?: string;
+  imageMime?: ChatImageMime;
+  imageW?: number;
+  imageH?: number;
+  imageState?: ChatImageState;
+  onLoadImage: (id: string) => void;
+  onOpenImage: (id: string) => void;
   onCopy: (id: string) => void;
   onReply: (id: string) => void;
   onDelete: (id: string) => void;
@@ -45,6 +57,12 @@ export interface ChatRowProps {
  * every prop is a primitive or a stable `useCallback` — the panel deliberately
  * passes no objects, and hover state is CSS-only (a `hoveredId` in React state
  * would re-render the whole list on every pointer move across rows).
+ *
+ * That rule is why a message carries at most ONE image and why it arrives as
+ * five flat primitives rather than a `ChatImageMeta`: an object prop, or an
+ * array of them, would differ by identity every render and silently un-memoize
+ * the entire log. The aspect-ratio style object below is built INSIDE the
+ * render, so it never reaches the comparison.
  */
 export const ChatMessageRow = memo(function ChatMessageRow({
   id,
@@ -65,6 +83,14 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   replyName,
   replyText,
   replyMissing,
+  replyIsImage,
+  imageHash,
+  imageMime,
+  imageW,
+  imageH,
+  imageState,
+  onLoadImage,
+  onOpenImage,
   onCopy,
   onReply,
   onDelete,
@@ -133,18 +159,56 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             ) : (
               <>
                 <span className="chat-reply__name">{replyName}</span>
-                <span className="chat-reply__excerpt">{replyText}</span>
+                <span className="chat-reply__excerpt">{replyText || (replyIsImage ? 'Photo' : '')}</span>
               </>
             )}
           </button>
         )}
 
-        <ChatMessageText
-          text={text}
-          selfName={selfName}
-          knownNames={knownNames}
-          highlight={highlight}
-        />
+        {text && (
+          <ChatMessageText
+            text={text}
+            selfName={selfName}
+            knownNames={knownNames}
+            highlight={highlight}
+          />
+        )}
+
+        {imageHash && imageMime && imageState && imageState !== 'hidden' && (
+          // Sized entirely from --img-ar, and IDENTICAL in all four states, so
+          // arriving bytes cause no layout shift and useChatScroll's pin needs
+          // no involvement. The <img> must never be what sizes this box.
+          <div
+            className={`chat-img chat-img--${imageState}`}
+            style={{ '--img-ar': `${imageW} / ${imageH}` } as React.CSSProperties}
+          >
+            {imageState === 'ready' ? (
+              <img
+                src={chatImageUrl(imageHash, imageMime)}
+                alt=""
+                // lazy is load-bearing, not a nicety: a 1600x900 image is ~5.8 MB
+                // decoded however few bytes it arrived as, and the log holds up
+                // to MAX_MESSAGES rows.
+                loading="lazy"
+                decoding="async"
+                // Pairs with the protocol handler's ACAO header — without BOTH,
+                // this still renders and only "Copy image" throws SecurityError
+                // on a tainted canvas.
+                crossOrigin="anonymous"
+                onClick={() => onOpenImage(id)}
+              />
+            ) : imageState === 'loading' ? (
+              <span className="chat-img__note">
+                <ImageIcon size={13} /> Loading…
+              </span>
+            ) : (
+              <button type="button" className="chat-img__load" onClick={() => onLoadImage(id)}>
+                {imageState === 'manual' ? <ImageIcon size={13} /> : <ImageOff size={13} />}
+                {imageState === 'manual' ? 'Load image' : 'Unavailable — retry'}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="chat-msg__actions">

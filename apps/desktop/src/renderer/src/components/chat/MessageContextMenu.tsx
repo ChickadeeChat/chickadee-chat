@@ -1,4 +1,5 @@
-import { Copy, CornerUpLeft, Link2, Trash2 } from 'lucide-react';
+import { Copy, CornerUpLeft, Download, ImageIcon, Link2, Trash2 } from 'lucide-react';
+import type { ChatImageMime } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
 
 export interface MessageMenuTarget {
@@ -9,6 +10,9 @@ export interface MessageMenuTarget {
   linkHref: string | null;
   /** Own messages can be removed from this device's log. */
   self: boolean;
+  /** Set when the message carries an image that is actually on disk. */
+  imageHash: string | null;
+  imageMime: ChatImageMime | null;
 }
 
 interface MessageContextMenuProps {
@@ -17,6 +21,8 @@ interface MessageContextMenuProps {
   onCopyLink: (href: string) => void;
   onReply: (id: string) => void;
   onDelete: (id: string) => void;
+  onCopyImage: (id: string) => void;
+  onSaveImage: (hash: string, mime: ChatImageMime) => void;
   onClose: () => void;
 }
 
@@ -32,6 +38,8 @@ export function MessageContextMenu({
   onCopyLink,
   onReply,
   onDelete,
+  onCopyImage,
+  onSaveImage,
   onClose,
 }: MessageContextMenuProps): React.JSX.Element {
   const act = (fn: () => void) => (): void => {
@@ -51,6 +59,21 @@ export function MessageContextMenu({
             <Link2 size={13} />
             Copy link
           </button>
+        )}
+        {menu.imageHash && menu.imageMime && (
+          <>
+            <button className="menu-item" onClick={act(() => onCopyImage(menu.id))}>
+              <ImageIcon size={13} />
+              Copy image
+            </button>
+            <button
+              className="menu-item"
+              onClick={act(() => onSaveImage(menu.imageHash!, menu.imageMime!))}
+            >
+              <Download size={13} />
+              Save image as…
+            </button>
+          </>
         )}
         <button className="menu-item" onClick={act(() => onReply(menu.id))}>
           <CornerUpLeft size={13} />

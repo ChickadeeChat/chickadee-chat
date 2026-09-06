@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import type {
+  ChatImageStorageStats,
   InvokeArgs,
   InvokeChannel,
   InvokeResult,
@@ -8,6 +9,7 @@ import type {
 import {
   DEFAULT_ICE_SERVERS,
   defaultSettings,
+  type ChatImageMime,
   type CustomSfxSlot,
   type PersistedSettings,
   type ScreenSource,
@@ -130,6 +132,46 @@ const api = {
     stats: (): Promise<{ bytes: number; rooms: number }> =>
       invoke('chickadee:chat-history-stats'),
   },
+  /**
+   * Content-addressed image store behind chat images. The renderer never sees a
+   * filesystem path: it hands over bytes and gets a hash, then renders the image
+   * through the chickadee-img:// protocol rather than reading it back.
+   */
+  chatImages: {
+    /** Store locally-encoded bytes. Main hashes them, so the renderer can never name the file it writes. Null = unusable. */
+    store: (bytes: Uint8Array, mime: ChatImageMime): Promise<string | null> =>
+      invoke('chickadee:chat-image-store', bytes, mime),
+    /** Which of these images are already cached, index-aligned with the input. */
+    hasMany: (items: { hash: string; mime: ChatImageMime }[]): Promise<boolean[]> =>
+      invoke('chickadee:chat-image-has-many', items),
+    /** Raw bytes, for serving an image to a peer. Rendering goes through the protocol instead. */
+    read: (hash: string, mime: ChatImageMime): Promise<Uint8Array | null> =>
+      invoke('chickadee:chat-image-read', hash, mime),
+    /** Show "Save As" and copy the cached file there. */
+    saveAs: (hash: string, mime: ChatImageMime): Promise<void> =>
+      invoke('chickadee:chat-image-save-as', hash, mime),
+    cache: {
+      /** Open a `.part` write stream for an image a P2P pull is about to receive. */
+      beginWrite: (hash: string, mime: ChatImageMime): Promise<boolean> =>
+        invoke('chickadee:chat-image-begin-write', hash, mime),
+      writeChunk: (hash: string, chunk: Uint8Array): Promise<void> =>
+        invoke('chickadee:chat-image-write-chunk', hash, chunk),
+      /** Finish the stream; re-hashes and verifies against `hash` before renaming .part into the cache. */
+      endWrite: (hash: string): Promise<void> => invoke('chickadee:chat-image-end-write', hash),
+      abortWrite: (hash: string): Promise<void> => invoke('chickadee:chat-image-abort-write', hash),
+      /** Fired with a hash once its bytes are verified and in the cache, so a waiting placeholder becomes an image. */
+      onAdded: payloadSubscription<string>('chickadee:chat-image-added'),
+    },
+    storage: {
+      stats: (): Promise<ChatImageStorageStats> => invoke('chickadee:chat-image-storage-stats'),
+      /** Delete every cached image, including ones this device sent. Resolves with the post-clear stats. */
+      clear: (): Promise<ChatImageStorageStats> => invoke('chickadee:chat-image-clear'),
+      /** Fired after a clear so the fetch hook can forget its "already cached" set. */
+      onCleared: subscription('chickadee:chat-image-cleared'),
+    },
+  },
+  /** Via main so the renderer needs no clipboard-write permission. PNG only — nativeImage cannot decode WebP. */
+  copyImage: (dataUrl: string): Promise<void> => invoke('chickadee:copy-image', dataUrl),
   /**
    * Write streams, the Save dialog and all filesystem paths live in main; the
    * renderer only moves opaque transfer ids and chunk bytes. Each writeChunk

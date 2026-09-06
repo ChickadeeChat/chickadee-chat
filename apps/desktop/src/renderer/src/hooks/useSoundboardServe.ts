@@ -3,10 +3,10 @@ import type { ClientMessage, ServerMessage } from '@chickadee/shared';
 import { createSendLink } from '../webrtc/fileTransferLink';
 import { makeBatchFileId } from '../webrtc/fileTransferPolicy';
 import { canStartFetch } from '../webrtc/soundboardSyncPolicy';
-import type { SoundboardLinkRegistry } from './soundboardLinkRegistry';
+import type { FileLinkRegistry } from './linkRegistry';
 
 export interface SoundboardServeArgs {
-  links: SoundboardLinkRegistry;
+  links: FileLinkRegistry;
   send: (message: ClientMessage) => void;
   iceServers: RTCIceServer[];
   enabled: boolean;

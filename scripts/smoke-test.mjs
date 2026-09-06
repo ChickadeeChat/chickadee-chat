@@ -276,6 +276,53 @@ check(
   c.events.some((ev) => ev.type === 'chat' && ev.text === '🎉' && ev.reaction === true && ev.replyTo === undefined),
 );
 
+// Embedded chat images: METADATA only on the wire (bytes ride
+// chat-image-fetch-*). The load-bearing case is the image-only post — text
+// emptiness alone used to drop a message, and a regression there is silent:
+// the sender sees its own optimistic echo and nobody else ever gets it.
+const IMG_META = { hash: 'e'.repeat(64), mime: 'image/webp', width: 800, height: 600, sizeBytes: 40000 };
+a.ws.send(JSON.stringify({ type: 'chat', text: 'look', mid: 'ua:img1', image: IMG_META }));
+await wait(200);
+const imgChat = c.events.find((ev) => ev.type === 'chat' && ev.mid === 'ua:img1');
+check(
+  'chat image metadata relayed intact',
+  !!imgChat && imgChat.image && imgChat.image.hash === IMG_META.hash && imgChat.image.mime === 'image/webp' &&
+    imgChat.image.width === 800 && imgChat.image.height === 600 && imgChat.image.sizeBytes === 40000,
+);
+
+a.ws.send(JSON.stringify({ type: 'chat', text: '', mid: 'ua:img2', image: IMG_META }));
+await wait(200);
+check(
+  'an image-only message with empty text is relayed, not dropped',
+  c.events.some((ev) => ev.type === 'chat' && ev.mid === 'ua:img2' && ev.text === '' && !!ev.image),
+);
+
+a.ws.send(JSON.stringify({ type: 'chat', text: 'caption survives', mid: 'ua:img3', image: { ...IMG_META, mime: 'image/svg+xml' } }));
+a.ws.send(JSON.stringify({ type: 'chat', text: 'bad hash', mid: 'ua:img4', image: { ...IMG_META, hash: '../../etc/passwd' } }));
+a.ws.send(JSON.stringify({ type: 'chat', text: 'huge', mid: 'ua:img5', image: { ...IMG_META, sizeBytes: 99 * 1024 * 1024 } }));
+await wait(200);
+check(
+  'a malformed image is stripped while the message text survives',
+  ['ua:img3', 'ua:img4', 'ua:img5'].every((mid) =>
+    c.events.some((ev) => ev.type === 'chat' && ev.mid === mid && ev.image === undefined),
+  ),
+);
+
+const imgOnlyBadBefore = c.events.filter((ev) => ev.type === 'chat').length;
+a.ws.send(JSON.stringify({ type: 'chat', text: '', mid: 'ua:img6', image: { ...IMG_META, mime: 'image/png' } }));
+await wait(200);
+check(
+  'empty text plus a rejected image is dropped entirely',
+  c.events.filter((ev) => ev.type === 'chat').length === imgOnlyBadBefore,
+);
+
+a.ws.send(JSON.stringify({ type: 'chat', text: '✨', reaction: true, image: IMG_META }));
+await wait(200);
+check(
+  'a reaction never carries an image',
+  c.events.some((ev) => ev.type === 'chat' && ev.text === '✨' && ev.reaction === true && ev.image === undefined),
+);
+
 // TTS voice preference mirror — C sets a voice, A/D told, C not echoed.
 c.ws.send(JSON.stringify({ type: 'voice-state', voicePreference: 'uk-female' }));
 await wait(200);
@@ -931,6 +978,91 @@ check('soundboard-fetch-request NOT relayed across spaces', !ftA.events.some((ev
 check(
   'soundboard-fetch-request to self is dropped',
   ftA.events.filter((ev) => ev.type === 'soundboard-fetch-request').length === ftASelfSendBefore,
+);
+
+// Chat image fetch relay — its OWN message family, same directed space-scoped
+// shape as the soundboard pull. A chat image is neither a user-facing transfer
+// nor part of a soundboard manifest, so it must never ride the file-* types.
+const IMG_HASH_A = 'c'.repeat(64);
+const IMG_HASH_B = 'd'.repeat(64);
+ftA.ws.send(
+  JSON.stringify({ type: 'chat-image-fetch-request', to: wFtB.selfId, requestId: 'img-1', hashes: [IMG_HASH_A, IMG_HASH_B] }),
+);
+await wait(200);
+check(
+  'chat-image-fetch-request relayed cross-room within the space with from stamped, hashes intact',
+  ftB.events.some(
+    (ev) =>
+      ev.type === 'chat-image-fetch-request' &&
+      ev.from === wFtA.selfId &&
+      ev.requestId === 'img-1' &&
+      ev.hashes.length === 2 &&
+      ev.hashes.includes(IMG_HASH_A) &&
+      ev.hashes.includes(IMG_HASH_B),
+  ),
+);
+
+// Capped tighter than the soundboard's 32: an image is up to 8x a clip.
+ftA.ws.send(
+  JSON.stringify({
+    type: 'chat-image-fetch-request',
+    to: wFtB.selfId,
+    requestId: 'img-many',
+    hashes: Array.from({ length: 20 }, (_, i) => i.toString().padStart(64, '0')),
+  }),
+);
+await wait(200);
+check(
+  'chat-image-fetch-request hashes capped at 8',
+  ftB.events.some((ev) => ev.type === 'chat-image-fetch-request' && ev.requestId === 'img-many' && ev.hashes.length === 8),
+);
+
+const ftBImgRequestsBefore = ftB.events.filter((ev) => ev.type === 'chat-image-fetch-request').length;
+ftA.ws.send(JSON.stringify({ type: 'chat-image-fetch-request', to: wFtB.selfId, requestId: 'img-bad', hashes: ['../etc/passwd'] }));
+await wait(150);
+check(
+  'chat-image-fetch-request with only invalid hashes is dropped entirely',
+  ftB.events.filter((ev) => ev.type === 'chat-image-fetch-request').length === ftBImgRequestsBefore,
+);
+
+ftB.ws.send(
+  JSON.stringify({
+    type: 'chat-image-fetch-signal',
+    to: wFtA.selfId,
+    requestId: 'img-1:0',
+    sdp: { type: 'answer', sdp: 'v=0 fake-image-answer' },
+  }),
+);
+await wait(200);
+check(
+  'chat-image-fetch-signal relayed verbatim with the derived id preserved',
+  ftA.events.some(
+    (ev) =>
+      ev.type === 'chat-image-fetch-signal' &&
+      ev.from === wFtB.selfId &&
+      ev.requestId === 'img-1:0' &&
+      ev.sdp &&
+      ev.sdp.sdp === 'v=0 fake-image-answer',
+  ),
+);
+
+ftB.ws.send(JSON.stringify({ type: 'chat-image-fetch-cancel', to: wFtA.selfId, requestId: 'img-1', reason: 'z'.repeat(300) }));
+await wait(200);
+check(
+  'chat-image-fetch-cancel reason clamped to 120',
+  ftA.events.some(
+    (ev) => ev.type === 'chat-image-fetch-cancel' && ev.requestId === 'img-1' && typeof ev.reason === 'string' && ev.reason.length === 120,
+  ),
+);
+
+ftX.ws.send(JSON.stringify({ type: 'chat-image-fetch-request', to: wFtA.selfId, requestId: 'img-x', hashes: [IMG_HASH_A] }));
+const ftAImgSelfBefore = ftA.events.filter((ev) => ev.type === 'chat-image-fetch-request').length;
+ftA.ws.send(JSON.stringify({ type: 'chat-image-fetch-request', to: wFtA.selfId, requestId: 'img-self', hashes: [IMG_HASH_A] }));
+await wait(200);
+check('chat-image-fetch-request NOT relayed across spaces', !ftA.events.some((ev) => ev.type === 'chat-image-fetch-request'));
+check(
+  'chat-image-fetch-request to self is dropped',
+  ftA.events.filter((ev) => ev.type === 'chat-image-fetch-request').length === ftAImgSelfBefore,
 );
 
 ftA.ws.close();

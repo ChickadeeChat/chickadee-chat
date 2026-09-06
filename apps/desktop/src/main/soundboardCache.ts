@@ -2,7 +2,7 @@ import { createWriteStream, existsSync, mkdirSync, type WriteStream } from 'node
 import { access, readdir, readFile, rename, stat, unlink, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app } from 'electron';
-import { clampString, sanitizeSoundboardHash, type SoundboardStorageStats } from '@chickadee/shared';
+import { clampString, sanitizeContentHash, type SoundboardStorageStats } from '@chickadee/shared';
 import { sha256Hex } from './soundboardHash';
 import {
   CACHE_EXT,
@@ -137,7 +137,7 @@ export async function cacheHasMany(hashes: unknown): Promise<boolean[]> {
   if (!Array.isArray(hashes)) return [];
   return Promise.all(
     hashes.slice(0, MAX_CACHE_PROBE_BATCH).map(async (hash) => {
-      const h = sanitizeSoundboardHash(hash);
+      const h = sanitizeContentHash(hash);
       if (!h) return false;
       try {
         await access(cachePath(h));
@@ -174,7 +174,7 @@ interface ActiveCacheWrite {
 const cacheWrites = new Map<string, ActiveCacheWrite>();
 
 export function beginCacheWrite(hash: unknown): boolean {
-  const h = sanitizeSoundboardHash(hash);
+  const h = sanitizeContentHash(hash);
   if (!h || cacheWrites.has(h) || existsSync(cachePath(h))) return false;
   const finalPath = cachePath(h);
   const partPath = `${finalPath}.part`;

@@ -1,6 +1,6 @@
 /** No Electron imports, so it stays unit-testable — the usual logic/wiring split. */
 
-import type { StoredChatMessage } from '@chickadee/shared';
+import { sanitizeChatImage, type StoredChatMessage } from '@chickadee/shared';
 
 export type { StoredChatMessage };
 
@@ -36,8 +36,14 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
   const v = value as Record<string, unknown>;
   if (typeof v.id !== 'string' || !v.id) return null;
   if (typeof v.userId !== 'string') return null;
-  if (typeof v.text !== 'string' || !v.text) return null;
+  if (typeof v.text !== 'string') return null;
   if (!isFiniteNumber(v.at)) return null;
+  // The SAME validator the wire uses, so a malformed image drops the image and
+  // keeps the message on disk exactly as it would on arrival. Bytes never live
+  // here — only the hash that addresses them in the chat-image cache.
+  const image = sanitizeChatImage(v.image);
+  // An image-only post has no text, so emptiness alone is no longer a drop.
+  if (!v.text && !image) return null;
   return {
     id: v.id,
     userId: v.userId,
@@ -47,6 +53,7 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
     self: v.self === true,
     ...(typeof v.replyTo === 'string' && v.replyTo ? { replyTo: v.replyTo } : {}),
     ...(v.mentioned === true ? { mentioned: true } : {}),
+    ...(image ? { image } : {}),
   };
 }
 

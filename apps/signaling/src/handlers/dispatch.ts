@@ -5,6 +5,7 @@ import { relayFileMessage } from './fileTransfer';
 import { applyPeerMirror, handleChat } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
 import { handleSoundboardTrigger, relaySoundboardFetchMessage } from './soundboard';
+import { relayChatImageFetchMessage } from './chatImage';
 import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
 import {
   handleBanUser,
@@ -51,6 +52,12 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     msg.type === 'soundboard-fetch-cancel'
   ) {
     relaySoundboardFetchMessage(conn, msg);
+  } else if (
+    msg.type === 'chat-image-fetch-request' ||
+    msg.type === 'chat-image-fetch-signal' ||
+    msg.type === 'chat-image-fetch-cancel'
+  ) {
+    relayChatImageFetchMessage(conn, msg);
   } else if (msg.type === 'update-rooms') {
     handleUpdateRooms(conn, msg.rooms);
   } else if (msg.type === 'rename-space') {
@@ -78,6 +85,6 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
   } else if (msg.type === 'seed-moderation') {
     handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls, msg.spaceName);
   } else if (msg.type === 'chat') {
-    handleChat(conn, msg.text, msg.reaction, msg.mid, msg.replyTo);
+    handleChat(conn, msg.text, msg.reaction, msg.mid, msg.replyTo, msg.image);
   }
 }

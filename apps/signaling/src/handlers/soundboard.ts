@@ -2,11 +2,12 @@ import {
   MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
   clampString,
-  sanitizeSoundboardFetchHashes,
+  sanitizeContentHashes,
   sanitizeSoundboardTriggerSource,
   type ClientMessage,
 } from '@chickadee/shared';
-import { broadcast, spaceConnections, send, type Connection } from '../state';
+import { broadcast, send, type Connection } from '../state';
+import { resolveRelayTarget } from './relayTarget';
 
 export function handleSoundboardTrigger(conn: Connection, source: unknown, clipId: unknown): void {
   const safeSource = sanitizeSoundboardTriggerSource(source);
@@ -26,15 +27,13 @@ type SoundboardFetchMessage = Extract<
 
 /** Same shape as `relayFileMessage`: space-scoped, stateless, `-signal` payloads relayed verbatim. */
 export function relaySoundboardFetchMessage(conn: Connection, msg: SoundboardFetchMessage): void {
-  const to = clampString(msg.to, MAX_ID_LEN);
-  const requestId = clampString(msg.requestId, MAX_ID_LEN);
-  if (!to || !requestId || to === conn.peer.id) return;
-  const target = spaceConnections.get(conn.space)?.get(to);
-  if (!target) return;
+  const resolved = resolveRelayTarget(conn, msg.to, msg.requestId);
+  if (!resolved) return;
+  const { target, id: requestId } = resolved;
 
   switch (msg.type) {
     case 'soundboard-fetch-request': {
-      const hashes = sanitizeSoundboardFetchHashes(msg.hashes);
+      const hashes = sanitizeContentHashes(msg.hashes);
       if (hashes.length === 0) return;
       send(target.socket, { type: 'soundboard-fetch-request', from: conn.peer.id, requestId, hashes });
       break;

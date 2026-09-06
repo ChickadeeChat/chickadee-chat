@@ -6,6 +6,7 @@ import {
   globalShortcut,
   ipcMain,
   nativeImage,
+  protocol,
   session,
   shell,
 } from 'electron';
@@ -27,6 +28,7 @@ import { configureScreenShare, setScreenShareMainWindow } from './screenShare';
 import { configureFileTransfer, setFileTransferMainWindow } from './fileTransfer';
 import { configureSoundboard, setSoundboardMainWindow } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
+import { configureChatImageCache, destroyImageWrites, setChatImageMainWindow } from './chatImageCache';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx, setCustomSfxMainWindow } from './customSfx';
 import { configureAutoUpdate, setAutoUpdateMainWindow } from './autoUpdate';
@@ -55,6 +57,13 @@ if (!app.isPackaged) {
 // theme.css's `-webkit-font-smoothing: antialiased` does NOT do this — that
 // property is macOS-only and a no-op on Windows. Must precede app.whenReady().
 app.commandLine.appendSwitch('disable-lcd-text');
+
+// Serves the content-addressed chat image cache to <img src>. A scheme
+// registered after the session exists is SILENTLY ignored, so like the switch
+// above this must precede app.whenReady().
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'chickadee-img', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
 
 loadDotEnv();
 
@@ -247,6 +256,7 @@ function createWindow(): void {
     setTrayMainWindow(null);
     setFileTransferMainWindow(null);
     setSoundboardMainWindow(null);
+    setChatImageMainWindow(null);
     setCustomSfxMainWindow(null);
     setAutoUpdateMainWindow(null);
     setScreenShareMainWindow(null);
@@ -258,6 +268,7 @@ function createWindow(): void {
   setTrayMainWindow(window);
   setFileTransferMainWindow(window);
   setSoundboardMainWindow(window);
+  setChatImageMainWindow(window);
   setCustomSfxMainWindow(window);
   setAutoUpdateMainWindow(window);
   setScreenShareMainWindow(window);
@@ -326,6 +337,7 @@ app.whenReady().then(() => {
   configureFileTransfer();
   configureSoundboard();
   configureChatHistory();
+  configureChatImageCache();
   configureCustomSfx();
   configureAutoUpdate();
   configureIdle();
@@ -354,6 +366,7 @@ app.on('will-quit', () => {
   // Synchronous, so the last messages of a session survive a clean quit rather
   // than dying with the debounce timer.
   flushChatHistory();
+  destroyImageWrites();
   // Fire-and-forget: will-quit can't await, and the OS reclaims the port on
   // exit regardless. This just closes peers cleanly when there's time.
   void stopLocalSignaling();

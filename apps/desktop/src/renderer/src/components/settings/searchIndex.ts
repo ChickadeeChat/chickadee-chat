@@ -66,6 +66,8 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Enable Chat', description: 'Take part in room text chat at all', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['chat', 'enable', 'disable', 'off', 'text', 'messages', 'panel', 'hide', 'opt out'] },
   { label: 'Chat Font Size', description: 'Chat message text size', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['font', 'size', 'scale', 'text', 'chat', 'zoom'] },
   { label: 'Show Avatars', description: 'Show a small avatar beside each group of chat messages', tab: 'chat', sectionId: 'section-chat-settings', keywords: ['avatar', 'picture', 'compact', 'density', 'chat', 'grouping'] },
+  { label: 'Chat Images', description: 'Download images others post automatically, on click, or not at all', tab: 'chat', sectionId: 'section-chat-images', keywords: ['image', 'images', 'photo', 'picture', 'screenshot', 'download', 'auto', 'manual', 'bandwidth', 'data', 'attachment', 'paste', 'gif'] },
+  { label: 'Image Storage', description: 'Delete every chat image cached on this device', tab: 'chat', sectionId: 'section-chat-images', keywords: ['image', 'images', 'clear', 'delete', 'cache', 'storage', 'disk', 'space', 'purge', 'privacy'] },
   { label: 'Keep Chat History', description: 'Keep messages between room switches and restarts', tab: 'chat', sectionId: 'section-chat-history', keywords: ['history', 'persist', 'save', 'scrollback', 'log', 'restart', 'remember', 'privacy'] },
   { label: 'Clear Chat History', description: 'Delete every saved room log from this device', tab: 'chat', sectionId: 'section-chat-history', keywords: ['clear', 'delete', 'history', 'wipe', 'purge', 'privacy', 'log', 'storage', 'disk'] },
   { label: 'Quick Reactions', description: 'Choose the emojis offered in the reaction popover', tab: 'reactions', keywords: ['quick', 'reactions', 'favourites', 'favorites', 'emoji', 'popover', 'picker'] },
@@ -134,6 +136,7 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
   chat: [
     { label: 'Chat', id: 'section-chat-settings' },
     { label: 'Emojis', id: 'section-chat-emojis' },
+    { label: 'Images', id: 'section-chat-images' },
     { label: 'History', id: 'section-chat-history' },
     { label: 'Text-to-Speech', id: 'section-chat-tts' },
     { label: 'Keybindings', id: 'section-chat-keybindings' },
@@ -276,6 +279,7 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   chatFontSize: 'Chat Font Size',
   chatPosition: 'Chat Panel Position',
   chatShowAvatars: 'Show Avatars',
+  chatImageDownload: 'Chat Images',
   chatHistoryPersist: 'Keep Chat History',
   // Dragged, not Settings controls: the chat panel width is the divider, the
   // sidebar width its own drag handle.

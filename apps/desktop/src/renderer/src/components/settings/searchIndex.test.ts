@@ -73,6 +73,7 @@ describe('settings search coverage', () => {
         'Backup Signaling Servers',
         'Clear Chat History',
         'Host a Signaling Server',
+        'Image Storage',
         'Reset Window Position',
         'Share Sounds',
         'Signaling Server',

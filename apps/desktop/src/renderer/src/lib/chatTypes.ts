@@ -1,3 +1,5 @@
+import type { ChatImageMeta } from '@chickadee/shared';
+
 /**
  * The chat message shape, and the identity model that resolves a message's
  * sender to a live name/color/avatar.
@@ -13,7 +15,8 @@
  * Deliberately carries NO color and NO avatar: those are resolved live from the
  * peer list at render (see `ChatIdentity`), so a rename or accent change applies
  * retroactively, and a persisted log doesn't store a copy of every sender's
- * avatar per message.
+ * avatar per message. `image` follows the same rule from the other direction —
+ * it is the hash that ADDRESSES the pixels, never the pixels.
  */
 export interface ChatMessage {
   /**
@@ -42,6 +45,12 @@ export interface ChatMessage {
   mentioned?: boolean;
   /** Sender's synced TTS voice-category id (for reading the message aloud); '' = system default. */
   voicePreference?: string;
+  /**
+   * An embedded image, as METADATA only — the bytes live in the
+   * content-addressed chat-image-cache and are pulled peer-to-peer. Same
+   * reasoning as the no-avatar rule above: a message never carries pixels.
+   */
+  image?: ChatImageMeta;
 }
 
 /** A sender's currently-live presentation, resolved from the peer list by `userId`. */

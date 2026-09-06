@@ -1,6 +1,6 @@
 import type { RoomType } from './capacity';
 import type { SoundboardIconName } from './soundboardIcons';
-import type { CustomStatus, PresenceStatus } from './sanitize';
+import type { ChatImageMeta, CustomStatus, PresenceStatus } from './sanitize';
 
 export type RoomId = string;
 export type PeerId = string;
@@ -177,6 +177,14 @@ export type ClientMessage =
   | { type: 'soundboard-fetch-request'; to: PeerId; requestId: string; hashes: string[] }
   | { type: 'soundboard-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'soundboard-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
+  // The same silent content-addressed pull as soundboard-fetch-*, over its own
+  // family for the same reason that one isn't file-*: a chat image is neither a
+  // user-facing transfer nor part of a soundboard manifest, and each consumer
+  // pattern-matches on exact type strings. Same shape throughout — derived
+  // `${requestId}:${index}` on -signal, and no "answer".
+  | { type: 'chat-image-fetch-request'; to: PeerId; requestId: string; hashes: string[] }
+  | { type: 'chat-image-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'chat-image-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
   | { type: 'sink-state'; subscriptions: string[]; wantsVideo: boolean }
   // `force` takes the stage over from the current holder (after a confirm).
   | { type: 'claim-spotlight'; kind: 'screen' | 'camera'; force?: boolean }
@@ -211,7 +219,8 @@ export type ClientMessage =
   | { type: 'check-space'; spaceId: string; secret?: string }
   // Ephemeral on the SERVER — it relays and forgets; each client persists its own
   // log. `mid`/`replyTo` are optional so a pre-update client still relays fine.
-  | { type: 'chat'; text: string; reaction?: boolean; mid?: string; replyTo?: string }
+  // `image` carries metadata only; the bytes are pulled over chat-image-fetch-*.
+  | { type: 'chat'; text: string; reaction?: boolean; mid?: string; replyTo?: string; image?: ChatImageMeta }
   | { type: 'ping' };
 
 export type ServerMessage =
@@ -260,6 +269,9 @@ export type ServerMessage =
   | { type: 'soundboard-fetch-request'; from: PeerId; requestId: string; hashes: string[] }
   | { type: 'soundboard-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'soundboard-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
+  | { type: 'chat-image-fetch-request'; from: PeerId; requestId: string; hashes: string[] }
+  | { type: 'chat-image-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'chat-image-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
   // Room-scoped, like the mesh it drives.
   | { type: 'sink-state'; from: PeerId; subscriptions: string[]; wantsVideo: boolean }
   // holderId null = stage free.
@@ -294,7 +306,7 @@ export type ServerMessage =
   //
   // `mid` is always present: the server mints one when the sender supplied none,
   // so a pre-update client's messages stay repliable.
-  | { type: 'chat'; from: PeerId; userId: string; text: string; reaction?: boolean; mid: string; replyTo?: string }
+  | { type: 'chat'; from: PeerId; userId: string; text: string; reaction?: boolean; mid: string; replyTo?: string; image?: ChatImageMeta }
   | { type: 'pong' };
 
 export type SignalMessage = ClientMessage | ServerMessage;

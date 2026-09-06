@@ -4,6 +4,7 @@ import {
   PEER_MIRRORS,
   clampString,
   sanitizeChatId,
+  sanitizeChatImage,
   type ClientMessage,
   type Peer,
   type PeerMirrorType,
@@ -62,8 +63,11 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
  *
  * An absent or unusable `mid` is MINTED rather than dropped, so a pre-update
  * client still produces messages the room can reply to. A reaction is a floating
- * particle, not a log entry, so it never carries a reply target however the
- * sender asked.
+ * particle, not a log entry, so it never carries a reply target or an image
+ * however the sender asked.
+ *
+ * `image` is metadata only — the bytes are pulled peer-to-peer over
+ * chat-image-fetch-*, so an image post stays as cheap to relay as a text line.
  */
 export function handleChat(
   conn: Connection,
@@ -71,9 +75,12 @@ export function handleChat(
   reaction: boolean | undefined,
   mid: unknown,
   replyTo: unknown,
+  image: unknown,
 ): void {
   const trimmed = clampString(text, CHAT_MAX_LEN);
-  if (!trimmed) return;
+  const safeImage = reaction ? null : sanitizeChatImage(image);
+  // An image-only post has no text, so emptiness alone is no longer a drop.
+  if (!trimmed && !safeImage) return;
   broadcast(
     conn.room,
     {
@@ -84,6 +91,10 @@ export function handleChat(
       reaction,
       mid: sanitizeChatId(mid) ?? randomUUID(),
       replyTo: reaction ? undefined : sanitizeChatId(replyTo),
+      // Spread, not `?? undefined`: this is the hottest message in the protocol
+      // and `broadcast` serializes once, so a text line's envelope stays
+      // byte-identical to what a pre-image build sent.
+      ...(safeImage ? { image: safeImage } : {}),
     },
     conn.peer.id,
   );

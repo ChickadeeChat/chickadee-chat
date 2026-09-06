@@ -20,6 +20,9 @@ import {
   MAX_SOUNDBOARD_DURATION_MS,
   MAX_SOUNDBOARD_FETCH_HASHES,
   MAX_CUSTOM_STATUS_LEN,
+  MAX_CHAT_IMAGE_BYTES,
+  MAX_CHAT_IMAGE_DIM,
+  MAX_CHAT_IMAGE_FETCH_HASHES,
   clampString,
   sanitizeCustomStatus,
   sanitizeAccentColor,
@@ -29,6 +32,7 @@ import {
   sanitizeSignalingEndpoints,
   sanitizeBannerDataUrl,
   sanitizeChatId,
+  sanitizeChatImage,
   sanitizeCustomSfxSlot,
   sanitizeExternalUrl,
   sanitizeFileOfferFiles,
@@ -38,8 +42,8 @@ import {
   sanitizeSoundboardClipMeta,
   sanitizeSoundboardClips,
   sanitizeSoundboardIcon,
-  sanitizeSoundboardFetchHashes,
-  sanitizeSoundboardHash,
+  sanitizeContentHashes,
+  sanitizeContentHash,
   sanitizeSoundboardTriggerSource,
   sanitizeStatus,
   suffixedFileName,
@@ -423,25 +427,25 @@ describe('sanitizeSaveFileName', () => {
   });
 });
 
-describe('sanitizeSoundboardHash', () => {
+describe('sanitizeContentHash', () => {
   const validHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 
   it('accepts a lowercase 64-char hex digest', () => {
-    expect(sanitizeSoundboardHash(validHash)).toBe(validHash);
+    expect(sanitizeContentHash(validHash)).toBe(validHash);
   });
 
   it('rejects wrong length, uppercase, and non-hex characters', () => {
-    expect(sanitizeSoundboardHash(validHash.slice(0, 63))).toBeNull();
-    expect(sanitizeSoundboardHash(`${validHash}a`)).toBeNull();
-    expect(sanitizeSoundboardHash(validHash.toUpperCase())).toBeNull();
-    expect(sanitizeSoundboardHash(`${validHash.slice(0, 63)}g`)).toBeNull();
+    expect(sanitizeContentHash(validHash.slice(0, 63))).toBeNull();
+    expect(sanitizeContentHash(`${validHash}a`)).toBeNull();
+    expect(sanitizeContentHash(validHash.toUpperCase())).toBeNull();
+    expect(sanitizeContentHash(`${validHash.slice(0, 63)}g`)).toBeNull();
   });
 
   it('rejects path-traversal-shaped and non-string input', () => {
-    expect(sanitizeSoundboardHash('../../etc/passwd')).toBeNull();
-    expect(sanitizeSoundboardHash(null)).toBeNull();
-    expect(sanitizeSoundboardHash(42)).toBeNull();
-    expect(sanitizeSoundboardHash({})).toBeNull();
+    expect(sanitizeContentHash('../../etc/passwd')).toBeNull();
+    expect(sanitizeContentHash(null)).toBeNull();
+    expect(sanitizeContentHash(42)).toBeNull();
+    expect(sanitizeContentHash({})).toBeNull();
   });
 });
 
@@ -735,24 +739,78 @@ describe('sanitizeSoundboardClips', () => {
   });
 });
 
-describe('sanitizeSoundboardFetchHashes', () => {
+describe('sanitizeContentHashes', () => {
   const hash1 = '1'.repeat(64);
   const hash2 = '2'.repeat(64);
 
   it('returns [] for non-arrays', () => {
-    expect(sanitizeSoundboardFetchHashes(undefined)).toEqual([]);
-    expect(sanitizeSoundboardFetchHashes('x')).toEqual([]);
+    expect(sanitizeContentHashes(undefined)).toEqual([]);
+    expect(sanitizeContentHashes('x')).toEqual([]);
   });
 
   it('drops malformed hashes and keeps the rest', () => {
-    expect(sanitizeSoundboardFetchHashes([hash1, 'not-a-hash', null, hash2])).toEqual([hash1, hash2]);
+    expect(sanitizeContentHashes([hash1, 'not-a-hash', null, hash2])).toEqual([hash1, hash2]);
   });
 
   it('de-duplicates and caps the list length', () => {
-    expect(sanitizeSoundboardFetchHashes([hash1, hash1])).toEqual([hash1]);
+    expect(sanitizeContentHashes([hash1, hash1])).toEqual([hash1]);
 
     const many = Array.from({ length: MAX_SOUNDBOARD_FETCH_HASHES + 10 }, (_, i) => i.toString().padStart(64, '0'));
-    expect(sanitizeSoundboardFetchHashes(many)).toHaveLength(MAX_SOUNDBOARD_FETCH_HASHES);
+    expect(sanitizeContentHashes(many)).toHaveLength(MAX_SOUNDBOARD_FETCH_HASHES);
+  });
+
+  it('honours a caller-supplied cap', () => {
+    const many = Array.from({ length: 40 }, (_, i) => i.toString().padStart(64, '0'));
+    expect(sanitizeContentHashes(many, MAX_CHAT_IMAGE_FETCH_HASHES)).toHaveLength(MAX_CHAT_IMAGE_FETCH_HASHES);
+  });
+});
+
+describe('sanitizeChatImage', () => {
+  const hash = 'a'.repeat(64);
+  const valid = { hash, mime: 'image/webp', width: 800, height: 600, sizeBytes: 40_000 };
+
+  it('accepts a well-formed meta for both allowed mimes', () => {
+    expect(sanitizeChatImage(valid)).toEqual(valid);
+    expect(sanitizeChatImage({ ...valid, mime: 'image/gif' })).not.toBeNull();
+  });
+
+  it('rejects mimes outside the two-entry allowlist', () => {
+    for (const mime of ['image/png', 'image/jpeg', 'image/svg+xml', 'text/html', '', null]) {
+      expect(sanitizeChatImage({ ...valid, mime })).toBeNull();
+    }
+  });
+
+  it('rejects a malformed hash so it can never become a cache filename', () => {
+    expect(sanitizeChatImage({ ...valid, hash: '../../etc/passwd' })).toBeNull();
+    expect(sanitizeChatImage({ ...valid, hash: hash.toUpperCase() })).toBeNull();
+    expect(sanitizeChatImage({ ...valid, hash: hash.slice(0, 63) })).toBeNull();
+  });
+
+  it('bounds the dimensions at and past the limit', () => {
+    expect(sanitizeChatImage({ ...valid, width: MAX_CHAT_IMAGE_DIM })).not.toBeNull();
+    expect(sanitizeChatImage({ ...valid, height: MAX_CHAT_IMAGE_DIM })).not.toBeNull();
+    expect(sanitizeChatImage({ ...valid, width: MAX_CHAT_IMAGE_DIM + 1 })).toBeNull();
+    expect(sanitizeChatImage({ ...valid, height: 0 })).toBeNull();
+    expect(sanitizeChatImage({ ...valid, width: -1 })).toBeNull();
+    expect(sanitizeChatImage({ ...valid, width: 12.5 })).toBeNull();
+    expect(sanitizeChatImage({ ...valid, width: '800' })).toBeNull();
+  });
+
+  it('bounds sizeBytes at and past the limit', () => {
+    expect(sanitizeChatImage({ ...valid, sizeBytes: MAX_CHAT_IMAGE_BYTES })).not.toBeNull();
+    expect(sanitizeChatImage({ ...valid, sizeBytes: MAX_CHAT_IMAGE_BYTES + 1 })).toBeNull();
+    expect(sanitizeChatImage({ ...valid, sizeBytes: 0 })).toBeNull();
+    expect(sanitizeChatImage({ ...valid, sizeBytes: Number.NaN })).toBeNull();
+  });
+
+  it('returns null rather than throwing, so a caller can spread the image away and keep the message', () => {
+    for (const bad of [undefined, null, 'x', 42, [], {}]) {
+      expect(sanitizeChatImage(bad)).toBeNull();
+    }
+  });
+
+  it('drops unknown extra fields rather than relaying them', () => {
+    expect(sanitizeChatImage({ ...valid, evil: '<script>' })).toEqual(valid);
   });
 });
 

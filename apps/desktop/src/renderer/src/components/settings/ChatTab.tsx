@@ -8,8 +8,10 @@ import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS } from '../../lib/settings';
 import { EmojiListManager } from './EmojiListManager';
 import { ChatHistoryRow } from './ChatHistoryRow';
+import { ChatImageStorageRow } from './ChatImageStorageRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
+import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
 import type { SettingsModalProps } from './types';
@@ -34,6 +36,7 @@ export function ChatTab({
   const [chatFontSize, onChangeChatFontSize] = useSetting('chatFontSize');
   const [chatPanelKey, onChangeChatPanelKey] = useSetting('chatPanelKey');
   const [chatShowAvatars, onChangeChatShowAvatars] = useSetting('chatShowAvatars');
+  const [chatImageDownload, onChangeChatImageDownload] = useSetting('chatImageDownload');
   const [chatTtsSpeakName, onChangeChatTtsSpeakName] = useSetting('chatTtsSpeakName');
   const [chatTtsSpeakOwnMessages, onChangeChatTtsSpeakOwnMessages] = useSetting('chatTtsSpeakOwnMessages');
   const [chatTtsSpeakWhenFocused, onChangeChatTtsSpeakWhenFocused] = useSetting('chatTtsSpeakWhenFocused');
@@ -79,6 +82,24 @@ export function ChatTab({
         onChange={onChangeChatShowAvatars}
         disabled={!chatEnabled}
       />
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-chat-images" title="Images" />
+
+      <SegmentedRow
+        label="Download images"
+        hint="Images others post are downloaded directly from them, so they arrive while the sender is still in the room — including when the chat panel is closed. On click defers that until you ask."
+        value={chatImageDownload}
+        onChange={onChangeChatImageDownload}
+        disabled={!chatEnabled}
+        options={[
+          { value: 'auto', label: 'Automatically' },
+          { value: 'manual', label: 'On click' },
+          { value: 'off', label: 'Never' },
+        ]}
+      />
+
+      <ChatImageStorageRow disabled={!chatEnabled} />
 
       <hr className="settings-divider" />
       <SettingsSection id="section-chat-emojis" title="Emojis" />

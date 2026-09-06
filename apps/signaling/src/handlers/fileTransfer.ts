@@ -1,12 +1,12 @@
 import {
   MAX_FILE_REASON_LEN,
-  MAX_ID_LEN,
   clampString,
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
   type ClientMessage,
 } from '@chickadee/shared';
-import { send, spaceConnections, type Connection } from '../state';
+import { send, type Connection } from '../state';
+import { resolveRelayTarget } from './relayTarget';
 
 type FileRelayMessage = Extract<
   ClientMessage,
@@ -14,19 +14,13 @@ type FileRelayMessage = Extract<
 >;
 
 /**
- * SPACE-scoped, unlike the room-scoped `relay()` in room.ts: the target is
- * looked up across the whole space so a transfer can reach a peer in another
- * room (the USERS list is space-wide). Stateless — the server never tracks
- * transfers, it stamps `from` and forwards. Invalid fields and unknown targets
- * drop silently, matching `relay()`; the sender's own timeout is its feedback.
+ * Stateless — the server never tracks transfers, it stamps `from` and forwards.
  * `file-signal` payloads are relayed verbatim and never inspected.
  */
 export function relayFileMessage(conn: Connection, msg: FileRelayMessage): void {
-  const to = clampString(msg.to, MAX_ID_LEN);
-  const transferId = clampString(msg.transferId, MAX_ID_LEN);
-  if (!to || !transferId || to === conn.peer.id) return;
-  const target = spaceConnections.get(conn.space)?.get(to);
-  if (!target) return;
+  const resolved = resolveRelayTarget(conn, msg.to, msg.transferId);
+  if (!resolved) return;
+  const { target, id: transferId } = resolved;
 
   switch (msg.type) {
     case 'file-offer': {
