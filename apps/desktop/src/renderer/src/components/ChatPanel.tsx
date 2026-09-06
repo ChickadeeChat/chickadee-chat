@@ -316,11 +316,14 @@ export function ChatPanel({
    * bytes, then hands main a PNG: nativeImage cannot decode WebP, and going
    * through main is what avoids needing a clipboard-write permission the
    * deny-by-default handler does not grant. Depends on the <img>'s
-   * crossOrigin="anonymous" plus the protocol handler's ACAO header — without
-   * both, toDataURL throws SecurityError on a tainted canvas.
+   * crossOrigin="anonymous" plus the scheme's corsEnabled privilege and the
+   * handler's ACAO header — without all three, toDataURL throws SecurityError
+   * on a tainted canvas.
+   *
+   * Takes the ELEMENT so the row menu and the lightbox can each copy the copy
+   * of the image they already have decoded on screen.
    */
-  const handleCopyImage = useCallback((id: string) => {
-    const img = document.querySelector<HTMLImageElement>(`[data-chat-msg="${id}"] .chat-img img`);
+  const copyImageElement = useCallback((img: HTMLImageElement | null) => {
     if (!img || !window.chickadee) return;
     const canvas = document.createElement('canvas');
     canvas.width = img.naturalWidth;
@@ -328,6 +331,12 @@ export function ChatPanel({
     canvas.getContext('2d')?.drawImage(img, 0, 0);
     void window.chickadee.copyImage(canvas.toDataURL('image/png'));
   }, []);
+
+  const handleCopyImage = useCallback(
+    (id: string) =>
+      copyImageElement(document.querySelector<HTMLImageElement>(`[data-chat-msg="${id}"] .chat-img img`)),
+    [copyImageElement],
+  );
 
   const handleSaveImage = useCallback((hash: string, mime: ChatImageMeta['mime']) => {
     void window.chickadee?.chatImages.saveAs(hash, mime);
@@ -488,7 +497,13 @@ export function ChatPanel({
       )}
 
       {lightbox && (
-        <ImageLightbox hash={lightbox.hash} mime={lightbox.mime} onClose={() => setLightbox(null)} />
+        <ImageLightbox
+          hash={lightbox.hash}
+          mime={lightbox.mime}
+          onCopy={copyImageElement}
+          onSave={handleSaveImage}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </div>
   );

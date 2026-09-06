@@ -61,8 +61,19 @@ app.commandLine.appendSwitch('disable-lcd-text');
 // Serves the content-addressed chat image cache to <img src>. A scheme
 // registered after the session exists is SILENTLY ignored, so like the switch
 // above this must precede app.whenReady().
+//
+// corsEnabled is NOT optional here, and its absence fails in a way that looks
+// like a broken file: chat images set crossOrigin="anonymous" (so "Copy image"
+// can draw them into a canvas untainted), which makes every fetch a CORS
+// request, and a scheme without this privilege refuses those no matter what
+// Access-Control-Allow-Origin the handler returns. An <img> WITHOUT
+// crossOrigin — the composer's attachment chip — keeps working throughout,
+// which is what makes it read as "only the big image is broken".
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'chickadee-img', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  {
+    scheme: 'chickadee-img',
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
+  },
 ]);
 
 loadDotEnv();

@@ -3507,8 +3507,13 @@
 
 .lightbox__close {
   position: absolute;
-  top: var(--s-3);
-  right: var(--s-3);
+  /* Clears the 36px title bar and its window controls, the same offsets
+     .update-card-tray uses. The backdrop covers the title bar, so a button in
+     that corner sits directly on the app's own X — and because the FIRST click
+     dismisses the lightbox and uncovers it, the second half of a double-click
+     lands on the real one and quits the app. */
+  top: calc(36px + var(--s-3));
+  right: var(--s-4);
   color: var(--on-media);
 }
 

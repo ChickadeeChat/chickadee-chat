@@ -1,11 +1,16 @@
-import { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Download, ImageIcon, X } from 'lucide-react';
 import type { ChatImageMime } from '@chickadee/shared';
 import { chatImageUrl } from '../../lib/chatImageUrl';
+import { ContextMenu } from '../ContextMenu';
 
 interface ImageLightboxProps {
   hash: string;
   mime: ChatImageMime;
+  /** Takes the element rather than a hash: the canvas copy needs the DECODED image, and this one is already on screen. */
+  onCopy: (img: HTMLImageElement | null) => void;
+  onSave: (hash: string, mime: ChatImageMime) => void;
   onClose: () => void;
 }
 
@@ -17,31 +22,74 @@ interface ImageLightboxProps {
  * shell already has one for leaving fill-screen — so one press would close this
  * and drop out of fill-screen at once. Hence the local handler with
  * stopPropagation, the same shape the soundboard panel's search input uses.
+ *
+ * Portaled to document.body for the same reason ChevronMenu is: rendered inside
+ * `.chat-panel` its fixed backdrop paints BENEATH the sidebar, so the image was
+ * half-hidden in both full view and the compact dock.
  */
-export function ImageLightbox({ hash, mime, onClose }: ImageLightboxProps): React.JSX.Element {
+export function ImageLightbox({
+  hash,
+  mime,
+  onCopy,
+  onSave,
+  onClose,
+}: ImageLightboxProps): React.JSX.Element {
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      onClose();
+      // The menu is the innermost thing open, so it goes first.
+      if (menu) setMenu(null);
+      else onClose();
     };
     // Capture phase, so this runs before the shell's own window listener.
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose]);
+  }, [onClose, menu]);
 
-  return (
+  const act = (fn: () => void) => (): void => {
+    fn();
+    setMenu(null);
+  };
+
+  return createPortal(
     <div className="backdrop backdrop--scrim lightbox" onClick={onClose}>
       <button type="button" className="icon-btn lightbox__close" onClick={onClose} aria-label="Close">
         <X size={16} />
       </button>
       <img
+        ref={imgRef}
         className="lightbox__img"
         src={chatImageUrl(hash, mime)}
         alt=""
+        // Pairs with the scheme's corsEnabled privilege + the handler's ACAO
+        // header, so "Copy image" below draws into an untainted canvas.
         crossOrigin="anonymous"
         onClick={(e) => e.stopPropagation()}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setMenu({ x: e.clientX, y: e.clientY });
+        }}
       />
-    </div>
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
+          <>
+            <button className="menu-item" onClick={act(() => onCopy(imgRef.current))}>
+              <ImageIcon size={13} />
+              Copy image
+            </button>
+            <button className="menu-item" onClick={act(() => onSave(hash, mime))}>
+              <Download size={13} />
+              Save image as…
+            </button>
+          </>
+        </ContextMenu>
+      )}
+    </div>,
+    document.body,
   );
 }
