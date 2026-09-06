@@ -3012,6 +3012,7 @@
 .chat-panel__scroll {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: var(--s-2) var(--s-3);
   /* Chromium's scroll anchoring fights a manual stick-to-bottom: it re-pins to
      an element above the fold whenever a row's height settles, which reads as
@@ -3224,7 +3225,7 @@
 .chat-msg__actions {
   position: absolute;
   top: 0;
-  right: var(--s-1);
+  right: calc(var(--s-1) - var(--s-3));
   display: flex;
   gap: 2px;
   padding: 2px;
@@ -3241,6 +3242,11 @@
 .chat-msg:focus-within .chat-msg__actions {
   opacity: 1;
   pointer-events: auto;
+}
+
+.chat-msg--mention .chat-msg__actions {
+  top: var(--s-1);
+  right: var(--s-1);
 }
 
 /* ── Day separator ────────────────────────────────────────── */
