@@ -59,6 +59,57 @@ export function pruneTriggerTimes(
 }
 
 /**
+ * How long a trigger naming a clip this device has not synced yet stays
+ * eligible to play once the bytes land. Sync is a background pull, so a peer
+ * can press a sound before this device holds it — `playClip` then reads an
+ * empty cache and the trigger is silent, note and all.
+ *
+ * Long enough to cover the ordinary case (someone adds a clip and immediately
+ * fires it; that syncs in a few seconds), short enough that the sound still
+ * reads as belonging to the press rather than arriving out of nowhere. A cold
+ * first join can queue far more than this window, and those stay silent by
+ * design — a clip landing a minute late is worse than one that never played.
+ */
+export const PENDING_TRIGGER_TTL_MS = 10_000;
+
+export interface PendingTrigger {
+  /** Session id of the presser — the float note's anchor and the mute-gate key. */
+  fromPeerId: string;
+  at: number;
+}
+
+/**
+ * Keyed by clip hash, so a repeat press just refreshes the wait. Pruned on
+ * write for the same reason `pruneTriggerTimes` is: nothing else ever revisits
+ * an entry whose clip never arrives.
+ */
+export function prunePendingTriggers(
+  pending: Map<string, PendingTrigger>,
+  now: number,
+  ttlMs: number = PENDING_TRIGGER_TTL_MS,
+): void {
+  for (const [clipId, entry] of pending) {
+    if (now - entry.at >= ttlMs) pending.delete(clipId);
+  }
+}
+
+/**
+ * Claim the trigger waiting on `clipId`. Always consumes the entry — an expired
+ * one is spent, not retained — so one late press can never play twice.
+ */
+export function takePendingTrigger(
+  pending: Map<string, PendingTrigger>,
+  clipId: string,
+  now: number,
+  ttlMs: number = PENDING_TRIGGER_TTL_MS,
+): PendingTrigger | null {
+  const entry = pending.get(clipId);
+  if (!entry) return null;
+  pending.delete(clipId);
+  return now - entry.at < ttlMs ? entry : null;
+}
+
+/**
  * Local mute gate: usePeerVolumes has no separate mute flag — silence is just
  * volume <= 0 (see its pvMuted convention) — so a peer silenced that way
  * should be inaudible everywhere, including their soundboard triggers, not

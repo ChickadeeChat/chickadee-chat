@@ -5,8 +5,11 @@ import {
   canTriggerLocally,
   isSenderMuted,
   isTriggerAdvertised,
+  prunePendingTriggers,
   pruneTriggerTimes,
   shouldAcceptTrigger,
+  takePendingTrigger,
+  type PendingTrigger,
 } from '../lib/soundboardTriggers';
 import { clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
 import { pickNoteGlyph } from '../lib/floatReactions';
@@ -90,12 +93,32 @@ export function useSoundboardPlayback({
   peersRef.current = peers;
   activeOwnHashesRef.current = activeOwnHashes;
 
-  const play = useCallback((source: SoundboardClipSource, clipId: string) => {
-    activeVoicesRef.current += 1;
-    void playClip(clipId, source, volumeRef.current, () => {
-      activeVoicesRef.current = Math.max(0, activeVoicesRef.current - 1);
-    });
-  }, []);
+  /** Presses waiting on bytes, keyed by clip hash. See PENDING_TRIGGER_TTL_MS. */
+  const pendingTriggersRef = useRef<Map<string, PendingTrigger>>(new Map());
+
+  const play = useCallback(
+    (source: SoundboardClipSource, clipId: string): Promise<boolean> => {
+      activeVoicesRef.current += 1;
+      return playClip(clipId, source, volumeRef.current, () => {
+        activeVoicesRef.current = Math.max(0, activeVoicesRef.current - 1);
+      });
+    },
+    [],
+  );
+
+  /** The note is the sender's identity colour, matching their tile and sidebar row. */
+  const spawnNoteFor = useCallback(
+    (fromPeerId: string) => {
+      const peer = peersRef.current.find((p) => p.id === fromPeerId);
+      spawnFloat(
+        pickNoteGlyph(Math.random()),
+        fromPeerId,
+        'note',
+        peer ? resolveAccentColor(peer.accentColor, peer.userId) : undefined,
+      );
+    },
+    [spawnFloat],
+  );
 
   // Decoded clips are the soundboard's largest runtime cost, and the cache is
   // module-level — without this it holds megabytes for a feature the user has
@@ -131,18 +154,36 @@ export function useSoundboardPlayback({
       pruneTriggerTimes(lastTriggerAtByPeerRef.current, now);
       lastTriggerAtByPeerRef.current[msg.from] = now;
       if (!canPlayTrigger(activeVoicesRef.current)) return;
-      play(msg.source, msg.clipId);
-      // Tint the note with the sender's own accent — the same rule every other
-      // per-peer surface applies, so the note matches their tile and sidebar row.
-      const peer = peersRef.current.find((p) => p.id === msg.from);
-      spawnFloat(
-        pickNoteGlyph(Math.random()),
-        msg.from,
-        'note',
-        peer ? resolveAccentColor(peer.accentColor, peer.userId) : undefined,
-      );
+      const { source, clipId, from } = msg;
+      void play(source, clipId).then((played) => {
+        // Sync is a background pull, so a peer can fire a clip before this
+        // device holds it. Hold the press for its bytes rather than dropping
+        // it — the note has already spawned, so silence here reads as broken.
+        if (!played && source === 'custom') {
+          const at = Date.now();
+          prunePendingTriggers(pendingTriggersRef.current, at);
+          pendingTriggersRef.current.set(clipId, { fromPeerId: from, at });
+        }
+      });
+      spawnNoteFor(from);
     });
-  }, [subscribe, play, spawnFloat]);
+  }, [subscribe, play, spawnNoteFor]);
+
+  // The one moment a press that found no bytes can still be honoured. Re-runs
+  // every gate the arrival could have invalidated — the clip may have been
+  // retracted, or its sender silenced, in the seconds it took to land — but not
+  // the per-peer cooldown, which that press already passed.
+  useEffect(() => {
+    return window.chickadee?.soundboard.cache.onAdded((hash) => {
+      const pending = takePendingTrigger(pendingTriggersRef.current, hash, Date.now());
+      if (!pending || !enabledRef.current || !customEnabledRef.current) return;
+      if (isSenderMuted(pending.fromPeerId, volumesRef.current)) return;
+      if (!isTriggerAdvertised(hash, peersRef.current, activeOwnHashesRef.current)) return;
+      if (!canPlayTrigger(activeVoicesRef.current)) return;
+      void play('custom', hash);
+      spawnNoteFor(pending.fromPeerId);
+    });
+  }, [play, spawnNoteFor]);
 
   const triggerClip = useCallback(
     (source: SoundboardClipSource, clipId: string) => {
@@ -154,7 +195,7 @@ export function useSoundboardPlayback({
       const now = Date.now();
       if (!canTriggerLocally(now, lastLocalTriggerAtRef.current)) return;
       lastLocalTriggerAtRef.current = now;
-      play(source, clipId);
+      void play(source, clipId);
       // The server never echoes a trigger back to its sender, so this is the
       // only self path — and the only confirmation a hotkey or MIDI pad gets,
       // neither of which has a panel tile to grey out.

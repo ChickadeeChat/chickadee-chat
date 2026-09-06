@@ -101,6 +101,11 @@ async function getDecodedClip(
  * THROWN failure) — so a caller tracking a concurrency count can always pair
  * one decrement with one call, regardless of which path this took.
  *
+ * Resolves with whether playback actually STARTED, which `onEnded` alone cannot
+ * say: the commonest false is a custom clip whose bytes this device has not
+ * synced yet, and that is the one case a caller can still act on (see
+ * useSoundboardPlayback's pending-trigger replay).
+ *
  * The throw case is why the whole body is wrapped: `getDecodedClip` returns
  * null for a failed decode but still propagates a rejection from the bytes
  * fetch beneath it (a preset's `fetch`, or the cache-read IPC). Callers invoke
@@ -114,17 +119,17 @@ export async function playClip(
   source: SoundboardClipSource,
   cueVolume: number,
   onEnded?: () => void,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const ctx = getSharedAudioContext();
     if (!ctx) {
       onEnded?.();
-      return;
+      return false;
     }
     const buffer = await getDecodedClip(ctx, clipId, source);
     if (!buffer) {
       onEnded?.();
-      return;
+      return false;
     }
 
     const src = ctx.createBufferSource();
@@ -138,7 +143,9 @@ export async function playClip(
     // this throws `onended` can never fire — so the catch below is always the
     // FIRST and only call, never a second one.
     src.start();
+    return true;
   } catch {
     onEnded?.();
+    return false;
   }
 }

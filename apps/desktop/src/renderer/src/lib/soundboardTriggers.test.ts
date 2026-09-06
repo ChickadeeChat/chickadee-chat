@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_CONCURRENT_SOUNDBOARD_VOICES,
   MIN_TRIGGER_GAP_MS_PER_PEER,
+  PENDING_TRIGGER_TTL_MS,
   canPlayTrigger,
   canTriggerLocally,
   isSenderMuted,
   isTriggerAdvertised,
+  prunePendingTriggers,
   pruneTriggerTimes,
   shouldAcceptTrigger,
+  takePendingTrigger,
+  type PendingTrigger,
 } from './soundboardTriggers';
 import type { Peer } from '@chickadee/shared';
 import { buildSoundboardSections, collectPeerGroups } from './soundboardSections';
@@ -225,5 +229,52 @@ describe('canTriggerLocally', () => {
   it('applies regardless of what set the trigger off', () => {
     expect(canTriggerLocally(1_100, 1_000, 1_000)).toBe(false);
     expect(canTriggerLocally(2_100, 1_000, 1_000)).toBe(true);
+  });
+});
+
+describe('pending triggers', () => {
+  const pendingAt = (at: number): Map<string, PendingTrigger> =>
+    new Map([['hash-a', { fromPeerId: 'alice', at }]]);
+
+  it('replays a press whose bytes land inside the TTL', () => {
+    const pending = pendingAt(1_000);
+    expect(takePendingTrigger(pending, 'hash-a', 1_000 + PENDING_TRIGGER_TTL_MS - 1)).toEqual({
+      fromPeerId: 'alice',
+      at: 1_000,
+    });
+  });
+
+  it('drops one that lands at or past the TTL', () => {
+    const pending = pendingAt(1_000);
+    expect(takePendingTrigger(pending, 'hash-a', 1_000 + PENDING_TRIGGER_TTL_MS)).toBeNull();
+  });
+
+  // A clip arriving twice (a re-sync after the cache was cleared) must not
+  // resurrect a press that already played.
+  it('consumes the entry either way, so one press can only play once', () => {
+    const fresh = pendingAt(1_000);
+    takePendingTrigger(fresh, 'hash-a', 1_100);
+    expect(fresh.size).toBe(0);
+
+    const stale = pendingAt(1_000);
+    takePendingTrigger(stale, 'hash-a', 99_000);
+    expect(stale.size).toBe(0);
+  });
+
+  it('ignores a hash nobody pressed', () => {
+    const pending = pendingAt(1_000);
+    expect(takePendingTrigger(pending, 'hash-b', 1_100)).toBeNull();
+    expect(pending.size).toBe(1);
+  });
+
+  // Nothing else revisits an entry whose clip never arrives — the possessor may
+  // have left, or never had it — so the write path is the only sweep there is.
+  it('prunes only entries past the TTL', () => {
+    const pending = new Map<string, PendingTrigger>([
+      ['old', { fromPeerId: 'alice', at: 1_000 }],
+      ['recent', { fromPeerId: 'bob', at: 50_000 }],
+    ]);
+    prunePendingTriggers(pending, 50_500);
+    expect([...pending.keys()]).toEqual(['recent']);
   });
 });
