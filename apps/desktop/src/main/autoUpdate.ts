@@ -50,7 +50,18 @@ export function configureAutoUpdate(): void {
   });
   autoUpdater.on('update-available', (info) => {
     updateFound = true;
-    send('chickadee:update-available', { version: info.version });
+    // releaseNotes is the CHANGELOG section electron-builder embedded in
+    // latest.yml (releaseInfo.releaseNotesFile). It is typed
+    // string | ReleaseNoteInfo[] | null: the array shape only appears under
+    // autoUpdater.fullChangelog, which stays OFF deliberately — turning it on
+    // makes electron-updater ignore our latest.yml notes and scrape the releases
+    // Atom feed instead, whose <content> is rendered HTML and would need a
+    // second, tag-stripping parser. Narrowed here so only the format
+    // parseChangelog() reads can ever reach the renderer.
+    send('chickadee:update-available', {
+      version: info.version,
+      releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : null,
+    });
     manualCheckPending = false;
   });
   autoUpdater.on('update-not-available', () => {

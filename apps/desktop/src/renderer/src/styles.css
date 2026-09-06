@@ -4506,6 +4506,22 @@
   width: 100%;
 }
 
+/* Capped in CSS rather than by slicing the bullet list, so a long release can't
+   grow this fixed-position card off the bottom of the screen. */
+.update-card__notes {
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+  margin: var(--s-2) 0 0;
+  max-height: 148px;
+  overflow-y: auto;
+  padding-left: var(--s-4);
+}
+
+.update-card__notes li + li {
+  margin-top: var(--s-1);
+}
+
 /* Incoming-batch file list in the accept modal. */
 .incoming-files {
   list-style: none;
@@ -4621,6 +4637,56 @@
   color: var(--dim);
   font-size: var(--fs-1);
   margin: 0;
+}
+
+/* The bundled CHANGELOG. .about-modal centres its children, so this stretches
+   and re-aligns left — a release list reads as broken centred. */
+.about-modal__notes {
+  align-self: stretch;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  margin-top: var(--s-2);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--border);
+}
+
+.about-modal__notes-title {
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  margin: 0;
+}
+
+.about-modal__release-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin-bottom: var(--s-1);
+}
+
+.about-modal__release-version {
+  color: var(--accent-ink);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+}
+
+.about-modal__release-date {
+  color: var(--dim);
+  font-size: var(--fs-1);
+}
+
+.about-modal__bullets {
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+  margin: 0;
+  padding-left: var(--s-4);
+}
+
+.about-modal__bullets li + li {
+  margin-top: var(--s-1);
 }
 
 /* ── Legal Information modal ─────────────────────────────── */

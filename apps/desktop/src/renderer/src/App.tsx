@@ -2134,6 +2134,7 @@ export function App(): React.JSX.Element {
         version={appUpdate.version}
         percent={appUpdate.percent}
         error={appUpdate.error}
+        releaseNotes={appUpdate.releaseNotes}
         onDownload={appUpdate.download}
         onInstall={appUpdate.install}
         onDismiss={appUpdate.dismiss}

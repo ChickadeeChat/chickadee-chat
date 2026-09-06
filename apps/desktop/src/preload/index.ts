@@ -384,7 +384,9 @@ const api = {
     /** Manual-check-only feedback: fires right after a manual check() call. */
     onChecking: subscription('chickadee:update-checking'),
     /** Fires for both silent and manual checks whenever a newer version exists. */
-    onAvailable: payloadSubscription<{ version: string }>('chickadee:update-available'),
+    onAvailable: payloadSubscription<{ version: string; releaseNotes: string | null }>(
+      'chickadee:update-available',
+    ),
     /** Manual-check-only: no newer version found. */
     onNotAvailable: subscription('chickadee:update-not-available'),
     /** Manual-check-only: the check or download failed. */

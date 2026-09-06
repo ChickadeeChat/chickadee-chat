@@ -77,13 +77,18 @@ Notes:
 
 The **installer build** (not the portable exe) auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking GitHub Releases on this repo. To ship a release:
 
-1. Bump `apps/desktop/package.json` `version` (arms the [beta version-gate wipe](CLAUDE.md) too) and merge to `main`.
-2. Tag that commit `v<version>` (e.g. `v0.4.2`) and push the tag.
-3. `.github/workflows/release.yml` builds both Windows artifacts and publishes them to a GitHub Release with `latest.yml` — the file electron-updater reads to detect a newer version.
+1. Draft the patch notes — `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**; it is what users see in the update prompt.
+2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a section for that version, so a bump can't ship an empty release body.
+3. Tag that commit `v<version>` (e.g. `v0.6.4`) and push the tag.
+4. `.github/workflows/release.yml` builds both Windows artifacts and publishes them to a GitHub Release with `latest.yml` — the file electron-updater reads to detect a newer version.
+
+`scripts/release-notes.mjs` (the root `predist`/`prerelease` hook) extracts that one CHANGELOG section into `apps/desktop/release-notes.md`, which electron-builder's `releaseInfo.releaseNotesFile` turns into **both** the GitHub release body and `latest.yml`'s `releaseNotes` — so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
 
 Installed apps check for updates ~10s after launch and every 4 hours, prompting **"Update available — Download?"** before pulling any bytes; a manual **Check for Updates** button lives in the title-bar → About dialog. Portable-exe users aren't offered auto-update (there's no installed app for it to replace) and should just grab the newer portable `.exe` from Releases by hand.
 
-To build a release locally instead of via CI: `npm run release` (needs a `GH_TOKEN` env var with repo write access), then `gh release edit v<version> --draft=false` — electron-builder's `releaseType: release` config is unreliable in practice and can still leave the release as a draft, which electron-updater silently ignores.
+**The repo must stay public.** electron-updater checks anonymously — it never ships a token — and GitHub 404s those requests against a private repo, which breaks auto-update invisibly for every installed client.
+
+To build a release locally instead of via CI: push the tag **first** (GitHub refuses a non-draft release whose tag doesn't exist yet), then `npm run release` (needs a `GH_TOKEN` env var with repo write access), then `node scripts/reconcile-release.mjs v<version>` — electron-builder can leave the release as a draft, or split one tag's upload across two release objects, and either makes it invisible to electron-updater.
 
 ## Connecting to a signaling server
 

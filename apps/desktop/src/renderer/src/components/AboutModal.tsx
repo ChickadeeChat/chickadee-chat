@@ -1,7 +1,14 @@
 import { Modal } from './Modal';
 import { Logo } from './Logo';
 import { getAppVersion } from '../lib/appInfo';
+import { parseChangelog } from '../lib/changelog';
 import type { UpdateStatus } from '../hooks/useAppUpdate';
+// Six levels up to the repo root. Inlined into the renderer chunk at build time,
+// so it ships under electron-builder's `files: [out/**]` with no runtime read.
+import CHANGELOG from '../../../../../../CHANGELOG.md?raw';
+
+// Module scope: the bundled file cannot change while the app runs.
+const RELEASES = parseChangelog(CHANGELOG);
 
 interface AboutModalProps {
   onClose: () => void;
@@ -54,6 +61,24 @@ export function AboutModal({
           Check for Updates
         </button>
         {statusLabel && <p className="about-modal__update-status">{statusLabel}</p>}
+        {RELEASES.length > 0 && (
+          <div className="about-modal__notes">
+            <h3 className="about-modal__notes-title">What's new</h3>
+            {RELEASES.map((release) => (
+              <div key={release.version}>
+                <div className="about-modal__release-head">
+                  <span className="about-modal__release-version">{release.version}</span>
+                  <span className="about-modal__release-date">{release.date}</span>
+                </div>
+                <ul className="about-modal__bullets">
+                  {release.bullets.map((bullet) => (
+                    <li key={bullet}>{bullet}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Modal>
   );

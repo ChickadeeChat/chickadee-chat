@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { X } from 'lucide-react';
+import { parseChangelog } from '../lib/changelog';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 
 interface UpdateCardProps extends AppUpdateState {
@@ -17,10 +19,15 @@ export function UpdateCard({
   status,
   version,
   percent,
+  releaseNotes,
   onDownload,
   onInstall,
   onDismiss,
 }: UpdateCardProps): React.JSX.Element | null {
+  // One section, so the first entry is the whole of it. Empty for any release
+  // published before the pipeline started writing a body.
+  const bullets = useMemo(() => parseChangelog(releaseNotes ?? '')[0]?.bullets ?? [], [releaseNotes]);
+
   if (status !== 'available' && status !== 'downloading' && status !== 'downloaded') return null;
 
   return (
@@ -42,6 +49,13 @@ export function UpdateCard({
             </button>
           )}
         </div>
+        {bullets.length > 0 && (
+          <ul className="update-card__notes">
+            {bullets.map((bullet) => (
+              <li key={bullet}>{bullet}</li>
+            ))}
+          </ul>
+        )}
         {status === 'downloading' && (
           <div className="transfer-card__track">
             <div className="transfer-card__fill" style={{ width: `${percent}%` }} />

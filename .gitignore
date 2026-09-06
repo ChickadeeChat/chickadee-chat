@@ -29,3 +29,7 @@ Thumbs.db
 
 # Built on demand by scripts/webrtc-probe/run.mjs
 scripts/webrtc-probe/probe-bundle.js
+
+# Generated per build by scripts/release-notes.mjs from the CHANGELOG.md
+# section for the current version (electron-builder releaseInfo.releaseNotesFile).
+apps/desktop/release-notes.md

@@ -18,6 +18,18 @@ publish:
   # release left in draft form is invisible to every installed app checking
   # for updates.
   releaseType: release
+releaseInfo:
+  # The CHANGELOG.md section for this version, written by
+  # scripts/release-notes.mjs (root predist/prerelease). Explicit, and top-level
+  # rather than under win:, because electron-builder resolves releaseInfo from
+  # two different places: the GitHub release body reads config.releaseInfo and
+  # falls back to projectDir/release-notes.md, while latest.yml reads
+  # platformSpecificBuildOptions.releaseInfo || config.releaseInfo and, with no
+  # explicit file, searches only buildResourcesDir (apps/desktop/build/) — which
+  # the root .gitignore ignores, the same trap documented for installer.nsh. One
+  # explicit path feeds both, so the notes in the release body and the notes the
+  # update prompt shows can't diverge.
+  releaseNotesFile: release-notes.md
 files:
   - out/**
   - package.json
