@@ -22,6 +22,18 @@ export interface SoundboardServeArgs {
 
 export interface SoundboardServe {
   handleFetchRequest: (msg: Extract<ServerMessage, { type: 'soundboard-fetch-request' }>) => Promise<void>;
+  /** A request was torn down here — drop what it still has queued and free the slots it holds. */
+  releaseRequest: (requestId: string) => void;
+  /** Serving stops entirely (feature off, unmount): drop the queue and the in-flight count with it. */
+  reset: () => void;
+}
+
+/** One clip waiting for a free send slot. Queued rather than started, so the cap spans every requester. */
+interface QueuedSend {
+  rootRequestId: string;
+  index: number;
+  hash: string;
+  toPeerId: string;
 }
 
 /** The possessor side: serve what this device is currently sharing, and cancel
@@ -42,6 +54,52 @@ export function useSoundboardServe(args: SoundboardServeArgs): SoundboardServe {
   // change to the local library must never re-run the requester's planning effect.
   const activeOwnHashesRef = useRef(activeOwnHashes);
   activeOwnHashesRef.current = activeOwnHashes;
+
+  /**
+   * Derived ids of the send links currently open, and the clips still waiting
+   * for one. Both are hook-level, so SOUNDBOARD_FETCH_CONCURRENCY bounds this
+   * device's uploads across every requester at once rather than per request.
+   * Scoped per request it multiplied by the room: three peers joining together
+   * each get their own request, so a possessor opened 3 x 3 concurrent uploads
+   * of its own clips on one uplink — the one already carrying its voice and,
+   * possibly, the stage.
+   */
+  const activeSendIdsRef = useRef<Set<string>>(new Set());
+  const sendQueueRef = useRef<QueuedSend[]>([]);
+
+  const drainSendQueue = (): void => {
+    while (canStartFetch(activeSendIdsRef.current.size) && sendQueueRef.current.length > 0) {
+      const next = sendQueueRef.current.shift() as QueuedSend;
+      const derivedId = makeBatchFileId(next.rootRequestId, next.index);
+      activeSendIdsRef.current.add(derivedId);
+      void startSendLink(next.rootRequestId, next.index, next.hash, next.toPeerId, () => {
+        activeSendIdsRef.current.delete(derivedId);
+        drainSendQueue();
+      });
+    }
+  };
+
+  /**
+   * The counter can only self-heal through a link's own callbacks, and the
+   * fetch-cancel dispatch closes matching links WITHOUT settling them — which,
+   * now that the cap is global, would strand a slot for the session instead of
+   * for one request. Matches the same two id forms that dispatch does, since a
+   * cancel may name a whole request or a single clip of one.
+   */
+  const releaseRequest = (requestId: string): void => {
+    const prefix = `${requestId}:`;
+    const matches = (id: string): boolean => id === requestId || id.startsWith(prefix);
+    sendQueueRef.current = sendQueueRef.current.filter(
+      (s) => !matches(makeBatchFileId(s.rootRequestId, s.index)),
+    );
+    for (const id of activeSendIdsRef.current) if (matches(id)) activeSendIdsRef.current.delete(id);
+    drainSendQueue();
+  };
+
+  const reset = (): void => {
+    sendQueueRef.current = [];
+    activeSendIdsRef.current.clear();
+  };
 
   // Possessor side. Two gates, in this order, BEFORE the cache is consulted:
   //   1. customEnabled — turning custom clips off must stop SERVING them, not
@@ -83,20 +141,10 @@ export function useSoundboardServe(args: SoundboardServeArgs): SoundboardServe {
       cancelServedClip(msg.requestId, index, msg.from);
     }
 
-    let cursor = 0;
-    let activeCount = 0;
-    const startNext = (): void => {
-      while (canStartFetch(activeCount) && cursor < servable.length) {
-        const { hash, index } = servable[cursor];
-        cursor += 1;
-        activeCount += 1;
-        void startSendLink(msg.requestId, index, hash, msg.from, () => {
-          activeCount -= 1;
-          startNext();
-        });
-      }
-    };
-    startNext();
+    for (const { hash, index } of servable) {
+      sendQueueRef.current.push({ rootRequestId: msg.requestId, index, hash, toPeerId: msg.from });
+    }
+    drainSendQueue();
   };
 
   /**
@@ -155,5 +203,5 @@ export function useSoundboardServe(args: SoundboardServeArgs): SoundboardServe {
     linksRef.current.set(derivedId, link);
   };
 
-  return { handleFetchRequest };
+  return { handleFetchRequest, releaseRequest, reset };
 }

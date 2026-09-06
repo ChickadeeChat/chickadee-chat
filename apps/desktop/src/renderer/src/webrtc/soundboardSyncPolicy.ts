@@ -6,7 +6,12 @@ import { MAX_SOUNDBOARD_FETCH_HASHES } from '@chickadee/shared';
  * reused unchanged by useSoundboardSync.
  */
 
-/** Max simultaneous per-hash send links a possessor keeps open for one fetch-request at a time. */
+/**
+ * Max simultaneous per-hash send links a possessor keeps open, across EVERY
+ * requester at once — not per fetch-request, which multiplied by the room:
+ * peers joining together each send their own request, so a possessor opened
+ * this many uploads per newcomer on the one uplink already carrying its voice.
+ */
 export const SOUNDBOARD_FETCH_CONCURRENCY = 3;
 
 export interface MissingClipPeer {

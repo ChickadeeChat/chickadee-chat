@@ -95,11 +95,21 @@ export function useSoundboardSync({
         for (const id of [...linksRef.current.keys()]) {
           if (id === msg.requestId || id.startsWith(prefix)) closeLink(id);
         }
+        // Closing a send link doesn't fire its settle callback, so the possessor
+        // side has to be told directly or it holds those slots for the session.
+        serveRef.current.releaseRequest(msg.requestId);
         fetchRef.current.settleWholeRequest(msg.requestId);
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subscribe]);
+
+  const teardown = (): void => {
+    for (const link of linksRef.current.values()) link.close();
+    linksRef.current.clear();
+    fetchRef.current.reset();
+    serveRef.current.reset();
+  };
 
   // Off means off: close everything in flight, not just "stop starting new
   // syncs". Covers BOTH flags — turning custom clips off has to tear down
@@ -107,16 +117,12 @@ export function useSoundboardSync({
   // keeps uploading a clip the user just stopped sharing.
   useEffect(() => {
     if (enabled && customEnabled) return;
-    for (const link of linksRef.current.values()) link.close();
-    linksRef.current.clear();
-    fetchRef.current.reset();
+    teardown();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, customEnabled]);
 
   useEffect(() => {
-    return () => {
-      for (const link of linksRef.current.values()) link.close();
-      linksRef.current.clear();
-      fetchRef.current.reset();
-    };
+    return teardown;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

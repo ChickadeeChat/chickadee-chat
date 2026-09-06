@@ -22,6 +22,19 @@ export interface ChatImageServeArgs {
 
 export interface ChatImageServe {
   handleFetchRequest: (msg: Extract<ServerMessage, { type: 'chat-image-fetch-request' }>) => Promise<void>;
+  /** A request was torn down here — drop what it still has queued and free the slots it holds. */
+  releaseRequest: (requestId: string) => void;
+  /** Serving stops entirely (chat off, room switch, unmount): drop the queue and the in-flight count with it. */
+  reset: () => void;
+}
+
+/** One image waiting for a free send slot. Queued rather than started, so the cap spans every requester. */
+interface QueuedSend {
+  rootRequestId: string;
+  index: number;
+  hash: string;
+  mime: ChatImageMime;
+  toPeerId: string;
 }
 
 /**
@@ -42,6 +55,56 @@ export function useChatImageServe(args: ChatImageServeArgs): ChatImageServe {
   // message must never re-run the requester's planning.
   const ownImagesRef = useRef(ownImages);
   ownImagesRef.current = ownImages;
+
+  /**
+   * Derived ids of the send links currently open, and the images still waiting
+   * for one. Both are hook-level, so CHAT_IMAGE_FETCH_CONCURRENCY bounds this
+   * device's uploads across every requester at once rather than per request.
+   * Scoped per request it multiplied by the room: one posted image reaches all
+   * 7 peers at the same instant, each arms its own CHAT_IMAGE_QUEUE_DEBOUNCE_MS
+   * from that instant, so their requests land together and the poster opened a
+   * send link per peer — up to MAX_CHAT_IMAGE_BYTES each, on the uplink already
+   * carrying their voice and, possibly, the stage.
+   */
+  const activeSendIdsRef = useRef<Set<string>>(new Set());
+  const sendQueueRef = useRef<QueuedSend[]>([]);
+
+  const drainSendQueue = (): void => {
+    while (
+      canStartFetch(activeSendIdsRef.current.size, CHAT_IMAGE_FETCH_CONCURRENCY) &&
+      sendQueueRef.current.length > 0
+    ) {
+      const next = sendQueueRef.current.shift() as QueuedSend;
+      const derivedId = makeBatchFileId(next.rootRequestId, next.index);
+      activeSendIdsRef.current.add(derivedId);
+      void startSendLink(next.rootRequestId, next.index, next.hash, next.mime, next.toPeerId, () => {
+        activeSendIdsRef.current.delete(derivedId);
+        drainSendQueue();
+      });
+    }
+  };
+
+  /**
+   * The counter can only self-heal through a link's own callbacks, and the
+   * fetch-cancel dispatch closes matching links WITHOUT settling them — which,
+   * now that the cap is global, would strand a slot for the session instead of
+   * for one request. Matches the same two id forms that dispatch does, since a
+   * cancel may name a whole request or a single image of one.
+   */
+  const releaseRequest = (requestId: string): void => {
+    const prefix = `${requestId}:`;
+    const matches = (id: string): boolean => id === requestId || id.startsWith(prefix);
+    sendQueueRef.current = sendQueueRef.current.filter(
+      (s) => !matches(makeBatchFileId(s.rootRequestId, s.index)),
+    );
+    for (const id of activeSendIdsRef.current) if (matches(id)) activeSendIdsRef.current.delete(id);
+    drainSendQueue();
+  };
+
+  const reset = (): void => {
+    sendQueueRef.current = [];
+    activeSendIdsRef.current.clear();
+  };
 
   /**
    * Tell the requester this ONE image isn't coming, using its derived id. Every
@@ -146,21 +209,11 @@ export function useChatImageServe(args: ChatImageServeArgs): ChatImageServe {
       cancelServedImage(msg.requestId, index, msg.from);
     }
 
-    let cursor = 0;
-    let activeCount = 0;
-    const startNext = (): void => {
-      while (canStartFetch(activeCount, CHAT_IMAGE_FETCH_CONCURRENCY) && cursor < servable.length) {
-        const { hash, index, mime } = servable[cursor];
-        cursor += 1;
-        activeCount += 1;
-        void startSendLink(msg.requestId, index, hash, mime, msg.from, () => {
-          activeCount -= 1;
-          startNext();
-        });
-      }
-    };
-    startNext();
+    for (const { hash, index, mime } of servable) {
+      sendQueueRef.current.push({ rootRequestId: msg.requestId, index, hash, mime, toPeerId: msg.from });
+    }
+    drainSendQueue();
   };
 
-  return { handleFetchRequest };
+  return { handleFetchRequest, releaseRequest, reset };
 }

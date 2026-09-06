@@ -89,6 +89,9 @@ export function useChatImages({
         for (const id of [...linksRef.current.keys()]) {
           if (id === msg.requestId || id.startsWith(prefix)) closeLink(id);
         }
+        // Closing a send link doesn't fire its settle callback, so the sender
+        // side has to be told directly or it holds those slots for the session.
+        serveRef.current.releaseRequest(msg.requestId);
         fetchRef.current.settleWholeRequest(msg.requestId);
       }
     });
@@ -99,6 +102,7 @@ export function useChatImages({
     for (const link of linksRef.current.values()) link.close();
     linksRef.current.clear();
     fetchRef.current.reset();
+    serveRef.current.reset();
   };
 
   // Off means off: close everything in flight, not just "stop starting". An

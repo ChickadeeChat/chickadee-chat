@@ -6,7 +6,12 @@ import { MAX_CHAT_IMAGE_FETCH_HASHES, type ChatImageMime } from '@chickadee/shar
  * already take a `max` — so only what genuinely differs lives here.
  */
 
-/** One sender's simultaneous send links. Half the soundboard's, because an image is up to 8x a clip. */
+/**
+ * One sender's simultaneous send links, across EVERY requester at once — not per
+ * fetch-request, which multiplied by the room: a posted image reaches all peers
+ * in the same instant, so their debounces expire together and the poster opened
+ * a link per peer. Half the soundboard's, because an image is up to 8x a clip.
+ */
 export const CHAT_IMAGE_FETCH_CONCURRENCY = 2;
 /** Distinct senders contacted at once, so the worst case is 2x2 = 4 fresh negotiations. */
 export const CHAT_IMAGE_REQUEST_CONCURRENCY = 2;
