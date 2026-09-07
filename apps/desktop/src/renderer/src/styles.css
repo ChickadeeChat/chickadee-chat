@@ -3815,6 +3815,38 @@
    exactly --s-3 on the right, matching the left. This is why --scrollbar-w is a
    token — the compensation has to equal ::-webkit-scrollbar's width exactly or
    it just moves the asymmetry. */
+/* Bank chips: switch the whole active set to one category, so the 25 trigger
+   positions re-point at a new bank of sounds with no rebinding. Sits OUTSIDE
+   .soundboard-panel__scrollable deliberately — the panel root is a column flex
+   with its own gap, so a direct child is pinned above the scroll region for
+   free, and it stays clear of that container's scrollbar-gutter accounting.
+   Scrolls rather than wraps: categories are capped at 16 and a wrapping row
+   would push the grid down by an amount that changes as banks are added. */
+.soundboard-panel__banks {
+  display: flex;
+  gap: var(--s-1);
+  overflow-x: auto;
+  flex: 0 0 auto;
+  scrollbar-width: none;
+}
+
+.soundboard-panel__banks::-webkit-scrollbar {
+  display: none;
+}
+
+.soundboard-panel__bank {
+  flex: 0 0 auto;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.soundboard-panel__bank:hover:not(.seg-btn--active) {
+  border-color: var(--accent-ink);
+}
+
 .soundboard-panel__scrollable {
   display: flex;
   flex-direction: column;

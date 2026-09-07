@@ -53,6 +53,8 @@ export interface SoundboardLibrary {
   setClipShared: (hash: string, shared: boolean) => void;
   /** The bulk arm of the same switch, over every clip in a category. Fills to the cap; whatever didn't fit is reported through `actionError`. */
   setCategoryShared: (id: string, shared: boolean) => void;
+  /** The bank switch: make this category the entire active set, replacing whatever was on. */
+  setCategoryExclusive: (id: string) => void;
   /** Move a clip to a category and/or reposition it — drag position IS clip order. `beforeHash: null` appends to the end. */
   moveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
   /** Reposition a category. `beforeId: null` moves it to the end. Order decides which hotkey positions its clips occupy. */
@@ -243,6 +245,16 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled, setActionError],
   );
 
+  const setCategoryExclusive = useCallback(
+    (id: string) => {
+      if (!enabled) return;
+      void window.chickadee?.soundboard.setCategoryExclusive(id).then((result) => {
+        if (result?.skipped) setActionError(skippedMessage(result.skipped));
+      });
+    },
+    [enabled, setActionError],
+  );
+
   const moveClip = useCallback(
     (hash: string, categoryId: string, beforeHash: string | null) => {
       if (!enabled) return;
@@ -309,6 +321,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     deleteCategory,
     setClipShared,
     setCategoryShared,
+    setCategoryExclusive,
     moveClip,
     reorderCategory,
     renameClip,

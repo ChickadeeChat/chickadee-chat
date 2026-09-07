@@ -1691,7 +1691,9 @@ export function App(): React.JSX.Element {
     soundboardPanelOpen && inRoom ? (
       <SoundboardPanel
         ownClips={soundboardLibrary.activeOwnClips}
+        allOwnClips={soundboardLibrary.ownClips}
         ownCategories={soundboardLibrary.categories}
+        onSelectBank={soundboardLibrary.setCategoryExclusive}
         peers={signaling.peers}
         presetsEnabled={soundboardPresetsEnabled}
         customEnabled={soundboardCustomEnabled}

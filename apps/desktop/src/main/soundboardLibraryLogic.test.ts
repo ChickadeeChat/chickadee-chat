@@ -27,6 +27,7 @@ import {
   reorderCategory,
   renameCategory,
   renameClip,
+  setCategoryExclusive,
   setCategoryShared,
   setClipColor,
   setClipIcon,
@@ -912,5 +913,54 @@ describe('reorderCategory', () => {
       'a',
       UNCATEGORIZED_CATEGORY_ID,
     ]);
+  });
+});
+
+/**
+ * The bank switch: swap the whole active set to one category in one mutation.
+ * This is what the 25-clip cap pushes users into doing by hand, ~50 switches at
+ * a time.
+ */
+describe('setCategoryExclusive', () => {
+  const many = (n: number, categoryId: string, shared: boolean) =>
+    Array.from({ length: n }, (_, i) => clip(`${categoryId}${i}`, categoryId, 'Clip', shared));
+
+  it('activates the target and deactivates everything else', () => {
+    const clips = [...many(2, 'a', true), ...many(2, 'b', false)];
+    const { clips: next, skipped } = setCategoryExclusive(clips, 'b');
+    expect(next.filter((c) => c.shared).map((c) => c.hash)).toEqual(['b0', 'b1']);
+    expect(skipped).toBe(0);
+  });
+
+  /**
+   * The ordering is the whole trick. setCategoryShared FILLS free slots, so
+   * activating before clearing would find none free and report every clip as
+   * skipped — a switch that silently empties the board.
+   */
+  it('clears a FULL board before filling, rather than reporting everything skipped', () => {
+    const clips = [...many(25, 'a', true), ...many(25, 'b', false)];
+    const { clips: next, skipped } = setCategoryExclusive(clips, 'b');
+    expect(skipped).toBe(0);
+    expect(next.filter((c) => c.shared)).toHaveLength(25);
+    expect(next.filter((c) => c.shared).every((c) => c.categoryId === 'b')).toBe(true);
+  });
+
+  it('fills to the cap and reports the tail of an oversized bank', () => {
+    const clips = [...many(25, 'a', true), ...many(30, 'b', false)];
+    const { clips: next, skipped } = setCategoryExclusive(clips, 'b');
+    expect(next.filter((c) => c.shared)).toHaveLength(25);
+    expect(skipped).toBe(5);
+  });
+
+  it('switching to an empty category leaves nothing active', () => {
+    const { clips: next, skipped } = setCategoryExclusive(many(3, 'a', true), 'empty');
+    expect(next.some((c) => c.shared)).toBe(false);
+    expect(skipped).toBe(0);
+  });
+
+  it('re-selecting the bank already active is a no-op in effect', () => {
+    const clips = [...many(3, 'a', true), ...many(3, 'b', false)];
+    const { clips: next } = setCategoryExclusive(clips, 'a');
+    expect(next.filter((c) => c.shared).map((c) => c.hash)).toEqual(['a0', 'a1', 'a2']);
   });
 });

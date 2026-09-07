@@ -129,6 +129,8 @@ export interface InvokeChannels {
     hash: string,
     shared: boolean,
   ) => Promise<SoundboardWriteResult>;
+  /** The bank switch: deactivates everything, then fills from this category. One write, one push. */
+  'chickadee:soundboard-set-category-exclusive': (id: string) => Promise<{ ok: boolean; skipped: number }>;
   /** Fills to the active cap rather than refusing; `skipped` is what didn't fit. */
   'chickadee:soundboard-set-category-shared': (
     id: string,

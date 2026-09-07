@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
 import type { Peer, SoundboardCategory, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
+import { activeCategoryId } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
 import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections, sectionDropsIcons } from '../lib/soundboardSections';
@@ -15,7 +16,15 @@ const SOUNDBOARD_COOLDOWN_MS = 1000;
 interface SoundboardPanelProps {
   /** This user's own clips currently marked SHARED (see useSoundboardLibrary.activeOwnClips) — inactive clips never appear here. */
   ownClips: SoundboardLibraryClip[];
+  /**
+   * The WHOLE local library, active or not. Only the bank chips read it: they
+   * need to know which categories hold anything, which the active set cannot
+   * say — every category but the current one has nothing in it by definition.
+   */
+  allOwnClips: SoundboardLibraryClip[];
   ownCategories: SoundboardCategory[];
+  /** Switch the active set to this category wholesale. Absent hides the chips. */
+  onSelectBank?: (categoryId: string) => void;
   peers: Peer[];
   presetsEnabled: boolean;
   /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
@@ -76,7 +85,9 @@ interface SoundboardPanelProps {
  */
 export function SoundboardPanel({
   ownClips,
+  allOwnClips,
   ownCategories,
+  onSelectBank,
   peers,
   presetsEnabled,
   customEnabled,
@@ -214,6 +225,17 @@ export function SoundboardPanel({
   // but a persistent panel stealing the caret on every mount is just wrong.
   const showSearch = allSections.reduce((n, s) => n + s.tiles.length, 0) > 12;
 
+  // Only categories holding something: an empty one would clear the board and
+  // put nothing back. Below two there is nothing to switch BETWEEN, so the row
+  // is hidden entirely rather than shown with one inert chip — the same "earn
+  // your space" rule the search field follows.
+  const banks = useMemo(
+    () => ownCategories.filter((cat) => allOwnClips.some((c) => c.categoryId === cat.id)),
+    [ownCategories, allOwnClips],
+  );
+  const activeBank = useMemo(() => activeCategoryId(allOwnClips), [allOwnClips]);
+  const showBanks = customEnabled && onSelectBank !== undefined && banks.length > 1;
+
   return (
     <div
       className={`soundboard-panel side-panel${side === 'left' ? ' side-panel--left' : ''}${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}${fillDock ? ' side-panel--fill' : ''}`}
@@ -228,6 +250,26 @@ export function SoundboardPanel({
           aria-orientation="vertical"
           aria-label="Resize soundboard panel"
         />
+      )}
+
+      {showBanks && (
+        <div className="soundboard-panel__banks" role="group" aria-label="Sound banks">
+          {banks.map((bank) => {
+            const isActive = bank.id === activeBank;
+            return (
+              <button
+                key={bank.id}
+                type="button"
+                className={`seg-btn soundboard-panel__bank${isActive ? ' seg-btn--active' : ''}`}
+                aria-pressed={isActive}
+                title={isActive ? `${bank.name} is active` : `Switch to ${bank.name}`}
+                onClick={() => onSelectBank?.(bank.id)}
+              >
+                {bank.name}
+              </button>
+            );
+          })}
+        </div>
       )}
 
       {showSearch && (
