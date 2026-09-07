@@ -28,6 +28,7 @@ import {
   moveClipToGroup,
   normalizeGroupEntry,
   normalizeManifestEntry,
+  readManifestGroups,
   reconcileOrphanGroups,
   renameGroup,
   reorderGroup,
@@ -80,9 +81,11 @@ function loadManifest(): void {
   try {
     const parsed: unknown = JSON.parse(readFileSync(manifestPath(), 'utf8'));
     const p = parsed as Partial<SoundboardManifestFile> | null;
+    // Either key — see readManifestGroups. The next persist writes the current shape.
+    const rawGroups = readManifestGroups(p);
     // An old bare-array (pre-group) manifest fails this guard and loads empty
     // — the intended drop-on-load behaviour, no migration.
-    if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.clips) || !Array.isArray(p.groups)) {
+    if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.clips) || !rawGroups) {
       manifest = [];
       groups = defaultGroups();
       return;
@@ -90,8 +93,8 @@ function loadManifest(): void {
     // Read off the RAW groups first: normalizeGroupEntry drops the
     // pre-per-clip `shared` field, and a clip written before that field moved
     // has nothing else to inherit its state from.
-    const legacyShared = legacySharedGroupIds(p.groups);
-    const parsedGroups = p.groups
+    const legacyShared = legacySharedGroupIds(rawGroups);
+    const parsedGroups = rawGroups
       .map(normalizeGroupEntry)
       .filter((c): c is SoundboardGroup => c !== null);
     const loadedClips = p.clips

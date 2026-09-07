@@ -70,6 +70,23 @@ export function deriveClipName(filename: string): string {
 // re-adding content already in the library is a silent no-op, never a duplicate.
 
 /**
+ * The group list out of a parsed manifest file, whichever key it was written
+ * under. Groups were called categories until 0.6.4, and nothing else in the file
+ * identifies its vintage.
+ *
+ * Pulled out here rather than left inline in loadManifest because it is the one
+ * expression standing between an existing library and being silently emptied:
+ * the loader treats a non-array as "unreadable manifest" and starts over. Null
+ * when neither key holds an array, which IS that unreadable case.
+ */
+export function readManifestGroups(parsed: unknown): unknown[] | null {
+  const p = parsed as { groups?: unknown; categories?: unknown } | null;
+  if (Array.isArray(p?.groups)) return p.groups;
+  if (Array.isArray(p?.categories)) return p.categories;
+  return null;
+}
+
+/**
  * Reads `shared: true` off the RAW parsed groups — before
  * `normalizeGroupEntry` drops the field — so a library written when sharing
  * was whole-group keeps advertising exactly what it did before the upgrade.
@@ -94,16 +111,23 @@ export function legacySharedGroupIds(rawGroups: unknown): Set<string> {
 
 /**
  * Null = drop the entry; an invalid or legacy shape is dropped, not migrated.
- * Two exceptions, both because the clip shouldn't disappear over a schema
- * change: a legacy `groupId: null` moves onto the reserved Ungrouped id,
- * and a missing `shared` inherits its group's old whole-group flag via
- * `legacyShared`. Self-erasing — the next persist writes explicit flags.
+ * Three exceptions, all because the clip shouldn't disappear over a schema
+ * change: a pre-rename `categoryId` is read as `groupId`, a legacy
+ * `groupId: null` moves onto the reserved Ungrouped id, and a missing `shared`
+ * inherits its group's old whole-group flag via `legacyShared`. Self-erasing —
+ * the next persist writes the current shape.
  */
 export function normalizeManifestEntry(
   value: unknown,
   legacyShared: ReadonlySet<string> = new Set(),
 ): SoundboardLibraryClip | null {
-  const v = value as Partial<SoundboardLibraryClip> | null;
+  const v = value as (Partial<SoundboardLibraryClip> & { categoryId?: string | null }) | null;
+  // Groups were called categories until 0.6.4. Read the old key rather than
+  // rejecting on it: this validator DROPS anything off-shape, so a rename with
+  // no fallback here would silently delete every clip in an existing library.
+  // `!== undefined`, not `??`: an entry carrying NEITHER key is still dropped,
+  // exactly as before — only the key's name is forgiving, not its absence.
+  const rawGroupId = v?.groupId !== undefined ? v.groupId : v?.categoryId;
   if (
     !v ||
     typeof v !== 'object' ||
@@ -111,12 +135,12 @@ export function normalizeManifestEntry(
     typeof v.name !== 'string' ||
     typeof v.durationMs !== 'number' ||
     typeof v.sizeBytes !== 'number' ||
-    (typeof v.groupId !== 'string' && v.groupId !== null)
+    (typeof rawGroupId !== 'string' && rawGroupId !== null)
   ) {
     return null;
   }
-  const { hash, name, durationMs, sizeBytes, groupId } = v;
-  const resolvedGroupId = groupId ?? UNGROUPED_GROUP_ID;
+  const { hash, name, durationMs, sizeBytes } = v;
+  const resolvedGroupId = rawGroupId ?? UNGROUPED_GROUP_ID;
   const entry: SoundboardLibraryClip = {
     hash,
     name,
