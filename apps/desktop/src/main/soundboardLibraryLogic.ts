@@ -386,6 +386,50 @@ export function setClipShared(
 }
 
 /**
+ * Free enough slots for `groupId` by switching OTHER groups off whole, so a
+ * click on a group that cannot fit SWAPS rather than being half-honoured. A
+ * full board otherwise made the toggle useless exactly where it matters most:
+ * with 25 clips on, clicking the next 25-clip group activated nothing and
+ * reported all 25 as skipped.
+ *
+ * Two rules decide what goes, and both are load-bearing:
+ *
+ * - only when the group would not fit ENTIRELY, so an ordinary additive click
+ *   with room to spare never disturbs anything;
+ * - whole groups, from the END of the user's own group order, stopping the
+ *   moment it fits. Group order already decides which trigger positions each
+ *   group occupies, so it is the one signal the user controls — a base group
+ *   kept at the top is evicted LAST, and in the usual shape never at all.
+ *
+ * The clicked group is expressed intent and what was already on is not, so this
+ * honours the click in full at the smallest cost to prior state. The one case it
+ * cannot save is a base group that is the only thing left to take.
+ */
+export function makeRoomForGroup(
+  clips: SoundboardLibraryClip[],
+  groups: readonly SoundboardGroup[],
+  groupId: string,
+): SoundboardLibraryClip[] {
+  const activeIn = (id: string): number =>
+    clips.reduce((n, c) => (c.groupId === id && c.shared ? n + 1 : n), 0);
+  const needed = clips.reduce((n, c) => (c.groupId === groupId && !c.shared ? n + 1 : n), 0);
+  let free = remainingActiveSlots(clips);
+  if (needed === 0 || free >= needed) return clips;
+
+  const evict = new Set<string>();
+  for (let i = groups.length - 1; i >= 0 && free < needed; i -= 1) {
+    const id = groups[i].id;
+    if (id === groupId) continue;
+    const active = activeIn(id);
+    if (active === 0) continue;
+    evict.add(id);
+    free += active;
+  }
+  if (evict.size === 0) return clips;
+  return clips.map((c) => (evict.has(c.groupId) && c.shared ? { ...c, shared: false } : c));
+}
+
+/**
  * The bulk arm of the same switch: one call rewrites every clip in the
  * group, so a "share all of these" click stays ONE persist and ONE
  * space-wide manifest broadcast rather than one per clip.

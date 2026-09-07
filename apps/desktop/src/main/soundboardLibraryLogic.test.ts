@@ -17,6 +17,7 @@ import {
   defaultGroups,
   isCacheDebris,
   legacySharedGroupIds,
+  makeRoomForGroup,
   moveClipToGroup,
   normalizeGroupEntry,
   normalizeManifestEntry,
@@ -973,5 +974,80 @@ describe('readManifestGroups', () => {
     expect(readManifestGroups({ groups: 'nope' })).toBeNull();
     expect(readManifestGroups(null)).toBeNull();
     expect(readManifestGroups([])).toBeNull();
+  });
+});
+
+/**
+ * Restores the one-click swap that the move to toggles cost, without giving
+ * back the destructive behaviour it removed: a click that fits changes nothing
+ * else, and a click that does not evicts as little as it can.
+ */
+describe('makeRoomForGroup', () => {
+  const group = (id: string) => ({ id, name: id });
+  const many = (n: number, groupId: string, shared: boolean) =>
+    Array.from({ length: n }, (_, i) => clip(`${groupId}${i}`, groupId, 'Clip', shared));
+  const activeIds = (clips: SoundboardLibraryClip[]) =>
+    [...new Set(clips.filter((c) => c.shared).map((c) => c.groupId))].sort();
+
+  it('swaps a full board for another full group', () => {
+    const clips = [...many(25, 'a', true), ...many(25, 'b', false)];
+    const next = makeRoomForGroup(clips, [group('a'), group('b')], 'b');
+    expect(activeIds(next)).toEqual([]);
+    expect(setGroupShared(next, 'b', true).skipped).toBe(0);
+  });
+
+  /** The base-group case the toggle exists for: a small base at the top survives. */
+  it('evicts only the LAST group, leaving a base group at the top on', () => {
+    const clips = [...many(5, 'base', true), ...many(20, 'rotA', true), ...many(20, 'rotB', false)];
+    const next = makeRoomForGroup(clips, [group('base'), group('rotA'), group('rotB')], 'rotB');
+    expect(activeIds(next)).toEqual(['base']);
+    expect(setGroupShared(next, 'rotB', true).skipped).toBe(0);
+  });
+
+  /** Same rule with the sizes reversed — order decides, not size. */
+  it('keeps a LARGE base at the top and drops the small group after it', () => {
+    const clips = [...many(20, 'base', true), ...many(5, 'rotA', true), ...many(5, 'rotB', false)];
+    const next = makeRoomForGroup(clips, [group('base'), group('rotA'), group('rotB')], 'rotB');
+    expect(activeIds(next)).toEqual(['base']);
+  });
+
+  it('stops as soon as it fits rather than clearing the board', () => {
+    const clips = [
+      ...many(5, 'base', true),
+      ...many(10, 'mid', true),
+      ...many(10, 'last', true),
+      ...many(10, 'want', false),
+    ];
+    const next = makeRoomForGroup(clips, [group('base'), group('mid'), group('last'), group('want')], 'want');
+    expect(activeIds(next)).toEqual(['base', 'mid']);
+  });
+
+  it('changes nothing when the group already fits', () => {
+    const clips = [...many(5, 'base', true), ...many(10, 'b', false)];
+    expect(makeRoomForGroup(clips, [group('base'), group('b')], 'b')).toBe(clips);
+  });
+
+  it('changes nothing when the group is already fully active', () => {
+    const clips = many(25, 'a', true);
+    expect(makeRoomForGroup(clips, [group('a')], 'a')).toBe(clips);
+  });
+
+  it('never evicts the group being activated', () => {
+    // Partially on and over the cap on its own: the only candidate is itself.
+    const clips = [...many(20, 'a', true), ...many(20, 'a2', false)];
+    const next = makeRoomForGroup(clips, [group('a'), group('a2')], 'a2');
+    expect(activeIds(next)).toEqual([]);
+  });
+
+  it('skips groups that have nothing active to give', () => {
+    const clips = [...many(25, 'on', true), ...many(3, 'off', false), ...many(5, 'want', false)];
+    const next = makeRoomForGroup(clips, [group('on'), group('off'), group('want')], 'want');
+    expect(activeIds(next)).toEqual([]);
+  });
+
+  it('still reports the tail of a group larger than the cap', () => {
+    const clips = [...many(25, 'a', true), ...many(30, 'big', false)];
+    const next = makeRoomForGroup(clips, [group('a'), group('big')], 'big');
+    expect(setGroupShared(next, 'big', true).skipped).toBe(5);
   });
 });

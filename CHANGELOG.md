@@ -10,7 +10,7 @@ then edit it before releasing.
 
 ## 0.6.4 — 2026-09-07
 
-- Soundboard categories are now called groups, and each one can be switched on or off straight from the panel — your trigger keys and MIDI pads re-point at whatever is active.
+- Soundboard categories are now called groups, and each one can be switched on or off straight from the panel — your trigger keys and MIDI pads re-point at whatever is active. Turning on a group that does not fit switches off whatever it needs to, last group first, so swapping a full board is still one click.
 - Sounds shared by other people arrive far faster and no longer stop syncing partway through a long session.
 - A sound that has not arrived yet now says whether it is still downloading or is not coming, with a per-person progress count.
 

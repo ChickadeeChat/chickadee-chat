@@ -25,6 +25,7 @@ import {
   deriveClipName,
   defaultGroups,
   legacySharedGroupIds,
+  makeRoomForGroup,
   moveClipToGroup,
   normalizeGroupEntry,
   normalizeManifestEntry,
@@ -348,7 +349,9 @@ export function configureSoundboard(): void {
     'chickadee:soundboard-set-group-shared',
     (_e, id: unknown, shared: unknown): { ok: boolean; skipped: number } => {
       if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false, skipped: 0 };
-      const result = setGroupShared(manifest, id, shared);
+      // Activating makes room first, so a click on a group that cannot fit
+      // swaps instead of activating nothing and reporting every clip skipped.
+      const result = setGroupShared(shared ? makeRoomForGroup(manifest, groups, id) : manifest, id, shared);
       manifest = result.clips;
       persistManifest();
       pushManifestChanged();
