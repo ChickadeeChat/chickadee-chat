@@ -32,7 +32,6 @@ import {
   renameCategory,
   reorderCategory,
   renameClip,
-  setCategoryExclusive,
   setCategoryShared,
   setClipColor,
   setClipIcon,
@@ -347,18 +346,6 @@ export function configureSoundboard(): void {
     (_e, id: unknown, shared: unknown): { ok: boolean; skipped: number } => {
       if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false, skipped: 0 };
       const result = setCategoryShared(manifest, id, shared);
-      manifest = result.clips;
-      persistManifest();
-      pushManifestChanged();
-      return { ok: true, skipped: result.skipped };
-    },
-  );
-
-  handleInvoke(
-    'chickadee:soundboard-set-category-exclusive',
-    (_e, id: unknown): { ok: boolean; skipped: number } => {
-      if (typeof id !== 'string') return { ok: false, skipped: 0 };
-      const result = setCategoryExclusive(manifest, id);
       manifest = result.clips;
       persistManifest();
       pushManifestChanged();

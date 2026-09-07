@@ -236,9 +236,6 @@ const api = {
     /** The bulk arm of setClipShared, over every clip in a category (including Uncategorized) in one write. Activating fills to the cap and reports how many clips didn't fit. */
     setCategoryShared: (id: string, shared: boolean): Promise<{ ok: boolean; skipped: number }> =>
       invoke('chickadee:soundboard-set-category-shared', id, shared),
-    /** The bank switch: makes this category the whole active set, in one write. */
-    setCategoryExclusive: (id: string): Promise<{ ok: boolean; skipped: number }> =>
-      invoke('chickadee:soundboard-set-category-exclusive', id),
     /**
      * Move a clip to a category and/or reposition it — drag position IS clip
      * order. `beforeHash: null` appends to the end (of the destination

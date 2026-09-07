@@ -3,7 +3,6 @@ import type { SoundboardCategory, SoundboardLibraryClip } from './protocol';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
 import {
   activeClips,
-  activeCategoryId,
   categoryShareState,
   defaultSharedForCategory,
   deriveSharedClipMeta,
@@ -169,32 +168,5 @@ describe('defaultSharedForCategory', () => {
 
   it('is INACTIVE for a category the user has switched entirely off', () => {
     expect(defaultSharedForCategory([clip('1', 'a', false)], 'a')).toBe(false);
-  });
-});
-
-/** What the panel's bank chips render as selected. Derived, never stored. */
-describe('activeCategoryId', () => {
-  it('names the category every active clip belongs to', () => {
-    const clips = [clip('1', 'a', true), clip('2', 'a', true), clip('3', 'b', false)];
-    expect(activeCategoryId(clips)).toBe('a');
-  });
-
-  /**
-   * The case that rules out `categoryShareState === 'all'`: a 30-clip bank that
-   * filled the 25 slots reads 'partial' and is still exactly the bank in use.
-   */
-  it('names a bank that only PARTLY fit under the cap', () => {
-    const clips = [clip('1', 'a', true), clip('2', 'a', true), clip('3', 'a', false)];
-    expect(activeCategoryId(clips)).toBe('a');
-    expect(categoryShareState(clips, 'a')).toBe('partial');
-  });
-
-  it('is null for a hand-curated set spanning categories', () => {
-    expect(activeCategoryId([clip('1', 'a', true), clip('2', 'b', true)])).toBeNull();
-  });
-
-  it('is null when nothing is active at all', () => {
-    expect(activeCategoryId([clip('1', 'a', false)])).toBeNull();
-    expect(activeCategoryId([])).toBeNull();
   });
 });

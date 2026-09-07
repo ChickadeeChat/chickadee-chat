@@ -1693,7 +1693,7 @@ export function App(): React.JSX.Element {
         ownClips={soundboardLibrary.activeOwnClips}
         allOwnClips={soundboardLibrary.ownClips}
         ownCategories={soundboardLibrary.categories}
-        onSelectBank={soundboardLibrary.setCategoryExclusive}
+        onToggleCategory={soundboardLibrary.setCategoryShared}
         pendingHashes={soundboardSync.pendingHashes}
         peers={signaling.peers}
         presetsEnabled={soundboardPresetsEnabled}

@@ -394,24 +394,6 @@ export function setCategoryShared(
   return { clips: next, skipped };
 }
 
-/**
- * Switch the active set to ONE category — the bank switch, and the whole answer
- * to the workflow the 25-clip cap encourages: organize in banks of 25, then swap
- * between them. Doing it by hand is ~50 individual switches.
- *
- * Deactivating FIRST is load-bearing, not stylistic: `setCategoryShared` fills
- * whatever slots are free, so activating against a full library would fill zero
- * and report every clip as skipped. Both halves therefore run over one array, in
- * that order, so the whole switch is one mutation — one disk write, one library
- * push, one debounced broadcast — rather than N.
- */
-export function setCategoryExclusive(
-  clips: SoundboardLibraryClip[],
-  categoryId: string,
-): { clips: SoundboardLibraryClip[]; skipped: number } {
-  const cleared = clips.map((c) => (c.shared ? { ...c, shared: false } : c));
-  return setCategoryShared(cleared, categoryId, true);
-}
 
 // The cache holds two populations with very different lifetimes: the user's own
 // clips (manifest-backed, capped, user-managed) and clips pulled from peers (no

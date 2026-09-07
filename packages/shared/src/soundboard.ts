@@ -141,25 +141,3 @@ export function defaultSharedForCategory(
   return state !== 'none';
 }
 
-/**
- * The category every active clip belongs to, or null when they span several (or
- * there are none) — what the panel's bank chips render as selected.
- *
- * Deliberately NOT `categoryShareState === 'all'`: a 30-clip category that filled
- * the 25 slots reads `'partial'` and is still exactly the bank in use. The
- * question here is which category the ACTIVE SET came from, which is a different
- * one from whether a category is fully active.
- *
- * Derived on every read rather than stored, so it follows a bulk toggle, a
- * single clip switched off, and a move between categories for free — there is no
- * "current bank" to keep in sync with the clips.
- */
-export function activeCategoryId(clips: readonly SoundboardLibraryClip[]): string | null {
-  let found: string | null = null;
-  for (const clip of clips) {
-    if (!clip.shared) continue;
-    if (found === null) found = clip.categoryId;
-    else if (found !== clip.categoryId) return null;
-  }
-  return found;
-}

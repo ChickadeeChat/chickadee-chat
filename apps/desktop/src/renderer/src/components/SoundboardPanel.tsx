@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
 import type { Peer, SoundboardCategory, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
-import { activeCategoryId } from '@chickadee/shared';
+import { categoryShareState } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
 import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections, sectionDropsIcons } from '../lib/soundboardSections';
@@ -23,8 +23,8 @@ interface SoundboardPanelProps {
    */
   allOwnClips: SoundboardLibraryClip[];
   ownCategories: SoundboardCategory[];
-  /** Switch the active set to this category wholesale. Absent hides the chips. */
-  onSelectBank?: (categoryId: string) => void;
+  /** Turn a whole category on or off — the sounds manager's bulk arm, in the panel. Absent hides the chips. */
+  onToggleCategory?: (categoryId: string, shared: boolean) => void;
   /**
    * Peer clip hashes currently being pulled (useSoundboardSync). Paired with the
    * cache probe below, this is what lets an unplayable tile say WHICH it is:
@@ -93,7 +93,7 @@ export function SoundboardPanel({
   ownClips,
   allOwnClips,
   ownCategories,
-  onSelectBank,
+  onToggleCategory,
   pendingHashes,
   peers,
   presetsEnabled,
@@ -232,16 +232,19 @@ export function SoundboardPanel({
   // but a persistent panel stealing the caret on every mount is just wrong.
   const showSearch = allSections.reduce((n, s) => n + s.tiles.length, 0) > 12;
 
-  // Only categories holding something: an empty one would clear the board and
-  // put nothing back. Below two there is nothing to switch BETWEEN, so the row
-  // is hidden entirely rather than shown with one inert chip — the same "earn
-  // your space" rule the search field follows.
+  // Only categories holding something: an empty one has nothing to switch on.
+  // Below two there is nothing to arrange, so the row is hidden entirely rather
+  // than shown with one inert chip — the "earn your space" rule the search field
+  // follows. State comes from the same categoryShareState the sounds manager
+  // reads, so the two controls can never disagree about what a category is.
   const banks = useMemo(
-    () => ownCategories.filter((cat) => allOwnClips.some((c) => c.categoryId === cat.id)),
+    () =>
+      ownCategories
+        .map((cat) => ({ ...cat, state: categoryShareState(allOwnClips, cat.id) }))
+        .filter((cat) => cat.state !== 'empty'),
     [ownCategories, allOwnClips],
   );
-  const activeBank = useMemo(() => activeCategoryId(allOwnClips), [allOwnClips]);
-  const showBanks = customEnabled && onSelectBank !== undefined && banks.length > 1;
+  const showBanks = customEnabled && onToggleCategory !== undefined && banks.length > 1;
 
   return (
     <div
@@ -262,15 +265,17 @@ export function SoundboardPanel({
       {showBanks && (
         <div className="soundboard-panel__banks" role="group" aria-label="Sound banks">
           {banks.map((bank) => {
-            const isActive = bank.id === activeBank;
+            // Only a fully-off category turns ON — Active and Partial both turn the
+            // whole thing off, the tri-state behaviour the manager's button has.
+            const turnsOn = bank.state === 'none';
             return (
               <button
                 key={bank.id}
                 type="button"
-                className={`seg-btn soundboard-panel__bank${isActive ? ' seg-btn--active' : ''}`}
-                aria-pressed={isActive}
-                title={isActive ? `${bank.name} is active` : `Switch to ${bank.name}`}
-                onClick={() => onSelectBank?.(bank.id)}
+                className={`seg-btn soundboard-panel__bank${bank.state === 'none' ? '' : ` seg-btn--soundboard-${bank.state === 'all' ? 'active' : 'partial'}`}`}
+                aria-pressed={!turnsOn}
+                title={`${turnsOn ? 'Activate' : 'Deactivate'} every sound in "${bank.name}"`}
+                onClick={() => onToggleCategory?.(bank.id, turnsOn)}
               >
                 {bank.name}
               </button>
