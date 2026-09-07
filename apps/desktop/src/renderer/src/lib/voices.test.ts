@@ -16,17 +16,17 @@ afterEach(() => {
   vi.resetModules();
 });
 
-describe('pitchForCategory', () => {
-  it('shifts pitch down for male, up for female categories', async () => {
-    const { pitchForCategory } = await import('./voices');
-    expect(pitchForCategory('us-male')).toBe(0.85);
-    expect(pitchForCategory('us-female')).toBe(1.15);
+describe('pitchForGroup', () => {
+  it('shifts pitch down for male, up for female groups', async () => {
+    const { pitchForGroup } = await import('./voices');
+    expect(pitchForGroup('us-male')).toBe(0.85);
+    expect(pitchForGroup('us-female')).toBe(1.15);
   });
 
   it('returns neutral pitch for empty / unknown ids', async () => {
-    const { pitchForCategory } = await import('./voices');
-    expect(pitchForCategory('')).toBe(1);
-    expect(pitchForCategory('not-a-category')).toBe(1);
+    const { pitchForGroup } = await import('./voices');
+    expect(pitchForGroup('')).toBe(1);
+    expect(pitchForGroup('not-a-group')).toBe(1);
   });
 });
 
@@ -50,7 +50,7 @@ describe('resolveVoice', () => {
     stubVoices(VOICES);
     const { resolveVoice } = await import('./voices');
     expect(resolveVoice('')).toBeUndefined();
-    expect(resolveVoice('not-a-category')).toBeUndefined();
+    expect(resolveVoice('not-a-group')).toBeUndefined();
   });
 
   it('returns undefined when no voices are installed', async () => {

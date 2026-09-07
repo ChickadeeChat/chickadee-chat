@@ -3,7 +3,7 @@ import type {
   CustomSfxSlot,
   PersistedSettings,
   ScreenSource,
-  SoundboardCategory,
+  SoundboardGroup,
   SoundboardIconName,
   SoundboardLibraryClip,
   SoundboardStorageStats,
@@ -107,40 +107,40 @@ export interface InvokeChannels {
   ) => Promise<string | null>;
   'chickadee:release-batch': (batchId: string) => Promise<void>;
 
-  'chickadee:soundboard-add-files': (categoryId?: string) => Promise<{ errors: string[] }>;
+  'chickadee:soundboard-add-files': (groupId?: string) => Promise<{ errors: string[] }>;
   'chickadee:soundboard-add-files-from-paths': (
     paths: string[],
-    categoryId?: string,
+    groupId?: string,
   ) => Promise<{ errors: string[] }>;
   'chickadee:soundboard-list-library': () => Promise<{
     clips: SoundboardLibraryClip[];
-    categories: SoundboardCategory[];
+    groups: SoundboardGroup[];
   }>;
   'chickadee:soundboard-remove-clip': (hash: string) => Promise<void>;
-  'chickadee:soundboard-create-category': (
+  'chickadee:soundboard-create-group': (
     name: string,
   ) => Promise<
-    | { ok: true; category: SoundboardCategory }
-    | { ok: false; error: 'invalid-name' | 'too-many-categories' }
+    | { ok: true; group: SoundboardGroup }
+    | { ok: false; error: 'invalid-name' | 'too-many-groups' }
   >;
-  'chickadee:soundboard-rename-category': (id: string, name: string) => Promise<{ ok: boolean }>;
-  'chickadee:soundboard-delete-category': (id: string) => Promise<void>;
+  'chickadee:soundboard-rename-group': (id: string, name: string) => Promise<{ ok: boolean }>;
+  'chickadee:soundboard-delete-group': (id: string) => Promise<void>;
   'chickadee:soundboard-set-clip-shared': (
     hash: string,
     shared: boolean,
   ) => Promise<SoundboardWriteResult>;
   /** Fills to the active cap rather than refusing; `skipped` is what didn't fit. */
-  'chickadee:soundboard-set-category-shared': (
+  'chickadee:soundboard-set-group-shared': (
     id: string,
     shared: boolean,
   ) => Promise<{ ok: boolean; skipped: number }>;
   /** Void: `shared` travels with the clip, so a move can't breach the active cap. */
   'chickadee:soundboard-move-clip': (
     hash: string,
-    categoryId: string,
+    groupId: string,
     beforeHash: string | null,
   ) => Promise<void>;
-  'chickadee:soundboard-reorder-category': (id: string, beforeId: string | null) => Promise<void>;
+  'chickadee:soundboard-reorder-group': (id: string, beforeId: string | null) => Promise<void>;
   'chickadee:soundboard-rename-clip': (hash: string, name: string) => Promise<{ ok: boolean }>;
   'chickadee:soundboard-set-clip-icon': (
     hash: string,

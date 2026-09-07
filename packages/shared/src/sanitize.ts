@@ -296,14 +296,14 @@ export function sanitizeContentHash(value: unknown): string | null {
  * than rewritten on disk, which would edit the user's library behind their back.
  */
 export const MAX_SOUNDBOARD_CLIP_NAME_LEN = 32;
-/** Relayed space-wide via SoundboardClipMeta.category. */
-export const MAX_SOUNDBOARD_CATEGORY_NAME_LEN = 40;
+/** Relayed space-wide via SoundboardClipMeta.group. */
+export const MAX_SOUNDBOARD_GROUP_NAME_LEN = 40;
 /**
  * The true "active clips" limit, not slack above it: a compliant client only
  * advertises clips it has marked shared, which it caps at this same number
  * (`remainingActiveSlots`). Also SOUNDBOARD_POSITION_COUNT, since a trigger position IS
  * an index into this list. The SOLE cap on sharing — how clips are grouped into
- * categories is a local organization detail that never reaches the wire.
+ * groups is a local organization detail that never reaches the wire.
  */
 export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 25;
 /** The 10s ingest trim (MAX_CLIP_DURATION_S) plus slack — must stay ahead of it. */
@@ -340,8 +340,8 @@ export function sanitizeSoundboardClipMeta(value: unknown): SoundboardClipMeta |
   if (!hash) return null;
   const name = clampString((value as { name?: unknown }).name, MAX_SOUNDBOARD_CLIP_NAME_LEN);
   if (!name) return null;
-  const category = clampString((value as { category?: unknown }).category, MAX_SOUNDBOARD_CATEGORY_NAME_LEN);
-  if (!category) return null;
+  const group = clampString((value as { group?: unknown }).group, MAX_SOUNDBOARD_GROUP_NAME_LEN);
+  if (!group) return null;
   const durationMs = (value as { durationMs?: unknown }).durationMs;
   if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs < 0 || durationMs > MAX_SOUNDBOARD_DURATION_MS) {
     return null;
@@ -360,15 +360,15 @@ export function sanitizeSoundboardClipMeta(value: unknown): SoundboardClipMeta |
   // IS the strip rule — and an absent color is byte-identical to what a
   // pre-color client sends.
   const color = sanitizeAccentColor((value as { color?: unknown }).color);
-  const meta: SoundboardClipMeta = { hash, name, durationMs, sizeBytes, category };
+  const meta: SoundboardClipMeta = { hash, name, durationMs, sizeBytes, group };
   return { ...meta, ...(icon ? { icon } : {}), ...(color ? { color } : {}) };
 }
 
 /**
  * ONE cap: at most MAX_ACTIVE_SOUNDBOARD_CLIPS entries. A compliant client never
  * exceeds it, so this is defense-in-depth against a stale/malicious sender, not
- * a limit real clients hit. Distinct categories need no cap of their own — one
- * category per clip is the worst case, so the count cap already bounds them.
+ * a limit real clients hit. Distinct groups need no cap of their own — one
+ * group per clip is the worst case, so the count cap already bounds them.
  */
 export function sanitizeSoundboardClips(value: unknown): SoundboardClipMeta[] {
   if (!Array.isArray(value)) return [];

@@ -1,33 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import {
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
-  UNCATEGORIZED_CATEGORY_ID,
+  UNGROUPED_GROUP_ID,
 } from '@chickadee/shared';
 import {
   MAX_SYNCED_CACHE_BYTES,
   SYNCED_CLIP_TTL_MS,
   addManifestClip,
   cacheFileHash,
-  createCategory,
-  deleteCategory,
+  createGroup,
+  deleteGroup,
   deriveClipName,
-  defaultCategories,
+  defaultGroups,
   isCacheDebris,
-  legacySharedCategoryIds,
-  moveClipToCategory,
-  normalizeCategoryEntry,
+  legacySharedGroupIds,
+  moveClipToGroup,
+  normalizeGroupEntry,
   normalizeManifestEntry,
   partitionCache,
   planCacheSweep,
   planSyncedEviction,
-  reconcileOrphanCategories,
-  reorderCategory,
-  renameCategory,
+  reconcileOrphanGroups,
+  reorderGroup,
+  renameGroup,
   renameClip,
-  setCategoryShared,
+  setGroupShared,
   setClipColor,
   setClipIcon,
   setClipShared,
@@ -36,7 +36,7 @@ import {
 
 const clip = (
   hash: string,
-  categoryId: string = UNCATEGORIZED_CATEGORY_ID,
+  groupId: string = UNGROUPED_GROUP_ID,
   name = 'Clip',
   shared = false,
 ): SoundboardLibraryClip => ({
@@ -44,13 +44,13 @@ const clip = (
   name,
   durationMs: 1000,
   sizeBytes: 80_000,
-  categoryId,
+  groupId,
   shared,
 });
 
 const ingested = (hash: string, name = 'Clip') => ({ hash, name, durationMs: 1000, sizeBytes: 80_000 });
 
-const category = (id: string, name = id): SoundboardCategory => ({ id, name });
+const group = (id: string, name = id): SoundboardGroup => ({ id, name });
 
 // Imported, not a literal: this pinned 48 and silently went stale when the cap moved.
 const MAX_LOCAL_CAP = MAX_LOCAL_SOUNDBOARD_CLIPS;
@@ -79,9 +79,9 @@ describe('deriveClipName', () => {
 });
 
 describe('normalizeManifestEntry', () => {
-  const base = { hash: 'h1', name: 'Clip', durationMs: 1000, sizeBytes: 80_000, categoryId: 'cat1', shared: false };
+  const base = { hash: 'h1', name: 'Clip', durationMs: 1000, sizeBytes: 80_000, groupId: 'cat1', shared: false };
 
-  it('accepts a well-formed entry with a string categoryId', () => {
+  it('accepts a well-formed entry with a string groupId', () => {
     expect(normalizeManifestEntry(base)).toEqual(base);
   });
 
@@ -89,9 +89,9 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry({ ...base, shared: true })).toEqual({ ...base, shared: true });
   });
 
-  // The whole-category -> per-clip migration. A library written before the flag
-  // moved has no `shared` on the clip, so it inherits the category's old one.
-  it('inherits a missing shared flag from the legacy shared-category set', () => {
+  // The whole-group -> per-clip migration. A library written before the flag
+  // moved has no `shared` on the clip, so it inherits the group's old one.
+  it('inherits a missing shared flag from the legacy shared-group set', () => {
     const { shared: _shared, ...legacy } = base;
     expect(normalizeManifestEntry(legacy, new Set(['cat1']))).toEqual({ ...base, shared: true });
     expect(normalizeManifestEntry(legacy, new Set(['other']))).toEqual({ ...base, shared: false });
@@ -102,17 +102,17 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry(legacy)).toEqual({ ...base, shared: false });
   });
 
-  it('migrates a legacy categoryId: null onto the reserved Uncategorized id', () => {
-    expect(normalizeManifestEntry({ ...base, categoryId: null })).toEqual({ ...base, categoryId: UNCATEGORIZED_CATEGORY_ID });
+  it('migrates a legacy groupId: null onto the reserved Ungrouped id', () => {
+    expect(normalizeManifestEntry({ ...base, groupId: null })).toEqual({ ...base, groupId: UNGROUPED_GROUP_ID });
   });
 
-  // The inherit lookup must use the RESOLVED id, or a legacy null-category clip
-  // silently loses the shared-by-default Uncategorized row it belongs to.
-  it('inherits via the RESOLVED category id for a legacy categoryId: null', () => {
+  // The inherit lookup must use the RESOLVED id, or a legacy null-group clip
+  // silently loses the shared-by-default Ungrouped row it belongs to.
+  it('inherits via the RESOLVED group id for a legacy groupId: null', () => {
     const { shared: _shared, ...legacy } = base;
-    expect(normalizeManifestEntry({ ...legacy, categoryId: null }, new Set([UNCATEGORIZED_CATEGORY_ID]))).toEqual({
+    expect(normalizeManifestEntry({ ...legacy, groupId: null }, new Set([UNGROUPED_GROUP_ID]))).toEqual({
       ...base,
-      categoryId: UNCATEGORIZED_CATEGORY_ID,
+      groupId: UNGROUPED_GROUP_ID,
       shared: true,
     });
   });
@@ -120,7 +120,7 @@ describe('normalizeManifestEntry', () => {
   it('rejects entries missing required fields or with wrong types', () => {
     expect(normalizeManifestEntry(null)).toBeNull();
     expect(normalizeManifestEntry({ ...base, hash: 5 })).toBeNull();
-    expect(normalizeManifestEntry({ name: 'Clip', durationMs: 1000, sizeBytes: 80_000, categoryId: 'cat1' })).toBeNull();
+    expect(normalizeManifestEntry({ name: 'Clip', durationMs: 1000, sizeBytes: 80_000, groupId: 'cat1' })).toBeNull();
     expect(normalizeManifestEntry({ ...base, durationMs: '1000' })).toBeNull();
   });
 
@@ -128,13 +128,13 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry({ ...base, shared: 'yes' }, new Set(['cat1']))).toEqual({ ...base, shared: true });
   });
 
-  it('rejects a pre-category (old-shape) entry missing categoryId — the intended drop-on-load behavior, no migration', () => {
-    const { categoryId: _categoryId, ...oldShape } = base;
+  it('rejects a pre-group (old-shape) entry missing groupId — the intended drop-on-load behavior, no migration', () => {
+    const { groupId: _groupId, ...oldShape } = base;
     expect(normalizeManifestEntry(oldShape)).toBeNull();
   });
 
-  it('rejects a non-string, non-null categoryId', () => {
-    expect(normalizeManifestEntry({ ...base, categoryId: 5 })).toBeNull();
+  it('rejects a non-string, non-null groupId', () => {
+    expect(normalizeManifestEntry({ ...base, groupId: 5 })).toBeNull();
   });
 
   it('preserves a valid icon', () => {
@@ -162,106 +162,106 @@ describe('normalizeManifestEntry', () => {
   });
 });
 
-describe('defaultCategories', () => {
-  // A first-run seed, deliberately NOT re-applied on load: zero categories is a
+describe('defaultGroups', () => {
+  // A first-run seed, deliberately NOT re-applied on load: zero groups is a
   // legal state, and re-seeding would resurrect one the user had just deleted.
-  it('is a single Uncategorized category', () => {
-    expect(defaultCategories()).toEqual([{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized' }]);
+  it('is a single Ungrouped group', () => {
+    expect(defaultGroups()).toEqual([{ id: UNGROUPED_GROUP_ID, name: 'Ungrouped' }]);
   });
 
   it('returns a fresh array each call, so callers can mutate their own copy', () => {
-    expect(defaultCategories()).not.toBe(defaultCategories());
+    expect(defaultGroups()).not.toBe(defaultGroups());
   });
 });
 
-describe('legacySharedCategoryIds', () => {
+describe('legacySharedGroupIds', () => {
   it('collects the ids a pre-per-clip manifest marked shared', () => {
     const raw = [
-      { id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: false },
+      { id: UNGROUPED_GROUP_ID, name: 'Ungrouped', shared: false },
       { id: 'a', name: 'A', shared: true },
       { id: 'b', name: 'B', shared: false },
     ];
-    expect(legacySharedCategoryIds(raw)).toEqual(new Set(['a']));
+    expect(legacySharedGroupIds(raw)).toEqual(new Set(['a']));
   });
 
   // The seed row used to be `shared: true`, so a
   // manifest with no row for it had shared clips sitting in it.
-  it('adds Uncategorized when the raw list has no row for it', () => {
-    expect(legacySharedCategoryIds([{ id: 'a', name: 'A', shared: true }])).toEqual(
-      new Set(['a', UNCATEGORIZED_CATEGORY_ID]),
+  it('adds Ungrouped when the raw list has no row for it', () => {
+    expect(legacySharedGroupIds([{ id: 'a', name: 'A', shared: true }])).toEqual(
+      new Set(['a', UNGROUPED_GROUP_ID]),
     );
-    expect(legacySharedCategoryIds([])).toEqual(new Set([UNCATEGORIZED_CATEGORY_ID]));
-    expect(legacySharedCategoryIds('not an array')).toEqual(new Set([UNCATEGORIZED_CATEGORY_ID]));
+    expect(legacySharedGroupIds([])).toEqual(new Set([UNGROUPED_GROUP_ID]));
+    expect(legacySharedGroupIds('not an array')).toEqual(new Set([UNGROUPED_GROUP_ID]));
   });
 
-  it('respects an explicitly unshared Uncategorized row', () => {
-    const raw = [{ id: UNCATEGORIZED_CATEGORY_ID, name: 'Uncategorized', shared: false }];
-    expect(legacySharedCategoryIds(raw)).toEqual(new Set());
+  it('respects an explicitly unshared Ungrouped row', () => {
+    const raw = [{ id: UNGROUPED_GROUP_ID, name: 'Ungrouped', shared: false }];
+    expect(legacySharedGroupIds(raw)).toEqual(new Set());
   });
 
   it('ignores malformed entries and a non-boolean shared', () => {
     const raw = [null, 'x', { name: 'no id', shared: true }, { id: 'a', shared: 'yes' }, { id: 'b', shared: true }];
-    expect(legacySharedCategoryIds(raw)).toEqual(new Set(['b', UNCATEGORIZED_CATEGORY_ID]));
+    expect(legacySharedGroupIds(raw)).toEqual(new Set(['b', UNGROUPED_GROUP_ID]));
   });
 });
 
-describe('normalizeCategoryEntry', () => {
+describe('normalizeGroupEntry', () => {
   it('accepts a well-formed entry', () => {
-    expect(normalizeCategoryEntry({ id: 'c1', name: 'Party' })).toEqual({ id: 'c1', name: 'Party' });
+    expect(normalizeGroupEntry({ id: 'c1', name: 'Party' })).toEqual({ id: 'c1', name: 'Party' });
   });
 
-  it('DROPS a legacy shared flag rather than rejecting the category', () => {
-    // legacySharedCategoryIds read it off the raw object before this ran.
-    expect(normalizeCategoryEntry({ id: 'c1', name: 'Party', shared: true })).toEqual({ id: 'c1', name: 'Party' });
+  it('DROPS a legacy shared flag rather than rejecting the group', () => {
+    // legacySharedGroupIds read it off the raw object before this ran.
+    expect(normalizeGroupEntry({ id: 'c1', name: 'Party', shared: true })).toEqual({ id: 'c1', name: 'Party' });
   });
 
   it('rejects entries missing required fields or with wrong types', () => {
-    expect(normalizeCategoryEntry(null)).toBeNull();
-    expect(normalizeCategoryEntry({ id: 'c1' })).toBeNull();
-    expect(normalizeCategoryEntry({ name: 'Party' })).toBeNull();
-    expect(normalizeCategoryEntry({ id: 5, name: 'Party' })).toBeNull();
+    expect(normalizeGroupEntry(null)).toBeNull();
+    expect(normalizeGroupEntry({ id: 'c1' })).toBeNull();
+    expect(normalizeGroupEntry({ name: 'Party' })).toBeNull();
+    expect(normalizeGroupEntry({ id: 5, name: 'Party' })).toBeNull();
   });
 
   it('rejects an empty/whitespace-only name', () => {
-    expect(normalizeCategoryEntry({ id: 'c1', name: '' })).toBeNull();
-    expect(normalizeCategoryEntry({ id: 'c1', name: '   ' })).toBeNull();
+    expect(normalizeGroupEntry({ id: 'c1', name: '' })).toBeNull();
+    expect(normalizeGroupEntry({ id: 'c1', name: '   ' })).toBeNull();
   });
 
   it('trims and clamps an over-long name', () => {
-    const entry = normalizeCategoryEntry({ id: 'c1', name: `  ${'x'.repeat(500)}  ` });
+    const entry = normalizeGroupEntry({ id: 'c1', name: `  ${'x'.repeat(500)}  ` });
     expect(entry).not.toBeNull();
     expect(entry!.name.length).toBeLessThanOrEqual(40);
   });
 });
 
-describe('reconcileOrphanCategories', () => {
-  // The FIRST category, not the reserved id — which the user may have deleted.
-  it('resets a clip referencing a category that no longer exists to the first one', () => {
+describe('reconcileOrphanGroups', () => {
+  // The FIRST group, not the reserved id — which the user may have deleted.
+  it('resets a clip referencing a group that no longer exists to the first one', () => {
     const clips = [clip('h1', 'gone'), clip('h2', 'kept')];
-    const cats = [category('kept'), category(UNCATEGORIZED_CATEGORY_ID)];
-    expect(reconcileOrphanCategories(clips, cats)).toEqual([clip('h1', 'kept'), clip('h2', 'kept')]);
+    const cats = [group('kept'), group(UNGROUPED_GROUP_ID)];
+    expect(reconcileOrphanGroups(clips, cats)).toEqual([clip('h1', 'kept'), clip('h2', 'kept')]);
   });
 
-  it('falls back to the first category even when the reserved one is absent', () => {
-    const cats = [category('party'), category('rare')];
-    expect(reconcileOrphanCategories([clip('h1', 'gone')], cats)).toEqual([clip('h1', 'party')]);
+  it('falls back to the first group even when the reserved one is absent', () => {
+    const cats = [group('party'), group('rare')];
+    expect(reconcileOrphanGroups([clip('h1', 'gone')], cats)).toEqual([clip('h1', 'party')]);
   });
 
   it('leaves valid references untouched', () => {
-    const clips = [clip('h1', 'kept'), clip('h2', UNCATEGORIZED_CATEGORY_ID)];
-    const cats = [category('kept'), category(UNCATEGORIZED_CATEGORY_ID)];
-    expect(reconcileOrphanCategories(clips, cats)).toEqual(clips);
+    const clips = [clip('h1', 'kept'), clip('h2', UNGROUPED_GROUP_ID)];
+    const cats = [group('kept'), group(UNGROUPED_GROUP_ID)];
+    expect(reconcileOrphanGroups(clips, cats)).toEqual(clips);
   });
 });
 
 describe('addManifestClip', () => {
-  it('adds a new entry, defaulting to Uncategorized', () => {
+  it('adds a new entry, defaulting to Ungrouped', () => {
     const { manifest, changed } = addManifestClip([], ingested('h1'));
     expect(changed).toBe(true);
     expect(manifest).toEqual([clip('h1')]);
   });
 
-  it('lands in a specific category when given one (e.g. that category\'s own Add Sound button)', () => {
+  it('lands in a specific group when given one (e.g. that group\'s own Add Sound button)', () => {
     const { manifest, changed } = addManifestClip([], ingested('h1'), MAX_LOCAL_CAP, 'cat1');
     expect(changed).toBe(true);
     expect(manifest).toEqual([clip('h1', 'cat1')]);
@@ -273,7 +273,7 @@ describe('addManifestClip', () => {
   });
 
   it('is a no-op when the hash already exists, regardless of a different name', () => {
-    const before = [clip('h1', UNCATEGORIZED_CATEGORY_ID, 'Old Name')];
+    const before = [clip('h1', UNGROUPED_GROUP_ID, 'Old Name')];
     const { manifest, changed } = addManifestClip(before, ingested('h1', 'New Name'));
     expect(changed).toBe(false);
     expect(manifest).toBe(before);
@@ -302,100 +302,100 @@ describe('addManifestClip', () => {
   });
 });
 
-describe('createCategory', () => {
-  it('creates a new, empty category', () => {
-    const result = createCategory([], 'c1', 'Party');
+describe('createGroup', () => {
+  it('creates a new, empty group', () => {
+    const result = createGroup([], 'c1', 'Party');
     expect('error' in result).toBe(false);
     if ('error' in result) return;
-    expect(result.category).toEqual({ id: 'c1', name: 'Party' });
-    expect(result.categories).toEqual([result.category]);
+    expect(result.group).toEqual({ id: 'c1', name: 'Party' });
+    expect(result.groups).toEqual([result.group]);
   });
 
   it('rejects an empty/whitespace-only name', () => {
-    expect(createCategory([], 'c1', '')).toEqual({ error: 'invalid-name' });
-    expect(createCategory([], 'c1', '   ')).toEqual({ error: 'invalid-name' });
+    expect(createGroup([], 'c1', '')).toEqual({ error: 'invalid-name' });
+    expect(createGroup([], 'c1', '   ')).toEqual({ error: 'invalid-name' });
   });
 
-  it('rejects once the total-category ceiling is reached', () => {
-    const existing = [category('a'), category('b')];
-    expect(createCategory(existing, 'c', 'New', 2)).toEqual({ error: 'too-many-categories' });
+  it('rejects once the total-group ceiling is reached', () => {
+    const existing = [group('a'), group('b')];
+    expect(createGroup(existing, 'c', 'New', 2)).toEqual({ error: 'too-many-groups' });
   });
 });
 
-describe('renameCategory', () => {
-  it('renames an existing category', () => {
-    const result = renameCategory([category('a', 'Old')], 'a', 'New');
-    expect(result).toEqual([category('a', 'New')]);
+describe('renameGroup', () => {
+  it('renames an existing group', () => {
+    const result = renameGroup([group('a', 'Old')], 'a', 'New');
+    expect(result).toEqual([group('a', 'New')]);
   });
 
-  it('renames Uncategorized like any other category', () => {
-    const result = renameCategory([category(UNCATEGORIZED_CATEGORY_ID, 'Uncategorized')], UNCATEGORIZED_CATEGORY_ID, 'Memes');
-    expect(result).toEqual([category(UNCATEGORIZED_CATEGORY_ID, 'Memes')]);
+  it('renames Ungrouped like any other group', () => {
+    const result = renameGroup([group(UNGROUPED_GROUP_ID, 'Ungrouped')], UNGROUPED_GROUP_ID, 'Memes');
+    expect(result).toEqual([group(UNGROUPED_GROUP_ID, 'Memes')]);
   });
 
   it('rejects a nonexistent id', () => {
-    expect(renameCategory([category('a')], 'missing', 'New')).toBeNull();
+    expect(renameGroup([group('a')], 'missing', 'New')).toBeNull();
   });
 
   it('rejects an empty/whitespace-only name', () => {
-    expect(renameCategory([category('a')], 'a', '')).toBeNull();
-    expect(renameCategory([category('a')], 'a', '   ')).toBeNull();
+    expect(renameGroup([group('a')], 'a', '')).toBeNull();
+    expect(renameGroup([group('a')], 'a', '   ')).toBeNull();
   });
 });
 
-describe('deleteCategory', () => {
-  it('removes the category and cascades its clips to the first survivor', () => {
+describe('deleteGroup', () => {
+  it('removes the group and cascades its clips to the first survivor', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
-    const result = deleteCategory(clips, [category('a'), category('b')], 'a');
-    expect(result.categories).toEqual([category('b')]);
+    const result = deleteGroup(clips, [group('a'), group('b')], 'a');
+    expect(result.groups).toEqual([group('b')]);
     expect(result.clips).toEqual([clip('h1', 'b'), clip('h2', 'b'), clip('h3', 'b')]);
     expect(result.removed).toEqual([]);
   });
 
-  it('cascades to the FIRST survivor in category order, not the reserved id', () => {
+  it('cascades to the FIRST survivor in group order, not the reserved id', () => {
     const clips = [clip('h1', 'gone')];
-    const cats = [category('first'), category('gone'), category(UNCATEGORIZED_CATEGORY_ID)];
-    expect(deleteCategory(clips, cats, 'gone').clips).toEqual([clip('h1', 'first')]);
+    const cats = [group('first'), group('gone'), group(UNGROUPED_GROUP_ID)];
+    expect(deleteGroup(clips, cats, 'gone').clips).toEqual([clip('h1', 'first')]);
   });
 
-  // Once a second category exists the reserved row is just another category.
-  it('deletes the reserved Uncategorized category like any other', () => {
+  // Once a second group exists the reserved row is just another group.
+  it('deletes the reserved Ungrouped group like any other', () => {
     const clips = [clip('h1'), clip('h2', 'a')];
-    const cats = [category(UNCATEGORIZED_CATEGORY_ID), category('a')];
-    const result = deleteCategory(clips, cats, UNCATEGORIZED_CATEGORY_ID);
-    expect(result.categories).toEqual([category('a')]);
+    const cats = [group(UNGROUPED_GROUP_ID), group('a')];
+    const result = deleteGroup(clips, cats, UNGROUPED_GROUP_ID);
+    expect(result.groups).toEqual([group('a')]);
     expect(result.clips).toEqual([clip('h1', 'a'), clip('h2', 'a')]);
     expect(result.removed).toEqual([]);
   });
 
   it('is a no-op for a nonexistent id', () => {
     const clips = [clip('h1', 'a')];
-    const cats = [category('a')];
-    const result = deleteCategory(clips, cats, 'missing');
+    const cats = [group('a')];
+    const result = deleteGroup(clips, cats, 'missing');
     expect(result.clips).toBe(clips);
-    expect(result.categories).toBe(cats);
+    expect(result.groups).toBe(cats);
     expect(result.removed).toEqual([]);
   });
 
-  it('is a no-op cascade for an empty category', () => {
+  it('is a no-op cascade for an empty group', () => {
     const clips = [clip('h1', 'b')];
-    const result = deleteCategory(clips, [category('a'), category('b')], 'a');
+    const result = deleteGroup(clips, [group('a'), group('b')], 'a');
     expect(result.clips).toEqual(clips);
-    expect(result.categories).toEqual([category('b')]);
+    expect(result.groups).toEqual([group('b')]);
   });
 
   // Nothing survives to cascade onto, so the clips go with it — and nothing is
   // reseeded: an empty library is a state the user can deliberately reach.
-  it('deleting the LAST category takes its clips and leaves no categories', () => {
+  it('deleting the LAST group takes its clips and leaves no groups', () => {
     const clips = [clip('h1', 'party'), clip('h2', 'party')];
-    const result = deleteCategory(clips, [category('party', 'Party Sounds')], 'party');
+    const result = deleteGroup(clips, [group('party', 'Party Sounds')], 'party');
     expect(result.clips).toEqual([]);
-    expect(result.categories).toEqual([]);
+    expect(result.groups).toEqual([]);
   });
 
-  it('deletes the reserved Uncategorized row even as the last one', () => {
-    const result = deleteCategory([clip('h1')], [category(UNCATEGORIZED_CATEGORY_ID)], UNCATEGORIZED_CATEGORY_ID);
-    expect(result.categories).toEqual([]);
+  it('deletes the reserved Ungrouped row even as the last one', () => {
+    const result = deleteGroup([clip('h1')], [group(UNGROUPED_GROUP_ID)], UNGROUPED_GROUP_ID);
+    expect(result.groups).toEqual([]);
     expect(result.removed).toEqual(['h1']);
   });
 
@@ -404,53 +404,53 @@ describe('deleteCategory', () => {
   // clips until the 30-day sweep collected them.
   it('reports the dropped clips so their cache files can be unlinked', () => {
     const clips = [clip('h1', 'party'), clip('h2', 'party')];
-    expect(deleteCategory(clips, [category('party')], 'party').removed).toEqual(['h1', 'h2']);
+    expect(deleteGroup(clips, [group('party')], 'party').removed).toEqual(['h1', 'h2']);
   });
 
-  it('empties an already-clipless last category with nothing to unlink', () => {
-    const result = deleteCategory([], [category(UNCATEGORIZED_CATEGORY_ID)], UNCATEGORIZED_CATEGORY_ID);
-    expect(result.categories).toEqual([]);
+  it('empties an already-clipless last group with nothing to unlink', () => {
+    const result = deleteGroup([], [group(UNGROUPED_GROUP_ID)], UNGROUPED_GROUP_ID);
+    expect(result.groups).toEqual([]);
     expect(result.removed).toEqual([]);
   });
 });
 
-describe('moveClipToCategory', () => {
-  it('moves a clip to a new category, appended to the end', () => {
-    expect(moveClipToCategory([clip('h1')], 'h1', 'a')).toEqual([clip('h1', 'a')]);
+describe('moveClipToGroup', () => {
+  it('moves a clip to a new group, appended to the end', () => {
+    expect(moveClipToGroup([clip('h1')], 'h1', 'a')).toEqual([clip('h1', 'a')]);
   });
 
-  it('moves a clip back to Uncategorized', () => {
-    expect(moveClipToCategory([clip('h1', 'a')], 'h1', UNCATEGORIZED_CATEGORY_ID)).toEqual([clip('h1')]);
+  it('moves a clip back to Ungrouped', () => {
+    expect(moveClipToGroup([clip('h1', 'a')], 'h1', UNGROUPED_GROUP_ID)).toEqual([clip('h1')]);
   });
 
   it('is a no-op for a nonexistent hash', () => {
     const clips = [clip('h1')];
-    expect(moveClipToCategory(clips, 'missing', 'a')).toBe(clips);
+    expect(moveClipToGroup(clips, 'missing', 'a')).toBe(clips);
   });
 
-  it('with no beforeHash, moves a clip to the END of the whole list (so also the end of its category once filtered) — true even when already in that category', () => {
+  it('with no beforeHash, moves a clip to the END of the whole list (so also the end of its group once filtered) — true even when already in that group', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
-    expect(moveClipToCategory(clips, 'h1', 'a')).toEqual([clip('h2', 'a'), clip('h3', 'b'), clip('h1', 'a')]);
+    expect(moveClipToGroup(clips, 'h1', 'a')).toEqual([clip('h2', 'a'), clip('h3', 'b'), clip('h1', 'a')]);
   });
 
-  it('is a true no-op when moving to the same category immediately before itself', () => {
+  it('is a true no-op when moving to the same group immediately before itself', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a')];
-    expect(moveClipToCategory(clips, 'h1', 'a', 'h1')).toBe(clips);
+    expect(moveClipToGroup(clips, 'h1', 'a', 'h1')).toBe(clips);
   });
 
-  it('reorders within the same category by inserting before another clip', () => {
+  it('reorders within the same group by inserting before another clip', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'a')];
-    expect(moveClipToCategory(clips, 'h3', 'a', 'h1')).toEqual([clip('h3', 'a'), clip('h1', 'a'), clip('h2', 'a')]);
+    expect(moveClipToGroup(clips, 'h3', 'a', 'h1')).toEqual([clip('h3', 'a'), clip('h1', 'a'), clip('h2', 'a')]);
   });
 
-  it('moves across categories AND positions it before a specific clip in the destination', () => {
+  it('moves across groups AND positions it before a specific clip in the destination', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'b'), clip('h3', 'b')];
-    expect(moveClipToCategory(clips, 'h1', 'b', 'h3')).toEqual([clip('h2', 'b'), clip('h1', 'b'), clip('h3', 'b')]);
+    expect(moveClipToGroup(clips, 'h1', 'b', 'h3')).toEqual([clip('h2', 'b'), clip('h1', 'b'), clip('h3', 'b')]);
   });
 
   it('falls back to appending at the end if beforeHash does not exist', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a')];
-    expect(moveClipToCategory(clips, 'h1', 'a', 'missing')).toEqual([clip('h2', 'a'), clip('h1', 'a')]);
+    expect(moveClipToGroup(clips, 'h1', 'a', 'missing')).toEqual([clip('h2', 'a'), clip('h1', 'a')]);
   });
 
   // `shared` travels with the clip, so there is no destination that can breach
@@ -458,9 +458,9 @@ describe('moveClipToCategory', () => {
   it('carries the clip\'s active state across a move, even at capacity', () => {
     const clips = [
       ...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(`a${i}`, 'a', 'Clip', true)),
-      clip('x', UNCATEGORIZED_CATEGORY_ID, 'Clip', false),
+      clip('x', UNGROUPED_GROUP_ID, 'Clip', false),
     ];
-    const moved = moveClipToCategory(clips, 'x', 'a');
+    const moved = moveClipToGroup(clips, 'x', 'a');
     expect(moved.find((c) => c.hash === 'x')).toEqual(clip('x', 'a', 'Clip', false));
     expect(moved.filter((c) => c.shared)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
@@ -499,8 +499,8 @@ describe('setClipShared', () => {
 
 describe('renameClip', () => {
   it('renames an existing clip', () => {
-    const result = renameClip([clip('h1', UNCATEGORIZED_CATEGORY_ID, 'Old')], 'h1', 'New');
-    expect(result).toEqual([clip('h1', UNCATEGORIZED_CATEGORY_ID, 'New')]);
+    const result = renameClip([clip('h1', UNGROUPED_GROUP_ID, 'Old')], 'h1', 'New');
+    expect(result).toEqual([clip('h1', UNGROUPED_GROUP_ID, 'New')]);
   });
 
   it('rejects a nonexistent hash', () => {
@@ -608,42 +608,42 @@ describe('setClipColor', () => {
   });
 });
 
-describe('setCategoryShared', () => {
-  const filled = (n: number, shared: boolean, categoryId = 'a') =>
-    Array.from({ length: n }, (_, i) => clip(`${categoryId}${i}`, categoryId, 'Clip', shared));
+describe('setGroupShared', () => {
+  const filled = (n: number, shared: boolean, groupId = 'a') =>
+    Array.from({ length: n }, (_, i) => clip(`${groupId}${i}`, groupId, 'Clip', shared));
 
-  // The bulk arm: ONE call rewrites every clip in the category, which is what
+  // The bulk arm: ONE call rewrites every clip in the group, which is what
   // keeps a "share all of these" click at one persist and one broadcast.
-  it('activates every clip in the category in one write', () => {
+  it('activates every clip in the group in one write', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
-    expect(setCategoryShared(clips, 'a', true)).toEqual({
+    expect(setGroupShared(clips, 'a', true)).toEqual({
       clips: [clip('h1', 'a', 'Clip', true), clip('h2', 'a', 'Clip', true), clip('h3', 'b')],
       skipped: 0,
     });
   });
 
-  it('leaves other categories untouched', () => {
+  it('leaves other groups untouched', () => {
     const clips = [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true)];
-    expect(setCategoryShared(clips, 'a', false)).toEqual({
+    expect(setGroupShared(clips, 'a', false)).toEqual({
       clips: [clip('h1', 'a'), clip('h2', 'b', 'Clip', true)],
       skipped: 0,
     });
   });
 
-  it('activates an arbitrary number of categories — only the clip total is capped', () => {
+  it('activates an arbitrary number of groups — only the clip total is capped', () => {
     const clips = [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true), clip('h3', 'c')];
-    expect(setCategoryShared(clips, 'c', true).clips).toEqual([
+    expect(setGroupShared(clips, 'c', true).clips).toEqual([
       clip('h1', 'a', 'Clip', true),
       clip('h2', 'b', 'Clip', true),
       clip('h3', 'c', 'Clip', true),
     ]);
   });
 
-  // The whole point of the bulk arm filling rather than refusing: a category
+  // The whole point of the bulk arm filling rather than refusing: a group
   // bigger than the free space still activates as far as it can.
   it('FILLS to the cap in list order and reports what did not fit', () => {
     const clips = filled(MAX_ACTIVE_SOUNDBOARD_CLIPS + 3, false);
-    const result = setCategoryShared(clips, 'a', true);
+    const result = setGroupShared(clips, 'a', true);
     expect(result.skipped).toBe(3);
     expect(result.clips.filter((c) => c.shared)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
     // In order: the first N fit, the tail is what gets skipped.
@@ -652,44 +652,44 @@ describe('setCategoryShared', () => {
     );
   });
 
-  it('accounts for clips already active in OTHER categories when filling', () => {
+  it('accounts for clips already active in OTHER groups when filling', () => {
     const clips = [...filled(MAX_ACTIVE_SOUNDBOARD_CLIPS - 2, true, 'b'), ...filled(5, false, 'a')];
-    const result = setCategoryShared(clips, 'a', true);
+    const result = setGroupShared(clips, 'a', true);
     expect(result.skipped).toBe(3);
     expect(result.clips.filter((c) => c.shared)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
 
-  // A contract of the mutation, not of any UI path: the category button only
+  // A contract of the mutation, not of any UI path: the group button only
   // ever activates from fully-off. A naive count would still charge all 25 on
   // top of the 24 already active and refuse a call that costs one slot.
   it('charges only the clips that are not already active', () => {
     const clips = [...filled(MAX_ACTIVE_SOUNDBOARD_CLIPS - 1, true), clip('x', 'a', 'Clip', false)];
-    const result = setCategoryShared(clips, 'a', true);
+    const result = setGroupShared(clips, 'a', true);
     expect(result.skipped).toBe(0);
     expect(result.clips.every((c) => c.shared)).toBe(true);
   });
 
   it('skips everything, changing nothing, when the library is already full', () => {
     const clips = [...filled(MAX_ACTIVE_SOUNDBOARD_CLIPS, true, 'b'), ...filled(2, false, 'a')];
-    const result = setCategoryShared(clips, 'a', true);
+    const result = setGroupShared(clips, 'a', true);
     expect(result.skipped).toBe(2);
     expect(result.clips).toEqual(clips);
   });
 
   it('always allows deactivating, however many are active', () => {
-    const result = setCategoryShared(filled(40, true), 'a', false);
+    const result = setGroupShared(filled(40, true), 'a', false);
     expect(result.skipped).toBe(0);
     expect(result.clips.some((c) => c.shared)).toBe(false);
   });
 
-  it('is a no-op for a category with no clips', () => {
+  it('is a no-op for a group with no clips', () => {
     const clips = [clip('h1', 'a')];
-    expect(setCategoryShared(clips, 'empty', true)).toEqual({ clips, skipped: 0 });
+    expect(setGroupShared(clips, 'empty', true)).toEqual({ clips, skipped: 0 });
   });
 
-  it('deactivating Uncategorized works like any other category', () => {
-    const clips = [clip('h1', UNCATEGORIZED_CATEGORY_ID, 'Clip', true)];
-    expect(setCategoryShared(clips, UNCATEGORIZED_CATEGORY_ID, false)).toEqual({
+  it('deactivating Ungrouped works like any other group', () => {
+    const clips = [clip('h1', UNGROUPED_GROUP_ID, 'Clip', true)];
+    expect(setGroupShared(clips, UNGROUPED_GROUP_ID, false)).toEqual({
       clips: [clip('h1')],
       skipped: 0,
     });
@@ -872,45 +872,45 @@ describe('planSyncedEviction', () => {
   });
 });
 
-describe('reorderCategory', () => {
-  const cats = () => [category('a'), category('b'), category('c')];
+describe('reorderGroup', () => {
+  const cats = () => [group('a'), group('b'), group('c')];
 
-  it('moves a category before the target', () => {
-    expect(reorderCategory(cats(), 'c', 'a').map((x) => x.id)).toEqual(['c', 'a', 'b']);
+  it('moves a group before the target', () => {
+    expect(reorderGroup(cats(), 'c', 'a').map((x) => x.id)).toEqual(['c', 'a', 'b']);
   });
 
   it('moves to the end when beforeId is null', () => {
-    expect(reorderCategory(cats(), 'a', null).map((x) => x.id)).toEqual(['b', 'c', 'a']);
+    expect(reorderGroup(cats(), 'a', null).map((x) => x.id)).toEqual(['b', 'c', 'a']);
   });
 
   it('is a no-op for an unknown id', () => {
     const before = cats();
-    expect(reorderCategory(before, 'nope', 'a').map((x) => x.id)).toEqual(['a', 'b', 'c']);
+    expect(reorderGroup(before, 'nope', 'a').map((x) => x.id)).toEqual(['a', 'b', 'c']);
   });
 
-  it('appends when the target id is unknown, rather than dropping the category', () => {
-    expect(reorderCategory(cats(), 'a', 'nope').map((x) => x.id)).toEqual(['b', 'c', 'a']);
+  it('appends when the target id is unknown, rather than dropping the group', () => {
+    expect(reorderGroup(cats(), 'a', 'nope').map((x) => x.id)).toEqual(['b', 'c', 'a']);
   });
 
-  it('is a no-op when moving a category before itself', () => {
+  it('is a no-op when moving a group before itself', () => {
     const before = cats();
-    expect(reorderCategory(before, 'b', 'b')).toBe(before);
+    expect(reorderGroup(before, 'b', 'b')).toBe(before);
   });
 
   it('never mutates its input', () => {
     const before = cats();
     const snapshot = before.map((x) => x.id);
-    reorderCategory(before, 'c', 'a');
+    reorderGroup(before, 'c', 'a');
     expect(before.map((x) => x.id)).toEqual(snapshot);
   });
 
-  // The seeded Uncategorized row is deliberately NOT pinned to position 0 —
-  // otherwise a user could never put their main category on hotkey position 1.
-  it('can move the seeded Uncategorized category', () => {
-    const list = [category(UNCATEGORIZED_CATEGORY_ID), category('a')];
-    expect(reorderCategory(list, UNCATEGORIZED_CATEGORY_ID, null).map((x) => x.id)).toEqual([
+  // The seeded Ungrouped row is deliberately NOT pinned to position 0 —
+  // otherwise a user could never put their main group on hotkey position 1.
+  it('can move the seeded Ungrouped group', () => {
+    const list = [group(UNGROUPED_GROUP_ID), group('a')];
+    expect(reorderGroup(list, UNGROUPED_GROUP_ID, null).map((x) => x.id)).toEqual([
       'a',
-      UNCATEGORIZED_CATEGORY_ID,
+      UNGROUPED_GROUP_ID,
     ]);
   });
 });

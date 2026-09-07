@@ -451,7 +451,7 @@ check(
 
 // Soundboard manifest mirror — C advertises a custom-clip library, A/D told
 // (room broadcast, like avatar/accent), C not echoed. One malformed entry
-// (bad hash) and one missing/empty `category` are dropped while the
+// (bad hash) and one missing/empty `group` are dropped while the
 // well-formed one survives.
 const CLIP_HASH = '1'.repeat(64);
 // Counted rather than asserted absent: unlike the status section, by this point
@@ -462,17 +462,17 @@ c.ws.send(
   JSON.stringify({
     type: 'soundboard-manifest-state',
     clips: [
-      { hash: CLIP_HASH, name: 'Air Horn', durationMs: 2000, sizeBytes: 40_000, category: 'Party' },
-      { hash: 'not-a-real-hash', name: 'Bad', durationMs: 100, sizeBytes: 100, category: 'Party' },
-      { hash: '9'.repeat(64), name: 'No Category', durationMs: 100, sizeBytes: 100, category: '' },
+      { hash: CLIP_HASH, name: 'Air Horn', durationMs: 2000, sizeBytes: 40_000, group: 'Party' },
+      { hash: 'not-a-real-hash', name: 'Bad', durationMs: 100, sizeBytes: 100, group: 'Party' },
+      { hash: '9'.repeat(64), name: 'No Group', durationMs: 100, sizeBytes: 100, group: '' },
     ],
   }),
 );
 await wait(200);
 const cManifest = (ev) => ev.type === 'soundboard-manifest-state' && ev.from === wc.selfId;
 check(
-  'A receives C soundboard-manifest-state with the malformed/uncategorized entries dropped',
-  a.events.some((ev) => cManifest(ev) && ev.clips.length === 1 && ev.clips[0].hash === CLIP_HASH && ev.clips[0].category === 'Party'),
+  'A receives C soundboard-manifest-state with the malformed/ungrouped entries dropped',
+  a.events.some((ev) => cManifest(ev) && ev.clips.length === 1 && ev.clips[0].hash === CLIP_HASH && ev.clips[0].group === 'Party'),
 );
 check('D receives C soundboard-manifest-state', d.events.some(cManifest));
 check('C does not receive its own soundboard-manifest-state', !c.events.some((ev) => ev.type === 'soundboard-manifest-state'));
@@ -504,8 +504,8 @@ c.ws.send(
   JSON.stringify({
     type: 'soundboard-manifest-state',
     clips: [
-      { hash: ICON_OK_HASH, name: 'Bell', durationMs: 500, sizeBytes: 20_000, category: 'Party', icon: 'bell' },
-      { hash: ICON_BAD_HASH, name: 'Mystery', durationMs: 500, sizeBytes: 20_000, category: 'Party', icon: 'drop-table' },
+      { hash: ICON_OK_HASH, name: 'Bell', durationMs: 500, sizeBytes: 20_000, group: 'Party', icon: 'bell' },
+      { hash: ICON_BAD_HASH, name: 'Mystery', durationMs: 500, sizeBytes: 20_000, group: 'Party', icon: 'drop-table' },
     ],
   }),
 );
@@ -530,8 +530,8 @@ c.ws.send(
   JSON.stringify({
     type: 'soundboard-manifest-state',
     clips: [
-      { hash: COLOR_OK_HASH, name: 'Violet', durationMs: 500, sizeBytes: 20_000, category: 'Party', color: '#FF6700' },
-      { hash: COLOR_BAD_HASH, name: 'Mystery', durationMs: 500, sizeBytes: 20_000, category: 'Party', color: 'red; drop table' },
+      { hash: COLOR_OK_HASH, name: 'Violet', durationMs: 500, sizeBytes: 20_000, group: 'Party', color: '#FF6700' },
+      { hash: COLOR_BAD_HASH, name: 'Mystery', durationMs: 500, sizeBytes: 20_000, group: 'Party', color: 'red; drop table' },
     ],
   }),
 );
@@ -561,7 +561,7 @@ const manyClips = Array.from({ length: MAX_ACTIVE + 1 }, (_, i) => ({
   name: `clip-${i}`,
   durationMs: 100,
   sizeBytes: 100,
-  category: 'A',
+  group: 'A',
 }));
 c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: manyClips }));
 await wait(200);
@@ -570,18 +570,18 @@ check(
   a.events.some((ev) => cManifest(ev) && ev.clips.length === MAX_ACTIVE),
 );
 
-// Categories are local organization now — peers render one flat list per owner,
-// so the server must NOT truncate by category. (It used to keep only 2.)
-const threeCategoryClips = [
-  { hash: 'a'.repeat(64), name: 'A1', durationMs: 100, sizeBytes: 100, category: 'A' },
-  { hash: 'b'.repeat(64), name: 'B1', durationMs: 100, sizeBytes: 100, category: 'B' },
-  { hash: 'c'.repeat(64), name: 'C1', durationMs: 100, sizeBytes: 100, category: 'C' },
+// Groups are local organization now — peers render one flat list per owner,
+// so the server must NOT truncate by group. (It used to keep only 2.)
+const threeGroupClips = [
+  { hash: 'a'.repeat(64), name: 'A1', durationMs: 100, sizeBytes: 100, group: 'A' },
+  { hash: 'b'.repeat(64), name: 'B1', durationMs: 100, sizeBytes: 100, group: 'B' },
+  { hash: 'c'.repeat(64), name: 'C1', durationMs: 100, sizeBytes: 100, group: 'C' },
 ];
-c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: threeCategoryClips }));
+c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: threeGroupClips }));
 await wait(200);
 check(
-  'server relays a manifest spanning 3 categories intact — no category axis',
-  a.events.some((ev) => cManifest(ev) && ev.clips.length === 3 && new Set(ev.clips.map((cl) => cl.category)).size === 3),
+  'server relays a manifest spanning 3 groups intact — no group axis',
+  a.events.some((ev) => cManifest(ev) && ev.clips.length === 3 && new Set(ev.clips.map((cl) => cl.group)).size === 3),
 );
 
 // Soundboard trigger relay — C triggers a preset, A/D told (room-only, like
@@ -608,7 +608,7 @@ check(
 // who already had a library before connecting shows it correctly to the next joiner.
 const foxtrot = client('Foxtrot', {
   userId: 'uid-foxtrot',
-  soundboardClips: [{ hash: '2'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12_000, category: 'Party' }],
+  soundboardClips: [{ hash: '2'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12_000, group: 'Party' }],
 });
 await foxtrot.ready;
 const golf = client('Golf', { userId: 'uid-golf' });

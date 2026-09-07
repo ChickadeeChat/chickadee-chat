@@ -443,7 +443,7 @@ describe('applyPresenceUpdate — space presence deltas', () => {
 
   it('a soundboard delta patches only the manifest', () => {
     const peer = makePeer({ id: 'a', avatarDataUrl: 'data:image/webp;base64,AAA', status: 'dnd' });
-    const clips = [{ hash: 'h'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12_000, category: 'Party' }];
+    const clips = [{ hash: 'h'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12_000, group: 'Party' }];
     const next = applyPresenceUpdate(stateWith(peer), {
       type: 'space-peer-soundboard',
       userId: 'uid-a',

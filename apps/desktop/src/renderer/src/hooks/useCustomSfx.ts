@@ -73,7 +73,7 @@ export function useCustomSfx(): CustomSfx {
   // over the exact same playback path (custom buffer or synth fallback) a
   // real trigger uses.
   // Deliberately playSfx, not playCue: auditioning a sound must work while its
-  // category toggle is off, which is exactly when you are here to change it.
+  // group toggle is off, which is exactly when you are here to change it.
   const previewSlot = useCallback((slot: CustomSfxSlot) => {
     playSfx(SFX_SLOTS[slot][0], readSetting('sfxVolume'));
   }, []);

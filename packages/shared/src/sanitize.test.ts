@@ -14,7 +14,7 @@ import {
   MAX_IDENTITY_TOKEN_LEN,
   MAX_LINK_URL_LEN,
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
-  MAX_SOUNDBOARD_CATEGORY_NAME_LEN,
+  MAX_SOUNDBOARD_GROUP_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_SIZE_BYTES,
   MAX_SOUNDBOARD_DURATION_MS,
@@ -483,47 +483,47 @@ describe('sanitizeSoundboardClipMeta', () => {
 
   it('passes a well-formed entry through', () => {
     expect(
-      sanitizeSoundboardClipMeta({ hash, name: 'Air Horn', durationMs: 2500, sizeBytes: 40_000, category: 'Party' }),
+      sanitizeSoundboardClipMeta({ hash, name: 'Air Horn', durationMs: 2500, sizeBytes: 40_000, group: 'Party' }),
     ).toEqual({
       hash,
       name: 'Air Horn',
       durationMs: 2500,
       sizeBytes: 40_000,
-      category: 'Party',
+      group: 'Party',
     });
   });
 
   it('rejects an invalid hash', () => {
     expect(
-      sanitizeSoundboardClipMeta({ hash: 'not-a-hash', name: 'x', durationMs: 100, sizeBytes: 100, category: 'c' }),
+      sanitizeSoundboardClipMeta({ hash: 'not-a-hash', name: 'x', durationMs: 100, sizeBytes: 100, group: 'c' }),
     ).toBeNull();
   });
 
   it('rejects an empty name', () => {
-    expect(sanitizeSoundboardClipMeta({ hash, name: '', durationMs: 100, sizeBytes: 100, category: 'c' })).toBeNull();
+    expect(sanitizeSoundboardClipMeta({ hash, name: '', durationMs: 100, sizeBytes: 100, group: 'c' })).toBeNull();
   });
 
-  it('rejects an empty category', () => {
-    expect(sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, category: '' })).toBeNull();
+  it('rejects an empty group', () => {
+    expect(sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, group: '' })).toBeNull();
     expect(
       sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100 }),
     ).toBeNull();
   });
 
-  it('clamps an over-long category rather than rejecting', () => {
+  it('clamps an over-long group rather than rejecting', () => {
     const entry = sanitizeSoundboardClipMeta({
       hash,
       name: 'x',
       durationMs: 100,
       sizeBytes: 100,
-      category: 'c'.repeat(500),
+      group: 'c'.repeat(500),
     });
-    expect(entry!.category).toHaveLength(MAX_SOUNDBOARD_CATEGORY_NAME_LEN);
+    expect(entry!.group).toHaveLength(MAX_SOUNDBOARD_GROUP_NAME_LEN);
   });
 
   it('carries an allowlisted icon through', () => {
     expect(
-      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, category: 'c', icon: 'bell' }),
+      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, group: 'c', icon: 'bell' }),
     ).toMatchObject({ icon: 'bell' });
   });
 
@@ -535,7 +535,7 @@ describe('sanitizeSoundboardClipMeta', () => {
       name: 'x',
       durationMs: 100,
       sizeBytes: 100,
-      category: 'c',
+      group: 'c',
       icon: 'not-a-real-icon',
     });
     expect(entry).not.toBeNull();
@@ -545,7 +545,7 @@ describe('sanitizeSoundboardClipMeta', () => {
   it('leaves the icon key ABSENT (never null or empty) when there is none', () => {
     // Absent must be byte-identical to what a pre-icon client sends, so the two
     // can't drift apart on the wire.
-    const entry = sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, category: 'c' });
+    const entry = sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, group: 'c' });
     expect(entry).not.toHaveProperty('icon');
     for (const bad of [null, '', 42, {}, ['bell']]) {
       const stripped = sanitizeSoundboardClipMeta({
@@ -553,7 +553,7 @@ describe('sanitizeSoundboardClipMeta', () => {
         name: 'x',
         durationMs: 100,
         sizeBytes: 100,
-        category: 'c',
+        group: 'c',
         icon: bad,
       });
       expect(stripped).not.toBeNull();
@@ -565,7 +565,7 @@ describe('sanitizeSoundboardClipMeta', () => {
     // Unlike icon, colour has a canonical form — two clients writing #8B5CF6 and
     // #8b5cf6 must produce the same advertised bytes.
     expect(
-      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, category: 'c', color: '#8B5CF6' }),
+      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, group: 'c', color: '#8B5CF6' }),
     ).toMatchObject({ color: '#8b5cf6' });
   });
 
@@ -575,7 +575,7 @@ describe('sanitizeSoundboardClipMeta', () => {
       name: 'x',
       durationMs: 100,
       sizeBytes: 100,
-      category: 'c',
+      group: 'c',
       color: 'red; drop table',
     });
     expect(entry).toMatchObject({ name: 'x' });
@@ -585,7 +585,7 @@ describe('sanitizeSoundboardClipMeta', () => {
   it('leaves the colour key ABSENT (never null or empty) when there is none', () => {
     // Absent must be byte-identical to what a pre-colour client sends.
     expect(
-      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, category: 'c' }),
+      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, group: 'c' }),
     ).not.toHaveProperty('color');
     for (const bad of [null, '', 42, {}, ['#ffffff'], '#fff', 'rgb(0,0,0)']) {
       const stripped = sanitizeSoundboardClipMeta({
@@ -593,7 +593,7 @@ describe('sanitizeSoundboardClipMeta', () => {
         name: 'x',
         durationMs: 100,
         sizeBytes: 100,
-        category: 'c',
+        group: 'c',
         color: bad,
       });
       expect(stripped).not.toBeNull();
@@ -602,9 +602,9 @@ describe('sanitizeSoundboardClipMeta', () => {
   });
 
   it('rejects a negative, non-finite, or over-cap duration', () => {
-    expect(sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: -1, sizeBytes: 100, category: 'c' })).toBeNull();
+    expect(sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: -1, sizeBytes: 100, group: 'c' })).toBeNull();
     expect(
-      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: Infinity, sizeBytes: 100, category: 'c' }),
+      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: Infinity, sizeBytes: 100, group: 'c' }),
     ).toBeNull();
     expect(
       sanitizeSoundboardClipMeta({
@@ -612,7 +612,7 @@ describe('sanitizeSoundboardClipMeta', () => {
         name: 'x',
         durationMs: MAX_SOUNDBOARD_DURATION_MS + 1,
         sizeBytes: 100,
-        category: 'c',
+        group: 'c',
       }),
     ).toBeNull();
     expect(
@@ -621,15 +621,15 @@ describe('sanitizeSoundboardClipMeta', () => {
         name: 'x',
         durationMs: MAX_SOUNDBOARD_DURATION_MS,
         sizeBytes: 100,
-        category: 'c',
+        group: 'c',
       }),
     ).not.toBeNull();
   });
 
   it('rejects a negative, non-integer, or over-cap size', () => {
-    expect(sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: -1, category: 'c' })).toBeNull();
+    expect(sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: -1, group: 'c' })).toBeNull();
     expect(
-      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 1.5, category: 'c' }),
+      sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 1.5, group: 'c' }),
     ).toBeNull();
     expect(
       sanitizeSoundboardClipMeta({
@@ -637,7 +637,7 @@ describe('sanitizeSoundboardClipMeta', () => {
         name: 'x',
         durationMs: 100,
         sizeBytes: MAX_SOUNDBOARD_CLIP_SIZE_BYTES + 1,
-        category: 'c',
+        group: 'c',
       }),
     ).toBeNull();
     expect(
@@ -646,13 +646,13 @@ describe('sanitizeSoundboardClipMeta', () => {
         name: 'x',
         durationMs: 100,
         sizeBytes: MAX_SOUNDBOARD_CLIP_SIZE_BYTES,
-        category: 'c',
+        group: 'c',
       }),
     ).not.toBeNull();
   });
 
   it('clamps an over-long name rather than rejecting', () => {
-    const entry = sanitizeSoundboardClipMeta({ hash, name: 'x'.repeat(500), durationMs: 100, sizeBytes: 100, category: 'c' });
+    const entry = sanitizeSoundboardClipMeta({ hash, name: 'x'.repeat(500), durationMs: 100, sizeBytes: 100, group: 'c' });
     expect(entry!.name).toHaveLength(MAX_SOUNDBOARD_CLIP_NAME_LEN);
   });
 
@@ -676,64 +676,64 @@ describe('sanitizeSoundboardClips', () => {
   it('drops malformed entries and keeps the rest', () => {
     expect(
       sanitizeSoundboardClips([
-        { hash: hash1, name: 'A', durationMs: 100, sizeBytes: 100, category: 'Party' },
+        { hash: hash1, name: 'A', durationMs: 100, sizeBytes: 100, group: 'Party' },
         null,
-        { hash: 'bad', name: 'B', durationMs: 100, sizeBytes: 100, category: 'Party' },
-        { hash: hash2, name: 'C', durationMs: 200, sizeBytes: 200, category: 'Party' },
+        { hash: 'bad', name: 'B', durationMs: 100, sizeBytes: 100, group: 'Party' },
+        { hash: hash2, name: 'C', durationMs: 200, sizeBytes: 200, group: 'Party' },
       ]),
     ).toEqual([
-      { hash: hash1, name: 'A', durationMs: 100, sizeBytes: 100, category: 'Party' },
-      { hash: hash2, name: 'C', durationMs: 200, sizeBytes: 200, category: 'Party' },
+      { hash: hash1, name: 'A', durationMs: 100, sizeBytes: 100, group: 'Party' },
+      { hash: hash2, name: 'C', durationMs: 200, sizeBytes: 200, group: 'Party' },
     ]);
   });
 
   it('de-duplicates by hash (first wins) and caps the list length', () => {
     const deduped = sanitizeSoundboardClips([
-      { hash: hash1, name: 'First', durationMs: 100, sizeBytes: 100, category: 'Party' },
-      { hash: hash1, name: 'Second', durationMs: 200, sizeBytes: 200, category: 'Party' },
+      { hash: hash1, name: 'First', durationMs: 100, sizeBytes: 100, group: 'Party' },
+      { hash: hash1, name: 'Second', durationMs: 200, sizeBytes: 200, group: 'Party' },
     ]);
-    expect(deduped).toEqual([{ hash: hash1, name: 'First', durationMs: 100, sizeBytes: 100, category: 'Party' }]);
+    expect(deduped).toEqual([{ hash: hash1, name: 'First', durationMs: 100, sizeBytes: 100, group: 'Party' }]);
 
     const many = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS + 10 }, (_, i) => ({
       hash: i.toString().padStart(64, '0'),
       name: `clip-${i}`,
       durationMs: 100,
       sizeBytes: 100,
-      category: 'Party',
+      group: 'Party',
     }));
     expect(sanitizeSoundboardClips(many)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
 
-  it('accepts exactly the cap however many categories the clips are spread over', () => {
-    // The positive proof the category axis is gone: 5 distinct categories at the
-    // clip boundary, where the old two-category rule would have kept only 2.
+  it('accepts exactly the cap however many groups the clips are spread over', () => {
+    // The positive proof the group axis is gone: 5 distinct groups at the
+    // clip boundary, where the old two-group rule would have kept only 2.
     const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => ({
       hash: i.toString().padStart(64, '0'),
       name: `clip-${i}`,
       durationMs: 100,
       sizeBytes: 100,
-      category: `C${i % 5}`,
+      group: `C${i % 5}`,
     }));
     expect(sanitizeSoundboardClips(clips)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
 
-  it('truncates at the count cap regardless of category', () => {
+  it('truncates at the count cap regardless of group', () => {
     const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS + 1 }, (_, i) => ({
       hash: i.toString().padStart(64, '0'),
       name: `clip-${i}`,
       durationMs: 100,
       sizeBytes: 100,
-      category: i < 6 ? 'A' : 'B',
+      group: i < 6 ? 'A' : 'B',
     }));
     expect(sanitizeSoundboardClips(clips)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
 
-  it('keeps every distinct category — the count cap is the only axis', () => {
+  it('keeps every distinct group — the count cap is the only axis', () => {
     const result = sanitizeSoundboardClips([
-      { hash: hash1, name: 'A1', durationMs: 100, sizeBytes: 100, category: 'A' },
-      { hash: hash2, name: 'B1', durationMs: 100, sizeBytes: 100, category: 'B' },
-      { hash: '3'.repeat(64), name: 'C1', durationMs: 100, sizeBytes: 100, category: 'C' },
-      { hash: '4'.repeat(64), name: 'A2', durationMs: 100, sizeBytes: 100, category: 'A' },
+      { hash: hash1, name: 'A1', durationMs: 100, sizeBytes: 100, group: 'A' },
+      { hash: hash2, name: 'B1', durationMs: 100, sizeBytes: 100, group: 'B' },
+      { hash: '3'.repeat(64), name: 'C1', durationMs: 100, sizeBytes: 100, group: 'C' },
+      { hash: '4'.repeat(64), name: 'A2', durationMs: 100, sizeBytes: 100, group: 'A' },
     ]);
     expect(result.map((c) => c.name)).toEqual(['A1', 'B1', 'C1', 'A2']);
   });

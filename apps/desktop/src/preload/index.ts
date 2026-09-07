@@ -13,7 +13,7 @@ import {
   type CustomSfxSlot,
   type PersistedSettings,
   type ScreenSource,
-  type SoundboardCategory,
+  type SoundboardGroup,
   type SoundboardIconName,
   type SoundboardLibraryClip,
   type SoundboardStorageStats,
@@ -210,43 +210,43 @@ const api = {
   },
   /** Ingest (ffmpeg transcode + hashing) runs entirely in main; the renderer only moves opaque hash-keyed bytes. */
   soundboard: {
-    /** Ingests each pick into `categoryId` (Uncategorized if omitted or stale); resolves with any per-file failures, including hitting the local or active-clip cap. */
-    addFiles: (categoryId?: string): Promise<{ errors: string[] }> => invoke('chickadee:soundboard-add-files', categoryId),
-    /** Same ingest pipeline as addFiles, skipping the picker — for files dropped directly onto a category (paths resolved via getPathForFile). */
-    addFilesFromPaths: (paths: string[], categoryId?: string): Promise<{ errors: string[] }> =>
-      invoke('chickadee:soundboard-add-files-from-paths', paths, categoryId),
-    listLibrary: (): Promise<{ clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] }> =>
+    /** Ingests each pick into `groupId` (Ungrouped if omitted or stale); resolves with any per-file failures, including hitting the local or active-clip cap. */
+    addFiles: (groupId?: string): Promise<{ errors: string[] }> => invoke('chickadee:soundboard-add-files', groupId),
+    /** Same ingest pipeline as addFiles, skipping the picker — for files dropped directly onto a group (paths resolved via getPathForFile). */
+    addFilesFromPaths: (paths: string[], groupId?: string): Promise<{ errors: string[] }> =>
+      invoke('chickadee:soundboard-add-files-from-paths', paths, groupId),
+    listLibrary: (): Promise<{ clips: SoundboardLibraryClip[]; groups: SoundboardGroup[] }> =>
       invoke('chickadee:soundboard-list-library'),
     removeClip: (hash: string): Promise<void> => invoke('chickadee:soundboard-remove-clip', hash),
-    /** Create a new, initially-empty category. */
-    createCategory: (
+    /** Create a new, initially-empty group. */
+    createGroup: (
       name: string,
-    ): Promise<{ ok: true; category: SoundboardCategory } | { ok: false; error: 'invalid-name' | 'too-many-categories' }> =>
-      invoke('chickadee:soundboard-create-category', name),
-    renameCategory: (id: string, name: string): Promise<{ ok: boolean }> =>
-      invoke('chickadee:soundboard-rename-category', id, name),
-    /** Delete a category — its clips cascade to the first surviving one. Deleting the LAST category has nowhere to cascade to, so its clips go with it and the library is left with none. */
-    deleteCategory: (id: string): Promise<void> => invoke('chickadee:soundboard-delete-category', id),
+    ): Promise<{ ok: true; group: SoundboardGroup } | { ok: false; error: 'invalid-name' | 'too-many-groups' }> =>
+      invoke('chickadee:soundboard-create-group', name),
+    renameGroup: (id: string, name: string): Promise<{ ok: boolean }> =>
+      invoke('chickadee:soundboard-rename-group', id, name),
+    /** Delete a group — its clips cascade to the first surviving one. Deleting the LAST group has nowhere to cascade to, so its clips go with it and the library is left with none. */
+    deleteGroup: (id: string): Promise<void> => invoke('chickadee:soundboard-delete-group', id),
     /** Advertise or retract ONE clip; rejected if it would exceed the active-clip cap. */
     setClipShared: (
       hash: string,
       shared: boolean,
     ): Promise<{ ok: true } | { ok: false; error?: 'too-many-active-clips' }> =>
       invoke('chickadee:soundboard-set-clip-shared', hash, shared),
-    /** The bulk arm of setClipShared, over every clip in a category (including Uncategorized) in one write. Activating fills to the cap and reports how many clips didn't fit. */
-    setCategoryShared: (id: string, shared: boolean): Promise<{ ok: boolean; skipped: number }> =>
-      invoke('chickadee:soundboard-set-category-shared', id, shared),
+    /** The bulk arm of setClipShared, over every clip in a group (including Ungrouped) in one write. Activating fills to the cap and reports how many clips didn't fit. */
+    setGroupShared: (id: string, shared: boolean): Promise<{ ok: boolean; skipped: number }> =>
+      invoke('chickadee:soundboard-set-group-shared', id, shared),
     /**
-     * Move a clip to a category and/or reposition it — drag position IS clip
+     * Move a clip to a group and/or reposition it — drag position IS clip
      * order. `beforeHash: null` appends to the end (of the destination
-     * category); a given hash inserts immediately before that clip. Cannot
+     * group); a given hash inserts immediately before that clip. Cannot
      * fail: `shared` travels with the clip, so the active total is unchanged.
      */
-    moveClip: (hash: string, categoryId: string, beforeHash: string | null): Promise<void> =>
-      invoke('chickadee:soundboard-move-clip', hash, categoryId, beforeHash),
-    /** Reposition a category. `beforeId: null` moves it to the end. Category order decides which hotkey positions its clips occupy. */
-    reorderCategory: (id: string, beforeId: string | null): Promise<void> =>
-      invoke('chickadee:soundboard-reorder-category', id, beforeId),
+    moveClip: (hash: string, groupId: string, beforeHash: string | null): Promise<void> =>
+      invoke('chickadee:soundboard-move-clip', hash, groupId, beforeHash),
+    /** Reposition a group. `beforeId: null` moves it to the end. Group order decides which hotkey positions its clips occupy. */
+    reorderGroup: (id: string, beforeId: string | null): Promise<void> =>
+      invoke('chickadee:soundboard-reorder-group', id, beforeId),
     renameClip: (hash: string, name: string): Promise<{ ok: boolean }> =>
       invoke('chickadee:soundboard-rename-clip', hash, name),
     /** Set one of this user's own clips' tile icon; `null` clears it. */
@@ -255,7 +255,7 @@ const api = {
     /** Set one of this user's own clips' custom tile accent color; `null` or `''` clears it. */
     setClipColor: (hash: string, color: string | null): Promise<{ ok: boolean }> =>
       invoke('chickadee:soundboard-set-clip-color', hash, color),
-    onLibraryChanged: payloadSubscription<{ clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] }>(
+    onLibraryChanged: payloadSubscription<{ clips: SoundboardLibraryClip[]; groups: SoundboardGroup[] }>(
       'chickadee:soundboard-manifest-changed',
     ),
     cache: {

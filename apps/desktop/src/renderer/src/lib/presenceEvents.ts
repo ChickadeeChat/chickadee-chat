@@ -78,7 +78,7 @@ export interface PresenceBurstSummary {
   /** Notification body for the arrivals only — null when nobody joined. */
   notice: string | null;
   /**
-   * Voice category of the first member in the burst, so an announcement is read
+   * Voice group of the first member in the burst, so an announcement is read
    * in the voice of the person it's mostly about.
    */
   voicePreference: string;

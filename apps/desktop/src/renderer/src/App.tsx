@@ -1692,8 +1692,8 @@ export function App(): React.JSX.Element {
       <SoundboardPanel
         ownClips={soundboardLibrary.activeOwnClips}
         allOwnClips={soundboardLibrary.ownClips}
-        ownCategories={soundboardLibrary.categories}
-        onToggleCategory={soundboardLibrary.setCategoryShared}
+        ownGroups={soundboardLibrary.groups}
+        onToggleGroup={soundboardLibrary.setGroupShared}
         pendingHashes={soundboardSync.pendingHashes}
         peers={signaling.peers}
         presetsEnabled={soundboardPresetsEnabled}
@@ -2295,20 +2295,20 @@ export function App(): React.JSX.Element {
           soundboardLabelsEnabled={soundboardLabelsShown}
           onChangeSoundboardLabelsEnabled={applySoundboardLabelsEnabled}
           soundboardOwnClips={soundboardLibrary.ownClips}
-          soundboardCategories={soundboardLibrary.categories}
+          soundboardGroups={soundboardLibrary.groups}
           soundboardActiveClipCount={soundboardLibrary.activeClipCount}
           onAddSoundboardFiles={soundboardLibrary.addFiles}
           onAddSoundboardFilesFromPaths={soundboardLibrary.addFilesFromPaths}
           isAddingSoundboardFiles={soundboardLibrary.isAddingFiles}
           onRemoveSoundboardClip={soundboardLibrary.removeClip}
           soundboardAddError={soundboardLibrary.addError}
-          onCreateSoundboardCategory={soundboardLibrary.createCategory}
-          onRenameSoundboardCategory={soundboardLibrary.renameCategory}
-          onDeleteSoundboardCategory={soundboardLibrary.deleteCategory}
+          onCreateSoundboardGroup={soundboardLibrary.createGroup}
+          onRenameSoundboardGroup={soundboardLibrary.renameGroup}
+          onDeleteSoundboardGroup={soundboardLibrary.deleteGroup}
           onSetSoundboardClipShared={soundboardLibrary.setClipShared}
-          onSetSoundboardCategoryShared={soundboardLibrary.setCategoryShared}
+          onSetSoundboardGroupShared={soundboardLibrary.setGroupShared}
           onMoveSoundboardClip={soundboardLibrary.moveClip}
-          onReorderSoundboardCategory={soundboardLibrary.reorderCategory}
+          onReorderSoundboardGroup={soundboardLibrary.reorderGroup}
           soundboardHotkeys={soundboardHotkeys}
           onChangeSoundboardHotkeys={applySoundboardHotkeys}
           soundboardMidiNotes={soundboardMidiNotes}

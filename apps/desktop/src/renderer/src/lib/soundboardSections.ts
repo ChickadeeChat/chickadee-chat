@@ -1,4 +1,4 @@
-import { sanitizeAccentColor, type Peer, type SoundboardCategory, type SoundboardIconName, type SoundboardKeybindDisplay, type SoundboardLibraryClip } from '@chickadee/shared';
+import { sanitizeAccentColor, type Peer, type SoundboardGroup, type SoundboardIconName, type SoundboardKeybindDisplay, type SoundboardLibraryClip } from '@chickadee/shared';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 import { resolveAccentColor } from './userColors';
 
@@ -11,13 +11,13 @@ import { resolveAccentColor } from './userColors';
  * rather than a fifth copy of the same JSX — and it makes the whole thing
  * testable without rendering React.
  *
- * One section per OWNER, never per category: categories are a local
+ * One section per OWNER, never per group: groups are a local
  * organization tool that stops at the Settings manager. Per-clip icons and
  * colours already carry the visual grouping a header used to, and splitting one
  * person's clips across several headers made the panel read as a list of
- * categories rather than of people — which is the attribution that matters in a
- * room. It is also what makes an uncapped number of categories safe: the old
- * 2-category cap was partly a bound on headers per peer.
+ * groups rather than of people — which is the attribution that matters in a
+ * room. It is also what makes an uncapped number of groups safe: the old
+ * 2-group cap was partly a bound on headers per peer.
  */
 
 export interface SoundboardTile {
@@ -54,11 +54,11 @@ export interface SoundboardTile {
    */
   peerOwned?: boolean;
   /**
-   * Owning category name. Never rendered — it is the only thing keeping search
-   * by category alive now that a section is headed by an owner rather than by
-   * "<peer>: <category>".
+   * Owning group name. Never rendered — it is the only thing keeping search
+   * by group alive now that a section is headed by an owner rather than by
+   * "<peer>: <group>".
    */
-  category?: string;
+  group?: string;
   /**
    * Accelerator bound to this clip's current trigger position, if any. Own
    * active clips only: positions index into the local active-clip list, so a
@@ -87,7 +87,7 @@ interface PeerClip {
   hash: string;
   name: string;
   icon?: SoundboardIconName;
-  category: string;
+  group: string;
   color?: string;
 }
 
@@ -103,7 +103,7 @@ export interface PeerGroup {
 
 /**
  * One group per peer, holding every clip they advertise in advertised order
- * (which is their own category-then-clip order). Deliberately NOT deduped
+ * (which is their own group-then-clip order). Deliberately NOT deduped
  * across peers by hash (unlike the sync layer's planMissingClipFetches, which
  * dedupes fetches to one possessor per hash for bandwidth — a display-layer
  * concern, not this one): two peers sharing byte-identical audio each get their
@@ -133,7 +133,7 @@ export function collectPeerGroups(peers: readonly Peer[]): PeerGroup[] {
         hash: clip.hash,
         name: clip.name,
         icon: clip.icon,
-        category: clip.category,
+        group: clip.group,
         color: clipColor(clip.color),
       });
     }
@@ -165,10 +165,10 @@ export interface BuildSectionsInput {
   peerSoundsEnabled?: boolean;
   /** Off drops the colour a peer picked for their own clip, leaving it the default surface. Own clips keep theirs. */
   peerColorsEnabled?: boolean;
-  /** `activeClips`' ordered list — already category-then-clip, which IS the display order. */
+  /** `activeClips`' ordered list — already group-then-clip, which IS the display order. */
   ownClips: readonly SoundboardLibraryClip[];
-  /** Only for resolving each own clip's category NAME onto its hidden search field. */
-  ownCategories: readonly SoundboardCategory[];
+  /** Only for resolving each own clip's group NAME onto its hidden search field. */
+  ownGroups: readonly SoundboardGroup[];
   /** Trigger key per own-clip hash (see positionKeysByHash); empty when the tiles shouldn't show one. */
   ownKeybinds?: Readonly<Record<string, string>>;
   peerGroups: readonly PeerGroup[];
@@ -181,7 +181,7 @@ export interface BuildSectionsInput {
  * mid-sync.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
-  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, peerColorsEnabled = true, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes } = input;
+  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, peerColorsEnabled = true, ownClips, ownGroups, ownKeybinds, peerGroups, availableHashes } = input;
   const sections: SoundboardSection[] = [];
 
   if (presetsEnabled && presets.length > 0) {
@@ -202,7 +202,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
 
   if (customEnabled) {
     if (ownClips.length > 0) {
-      const categoryNameById = new Map(ownCategories.map((c) => [c.id, c.name] as const));
+      const groupNameById = new Map(ownGroups.map((c) => [c.id, c.name] as const));
       sections.push({
         key: 'own',
         label: selfName,
@@ -217,7 +217,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
           icon: clip.icon,
           accent: selfAccent,
           color: clipColor(clip.color),
-          category: categoryNameById.get(clip.categoryId),
+          group: groupNameById.get(clip.groupId),
           keybind: ownKeybinds?.[clip.hash],
         })),
       });
@@ -240,7 +240,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
             accent: group.accent,
             color: peerColorsEnabled ? clip.color : undefined,
             peerOwned: true,
-            category: clip.category,
+            group: clip.group,
           })),
         });
       }
@@ -278,9 +278,9 @@ export function sectionDropsIcons(
  * Filter sections to one flat "Search Results" section.
  *
  * Matches a tile on its own name, its section label (the owner) or its hidden
- * `category` field. Category is a tile field rather than part of the label
+ * `group` field. Group is a tile field rather than part of the label
  * because a section is headed by an owner now — without it, searching a
- * category name would silently stop working exactly as it starts mattering
+ * group name would silently stop working exactly as it starts mattering
  * more, since one peer can put up to 25 clips in a single block.
  *
  * Results are deduped by ref: two peers advertising the same hash are correctly
@@ -299,7 +299,7 @@ export function filterSoundboardSections(sections: SoundboardSection[], query: s
   for (const section of sections) {
     const labelMatches = section.label.toLowerCase().includes(q);
     for (const tile of section.tiles) {
-      if (!labelMatches && !tile.name.toLowerCase().includes(q) && !tile.category?.toLowerCase().includes(q)) continue;
+      if (!labelMatches && !tile.name.toLowerCase().includes(q) && !tile.group?.toLowerCase().includes(q)) continue;
       if (seen.has(tile.ref)) continue;
       seen.add(tile.ref);
       tiles.push(tile);

@@ -130,9 +130,9 @@ export interface TriggerSourcePeer {
  * SOMEONE in the room currently advertises — any peer's live manifest, or this
  * device's own active clips. Without a gate, `clipId` is an unchecked key into
  * the local content-addressed cache, so any peer who once learned a hash could
- * make this device play it forever — including clips in a category the owner
+ * make this device play it forever — including clips in a group the owner
  * has since set Inactive (documented as unplayable even by their owner) and
- * clips synced from an unrelated third party. Since a retracted category stops
+ * clips synced from an unrelated third party. Since a retracted group stops
  * appearing in every manifest, checking against the live manifests is exactly
  * what makes retraction take effect on this path.
  *

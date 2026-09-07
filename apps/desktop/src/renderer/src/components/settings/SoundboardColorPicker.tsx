@@ -17,7 +17,7 @@ interface SoundboardColorPickerProps {
 /**
  * The per-clip color picker: a nested overlay over the Settings panel.
  *
- * Sibling of the category list in SoundboardManager, matching SoundboardIconPicker's
+ * Sibling of the group list in SoundboardManager, matching SoundboardIconPicker's
  * overlay and Escape-scoping mechanics so it cannot collide with drag drop-targets
  * or SettingsModal's window-level Escape listener.
  *

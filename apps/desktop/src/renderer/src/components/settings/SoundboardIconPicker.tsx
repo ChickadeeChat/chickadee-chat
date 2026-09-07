@@ -22,7 +22,7 @@ interface SoundboardIconPickerProps {
  * inline panel inside the row (that would sit inside `[data-soundboard-hash]`,
  * which the sounds manager's pointer-events drag hit-tests with
  * `elementFromPoint` — the picker would register as a drop target). It's
- * rendered as a sibling of the whole category list instead, so no ancestor
+ * rendered as a sibling of the whole group list instead, so no ancestor
  * carries any `data-soundboard-*` attribute.
  *
  * Also NOT built on `components/Modal.tsx`: that registers its own window-level

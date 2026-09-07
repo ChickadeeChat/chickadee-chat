@@ -19,10 +19,10 @@ type SoundboardTabProps = Pick<
   | 'selfColor'
   | 'onSetSoundboardClipIcon'
   | 'onSetSoundboardClipColor'
-  | 'soundboardOwnClips' | 'soundboardCategories' | 'soundboardActiveClipCount'
+  | 'soundboardOwnClips' | 'soundboardGroups' | 'soundboardActiveClipCount'
   | 'onAddSoundboardFiles' | 'onAddSoundboardFilesFromPaths' | 'isAddingSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
-  | 'onCreateSoundboardCategory' | 'onRenameSoundboardCategory' | 'onDeleteSoundboardCategory'
-  | 'onSetSoundboardClipShared' | 'onSetSoundboardCategoryShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardCategory' | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
+  | 'onCreateSoundboardGroup' | 'onRenameSoundboardGroup' | 'onDeleteSoundboardGroup'
+  | 'onSetSoundboardClipShared' | 'onSetSoundboardGroupShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardGroup' | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
 >;
 
 export function SoundboardTab({
@@ -34,20 +34,20 @@ export function SoundboardTab({
   onSetSoundboardClipIcon,
   onSetSoundboardClipColor,
   soundboardOwnClips,
-  soundboardCategories,
+  soundboardGroups,
   soundboardActiveClipCount,
   onAddSoundboardFiles,
   onAddSoundboardFilesFromPaths,
   isAddingSoundboardFiles,
   onRemoveSoundboardClip,
   soundboardAddError,
-  onCreateSoundboardCategory,
-  onRenameSoundboardCategory,
-  onDeleteSoundboardCategory,
+  onCreateSoundboardGroup,
+  onRenameSoundboardGroup,
+  onDeleteSoundboardGroup,
   onSetSoundboardClipShared,
-  onSetSoundboardCategoryShared,
+  onSetSoundboardGroupShared,
   onMoveSoundboardClip,
-  onReorderSoundboardCategory,
+  onReorderSoundboardGroup,
   soundboardHotkeys,
   onChangeSoundboardHotkeys,
   soundboardActiveOwnClips,
@@ -222,7 +222,7 @@ export function SoundboardTab({
           its always-present totals line instead. */}
       <SoundboardManager
         clips={soundboardOwnClips}
-        categories={soundboardCategories}
+        groups={soundboardGroups}
         activeClipCount={soundboardActiveClipCount}
         notice={soundboardActionError}
         disabled={customDisabled}
@@ -231,13 +231,13 @@ export function SoundboardTab({
         onAddFilesFromPaths={onAddSoundboardFilesFromPaths}
         isAddingFiles={isAddingSoundboardFiles}
         onRemoveClip={onRemoveSoundboardClip}
-        onCreateCategory={onCreateSoundboardCategory}
-        onRenameCategory={onRenameSoundboardCategory}
-        onDeleteCategory={onDeleteSoundboardCategory}
+        onCreateGroup={onCreateSoundboardGroup}
+        onRenameGroup={onRenameSoundboardGroup}
+        onDeleteGroup={onDeleteSoundboardGroup}
         onSetClipShared={onSetSoundboardClipShared}
-        onSetCategoryShared={onSetSoundboardCategoryShared}
+        onSetGroupShared={onSetSoundboardGroupShared}
         onMoveClip={onMoveSoundboardClip}
-        onReorderCategory={onReorderSoundboardCategory}
+        onReorderGroup={onReorderSoundboardGroup}
         activeOwnClips={soundboardActiveOwnClips}
         hotkeys={soundboardHotkeys}
         onBindPositionKey={setPositionKey}

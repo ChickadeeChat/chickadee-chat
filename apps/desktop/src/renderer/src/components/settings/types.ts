@@ -2,7 +2,7 @@ import type { SpaceInfo } from '@chickadee/shared';
 import type {
   CustomSfxSlot,
   CustomStatus,
-  SoundboardCategory,
+  SoundboardGroup,
   SoundboardIconName,
   SoundboardLibraryClip,
 } from '@chickadee/shared';
@@ -60,26 +60,26 @@ export interface SettingsModalProps {
   onChangeSoundboardLabelsEnabled: (on: boolean) => void;
   /** Replace a tile's icon or label with its trigger key. Presentational only; own bound clips only. */
   soundboardOwnClips: SoundboardLibraryClip[];
-  soundboardCategories: SoundboardCategory[];
+  soundboardGroups: SoundboardGroup[];
   soundboardActiveClipCount: number;
-  onAddSoundboardFiles: (categoryId?: string) => void;
-  onAddSoundboardFilesFromPaths: (paths: string[], categoryId?: string) => void;
+  onAddSoundboardFiles: (groupId?: string) => void;
+  onAddSoundboardFilesFromPaths: (paths: string[], groupId?: string) => void;
   isAddingSoundboardFiles: boolean;
   onRemoveSoundboardClip: (hash: string) => void;
   soundboardAddError: string | null;
-  onCreateSoundboardCategory: (name: string) => void;
-  onRenameSoundboardCategory: (id: string, name: string) => void;
+  onCreateSoundboardGroup: (name: string) => void;
+  onRenameSoundboardGroup: (id: string, name: string) => void;
   /** Set a clip's tile icon, or `null` to clear it. Advertised to peers. */
   onSetSoundboardClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
   /** Set a clip's custom tile accent color, or `null`/`''` to clear it (local-only). */
   onSetSoundboardClipColor: (hash: string, color: string | null) => void;
-  onDeleteSoundboardCategory: (id: string) => void;
-  /** Advertise or retract ONE clip; the category toggle is the bulk arm of the same switch. */
+  onDeleteSoundboardGroup: (id: string) => void;
+  /** Advertise or retract ONE clip; the group toggle is the bulk arm of the same switch. */
   onSetSoundboardClipShared: (hash: string, shared: boolean) => void;
-  onSetSoundboardCategoryShared: (id: string, shared: boolean) => void;
-  onMoveSoundboardClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
-  /** Reposition a category. Order decides which hotkey positions its clips occupy (see activeClips). */
-  onReorderSoundboardCategory: (id: string, beforeId: string | null) => void;
+  onSetSoundboardGroupShared: (id: string, shared: boolean) => void;
+  onMoveSoundboardClip: (hash: string, groupId: string, beforeHash: string | null) => void;
+  /** Reposition a group. Order decides which hotkey positions its clips occupy (see activeClips). */
+  onReorderSoundboardGroup: (id: string, beforeId: string | null) => void;
   /** Positional trigger bindings — index N fires the Nth active clip (see activeClips' ordering contract). */
   soundboardHotkeys: string[];
   onChangeSoundboardHotkeys: (keys: string[]) => void;

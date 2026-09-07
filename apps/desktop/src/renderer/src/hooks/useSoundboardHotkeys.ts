@@ -38,7 +38,7 @@ export interface SoundboardHotkeys {
  * active clip) and a full-replace reconcile.
  *
  * Registration depends ONLY on the keys and the global flag — never on the
- * library. Adding a clip, activating a category or reordering anything changes
+ * library. Adding a clip, activating a group or reordering anything changes
  * which sound a position plays without touching main at all, which is the whole
  * point of binding positions rather than clip identities.
  */

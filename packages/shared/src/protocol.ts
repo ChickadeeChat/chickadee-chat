@@ -72,16 +72,16 @@ export interface ScreenSource {
 }
 
 /**
- * Organization and ORDER only — sharing is per-clip. Category position decides
+ * Organization and ORDER only — sharing is per-clip. Group position decides
  * which block of trigger positions its clips occupy (see `activeClips`), and the
  * sounds manager's Active/Inactive button is a bulk write over those clips, not
- * a gate above them. UNCATEGORIZED_CATEGORY_ID is reserved as the landing spot
- * for a clip with no category of its own, but it is deletable like any other
- * row: `deleteCategory` cascades a deleted category's clips onto the first
- * survivor, and deleting the last one drops the clips with it. Zero categories
+ * a gate above them. UNGROUPED_GROUP_ID is reserved as the landing spot
+ * for a clip with no group of its own, but it is deletable like any other
+ * row: `deleteGroup` cascades a deleted group's clips onto the first
+ * survivor, and deleting the last one drops the clips with it. Zero groups
  * is a legal state, which the user leaves by adding one.
  */
-export interface SoundboardCategory {
+export interface SoundboardGroup {
   id: string;
   name: string;
 }
@@ -97,11 +97,11 @@ export interface SoundboardLibraryClip {
   name: string;
   durationMs: number;
   sizeBytes: number;
-  /** Always a real category id (Uncategorized by default), never null. */
-  categoryId: string;
+  /** Always a real group id (Ungrouped by default), never null. */
+  groupId: string;
   /**
    * The SOLE authority on whether this clip is advertised, synced and playable.
-   * A category contributes order, not permission, so moving a clip can never
+   * A group contributes order, not permission, so moving a clip can never
    * change the active total — which is what leaves exactly one cap gate.
    */
   shared: boolean;
@@ -112,16 +112,16 @@ export interface SoundboardLibraryClip {
 }
 
 /**
- * The wire shape. `category` is always non-empty, but is no longer RENDERED:
+ * The wire shape. `group` is always non-empty, but is no longer RENDERED:
  * the panel groups a peer's clips by owner, and the label only survives as a
- * search term (SoundboardTile.category).
+ * search term (SoundboardTile.group).
  */
 export interface SoundboardClipMeta {
   hash: string;
   name: string;
   durationMs: number;
   sizeBytes: number;
-  category: string;
+  group: string;
   /** Absent from a pre-icon client; an unrecognized name is STRIPPED, never a reason to drop the clip. */
   icon?: SoundboardIconName;
   /** #rrggbb. Absent from a pre-color client; a malformed value is STRIPPED, never a reason to drop the clip. */

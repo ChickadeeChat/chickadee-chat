@@ -6,11 +6,11 @@ import { app, dialog } from 'electron';
 import type { BrowserWindow } from 'electron';
 import {
   MAX_LOCAL_SOUNDBOARD_CLIPS,
-  UNCATEGORIZED_CATEGORY_ID,
-  defaultSharedForCategory,
+  UNGROUPED_GROUP_ID,
+  defaultSharedForGroup,
   remainingActiveSlots,
   sanitizeContentHash,
-  type SoundboardCategory,
+  type SoundboardGroup,
   type SoundboardLibraryClip,
   type SoundboardStorageStats,
 } from '@chickadee/shared';
@@ -20,19 +20,19 @@ import {
   CACHE_EXT,
   SUPPORTED_AUDIO_EXTENSIONS,
   addManifestClip,
-  createCategory,
-  deleteCategory,
+  createGroup,
+  deleteGroup,
   deriveClipName,
-  defaultCategories,
-  legacySharedCategoryIds,
-  moveClipToCategory,
-  normalizeCategoryEntry,
+  defaultGroups,
+  legacySharedGroupIds,
+  moveClipToGroup,
+  normalizeGroupEntry,
   normalizeManifestEntry,
-  reconcileOrphanCategories,
-  renameCategory,
-  reorderCategory,
+  reconcileOrphanGroups,
+  renameGroup,
+  reorderGroup,
   renameClip,
-  setCategoryShared,
+  setGroupShared,
   setClipColor,
   setClipIcon,
   setClipShared,
@@ -70,51 +70,51 @@ function manifestPath(): string {
 
 interface SoundboardManifestFile {
   clips: SoundboardLibraryClip[];
-  categories: SoundboardCategory[];
+  groups: SoundboardGroup[];
 }
 
 let manifest: SoundboardLibraryClip[] = [];
-let categories: SoundboardCategory[] = [];
+let groups: SoundboardGroup[] = [];
 
 function loadManifest(): void {
   try {
     const parsed: unknown = JSON.parse(readFileSync(manifestPath(), 'utf8'));
     const p = parsed as Partial<SoundboardManifestFile> | null;
-    // An old bare-array (pre-category) manifest fails this guard and loads empty
+    // An old bare-array (pre-group) manifest fails this guard and loads empty
     // — the intended drop-on-load behaviour, no migration.
-    if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.clips) || !Array.isArray(p.categories)) {
+    if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.clips) || !Array.isArray(p.groups)) {
       manifest = [];
-      categories = defaultCategories();
+      groups = defaultGroups();
       return;
     }
-    // Read off the RAW categories first: normalizeCategoryEntry drops the
+    // Read off the RAW groups first: normalizeGroupEntry drops the
     // pre-per-clip `shared` field, and a clip written before that field moved
     // has nothing else to inherit its state from.
-    const legacyShared = legacySharedCategoryIds(p.categories);
-    const parsedCategories = p.categories
-      .map(normalizeCategoryEntry)
-      .filter((c): c is SoundboardCategory => c !== null);
+    const legacyShared = legacySharedGroupIds(p.groups);
+    const parsedGroups = p.groups
+      .map(normalizeGroupEntry)
+      .filter((c): c is SoundboardGroup => c !== null);
     const loadedClips = p.clips
       .map((c) => normalizeManifestEntry(c, legacyShared))
       .filter((e): e is SoundboardLibraryClip => e !== null);
-    // Zero categories is LEGAL — the user may delete them all — but only
+    // Zero groups is LEGAL — the user may delete them all — but only
     // alongside zero clips, since a clip has to live in one. A manifest that
-    // still lists clips with no category left is corrupt, not deliberate, so it
-    // gets the default back for reconcileOrphanCategories to land them on.
-    // Seeding unconditionally is what would resurrect a deleted category.
-    const loadedCategories =
-      parsedCategories.length === 0 && loadedClips.length > 0 ? defaultCategories() : parsedCategories;
-    categories = loadedCategories;
-    manifest = reconcileOrphanCategories(loadedClips, loadedCategories);
+    // still lists clips with no group left is corrupt, not deliberate, so it
+    // gets the default back for reconcileOrphanGroups to land them on.
+    // Seeding unconditionally is what would resurrect a deleted group.
+    const loadedGroups =
+      parsedGroups.length === 0 && loadedClips.length > 0 ? defaultGroups() : parsedGroups;
+    groups = loadedGroups;
+    manifest = reconcileOrphanGroups(loadedClips, loadedGroups);
   } catch {
     manifest = [];
-    categories = defaultCategories();
+    groups = defaultGroups();
   }
 }
 
 function persistManifest(): void {
   try {
-    const file: SoundboardManifestFile = { clips: manifest, categories };
+    const file: SoundboardManifestFile = { clips: manifest, groups };
     // loadManifest() resets to an empty library on any parse failure, so a torn
     // write would orphan every cached clip, not merely lose this change.
     atomicWriteFileSync(manifestPath(), JSON.stringify(file));
@@ -137,8 +137,8 @@ function pushToRenderer(channel: string, payload: unknown): void {
 
 function pushManifestChanged(): void {
   // Both arrays together, so the renderer's state is never one tick out of sync
-  // — the cap math reads clips and categories as a pair.
-  pushToRenderer('chickadee:soundboard-manifest-changed', { clips: manifest.slice(), categories: categories.slice() });
+  // — the cap math reads clips and groups as a pair.
+  pushToRenderer('chickadee:soundboard-manifest-changed', { clips: manifest.slice(), groups: groups.slice() });
 }
 
 /** Straight from the picked file's own path — no copy step, same as main/customSfx.ts. */
@@ -170,13 +170,13 @@ async function ingestPickedFile(
 }
 
 /**
- * A stale id (deleted mid-picker) falls back to the FIRST category, not the
+ * A stale id (deleted mid-picker) falls back to the FIRST group, not the
  * reserved one — which the user may have deleted, and pointing an ingest at a
- * category that isn't there would orphan the clip until the next load.
+ * group that isn't there would orphan the clip until the next load.
  */
-function resolveTargetCategoryId(categoryId: unknown): string {
-  if (typeof categoryId === 'string' && categories.some((c) => c.id === categoryId)) return categoryId;
-  return categories[0]?.id ?? UNCATEGORIZED_CATEGORY_ID;
+function resolveTargetGroupId(groupId: unknown): string {
+  if (typeof groupId === 'string' && groups.some((c) => c.id === groupId)) return groupId;
+  return groups[0]?.id ?? UNGROUPED_GROUP_ID;
 }
 
 /**
@@ -185,7 +185,7 @@ function resolveTargetCategoryId(categoryId: unknown): string {
  * real child-process spawn and a large multi-select shouldn't fan out unbounded
  * transcodes. One file failing doesn't abort the rest.
  */
-async function ingestFilesIntoCategory(filePaths: string[], categoryId: string): Promise<{ errors: string[] }> {
+async function ingestFilesIntoGroup(filePaths: string[], groupId: string): Promise<{ errors: string[] }> {
   const errors: string[] = [];
   let changed = false;
   for (const src of filePaths) {
@@ -201,8 +201,8 @@ async function ingestFilesIntoCategory(filePaths: string[], categoryId: string):
     // The cap decides how the clip LANDS, never whether the pick is refused:
     // an inactive clip is always legal, so hitting 25 costs the user one switch
     // rather than the whole ingest.
-    const shared = defaultSharedForCategory(manifest, categoryId) && remainingActiveSlots(manifest) > 0;
-    const added = addManifestClip(manifest, outcome, MAX_LOCAL_SOUNDBOARD_CLIPS, categoryId, shared);
+    const shared = defaultSharedForGroup(manifest, groupId) && remainingActiveSlots(manifest) > 0;
+    const added = addManifestClip(manifest, outcome, MAX_LOCAL_SOUNDBOARD_CLIPS, groupId, shared);
     if (added.changed) {
       manifest = added.manifest;
       changed = true;
@@ -247,23 +247,23 @@ export function configureSoundboard(): void {
   });
 
 
-  handleInvoke('chickadee:soundboard-add-files', async (_e, categoryId: unknown): Promise<{ errors: string[] }> => {
+  handleInvoke('chickadee:soundboard-add-files', async (_e, groupId: unknown): Promise<{ errors: string[] }> => {
     if (!mainWindow || mainWindow.isDestroyed()) return { errors: [] };
-    const target = resolveTargetCategoryId(categoryId);
+    const target = resolveTargetGroupId(groupId);
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
       title: 'Add sounds',
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Audio', extensions: [...SUPPORTED_AUDIO_EXTENSIONS].map((ext) => ext.slice(1)) }],
     });
     if (canceled) return { errors: [] };
-    return ingestFilesIntoCategory(filePaths, target);
+    return ingestFilesIntoGroup(filePaths, target);
   });
 
   handleInvoke(
     'chickadee:soundboard-add-files-from-paths',
-    async (_e, paths: unknown, categoryId: unknown): Promise<{ errors: string[] }> => {
+    async (_e, paths: unknown, groupId: unknown): Promise<{ errors: string[] }> => {
       if (!Array.isArray(paths) || paths.length === 0 || !paths.every((p) => typeof p === 'string')) return { errors: [] };
-      const target = resolveTargetCategoryId(categoryId);
+      const target = resolveTargetGroupId(groupId);
       const filePaths = paths as string[];
       const errors: string[] = [];
       const supported = filePaths.filter((src) => {
@@ -273,51 +273,51 @@ export function configureSoundboard(): void {
         if (!ok) errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: unsupported file type`);
         return ok;
       });
-      const result = await ingestFilesIntoCategory(supported, target);
+      const result = await ingestFilesIntoGroup(supported, target);
       return { errors: [...errors, ...result.errors] };
     },
   );
 
   handleInvoke(
     'chickadee:soundboard-list-library',
-    (): { clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] } => ({
+    (): { clips: SoundboardLibraryClip[]; groups: SoundboardGroup[] } => ({
       clips: manifest.slice(),
-      categories: categories.slice(),
+      groups: groups.slice(),
     }),
   );
 
 
   handleInvoke(
-    'chickadee:soundboard-create-category',
-    (_e, name: unknown): { ok: true; category: SoundboardCategory } | { ok: false; error: 'invalid-name' | 'too-many-categories' } => {
-      const result = createCategory(categories, randomUUID(), name);
+    'chickadee:soundboard-create-group',
+    (_e, name: unknown): { ok: true; group: SoundboardGroup } | { ok: false; error: 'invalid-name' | 'too-many-groups' } => {
+      const result = createGroup(groups, randomUUID(), name);
       if ('error' in result) return { ok: false, error: result.error };
-      categories = result.categories;
+      groups = result.groups;
       persistManifest();
       pushManifestChanged();
-      return { ok: true, category: result.category };
+      return { ok: true, group: result.group };
     },
   );
 
-  handleInvoke('chickadee:soundboard-rename-category', (_e, id: unknown, name: unknown): { ok: boolean } => {
+  handleInvoke('chickadee:soundboard-rename-group', (_e, id: unknown, name: unknown): { ok: boolean } => {
     if (typeof id !== 'string') return { ok: false };
-    const result = renameCategory(categories, id, name);
+    const result = renameGroup(groups, id, name);
     if (!result) return { ok: false };
-    categories = result;
+    groups = result;
     persistManifest();
     pushManifestChanged();
     return { ok: true };
   });
 
-  // Deleting the LAST category drops its clips (see deleteCategory), so this is
+  // Deleting the LAST group drops its clips (see deleteGroup), so this is
   // the one path besides remove-clip that has cache files to unlink. Persist and
   // push FIRST: the manifest is the source of truth and the unlinks are
   // best-effort, so a failed unlink must not leave a listed clip with no bytes.
-  handleInvoke('chickadee:soundboard-delete-category', async (_e, id: unknown): Promise<void> => {
+  handleInvoke('chickadee:soundboard-delete-group', async (_e, id: unknown): Promise<void> => {
     if (typeof id !== 'string') return;
-    const result = deleteCategory(manifest, categories, id);
+    const result = deleteGroup(manifest, groups, id);
     manifest = result.clips;
-    categories = result.categories;
+    groups = result.groups;
     persistManifest();
     pushManifestChanged();
     for (const hash of result.removed) await removeCachedClip(hash);
@@ -337,15 +337,15 @@ export function configureSoundboard(): void {
     },
   );
 
-  // The bulk arm of the same switch: ONE mutation for the whole category, so a
+  // The bulk arm of the same switch: ONE mutation for the whole group, so a
   // "share all of these" click costs one persist and one space-wide broadcast.
   // It fills to the cap instead of refusing, so `skipped` — not an error — is
   // what the renderer reports.
   handleInvoke(
-    'chickadee:soundboard-set-category-shared',
+    'chickadee:soundboard-set-group-shared',
     (_e, id: unknown, shared: unknown): { ok: boolean; skipped: number } => {
       if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false, skipped: 0 };
-      const result = setCategoryShared(manifest, id, shared);
+      const result = setGroupShared(manifest, id, shared);
       manifest = result.clips;
       persistManifest();
       pushManifestChanged();
@@ -355,22 +355,22 @@ export function configureSoundboard(): void {
 
   handleInvoke(
     'chickadee:soundboard-move-clip',
-    (_e, hash: unknown, categoryId: unknown, beforeHash: unknown): void => {
+    (_e, hash: unknown, groupId: unknown, beforeHash: unknown): void => {
       const h = sanitizeContentHash(hash);
-      if (!h || typeof categoryId !== 'string') return;
+      if (!h || typeof groupId !== 'string') return;
       if (typeof beforeHash !== 'string' && beforeHash !== null && beforeHash !== undefined) return;
-      manifest = moveClipToCategory(manifest, h, categoryId, beforeHash ?? null);
+      manifest = moveClipToGroup(manifest, h, groupId, beforeHash ?? null);
       persistManifest();
       pushManifestChanged();
     },
   );
 
-  // Category order decides which block of hotkey positions each category
+  // Group order decides which block of hotkey positions each group
   // occupies (see activeClips' ordering contract) — behaviour, not presentation.
-  handleInvoke('chickadee:soundboard-reorder-category', (_e, id: unknown, beforeId: unknown): void => {
+  handleInvoke('chickadee:soundboard-reorder-group', (_e, id: unknown, beforeId: unknown): void => {
     if (typeof id !== 'string') return;
     if (typeof beforeId !== 'string' && beforeId !== null && beforeId !== undefined) return;
-    categories = reorderCategory(categories, id, beforeId ?? null);
+    groups = reorderGroup(groups, id, beforeId ?? null);
     persistManifest();
     pushManifestChanged();
   });

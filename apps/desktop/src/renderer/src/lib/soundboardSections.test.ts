@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Peer, SoundboardCategory, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
+import type { Peer, SoundboardGroup, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
 import {
   buildSoundboardSections,
   collectPeerGroups,
@@ -12,16 +12,16 @@ import { userColor } from './userColors';
 
 const hash = (n: string): string => n.repeat(64).slice(0, 64);
 
-const clip = (h: string, categoryId: string, name = h): SoundboardLibraryClip => ({
+const clip = (h: string, groupId: string, name = h): SoundboardLibraryClip => ({
   hash: hash(h),
   name,
   durationMs: 1000,
   sizeBytes: 66_000,
-  categoryId,
+  groupId,
   shared: true,
 });
 
-const category = (id: string, name = id): SoundboardCategory => ({ id, name });
+const group = (id: string, name = id): SoundboardGroup => ({ id, name });
 
 const SELF_ACCENT = '#ff6700';
 const SELF_NAME = 'You';
@@ -29,7 +29,7 @@ const SELF_NAME = 'You';
 const peer = (
   id: string,
   displayName: string,
-  clips: { hash: string; name: string; category: string; icon?: SoundboardIconName; color?: string }[],
+  clips: { hash: string; name: string; group: string; icon?: SoundboardIconName; color?: string }[],
   accentColor = '',
 ) =>
   ({
@@ -50,7 +50,7 @@ const base = (over: Partial<BuildSectionsInput> = {}): BuildSectionsInput => ({
   customEnabled: true,
   peerSoundsEnabled: true,
   ownClips: [],
-  ownCategories: [],
+  ownGroups: [],
   peerGroups: [],
   availableHashes: new Set<string>(),
   ...over,
@@ -59,17 +59,17 @@ const base = (over: Partial<BuildSectionsInput> = {}): BuildSectionsInput => ({
 describe('collectPeerGroups', () => {
   it('keys on the peer alone and keeps two peers separate for the same hash', () => {
     const peers = [
-      peer('p1', 'Alice', [{ hash: 'a', name: 'Horn', category: 'Party' }]),
-      peer('p2', 'Bob', [{ hash: 'a', name: 'Horn', category: 'Party' }]),
+      peer('p1', 'Alice', [{ hash: 'a', name: 'Horn', group: 'Party' }]),
+      peer('p2', 'Bob', [{ hash: 'a', name: 'Horn', group: 'Party' }]),
     ];
     expect(collectPeerGroups(peers).map((g) => g.key)).toEqual(['p1', 'p2']);
   });
 
-  it("merges one peer's categories into a single group, in advertised order", () => {
+  it("merges one peer's groups into a single group, in advertised order", () => {
     const peers = [
       peer('p1', 'Alice', [
-        { hash: 'a', name: 'Horn', category: 'Party' },
-        { hash: 'b', name: 'Boo', category: 'Spooky' },
+        { hash: 'a', name: 'Horn', group: 'Party' },
+        { hash: 'b', name: 'Boo', group: 'Spooky' },
       ]),
     ];
     const groups = collectPeerGroups(peers);
@@ -88,8 +88,8 @@ describe('buildSoundboardSections', () => {
       base({
         customEnabled: false,
         ownClips: [clip('a', 'c1')],
-        ownCategories: [category('c1', 'One')],
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party' }])]),
+        ownGroups: [group('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
       }),
     );
     expect(sections.map((s) => s.key)).toEqual(['presets']);
@@ -100,8 +100,8 @@ describe('buildSoundboardSections', () => {
       base({
         peerSoundsEnabled: false,
         ownClips: [clip('a', 'c1')],
-        ownCategories: [category('c1', 'One')],
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party' }])]),
+        ownGroups: [group('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
       }),
     );
     expect(sections.map((s) => s.key)).toEqual(['presets', 'own']);
@@ -113,8 +113,8 @@ describe('buildSoundboardSections', () => {
         presetsEnabled: false,
         peerColorsEnabled: false,
         ownClips: [{ ...clip('a', 'c1'), color: '#123456' }],
-        ownCategories: [category('c1', 'One')],
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party', color: '#654321' }])]),
+        ownGroups: [group('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party', color: '#654321' }])]),
       }),
     );
     expect(sections.map((s) => s.tiles[0].color)).toEqual(['#123456', undefined]);
@@ -124,8 +124,8 @@ describe('buildSoundboardSections', () => {
     const sections = buildSoundboardSections(
       base({
         ownClips: [clip('a', 'c1')],
-        ownCategories: [category('c1', 'One')],
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party' }])]),
+        ownGroups: [group('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
       }),
     );
     expect(sections.map((s) => s.tiles[0].peerOwned)).toEqual([undefined, undefined, true]);
@@ -136,7 +136,7 @@ describe('buildSoundboardSections', () => {
       base({
         presetsEnabled: false,
         ownClips: [clip('a', 'c1'), clip('b', 'c2')],
-        ownCategories: [category('c1', 'One'), category('c2', 'Two')],
+        ownGroups: [group('c1', 'One'), group('c2', 'Two')],
       }),
     );
     expect(sections.map((s) => s.key)).toEqual(['own']);
@@ -149,8 +149,8 @@ describe('buildSoundboardSections', () => {
     const sections = buildSoundboardSections(
       base({
         ownClips: [clip('a', 'c1')],
-        ownCategories: [category('c1', 'One')],
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party' }])]),
+        ownGroups: [group('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
       }),
     );
     expect(sections.map((s) => s.hideKey)).toEqual(['presets', 'own', 'u-p1']);
@@ -165,7 +165,7 @@ describe('buildSoundboardSections', () => {
       base({
         presetsEnabled: false,
         peerGroups: collectPeerGroups([
-          peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', category: 'Spooky' }], '#3e76e8'),
+          peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }], '#3e76e8'),
         ]),
       }),
     );
@@ -181,8 +181,8 @@ describe('buildSoundboardSections', () => {
     const sections = buildSoundboardSections(
       base({
         ownClips: [clip('a', 'c1')],
-        ownCategories: [category('c1', 'One')],
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party' }])]),
+        ownGroups: [group('c1', 'One')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
         availableHashes: new Set<string>(),
       }),
     );
@@ -196,7 +196,7 @@ describe('buildSoundboardSections', () => {
     const sections = buildSoundboardSections(
       base({
         presetsEnabled: false,
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', category: 'Party' }])]),
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
         availableHashes: new Set([hash('b')]),
       }),
     );
@@ -209,10 +209,10 @@ describe('filterSoundboardSections', () => {
     base({
       presets: [{ id: 'air-horn', name: 'Air Horn' }],
       ownClips: [clip('a', 'c1', 'Rimshot')],
-      ownCategories: [category('c1', 'Party Sounds')],
+      ownGroups: [group('c1', 'Party Sounds')],
       peerGroups: collectPeerGroups([
-        peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', category: 'Spooky' }]),
-        peer('p2', 'Bob', [{ hash: 'b', name: 'Boo', category: 'Spooky' }]),
+        peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }]),
+        peer('p2', 'Bob', [{ hash: 'b', name: 'Boo', group: 'Spooky' }]),
       ]),
       availableHashes: new Set([hash('b')]),
     }),
@@ -235,14 +235,14 @@ describe('filterSoundboardSections', () => {
     expect(result[0].tiles.map((t) => t.name)).toEqual(['Boo']);
   });
 
-  it("matches a PEER's category name via the hidden tile field", () => {
+  it("matches a PEER's group name via the hidden tile field", () => {
     // The label is just the owner now, so this is the regression guard: without
-    // tile.category, category search silently dies for peer clips.
+    // tile.group, group search silently dies for peer clips.
     const result = filterSoundboardSections(sections, 'spooky');
     expect(result[0].tiles).toHaveLength(1); // deduped across Alice and Bob
   });
 
-  it("matches an OWN clip's category name via the hidden tile field", () => {
+  it("matches an OWN clip's group name via the hidden tile field", () => {
     const result = filterSoundboardSections(sections, 'party sounds');
     expect(result[0].tiles.map((t) => t.name)).toEqual(['Rimshot']);
   });
@@ -270,7 +270,7 @@ describe('tile icons', () => {
       base({
         presetsEnabled: false,
         ownClips: [{ ...clip('a', 'a', 'Boom'), icon: 'bomb' }],
-        ownCategories: [category('a', 'Mine')],
+        ownGroups: [group('a', 'Mine')],
       }),
     );
     expect(sections[0].tiles[0].icon).toBe('bomb');
@@ -280,7 +280,7 @@ describe('tile icons', () => {
     // The whole point of putting icon on the wire: a peer's section shows the
     // glyph THEY picked, not a generic placeholder.
     const groups = collectPeerGroups([
-      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', category: 'Spooky', icon: 'ghost' }]),
+      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky', icon: 'ghost' }]),
     ]);
     expect(groups[0].clips[0].icon).toBe('ghost');
 
@@ -292,8 +292,8 @@ describe('tile icons', () => {
     const sections = buildSoundboardSections(
       base({
         ownClips: [clip('a', 'a', 'Plain')],
-        ownCategories: [category('a', 'Mine')],
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', category: 'Spooky' }])]),
+        ownGroups: [group('a', 'Mine')],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }])]),
       }),
     );
     for (const section of sections) {
@@ -319,14 +319,14 @@ describe('tile accent (whose sound is this)', () => {
 
   it('stamps own tiles with the local identity colour', () => {
     const sections = buildSoundboardSections(
-      base({ presetsEnabled: false, ownClips: [clip('a', 'c1')], ownCategories: [category('c1', 'One')] }),
+      base({ presetsEnabled: false, ownClips: [clip('a', 'c1')], ownGroups: [group('c1', 'One')] }),
     );
     expect(sections[0].tiles[0].accent).toBe(SELF_ACCENT);
   });
 
   it("stamps a peer's tiles with THAT peer's explicit accent", () => {
     const groups = collectPeerGroups([
-      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', category: 'Spooky' }], '#3e76e8'),
+      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }], '#3e76e8'),
     ]);
     expect(groups[0].accent).toBe('#3e76e8');
     const sections = buildSoundboardSections(base({ presetsEnabled: false, peerGroups: groups }));
@@ -334,21 +334,21 @@ describe('tile accent (whose sound is this)', () => {
   });
 
   it('falls back to the deterministic userId colour for a peer with no accent set', () => {
-    const groups = collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', category: 'Spooky' }])]);
+    const groups = collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }])]);
     expect(groups[0].accent).toBe(userColor('u-p1'));
   });
 
   it('rejects a malformed wire accent rather than passing it into a style attribute', () => {
     const groups = collectPeerGroups([
-      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', category: 'Spooky' }], 'red; drop table'),
+      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }], 'red; drop table'),
     ]);
     expect(groups[0].accent).toBe(userColor('u-p1'));
   });
 
   it('gives two different peers different accents, so attribution is legible', () => {
     const groups = collectPeerGroups([
-      peer('p1', 'Alice', [{ hash: 'a', name: 'Horn', category: 'Party' }]),
-      peer('p2', 'Bob', [{ hash: 'a', name: 'Horn', category: 'Party' }]),
+      peer('p1', 'Alice', [{ hash: 'a', name: 'Horn', group: 'Party' }]),
+      peer('p2', 'Bob', [{ hash: 'a', name: 'Horn', group: 'Party' }]),
     ]);
     expect(groups[0].accent).not.toBe(groups[1].accent);
   });
@@ -358,7 +358,7 @@ describe('tile accent (whose sound is this)', () => {
       base({
         presetsEnabled: false,
         ownClips: [clip('a', 'c1', 'Rimshot')],
-        ownCategories: [category('c1', 'One')],
+        ownGroups: [group('c1', 'One')],
       }),
     );
     expect(filterSoundboardSections(sections, 'rimshot')[0].tiles[0].accent).toBe(SELF_ACCENT);
@@ -374,7 +374,7 @@ describe('tile accent (whose sound is this)', () => {
       base({
         presetsEnabled: false,
         ownClips: [clipWithColor, clipWithoutColor],
-        ownCategories: [category('c1', 'One')],
+        ownGroups: [group('c1', 'One')],
       }),
     );
     expect(sections[0].tiles[0].color).toBe('#8b5cf6');
@@ -387,7 +387,7 @@ describe('tile accent (whose sound is this)', () => {
     // The colour is the clip owner's pick; the ring stays the owner's identity,
     // so a custom fill can never impersonate someone else's attribution.
     const groups = collectPeerGroups([
-      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', category: 'Spooky', color: '#8b5cf6' }], '#3e76e8'),
+      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky', color: '#8b5cf6' }], '#3e76e8'),
     ]);
     const sections = buildSoundboardSections(base({ presetsEnabled: false, peerGroups: groups }));
     expect(sections[0].tiles[0].color).toBe('#8b5cf6');
@@ -399,7 +399,7 @@ describe('tile accent (whose sound is this)', () => {
     // its owner never coloured — and an unvalidated value would reach a style
     // attribute and feed contrastInk NaN channels.
     const groups = collectPeerGroups([
-      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', category: 'Spooky', color: 'red; drop table' }]),
+      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky', color: 'red; drop table' }]),
     ]);
     expect(groups[0].clips[0].color).toBeUndefined();
     const sections = buildSoundboardSections(base({ presetsEnabled: false, peerGroups: groups }));
@@ -411,7 +411,7 @@ describe('tile accent (whose sound is this)', () => {
       base({
         presetsEnabled: false,
         ownClips: [clip('a', 'c1'), clip('b', 'c1')],
-        ownCategories: [category('c1', 'One')],
+        ownGroups: [group('c1', 'One')],
         ownKeybinds: { [hash('a')]: 'F1' },
       }),
     );
@@ -430,7 +430,7 @@ describe('tile accent (whose sound is this)', () => {
             userId: 'u-p1',
             peerName: 'Alice',
             accent: '#123456',
-            clips: [{ hash: hash('a'), name: 'Horn', category: 'Party' }],
+            clips: [{ hash: hash('a'), name: 'Horn', group: 'Party' }],
           },
         ],
         ownKeybinds: { [hash('a')]: 'F1', 'air-horn': 'F2' },

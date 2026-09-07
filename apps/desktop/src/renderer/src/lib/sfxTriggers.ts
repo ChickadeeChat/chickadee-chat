@@ -3,7 +3,7 @@
 // plain numbers so every suppression window is unit-testable.
 //
 // These decide WHICH cue an edge implies, never whether the user wants to hear
-// it: the master and per-category toggles are resolved by playCue. Don't take
+// it: the master and per-group toggles are resolved by playCue. Don't take
 // the enabled flags back as inputs — that gate would then live in two places.
 
 // After a local room change the roster arrives async (welcome); suppress peer

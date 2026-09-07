@@ -3815,13 +3815,13 @@
    exactly --s-3 on the right, matching the left. This is why --scrollbar-w is a
    token — the compensation has to equal ::-webkit-scrollbar's width exactly or
    it just moves the asymmetry. */
-/* Category chips: one per category, each toggling that whole category on or off
+/* Group chips: one per group, each toggling that whole group on or off
    exactly as the sounds manager's button does. Sits OUTSIDE
    .soundboard-panel__scrollable deliberately — the panel root is a column flex
    with its own gap, so a direct child is pinned above the scroll region for
    free, and it stays clear of that container's scrollbar-gutter accounting.
-   Scrolls rather than wraps: categories are capped at 16 and a wrapping row
-   would push the grid down by an amount that changes as categories are added.
+   Scrolls rather than wraps: groups are capped at 16 and a wrapping row
+   would push the grid down by an amount that changes as groups are added.
 
    It deliberately does NOT hide its scrollbar. The first cut did, which left
    the row silently scrollable with nothing to say so and nothing to drag —
@@ -6402,7 +6402,7 @@
 /* The totals line doubles as the manager's one feedback slot. Both halves are
    single-line and never wrap, so this row is exactly one line high whether or
    not there is a notice — which is the whole point: the message it replaced was
-   a block between a category header and its clips, so it shoved the list down
+   a block between a group header and its clips, so it shoved the list down
    and back every time it appeared. The counts get min-width: 0 + ellipsis so a
    long notice truncates the notice, never reflows the row. */
 .soundboard-manager__totals {
@@ -6551,15 +6551,15 @@
   font-weight: var(--fw-2);
 }
 
-/* Destructive icon buttons (remove a clip, delete a category): neutral until
+/* Destructive icon buttons (remove a clip, delete a group): neutral until
    hovered, so a column of them doesn't read as a wall of warnings. */
 .soundboard-manager__remove-btn:hover:not(:disabled) {
   color: var(--danger-fg);
   background: var(--danger-bg);
 }
 
-/* One category section (header row + its nested clip rows). */
-.soundboard-manager__category {
+/* One group section (header row + its nested clip rows). */
+.soundboard-manager__group {
   margin-top: var(--s-3);
   padding-top: var(--s-2);
   border-top: 1px solid var(--border);
@@ -6567,10 +6567,10 @@
 
 /* The rename affordance belongs ON the name, not at the row's right edge: the
    pencil trails the last letter and only surfaces on hover, so a column of
-   categories reads as names rather than a row of buttons. `margin-right: auto`
+   groups reads as names rather than a row of buttons. `margin-right: auto`
    — not `flex: 1` — absorbs the free space, which keeps the hover target the
    width of the name itself while the trailing controls stay right-aligned. */
-.soundboard-manager__category-title {
+.soundboard-manager__group-title {
   display: flex;
   align-items: center;
   gap: var(--s-1);
@@ -6584,15 +6584,15 @@
   transition: opacity var(--dur-1) var(--ease);
 }
 
-.soundboard-manager__category-title:hover .soundboard-manager__rename-btn,
+.soundboard-manager__group-title:hover .soundboard-manager__rename-btn,
 .soundboard-manager__rename-btn:focus-visible {
   opacity: 1;
 }
 
-/* Category name at rest: reads as a header label, not an open text field —
+/* Group name at rest: reads as a header label, not an open text field —
    the rename <input> only mounts once the pencil button is clicked, so the
    name doesn't perpetually look like an unsaved edit-in-progress. */
-.soundboard-manager__category-name {
+.soundboard-manager__group-name {
   min-width: 0;
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
@@ -6602,7 +6602,7 @@
   white-space: nowrap;
 }
 
-/* Nested clip rows indent under their category header — structural only.
+/* Nested clip rows indent under their group header — structural only.
    Overrides .mod-banlist's own top border/spacing (a divider line there would
    visually detach the clips from the header they belong to). */
 .soundboard-manager__clips {
@@ -6631,7 +6631,7 @@
 /* Tighter than .mod-row's --s-2: these rows carry six controls beside a name
    field in half a settings panel, and the gaps were costing the name ~24px.
    Scoped to the manager so the moderation lists that share .mod-row keep theirs. */
-.soundboard-manager__category > .mod-row,
+.soundboard-manager__group > .mod-row,
 .soundboard-manager__clip-row {
   gap: var(--s-1);
 }
@@ -6653,10 +6653,10 @@
   border-top-color: var(--orange);
 }
 
-/* Same fade for a whole category being dragged. Category order is behaviour,
+/* Same fade for a whole group being dragged. Group order is behaviour,
    not decoration — it decides which block of hotkey positions each shared
-   category's clips occupy (see activeClips' ordering contract). */
-.soundboard-manager__category--dragging {
+   group's clips occupy (see activeClips' ordering contract). */
+.soundboard-manager__group--dragging {
   opacity: 0.4;
 }
 
@@ -6682,9 +6682,9 @@
   grid-area: 1 / 1;
 }
 
-/* Active/Inactive state, on a clip row and on the category row's bulk switch —
+/* Active/Inactive state, on a clip row and on the group row's bulk switch —
    colored so the state reads at a glance instead of relying on the label text
-   alone. `partial` is category-only (a clip is never half-shared). */
+   alone. `partial` is group-only (a clip is never half-shared). */
 .seg-btn--soundboard-active {
   border-color: var(--green);
   color: var(--green);

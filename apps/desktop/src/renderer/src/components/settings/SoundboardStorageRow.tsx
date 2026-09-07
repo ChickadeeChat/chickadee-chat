@@ -43,7 +43,7 @@ export function SoundboardStorageRow({ clips }: SoundboardStorageRowProps): Reac
     };
   }, [clips]);
 
-  // Arm-then-confirm, matching the category Delete button right above it.
+  // Arm-then-confirm, matching the group Delete button right above it.
   // Low-stakes (cleared clips re-sync automatically) but still a delete, so it
   // shouldn't fire on a single stray click.
   function handleClear(): void {

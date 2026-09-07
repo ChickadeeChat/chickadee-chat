@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search, X } from 'lucide-react';
-import type { Peer, SoundboardCategory, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
-import { categoryShareState } from '@chickadee/shared';
+import type { Peer, SoundboardGroup, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
+import { groupShareState } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
 import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections, sectionDropsIcons } from '../lib/soundboardSections';
@@ -18,13 +18,13 @@ interface SoundboardPanelProps {
   ownClips: SoundboardLibraryClip[];
   /**
    * The WHOLE local library, active or not. Only the bank chips read it: they
-   * need to know which categories hold anything, which the active set cannot
-   * say — every category but the current one has nothing in it by definition.
+   * need to know which groups hold anything, which the active set cannot
+   * say — every group but the current one has nothing in it by definition.
    */
   allOwnClips: SoundboardLibraryClip[];
-  ownCategories: SoundboardCategory[];
-  /** Turn a whole category on or off — the sounds manager's bulk arm, in the panel. Absent hides the chips. */
-  onToggleCategory?: (categoryId: string, shared: boolean) => void;
+  ownGroups: SoundboardGroup[];
+  /** Turn a whole group on or off — the sounds manager's bulk arm, in the panel. Absent hides the chips. */
+  onToggleGroup?: (groupId: string, shared: boolean) => void;
   /**
    * Peer clip hashes currently being pulled (useSoundboardSync). Paired with the
    * cache probe below, this is what lets an unplayable tile say WHICH it is:
@@ -92,8 +92,8 @@ interface SoundboardPanelProps {
 export function SoundboardPanel({
   ownClips,
   allOwnClips,
-  ownCategories,
-  onToggleCategory,
+  ownGroups,
+  onToggleGroup,
   pendingHashes,
   peers,
   presetsEnabled,
@@ -218,12 +218,12 @@ export function SoundboardPanel({
         peerSoundsEnabled,
         peerColorsEnabled,
         ownClips,
-        ownCategories,
+        ownGroups,
         ownKeybinds,
         peerGroups,
         availableHashes,
       }),
-    [presetsEnabled, customEnabled, peerSoundsEnabled, peerColorsEnabled, selfName, selfAccent, ownClips, ownCategories, ownKeybinds, peerGroups, availableHashes],
+    [presetsEnabled, customEnabled, peerSoundsEnabled, peerColorsEnabled, selfName, selfAccent, ownClips, ownGroups, ownKeybinds, peerGroups, availableHashes],
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 
@@ -232,19 +232,19 @@ export function SoundboardPanel({
   // but a persistent panel stealing the caret on every mount is just wrong.
   const showSearch = allSections.reduce((n, s) => n + s.tiles.length, 0) > 12;
 
-  // Only categories holding something: an empty one has nothing to switch on.
+  // Only groups holding something: an empty one has nothing to switch on.
   // Below two there is nothing to arrange, so the row is hidden entirely rather
   // than shown with one inert chip — the "earn your space" rule the search field
-  // follows. State comes from the same categoryShareState the sounds manager
-  // reads, so the two controls can never disagree about what a category is.
+  // follows. State comes from the same groupShareState the sounds manager
+  // reads, so the two controls can never disagree about what a group is.
   const banks = useMemo(
     () =>
-      ownCategories
-        .map((cat) => ({ ...cat, state: categoryShareState(allOwnClips, cat.id) }))
+      ownGroups
+        .map((cat) => ({ ...cat, state: groupShareState(allOwnClips, cat.id) }))
         .filter((cat) => cat.state !== 'empty'),
-    [ownCategories, allOwnClips],
+    [ownGroups, allOwnClips],
   );
-  const showBanks = customEnabled && onToggleCategory !== undefined && banks.length > 1;
+  const showBanks = customEnabled && onToggleGroup !== undefined && banks.length > 1;
 
   return (
     <div
@@ -265,7 +265,7 @@ export function SoundboardPanel({
       {showBanks && (
         <div className="soundboard-panel__banks" role="group" aria-label="Sound banks">
           {banks.map((bank) => {
-            // Only a fully-off category turns ON — Active and Partial both turn the
+            // Only a fully-off group turns ON — Active and Partial both turn the
             // whole thing off, the tri-state behaviour the manager's button has.
             const turnsOn = bank.state === 'none';
             return (
@@ -275,7 +275,7 @@ export function SoundboardPanel({
                 className={`seg-btn soundboard-panel__bank${bank.state === 'none' ? '' : ` seg-btn--soundboard-${bank.state === 'all' ? 'active' : 'partial'}`}`}
                 aria-pressed={!turnsOn}
                 title={`${turnsOn ? 'Activate' : 'Deactivate'} every sound in "${bank.name}"`}
-                onClick={() => onToggleCategory?.(bank.id, turnsOn)}
+                onClick={() => onToggleGroup?.(bank.id, turnsOn)}
               >
                 {bank.name}
               </button>

@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { UNCATEGORIZED_CATEGORY_ID } from '@chickadee/shared';
-import { resolveCategoryDropTarget, resolveClipDropTarget } from './soundboardDragTargets';
+import { UNGROUPED_GROUP_ID } from '@chickadee/shared';
+import { resolveGroupDropTarget, resolveClipDropTarget } from './soundboardDragTargets';
 
-/** One category row containing a clip zone with the given clip hashes. */
-function categoryRow(id: string, hashes: string[]): HTMLElement {
+/** One group row containing a clip zone with the given clip hashes. */
+function groupRow(id: string, hashes: string[]): HTMLElement {
   const row = document.createElement('div');
-  row.dataset.soundboardCategoryRow = id;
+  row.dataset.soundboardGroupRow = id;
   const zone = document.createElement('div');
-  zone.dataset.soundboardCategory = id;
+  zone.dataset.soundboardGroup = id;
   for (const hash of hashes) {
     const clip = document.createElement('div');
     clip.dataset.soundboardHash = hash;
@@ -21,7 +21,7 @@ function categoryRow(id: string, hashes: string[]): HTMLElement {
 
 const clipEl = (row: HTMLElement, hash: string): HTMLElement =>
   row.querySelector<HTMLElement>(`[data-soundboard-hash="${hash}"]`)!;
-const zoneEl = (row: HTMLElement): HTMLElement => row.querySelector<HTMLElement>('[data-soundboard-category]')!;
+const zoneEl = (row: HTMLElement): HTMLElement => row.querySelector<HTMLElement>('[data-soundboard-group]')!;
 
 /** getBoundingClientRect is a stub in jsdom, so rows get an explicit box. */
 function withBox(el: HTMLElement, top: number, height: number): void {
@@ -32,10 +32,10 @@ afterEach(() => { document.body.innerHTML = ''; });
 
 describe('resolveClipDropTarget', () => {
   it('inserts before the row it lands on', () => {
-    const row = categoryRow('cat-a', ['h1', 'h2']);
+    const row = groupRow('cat-a', ['h1', 'h2']);
     expect(resolveClipDropTarget(clipEl(row, 'h2'), 'h1')).toEqual({
       kind: 'clip',
-      categoryId: 'cat-a',
+      groupId: 'cat-a',
       beforeHash: 'h2',
       highlightKey: 'h2',
     });
@@ -44,18 +44,18 @@ describe('resolveClipDropTarget', () => {
   /**
    * The hit test fires once at the pointerdown position, which IS the dragged
    * row — so without this a plain click on the grip would silently move the clip
-   * to the end of its own category.
+   * to the end of its own group.
    */
   it('is a no-op over the dragged row itself', () => {
-    const row = categoryRow('cat-a', ['h1', 'h2']);
+    const row = groupRow('cat-a', ['h1', 'h2']);
     expect(resolveClipDropTarget(clipEl(row, 'h1'), 'h1')).toBeNull();
   });
 
   it('appends when it lands on a zone but not a row', () => {
-    const row = categoryRow('cat-a', ['h1']);
+    const row = groupRow('cat-a', ['h1']);
     expect(resolveClipDropTarget(zoneEl(row), 'h9')).toEqual({
       kind: 'clip',
-      categoryId: 'cat-a',
+      groupId: 'cat-a',
       beforeHash: null,
       highlightKey: 'cat-a',
     });
@@ -67,56 +67,56 @@ describe('resolveClipDropTarget', () => {
     expect(resolveClipDropTarget(stray, 'h1')).toBeNull();
   });
 
-  it('falls back to Uncategorized when a row has no owning zone', () => {
+  it('falls back to Ungrouped when a row has no owning zone', () => {
     const orphan = document.createElement('div');
     orphan.dataset.soundboardHash = 'h1';
     document.body.appendChild(orphan);
-    expect(resolveClipDropTarget(orphan, 'h9')?.categoryId).toBe(UNCATEGORIZED_CATEGORY_ID);
+    expect(resolveClipDropTarget(orphan, 'h9')?.groupId).toBe(UNGROUPED_GROUP_ID);
   });
 });
 
-describe('resolveCategoryDropTarget', () => {
+describe('resolveGroupDropTarget', () => {
   it('lands before the hovered row in its top half', () => {
-    const row = categoryRow('cat-b', []);
+    const row = groupRow('cat-b', []);
     withBox(row, 100, 40);
-    expect(resolveCategoryDropTarget(row, 'cat-a', 110)).toEqual({
-      kind: 'category',
+    expect(resolveGroupDropTarget(row, 'cat-a', 110)).toEqual({
+      kind: 'group',
       beforeId: 'cat-b',
       highlightKey: 'above:cat-b',
     });
   });
 
   /** Without the midpoint split, the last position would be unreachable — and
-   *  category order is what assigns hotkey position blocks. */
+   *  group order is what assigns hotkey position blocks. */
   it('lands after the hovered row in its bottom half, at the end when it is last', () => {
-    const row = categoryRow('cat-b', []);
+    const row = groupRow('cat-b', []);
     withBox(row, 100, 40);
-    expect(resolveCategoryDropTarget(row, 'cat-a', 135)).toEqual({
-      kind: 'category',
+    expect(resolveGroupDropTarget(row, 'cat-a', 135)).toEqual({
+      kind: 'group',
       beforeId: null,
       highlightKey: 'below:cat-b',
     });
   });
 
   it('targets the following row when the bottom half has a successor', () => {
-    const first = categoryRow('cat-b', []);
-    categoryRow('cat-c', []);
+    const first = groupRow('cat-b', []);
+    groupRow('cat-c', []);
     withBox(first, 100, 40);
-    expect(resolveCategoryDropTarget(first, 'cat-a', 135)?.beforeId).toBe('cat-c');
+    expect(resolveGroupDropTarget(first, 'cat-a', 135)?.beforeId).toBe('cat-c');
   });
 
-  it('is a no-op over the dragged category, and over a drop that would not move it', () => {
-    const first = categoryRow('cat-a', []);
-    categoryRow('cat-b', []);
+  it('is a no-op over the dragged group, and over a drop that would not move it', () => {
+    const first = groupRow('cat-a', []);
+    groupRow('cat-b', []);
     withBox(first, 100, 40);
-    expect(resolveCategoryDropTarget(first, 'cat-a', 110)).toBeNull();
+    expect(resolveGroupDropTarget(first, 'cat-a', 110)).toBeNull();
     // Bottom half of the row directly above the dragged one: already in place.
-    expect(resolveCategoryDropTarget(first, 'cat-b', 135)).toBeNull();
+    expect(resolveGroupDropTarget(first, 'cat-b', 135)).toBeNull();
   });
 
-  it('is null outside any category row', () => {
+  it('is null outside any group row', () => {
     const stray = document.createElement('div');
     document.body.appendChild(stray);
-    expect(resolveCategoryDropTarget(stray, 'cat-a', 0)).toBeNull();
+    expect(resolveGroupDropTarget(stray, 'cat-a', 0)).toBeNull();
   });
 });

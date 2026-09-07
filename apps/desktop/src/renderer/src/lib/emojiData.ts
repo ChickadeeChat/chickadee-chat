@@ -3,15 +3,15 @@ export interface Emoji {
   keywords: string[];
 }
 
-export interface EmojiCategory {
+export interface EmojiGroup {
   id: string;
   name: string;
   icon: string;
   emojis: string[];
 }
 
-// Complete, curated database of emojis organized into 6 standard categories
-export const CATEGORIES: EmojiCategory[] = [
+// Complete, curated database of emojis organized into 6 standard groups
+export const GROUPS: EmojiGroup[] = [
   {
     id: 'smileys',
     name: 'Smileys & Emotion',
@@ -797,12 +797,12 @@ const EMOJI_KEYWORD_MAP: Record<string, string[]> = {
   '🚀': ['rocket', 'ship', 'launch', 'moon', 'fast', 'speed'],
 };
 
-// Build the unified EMOJI_DATABASE from all categories, populating keywords
+// Build the unified EMOJI_DATABASE from all groups, populating keywords
 export const EMOJI_DATABASE: Emoji[] = (() => {
   const seen = new Set<string>();
   const db: Emoji[] = [];
 
-  for (const cat of CATEGORIES) {
+  for (const cat of GROUPS) {
     for (const char of cat.emojis) {
       if (!seen.has(char)) {
         seen.add(char);
@@ -814,7 +814,7 @@ export const EMOJI_DATABASE: Emoji[] = (() => {
     }
   }
 
-  // Also include any explicitly mapped items not already in categories
+  // Also include any explicitly mapped items not already in groups
   for (const [char, keywords] of Object.entries(EMOJI_KEYWORD_MAP)) {
     if (!seen.has(char)) {
       seen.add(char);

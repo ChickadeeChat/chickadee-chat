@@ -50,7 +50,7 @@ export interface PlannedFetch {
  * downloads for as long as they stay in the room.
  *
  * BYTES over a rolling window, not a count per session, because a count bounded
- * the wrong quantity. The old 128-clip ceiling was ~5 category swaps for a user
+ * the wrong quantity. The old 128-clip ceiling was ~5 group swaps for a user
  * who organizes in banks of 25 and switches between them, after which every peer
  * silently stopped fetching from them until restart — while a peer sharing 128
  * clips of legitimate audio was never the threat. What needs bounding is what a

@@ -1,7 +1,7 @@
 import { CHAT_FONT_SIZES } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
-import { VOICE_CATEGORIES } from '../../lib/voices';
+import { VOICE_GROUPS } from '../../lib/voices';
 import { previewVoice } from '../../lib/tts';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useSetting } from '../../hooks/useSetting';
@@ -170,7 +170,7 @@ export function ChatTab({
                 onChange={onChangeVoicePreference}
                 options={[
                   { value: '', label: 'System Default' },
-                  ...VOICE_CATEGORIES.map((c) => ({ value: c.id, label: c.label })),
+                  ...VOICE_GROUPS.map((c) => ({ value: c.id, label: c.label })),
                 ]}
                 className="settings-device-select"
               />

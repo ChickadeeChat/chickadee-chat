@@ -11,7 +11,7 @@ import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from '@chickadee/shared';
  * That choice is why nothing here persists or resolves clip references: there
  * is no such thing as a binding going stale, no "this hotkey points at a clip
  * you deleted", and — importantly for the main process — registration depends
- * only on the keys, never on the library. Adding a clip, renaming a category or
+ * only on the keys, never on the library. Adding a clip, renaming a group or
  * reordering anything changes nothing about what is registered.
  */
 
@@ -47,7 +47,7 @@ export interface ClipPositionBinding {
  * meet: anything keyed by CLIP (the sounds manager's per-row keybind control,
  * the panel's tiles) resolves through here, while everything that REGISTERS a
  * key stays purely positional. Derived on every read rather than stored, so it
- * follows reordering and category activation for free — there is still no such
+ * follows reordering and group activation for free — there is still no such
  * thing as a stale binding.
  *
  * An entry exists for every clip holding a position, bound or not: presence is

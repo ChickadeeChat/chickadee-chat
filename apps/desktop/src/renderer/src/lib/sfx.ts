@@ -286,9 +286,9 @@ function playTone(ctx: AudioContext, out: AudioNode, now: number, tone: Tone): v
 
 /**
  * Play a cue if the user wants it: resolves the master toggle, the cue's own
- * category toggle and the volume here rather than at the call site. `playSfx`
+ * group toggle and the volume here rather than at the call site. `playSfx`
  * below stays the unconditional primitive, for auditioning a sound whose
- * category toggle is currently off.
+ * group toggle is currently off.
  *
  * Returns whether it actually played, which the presence cue needs: its
  * anti-overlap window must be consumed by a cue that was heard, never by one

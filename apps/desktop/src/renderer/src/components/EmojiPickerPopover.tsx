@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, X } from 'lucide-react';
 import { ChevronMenu } from './ChevronMenu';
-import { CATEGORIES, searchEmojis } from '../lib/emojiData';
+import { GROUPS, searchEmojis } from '../lib/emojiData';
 import { useSetting } from '../hooks/useSetting';
 
 interface EmojiPickerPopoverProps {
@@ -42,17 +42,17 @@ export function EmojiPickerPopover({
     [searchQuery],
   );
 
-  const displayCategories = useMemo(
+  const displayGroups = useMemo(
     () => [
       ...(customEmojis.length > 0
         ? [{ id: 'favorites', name: 'Favorites', icon: '⭐', emojis: customEmojis }]
         : []),
-      ...CATEGORIES,
+      ...GROUPS,
     ],
     [customEmojis],
   );
 
-  const jumpToCategory = (id: string): void => {
+  const jumpToGroup = (id: string): void => {
     const target = sectionRefs.current.get(id);
     if (target && scrollableRef.current) {
       const top = target.offsetTop - scrollableRef.current.offsetTop;
@@ -103,7 +103,7 @@ export function EmojiPickerPopover({
             )}
           </div>
         ) : (
-          displayCategories.map((cat) =>
+          displayGroups.map((cat) =>
             cat.emojis.length > 0 ? (
               <div
                 key={cat.id}
@@ -176,13 +176,13 @@ export function EmojiPickerPopover({
             >
               <Search size={13} className="emoji-picker-pop__tab-icon" />
             </button>
-            {displayCategories.map((cat) => (
+            {displayGroups.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 className="emoji-picker-pop__tab"
                 title={cat.name}
-                onClick={() => jumpToCategory(cat.id)}
+                onClick={() => jumpToGroup(cat.id)}
               >
                 <span className="emoji-picker-pop__tab-icon">{cat.icon}</span>
               </button>

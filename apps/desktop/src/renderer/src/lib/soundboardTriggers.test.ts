@@ -137,7 +137,7 @@ describe('isTriggerAdvertised', () => {
   });
 
   it('rejects a hash nobody advertises', () => {
-    // The retraction case, still enforced: a clip whose owner set its category
+    // The retraction case, still enforced: a clip whose owner set its group
     // Inactive, or one synced from a third party who has since left — cached
     // locally, but no longer triggerable by anyone.
     expect(isTriggerAdvertised('retracted-hash', peers, noOwn)).toBe(false);
@@ -165,7 +165,7 @@ describe('isTriggerAdvertised', () => {
 describe('popover tiles agree with the inbound gate', () => {
   const ownHash = 'a'.repeat(64);
   const peerHash = 'b'.repeat(64);
-  const clip = (hash: string) => ({ hash, name: 'clip', durationMs: 1000, sizeBytes: 1000, category: 'Fun' });
+  const clip = (hash: string) => ({ hash, name: 'clip', durationMs: 1000, sizeBytes: 1000, group: 'Fun' });
   const asPeer = (id: string, clips: ReturnType<typeof clip>[]) =>
     ({ id, userId: `user-${id}`, displayName: id, accentColor: '', soundboardClips: clips }) as unknown as Peer;
 
@@ -180,8 +180,8 @@ describe('popover tiles agree with the inbound gate', () => {
     selfAccent: '#fff',
     presetsEnabled: false,
     customEnabled: true,
-    ownClips: [{ hash: ownHash, name: 'mine', durationMs: 1000, sizeBytes: 1000, categoryId: 'cat-1', shared: true }],
-    ownCategories: [{ id: 'cat-1', name: 'Mine' }],
+    ownClips: [{ hash: ownHash, name: 'mine', durationMs: 1000, sizeBytes: 1000, groupId: 'cat-1', shared: true }],
+    ownGroups: [{ id: 'cat-1', name: 'Mine' }],
     peerGroups: collectPeerGroups([cara]),
     availableHashes: new Set([ownHash, peerHash]),
   })
@@ -204,7 +204,7 @@ describe('popover tiles agree with the inbound gate', () => {
   });
 
   it('still rejects a hash that has left every manifest', () => {
-    // Cara set her category Inactive: her clip vanishes from the roster, and
+    // Cara set her group Inactive: her clip vanishes from the roster, and
     // the bytes sitting in self's cache stop being triggerable by anyone.
     const retracted = asPeer('cara', []);
     expect(isTriggerAdvertised(peerHash, [retracted, dev], new Set([ownHash]))).toBe(false);

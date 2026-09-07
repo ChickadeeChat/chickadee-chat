@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { useSoundboardLibrary } from './useSoundboardLibrary';
 
 /**
@@ -12,16 +12,16 @@ import { useSoundboardLibrary } from './useSoundboardLibrary';
  * ref is asserted to be immediate in the same breath.
  */
 
-type Library = { clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] };
+type Library = { clips: SoundboardLibraryClip[]; groups: SoundboardGroup[] };
 
-const CATEGORIES: SoundboardCategory[] = [{ id: 'cat', name: 'Party' }];
+const GROUPS: SoundboardGroup[] = [{ id: 'cat', name: 'Party' }];
 
 const clip = (hash: string, shared: boolean): SoundboardLibraryClip => ({
   hash,
   name: `clip-${hash}`,
   durationMs: 1000,
   sizeBytes: 1000,
-  categoryId: 'cat',
+  groupId: 'cat',
   shared,
 });
 
@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   window.chickadee = {
     soundboard: {
-      listLibrary: () => Promise.resolve({ clips: [], categories: CATEGORIES }),
+      listLibrary: () => Promise.resolve({ clips: [], groups: GROUPS }),
       onLibraryChanged: (cb: (lib: Library) => void) => {
         pushLibrary = cb;
         return () => {};
@@ -61,7 +61,7 @@ async function setup() {
 
 /** One library mutation, as main's manifest-changed push delivers it. */
 function change(clips: SoundboardLibraryClip[]): void {
-  act(() => pushLibrary({ clips, categories: CATEGORIES }));
+  act(() => pushLibrary({ clips, groups: GROUPS }));
 }
 
 describe('useSoundboardLibrary — manifest broadcast', () => {

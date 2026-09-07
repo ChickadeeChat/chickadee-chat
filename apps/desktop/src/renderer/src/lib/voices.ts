@@ -1,9 +1,9 @@
-// Generic, cross-platform TTS voice categories. Web Speech voice *names* are
+// Generic, cross-platform TTS voice groups. Web Speech voice *names* are
 // platform-specific (Windows "Microsoft David/Zira…", macOS "Alex/Samantha…") and the API
-// exposes no gender field, so peers sync a generic category *id* and each receiver maps it
+// exposes no gender field, so peers sync a generic group *id* and each receiver maps it
 // to the closest locally-installed voice (by lang + a name heuristic) plus a pitch hint.
 
-export interface VoiceCategory {
+export interface VoiceGroup {
   /** Stable id synced between peers and persisted in settings. */
   id: string;
   /** Human label shown in the picker. */
@@ -15,7 +15,7 @@ export interface VoiceCategory {
 }
 
 /** '' (empty id) = "System Default": no preference, use the engine's default voice. */
-export const VOICE_CATEGORIES: VoiceCategory[] = [
+export const VOICE_GROUPS: VoiceGroup[] = [
   { id: 'us-female', label: 'US English — Female', lang: 'en-US', gender: 'female' },
   { id: 'us-male', label: 'US English — Male', lang: 'en-US', gender: 'male' },
   { id: 'uk-female', label: 'UK English — Female', lang: 'en-GB', gender: 'female' },
@@ -80,13 +80,13 @@ export function initVoices(): void {
 }
 
 /**
- * Map a synced category id to the closest installed voice:
+ * Map a synced group id to the closest installed voice:
  * exact-lang match → any English voice → any voice; within that pool prefer a gender-name match.
  * Returns `undefined` for '' / unknown id (caller falls back to the engine default).
  */
 export function resolveVoice(id: string): SpeechSynthesisVoice | undefined {
   if (!id) return undefined;
-  const cat = VOICE_CATEGORIES.find((c) => c.id === id);
+  const cat = VOICE_GROUPS.find((c) => c.id === id);
   if (!cat) return undefined;
 
   const voices = getVoices();
@@ -100,9 +100,9 @@ export function resolveVoice(id: string): SpeechSynthesisVoice | undefined {
   return pool.find((v) => inferGender(v.name) === cat.gender) ?? pool[0];
 }
 
-/** Pitch hint so categories stay distinct even when they resolve to the same underlying voice. */
-export function pitchForCategory(id: string): number {
-  const cat = VOICE_CATEGORIES.find((c) => c.id === id);
+/** Pitch hint so groups stay distinct even when they resolve to the same underlying voice. */
+export function pitchForGroup(id: string): number {
+  const cat = VOICE_GROUPS.find((c) => c.id === id);
   if (!cat) return 1;
   return cat.gender === 'male' ? 0.85 : 1.15;
 }

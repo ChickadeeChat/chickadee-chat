@@ -276,7 +276,7 @@ describe('advertisedManifestKey', () => {
     expect(after).not.toBe(before);
   });
 
-  it('changes when a peer retracts a hash (category set Inactive)', () => {
+  it('changes when a peer retracts a hash (group set Inactive)', () => {
     const before = advertisedManifestKey([peer('1', [{ hash: hash1, sizeBytes: 100 }])]);
     expect(advertisedManifestKey([peer('1', [])])).not.toBe(before);
   });

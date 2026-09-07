@@ -58,7 +58,7 @@ export function ClipRow({
     >
       <span
         className={`soundboard-manager__grip${disabled ? ' soundboard-manager__grip--disabled' : ''}`}
-        title="Drag to reorder or move to another category"
+        title="Drag to reorder or move to another group"
         aria-label={`Drag ${clip.name}`}
         onPointerDown={(e) => onGripPointerDown(clip.hash, e)}
       >

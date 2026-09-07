@@ -2,7 +2,7 @@
 // `speechSynthesis.speak()` maintains its own FIFO queue, so back-to-back messages are
 // serialized automatically — we don't manage a queue ourselves.
 
-import { resolveVoice, pitchForCategory } from './voices';
+import { resolveVoice, pitchForGroup } from './voices';
 
 const MAX_LEN = 300; // don't read walls of text aloud
 
@@ -19,7 +19,7 @@ function speakWith(text: string, voicePreference: string): void {
   const voice = resolveVoice(voicePreference);
   if (voice) utterance.voice = voice;
   // Pitch shift keeps male/female distinct even when both resolve to the same system voice.
-  utterance.pitch = pitchForCategory(voicePreference);
+  utterance.pitch = pitchForGroup(voicePreference);
 
   // Retain until done so GC can't collect it mid-speech (Chromium bug).
   pending.add(utterance);
@@ -33,7 +33,7 @@ function speakWith(text: string, voicePreference: string): void {
 }
 
 /**
- * Speak a chat message using the sender's synced voice preference (category id; '' = system
+ * Speak a chat message using the sender's synced voice preference (group id; '' = system
  * default). With `speakName` (default) it reads "[senderName] says: [text]"; otherwise just the
  * text. No-ops if TTS is unavailable.
  */

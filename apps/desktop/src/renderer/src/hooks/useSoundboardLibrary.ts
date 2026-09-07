@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ClientMessage,
-  SoundboardCategory,
+  SoundboardGroup,
   SoundboardClipMeta,
   SoundboardIconName,
   SoundboardLibraryClip,
@@ -34,29 +34,29 @@ export interface SoundboardLibraryArgs {
 export interface SoundboardLibrary {
   /** The user's full local library, up to MAX_LOCAL_SOUNDBOARD_CLIPS regardless of active state — what Settings' sounds manager lists. */
   ownClips: SoundboardLibraryClip[];
-  categories: SoundboardCategory[];
+  groups: SoundboardGroup[];
   /** Clips this user has marked shared, in display order — what the panel shows and what's advertised to peers. */
   activeOwnClips: SoundboardLibraryClip[];
   activeClipCount: number;
-  /** Opens the native picker and ingests into `categoryId` (omit for Uncategorized) — e.g. that category's own "Add Sound" button. */
-  addFiles: (categoryId?: string) => void;
-  /** Same ingest pipeline, skipping the picker — for files dropped directly onto a category's drop zone. */
-  addFilesFromPaths: (paths: string[], categoryId?: string) => void;
+  /** Opens the native picker and ingests into `groupId` (omit for Ungrouped) — e.g. that group's own "Add Sound" button. */
+  addFiles: (groupId?: string) => void;
+  /** Same ingest pipeline, skipping the picker — for files dropped directly onto a group's drop zone. */
+  addFilesFromPaths: (paths: string[], groupId?: string) => void;
   /** True while a pick/ingest is in flight — callers disable every "Add Sound" button meanwhile, since the native dialog is effectively singleton. */
   isAddingFiles: boolean;
   removeClip: (hash: string) => void;
   addError: string | null;
-  createCategory: (name: string) => void;
-  renameCategory: (id: string, name: string) => void;
-  deleteCategory: (id: string) => void;
+  createGroup: (name: string) => void;
+  renameGroup: (id: string, name: string) => void;
+  deleteGroup: (id: string) => void;
   /** Advertise or retract ONE clip. */
   setClipShared: (hash: string, shared: boolean) => void;
-  /** The bulk arm of the same switch, over every clip in a category. Fills to the cap; whatever didn't fit is reported through `actionError`. */
-  setCategoryShared: (id: string, shared: boolean) => void;
-  /** Move a clip to a category and/or reposition it — drag position IS clip order. `beforeHash: null` appends to the end. */
-  moveClip: (hash: string, categoryId: string, beforeHash: string | null) => void;
-  /** Reposition a category. `beforeId: null` moves it to the end. Order decides which hotkey positions its clips occupy. */
-  reorderCategory: (id: string, beforeId: string | null) => void;
+  /** The bulk arm of the same switch, over every clip in a group. Fills to the cap; whatever didn't fit is reported through `actionError`. */
+  setGroupShared: (id: string, shared: boolean) => void;
+  /** Move a clip to a group and/or reposition it — drag position IS clip order. `beforeHash: null` appends to the end. */
+  moveClip: (hash: string, groupId: string, beforeHash: string | null) => void;
+  /** Reposition a group. `beforeId: null` moves it to the end. Order decides which hotkey positions its clips occupy. */
+  reorderGroup: (id: string, beforeId: string | null) => void;
   renameClip: (hash: string, name: string) => void;
   /** Set a clip's tile icon, or `null` to clear it. Advertised to peers, so it also re-broadcasts the manifest. */
   setClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
@@ -74,12 +74,12 @@ function skippedMessage(skipped: number): string {
 }
 
 /**
- * Owns "my own" soundboard clips + categories: mirrors the main-process
+ * Owns "my own" soundboard clips + groups: mirrors the main-process
  * library (ffmpeg ingest output — see main/soundboardLibrary.ts) into React
  * state, and keeps the SHARED subset synced to peers via the manifest mirror
  * pattern (CLAUDE.md Pattern 1, like avatar-state) — both a live `send()`
  * for the current connection and the join-payload ref for the next one.
- * Sharing is per-clip (SoundboardLibraryClip.shared), with the category toggle
+ * Sharing is per-clip (SoundboardLibraryClip.shared), with the group toggle
  * as a bulk write over its clips — see @chickadee/shared's soundboard.ts for
  * the cap math this hook delegates to via the main-process IPC handlers, which
  * enforce it authoritatively.
@@ -87,9 +87,9 @@ function skippedMessage(skipped: number): string {
  * only ever moves small metadata.
  */
 export function useSoundboardLibrary({ send, setSoundboardClips, enabled, customEnabled }: SoundboardLibraryArgs): SoundboardLibrary {
-  const [library, setLibrary] = useState<{ clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] }>({
+  const [library, setLibrary] = useState<{ clips: SoundboardLibraryClip[]; groups: SoundboardGroup[] }>({
     clips: [],
-    categories: [],
+    groups: [],
   });
   const [addError, setAddError] = useAutoClearError();
   const [actionError, setActionError] = useAutoClearError();
@@ -110,9 +110,9 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
 
   // Disabled (either flag) yields an EMPTY manifest — an explicit retraction to
   // already-connected peers, not just a locally-hidden button. Only
-  // SHARED-category clips are ever advertised, regardless of flags.
+  // SHARED-group clips are ever advertised, regardless of flags.
   const meta = useMemo<SoundboardClipMeta[]>(
-    () => (enabled && customEnabled ? deriveSharedClipMeta(library.clips, library.categories) : []),
+    () => (enabled && customEnabled ? deriveSharedClipMeta(library.clips, library.groups) : []),
     [enabled, customEnabled, library],
   );
 
@@ -121,7 +121,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   // Keyed on a VALUE signature of the advertised manifest, never on `library`
   // identity: this message fans out to the WHOLE space (broadcastSpace), and
   // most library mutations don't change what's advertised at all — renaming or
-  // reordering an INACTIVE category, moving clips between two inactive ones,
+  // reordering an INACTIVE group, moving clips between two inactive ones,
   // adding a clip to one. Identity-keyed, every one of those re-broadcast a
   // byte-identical manifest to every member of the space.
   //
@@ -131,7 +131,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   // unrelated change happens to move the key. Colours are `#rrggbb`, so they
   // can't contain either separator.
   const metaKey = useMemo(
-    () => meta.map((c) => `${c.hash}:${c.name}:${c.category}:${c.icon ?? ''}:${c.color ?? ''}`).join('|'),
+    () => meta.map((c) => `${c.hash}:${c.name}:${c.group}:${c.icon ?? ''}:${c.color ?? ''}`).join('|'),
     [meta],
   );
   const sentKeyRef = useRef<string | null>(null);
@@ -160,10 +160,10 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   }, [metaKey, send]);
 
   const addFiles = useCallback(
-    (categoryId?: string) => {
+    (groupId?: string) => {
       if (!enabled || !customEnabled || isAddingFiles) return;
       setIsAddingFiles(true);
-      void window.chickadee?.soundboard.addFiles(categoryId).then((result) => {
+      void window.chickadee?.soundboard.addFiles(groupId).then((result) => {
         if (result?.errors.length) setAddError(result.errors.join('\n'));
         setIsAddingFiles(false);
       });
@@ -172,10 +172,10 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   );
 
   const addFilesFromPaths = useCallback(
-    (paths: string[], categoryId?: string) => {
+    (paths: string[], groupId?: string) => {
       if (!enabled || !customEnabled || isAddingFiles || paths.length === 0) return;
       setIsAddingFiles(true);
-      void window.chickadee?.soundboard.addFilesFromPaths(paths, categoryId).then((result) => {
+      void window.chickadee?.soundboard.addFilesFromPaths(paths, groupId).then((result) => {
         if (result?.errors.length) setAddError(result.errors.join('\n'));
         setIsAddingFiles(false);
       });
@@ -191,13 +191,13 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled],
   );
 
-  const createCategory = useCallback(
+  const createGroup = useCallback(
     (name: string) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.createCategory(name).then((result) => {
+      void window.chickadee?.soundboard.createGroup(name).then((result) => {
         if (!result?.ok) {
           setActionError(
-            result?.error === 'too-many-categories' ? "You've reached the category limit." : 'Enter a category name.',
+            result?.error === 'too-many-groups' ? "You've reached the group limit." : 'Enter a group name.',
           );
         }
       });
@@ -205,20 +205,20 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled, setActionError],
   );
 
-  const renameCategory = useCallback(
+  const renameGroup = useCallback(
     (id: string, name: string) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.renameCategory(id, name).then((result) => {
-        if (!result?.ok) setActionError('Enter a category name.');
+      void window.chickadee?.soundboard.renameGroup(id, name).then((result) => {
+        if (!result?.ok) setActionError('Enter a group name.');
       });
     },
     [enabled, setActionError],
   );
 
-  const deleteCategory = useCallback(
+  const deleteGroup = useCallback(
     (id: string) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.deleteCategory(id);
+      void window.chickadee?.soundboard.deleteGroup(id);
     },
     [enabled],
   );
@@ -233,10 +233,10 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled, setActionError],
   );
 
-  const setCategoryShared = useCallback(
+  const setGroupShared = useCallback(
     (id: string, shared: boolean) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.setCategoryShared(id, shared).then((result) => {
+      void window.chickadee?.soundboard.setGroupShared(id, shared).then((result) => {
         if (result?.skipped) setActionError(skippedMessage(result.skipped));
       });
     },
@@ -244,17 +244,17 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   );
 
   const moveClip = useCallback(
-    (hash: string, categoryId: string, beforeHash: string | null) => {
+    (hash: string, groupId: string, beforeHash: string | null) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.moveClip(hash, categoryId, beforeHash);
+      void window.chickadee?.soundboard.moveClip(hash, groupId, beforeHash);
     },
     [enabled],
   );
 
-  const reorderCategory = useCallback(
+  const reorderGroup = useCallback(
     (id: string, beforeId: string | null) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.reorderCategory(id, beforeId);
+      void window.chickadee?.soundboard.reorderGroup(id, beforeId);
     },
     [enabled],
   );
@@ -292,11 +292,11 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   // Derived from `library` only, so memoize on it: consumers mirror
   // activeOwnClips into refs and feed it to memos of their own (see App's
   // activeOwnHashes), which a fresh array identity every render would defeat.
-  const activeOwnClips = useMemo(() => activeClips(library.clips, library.categories), [library]);
+  const activeOwnClips = useMemo(() => activeClips(library.clips, library.groups), [library]);
 
   return {
     ownClips: library.clips,
-    categories: library.categories,
+    groups: library.groups,
     activeOwnClips,
     activeClipCount: activeOwnClips.length,
     addFiles,
@@ -304,13 +304,13 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     isAddingFiles,
     removeClip,
     addError,
-    createCategory,
-    renameCategory,
-    deleteCategory,
+    createGroup,
+    renameGroup,
+    deleteGroup,
     setClipShared,
-    setCategoryShared,
+    setGroupShared,
     moveClip,
-    reorderCategory,
+    reorderGroup,
     renameClip,
     setClipIcon,
     setClipColor,

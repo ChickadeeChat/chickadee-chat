@@ -63,16 +63,16 @@ describe('playCue', () => {
     for (const key of Object.values(SLOT_TO_SETTING)) writeSetting(key, true);
   });
 
-  it('plays when the master and the cue category are both on', () => {
+  it('plays when the master and the cue group are both on', () => {
     expect(playCue('kicked')).toBe(true);
   });
 
-  it('is silent while the master toggle is off, whatever the category says', () => {
+  it('is silent while the master toggle is off, whatever the group says', () => {
     writeSetting('sfxEnabled', false);
     for (const cue of ALL_SFX_TYPES) expect(playCue(cue), cue).toBe(false);
   });
 
-  it('gates each cue on its own category and nothing else', () => {
+  it('gates each cue on its own group and nothing else', () => {
     for (const cue of ALL_SFX_TYPES) {
       const own = SLOT_TO_SETTING[CUE_TO_SLOT[cue]];
       writeSetting(own, false);

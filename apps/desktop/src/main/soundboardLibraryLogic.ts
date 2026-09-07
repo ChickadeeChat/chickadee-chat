@@ -1,11 +1,11 @@
-import type { SoundboardCategory, SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import {
-  DEFAULT_CATEGORY_NAME,
+  DEFAULT_GROUP_NAME,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
-  MAX_SOUNDBOARD_CATEGORIES_TOTAL,
-  MAX_SOUNDBOARD_CATEGORY_NAME_LEN,
+  MAX_SOUNDBOARD_GROUPS_TOTAL,
+  MAX_SOUNDBOARD_GROUP_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
-  UNCATEGORIZED_CATEGORY_ID,
+  UNGROUPED_GROUP_ID,
   clampString,
   remainingActiveSlots,
   sanitizeAccentColor,
@@ -70,33 +70,33 @@ export function deriveClipName(filename: string): string {
 // re-adding content already in the library is a silent no-op, never a duplicate.
 
 /**
- * Reads `shared: true` off the RAW parsed categories — before
- * `normalizeCategoryEntry` drops the field — so a library written when sharing
- * was whole-category keeps advertising exactly what it did before the upgrade.
+ * Reads `shared: true` off the RAW parsed groups — before
+ * `normalizeGroupEntry` drops the field — so a library written when sharing
+ * was whole-group keeps advertising exactly what it did before the upgrade.
  * Same raw-vs-merged shape as settings' `migrateLegacySettings`, and for the
  * same reason: once normalization erases the old field there is nothing left to
- * migrate from. Uncategorized is added when the raw list has no row for it,
- * mirroring the `shared: true` the seeded Uncategorized row used to carry.
+ * migrate from. Ungrouped is added when the raw list has no row for it,
+ * mirroring the `shared: true` the seeded Ungrouped row used to carry.
  */
-export function legacySharedCategoryIds(rawCategories: unknown): Set<string> {
+export function legacySharedGroupIds(rawGroups: unknown): Set<string> {
   const ids = new Set<string>();
-  if (!Array.isArray(rawCategories)) return ids.add(UNCATEGORIZED_CATEGORY_ID);
-  let sawUncategorized = false;
-  for (const entry of rawCategories) {
+  if (!Array.isArray(rawGroups)) return ids.add(UNGROUPED_GROUP_ID);
+  let sawUngrouped = false;
+  for (const entry of rawGroups) {
     const c = entry as { id?: unknown; shared?: unknown } | null;
     if (!c || typeof c !== 'object' || typeof c.id !== 'string') continue;
-    if (c.id === UNCATEGORIZED_CATEGORY_ID) sawUncategorized = true;
+    if (c.id === UNGROUPED_GROUP_ID) sawUngrouped = true;
     if (c.shared === true) ids.add(c.id);
   }
-  if (!sawUncategorized) ids.add(UNCATEGORIZED_CATEGORY_ID);
+  if (!sawUngrouped) ids.add(UNGROUPED_GROUP_ID);
   return ids;
 }
 
 /**
  * Null = drop the entry; an invalid or legacy shape is dropped, not migrated.
  * Two exceptions, both because the clip shouldn't disappear over a schema
- * change: a legacy `categoryId: null` moves onto the reserved Uncategorized id,
- * and a missing `shared` inherits its category's old whole-category flag via
+ * change: a legacy `groupId: null` moves onto the reserved Ungrouped id,
+ * and a missing `shared` inherits its group's old whole-group flag via
  * `legacyShared`. Self-erasing — the next persist writes explicit flags.
  */
 export function normalizeManifestEntry(
@@ -111,19 +111,19 @@ export function normalizeManifestEntry(
     typeof v.name !== 'string' ||
     typeof v.durationMs !== 'number' ||
     typeof v.sizeBytes !== 'number' ||
-    (typeof v.categoryId !== 'string' && v.categoryId !== null)
+    (typeof v.groupId !== 'string' && v.groupId !== null)
   ) {
     return null;
   }
-  const { hash, name, durationMs, sizeBytes, categoryId } = v;
-  const resolvedCategoryId = categoryId ?? UNCATEGORIZED_CATEGORY_ID;
+  const { hash, name, durationMs, sizeBytes, groupId } = v;
+  const resolvedGroupId = groupId ?? UNGROUPED_GROUP_ID;
   const entry: SoundboardLibraryClip = {
     hash,
     name,
     durationMs,
     sizeBytes,
-    categoryId: resolvedCategoryId,
-    shared: typeof v.shared === 'boolean' ? v.shared : legacyShared.has(resolvedCategoryId),
+    groupId: resolvedGroupId,
+    shared: typeof v.shared === 'boolean' ? v.shared : legacyShared.has(resolvedGroupId),
   };
   // Validated but NEVER a rejection reason: dropping a whole entry over a
   // cosmetic field would silently delete the user's clip, and a manifest written
@@ -137,133 +137,133 @@ export function normalizeManifestEntry(
 }
 
 /**
- * The FIRST-RUN library: one category so a new user has somewhere to drop a
+ * The FIRST-RUN library: one group so a new user has somewhere to drop a
  * sound. Deliberately not an invariant anyone re-applies on load — zero
- * categories is a legal state, and re-seeding would resurrect a category the
+ * groups is a legal state, and re-seeding would resurrect a group the
  * user had just deleted.
  */
-export function defaultCategories(): SoundboardCategory[] {
-  return [{ id: UNCATEGORIZED_CATEGORY_ID, name: DEFAULT_CATEGORY_NAME }];
+export function defaultGroups(): SoundboardGroup[] {
+  return [{ id: UNGROUPED_GROUP_ID, name: DEFAULT_GROUP_NAME }];
 }
 
-/** Null = drop. Dropping a category orphans its clips, which `reconcileOrphanCategories` cleans up right after. */
-export function normalizeCategoryEntry(value: unknown): SoundboardCategory | null {
-  const v = value as Partial<SoundboardCategory> | null;
+/** Null = drop. Dropping a group orphans its clips, which `reconcileOrphanGroups` cleans up right after. */
+export function normalizeGroupEntry(value: unknown): SoundboardGroup | null {
+  const v = value as Partial<SoundboardGroup> | null;
   if (!v || typeof v !== 'object' || typeof v.id !== 'string' || typeof v.name !== 'string') return null;
-  const name = clampString(v.name, MAX_SOUNDBOARD_CATEGORY_NAME_LEN);
+  const name = clampString(v.name, MAX_SOUNDBOARD_GROUP_NAME_LEN);
   if (!name) return null;
-  // A legacy `shared` is dropped here, not read — legacySharedCategoryIds took
+  // A legacy `shared` is dropped here, not read — legacySharedGroupIds took
   // it off the raw object before this ran.
   return { id: v.id, name };
 }
 
 /**
- * Corrupted category metadata shouldn't destroy the CLIP, unlike a corrupted
+ * Corrupted group metadata shouldn't destroy the CLIP, unlike a corrupted
  * clip entry which normalizeManifestEntry drops outright. Falls back to the
- * FIRST category rather than the reserved id, which may no longer exist. Only
- * reachable with a category to land on: a clip-bearing manifest with none is
+ * FIRST group rather than the reserved id, which may no longer exist. Only
+ * reachable with a group to land on: a clip-bearing manifest with none is
  * repaired by the caller before this runs.
  */
-export function reconcileOrphanCategories(
+export function reconcileOrphanGroups(
   clips: SoundboardLibraryClip[],
-  categories: SoundboardCategory[],
+  groups: SoundboardGroup[],
 ): SoundboardLibraryClip[] {
-  const fallback = categories[0]?.id ?? UNCATEGORIZED_CATEGORY_ID;
-  const ids = new Set(categories.map((c) => c.id));
-  return clips.map((c) => (ids.has(c.categoryId) ? c : { ...c, categoryId: fallback }));
+  const fallback = groups[0]?.id ?? UNGROUPED_GROUP_ID;
+  const ids = new Set(groups.map((c) => c.id));
+  return clips.map((c) => (ids.has(c.groupId) ? c : { ...c, groupId: fallback }));
 }
 
 /**
  * A hash already present is a silent no-op. `shared` is the caller's decision
- * (see `defaultSharedForCategory`), already cap-checked — landing a clip
+ * (see `defaultSharedForGroup`), already cap-checked — landing a clip
  * INACTIVE is always legal, so this never fails on the active cap.
  */
 export function addManifestClip(
   manifest: SoundboardLibraryClip[],
   clip: { hash: string; name: string; durationMs: number; sizeBytes: number },
   maxClips: number = MAX_LOCAL_SOUNDBOARD_CLIPS,
-  categoryId: string = UNCATEGORIZED_CATEGORY_ID,
+  groupId: string = UNGROUPED_GROUP_ID,
   shared = false,
 ): { manifest: SoundboardLibraryClip[]; changed: boolean; error?: 'cap' } {
   if (manifest.some((c) => c.hash === clip.hash)) return { manifest, changed: false };
   if (manifest.length >= maxClips) return { manifest, changed: false, error: 'cap' };
-  return { manifest: [...manifest, { ...clip, categoryId, shared }], changed: true };
+  return { manifest: [...manifest, { ...clip, groupId, shared }], changed: true };
 }
 
 
-/** The total-category ceiling is organization headroom, unrelated to the much smaller active-clip cap. */
-export function createCategory(
-  categories: SoundboardCategory[],
+/** The total-group ceiling is organization headroom, unrelated to the much smaller active-clip cap. */
+export function createGroup(
+  groups: SoundboardGroup[],
   id: string,
   name: unknown,
-  maxCategories: number = MAX_SOUNDBOARD_CATEGORIES_TOTAL,
-): { categories: SoundboardCategory[]; category: SoundboardCategory } | { error: 'invalid-name' | 'too-many-categories' } {
-  const clamped = clampString(name, MAX_SOUNDBOARD_CATEGORY_NAME_LEN);
+  maxGroups: number = MAX_SOUNDBOARD_GROUPS_TOTAL,
+): { groups: SoundboardGroup[]; group: SoundboardGroup } | { error: 'invalid-name' | 'too-many-groups' } {
+  const clamped = clampString(name, MAX_SOUNDBOARD_GROUP_NAME_LEN);
   if (!clamped) return { error: 'invalid-name' };
-  if (categories.length >= maxCategories) return { error: 'too-many-categories' };
-  const category: SoundboardCategory = { id, name: clamped };
-  return { categories: [...categories, category], category };
+  if (groups.length >= maxGroups) return { error: 'too-many-groups' };
+  const group: SoundboardGroup = { id, name: clamped };
+  return { groups: [...groups, group], group };
 }
 
-/** Rename a category. Null = rejected (unknown id, or empty/whitespace-only name). */
-export function renameCategory(categories: SoundboardCategory[], id: string, name: unknown): SoundboardCategory[] | null {
-  const clamped = clampString(name, MAX_SOUNDBOARD_CATEGORY_NAME_LEN);
+/** Rename a group. Null = rejected (unknown id, or empty/whitespace-only name). */
+export function renameGroup(groups: SoundboardGroup[], id: string, name: unknown): SoundboardGroup[] | null {
+  const clamped = clampString(name, MAX_SOUNDBOARD_GROUP_NAME_LEN);
   if (!clamped) return null;
-  if (!categories.some((c) => c.id === id)) return null;
-  return categories.map((c) => (c.id === id ? { ...c, name: clamped } : c));
+  if (!groups.some((c) => c.id === id)) return null;
+  return groups.map((c) => (c.id === id ? { ...c, name: clamped } : c));
 }
 
 /**
  * Two shapes, decided by whether anything would survive.
  *
- * With other categories present, this is the ordinary case: the row goes and its
- * clips cascade to the FIRST surviving category, so deleting a category never
- * destroys sounds. Any category can be deleted this way, the reserved one
- * included — once a second exists it is just another category.
+ * With other groups present, this is the ordinary case: the row goes and its
+ * clips cascade to the FIRST surviving group, so deleting a group never
+ * destroys sounds. Any group can be deleted this way, the reserved one
+ * included — once a second exists it is just another group.
  *
  * Deleting the LAST one has nowhere to cascade to, so its clips go with it and
- * the library is left with no categories at all — a legal state the user leaves
+ * the library is left with no groups at all — a legal state the user leaves
  * by adding one. `removed` names the clips whose cache files the caller must
  * unlink: this is the one path that deletes clips without going through
  * `removeClip`, and without it their bytes would sit in the cache looking like
  * peer-synced clips until the 30-day sweep collected them.
  */
-export function deleteCategory(
+export function deleteGroup(
   clips: SoundboardLibraryClip[],
-  categories: SoundboardCategory[],
+  groups: SoundboardGroup[],
   id: string,
-): { clips: SoundboardLibraryClip[]; categories: SoundboardCategory[]; removed: string[] } {
-  if (!categories.some((c) => c.id === id)) return { clips, categories, removed: [] };
+): { clips: SoundboardLibraryClip[]; groups: SoundboardGroup[]; removed: string[] } {
+  if (!groups.some((c) => c.id === id)) return { clips, groups, removed: [] };
 
-  const survivors = categories.filter((c) => c.id !== id);
+  const survivors = groups.filter((c) => c.id !== id);
   if (survivors.length === 0) {
-    return { clips: [], categories: [], removed: clips.map((c) => c.hash) };
+    return { clips: [], groups: [], removed: clips.map((c) => c.hash) };
   }
   const fallback = survivors[0]!.id;
   return {
-    clips: clips.map((c) => (c.categoryId === id ? { ...c, categoryId: fallback } : c)),
-    categories: survivors,
+    clips: clips.map((c) => (c.groupId === id ? { ...c, groupId: fallback } : c)),
+    groups: survivors,
     removed: [],
   };
 }
 
 /**
- * `beforeId: null` moves it to the end. Category order is load-bearing, not
- * cosmetic: `activeClips` orders by category first and positional trigger
+ * `beforeId: null` moves it to the end. Group order is load-bearing, not
+ * cosmetic: `activeClips` orders by group first and positional trigger
  * bindings index into that, so this decides which block of hotkeys each
- * category occupies. The seeded Uncategorized row is deliberately MOVABLE and
- * (once a second category exists) deletable, since pinning it first would stop a
- * user putting their main category first.
+ * group occupies. The seeded Ungrouped row is deliberately MOVABLE and
+ * (once a second group exists) deletable, since pinning it first would stop a
+ * user putting their main group first.
  */
-export function reorderCategory(
-  categories: SoundboardCategory[],
+export function reorderGroup(
+  groups: SoundboardGroup[],
   id: string,
   beforeId: string | null = null,
-): SoundboardCategory[] {
-  if (id === beforeId) return categories;
-  const moving = categories.find((c) => c.id === id);
-  if (!moving) return categories;
-  const rest = categories.filter((c) => c.id !== id);
+): SoundboardGroup[] {
+  if (id === beforeId) return groups;
+  const moving = groups.find((c) => c.id === id);
+  if (!moving) return groups;
+  const rest = groups.filter((c) => c.id !== id);
   const at = beforeId === null ? rest.length : rest.findIndex((c) => c.id === beforeId);
   const index = at === -1 ? rest.length : at;
   return [...rest.slice(0, index), moving, ...rest.slice(index)];
@@ -274,17 +274,17 @@ export function reorderCategory(
  * fail: `shared` travels with the clip, so a move never changes the active
  * total and there is nothing to cap-check. `beforeHash: null` appends; a given
  * `beforeHash` inserts immediately before that clip and need not belong to the
- * destination category.
+ * destination group.
  */
-export function moveClipToCategory(
+export function moveClipToGroup(
   clips: SoundboardLibraryClip[],
   hash: string,
-  categoryId: string,
+  groupId: string,
   beforeHash: string | null = null,
 ): SoundboardLibraryClip[] {
   const clip = clips.find((c) => c.hash === hash);
   if (!clip || hash === beforeHash) return clips;
-  const moved: SoundboardLibraryClip = { ...clip, categoryId };
+  const moved: SoundboardLibraryClip = { ...clip, groupId };
   const rest = clips.filter((c) => c.hash !== hash);
   const insertAt = beforeHash === null ? rest.length : rest.findIndex((c) => c.hash === beforeHash);
   const at = insertAt === -1 ? rest.length : insertAt;
@@ -346,7 +346,7 @@ export function setClipColor(
 }
 
 /**
- * One clip, all or nothing — unlike the category arm below there is nothing to
+ * One clip, all or nothing — unlike the group arm below there is nothing to
  * partially fill, so a full library is a plain refusal. Deactivating always
  * succeeds: retracting can only lower the active total.
  */
@@ -363,27 +363,27 @@ export function setClipShared(
 
 /**
  * The bulk arm of the same switch: one call rewrites every clip in the
- * category, so a "share all of these" click stays ONE persist and ONE
+ * group, so a "share all of these" click stays ONE persist and ONE
  * space-wide manifest broadcast rather than one per clip.
  *
  * **It FILLS rather than refuses.** More clips than free slots activates as
- * many as fit, in list order, and leaves the category Partial — refusing
- * outright made a large category's button simply dead, when turning twelve of
+ * many as fit, in list order, and leaves the group Partial — refusing
+ * outright made a large group's button simply dead, when turning twelve of
  * its clips on by hand was already allowed one switch at a time. `skipped` is
  * all a caller needs to explain the outcome; there is no failure mode left.
  */
-export function setCategoryShared(
+export function setGroupShared(
   clips: SoundboardLibraryClip[],
-  categoryId: string,
+  groupId: string,
   shared: boolean,
 ): { clips: SoundboardLibraryClip[]; skipped: number } {
   if (!shared) {
-    return { clips: clips.map((c) => (c.categoryId === categoryId ? { ...c, shared: false } : c)), skipped: 0 };
+    return { clips: clips.map((c) => (c.groupId === groupId ? { ...c, shared: false } : c)), skipped: 0 };
   }
   let slots = remainingActiveSlots(clips);
   let skipped = 0;
   const next = clips.map((c) => {
-    if (c.categoryId !== categoryId || c.shared) return c;
+    if (c.groupId !== groupId || c.shared) return c;
     if (slots === 0) {
       skipped += 1;
       return c;
