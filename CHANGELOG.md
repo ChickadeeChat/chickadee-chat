@@ -8,11 +8,16 @@ The section for the current version is extracted at build time by
 is what the in-app update prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
-## 0.6.4 — 2026-09-07
+## 0.6.5 — 2026-09-07
 
+- Chat messages can carry images now: paste, drop or attach one, and click it to open a full-size view you can copy or save from. The picture travels straight to the people in the room rather than through the server, and Settings has a Chat tab choice of downloading images automatically, only when you click them, or never.
+- Typing @ in chat suggests people in the room, highlights messages that mention you, plays its own sound and can notify you while the window is in the background.
 - Soundboard categories are now called groups, and each one can be switched on or off straight from the panel — your trigger keys and MIDI pads re-point at whatever is active. Turning on a group that does not fit switches off whatever it needs to, last group first, so swapping a full board is still one click.
 - Sounds shared by other people arrive far faster and no longer stop syncing partway through a long session.
 - A sound that has not arrived yet now says whether it is still downloading or is not coming, with a per-person progress count.
+- A sound triggered a moment before it finished arriving now plays once it lands instead of staying silent.
+- Rapid-firing soundboard clips now costs a growing cooldown, so nobody can flood a room with noise.
+- The update prompt now lists what changed in the release, and the full changelog is in the About window.
 
 ## 0.6.3 — 2026-09-05
 
