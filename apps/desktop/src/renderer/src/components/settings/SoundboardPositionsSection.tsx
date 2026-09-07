@@ -2,8 +2,9 @@ import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
-import { ToggleRow } from './ToggleRow';
+import { SoundboardTriggerToggles } from './SoundboardTriggerToggles';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
+import { useSetting } from '../../hooks/useSetting';
 import { positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
@@ -15,10 +16,6 @@ interface SoundboardPositionsSectionProps {
   onChangeHotkeys: (keys: string[]) => void;
   midiNotes: (number | null)[];
   onChangeMidiNotes: (notes: (number | null)[]) => void;
-  global: boolean;
-  onChangeGlobal: (on: boolean) => void;
-  midiEnabled: boolean;
-  onChangeMidiEnabled: (on: boolean) => void;
   midiAvailable: boolean;
   midiDeviceCount: number;
   /** Which position is currently capturing a pad press, or null. */
@@ -46,10 +43,6 @@ export function SoundboardPositionsSection({
   onChangeHotkeys,
   midiNotes,
   onChangeMidiNotes,
-  global,
-  onChangeGlobal,
-  midiEnabled,
-  onChangeMidiEnabled,
   midiAvailable,
   midiDeviceCount,
   learnPosition,
@@ -66,12 +59,7 @@ export function SoundboardPositionsSection({
   }
 
   const conflictFor = useKeybindConflicts();
-
-  const midiHint = !midiEnabled
-    ? 'Trigger sounds from a connected MIDI controller or launchpad.'
-    : midiAvailable
-      ? `${midiDeviceCount} device${midiDeviceCount === 1 ? '' : 's'} connected.`
-      : 'MIDI is unavailable in this environment.';
+  const [midiEnabled] = useSetting('soundboardMidiEnabled');
 
   return (
     <>
@@ -87,15 +75,7 @@ export function SoundboardPositionsSection({
         />
       </SettingsRow>
 
-      <ToggleRow
-        label="Trigger while other apps are focused"
-        hint="Allow soundboard hotkeys to trigger while other apps are focused."
-        value={global}
-        onChange={onChangeGlobal}
-        disabled={disabled}
-      />
-
-      <ToggleRow label="MIDI input" hint={midiHint} value={midiEnabled} onChange={onChangeMidiEnabled} disabled={disabled} />
+      <SoundboardTriggerToggles midiAvailable={midiAvailable} midiDeviceCount={midiDeviceCount} disabled={disabled} />
 
       {Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, position) => {
         const clip = activeOwnClips[position];

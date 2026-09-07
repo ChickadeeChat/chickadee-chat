@@ -10,10 +10,12 @@ import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SoundboardManager } from './SoundboardManager';
 import { SoundboardStorageRow } from './SoundboardStorageRow';
+import { SoundboardTriggerToggles } from './SoundboardTriggerToggles';
 import type { SettingsModalProps } from './types';
 
 type SoundboardTabProps = Pick<
   SettingsModalProps,
+  | 'midiAvailable' | 'midiDeviceCount'
   | 'soundboardIconsEnabled' | 'onChangeSoundboardIconsEnabled'
   | 'soundboardLabelsEnabled' | 'onChangeSoundboardLabelsEnabled'
   | 'selfColor'
@@ -26,6 +28,8 @@ type SoundboardTabProps = Pick<
 >;
 
 export function SoundboardTab({
+  midiAvailable,
+  midiDeviceCount,
   soundboardIconsEnabled,
   onChangeSoundboardIconsEnabled,
   soundboardLabelsEnabled,
@@ -264,6 +268,8 @@ export function SoundboardTab({
           conflict={conflictFor('soundboardPanelKey')}
         />
       </SettingsRow>
+
+      <SoundboardTriggerToggles midiAvailable={midiAvailable} midiDeviceCount={midiDeviceCount} disabled={customDisabled} />
     </>
   );
 }

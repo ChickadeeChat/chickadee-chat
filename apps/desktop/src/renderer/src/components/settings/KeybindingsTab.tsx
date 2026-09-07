@@ -43,8 +43,6 @@ export function KeybindingsTab({
   const [pttMode, onChangePttMode] = useSetting('pttMode');
   const [pushToTalkKey, onChangePushToTalkKey] = useSetting('pushToTalkKey');
   const [screenShareKey, onChangeScreenShareKey] = useSetting('screenShareKey');
-  const [soundboardHotkeysGlobal, onChangeSoundboardHotkeysGlobal] = useSetting('soundboardHotkeysGlobal');
-  const [soundboardMidiEnabled, onChangeSoundboardMidiEnabled] = useSetting('soundboardMidiEnabled');
   const [soundboardPanelKey, onChangeSoundboardPanelKey] = useSetting('soundboardPanelKey');
   const [ttsStopKey, onChangeTtsStopKey] = useSetting('ttsStopKey');
   const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
@@ -118,10 +116,6 @@ export function KeybindingsTab({
         onChangeHotkeys={onChangeSoundboardHotkeys}
         midiNotes={soundboardMidiNotes}
         onChangeMidiNotes={onChangeSoundboardMidiNotes}
-        global={soundboardHotkeysGlobal}
-        onChangeGlobal={onChangeSoundboardHotkeysGlobal}
-        midiEnabled={soundboardMidiEnabled}
-        onChangeMidiEnabled={onChangeSoundboardMidiEnabled}
         midiAvailable={midiAvailable}
         midiDeviceCount={midiDeviceCount}
         learnPosition={midiLearnPosition}
