@@ -12,6 +12,8 @@ interface SoundboardTileButtonProps {
   keybindDisplay: SoundboardKeybindDisplay;
   /** Global (not per-clip) UI cooldown — greys every tile for the window. */
   cooldown: boolean;
+  /** This clip's bytes are actually in flight right now, as opposed to merely absent. */
+  pending?: boolean;
   onTrigger: (source: SoundboardClipSource, clipId: string) => void;
 }
 
@@ -23,6 +25,7 @@ export function SoundboardTileButton({
   labelsEnabled,
   keybindDisplay,
   cooldown,
+  pending = false,
   onTrigger,
 }: SoundboardTileButtonProps): React.JSX.Element {
   const disabled = !tile.available || cooldown;
@@ -37,8 +40,13 @@ export function SoundboardTileButton({
   // look instead.
   const keyInIcon = keybindDisplay === 'icon' && iconsEnabled && !!tile.keybind;
   const keyInLabel = keybindDisplay === 'label' && labelsEnabled && !!tile.keybind;
+  // "Syncing" only when it actually is. A clip that was declined, skipped, or
+  // has simply never been asked for is not on its way, and saying so for minutes
+  // is what makes the feature read as broken rather than as busy.
   const title = !tile.available
-    ? `${tile.name} — syncing…`
+    ? pending
+      ? `${tile.name} — syncing…`
+      : `${tile.name} — not available from this peer yet`
     : cooldown
       ? 'Cooldown active...'
       : keyInIcon || keyInLabel

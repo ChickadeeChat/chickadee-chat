@@ -1016,7 +1016,7 @@ export function App(): React.JSX.Element {
     selfColor,
     spawnFloat: floatParticles.spawn,
   });
-  useSoundboardSync({
+  const soundboardSync = useSoundboardSync({
     peers: signaling.peers,
     send: signaling.send,
     subscribe: signaling.subscribe,
@@ -1694,6 +1694,7 @@ export function App(): React.JSX.Element {
         allOwnClips={soundboardLibrary.ownClips}
         ownCategories={soundboardLibrary.categories}
         onSelectBank={soundboardLibrary.setCategoryExclusive}
+        pendingHashes={soundboardSync.pendingHashes}
         peers={signaling.peers}
         presetsEnabled={soundboardPresetsEnabled}
         customEnabled={soundboardCustomEnabled}

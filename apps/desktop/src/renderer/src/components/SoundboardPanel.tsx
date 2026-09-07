@@ -25,6 +25,12 @@ interface SoundboardPanelProps {
   ownCategories: SoundboardCategory[];
   /** Switch the active set to this category wholesale. Absent hides the chips. */
   onSelectBank?: (categoryId: string) => void;
+  /**
+   * Peer clip hashes currently being pulled (useSoundboardSync). Paired with the
+   * cache probe below, this is what lets an unplayable tile say WHICH it is:
+   * arriving, or not coming — one dim tile used to mean both.
+   */
+  pendingHashes?: ReadonlySet<string>;
   peers: Peer[];
   presetsEnabled: boolean;
   /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
@@ -88,6 +94,7 @@ export function SoundboardPanel({
   allOwnClips,
   ownCategories,
   onSelectBank,
+  pendingHashes,
   peers,
   presetsEnabled,
   customEnabled,
@@ -325,6 +332,14 @@ export function SoundboardPanel({
           // Search Results is the one section nobody owns, so it is the one
           // header that doesn't fold — the whole row is the control otherwise,
           // as in the sidebar's ROOMS/USERS headers.
+          // Per SECTION rather than per tile: a spinner on each of 25 tiles is 25
+          // animated layers over live video, and the section header is already the
+          // per-owner surface. Counts only what is actually in flight, so a peer
+          // whose clips this device has declined reads as done, not as stuck.
+          const syncing = section.tiles.reduce(
+            (n, tile) => (!tile.available && pendingHashes?.has(tile.clipId) ? n + 1 : n),
+            0,
+          );
           const foldProps: React.HTMLAttributes<HTMLDivElement> =
             hideKey === undefined
               ? {}
@@ -342,6 +357,11 @@ export function SoundboardPanel({
                 {...foldProps}
               >
                 <span className="soundboard-panel__section-label">{section.label}</span>
+                {syncing > 0 && (
+                  <span className="soundboard-panel__section-count" title={`${syncing} of ${section.tiles.length} still arriving`}>
+                    {section.tiles.length - syncing}/{section.tiles.length}
+                  </span>
+                )}
                 {hideKey !== undefined && (
                   <ChevronDown
                     size={14}
@@ -355,6 +375,7 @@ export function SoundboardPanel({
                     <SoundboardTileButton
                       key={`${section.key}:${tile.ref}`}
                       tile={tile}
+                      pending={pendingHashes?.has(tile.clipId) ?? false}
                       iconsEnabled={!dropIcons && iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
                       labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
                       keybindDisplay={keybindDisplay}

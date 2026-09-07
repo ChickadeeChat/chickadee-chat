@@ -4,6 +4,15 @@ import type { FileLink } from '../webrtc/fileTransferLink';
 import { useSoundboardFetch } from './useSoundboardFetch';
 import { useSoundboardServe } from './useSoundboardServe';
 
+export interface SoundboardSync {
+  /**
+   * Peer clip hashes this device is currently pulling. The panel pairs it with
+   * what the cache already holds so a dim tile can say which of the two it is —
+   * arriving, or not coming at all.
+   */
+  pendingHashes: ReadonlySet<string>;
+}
+
 export interface SoundboardSyncArgs {
   peers: Peer[];
   send: (message: ClientMessage) => void;
@@ -47,7 +56,7 @@ export function useSoundboardSync({
   enabled,
   customEnabled,
   activeOwnHashes,
-}: SoundboardSyncArgs): void {
+}: SoundboardSyncArgs): SoundboardSync {
   const linksRef = useRef<Map<string, FileLink>>(new Map());
 
   const closeLink = (id: string): void => {
@@ -119,4 +128,6 @@ export function useSoundboardSync({
     return teardown;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  return { pendingHashes: fetch.pendingHashes };
 }

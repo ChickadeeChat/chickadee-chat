@@ -3847,6 +3847,18 @@
   border-color: var(--accent-ink);
 }
 
+/* How many of an owner's clips have actually landed, shown only while some are
+   still arriving. Per section rather than per tile: a spinner on each of 25
+   tiles is 25 animated layers over live video, and the header is already the
+   per-owner surface. */
+.soundboard-panel__section-count {
+  margin-left: var(--s-1);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
 .soundboard-panel__scrollable {
   display: flex;
   flex-direction: column;

@@ -38,6 +38,12 @@ export interface SoundboardFetchArgs {
 }
 
 export interface SoundboardFetch {
+  /**
+   * Hashes queued or in flight right now. The panel pairs it with what the cache
+   * already holds, which is what separates 'arriving' from 'not coming' — the
+   * two states a dimmed tile used to report identically.
+   */
+  pendingHashes: ReadonlySet<string>;
   /** A request's first inbound signal creates its one receive link on demand. */
   createLinkForSignal: (requestId: string, fromPeerId: string) => void;
   /** The request is over — declined, errored, or timed out: settle it as one unit. */
@@ -78,6 +84,9 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
   /** Bumped to force the planning effect to re-run: the synced cache was cleared, or a dead request freed its hashes. */
   const [replanNonce, setReplanNonce] = useState(0);
   const replanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** A render-visible copy of requestedHashesRef, republished wherever that set changes. */
+  const [pendingHashes, setPendingHashes] = useState<ReadonlySet<string>>(new Set());
+  const publishPending = (): void => setPendingHashes(new Set(requestedHashesRef.current));
 
   // Read by the planning timer instead of closing over `peers`, so the effect
   // can depend on the manifest signature alone (see advertisedKey below).
@@ -148,6 +157,7 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
     for (const clip of pending.clips) {
       if (!cachedHashesRef.current.has(clip.hash)) requestedHashesRef.current.delete(clip.hash);
     }
+    publishPending();
   };
 
   /** A whole outbound request has settled (done, errored, or the possessor cancelled it) — free its concurrency slot and drain more. */
@@ -244,6 +254,7 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
           }
           chargeSyncBudget(budgetRef.current, request.toUserId, bytes, now);
         }
+        publishPending();
         queuedPlanRef.current = [...queuedPlanRef.current, ...plan];
         startNextRequests();
       })();
@@ -269,6 +280,7 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
       // coming back — a clip abandoned earlier deserves a fresh three tries.
       budgetRef.current.clear();
       attemptsByHashRef.current.clear();
+      publishPending();
       setReplanNonce((n) => n + 1);
     });
   }, []);
@@ -315,6 +327,7 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
           // would ever ask again, since the planner keys on the advertised
           // manifest and a failure changes nobody's manifest.
           requestedHashesRef.current.delete(clip.hash);
+          publishPending();
           settleRequestClip(rootRequestId, index);
           if (!ok) scheduleReplan();
         },
@@ -351,11 +364,12 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
   const reset = (): void => {
     clearPendingRequests();
     requestedHashesRef.current.clear();
+    publishPending();
     queuedPlanRef.current = [];
     activeRequestPeersRef.current.clear();
     if (replanTimerRef.current) clearTimeout(replanTimerRef.current);
     replanTimerRef.current = null;
   };
 
-  return { createLinkForSignal, settleWholeRequest, reset };
+  return { pendingHashes, createLinkForSignal, settleWholeRequest, reset };
 }
