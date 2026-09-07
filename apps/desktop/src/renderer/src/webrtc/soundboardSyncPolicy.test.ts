@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_SYNC_FETCHES_PER_PEER,
+  MAX_FETCH_ATTEMPTS,
+  SYNC_BUDGET_WINDOW_MS,
+  SYNC_BYTE_BUDGET_PER_PEER,
   advertisedManifestKey,
   SOUNDBOARD_FETCH_CONCURRENCY,
   SOUNDBOARD_REQUEST_CONCURRENCY,
   canFetchMoreFrom,
   canStartFetch,
   canStartRequest,
+  chargeSyncBudget,
   nextRequestsToStart,
   planMissingClipFetches,
+  type PeerByteBudget,
 } from './soundboardSyncPolicy';
 
 const hash1 = '1'.repeat(64);
@@ -21,6 +25,12 @@ const peer = (n: string, clips: { hash: string; sizeBytes: number }[]) => ({
   userId: `u${n}`,
   soundboardClips: clips,
 });
+
+const NOW = 1_700_000_000_000;
+
+/** A ledger with one peer's window open at NOW, holding `bytes` already spent. */
+const ledger = (userId: string, bytes: number, windowStart = NOW): Map<string, PeerByteBudget> =>
+  new Map([[userId, { bytes, windowStart }]]);
 
 describe('planMissingClipFetches', () => {
   it('returns nothing when there is nothing missing', () => {
@@ -67,59 +77,114 @@ describe('planMissingClipFetches', () => {
         { hash: hash3, sizeBytes: 300 },
       ]),
     ];
-    const plan = planMissingClipFetches(peers, new Set(), 2);
+    const plan = planMissingClipFetches(peers, new Set(), { maxHashesPerRequest: 2 });
     expect(plan).toHaveLength(2);
     expect(plan[0].clips).toHaveLength(2);
     expect(plan[1].clips).toHaveLength(1);
     expect(plan.every((r) => r.toPeerId === 'p1')).toBe(true);
   });
 
-  it('skips a peer that has exhausted its session fetch budget', () => {
+  it('skips a peer that has exhausted its byte budget', () => {
     const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }])];
-    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]);
-    expect(planMissingClipFetches(peers, new Set(), undefined, spent)).toEqual([]);
+    const budget = ledger('u1', SYNC_BYTE_BUDGET_PER_PEER);
+    expect(planMissingClipFetches(peers, new Set(), { budget, now: NOW })).toEqual([]);
   });
 
   it('budgets by stable userId, so a peer cannot reset it by reconnecting', () => {
     // Same person, brand-new session id after a reconnect.
     const reconnected = { id: 'p1-new-session', userId: 'u1', soundboardClips: [{ hash: hash1, sizeBytes: 100 }] };
-    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]);
-    expect(planMissingClipFetches([reconnected], new Set(), undefined, spent)).toEqual([]);
+    const budget = ledger('u1', SYNC_BYTE_BUDGET_PER_PEER);
+    expect(planMissingClipFetches([reconnected], new Set(), { budget, now: NOW })).toEqual([]);
   });
 
   it('falls through to another possessor when the first is over budget', () => {
     const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }]), peer('2', [{ hash: hash1, sizeBytes: 100 }])];
-    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]);
-    const plan = planMissingClipFetches(peers, new Set(), undefined, spent);
+    const budget = ledger('u1', SYNC_BYTE_BUDGET_PER_PEER);
+    const plan = planMissingClipFetches(peers, new Set(), { budget, now: NOW });
     // An abusive peer must not be able to deny a legitimate one the chance to serve.
     expect(plan).toEqual([{ toPeerId: 'p2', toUserId: 'u2', clips: [{ hash: hash1, sizeBytes: 100 }] }]);
   });
 
   it('still plans for a peer just under the budget', () => {
     const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }])];
-    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER - 1]]);
-    expect(planMissingClipFetches(peers, new Set(), undefined, spent)).toHaveLength(1);
+    const budget = ledger('u1', SYNC_BYTE_BUDGET_PER_PEER - 1);
+    expect(planMissingClipFetches(peers, new Set(), { budget, now: NOW })).toHaveLength(1);
+  });
+
+  it('plans again once the budget window has lapsed', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }])];
+    const budget = ledger('u1', SYNC_BYTE_BUDGET_PER_PEER);
+    // The whole point of a window over a session count: a heavy user is delayed, never stopped.
+    expect(planMissingClipFetches(peers, new Set(), { budget, now: NOW + SYNC_BUDGET_WINDOW_MS })).toHaveLength(1);
+  });
+
+  it('abandons a hash that has failed MAX_FETCH_ATTEMPTS times', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }, { hash: hash2, sizeBytes: 200 }])];
+    const attempts = new Map([[hash1, MAX_FETCH_ATTEMPTS]]);
+    const plan = planMissingClipFetches(peers, new Set(), { attempts });
+    expect(plan).toEqual([{ toPeerId: 'p1', toUserId: 'u1', clips: [{ hash: hash2, sizeBytes: 200 }] }]);
+  });
+
+  it('still plans a hash one attempt short of the cap', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }])];
+    const attempts = new Map([[hash1, MAX_FETCH_ATTEMPTS - 1]]);
+    expect(planMissingClipFetches(peers, new Set(), { attempts })).toHaveLength(1);
+  });
+
+  it('abandons a hash everywhere, not just at the possessor that failed it', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }]), peer('2', [{ hash: hash1, sizeBytes: 100 }])];
+    const attempts = new Map([[hash1, MAX_FETCH_ATTEMPTS]]);
+    // Per HASH, unlike the budget: what it bounds is total work on a clip nobody can serve.
+    expect(planMissingClipFetches(peers, new Set(), { attempts })).toEqual([]);
   });
 });
 
 describe('canFetchMoreFrom', () => {
   it('allows an unseen peer', () => {
-    expect(canFetchMoreFrom('u1', new Map())).toBe(true);
+    expect(canFetchMoreFrom('u1', new Map(), NOW)).toBe(true);
   });
 
   it('blocks at and above the cap', () => {
-    expect(canFetchMoreFrom('u1', new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]))).toBe(false);
-    expect(canFetchMoreFrom('u1', new Map([['u1', MAX_SYNC_FETCHES_PER_PEER + 10]]))).toBe(false);
+    expect(canFetchMoreFrom('u1', ledger('u1', SYNC_BYTE_BUDGET_PER_PEER), NOW)).toBe(false);
+    expect(canFetchMoreFrom('u1', ledger('u1', SYNC_BYTE_BUDGET_PER_PEER + 10), NOW)).toBe(false);
   });
 
   it('tracks peers independently', () => {
-    const spent = new Map([['u1', MAX_SYNC_FETCHES_PER_PEER]]);
-    expect(canFetchMoreFrom('u2', spent)).toBe(true);
+    expect(canFetchMoreFrom('u2', ledger('u1', SYNC_BYTE_BUDGET_PER_PEER), NOW)).toBe(true);
+  });
+
+  it('reads a lapsed window as empty rather than needing a sweep', () => {
+    const budget = ledger('u1', SYNC_BYTE_BUDGET_PER_PEER);
+    expect(canFetchMoreFrom('u1', budget, NOW + SYNC_BUDGET_WINDOW_MS - 1)).toBe(false);
+    expect(canFetchMoreFrom('u1', budget, NOW + SYNC_BUDGET_WINDOW_MS)).toBe(true);
   });
 
   it('honors a custom cap', () => {
-    expect(canFetchMoreFrom('u1', new Map([['u1', 1]]), 2)).toBe(true);
-    expect(canFetchMoreFrom('u1', new Map([['u1', 2]]), 2)).toBe(false);
+    expect(canFetchMoreFrom('u1', ledger('u1', 1), NOW, 2)).toBe(true);
+    expect(canFetchMoreFrom('u1', ledger('u1', 2), NOW, 2)).toBe(false);
+  });
+});
+
+describe('chargeSyncBudget', () => {
+  it('accumulates within one window', () => {
+    const budget = new Map<string, PeerByteBudget>();
+    chargeSyncBudget(budget, 'u1', 100, NOW);
+    chargeSyncBudget(budget, 'u1', 50, NOW + 1000);
+    expect(budget.get('u1')).toEqual({ bytes: 150, windowStart: NOW });
+  });
+
+  it('starts a fresh window once the old one lapses', () => {
+    const budget = ledger('u1', SYNC_BYTE_BUDGET_PER_PEER);
+    chargeSyncBudget(budget, 'u1', 100, NOW + SYNC_BUDGET_WINDOW_MS);
+    expect(budget.get('u1')).toEqual({ bytes: 100, windowStart: NOW + SYNC_BUDGET_WINDOW_MS });
+  });
+
+  it('keeps peers apart', () => {
+    const budget = new Map<string, PeerByteBudget>();
+    chargeSyncBudget(budget, 'u1', 100, NOW);
+    chargeSyncBudget(budget, 'u2', 700, NOW);
+    expect(budget.get('u1')?.bytes).toBe(100);
+    expect(budget.get('u2')?.bytes).toBe(700);
   });
 });
 

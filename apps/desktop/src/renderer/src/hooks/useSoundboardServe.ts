@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import type { ClientMessage, ServerMessage } from '@chickadee/shared';
 import { createSendLink } from '../webrtc/fileTransferLink';
 import { makeBatchFileId } from '../webrtc/fileTransferPolicy';
-import { canStartFetch } from '../webrtc/soundboardSyncPolicy';
+import { MAX_QUEUED_SERVES, canStartFetch } from '../webrtc/soundboardSyncPolicy';
 import type { FileLinkRegistry } from './linkRegistry';
 
 export interface SoundboardServeArgs {
@@ -141,8 +141,15 @@ export function useSoundboardServe(args: SoundboardServeArgs): SoundboardServe {
       cancelServedClip(msg.requestId, index, msg.from);
     }
 
-    for (const { hash, index } of servable) {
+    // Backlog past the cap is declined rather than queued: a requester settles a
+    // decline at once and retries after a backoff, where a place in a very long
+    // queue just runs down its idle watchdog in silence.
+    const capacity = Math.max(0, MAX_QUEUED_SERVES - sendQueueRef.current.length);
+    for (const { hash, index } of servable.slice(0, capacity)) {
       sendQueueRef.current.push({ rootRequestId: msg.requestId, index, hash, toPeerId: msg.from });
+    }
+    for (const { index } of servable.slice(capacity)) {
+      cancelServedClip(msg.requestId, index, msg.from, 'busy');
     }
     drainSendQueue();
   };
@@ -152,12 +159,17 @@ export function useSoundboardServe(args: SoundboardServeArgs): SoundboardServe {
    * possessor-side path that declines to open a send link must call this, or
    * the requester's per-clip callback never fires (see handleFetchRequest).
    */
-  const cancelServedClip = (rootRequestId: string, index: number, toPeerId: string): void => {
+  const cancelServedClip = (
+    rootRequestId: string,
+    index: number,
+    toPeerId: string,
+    reason: 'unavailable' | 'busy' = 'unavailable',
+  ): void => {
     sendRef.current({
       type: 'soundboard-fetch-cancel',
       to: toPeerId,
       requestId: makeBatchFileId(rootRequestId, index),
-      reason: 'unavailable',
+      reason,
     });
   };
 

@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientMessage, Peer } from '@chickadee/shared';
-import { MAX_SOUNDBOARD_FETCH_HASHES } from '@chickadee/shared';
 import { createReceiveLink } from '../webrtc/fileTransferLink';
 import { makeBatchFileId, parseBatchFileId } from '../webrtc/fileTransferPolicy';
 import type { ReceiverIo } from '../webrtc/transferQueue';
 import {
+  FETCH_RETRY_DELAY_MS,
   SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
   SOUNDBOARD_SYNC_STARTUP_DELAY_MS,
   advertisedManifestKey,
+  chargeSyncBudget,
   nextRequestsToStart,
   planMissingClipFetches,
+  type PeerByteBudget,
   type PlannedFetch,
 } from '../webrtc/soundboardSyncPolicy';
 import { shouldAutoSyncFrom } from '../lib/soundboardTrust';
@@ -77,10 +79,13 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
   const queuedPlanRef = useRef<PlannedFetch[]>([]);
   /** Possessor ids with a currently in-flight (started, not yet fully settled) request. */
   const activeRequestPeersRef = useRef<Set<string>>(new Set());
-  /** Distinct clips requested from each peer this session — the MAX_SYNC_FETCHES_PER_PEER budget. */
-  const fetchedByPeerRef = useRef<Map<string, number>>(new Map());
-  /** Bumped when main reports the synced cache was cleared, to force the planning effect to re-run against the now-empty cache. */
-  const [resyncNonce, setResyncNonce] = useState(0);
+  /** Bytes pulled from each peer in the current window — the SYNC_BYTE_BUDGET_PER_PEER ledger. */
+  const budgetRef = useRef<Map<string, PeerByteBudget>>(new Map());
+  /** Failed fetches per hash — at MAX_FETCH_ATTEMPTS the planner abandons it for the session. */
+  const attemptsByHashRef = useRef<Map<string, number>>(new Map());
+  /** Bumped to force the planning effect to re-run: the synced cache was cleared, or a dead request freed its hashes. */
+  const [replanNonce, setReplanNonce] = useState(0);
+  const replanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Read by the planning timer instead of closing over `peers`, so the effect
   // can depend on the manifest signature alone (see advertisedKey below).
@@ -114,6 +119,22 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
     }
   };
 
+  /**
+   * Releasing a hash is not enough to get it fetched again: the planning effect
+   * keys on the advertised manifest, which a failure does not change, so without
+   * this a clip that timed out or errored stayed dim until the possessor next
+   * edited their library or the app restarted. Debounced through one shared
+   * timer, since a request dying takes its whole clip list down with it and
+   * would otherwise schedule one re-plan per clip.
+   */
+  const scheduleReplan = (): void => {
+    if (replanTimerRef.current) return;
+    replanTimerRef.current = setTimeout(() => {
+      replanTimerRef.current = null;
+      setReplanNonce((n) => n + 1);
+    }, FETCH_RETRY_DELAY_MS);
+  };
+
   /** Abandon a request the possessor has gone quiet on, so its concurrency slot can't be held for the session. */
   const armIdleTimer = (rootRequestId: string): ReturnType<typeof setTimeout> =>
     setTimeout(() => {
@@ -123,6 +144,7 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
       }
       releaseRequestedHashes(rootRequestId);
       settleRequest(rootRequestId);
+      scheduleReplan();
     }, SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS);
 
   /**
@@ -211,20 +233,27 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
 
         const eligiblePeers = currentPeers.filter((p) => shouldAutoSyncFrom(p.userId, { soundboardCustomEnabled: customEnabled }));
         const exclude = new Set([...cachedHashesRef.current, ...requestedHashesRef.current]);
-        const plan = planMissingClipFetches(eligiblePeers, exclude, MAX_SOUNDBOARD_FETCH_HASHES, fetchedByPeerRef.current);
+        const now = Date.now();
+        const plan = planMissingClipFetches(eligiblePeers, exclude, {
+          budget: budgetRef.current,
+          attempts: attemptsByHashRef.current,
+          now,
+        });
         if (plan.length === 0) return;
 
         // Mark hashes requested as soon as they're QUEUED (not once actually
         // sent) so a later peers[] change never re-plans the same hash while
-        // it's still waiting for a free concurrency slot. The per-peer budget
-        // is charged here for the same reason — a queued request has already
-        // committed to pulling those bytes.
+        // it's still waiting for a free concurrency slot. The byte budget and
+        // the attempt count are charged here for the same reason — a queued
+        // request has already committed to pulling those bytes.
         for (const request of plan) {
-          for (const c of request.clips) requestedHashesRef.current.add(c.hash);
-          fetchedByPeerRef.current.set(
-            request.toUserId,
-            (fetchedByPeerRef.current.get(request.toUserId) ?? 0) + request.clips.length,
-          );
+          let bytes = 0;
+          for (const c of request.clips) {
+            requestedHashesRef.current.add(c.hash);
+            attemptsByHashRef.current.set(c.hash, (attemptsByHashRef.current.get(c.hash) ?? 0) + 1);
+            bytes += c.sizeBytes;
+          }
+          chargeSyncBudget(budgetRef.current, request.toUserId, bytes, now);
         }
         queuedPlanRef.current = [...queuedPlanRef.current, ...plan];
         startNextRequests();
@@ -235,7 +264,7 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [advertisedKey, enabled, customEnabled, resyncNonce]);
+  }, [advertisedKey, enabled, customEnabled, replanNonce]);
 
   // The user cleared the synced cache from Settings. Both hash sets are pure
   // in-memory shortcuts around the cache.has() IPC, so they now claim clips
@@ -245,11 +274,13 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
     return window.chickadee?.soundboard.storage.onCleared(() => {
       cachedHashesRef.current.clear();
       requestedHashesRef.current.clear();
-      // Reset the per-peer budget too: the user explicitly asked for the synced
-      // cache to be emptied, and everything charged against it is now gone, so
-      // holding old counts would silently stop legitimate clips coming back.
-      fetchedByPeerRef.current.clear();
-      setResyncNonce((n) => n + 1);
+      // Reset the budget and the attempt counts too: the user explicitly asked
+      // for the synced cache to be emptied, and everything charged against them
+      // is now gone, so holding either would silently stop legitimate clips
+      // coming back — a clip abandoned earlier deserves a fresh three tries.
+      budgetRef.current.clear();
+      attemptsByHashRef.current.clear();
+      setReplanNonce((n) => n + 1);
     });
   }, []);
 
@@ -275,6 +306,16 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
       },
       abort: () => (opened ? bridge.soundboard.cache.abortWrite(hash) : Promise.resolve()),
     };
+    // A failed fetch is un-marked as "requested" so another possessor can serve
+    // it, and re-planned after a backoff up to MAX_FETCH_ATTEMPTS. Nothing else
+    // would ever ask again: the planner keys on the advertised manifest, and a
+    // failure does not change what anyone advertises.
+    const settleFailedClip = (): void => {
+      requestedHashesRef.current.delete(hash);
+      closeLink(derivedId);
+      settleRequestClip(rootRequestId, index);
+      scheduleReplan();
+    };
     const link = createReceiveLink({
       transferId: derivedId,
       size: sizeBytes,
@@ -290,20 +331,8 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
           closeLink(derivedId);
           settleRequestClip(rootRequestId, index);
         },
-        // A fetch that fails or gets cancelled isn't retried automatically —
-        // fire-and-forget, same delivery posture as chat/reactions — but it's
-        // un-marked as "requested" so a later peers[] change can retry it
-        // (possibly from a different possessor).
-        onError: () => {
-          requestedHashesRef.current.delete(hash);
-          closeLink(derivedId);
-          settleRequestClip(rootRequestId, index);
-        },
-        onPeerCancel: () => {
-          requestedHashesRef.current.delete(hash);
-          closeLink(derivedId);
-          settleRequestClip(rootRequestId, index);
-        },
+        onError: settleFailedClip,
+        onPeerCancel: settleFailedClip,
       },
     });
     linksRef.current.set(derivedId, link);
@@ -324,15 +353,18 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
     if (!derived || !pending) return false;
     closeLink(requestId);
     const clip = pending.clips[derived.index];
-    // Un-marked so a later peers[] change can retry it from someone else.
+    // Un-marked so a retry can go to someone else — a declined clip is the case
+    // most likely to succeed from a different possessor.
     if (clip) requestedHashesRef.current.delete(clip.hash);
     settleRequestClip(derived.batchId, derived.index);
+    scheduleReplan();
     return true;
   };
 
   const settleWholeRequest = (requestId: string): void => {
     releaseRequestedHashes(requestId);
     settleRequest(requestId);
+    scheduleReplan();
   };
 
   const reset = (): void => {
@@ -340,6 +372,8 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
     requestedHashesRef.current.clear();
     queuedPlanRef.current = [];
     activeRequestPeersRef.current.clear();
+    if (replanTimerRef.current) clearTimeout(replanTimerRef.current);
+    replanTimerRef.current = null;
   };
 
   return { createLinkForSignal, handleClipCancel, settleWholeRequest, reset };
