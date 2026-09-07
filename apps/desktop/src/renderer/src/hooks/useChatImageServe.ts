@@ -153,7 +153,7 @@ export function useChatImageServe(args: ChatImageServeArgs): ChatImageServe {
     };
     const link = createSendLink({
       transferId: derivedId,
-      file,
+      payloads: [async () => file],
       iceServers: iceServersRef.current,
       sendSignal: (payload) =>
         sendRef.current({ type: 'chat-image-fetch-signal', to: toPeerId, requestId: derivedId, ...payload }),

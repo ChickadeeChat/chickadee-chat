@@ -12,13 +12,24 @@ import {
 import { createReceiveQueue, type ReceiverIo } from './transferQueue';
 
 /**
- * One dedicated RTCPeerConnection + DataChannel per file transfer — separate
- * from the media mesh's peerLink so a long transfer survives room switches and
- * mesh rebuilds, and reaches peers in other rooms. Roles are fixed (sender =
+ * One dedicated RTCPeerConnection + DataChannel per link — separate from the
+ * media mesh's peerLink so a long transfer survives room switches and mesh
+ * rebuilds, and reaches peers in other rooms. Roles are fixed (sender =
  * offerer, receiver = answerer), so unlike peerLink there is no perfect
- * negotiation and no glare to handle. Wire protocol: binary frames are file
+ * negotiation and no glare to handle. Wire protocol: binary frames are payload
  * chunks in order; string frames are JSON ControlMessages. No ICE restart —
  * a dropped transfer fails fast and the user retries.
+ *
+ * A link carries a SEQUENCE of payloads, sent strictly in lock-step: the sender
+ * starts payload k+1 only on payload k's `ack-done`. A file transfer passes a
+ * sequence of one and is byte-identical on the wire to what this did before
+ * sequences existed — which is what makes the multi-payload path safe for it.
+ *
+ * Lock-step is not politeness. It keeps exactly one receive queue alive and one
+ * `.part` stream open, so transferQueue.ts needs no notion of sequences at all,
+ * and it caps in-flight bytes at one payload rather than SEND_HIGH_WATER (8 MB)
+ * per link. The soundboard pulls up to 32 clips over one link; without lock-step
+ * three concurrent serve links would hold ~24 MB of SCTP buffer instead of ~1 MB.
  */
 
 /** The payload half of a file-signal message (the hook adds to/transferId). */
@@ -28,14 +39,21 @@ export interface FileSignalPayload {
 }
 
 export interface FileLinkCallbacks {
-  /** Cumulative bytes sent (sender) / written to disk (receiver). Throttled to ~4/s. */
+  /** Cumulative bytes across the whole sequence, sent (sender) / written to disk (receiver). Throttled to ~4/s. */
   onProgress: (bytes: number) => void;
-  /** Sender: receiver confirmed the finished file. Receiver: .part renamed. */
+  /** EVERY payload settled — the link is finished. Single-payload callers can ignore onPayload and read only this. */
   onDone: () => void;
-  /** Any fatal path: connect/finish timeout, connection lost, disk/read error, peer error. */
+  /** Any fatal path: connect/finish timeout, connection lost, disk/read error, peer error. Terminal for the whole link. */
   onError: (reason: string) => void;
   /** The peer cancelled ({t:'cancel'} over the channel). */
   onPeerCancel: () => void;
+  /**
+   * One payload settled. `ok: false` = the sender skipped it (its bytes were
+   * gone), which is not fatal — the rest of the sequence still runs. A caller
+   * that must settle every index accounts for the untried tail itself when
+   * `onError`/`onPeerCancel` fires, since neither says how far the link got.
+   */
+  onPayload?: (index: number, ok: boolean) => void;
 }
 
 export interface FileLink {
@@ -62,6 +80,8 @@ interface LinkCore {
   armConnectTimeout: () => void;
   clearConnectTimeout: () => void;
   setTimer: (ms: number, fn: () => void) => ReturnType<typeof setTimeout>;
+  /** Required for any timer armed per payload — close() alone would leave N of them live at once. */
+  clearTimer: (t: ReturnType<typeof setTimeout>) => void;
   close: () => void;
   onClosed: (fn: () => void) => void;
 }
@@ -177,6 +197,10 @@ function createLinkCore(
       }
     },
     setTimer,
+    clearTimer(t: ReturnType<typeof setTimeout>): void {
+      clearTimeout(t);
+      timers.delete(t);
+    },
     onClosed(fn: () => void): void {
       closedHooks.push(fn);
     },
@@ -197,28 +221,24 @@ function createLinkCore(
 
 export interface SendLinkOptions {
   transferId: string;
-  file: File;
+  /**
+   * Sent in order down one channel. Lazy so only one payload is ever resident:
+   * the soundboard's 32 clips resolved up front would be ~8 MB of renderer
+   * memory per link. A thunk resolving null (or throwing) skips that payload
+   * instead of failing the link — the bytes went away, the rest still work.
+   */
+  payloads: (() => Promise<Blob | null>)[];
   iceServers: RTCIceServer[];
   sendSignal: (payload: FileSignalPayload) => void;
   cb: FileLinkCallbacks;
 }
 
-/** Sender side: creates the DataChannel, offers, then pumps file chunks with backpressure. */
+/** Sender side: creates the DataChannel, offers, then pumps payload chunks with backpressure. */
 export function createSendLink(opts: SendLinkOptions): FileLink {
-  const { file, sendSignal, cb } = opts;
-  const core = createLinkCore(opts.iceServers, sendSignal, cb.onError);
-  const { pc } = core;
-
-  // Label is a debugging aid only — the whole PC belongs to this one transfer.
-  const dc = pc.createDataChannel(opts.transferId);
-  dc.binaryType = 'arraybuffer';
-  dc.bufferedAmountLowThreshold = SEND_LOW_WATER;
-
-  let peerPaused = false;
-  let doneSent = false;
+  const { payloads, sendSignal, cb } = opts;
 
   // One shared wake-up for everything that can unblock the pump: the SCTP
-  // buffer draining, the receiver's resume, or teardown.
+  // buffer draining, the receiver's resume or ack, or teardown.
   let wake: (() => void) | null = null;
   const wakeUp = (): void => {
     wake?.();
@@ -228,6 +248,24 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
     new Promise((resolve) => {
       wake = resolve;
     });
+
+  // The pump PARKS awaiting ack-done, and every fatal path funnels through
+  // fail() -> onError without touching the channel — so without this wake, a
+  // connect timeout or a lost connection would leave the pump suspended forever.
+  const core = createLinkCore(opts.iceServers, sendSignal, (reason) => {
+    wakeUp();
+    cb.onError(reason);
+  });
+  const { pc } = core;
+
+  // Label is a debugging aid only — the whole PC belongs to this one link.
+  const dc = pc.createDataChannel(opts.transferId);
+  dc.binaryType = 'arraybuffer';
+  dc.bufferedAmountLowThreshold = SEND_LOW_WATER;
+
+  let peerPaused = false;
+  let doneSent = false;
+  let acked = false;
 
   dc.onbufferedamountlow = wakeUp;
 
@@ -243,9 +281,11 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
         wakeUp();
         break;
       case 'ack-done':
+        // Advances the pump rather than settling: the sequence may have more to
+        // send, and only the pump knows whether this was the last payload.
         if (doneSent) {
-          core.settle();
-          cb.onDone();
+          acked = true;
+          wakeUp();
         }
         break;
       case 'cancel':
@@ -267,48 +307,89 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
     core.fail('Connection lost');
   };
 
-  async function pump(): Promise<void> {
+  let sentBefore = 0;
+  let lastTs = 0;
+  let lastBytes = 0;
+
+  /** One payload's chunks plus its done/ack-done handshake. False = the link is finished. */
+  async function sendPayload(blob: Blob): Promise<boolean> {
     let offset = 0;
-    let lastTs = 0;
-    let lastBytes = 0;
-    while (offset < file.size) {
-      if (core.isSettled()) return;
+    while (offset < blob.size) {
+      if (core.isSettled()) return false;
       if (shouldPauseSend(dc.bufferedAmount) || peerPaused) {
         await waitForWake();
         continue;
       }
-      const end = Math.min(offset + CHUNK_BYTES, file.size);
+      const end = Math.min(offset + CHUNK_BYTES, blob.size);
       let buf: ArrayBuffer;
       try {
-        buf = await file.slice(offset, end).arrayBuffer();
+        buf = await blob.slice(offset, end).arrayBuffer();
       } catch {
         core.fail('File changed or unreadable');
-        return;
+        return false;
       }
       if (buf.byteLength !== end - offset) {
         core.fail('File changed or unreadable');
-        return;
+        return false;
       }
-      if (core.isSettled()) return;
+      if (core.isSettled()) return false;
       try {
         dc.send(buf);
       } catch {
         core.fail('Connection lost');
-        return;
+        return false;
       }
       offset = end;
       const now = Date.now();
-      if (shouldEmitProgress(lastTs, now, lastBytes, offset, file.size)) {
+      const sent = sentBefore + offset;
+      // Totals are running rather than final — the sequence's full size is
+      // unknown here (payloads are lazy), and shouldEmitProgress only reads the
+      // total to force one emit on completion, which per payload is what we want.
+      if (shouldEmitProgress(lastTs, now, lastBytes, sent, sentBefore + blob.size)) {
         lastTs = now;
-        lastBytes = offset;
-        cb.onProgress(offset);
+        lastBytes = sent;
+        cb.onProgress(sent);
       }
     }
-    if (core.isSettled()) return;
+    if (core.isSettled()) return false;
     // All bytes are buffered locally; only the receiver's ack proves delivery.
     doneSent = true;
+    acked = false;
     core.sendControl({ t: 'done' }, dc);
-    core.setTimer(FINISH_TIMEOUT_MS, () => core.fail('Peer did not confirm'));
+    // Cleared on the ack: armed per payload, N live timers would fire the first
+    // payload's 'Peer did not confirm' while a later one is still streaming.
+    const finishTimer = core.setTimer(FINISH_TIMEOUT_MS, () => core.fail('Peer did not confirm'));
+    while (!acked && !core.isSettled()) await waitForWake();
+    core.clearTimer(finishTimer);
+    doneSent = false;
+    if (core.isSettled()) return false;
+    sentBefore += blob.size;
+    return true;
+  }
+
+  async function pump(): Promise<void> {
+    for (let index = 0; index < payloads.length; index += 1) {
+      if (core.isSettled()) return;
+      let blob: Blob | null = null;
+      try {
+        blob = await payloads[index]();
+      } catch {
+        blob = null;
+      }
+      if (core.isSettled()) return;
+      if (!blob) {
+        // Never silent to the receiver — it settles one payload per index and
+        // would otherwise wait out its gap watchdog on bytes that aren't coming.
+        core.sendControl({ t: 'skip' }, dc);
+        cb.onPayload?.(index, false);
+        continue;
+      }
+      if (!(await sendPayload(blob))) return;
+      cb.onPayload?.(index, true);
+    }
+    if (core.isSettled()) return;
+    core.settle();
+    cb.onDone();
   }
 
   dc.onopen = () => {
@@ -348,45 +429,76 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
 
 export interface ReceiveLinkOptions {
   transferId: string;
-  size: number;
-  /** Disk IO seam — in production the window.chickadee.fileTransfer IPC thunks. */
-  io: ReceiverIo;
+  /**
+   * Expected in this order down one channel, index-aligned with the sender's.
+   * Never empty — both call sites derive it from a non-empty request.
+   */
+  payloads: { size: number; io: ReceiverIo }[];
   iceServers: RTCIceServer[];
   sendSignal: (payload: FileSignalPayload) => void;
   cb: FileLinkCallbacks;
 }
 
-/** Receiver side: answers the offer, streams inbound chunks to disk via the receive queue. */
+/** Receiver side: answers the offer, streams inbound chunks to disk via one receive queue per payload. */
 export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
-  const { sendSignal, cb } = opts;
+  const { payloads, sendSignal, cb } = opts;
   const core = createLinkCore(opts.iceServers, sendSignal, cb.onError);
   const { pc } = core;
 
   let dc: RTCDataChannel | null = null;
-  let lastTs = 0;
-  let lastBytes = 0;
+  let index = 0;
+  let receivedBefore = 0;
+  let gapTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const queue = createReceiveQueue(opts.size, opts.io, {
-    onFlowControl: (action) => core.sendControl({ t: action }, dc),
-    onProgress: (bytes) => {
-      const now = Date.now();
-      if (shouldEmitProgress(lastTs, now, lastBytes, bytes, opts.size)) {
-        lastTs = now;
-        lastBytes = bytes;
-        cb.onProgress(bytes);
-      }
-    },
-    onComplete: () => {
-      if (core.isSettled()) return;
-      core.sendControl({ t: 'ack-done' }, dc);
+  // One queue per payload rather than one reusable queue: createReceiveQueue is
+  // terminal after onComplete and treats a byte past its declared size as a
+  // protocol violation, both of which stay CORRECT per payload. Lock-step means
+  // only ever one is alive, so it needs no notion of sequences.
+  function makeQueue(i: number): ReturnType<typeof createReceiveQueue> {
+    const { size, io } = payloads[i];
+    let lastTs = 0;
+    let lastBytes = 0;
+    return createReceiveQueue(size, io, {
+      onFlowControl: (action) => core.sendControl({ t: action }, dc),
+      onProgress: (bytes) => {
+        const now = Date.now();
+        if (shouldEmitProgress(lastTs, now, lastBytes, bytes, size)) {
+          lastTs = now;
+          lastBytes = bytes;
+          cb.onProgress(receivedBefore + bytes);
+        }
+      },
+      onComplete: () => {
+        if (core.isSettled()) return;
+        core.sendControl({ t: 'ack-done' }, dc);
+        receivedBefore += size;
+        advance(true);
+      },
+      onError: (reason) => {
+        core.sendControl({ t: 'error', reason }, dc);
+        core.fail(reason);
+      },
+    });
+  }
+
+  let queue = makeQueue(0);
+
+  function advance(ok: boolean): void {
+    cb.onPayload?.(index, ok);
+    index += 1;
+    if (index >= payloads.length) {
       core.settle();
       cb.onDone();
-    },
-    onError: (reason) => {
-      core.sendControl({ t: 'error', reason }, dc);
-      core.fail(reason);
-    },
-  });
+      return;
+    }
+    queue = makeQueue(index);
+    // Armed ONLY between payloads. The connection stays up while a sender goes
+    // quiet mid-sequence, so nothing else would catch it — but a general
+    // "no frames" watchdog would false-fire the moment WE sent a pause. Between
+    // payloads the queue has just drained to zero and emitted resume, so a live
+    // sender always clears this.
+    gapTimer = core.setTimer(FINISH_TIMEOUT_MS, () => core.fail('Peer stalled'));
+  }
 
   pc.ondatachannel = ({ channel }) => {
     dc = channel;
@@ -394,6 +506,10 @@ export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
     core.clearConnectTimeout();
     dc.onmessage = ({ data }) => {
       if (core.isSettled()) return;
+      if (gapTimer) {
+        core.clearTimer(gapTimer);
+        gapTimer = null;
+      }
       if (typeof data !== 'string') {
         queue.push(data as ArrayBuffer);
         return;
@@ -403,6 +519,10 @@ export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
       switch (msg.t) {
         case 'done':
           queue.markDone();
+          break;
+        case 'skip':
+          void queue.abort();
+          advance(false);
           break;
         case 'cancel':
           core.settle();

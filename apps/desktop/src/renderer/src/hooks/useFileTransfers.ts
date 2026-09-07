@@ -186,7 +186,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
             id,
             createSendLink({
               transferId: id,
-              file,
+              payloads: [async () => file],
               iceServers,
               sendSignal: (payload) => send({ type: 'file-signal', to, transferId: id, ...payload }),
               cb: linkCallbacks(id, file.size),

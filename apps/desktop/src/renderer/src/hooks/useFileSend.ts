@@ -109,7 +109,7 @@ export function useFileSend(args: FileSendArgs): FileSend {
       const fileId = makeBatchFileId(batchId, batch.index);
       const link = createSendLink({
         transferId: fileId,
-        file,
+        payloads: [async () => file],
         iceServers,
         sendSignal: (payload) =>
           send({ type: 'file-signal', to: batch.to, transferId: fileId, ...payload }),

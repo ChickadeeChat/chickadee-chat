@@ -21,7 +21,13 @@ export const RECV_QUEUE_LOW = 4 * 1024 * 1024;
 export const OFFER_TIMEOUT_MS = 60_000;
 /** How long either side waits for the DataChannel to open after acceptance. */
 export const CONNECT_TIMEOUT_MS = 30_000;
-/** How long the sender waits after 'done' for the receiver's 'ack-done'. */
+/**
+ * How long either side waits for the other's next expected frame: the sender
+ * after 'done' for the receiver's 'ack-done', and the receiver between payloads
+ * for the next one to start. The receiver's half exists only for multi-payload
+ * links — the connection stays up while a sender goes quiet mid-sequence, so
+ * nothing else would notice.
+ */
 export const FINISH_TIMEOUT_MS = 30_000;
 
 /** Lifecycle of one transfer card (send + receive unioned; see the state machines in useFileTransfers). */
@@ -41,16 +47,24 @@ export function isTerminalStatus(status: TransferStatus): boolean {
   return status === 'done' || status === 'declined' || status === 'cancelled' || status === 'error';
 }
 
-/** JSON control messages exchanged as DataChannel string frames (binary frames = file chunks). */
+/**
+ * JSON control messages exchanged as DataChannel string frames (binary frames =
+ * payload chunks). `done`/`ack-done` delimit ONE payload, not the whole link —
+ * a link carrying N payloads exchanges N of each. `skip` is sender-to-receiver
+ * only: a payload the sender cannot produce is skipped so the untried remainder
+ * still runs, where a receive-side failure stays link-fatal (a full disk or a
+ * rejected write fails everything after it anyway).
+ */
 export type ControlMessage =
   | { t: 'pause' }
   | { t: 'resume' }
   | { t: 'done' }
   | { t: 'ack-done' }
+  | { t: 'skip' }
   | { t: 'cancel' }
   | { t: 'error'; reason: string };
 
-const CONTROL_TYPES = new Set(['pause', 'resume', 'done', 'ack-done', 'cancel', 'error']);
+const CONTROL_TYPES = new Set(['pause', 'resume', 'done', 'ack-done', 'skip', 'cancel', 'error']);
 
 /** Parse + validate an inbound DataChannel string frame; null = ignore (forward compat). */
 export function parseControlMessage(data: unknown): ControlMessage | null {

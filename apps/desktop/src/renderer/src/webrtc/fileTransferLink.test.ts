@@ -1,29 +1,81 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSendLink } from './fileTransferLink';
-import { installRtcFakes, lastPeerConnection, type FakeDataChannel } from './rtcFakes';
+import { createReceiveLink, createSendLink } from './fileTransferLink';
+import { FakeDataChannel, installRtcFakes, lastPeerConnection } from './rtcFakes';
+import type { ReceiverIo } from './transferQueue';
 
 let restore: () => void;
 beforeEach(() => { restore = installRtcFakes(); });
 afterEach(() => { restore(); vi.restoreAllMocks(); });
 
-function makeSendLink(bytes = 8) {
-  const cb = {
+function makeCallbacks() {
+  return {
     onProgress: vi.fn<(bytes: number) => void>(),
     onDone: vi.fn<() => void>(),
     onError: vi.fn<(reason: string) => void>(),
     onPeerCancel: vi.fn<() => void>(),
+    onPayload: vi.fn<(index: number, ok: boolean) => void>(),
   };
-  const file = new File([new Uint8Array(bytes)], 'clip.bin');
+}
+
+/** Drains microtasks AND any timer the pump is parked on; the whole send path is async. */
+async function flush(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(1);
+}
+
+/**
+ * Single payload — the file-transfer shape, and the regression guard for it: a
+ * sequence of one must stay byte-identical on the wire to what this sent before
+ * sequences existed.
+ */
+function makeSendLink(bytes = 8) {
+  return makeMultiSendLink([bytes]);
+}
+
+/** `null` in place of a size makes that payload's thunk resolve null, i.e. a skip. */
+function makeMultiSendLink(sizes: (number | null)[]) {
+  const cb = makeCallbacks();
   const link = createSendLink({
     transferId: 't1',
-    file,
+    payloads: sizes.map((size) => async () =>
+      size === null ? null : new File([new Uint8Array(size)], 'clip.bin'),
+    ),
     iceServers: [],
     sendSignal: vi.fn(),
     cb,
   });
   const pc = lastPeerConnection();
   return { link, cb, pc, dc: pc.channels[0] as FakeDataChannel };
+}
+
+function makeReceiveLink(sizes: number[]) {
+  const cb = makeCallbacks();
+  const writes: number[][] = sizes.map(() => []);
+  const finished: number[] = [];
+  const payloads = sizes.map((size, i) => ({
+    size,
+    io: {
+      write: async (chunk: Uint8Array) => {
+        writes[i].push(chunk.byteLength);
+      },
+      finish: async () => {
+        finished.push(i);
+      },
+      abort: async () => {},
+    } satisfies ReceiverIo,
+  }));
+  const link = createReceiveLink({
+    transferId: 'r1',
+    payloads,
+    iceServers: [],
+    sendSignal: vi.fn(),
+    cb,
+  });
+  const pc = lastPeerConnection();
+  const dc = new FakeDataChannel('r1');
+  pc.ondatachannel?.({ channel: dc });
+  dc.readyState = 'open';
+  return { link, cb, pc, dc, writes, finished };
 }
 
 describe('createSendLink — control frames', () => {
@@ -154,5 +206,160 @@ describe('createSendLink — teardown', () => {
     cb.onError.mockClear();
     pc.setConnectionState('failed');
     expect(cb.onError).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A link carries a SEQUENCE. The soundboard pulls up to 32 clips down one
+ * connection, where it used to open one per clip — in a full room that was
+ * 7 requesters x 25 clips of RTCPeerConnection churn on the possessor.
+ */
+describe('createSendLink — payload sequence', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** Lock-step is what keeps one queue alive and one clip in flight; without it the receiver cannot tell payloads apart. */
+  it('does not start the next payload until the current one is acked', async () => {
+    const { cb, dc } = makeMultiSendLink([8, 8]);
+    dc.open();
+    await flush();
+    expect(dc.sent.filter((d) => typeof d !== 'string')).toHaveLength(1);
+    expect(dc.controls()).toEqual([{ t: 'done' }]);
+    expect(cb.onPayload).not.toHaveBeenCalled();
+
+    dc.deliverControl({ t: 'ack-done' });
+    await flush();
+    expect(cb.onPayload).toHaveBeenCalledWith(0, true);
+    expect(dc.sent.filter((d) => typeof d !== 'string')).toHaveLength(2);
+  });
+
+  it('finishes only after the LAST ack, not the first', async () => {
+    const { cb, dc } = makeMultiSendLink([8, 8]);
+    dc.open();
+    await flush();
+    dc.deliverControl({ t: 'ack-done' });
+    await flush();
+    expect(cb.onDone).not.toHaveBeenCalled();
+
+    dc.deliverControl({ t: 'ack-done' });
+    await flush();
+    expect(cb.onDone).toHaveBeenCalledTimes(1);
+    expect(cb.onPayload).toHaveBeenCalledWith(1, true);
+  });
+
+  /** The finish timer is armed per payload; N of them left uncleared would fail a finished link. */
+  it('clears each payload timer, so a completed sequence never trips "Peer did not confirm"', async () => {
+    const { cb, dc } = makeMultiSendLink([8, 8]);
+    dc.open();
+    await flush();
+    dc.deliverControl({ t: 'ack-done' });
+    await flush();
+    dc.deliverControl({ t: 'ack-done' });
+    await flush();
+    expect(cb.onDone).toHaveBeenCalledTimes(1);
+    // Payload 0's timer would still fire here if it had been left armed.
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(cb.onError).not.toHaveBeenCalled();
+  });
+
+  it('skips a payload whose bytes are gone and still sends the rest', async () => {
+    const { cb, dc } = makeMultiSendLink([null, 8]);
+    dc.open();
+    await flush();
+    expect(dc.controls()).toContainEqual({ t: 'skip' });
+    expect(cb.onPayload).toHaveBeenCalledWith(0, false);
+    expect(dc.sent.filter((d) => typeof d !== 'string')).toHaveLength(1);
+  });
+
+  /**
+   * The pump PARKS awaiting ack-done, and every fatal path reaches it only
+   * through onError — so without a wake there it would stay suspended forever.
+   */
+  it('wakes the parked pump when the connection fails mid-sequence', async () => {
+    const { cb, pc, dc } = makeMultiSendLink([8, 8]);
+    dc.open();
+    await flush();
+    const before = dc.sent.length;
+    pc.setConnectionState('failed');
+    await flush();
+    expect(cb.onError).toHaveBeenCalledWith('Connection lost');
+    expect(dc.sent).toHaveLength(before);
+    expect(cb.onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('createReceiveLink — payload sequence', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** Misrouting bytes across a boundary is the corruption failure mode, so assert it directly. */
+  it('routes each payload to its own io and acks per payload', async () => {
+    const { cb, dc, writes, finished } = makeReceiveLink([4, 4]);
+    dc.deliver(new ArrayBuffer(4));
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    expect(writes[0]).toEqual([4]);
+    expect(finished).toEqual([0]);
+    expect(dc.controls()).toContainEqual({ t: 'ack-done' });
+    expect(cb.onPayload).toHaveBeenCalledWith(0, true);
+    expect(cb.onDone).not.toHaveBeenCalled();
+
+    dc.deliver(new ArrayBuffer(4));
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    expect(writes[0]).toEqual([4]);
+    expect(writes[1]).toEqual([4]);
+    expect(cb.onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('advances past a skipped payload without writing it', async () => {
+    const { cb, dc, writes } = makeReceiveLink([4, 4]);
+    dc.deliverControl({ t: 'skip' });
+    await flush();
+    expect(cb.onPayload).toHaveBeenCalledWith(0, false);
+    expect(writes[0]).toEqual([]);
+
+    dc.deliver(new ArrayBuffer(4));
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    expect(writes[1]).toEqual([4]);
+    expect(cb.onDone).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * The connection stays up while a sender goes quiet between payloads, so
+   * nothing else would notice. Armed only in that gap — a general "no frames"
+   * watchdog would false-fire the moment WE sent a pause.
+   */
+  it('gives up when the sender goes quiet between payloads', async () => {
+    const { cb, dc } = makeReceiveLink([4, 4]);
+    dc.deliver(new ArrayBuffer(4));
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(cb.onError).toHaveBeenCalledWith('Peer stalled');
+  });
+
+  /** The gap watchdog must not run DURING a payload, where a slow link or our own pause is normal. */
+  it('does not stall a payload that is still arriving', async () => {
+    const { cb, dc, finished } = makeReceiveLink([8, 4]);
+    dc.deliver(new ArrayBuffer(4));
+    await flush();
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(cb.onError).not.toHaveBeenCalled();
+
+    dc.deliver(new ArrayBuffer(4));
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    expect(finished).toEqual([0]);
+    expect(cb.onError).not.toHaveBeenCalled();
+  });
+
+  it('a mid-sequence error is terminal for the whole link', async () => {
+    const { cb, dc } = makeReceiveLink([4, 4]);
+    dc.deliverControl({ t: 'error', reason: 'disk full' });
+    await flush();
+    expect(cb.onError).toHaveBeenCalledWith('disk full');
+    expect(cb.onDone).not.toHaveBeenCalled();
   });
 });

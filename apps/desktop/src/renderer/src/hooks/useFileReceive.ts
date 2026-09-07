@@ -94,8 +94,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
       };
       const link = createReceiveLink({
         transferId: fileId,
-        size: meta.size,
-        io,
+        payloads: [{ size: meta.size, io }],
         iceServers,
         sendSignal: (payload) =>
           send({ type: 'file-signal', to: batch.from, transferId: fileId, ...payload }),
@@ -210,8 +209,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
                 id,
                 createReceiveLink({
                   transferId: id,
-                  size: offer.size,
-                  io,
+                  payloads: [{ size: offer.size, io }],
                   iceServers,
                   sendSignal: (payload) =>
                     send({ type: 'file-signal', to: offer.fromPeerId, transferId: id, ...payload }),
@@ -303,8 +301,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
             id,
             createReceiveLink({
               transferId: id,
-              size: offer.size,
-              io,
+              payloads: [{ size: offer.size, io }],
               iceServers,
               sendSignal: (payload) =>
                 send({ type: 'file-signal', to: offer.fromPeerId, transferId: id, ...payload }),

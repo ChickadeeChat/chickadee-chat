@@ -171,9 +171,11 @@ export type ClientMessage =
   | { type: 'soundboard-trigger'; source: 'preset' | 'custom'; clipId: string }
   // Deliberately NOT the file-* types: useFileTransfers pattern-matches on those
   // and must never mistake this silent background pull for a user-facing
-  // transfer. soundboard-fetch-signal's `requestId` always carries the DERIVED
-  // per-clip id `${requestId}:${index}`, even for a single-hash request. There is
-  // no "answer": the possessor opens send links for what it has, or -cancels.
+  // transfer. A whole request is ONE connection carrying its clips in the order
+  // the hashes were sent, so `requestId` always names the request itself — the
+  // derived `${requestId}:${index}` form belongs to file transfer and chat
+  // images, which still open a link per item. There is no "answer": the
+  // possessor opens one send link for what it has, or -cancels.
   | { type: 'soundboard-fetch-request'; to: PeerId; requestId: string; hashes: string[] }
   | { type: 'soundboard-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'soundboard-fetch-cancel'; to: PeerId; requestId: string; reason?: string }

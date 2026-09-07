@@ -7,22 +7,26 @@ import { MAX_SOUNDBOARD_FETCH_HASHES } from '@chickadee/shared';
  */
 
 /**
- * Max simultaneous per-hash send links a possessor keeps open, across EVERY
- * requester at once — not per fetch-request, which multiplied by the room:
- * peers joining together each send their own request, so a possessor opened
- * this many uploads per newcomer on the one uplink already carrying its voice.
+ * Max simultaneous send links a possessor keeps open, across EVERY requester at
+ * once — not per fetch-request, which multiplied by the room: peers joining
+ * together each send their own request, so a possessor opened this many uploads
+ * per newcomer on the one uplink already carrying its voice.
+ *
+ * A link is now a whole REQUEST rather than one clip, so this bounds connections
+ * without bounding clips: three requesters are served at a time, each getting
+ * their up-to-32 clips in sequence down one connection.
  */
 export const SOUNDBOARD_FETCH_CONCURRENCY = 3;
 
 /**
- * Anti-nonsense bound on the possessor's backlog, in queued entries. Past it a
- * clip is declined outright rather than queued, which the requester settles
+ * Anti-nonsense bound on the possessor's backlog, in queued REQUESTS. Past it a
+ * request is declined outright rather than queued, which the requester settles
  * immediately and retries after a backoff — far better than a place in a queue
  * so long that its 90s watchdog fires first, which is silent and looks broken.
- * A large space is the only way to reach it: one request per requester, and a
- * room is capped at 8.
+ * Comfortably above the 7 an 8-cap room can produce, so only a peer spamming
+ * requests reaches it.
  */
-export const MAX_QUEUED_SERVES = 96;
+export const MAX_QUEUED_SERVES = 16;
 
 export interface MissingClipPeer {
   id: string;
@@ -171,9 +175,9 @@ export function canStartFetch(activeCount: number, max: number = SOUNDBOARD_FETC
 /**
  * Distinct from SOUNDBOARD_FETCH_CONCURRENCY, which gates one POSSESSOR's own
  * sends. Without this, a join where N peers each have missing clips fires N
- * requests in the same tick, each opening up to that many fresh
- * RTCPeerConnections (6 x 3 = 18 negotiations from one join, right as the mesh
- * is stabilizing). Caps the worst case at the product, regardless of room size.
+ * requests in the same tick, right as the media mesh is stabilizing. Two of
+ * these plus three of those is five fresh connections at worst, regardless of
+ * room size or of how many clips each request carries.
  */
 export const SOUNDBOARD_REQUEST_CONCURRENCY = 2;
 
@@ -210,16 +214,16 @@ export const SOUNDBOARD_SYNC_STARTUP_DELAY_MS = 1500;
  * Rearmed on every per-clip settlement, so it bounds IDLE time rather than total
  * duration — a request steadily working through 32 clips never trips it.
  *
- * It exists because `remaining` can otherwise never reach zero: every settlement
- * path runs off a per-clip receive link, created lazily on that clip's FIRST
- * inbound signal, so a clip the possessor silently never sends has no link,
- * therefore no CONNECT_TIMEOUT_MS, therefore no callback. That request stays
- * pending forever and holds one of only two concurrency slots for the session;
- * two of them deadlock syncing entirely until restart.
+ * It backstops the one case no message and no link timer can cover: a possessor
+ * that never opens a link AT ALL, having left or never received the request.
+ * Everything else now settles through the request's own link — each clip as it
+ * lands or is skipped, the whole request on any fatal — so `remaining` reaching
+ * zero no longer depends on the possessor being well-behaved. Without this a
+ * request would still hold one of only two concurrency slots for the session,
+ * and two of them would deadlock syncing until restart.
  *
- * Deliberately longer than one clip's own worst case (60s), so a clip that DID
- * get a link always fails through its own timeout. This catches only the ones
- * that never got one.
+ * Deliberately longer than the link's own worst case, so a request that DID get
+ * a link always fails through the link instead.
  */
 export const SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS = 90_000;
 

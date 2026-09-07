@@ -30,13 +30,14 @@ export interface SoundboardSyncArgs {
  *
  * Composes the two directions and owns the link registry plus the dispatch,
  * which belongs to neither: a fetch-signal resolves against links either side
- * opened, and a fetch-cancel can name one clip of my own pending request or a
- * whole request being torn down.
+ * opened, and a fetch-cancel tears down a request from either end.
  *
- * Fan-out is throttled on TWO axes: SOUNDBOARD_REQUEST_CONCURRENCY caps how many
- * DIFFERENT possessors are contacted at once, and each possessor independently
- * caps its own concurrent sends. Without the requester-side gate, a join where N
- * peers each have missing clips fires N requests in the same tick.
+ * Every id here — the link registry's keys, `-signal`'s and `-cancel`'s
+ * `requestId` — is a whole request, because a request IS one link. It used to be
+ * one link per CLIP, which in a full room meant a possessor opening 7 x 25
+ * connections to move ~21MB: the requesters each ask the one advertiser for
+ * everything, so the per-clip cost multiplied by the room. Both concurrency caps
+ * survive that change and now bound requests rather than clips.
  */
 export function useSoundboardSync({
   peers,
@@ -76,27 +77,20 @@ export function useSoundboardSync({
         return;
       }
       if (msg.type === 'soundboard-fetch-signal') {
-        // -signal always carries the DERIVED per-clip id (see protocol.ts's doc comment).
-        const derivedId = msg.requestId;
-        const existing = linksRef.current.get(derivedId);
+        const { requestId } = msg;
+        const existing = linksRef.current.get(requestId);
         if (existing) {
           void existing.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
           return;
         }
-        fetchRef.current.createLinkForSignal(derivedId, msg.from);
-        void linksRef.current.get(derivedId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
+        fetchRef.current.createLinkForSignal(requestId, msg.from);
+        void linksRef.current.get(requestId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
         return;
       }
       if (msg.type === 'soundboard-fetch-cancel') {
-        // Checked first, and against my OWN pending requests, so a possessor
-        // receiving a derived cancel still falls through to the link teardown.
-        if (fetchRef.current.handleClipCancel(msg.requestId)) return;
-        const prefix = `${msg.requestId}:`;
-        for (const id of [...linksRef.current.keys()]) {
-          if (id === msg.requestId || id.startsWith(prefix)) closeLink(id);
-        }
+        closeLink(msg.requestId);
         // Closing a send link doesn't fire its settle callback, so the possessor
-        // side has to be told directly or it holds those slots for the session.
+        // side has to be told directly or it holds that slot for the session.
         serveRef.current.releaseRequest(msg.requestId);
         fetchRef.current.settleWholeRequest(msg.requestId);
       }

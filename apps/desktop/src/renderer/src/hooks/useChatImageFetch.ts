@@ -328,8 +328,7 @@ export function useChatImageFetch(args: ChatImageFetchArgs): ChatImageFetch {
     };
     const link = createReceiveLink({
       transferId: derivedId,
-      size: image.sizeBytes,
-      io,
+      payloads: [{ size: image.sizeBytes, io }],
       iceServers: iceServersRef.current,
       sendSignal: (payload) =>
         sendRef.current({ type: 'chat-image-fetch-signal', to: fromPeerId, requestId: derivedId, ...payload }),

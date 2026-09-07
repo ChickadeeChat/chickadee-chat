@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientMessage, Peer } from '@chickadee/shared';
 import { createReceiveLink } from '../webrtc/fileTransferLink';
-import { makeBatchFileId, parseBatchFileId } from '../webrtc/fileTransferPolicy';
 import type { ReceiverIo } from '../webrtc/transferQueue';
 import {
   FETCH_RETRY_DELAY_MS,
@@ -39,15 +38,9 @@ export interface SoundboardFetchArgs {
 }
 
 export interface SoundboardFetch {
-  /** A clip's first inbound signal creates its receive link on demand. */
-  createLinkForSignal: (derivedId: string, fromPeerId: string) => void;
-  /**
-   * A DERIVED id cancels one clip of a request that is otherwise still live —
-   * the possessor can serve some of what was asked for, but not this one.
-   * False = not one of my pending requests, so the caller falls through.
-   */
-  handleClipCancel: (requestId: string) => boolean;
-  /** The whole outbound request was declined: settle it as one unit. */
+  /** A request's first inbound signal creates its one receive link on demand. */
+  createLinkForSignal: (requestId: string, fromPeerId: string) => void;
+  /** The request is over — declined, errored, or timed out: settle it as one unit. */
   settleWholeRequest: (requestId: string) => void;
   /** Drop every pending request and re-plannable marker (disable / unmount). */
   reset: () => void;
@@ -58,12 +51,11 @@ export interface SoundboardFetch {
  * concurrency cap, and write accepted bytes into the local cache.
  *
  * Settlement invariant: every hash in a fetch-request must produce exactly one
- * settlement here. Slots are freed by counting per-clip callbacks to zero, and
- * those callbacks come from receive links created only on a clip's first inbound
- * signal — so a possessor quietly declining to send one would leave the count
- * stuck and burn a slot for the whole session. The possessor's per-clip cancel
- * covers that, with the idle timeout as the backstop for what no message can
- * (possessor left, request relayed to nobody).
+ * settlement here, or the request never frees its concurrency slot. One link
+ * per request is what makes that nearly free — the link reports each payload as
+ * it lands or is skipped, and any fatal settles the request as a unit. The idle
+ * timeout remains the backstop for the one case no message covers: a possessor
+ * that never opens a link at all, having left or never received the request.
  */
 export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
   const { links, peers, send, iceServers, enabled, customEnabled } = args;
@@ -138,10 +130,7 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
   /** Abandon a request the possessor has gone quiet on, so its concurrency slot can't be held for the session. */
   const armIdleTimer = (rootRequestId: string): ReturnType<typeof setTimeout> =>
     setTimeout(() => {
-      const prefix = `${rootRequestId}:`;
-      for (const id of [...linksRef.current.keys()]) {
-        if (id.startsWith(prefix)) closeLink(id);
-      }
+      closeLink(rootRequestId);
       releaseRequestedHashes(rootRequestId);
       settleRequest(rootRequestId);
       scheduleReplan();
@@ -284,81 +273,73 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
     });
   }, []);
 
-  const createFetchReceiveLink = (rootRequestId: string, index: number, hash: string, sizeBytes: number, fromPeerId: string): void => {
-    const derivedId = makeBatchFileId(rootRequestId, index);
-    if (linksRef.current.has(derivedId) || !window.chickadee) return;
+  /** One link per REQUEST: its payloads are the request's clips, in the order the hashes were sent. */
+  const createFetchReceiveLink = (rootRequestId: string, pending: PendingRequest, fromPeerId: string): void => {
+    if (linksRef.current.has(rootRequestId) || !window.chickadee) return;
     const bridge = window.chickadee;
-    let opened = false;
-    const ensureStream = async (): Promise<void> => {
-      if (opened) return;
-      const ok = await bridge.soundboard.cache.beginWrite(hash);
-      if (!ok) throw new Error('cache write rejected');
-      opened = true;
-    };
-    const io: ReceiverIo = {
-      write: async (chunk) => {
-        await ensureStream();
-        return bridge.soundboard.cache.writeChunk(hash, chunk);
-      },
-      finish: async () => {
-        await ensureStream();
-        await bridge.soundboard.cache.endWrite(hash);
-      },
-      abort: () => (opened ? bridge.soundboard.cache.abortWrite(hash) : Promise.resolve()),
-    };
-    // A failed fetch is un-marked as "requested" so another possessor can serve
-    // it, and re-planned after a backoff up to MAX_FETCH_ATTEMPTS. Nothing else
-    // would ever ask again: the planner keys on the advertised manifest, and a
-    // failure does not change what anyone advertises.
-    const settleFailedClip = (): void => {
-      requestedHashesRef.current.delete(hash);
-      closeLink(derivedId);
-      settleRequestClip(rootRequestId, index);
-      scheduleReplan();
-    };
+    const payloads = pending.clips.map(({ hash, sizeBytes }) => {
+      let opened = false;
+      const ensureStream = async (): Promise<void> => {
+        if (opened) return;
+        const ok = await bridge.soundboard.cache.beginWrite(hash);
+        if (!ok) throw new Error('cache write rejected');
+        opened = true;
+      };
+      const io: ReceiverIo = {
+        write: async (chunk) => {
+          await ensureStream();
+          return bridge.soundboard.cache.writeChunk(hash, chunk);
+        },
+        finish: async () => {
+          await ensureStream();
+          await bridge.soundboard.cache.endWrite(hash);
+        },
+        abort: () => (opened ? bridge.soundboard.cache.abortWrite(hash) : Promise.resolve()),
+      };
+      return { size: sizeBytes, io };
+    });
     const link = createReceiveLink({
-      transferId: derivedId,
-      size: sizeBytes,
-      io,
+      transferId: rootRequestId,
+      payloads,
       iceServers: iceServersRef.current,
       sendSignal: (payload) =>
-        sendRef.current({ type: 'soundboard-fetch-signal', to: fromPeerId, requestId: derivedId, ...payload }),
+        sendRef.current({ type: 'soundboard-fetch-signal', to: fromPeerId, requestId: rootRequestId, ...payload }),
       cb: {
         onProgress: () => {},
-        onDone: () => {
-          cachedHashesRef.current.add(hash);
-          requestedHashesRef.current.delete(hash);
-          closeLink(derivedId);
+        onPayload: (index, ok) => {
+          const clip = pending.clips[index];
+          if (!clip) return;
+          if (ok) cachedHashesRef.current.add(clip.hash);
+          // A skipped clip is un-marked so another possessor can serve it, and
+          // re-planned after a backoff up to MAX_FETCH_ATTEMPTS — nothing else
+          // would ever ask again, since the planner keys on the advertised
+          // manifest and a failure changes nobody's manifest.
+          requestedHashesRef.current.delete(clip.hash);
           settleRequestClip(rootRequestId, index);
+          if (!ok) scheduleReplan();
         },
-        onError: settleFailedClip,
-        onPeerCancel: settleFailedClip,
+        // Every payload has already settled through onPayload by now.
+        onDone: () => closeLink(rootRequestId),
+        // Neither says how far the link got, so the whole request settles: the
+        // clips that did land are in cachedHashesRef and releaseRequestedHashes
+        // skips them, and the untried tail goes back on the plan.
+        onError: () => {
+          closeLink(rootRequestId);
+          settleWholeRequest(rootRequestId);
+        },
+        onPeerCancel: () => {
+          closeLink(rootRequestId);
+          settleWholeRequest(rootRequestId);
+        },
       },
     });
-    linksRef.current.set(derivedId, link);
+    linksRef.current.set(rootRequestId, link);
   };
 
-  const createLinkForSignal = (derivedId: string, fromPeerId: string): void => {
-    const parsed = parseBatchFileId(derivedId);
-    if (!parsed) return;
-    const pending = pendingRequestsRef.current.get(parsed.batchId);
-    const clip = pending?.clips[parsed.index];
-    if (!clip) return;
-    createFetchReceiveLink(parsed.batchId, parsed.index, clip.hash, clip.sizeBytes, fromPeerId);
-  };
-
-  const handleClipCancel = (requestId: string): boolean => {
-    const derived = parseBatchFileId(requestId);
-    const pending = derived ? pendingRequestsRef.current.get(derived.batchId) : undefined;
-    if (!derived || !pending) return false;
-    closeLink(requestId);
-    const clip = pending.clips[derived.index];
-    // Un-marked so a retry can go to someone else — a declined clip is the case
-    // most likely to succeed from a different possessor.
-    if (clip) requestedHashesRef.current.delete(clip.hash);
-    settleRequestClip(derived.batchId, derived.index);
-    scheduleReplan();
-    return true;
+  const createLinkForSignal = (requestId: string, fromPeerId: string): void => {
+    const pending = pendingRequestsRef.current.get(requestId);
+    if (!pending) return;
+    createFetchReceiveLink(requestId, pending, fromPeerId);
   };
 
   const settleWholeRequest = (requestId: string): void => {
@@ -376,5 +357,5 @@ export function useSoundboardFetch(args: SoundboardFetchArgs): SoundboardFetch {
     replanTimerRef.current = null;
   };
 
-  return { createLinkForSignal, handleClipCancel, settleWholeRequest, reset };
+  return { createLinkForSignal, settleWholeRequest, reset };
 }
