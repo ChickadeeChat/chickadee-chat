@@ -8,6 +8,11 @@ The section for the current version is extracted at build time by
 is what the in-app update prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.6.6 — 2026-09-07
+
+- MIDI controllers now work with the soundboard: pads were never detected before, because the app was denying itself the MIDI access it asked for.
+- The soundboard's trigger settings — firing clips while another app is focused, and MIDI input — now appear in the Soundboard tab too, instead of only under Keybindings.
+
 ## 0.6.5 — 2026-09-07
 
 - Chat messages can carry images now: paste, drop or attach one, and click it to open a full-size view you can copy or save from. The picture travels straight to the people in the room rather than through the server, and Settings has a Chat tab choice of downloading images automatically, only when you click them, or never.
