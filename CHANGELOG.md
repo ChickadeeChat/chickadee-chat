@@ -8,6 +8,12 @@ The section for the current version is extracted at build time by
 is what the in-app update prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.6.4 — 2026-09-07
+
+- Soundboard categories can now be switched from the panel: one click swaps the whole active set, and your trigger keys and MIDI pads follow it.
+- Sounds shared by other people arrive far faster and no longer stop syncing partway through a long session.
+- A sound that has not arrived yet now says whether it is still downloading or is not coming, with a per-person progress count.
+
 ## 0.6.3 — 2026-09-05
 
 - Settings is now a searchable, tabbed window: search any setting by name and jump straight to it.
