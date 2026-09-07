@@ -87,8 +87,9 @@ if (!app.requestSingleInstanceLock()) {
 
 // Deny-by-default: anything not listed is refused, so a new renderer API that
 // needs permission fails SILENTLY until it is added here. 'notifications' backs
-// the transfer toasts, 'midi' the soundboard pad triggers.
-const GRANTED_PERMISSIONS = new Set(['media', 'display-capture', 'notifications', 'midi']);
+// the transfer toasts. Web MIDI asks for 'midiSysex' even at { sysex: false },
+// so the soundboard pads need BOTH: 'midi' alone rejects requestMIDIAccess.
+const GRANTED_PERMISSIONS = new Set(['media', 'display-capture', 'notifications', 'midi', 'midiSysex']);
 
 // What the frame paints before the renderer's first frame. Mirrors `--bg` in
 // theme.css per theme — a fixed light grey here flashed white on every launch of

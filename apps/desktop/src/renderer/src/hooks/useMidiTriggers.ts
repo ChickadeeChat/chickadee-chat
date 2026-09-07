@@ -24,8 +24,9 @@ export interface MidiStatus {
  * bound. Because POSITIONS are bound, a pad map survives activating and
  * deactivating clips.
  *
- * Requires 'midi' in main's GRANTED_PERMISSIONS: the handler is deny-by-default,
- * so without it requestMIDIAccess rejects and the feature silently never works.
+ * Requires 'midiSysex' in main's GRANTED_PERMISSIONS — Chromium asks for that
+ * string even at { sysex: false }. The handler is deny-by-default, so without it
+ * requestMIDIAccess rejects and the feature silently never works.
  */
 export function useMidiTriggers({
   enabled,
