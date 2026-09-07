@@ -539,6 +539,7 @@
    The element is a wider invisible hit area; the visible highlight is the thin
    `::after` line at the very edge. */
 .sidebar__resize-handle {
+  top: var(--r-2);
   right: 0;
   -webkit-app-region: no-drag;
 }
