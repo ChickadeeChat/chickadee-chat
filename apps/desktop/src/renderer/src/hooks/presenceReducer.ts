@@ -54,6 +54,21 @@ function joinDeniedMessage(
   }
 }
 
+/**
+ * Apply a `space-delta` mirror: PATCH the named fields rather than replacing the
+ * SpacePresence, so a delta can't clobber a newer avatar or room that the
+ * full-update path just delivered. An unknown userId has no entry to patch,
+ * which is a no-op by construction.
+ */
+function patchSpacePeer(state: SignalingState, userId: string, fields: Partial<Peer>): SignalingState {
+  const idx = state.spacePresence.findIndex((p) => p.peer.userId === userId);
+  if (idx < 0) return state;
+  const next = [...state.spacePresence];
+  const entry = next[idx];
+  next[idx] = { ...entry, peer: { ...entry.peer, ...fields } };
+  return { ...state, spacePresence: next };
+}
+
 /** Pure reducer: maps an inbound server message to a new SignalingState. Exported for unit tests. */
 export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): SignalingState {
   if (isPeerMirror(msg)) {
@@ -96,21 +111,13 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       }
       return { ...state, spacePresence: [...state.spacePresence, msg.presence] };
     }
-    case 'space-peer-status': {
-      // Delta-only counterpart to space-peer-update (see protocol.ts): patch the
-      // one field rather than replacing the SpacePresence, so a status flip
-      // can't clobber a newer avatar/room the full-update path just delivered.
-      // Unknown userId = no entry to patch, which is a no-op by construction.
-      const idx = state.spacePresence.findIndex((p) => p.peer.userId === msg.userId);
-      if (idx < 0) return state;
-      const next = [...state.spacePresence];
-      const entry = next[idx];
-      next[idx] = {
-        ...entry,
-        peer: { ...entry.peer, status: msg.status, customStatus: msg.customStatus ?? null },
-      };
-      return { ...state, spacePresence: next };
-    }
+    case 'space-peer-status':
+      return patchSpacePeer(state, msg.userId, {
+        status: msg.status,
+        customStatus: msg.customStatus ?? null,
+      });
+    case 'space-peer-soundboard':
+      return patchSpacePeer(state, msg.userId, { soundboardClips: msg.clips });
     case 'space-peer-remove':
       return {
         ...state,

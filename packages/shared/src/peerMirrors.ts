@@ -1,5 +1,5 @@
 import { MAX_SINK_SUBSCRIPTIONS } from './capacity';
-import type { ClientMessage, Peer } from './protocol';
+import type { ClientMessage, Peer, ServerMessage } from './protocol';
 import {
   MAX_ID_LEN,
   MAX_VOICE_PREF_LEN,
@@ -14,7 +14,8 @@ import {
 /**
  * How far a mirror fans out. `space-full` ships the whole `SpacePresence`;
  * `space-delta` ships only the changed fields, which is what keeps an idle-timer
- * status flip from re-sending every member's avatar across the Space.
+ * status flip — or a soundboard clip rename — from re-sending every member's
+ * avatar across the Space.
  */
 export type MirrorScope = 'room' | 'space-full' | 'space-delta';
 
@@ -44,6 +45,14 @@ interface PeerMirror<P> {
   readonly wire: (msg: P) => P;
   /** Payload → Peer fields. The one statement of the mapping, used by both sides. */
   readonly patch: (payload: P) => Partial<Peer>;
+  /**
+   * The space-wide message a `space-delta` row fans out, built from the peer the
+   * server has already patched. Present on exactly the delta rows — the table's
+   * own test asserts that both ways, because the server used to hold one
+   * hardcoded delta message: a second row switched to 'space-delta' would have
+   * broadcast the FIRST one's fields, typechecked, and passed every test.
+   */
+  readonly delta?: (userId: string, peer: Peer) => ServerMessage;
 }
 
 type PeerMirrorTable = { [T in PeerMirrorType]: PeerMirror<MirrorPayload<T>> };
@@ -93,6 +102,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     // An absent customStatus means "none", not "unchanged" — the two halves ride
     // one message precisely so they can never be applied out of order.
     patch: (p) => ({ status: p.status, customStatus: p.customStatus ?? null }),
+    delta: (userId, peer) => ({ type: 'space-peer-status', userId, status: peer.status, customStatus: peer.customStatus }),
   },
   'avatar-state': {
     scope: 'space-full',
@@ -112,9 +122,13 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     patch: (p) => ({ accentColor: p.accentColor }),
   },
   'soundboard-manifest-state': {
-    scope: 'space-full',
+    // A delta like status, and for the same reason: this fires on every library
+    // edit, and a full presence fan-out would re-send the sender's avatar to
+    // every member of the Space for a clip rename.
+    scope: 'space-delta',
     wire: (m) => ({ clips: sanitizeSoundboardClips(m.clips) }),
     patch: (p) => ({ soundboardClips: p.clips }),
+    delta: (userId, peer) => ({ type: 'space-peer-soundboard', userId, clips: peer.soundboardClips }),
   },
   'sink-state': {
     scope: 'room',

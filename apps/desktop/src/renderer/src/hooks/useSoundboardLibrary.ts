@@ -10,12 +10,15 @@ import { MAX_ACTIVE_SOUNDBOARD_CLIPS, activeClips, deriveSharedClipMeta } from '
 import { useAutoClearError } from './useAutoClearError';
 
 /**
- * A manifest send is a `space-full` mirror: the server answers it with the whole
- * SpacePresence — avatar included — to every member of the Space. Toggling clips
- * one at a time is a burst by nature, so the wire is coalesced while everything
+ * A manifest send fans out to every member of the Space, and toggling clips one
+ * at a time is a burst by nature — so the wire is coalesced while everything
  * local (disk, the serving gate, the playback gate, trigger positions, both
  * panels) still lands on the click. Safe because retraction is enforced by those
  * LOCAL gates, not by what peers currently believe.
+ *
+ * Still worth the debounce now that the mirror is a `space-delta` and no longer
+ * drags the sender's avatar along with it: a burst of 50 toggles is 50 fan-outs
+ * to every member either way, and each one re-plans sync on every receiver.
  */
 const BROADCAST_DEBOUNCE_MS = 300;
 

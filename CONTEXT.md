@@ -62,11 +62,13 @@ How far a peer mirror travels:
 - **`room`** — the room only. Media and voice state, which is meaningless
   outside the current room.
 - **`space-full`** — the room, plus the whole `SpacePresence` record to every
-  space member. Correct when the Peer genuinely changed: avatar, accent,
-  soundboard manifest.
-- **`space-delta`** — the room, plus only the changed fields space-wide. Status
-  uses this because it flips on an idle timer with no user action; a full
-  fan-out would re-send every member's avatar across the Space on a timer.
+  space member. Correct when the whole Peer genuinely changed: avatar, accent.
+- **`space-delta`** — the room, plus only the changed fields space-wide. Used by
+  status and the soundboard manifest, both of which change often and touch one
+  field: status flips on an idle timer with no user action, and a manifest is
+  re-sent on every library edit, so a full fan-out would re-send that member's
+  avatar across the Space for either. A delta row carries its own message
+  builder in `PEER_MIRRORS`, so the scope and the wire shape cannot drift apart.
 
 ## Stage / spotlight
 

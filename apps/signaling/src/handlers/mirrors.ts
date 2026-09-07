@@ -45,14 +45,12 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
   }
 
   // conn.peer is the presence record, so the roster stays authoritative for
-  // later full syncs even though this broadcast is a delta.
-  if (pMap.has(conn.peer.userId)) {
-    broadcastSpace(conn.space, {
-      type: 'space-peer-status',
-      userId: conn.peer.userId,
-      status: conn.peer.status,
-      customStatus: conn.peer.customStatus,
-    });
+  // later full syncs even though this broadcast is a delta. The message comes
+  // from the table rather than being written here: with it inlined, a second row
+  // switched to 'space-delta' would have fanned out the first one's fields and
+  // typechecked cleanly.
+  if (spec.delta && pMap.has(conn.peer.userId)) {
+    broadcastSpace(conn.space, spec.delta(conn.peer.userId, conn.peer), conn);
   }
 }
 

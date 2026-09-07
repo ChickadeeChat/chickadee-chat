@@ -398,3 +398,70 @@ describe('applyPresenceUpdate', () => {
     expect(applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'room-locked' } as ServerMessage).error).toContain('room is locked');
   });
 });
+
+/**
+ * The space-wide presence entries, which nothing covered before. Two mirrors fan
+ * out as deltas rather than as a whole SpacePresence — a status flip runs off an
+ * idle timer and a manifest changes on every library edit, so shipping the full
+ * Peer would re-send that member's avatar across the Space for either.
+ */
+describe('applyPresenceUpdate — space presence deltas', () => {
+  const presenceFor = (peer: Peer) => ({ peer, roomId: null });
+  const stateWith = (peer: Peer): SignalingState => ({
+    ...BASE_STATE,
+    spacePresence: [presenceFor(peer)],
+  });
+
+  it('space-peer-update replaces the whole entry', () => {
+    const start = stateWith(makePeer({ id: 'a', displayName: 'Old' }));
+    const updated = makePeer({ id: 'a', displayName: 'New' });
+    const next = applyPresenceUpdate(start, {
+      type: 'space-peer-update',
+      presence: { peer: updated, roomId: 'gaming' },
+    } as ServerMessage);
+    expect(next.spacePresence[0].peer.displayName).toBe('New');
+    expect(next.spacePresence[0].roomId).toBe('gaming');
+  });
+
+  it('a status delta patches only its own fields', () => {
+    const peer = makePeer({ id: 'a', avatarDataUrl: 'data:image/webp;base64,AAA', status: 'online' });
+    const next = applyPresenceUpdate(stateWith(peer), {
+      type: 'space-peer-status',
+      userId: 'uid-a',
+      status: 'idle',
+      customStatus: { emoji: '', text: 'brb' },
+    } as ServerMessage);
+    const patched = next.spacePresence[0].peer;
+    expect(patched.status).toBe('idle');
+    expect(patched.customStatus).toEqual({ emoji: '', text: 'brb' });
+    // The load-bearing half: a delta must never clobber what the full-update
+    // path just delivered, which is the whole reason it patches rather than
+    // replaces the entry.
+    expect(patched.avatarDataUrl).toBe('data:image/webp;base64,AAA');
+    expect(patched.displayName).toBe(peer.displayName);
+  });
+
+  it('a soundboard delta patches only the manifest', () => {
+    const peer = makePeer({ id: 'a', avatarDataUrl: 'data:image/webp;base64,AAA', status: 'dnd' });
+    const clips = [{ hash: 'h'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12_000, category: 'Party' }];
+    const next = applyPresenceUpdate(stateWith(peer), {
+      type: 'space-peer-soundboard',
+      userId: 'uid-a',
+      clips,
+    } as ServerMessage);
+    const patched = next.spacePresence[0].peer;
+    expect(patched.soundboardClips).toEqual(clips);
+    expect(patched.status).toBe('dnd');
+    expect(patched.avatarDataUrl).toBe('data:image/webp;base64,AAA');
+  });
+
+  it('a delta for an unknown user is a no-op, not an insert', () => {
+    const start = stateWith(makePeer({ id: 'a' }));
+    for (const msg of [
+      { type: 'space-peer-status', userId: 'uid-ghost', status: 'idle', customStatus: null },
+      { type: 'space-peer-soundboard', userId: 'uid-ghost', clips: [] },
+    ]) {
+      expect(applyPresenceUpdate(start, msg as ServerMessage)).toBe(start);
+    }
+  });
+});

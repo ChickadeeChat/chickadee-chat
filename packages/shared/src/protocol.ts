@@ -229,10 +229,14 @@ export type ServerMessage =
   | { type: 'space-presence'; presence: SpacePresence[] }
   | { type: 'space-peer-update'; presence: SpacePresence }
   | { type: 'space-peer-remove'; userId: string }
-  // Delta-only counterpart to space-peer-update, which carries the whole Peer.
-  // Status flips automatically on idle, so the full presence would re-fan every
-  // member's avatar across the Space for a one-word change.
+  // Delta-only counterparts to space-peer-update, which carries the whole Peer.
+  // Both exist for the same reason: their trigger is frequent and touches one
+  // field, so the full presence would re-fan every member's avatar across the
+  // Space for it — status flips automatically on an idle timer, and a manifest
+  // is re-broadcast on every library edit. Built from PEER_MIRRORS' `delta`, so
+  // a scope of 'space-delta' cannot exist without one.
   | { type: 'space-peer-status'; userId: string; status: PresenceStatus; customStatus: CustomStatus | null }
+  | { type: 'space-peer-soundboard'; userId: string; clips: SoundboardClipMeta[] }
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/spaceLocked/
   // bannedUsers/fallbackSignalingUrls/spaceName) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".

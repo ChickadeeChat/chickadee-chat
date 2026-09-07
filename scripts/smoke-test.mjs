@@ -454,6 +454,10 @@ check(
 // (bad hash) and one missing/empty `category` are dropped while the
 // well-formed one survives.
 const CLIP_HASH = '1'.repeat(64);
+// Counted rather than asserted absent: unlike the status section, by this point
+// A has legitimately seen full updates from the avatar/accent mirrors and from
+// joins, so only the delta since this send says anything.
+const preManifestFullUpdates = a.events.filter((ev) => ev.type === 'space-peer-update').length;
 c.ws.send(
   JSON.stringify({
     type: 'soundboard-manifest-state',
@@ -472,6 +476,23 @@ check(
 );
 check('D receives C soundboard-manifest-state', d.events.some(cManifest));
 check('C does not receive its own soundboard-manifest-state', !c.events.some((ev) => ev.type === 'soundboard-manifest-state'));
+
+// The space-wide half. Nothing asserted this before, so flipping the mirror's
+// scope while leaving the server's dispatch behind would have passed the whole
+// suite: the checks above are satisfied by the ROOM broadcast, which fires for
+// every scope. A manifest is re-sent on every library edit, so it fans out as a
+// delta rather than as a whole SpacePresence with the sender's avatar in it.
+const cSbDelta = (ev) => ev.type === 'space-peer-soundboard' && ev.userId === 'uid-Charlie';
+check(
+  'A receives C space-peer-soundboard delta carrying the sanitized clips',
+  a.events.some((ev) => cSbDelta(ev) && ev.clips.length === 1 && ev.clips[0].hash === CLIP_HASH),
+);
+check('D receives C space-peer-soundboard delta', d.events.some(cSbDelta));
+check(
+  'a manifest change does NOT fan out a full space-peer-update',
+  a.events.filter((ev) => ev.type === 'space-peer-update').length === preManifestFullUpdates,
+);
+check('C does not receive its own space-peer-soundboard delta', !c.events.some(cSbDelta));
 
 // Clip ICONS ride the same manifest. An allowlisted name survives the relay
 // intact; an unrecognized one is STRIPPED while the clip itself survives —

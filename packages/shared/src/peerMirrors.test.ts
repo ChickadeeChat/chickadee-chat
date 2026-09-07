@@ -74,11 +74,44 @@ describe('PEER_MIRRORS', () => {
     });
   });
 
-  it('status fans out as a delta, avatar and accent as a full presence update', () => {
+  it('status and the soundboard manifest fan out as deltas, avatar and accent as a full presence update', () => {
+    // The two deltas are the ones whose trigger is frequent and touches one
+    // field: an idle timer, and every library edit.
     expect(PEER_MIRRORS['status-state'].scope).toBe('space-delta');
+    expect(PEER_MIRRORS['soundboard-manifest-state'].scope).toBe('space-delta');
     expect(PEER_MIRRORS['avatar-state'].scope).toBe('space-full');
     expect(PEER_MIRRORS['accent-state'].scope).toBe('space-full');
-    expect(PEER_MIRRORS['soundboard-manifest-state'].scope).toBe('space-full');
     expect(PEER_MIRRORS['mic-state'].scope).toBe('room');
+  });
+
+  /**
+   * The anti-drift guard for the hazard that made this table worth generalizing:
+   * the server held ONE hardcoded delta message, so a second row switched to
+   * 'space-delta' would have fanned out the first one's fields — typechecking
+   * cleanly and passing every test that existed.
+   */
+  it('a delta builder exists on exactly the space-delta rows', () => {
+    for (const type of ALL_TYPES) {
+      const spec = PEER_MIRRORS[type];
+      expect(typeof spec.delta === 'function').toBe(spec.scope === 'space-delta');
+    }
+  });
+
+  it('each delta builder names its OWN message type and reads its OWN fields', () => {
+    const peer = { userId: 'u1', status: 'idle', customStatus: null, soundboardClips: [{ hash: 'h' }] };
+    const build = (type: PeerMirrorType): Record<string, unknown> =>
+      (PEER_MIRRORS[type].delta as (id: string, p: unknown) => Record<string, unknown>)('u1', peer);
+
+    expect(build('status-state')).toEqual({
+      type: 'space-peer-status',
+      userId: 'u1',
+      status: 'idle',
+      customStatus: null,
+    });
+    expect(build('soundboard-manifest-state')).toEqual({
+      type: 'space-peer-soundboard',
+      userId: 'u1',
+      clips: [{ hash: 'h' }],
+    });
   });
 });

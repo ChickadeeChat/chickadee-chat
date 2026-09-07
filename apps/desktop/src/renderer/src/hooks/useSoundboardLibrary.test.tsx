@@ -6,11 +6,10 @@ import { useSoundboardLibrary } from './useSoundboardLibrary';
 
 /**
  * Pins the NEGATIVE invariant the broadcast debounce exists for. A manifest send
- * is a `space-full` mirror, so the server answers each one with the whole
- * SpacePresence — avatar included — to every member of the Space; toggling clips
- * one at a time is a burst by nature. Everything LOCAL still lands on the click,
- * which is what makes the delay safe, so the join-payload ref is asserted to be
- * immediate in the same breath.
+ * fans out to every member of the Space and re-plans sync on each of them, and
+ * toggling clips one at a time is a burst by nature. Everything LOCAL still
+ * lands on the click, which is what makes the delay safe, so the join-payload
+ * ref is asserted to be immediate in the same breath.
  */
 
 type Library = { clips: SoundboardLibraryClip[]; categories: SoundboardCategory[] };
