@@ -10,7 +10,7 @@ interface SoundboardTileButtonProps {
   labelsEnabled: boolean;
   /** Which element the clip's trigger key takes over, if it has one. */
   keybindDisplay: SoundboardKeybindDisplay;
-  /** Global (not per-clip) UI cooldown — greys every tile for the window. */
+  /** Global (not per-clip) — greys every tile until the rate gate will accept again. */
   cooldown: boolean;
   /** This clip's bytes are actually in flight right now, as opposed to merely absent. */
   pending?: boolean;

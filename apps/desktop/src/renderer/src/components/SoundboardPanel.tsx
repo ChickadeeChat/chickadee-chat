@@ -10,8 +10,6 @@ import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { useSetting } from '../hooks/useSetting';
 
-/** Global (not per-clip) UI cooldown — mirrors ReactionPopover's spam guard so mashing any tile can't fire faster than one clip/second. */
-const SOUNDBOARD_COOLDOWN_MS = 1000;
 
 interface SoundboardPanelProps {
   /** This user's own clips currently marked SHARED (see useSoundboardLibrary.activeOwnClips) — inactive clips never appear here. */
@@ -55,7 +53,8 @@ interface SoundboardPanelProps {
   selfName: string;
   /** The local user's identity colour — tints their section heading and outlines their tiles. Peers' come off their presence entry. */
   selfAccent: string;
-  onTrigger: (source: SoundboardClipSource, clipId: string) => void;
+  /** Returns ms until the next trigger is permitted; 0 when there is no window to show. */
+  onTrigger: (source: SoundboardClipSource, clipId: string) => number;
   /** Which side of the room this panel docks on — drives its margins. */
   side?: 'left' | 'right';
   /** Which edge carries the divider. Not derived from `side`: the compact dock
@@ -160,15 +159,20 @@ export function SoundboardPanel({
     );
   }
 
+  // Greys every tile for exactly as long as the gate in triggerClip will
+  // refuse the next press, so the UI can't claim a cooldown of its own. That
+  // window grows as the user drains their burst — which is the whole feedback
+  // the rate limit gets, since a drained tile looks like any other cooldown.
   function handleTrigger(source: SoundboardClipSource, clipId: string): void {
     if (cooldown) return;
-    onTrigger(source, clipId);
+    const waitMs = onTrigger(source, clipId);
+    if (waitMs <= 0) return;
     setCooldown(true);
     if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
     cooldownTimerRef.current = setTimeout(() => {
       cooldownTimerRef.current = null;
       setCooldown(false);
-    }, SOUNDBOARD_COOLDOWN_MS);
+    }, waitMs);
   }
 
   // The popover could leak this timer harmlessly (it unmounted on close); a

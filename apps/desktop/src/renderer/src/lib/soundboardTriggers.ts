@@ -1,17 +1,44 @@
 // Pure decision logic for inbound soundboard triggers (the style of
 // sfxTriggers.ts) — hooks.useSoundboardPlayback owns the active-voice count
-// and the per-peer timestamp map, and calls into these before playing anything.
+// and the per-peer rate states, and calls into these before playing anything.
 
 /** Hard cap on simultaneous soundboard voices — spam/abuse guard, not a UX choice. */
 export const MAX_CONCURRENT_SOUNDBOARD_VOICES = 6;
-/** Minimum spacing between accepted triggers from the same peer. */
-export const MIN_TRIGGER_GAP_MS_PER_PEER = 250;
+
+export interface RatePolicy {
+  /** Hard floor between two accepted triggers, whatever the bucket still holds. */
+  floorMs: number;
+  /** Triggers available back-to-back from rest. */
+  burst: number;
+  /** Time to regain one token. */
+  refillMs: number;
+}
+
+/** Tokens held AT `at`; what is available now is derived from the elapsed time. */
+export interface RateState {
+  tokens: number;
+  at: number;
+}
 
 /**
- * Minimum spacing between this user's OWN accepted triggers, whatever set them
- * off. Matches the panel's visual cooldown so the two read as one rule.
+ * A flat gap bounds burst rate and nothing else: the 1s one this replaced made
+ * 60 clips/minute, forever, fully compliant behaviour. A bucket bounds volume
+ * over time instead, and the escalating cooldown falls out of it — drain the
+ * burst and the next trigger waits `refillMs` — with no penalty level, no decay
+ * timer and nothing remembering the offence.
  */
-export const MIN_LOCAL_TRIGGER_GAP_MS = 1000;
+export const LOCAL_TRIGGER_POLICY: RatePolicy = { floorMs: 400, burst: 4, refillMs: 4_000 };
+
+/**
+ * Deliberately MORE lenient than the local policy, and the ordering is
+ * load-bearing in both halves. The floor: a sender allowed to fire faster than
+ * its listeners accept would play clips audible to itself and to nobody else,
+ * so 400 > 250 leaves jitter headroom. The rate: 20/min against the sender's
+ * 15/min, so ordinary clock drift can never drop a compliant peer's trigger.
+ * Any strictness beyond that buys nothing here — this gate exists for a
+ * modified client, which the burst bounds either way.
+ */
+export const PEER_TRIGGER_POLICY: RatePolicy = { floorMs: 250, burst: 6, refillMs: 3_000 };
 
 /** Concurrency cap: a newest trigger is dropped (not queued) once at the cap. */
 export function canPlayTrigger(activeVoices: number, max: number = MAX_CONCURRENT_SOUNDBOARD_VOICES): boolean {
@@ -19,42 +46,53 @@ export function canPlayTrigger(activeVoices: number, max: number = MAX_CONCURREN
 }
 
 /**
- * Enforced in useSoundboardPlayback.triggerClip, not in any one piece of UI: the
- * panel's own `cooldown` held only while the panel was the sole caller, and
- * hotkeys and MIDI pads render no tile to grey out. The panel's state stays, as
- * presentation only.
+ * The one rate gate, shared by the local and inbound paths. `ok` is whether
+ * this trigger fired; `waitMs` is how long until the NEXT one will be
+ * permitted, which holds either way and is what the panel greys its tiles for
+ * — so the UI can never claim a cooldown the gate does not enforce, and a
+ * press that drains the burst greys for the refill rather than for the floor.
+ *
+ * A rejected call returns the state untouched: tokens accrue from `at`, which
+ * only ever moves on an accepted trigger, so mashing a blocked button neither
+ * costs nor delays anything.
  */
-export function canTriggerLocally(now: number, lastTriggerAt: number | null, gapMs: number = MIN_LOCAL_TRIGGER_GAP_MS): boolean {
-  return lastTriggerAt === null || now - lastTriggerAt >= gapMs;
+export function takeToken(
+  state: RateState | undefined,
+  now: number,
+  policy: RatePolicy,
+): { state: RateState; ok: boolean; waitMs: number } {
+  // An absent state is one at rest: a full bucket whose floor has just elapsed,
+  // so the first trigger takes the same path as every other one.
+  const prev = state ?? { tokens: policy.burst, at: now - policy.floorMs };
+
+  const sinceLast = now - prev.at;
+  if (sinceLast < policy.floorMs) {
+    return { state: prev, ok: false, waitMs: Math.ceil(policy.floorMs - sinceLast) };
+  }
+
+  const tokens = Math.min(policy.burst, prev.tokens + sinceLast / policy.refillMs);
+  if (tokens < 1) return { state: prev, ok: false, waitMs: Math.ceil((1 - tokens) * policy.refillMs) };
+
+  const next = { tokens: tokens - 1, at: now };
+  return { state: next, ok: true, waitMs: Math.max(policy.floorMs, Math.ceil((1 - next.tokens) * policy.refillMs)) };
 }
 
 /**
- * Receiver-side per-peer cooldown — defense in depth independent of whatever
- * cooldown the sender's own UI claims to enforce, since a modified client
- * could ignore its own.
+ * Keys are stable `userId`s, so without this the map grows for the lifetime of
+ * the app. Behaviour-preserving by construction: an entry this drops is one
+ * that has refilled to capacity and cleared its floor, which `takeToken` treats
+ * identically to the absent state it becomes.
  */
-export function shouldAcceptTrigger(
-  fromPeerId: string,
+export function pruneRateStates(
+  states: Record<string, RateState>,
   now: number,
-  lastTriggerAtByPeer: Record<string, number>,
-): boolean {
-  const last = lastTriggerAtByPeer[fromPeerId];
-  return last === undefined || now - last >= MIN_TRIGGER_GAP_MS_PER_PEER;
-}
-
-/**
- * Keys are per-CONNECTION peer ids, reminted on every reconnect, so without this
- * the map grows for the lifetime of the app. Behaviour-preserving by
- * construction: an entry this drops is one `shouldAcceptTrigger` would already
- * have accepted past.
- */
-export function pruneTriggerTimes(
-  lastTriggerAtByPeer: Record<string, number>,
-  now: number,
-  gapMs: number = MIN_TRIGGER_GAP_MS_PER_PEER,
+  policy: RatePolicy,
 ): void {
-  for (const peerId of Object.keys(lastTriggerAtByPeer)) {
-    if (now - lastTriggerAtByPeer[peerId] >= gapMs) delete lastTriggerAtByPeer[peerId];
+  for (const key of Object.keys(states)) {
+    const sinceLast = now - states[key].at;
+    if (sinceLast >= policy.floorMs && states[key].tokens + sinceLast / policy.refillMs >= policy.burst) {
+      delete states[key];
+    }
   }
 }
 
@@ -80,7 +118,7 @@ export interface PendingTrigger {
 
 /**
  * Keyed by clip hash, so a repeat press just refreshes the wait. Pruned on
- * write for the same reason `pruneTriggerTimes` is: nothing else ever revisits
+ * write for the same reason `pruneRateStates` is: nothing else ever revisits
  * an entry whose clip never arrives.
  */
 export function prunePendingTriggers(

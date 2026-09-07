@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  LOCAL_TRIGGER_POLICY,
   MAX_CONCURRENT_SOUNDBOARD_VOICES,
-  MIN_TRIGGER_GAP_MS_PER_PEER,
+  PEER_TRIGGER_POLICY,
   PENDING_TRIGGER_TTL_MS,
   canPlayTrigger,
-  canTriggerLocally,
   isSenderMuted,
   isTriggerAdvertised,
   prunePendingTriggers,
-  pruneTriggerTimes,
-  shouldAcceptTrigger,
+  pruneRateStates,
   takePendingTrigger,
+  takeToken,
   type PendingTrigger,
+  type RatePolicy,
+  type RateState,
 } from './soundboardTriggers';
 import type { Peer } from '@chickadee/shared';
 import { buildSoundboardSections, collectPeerGroups } from './soundboardSections';
@@ -33,55 +35,141 @@ describe('canPlayTrigger', () => {
   });
 });
 
-describe('shouldAcceptTrigger', () => {
-  it('accepts a peer with no prior trigger', () => {
-    expect(shouldAcceptTrigger('peer-a', 1000, {})).toBe(true);
+const POLICY: RatePolicy = { floorMs: 400, burst: 4, refillMs: 4_000 };
+
+/** Fires `count` presses as fast as the floor allows, from rest. */
+function drain(count: number, policy: RatePolicy = POLICY): { state: RateState | undefined; last: ReturnType<typeof takeToken> } {
+  let state: RateState | undefined;
+  let now = 0;
+  let last = takeToken(state, now, policy);
+  for (let i = 0; i < count; i += 1) {
+    last = takeToken(state, now, policy);
+    state = last.state;
+    now += policy.floorMs;
+  }
+  return { state, last };
+}
+
+describe('takeToken', () => {
+  it('fires the first trigger from rest', () => {
+    expect(takeToken(undefined, 0, POLICY).ok).toBe(true);
   });
 
-  it('rejects a repeat trigger inside the cooldown window', () => {
-    const lastAt = { 'peer-a': 1000 };
-    expect(shouldAcceptTrigger('peer-a', 1000 + MIN_TRIGGER_GAP_MS_PER_PEER - 1, lastAt)).toBe(false);
+  it('spends one token per accepted trigger', () => {
+    expect(drain(1).state?.tokens).toBe(POLICY.burst - 1);
   });
 
-  it('accepts once the cooldown window has fully elapsed', () => {
-    const lastAt = { 'peer-a': 1000 };
-    expect(shouldAcceptTrigger('peer-a', 1000 + MIN_TRIGGER_GAP_MS_PER_PEER, lastAt)).toBe(true);
+  it('lets the whole burst through back-to-back at the floor', () => {
+    let state: RateState | undefined;
+    for (let i = 0; i < POLICY.burst; i += 1) {
+      const r = takeToken(state, i * POLICY.floorMs, POLICY);
+      expect(r.ok).toBe(true);
+      state = r.state;
+    }
   });
 
-  it('tracks peers independently', () => {
-    const lastAt = { 'peer-a': 1000 };
-    expect(shouldAcceptTrigger('peer-b', 1000, lastAt)).toBe(true);
+  it('blocks inside the floor even with tokens to spare', () => {
+    const first = takeToken(undefined, 0, POLICY);
+    const second = takeToken(first.state, POLICY.floorMs - 1, POLICY);
+    expect(second.ok).toBe(false);
+    expect(second.waitMs).toBe(1);
+    expect(first.state.tokens).toBeGreaterThan(1);
+  });
+
+  // The whole point of the bucket: a flat gap bounds the burst and nothing
+  // else, so sustained spam stayed free forever.
+  it('makes the wait jump from the floor to the refill once the burst is drained', () => {
+    const { state } = drain(POLICY.burst);
+    const blocked = takeToken(state, POLICY.burst * POLICY.floorMs, POLICY);
+    expect(blocked.ok).toBe(false);
+    expect(blocked.waitMs).toBeGreaterThan(POLICY.floorMs * 4);
+  });
+
+  it('reports the next wait on an ACCEPTED trigger too, so a greyout can tell the truth', () => {
+    expect(takeToken(undefined, 0, POLICY).waitMs).toBe(POLICY.floorMs);
+    // The press that drains the burst is the one that starts costing a refill.
+    expect(drain(POLICY.burst).last.waitMs).toBeGreaterThan(POLICY.floorMs);
+  });
+
+  it('honours its own reported wait exactly', () => {
+    const { state, last } = drain(POLICY.burst);
+    const at = (POLICY.burst - 1) * POLICY.floorMs;
+    expect(takeToken(state, at + last.waitMs - 1, POLICY).ok).toBe(false);
+    expect(takeToken(state, at + last.waitMs, POLICY).ok).toBe(true);
+  });
+
+  it('refills gradually rather than all at once', () => {
+    const { state } = drain(POLICY.burst);
+    const at = (POLICY.burst - 1) * POLICY.floorMs;
+    const partial = takeToken(state, at + POLICY.refillMs, POLICY);
+    expect(partial.ok).toBe(true);
+    expect(partial.state.tokens).toBeLessThan(POLICY.burst - 1);
+  });
+
+  it('never refills past the burst, however long the quiet stretch', () => {
+    const { state } = drain(POLICY.burst);
+    const rested = takeToken(state, 10 * POLICY.burst * POLICY.refillMs, POLICY);
+    expect(rested.state.tokens).toBe(POLICY.burst - 1);
+  });
+
+  it('leaves the state untouched when it rejects, so mashing costs nothing', () => {
+    const first = takeToken(undefined, 0, POLICY);
+    const blocked = takeToken(first.state, POLICY.floorMs - 1, POLICY);
+    expect(blocked.state).toBe(first.state);
+  });
+
+  // Sender-vs-receiver ordering: a trigger this client is allowed to send must
+  // never be one its listeners refuse, or it plays for the sender alone.
+  it('accepts anything the local policy permits under the peer policy', () => {
+    let local: RateState | undefined;
+    let peer: RateState | undefined;
+    for (let now = 0; now < 120_000; now += LOCAL_TRIGGER_POLICY.floorMs) {
+      const sent = takeToken(local, now, LOCAL_TRIGGER_POLICY);
+      if (!sent.ok) continue;
+      local = sent.state;
+      const heard = takeToken(peer, now, PEER_TRIGGER_POLICY);
+      expect(heard.ok).toBe(true);
+      peer = heard.state;
+    }
   });
 });
 
-describe('pruneTriggerTimes', () => {
-  it('drops entries past the cooldown, which can no longer gate anything', () => {
-    const lastAt = { 'peer-a': 1000 };
-    pruneTriggerTimes(lastAt, 1000 + MIN_TRIGGER_GAP_MS_PER_PEER);
-    expect(lastAt).toEqual({});
+describe('pruneRateStates', () => {
+  it('drops a bucket back at capacity, which gates nothing a fresh one would not', () => {
+    const states: Record<string, RateState> = { 'user-a': { tokens: 0, at: 0 } };
+    pruneRateStates(states, POLICY.burst * POLICY.refillMs, POLICY);
+    expect(states).toEqual({});
   });
 
-  it('keeps entries still inside the cooldown', () => {
-    const lastAt = { 'peer-a': 1000 };
-    pruneTriggerTimes(lastAt, 1000 + MIN_TRIGGER_GAP_MS_PER_PEER - 1);
-    expect(lastAt).toEqual({ 'peer-a': 1000 });
+  it('keeps a bucket still holding a debt', () => {
+    const states: Record<string, RateState> = { 'user-a': { tokens: 0, at: 0 } };
+    pruneRateStates(states, POLICY.refillMs, POLICY);
+    expect(states).toEqual({ 'user-a': { tokens: 0, at: 0 } });
   });
 
-  // The whole point: keys are per-connection session ids, so a peer reconnecting
-  // repeatedly must not accumulate one dead entry per blip.
-  it('collects a backlog of stale reconnect ids while sparing the live one', () => {
-    const lastAt: Record<string, number> = { 'sess-1': 0, 'sess-2': 10, 'sess-3': 20, 'sess-4': 5000 };
-    pruneTriggerTimes(lastAt, 5000);
-    expect(lastAt).toEqual({ 'sess-4': 5000 });
+  it('keeps a full bucket still inside its floor', () => {
+    const states: Record<string, RateState> = { 'user-a': { tokens: POLICY.burst, at: 0 } };
+    pruneRateStates(states, POLICY.floorMs - 1, POLICY);
+    expect(states).toEqual({ 'user-a': { tokens: POLICY.burst, at: 0 } });
   });
 
-  it('never drops an entry shouldAcceptTrigger would still reject on', () => {
-    const now = 5000;
-    const lastAt = { 'peer-a': now - MIN_TRIGGER_GAP_MS_PER_PEER + 1 };
-    const blockedBefore = !shouldAcceptTrigger('peer-a', now, lastAt);
-    pruneTriggerTimes(lastAt, now);
-    expect(blockedBefore).toBe(true);
-    expect(shouldAcceptTrigger('peer-a', now, lastAt)).toBe(false);
+  it('collects a backlog of rested peers while sparing the live one', () => {
+    const rested = POLICY.burst * POLICY.refillMs;
+    const states: Record<string, RateState> = {
+      'user-a': { tokens: 0, at: 0 },
+      'user-b': { tokens: 1, at: 10 },
+      'user-c': { tokens: 0, at: rested },
+    };
+    pruneRateStates(states, rested, POLICY);
+    expect(Object.keys(states)).toEqual(['user-c']);
+  });
+
+  it('never drops an entry takeToken would still reject on', () => {
+    const now = 5_000;
+    const states: Record<string, RateState> = { 'user-a': { tokens: 0, at: now - POLICY.floorMs } };
+    expect(takeToken(states['user-a'], now, POLICY).ok).toBe(false);
+    pruneRateStates(states, now, POLICY);
+    expect(takeToken(states['user-a'], now, POLICY).ok).toBe(false);
   });
 });
 
@@ -208,27 +296,6 @@ describe('popover tiles agree with the inbound gate', () => {
     // the bytes sitting in self's cache stop being triggerable by anyone.
     const retracted = asPeer('cara', []);
     expect(isTriggerAdvertised(peerHash, [retracted, dev], new Set([ownHash]))).toBe(false);
-  });
-});
-
-describe('canTriggerLocally', () => {
-  it('always allows the very first trigger', () => {
-    expect(canTriggerLocally(1_000, null)).toBe(true);
-  });
-
-  it('blocks a second trigger inside the gap', () => {
-    expect(canTriggerLocally(1_500, 1_000, 1_000)).toBe(false);
-  });
-
-  it('allows again exactly at the gap boundary', () => {
-    expect(canTriggerLocally(2_000, 1_000, 1_000)).toBe(true);
-  });
-
-  // The popover's own cooldown is presentation only; hotkeys and MIDI reach
-  // triggerClip without rendering any tile, so this is the real guard.
-  it('applies regardless of what set the trigger off', () => {
-    expect(canTriggerLocally(1_100, 1_000, 1_000)).toBe(false);
-    expect(canTriggerLocally(2_100, 1_000, 1_000)).toBe(true);
   });
 });
 

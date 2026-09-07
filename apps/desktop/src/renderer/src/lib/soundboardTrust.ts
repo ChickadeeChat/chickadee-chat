@@ -4,7 +4,7 @@
  * whether custom sounds are enabled at all — clips are tiny (~120KB at the 10s
  * ceiling, 96kbps mono), inert,
  * and playback spam is already independently guarded (concurrency cap,
- * per-peer cooldown), so gating sync itself would mostly just silently break
+ * per-peer rate limit), so gating sync itself would mostly just silently break
  * the feature for untrusted peers. Kept as an explicit seam, not inlined at
  * the call site: if that decision is ever revisited, swapping in the
  * existing file-transfer trust list (autoAcceptEnabled/autoAcceptUsers) is a

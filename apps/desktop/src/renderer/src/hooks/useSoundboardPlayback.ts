@@ -2,14 +2,16 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
 import {
   canPlayTrigger,
-  canTriggerLocally,
   isSenderMuted,
   isTriggerAdvertised,
   prunePendingTriggers,
-  pruneTriggerTimes,
-  shouldAcceptTrigger,
+  pruneRateStates,
   takePendingTrigger,
+  takeToken,
+  LOCAL_TRIGGER_POLICY,
+  PEER_TRIGGER_POLICY,
   type PendingTrigger,
+  type RateState,
 } from '../lib/soundboardTriggers';
 import { clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
 import { pickNoteGlyph } from '../lib/floatReactions';
@@ -44,15 +46,20 @@ export interface SoundboardPlaybackArgs {
 }
 
 export interface SoundboardPlayback {
-  /** Plays a clip locally immediately (optimistic, no network wait) and broadcasts the trigger. */
-  triggerClip: (source: SoundboardClipSource, clipId: string) => void;
+  /**
+   * Plays a clip locally immediately (optimistic, no network wait) and
+   * broadcasts the trigger. Returns how long until the next trigger will be
+   * permitted — the panel greys its tiles for exactly that — or 0 when there is
+   * no rate window to show, the soundboard being off or at the voice cap.
+   */
+  triggerClip: (source: SoundboardClipSource, clipId: string) => number;
 }
 
 /**
  * Which gate applies to which path is deliberate. Concurrency applies to BOTH —
  * rapid-clicking your own tiles shouldn't stack sound any more than a spammy
- * peer. The per-peer cooldown and the mute gate are INBOUND-only: there is no
- * "peer" to key a self-cooldown on, and a peer silenced by per-tile volume
+ * peer. The per-peer rate limit and the mute gate are INBOUND-only: there is no
+ * "peer" to key a self-limit on, and a peer silenced by per-tile volume
  * should be inaudible everywhere, including their soundboard hits.
  *
  * A custom trigger must name a clip SOMEONE in the room currently advertises —
@@ -76,8 +83,9 @@ export function useSoundboardPlayback({
   spawnFloat,
 }: SoundboardPlaybackArgs): SoundboardPlayback {
   const activeVoicesRef = useRef(0);
-  const lastLocalTriggerAtRef = useRef<number | null>(null);
-  const lastTriggerAtByPeerRef = useRef<Record<string, number>>({});
+  const localRateRef = useRef<RateState | undefined>(undefined);
+  /** Keyed on the stable userId, never msg.from — see the inbound handler. */
+  const peerRatesRef = useRef<Record<string, RateState>>({});
   // Refs so the subscribe effect below never needs to re-subscribe on a
   // setting change (mirrors useStageSpotlight/useSfxEvents's live-ref pattern).
   const enabledRef = useRef(enabled);
@@ -148,11 +156,17 @@ export function useSoundboardPlayback({
       }
       if (isSenderMuted(msg.from, volumesRef.current)) return;
       const now = Date.now();
-      if (!shouldAcceptTrigger(msg.from, now, lastTriggerAtByPeerRef.current)) return;
-      // Prune before writing: keys are session ids, reminted on every reconnect,
-      // so the map would otherwise accumulate one dead entry per peer blip.
-      pruneTriggerTimes(lastTriggerAtByPeerRef.current, now);
-      lastTriggerAtByPeerRef.current[msg.from] = now;
+      // Keyed on the stable userId, NEVER on `from`: the server remints a
+      // session id on every socket, so a session-keyed bucket is refilled at
+      // will by reconnecting. Falls back to the session id for a sender not on
+      // the roster yet, which is no worse than keying on it throughout.
+      const rateKey = peersRef.current.find((p) => p.id === msg.from)?.userId ?? msg.from;
+      const rate = takeToken(peerRatesRef.current[rateKey], now, PEER_TRIGGER_POLICY);
+      if (!rate.ok) return;
+      // Prune before writing, or the map holds an entry per peer ever heard
+      // from for the lifetime of the app.
+      pruneRateStates(peerRatesRef.current, now, PEER_TRIGGER_POLICY);
+      peerRatesRef.current[rateKey] = rate.state;
       if (!canPlayTrigger(activeVoicesRef.current)) return;
       const { source, clipId, from } = msg;
       void play(source, clipId).then((played) => {
@@ -172,7 +186,7 @@ export function useSoundboardPlayback({
   // The one moment a press that found no bytes can still be honoured. Re-runs
   // every gate the arrival could have invalidated — the clip may have been
   // retracted, or its sender silenced, in the seconds it took to land — but not
-  // the per-peer cooldown, which that press already passed.
+  // the per-peer rate limit, which that press already passed.
   useEffect(() => {
     return window.chickadee?.soundboard.cache.onAdded((hash) => {
       const pending = takePendingTrigger(pendingTriggersRef.current, hash, Date.now());
@@ -186,21 +200,22 @@ export function useSoundboardPlayback({
   }, [play, spawnNoteFor]);
 
   const triggerClip = useCallback(
-    (source: SoundboardClipSource, clipId: string) => {
-      if (!enabled || !canPlayTrigger(activeVoicesRef.current)) return;
+    (source: SoundboardClipSource, clipId: string): number => {
+      if (!enabled || !canPlayTrigger(activeVoicesRef.current)) return 0;
       // Rate gate lives HERE, not in the panel: hotkeys and MIDI pads are
       // call sites with no tile to grey out, and without this a held or
       // mashed pad would flood the room. A ref, not state — App-level state
       // would re-render the whole tree twice per trigger.
-      const now = Date.now();
-      if (!canTriggerLocally(now, lastLocalTriggerAtRef.current)) return;
-      lastLocalTriggerAtRef.current = now;
+      const rate = takeToken(localRateRef.current, Date.now(), LOCAL_TRIGGER_POLICY);
+      if (!rate.ok) return rate.waitMs;
+      localRateRef.current = rate.state;
       void play(source, clipId);
       // The server never echoes a trigger back to its sender, so this is the
       // only self path — and the only confirmation a hotkey or MIDI pad gets,
       // neither of which has a panel tile to grey out.
       spawnFloat(pickNoteGlyph(Math.random()), 'self', 'note', selfColor);
       send({ type: 'soundboard-trigger', source, clipId });
+      return rate.waitMs;
     },
     [enabled, play, send, selfColor, spawnFloat],
   );
