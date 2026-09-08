@@ -5,6 +5,7 @@ import {
   isTextEntryTarget,
   normalizeHotkeys,
   normalizeMidiNotes,
+  normalizePositionColors,
   positionBindingsByHash,
   positionKeysByHash,
   resolveKeyBindings,
@@ -29,6 +30,33 @@ describe('normalizeHotkeys', () => {
 
   it('coerces non-string elements to unbound without shifting the rest', () => {
     expect(normalizeHotkeys(['F1', 5, null, 'F4'], 4)).toEqual(['F1', '', '', 'F4']);
+  });
+});
+
+describe('normalizePositionColors', () => {
+  it('yields a full uncoloured set for any non-array value', () => {
+    for (const bad of [undefined, null, {}, '#ff6700', 42, true]) {
+      const result = normalizePositionColors(bad);
+      expect(result).toHaveLength(SOUNDBOARD_POSITION_COUNT);
+      expect(result.every((c) => c === '')).toBe(true);
+    }
+  });
+
+  it('pads a short array and truncates a long one', () => {
+    expect(normalizePositionColors(['#ff6700', '#14a38f'], 4)).toEqual(['#ff6700', '#14a38f', '', '']);
+    expect(normalizePositionColors(['#111111', '#222222', '#333333'], 2)).toEqual(['#111111', '#222222']);
+  });
+
+  // A malformed entry must cost its own position and nothing else — these end up in a
+  // `style` attribute and on the wire, so shifting would mis-colour every tile after it.
+  it('collapses malformed entries to uncoloured without shifting the rest', () => {
+    expect(normalizePositionColors(['#ff6700', 'red', '#fff', 42, null, '#14a38f'], 6)).toEqual([
+      '#ff6700', '', '', '', '', '#14a38f',
+    ]);
+  });
+
+  it('lowercases, so one colour has one persisted form', () => {
+    expect(normalizePositionColors(['#FF6700'], 1)).toEqual(['#ff6700']);
   });
 });
 

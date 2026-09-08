@@ -104,6 +104,34 @@ describe('deriveSharedClipMeta', () => {
   it('omits the colour key entirely for a clip with none', () => {
     expect(deriveSharedClipMeta([clip('1', 'a')], [group('a', 'Party')])[0]).not.toHaveProperty('color');
   });
+
+  it('advertises the POSITION colour in place of the clip colour', () => {
+    const clips = [clip('1', 'a', true, { color: '#8b5cf6' })];
+    expect(deriveSharedClipMeta(clips, [group('a', 'Party')], ['#ff6700'])[0]).toMatchObject({ color: '#ff6700' });
+  });
+
+  // The mode-not-override proof: an uncoloured position must SUPPRESS a clip colour,
+  // not fall back to it, or a launchpad layout is silently polluted by the library.
+  it('omits the colour entirely for an uncoloured position, even when the clip has one', () => {
+    const clips = [clip('1', 'a', true, { color: '#8b5cf6' })];
+    expect(deriveSharedClipMeta(clips, [group('a', 'Party')], [''])[0]).not.toHaveProperty('color');
+  });
+
+  // The whole point of binding colour to the pad: reorder the clips and the
+  // colours stay where they are.
+  it('follows the POSITION, not the clip', () => {
+    const groups = [group('a', 'Party')];
+    const colors = ['#ff6700', '#14a38f'];
+    const forward = deriveSharedClipMeta([clip('1', 'a'), clip('2', 'a')], groups, colors);
+    const swapped = deriveSharedClipMeta([clip('2', 'a'), clip('1', 'a')], groups, colors);
+    expect(forward.map((c) => [c.hash, c.color])).toEqual([['1', '#ff6700'], ['2', '#14a38f']]);
+    expect(swapped.map((c) => [c.hash, c.color])).toEqual([['2', '#ff6700'], ['1', '#14a38f']]);
+  });
+
+  it('gives no colour to a clip past the end of the position list', () => {
+    const clips = [clip('1', 'a'), clip('2', 'a')];
+    expect(deriveSharedClipMeta(clips, [group('a', 'Party')], ['#ff6700'])[1]).not.toHaveProperty('color');
+  });
 });
 
 describe('remainingActiveSlots', () => {

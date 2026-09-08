@@ -171,6 +171,13 @@ export interface BuildSectionsInput {
   ownGroups: readonly SoundboardGroup[];
   /** Trigger key per own-clip hash (see positionKeysByHash); empty when the tiles shouldn't show one. */
   ownKeybinds?: Readonly<Record<string, string>>;
+  /**
+   * Per-POSITION tile colours when the user colours by position, else null/absent.
+   * Indexed rather than keyed by hash because `ownClips` IS the positional list;
+   * a non-null array is the COMPLETE answer, so a blank entry means no colour
+   * rather than falling back to the clip's own.
+   */
+  ownPositionColors?: readonly string[] | null;
   peerGroups: readonly PeerGroup[];
   availableHashes: ReadonlySet<string>;
 }
@@ -181,7 +188,7 @@ export interface BuildSectionsInput {
  * mid-sync.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
-  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, peerColorsEnabled = true, ownClips, ownGroups, ownKeybinds, peerGroups, availableHashes } = input;
+  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, peerColorsEnabled = true, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups, availableHashes } = input;
   const sections: SoundboardSection[] = [];
 
   if (presetsEnabled && presets.length > 0) {
@@ -208,7 +215,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
         label: selfName,
         accent: selfAccent,
         hideKey: 'own',
-        tiles: ownClips.map((clip) => ({
+        tiles: ownClips.map((clip, position) => ({
           ref: clipRef('custom', clip.hash),
           source: 'custom' as const,
           clipId: clip.hash,
@@ -216,7 +223,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
           available: true,
           icon: clip.icon,
           accent: selfAccent,
-          color: clipColor(clip.color),
+          color: clipColor(ownPositionColors ? ownPositionColors[position] : clip.color),
           group: groupNameById.get(clip.groupId),
           keybind: ownKeybinds?.[clip.hash],
         })),

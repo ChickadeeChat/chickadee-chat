@@ -1,6 +1,6 @@
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useSetting } from '../../hooks/useSetting';
-import { normalizeHotkeys } from '../../lib/soundboardPositions';
+import { normalizeHotkeys, normalizePositionColors } from '../../lib/soundboardPositions';
 import { DEFAULTS } from '../../lib/settings';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
@@ -62,6 +62,8 @@ export function SoundboardTab({
   const [soundboardCustomEnabled, onChangeSoundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled, onChangeSoundboardEnabled] = useSetting('soundboardEnabled');
   const [soundboardKeybindDisplay, onChangeSoundboardKeybindDisplay] = useSetting('soundboardKeybindDisplay');
+  const [soundboardColorSource, onChangeSoundboardColorSource] = useSetting('soundboardColorSource');
+  const [rawSoundboardPositionColors, onChangeSoundboardPositionColors] = useSetting('soundboardPositionColors');
   const [soundboardPanelKey, onChangeSoundboardPanelKey] = useSetting('soundboardPanelKey');
   const [soundboardPresetsEnabled, onChangeSoundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
   const [soundboardShowPeerSounds, onChangeSoundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
@@ -77,6 +79,17 @@ export function SoundboardTab({
   // short array would silently drop a write to any position past its end.
   function setPositionKey(position: number, key: string): void {
     onChangeSoundboardHotkeys(normalizeHotkeys(soundboardHotkeys).map((k, i) => (i === position ? key : k)));
+  }
+
+  // null when colouring by clip, which is what hides the manager's position swatches
+  // and locks its per-clip ones — one value carrying the mode, as in App.
+  const positionColors = soundboardColorSource === 'position' ? normalizePositionColors(rawSoundboardPositionColors) : null;
+
+  // setPositionKey's twin, normalized first for the same reason.
+  function setPositionColor(position: number, color: string | null): void {
+    onChangeSoundboardPositionColors(
+      normalizePositionColors(rawSoundboardPositionColors).map((c, i) => (i === position ? (color ?? '') : c)),
+    );
   }
 
   // A trigger key is shown IN the icon's slot or the label's, so the chosen
@@ -216,6 +229,18 @@ export function SoundboardTab({
         disabled={!soundboardEnabled}
       />
 
+      <SegmentedRow
+        label="Tile colors"
+        hint="Take a tile's color from the sound, or from the board position it sits in. An uncolored position shows no color to anyone."
+        value={soundboardColorSource}
+        onChange={onChangeSoundboardColorSource}
+        options={[
+          { value: 'clip', label: 'Per sound' },
+          { value: 'position', label: 'Per position' },
+        ]}
+        disabled={!soundboardEnabled}
+      />
+
       <hr className="settings-divider" />
       <SettingsSection id="section-soundboard-catalog" title="Sound Catalog" />
 
@@ -249,6 +274,8 @@ export function SoundboardTab({
         selfColor={selfColor}
         onSetClipIcon={onSetSoundboardClipIcon}
         onSetClipColor={onSetSoundboardClipColor}
+        positionColors={positionColors}
+        onSetPositionColor={setPositionColor}
       />
 
       <hr className="settings-divider" />

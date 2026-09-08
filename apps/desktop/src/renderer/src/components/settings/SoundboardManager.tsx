@@ -37,6 +37,10 @@ interface SoundboardManagerProps {
   selfColor: string;
   onSetClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
   onSetClipColor: (hash: string, color: string | null) => void;
+  /** Index-aligned tile colours for the trigger positions, or null when colouring by clip. */
+  positionColors: string[] | null;
+  /** Set (or clear, with null) one position's colour. */
+  onSetPositionColor: (position: number, color: string | null) => void;
 }
 
 function clipsInGroup(clips: SoundboardLibraryClip[], groupId: string): SoundboardLibraryClip[] {
@@ -116,12 +120,18 @@ export function SoundboardManager({
   selfColor,
   onSetClipIcon,
   onSetClipColor,
+  positionColors,
+  onSetPositionColor,
 }: SoundboardManagerProps): React.JSX.Element {
   const [newGroupName, setNewGroupName] = useState('');
   /** Hash of the clip whose icon picker is open, or null for closed. */
   const [iconEditHash, setIconEditHash] = useState<string | null>(null);
-  /** Hash of the clip whose color picker is open, or null for closed. */
-  const [colorEditHash, setColorEditHash] = useState<string | null>(null);
+  /**
+   * Which colour picker is open, or null for closed. A union rather than two
+   * nullable states so "one picker at a time" holds by construction — the same
+   * shape `DragStart` uses just below.
+   */
+  const [colorEdit, setColorEdit] = useState<{ kind: 'clip'; hash: string } | { kind: 'position'; position: number } | null>(null);
   const [dragStart, setDragStart] = useState<DragStart | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
@@ -203,7 +213,27 @@ export function SoundboardManager({
   // the icon it just set and closes on its own if the clip is removed
   // underneath it (e.g. the manifest changes while it's open).
   const iconEditClip = iconEditHash === null ? null : (clips.find((c) => c.hash === iconEditHash) ?? null);
-  const colorEditClip = colorEditHash === null ? null : (clips.find((c) => c.hash === colorEditHash) ?? null);
+  const colorEditClip = colorEdit?.kind === 'clip' ? (clips.find((c) => c.hash === colorEdit.hash) ?? null) : null;
+  // One target, so the overlay has ONE mount site rather than two near-identical
+  // blocks. Position colours live in settings, clip colours in the manifest, which is
+  // the only thing that differs between the two arms.
+  const colorTarget =
+    colorEdit?.kind === 'position'
+      ? {
+          heading: `Color for position ${colorEdit.position + 1}`,
+          current: positionColors?.[colorEdit.position] || null,
+          commit: (color: string | null) => onSetPositionColor(colorEdit.position, color),
+        }
+      : colorEditClip
+        ? {
+            heading: `Color for “${colorEditClip.name}”`,
+            current: colorEditClip.color ?? null,
+            commit: (color: string | null) => onSetClipColor(colorEditClip.hash, color),
+          }
+        : null;
+  // Locked rather than hidden: the stored clip colour is untouched underneath, so
+  // the row has to say why it is inert and where the colour now comes from.
+  const colorLocked = positionColors ? 'Tile colors come from the board position. Set "Tile colors" to Per sound to change this.' : null;
 
   return (
     <div className="soundboard-manager">
@@ -291,7 +321,8 @@ export function SoundboardManager({
               isLastGroup={groups.length === 1}
               onGroupGripPointerDown={handleGroupGripPointerDown}
               isGroupDragging={draggingGroupId === group.id}
-              onEditColor={setColorEditHash}
+              onEditColor={(hash) => setColorEdit({ kind: 'clip', hash })}
+              colorLockedReason={colorLocked}
               {...dragContext}
             />
           ))}
@@ -305,6 +336,8 @@ export function SoundboardManager({
               activeOwnClips={activeOwnClips}
               hotkeys={hotkeys}
               onBindPositionKey={onBindPositionKey}
+              positionColors={positionColors}
+              onEditPositionColor={(position) => setColorEdit({ kind: 'position', position })}
               disabled={disabled}
             />
           </div>
@@ -333,16 +366,16 @@ export function SoundboardManager({
         />
       )}
 
-      {colorEditClip && (
+      {colorTarget && (
         <SoundboardColorPicker
-          clipName={colorEditClip.name}
-          current={colorEditClip.color ?? null}
+          heading={colorTarget.heading}
+          current={colorTarget.current}
           selfColor={selfColor}
           onPick={(color) => {
-            onSetClipColor(colorEditClip.hash, color);
-            setColorEditHash(null);
+            colorTarget.commit(color);
+            setColorEdit(null);
           }}
-          onClose={() => setColorEditHash(null)}
+          onClose={() => setColorEdit(null)}
         />
       )}
     </div>

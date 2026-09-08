@@ -29,7 +29,7 @@ import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
 import { useCustomStatus } from './hooks/useCustomStatus';
 import { useSetting } from './hooks/useSetting';
-import { normalizeHotkeys, normalizeMidiNotes } from './lib/soundboardPositions';
+import { normalizeHotkeys, normalizeMidiNotes, normalizePositionColors } from './lib/soundboardPositions';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useSpaceJoin } from './hooks/useSpaceJoin';
@@ -356,6 +356,17 @@ export function App(): React.JSX.Element {
   // Both the panel and Settings read these EFFECTIVE values (a forced row shows
   // on); the row's writer is disabled while forced, so the stored preference
   // underneath can't drift out from under the derivation.
+  const [soundboardColorSource] = useSetting('soundboardColorSource');
+  const [rawSoundboardPositionColors] = useSetting('soundboardPositionColors');
+  // null IS clip mode, which is why the two settings collapse into ONE value:
+  // it is the sole dependency of the manifest memo in useSoundboardLibrary, so a
+  // mode flip and a colour edit both move it. Threaded separately, forgetting
+  // either dep silently stops the re-broadcast. Read up here rather than beside
+  // the other positional settings because that hook is called above them.
+  const activePositionColors = useMemo(
+    () => (soundboardColorSource === 'position' ? normalizePositionColors(rawSoundboardPositionColors) : null),
+    [soundboardColorSource, rawSoundboardPositionColors],
+  );
 
   const [theme] = useSetting('theme');
   const [uiAccentColor] = useSetting('uiAccentColor');
@@ -996,6 +1007,7 @@ export function App(): React.JSX.Element {
     setSoundboardClips: signaling.setSoundboardClips,
     enabled: soundboardEnabled,
     customEnabled: soundboardCustomEnabled,
+    positionColors: activePositionColors,
   });
   // The only clips this device will serve to a peer, and the only ones a peer
   // may trigger on it beyond what the room advertises: its own, currently
@@ -1706,6 +1718,7 @@ export function App(): React.JSX.Element {
         labelsEnabled={soundboardLabelsShown}
         keybindDisplay={soundboardKeybindDisplay}
         hotkeys={soundboardHotkeys}
+        ownPositionColors={activePositionColors}
         selfName={displayName}
         selfAccent={selfColor}
         onTrigger={soundboardPlayback.triggerClip}

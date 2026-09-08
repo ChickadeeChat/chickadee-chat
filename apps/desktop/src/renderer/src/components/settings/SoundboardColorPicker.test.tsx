@@ -14,7 +14,7 @@ const setup = (current: string | null = null) => {
   const onPick = vi.fn();
   const onClose = vi.fn();
   const view = render(
-    <SoundboardColorPicker clipName="Rimshot" current={current} selfColor="#ff6700" onPick={onPick} onClose={onClose} />,
+    <SoundboardColorPicker heading="Color for Rimshot" current={current} selfColor="#ff6700" onPick={onPick} onClose={onClose} />,
   );
   const colorInput = view.container.querySelector('input[type="color"]')!;
   const backdrop = view.container.querySelector('.backdrop')!;

@@ -50,6 +50,14 @@ export type MotionPreference = 'system' | 'full' | 'reduced';
  */
 export type SoundboardKeybindDisplay = 'off' | 'icon' | 'label';
 
+/**
+ * Where a soundboard tile takes its colour from. A MODE, not an override: in
+ * 'position' an uncoloured position advertises no colour at all rather than falling
+ * back to the clip's own, so a launchpad user gets the pad layout they set and
+ * nothing else. The clip colours stay stored underneath either way.
+ */
+export type SoundboardColorSource = 'clip' | 'position';
+
 /** x/y may be negative — a monitor arranged left of or above the primary has negative coordinates. */
 export interface WindowRect {
   x: number;
@@ -352,10 +360,13 @@ export interface PersistedSettings {
   /** Presentational and local only. */
   soundboardLabelsEnabled: boolean;
   soundboardKeybindDisplay: SoundboardKeybindDisplay;
+  soundboardColorSource: SoundboardColorSource;
   /** Index-aligned accelerators for the trigger POSITIONS; '' is unbound. Readers must guard with Array.isArray. */
   soundboardHotkeys: string[];
   /** Index-aligned MIDI note numbers for the same positions; null is unbound. */
   soundboardMidiNotes: (number | null)[];
+  /** Index-aligned #rrggbb colours for the trigger POSITIONS; '' is uncoloured. Readers must guard with Array.isArray. */
+  soundboardPositionColors: string[];
   /** Off restricts position hotkeys to the before-input path (Chickadee focused only). */
   soundboardHotkeysGlobal: boolean;
   soundboardMidiEnabled: boolean;
@@ -513,8 +524,10 @@ export function defaultSettings(): PersistedSettings {
     soundboardIconsEnabled: true,
     soundboardLabelsEnabled: true,
     soundboardKeybindDisplay: 'off',
+    soundboardColorSource: 'clip',
     soundboardHotkeys: [],
     soundboardMidiNotes: [],
+    soundboardPositionColors: [],
     soundboardHotkeysGlobal: true,
     soundboardMidiEnabled: false,
   };
@@ -668,8 +681,10 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardIconsEnabled: 'reset',
   soundboardLabelsEnabled: 'reset',
   soundboardKeybindDisplay: 'reset',
+  soundboardColorSource: 'reset',
   soundboardHotkeys: 'reset',
   soundboardMidiNotes: 'reset',
+  soundboardPositionColors: 'reset',
   soundboardHotkeysGlobal: 'reset',
   soundboardMidiEnabled: 'reset',
 };
@@ -826,8 +841,10 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   soundboardIconsEnabled: 'export',
   soundboardLabelsEnabled: 'export',
   soundboardKeybindDisplay: 'export',
+  soundboardColorSource: 'export',
   soundboardHotkeys: 'export',
   soundboardMidiNotes: 'export',
+  soundboardPositionColors: 'export',
   soundboardHotkeysGlobal: 'export',
   soundboardMidiEnabled: 'export',
 };

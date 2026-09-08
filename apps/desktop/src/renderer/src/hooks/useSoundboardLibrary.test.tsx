@@ -44,11 +44,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function setup() {
+async function setup(positionColors: readonly string[] | null = null) {
   const send = vi.fn();
   const setSoundboardClips = vi.fn();
-  const { result } = renderHook(() =>
-    useSoundboardLibrary({ send, setSoundboardClips, enabled: true, customEnabled: true }),
+  const { result, rerender } = renderHook(
+    (colors: readonly string[] | null) =>
+      useSoundboardLibrary({ send, setSoundboardClips, enabled: true, customEnabled: true, positionColors: colors }),
+    { initialProps: positionColors },
   );
   // Flush the mount's listLibrary() promise and the initial empty broadcast.
   await act(async () => {
@@ -56,7 +58,7 @@ async function setup() {
   });
   send.mockClear();
   setSoundboardClips.mockClear();
-  return { send, setSoundboardClips, result };
+  return { send, setSoundboardClips, result, rerender };
 }
 
 /** One library mutation, as main's manifest-changed push delivers it. */
@@ -134,5 +136,26 @@ describe('useSoundboardLibrary — manifest broadcast', () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(send).not.toHaveBeenCalled();
+  });
+
+  // Position colours are SETTINGS-driven while everything else here is manifest-driven,
+  // so this is the one advertised field a library mutation cannot carry. Drop
+  // `positionColors` from the meta memo's deps and this is the only test that fails.
+  it('re-broadcasts when only the position colours change, with the library untouched', async () => {
+    const { send, rerender } = await setup(null);
+
+    change([clip('a', true)]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(send.mock.calls[0][0].clips[0]).not.toHaveProperty('color');
+    send.mockClear();
+
+    rerender(['#8b5cf6']);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0].clips[0]).toMatchObject({ color: '#8b5cf6' });
   });
 });

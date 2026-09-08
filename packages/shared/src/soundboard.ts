@@ -70,14 +70,24 @@ export interface SoundboardStorageStats {
   syncedCount: number;
 }
 
-/** Built on `activeClips` so peers receive the same group-grouped ordering the owner sees. */
+/**
+ * Built on `activeClips` so peers receive the same group-grouped ordering the owner sees.
+ *
+ * `positionColors` is the per-POSITION palette, and passing one is what makes tile
+ * colour positional: this list is `activeClips`, so its index IS the trigger
+ * position, and no new wire field is needed for peers to see the pad layout. A
+ * non-null array is the COMPLETE answer — a blank entry means no colour, never a
+ * fall-back to `clip.color` — which is what makes it a mode rather than an
+ * override.
+ */
 export function deriveSharedClipMeta(
   clips: readonly SoundboardLibraryClip[],
   groups: readonly SoundboardGroup[],
+  positionColors?: readonly string[] | null,
 ): SoundboardClipMeta[] {
   const byId = new Map(groups.map((c) => [c.id, c] as const));
   const out: SoundboardClipMeta[] = [];
-  for (const clip of activeClips(clips, groups)) {
+  for (const [position, clip] of activeClips(clips, groups).entries()) {
     // Unreachable — activeClips only yields shared clips whose group exists
     // — but typed defensively rather than asserted non-null.
     const name = byId.get(clip.groupId)?.name;
@@ -89,9 +99,10 @@ export function deriveSharedClipMeta(
       sizeBytes: clip.sizeBytes,
       group: name,
     };
+    const color = positionColors ? positionColors[position] : clip.color;
     // Conditional rather than `icon: clip.icon`, so a clip with no icon or
     // colour advertises no key at all — matching what an older client sends.
-    out.push({ ...meta, ...(clip.icon ? { icon: clip.icon } : {}), ...(clip.color ? { color: clip.color } : {}) });
+    out.push({ ...meta, ...(clip.icon ? { icon: clip.icon } : {}), ...(color ? { color } : {}) });
   }
   return out;
 }

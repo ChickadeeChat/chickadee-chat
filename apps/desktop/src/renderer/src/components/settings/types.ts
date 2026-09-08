@@ -71,7 +71,7 @@ export interface SettingsModalProps {
   onRenameSoundboardGroup: (id: string, name: string) => void;
   /** Set a clip's tile icon, or `null` to clear it. Advertised to peers. */
   onSetSoundboardClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
-  /** Set a clip's custom tile accent color, or `null`/`''` to clear it (local-only). */
+  /** Set a clip's custom tile accent color, or `null`/`''` to clear it. Advertised to peers, so it re-broadcasts the manifest. */
   onSetSoundboardClipColor: (hash: string, color: string | null) => void;
   onDeleteSoundboardGroup: (id: string) => void;
   /** Advertise or retract ONE clip; the group toggle is the bulk arm of the same switch. */

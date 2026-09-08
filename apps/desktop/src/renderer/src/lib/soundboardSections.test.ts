@@ -419,6 +419,30 @@ describe('tile accent (whose sound is this)', () => {
     expect(sections[0].tiles[1].keybind).toBeUndefined();
   });
 
+  it('takes own tile colours from the position, suppressing the clip colour', () => {
+    const sections = buildSoundboardSections(
+      base({
+        presetsEnabled: false,
+        ownClips: [{ ...clip('a', 'c1'), color: '#8b5cf6' }, clip('b', 'c1')],
+        ownGroups: [group('c1', 'One')],
+        ownPositionColors: ['', '#ff6700'],
+      }),
+    );
+    // Position 1 is uncoloured, so the clip's own violet is SUPPRESSED, not used.
+    expect(sections[0].tiles.map((t) => t.color)).toEqual([undefined, '#ff6700']);
+  });
+
+  it('leaves peer tiles alone — ownPositionColors is the own section only', () => {
+    const sections = buildSoundboardSections(
+      base({
+        presetsEnabled: false,
+        ownPositionColors: ['#ff6700'],
+        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party', color: '#654321' }])]),
+      }),
+    );
+    expect(sections[0].tiles[0].color).toBe('#654321');
+  });
+
   it('never gives a preset or a peer clip a keybind, even one advertising a bound hash', () => {
     // Positions index the LOCAL active-clip list, so a peer's identical hash
     // says nothing about which key (if any) plays it on this machine.

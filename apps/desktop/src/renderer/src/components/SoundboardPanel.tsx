@@ -49,6 +49,8 @@ interface SoundboardPanelProps {
   keybindDisplay: SoundboardKeybindDisplay;
   /** Index-aligned accelerators for the trigger positions; position N is ownClips[N]. */
   hotkeys: string[];
+  /** Index-aligned tile colours for the same positions when colouring by position, else null. */
+  ownPositionColors?: readonly string[] | null;
   /** The local user's display name — heads their own section, exactly as a peer's name heads theirs. */
   selfName: string;
   /** The local user's identity colour — tints their section heading and outlines their tiles. Peers' come off their presence entry. */
@@ -105,6 +107,7 @@ export function SoundboardPanel({
   labelsEnabled,
   keybindDisplay,
   hotkeys,
+  ownPositionColors,
   selfName,
   selfAccent,
   onTrigger,
@@ -224,10 +227,11 @@ export function SoundboardPanel({
         ownClips,
         ownGroups,
         ownKeybinds,
+        ownPositionColors,
         peerGroups,
         availableHashes,
       }),
-    [presetsEnabled, customEnabled, peerSoundsEnabled, peerColorsEnabled, selfName, selfAccent, ownClips, ownGroups, ownKeybinds, peerGroups, availableHashes],
+    [presetsEnabled, customEnabled, peerSoundsEnabled, peerColorsEnabled, selfName, selfAccent, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups, availableHashes],
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 
@@ -250,6 +254,20 @@ export function SoundboardPanel({
   );
   const showBanks = customEnabled && onToggleGroup !== undefined && banks.length > 1;
 
+  const banksRef = useRef<HTMLDivElement | null>(null);
+  // React attaches wheel listeners passively, so preventDefault only lands here.
+  useEffect(() => {
+    const el = banksRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY === 0 || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [showBanks, banks.length]);
+
   return (
     <div
       className={`soundboard-panel side-panel${side === 'left' ? ' side-panel--left' : ''}${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}${fillDock ? ' side-panel--fill' : ''}`}
@@ -267,7 +285,7 @@ export function SoundboardPanel({
       )}
 
       {showBanks && (
-        <div className="soundboard-panel__banks" role="group" aria-label="Sound banks">
+        <div ref={banksRef} className="soundboard-panel__banks" role="group" aria-label="Sound banks">
           {banks.map((bank) => {
             // Only a fully-off group turns ON — Active and Partial both turn the
             // whole thing off, the tri-state behaviour the manager's button has.

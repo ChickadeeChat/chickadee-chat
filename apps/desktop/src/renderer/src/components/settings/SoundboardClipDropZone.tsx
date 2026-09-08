@@ -27,6 +27,7 @@ interface ClipDropZoneProps extends DragContext {
   onSetClipShared: (hash: string, shared: boolean) => void;
   /** Why activating anything here is blocked (the active-clip cap), or null. */
   blockedReason: string | null;
+  colorLockedReason: string | null;
 }
 
 /** One group's clip list — always rendered, even empty, so it's always a valid drop target (both for the internal pointer-based clip drag, and for OS files dragged in from Explorer). */
@@ -42,6 +43,7 @@ export function ClipDropZone({
   onEditColor,
   onSetClipShared,
   blockedReason,
+  colorLockedReason,
   draggingHash,
   dragOverKey,
   onGripPointerDown,
@@ -110,6 +112,7 @@ export function ClipDropZone({
             onEditColor={onEditColor}
             onSetShared={onSetClipShared}
             blockedReason={blockedReason}
+            colorLockedReason={colorLockedReason}
             isDragging={draggingHash === clip.hash}
             isDragOver={dragOverKey === clip.hash}
             onGripPointerDown={onGripPointerDown}

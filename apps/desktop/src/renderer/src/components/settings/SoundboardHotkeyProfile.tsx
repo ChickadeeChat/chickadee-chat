@@ -10,6 +10,9 @@ interface SoundboardHotkeyProfileProps {
   /** Index-aligned accelerators; '' is unbound. Already normalized to SOUNDBOARD_POSITION_COUNT entries. */
   hotkeys: string[];
   onBindPositionKey: (position: number, key: string) => void;
+  /** Index-aligned tile colours, or null when colouring by clip — which is what hides the swatches. */
+  positionColors: string[] | null;
+  onEditPositionColor: (position: number) => void;
   disabled: boolean;
 }
 
@@ -37,6 +40,8 @@ export function SoundboardHotkeyProfile({
   activeOwnClips,
   hotkeys,
   onBindPositionKey,
+  positionColors,
+  onEditPositionColor,
   disabled,
 }: SoundboardHotkeyProfileProps): React.JSX.Element {
   const conflictFor = useKeybindConflicts();
@@ -52,6 +57,19 @@ export function SoundboardHotkeyProfile({
             <span className="soundboard-profile__slot" aria-hidden>
               {position + 1}
             </span>
+            {positionColors && (
+              <button
+                type="button"
+                className={`soundboard-manager__color-swatch${positionColors[position] ? '' : ' soundboard-manager__color-swatch--empty'}`}
+                style={positionColors[position] ? { background: positionColors[position] } : undefined}
+                title={positionColors[position] ? `Color: ${positionColors[position]} (click to change)` : 'Choose a color'}
+                aria-label={`Choose a color for position ${position + 1}`}
+                disabled={disabled}
+                onClick={() => onEditPositionColor(position)}
+              >
+                {!positionColors[position] && '+'}
+              </button>
+            )}
             <div className="soundboard-manager__keybind">
               <KeybindRow
                 value={hotkeys[position] ?? ''}

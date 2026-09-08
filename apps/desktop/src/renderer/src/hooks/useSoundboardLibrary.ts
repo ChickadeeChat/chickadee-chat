@@ -29,6 +29,15 @@ export interface SoundboardLibraryArgs {
   enabled: boolean;
   /** Custom clips specifically — off stops syncing them out and stops adding new ones, without deleting what's already local. */
   customEnabled: boolean;
+  /**
+   * Per-POSITION tile colours when the user colours by position, else null. Advertised
+   * in place of each clip's own colour, so peers see the pad layout too.
+   *
+   * It arrives here because the manifest broadcast is the one thing a settings
+   * key cannot reach on its own: this is derived from `library`, which a position
+   * recolour does not touch.
+   */
+  positionColors: readonly string[] | null;
 }
 
 export interface SoundboardLibrary {
@@ -86,7 +95,7 @@ function skippedMessage(skipped: number): string {
  * Custom-clip BYTES are synced separately (useSoundboardSync); this hook
  * only ever moves small metadata.
  */
-export function useSoundboardLibrary({ send, setSoundboardClips, enabled, customEnabled }: SoundboardLibraryArgs): SoundboardLibrary {
+export function useSoundboardLibrary({ send, setSoundboardClips, enabled, customEnabled, positionColors }: SoundboardLibraryArgs): SoundboardLibrary {
   const [library, setLibrary] = useState<{ clips: SoundboardLibraryClip[]; groups: SoundboardGroup[] }>({
     clips: [],
     groups: [],
@@ -112,8 +121,11 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   // already-connected peers, not just a locally-hidden button. Only
   // SHARED-group clips are ever advertised, regardless of flags.
   const meta = useMemo<SoundboardClipMeta[]>(
-    () => (enabled && customEnabled ? deriveSharedClipMeta(library.clips, library.groups) : []),
-    [enabled, customEnabled, library],
+    () => (enabled && customEnabled ? deriveSharedClipMeta(library.clips, library.groups, positionColors) : []),
+    // `positionColors` is load-bearing here: it is a SETTING, so a recolour changes
+    // neither flag nor `library`, and without it `metaKey` never moves and peers
+    // keep the old fill until an unrelated library edit shakes it loose.
+    [enabled, customEnabled, library, positionColors],
   );
 
   // Send-on-local-change (mirrors handleSaveAccent) + keep the join ref fresh.

@@ -1,7 +1,8 @@
-import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from '@chickadee/shared';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS, sanitizeAccentColor } from '@chickadee/shared';
 
 /**
- * Pure decisions for the soundboard's POSITIONAL trigger model.
+ * Pure decisions for the soundboard's POSITIONAL model — what each of the 25
+ * board positions triggers, and (in position-colour mode) what colour it wears.
  *
  * A binding names a position, not a clip. Position N triggers the Nth active
  * clip in display order (see `activeClips`' ordering contract), so activating
@@ -22,6 +23,17 @@ export const SOUNDBOARD_POSITION_COUNT = MAX_ACTIVE_SOUNDBOARD_CLIPS;
 export function normalizeHotkeys(raw: unknown, count: number = SOUNDBOARD_POSITION_COUNT): string[] {
   const list = Array.isArray(raw) ? raw : [];
   return Array.from({ length: count }, (_, i) => (typeof list[i] === 'string' ? (list[i] as string) : ''));
+}
+
+/**
+ * Coerce a persisted value into exactly SOUNDBOARD_POSITION_COUNT colours; `''`
+ * means uncoloured. `sanitizeAccentColor` collapses anything invalid to `''`,
+ * so a hand-edited settings.json can never put an arbitrary string into a
+ * `style` attribute or onto the wire.
+ */
+export function normalizePositionColors(raw: unknown, count: number = SOUNDBOARD_POSITION_COUNT): string[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return Array.from({ length: count }, (_, i) => sanitizeAccentColor(list[i]));
 }
 
 /** Coerce a persisted value into exactly SOUNDBOARD_POSITION_COUNT MIDI notes; `null` means unbound. */

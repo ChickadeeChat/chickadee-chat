@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { ColorPicker } from '../ColorPicker';
 
 interface SoundboardColorPickerProps {
-  /** Shown in the header so it's obvious which row was clicked. */
-  clipName: string;
+  /** The finished header line, so a clip and a position can each name themselves. */
+  heading: string;
   /** The clip's current custom color (#rrggbb), or null/undefined for none (default). */
   current: string | null;
   /** The local user's profile accent color or blaze default, used for native picker initial value. */
@@ -34,7 +34,7 @@ interface SoundboardColorPickerProps {
  * with the original value, which drafts back to `current` and commits nothing.
  */
 export function SoundboardColorPicker({
-  clipName,
+  heading,
   current,
   selfColor,
   onPick,
@@ -59,7 +59,7 @@ export function SoundboardColorPicker({
           close();
         }}
       >
-        <div className="soundboard-color-picker__title">Color for &ldquo;{clipName}&rdquo;</div>
+        <div className="soundboard-color-picker__title">{heading}</div>
         <span className="hint">Custom launchpad tile color. Peers see it too.</span>
 
         <ColorPicker
