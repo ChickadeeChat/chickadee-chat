@@ -5,6 +5,7 @@ import {
   type KeybindSettingKey,
   collectKeybindEntries,
   findKeybindConflicts,
+  groupId,
   positionId,
 } from './keybindConflicts';
 
@@ -111,4 +112,34 @@ describe('collectKeybindEntries', () => {
     expect(found.get(positionId(2))).toEqual({ kind: 'shadowed', others: ['Soundboard position 1'] });
     expect(found.get(positionId(1))).toBeUndefined();
   });
+
+  it('collects group hotkeys and names them from the group list', () => {
+    const groups = [{ id: 'g1', name: 'Memes' }];
+    const entries = collectKeybindEntries(NO_KEYS, [], { g1: 'F9' }, groups);
+    expect(entries.find((e) => e.id === groupId('g1'))).toEqual({
+      id: 'group:g1',
+      label: 'Group "Memes"',
+      accelerator: 'F9',
+    });
+  });
+
+  it('finds a collision between a soundboard position and a soundboard group', () => {
+    const groups = [{ id: 'g1', name: 'Memes' }];
+    const entries = collectKeybindEntries(NO_KEYS, ['F5'], { g1: 'F5' }, groups);
+    const found = findKeybindConflicts(entries);
+    expect(found.get(positionId(0))).toEqual({ kind: 'both-fire', others: ['Group "Memes"'] });
+    expect(found.get(groupId('g1'))).toEqual({ kind: 'both-fire', others: ['Soundboard position 1'] });
+  });
+
+  it('finds a collision between two groups where the later is shadowed', () => {
+    const groups = [
+      { id: 'g1', name: 'First' },
+      { id: 'g2', name: 'Second' },
+    ];
+    const entries = collectKeybindEntries(NO_KEYS, [], { g1: 'F8', g2: 'F8' }, groups);
+    const found = findKeybindConflicts(entries);
+    expect(found.get(groupId('g1'))).toEqual({ kind: 'both-fire', others: ['Group "Second"'] });
+    expect(found.get(groupId('g2'))).toEqual({ kind: 'shadowed', others: ['Group "First"'] });
+  });
 });
+

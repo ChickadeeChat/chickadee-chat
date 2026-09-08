@@ -15,7 +15,9 @@ import { useSetting } from './useSetting';
  * the same keys — so this reads the keys rather than being threaded down, and
  * every editor sees the same answer.
  */
-export function useKeybindConflicts(): (id: KeybindSettingKey | string) => string | undefined {
+export function useKeybindConflicts(
+  groups?: readonly { id: string; name: string }[],
+): (id: KeybindSettingKey | string) => string | undefined {
   const [pushToTalkKey] = useSetting('pushToTalkKey');
   const [muteKey] = useSetting('muteKey');
   const [deafenKey] = useSetting('deafenKey');
@@ -26,6 +28,7 @@ export function useKeybindConflicts(): (id: KeybindSettingKey | string) => strin
   const [ttsToggleKey] = useSetting('ttsToggleKey');
   const [ttsStopKey] = useSetting('ttsStopKey');
   const [soundboardHotkeys] = useSetting('soundboardHotkeys');
+  const [soundboardGroupHotkeys] = useSetting('soundboardGroupHotkeys');
 
   const conflicts = useMemo(
     () =>
@@ -43,11 +46,14 @@ export function useKeybindConflicts(): (id: KeybindSettingKey | string) => strin
             ttsStopKey,
           },
           normalizeHotkeys(soundboardHotkeys),
+          soundboardGroupHotkeys,
+          groups,
         ),
       ),
     [
       pushToTalkKey, muteKey, deafenKey, cameraKey, screenShareKey,
-      chatPanelKey, soundboardPanelKey, ttsToggleKey, ttsStopKey, soundboardHotkeys,
+      chatPanelKey, soundboardPanelKey, ttsToggleKey, ttsStopKey,
+      soundboardHotkeys, soundboardGroupHotkeys, groups,
     ],
   );
 

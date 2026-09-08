@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
@@ -117,12 +117,30 @@ export function GroupGroup({
   const shareLabel = shareState === 'all' ? 'Active' : shareState === 'partial' ? 'Partial' : 'Inactive';
   const shareClass = `seg-btn soundboard-manager__state-btn seg-btn--soundboard-${shareLabel.toLowerCase()}`;
 
+  const [collapsed, setCollapsed] = useState(false);
+  const isGroupDropTarget = dragContext.dragOverKey === group.id && collapsed;
+
   return (
     <div
-      className={`soundboard-manager__group${isGroupDragging ? ' soundboard-manager__group--dragging' : ''}`}
+      className={`soundboard-manager__group${isGroupDragging ? ' soundboard-manager__group--dragging' : ''}${isGroupDropTarget ? ' soundboard-manager__group--drop' : ''}`}
       data-soundboard-group-row={group.id}
+      data-soundboard-group={group.id}
     >
       <div className="mod-row">
+        <button
+          type="button"
+          className="soundboard-manager__collapse-btn"
+          disabled={disabled}
+          title={collapsed ? `Expand "${group.name}"` : `Collapse "${group.name}"`}
+          aria-label={collapsed ? `Expand ${group.name}` : `Collapse ${group.name}`}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((v) => !v)}
+        >
+          <ChevronDown
+            size={14}
+            className={`soundboard-manager__collapse-chevron${collapsed ? ' soundboard-manager__collapse-chevron--collapsed' : ''}`}
+          />
+        </button>
         <span
           className={`soundboard-manager__grip${disabled ? ' soundboard-manager__grip--disabled' : ''}`}
           title="Drag to reorder this group. Order decides which hotkey positions its clips take."
@@ -147,15 +165,23 @@ export function GroupGroup({
           />
         ) : (
           <span className="soundboard-manager__group-title">
-            <span className="soundboard-manager__group-name" title={group.name}>
+            <span
+              className="soundboard-manager__group-name"
+              title={group.name}
+              onClick={() => setCollapsed((v) => !v)}
+            >
               {group.name}
             </span>
             <button
+              type="button"
               className="icon-btn icon-btn--sm soundboard-manager__rename-btn"
               disabled={disabled}
               title={`Rename group "${group.name}"`}
               aria-label={`Rename group ${group.name}`}
-              onClick={() => setIsEditingName(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsEditingName(true);
+              }}
             >
               <Pencil size={13} />
             </button>
@@ -169,16 +195,21 @@ export function GroupGroup({
             name. Both keep their titles, and Delete still expands to a labelled
             danger state when armed — a bare icon is no place to confirm. */}
         <button
+          type="button"
           className="icon-btn icon-btn--sm"
           disabled={disabled || isAddingFiles}
           title={`Add a sound to "${group.name}"`}
           aria-label={`Add a sound to ${group.name}`}
-          onClick={() => onAddFiles(group.id)}
+          onClick={() => {
+            setCollapsed(false);
+            onAddFiles(group.id);
+          }}
         >
           <Plus size={14} strokeWidth={2.5} />
         </button>
         {shareState !== 'empty' && (
           <button
+            type="button"
             className={shareClass}
             disabled={disabled}
             title={`${shareTurnsOn ? 'Share' : 'Retract'} every sound in "${group.name}"`}
@@ -188,6 +219,7 @@ export function GroupGroup({
           </button>
         )}
         <button
+          type="button"
           className={deleteArmed ? 'seg-btn seg-btn--armed-danger' : 'icon-btn icon-btn--sm soundboard-manager__remove-btn'}
           disabled={disabled}
           title={
@@ -211,22 +243,23 @@ export function GroupGroup({
         </button>
       </div>
 
-
-      <ClipDropZone
-        dropKey={group.id}
-        clips={clips}
-        disabled={disabled}
-        soundboardVolume={soundboardVolume}
-        onAddFilesFromPaths={onAddFilesFromPaths}
-        onRemoveClip={onRemoveClip}
-        onRenameClip={onRenameClip}
-        onEditIcon={onEditIcon}
-        onEditColor={onEditColor}
-        onSetClipShared={onSetClipShared}
-        blockedReason={clipBlockedReason}
-        showColor={showColor}
-        {...dragContext}
-      />
+      {!collapsed && (
+        <ClipDropZone
+          dropKey={group.id}
+          clips={clips}
+          disabled={disabled}
+          soundboardVolume={soundboardVolume}
+          onAddFilesFromPaths={onAddFilesFromPaths}
+          onRemoveClip={onRemoveClip}
+          onRenameClip={onRenameClip}
+          onEditIcon={onEditIcon}
+          onEditColor={onEditColor}
+          onSetClipShared={onSetClipShared}
+          blockedReason={clipBlockedReason}
+          showColor={showColor}
+          {...dragContext}
+        />
+      )}
     </div>
   );
 }

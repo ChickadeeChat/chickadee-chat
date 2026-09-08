@@ -6555,6 +6555,44 @@
   font-style: italic;
 }
 
+.soundboard-profile__section-header {
+  margin-top: var(--s-3);
+  margin-bottom: var(--s-1);
+  padding: var(--s-1) var(--s-1);
+  font-size: var(--fs-0);
+  font-weight: var(--fw-2);
+  color: var(--dim);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+
+.soundboard-profile__section-header:first-child {
+  margin-top: 0;
+}
+
+.soundboard-profile__empty {
+  padding: var(--s-2) var(--s-1);
+  font-size: var(--fs-1);
+  color: var(--dim);
+  font-style: italic;
+}
+
+.soundboard-profile__swatch-spacer {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.soundboard-profile__midi-btn,
+.soundboard-profile__midi-clear {
+  flex-shrink: 0;
+  font-size: var(--fs-0);
+  padding: 2px var(--s-1);
+  height: 24px;
+}
+
 /* Spelled-out ("7 clips", not "7") so it needs no title to explain itself.
    Fixed-size like every other control in the row — the two-column width split
    below depends on that. */
@@ -6576,6 +6614,40 @@
   margin-top: var(--s-3);
   padding-top: var(--s-2);
   border-top: 1px solid var(--border);
+  transition: background var(--dur-1) var(--ease);
+}
+
+.soundboard-manager__collapse-btn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dim);
+  border-radius: var(--r-1);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.soundboard-manager__collapse-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--veil-1);
+}
+
+.soundboard-manager__collapse-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.soundboard-manager__collapse-chevron {
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.soundboard-manager__collapse-chevron--collapsed {
+  transform: rotate(-90deg);
 }
 
 /* The rename affordance belongs ON the name, not at the row's right edge: the
@@ -6613,13 +6685,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
 }
 
-/* Nested clip rows indent under their group header — structural only.
-   Overrides .mod-banlist's own top border/spacing (a divider line there would
-   visually detach the clips from the header they belong to). */
+/* Nested clip rows indent under their group header — offset matches
+   the collapse chevron (20px) + row gap (var(--s-1)) so clip grips
+   vertically align with the group grip. */
 .soundboard-manager__clips {
-  margin-left: var(--s-2);
+  margin-left: calc(20px + var(--s-1));
   margin-top: var(--s-1);
   padding-top: 0;
   border-top: none;
@@ -6629,7 +6703,8 @@
 
 /* The zone currently under the pointer — a clean solid tint (no dashed
    outline) marks the drop target without adding another boxy shape. */
-.soundboard-manager__clips--drop {
+.soundboard-manager__clips--drop,
+.soundboard-manager__group--drop {
   background: color-mix(in srgb, var(--orange) 12%, transparent);
 }
 

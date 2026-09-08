@@ -7,8 +7,20 @@ export interface MidiTriggersArgs {
   midiBindings: Map<number, number>;
   triggerPosition: (position: number) => void;
   /** When set, the next pad press is captured for this position instead of triggering it. */
-  learnPosition: number | null;
-  onLearned: (position: number, note: number) => void;
+  learnPosition?: number | null;
+  onLearned?: (position: number, note: number) => void;
+  /** MIDI note -> groupId, from useSoundboardHotkeys. */
+  midiGroupBindings?: Map<number, string>;
+  triggerGroup?: (groupId: string) => void;
+  /** When set, the next pad press is captured for this group instead of triggering it. */
+  learnGroup?: string | null;
+  onLearnedGroup?: (groupId: string, note: number) => void;
+  /** MIDI note to toggle the soundboard panel open/closed. */
+  panelMidiNote?: number | null;
+  triggerPanel?: () => void;
+  /** When true, the next pad press is captured for the soundboard panel toggle. */
+  learnPanel?: boolean;
+  onLearnedPanel?: (note: number) => void;
 }
 
 export interface MidiStatus {
@@ -32,8 +44,16 @@ export function useMidiTriggers({
   enabled,
   midiBindings,
   triggerPosition,
-  learnPosition,
+  learnPosition = null,
   onLearned,
+  midiGroupBindings,
+  triggerGroup,
+  learnGroup = null,
+  onLearnedGroup,
+  panelMidiNote = null,
+  triggerPanel,
+  learnPanel = false,
+  onLearnedPanel,
 }: MidiTriggersArgs): MidiStatus {
   const [status, setStatus] = useState<MidiStatus>({ available: false, deviceCount: 0 });
 
@@ -48,6 +68,24 @@ export function useMidiTriggers({
   learnRef.current = learnPosition;
   const onLearnedRef = useRef(onLearned);
   onLearnedRef.current = onLearned;
+
+  const groupBindingsRef = useRef(midiGroupBindings);
+  groupBindingsRef.current = midiGroupBindings;
+  const triggerGroupRef = useRef(triggerGroup);
+  triggerGroupRef.current = triggerGroup;
+  const learnGroupRef = useRef(learnGroup);
+  learnGroupRef.current = learnGroup;
+  const onLearnedGroupRef = useRef(onLearnedGroup);
+  onLearnedGroupRef.current = onLearnedGroup;
+
+  const panelMidiNoteRef = useRef(panelMidiNote);
+  panelMidiNoteRef.current = panelMidiNote;
+  const triggerPanelRef = useRef(triggerPanel);
+  triggerPanelRef.current = triggerPanel;
+  const learnPanelRef = useRef(learnPanel);
+  learnPanelRef.current = learnPanel;
+  const onLearnedPanelRef = useRef(onLearnedPanel);
+  onLearnedPanelRef.current = onLearnedPanel;
 
   useEffect(() => {
     if (!enabled) {
@@ -66,9 +104,31 @@ export function useMidiTriggers({
     const handleMessage = (event: MIDIMessageEvent): void => {
       const parsed = parseMidiMessage(event.data);
       if (!parsed) return;
-      const learning = learnRef.current;
-      if (learning !== null) {
-        onLearnedRef.current(learning, parsed.note);
+      const learningGrp = learnGroupRef.current;
+      if (learningGrp) {
+        onLearnedGroupRef.current?.(learningGrp, parsed.note);
+        return;
+      }
+      const learningPos = learnRef.current;
+      if (learningPos !== null && learningPos !== undefined) {
+        onLearnedRef.current?.(learningPos, parsed.note);
+        return;
+      }
+      if (learnPanelRef.current) {
+        onLearnedPanelRef.current?.(parsed.note);
+        return;
+      }
+      if (
+        panelMidiNoteRef.current !== null &&
+        panelMidiNoteRef.current !== undefined &&
+        parsed.note === panelMidiNoteRef.current
+      ) {
+        triggerPanelRef.current?.();
+        return;
+      }
+      const grpId = groupBindingsRef.current?.get(parsed.note);
+      if (grpId !== undefined) {
+        triggerGroupRef.current?.(grpId);
         return;
       }
       const position = bindingsRef.current.get(parsed.note);

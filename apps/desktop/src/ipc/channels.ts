@@ -179,6 +179,10 @@ export interface InvokeChannels {
     global: boolean;
     bindings: { position: number; key: string }[];
   }) => Promise<void>;
+  'chickadee:set-soundboard-group-keybinds': (opts: {
+    global: boolean;
+    bindings: { id: string; key: string }[];
+  }) => Promise<void>;
 
   'chickadee:local-signaling-start': (port?: number) => Promise<LocalSignalingStatus>;
   'chickadee:local-signaling-stop': () => Promise<LocalSignalingStatus>;

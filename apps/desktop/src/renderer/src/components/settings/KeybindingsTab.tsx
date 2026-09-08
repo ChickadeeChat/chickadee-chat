@@ -11,8 +11,14 @@ type KeybindingsTabProps = Pick<
   SettingsModalProps,
   | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys'
   | 'soundboardMidiNotes' | 'onChangeSoundboardMidiNotes'
+  | 'soundboardGroupHotkeys' | 'onChangeSoundboardGroupHotkeys'
+  | 'soundboardGroupMidiNotes' | 'onChangeSoundboardGroupMidiNotes'
+  | 'soundboardGroups'
   | 'midiAvailable' | 'midiDeviceCount'
   | 'midiLearnPosition' | 'onChangeMidiLearnPosition'
+  | 'midiLearnGroup' | 'onChangeMidiLearnGroup'
+  | 'soundboardPanelMidiNote' | 'onChangeSoundboardPanelMidiNote'
+  | 'midiLearnPanel' | 'onChangeMidiLearnPanel'
   | 'soundboardActiveOwnClips'
 >;
 
@@ -26,10 +32,21 @@ export function KeybindingsTab({
   onChangeSoundboardHotkeys,
   soundboardMidiNotes,
   onChangeSoundboardMidiNotes,
+  soundboardGroupHotkeys,
+  onChangeSoundboardGroupHotkeys,
+  soundboardGroupMidiNotes,
+  onChangeSoundboardGroupMidiNotes,
+  soundboardGroups,
   midiAvailable,
   midiDeviceCount,
   midiLearnPosition,
   onChangeMidiLearnPosition,
+  midiLearnGroup,
+  onChangeMidiLearnGroup,
+  soundboardPanelMidiNote,
+  onChangeSoundboardPanelMidiNote,
+  midiLearnPanel,
+  onChangeMidiLearnPanel,
   soundboardActiveOwnClips,
 }: KeybindingsTabProps): React.JSX.Element {
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
@@ -46,7 +63,7 @@ export function KeybindingsTab({
   const [soundboardPanelKey, onChangeSoundboardPanelKey] = useSetting('soundboardPanelKey');
   const [ttsStopKey, onChangeTtsStopKey] = useSetting('ttsStopKey');
   const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
-  const conflictFor = useKeybindConflicts();
+  const conflictFor = useKeybindConflicts(soundboardGroups);
   return (
     <>
       <SettingsSection id="section-kb-voice" title="Voice & Audio" />
@@ -111,15 +128,26 @@ export function KeybindingsTab({
       <SoundboardPositionsSection
         soundboardPanelKey={soundboardPanelKey}
         onChangeSoundboardPanelKey={onChangeSoundboardPanelKey}
+        panelMidiNote={soundboardPanelMidiNote}
+        onChangePanelMidiNote={onChangeSoundboardPanelMidiNote}
+        learnPanel={midiLearnPanel}
+        onChangeLearnPanel={onChangeMidiLearnPanel}
         soundboardEnabled={soundboardEnabled}
         hotkeys={soundboardHotkeys}
         onChangeHotkeys={onChangeSoundboardHotkeys}
         midiNotes={soundboardMidiNotes}
         onChangeMidiNotes={onChangeSoundboardMidiNotes}
+        groups={soundboardGroups}
+        groupHotkeys={soundboardGroupHotkeys}
+        onChangeGroupHotkeys={onChangeSoundboardGroupHotkeys}
+        groupMidiNotes={soundboardGroupMidiNotes}
+        onChangeGroupMidiNotes={onChangeSoundboardGroupMidiNotes}
         midiAvailable={midiAvailable}
         midiDeviceCount={midiDeviceCount}
         learnPosition={midiLearnPosition}
         onChangeLearnPosition={onChangeMidiLearnPosition}
+        learnGroup={midiLearnGroup}
+        onChangeLearnGroup={onChangeMidiLearnGroup}
         activeOwnClips={soundboardActiveOwnClips}
         disabled={!soundboardEnabled || !soundboardCustomEnabled}
       />

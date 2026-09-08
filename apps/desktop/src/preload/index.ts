@@ -297,6 +297,9 @@ const api = {
     set: (opts: { global: boolean; bindings: { position: number; key: string }[] }): Promise<void> =>
       invoke('chickadee:set-soundboard-keybinds', opts),
     onSlot: payloadSubscription<string>('chickadee:soundboard-slot'),
+    setGroups: (opts: { global: boolean; bindings: { id: string; key: string }[] }): Promise<void> =>
+      invoke('chickadee:set-soundboard-group-keybinds', opts),
+    onGroup: payloadSubscription<string>('chickadee:soundboard-group'),
   },
   /**
    * Host a signaling server from this machine, as a backup for when the hosted

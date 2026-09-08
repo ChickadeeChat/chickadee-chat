@@ -365,11 +365,17 @@ export interface PersistedSettings {
   soundboardHotkeys: string[];
   /** Index-aligned MIDI note numbers for the same positions; null is unbound. */
   soundboardMidiNotes: (number | null)[];
+  /** Group id -> accelerator; '' or absent is unbound. */
+  soundboardGroupHotkeys: Record<string, string>;
+  /** Group id -> MIDI note number (0–127); null or absent is unbound. */
+  soundboardGroupMidiNotes: Record<string, number | null>;
   /** Index-aligned #rrggbb colours for the trigger POSITIONS; '' is uncoloured. Readers must guard with Array.isArray. */
   soundboardPositionColors: string[];
   /** Off restricts position hotkeys to the before-input path (Chickadee focused only). */
   soundboardHotkeysGlobal: boolean;
   soundboardMidiEnabled: boolean;
+  /** MIDI note number (0–127) to toggle the soundboard panel open/closed; null is unbound. */
+  soundboardPanelMidiNote: number | null;
 }
 
 export const DEFAULT_ROOMS: Room[] = [
@@ -527,9 +533,12 @@ export function defaultSettings(): PersistedSettings {
     soundboardColorSource: 'clip',
     soundboardHotkeys: [],
     soundboardMidiNotes: [],
+    soundboardGroupHotkeys: {},
+    soundboardGroupMidiNotes: {},
     soundboardPositionColors: [],
     soundboardHotkeysGlobal: true,
     soundboardMidiEnabled: false,
+    soundboardPanelMidiNote: null,
   };
 }
 
@@ -684,9 +693,12 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardColorSource: 'reset',
   soundboardHotkeys: 'reset',
   soundboardMidiNotes: 'reset',
+  soundboardGroupHotkeys: 'reset',
+  soundboardGroupMidiNotes: 'reset',
   soundboardPositionColors: 'reset',
   soundboardHotkeysGlobal: 'reset',
   soundboardMidiEnabled: 'reset',
+  soundboardPanelMidiNote: 'reset',
 };
 
 /** The patch a "Reset to defaults" applies: every `reset` key at its default. */
@@ -844,9 +856,12 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   soundboardColorSource: 'export',
   soundboardHotkeys: 'export',
   soundboardMidiNotes: 'export',
+  soundboardGroupHotkeys: 'export',
+  soundboardGroupMidiNotes: 'export',
   soundboardPositionColors: 'export',
   soundboardHotkeysGlobal: 'export',
   soundboardMidiEnabled: 'export',
+  soundboardPanelMidiNote: 'export',
 };
 
 export const SETTINGS_BACKUP_KIND = 'chickadee-settings-backup';

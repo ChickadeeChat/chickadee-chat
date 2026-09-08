@@ -85,10 +85,20 @@ export interface SettingsModalProps {
   onChangeSoundboardHotkeys: (keys: string[]) => void;
   soundboardMidiNotes: (number | null)[];
   onChangeSoundboardMidiNotes: (notes: (number | null)[]) => void;
+  soundboardGroupHotkeys: Record<string, string>;
+  onChangeSoundboardGroupHotkeys: (keys: Record<string, string>) => void;
+  soundboardGroupMidiNotes: Record<string, number | null>;
+  onChangeSoundboardGroupMidiNotes: (notes: Record<string, number | null>) => void;
   midiAvailable: boolean;
   midiDeviceCount: number;
   midiLearnPosition: number | null;
   onChangeMidiLearnPosition: (position: number | null) => void;
+  midiLearnGroup: string | null;
+  onChangeMidiLearnGroup: (groupId: string | null) => void;
+  soundboardPanelMidiNote: number | null;
+  onChangeSoundboardPanelMidiNote: (note: number | null) => void;
+  midiLearnPanel: boolean;
+  onChangeMidiLearnPanel: (learning: boolean) => void;
   /** Active clips in display order, for each position's live 'currently plays' label. */
   soundboardActiveOwnClips: SoundboardLibraryClip[];
   onRenameSoundboardClip: (hash: string, name: string) => void;

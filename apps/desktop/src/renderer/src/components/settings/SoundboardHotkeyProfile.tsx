@@ -1,7 +1,7 @@
-import type { SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { KeybindRow } from '../KeybindRow';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
-import { positionId } from '../../lib/keybindConflicts';
+import { groupId, positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardHotkeyProfileProps {
@@ -10,45 +10,59 @@ interface SoundboardHotkeyProfileProps {
   /** Index-aligned accelerators; '' is unbound. Already normalized to SOUNDBOARD_POSITION_COUNT entries. */
   hotkeys: string[];
   onBindPositionKey: (position: number, key: string) => void;
+  midiNotes: (number | null)[];
+  onBindPositionMidiNote: (position: number, note: number | null) => void;
+  learnPosition: number | null;
+  onLearnPosition: (position: number | null) => void;
   /** Index-aligned tile colours, or null when colouring by clip — which is what hides the swatches. */
   positionColors: string[] | null;
   onEditPositionColor: (position: number) => void;
+  groups: SoundboardGroup[];
+  groupHotkeys: Record<string, string>;
+  onBindGroupKey: (groupId: string, key: string) => void;
+  groupMidiNotes: Record<string, number | null>;
+  onBindGroupMidiNote: (groupId: string, note: number | null) => void;
+  midiEnabled: boolean;
+  midiAvailable: boolean;
+  learnGroup: string | null;
+  onLearnGroup: (groupId: string | null) => void;
   disabled: boolean;
 }
 
 /**
- * The sounds manager's right column: every trigger position, its key, and the
- * clip currently sitting in it.
- *
- * This exists because positional bindings are only comprehensible if you can
- * SEE the mapping. A binding names a position, not a clip, so activating or
- * reordering anything re-points every key at once — which is the launchpad
- * behaviour the feature wants, but it used to be readable only by scanning the
- * whole catalog for active clips and reading a key off each row. Showing the
- * positions as their own list turns that into one glance, and it is why the
- * per-clip keybind control in the catalog is gone: the same value now has one
- * obvious home instead of being scattered down the rows it happens to land on.
- *
- * The live clip name per row is the point, not decoration — 25 otherwise
- * identical slots are unreadable without it.
- *
- * MIDI deliberately stays in Settings → Keybindings: a learn button plus a note
- * badge per row is more than this column's width can carry, and the mapping it
- * edits is the same one shown here.
+ * The sounds manager's right column: two sub-sections showing trigger positions
+ * (and their currently active clips) plus soundboard groups with their hotkeys
+ * and MIDI bindings for live hot-swapping.
  */
 export function SoundboardHotkeyProfile({
   activeOwnClips,
   hotkeys,
   onBindPositionKey,
+  midiNotes,
+  onBindPositionMidiNote,
+  learnPosition,
+  onLearnPosition,
   positionColors,
   onEditPositionColor,
+  groups,
+  groupHotkeys,
+  onBindGroupKey,
+  groupMidiNotes,
+  onBindGroupMidiNote,
+  midiEnabled,
+  midiAvailable,
+  learnGroup,
+  onLearnGroup,
   disabled,
 }: SoundboardHotkeyProfileProps): React.JSX.Element {
-  const conflictFor = useKeybindConflicts();
+  const conflictFor = useKeybindConflicts(groups);
   return (
     <>
+      <div className="soundboard-profile__section-header">Positions</div>
       {Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, position) => {
         const clip = activeOwnClips[position];
+        const learning = learnPosition === position;
+        const note = midiNotes[position];
         return (
           <div
             key={position}
@@ -79,6 +93,28 @@ export function SoundboardHotkeyProfile({
                 conflict={conflictFor(positionId(position))}
               />
             </div>
+            {midiEnabled && (
+              <button
+                type="button"
+                className={`seg-btn soundboard-profile__midi-btn${learning ? ' seg-btn--armed-danger' : ''}`}
+                disabled={disabled || !midiAvailable}
+                title={learning ? 'Press a pad on your controller' : `Assign a MIDI note to position ${position + 1}`}
+                onClick={() => onLearnPosition(learning ? null : position)}
+              >
+                {learning ? 'Pad…' : note !== null && note !== undefined ? `Note ${note}` : 'Learn'}
+              </button>
+            )}
+            {midiEnabled && note !== null && note !== undefined && (
+              <button
+                type="button"
+                className="seg-btn soundboard-profile__midi-clear"
+                disabled={disabled}
+                title={`Clear the MIDI note for position ${position + 1}`}
+                onClick={() => onBindPositionMidiNote(position, null)}
+              >
+                Clear
+              </button>
+            )}
             {/* `title` carries the full name, since the column ellipsises. */}
             <span className="soundboard-profile__clip" title={clip?.name}>
               {clip ? clip.name : 'Empty'}
@@ -86,6 +122,56 @@ export function SoundboardHotkeyProfile({
           </div>
         );
       })}
+
+      <div className="soundboard-profile__section-header">Groups</div>
+      {groups.length === 0 ? (
+        <div className="soundboard-profile__empty">No groups added</div>
+      ) : (
+        groups.map((group) => {
+          const learning = learnGroup === group.id;
+          const note = groupMidiNotes[group.id];
+          return (
+            <div key={group.id} className="soundboard-profile__row">
+              <span className="soundboard-profile__slot" aria-hidden />
+              {positionColors && <span className="soundboard-profile__swatch-spacer" aria-hidden />}
+              <div className="soundboard-manager__keybind">
+                <KeybindRow
+                  value={groupHotkeys[group.id] ?? ''}
+                  onChange={(key) => onBindGroupKey(group.id, key)}
+                  clearLabel={`${group.name} keybind`}
+                  disabled={disabled}
+                  conflict={conflictFor(groupId(group.id))}
+                />
+              </div>
+              {midiEnabled && (
+                <button
+                  type="button"
+                  className={`seg-btn soundboard-profile__midi-btn${learning ? ' seg-btn--armed-danger' : ''}`}
+                  disabled={disabled || !midiAvailable}
+                  title={learning ? 'Press a pad on your controller' : 'Assign a MIDI note to this group'}
+                  onClick={() => onLearnGroup(learning ? null : group.id)}
+                >
+                  {learning ? 'Pad…' : note !== null && note !== undefined ? `Note ${note}` : 'Learn'}
+                </button>
+              )}
+              {midiEnabled && note !== null && note !== undefined && (
+                <button
+                  type="button"
+                  className="seg-btn soundboard-profile__midi-clear"
+                  disabled={disabled}
+                  title={`Clear the MIDI note for "${group.name}"`}
+                  onClick={() => onBindGroupMidiNote(group.id, null)}
+                >
+                  Clear
+                </button>
+              )}
+              <span className="soundboard-profile__clip" title={group.name}>
+                {group.name}
+              </span>
+            </div>
+          );
+        })
+      )}
     </>
   );
 }

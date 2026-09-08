@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
-import type { SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
+import { groupShareState } from '@chickadee/shared';
 import {
   bindingsSignature,
+  groupBindingsSignature,
   isTextEntryTarget,
+  resolveGroupKeyBindings,
+  resolveGroupMidiBindings,
   resolveKeyBindings,
   resolveMidiBindings,
 } from '../lib/soundboardPositions';
@@ -20,27 +24,30 @@ export interface SoundboardHotkeysArgs {
   /** The active clips, in display order — position N is `activeOwnClips[N]`. */
   activeOwnClips: SoundboardLibraryClip[];
   triggerClip: (source: SoundboardClipSource, clipId: string) => void;
+  /** Group id -> accelerator; '' unbound. */
+  groupHotkeys?: Record<string, string>;
+  /** Group id -> MIDI note, null unbound. */
+  groupMidiNotes?: Record<string, number | null>;
+  /** All own clips to determine whether a group is active or inactive. */
+  allOwnClips?: SoundboardLibraryClip[];
+  groups?: SoundboardGroup[];
+  onToggleGroup?: (groupId: string, shared: boolean) => void;
 }
 
 export interface SoundboardHotkeys {
   /** MIDI note -> position, for useMidiTriggers. */
   midiBindings: Map<number, number>;
+  /** MIDI note -> groupId, for useMidiTriggers. */
+  midiGroupBindings: Map<number, string>;
   /** Fire the clip at `position`, applying the same guards as a key press. Used by the MIDI path. */
   triggerPosition: (position: number) => void;
+  /** Toggle group between active and inactive. Used by the MIDI path. */
+  triggerGroup: (groupId: string) => void;
 }
 
 /**
- * Registers the POSITIONAL soundboard key bindings with the main process and
- * plays the clip at the fired position.
- *
- * Deliberately not folded into useKeybindSync: that hook is a flat list of 1:1
- * key-to-action effects, whereas this one owns a resolution model (position ->
- * active clip) and a full-replace reconcile.
- *
- * Registration depends ONLY on the keys and the global flag — never on the
- * library. Adding a clip, activating a group or reordering anything changes
- * which sound a position plays without touching main at all, which is the whole
- * point of binding positions rather than clip identities.
+ * Registers the POSITIONAL soundboard key bindings and GROUP hotkeys with the
+ * main process, triggering sounds or toggling soundboard groups.
  */
 export function useSoundboardHotkeys({
   hotkeys,
@@ -50,12 +57,25 @@ export function useSoundboardHotkeys({
   customEnabled,
   activeOwnClips,
   triggerClip,
+  groupHotkeys,
+  groupMidiNotes,
+  allOwnClips,
+  groups,
+  onToggleGroup,
 }: SoundboardHotkeysArgs): SoundboardHotkeys {
   const bindings = useMemo(() => resolveKeyBindings(hotkeys), [hotkeys]);
   const midiBindings = useMemo(() => resolveMidiBindings(midiNotes), [midiNotes]);
-  // A value signature, never the array identity — otherwise every settings
-  // write re-pushes the whole set and restarts the global hook.
   const signature = bindingsSignature(bindings, global);
+
+  const groupBindings = useMemo(
+    () => resolveGroupKeyBindings(groupHotkeys ?? {}, groups),
+    [groupHotkeys, groups],
+  );
+  const midiGroupBindings = useMemo(
+    () => resolveGroupMidiBindings(groupMidiNotes ?? {}, groups),
+    [groupMidiNotes, groups],
+  );
+  const groupSignature = groupBindingsSignature(groupBindings, global);
 
   const bindingsRef = useRef(bindings);
   bindingsRef.current = bindings;
@@ -66,32 +86,45 @@ export function useSoundboardHotkeys({
   const activeRef = useRef(enabled && customEnabled);
   activeRef.current = enabled && customEnabled;
 
+  const groupBindingsRef = useRef(groupBindings);
+  groupBindingsRef.current = groupBindings;
+  const allClipsRef = useRef(allOwnClips ?? []);
+  allClipsRef.current = allOwnClips ?? [];
+  const onToggleGroupRef = useRef(onToggleGroup);
+  onToggleGroupRef.current = onToggleGroup;
+
   const triggerPositionRef = useRef((position: number) => {
     if (!activeRef.current) return;
     const clip = clipsRef.current[position];
-    // Fewer active clips than bound positions is normal, not an error: the
-    // extra keys are simply inert until the user shares more.
     if (!clip) return;
     triggerRef.current('custom', clip.hash);
   });
 
-  // Push the whole set whenever it changes, and clear it when the feature is
-  // off so a disabled soundboard can't leave keys live in main.
+  const triggerGroupRef = useRef((groupId: string) => {
+    if (!activeRef.current) return;
+    const clips = allClipsRef.current;
+    const turnsOn = groupShareState(clips, groupId) === 'none';
+    onToggleGroupRef.current?.(groupId, turnsOn);
+  });
+
   useEffect(() => {
     const active = enabled && customEnabled;
     void window.chickadee?.soundboardKeybinds.set({
       global,
       bindings: active ? bindingsRef.current : [],
     });
-    // signature covers the bindings + global flag by value; enabled/customEnabled
-    // gate whether they're pushed at all.
   }, [signature, enabled, customEnabled, global]);
 
   useEffect(() => {
+    const active = enabled && customEnabled;
+    void window.chickadee?.soundboardKeybinds.setGroups?.({
+      global,
+      bindings: active ? groupBindingsRef.current : [],
+    });
+  }, [groupSignature, enabled, customEnabled, global]);
+
+  useEffect(() => {
     return window.chickadee?.soundboardKeybinds.onSlot((payload) => {
-      // Only reachable on the focused (before-input) path — when the app is
-      // unfocused activeElement is the body, so this correctly no-ops and
-      // triggering still works while gaming.
       if (isTextEntryTarget(document.activeElement)) return;
       const position = Number(payload);
       if (!Number.isInteger(position)) return;
@@ -99,8 +132,18 @@ export function useSoundboardHotkeys({
     });
   }, []);
 
+  useEffect(() => {
+    return window.chickadee?.soundboardKeybinds.onGroup?.((groupId) => {
+      if (isTextEntryTarget(document.activeElement)) return;
+      if (!groupId) return;
+      triggerGroupRef.current(groupId);
+    });
+  }, []);
+
   return {
     midiBindings,
+    midiGroupBindings,
     triggerPosition: (position: number) => triggerPositionRef.current(position),
+    triggerGroup: (groupId: string) => triggerGroupRef.current(groupId),
   };
 }

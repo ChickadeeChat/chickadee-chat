@@ -2,7 +2,7 @@ import { handleInvoke } from './ipcHandle';
 import type { KeybindChannel } from '../ipc/channels';
 import type { BrowserWindow, Input } from 'electron';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
-import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from '@chickadee/shared';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_SOUNDBOARD_GROUPS_TOTAL } from '@chickadee/shared';
 import {
   acceleratorToInputCode,
   acceleratorToKeyCode,
@@ -22,9 +22,8 @@ interface HotkeyState extends HotkeyModifiers {
   onToggle: string;
   onStop?: string;
   /**
-   * Only the soundboard position slots use it — they share one channel and
-   * identify themselves by index. Deliberately NOT on hotkeyLogic's
-   * HotkeyEdgeState: a pure edge decision has no business knowing about payloads.
+   * Only the soundboard position slots and group slots use it — they identify
+   * themselves by index or groupId payload.
    */
   payload?: string;
 }
@@ -41,6 +40,9 @@ const UNBOUND: Pick<HotkeyState, 'keyCode' | 'inputCode' | 'ctrl' | 'alt' | 'shi
 /** One slot per trigger position. Derived from the same cap the renderer's SOUNDBOARD_POSITION_COUNT is, so the two can't drift. */
 const SOUNDBOARD_SLOT_COUNT = MAX_ACTIVE_SOUNDBOARD_CLIPS;
 const SOUNDBOARD_SLOT_CHANNEL = 'chickadee:soundboard-slot';
+
+const SOUNDBOARD_GROUP_SLOT_COUNT = MAX_SOUNDBOARD_GROUPS_TOTAL;
+const SOUNDBOARD_GROUP_CHANNEL = 'chickadee:soundboard-group';
 
 const hotkeys: Record<string, HotkeyState> = {
   ptt: { ...UNBOUND, mode: 'hold', isHeld: false, onStart: 'chickadee:ptt-start', onToggle: 'chickadee:ptt-toggle', onStop: 'chickadee:ptt-stop' },
@@ -60,6 +62,12 @@ const hotkeys: Record<string, HotkeyState> = {
     Array.from({ length: SOUNDBOARD_SLOT_COUNT }, (_, i) => [
       `soundboard${i}`,
       { ...UNBOUND, mode: 'toggle' as const, isHeld: false, onToggle: SOUNDBOARD_SLOT_CHANNEL },
+    ]),
+  ),
+  ...Object.fromEntries(
+    Array.from({ length: SOUNDBOARD_GROUP_SLOT_COUNT }, (_, i) => [
+      `soundboardGroup${i}`,
+      { ...UNBOUND, mode: 'toggle' as const, isHeld: false, onToggle: SOUNDBOARD_GROUP_CHANNEL },
     ]),
   ),
 };
@@ -183,6 +191,25 @@ export function registerPushToTalk(): void {
         applyAccelerator(hk, binding.key, opts.global);
         hk.payload = String(binding.position);
       }
+      updateUiohookState();
+    },
+  );
+
+  handleInvoke(
+    'chickadee:set-soundboard-group-keybinds',
+    (_e, opts: { global: boolean; bindings: { id: string; key: string }[] }) => {
+      for (let i = 0; i < SOUNDBOARD_GROUP_SLOT_COUNT; i += 1) {
+        const hk = hotkeys[`soundboardGroup${i}`];
+        applyAccelerator(hk, null);
+        hk.payload = undefined;
+        hk.isHeld = false;
+      }
+      (opts.bindings ?? []).slice(0, SOUNDBOARD_GROUP_SLOT_COUNT).forEach((binding, i) => {
+        const hk = hotkeys[`soundboardGroup${i}`];
+        if (!hk) return;
+        applyAccelerator(hk, binding.key, opts.global);
+        hk.payload = binding.id;
+      });
       updateUiohookState();
     },
   );

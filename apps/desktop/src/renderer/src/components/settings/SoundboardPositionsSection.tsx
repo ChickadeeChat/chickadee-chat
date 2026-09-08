@@ -1,16 +1,20 @@
-import type { SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SoundboardTriggerToggles } from './SoundboardTriggerToggles';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useSetting } from '../../hooks/useSetting';
-import { positionId } from '../../lib/keybindConflicts';
+import { groupId, positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardPositionsSectionProps {
   soundboardPanelKey: string;
   onChangeSoundboardPanelKey: (key: string) => void;
+  panelMidiNote?: number | null;
+  onChangePanelMidiNote?: (note: number | null) => void;
+  learnPanel?: boolean;
+  onChangeLearnPanel?: (learning: boolean) => void;
   soundboardEnabled: boolean;
   hotkeys: string[];
   onChangeHotkeys: (keys: string[]) => void;
@@ -23,6 +27,13 @@ interface SoundboardPositionsSectionProps {
   onChangeLearnPosition: (position: number | null) => void;
   /** Active clips in display order — index N is what position N plays right now. */
   activeOwnClips: SoundboardLibraryClip[];
+  groups?: SoundboardGroup[];
+  groupHotkeys?: Record<string, string>;
+  onChangeGroupHotkeys?: (keys: Record<string, string>) => void;
+  groupMidiNotes?: Record<string, number | null>;
+  onChangeGroupMidiNotes?: (notes: Record<string, number | null>) => void;
+  learnGroup?: string | null;
+  onChangeLearnGroup?: (groupId: string | null) => void;
   disabled: boolean;
 }
 
@@ -38,6 +49,10 @@ interface SoundboardPositionsSectionProps {
 export function SoundboardPositionsSection({
   soundboardPanelKey,
   onChangeSoundboardPanelKey,
+  panelMidiNote,
+  onChangePanelMidiNote,
+  learnPanel,
+  onChangeLearnPanel,
   soundboardEnabled,
   hotkeys,
   onChangeHotkeys,
@@ -48,6 +63,13 @@ export function SoundboardPositionsSection({
   learnPosition,
   onChangeLearnPosition,
   activeOwnClips,
+  groups,
+  groupHotkeys,
+  onChangeGroupHotkeys,
+  groupMidiNotes,
+  onChangeGroupMidiNotes,
+  learnGroup,
+  onChangeLearnGroup,
   disabled,
 }: SoundboardPositionsSectionProps): React.JSX.Element {
   function setKeyAt(position: number, key: string): void {
@@ -58,7 +80,7 @@ export function SoundboardPositionsSection({
     onChangeMidiNotes(midiNotes.map((n, i) => (i === position ? note : n)));
   }
 
-  const conflictFor = useKeybindConflicts();
+  const conflictFor = useKeybindConflicts(groups);
   const [midiEnabled] = useSetting('soundboardMidiEnabled');
 
   return (
@@ -66,13 +88,37 @@ export function SoundboardPositionsSection({
       <SettingsSection id="section-kb-soundboard" title="Soundboard" />
 
       <SettingsRow label="Soundboard Panel Key" disabled={!soundboardEnabled}>
-        <KeybindRow
-          value={soundboardPanelKey}
-          onChange={onChangeSoundboardPanelKey}
-          clearLabel="Soundboard Panel keybind"
-          disabled={!soundboardEnabled}
-          conflict={conflictFor('soundboardPanelKey')}
-        />
+        <div className="kb-position-row">
+          <KeybindRow
+            value={soundboardPanelKey}
+            onChange={onChangeSoundboardPanelKey}
+            clearLabel="Soundboard Panel keybind"
+            disabled={!soundboardEnabled}
+            conflict={conflictFor('soundboardPanelKey')}
+          />
+          {midiEnabled && (
+            <button
+              type="button"
+              className={`seg-btn${learnPanel ? ' seg-btn--armed-danger' : ''}`}
+              disabled={!soundboardEnabled || !midiAvailable}
+              title={learnPanel ? 'Press a pad on your controller' : 'Assign a MIDI note to toggle the soundboard panel'}
+              onClick={() => onChangeLearnPanel?.(!learnPanel)}
+            >
+              {learnPanel ? 'Press a pad…' : panelMidiNote !== null && panelMidiNote !== undefined ? `Note ${panelMidiNote}` : 'Learn'}
+            </button>
+          )}
+          {midiEnabled && panelMidiNote !== null && panelMidiNote !== undefined && (
+            <button
+              type="button"
+              className="seg-btn"
+              disabled={!soundboardEnabled}
+              title="Clear the MIDI note for the soundboard panel"
+              onClick={() => onChangePanelMidiNote?.(null)}
+            >
+              Clear
+            </button>
+          )}
+        </div>
       </SettingsRow>
 
       <SoundboardTriggerToggles midiAvailable={midiAvailable} midiDeviceCount={midiDeviceCount} disabled={disabled} />
@@ -96,6 +142,7 @@ export function SoundboardPositionsSection({
               />
               {midiEnabled && (
                 <button
+                  type="button"
                   className={`seg-btn${learning ? ' seg-btn--armed-danger' : ''}`}
                   disabled={disabled || !midiAvailable}
                   title={learning ? 'Press a pad on your controller' : 'Assign a MIDI note to this position'}
@@ -106,6 +153,7 @@ export function SoundboardPositionsSection({
               )}
               {midiEnabled && note !== null && note !== undefined && (
                 <button
+                  type="button"
                   className="seg-btn"
                   disabled={disabled}
                   title={`Clear the MIDI note for position ${position + 1}`}
@@ -118,6 +166,55 @@ export function SoundboardPositionsSection({
           </SettingsRow>
         );
       })}
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-kb-soundboard-groups" title="Sound Groups" />
+
+      {(!groups || groups.length === 0) ? (
+        <SettingsRow label="Groups" hint="No groups yet. Add groups in Settings > Soundboard.">
+          <span />
+        </SettingsRow>
+      ) : (
+        groups.map((group) => {
+          const learning = learnGroup === group.id;
+          const note = groupMidiNotes?.[group.id];
+          return (
+            <SettingsRow key={group.id} label={group.name} hint="Activate or deactivate this group">
+              <div className="kb-position-row">
+                <KeybindRow
+                  value={groupHotkeys?.[group.id] ?? ''}
+                  onChange={(key) => onChangeGroupHotkeys?.({ ...(groupHotkeys ?? {}), [group.id]: key })}
+                  clearLabel={`${group.name} keybind`}
+                  disabled={disabled}
+                  conflict={conflictFor(groupId(group.id))}
+                />
+                {midiEnabled && (
+                  <button
+                    type="button"
+                    className={`seg-btn${learning ? ' seg-btn--armed-danger' : ''}`}
+                    disabled={disabled || !midiAvailable}
+                    title={learning ? 'Press a pad on your controller' : 'Assign a MIDI note to this group'}
+                    onClick={() => onChangeLearnGroup?.(learning ? null : group.id)}
+                  >
+                    {learning ? 'Press a pad…' : note !== null && note !== undefined ? `Note ${note}` : 'Learn'}
+                  </button>
+                )}
+                {midiEnabled && note !== null && note !== undefined && (
+                  <button
+                    type="button"
+                    className="seg-btn"
+                    disabled={disabled}
+                    title={`Clear the MIDI note for "${group.name}"`}
+                    onClick={() => onChangeGroupMidiNotes?.({ ...(groupMidiNotes ?? {}), [group.id]: null })}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </SettingsRow>
+          );
+        })
+      )}
     </>
   );
 }

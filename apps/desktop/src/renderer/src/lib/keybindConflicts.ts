@@ -51,16 +51,25 @@ function isPositionId(id: string): boolean {
   return id.startsWith('position:');
 }
 
+/** Id of a soundboard group, so both of its editors look up the same entry. */
+export function groupId(id: string): string {
+  return `group:${id}`;
+}
+
+function isGroupId(id: string): boolean {
+  return id.startsWith('group:');
+}
+
 export type ConflictKind = 'both-fire' | 'shadowed';
 
 export interface KeybindConflict {
   kind: ConflictKind;
-  /** Other claimants; for `shadowed`, the one position that wins the key. */
+  /** Other claimants; for `shadowed`, the one position or group that wins the key. */
   others: string[];
 }
 
 export interface KeybindEntry {
-  /** A `KeybindSettingKey`, or `positionId(n)` for a soundboard slot. */
+  /** A `KeybindSettingKey`, `positionId(n)`, or `groupId(id)`. */
   id: string;
   label: string;
   /** '' is unbound and never collides. */
@@ -70,6 +79,8 @@ export interface KeybindEntry {
 export function collectKeybindEntries(
   keys: Record<KeybindSettingKey, string>,
   soundboardHotkeys: readonly string[],
+  groupHotkeys?: Record<string, string>,
+  groups?: readonly { id: string; name: string }[],
 ): KeybindEntry[] {
   const entries: KeybindEntry[] = Object.entries(KEYBIND_LABELS).map(([key, label]) => ({
     id: key,
@@ -83,6 +94,21 @@ export function collectKeybindEntries(
       accelerator,
     });
   });
+  if (groupHotkeys) {
+    const groupNameById = new Map((groups ?? []).map((g) => [g.id, g.name]));
+    const ids = groups ? groups.map((g) => g.id) : Object.keys(groupHotkeys);
+    for (const id of ids) {
+      const accelerator = groupHotkeys[id];
+      if (accelerator !== undefined) {
+        const name = groupNameById.get(id);
+        entries.push({
+          id: groupId(id),
+          label: name ? `Group "${name}"` : 'Soundboard group',
+          accelerator,
+        });
+      }
+    }
+  }
   return entries;
 }
 
@@ -99,14 +125,16 @@ export function findKeybindConflicts(entries: readonly KeybindEntry[]): Map<stri
   const conflicts = new Map<string, KeybindConflict>();
   for (const group of byAccelerator.values()) {
     if (group.length < 2) continue;
-    // collectKeybindEntries emits positions in ascending order, so the first one
-    // here is the one resolveKeyBindings keeps.
-    const winner = group.find((entry) => isPositionId(entry.id));
+    const positionWinner = group.find((entry) => isPositionId(entry.id));
+    const groupWinner = group.find((entry) => isGroupId(entry.id));
     for (const entry of group) {
-      const shadowed = winner !== undefined && entry !== winner && isPositionId(entry.id);
+      const shadowedPosition = positionWinner !== undefined && entry !== positionWinner && isPositionId(entry.id);
+      const shadowedGroup = groupWinner !== undefined && entry !== groupWinner && isGroupId(entry.id);
+      const shadowed = shadowedPosition || shadowedGroup;
+      const winner = shadowedPosition ? positionWinner : groupWinner;
       conflicts.set(entry.id, {
         kind: shadowed ? 'shadowed' : 'both-fire',
-        others: shadowed
+        others: shadowed && winner
           ? [winner.label]
           : group.filter((other) => other !== entry).map((other) => other.label),
       });

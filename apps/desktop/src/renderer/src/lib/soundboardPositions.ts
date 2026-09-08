@@ -36,13 +36,15 @@ export function normalizePositionColors(raw: unknown, count: number = SOUNDBOARD
   return Array.from({ length: count }, (_, i) => sanitizeAccentColor(list[i]));
 }
 
+/** Coerce a raw value into a valid MIDI note number (0–127) or null. */
+export function normalizeMidiNote(raw: unknown): number | null {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 127 ? raw : null;
+}
+
 /** Coerce a persisted value into exactly SOUNDBOARD_POSITION_COUNT MIDI notes; `null` means unbound. */
 export function normalizeMidiNotes(raw: unknown, count: number = SOUNDBOARD_POSITION_COUNT): (number | null)[] {
   const list = Array.isArray(raw) ? raw : [];
-  return Array.from({ length: count }, (_, i) => {
-    const value = list[i];
-    return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 127 ? value : null;
-  });
+  return Array.from({ length: count }, (_, i) => normalizeMidiNote(list[i]));
 }
 
 export interface ClipPositionBinding {
@@ -158,4 +160,65 @@ export function isTextEntryTarget(el: { tagName?: string; isContentEditable?: bo
   if (el.isContentEditable) return true;
   const tag = el.tagName?.toUpperCase();
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+/** Coerce a persisted object into valid groupId -> accelerator strings. */
+export function normalizeGroupHotkeys(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string') out[k] = v;
+  }
+  return out;
+}
+
+/** Coerce a persisted object into valid groupId -> MIDI note numbers (0–127) or null. */
+export function normalizeGroupMidiNotes(raw: unknown): Record<string, number | null> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, number | null> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    out[k] = normalizeMidiNote(v);
+  }
+  return out;
+}
+
+export interface GroupKeyBinding {
+  id: string;
+  key: string;
+}
+
+/** Deduped group keybindings to register with main; first group wins duplicate key. */
+export function resolveGroupKeyBindings(
+  groupHotkeys: Record<string, string>,
+  groups?: readonly { id: string }[],
+): GroupKeyBinding[] {
+  const out: GroupKeyBinding[] = [];
+  const seen = new Set<string>();
+  const ids = groups ? groups.map((g) => g.id) : Object.keys(groupHotkeys);
+  for (const id of ids) {
+    const key = groupHotkeys[id];
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id, key });
+  }
+  return out;
+}
+
+export function groupBindingsSignature(bindings: readonly GroupKeyBinding[], global: boolean): string {
+  return `${global ? 'g' : 'f'}|${bindings.map((b) => `${b.id}:${b.key}`).join(',')}`;
+}
+
+/** MIDI note -> groupId, first group winning a duplicate note. */
+export function resolveGroupMidiBindings(
+  notes: Record<string, number | null>,
+  groups?: readonly { id: string }[],
+): Map<number, string> {
+  const out = new Map<number, string>();
+  const ids = groups ? groups.map((g) => g.id) : Object.keys(notes);
+  for (const id of ids) {
+    const note = notes[id];
+    if (note === null || note === undefined) continue;
+    if (!out.has(note)) out.set(note, id);
+  }
+  return out;
 }

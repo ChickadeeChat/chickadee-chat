@@ -106,6 +106,7 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Soundboard Panel Key', description: 'System-wide hotkey to toggle soundboard', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['soundboard', 'panel', 'keybind', 'hotkey', 'bind'] },
   { label: 'Soundboard Trigger Keys', description: 'Bind keys to soundboard positions (each plays the Nth active clip)', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['soundboard', 'sound', 'clip', 'position', 'slot', 'keybind', 'hotkey', 'bind', 'trigger', 'f1', 'launchpad'] },
   { label: 'MIDI Input', description: 'Trigger soundboard clips from a MIDI controller or launchpad', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['midi', 'launchpad', 'novation', 'controller', 'pad', 'note', 'soundboard', 'trigger'] },
+  { label: 'Sound Groups', description: 'Bind hotkeys and MIDI notes to activate or deactivate sound groups', tab: 'keybindings', sectionId: 'section-kb-soundboard-groups', keywords: ['soundboard', 'group', 'bank', 'keybind', 'hotkey', 'midi', 'trigger', 'activate'] },
   { label: 'Signaling Server', description: 'Which signaling server you are currently connected through', tab: 'connection', sectionId: 'section-connection-status', keywords: ['signaling', 'server', 'connection', 'status', 'connected', 'endpoint', 'host', 'offline', 'down', 'outage'] },
   { label: 'Backup Signaling Servers', description: 'Extra signaling servers tried automatically when the usual one is down', tab: 'connection', sectionId: 'section-connection-status', keywords: ['backup', 'fallback', 'failover', 'signaling', 'server', 'outage', 'down', 'offline', 'redundancy', 'alternate', 'secondary', 'cant connect', 'unreachable'] },
   { label: 'Host a Signaling Server', description: 'Run a signaling server on this PC as a backup for your group', tab: 'connection', sectionId: 'section-connection-host', keywords: ['host', 'hosting', 'self host', 'local', 'server', 'lan', 'own server', 'signaling', 'backup', 'offline', 'port', 'firewall'] },
@@ -147,6 +148,7 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
     { label: 'Video', id: 'section-kb-video' },
     { label: 'Chat', id: 'section-kb-chat' },
     { label: 'Soundboard', id: 'section-kb-soundboard' },
+    { label: 'Sound Groups', id: 'section-kb-soundboard-groups' },
   ],
   soundboard: [
     { label: 'General', id: 'section-soundboard-general' },
@@ -341,6 +343,9 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   soundboardPositionColors: 'Tile Colors',
   soundboardHotkeys: 'Soundboard Trigger Keys',
   soundboardMidiNotes: 'MIDI Input',
+  soundboardGroupHotkeys: 'Sound Groups',
+  soundboardGroupMidiNotes: 'Sound Groups',
   soundboardHotkeysGlobal: 'Soundboard Trigger Keys',
   soundboardMidiEnabled: 'MIDI Input',
+  soundboardPanelMidiNote: 'MIDI Input',
 };

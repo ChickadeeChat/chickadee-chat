@@ -29,7 +29,14 @@ import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
 import { useCustomStatus } from './hooks/useCustomStatus';
 import { useSetting } from './hooks/useSetting';
-import { normalizeHotkeys, normalizeMidiNotes, normalizePositionColors } from './lib/soundboardPositions';
+import {
+  normalizeGroupHotkeys,
+  normalizeGroupMidiNotes,
+  normalizeHotkeys,
+  normalizeMidiNote,
+  normalizeMidiNotes,
+  normalizePositionColors,
+} from './lib/soundboardPositions';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useSpaceJoin } from './hooks/useSpaceJoin';
@@ -1042,9 +1049,39 @@ export function App(): React.JSX.Element {
   const soundboardHotkeys = useMemo(() => normalizeHotkeys(rawSoundboardHotkeys), [rawSoundboardHotkeys]);
   const [rawSoundboardMidiNotes, applySoundboardMidiNotes] = useSetting('soundboardMidiNotes');
   const soundboardMidiNotes = useMemo(() => normalizeMidiNotes(rawSoundboardMidiNotes), [rawSoundboardMidiNotes]);
+  const [rawSoundboardGroupHotkeys, applySoundboardGroupHotkeys] = useSetting('soundboardGroupHotkeys');
+  const soundboardGroupHotkeys = useMemo(() => normalizeGroupHotkeys(rawSoundboardGroupHotkeys), [rawSoundboardGroupHotkeys]);
+  const [rawSoundboardGroupMidiNotes, applySoundboardGroupMidiNotes] = useSetting('soundboardGroupMidiNotes');
+  const soundboardGroupMidiNotes = useMemo(() => normalizeGroupMidiNotes(rawSoundboardGroupMidiNotes), [rawSoundboardGroupMidiNotes]);
   const [soundboardHotkeysGlobal] = useSetting('soundboardHotkeysGlobal');
   const [soundboardMidiEnabled] = useSetting('soundboardMidiEnabled');
+  const [rawSoundboardPanelMidiNote, applySoundboardPanelMidiNote] = useSetting('soundboardPanelMidiNote');
+  const soundboardPanelMidiNote = useMemo(() => normalizeMidiNote(rawSoundboardPanelMidiNote), [rawSoundboardPanelMidiNote]);
   const [midiLearnPosition, setMidiLearnPosition] = useState<number | null>(null);
+  const [midiLearnGroup, setMidiLearnGroup] = useState<string | null>(null);
+  const [midiLearnPanel, setMidiLearnPanel] = useState<boolean>(false);
+
+  const handleSetMidiLearnPosition = useCallback((pos: number | null) => {
+    setMidiLearnPosition(pos);
+    if (pos !== null) {
+      setMidiLearnGroup(null);
+      setMidiLearnPanel(false);
+    }
+  }, []);
+  const handleSetMidiLearnGroup = useCallback((groupId: string | null) => {
+    setMidiLearnGroup(groupId);
+    if (groupId !== null) {
+      setMidiLearnPosition(null);
+      setMidiLearnPanel(false);
+    }
+  }, []);
+  const handleSetMidiLearnPanel = useCallback((learning: boolean) => {
+    setMidiLearnPanel(learning);
+    if (learning) {
+      setMidiLearnPosition(null);
+      setMidiLearnGroup(null);
+    }
+  }, []);
 
   const soundboardPositions = useSoundboardHotkeys({
     hotkeys: soundboardHotkeys,
@@ -1054,6 +1091,11 @@ export function App(): React.JSX.Element {
     customEnabled: soundboardCustomEnabled,
     activeOwnClips: soundboardLibrary.activeOwnClips,
     triggerClip: soundboardPlayback.triggerClip,
+    groupHotkeys: soundboardGroupHotkeys,
+    groupMidiNotes: soundboardGroupMidiNotes,
+    allOwnClips: soundboardLibrary.ownClips,
+    groups: soundboardLibrary.groups,
+    onToggleGroup: soundboardLibrary.setGroupShared,
   });
   const handleMidiLearned = useCallback(
     (position: number, note: number) => {
@@ -1062,12 +1104,34 @@ export function App(): React.JSX.Element {
     },
     [applySoundboardMidiNotes, soundboardMidiNotes],
   );
+  const handleMidiGroupLearned = useCallback(
+    (groupId: string, note: number) => {
+      applySoundboardGroupMidiNotes({ ...soundboardGroupMidiNotes, [groupId]: note });
+      setMidiLearnGroup(null);
+    },
+    [applySoundboardGroupMidiNotes, soundboardGroupMidiNotes],
+  );
+  const handleMidiPanelLearned = useCallback(
+    (note: number) => {
+      applySoundboardPanelMidiNote(note);
+      setMidiLearnPanel(false);
+    },
+    [applySoundboardPanelMidiNote],
+  );
   const midiStatus = useMidiTriggers({
-    enabled: soundboardMidiEnabled && soundboardEnabled && soundboardCustomEnabled,
+    enabled: soundboardMidiEnabled && soundboardEnabled,
     midiBindings: soundboardPositions.midiBindings,
     triggerPosition: soundboardPositions.triggerPosition,
     learnPosition: midiLearnPosition,
     onLearned: handleMidiLearned,
+    midiGroupBindings: soundboardPositions.midiGroupBindings,
+    triggerGroup: soundboardPositions.triggerGroup,
+    learnGroup: midiLearnGroup,
+    onLearnedGroup: handleMidiGroupLearned,
+    panelMidiNote: soundboardPanelMidiNote,
+    triggerPanel: toggleSoundboardPanel,
+    learnPanel: midiLearnPanel,
+    onLearnedPanel: handleMidiPanelLearned,
   });
 
   // Send/drop entry points, the window-level drop guard, and the trust list.
@@ -1718,6 +1782,7 @@ export function App(): React.JSX.Element {
         labelsEnabled={soundboardLabelsShown}
         keybindDisplay={soundboardKeybindDisplay}
         hotkeys={soundboardHotkeys}
+        groupHotkeys={soundboardGroupHotkeys}
         ownPositionColors={activePositionColors}
         selfName={displayName}
         selfAccent={selfColor}
@@ -2317,7 +2382,20 @@ export function App(): React.JSX.Element {
           soundboardAddError={soundboardLibrary.addError}
           onCreateSoundboardGroup={soundboardLibrary.createGroup}
           onRenameSoundboardGroup={soundboardLibrary.renameGroup}
-          onDeleteSoundboardGroup={soundboardLibrary.deleteGroup}
+          onDeleteSoundboardGroup={(id) => {
+            soundboardLibrary.deleteGroup(id);
+            if (midiLearnGroup === id) setMidiLearnGroup(null);
+            if (id in soundboardGroupHotkeys) {
+              const nextKeys = { ...soundboardGroupHotkeys };
+              delete nextKeys[id];
+              applySoundboardGroupHotkeys(nextKeys);
+            }
+            if (id in soundboardGroupMidiNotes) {
+              const nextMidi = { ...soundboardGroupMidiNotes };
+              delete nextMidi[id];
+              applySoundboardGroupMidiNotes(nextMidi);
+            }
+          }}
           onSetSoundboardClipShared={soundboardLibrary.setClipShared}
           onSetSoundboardGroupShared={soundboardLibrary.setGroupShared}
           onMoveSoundboardClip={soundboardLibrary.moveClip}
@@ -2326,10 +2404,20 @@ export function App(): React.JSX.Element {
           onChangeSoundboardHotkeys={applySoundboardHotkeys}
           soundboardMidiNotes={soundboardMidiNotes}
           onChangeSoundboardMidiNotes={applySoundboardMidiNotes}
+          soundboardGroupHotkeys={soundboardGroupHotkeys}
+          onChangeSoundboardGroupHotkeys={applySoundboardGroupHotkeys}
+          soundboardGroupMidiNotes={soundboardGroupMidiNotes}
+          onChangeSoundboardGroupMidiNotes={applySoundboardGroupMidiNotes}
           midiAvailable={midiStatus.available}
           midiDeviceCount={midiStatus.deviceCount}
           midiLearnPosition={midiLearnPosition}
-          onChangeMidiLearnPosition={setMidiLearnPosition}
+          onChangeMidiLearnPosition={handleSetMidiLearnPosition}
+          midiLearnGroup={midiLearnGroup}
+          onChangeMidiLearnGroup={handleSetMidiLearnGroup}
+          soundboardPanelMidiNote={soundboardPanelMidiNote}
+          onChangeSoundboardPanelMidiNote={applySoundboardPanelMidiNote}
+          midiLearnPanel={midiLearnPanel}
+          onChangeMidiLearnPanel={handleSetMidiLearnPanel}
           soundboardActiveOwnClips={soundboardLibrary.activeOwnClips}
           onRenameSoundboardClip={soundboardLibrary.renameClip}
           onSetSoundboardClipIcon={soundboardLibrary.setClipIcon}

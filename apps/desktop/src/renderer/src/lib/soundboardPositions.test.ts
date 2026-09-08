@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   SOUNDBOARD_POSITION_COUNT,
   bindingsSignature,
+  groupBindingsSignature,
   isTextEntryTarget,
+  normalizeGroupHotkeys,
+  normalizeGroupMidiNotes,
   normalizeHotkeys,
+  normalizeMidiNote,
   normalizeMidiNotes,
   normalizePositionColors,
   positionBindingsByHash,
   positionKeysByHash,
+  resolveGroupKeyBindings,
+  resolveGroupMidiBindings,
   resolveKeyBindings,
   resolveMidiBindings,
 } from './soundboardPositions';
@@ -57,6 +63,20 @@ describe('normalizePositionColors', () => {
 
   it('lowercases, so one colour has one persisted form', () => {
     expect(normalizePositionColors(['#FF6700'], 1)).toEqual(['#ff6700']);
+  });
+});
+
+describe('normalizeMidiNote', () => {
+  it('returns valid 0-127 integer notes as-is', () => {
+    expect(normalizeMidiNote(0)).toBe(0);
+    expect(normalizeMidiNote(60)).toBe(60);
+    expect(normalizeMidiNote(127)).toBe(127);
+  });
+
+  it('rejects out-of-range, non-integer, or non-numeric values', () => {
+    for (const bad of [-1, 128, 3.5, NaN, Infinity, '60', null, undefined, {}, []]) {
+      expect(normalizeMidiNote(bad)).toBeNull();
+    }
   });
 });
 
@@ -195,3 +215,91 @@ describe('positionBindingsByHash', () => {
     expect(positionBindingsByHash(clips, ['F1']).cc).toEqual({ position: 2, key: '' });
   });
 });
+
+describe('normalizeGroupHotkeys', () => {
+  it('returns empty object for non-objects or arrays', () => {
+    for (const bad of [undefined, null, [], 'F1', 42, true]) {
+      expect(normalizeGroupHotkeys(bad)).toEqual({});
+    }
+  });
+
+  it('keeps valid string values and drops non-string values', () => {
+    expect(normalizeGroupHotkeys({ g1: 'F1', g2: 42, g3: null, g4: 'Ctrl+G' })).toEqual({
+      g1: 'F1',
+      g4: 'Ctrl+G',
+    });
+  });
+});
+
+describe('normalizeGroupMidiNotes', () => {
+  it('returns empty object for non-objects or arrays', () => {
+    for (const bad of [undefined, null, [], '60', 42, true]) {
+      expect(normalizeGroupMidiNotes(bad)).toEqual({});
+    }
+  });
+
+  it('preserves valid 0-127 integer notes and maps others to null', () => {
+    expect(normalizeGroupMidiNotes({ g1: 36, g2: 128, g3: -1, g4: 3.5, g5: '60', g6: null })).toEqual({
+      g1: 36,
+      g2: null,
+      g3: null,
+      g4: null,
+      g5: null,
+      g6: null,
+    });
+  });
+});
+
+describe('resolveGroupKeyBindings', () => {
+  it('drops unbound entries and keeps id and key', () => {
+    expect(resolveGroupKeyBindings({ g1: 'F1', g2: '', g3: 'F3' })).toEqual([
+      { id: 'g1', key: 'F1' },
+      { id: 'g3', key: 'F3' },
+    ]);
+  });
+
+  it('dedupes repeated keys with first group winning', () => {
+    expect(resolveGroupKeyBindings({ g1: 'F1', g2: 'F1' })).toEqual([{ id: 'g1', key: 'F1' }]);
+  });
+
+  it('follows the ordering of the passed groups list when provided', () => {
+    const groups = [{ id: 'b' }, { id: 'a' }];
+    expect(resolveGroupKeyBindings({ a: 'F1', b: 'F2' }, groups)).toEqual([
+      { id: 'b', key: 'F2' },
+      { id: 'a', key: 'F1' },
+    ]);
+  });
+});
+
+describe('groupBindingsSignature', () => {
+  it('is stable across identical binding arrays', () => {
+    const a = groupBindingsSignature([{ id: 'g1', key: 'F1' }], true);
+    const b = groupBindingsSignature([{ id: 'g1', key: 'F1' }], true);
+    expect(a).toBe(b);
+  });
+
+  it('changes when global flag or keys change', () => {
+    const bindings = [{ id: 'g1', key: 'F1' }];
+    expect(groupBindingsSignature(bindings, true)).not.toBe(groupBindingsSignature(bindings, false));
+    expect(groupBindingsSignature([{ id: 'g1', key: 'F2' }], true)).not.toBe(groupBindingsSignature(bindings, true));
+  });
+});
+
+describe('resolveGroupMidiBindings', () => {
+  it('maps MIDI notes to group ids', () => {
+    expect([...resolveGroupMidiBindings({ g1: 36, g2: null, g3: 40 })]).toEqual([
+      [36, 'g1'],
+      [40, 'g3'],
+    ]);
+  });
+
+  it('dedupes repeated MIDI note with first group winning', () => {
+    expect([...resolveGroupMidiBindings({ g1: 36, g2: 36 })]).toEqual([[36, 'g1']]);
+  });
+
+  it('follows group order when groups array is provided', () => {
+    const groups = [{ id: 'g2' }, { id: 'g1' }];
+    expect([...resolveGroupMidiBindings({ g1: 36, g2: 36 }, groups)]).toEqual([[36, 'g2']]);
+  });
+});
+

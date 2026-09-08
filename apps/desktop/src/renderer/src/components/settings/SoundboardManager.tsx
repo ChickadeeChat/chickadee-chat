@@ -33,6 +33,10 @@ interface SoundboardManagerProps {
   hotkeys: string[];
   /** Bind (or clear, with '') the key for one position — the same value Settings → Keybindings edits. */
   onBindPositionKey: (position: number, key: string) => void;
+  midiNotes: (number | null)[];
+  onBindPositionMidiNote: (position: number, note: number | null) => void;
+  learnPosition: number | null;
+  onLearnPosition: (position: number | null) => void;
   onRenameClip: (hash: string, name: string) => void;
   selfColor: string;
   onSetClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
@@ -41,6 +45,14 @@ interface SoundboardManagerProps {
   positionColors: string[] | null;
   /** Set (or clear, with null) one position's colour. */
   onSetPositionColor: (position: number, color: string | null) => void;
+  groupHotkeys: Record<string, string>;
+  onBindGroupKey: (groupId: string, key: string) => void;
+  groupMidiNotes: Record<string, number | null>;
+  onBindGroupMidiNote: (groupId: string, note: number | null) => void;
+  midiEnabled: boolean;
+  midiAvailable: boolean;
+  learnGroup: string | null;
+  onLearnGroup: (groupId: string | null) => void;
 }
 
 function clipsInGroup(clips: SoundboardLibraryClip[], groupId: string): SoundboardLibraryClip[] {
@@ -116,12 +128,24 @@ export function SoundboardManager({
   activeOwnClips,
   hotkeys,
   onBindPositionKey,
+  midiNotes,
+  onBindPositionMidiNote,
+  learnPosition,
+  onLearnPosition,
   onRenameClip,
   selfColor,
   onSetClipIcon,
   onSetClipColor,
   positionColors,
   onSetPositionColor,
+  groupHotkeys,
+  onBindGroupKey,
+  groupMidiNotes,
+  onBindGroupMidiNote,
+  midiEnabled,
+  midiAvailable,
+  learnGroup,
+  onLearnGroup,
 }: SoundboardManagerProps): React.JSX.Element {
   const [newGroupName, setNewGroupName] = useState('');
   /** Hash of the clip whose icon picker is open, or null for closed. */
@@ -333,8 +357,21 @@ export function SoundboardManager({
               activeOwnClips={activeOwnClips}
               hotkeys={hotkeys}
               onBindPositionKey={onBindPositionKey}
+              midiNotes={midiNotes}
+              onBindPositionMidiNote={onBindPositionMidiNote}
+              learnPosition={learnPosition}
+              onLearnPosition={onLearnPosition}
               positionColors={positionColors}
               onEditPositionColor={(position) => setColorEdit({ kind: 'position', position })}
+              groups={groups}
+              groupHotkeys={groupHotkeys}
+              onBindGroupKey={onBindGroupKey}
+              groupMidiNotes={groupMidiNotes}
+              onBindGroupMidiNote={onBindGroupMidiNote}
+              midiEnabled={midiEnabled}
+              midiAvailable={midiAvailable}
+              learnGroup={learnGroup}
+              onLearnGroup={onLearnGroup}
               disabled={disabled}
             />
           </div>

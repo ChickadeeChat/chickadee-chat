@@ -49,6 +49,8 @@ interface SoundboardPanelProps {
   keybindDisplay: SoundboardKeybindDisplay;
   /** Index-aligned accelerators for the trigger positions; position N is ownClips[N]. */
   hotkeys: string[];
+  /** Group id -> accelerator for bank buttons. */
+  groupHotkeys?: Record<string, string>;
   /** Index-aligned tile colours for the same positions when colouring by position, else null. */
   ownPositionColors?: readonly string[] | null;
   /** The local user's display name — heads their own section, exactly as a peer's name heads theirs. */
@@ -107,6 +109,7 @@ export function SoundboardPanel({
   labelsEnabled,
   keybindDisplay,
   hotkeys,
+  groupHotkeys,
   ownPositionColors,
   selfName,
   selfAccent,
@@ -290,13 +293,14 @@ export function SoundboardPanel({
             // Only a fully-off group turns ON — Active and Partial both turn the
             // whole thing off, the tri-state behaviour the manager's button has.
             const turnsOn = bank.state === 'none';
+            const groupKey = groupHotkeys?.[bank.id];
             return (
               <button
                 key={bank.id}
                 type="button"
                 className={`seg-btn soundboard-panel__bank${bank.state === 'none' ? '' : ` seg-btn--soundboard-${bank.state === 'all' ? 'active' : 'partial'}`}`}
                 aria-pressed={!turnsOn}
-                title={`${turnsOn ? 'Activate' : 'Deactivate'} every sound in "${bank.name}"`}
+                title={`${turnsOn ? 'Activate' : 'Deactivate'} every sound in "${bank.name}"${groupKey ? ` (${groupKey})` : ''}`}
                 onClick={() => onToggleGroup?.(bank.id, turnsOn)}
               >
                 {bank.name}
