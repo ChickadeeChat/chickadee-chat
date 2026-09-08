@@ -12,10 +12,10 @@ export interface SpaceInfo {
    * Per-space secret proving this client owns its `userId` here. Must be
    * persisted and never regenerated: losing it means the server refuses this
    * userId until a full signaling restart clears the binding.
-   * undefined = not yet minted (a Space last joined by a pre-update client).
+   * undefined = not yet minted; `ensureSpaceIdentityToken` mints one on join.
    */
   identityToken?: string;
-  /** null/undefined = unclaimed: a pre-ownership Space, or one whose server-side record was lost across a restart. */
+  /** null/undefined = unclaimed: nobody has claimed it, or its server-side record was lost across a restart. */
   ownerId?: string | null;
   /** WebP/JPEG, authored for the sidebar's widest resizable state. */
   bannerDataUrl?: string | null;
@@ -118,12 +118,9 @@ export interface PersistedSettings {
   pttReleaseMs: number;
   sfxEnabled: boolean;
   sfxVolume: number;
-  /**
-   * The cue for someone ARRIVING. Keeps its historic name (it used to cover both
-   * directions) so an existing "off" preference survives the split.
-   */
+  /** The cue for someone ARRIVING. Keeps its historic name: it once covered both directions. */
   sfxJoinLeaveEnabled: boolean;
-  /** The cue for someone LEAVING. Absent = inherit `sfxJoinLeaveEnabled`. */
+  /** The cue for someone LEAVING. */
   sfxLeaveEnabled: boolean;
   sfxMuteEnabled: boolean;
   sfxMuteOtherEnabled: boolean;
@@ -365,17 +362,16 @@ export interface PersistedSettings {
 }
 
 export const DEFAULT_ROOMS: Room[] = [
-  { id: 'general', label: 'General', icon: 'chat-bubble', type: 'hybrid' },
-  { id: 'gaming', label: 'Gaming', icon: 'dice-twenty-faces-twenty', type: 'hybrid' },
-  { id: 'lounge', label: 'Lounge', icon: 'sofa', type: 'hybrid' },
+  { id: 'general', label: 'General', icon: 'chat-bubble' },
+  { id: 'gaming', label: 'Gaming', icon: 'dice-twenty-faces-twenty' },
+  { id: 'lounge', label: 'Lounge', icon: 'sofa' },
 ];
 
 /**
  * The chat font-size slider's detents, px. Absolute sizes rather than a
  * percentage, so the number on the slider is the number on screen. 14 is the
- * default; 13 stays a detent because it was what the old 1.0 scale rendered,
- * and the migration lands existing users back on it. The rest of the panel is
- * sized as ratios of this one value (CSS derives `--chat-font-scale` from it).
+ * default. The rest of the panel is sized as ratios of this one value (CSS
+ * derives `--chat-font-scale` from it).
  */
 export const CHAT_FONT_SIZES: number[] = [12, 13, 14, 15, 16, 18, 20, 24];
 
@@ -522,55 +518,6 @@ export function defaultSettings(): PersistedSettings {
     soundboardHotkeysGlobal: true,
     soundboardMidiEnabled: false,
   };
-}
-
-/**
- * Carry forward preferences whose key was later split or renamed.
- *
- * Must run against the RAW parsed file, before `defaultSettings()` is merged in
- * — that merge fills every key, after which "never set" and "set to the default"
- * are indistinguishable. This is the only layer that can honour an old
- * preference; a renderer-side `??` fallback on the merged snapshot compiles,
- * reads plausibly, and silently never fires.
- */
-export function migrateLegacySettings(
-  stored: Record<string, unknown>,
-  merged: PersistedSettings,
-): PersistedSettings {
-  const next = { ...merged };
-
-  // Someone who had the combined cue off must not have the departure cue handed
-  // back to them by the split.
-  if (!('sfxLeaveEnabled' in stored) && typeof stored.sfxJoinLeaveEnabled === 'boolean') {
-    next.sfxLeaveEnabled = stored.sfxJoinLeaveEnabled;
-  }
-
-  // The panels were sized by a 1.0-2.0 scale of a 280px base before they became
-  // fixed-width columns. Carry a chosen width across the representation change
-  // rather than snapping the panel back to the default.
-  if (!('chatPanelWidth' in stored) && typeof stored.chatWidthScale === 'number') {
-    next.chatPanelWidth = Math.round(280 * stored.chatWidthScale);
-  }
-  if (!('soundboardPanelWidth' in stored) && typeof stored.soundboardWidthScale === 'number') {
-    next.soundboardPanelWidth = Math.round(280 * stored.soundboardWidthScale);
-  }
-
-  // The 'max' voice tier is gone: measured, it sent 32 kbps mono (libwebrtc's
-  // default) against 48 kbps for 'high', i.e. the top tier was the worst one and
-  // its "stereo" never existed. This is a VALUE migration, not a key-presence one
-  // like the three above — the key is still written, it just can't hold 'max'.
-  if (stored.audioQuality === 'max') next.audioQuality = 'high';
-
-  // Chat text was a 0.5-2.0 scale of a 13px base before the slider started
-  // naming absolute pixel sizes. Carry the chosen size onto the nearest detent.
-  if (!('chatFontSize' in stored) && typeof stored.chatFontScale === 'number') {
-    const px = 13 * stored.chatFontScale;
-    next.chatFontSize = CHAT_FONT_SIZES.reduce((a, b) =>
-      Math.abs(b - px) < Math.abs(a - px) ? b : a,
-    );
-  }
-
-  return next;
 }
 
 /**

@@ -99,7 +99,7 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
   );
 
   // Room governance: the owner manages every room; a standard member manages
-  // only the one room they created (Room.createdBy). Legacy/default rooms have
+  // only the one room they created (Room.createdBy). Unstamped/default rooms have
   // no stamp → owner-managed only. Mirrors the server's evaluateRoomsUpdate.
   const canManageRoom = useCallback(
     (room: Room): boolean => amOwner || (!!room.createdBy && room.createdBy === userId),

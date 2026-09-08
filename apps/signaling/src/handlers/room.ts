@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
   MAX_DISPLAY_NAME_LEN,
+  MAX_PEERS_HYBRID,
   MAX_VOICE_PREF_LEN,
   clampString,
   sanitizeAccentColor,
@@ -54,7 +55,6 @@ import {
   evaluateRoomEntry,
   evaluateSpaceCapacity,
   planLruEvictions,
-  resolveRoomCap,
   sanitizeJoinRequest,
 } from '../logic';
 import { clearSpotlightIfHeld } from './spotlight';
@@ -273,12 +273,8 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
 
   const fullRoomId = room ? `${spaceId}:${room}` : null;
   const members = fullRoomId ? (rooms.get(fullRoomId) ?? new Map<PeerId, Connection>()) : null;
-  // Existing list, else the joiner's own — the room's type drives the capacity.
-  const knownRooms = spaces.get(spaceId) ?? joinRooms;
-  const roomCap = resolveRoomCap(knownRooms, room);
-
   if (members && fullRoomId && room) {
-    if (!admitToRoom(socket, spaceId, room, fullRoomId, members.size, isOwner, roomCap)) return null;
+    if (!admitToRoom(socket, spaceId, room, fullRoomId, members.size, isOwner, MAX_PEERS_HYBRID)) return null;
   }
 
   const peer = buildPeer(randomUUID(), userId, msg);
@@ -331,7 +327,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
 
   if (fullRoomId) {
     broadcast(fullRoomId, { type: 'peer-joined', peer }, peer.id);
-    console.log(`[join] ${peer.displayName} (${peer.id}) -> room "${fullRoomId}" (${members!.size}/${roomCap})`);
+    console.log(`[join] ${peer.displayName} (${peer.id}) -> room "${fullRoomId}" (${members!.size}/${MAX_PEERS_HYBRID})`);
   } else {
     console.log(`[join] ${peer.displayName} (${peer.id}) -> Space "${spaceId}" (no room)`);
   }
@@ -374,12 +370,11 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
 
   if (newRoom && newFullRoomId) {
     const members = rooms.get(newFullRoomId) ?? new Map<PeerId, Connection>();
-    const roomCap = resolveRoomCap(spaceRooms, newRoom);
     const entry = evaluateRoomEntry({
       locked: roomLocks.has(newFullRoomId),
       isOwner: spaceOwners.get(conn.space) === conn.peer.userId,
       memberCount: members.size,
-      cap: roomCap,
+      cap: MAX_PEERS_HYBRID,
     });
     if (entry === 'room-locked') {
       send(conn.socket, { type: 'join-denied', spaceId: conn.space, reason: 'room-locked' });
@@ -406,7 +401,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
       });
 
       broadcast(newFullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
-      console.log(`[join-room] ${conn.peer.displayName} (${conn.peer.id}) -> room "${newFullRoomId}" (${members.size}/${roomCap})`);
+      console.log(`[join-room] ${conn.peer.displayName} (${conn.peer.id}) -> room "${newFullRoomId}" (${members.size}/${MAX_PEERS_HYBRID})`);
     }
   } else {
     conn.room = null;

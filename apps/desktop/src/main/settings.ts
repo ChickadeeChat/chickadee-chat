@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { app, dialog } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { defaultSettings, migrateLegacySettings, type PersistedSettings } from '@chickadee/shared';
+import { defaultSettings, type PersistedSettings } from '@chickadee/shared';
 import { atomicWriteFileSync } from './atomicWrite';
 import { handleInvoke } from './ipcHandle';
 
@@ -27,15 +27,8 @@ export function loadSettings(): void {
   }
 
   if (typeof rawStored !== 'object' || rawStored === null) rawStored = {};
-  const storedObj = rawStored as Record<string, unknown>;
 
-  // The RAW object is passed alongside the merged one: a renamed or split key can
-  // only be honoured by looking at which keys the file actually had, which this
-  // merge erases.
-  currentSettings = migrateLegacySettings(storedObj, {
-    ...defaultSettings(),
-    ...(storedObj as Partial<PersistedSettings>),
-  });
+  currentSettings = { ...defaultSettings(), ...(rawStored as Partial<PersistedSettings>) };
 
   if (!currentSettings.userId) {
     currentSettings.userId = randomUUID();

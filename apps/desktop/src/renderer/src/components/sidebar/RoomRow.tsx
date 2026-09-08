@@ -1,5 +1,5 @@
 import { VolumeX, Lock } from 'lucide-react';
-import { capacityForType, sanitizeAvatarDataUrl, type Room } from '@chickadee/shared';
+import { MAX_PEERS_HYBRID, sanitizeAvatarDataUrl, type Room } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { RoomIcon } from '../RoomIcon';
 
@@ -59,7 +59,7 @@ export function RoomRow({
     });
   }
 
-  const cap = capacityForType(r.type);
+  const cap = MAX_PEERS_HYBRID;
   const occupancy = roomUsers.length;
   const full = occupancy >= cap;
 

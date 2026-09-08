@@ -10,7 +10,7 @@ import {
 import { Play } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
-  capacityForType,
+  MAX_PEERS_HYBRID,
   freshEndpointPreference,
   resolveEndpoints,
   sanitizeUiAccentColor,
@@ -583,7 +583,7 @@ export function App(): React.JSX.Element {
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
-  const currentRoomCap = capacityForType(currentRoom?.type);
+  const currentRoomCap = MAX_PEERS_HYBRID;
   const totalInRoom = inRoom ? signaling.peers.length + 1 : 0;
   const rawUsers = useSpacePresence(signaling, signaling.rooms);
 
@@ -818,7 +818,7 @@ export function App(): React.JSX.Element {
     // Block joining a room that's already at capacity (server rejects too, as a backstop).
     const target = rooms.find((r) => r.id === id);
     const occupancy = users.filter((u) => u.roomId === id).length;
-    if (target && occupancy >= capacityForType(target.type)) return;
+    if (target && occupancy >= MAX_PEERS_HYBRID) return;
 
     lastJoinTimeRef.current = Date.now();
     setCurrentRoomId(id);
@@ -837,7 +837,7 @@ export function App(): React.JSX.Element {
     const id = slugify(label);
     const next = rooms.some((r) => r.id === id)
       ? rooms
-      : [...rooms, { id, label, icon, type: 'hybrid' as const, ...(userId ? { createdBy: userId } : {}) }];
+      : [...rooms, { id, label, icon, ...(userId ? { createdBy: userId } : {}) }];
     updateRooms(next);
     setCreateOpen(false);
     if (signaling.status === 'connected' && currentSpaceId) {

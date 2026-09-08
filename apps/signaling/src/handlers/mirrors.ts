@@ -59,10 +59,11 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
  * rule as `from`, and the only trustworthy way for a receiver to attribute a
  * message, since session ids are reminted on every reconnect.
  *
- * An absent or unusable `mid` is MINTED rather than dropped, so a pre-update
- * client still produces messages the room can reply to. A reaction is a floating
- * particle, not a log entry, so it never carries a reply target or an image
- * however the sender asked.
+ * An absent or unusable `mid` is MINTED rather than dropped: the field is
+ * attacker-controlled like the rest of the payload, and a message the room
+ * cannot reply to is worse than one with a server-chosen id. A reaction is a
+ * floating particle, not a log entry, so it never carries a reply target or an
+ * image however the sender asked.
  *
  * `image` is metadata only — the bytes are pulled peer-to-peer over
  * chat-image-fetch-*, so an image post stays as cheap to relay as a text line.

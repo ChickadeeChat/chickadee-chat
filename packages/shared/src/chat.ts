@@ -6,7 +6,7 @@
 import type { ChatImageMeta } from './sanitize';
 
 export interface StoredChatMessage {
-  /** Minted by the sender, or by the server for a pre-update sender. */
+  /** Minted by the sender, or by the server when none arrived. */
   id: string;
   /** The key live name/color/avatar are resolved by. */
   userId: string;

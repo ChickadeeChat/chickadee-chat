@@ -18,9 +18,9 @@ local room list.
 
 ## Room
 
-A call inside a Space. Unified `hybrid` type, capped at 8 people. Every room is
-audio plus optional video; there is no voice/video distinction any more, and
-`RoomType` retains its old members for wire back-compat only.
+A call inside a Space. Capped at 8 people. Every room is audio plus optional
+video; there is no voice/video distinction any more, and a room carries no type
+field at all — `RoomType` and its capacity lookups were deleted outright.
 
 ## Peer
 

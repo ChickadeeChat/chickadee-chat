@@ -43,7 +43,7 @@ export function clampString(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-/** undefined, never '', so the field stays ABSENT — the receiver distinguishes "no id" (pre-update sender) from a real one. */
+/** undefined, never '', so the field stays ABSENT — the receiver distinguishes "no usable id" from a real one. */
 export function sanitizeChatId(value: unknown): string | undefined {
   const safe = clampString(value, MAX_CHAT_ID_LEN);
   return safe || undefined;
@@ -292,8 +292,8 @@ export function sanitizeContentHash(value: unknown): string | null {
  * catalog row and once against its hotkey slot — and both are fixed-width
  * columns that ellipsise. 80 produced names that were never readable in either.
  * Enforced at every write (ingest, rename) and on the wire, so local and peer
- * views agree; a longer name from an older build is clamped on arrival rather
- * than rewritten on disk, which would edit the user's library behind their back.
+ * views agree; an over-long name is clamped on arrival rather than rewritten on
+ * disk, which would edit the user's library behind their back.
  */
 export const MAX_SOUNDBOARD_CLIP_NAME_LEN = 32;
 /** Relayed space-wide via SoundboardClipMeta.group. */

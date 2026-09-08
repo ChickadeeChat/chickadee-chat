@@ -4,8 +4,7 @@
  *
  * `join` and `leave` are deliberately separate slots: sharing one made a custom
  * file play identically in both directions, destroying the only thing that
- * distinguished an arrival from a departure. main/customSfx.ts renames a legacy
- * `joinLeave.mp3` onto the `join` slot on startup.
+ * distinguished an arrival from a departure.
  */
 export const CUSTOM_SFX_SLOTS = [
   'join',

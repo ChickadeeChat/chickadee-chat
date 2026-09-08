@@ -20,8 +20,8 @@ beforeAll(async () => {
 });
 
 const ROOMS: Room[] = [
-  { id: 'general', label: 'General', icon: 'hash', type: 'hybrid' },
-  { id: 'gaming', label: 'Gaming', icon: 'gamepad', type: 'hybrid' },
+  { id: 'general', label: 'General', icon: 'hash' },
+  { id: 'gaming', label: 'Gaming', icon: 'gamepad' },
 ];
 
 const mount = () =>

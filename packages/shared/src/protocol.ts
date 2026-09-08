@@ -1,4 +1,3 @@
-import type { RoomType } from './capacity';
 import type { SoundboardIconName } from './soundboardIcons';
 import type { ChatImageMeta, CustomStatus, PresenceStatus } from './sanitize';
 
@@ -37,12 +36,10 @@ export interface Room {
   id: string;
   label: string;
   icon: string;
-  /** Legacy 'voice'/'video'/absent normalize to 'hybrid' on load. */
-  type?: RoomType;
   /**
    * Stable userId of the creator; drives the one-room-per-member quota. Stamped
-   * server-side on create. undefined = legacy/default room: owner-managed, and
-   * counts against nobody's quota.
+   * server-side on create. undefined = an unstamped room (DEFAULT_ROOMS, or one
+   * seeded before the quota existed): owner-managed, counting against nobody.
    */
   createdBy?: string;
 }
@@ -158,10 +155,9 @@ export type ClientMessage =
   | { type: 'cam-state'; on: boolean }
   | { type: 'screen-state'; streamId: string | null }
   | { type: 'deafen-state'; deafened: boolean }
-  // `customStatus` ABSENT means "no status", not "leave it alone": a compliant
-  // client always sends both halves from the same handler, and a pre-update
-  // client has no custom status to lose.
-  | { type: 'status-state'; status: PresenceStatus; customStatus?: CustomStatus | null }
+  // Both halves ride one message and are set from one editor, so they can never
+  // arrive out of order. `sendStatusState` is the only send site for that reason.
+  | { type: 'status-state'; status: PresenceStatus; customStatus: CustomStatus | null }
   | { type: 'avatar-state'; avatarDataUrl: string | null }
   | { type: 'voice-state'; voicePreference: string }
   | { type: 'accent-state'; accentColor: string }
@@ -214,14 +210,15 @@ export type ClientMessage =
   // member walks the same list in the same order.
   | { type: 'set-space-fallbacks'; urls: string[] }
   // Post-restart restore from the owner's persisted copy. The server adopts each
-  // part only if it has no record, so duplicate/late seeds are no-ops.
-  // `fallbackUrls` is optional so a pre-update client's seed still restores the rest.
-  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls?: string[]; spaceName?: string }
+  // part only if it has no record, so duplicate/late seeds are no-ops. `spaceName`
+  // is absent when the seeder has no local record to restore from.
+  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls: string[]; spaceName?: string }
   // A Space "exists" only while >=1 member is connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
   // Ephemeral on the SERVER — it relays and forgets; each client persists its own
-  // log. `mid`/`replyTo` are optional so a pre-update client still relays fine.
-  // `image` carries metadata only; the bytes are pulled over chat-image-fetch-*.
+  // log. `mid`/`replyTo` are absent on a reaction, which is a floating particle
+  // rather than a log entry. `image` carries metadata only; the bytes are pulled
+  // over chat-image-fetch-*.
   | { type: 'chat'; text: string; reaction?: boolean; mid?: string; replyTo?: string; image?: ChatImageMeta }
   | { type: 'ping' };
 
@@ -310,8 +307,8 @@ export type ServerMessage =
   // session id reminted on every reconnect, so resolving the sender through the
   // peer list yields "Someone" for anyone who blipped or has left.
   //
-  // `mid` is always present: the server mints one when the sender supplied none,
-  // so a pre-update client's messages stay repliable.
+  // `mid` is always present: the server mints one for any message that arrives
+  // without a usable id, so every logged message stays repliable.
   | { type: 'chat'; from: PeerId; userId: string; text: string; reaction?: boolean; mid: string; replyTo?: string; image?: ChatImageMeta }
   | { type: 'pong' };
 

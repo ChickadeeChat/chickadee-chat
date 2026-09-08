@@ -151,7 +151,7 @@ await wait(150);
 check('relink to unknown target is a silent no-op', !a.events.some((ev) => ev.type === 'relink'));
 
 // Room-scoped: a peer in another room of the same space is unreachable.
-const rlRooms = [{ id: 'relink-room', label: 'R', icon: 'sofa', type: 'hybrid' }];
+const rlRooms = [{ id: 'relink-room', label: 'R', icon: 'sofa' }];
 const rl = client('RelinkFar', { room: 'relink-room', userId: 'uid-relinkfar', rooms: rlRooms });
 const wrl = await rl.ready;
 a.ws.send(JSON.stringify({ type: 'relink', to: wrl.selfId }));
@@ -209,7 +209,7 @@ await wait(200);
 check('A receives spotlight-state(null) after D releases', a.events.some((ev) => ev.type === 'spotlight-state' && ev.holderId === null));
 
 // Spotlight frees when the holder disconnects (in a separate room).
-const STAGE_ROOMS = [{ id: 'stage-room', label: 'S', icon: 'sofa', type: 'hybrid' }];
+const STAGE_ROOMS = [{ id: 'stage-room', label: 'S', icon: 'sofa' }];
 const sg1 = client('StageG1', { room: 'stage-room', spaceId: 'stage-space', userId: 'uid-sg1', rooms: STAGE_ROOMS });
 const wsg1 = await sg1.ready;
 const sg2 = client('StageG2', { room: 'stage-room', spaceId: 'stage-space', userId: 'uid-sg2', rooms: STAGE_ROOMS });
@@ -243,9 +243,9 @@ check(
 // the server clamps and relays verbatim, tracking nothing.
 const helloChat = c.events.find((ev) => ev.type === 'chat' && ev.text === 'hello room');
 check('chat carries the SERVER-stamped sender userId', helloChat?.userId === 'uid-Alpha');
-// The pre-update shape — a chat with no mid — must still relay, AND still come
-// out the far side with a real id, so its messages can be replied to.
-check('a chat without mid still relays (pre-update client)', !!helloChat);
+// A chat with no usable mid must still relay, AND still come out the far side
+// with a real id, so its messages can be replied to.
+check('a chat without mid still relays', !!helloChat);
 check('an absent mid is server-minted, not dropped', typeof helloChat?.mid === 'string' && helloChat.mid.length > 0);
 
 a.ws.send(JSON.stringify({ type: 'chat', text: 'spoofed', userId: 'user-zzz' }));
@@ -406,8 +406,8 @@ check(
     wStatusJoiner.peers.some((p) => p.userId === 'uid-Charlie' && p.customStatus?.text.length === 60),
 );
 
-// Absent customStatus means "none", not "unchanged" — that is what lets a
-// pre-update client keep working without silently pinning a stale line.
+// Absent customStatus means "none", not "unchanged": a stale line must never
+// outlive the message that would have cleared it.
 a.events.length = 0;
 c.ws.send(JSON.stringify({ type: 'status-state', status: 'online' }));
 await wait(200);
@@ -1292,18 +1292,18 @@ await wait(100);
 // (owner manages everything; a member holds ONE self-created room), the wire
 // spaceId is ignored, and rename-space is owner-gated. Fresh space ids again.
 const GOV_SPACE = 'gov-space';
-const GOV_ROOMS = [{ id: 'general', label: 'General', icon: 'chat-bubble', type: 'hybrid' }];
+const GOV_ROOMS = [{ id: 'general', label: 'General', icon: 'chat-bubble' }];
 
 const govOwner = client('GovOwner', { room: null, spaceId: GOV_SPACE, userId: 'uid-gov-owner', rooms: GOV_ROOMS });
 await govOwner.ready;
 const govUser = client('GovUser', { room: null, spaceId: GOV_SPACE, userId: 'uid-gov-user' });
 await govUser.ready;
 
-// Unowned space is strict: a member can't touch the legacy room list yet.
+// Unowned space is strict: a member can't touch the seeded room list yet.
 const beforeUnowned = govOwner.events.length;
 govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], label: 'Hax' }] }));
 await wait(150);
-check('unowned space: member rename of a legacy room is denied (strict until claimed)',
+check('unowned space: member rename of a seeded room is denied (strict until claimed)',
   !govOwner.events.slice(beforeUnowned).some((ev) => ev.type === 'rooms-updated'));
 check('denied update-rooms resyncs the sender with the authoritative list',
   govUser.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.length === 1 && ev.rooms[0].label === 'General'));
@@ -1327,7 +1327,7 @@ check('owner rename-space broadcasts space-renamed with the SAME space id',
 govUser.ws.send(JSON.stringify({
   type: 'update-rooms',
   spaceId: 'some-other-space',
-  rooms: [...GOV_ROOMS, { id: 'my-room', label: 'My Room', icon: 'sofa', type: 'hybrid', createdBy: 'uid-spoofed' }],
+  rooms: [...GOV_ROOMS, { id: 'my-room', label: 'My Room', icon: 'sofa', createdBy: 'uid-spoofed' }],
 }));
 await wait(150);
 const myRoomAdded = (ev) =>
@@ -1337,7 +1337,7 @@ check('member add of one room broadcasts, keyed to the CONNECTION space, creator
   govOwner.events.some(myRoomAdded) && govUser.events.some(myRoomAdded));
 
 // A second created room is denied; renaming their own room is fine; touching
-// the legacy room or the whole list stays denied.
+// the seeded room or the whole list stays denied.
 const beforeSecond = govOwner.events.length;
 govUser.ws.send(JSON.stringify({
   type: 'update-rooms', spaceId: GOV_SPACE,
@@ -1358,7 +1358,7 @@ check('member may rename their own created room',
 const beforeWipe = govOwner.events.length;
 govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [] }));
 await wait(150);
-check('member cannot remove the legacy room (wipe denied)',
+check('member cannot remove the seeded room (wipe denied)',
   !govOwner.events.slice(beforeWipe).some((ev) => ev.type === 'rooms-updated'));
 
 // The owner can remove the member's room; the freed quota lets them create again.
@@ -1427,25 +1427,25 @@ const idElsewhere = client('IdElsewhere', {
 const wIdElsewhere = await idElsewhere.ready;
 check('bindings are scoped per space', wIdElsewhere.type === 'welcome');
 
-// Back-compat: a pre-update client sends no token. It must still join, and must
-// NOT get bound — every such client presents the same absent token, so binding
-// would authenticate nobody while locking out the real user.
-const legacy = client('Legacy', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-legacy' });
-const wLegacy = await legacy.ready;
-check('a tokenless (pre-update) client still joins', wLegacy.type === 'welcome');
-legacy.ws.close();
+// A tokenless join must still be admitted, and must NOT get bound — every such
+// join presents the same absent token, so binding would authenticate nobody
+// while locking out the real user.
+const untokened = client('Untokened', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened' });
+const wUntokened = await untokened.ready;
+check('a tokenless client still joins', wUntokened.type === 'welcome');
+untokened.ws.close();
 await wait(150);
-const legacyAgain = client('Legacy', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-legacy' });
-const wLegacyAgain = await legacyAgain.ready;
-check('a tokenless client is not bound, so it can rejoin tokenless', wLegacyAgain.type === 'welcome');
+const untokenedAgain = client('Untokened', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened' });
+const wUntokenedAgain = await untokenedAgain.ready;
+check('a tokenless client is not bound, so it can rejoin tokenless', wUntokenedAgain.type === 'welcome');
 
 // ...and once that user updates, their first tokened join claims the binding.
-legacyAgain.ws.close();
+untokenedAgain.ws.close();
 await wait(150);
-const upgraded = client('Legacy', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-legacy', identityToken: ID_TOKEN });
+const upgraded = client('Untokened', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: ID_TOKEN });
 const wUpgraded = await upgraded.ready;
 check('an upgraded client claims its previously-unbound userId', wUpgraded.type === 'welcome');
-const upgradeThief = client('Thief', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-legacy', identityToken: ID_OTHER_TOKEN });
+const upgradeThief = client('Thief', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: ID_OTHER_TOKEN });
 const wUpgradeThief = await upgradeThief.ready;
 check('once upgraded, that userId is protected',
   wUpgradeThief.type === 'join-denied' && wUpgradeThief.reason === 'identity-conflict');

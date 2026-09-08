@@ -34,21 +34,8 @@ export function setCustomSfxMainWindow(w: BrowserWindow | null): void {
   mainWindow = w;
 }
 
-/**
- * Arrivals and departures shared one `joinLeave` slot until they got their own
- * cues. Carry an existing pick onto `join` rather than orphaning the file.
- * Fire-and-forget: a failure must never hold up window creation, and the worst
- * case is the old file sitting unused.
- */
-function migrateLegacyJoinLeaveSlot(): void {
-  const legacy = join(customSfxDir(), 'joinLeave.mp3');
-  if (!existsSync(legacy) || existsSync(slotPath('join'))) return;
-  rename(legacy, slotPath('join')).catch(() => {});
-}
-
 export function configureCustomSfx(): void {
   mkdirSync(customSfxDir(), { recursive: true });
-  migrateLegacyJoinLeaveSlot();
 
   handleInvoke(
     'chickadee:custom-sfx-choose',

@@ -63,8 +63,8 @@ function persist(partial: Partial<PersistedSettings>): void {
   }
   // After the cache update so a listener reads the new value, and keyed by
   // what actually changed so an unrelated write can't re-render a subscriber.
-  // Every write path funnels through here, including the legacy `store.setX`
-  // accessors, so a `useSetting` subscriber stays live during the migration.
+  // Every write path funnels through here, including the older `store.setX`
+  // accessors, so a `useSetting` subscriber sees writes from either surface.
   for (const key of Object.keys(partial) as SettingsKey[]) {
     const forKey = listeners.get(key);
     if (forKey) for (const notify of forKey) notify();
@@ -159,10 +159,6 @@ export const store = {
     persist({ autoAcceptUsers: (cache.autoAcceptUsers ?? []).filter((u) => u.userId !== userId) }),
   setInputDeviceId: setter('inputDeviceId'),
   setOutputDeviceId: setter('outputDeviceId'),
-  // A plain mirror on purpose: the "inherit the old combined toggle" fallback
-  // can't live here. Main merges defaultSettings() into the snapshot before the
-  // renderer sees it, so by this point "never written" and "written as the
-  // default" are indistinguishable — it runs in migrateLegacySettings instead.
   getStatus: getter('status'),
   setStatus: setter('status'),
   getCustomStatusEmoji: getter('customStatusEmoji'),

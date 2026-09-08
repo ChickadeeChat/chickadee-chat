@@ -11,7 +11,6 @@ import {
   evaluateSpotlightClaim,
   planLruEvictions,
   resolveClientIp,
-  resolveRoomCap,
   sanitizeJoinRequest,
   sanitizeRoomList,
   shouldAdoptSeed,
@@ -70,7 +69,7 @@ describe('sanitizeJoinRequest', () => {
   });
 
   it('clamps oversized ids and passes rooms through', () => {
-    const rooms = [{ id: 'lounge', label: 'Lounge', icon: 'sofa', type: 'hybrid' as const }];
+    const rooms = [{ id: 'lounge', label: 'Lounge', icon: 'sofa' }];
     const s = sanitizeJoinRequest({ spaceId: 'x'.repeat(500), userId: 'u', room: 'lounge', rooms });
     expect(s).not.toBeNull();
     expect(s!.spaceId.length).toBeLessThanOrEqual(128);
@@ -185,9 +184,9 @@ describe('canModerate', () => {
 });
 
 describe('sanitizeRoomList', () => {
-  it('passes a normal list through, normalizing legacy types', () => {
-    expect(sanitizeRoomList([{ id: 'lounge', label: 'Lounge', icon: 'sofa', type: 'voice' }])).toEqual([
-      { id: 'lounge', label: 'Lounge', icon: 'sofa', type: 'hybrid' },
+  it('passes a normal list through', () => {
+    expect(sanitizeRoomList([{ id: 'lounge', label: 'Lounge', icon: 'sofa' }])).toEqual([
+      { id: 'lounge', label: 'Lounge', icon: 'sofa' },
     ]);
   });
 
@@ -203,7 +202,7 @@ describe('sanitizeRoomList', () => {
       { id: 'x'.repeat(500), label: 'y'.repeat(500), icon: 'sofa' },
       { id: 'a', label: 'dup' },
     ]);
-    expect(a).toEqual({ id: 'a', label: 'a', icon: '', type: 'hybrid', createdBy: 'uid-1' });
+    expect(a).toEqual({ id: 'a', label: 'a', icon: '', createdBy: 'uid-1' });
     expect(b!.id).toHaveLength(128);
     expect(b!.label).toHaveLength(32);
     expect(sanitizeRoomList([{ id: 'a' }, { id: 'a' }])).toHaveLength(1);
@@ -216,12 +215,12 @@ describe('sanitizeRoomList', () => {
 });
 
 describe('evaluateRoomsUpdate', () => {
-  const legacy = { id: 'general', label: 'General', icon: 'chat', type: 'hybrid' as const };
-  const mine = { id: 'my-room', label: 'My Room', icon: 'sofa', type: 'hybrid' as const, createdBy: 'me' };
-  const theirs = { id: 'their-room', label: 'Their Room', icon: 'dice', type: 'hybrid' as const, createdBy: 'them' };
+  const unstamped = { id: 'general', label: 'General', icon: 'chat' };
+  const mine = { id: 'my-room', label: 'My Room', icon: 'sofa', createdBy: 'me' };
+  const theirs = { id: 'their-room', label: 'Their Room', icon: 'dice', createdBy: 'them' };
 
   it('owner may add/rename/remove anything', () => {
-    const d = evaluateRoomsUpdate([legacy, theirs], [{ ...legacy, label: 'Renamed' }, { id: 'new', label: 'New', icon: 'i' }], true, 'owner');
+    const d = evaluateRoomsUpdate([unstamped, theirs], [{ ...unstamped, label: 'Renamed' }, { id: 'new', label: 'New', icon: 'i' }], true, 'owner');
     expect(d.ok).toBe(true);
     if (d.ok) {
       expect(d.rooms.map((r) => r.id)).toEqual(['general', 'new']);
@@ -230,23 +229,23 @@ describe('evaluateRoomsUpdate', () => {
   });
 
   it('non-owner may add one room, stamped with THEIR id (anti-tamper)', () => {
-    const d = evaluateRoomsUpdate([legacy], [legacy, { id: 'new', label: 'New', icon: 'i', createdBy: 'spoofed' }], false, 'me');
+    const d = evaluateRoomsUpdate([unstamped], [unstamped, { id: 'new', label: 'New', icon: 'i', createdBy: 'spoofed' }], false, 'me');
     expect(d.ok).toBe(true);
     if (d.ok) expect(d.rooms.find((r) => r.id === 'new')!.createdBy).toBe('me');
   });
 
   it('non-owner may not hold a second created room, but delete-then-create in one update is fine', () => {
-    expect(evaluateRoomsUpdate([legacy, mine], [legacy, mine, { id: 'second', label: 'S', icon: 'i' }], false, 'me').ok).toBe(false);
-    const swap = evaluateRoomsUpdate([legacy, mine], [legacy, { id: 'second', label: 'S', icon: 'i' }], false, 'me');
+    expect(evaluateRoomsUpdate([unstamped, mine], [unstamped, mine, { id: 'second', label: 'S', icon: 'i' }], false, 'me').ok).toBe(false);
+    const swap = evaluateRoomsUpdate([unstamped, mine], [unstamped, { id: 'second', label: 'S', icon: 'i' }], false, 'me');
     expect(swap.ok).toBe(true);
   });
 
   it('non-owner may rename/remove only their own room', () => {
-    expect(evaluateRoomsUpdate([legacy, mine], [legacy, { ...mine, label: 'Renamed' }], false, 'me').ok).toBe(true);
-    expect(evaluateRoomsUpdate([legacy, mine], [legacy], false, 'me').ok).toBe(true);
+    expect(evaluateRoomsUpdate([unstamped, mine], [unstamped, { ...mine, label: 'Renamed' }], false, 'me').ok).toBe(true);
+    expect(evaluateRoomsUpdate([unstamped, mine], [unstamped], false, 'me').ok).toBe(true);
     // Legacy (unstamped) and other-created rooms are untouchable.
-    expect(evaluateRoomsUpdate([legacy, mine], [{ ...legacy, label: 'Hax' }, mine], false, 'me').ok).toBe(false);
-    expect(evaluateRoomsUpdate([legacy, mine], [mine], false, 'me').ok).toBe(false);
+    expect(evaluateRoomsUpdate([unstamped, mine], [{ ...unstamped, label: 'Hax' }, mine], false, 'me').ok).toBe(false);
+    expect(evaluateRoomsUpdate([unstamped, mine], [mine], false, 'me').ok).toBe(false);
     expect(evaluateRoomsUpdate([theirs], [{ ...theirs, icon: 'other' }], false, 'me').ok).toBe(false);
     expect(evaluateRoomsUpdate([theirs], [], false, 'me').ok).toBe(false);
   });
@@ -255,20 +254,20 @@ describe('evaluateRoomsUpdate', () => {
     const d = evaluateRoomsUpdate([theirs, mine], [{ ...theirs, createdBy: 'me' }, mine], false, 'me');
     expect(d.ok).toBe(true);
     if (d.ok) expect(d.rooms.find((r) => r.id === 'their-room')!.createdBy).toBe('them');
-    // ...and a legacy room can't be given a creator after the fact.
-    const d2 = evaluateRoomsUpdate([legacy], [{ ...legacy, createdBy: 'me' }], false, 'me');
+    // ...and an unstamped room can't be given a creator after the fact.
+    const d2 = evaluateRoomsUpdate([unstamped], [{ ...unstamped, createdBy: 'me' }], false, 'me');
     expect(d2.ok).toBe(true);
     if (d2.ok) expect(d2.rooms[0]!.createdBy).toBeUndefined();
   });
 
   it('a no-change update and pure reordering are always ok', () => {
-    expect(evaluateRoomsUpdate([legacy, mine], [legacy, mine], false, 'me').ok).toBe(true);
-    expect(evaluateRoomsUpdate([legacy, mine], [mine, legacy], false, 'me').ok).toBe(true);
+    expect(evaluateRoomsUpdate([unstamped, mine], [unstamped, mine], false, 'me').ok).toBe(true);
+    expect(evaluateRoomsUpdate([unstamped, mine], [mine, unstamped], false, 'me').ok).toBe(true);
   });
 
   it('an anonymous (empty-userId) non-owner can change nothing', () => {
-    expect(evaluateRoomsUpdate([legacy], [legacy, { id: 'new', label: 'N', icon: 'i' }], false, '').ok).toBe(false);
-    expect(evaluateRoomsUpdate([legacy], [], false, '').ok).toBe(false);
+    expect(evaluateRoomsUpdate([unstamped], [unstamped, { id: 'new', label: 'N', icon: 'i' }], false, '').ok).toBe(false);
+    expect(evaluateRoomsUpdate([unstamped], [], false, '').ok).toBe(false);
   });
 });
 
@@ -292,19 +291,6 @@ describe('shouldAdoptSeed', () => {
   it('leaves a recorded name alone, so a stale seed cannot undo a live rename', () => {
     expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasNameRecord: true }).adoptName)
       .toBe(false);
-  });
-});
-
-describe('resolveRoomCap', () => {
-  it('returns the unified 8-cap regardless of legacy room type', () => {
-    const rooms = [
-      { id: 'a', label: 'A', icon: 'i', type: 'voice' as const },
-      { id: 'b', label: 'B', icon: 'i', type: 'video' as const },
-    ];
-    expect(resolveRoomCap(rooms, 'a')).toBe(8);
-    expect(resolveRoomCap(rooms, 'b')).toBe(8);
-    expect(resolveRoomCap(rooms, 'missing')).toBe(8);
-    expect(resolveRoomCap([], null)).toBe(8);
   });
 });
 

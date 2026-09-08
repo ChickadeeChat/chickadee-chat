@@ -72,10 +72,10 @@ describe('settings store (bridge path)', () => {
 
   it('derives rooms from the active space', () => {
     store.setSpaces([
-      { id: 's1', name: 'S', rooms: [{ id: 'r', label: 'R', icon: 'i', type: 'hybrid' }] },
+      { id: 's1', name: 'S', rooms: [{ id: 'r', label: 'R', icon: 'i' }] },
     ]);
     store.setActiveSpaceId('s1');
-    expect(store.getRooms()).toEqual([{ id: 'r', label: 'R', icon: 'i', type: 'hybrid' }]);
+    expect(store.getRooms()).toEqual([{ id: 'r', label: 'R', icon: 'i' }]);
     store.setActiveSpaceId(null);
     expect(store.getRooms()).toEqual([]);
   });

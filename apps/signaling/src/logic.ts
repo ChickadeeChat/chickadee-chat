@@ -1,9 +1,7 @@
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
-  capacityForType,
   clampString,
-  normalizeRoomType,
   type PeerId,
   type Room,
 } from '@chickadee/shared';
@@ -72,10 +70,6 @@ export function sanitizeJoinRequest(msg: {
   return { spaceId, userId, room, joinRooms };
 }
 
-export function resolveRoomCap(knownRooms: readonly Room[], roomId: string | null): number {
-  return capacityForType(knownRooms.find((r) => r.id === roomId)?.type);
-}
-
 export type IdentityDecision =
   /** Bind `presented` to this userId — no prior record existed. */
   | { verdict: 'adopt'; token: string }
@@ -89,10 +83,9 @@ export type IdentityDecision =
  * secret, so it never travels server -> client and there is nothing on the wire
  * for another member to capture.
  *
- * A join with NO token against an UNBOUND userId stays unbound — that is what
- * keeps pre-update clients working. Binding them from an empty token would be
- * worse than useless: every such client presents the same "no token", so the
- * binding would authenticate nobody while locking out the real user.
+ * A join with NO token against an UNBOUND userId stays unbound rather than
+ * binding: every tokenless join presents the same "no token", so the binding
+ * would authenticate nobody while locking out the real user.
  */
 export function evaluateIdentityClaim(p: {
   stored: string | undefined;
@@ -212,7 +205,6 @@ export function sanitizeRoomList(value: unknown): Room[] {
       id,
       label: clampString(e.label, MAX_DISPLAY_NAME_LEN) || id,
       icon: clampString(e.icon, MAX_ID_LEN),
-      type: normalizeRoomType(e.type),
       ...(createdBy ? { createdBy } : {}),
     });
   }
@@ -224,9 +216,9 @@ export type RoomsUpdateDecision = { ok: true; rooms: Room[] } | { ok: false };
 /**
  * Diffs proposed vs current on the stable room id:
  * - Surviving rooms keep their CURRENT `createdBy`, so a sender can never
- *   re-stamp someone else's (or a legacy) room; adds are stamped with the sender.
+ *   re-stamp someone else's (or an unstamped) room; adds are stamped with the sender.
  * - Owner: anything. Non-owner: may rename/remove only rooms they created
- *   (legacy unstamped rooms are owner-managed), and may hold at most ONE created
+ *   (unstamped rooms are owner-managed), and may hold at most ONE created
  *   room afterwards — which permits delete-then-recreate in one update but
  *   blocks a second room.
  *
