@@ -16,9 +16,8 @@ interface SettingsDisclosureProps {
 
 /**
  * A collapsible settings subdivision, for controls most users never need to
- * touch. Mirrors the Advanced Connection Settings disclosure in Space Settings,
- * but styled as a settings-tab section heading rather than a boxed panel, since
- * it wraps SettingsRows that bring their own layout.
+ * touch. Styled as a settings-tab section heading rather than a boxed panel,
+ * since it wraps SettingsRows that bring their own layout.
  */
 export function SettingsDisclosure({
   label,

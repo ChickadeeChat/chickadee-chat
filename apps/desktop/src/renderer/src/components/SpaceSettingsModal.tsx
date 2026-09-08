@@ -1,41 +1,29 @@
 import { useState } from 'react';
-import { Modal } from './Modal';
-import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
-import { SpaceModerationSection } from './SpaceModerationSection';
-import { FallbackServerList } from './FallbackServerList';
-import { AvatarCropModal } from './AvatarCropModal';
-import { SELF_COLOR, userColor } from '../lib/userColors';
-import { ColorPicker } from './ColorPicker';
-import { SIDEBAR_HEADER_HEIGHT_PX, SIDEBAR_MAX_WIDTH_PX } from '../lib/spaceHeader';
-import {
-  MAX_BANNER_DATA_URL_LEN,
-  sanitizeBannerDataUrl,
-  sanitizeUiAccentColor,
-  type SpaceInfo,
-} from '@chickadee/shared';
+import { Shield, Sliders, Wifi } from 'lucide-react';
+import { normalizeEndpoint, type SpaceInfo } from '@chickadee/shared';
+import { SettingsShell } from './settings/SettingsShell';
+import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
+import { SpaceModerationTab } from './spaceSettings/SpaceModerationTab';
+import { SpaceConnectionTab } from './spaceSettings/SpaceConnectionTab';
+import type { SpaceTabId, TransferCandidate } from './spaceSettings/types';
 
-/** An online space member offered as a transfer-of-ownership target. */
-export interface TransferCandidate {
-  userId: string;
-  name: string;
-}
+export type { TransferCandidate } from './spaceSettings/types';
 
-// The banner is authored for the sidebar's widest resizable state at its fixed
-// header height (see lib/spaceHeader.ts), so object-fit:cover never has to
-// guess an aspect ratio that doesn't match what's actually rendered. Cropped
-// at 2x pixel density for crisp rendering on HiDPI displays.
-const BANNER_PIXEL_DENSITY = 2;
-const BANNER_OUTPUT_WIDTH = SIDEBAR_MAX_WIDTH_PX * BANNER_PIXEL_DENSITY;
-const BANNER_OUTPUT_HEIGHT = SIDEBAR_HEADER_HEIGHT_PX * BANNER_PIXEL_DENSITY;
+const TAB_LABELS: Record<SpaceTabId, string> = {
+  general: 'General',
+  moderation: 'Moderation',
+  connection: 'Connection',
+};
 
 interface SpaceSettingsModalProps {
   space: SpaceInfo;
   /** Stable userId of the current user, to check against `space.ownerId`. */
   myUserId: string;
+  /** Commits the three batched text fields. Called per field on blur/Enter, so it must not close the modal. */
   onSave: (name: string, customSignalingUrl: string, joinSecret: string) => void;
-  /** Owner-only: set/change/clear the Space banner. Live-sends immediately (not batched into onSave). */
+  /** Owner-only: set/change/clear the Space banner. Live-sends immediately. */
   onSaveBanner: (spaceId: string, bannerDataUrl: string | null) => void;
-  /** Owner-only: set/change/clear the Space UI accent color. Live-sends immediately (not batched into onSave). */
+  /** Owner-only: set/change/clear the Space UI accent color. Live-sends immediately. */
   onSaveUiAccent: (spaceId: string, uiAccentColor: string | null) => void;
   /** First-claim-wins ownership claim, shown when the Space has no recorded owner yet. */
   onClaimOwnership: (spaceId: string) => void;
@@ -58,175 +46,126 @@ interface SpaceSettingsModalProps {
   onSaveFallbacks: (urls: string[]) => void;
 }
 
-export function SpaceSettingsModal({ space, myUserId, onSave, onSaveBanner, onSaveUiAccent, onClaimOwnership, onClose, isLive, spaceLocked, onToggleSpaceLock, onlineMembers, onTransferOwnership, onUnban, fallbackSignalingUrls, onSaveFallbacks }: SpaceSettingsModalProps): React.JSX.Element {
+export function SpaceSettingsModal({
+  space,
+  myUserId,
+  onSave,
+  onSaveBanner,
+  onSaveUiAccent,
+  onClaimOwnership,
+  onClose,
+  isLive,
+  spaceLocked,
+  onToggleSpaceLock,
+  onlineMembers,
+  onTransferOwnership,
+  onUnban,
+  fallbackSignalingUrls,
+  onSaveFallbacks,
+}: SpaceSettingsModalProps): React.JSX.Element {
+  const [activeTab, setActiveTab] = useState<SpaceTabId>('general');
   const [name, setName] = useState(space.name);
   const [customSignalingUrl, setCustomSignalingUrl] = useState(space.customSignalingUrl ?? '');
   const [joinSecret, setJoinSecret] = useState(space.joinSecret ?? '');
-  const [bannerDataUrl, setBannerDataUrl] = useState<string | null>(sanitizeBannerDataUrl(space.bannerDataUrl));
-  const [uiAccentColor, setUiAccentColor] = useState<string | null>(sanitizeUiAccentColor(space.uiAccentColor));
-  const [bannerCropOpen, setBannerCropOpen] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const isOwner = space.ownerId === myUserId;
-  const bannedUsers = space.bannedUsers ?? [];
+  const [urlError, setUrlError] = useState<string | null>(null);
 
-  function handleSave(): void {
-    onSave(name.trim(), customSignalingUrl.trim(), joinSecret.trim());
+  const isOwner = space.ownerId === myUserId;
+
+  // The three text fields commit together — `onSave` replaces all of them at
+  // once — so they live here rather than in their tabs, and a draft survives a
+  // tab switch. The drafts stay in place either way; a commit is what a blur
+  // or Enter buys.
+  function commit(): void {
+    const trimmedName = name.trim() || space.name;
+    const url = customSignalingUrl.trim();
+    const secret = joinSecret.trim();
+
+    // '' is meaningful (back to the app default), so only a non-empty value has
+    // to parse. A refused URL leaves the bad draft on screen under its reason
+    // and commits the OTHER two against the stored value, rather than pointing
+    // the whole Space at an address that can't be reached.
+    const urlOk = !url || Boolean(normalizeEndpoint(url));
+    setUrlError(
+      urlOk ? null : 'Enter a WebSocket address, e.g. ws://192.168.1.50:8080 or wss://example.com',
+    );
+    const nextUrl = urlOk ? url : space.customSignalingUrl ?? '';
+
+    setName(trimmedName);
+    if (
+      trimmedName === space.name &&
+      nextUrl === (space.customSignalingUrl ?? '') &&
+      secret === (space.joinSecret ?? '')
+    ) {
+      return;
+    }
+    onSave(trimmedName, nextUrl, secret);
   }
 
+  const tabs: { id: SpaceTabId; icon: typeof Sliders }[] = [
+    { id: 'general', icon: Sliders },
+    // Every control on it is owner-gated, so a non-owner gets no tab at all —
+    // the same rule UserContextMenu follows for unauthorized moderation items.
+    ...(isOwner ? [{ id: 'moderation' as const, icon: Shield }] : []),
+    { id: 'connection', icon: Wifi },
+  ];
+
+  const sidebar = (
+    <div className="settings-sidebar__nav">
+      <div className="settings-sidebar__title settings-sidebar__title--name" title={space.name}>
+        {space.name}
+      </div>
+      {tabs.map(({ id, icon: Icon }) => (
+        <button
+          key={id}
+          className={`settings-sidebar__item${activeTab === id ? ' settings-sidebar__item--active' : ''}`}
+          onClick={() => setActiveTab(id)}
+        >
+          <Icon size={15} />
+          <span>{TAB_LABELS[id]}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <Modal title={`Settings: ${space.name}`} onClose={onClose}>
-      <div className="field">
-        <label className="field-label">Space Name</label>
-        <input
-          className="input"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Enter new space name"
-          // Renaming propagates to every member — owner-only (the server
-          // rejects non-owner rename-space too). The invite code never changes.
-          disabled={!isOwner}
-          title={isOwner ? undefined : 'Only the Space Owner can rename the Space.'}
+    <SettingsShell title={TAB_LABELS[activeTab]} onClose={onClose} sidebar={sidebar}>
+      {activeTab === 'general' && (
+        <SpaceGeneralTab
+          space={space}
+          isOwner={isOwner}
+          name={name}
+          setName={setName}
+          commitName={commit}
+          onSaveBanner={onSaveBanner}
+          onSaveUiAccent={onSaveUiAccent}
+          onClaimOwnership={onClaimOwnership}
         />
-        {!isOwner && (
-          <span className="hint" style={{ marginTop: 'var(--s-2)', display: 'block' }}>
-            Only the Space Owner can rename the Space.
-          </span>
-        )}
-      </div>
-
-      <div className="field">
-        <label className="field-label">Space Banner</label>
-        {isOwner ? (
-          <>
-            <div
-              className="space-banner-settings-preview"
-              style={bannerDataUrl ? undefined : { background: userColor(space.id) }}
-            >
-              {bannerDataUrl && (
-                <img src={bannerDataUrl} alt="" className="space-banner-settings-preview__img" />
-              )}
-            </div>
-            <div className="avatar-settings-actions avatar-settings-actions--row">
-              <button className="seg-btn" onClick={() => setBannerCropOpen(true)}>
-                {bannerDataUrl ? 'Change Banner' : 'Set Banner'}
-              </button>
-              {bannerDataUrl && (
-                <button
-                  className="seg-btn avatar-settings-remove"
-                  onClick={() => {
-                    setBannerDataUrl(null);
-                    onSaveBanner(space.id, null);
-                  }}
-                >
-                  Remove
-                </button>
-              )}
-            </div>
-          </>
-        ) : (
-          <span className="hint">
-            Only the Space Owner can set the banner.
-            {!space.ownerId && (
-              <button
-                className="seg-btn"
-                style={{ marginLeft: 'var(--s-2)' }}
-                onClick={() => onClaimOwnership(space.id)}
-              >
-                Claim ownership
-              </button>
-            )}
-          </span>
-        )}
-      </div>
-
-      <div className="field">
-        <label className="field-label">Space UI Accent Color</label>
-        {isOwner ? (
-          <>
-            <span className="hint">
-              Customize the accent color for everyone in this Space who follows Space theme settings. Their own Settings window keeps their own color.
-            </span>
-            <ColorPicker
-              value={uiAccentColor || SELF_COLOR}
-              onPick={(c) => {
-                setUiAccentColor(c);
-                onSaveUiAccent(space.id, c);
-              }}
-              fallback={SELF_COLOR}
-              label="Space UI accent color"
-            >
-              <button
-                type="button"
-                className="seg-btn accent-reset"
-                onClick={() => {
-                  setUiAccentColor(null);
-                  onSaveUiAccent(space.id, null);
-                }}
-              >
-                Reset
-              </button>
-            </ColorPicker>
-          </>
-        ) : (
-          <span className="hint">
-            Only the Space Owner can set the Space UI accent color.
-          </span>
-        )}
-      </div>
-
-      {isOwner && (
-        <SpaceModerationSection
+      )}
+      {activeTab === 'moderation' && (
+        <SpaceModerationTab
           isLive={isLive}
           spaceLocked={spaceLocked}
           onToggleSpaceLock={onToggleSpaceLock}
           onlineMembers={onlineMembers}
           onTransferOwnership={onTransferOwnership}
-          bannedUsers={bannedUsers}
+          bannedUsers={space.bannedUsers ?? []}
           onUnban={onUnban}
         />
       )}
-
-      <AdvancedConnectionSettings
-        customSignalingUrl={customSignalingUrl}
-        setCustomSignalingUrl={setCustomSignalingUrl}
-        joinSecret={joinSecret}
-        setJoinSecret={setJoinSecret}
-        advancedOpen={advancedOpen}
-        setAdvancedOpen={setAdvancedOpen}
-        onEnterKeyDown={handleSave}
-      >
-        {/* Lives beside the Space's own signaling URL because it answers the
-            same question — where this Space meets — and is Space-scoped for the
-            same reason: every member has to walk the same list. Live-sends
-            rather than batching into Save, like the banner and the mod actions,
-            since the server is what fans it out to everyone. */}
-        <FallbackServerList
-          urls={fallbackSignalingUrls}
-          onChange={onSaveFallbacks}
-          canEdit={isOwner}
+      {activeTab === 'connection' && (
+        <SpaceConnectionTab
+          customSignalingUrl={customSignalingUrl}
+          setCustomSignalingUrl={setCustomSignalingUrl}
+          joinSecret={joinSecret}
+          setJoinSecret={setJoinSecret}
+          commit={commit}
+          urlError={urlError}
+          isOwner={isOwner}
           isLive={isLive}
-        />
-      </AdvancedConnectionSettings>
-
-      <button className="btn btn--primary" onClick={handleSave} style={{ marginTop: 'var(--s-6)' }} disabled={!name.trim()}>
-        Save Settings
-      </button>
-
-      {bannerCropOpen && (
-        <AvatarCropModal
-          outputWidth={BANNER_OUTPUT_WIDTH}
-          outputHeight={BANNER_OUTPUT_HEIGHT}
-          title="Set Space Banner"
-          saveLabel="Save Banner"
-          maxDataUrlLen={MAX_BANNER_DATA_URL_LEN}
-          onSave={(dataUrl) => {
-            setBannerDataUrl(dataUrl);
-            onSaveBanner(space.id, dataUrl);
-            setBannerCropOpen(false);
-          }}
-          onCancel={() => setBannerCropOpen(false)}
+          fallbackSignalingUrls={fallbackSignalingUrls}
+          onSaveFallbacks={onSaveFallbacks}
         />
       )}
-    </Modal>
+    </SettingsShell>
   );
 }

@@ -1,5 +1,3 @@
-import React from 'react';
-
 interface AdvancedConnectionSettingsProps {
   customSignalingUrl: string;
   setCustomSignalingUrl: (url: string) => void;
@@ -8,8 +6,6 @@ interface AdvancedConnectionSettingsProps {
   advancedOpen: boolean;
   setAdvancedOpen: (open: boolean) => void;
   onEnterKeyDown?: () => void;
-  /** Extra fields rendered inside the disclosure (the Space's backup signaling servers). */
-  children?: React.ReactNode;
 }
 
 export function AdvancedConnectionSettings({
@@ -20,7 +16,6 @@ export function AdvancedConnectionSettings({
   advancedOpen,
   setAdvancedOpen,
   onEnterKeyDown,
-  children,
 }: AdvancedConnectionSettingsProps): React.JSX.Element {
   return (
     <div style={{ marginTop: 'var(--s-3)' }}>
@@ -93,7 +88,6 @@ export function AdvancedConnectionSettings({
               Required only if the signaling server has a CHICKADEE_JOIN_SECRET configured.
             </span>
           </div>
-          {children}
         </div>
       )}
     </div>

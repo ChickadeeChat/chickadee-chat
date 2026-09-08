@@ -2391,7 +2391,6 @@ export function App(): React.JSX.Element {
                 });
               }
               updateSpaceSettings(oldSpaceId, name, url, secret);
-              setSpaceSettingsTarget(null);
             }}
             onClose={() => setSpaceSettingsTarget(null)}
           />

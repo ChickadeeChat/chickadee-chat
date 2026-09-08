@@ -1,10 +1,11 @@
-import { Fragment, useState, useEffect, useRef } from 'react';
+import { Fragment, useState, useRef } from 'react';
 import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi, Bell } from 'lucide-react';
 import { resetSettingsPatch, sanitizeUiAccentColor, type PersistedSettings } from '@chickadee/shared';
 
 import { useSetting } from '../hooks/useSetting';
-import { DEFAULT_UI_ACCENT, resolveOnAccent } from '../lib/userColors';
+import { DEFAULT_UI_ACCENT } from '../lib/userColors';
 import { writeSetting } from '../lib/settings';
+import { SettingsShell } from './settings/SettingsShell';
 import type { SettingsModalProps, TabId } from './settings/types';
 import { SUBSECTIONS, TAB_LABELS, getSearchResults } from './settings/searchIndex';
 
@@ -116,14 +117,6 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   const micBars = useRef<Set<HTMLDivElement>>(new Set());
   useSharedMicMeter(activeTab === 'audio' ? analyserNode : null, micBars);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   function commitName(): void {
     const trimmed = name.trim();
     if (trimmed) onChangeName(trimmed);
@@ -140,126 +133,107 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   const searchResults = getSearchResults(searchQuery);
   const showResults = searchFocused && searchQuery.trim().length > 0;
 
-  return (
-    <div
-      className="backdrop backdrop--scrim backdrop--modal accent-scope"
-      style={{ '--orange': accent, '--on-accent': resolveOnAccent(accent) } as React.CSSProperties}
-      onClick={onClose}
-    >
-      <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
-
-        {/* Left Sidebar Menu */}
-        <div className="settings-sidebar">
-          <div className="search-field__wrap settings-sidebar__search-wrap">
-            <Search size={12} className="search-field__icon" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              className="search-field__input"
-              placeholder="Search settings…"
-              value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setHighlightedIndex(-1); }}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={() => setTimeout(() => setSearchFocused(false), 120)}
-              onKeyDown={handleSearchKeyDown}
-              aria-label="Search settings"
-            />
-            {searchQuery && (
-              <button
-                className="search-field__clear"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { setSearchQuery(''); setHighlightedIndex(-1); searchInputRef.current?.focus(); }}
-                aria-label="Clear search"
-              >
-                <X size={10} />
-              </button>
-            )}
-            {showResults && (
-              <div className="settings-sidebar__search-results menu-surface">
-                {searchResults.length === 0 ? (
-                  <div className="settings-sidebar__search-empty">No results</div>
-                ) : (
-                  searchResults.map((entry, i) => (
-                    <button
-                      key={`${entry.tab}-${entry.label}`}
-                      className={`settings-sidebar__search-result${i === highlightedIndex ? ' settings-sidebar__search-result--highlighted' : ''}`}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleSearchResultClick(entry)}
-                      onMouseEnter={() => setHighlightedIndex(i)}
-                    >
-                      <span className="settings-sidebar__search-result-label">{entry.label}</span>
-                      <span className="settings-sidebar__search-result-breadcrumb">
-                        {TAB_LABELS[entry.tab]}
-                        {entry.sectionId
-                          ? ` › ${SUBSECTIONS[entry.tab]?.find((s) => s.id === entry.sectionId)?.label ?? ''}`
-                          : ''}
-                      </span>
-                    </button>
-                  ))
-                )}
-              </div>
+  const sidebar = (
+    <>
+      <div className="search-field__wrap settings-sidebar__search-wrap">
+        <Search size={12} className="search-field__icon" />
+        <input
+          ref={searchInputRef}
+          type="text"
+          className="search-field__input"
+          placeholder="Search settings…"
+          value={searchQuery}
+          onChange={(e) => { setSearchQuery(e.target.value); setHighlightedIndex(-1); }}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setTimeout(() => setSearchFocused(false), 120)}
+          onKeyDown={handleSearchKeyDown}
+          aria-label="Search settings"
+        />
+        {searchQuery && (
+          <button
+            className="search-field__clear"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { setSearchQuery(''); setHighlightedIndex(-1); searchInputRef.current?.focus(); }}
+            aria-label="Clear search"
+          >
+            <X size={10} />
+          </button>
+        )}
+        {showResults && (
+          <div className="settings-sidebar__search-results menu-surface">
+            {searchResults.length === 0 ? (
+              <div className="settings-sidebar__search-empty">No results</div>
+            ) : (
+              searchResults.map((entry, i) => (
+                <button
+                  key={`${entry.tab}-${entry.label}`}
+                  className={`settings-sidebar__search-result${i === highlightedIndex ? ' settings-sidebar__search-result--highlighted' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleSearchResultClick(entry)}
+                  onMouseEnter={() => setHighlightedIndex(i)}
+                >
+                  <span className="settings-sidebar__search-result-label">{entry.label}</span>
+                  <span className="settings-sidebar__search-result-breadcrumb">
+                    {TAB_LABELS[entry.tab]}
+                    {entry.sectionId
+                      ? ` › ${SUBSECTIONS[entry.tab]?.find((s) => s.id === entry.sectionId)?.label ?? ''}`
+                      : ''}
+                  </span>
+                </button>
+              ))
             )}
           </div>
-          <div className="settings-sidebar__nav">
-          {NAV_SECTIONS.map((group) => (
-            <Fragment key={group.title}>
-              <div className="settings-sidebar__title">{group.title}</div>
-              {group.tabs.map(({ id, icon: Icon }) => (
-                <Fragment key={id}>
-                  <button
-                    className={`settings-sidebar__item${activeTab === id ? ' settings-sidebar__item--active' : ''}`}
-                    onClick={() => setActiveTab(id)}
-                  >
-                    <Icon size={15} />
-                    <span>{TAB_LABELS[id]}</span>
-                  </button>
-                  {activeTab === id && SUBSECTIONS[id] && (
-                    <div className="settings-sidebar__sub-items">
-                      {SUBSECTIONS[id]!.map((s) => (
-                        <button key={s.id} className="settings-sidebar__sub-item" onClick={() => scrollToSection(s.id)}>{s.label}</button>
-                      ))}
-                    </div>
-                  )}
-                </Fragment>
-              ))}
-            </Fragment>
-          ))}
-          </div>
-
-        </div>
-
-        {/* Right Content Panel */}
-        <div className="settings-content">
-          <div className="settings-content__head">
-            <h2 className="settings-content__title">{TAB_LABELS[activeTab]}</h2>
-            <button className="icon-btn" onClick={onClose} aria-label="Close settings">
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className="settings-content__body">
-            {activeTab === 'profile' && (
-              <ProfileTab {...props} name={name} setName={setName} commitName={commitName} />
-            )}
-            {activeTab === 'audio' && (
-              <AudioTab {...props} micBars={micBars} />
-            )}
-            {activeTab === 'video' && <VideoTab {...props} openSectionId={pendingSectionId} />}
-            {activeTab === 'sfx' && <SfxTab {...props} />}
-            {activeTab === 'soundboard' && <SoundboardTab {...props} />}
-            {activeTab === 'chat' && <ChatTab {...props} />}
-            {activeTab === 'reactions' && <ReactionsTab />}
-            {activeTab === 'notifications' && <NotificationsTab />}
-            {activeTab === 'ui' && <UiTab />}
-            {activeTab === 'keybindings' && (
-              <KeybindingsTab {...props} />
-            )}
-            {activeTab === 'connection' && <ConnectionTab {...props} openSectionId={pendingSectionId} />}
-            {activeTab === 'app' && <AppTab {...props} onResetSettings={resetAppSettings} />}
-          </div>
-        </div>
-
+        )}
       </div>
-    </div>
+
+      <div className="settings-sidebar__nav">
+        {NAV_SECTIONS.map((group) => (
+          <Fragment key={group.title}>
+            <div className="settings-sidebar__title">{group.title}</div>
+            {group.tabs.map(({ id, icon: Icon }) => (
+              <Fragment key={id}>
+                <button
+                  className={`settings-sidebar__item${activeTab === id ? ' settings-sidebar__item--active' : ''}`}
+                  onClick={() => setActiveTab(id)}
+                >
+                  <Icon size={15} />
+                  <span>{TAB_LABELS[id]}</span>
+                </button>
+                {activeTab === id && SUBSECTIONS[id] && (
+                  <div className="settings-sidebar__sub-items">
+                    {SUBSECTIONS[id]!.map((s) => (
+                      <button key={s.id} className="settings-sidebar__sub-item" onClick={() => scrollToSection(s.id)}>{s.label}</button>
+                    ))}
+                  </div>
+                )}
+              </Fragment>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    </>
+  );
+
+  return (
+    <SettingsShell title={TAB_LABELS[activeTab]} onClose={onClose} accent={accent} sidebar={sidebar}>
+      {activeTab === 'profile' && (
+        <ProfileTab {...props} name={name} setName={setName} commitName={commitName} />
+      )}
+      {activeTab === 'audio' && (
+        <AudioTab {...props} micBars={micBars} />
+      )}
+      {activeTab === 'video' && <VideoTab {...props} openSectionId={pendingSectionId} />}
+      {activeTab === 'sfx' && <SfxTab {...props} />}
+      {activeTab === 'soundboard' && <SoundboardTab {...props} />}
+      {activeTab === 'chat' && <ChatTab {...props} />}
+      {activeTab === 'reactions' && <ReactionsTab />}
+      {activeTab === 'notifications' && <NotificationsTab />}
+      {activeTab === 'ui' && <UiTab />}
+      {activeTab === 'keybindings' && (
+        <KeybindingsTab {...props} />
+      )}
+      {activeTab === 'connection' && <ConnectionTab {...props} openSectionId={pendingSectionId} />}
+      {activeTab === 'app' && <AppTab {...props} onResetSettings={resetAppSettings} />}
+    </SettingsShell>
   );
 }

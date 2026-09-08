@@ -5959,6 +5959,14 @@
   margin-top: var(--s-2);
 }
 
+/* A Space's own settings put the Space's name in this slot. Unlike the two
+   static group labels it is user-authored and unbounded, so it has to clip. */
+.settings-sidebar__title--name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .settings-sidebar__item {
   display: flex;
   align-items: center;
@@ -6340,6 +6348,9 @@
 
 .space-banner-settings-preview {
   width: 100%;
+  /* Life-size: the settings body is wider than the sidebar ever gets, and a
+     preview stretched past 560px misrepresents the crop it is previewing. */
+  max-width: 560px;
   /* Matches the sidebar's widest resizable state (560px) over its fixed hero
      header height (96px) — see .sidebar__space-header above and
      lib/spaceHeader.ts (the source of truth these two derive from). */
@@ -6357,8 +6368,9 @@
   display: block;
 }
 
-/* ─── Space Settings › Moderation (owner-gated) ──────────────────────────── */
-/* One action row: a stretching label/select + a trailing seg-btn. */
+/* ─── Compact action row (named for the moderation list it was written for,
+   now the shared shape wherever a list item needs a stretching label/select and
+   a trailing seg-btn: the soundboard manager, Settings → Connection and App) ── */
 .mod-row {
   display: flex;
   align-items: center;
@@ -6381,7 +6393,7 @@
   min-width: 0;
 }
 
-/* Banned-users list: separated from the lock/transfer rows above it. */
+/* A block of .mod-rows, ruled off from whatever precedes it. */
 .mod-banlist {
   margin-top: var(--s-3);
   padding-top: var(--s-2);
