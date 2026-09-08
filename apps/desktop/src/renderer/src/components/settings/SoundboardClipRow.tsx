@@ -16,8 +16,7 @@ interface ClipRowProps {
   onSetShared: (hash: string, shared: boolean) => void;
   /** Why activating is currently blocked (the active-clip cap), or null. Never blocks DEactivating. */
   blockedReason: string | null;
-  /** Why the colour swatch is inert (colouring by position), or null. The stored colour is untouched, so the mode reverts losslessly. */
-  colorLockedReason: string | null;
+  showColor: boolean;
   isDragging: boolean;
   isDragOver: boolean;
   onGripPointerDown: (hash: string, e: React.PointerEvent) => void;
@@ -33,7 +32,7 @@ export function ClipRow({
   onEditColor,
   onSetShared,
   blockedReason,
-  colorLockedReason,
+  showColor,
   isDragging,
   isDragOver,
   onGripPointerDown,
@@ -81,17 +80,19 @@ export function ClipRow({
       >
         {ClipIcon ? <ClipIcon size={14} /> : <Shapes size={14} />}
       </button>
-      <button
-        type="button"
-        className={`soundboard-manager__color-swatch${clip.color ? '' : ' soundboard-manager__color-swatch--empty'}`}
-        style={clip.color ? { background: clip.color } : undefined}
-        title={colorLockedReason ?? (clip.color ? `Color: ${clip.color} (click to change)` : 'Choose a color')}
-        aria-label={`Choose a color for ${clip.name}`}
-        disabled={disabled || colorLockedReason !== null}
-        onClick={() => onEditColor(clip.hash)}
-      >
-        {!clip.color && '+'}
-      </button>
+      {showColor && (
+        <button
+          type="button"
+          className={`soundboard-manager__color-swatch${clip.color ? '' : ' soundboard-manager__color-swatch--empty'}`}
+          style={clip.color ? { background: clip.color } : undefined}
+          title={clip.color ? `Color: ${clip.color} (click to change)` : 'Choose a color'}
+          aria-label={`Choose a color for ${clip.name}`}
+          disabled={disabled}
+          onClick={() => onEditColor(clip.hash)}
+        >
+          {!clip.color && '+'}
+        </button>
+      )}
       {/* An <input> scrolls rather than ellipsising, so the title is the only
           way to read a name longer than this column at rest. */}
       <input

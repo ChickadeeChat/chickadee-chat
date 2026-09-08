@@ -193,6 +193,18 @@ export function SoundboardTab({
       />
 
       <SegmentedRow
+        label="Tile colors"
+        hint="Set tile color per clip, or per position."
+        value={soundboardColorSource}
+        onChange={onChangeSoundboardColorSource}
+        options={[
+          { value: 'clip', label: 'Per clip' },
+          { value: 'position', label: 'Per position' },
+        ]}
+        disabled={!soundboardEnabled}
+      />
+
+      <SegmentedRow
         label="Show trigger keys"
         hint="Show keybinds on tiles in place of the icon or name."
         value={soundboardKeybindDisplay}
@@ -226,18 +238,6 @@ export function SoundboardTab({
         hint="Show colors chosen by other users on their clips."
         value={soundboardShowPeerColors}
         onChange={onChangeSoundboardShowPeerColors}
-        disabled={!soundboardEnabled}
-      />
-
-      <SegmentedRow
-        label="Tile colors"
-        hint="Take a tile's color from the sound, or from the board position it sits in. An uncolored position shows no color to anyone."
-        value={soundboardColorSource}
-        onChange={onChangeSoundboardColorSource}
-        options={[
-          { value: 'clip', label: 'Per sound' },
-          { value: 'position', label: 'Per position' },
-        ]}
         disabled={!soundboardEnabled}
       />
 

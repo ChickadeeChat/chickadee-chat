@@ -231,9 +231,6 @@ export function SoundboardManager({
             commit: (color: string | null) => onSetClipColor(colorEditClip.hash, color),
           }
         : null;
-  // Locked rather than hidden: the stored clip colour is untouched underneath, so
-  // the row has to say why it is inert and where the colour now comes from.
-  const colorLocked = positionColors ? 'Tile colors come from the board position. Set "Tile colors" to Per sound to change this.' : null;
 
   return (
     <div className="soundboard-manager">
@@ -322,7 +319,7 @@ export function SoundboardManager({
               onGroupGripPointerDown={handleGroupGripPointerDown}
               isGroupDragging={draggingGroupId === group.id}
               onEditColor={(hash) => setColorEdit({ kind: 'clip', hash })}
-              colorLockedReason={colorLocked}
+              showColor={!positionColors}
               {...dragContext}
             />
           ))}

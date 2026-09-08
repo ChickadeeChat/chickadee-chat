@@ -18,8 +18,7 @@ interface GroupGroupProps extends DragContext {
   soundboardVolume: number;
   /** Why activating ONE more clip is blocked, or null. Library-wide, so it's the same string for every row. */
   clipBlockedReason: string | null;
-  /** Why the per-clip colour swatch is inert (colouring by position), or null. */
-  colorLockedReason: string | null;
+  showColor: boolean;
   onAddFiles: (groupId?: string) => void;
   onAddFilesFromPaths: (paths: string[], groupId?: string) => void;
   isAddingFiles: boolean;
@@ -47,7 +46,7 @@ export function GroupGroup({
   disabled,
   soundboardVolume,
   clipBlockedReason,
-  colorLockedReason,
+  showColor,
   onAddFiles,
   onAddFilesFromPaths,
   isAddingFiles,
@@ -225,7 +224,7 @@ export function GroupGroup({
         onEditColor={onEditColor}
         onSetClipShared={onSetClipShared}
         blockedReason={clipBlockedReason}
-        colorLockedReason={colorLockedReason}
+        showColor={showColor}
         {...dragContext}
       />
     </div>
