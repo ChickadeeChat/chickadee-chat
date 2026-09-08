@@ -78,11 +78,21 @@ interface SoundboardManifestFile {
 let manifest: SoundboardLibraryClip[] = [];
 let groups: SoundboardGroup[] = [];
 
+/**
+ * Writes back on LOAD when the file isn't already in the shape persistManifest
+ * produces. That is what retires the pre-rename readers this loader still
+ * needs: they are otherwise self-erasing only on the next library EDIT, so a
+ * user who never touches their soundboard would carry a pre-0.6.5 manifest
+ * indefinitely and lose the whole library the day those readers are deleted.
+ * Comparing the serialized round-trip rather than probing per field covers
+ * every normalization at once, and settles to a no-op after the first launch.
+ */
 function loadManifest(): void {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(manifestPath(), 'utf8'));
+    const raw = readFileSync(manifestPath(), 'utf8');
+    const parsed: unknown = JSON.parse(raw);
     const p = parsed as Partial<SoundboardManifestFile> | null;
-    // Either key — see readManifestGroups. The next persist writes the current shape.
+    // Either key — see readManifestGroups. The write-back below settles the shape.
     const rawGroups = readManifestGroups(p);
     // An old bare-array (pre-group) manifest fails this guard and loads empty
     // — the intended drop-on-load behaviour, no migration.
@@ -110,18 +120,23 @@ function loadManifest(): void {
       parsedGroups.length === 0 && loadedClips.length > 0 ? defaultGroups() : parsedGroups;
     groups = loadedGroups;
     manifest = reconcileOrphanGroups(loadedClips, loadedGroups);
+    if (serializeManifest() !== raw) persistManifest();
   } catch {
     manifest = [];
     groups = defaultGroups();
   }
 }
 
+function serializeManifest(): string {
+  const file: SoundboardManifestFile = { clips: manifest, groups };
+  return JSON.stringify(file);
+}
+
 function persistManifest(): void {
   try {
-    const file: SoundboardManifestFile = { clips: manifest, groups };
     // loadManifest() resets to an empty library on any parse failure, so a torn
     // write would orphan every cached clip, not merely lose this change.
-    atomicWriteFileSync(manifestPath(), JSON.stringify(file));
+    atomicWriteFileSync(manifestPath(), serializeManifest());
   } catch {
     // Best-effort: a failed write only loses this change, not the live list.
   }
