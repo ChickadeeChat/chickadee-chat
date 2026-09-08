@@ -4629,6 +4629,7 @@
   position: fixed;
   right: var(--s-4);
   bottom: 86px;
+  max-width: calc(100vw - var(--s-3) * 2);
   z-index: var(--z-tooltip);
   display: flex;
   flex-direction: column;
@@ -4637,6 +4638,7 @@
 
 .transfer-card {
   width: 280px;
+  max-width: calc(100vw - var(--s-3) * 2);
   background: var(--float);
   border: 1px solid var(--border);
   border-radius: var(--r-2);
@@ -4731,7 +4733,13 @@
   /* Clears the 36px title bar (+ its own window-control buttons) below it. */
   top: calc(36px + var(--s-3));
   right: var(--s-4);
+  max-width: calc(100vw - var(--s-3) * 2);
   z-index: var(--z-tooltip);
+}
+
+.app--compact .update-card-tray,
+.app--compact .transfer-tray {
+  right: var(--s-3);
 }
 
 .update-card__action {
@@ -4748,6 +4756,7 @@
   margin: var(--s-2) 0 0;
   max-height: 148px;
   overflow-y: auto;
+  overflow-wrap: break-word;
   padding-left: var(--s-4);
 }
 
