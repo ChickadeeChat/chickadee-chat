@@ -8,6 +8,15 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.6.7 — 2026-09-08
+
+- Soundboard groups can now be collapsed in the sound manager, and their collapsed state is remembered across restarts.
+- Soundboard groups can now be assigned hotkeys and MIDI notes to quickly toggle or swap active groups on the fly.
+- Soundboard trigger positions now support custom colors for each of the 25 slots.
+- MIDI controllers can now learn and clear bindings directly for soundboard slots and the panel toggle.
+- Space Settings now uses a tabbed window layout with automatic saving, matching the main Settings window.
+- Fixed update notifications and file transfer cards clipping off-screen when the window is in compact mode.
+
 ## 0.6.6 — 2026-09-07
 
 - MIDI controllers now work with the soundboard: pads were never detected before, because the app was denying itself the MIDI access it asked for.
