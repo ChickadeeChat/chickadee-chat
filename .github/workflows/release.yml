@@ -2,9 +2,12 @@ name: Release
 
 # Tag-triggered: push a version tag (e.g. `v0.4.2`, matching the version you
 # just bumped apps/desktop/package.json to) and this builds the Windows
-# installer + portable exe and publishes them to a GitHub Release. That
-# release is what apps/desktop/src/main/autoUpdate.ts (electron-updater)
-# checks against — this workflow is what makes in-app auto-update work.
+# installer + portable exe and uploads them to the Cloudflare R2 bucket that
+# apps/desktop/src/main/autoUpdate.ts (electron-updater) checks against — this
+# workflow is what makes in-app auto-update work.
+#
+# Nothing is published to GitHub. The repo is private, so it serves no releases
+# and no downloads; R2 is the only distribution channel, first installs included.
 on:
   push:
     tags:
@@ -15,7 +18,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -35,26 +38,12 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      # electron-builder's GitHub publisher reads GH_TOKEN (not GITHUB_TOKEN)
-      # and needs `contents: write` (granted above) to create/update the
-      # release and upload assets — no extra secret to configure.
-      - name: Build & publish release
+      # `npm run release` builds, then runs scripts/publish-r2.mjs, which uploads
+      # the artifacts and re-reads the feed ANONYMOUSLY — the only check that
+      # proves a packaged app (which ships no credentials) can see the update at
+      # all. A red step here means the release is not live.
+      - name: Build & publish to R2
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: npm run release
-
-      # electron-builder's publish is unreliable in two ways that BOTH break
-      # auto-update invisibly (green build, no error, just an update nobody
-      # receives): it can leave the release a draft despite `releaseType: release`,
-      # and it can split one tag across two release objects — a complete one plus
-      # an orphan holding only a stray installer.exe.blockmap, which
-      # GET /releases/latest can then resolve to. `gh release edit <tag>` fixes
-      # neither: it looks the release up BY TAG, so the duplicate makes it fail
-      # 422 "Release.tag_name already exists" (which is what used to turn this
-      # step red while the release itself was fine). The script folds the orphan's
-      # assets into the real release, deletes it, un-drafts by id, and verifies
-      # anonymously the way electron-updater does. Detail in its header.
-      - name: Reconcile & publish the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/reconcile-release.mjs "${{ github.ref_name }}"

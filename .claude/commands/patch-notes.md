@@ -53,4 +53,4 @@ Print the drafted section and these remaining steps verbatim:
 3. `git commit -m "chore(release): v<version>"`
 4. `git tag v<version> && git push origin v<version>`
 
-`npm test` fails until `CHANGELOG.md` has a section matching the bumped version, so step 2 cannot silently ship an empty release body.
+`npm test` fails until `CHANGELOG.md` has a section matching the bumped version, so step 2 cannot silently ship a release whose update prompt is blank.

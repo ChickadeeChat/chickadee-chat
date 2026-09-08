@@ -10,7 +10,6 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "dist:win": "electron-vite build && electron-builder --win",
-    "dist:win:publish": "electron-vite build && electron-builder --win --publish always",
     "icons": "node ../../scripts/generate-icons.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run"

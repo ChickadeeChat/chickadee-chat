@@ -41,7 +41,7 @@ describe('parseChangelog', () => {
     expect(releases[0]?.bullets).toEqual(['Real.']);
   });
 
-  // An empty GitHub release body is what every pre-0.6.4 release has.
+  // The update card can be handed empty notes — every pre-0.6.4 release has none.
   it('returns nothing for empty or unrecognised input', () => {
     expect(parseChangelog('')).toEqual([]);
     expect(parseChangelog('just some text\nwith no headings')).toEqual([]);

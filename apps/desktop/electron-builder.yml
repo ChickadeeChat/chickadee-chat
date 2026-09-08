@@ -7,28 +7,34 @@ electronVersion: 42.4.1
 directories:
   output: release
 # electron-updater (NSIS-installed builds only — see main/autoUpdate.ts) reads
-# this to find releases. Populated by `npm run release`, which publishes here
-# with GH_TOKEN; a plain `npm run dist` never touches GitHub.
+# this to find updates. `generic` has no publisher in electron-builder
+# (PublishManager.createPublisher returns null for it, and scheduleUpload
+# short-circuits before that), so building never uploads anything — it only
+# writes latest.yml and bakes this block into the app's app-update.yml.
+# scripts/publish-r2.mjs is what puts the artifacts on R2.
 publish:
-  provider: github
-  owner: AshesX
-  repo: chickadee-chat
-  # Publish directly as a real release, not electron-builder's draft default —
-  # electron-updater's GitHub provider ignores draft releases entirely, so a
-  # release left in draft form is invisible to every installed app checking
-  # for updates.
-  releaseType: release
+  provider: generic
+  # The Cloudflare R2 bucket's public URL, and the single source of truth for
+  # it: publish-r2.mjs parses this same line, so its post-upload verification
+  # can never check a different host from the one clients read.
+  url: https://pub-58673297dc7149ee80049f93159ae0eb.r2.dev
+  # electron-updater assumes multi-range support for every generic URL except a
+  # literal s3.amazonaws.com one (providerFactory.isUrlProbablySupportMultiRange
+  # Requests), while hardcoding it OFF for every object-storage-backed provider
+  # it ships — s3, spaces, github, gitlab, bitbucket, keygen. R2 behind
+  # Cloudflare's CDN is that same class of host. Left on, a differential update
+  # logs "Cannot download differentially" and silently re-pulls the whole
+  # ~130 MB installer: a slow update rather than a broken one, which is exactly
+  # why it would never get noticed.
+  useMultipleRangeRequest: false
 releaseInfo:
   # The CHANGELOG.md section for this version, written by
-  # scripts/release-notes.mjs (root predist/prerelease). Explicit, and top-level
-  # rather than under win:, because electron-builder resolves releaseInfo from
-  # two different places: the GitHub release body reads config.releaseInfo and
-  # falls back to projectDir/release-notes.md, while latest.yml reads
-  # platformSpecificBuildOptions.releaseInfo || config.releaseInfo and, with no
-  # explicit file, searches only buildResourcesDir (apps/desktop/build/) — which
-  # the root .gitignore ignores, the same trap documented for installer.nsh. One
-  # explicit path feeds both, so the notes in the release body and the notes the
-  # update prompt shows can't diverge.
+  # scripts/release-notes.mjs (root predist) — this is what the in-app
+  # update prompt renders. Explicit, and top-level rather than under win:,
+  # because latest.yml reads platformSpecificBuildOptions.releaseInfo ||
+  # config.releaseInfo and, with no explicit file, searches only
+  # buildResourcesDir (apps/desktop/build/) — which the root .gitignore ignores,
+  # the same trap documented for installer.nsh.
   releaseNotesFile: release-notes.md
 files:
   - out/**
@@ -60,7 +66,12 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  artifactName: ${productName}-${version}-installer.${ext}
+  # A hyphenated literal, not ${productName} ("Chickadee Chat"): this name is
+  # both the R2 object key and the `url:` latest.yml points at, and
+  # app-builder-lib substitutes its space-free safeArtifactName into latest.yml
+  # for the github provider ONLY (updateInfoBuilder). Under generic a space
+  # would survive into the manifest and every download URL as %20.
+  artifactName: Chickadee-Chat-${version}-installer.${ext}
   # Adds the uninstaller's "Also delete my personal data" page (opt-in, default
   # off). Pointed at explicitly rather than relying on electron-builder's
   # <buildResources>/installer.nsh auto-discovery, because buildResources here
@@ -70,4 +81,4 @@ nsis:
   # deliberately NOT set: the page makes it the user's call, not the build's.
   include: nsis/installer.nsh
 portable:
-  artifactName: ${productName}-${version}-portable.${ext}
+  artifactName: Chickadee-Chat-${version}-portable.${ext}

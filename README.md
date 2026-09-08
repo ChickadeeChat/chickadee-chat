@@ -64,8 +64,8 @@ npm run dist                    # from the repo root
 
 Output:
 
-- `apps/desktop/release/Chickadee Chat-<version>-installer.exe` — classic wizard: pick the install directory, get Start Menu + Desktop shortcuts, includes an uninstaller. Installs per-user by default (no admin/UAC prompt).
-- `apps/desktop/release/Chickadee Chat-<version>-portable.exe` — no installer, double-click to run.
+- `apps/desktop/release/Chickadee-Chat-<version>-installer.exe` — classic wizard: pick the install directory, get Start Menu + Desktop shortcuts, includes an uninstaller. Installs per-user by default (no admin/UAC prompt).
+- `apps/desktop/release/Chickadee-Chat-<version>-portable.exe` — no installer, double-click to run.
 
 Notes:
 
@@ -75,20 +75,20 @@ Notes:
 
 ## Releasing & auto-update
 
-The **installer build** (not the portable exe) auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking GitHub Releases on this repo. To ship a release:
+The **installer build** (not the portable exe) auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking a **Cloudflare R2** feed. The GitHub repo is private and distributes nothing — R2 is the only channel, first-time downloads included. To ship a release:
 
 1. Draft the patch notes — `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**; it is what users see in the update prompt.
-2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a section for that version, so a bump can't ship an empty release body.
+2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a section for that version, so a bump can't ship a release whose update prompt is blank.
 3. Tag that commit `v<version>` (e.g. `v0.6.4`) and push the tag.
-4. `.github/workflows/release.yml` builds both Windows artifacts and publishes them to a GitHub Release with `latest.yml` — the file electron-updater reads to detect a newer version.
+4. `.github/workflows/release.yml` builds both Windows artifacts and runs `scripts/publish-r2.mjs`, which uploads them plus `latest.yml` — the file electron-updater reads to detect a newer version — and then re-fetches that feed anonymously to prove installed clients can actually see the release.
 
-`scripts/release-notes.mjs` (the root `predist`/`prerelease` hook) extracts that one CHANGELOG section into `apps/desktop/release-notes.md`, which electron-builder's `releaseInfo.releaseNotesFile` turns into **both** the GitHub release body and `latest.yml`'s `releaseNotes` — so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
+`scripts/release-notes.mjs` (the root `predist` hook) extracts that one CHANGELOG section into `apps/desktop/release-notes.md`, which electron-builder's `releaseInfo.releaseNotesFile` turns into `latest.yml`'s `releaseNotes` — so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
 
-Installed apps check for updates ~10s after launch and every 4 hours, prompting **"Update available — Download?"** before pulling any bytes; a manual **Check for Updates** button lives in the title-bar → About dialog. Portable-exe users aren't offered auto-update (there's no installed app for it to replace) and should just grab the newer portable `.exe` from Releases by hand.
+Installed apps check for updates ~10s after launch and every 4 hours, prompting **"Update available — Download?"** before pulling any bytes; a manual **Check for Updates** button lives in the title-bar → About dialog. Portable-exe users aren't offered auto-update (there's no installed app for it to replace) and should just grab the newer portable `.exe` from the bucket by hand — `publish-r2.mjs` prints both direct links when it finishes.
 
-**The repo must stay public.** electron-updater checks anonymously — it never ships a token — and GitHub 404s those requests against a private repo, which breaks auto-update invisibly for every installed client.
+**The bucket's public access must stay on.** electron-updater checks anonymously — it never ships a credential — so the repo can be private, but the day `r2.dev` public access is turned off, auto-update breaks invisibly for every installed client. (`r2.dev` is Cloudflare's rate-limited dev endpoint; attach a custom domain if download volume ever outgrows it.)
 
-To build a release locally instead of via CI: push the tag **first** (GitHub refuses a non-draft release whose tag doesn't exist yet), then `npm run release` (needs a `GH_TOKEN` env var with repo write access), then `node scripts/reconcile-release.mjs v<version>` — electron-builder can leave the release as a draft, or split one tag's upload across two release objects, and either makes it invisible to electron-updater.
+To build a release locally instead of via CI: `npm run release`, with `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the environment (an R2 API token with Object Read & Write on the bucket). No tag needs to exist first — the version comes from `apps/desktop/package.json`, and the upload verifies itself.
 
 ## Connecting to a signaling server
 

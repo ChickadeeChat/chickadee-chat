@@ -4,8 +4,8 @@ User-facing notes for each release, newest first. Kept short on purpose: one
 line per thing someone would actually notice.
 
 The section for the current version is extracted at build time by
-`scripts/release-notes.mjs` into the GitHub release body and `latest.yml`, which
-is what the in-app update prompt shows. Draft a new section with `/patch-notes`,
+`scripts/release-notes.mjs` into `latest.yml`, which is what the in-app update
+prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
 ## 0.6.6 — 2026-09-07
