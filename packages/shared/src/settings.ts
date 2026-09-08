@@ -376,6 +376,8 @@ export interface PersistedSettings {
   soundboardMidiEnabled: boolean;
   /** MIDI note number (0–127) to toggle the soundboard panel open/closed; null is unbound. */
   soundboardPanelMidiNote: number | null;
+  /** Group IDs currently collapsed in the sound catalog. Defaults to empty (all expanded). */
+  soundboardCollapsedGroups: string[];
 }
 
 export const DEFAULT_ROOMS: Room[] = [
@@ -539,6 +541,7 @@ export function defaultSettings(): PersistedSettings {
     soundboardHotkeysGlobal: true,
     soundboardMidiEnabled: false,
     soundboardPanelMidiNote: null,
+    soundboardCollapsedGroups: [],
   };
 }
 
@@ -699,6 +702,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardHotkeysGlobal: 'reset',
   soundboardMidiEnabled: 'reset',
   soundboardPanelMidiNote: 'reset',
+  soundboardCollapsedGroups: 'reset',
 };
 
 /** The patch a "Reset to defaults" applies: every `reset` key at its default. */
@@ -862,6 +866,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   soundboardHotkeysGlobal: 'export',
   soundboardMidiEnabled: 'export',
   soundboardPanelMidiNote: 'export',
+  soundboardCollapsedGroups: 'skip',
 };
 
 export const SETTINGS_BACKUP_KIND = 'chickadee-settings-backup';

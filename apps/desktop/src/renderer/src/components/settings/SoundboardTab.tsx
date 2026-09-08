@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { normalizeHotkeys, normalizeMidiNotes, normalizePositionColors } from '../../lib/soundboardPositions';
@@ -89,6 +90,29 @@ export function SoundboardTab({
   const [soundboardShowPeerLabels, onChangeSoundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
   const [soundboardVolume, onChangeSoundboardVolume] = useSetting('soundboardVolume');
   const [soundboardMidiEnabled] = useSetting('soundboardMidiEnabled');
+  const [rawCollapsedGroups, onChangeCollapsedGroups] = useSetting('soundboardCollapsedGroups');
+  const collapsedGroups = useMemo(
+    () => new Set(Array.isArray(rawCollapsedGroups) ? rawCollapsedGroups : []),
+    [rawCollapsedGroups],
+  );
+
+  function handleToggleCollapseGroup(groupId: string, collapsed?: boolean): void {
+    const next = new Set(collapsedGroups);
+    const shouldCollapse = collapsed !== undefined ? collapsed : !next.has(groupId);
+    if (shouldCollapse) next.add(groupId);
+    else next.delete(groupId);
+    onChangeCollapsedGroups([...next]);
+  }
+
+  function handleDeleteGroup(id: string): void {
+    if (collapsedGroups.has(id)) {
+      const next = new Set(collapsedGroups);
+      next.delete(id);
+      onChangeCollapsedGroups([...next]);
+    }
+    onDeleteSoundboardGroup(id);
+  }
+
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
   const conflictFor = useKeybindConflicts(soundboardGroups);
 
@@ -292,7 +316,9 @@ export function SoundboardTab({
         onRemoveClip={onRemoveSoundboardClip}
         onCreateGroup={onCreateSoundboardGroup}
         onRenameGroup={onRenameSoundboardGroup}
-        onDeleteGroup={onDeleteSoundboardGroup}
+        onDeleteGroup={handleDeleteGroup}
+        collapsedGroups={collapsedGroups}
+        onToggleCollapseGroup={handleToggleCollapseGroup}
         onSetClipShared={onSetSoundboardClipShared}
         onSetGroupShared={onSetSoundboardGroupShared}
         onMoveClip={onMoveSoundboardClip}

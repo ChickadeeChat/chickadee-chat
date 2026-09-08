@@ -348,4 +348,5 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   soundboardHotkeysGlobal: 'Soundboard Trigger Keys',
   soundboardMidiEnabled: 'MIDI Input',
   soundboardPanelMidiNote: 'MIDI Input',
+  soundboardCollapsedGroups: null,
 };

@@ -36,6 +36,8 @@ interface GroupGroupProps extends DragContext {
   isLastGroup: boolean;
   onGroupGripPointerDown: (id: string, e: React.PointerEvent) => void;
   isGroupDragging: boolean;
+  isCollapsed: boolean;
+  onToggleCollapse: (collapsed?: boolean) => void;
 }
 
 export function GroupGroup({
@@ -59,6 +61,8 @@ export function GroupGroup({
   onSetClipShared,
   onSetGroupShared,
   isLastGroup,
+  isCollapsed,
+  onToggleCollapse,
   ...dragContext
 }: GroupGroupProps): React.JSX.Element {
   const [name, setName] = useState(group.name);
@@ -117,8 +121,7 @@ export function GroupGroup({
   const shareLabel = shareState === 'all' ? 'Active' : shareState === 'partial' ? 'Partial' : 'Inactive';
   const shareClass = `seg-btn soundboard-manager__state-btn seg-btn--soundboard-${shareLabel.toLowerCase()}`;
 
-  const [collapsed, setCollapsed] = useState(false);
-  const isGroupDropTarget = dragContext.dragOverKey === group.id && collapsed;
+  const isGroupDropTarget = dragContext.dragOverKey === group.id && isCollapsed;
 
   return (
     <div
@@ -131,14 +134,14 @@ export function GroupGroup({
           type="button"
           className="soundboard-manager__collapse-btn"
           disabled={disabled}
-          title={collapsed ? `Expand "${group.name}"` : `Collapse "${group.name}"`}
-          aria-label={collapsed ? `Expand ${group.name}` : `Collapse ${group.name}`}
-          aria-expanded={!collapsed}
-          onClick={() => setCollapsed((v) => !v)}
+          title={isCollapsed ? `Expand "${group.name}"` : `Collapse "${group.name}"`}
+          aria-label={isCollapsed ? `Expand ${group.name}` : `Collapse ${group.name}`}
+          aria-expanded={!isCollapsed}
+          onClick={() => onToggleCollapse()}
         >
           <ChevronDown
             size={14}
-            className={`soundboard-manager__collapse-chevron${collapsed ? ' soundboard-manager__collapse-chevron--collapsed' : ''}`}
+            className={`soundboard-manager__collapse-chevron${isCollapsed ? ' soundboard-manager__collapse-chevron--collapsed' : ''}`}
           />
         </button>
         <span
@@ -168,7 +171,7 @@ export function GroupGroup({
             <span
               className="soundboard-manager__group-name"
               title={group.name}
-              onClick={() => setCollapsed((v) => !v)}
+              onClick={() => onToggleCollapse()}
             >
               {group.name}
             </span>
@@ -201,7 +204,7 @@ export function GroupGroup({
           title={`Add a sound to "${group.name}"`}
           aria-label={`Add a sound to ${group.name}`}
           onClick={() => {
-            setCollapsed(false);
+            onToggleCollapse(false);
             onAddFiles(group.id);
           }}
         >
@@ -243,7 +246,7 @@ export function GroupGroup({
         </button>
       </div>
 
-      {!collapsed && (
+      {!isCollapsed && (
         <ClipDropZone
           dropKey={group.id}
           clips={clips}

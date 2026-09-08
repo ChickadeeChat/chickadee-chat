@@ -53,6 +53,8 @@ interface SoundboardManagerProps {
   midiAvailable: boolean;
   learnGroup: string | null;
   onLearnGroup: (groupId: string | null) => void;
+  collapsedGroups: Set<string>;
+  onToggleCollapseGroup: (groupId: string, collapsed?: boolean) => void;
 }
 
 function clipsInGroup(clips: SoundboardLibraryClip[], groupId: string): SoundboardLibraryClip[] {
@@ -146,6 +148,8 @@ export function SoundboardManager({
   midiAvailable,
   learnGroup,
   onLearnGroup,
+  collapsedGroups,
+  onToggleCollapseGroup,
 }: SoundboardManagerProps): React.JSX.Element {
   const [newGroupName, setNewGroupName] = useState('');
   /** Hash of the clip whose icon picker is open, or null for closed. */
@@ -208,8 +212,12 @@ export function SoundboardManager({
         cancelAnimationFrame(rafId);
         rafId = null;
       }
-      if (target?.kind === 'clip') onMoveClip(dragStart!.id, target.groupId, target.beforeHash);
-      else if (target?.kind === 'group') onReorderGroup(dragStart!.id, target.beforeId);
+      if (target?.kind === 'clip') {
+        onMoveClip(dragStart!.id, target.groupId, target.beforeHash);
+        onToggleCollapseGroup(target.groupId, false);
+      } else if (target?.kind === 'group') {
+        onReorderGroup(dragStart!.id, target.beforeId);
+      }
       setDragStart(null);
       setDragPos(null);
       setDragOverKey(null);
@@ -342,6 +350,8 @@ export function SoundboardManager({
               isLastGroup={groups.length === 1}
               onGroupGripPointerDown={handleGroupGripPointerDown}
               isGroupDragging={draggingGroupId === group.id}
+              isCollapsed={collapsedGroups.has(group.id)}
+              onToggleCollapse={(val) => onToggleCollapseGroup(group.id, val)}
               onEditColor={(hash) => setColorEdit({ kind: 'clip', hash })}
               showColor={!positionColors}
               {...dragContext}
