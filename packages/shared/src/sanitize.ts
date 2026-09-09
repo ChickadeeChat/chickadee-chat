@@ -22,7 +22,7 @@ export const MAX_ID_LEN = 128;
 /** A 128×128 WebP/JPEG is typically 10–30 KB of base64; this is a generous ceiling that still stops amplification abuse. */
 export const MAX_AVATAR_DATA_URL_LEN = 256 * 1024;
 
-/** Larger than the avatar cap: a ~960×320 hero banner covers far more visible pixels. */
+/** Larger than the avatar cap: a 1120×280 hero banner covers far more visible pixels. */
 export const MAX_BANNER_DATA_URL_LEN = 400 * 1024;
 
 const IMAGE_DATA_URL_RE = /^data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;

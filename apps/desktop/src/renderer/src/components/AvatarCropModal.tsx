@@ -11,6 +11,15 @@ import {
 } from '../lib/cropMath';
 
 const CANVAS_SIZE = 288;
+/**
+ * Starts above compressToBudget's default 0.85 because a crop lands far under
+ * its cap: a 1120x280 banner off a 2560x1440 screenshot measures 117 KB of
+ * base64 at 0.85 and 172 KB at 0.92, against a 400 KB budget. Chat images keep
+ * the lower default — theirs is a per-peer P2P pull, not a one-shot fan-out.
+ * Above ~0.92 WebP size climbs far faster than anything visible, and 1.0 flips
+ * Chromium to near-lossless (6x).
+ */
+const CROP_QUALITY_STEPS = [0.92, 0.85, 0.7, 0.55, 0.4];
 /** Padding (px) between the on-screen crop window and the canvas edge. */
 const CROP_WINDOW_PADDING = 16;
 
@@ -214,7 +223,12 @@ export function AvatarCropModal({
       return encodeCanvas(smallCanvas, 0.6);
     };
 
-    const dataUrl = compressToBudget((quality) => encodeCanvas(outputCanvas, quality), maxDataUrlLen, undefined, downscale);
+    const dataUrl = compressToBudget(
+      (quality) => encodeCanvas(outputCanvas, quality),
+      maxDataUrlLen,
+      CROP_QUALITY_STEPS,
+      downscale,
+    );
     onSave(dataUrl);
   };
 
@@ -230,6 +244,8 @@ export function AvatarCropModal({
         <div className="avatar-crop-modal__title">{title}</div>
         <div className="avatar-crop-modal__hint">
           {imageSrc ? 'Drag to reposition · Scroll or slider to zoom' : 'Choose an image to get started'}
+          {' · Crops to '}
+          <strong>{outputWidth}×{outputHeight}px</strong>
         </div>
 
         {!imageSrc ? (

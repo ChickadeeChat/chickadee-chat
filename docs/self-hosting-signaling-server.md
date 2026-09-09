@@ -117,7 +117,7 @@ be the app's default for every Space.
 This needs no files, and is what most people want: your own Space uses your own server, while
 everything else about the app is unchanged.
 
-1. Open the sidebar's space switcher (click the hamburger icon next to your Space name, or use
+1. Open the sidebar's space dropdown (click the Space name row at the bottom of the banner, or use
    **Create Space** / **Join Space** from the first-run welcome screen).
 2. Click **Create Space** (or **Join Space** if a friend already set one up — see below).
 3. Expand **Show Advanced Connection Settings**.
@@ -125,7 +125,7 @@ everything else about the app is unchanged.
 5. If you set a join secret in Step 4 above, paste the same value into **Join Secret / Password**.
 6. Finish creating the Space as normal.
 
-You can change these later too: open **Space Settings** for that Space (gear icon in the Space's
+You can change these later too: open **Space Settings** for that Space (gear icon in the dropdown's
 action row) — the same two fields are there.
 
 ### The global way — make it the app's default everywhere

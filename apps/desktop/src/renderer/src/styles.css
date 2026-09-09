@@ -416,14 +416,9 @@
   min-width: 0;
 }
 
-/* Concave corners at the two points where the --panel frame turns from the
-   sidebar's edge into the title bar / control bar. Without them the stage is a
-   sharp rectangular notch cut out of the chrome, fighting the var(--r-2) every
-   tile and panel inside it uses. Each wedge is the frame colour filling the gap
-   OUTSIDE a var(--r-2) circle, so the hole's corner is rounded by exactly that
-   radius; it sits in the var(--s-3) gutter, which nothing else paints in (the
-   panel dividers already stop var(--r-2) short of their own ends). */
-.main::before,
+/* Concave corner where the --panel frame turns from the sidebar's edge into the
+   control bar dock, matching the var(--r-2) tiles inside the stage. The top corner
+   (sidebar into title bar) was removed when the Space banner became edge-to-edge. */
 .control-bar-dock::before {
   content: '';
   position: absolute;
@@ -431,23 +426,12 @@
   width: var(--r-2);
   height: var(--r-2);
   pointer-events: none;
-}
-
-.main::before {
-  top: 0;
-  background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-2) - 0.5px), var(--panel) calc(var(--r-2) + 0.5px));
-}
-
-/* Anchored to the dock, not .main's bottom edge, so it exists only where the
-   control bar does — the empty lounge and the compact dock both end in stage. */
-.control-bar-dock::before {
   bottom: 100%;
   background: radial-gradient(circle at 100% 0%, transparent calc(var(--r-2) - 0.5px), var(--panel) calc(var(--r-2) + 0.5px));
 }
 
 /* Fill screen hides the sidebar and floats the bar as a detached pill, so
    there's no frame corner left to round. */
-.app--fillscreen .main::before,
 .control-bar-dock--overlay::before {
   display: none;
 }
@@ -539,7 +523,6 @@
    The element is a wider invisible hit area; the visible highlight is the thin
    `::after` line at the very edge. */
 .sidebar__resize-handle {
-  top: var(--r-2);
   right: 0;
   -webkit-app-region: no-drag;
 }
@@ -563,7 +546,7 @@
 
 .sidebar__scroll {
   flex: 1;
-  padding: 0 0 var(--s-3) 0;
+  padding: var(--s-2) 0 var(--s-3) 0;
   overflow-y: auto;
 }
 
@@ -1157,6 +1140,9 @@
   gap: var(--s-2);
   padding: var(--s-3) var(--s-4) var(--s-4);
   height: 76px;
+  /* Matches .sidebar__live: the space dropdown can now shrink its own container,
+     which makes this a shrink target too — the footer would squash instead. */
+  flex-shrink: 0;
   /* A flat in-chrome zone (a veil over the sidebar's --panel), not its own
      ladder level — the footer reads as part of the frame. */
   background: var(--veil-1);
@@ -5397,56 +5383,65 @@
 }
 
 /* ── Space Switcher ───────────────────────────────────────── */
+/* A flex column with `min-height: 0` so the dropdown below is bounded by the
+   sidebar instead of growing past it. As a plain block its automatic minimum
+   size is its content, which cannot shrink — so in the compact dock, where the
+   panel's own chrome already exceeds the height left over, it pushed
+   .sidebar__self off the bottom of the window. */
 .sidebar__space-header-container {
   position: relative;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
-/* Fixed 96px hero strip — identical whether or not a banner image is set (a
-   plain --panel background + centered name when there's none); ~2.9:1 over the
-   default 280px sidebar width, a wide/compact proportion rather than a taller,
-   portrait one. The banner image + scrim (rendered only when bannerDataUrl is
-   set) and the `--banner` modifier below are the *only* things that differ.
-   Keep this height in sync with SIDEBAR_HEADER_HEIGHT_PX in lib/spaceHeader.ts
-   (CSS can't import that constant, so this one stays a literal). */
+/* Open, the dropdown OWNS the sidebar's spare height rather than merely being
+   allowed to grow into it: the container takes the free space and ROOMS/USERS
+   yields all of it, so the card's bottom edge meets .sidebar__self instead of
+   leaving a strip of scrolled room list (and its scrollbar) beneath. Keyed off
+   :has() because the open state lives on the panel, two levels down. */
+.sidebar__space-header-container:has(.space-manage-panel--open) {
+  flex-grow: 1;
+}
+
+/* `padding: 0` is load-bearing, not tidiness: this element is border-box, so its
+   var(--s-2)/var(--s-3) padding survives a zeroed flex-basis and leaves a 20px
+   strip of --panel between the card and .sidebar__self. */
+.sidebar:has(.space-manage-panel--open) .sidebar__scroll {
+  flex-grow: 0;
+  padding: 0;
+}
+
+/* Edge-to-edge header strip — 140px hero when a banner image is set (2:1 over
+   the default 280px sidebar width, up to 560px), collapsing to a 40px compact bar
+   when none is set or when hidden. Flush against title bar and sidebar edges.
+   Keep in sync with SIDEBAR_HEADER_HEIGHT_PX in lib/spaceHeader.ts. */
 .sidebar__space-header {
   display: flex;
   align-items: stretch;
   justify-content: flex-start;
-  height: 96px;
+  flex: 0 0 auto;
+  height: 140px;
   padding: 0;
-  /* Flush with the sidebar's top edge (itself flush with the title bar's
-     bottom edge — .sidebar has no top padding) so the two shell regions
-     read as aligned instead of leaving a gap above the banner. */
-  margin: 0 var(--s-3) var(--s-3);
-  border-radius: var(--r-2);
+  margin: 0;
+  border-radius: 0;
   background: var(--card);
   position: relative;
   overflow: hidden;
-  /* Opening the hamburger menu squares the bottom corners + collapses the
-     bottom margin so the Manage Spaces panel below reads as this same card
-     growing a drawer — see `--open` below. */
-  transition: margin-bottom var(--dur-2) var(--ease), border-radius var(--dur-2) var(--ease);
+  transition: height var(--dur-2) var(--ease);
 }
 
-/* "Hide space banner image" setting: a shorter, typographic-only strip in
-   place of the 96px hero. Keep in sync with SIDEBAR_HEADER_MINIMAL_HEIGHT_PX
+/* Compact typographic strip (40px) used when no banner image is set or when
+   "Hide space banner image" is on. Keep in sync with SIDEBAR_HEADER_MINIMAL_HEIGHT_PX
    in lib/spaceHeader.ts. */
 .sidebar__space-header--minimal {
   height: 40px;
+  transition: background var(--dur-1) var(--ease);
 }
 
 .sidebar__space-header--minimal .space-header__name {
   font-size: var(--fs-3);
-  -webkit-text-stroke: 3px var(--card);
-  paint-order: stroke fill;
-}
-
-/* No banner image means no scrim/hamburger-cluster to sit clear of — center
-   the name instead of inheriting the with-image state's bottom alignment. */
-.sidebar__space-header--minimal .space-info-wrap {
-  align-items: center;
-  padding: 0 var(--s-2);
 }
 
 .sidebar__space-header-banner-img {
@@ -5463,26 +5458,103 @@
   opacity: 1;
 }
 
-.sidebar__space-header-scrim {
+/* Title row button at bottom of banner (or filling the minimal bar).
+   Only this row is interactive; clicking it toggles the dropdown menu. */
+.space-header__title-row {
   position: absolute;
-  inset: 0;
-  /* Short, light bottom-edge fade only (decorative grounding).
-     Replaces a single tall linear scrim whose
-     dark end sat at the bottom edge while fading to nothing by the
-     vertically-centered name it was meant to read against. */
-  background: linear-gradient(to top, var(--scrim-edge) 0%, transparent 30%);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 0 var(--s-3);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  z-index: 3;
+  text-align: left;
+  width: 100%;
+  font-family: inherit;
 }
 
-.space-info-wrap {
+.sidebar__space-header--minimal .space-header__title-row {
   position: relative;
-  z-index: 3;
-  pointer-events: none;
-  display: flex;
-  align-items: flex-end;
-  min-width: 0;
-  flex: 1;
   height: 100%;
-  padding: 0 var(--s-2) var(--s-2) var(--s-2);
+}
+
+/* Dark gradient shadow behind the space name in the title row.
+   Always visible to ground the title and chevron over any banner photo. */
+.sidebar__space-header--banner .space-header__title-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 60px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Deeper dark gradient overlay that fades in on hover of the interactive row
+   (or while open) to give strong visual feedback and interaction affordance. */
+.sidebar__space-header--banner .space-header__title-row::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 60px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.25) 60%, transparent 100%);
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.sidebar__space-header--banner .space-header__title-row:hover::after,
+.sidebar__space-header--banner.sidebar__space-header--open .space-header__title-row::after {
+  opacity: 1;
+}
+
+.sidebar__space-header--minimal .space-header__title-row::before,
+.sidebar__space-header--minimal .space-header__title-row::after {
+  display: none;
+}
+
+.sidebar__space-header--minimal:hover,
+.sidebar__space-header--minimal.sidebar__space-header--open {
+  background: var(--veil-1);
+}
+
+/* Chevron indicator aligned to the right inside the title row.
+   Always visible in var(--dim); brightens to var(--text) when hovering
+   the interactive row or when open. Rotates 180° when open.
+   The 24px wrap aligns its center exactly with the 24px add-room button below. */
+.space-header__chevron-wrap {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.space-header__chevron {
+  color: var(--dim);
+  flex-shrink: 0;
+  transition: transform var(--dur-2) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.space-header__title-row:hover .space-header__chevron,
+.sidebar__space-header--open .space-header__chevron {
+  color: var(--text);
+}
+
+.sidebar__space-header--open .space-header__chevron {
+  transform: rotate(180deg);
 }
 
 .space-header__name {
@@ -5498,12 +5570,13 @@
   min-width: 0;
   text-align: left;
   line-height: var(--lh-1);
+  flex: 1;
 }
 
-/* Banner-only override: light text for legibility over an arbitrary photo.
-   Uses --block-fg so it resolves to an off-white in both themes. */
+/* Banner-only override: light text with subtle drop-shadow for legibility over an arbitrary photo. */
 .sidebar__space-header--banner .space-header__name {
   color: var(--block-fg);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 .space-header__name--code {
@@ -5520,15 +5593,14 @@
   font-size: var(--fs-4);
 }
 
-/* Zero-space state: the card holds the two actions instead of a name + the
-   hamburger. A sibling of .space-info-wrap rather than a child — that wrapper
-   is pointer-events: none, so anything inside it can't be clicked. */
+/* Zero-space state: the card holds the two actions instead of a name + chevron. */
 .space-header__empty {
   position: relative;
   z-index: 3;
   display: flex;
   flex: 1;
   min-width: 0;
+  height: 100%;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -5548,10 +5620,6 @@
   display: none;
 }
 
-/* Both buttons measure 213px against the 256px inner width at the narrowest
-   the sidebar can be (useSidebarResize clamps to 1.0–2.0 of a 280px base, so
-   it only ever grows) — the wrap is insurance for a future narrower dock, not
-   a state reachable today. */
 .space-header__empty-actions {
   display: flex;
   flex-wrap: wrap;
@@ -5559,153 +5627,294 @@
   gap: var(--s-2);
 }
 
-/* Padding only — the label keeps .btn's --fs-2. Tighter than a default .btn so
-   both buttons sit on one row at the default sidebar width. */
 .space-header__empty-btn {
   padding: var(--s-2) var(--s-3);
 }
 
-/* Top-right menu cluster — anchored by `right`/`top` only (no `left`), so it
-   shrink-wraps its content and grows LEFTWARD as the action row (or the
-   delete button's armed state) widens, rather than the hamburger jumping
-   around or eating into the name's space at the bottom of the banner. */
-.space-header__menu {
-  position: absolute;
-  top: var(--s-2);
-  right: var(--s-2);
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-}
-
-.space-header__menu-btn {
-  flex-shrink: 0;
-}
-
-/* Active space's actions — copy/settings/lock/delete — unfold to the left
-   of the hamburger/X when the menu is open. Grouped visually as one cluster
-   (shared pill background over a banner photo) rather than individually
-   backed icons. */
-.space-header__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  animation: popIn var(--dur-1) var(--ease);
-}
-
-/* Over an arbitrary photo, the whole cluster gets one shared legibility
-   scrim (a "toolbar chip") so it reads consistently regardless of what's
-   underneath, rather than each icon needing its own backing. */
-.sidebar__space-header--banner .space-header__menu {
-  background: var(--scrim-legibility);
-  border-radius: var(--r-1);
-  padding: 2px;
-}
-
-.sidebar__space-header--banner .space-header__menu .icon-btn {
-  color: var(--block-fg);
-}
-
-.sidebar__space-header--banner .space-header__menu .icon-btn:hover {
-  background: color-mix(in srgb, var(--on-media) 18%, transparent);
-  color: var(--block-fg);
-}
-
-.space-header__delete-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-1);
-  white-space: nowrap;
-}
-
-/* Lock Space shows the space's CURRENT state, not the action a click would
-   take (a closed padlock while unlocked read as "it's already locked" at a
-   glance) — locked = closed padlock in red for emphasis, unlocked = open
-   padlock in the cluster's normal ink color. Specificity matches the
-   banner-mode icon-color override above and is declared after it, so the
-   red wins in both plain and banner-photo headers. */
-.space-header__menu .icon-btn.space-header__lock-btn--locked,
-.space-header__menu .icon-btn.space-header__lock-btn--locked:hover {
-  color: var(--red);
-}
-
-/* Arm-then-confirm: clicking Delete/Leave once grows this button into a
-   labeled danger state instead of a native window.confirm() — a second
-   click (or letting the arm timeout lapse) resolves it. Growing leftward
-   (the cluster has no fixed width) means this never collides with the
-   banner's right edge. */
-.space-header__delete-btn--armed {
-  width: auto;
-  padding: 0 var(--s-2);
-  background: var(--danger-bg);
-  color: var(--danger-fg);
-}
-
-.sidebar__space-header--open {
-  margin-bottom: 0;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
 /* Manage Spaces panel — revealed below the banner in normal flow (pushes
-   ROOMS/USERS down, never overlays them), flush against the banner's now-
-   square bottom edge. A single-track CSS Grid row animates 0fr -> 1fr for a
-   smooth height reveal with no JS measuring; `overflow: hidden` +
-   `min-height: 0` on the inner wrapper let that track actually collapse to
-   zero despite the card's own content/padding. All inset spacing lives on
-   the innermost card (not this grid container, and not its immediate
-   child) so nothing pokes out while collapsed. */
+   ROOMS/USERS down, never overlays them), flush against the banner's bottom edge.
+   A single-track CSS Grid row animates 0fr -> 1fr for a smooth height reveal
+   with no JS measuring; `overflow: hidden` + `min-height: 0` on the inner
+   wrapper let that track collapse cleanly to zero.
+
+   It grows until it reaches .sidebar__self, taking ROOMS/USERS' height as it
+   goes (that region is `flex: 1` off a zero basis, so it yields first and can
+   reach zero — intended, the panel is a transient menu). */
 .space-manage-panel {
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows var(--dur-2) var(--ease);
-  margin: 0 var(--s-3);
+  margin: 0;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
-/* The bottom gap (before ROOMS) only applies while open — otherwise it'd
-   stack with the banner's own bottom margin and double the closed-state gap
-   even though the panel itself is collapsed to zero height. */
 .space-manage-panel--open {
   grid-template-rows: 1fr;
-  margin-bottom: var(--s-3);
 }
 
+/* The ONE scroll container: the grid inside is unbounded, so the action row and
+   footer scroll with it rather than staying pinned. That is the deliberate
+   trade — at COMPACT_MIN_HEIGHT the panel's chrome alone exceeds the height
+   left over, and pinning it would clip Create/Join with no scrollbar reaching
+   them. `scrollbar-gutter: stable` for the reason spelled out on
+   .soundboard-panel__scrollable: without it tiles shift by --scrollbar-w the
+   moment a bar appears.
+
+   The --card surface lives HERE rather than on the card inside, because the
+   reserved gutter is carved out of this element's padding box — painted by the
+   child it would show --panel through as a strip down the menu's right edge. */
 .space-manage-panel__inner {
   min-height: 0;
-  overflow: hidden;
-}
-
-.space-manage-panel__card {
+  overflow: hidden auto;
+  scrollbar-gutter: stable;
   background: var(--card);
-  border-top: none;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-bottom-left-radius: var(--r-2);
-  border-bottom-right-radius: var(--r-2);
 }
 
-.space-manage-panel__list {
+/* The reveal animates this box's HEIGHT, so its content overflows for the
+   duration and Chromium paints a thumb that disappears again at the end — a
+   flash on every open. Hidden until hover (the .settings-sidebar__nav idiom)
+   rather than timed against the transition, which has no CSS hook. Scoped to
+   the webkit pseudo so the bar keeps its 3px --scrollbar-w: `scrollbar-color`
+   switches Chromium to a standard-width bar, which would widen the gutter the
+   card's padding below is compensating for. */
+.space-manage-panel__inner::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+.space-manage-panel__inner:hover::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+}
+
+/* Fills the scroller when the content is shorter than it, so the --card surface
+   reaches .sidebar__self; the grid below absorbs the slack, which keeps
+   Create/Join on the bottom edge instead of stranding empty card under them.
+   Taller content simply exceeds 100% and __inner scrolls, as before. */
+.space-manage-panel__card {
+  border: none;
+  border-radius: 0;
+  padding: var(--s-2);
+  /* Hands --scrollbar-w back to the content: the gutter is carved out of
+     __inner's padding box, so an even var(--s-2) here puts every row 3px left of
+     centre. Same compensation, and the same reason --scrollbar-w is a token
+     rather than a literal, as .soundboard-panel__scrollable. */
+  padding-right: calc(var(--s-2) - var(--scrollbar-w));
   display: flex;
   flex-direction: column;
-  padding: var(--s-1);
-  max-height: 220px;
-  overflow-y: auto;
+  gap: var(--s-2);
+  min-height: 100%;
 }
 
+/* Action toolbar (Space Settings, Copy Code, Lock, Delete/Leave) — a full-bleed
+   strip whose top edge meets the banner's bottom, not a floating card inset
+   inside the menu. The negative margins cancel the card's padding on three
+   sides; the horizontal pair is symmetric even though the card's own paddings
+   are NOT, because its right padding is var(--s-2) - var(--scrollbar-w) and the
+   reserved gutter makes up the difference back to var(--s-2) at __inner's
+   padding box. */
+.space-manage-panel__actions {
+  display: grid;
+  margin: calc(var(--s-2) * -1) calc(var(--s-2) * -1) 0;
+  background: var(--veil-1);
+  border: none;
+  border-radius: 0;
+  padding: 3px;
+  gap: 3px;
+  align-items: center;
+}
+
+.space-manage-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  color: var(--dim);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+  min-width: 0;
+}
+
+.space-manage-action-btn:hover {
+  background: var(--veil-2);
+  color: var(--text);
+}
+
+.space-manage-action-btn--locked,
+.space-manage-action-btn--locked:hover {
+  color: var(--red);
+}
+
+.space-manage-action-btn--danger:hover {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border-color: color-mix(in srgb, var(--red) 50%, transparent);
+}
+
+.space-manage-action-btn--armed,
+.space-manage-action-btn--armed:hover {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border-color: var(--red);
+}
+
+/* Tiles hold a FIXED height and gain WIDTH as the sidebar widens, revealing more
+   of the banner until another column fits — the soundboard grid's shape, and the
+   reason the track is auto-fill rather than a fixed column count.
+
+   The min() floor is what guarantees two columns at the narrowest sidebar: a flat
+   128px minimum drops to ONE once scrollbar-gutter above reserves --scrollbar-w
+   out of the 280px sidebar. Expressing the floor as half the row keeps that
+   structural instead of a literal tuned against three other numbers. */
+.space-manage-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(128px, calc(50% - var(--s-2) / 2)), 1fr));
+  gap: var(--s-2);
+  padding: 0;
+  /* Takes the card's leftover height so the footer bottoms out; `start` keeps
+     the rows their own height instead of stretching them across it. */
+  flex: 1 1 auto;
+  align-content: start;
+}
+
+.space-manage-grid-card {
+  position: relative;
+  height: 64px;
+  border-radius: var(--r-1);
+  overflow: hidden;
+  background: var(--space-fill, var(--card));
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: filter var(--dur-1) var(--ease);
+}
+
+.space-manage-grid-card:hover:not(.space-manage-grid-card--active) {
+  filter: brightness(1.08);
+}
+
+.space-manage-grid-card--active {
+  cursor: default;
+}
+
+/* Marks the current Space instead of an edge treatment: an accent ring around a
+   tile disappears when that tile is bannerless and its own fill IS the shell
+   accent, which a badge cannot. The --card ring is what separates it from both
+   an arbitrary photo and that flat fill — the .accent-swatch--active spacer-ring
+   idea, and 50% here for the same reason .color-picker__forget uses it: a corner
+   badge is a dot, not a control. */
+.space-manage-grid-card__check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 2px var(--card);
+  pointer-events: none;
+}
+
+/* NOT scaled to the tile: painted at the size the sidebar header paints it and
+   then clipped by the card, so a tile shows the same pixels the banner does at
+   the same scale — a crop of it, never a miniature of it. The header renders the
+   1120x280 source into its fixed 140px strip, i.e. at exactly 0.5, which is what
+   these two numbers are; a 1:1 `object-fit: none` crop is the same idea at the
+   WRONG scale and reads as 2x zoomed, because the source is authored at 2x
+   density. Keep in sync with SIDEBAR_MAX_WIDTH_PX / SIDEBAR_HEADER_HEIGHT_PX in
+   lib/spaceHeader.ts. */
+.space-manage-grid-card__img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 560px;
+  height: 140px;
+  max-width: none;
+  object-fit: cover;
+  display: block;
+}
+
+.space-manage-grid-card__name {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  right: 8px;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-2);
+  line-height: var(--lh-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  /* Lifts the name over the --banner scrim below: a ::after is generated as the
+     LAST child, so without this it would paint on top of the name. */
+  z-index: 1;
+}
+
+.space-manage-grid-card--banner .space-manage-grid-card__name {
+  color: var(--on-media);
+}
+
+/* A scrim, because a text-shadow alone did not carry a 16px name over a bright
+   photo — but as a pseudo-element, so it costs no DOM node and cannot appear on
+   a bannerless tile, where a gradient over a flat fill is exactly what made a
+   solid color read as one. */
+.space-manage-grid-card--banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--scrim-media-2) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* "Hide space banner image": a name-only chip, a miniature of the 40px
+   .sidebar__space-header--minimal the same setting produces. Its height is a
+   literal for its OWN reason (nothing left to show but the name) — it is not
+   pinned to SIDEBAR_HEADER_MINIMAL_HEIGHT_PX. `top`/`transform` rather than
+   flex centering keeps the name a block box, so it can still ellipsis. */
+.space-manage-grid-card--compact {
+  height: 40px;
+}
+
+.space-manage-grid-card--compact .space-manage-grid-card__name {
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Only this combination collides: at 64px the name sits at the bottom and clears
+   the badge, but a centred name in a 40px chip runs straight through it — and
+   the name wins, being later in the DOM at the same z-index. 4 + 18 + 4. */
+.space-manage-grid-card--compact.space-manage-grid-card--active .space-manage-grid-card__name {
+  right: 26px;
+}
+
+
+/* Footer with Create/Join Space */
 .space-manage-panel__footer {
-  padding: var(--s-1);
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s-1);
+  gap: 2px;
 }
 
-/* Divider only when a switch-list precedes it — otherwise (no other spaces)
-   the footer is the card's only content and a lone top border would read as
-   a stray line. */
-.space-manage-panel__footer:not(:first-child) {
-  border-top: 1px solid var(--border);
+.space-manage-panel__footer-btn {
+  justify-content: flex-start;
+  font-size: var(--fs-2);
+  padding: var(--s-2) var(--s-2);
+  color: var(--text-sub);
+  border-radius: var(--r-1);
+  gap: var(--s-2);
 }
 
 .settings-slider {
@@ -6369,10 +6578,10 @@
   /* Life-size: the settings body is wider than the sidebar ever gets, and a
      preview stretched past 560px misrepresents the crop it is previewing. */
   max-width: 560px;
-  /* Matches the sidebar's widest resizable state (560px) over its fixed hero
-     header height (96px) — see .sidebar__space-header above and
+  /* Matches the sidebar's widest resizable state (560px) over its hero
+     header height (140px) — see .sidebar__space-header above and
      lib/spaceHeader.ts (the source of truth these two derive from). */
-  aspect-ratio: 560 / 96;
+  aspect-ratio: 560 / 140;
   border-radius: var(--r-2);
   overflow: hidden;
   box-shadow: none;

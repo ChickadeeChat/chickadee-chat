@@ -9,7 +9,7 @@ import { AvatarCropModal } from '../AvatarCropModal';
 import { ColorPicker } from '../ColorPicker';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsSection } from '../settings/SettingsSection';
-import { SELF_COLOR, userColor } from '../../lib/userColors';
+import { SELF_COLOR, resolveAccentColor } from '../../lib/userColors';
 import { SIDEBAR_HEADER_HEIGHT_PX, SIDEBAR_MAX_WIDTH_PX } from '../../lib/spaceHeader';
 
 // The banner is authored for the sidebar's widest resizable state at its fixed
@@ -93,11 +93,14 @@ export function SpaceGeneralTab({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
         <span className="settings-row__label">
           <span>Space Banner</span>
-          <span className="hint">Shown at the top of the sidebar for everyone in this Space.</span>
+          <span className="hint">
+            Shown at the top of the sidebar for everyone in this Space. Crops to{' '}
+            <strong>{BANNER_OUTPUT_WIDTH}×{BANNER_OUTPUT_HEIGHT}px</strong> — pick a source at least that large.
+          </span>
         </span>
         <div
           className="space-banner-settings-preview"
-          style={bannerDataUrl ? undefined : { background: userColor(space.id) }}
+          style={bannerDataUrl ? undefined : { background: resolveAccentColor(space.uiAccentColor, space.id) }}
         >
           {bannerDataUrl && (
             <img src={bannerDataUrl} alt="" className="space-banner-settings-preview__img" />

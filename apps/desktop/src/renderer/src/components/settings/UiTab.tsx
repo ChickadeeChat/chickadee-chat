@@ -103,7 +103,7 @@ export function UiTab(): React.JSX.Element {
 
       <ToggleRow
         label="Hide space banner image"
-        hint="Show a compact, text-only space header instead of the banner photo."
+        hint="Show a compact, text-only space header, and drop the banner thumbnails from the space switcher."
         value={hideSpaceBanner}
         onChange={onChangeHideSpaceBanner}
       />
