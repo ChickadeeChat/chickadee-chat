@@ -6,17 +6,13 @@ import {
   groupBindingsSignature,
   isTextEntryTarget,
   resolveGroupKeyBindings,
-  resolveGroupMidiBindings,
   resolveKeyBindings,
-  resolveMidiBindings,
 } from '../lib/soundboardPositions';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 
 export interface SoundboardHotkeysArgs {
   /** Index-aligned accelerators, '' unbound (already normalized by the settings store). */
   hotkeys: string[];
-  /** Index-aligned MIDI notes, null unbound. Consumed by useMidiTriggers, resolved here so both share one model. */
-  midiNotes: (number | null)[];
   /** Whether keys fire while another app is focused. */
   global: boolean;
   enabled: boolean;
@@ -26,8 +22,6 @@ export interface SoundboardHotkeysArgs {
   triggerClip: (source: SoundboardClipSource, clipId: string) => void;
   /** Group id -> accelerator; '' unbound. */
   groupHotkeys?: Record<string, string>;
-  /** Group id -> MIDI note, null unbound. */
-  groupMidiNotes?: Record<string, number | null>;
   /** All own clips to determine whether a group is active or inactive. */
   allOwnClips?: SoundboardLibraryClip[];
   groups?: SoundboardGroup[];
@@ -35,10 +29,6 @@ export interface SoundboardHotkeysArgs {
 }
 
 export interface SoundboardHotkeys {
-  /** MIDI note -> position, for useMidiTriggers. */
-  midiBindings: Map<number, number>;
-  /** MIDI note -> groupId, for useMidiTriggers. */
-  midiGroupBindings: Map<number, string>;
   /** Fire the clip at `position`, applying the same guards as a key press. Used by the MIDI path. */
   triggerPosition: (position: number) => void;
   /** Toggle group between active and inactive. Used by the MIDI path. */
@@ -51,29 +41,22 @@ export interface SoundboardHotkeys {
  */
 export function useSoundboardHotkeys({
   hotkeys,
-  midiNotes,
   global,
   enabled,
   customEnabled,
   activeOwnClips,
   triggerClip,
   groupHotkeys,
-  groupMidiNotes,
   allOwnClips,
   groups,
   onToggleGroup,
 }: SoundboardHotkeysArgs): SoundboardHotkeys {
   const bindings = useMemo(() => resolveKeyBindings(hotkeys), [hotkeys]);
-  const midiBindings = useMemo(() => resolveMidiBindings(midiNotes), [midiNotes]);
   const signature = bindingsSignature(bindings, global);
 
   const groupBindings = useMemo(
     () => resolveGroupKeyBindings(groupHotkeys ?? {}, groups),
     [groupHotkeys, groups],
-  );
-  const midiGroupBindings = useMemo(
-    () => resolveGroupMidiBindings(groupMidiNotes ?? {}, groups),
-    [groupMidiNotes, groups],
   );
   const groupSignature = groupBindingsSignature(groupBindings, global);
 
@@ -141,8 +124,6 @@ export function useSoundboardHotkeys({
   }, []);
 
   return {
-    midiBindings,
-    midiGroupBindings,
     triggerPosition: (position: number) => triggerPositionRef.current(position),
     triggerGroup: (groupId: string) => triggerGroupRef.current(groupId),
   };

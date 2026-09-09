@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
+import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { normalizeHotkeys, normalizeMidiNotes, normalizePositionColors } from '../../lib/soundboardPositions';
 import { DEFAULTS } from '../../lib/settings';
@@ -11,12 +12,13 @@ import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SoundboardManager } from './SoundboardManager';
 import { SoundboardStorageRow } from './SoundboardStorageRow';
-import { SoundboardTriggerToggles } from './SoundboardTriggerToggles';
+import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
+import { MidiLearnControl } from './MidiLearnControl';
 import type { SettingsModalProps } from './types';
 
 type SoundboardTabProps = Pick<
   SettingsModalProps,
-  | 'midiAvailable' | 'midiDeviceCount'
+  | 'midiAvailable'
   | 'soundboardIconsEnabled' | 'onChangeSoundboardIconsEnabled'
   | 'soundboardLabelsEnabled' | 'onChangeSoundboardLabelsEnabled'
   | 'selfColor'
@@ -26,14 +28,13 @@ type SoundboardTabProps = Pick<
   | 'onAddSoundboardFiles' | 'onAddSoundboardFilesFromPaths' | 'isAddingSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
   | 'onCreateSoundboardGroup' | 'onRenameSoundboardGroup' | 'onDeleteSoundboardGroup'
   | 'onSetSoundboardClipShared' | 'onSetSoundboardGroupShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardGroup' | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
-  | 'soundboardMidiNotes' | 'onChangeSoundboardMidiNotes' | 'midiLearnPosition' | 'onChangeMidiLearnPosition'
-  | 'soundboardGroupHotkeys' | 'onChangeSoundboardGroupHotkeys' | 'soundboardGroupMidiNotes' | 'onChangeSoundboardGroupMidiNotes' | 'midiLearnGroup' | 'onChangeMidiLearnGroup'
-  | 'soundboardPanelMidiNote' | 'onChangeSoundboardPanelMidiNote' | 'midiLearnPanel' | 'onChangeMidiLearnPanel'
+  | 'soundboardMidiNotes' | 'onChangeSoundboardMidiNotes'
+  | 'soundboardGroupHotkeys' | 'onChangeSoundboardGroupHotkeys' | 'soundboardGroupMidiNotes' | 'onChangeSoundboardGroupMidiNotes'
+  | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
 >;
 
 export function SoundboardTab({
   midiAvailable,
-  midiDeviceCount,
   soundboardIconsEnabled,
   onChangeSoundboardIconsEnabled,
   soundboardLabelsEnabled,
@@ -60,18 +61,12 @@ export function SoundboardTab({
   onChangeSoundboardHotkeys,
   soundboardMidiNotes,
   onChangeSoundboardMidiNotes,
-  midiLearnPosition,
-  onChangeMidiLearnPosition,
   soundboardGroupHotkeys,
   onChangeSoundboardGroupHotkeys,
   soundboardGroupMidiNotes,
   onChangeSoundboardGroupMidiNotes,
-  midiLearnGroup,
-  onChangeMidiLearnGroup,
-  soundboardPanelMidiNote,
-  onChangeSoundboardPanelMidiNote,
-  midiLearnPanel,
-  onChangeMidiLearnPanel,
+  midiLearnTarget,
+  onChangeMidiLearnTarget,
   soundboardActiveOwnClips,
   onRenameSoundboardClip,
   soundboardActionError,
@@ -89,7 +84,6 @@ export function SoundboardTab({
   const [soundboardShowPeerIcons, onChangeSoundboardShowPeerIcons] = useSetting('soundboardShowPeerIcons');
   const [soundboardShowPeerLabels, onChangeSoundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
   const [soundboardVolume, onChangeSoundboardVolume] = useSetting('soundboardVolume');
-  const [soundboardMidiEnabled] = useSetting('soundboardMidiEnabled');
   const [rawCollapsedGroups, onChangeCollapsedGroups] = useSetting('soundboardCollapsedGroups');
   const collapsedGroups = useMemo(
     () => new Set(Array.isArray(rawCollapsedGroups) ? rawCollapsedGroups : []),
@@ -115,6 +109,7 @@ export function SoundboardTab({
 
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
   const conflictFor = useKeybindConflicts(soundboardGroups);
+  const midiConflictFor = useMidiConflicts(soundboardGroups);
 
   // The same array Settings → Keybindings writes — one value, two entry points.
   // Normalized first because the persisted default is `[]`: mapping over a
@@ -328,8 +323,8 @@ export function SoundboardTab({
         onBindPositionKey={setPositionKey}
         midiNotes={soundboardMidiNotes}
         onBindPositionMidiNote={setPositionMidiNote}
-        learnPosition={midiLearnPosition}
-        onLearnPosition={onChangeMidiLearnPosition}
+        learnTarget={midiLearnTarget}
+        onChangeLearnTarget={onChangeMidiLearnTarget}
         onRenameClip={onRenameSoundboardClip}
         selfColor={selfColor}
         onSetClipIcon={onSetSoundboardClipIcon}
@@ -340,10 +335,7 @@ export function SoundboardTab({
         onBindGroupKey={setGroupKey}
         groupMidiNotes={soundboardGroupMidiNotes}
         onBindGroupMidiNote={setGroupMidiNote}
-        midiEnabled={soundboardMidiEnabled}
         midiAvailable={midiAvailable}
-        learnGroup={midiLearnGroup}
-        onLearnGroup={onChangeMidiLearnGroup}
       />
 
       <hr className="settings-divider" />
@@ -363,32 +355,19 @@ export function SoundboardTab({
             disabled={!soundboardEnabled}
             conflict={conflictFor('soundboardPanelKey')}
           />
-          {soundboardMidiEnabled && (
-            <button
-              type="button"
-              className={`seg-btn${midiLearnPanel ? ' seg-btn--armed-danger' : ''}`}
-              disabled={!soundboardEnabled || !midiAvailable}
-              title={midiLearnPanel ? 'Press a pad on your controller' : 'Assign a MIDI note to toggle the soundboard panel'}
-              onClick={() => onChangeMidiLearnPanel(!midiLearnPanel)}
-            >
-              {midiLearnPanel ? 'Press a pad…' : soundboardPanelMidiNote !== null && soundboardPanelMidiNote !== undefined ? `Note ${soundboardPanelMidiNote}` : 'Learn'}
-            </button>
-          )}
-          {soundboardMidiEnabled && soundboardPanelMidiNote !== null && soundboardPanelMidiNote !== undefined && (
-            <button
-              type="button"
-              className="seg-btn"
-              disabled={!soundboardEnabled}
-              title="Clear the MIDI note for the soundboard panel"
-              onClick={() => onChangeSoundboardPanelMidiNote(null)}
-            >
-              Clear
-            </button>
-          )}
+          <MidiLearnControl
+            bindingId="soundboardPanelKey"
+            label="the soundboard panel"
+            learnTarget={midiLearnTarget}
+            onChangeLearnTarget={onChangeMidiLearnTarget}
+            available={midiAvailable}
+            disabled={!soundboardEnabled}
+            conflict={midiConflictFor('soundboardPanelKey')}
+          />
         </div>
       </SettingsRow>
 
-      <SoundboardTriggerToggles midiAvailable={midiAvailable} midiDeviceCount={midiDeviceCount} disabled={customDisabled} />
+      <SoundboardGlobalToggle disabled={customDisabled} />
     </>
   );
 }

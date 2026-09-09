@@ -2,29 +2,25 @@ import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
-import { SoundboardTriggerToggles } from './SoundboardTriggerToggles';
+import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
+import { MidiLearnControl } from './MidiLearnControl';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
-import { useSetting } from '../../hooks/useSetting';
+import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { groupId, positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardPositionsSectionProps {
   soundboardPanelKey: string;
   onChangeSoundboardPanelKey: (key: string) => void;
-  panelMidiNote?: number | null;
-  onChangePanelMidiNote?: (note: number | null) => void;
-  learnPanel?: boolean;
-  onChangeLearnPanel?: (learning: boolean) => void;
   soundboardEnabled: boolean;
   hotkeys: string[];
   onChangeHotkeys: (keys: string[]) => void;
   midiNotes: (number | null)[];
   onChangeMidiNotes: (notes: (number | null)[]) => void;
   midiAvailable: boolean;
-  midiDeviceCount: number;
-  /** Which position is currently capturing a pad press, or null. */
-  learnPosition: number | null;
-  onChangeLearnPosition: (position: number | null) => void;
+  /** Which binding id is capturing the next pad press, or null. */
+  learnTarget: string | null;
+  onChangeLearnTarget: (id: string | null) => void;
   /** Active clips in display order — index N is what position N plays right now. */
   activeOwnClips: SoundboardLibraryClip[];
   groups?: SoundboardGroup[];
@@ -32,8 +28,6 @@ interface SoundboardPositionsSectionProps {
   onChangeGroupHotkeys?: (keys: Record<string, string>) => void;
   groupMidiNotes?: Record<string, number | null>;
   onChangeGroupMidiNotes?: (notes: Record<string, number | null>) => void;
-  learnGroup?: string | null;
-  onChangeLearnGroup?: (groupId: string | null) => void;
   disabled: boolean;
 }
 
@@ -49,27 +43,20 @@ interface SoundboardPositionsSectionProps {
 export function SoundboardPositionsSection({
   soundboardPanelKey,
   onChangeSoundboardPanelKey,
-  panelMidiNote,
-  onChangePanelMidiNote,
-  learnPanel,
-  onChangeLearnPanel,
   soundboardEnabled,
   hotkeys,
   onChangeHotkeys,
   midiNotes,
   onChangeMidiNotes,
   midiAvailable,
-  midiDeviceCount,
-  learnPosition,
-  onChangeLearnPosition,
+  learnTarget,
+  onChangeLearnTarget,
   activeOwnClips,
   groups,
   groupHotkeys,
   onChangeGroupHotkeys,
   groupMidiNotes,
   onChangeGroupMidiNotes,
-  learnGroup,
-  onChangeLearnGroup,
   disabled,
 }: SoundboardPositionsSectionProps): React.JSX.Element {
   function setKeyAt(position: number, key: string): void {
@@ -81,7 +68,7 @@ export function SoundboardPositionsSection({
   }
 
   const conflictFor = useKeybindConflicts(groups);
-  const [midiEnabled] = useSetting('soundboardMidiEnabled');
+  const midiConflictFor = useMidiConflicts(groups);
 
   return (
     <>
@@ -96,37 +83,22 @@ export function SoundboardPositionsSection({
             disabled={!soundboardEnabled}
             conflict={conflictFor('soundboardPanelKey')}
           />
-          {midiEnabled && (
-            <button
-              type="button"
-              className={`seg-btn${learnPanel ? ' seg-btn--armed-danger' : ''}`}
-              disabled={!soundboardEnabled || !midiAvailable}
-              title={learnPanel ? 'Press a pad on your controller' : 'Assign a MIDI note to toggle the soundboard panel'}
-              onClick={() => onChangeLearnPanel?.(!learnPanel)}
-            >
-              {learnPanel ? 'Press a pad…' : panelMidiNote !== null && panelMidiNote !== undefined ? `Note ${panelMidiNote}` : 'Learn'}
-            </button>
-          )}
-          {midiEnabled && panelMidiNote !== null && panelMidiNote !== undefined && (
-            <button
-              type="button"
-              className="seg-btn"
-              disabled={!soundboardEnabled}
-              title="Clear the MIDI note for the soundboard panel"
-              onClick={() => onChangePanelMidiNote?.(null)}
-            >
-              Clear
-            </button>
-          )}
+          <MidiLearnControl
+            bindingId="soundboardPanelKey"
+            label="the soundboard panel"
+            learnTarget={learnTarget}
+            onChangeLearnTarget={onChangeLearnTarget}
+            available={midiAvailable}
+            disabled={!soundboardEnabled}
+            conflict={midiConflictFor('soundboardPanelKey')}
+          />
         </div>
       </SettingsRow>
 
-      <SoundboardTriggerToggles midiAvailable={midiAvailable} midiDeviceCount={midiDeviceCount} disabled={disabled} />
+      <SoundboardGlobalToggle disabled={disabled} />
 
       {Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, position) => {
         const clip = activeOwnClips[position];
-        const learning = learnPosition === position;
-        const note = midiNotes[position];
         return (
           <SettingsRow
             key={position}
@@ -140,28 +112,17 @@ export function SoundboardPositionsSection({
                 clearLabel={`Position ${position + 1} keybind`}
                 conflict={conflictFor(positionId(position))}
               />
-              {midiEnabled && (
-                <button
-                  type="button"
-                  className={`seg-btn${learning ? ' seg-btn--armed-danger' : ''}`}
-                  disabled={disabled || !midiAvailable}
-                  title={learning ? 'Press a pad on your controller' : 'Assign a MIDI note to this position'}
-                  onClick={() => onChangeLearnPosition(learning ? null : position)}
-                >
-                  {learning ? 'Press a pad…' : note !== null && note !== undefined ? `Note ${note}` : 'Learn'}
-                </button>
-              )}
-              {midiEnabled && note !== null && note !== undefined && (
-                <button
-                  type="button"
-                  className="seg-btn"
-                  disabled={disabled}
-                  title={`Clear the MIDI note for position ${position + 1}`}
-                  onClick={() => setNoteAt(position, null)}
-                >
-                  Clear
-                </button>
-              )}
+              <MidiLearnControl
+                bindingId={positionId(position)}
+                label={`position ${position + 1}`}
+                note={midiNotes[position]}
+                onChangeNote={(next) => setNoteAt(position, next)}
+                learnTarget={learnTarget}
+                onChangeLearnTarget={onChangeLearnTarget}
+                available={midiAvailable}
+                disabled={disabled}
+                conflict={midiConflictFor(positionId(position))}
+              />
             </div>
           </SettingsRow>
         );
@@ -176,8 +137,6 @@ export function SoundboardPositionsSection({
         </SettingsRow>
       ) : (
         groups.map((group) => {
-          const learning = learnGroup === group.id;
-          const note = groupMidiNotes?.[group.id];
           return (
             <SettingsRow key={group.id} label={group.name} hint="Activate or deactivate this group">
               <div className="kb-position-row">
@@ -188,28 +147,17 @@ export function SoundboardPositionsSection({
                   disabled={disabled}
                   conflict={conflictFor(groupId(group.id))}
                 />
-                {midiEnabled && (
-                  <button
-                    type="button"
-                    className={`seg-btn${learning ? ' seg-btn--armed-danger' : ''}`}
-                    disabled={disabled || !midiAvailable}
-                    title={learning ? 'Press a pad on your controller' : 'Assign a MIDI note to this group'}
-                    onClick={() => onChangeLearnGroup?.(learning ? null : group.id)}
-                  >
-                    {learning ? 'Press a pad…' : note !== null && note !== undefined ? `Note ${note}` : 'Learn'}
-                  </button>
-                )}
-                {midiEnabled && note !== null && note !== undefined && (
-                  <button
-                    type="button"
-                    className="seg-btn"
-                    disabled={disabled}
-                    title={`Clear the MIDI note for "${group.name}"`}
-                    onClick={() => onChangeGroupMidiNotes?.({ ...(groupMidiNotes ?? {}), [group.id]: null })}
-                  >
-                    Clear
-                  </button>
-                )}
+                <MidiLearnControl
+                  bindingId={groupId(group.id)}
+                  label={`"${group.name}"`}
+                  note={groupMidiNotes?.[group.id]}
+                  onChangeNote={(next) => onChangeGroupMidiNotes?.({ ...(groupMidiNotes ?? {}), [group.id]: next })}
+                  learnTarget={learnTarget}
+                  onChangeLearnTarget={onChangeLearnTarget}
+                  available={midiAvailable}
+                  disabled={disabled}
+                  conflict={midiConflictFor(groupId(group.id))}
+                />
               </div>
             </SettingsRow>
           );

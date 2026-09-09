@@ -134,19 +134,6 @@ export function bindingsSignature(bindings: readonly PositionKeyBinding[], globa
 }
 
 /**
- * MIDI note -> position, first position winning a duplicate note (same reason
- * as the key dedupe: one pad press must resolve to exactly one clip).
- */
-export function resolveMidiBindings(notes: readonly (number | null)[]): Map<number, number> {
-  const out = new Map<number, number>();
-  notes.forEach((note, position) => {
-    if (note === null) return;
-    if (!out.has(note)) out.set(note, position);
-  });
-  return out;
-}
-
-/**
  * Whether an element is somewhere the user is typing, so a bare-letter binding
  * shouldn't fire. Takes a plain shape rather than an Element so it stays
  * testable in the node-env vitest setup.
@@ -206,19 +193,4 @@ export function resolveGroupKeyBindings(
 
 export function groupBindingsSignature(bindings: readonly GroupKeyBinding[], global: boolean): string {
   return `${global ? 'g' : 'f'}|${bindings.map((b) => `${b.id}:${b.key}`).join(',')}`;
-}
-
-/** MIDI note -> groupId, first group winning a duplicate note. */
-export function resolveGroupMidiBindings(
-  notes: Record<string, number | null>,
-  groups?: readonly { id: string }[],
-): Map<number, string> {
-  const out = new Map<number, string>();
-  const ids = groups ? groups.map((g) => g.id) : Object.keys(notes);
-  for (const id of ids) {
-    const note = notes[id];
-    if (note === null || note === undefined) continue;
-    if (!out.has(note)) out.set(note, id);
-  }
-  return out;
 }

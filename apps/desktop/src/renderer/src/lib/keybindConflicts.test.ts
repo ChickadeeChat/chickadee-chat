@@ -4,6 +4,7 @@ import {
   type KeybindEntry,
   type KeybindSettingKey,
   collectKeybindEntries,
+  collectMidiEntries,
   findKeybindConflicts,
   groupId,
   positionId,
@@ -142,6 +143,60 @@ describe('collectKeybindEntries', () => {
     const found = findKeybindConflicts(entries);
     expect(found.get(groupId('g1'))).toEqual({ kind: 'both-fire', others: ['Group "Second"'] });
     expect(found.get(groupId('g2'))).toEqual({ kind: 'shadowed', others: ['Group "First"'] });
+  });
+});
+
+const NO_NOTES: Record<string, number | null> = {};
+
+describe('collectMidiEntries', () => {
+  it('emits actions, then groups, then positions', () => {
+    const entries = collectMidiEntries({ muteKey: 36 }, [37], { g1: 38 }, [{ id: 'g1', name: 'Memes' }]);
+    const bound = entries.filter((e) => e.accelerator !== '');
+    expect(bound.map((e) => e.id)).toEqual(['muteKey', groupId('g1'), positionId(0)]);
+  });
+
+  it('spells a note as an accelerator string and leaves an unbound one empty', () => {
+    const entries = collectMidiEntries({ muteKey: 0, deafenKey: null }, [], NO_NOTES);
+    expect(entries.find((e) => e.id === 'muteKey')?.accelerator).toBe('note:0');
+    expect(entries.find((e) => e.id === 'deafenKey')?.accelerator).toBe('');
+  });
+
+  it('names every family the way the key path names it', () => {
+    const entries = collectMidiEntries(NO_NOTES, [60], { g1: 61 }, [{ id: 'g1', name: 'Memes' }]);
+    expect(entries.find((e) => e.id === positionId(0))?.label).toBe('Soundboard position 1');
+    expect(entries.find((e) => e.id === groupId('g1'))?.label).toBe('Group "Memes"');
+    expect(entries.find((e) => e.id === 'muteKey')?.label).toBe(KEYBIND_LABELS.muteKey);
+  });
+});
+
+// MIDI dispatch is one Map lookup, so a duplicate note can only ever reach one
+// binding — unlike a shared key, where two actions genuinely both fire.
+describe('findKeybindConflicts with singleWinner', () => {
+  it('gives the note to the first entry and shadows every other', () => {
+    const entries = collectMidiEntries({ muteKey: 50 }, [50], { g1: 50 }, [{ id: 'g1', name: 'Memes' }]);
+    const found = findKeybindConflicts(entries, { singleWinner: true });
+
+    expect(found.get('muteKey')).toEqual({ kind: 'wins', others: ['Group "Memes"', 'Soundboard position 1'] });
+    expect(found.get(groupId('g1'))).toEqual({ kind: 'shadowed', others: ['Mute'] });
+    expect(found.get(positionId(0))).toEqual({ kind: 'shadowed', others: ['Mute'] });
+  });
+
+  it('reports nothing when every note is distinct', () => {
+    const entries = collectMidiEntries({ muteKey: 50, deafenKey: 51 }, [52], NO_NOTES);
+    expect(findKeybindConflicts(entries, { singleWinner: true }).size).toBe(0);
+  });
+
+  it('never collides unbound entries with each other', () => {
+    const entries = collectMidiEntries({ muteKey: null, deafenKey: null }, [null, null], NO_NOTES);
+    expect(findKeybindConflicts(entries, { singleWinner: true }).size).toBe(0);
+  });
+
+  // The same bucketing without the flag must keep reporting two actions as both firing.
+  it('leaves the key path classification untouched', () => {
+    const entries = collectKeybindEntries({ ...NO_KEYS, muteKey: 'F5', deafenKey: 'F5' }, []);
+    const found = findKeybindConflicts(entries);
+    expect(found.get('muteKey')).toEqual({ kind: 'both-fire', others: ['Deafen'] });
+    expect(found.get('deafenKey')).toEqual({ kind: 'both-fire', others: ['Mute'] });
   });
 });
 

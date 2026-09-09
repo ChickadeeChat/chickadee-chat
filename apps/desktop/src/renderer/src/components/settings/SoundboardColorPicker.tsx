@@ -60,7 +60,7 @@ export function SoundboardColorPicker({
         }}
       >
         <div className="soundboard-color-picker__title">{heading}</div>
-        <span className="hint">Custom launchpad tile color. Peers see it too.</span>
+        <span className="hint">Custom tile color. Peers see it too.</span>
 
         <ColorPicker
           value={shown}

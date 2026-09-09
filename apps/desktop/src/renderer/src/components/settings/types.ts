@@ -91,14 +91,9 @@ export interface SettingsModalProps {
   onChangeSoundboardGroupMidiNotes: (notes: Record<string, number | null>) => void;
   midiAvailable: boolean;
   midiDeviceCount: number;
-  midiLearnPosition: number | null;
-  onChangeMidiLearnPosition: (position: number | null) => void;
-  midiLearnGroup: string | null;
-  onChangeMidiLearnGroup: (groupId: string | null) => void;
-  soundboardPanelMidiNote: number | null;
-  onChangeSoundboardPanelMidiNote: (note: number | null) => void;
-  midiLearnPanel: boolean;
-  onChangeMidiLearnPanel: (learning: boolean) => void;
+  /** Which binding id is capturing the next pad press, or null. One target for every family. */
+  midiLearnTarget: string | null;
+  onChangeMidiLearnTarget: (id: string | null) => void;
   /** Active clips in display order, for each position's live 'currently plays' label. */
   soundboardActiveOwnClips: SoundboardLibraryClip[];
   onRenameSoundboardClip: (hash: string, name: string) => void;

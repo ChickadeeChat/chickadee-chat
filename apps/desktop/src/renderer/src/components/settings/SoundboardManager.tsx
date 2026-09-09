@@ -35,8 +35,8 @@ interface SoundboardManagerProps {
   onBindPositionKey: (position: number, key: string) => void;
   midiNotes: (number | null)[];
   onBindPositionMidiNote: (position: number, note: number | null) => void;
-  learnPosition: number | null;
-  onLearnPosition: (position: number | null) => void;
+  learnTarget: string | null;
+  onChangeLearnTarget: (id: string | null) => void;
   onRenameClip: (hash: string, name: string) => void;
   selfColor: string;
   onSetClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
@@ -49,10 +49,7 @@ interface SoundboardManagerProps {
   onBindGroupKey: (groupId: string, key: string) => void;
   groupMidiNotes: Record<string, number | null>;
   onBindGroupMidiNote: (groupId: string, note: number | null) => void;
-  midiEnabled: boolean;
   midiAvailable: boolean;
-  learnGroup: string | null;
-  onLearnGroup: (groupId: string | null) => void;
   collapsedGroups: Set<string>;
   onToggleCollapseGroup: (groupId: string, collapsed?: boolean) => void;
 }
@@ -132,8 +129,8 @@ export function SoundboardManager({
   onBindPositionKey,
   midiNotes,
   onBindPositionMidiNote,
-  learnPosition,
-  onLearnPosition,
+  learnTarget,
+  onChangeLearnTarget,
   onRenameClip,
   selfColor,
   onSetClipIcon,
@@ -144,10 +141,7 @@ export function SoundboardManager({
   onBindGroupKey,
   groupMidiNotes,
   onBindGroupMidiNote,
-  midiEnabled,
   midiAvailable,
-  learnGroup,
-  onLearnGroup,
   collapsedGroups,
   onToggleCollapseGroup,
 }: SoundboardManagerProps): React.JSX.Element {
@@ -369,8 +363,8 @@ export function SoundboardManager({
               onBindPositionKey={onBindPositionKey}
               midiNotes={midiNotes}
               onBindPositionMidiNote={onBindPositionMidiNote}
-              learnPosition={learnPosition}
-              onLearnPosition={onLearnPosition}
+              learnTarget={learnTarget}
+              onChangeLearnTarget={onChangeLearnTarget}
               positionColors={positionColors}
               onEditPositionColor={(position) => setColorEdit({ kind: 'position', position })}
               groups={groups}
@@ -378,10 +372,7 @@ export function SoundboardManager({
               onBindGroupKey={onBindGroupKey}
               groupMidiNotes={groupMidiNotes}
               onBindGroupMidiNote={onBindGroupMidiNote}
-              midiEnabled={midiEnabled}
               midiAvailable={midiAvailable}
-              learnGroup={learnGroup}
-              onLearnGroup={onLearnGroup}
               disabled={disabled}
             />
           </div>

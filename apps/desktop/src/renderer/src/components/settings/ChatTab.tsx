@@ -1,9 +1,11 @@
 import { CHAT_FONT_SIZES } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { KeybindRow } from '../KeybindRow';
+import { MidiLearnControl } from './MidiLearnControl';
 import { VOICE_GROUPS } from '../../lib/voices';
 import { previewVoice } from '../../lib/tts';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
+import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS } from '../../lib/settings';
 import { EmojiListManager } from './EmojiListManager';
@@ -19,6 +21,7 @@ import type { SettingsModalProps } from './types';
 type ChatTabProps = Pick<
   SettingsModalProps,
   | 'chatHistoryPersist' | 'onChangeChatHistoryPersist' | 'onClearChatHistory'
+  | 'midiAvailable' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
   | 'chatTtsEnabled' | 'onChangeChatTtsEnabled'
   | 'voicePreference' | 'onChangeVoicePreference'
 >;
@@ -31,6 +34,9 @@ export function ChatTab({
   onChangeChatTtsEnabled,
   voicePreference,
   onChangeVoicePreference,
+  midiAvailable,
+  midiLearnTarget,
+  onChangeMidiLearnTarget,
 }: ChatTabProps): React.JSX.Element {
   const [chatEnabled, onChangeChatEnabled] = useSetting('chatEnabled');
   const [chatFontSize, onChangeChatFontSize] = useSetting('chatFontSize');
@@ -44,6 +50,7 @@ export function ChatTab({
   const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
   const [customEmojis, setCustomEmojis] = useSetting('customEmojis');
   const conflictFor = useKeybindConflicts();
+  const midiConflictFor = useMidiConflicts();
 
   return (
     <>
@@ -186,13 +193,46 @@ export function ChatTab({
       <SettingsSection id="section-chat-keybindings" title="Keybindings" />
 
       <SettingsRow label="Chat Panel Key" hint="Toggle the chat panel visibility." disabled={!chatEnabled}>
-        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} conflict={conflictFor('chatPanelKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} conflict={conflictFor('chatPanelKey')} />
+          <MidiLearnControl
+            bindingId="chatPanelKey"
+            label="the chat panel"
+            learnTarget={midiLearnTarget}
+            onChangeLearnTarget={onChangeMidiLearnTarget}
+            available={midiAvailable}
+            disabled={!chatEnabled}
+            conflict={midiConflictFor('chatPanelKey')}
+          />
+        </div>
       </SettingsRow>
       <SettingsRow label="TTS Toggle Key" hint={'Toggle the "Read messages aloud" setting.'} disabled={!chatEnabled}>
-        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
+          <MidiLearnControl
+            bindingId="ttsToggleKey"
+            label="TTS"
+            learnTarget={midiLearnTarget}
+            onChangeLearnTarget={onChangeMidiLearnTarget}
+            available={midiAvailable}
+            disabled={!chatEnabled}
+            conflict={midiConflictFor('ttsToggleKey')}
+          />
+        </div>
       </SettingsRow>
       <SettingsRow label="TTS Stop Key" hint="Immediately stop reading the current message." disabled={!chatEnabled}>
-        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} conflict={conflictFor('ttsStopKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} conflict={conflictFor('ttsStopKey')} />
+          <MidiLearnControl
+            bindingId="ttsStopKey"
+            label="stopping TTS"
+            learnTarget={midiLearnTarget}
+            onChangeLearnTarget={onChangeMidiLearnTarget}
+            available={midiAvailable}
+            disabled={!chatEnabled}
+            conflict={midiConflictFor('ttsStopKey')}
+          />
+        </div>
       </SettingsRow>
     </>
   );

@@ -1,6 +1,10 @@
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
+import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
+import type { KeybindSettingKey } from '../../lib/keybindConflicts';
 import { KeybindRow } from '../KeybindRow';
+import { MidiLearnControl } from './MidiLearnControl';
+import { ToggleRow } from './ToggleRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
@@ -15,10 +19,7 @@ type KeybindingsTabProps = Pick<
   | 'soundboardGroupMidiNotes' | 'onChangeSoundboardGroupMidiNotes'
   | 'soundboardGroups'
   | 'midiAvailable' | 'midiDeviceCount'
-  | 'midiLearnPosition' | 'onChangeMidiLearnPosition'
-  | 'midiLearnGroup' | 'onChangeMidiLearnGroup'
-  | 'soundboardPanelMidiNote' | 'onChangeSoundboardPanelMidiNote'
-  | 'midiLearnPanel' | 'onChangeMidiLearnPanel'
+  | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
   | 'soundboardActiveOwnClips'
 >;
 
@@ -39,14 +40,8 @@ export function KeybindingsTab({
   soundboardGroups,
   midiAvailable,
   midiDeviceCount,
-  midiLearnPosition,
-  onChangeMidiLearnPosition,
-  midiLearnGroup,
-  onChangeMidiLearnGroup,
-  soundboardPanelMidiNote,
-  onChangeSoundboardPanelMidiNote,
-  midiLearnPanel,
-  onChangeMidiLearnPanel,
+  midiLearnTarget,
+  onChangeMidiLearnTarget,
   soundboardActiveOwnClips,
 }: KeybindingsTabProps): React.JSX.Element {
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
@@ -67,8 +62,35 @@ export function KeybindingsTab({
   const [leaveRoomKey, onChangeLeaveRoomKey] = useSetting('leaveRoomKey');
   const [compactModeKey, onChangeCompactModeKey] = useSetting('compactModeKey');
   const conflictFor = useKeybindConflicts(soundboardGroups);
+  const midiConflictFor = useMidiConflicts(soundboardGroups);
+  const [midiEnabled, onChangeMidiEnabled] = useSetting('midiEnabled');
+
+  /** Every action row is a key editor plus, when MIDI is on, a Learn for the same action. */
+  const midiFor = (bindingId: KeybindSettingKey, label: string, disabled = false): React.JSX.Element => (
+    <MidiLearnControl
+      bindingId={bindingId}
+      label={label}
+      learnTarget={midiLearnTarget}
+      onChangeLearnTarget={onChangeMidiLearnTarget}
+      available={midiAvailable}
+      disabled={disabled}
+      conflict={midiConflictFor(bindingId)}
+    />
+  );
+
+  const midiHint = !midiEnabled
+    ? 'Use a MIDI controller for keybinds across the app.'
+    : midiAvailable
+      ? `${midiDeviceCount} device${midiDeviceCount === 1 ? '' : 's'} connected.`
+      : 'MIDI is unavailable in this environment.';
+
   return (
     <>
+      <SettingsSection id="section-kb-midi" title="MIDI" />
+
+      <ToggleRow label="MIDI input" hint={midiHint} value={midiEnabled} onChange={onChangeMidiEnabled} />
+
+      <hr className="settings-divider" />
       <SettingsSection id="section-kb-voice" title="Voice & Audio" />
 
       <SegmentedRow
@@ -94,46 +116,76 @@ export function KeybindingsTab({
       />
 
       <SettingsRow label="Mute key">
-        <KeybindRow value={muteKey} onChange={onChangeMuteKey} clearLabel="Mute keybind" conflict={conflictFor('muteKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={muteKey} onChange={onChangeMuteKey} clearLabel="Mute keybind" conflict={conflictFor('muteKey')} />
+          {midiFor('muteKey', 'mute')}
+        </div>
       </SettingsRow>
       <SettingsRow label="Deafen key">
-        <KeybindRow value={deafenKey} onChange={onChangeDeafenKey} clearLabel="Deafen keybind" conflict={conflictFor('deafenKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={deafenKey} onChange={onChangeDeafenKey} clearLabel="Deafen keybind" conflict={conflictFor('deafenKey')} />
+          {midiFor('deafenKey', 'deafen')}
+        </div>
       </SettingsRow>
       <SettingsRow label="Push-to-talk key">
-        <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
+          {midiFor('pushToTalkKey', 'push-to-talk')}
+        </div>
       </SettingsRow>
       <SettingsRow label="Leave Room Key" hint="System-wide hotkey to disconnect from the active room.">
-        <KeybindRow value={leaveRoomKey} onChange={onChangeLeaveRoomKey} clearLabel="Leave room keybind" conflict={conflictFor('leaveRoomKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={leaveRoomKey} onChange={onChangeLeaveRoomKey} clearLabel="Leave room keybind" conflict={conflictFor('leaveRoomKey')} />
+          {midiFor('leaveRoomKey', 'leave room')}
+        </div>
       </SettingsRow>
 
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-video" title="Video" />
 
       <SettingsRow label="Camera Toggle Key">
-        <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
+          {midiFor('cameraKey', 'the camera')}
+        </div>
       </SettingsRow>
       <SettingsRow label="Screen Share Toggle Key">
-        <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
+          {midiFor('screenShareKey', 'screen share')}
+        </div>
       </SettingsRow>
 
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-chat" title="Chat" />
 
       <SettingsRow label="Chat Panel Key" hint="Toggle the chat panel visibility." disabled={!chatEnabled}>
-        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} conflict={conflictFor('chatPanelKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} conflict={conflictFor('chatPanelKey')} />
+          {midiFor('chatPanelKey', 'the chat panel', !chatEnabled)}
+        </div>
       </SettingsRow>
       <SettingsRow label="TTS Toggle Key" hint="Toggle reading messages aloud." disabled={!chatEnabled}>
-        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
+          {midiFor('ttsToggleKey', 'TTS', !chatEnabled)}
+        </div>
       </SettingsRow>
       <SettingsRow label="TTS Stop Key" hint="Immediately stop reading the current message." disabled={!chatEnabled}>
-        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} conflict={conflictFor('ttsStopKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} conflict={conflictFor('ttsStopKey')} />
+          {midiFor('ttsStopKey', 'stopping TTS', !chatEnabled)}
+        </div>
       </SettingsRow>
 
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-window" title="Window" />
 
       <SettingsRow label="Compact Mode Key" hint="System-wide hotkey to toggle compact dock mode.">
-        <KeybindRow value={compactModeKey} onChange={onChangeCompactModeKey} clearLabel="Compact mode keybind" conflict={conflictFor('compactModeKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={compactModeKey} onChange={onChangeCompactModeKey} clearLabel="Compact mode keybind" conflict={conflictFor('compactModeKey')} />
+          {midiFor('compactModeKey', 'compact mode')}
+        </div>
       </SettingsRow>
 
       <hr className="settings-divider" />
@@ -141,10 +193,6 @@ export function KeybindingsTab({
       <SoundboardPositionsSection
         soundboardPanelKey={soundboardPanelKey}
         onChangeSoundboardPanelKey={onChangeSoundboardPanelKey}
-        panelMidiNote={soundboardPanelMidiNote}
-        onChangePanelMidiNote={onChangeSoundboardPanelMidiNote}
-        learnPanel={midiLearnPanel}
-        onChangeLearnPanel={onChangeMidiLearnPanel}
         soundboardEnabled={soundboardEnabled}
         hotkeys={soundboardHotkeys}
         onChangeHotkeys={onChangeSoundboardHotkeys}
@@ -156,11 +204,8 @@ export function KeybindingsTab({
         groupMidiNotes={soundboardGroupMidiNotes}
         onChangeGroupMidiNotes={onChangeSoundboardGroupMidiNotes}
         midiAvailable={midiAvailable}
-        midiDeviceCount={midiDeviceCount}
-        learnPosition={midiLearnPosition}
-        onChangeLearnPosition={onChangeMidiLearnPosition}
-        learnGroup={midiLearnGroup}
-        onChangeLearnGroup={onChangeMidiLearnGroup}
+        learnTarget={midiLearnTarget}
+        onChangeLearnTarget={onChangeMidiLearnTarget}
         activeOwnClips={soundboardActiveOwnClips}
         disabled={!soundboardEnabled || !soundboardCustomEnabled}
       />

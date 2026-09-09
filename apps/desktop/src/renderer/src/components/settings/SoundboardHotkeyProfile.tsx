@@ -1,5 +1,6 @@
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { KeybindRow } from '../KeybindRow';
+import { MidiLearnControl } from './MidiLearnControl';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { groupId, positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
@@ -12,8 +13,8 @@ interface SoundboardHotkeyProfileProps {
   onBindPositionKey: (position: number, key: string) => void;
   midiNotes: (number | null)[];
   onBindPositionMidiNote: (position: number, note: number | null) => void;
-  learnPosition: number | null;
-  onLearnPosition: (position: number | null) => void;
+  learnTarget: string | null;
+  onChangeLearnTarget: (id: string | null) => void;
   /** Index-aligned tile colours, or null when colouring by clip — which is what hides the swatches. */
   positionColors: string[] | null;
   onEditPositionColor: (position: number) => void;
@@ -22,10 +23,7 @@ interface SoundboardHotkeyProfileProps {
   onBindGroupKey: (groupId: string, key: string) => void;
   groupMidiNotes: Record<string, number | null>;
   onBindGroupMidiNote: (groupId: string, note: number | null) => void;
-  midiEnabled: boolean;
   midiAvailable: boolean;
-  learnGroup: string | null;
-  onLearnGroup: (groupId: string | null) => void;
   disabled: boolean;
 }
 
@@ -40,8 +38,8 @@ export function SoundboardHotkeyProfile({
   onBindPositionKey,
   midiNotes,
   onBindPositionMidiNote,
-  learnPosition,
-  onLearnPosition,
+  learnTarget,
+  onChangeLearnTarget,
   positionColors,
   onEditPositionColor,
   groups,
@@ -49,10 +47,7 @@ export function SoundboardHotkeyProfile({
   onBindGroupKey,
   groupMidiNotes,
   onBindGroupMidiNote,
-  midiEnabled,
   midiAvailable,
-  learnGroup,
-  onLearnGroup,
   disabled,
 }: SoundboardHotkeyProfileProps): React.JSX.Element {
   const conflictFor = useKeybindConflicts(groups);
@@ -61,8 +56,6 @@ export function SoundboardHotkeyProfile({
       <div className="soundboard-profile__section-header">Positions</div>
       {Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, position) => {
         const clip = activeOwnClips[position];
-        const learning = learnPosition === position;
-        const note = midiNotes[position];
         return (
           <div
             key={position}
@@ -93,28 +86,17 @@ export function SoundboardHotkeyProfile({
                 conflict={conflictFor(positionId(position))}
               />
             </div>
-            {midiEnabled && (
-              <button
-                type="button"
-                className={`seg-btn soundboard-profile__midi-btn${learning ? ' seg-btn--armed-danger' : ''}`}
-                disabled={disabled || !midiAvailable}
-                title={learning ? 'Press a pad on your controller' : `Assign a MIDI note to position ${position + 1}`}
-                onClick={() => onLearnPosition(learning ? null : position)}
-              >
-                {learning ? 'Pad…' : note !== null && note !== undefined ? `Note ${note}` : 'Learn'}
-              </button>
-            )}
-            {midiEnabled && note !== null && note !== undefined && (
-              <button
-                type="button"
-                className="seg-btn soundboard-profile__midi-clear"
-                disabled={disabled}
-                title={`Clear the MIDI note for position ${position + 1}`}
-                onClick={() => onBindPositionMidiNote(position, null)}
-              >
-                Clear
-              </button>
-            )}
+            <MidiLearnControl
+              bindingId={positionId(position)}
+              label={`position ${position + 1}`}
+              note={midiNotes[position]}
+              onChangeNote={(next) => onBindPositionMidiNote(position, next)}
+              learnTarget={learnTarget}
+              onChangeLearnTarget={onChangeLearnTarget}
+              available={midiAvailable}
+              disabled={disabled}
+              compact
+            />
             {/* `title` carries the full name, since the column ellipsises. */}
             <span className="soundboard-profile__clip" title={clip?.name}>
               {clip ? clip.name : 'Empty'}
@@ -128,8 +110,6 @@ export function SoundboardHotkeyProfile({
         <div className="soundboard-profile__empty">No groups added</div>
       ) : (
         groups.map((group) => {
-          const learning = learnGroup === group.id;
-          const note = groupMidiNotes[group.id];
           return (
             <div key={group.id} className="soundboard-profile__row">
               <span className="soundboard-profile__slot" aria-hidden />
@@ -143,28 +123,17 @@ export function SoundboardHotkeyProfile({
                   conflict={conflictFor(groupId(group.id))}
                 />
               </div>
-              {midiEnabled && (
-                <button
-                  type="button"
-                  className={`seg-btn soundboard-profile__midi-btn${learning ? ' seg-btn--armed-danger' : ''}`}
-                  disabled={disabled || !midiAvailable}
-                  title={learning ? 'Press a pad on your controller' : 'Assign a MIDI note to this group'}
-                  onClick={() => onLearnGroup(learning ? null : group.id)}
-                >
-                  {learning ? 'Pad…' : note !== null && note !== undefined ? `Note ${note}` : 'Learn'}
-                </button>
-              )}
-              {midiEnabled && note !== null && note !== undefined && (
-                <button
-                  type="button"
-                  className="seg-btn soundboard-profile__midi-clear"
-                  disabled={disabled}
-                  title={`Clear the MIDI note for "${group.name}"`}
-                  onClick={() => onBindGroupMidiNote(group.id, null)}
-                >
-                  Clear
-                </button>
-              )}
+              <MidiLearnControl
+                bindingId={groupId(group.id)}
+                label={`"${group.name}"`}
+                note={groupMidiNotes[group.id]}
+                onChangeNote={(next) => onBindGroupMidiNote(group.id, next)}
+                learnTarget={learnTarget}
+                onChangeLearnTarget={onChangeLearnTarget}
+                available={midiAvailable}
+                disabled={disabled}
+                compact
+              />
               <span className="soundboard-profile__clip" title={group.name}>
                 {group.name}
               </span>

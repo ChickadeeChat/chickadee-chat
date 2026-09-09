@@ -6821,6 +6821,18 @@
   color: var(--danger-fg);
 }
 
+/* Waiting for a MIDI pad. Deliberately NOT --armed-danger: that one is the
+   arm-then-confirm DELETE affordance and paints red, which reads as destructive
+   for what is only "listening". */
+.seg-btn--armed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  border-color: var(--orange);
+  background: var(--active-bg);
+  color: var(--on-accent);
+}
+
 .soundboard-manager__grip {
   display: grid;
   place-items: center;

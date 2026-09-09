@@ -33,10 +33,11 @@ import {
   normalizeGroupHotkeys,
   normalizeGroupMidiNotes,
   normalizeHotkeys,
-  normalizeMidiNote,
   normalizeMidiNotes,
   normalizePositionColors,
 } from './lib/soundboardPositions';
+import { gateKeybindNotes, normalizeKeybindMidiNotes, resolveNoteBindings } from './lib/midiBindings';
+import { groupId, type KeybindSettingKey } from './lib/keybindConflicts';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useSpaceJoin } from './hooks/useSpaceJoin';
@@ -128,6 +129,13 @@ const playMuteOtherCue = (): void => void playCue('mute-other');
 
 function slugify(label: string): string {
   return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
+}
+
+/** What a bindable action does; `start`/`stop` only for the actions with a Hold mode. */
+interface KeybindAction {
+  toggle: () => void;
+  start?: () => void;
+  stop?: () => void;
 }
 
 export function App(): React.JSX.Element {
@@ -1057,85 +1065,61 @@ export function App(): React.JSX.Element {
   const [rawSoundboardGroupMidiNotes, applySoundboardGroupMidiNotes] = useSetting('soundboardGroupMidiNotes');
   const soundboardGroupMidiNotes = useMemo(() => normalizeGroupMidiNotes(rawSoundboardGroupMidiNotes), [rawSoundboardGroupMidiNotes]);
   const [soundboardHotkeysGlobal] = useSetting('soundboardHotkeysGlobal');
-  const [soundboardMidiEnabled] = useSetting('soundboardMidiEnabled');
-  const [rawSoundboardPanelMidiNote, applySoundboardPanelMidiNote] = useSetting('soundboardPanelMidiNote');
-  const soundboardPanelMidiNote = useMemo(() => normalizeMidiNote(rawSoundboardPanelMidiNote), [rawSoundboardPanelMidiNote]);
-  const [midiLearnPosition, setMidiLearnPosition] = useState<number | null>(null);
-  const [midiLearnGroup, setMidiLearnGroup] = useState<string | null>(null);
-  const [midiLearnPanel, setMidiLearnPanel] = useState<boolean>(false);
-
-  const handleSetMidiLearnPosition = useCallback((pos: number | null) => {
-    setMidiLearnPosition(pos);
-    if (pos !== null) {
-      setMidiLearnGroup(null);
-      setMidiLearnPanel(false);
-    }
-  }, []);
-  const handleSetMidiLearnGroup = useCallback((groupId: string | null) => {
-    setMidiLearnGroup(groupId);
-    if (groupId !== null) {
-      setMidiLearnPosition(null);
-      setMidiLearnPanel(false);
-    }
-  }, []);
-  const handleSetMidiLearnPanel = useCallback((learning: boolean) => {
-    setMidiLearnPanel(learning);
-    if (learning) {
-      setMidiLearnPosition(null);
-      setMidiLearnGroup(null);
-    }
-  }, []);
+  const [midiEnabled] = useSetting('midiEnabled');
+  const [rawKeybindMidiNotes, applyKeybindMidiNotes] = useSetting('keybindMidiNotes');
+  const keybindMidiNotes = useMemo(() => normalizeKeybindMidiNotes(rawKeybindMidiNotes), [rawKeybindMidiNotes]);
+  const [midiLearnTarget, setMidiLearnTarget] = useState<string | null>(null);
 
   const soundboardPositions = useSoundboardHotkeys({
     hotkeys: soundboardHotkeys,
-    midiNotes: soundboardMidiNotes,
     global: soundboardHotkeysGlobal,
     enabled: soundboardEnabled,
     customEnabled: soundboardCustomEnabled,
     activeOwnClips: soundboardLibrary.activeOwnClips,
     triggerClip: soundboardPlayback.triggerClip,
     groupHotkeys: soundboardGroupHotkeys,
-    groupMidiNotes: soundboardGroupMidiNotes,
     allOwnClips: soundboardLibrary.ownClips,
     groups: soundboardLibrary.groups,
     onToggleGroup: soundboardLibrary.setGroupShared,
   });
+
+  // Notes are gated exactly as the accelerators below are blanked to '', so a
+  // switched-off feature can't be driven from a pad either. The soundboard's
+  // notes must DROP OUT of the map rather than merely no-op, or an inert
+  // position would still shadow an action bound to the same note.
+  const soundboardMidiActive = soundboardEnabled && soundboardCustomEnabled;
+  const midiBindings = useMemo(
+    () =>
+      resolveNoteBindings({
+        keybindNotes: gateKeybindNotes(keybindMidiNotes, { chatEnabled, soundboardEnabled }),
+        positionNotes: soundboardMidiActive ? soundboardMidiNotes : [],
+        groupNotes: soundboardMidiActive ? soundboardGroupMidiNotes : {},
+        groups: soundboardLibrary.groups,
+      }),
+    [
+      keybindMidiNotes, chatEnabled, soundboardEnabled, soundboardMidiActive,
+      soundboardMidiNotes, soundboardGroupMidiNotes, soundboardLibrary.groups,
+    ],
+  );
+
   const handleMidiLearned = useCallback(
-    (position: number, note: number) => {
-      applySoundboardMidiNotes(soundboardMidiNotes.map((n, i) => (i === position ? note : n)));
-      setMidiLearnPosition(null);
+    (id: string, note: number) => {
+      setMidiLearnTarget(null);
+      if (id.startsWith('position:')) {
+        const position = Number(id.slice('position:'.length));
+        applySoundboardMidiNotes(soundboardMidiNotes.map((n, i) => (i === position ? note : n)));
+      } else if (id.startsWith('group:')) {
+        applySoundboardGroupMidiNotes({ ...soundboardGroupMidiNotes, [id.slice('group:'.length)]: note });
+      } else {
+        applyKeybindMidiNotes({ ...keybindMidiNotes, [id]: note });
+      }
     },
-    [applySoundboardMidiNotes, soundboardMidiNotes],
+    [
+      applySoundboardMidiNotes, soundboardMidiNotes,
+      applySoundboardGroupMidiNotes, soundboardGroupMidiNotes,
+      applyKeybindMidiNotes, keybindMidiNotes,
+    ],
   );
-  const handleMidiGroupLearned = useCallback(
-    (groupId: string, note: number) => {
-      applySoundboardGroupMidiNotes({ ...soundboardGroupMidiNotes, [groupId]: note });
-      setMidiLearnGroup(null);
-    },
-    [applySoundboardGroupMidiNotes, soundboardGroupMidiNotes],
-  );
-  const handleMidiPanelLearned = useCallback(
-    (note: number) => {
-      applySoundboardPanelMidiNote(note);
-      setMidiLearnPanel(false);
-    },
-    [applySoundboardPanelMidiNote],
-  );
-  const midiStatus = useMidiTriggers({
-    enabled: soundboardMidiEnabled && soundboardEnabled,
-    midiBindings: soundboardPositions.midiBindings,
-    triggerPosition: soundboardPositions.triggerPosition,
-    learnPosition: midiLearnPosition,
-    onLearned: handleMidiLearned,
-    midiGroupBindings: soundboardPositions.midiGroupBindings,
-    triggerGroup: soundboardPositions.triggerGroup,
-    learnGroup: midiLearnGroup,
-    onLearnedGroup: handleMidiGroupLearned,
-    panelMidiNote: soundboardPanelMidiNote,
-    triggerPanel: toggleSoundboardPanel,
-    learnPanel: midiLearnPanel,
-    onLearnedPanel: handleMidiPanelLearned,
-  });
 
   // Send/drop entry points, the window-level drop guard, and the trust list.
   const {
@@ -1447,6 +1431,29 @@ export function App(): React.JSX.Element {
     handleToggleMic();
   }, [handleToggleMic]);
 
+  // One definition of what each bindable action DOES, so the key path and the
+  // MIDI path can never drift. `start`/`stop` exist only for the three actions
+  // with a Hold mode; everything else is toggle-only.
+  const keybindActions: Record<KeybindSettingKey, KeybindAction> = {
+    pushToTalkKey: { toggle: onPttToggle, start: onPttStart, stop: onPttStop },
+    muteKey: { toggle: onMuteToggle, start: onMuteStart, stop: onMuteStop },
+    deafenKey: {
+      toggle: toggleDeafen,
+      start: () => { if (!deafened) toggleDeafen(); },
+      stop: () => { if (deafened) toggleDeafen(); },
+    },
+    cameraKey: { toggle: () => { mesh.toggleCamera(); } },
+    screenShareKey: {
+      toggle: () => { mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true); },
+    },
+    chatPanelKey: { toggle: toggleChat },
+    soundboardPanelKey: { toggle: toggleSoundboardPanel },
+    ttsToggleKey: { toggle: () => applyChatTtsEnabled(!chatTtsEnabled) },
+    ttsStopKey: { toggle: cancelSpeech },
+    leaveRoomKey: { toggle: leaveRoom },
+    compactModeKey: { toggle: toggleCompactMode },
+  };
+
   useKeybindSync({
     inputMode,
     muted: micMuted,
@@ -1462,28 +1469,60 @@ export function App(): React.JSX.Element {
     onMuteToggle,
     deafenKey,
     deafenMode,
-    onDeafenStart: () => { if (!deafened) toggleDeafen(); },
-    onDeafenStop: () => { if (deafened) toggleDeafen(); },
-    onDeafenToggle: toggleDeafen,
+    onDeafenStart: keybindActions.deafenKey.start!,
+    onDeafenStop: keybindActions.deafenKey.stop!,
+    onDeafenToggle: keybindActions.deafenKey.toggle,
     cameraKey,
-    onCameraToggle: () => { mesh.toggleCamera(); },
+    onCameraToggle: keybindActions.cameraKey.toggle,
     screenShareKey,
-    onScreenShareToggle: () => {
-      mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
-    },
+    onScreenShareToggle: keybindActions.screenShareKey.toggle,
     chatPanelKey: chatEnabled ? chatPanelKey : '',
-    onChatPanelToggle: toggleChat,
+    onChatPanelToggle: keybindActions.chatPanelKey.toggle,
     soundboardPanelKey: soundboardEnabled ? soundboardPanelKey : '',
-    onSoundboardPanelToggle: toggleSoundboardPanel,
+    onSoundboardPanelToggle: keybindActions.soundboardPanelKey.toggle,
     ttsToggleKey,
-    onTtsToggle: () => applyChatTtsEnabled(!chatTtsEnabled),
+    onTtsToggle: keybindActions.ttsToggleKey.toggle,
     ttsStopKey,
-    onTtsStop: cancelSpeech,
+    onTtsStop: keybindActions.ttsStopKey.toggle,
     leaveRoomKey,
-    onLeaveRoomToggle: leaveRoom,
+    onLeaveRoomToggle: keybindActions.leaveRoomKey.toggle,
     compactModeKey,
-    onCompactModeToggle: toggleCompactMode,
+    onCompactModeToggle: keybindActions.compactModeKey.toggle,
     localStream: mesh.localStream,
+  });
+
+  // Hold/toggle applied the way main's `hotkeyKeyDown`/`hotkeyKeyUp` apply it to
+  // a key. No `isHeld` bookkeeping: that swallows OS key-repeat, which MIDI has
+  // none of. `src/main` is outside the renderer's tsconfig, so this is a
+  // deliberate re-statement of those four lines rather than an import.
+  const holdModes: Partial<Record<KeybindSettingKey, 'hold' | 'toggle'>> = {
+    pushToTalkKey: pttMode,
+    muteKey: muteMode,
+    deafenKey: deafenMode,
+  };
+  const fireMidi = (id: string, edge: 'press' | 'release'): void => {
+    if (id.startsWith('position:')) {
+      if (edge === 'press') soundboardPositions.triggerPosition(Number(id.slice('position:'.length)));
+      return;
+    }
+    if (id.startsWith('group:')) {
+      if (edge === 'press') soundboardPositions.triggerGroup(id.slice('group:'.length));
+      return;
+    }
+    const action = keybindActions[id as KeybindSettingKey];
+    if (!action) return;
+    const hold = holdModes[id as KeybindSettingKey] === 'hold';
+    if (edge === 'press') (hold && action.start ? action.start : action.toggle)();
+    else if (hold && action.stop) action.stop();
+  };
+
+  const midiStatus = useMidiTriggers({
+    enabled: midiEnabled,
+    bindings: midiBindings,
+    onPress: (id) => fireMidi(id, 'press'),
+    onRelease: (id) => fireMidi(id, 'release'),
+    learnTarget: midiLearnTarget,
+    onLearned: handleMidiLearned,
   });
 
   // Voice-activation gate (voice mode). Paused while manually muted (micMuted).
@@ -2423,7 +2462,7 @@ export function App(): React.JSX.Element {
           onRenameSoundboardGroup={soundboardLibrary.renameGroup}
           onDeleteSoundboardGroup={(id) => {
             soundboardLibrary.deleteGroup(id);
-            if (midiLearnGroup === id) setMidiLearnGroup(null);
+            if (midiLearnTarget === groupId(id)) setMidiLearnTarget(null);
             if (id in soundboardGroupHotkeys) {
               const nextKeys = { ...soundboardGroupHotkeys };
               delete nextKeys[id];
@@ -2449,14 +2488,8 @@ export function App(): React.JSX.Element {
           onChangeSoundboardGroupMidiNotes={applySoundboardGroupMidiNotes}
           midiAvailable={midiStatus.available}
           midiDeviceCount={midiStatus.deviceCount}
-          midiLearnPosition={midiLearnPosition}
-          onChangeMidiLearnPosition={handleSetMidiLearnPosition}
-          midiLearnGroup={midiLearnGroup}
-          onChangeMidiLearnGroup={handleSetMidiLearnGroup}
-          soundboardPanelMidiNote={soundboardPanelMidiNote}
-          onChangeSoundboardPanelMidiNote={applySoundboardPanelMidiNote}
-          midiLearnPanel={midiLearnPanel}
-          onChangeMidiLearnPanel={handleSetMidiLearnPanel}
+          midiLearnTarget={midiLearnTarget}
+          onChangeMidiLearnTarget={setMidiLearnTarget}
           soundboardActiveOwnClips={soundboardLibrary.activeOwnClips}
           onRenameSoundboardClip={soundboardLibrary.renameClip}
           onSetSoundboardClipIcon={soundboardLibrary.setClipIcon}

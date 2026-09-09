@@ -13,9 +13,7 @@ import {
   positionBindingsByHash,
   positionKeysByHash,
   resolveGroupKeyBindings,
-  resolveGroupMidiBindings,
   resolveKeyBindings,
-  resolveMidiBindings,
 } from './soundboardPositions';
 
 describe('normalizeHotkeys', () => {
@@ -132,19 +130,6 @@ describe('bindingsSignature', () => {
   it('changes when the global flag flips', () => {
     const bindings = resolveKeyBindings(['F1']);
     expect(bindingsSignature(bindings, true)).not.toBe(bindingsSignature(bindings, false));
-  });
-});
-
-describe('resolveMidiBindings', () => {
-  it('maps note to position, skipping unbound entries', () => {
-    expect([...resolveMidiBindings([36, null, 38])]).toEqual([
-      [36, 0],
-      [38, 2],
-    ]);
-  });
-
-  it('dedupes a repeated note, first position winning', () => {
-    expect([...resolveMidiBindings([36, 36])]).toEqual([[36, 0]]);
   });
 });
 
@@ -284,22 +269,3 @@ describe('groupBindingsSignature', () => {
     expect(groupBindingsSignature([{ id: 'g1', key: 'F2' }], true)).not.toBe(groupBindingsSignature(bindings, true));
   });
 });
-
-describe('resolveGroupMidiBindings', () => {
-  it('maps MIDI notes to group ids', () => {
-    expect([...resolveGroupMidiBindings({ g1: 36, g2: null, g3: 40 })]).toEqual([
-      [36, 'g1'],
-      [40, 'g3'],
-    ]);
-  });
-
-  it('dedupes repeated MIDI note with first group winning', () => {
-    expect([...resolveGroupMidiBindings({ g1: 36, g2: 36 })]).toEqual([[36, 'g1']]);
-  });
-
-  it('follows group order when groups array is provided', () => {
-    const groups = [{ id: 'g2' }, { id: 'g1' }];
-    expect([...resolveGroupMidiBindings({ g1: 36, g2: 36 }, groups)]).toEqual([[36, 'g2']]);
-  });
-});
-

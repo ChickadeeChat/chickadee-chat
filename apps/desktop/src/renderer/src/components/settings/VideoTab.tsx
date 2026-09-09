@@ -11,7 +11,9 @@ import { SelectRow } from './SelectRow';
 import { SettingsDisclosure } from './SettingsDisclosure';
 import { ToggleRow } from './ToggleRow';
 import { KeybindRow } from '../KeybindRow';
+import { MidiLearnControl } from './MidiLearnControl';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
+import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './qualityPresets';
 
 import {
@@ -24,6 +26,7 @@ import {
 type VideoTabProps = Pick<
   SettingsModalProps,
   | 'hasCamera' | 'videoInputDevices' | 'cameraOn' | 'soundboardGroups'
+  | 'midiAvailable' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
 > & { openSectionId?: string | null };
 
 
@@ -33,6 +36,9 @@ export function VideoTab({
   cameraOn = false,
   soundboardGroups,
   openSectionId,
+  midiAvailable,
+  midiLearnTarget,
+  onChangeMidiLearnTarget,
 }: VideoTabProps): React.JSX.Element {
   const [cameraDeviceId, onChangeCameraDeviceId] = useSetting('cameraDeviceId');
   const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
@@ -45,6 +51,7 @@ export function VideoTab({
   const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
   const [screenShareAudio, onChangeScreenShareAudio] = useSetting('screenShareAudio');
   const conflictFor = useKeybindConflicts(soundboardGroups);
+  const midiConflictFor = useMidiConflicts(soundboardGroups);
   const cameraControlsEnabled = hasCamera;
   // Behind a button, never auto-started: opening Settings must not light the
   // webcam LED. Yields to a live camera rather than opening a second handle.
@@ -306,10 +313,30 @@ export function VideoTab({
       <SettingsSection id="section-video-keybindings" title="Keybindings" />
 
       <SettingsRow label="Camera Toggle Key" hint="System-wide hotkey to toggle camera.">
-        <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
+          <MidiLearnControl
+            bindingId="cameraKey"
+            label="the camera"
+            learnTarget={midiLearnTarget}
+            onChangeLearnTarget={onChangeMidiLearnTarget}
+            available={midiAvailable}
+            conflict={midiConflictFor('cameraKey')}
+          />
+        </div>
       </SettingsRow>
       <SettingsRow label="Screen Share Toggle Key" hint="System-wide hotkey to toggle screen share.">
-        <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
+        <div className="kb-position-row">
+          <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
+          <MidiLearnControl
+            bindingId="screenShareKey"
+            label="screen share"
+            learnTarget={midiLearnTarget}
+            onChangeLearnTarget={onChangeMidiLearnTarget}
+            available={midiAvailable}
+            conflict={midiConflictFor('screenShareKey')}
+          />
+        </div>
       </SettingsRow>
     </>
   );

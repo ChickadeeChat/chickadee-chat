@@ -17,6 +17,28 @@ export function settingsPath(): string {
   return join(app.getPath('userData'), 'settings.json');
 }
 
+/**
+ * MIDI used to be a soundboard sub-feature: `soundboardMidiEnabled` was the
+ * master switch and the panel toggle owned a bespoke `soundboardPanelMidiNote`.
+ * Both are retired, so carry their values onto the app-wide keys.
+ *
+ * Reads the RAW parsed file, never `currentSettings` — after the defaults merge
+ * every key is present, so "never written" and "written as the default" are
+ * indistinguishable and the fallback would silently never fire.
+ *
+ * Guards on the NEW key's absence rather than the old one's presence: the retired
+ * keys stay in settings.json (nothing prunes unknown fields), so an
+ * old-key-present guard would re-apply on every launch and overwrite whatever the
+ * user set since. Retire both blocks once the test group is past them.
+ */
+function migrateMidiSettings(stored: Record<string, unknown>): void {
+  if (!('midiEnabled' in stored)) currentSettings.midiEnabled = stored.soundboardMidiEnabled === true;
+  if (!('keybindMidiNotes' in stored)) {
+    const note = stored.soundboardPanelMidiNote;
+    if (typeof note === 'number') currentSettings.keybindMidiNotes = { soundboardPanelKey: note };
+  }
+}
+
 export function loadSettings(): void {
   let rawStored: unknown = {};
   try {
@@ -29,6 +51,7 @@ export function loadSettings(): void {
   if (typeof rawStored !== 'object' || rawStored === null) rawStored = {};
 
   currentSettings = { ...defaultSettings(), ...(rawStored as Partial<PersistedSettings>) };
+  migrateMidiSettings(rawStored as Record<string, unknown>);
 
   if (!currentSettings.userId) {
     currentSettings.userId = randomUUID();

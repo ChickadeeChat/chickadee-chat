@@ -10,10 +10,10 @@ import { useSetting } from './useSetting';
 
 /**
  * One view of every binding in the app, so an editor can say what else already
- * claims the key it is about to take. Five of the nine settings have two
- * editors each and the soundboard positions have two more, but they all write
- * the same keys — so this reads the keys rather than being threaded down, and
- * every editor sees the same answer.
+ * claims the key it is about to take. Most of the settings have two editors
+ * each and the soundboard positions have two more, but they all write the same
+ * keys — so this reads the keys rather than being threaded down, and every
+ * editor sees the same answer. `useMidiConflicts` is its twin for notes.
  */
 export function useKeybindConflicts(
   groups?: readonly { id: string; name: string }[],

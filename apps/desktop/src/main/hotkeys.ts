@@ -143,7 +143,7 @@ export function registerPushToTalk(): void {
     }
   });
 
-  // All nine keybind channels share one signature in InvokeChannels, which is
+  // Every keybind channel shares one signature in InvokeChannels, which is
   // what makes the cast safe: TypeScript can't resolve Awaited<ReturnType<...>>
   // through the union, but the table guarantees every member returns void. The
   // channel NAME is still checked at each call site.

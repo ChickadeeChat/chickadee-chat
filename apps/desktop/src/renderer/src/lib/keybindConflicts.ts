@@ -15,9 +15,12 @@
  * dedupes first-wins before the bindings ever reach main, so the second one is
  * dead rather than merely noisy. Only position-vs-position is shadowed; a
  * position colliding with an action still registers, and both fire.
+ *
+ * MIDI notes run through the same bucketing under `singleWinner`, where every
+ * duplicate past the first is shadowed — see that option.
  */
 
-/** The nine single-binding settings. Soundboard positions are keyed separately. */
+/** The single-binding settings. Soundboard positions and groups are keyed separately. */
 export type KeybindSettingKey =
   | 'pushToTalkKey'
   | 'muteKey'
@@ -46,6 +49,9 @@ export const KEYBIND_LABELS: Record<KeybindSettingKey, string> = {
   compactModeKey: 'Compact mode',
 };
 
+/** Iteration order for anything keyed by action, derived so the two can't drift. */
+export const KEYBIND_SETTING_KEYS = Object.keys(KEYBIND_LABELS) as KeybindSettingKey[];
+
 /** Id of a soundboard trigger position, so both of its editors look up the same entry. */
 export function positionId(position: number): string {
   return `position:${position}`;
@@ -64,11 +70,12 @@ function isGroupId(id: string): boolean {
   return id.startsWith('group:');
 }
 
-export type ConflictKind = 'both-fire' | 'shadowed';
+/** `wins` is the `singleWinner` counterpart of `shadowed`: this one fires, the others don't. */
+export type ConflictKind = 'both-fire' | 'shadowed' | 'wins';
 
 export interface KeybindConflict {
   kind: ConflictKind;
-  /** Other claimants; for `shadowed`, the one position or group that wins the key. */
+  /** Other claimants; for `shadowed`, the one binding that wins the key or note. */
   others: string[];
 }
 
@@ -78,6 +85,15 @@ export interface KeybindEntry {
   label: string;
   /** '' is unbound and never collides. */
   accelerator: string;
+}
+
+/** Shared so a MIDI collision names a binding exactly as a key collision does. */
+function positionLabel(position: number): string {
+  return `Soundboard position ${position + 1}`;
+}
+
+function groupLabel(name: string | undefined): string {
+  return name ? `Group "${name}"` : 'Soundboard group';
 }
 
 export function collectKeybindEntries(
@@ -92,11 +108,7 @@ export function collectKeybindEntries(
     accelerator: keys[key as KeybindSettingKey] ?? '',
   }));
   soundboardHotkeys.forEach((accelerator, position) => {
-    entries.push({
-      id: positionId(position),
-      label: `Soundboard position ${position + 1}`,
-      accelerator,
-    });
+    entries.push({ id: positionId(position), label: positionLabel(position), accelerator });
   });
   if (groupHotkeys) {
     const groupNameById = new Map((groups ?? []).map((g) => [g.id, g.name]));
@@ -104,20 +116,63 @@ export function collectKeybindEntries(
     for (const id of ids) {
       const accelerator = groupHotkeys[id];
       if (accelerator !== undefined) {
-        const name = groupNameById.get(id);
-        entries.push({
-          id: groupId(id),
-          label: name ? `Group "${name}"` : 'Soundboard group',
-          accelerator,
-        });
+        entries.push({ id: groupId(id), label: groupLabel(groupNameById.get(id)), accelerator });
       }
     }
   }
   return entries;
 }
 
+const noteAccelerator = (note: number | null | undefined): string =>
+  note === null || note === undefined ? '' : `note:${note}`;
+
+/**
+ * The MIDI half, in the SAME order `resolveNoteBindings` claims notes — actions,
+ * then groups, then positions. `singleWinner` reports the first entry in a
+ * bucket as the one that fires, so this order is what makes the warning agree
+ * with the dispatch.
+ */
+export function collectMidiEntries(
+  keybindNotes: Record<string, number | null>,
+  positionNotes: readonly (number | null)[],
+  groupNotes: Record<string, number | null>,
+  groups?: readonly { id: string; name: string }[],
+): KeybindEntry[] {
+  const entries: KeybindEntry[] = KEYBIND_SETTING_KEYS.map((key) => ({
+    id: key,
+    label: KEYBIND_LABELS[key],
+    accelerator: noteAccelerator(keybindNotes[key]),
+  }));
+  const groupNameById = new Map((groups ?? []).map((g) => [g.id, g.name]));
+  for (const id of groups ? groups.map((g) => g.id) : Object.keys(groupNotes)) {
+    entries.push({
+      id: groupId(id),
+      label: groupLabel(groupNameById.get(id)),
+      accelerator: noteAccelerator(groupNotes[id]),
+    });
+  }
+  positionNotes.forEach((note, position) => {
+    entries.push({ id: positionId(position), label: positionLabel(position), accelerator: noteAccelerator(note) });
+  });
+  return entries;
+}
+
+export interface ConflictOptions {
+  /**
+   * One binding fires and every other in the bucket is dead, rather than the
+   * key path's rule where only same-family duplicates shadow. MIDI dispatch is
+   * a single `Map<number, id>` lookup, so a duplicate note can only ever reach
+   * one binding — reporting the rest as `both-fire` would promise two actions
+   * from a pad that drives one.
+   */
+  singleWinner?: boolean;
+}
+
 /** id → what else claims that id's accelerator, and what that costs. */
-export function findKeybindConflicts(entries: readonly KeybindEntry[]): Map<string, KeybindConflict> {
+export function findKeybindConflicts(
+  entries: readonly KeybindEntry[],
+  { singleWinner = false }: ConflictOptions = {},
+): Map<string, KeybindConflict> {
   const byAccelerator = new Map<string, KeybindEntry[]>();
   for (const entry of entries) {
     if (!entry.accelerator) continue;
@@ -129,6 +184,12 @@ export function findKeybindConflicts(entries: readonly KeybindEntry[]): Map<stri
   const conflicts = new Map<string, KeybindConflict>();
   for (const group of byAccelerator.values()) {
     if (group.length < 2) continue;
+    if (singleWinner) {
+      const [winner, ...losers] = group;
+      conflicts.set(winner.id, { kind: 'wins', others: losers.map((other) => other.label) });
+      for (const entry of losers) conflicts.set(entry.id, { kind: 'shadowed', others: [winner.label] });
+      continue;
+    }
     const positionWinner = group.find((entry) => isPositionId(entry.id));
     const groupWinner = group.find((entry) => isGroupId(entry.id));
     for (const entry of group) {

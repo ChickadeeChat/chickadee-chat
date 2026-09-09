@@ -292,6 +292,10 @@ export interface PersistedSettings {
   ttsStopKey: string;
   leaveRoomKey: string;
   compactModeKey: string;
+  /** Master switch for MIDI input. Off closes the device and disables every MIDI binding. */
+  midiEnabled: boolean;
+  /** Keybind setting key -> MIDI note number (0–127); null or absent is unbound. */
+  keybindMidiNotes: Record<string, number | null>;
   /** Sidebar-only dock: the window shrinks and the room header/grid/control-bar are hidden. */
   compactMode: boolean;
   roomsSectionCollapsed: boolean;
@@ -375,9 +379,6 @@ export interface PersistedSettings {
   soundboardPositionColors: string[];
   /** Off restricts position hotkeys to the before-input path (Chickadee focused only). */
   soundboardHotkeysGlobal: boolean;
-  soundboardMidiEnabled: boolean;
-  /** MIDI note number (0–127) to toggle the soundboard panel open/closed; null is unbound. */
-  soundboardPanelMidiNote: number | null;
   /** Group IDs currently collapsed in the sound catalog. Defaults to empty (all expanded). */
   soundboardCollapsedGroups: string[];
 }
@@ -508,6 +509,8 @@ export function defaultSettings(): PersistedSettings {
     ttsStopKey: '',
     leaveRoomKey: '',
     compactModeKey: '',
+    midiEnabled: false,
+    keybindMidiNotes: {},
     compactMode: false,
     roomsSectionCollapsed: false,
     hideSpaceBanner: false,
@@ -543,8 +546,6 @@ export function defaultSettings(): PersistedSettings {
     soundboardGroupMidiNotes: {},
     soundboardPositionColors: [],
     soundboardHotkeysGlobal: true,
-    soundboardMidiEnabled: false,
-    soundboardPanelMidiNote: null,
     soundboardCollapsedGroups: [],
   };
 }
@@ -673,6 +674,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   ttsStopKey: 'reset',
   leaveRoomKey: 'reset',
   compactModeKey: 'reset',
+  midiEnabled: 'reset',
+  keybindMidiNotes: 'reset',
   compactMode: 'reset',
   roomsSectionCollapsed: 'reset',
   hideSpaceBanner: 'reset',
@@ -706,8 +709,6 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardGroupMidiNotes: 'reset',
   soundboardPositionColors: 'reset',
   soundboardHotkeysGlobal: 'reset',
-  soundboardMidiEnabled: 'reset',
-  soundboardPanelMidiNote: 'reset',
   soundboardCollapsedGroups: 'reset',
 };
 
@@ -842,6 +843,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   ttsStopKey: 'export',
   leaveRoomKey: 'export',
   compactModeKey: 'export',
+  midiEnabled: 'export',
+  keybindMidiNotes: 'export',
   hideSpaceBanner: 'export',
   customEmojis: 'export',
   quickReactions: 'export',
@@ -872,8 +875,6 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   soundboardGroupMidiNotes: 'export',
   soundboardPositionColors: 'export',
   soundboardHotkeysGlobal: 'export',
-  soundboardMidiEnabled: 'export',
-  soundboardPanelMidiNote: 'export',
   soundboardCollapsedGroups: 'skip',
 };
 

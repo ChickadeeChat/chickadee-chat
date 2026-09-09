@@ -8,6 +8,13 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.6.8 — 2026-09-09
+
+- MIDI controllers now work with every keybind, not just the soundboard: mute, deafen, push-to-talk, camera, screen share, chat, TTS, leave room and compact mode can each learn a pad or a pedal, from any Settings tab that shows that keybind.
+- Push-to-talk, mute and deafen respond to a MIDI pad being HELD, so a foot pedal works the way a held key does. Set to Toggle instead and the same pad latches.
+- MIDI input is now a single switch under Settings > Keybindings, covering the whole app. Turning the soundboard off no longer takes your MIDI keybinds with it, and the soundboard's separate MIDI switch is gone: clear a pad's note if you want it to stop firing a clip.
+- Binding one note twice now warns you, the way a duplicated key already did, and says which binding actually fires.
+
 ## 0.6.7 — 2026-09-08
 
 - Soundboard groups can now be collapsed in the sound manager, and their collapsed state is remembered across restarts.
