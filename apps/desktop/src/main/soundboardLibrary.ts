@@ -24,12 +24,10 @@ import {
   deleteGroup,
   deriveClipName,
   defaultGroups,
-  legacySharedGroupIds,
   makeRoomForGroup,
   moveClipToGroup,
   normalizeGroupEntry,
   normalizeManifestEntry,
-  readManifestGroups,
   reconcileOrphanGroups,
   renameGroup,
   reorderGroup,
@@ -80,36 +78,36 @@ let groups: SoundboardGroup[] = [];
 
 /**
  * Writes back on LOAD when the file isn't already in the shape persistManifest
- * produces. That is what retires the pre-rename readers this loader still
- * needs: they are otherwise self-erasing only on the next library EDIT, so a
- * user who never touches their soundboard would carry a pre-0.6.5 manifest
- * indefinitely and lose the whole library the day those readers are deleted.
- * Comparing the serialized round-trip rather than probing per field covers
- * every normalization at once, and settles to a no-op after the first launch.
+ * produces, so the repairs below (dropped entries, orphan clips reparented)
+ * reach disk. The manifest is otherwise written on user EDIT alone, so without
+ * this a load-time normalization never settles on a machine whose soundboard
+ * nobody touches — which is what made the 0.6.4 group rename undeletable until
+ * a release carrying this had shipped. Comparing the serialized round-trip
+ * rather than probing per field covers every normalization at once.
  */
 function loadManifest(): void {
   try {
     const raw = readFileSync(manifestPath(), 'utf8');
     const parsed: unknown = JSON.parse(raw);
     const p = parsed as Partial<SoundboardManifestFile> | null;
-    // Either key — see readManifestGroups. The write-back below settles the shape.
-    const rawGroups = readManifestGroups(p);
     // An old bare-array (pre-group) manifest fails this guard and loads empty
     // — the intended drop-on-load behaviour, no migration.
-    if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.clips) || !rawGroups) {
+    if (
+      !p ||
+      typeof p !== 'object' ||
+      Array.isArray(p) ||
+      !Array.isArray(p.clips) ||
+      !Array.isArray(p.groups)
+    ) {
       manifest = [];
       groups = defaultGroups();
       return;
     }
-    // Read off the RAW groups first: normalizeGroupEntry drops the
-    // pre-per-clip `shared` field, and a clip written before that field moved
-    // has nothing else to inherit its state from.
-    const legacyShared = legacySharedGroupIds(rawGroups);
-    const parsedGroups = rawGroups
+    const parsedGroups = p.groups
       .map(normalizeGroupEntry)
       .filter((c): c is SoundboardGroup => c !== null);
     const loadedClips = p.clips
-      .map((c) => normalizeManifestEntry(c, legacyShared))
+      .map(normalizeManifestEntry)
       .filter((e): e is SoundboardLibraryClip => e !== null);
     // Zero groups is LEGAL — the user may delete them all — but only
     // alongside zero clips, since a clip has to live in one. A manifest that

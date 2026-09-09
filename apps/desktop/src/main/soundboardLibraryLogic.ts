@@ -69,65 +69,9 @@ export function deriveClipName(filename: string): string {
 // everywhere downstream (React keys, remove-by-hash IPC, sync planning), so
 // re-adding content already in the library is a silent no-op, never a duplicate.
 
-/**
- * The group list out of a parsed manifest file, whichever key it was written
- * under. Groups were called categories until 0.6.4, and nothing else in the file
- * identifies its vintage.
- *
- * Pulled out here rather than left inline in loadManifest because it is the one
- * expression standing between an existing library and being silently emptied:
- * the loader treats a non-array as "unreadable manifest" and starts over. Null
- * when neither key holds an array, which IS that unreadable case.
- */
-export function readManifestGroups(parsed: unknown): unknown[] | null {
-  const p = parsed as { groups?: unknown; categories?: unknown } | null;
-  if (Array.isArray(p?.groups)) return p.groups;
-  if (Array.isArray(p?.categories)) return p.categories;
-  return null;
-}
-
-/**
- * Reads `shared: true` off the RAW parsed groups — before
- * `normalizeGroupEntry` drops the field — so a library written when sharing
- * was whole-group keeps advertising exactly what it did before the upgrade.
- * Same raw-vs-merged shape as settings' `migrateLegacySettings`, and for the
- * same reason: once normalization erases the old field there is nothing left to
- * migrate from. Ungrouped is added when the raw list has no row for it,
- * mirroring the `shared: true` the seeded Ungrouped row used to carry.
- */
-export function legacySharedGroupIds(rawGroups: unknown): Set<string> {
-  const ids = new Set<string>();
-  if (!Array.isArray(rawGroups)) return ids.add(UNGROUPED_GROUP_ID);
-  let sawUngrouped = false;
-  for (const entry of rawGroups) {
-    const c = entry as { id?: unknown; shared?: unknown } | null;
-    if (!c || typeof c !== 'object' || typeof c.id !== 'string') continue;
-    if (c.id === UNGROUPED_GROUP_ID) sawUngrouped = true;
-    if (c.shared === true) ids.add(c.id);
-  }
-  if (!sawUngrouped) ids.add(UNGROUPED_GROUP_ID);
-  return ids;
-}
-
-/**
- * Null = drop the entry; an invalid or legacy shape is dropped, not migrated.
- * Three exceptions, all because the clip shouldn't disappear over a schema
- * change: a pre-rename `categoryId` is read as `groupId`, a legacy
- * `groupId: null` moves onto the reserved Ungrouped id, and a missing `shared`
- * inherits its group's old whole-group flag via `legacyShared`. Self-erasing —
- * the next persist writes the current shape.
- */
-export function normalizeManifestEntry(
-  value: unknown,
-  legacyShared: ReadonlySet<string> = new Set(),
-): SoundboardLibraryClip | null {
-  const v = value as (Partial<SoundboardLibraryClip> & { categoryId?: string | null }) | null;
-  // Groups were called categories until 0.6.4. Read the old key rather than
-  // rejecting on it: this validator DROPS anything off-shape, so a rename with
-  // no fallback here would silently delete every clip in an existing library.
-  // `!== undefined`, not `??`: an entry carrying NEITHER key is still dropped,
-  // exactly as before — only the key's name is forgiving, not its absence.
-  const rawGroupId = v?.groupId !== undefined ? v.groupId : v?.categoryId;
+/** Null = drop the entry. `shared` defaults to inactive rather than rejecting: always a legal state, and one click to undo. */
+export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | null {
+  const v = value as Partial<SoundboardLibraryClip> | null;
   if (
     !v ||
     typeof v !== 'object' ||
@@ -135,19 +79,18 @@ export function normalizeManifestEntry(
     typeof v.name !== 'string' ||
     typeof v.durationMs !== 'number' ||
     typeof v.sizeBytes !== 'number' ||
-    (typeof rawGroupId !== 'string' && rawGroupId !== null)
+    typeof v.groupId !== 'string'
   ) {
     return null;
   }
-  const { hash, name, durationMs, sizeBytes } = v;
-  const resolvedGroupId = rawGroupId ?? UNGROUPED_GROUP_ID;
+  const { hash, name, durationMs, sizeBytes, groupId } = v;
   const entry: SoundboardLibraryClip = {
     hash,
     name,
     durationMs,
     sizeBytes,
-    groupId: resolvedGroupId,
-    shared: typeof v.shared === 'boolean' ? v.shared : legacyShared.has(resolvedGroupId),
+    groupId,
+    shared: v.shared === true,
   };
   // Validated but NEVER a rejection reason: dropping a whole entry over a
   // cosmetic field would silently delete the user's clip, and a manifest written
@@ -176,8 +119,6 @@ export function normalizeGroupEntry(value: unknown): SoundboardGroup | null {
   if (!v || typeof v !== 'object' || typeof v.id !== 'string' || typeof v.name !== 'string') return null;
   const name = clampString(v.name, MAX_SOUNDBOARD_GROUP_NAME_LEN);
   if (!name) return null;
-  // A legacy `shared` is dropped here, not read — legacySharedGroupIds took
-  // it off the raw object before this ran.
   return { id: v.id, name };
 }
 

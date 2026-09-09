@@ -16,12 +16,10 @@ import {
   deriveClipName,
   defaultGroups,
   isCacheDebris,
-  legacySharedGroupIds,
   makeRoomForGroup,
   moveClipToGroup,
   normalizeGroupEntry,
   normalizeManifestEntry,
-  readManifestGroups,
   partitionCache,
   planCacheSweep,
   planSyncedEviction,
@@ -91,33 +89,6 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry({ ...base, shared: true })).toEqual({ ...base, shared: true });
   });
 
-  // The whole-group -> per-clip migration. A library written before the flag
-  // moved has no `shared` on the clip, so it inherits the group's old one.
-  it('inherits a missing shared flag from the legacy shared-group set', () => {
-    const { shared: _shared, ...legacy } = base;
-    expect(normalizeManifestEntry(legacy, new Set(['cat1']))).toEqual({ ...base, shared: true });
-    expect(normalizeManifestEntry(legacy, new Set(['other']))).toEqual({ ...base, shared: false });
-  });
-
-  it('defaults a missing shared flag to inactive when no legacy set is given', () => {
-    const { shared: _shared, ...legacy } = base;
-    expect(normalizeManifestEntry(legacy)).toEqual({ ...base, shared: false });
-  });
-
-  it('migrates a legacy groupId: null onto the reserved Ungrouped id', () => {
-    expect(normalizeManifestEntry({ ...base, groupId: null })).toEqual({ ...base, groupId: UNGROUPED_GROUP_ID });
-  });
-
-  // The inherit lookup must use the RESOLVED id, or a legacy null-group clip
-  // silently loses the shared-by-default Ungrouped row it belongs to.
-  it('inherits via the RESOLVED group id for a legacy groupId: null', () => {
-    const { shared: _shared, ...legacy } = base;
-    expect(normalizeManifestEntry({ ...legacy, groupId: null }, new Set([UNGROUPED_GROUP_ID]))).toEqual({
-      ...base,
-      groupId: UNGROUPED_GROUP_ID,
-      shared: true,
-    });
-  });
 
   it('rejects entries missing required fields or with wrong types', () => {
     expect(normalizeManifestEntry(null)).toBeNull();
@@ -126,8 +97,13 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry({ ...base, durationMs: '1000' })).toBeNull();
   });
 
-  it('treats a non-boolean shared as absent rather than dropping the clip', () => {
-    expect(normalizeManifestEntry({ ...base, shared: 'yes' }, new Set(['cat1']))).toEqual({ ...base, shared: true });
+  it('treats a non-boolean shared as inactive rather than dropping the clip', () => {
+    expect(normalizeManifestEntry({ ...base, shared: 'yes' })).toEqual({ ...base, shared: false });
+  });
+
+  it('defaults a missing shared flag to inactive', () => {
+    const { shared: _shared, ...noFlag } = base;
+    expect(normalizeManifestEntry(noFlag)).toEqual({ ...base, shared: false });
   });
 
   it('rejects a pre-group (old-shape) entry missing groupId — the intended drop-on-load behavior, no migration', () => {
@@ -135,34 +111,11 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry(oldShape)).toBeNull();
   });
 
-  it('rejects a non-string, non-null groupId', () => {
+  it('rejects a non-string groupId', () => {
     expect(normalizeManifestEntry({ ...base, groupId: 5 })).toBeNull();
+    expect(normalizeManifestEntry({ ...base, groupId: null })).toBeNull();
   });
 
-  /**
-   * Groups were called categories until 0.6.4. This validator DROPS anything
-   * off-shape, so without the fallback a rename would have silently deleted
-   * every clip in every existing library on first launch.
-   */
-  it('reads a pre-rename categoryId as the group id', () => {
-    const { groupId, ...rest } = base;
-    expect(normalizeManifestEntry({ ...rest, categoryId: groupId })).toEqual(base);
-  });
-
-  it('still migrates a pre-rename categoryId: null onto the reserved Ungrouped id', () => {
-    const { groupId: _groupId, ...rest } = base;
-    expect(normalizeManifestEntry({ ...rest, categoryId: null })).toEqual({
-      ...base,
-      groupId: UNGROUPED_GROUP_ID,
-    });
-  });
-
-  it('prefers groupId when a half-migrated entry carries both', () => {
-    expect(normalizeManifestEntry({ ...base, groupId: 'new', categoryId: 'old' })).toEqual({
-      ...base,
-      groupId: 'new',
-    });
-  });
 
   it('preserves a valid icon', () => {
     expect(normalizeManifestEntry({ ...base, icon: 'bell' })).toEqual({ ...base, icon: 'bell' });
@@ -201,45 +154,9 @@ describe('defaultGroups', () => {
   });
 });
 
-describe('legacySharedGroupIds', () => {
-  it('collects the ids a pre-per-clip manifest marked shared', () => {
-    const raw = [
-      { id: UNGROUPED_GROUP_ID, name: 'Ungrouped', shared: false },
-      { id: 'a', name: 'A', shared: true },
-      { id: 'b', name: 'B', shared: false },
-    ];
-    expect(legacySharedGroupIds(raw)).toEqual(new Set(['a']));
-  });
-
-  // The seed row used to be `shared: true`, so a
-  // manifest with no row for it had shared clips sitting in it.
-  it('adds Ungrouped when the raw list has no row for it', () => {
-    expect(legacySharedGroupIds([{ id: 'a', name: 'A', shared: true }])).toEqual(
-      new Set(['a', UNGROUPED_GROUP_ID]),
-    );
-    expect(legacySharedGroupIds([])).toEqual(new Set([UNGROUPED_GROUP_ID]));
-    expect(legacySharedGroupIds('not an array')).toEqual(new Set([UNGROUPED_GROUP_ID]));
-  });
-
-  it('respects an explicitly unshared Ungrouped row', () => {
-    const raw = [{ id: UNGROUPED_GROUP_ID, name: 'Ungrouped', shared: false }];
-    expect(legacySharedGroupIds(raw)).toEqual(new Set());
-  });
-
-  it('ignores malformed entries and a non-boolean shared', () => {
-    const raw = [null, 'x', { name: 'no id', shared: true }, { id: 'a', shared: 'yes' }, { id: 'b', shared: true }];
-    expect(legacySharedGroupIds(raw)).toEqual(new Set(['b', UNGROUPED_GROUP_ID]));
-  });
-});
-
 describe('normalizeGroupEntry', () => {
   it('accepts a well-formed entry', () => {
     expect(normalizeGroupEntry({ id: 'c1', name: 'Party' })).toEqual({ id: 'c1', name: 'Party' });
-  });
-
-  it('DROPS a legacy shared flag rather than rejecting the group', () => {
-    // legacySharedGroupIds read it off the raw object before this ran.
-    expect(normalizeGroupEntry({ id: 'c1', name: 'Party', shared: true })).toEqual({ id: 'c1', name: 'Party' });
   });
 
   it('rejects entries missing required fields or with wrong types', () => {
@@ -939,41 +856,6 @@ describe('reorderGroup', () => {
       'a',
       UNGROUPED_GROUP_ID,
     ]);
-  });
-});
-
-/**
- * The 0.6.4 rename's load path. The loader treats a non-array here as an
- * unreadable manifest and starts the library over, so getting this wrong is a
- * silent wipe rather than a visible failure.
- */
-describe('readManifestGroups', () => {
-  const rows = [{ id: 'a', name: 'Party' }];
-
-  it('reads the current key', () => {
-    expect(readManifestGroups({ clips: [], groups: rows })).toEqual(rows);
-  });
-
-  it('reads the categories key a pre-rename manifest was written under', () => {
-    expect(readManifestGroups({ clips: [], categories: rows })).toEqual(rows);
-  });
-
-  it('prefers groups when a half-migrated file carries both', () => {
-    const old = [{ id: 'b', name: 'Old' }];
-    expect(readManifestGroups({ groups: rows, categories: old })).toEqual(rows);
-  });
-
-  it('reports an empty groups array as readable, not as absent', () => {
-    // Zero groups is a LEGAL state; falling through to categories here would
-    // resurrect rows the user had deleted.
-    expect(readManifestGroups({ groups: [], categories: rows })).toEqual([]);
-  });
-
-  it('is null when neither key holds an array', () => {
-    expect(readManifestGroups({ clips: [] })).toBeNull();
-    expect(readManifestGroups({ groups: 'nope' })).toBeNull();
-    expect(readManifestGroups(null)).toBeNull();
-    expect(readManifestGroups([])).toBeNull();
   });
 });
 
