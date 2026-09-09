@@ -31,6 +31,10 @@ interface UseKeybindSyncOpts {
   onTtsToggle: () => void;
   ttsStopKey: string;
   onTtsStop: () => void;
+  leaveRoomKey?: string;
+  onLeaveRoomToggle?: () => void;
+  compactModeKey?: string;
+  onCompactModeToggle?: () => void;
   localStream: MediaStream | null;
 }
 
@@ -64,6 +68,10 @@ export function useKeybindSync({
   onTtsToggle,
   ttsStopKey,
   onTtsStop,
+  leaveRoomKey,
+  onLeaveRoomToggle,
+  compactModeKey,
+  onCompactModeToggle,
   localStream,
 }: UseKeybindSyncOpts): void {
   const pttEnabled = inputMode === 'ptt';
@@ -147,6 +155,14 @@ export function useKeybindSync({
     void window.chickadee?.setTtsStopKeybind?.({ enabled: ttsStopKey !== '', key: ttsStopKey, mode: 'toggle' });
   }, [ttsStopKey]);
 
+  useEffect(() => {
+    void window.chickadee?.setLeaveRoomKeybind?.({ enabled: (leaveRoomKey ?? '') !== '', key: leaveRoomKey ?? '', mode: 'toggle' });
+  }, [leaveRoomKey]);
+
+  useEffect(() => {
+    void window.chickadee?.setCompactModeKeybind?.({ enabled: (compactModeKey ?? '') !== '', key: compactModeKey ?? '', mode: 'toggle' });
+  }, [compactModeKey]);
+
   // Listeners for new keybinds
   useEffect(() => {
     if (deafenMode !== 'toggle') return;
@@ -183,4 +199,12 @@ export function useKeybindSync({
   useEffect(() => {
     return window.chickadee?.onTtsStop?.(() => onTtsStop());
   }, [onTtsStop]);
+
+  useEffect(() => {
+    return window.chickadee?.onLeaveRoomToggle?.(() => onLeaveRoomToggle?.());
+  }, [onLeaveRoomToggle]);
+
+  useEffect(() => {
+    return window.chickadee?.onCompactModeToggle?.(() => onCompactModeToggle?.());
+  }, [onCompactModeToggle]);
 }

@@ -398,6 +398,12 @@ const api = {
   setTtsStopKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
     invoke('chickadee:set-tts-stop-keybind', opts),
   onTtsStop: subscription('chickadee:tts-stop'),
+  setLeaveRoomKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
+    invoke('chickadee:set-leave-room-keybind', opts),
+  onLeaveRoomToggle: subscription('chickadee:leave-room-toggle'),
+  setCompactModeKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
+    invoke('chickadee:set-compact-mode-keybind', opts),
+  onCompactModeToggle: subscription('chickadee:compact-mode-toggle'),
   /** Tray: set its icon (data URL), current room label, and mute-from-tray. */
   setTrayIcon: (dataUrl: string): Promise<void> => invoke('chickadee:set-tray-icon', dataUrl),
   setTrayRoom: (label: string | null): Promise<void> =>

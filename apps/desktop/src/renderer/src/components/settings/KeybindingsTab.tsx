@@ -51,6 +51,7 @@ export function KeybindingsTab({
 }: KeybindingsTabProps): React.JSX.Element {
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
+  const [chatEnabled] = useSetting('chatEnabled');
   const [cameraKey, onChangeCameraKey] = useSetting('cameraKey');
   const [chatPanelKey, onChangeChatPanelKey] = useSetting('chatPanelKey');
   const [deafenKey, onChangeDeafenKey] = useSetting('deafenKey');
@@ -63,6 +64,8 @@ export function KeybindingsTab({
   const [soundboardPanelKey, onChangeSoundboardPanelKey] = useSetting('soundboardPanelKey');
   const [ttsStopKey, onChangeTtsStopKey] = useSetting('ttsStopKey');
   const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
+  const [leaveRoomKey, onChangeLeaveRoomKey] = useSetting('leaveRoomKey');
+  const [compactModeKey, onChangeCompactModeKey] = useSetting('compactModeKey');
   const conflictFor = useKeybindConflicts(soundboardGroups);
   return (
     <>
@@ -99,6 +102,9 @@ export function KeybindingsTab({
       <SettingsRow label="Push-to-talk key">
         <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
       </SettingsRow>
+      <SettingsRow label="Leave Room Key" hint="System-wide hotkey to disconnect from the active room.">
+        <KeybindRow value={leaveRoomKey} onChange={onChangeLeaveRoomKey} clearLabel="Leave room keybind" conflict={conflictFor('leaveRoomKey')} />
+      </SettingsRow>
 
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-video" title="Video" />
@@ -113,14 +119,21 @@ export function KeybindingsTab({
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-chat" title="Chat" />
 
-      <SettingsRow label="Chat Panel Key">
-        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" conflict={conflictFor('chatPanelKey')} />
+      <SettingsRow label="Chat Panel Key" hint="Toggle the chat panel visibility." disabled={!chatEnabled}>
+        <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} conflict={conflictFor('chatPanelKey')} />
       </SettingsRow>
-      <SettingsRow label="TTS Toggle Key">
-        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" conflict={conflictFor('ttsToggleKey')} />
+      <SettingsRow label="TTS Toggle Key" hint="Toggle reading messages aloud." disabled={!chatEnabled}>
+        <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
       </SettingsRow>
-      <SettingsRow label="TTS Stop Key">
-        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" conflict={conflictFor('ttsStopKey')} />
+      <SettingsRow label="TTS Stop Key" hint="Immediately stop reading the current message." disabled={!chatEnabled}>
+        <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} conflict={conflictFor('ttsStopKey')} />
+      </SettingsRow>
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-kb-window" title="Window" />
+
+      <SettingsRow label="Compact Mode Key" hint="System-wide hotkey to toggle compact dock mode.">
+        <KeybindRow value={compactModeKey} onChange={onChangeCompactModeKey} clearLabel="Compact mode keybind" conflict={conflictFor('compactModeKey')} />
       </SettingsRow>
 
       <hr className="settings-divider" />
@@ -151,6 +164,50 @@ export function KeybindingsTab({
         activeOwnClips={soundboardActiveOwnClips}
         disabled={!soundboardEnabled || !soundboardCustomEnabled}
       />
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-kb-builtin" title="Built-in Shortcuts" />
+
+      <SettingsRow label="Chat search" hint="Toggle search in the chat panel.">
+        <div className="keybind-row">
+          <span className="rebind rebind--readonly">Ctrl+F</span>
+        </div>
+      </SettingsRow>
+      <SettingsRow label="Close or cancel" hint="Close an open modal, menu, or lightbox, or exit fill-screen.">
+        <div className="keybind-row">
+          <span className="rebind rebind--readonly">Escape</span>
+        </div>
+      </SettingsRow>
+      <SettingsRow label="Send chat message" hint="Send the typed message in chat.">
+        <div className="keybind-row">
+          <span className="rebind rebind--readonly">Enter</span>
+        </div>
+      </SettingsRow>
+      <SettingsRow label="New line in chat" hint="Insert a line break without sending.">
+        <div className="keybind-row">
+          <span className="rebind rebind--readonly">Shift+Enter</span>
+        </div>
+      </SettingsRow>
+      <SettingsRow label="Mention autocomplete" hint="Navigate and select user mentions in chat.">
+        <div className="keybind-row">
+          <span className="rebind rebind--readonly">Tab / Enter</span>
+        </div>
+      </SettingsRow>
+      <SettingsRow label="Focus chat input" hint="Focus the chat composer and open chat panel.">
+        <div className="keybind-row">
+          <span className="rebind rebind--readonly">/</span>
+        </div>
+      </SettingsRow>
+      <SettingsRow label="Open or close Settings" hint="Open or close the settings modal.">
+        <div className="keybind-row">
+          <span className="rebind rebind--readonly">Ctrl+,</span>
+        </div>
+      </SettingsRow>
+      <SettingsRow label="Toggle fill-screen" hint="Toggle fill-screen when watching a stream.">
+        <div className="keybind-row">
+          <span className="rebind rebind--readonly">F / F11</span>
+        </div>
+      </SettingsRow>
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { shouldRevealControlBar } from '../lib/fillScreenLogic';
+import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useDismissTimeout } from './useDismissTimeout';
 
 const AUTO_HIDE_MS = 1500;
@@ -104,15 +105,21 @@ export function useFillScreen(args: {
   }, [fillScreen]);
 
   useEffect(() => {
-    if (!fillScreen) return undefined;
-
     function onKeyDown(e: KeyboardEvent): void {
-      if (e.key === 'Escape' && !escapeReserved) setFillScreen(false);
+      if (e.key === 'Escape' && fillScreen && !escapeReserved) {
+        setFillScreen(false);
+        return;
+      }
+      if (!active || escapeReserved || isTextEntryTarget(document.activeElement)) return;
+      if (e.key === 'f' || e.key === 'F' || e.key === 'F11') {
+        e.preventDefault();
+        setFillScreen((v) => !v);
+      }
     }
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [fillScreen, escapeReserved]);
+  }, [active, fillScreen, escapeReserved]);
 
   const onMouseEnterBar = useCallback(() => setHoveringBar(true), []);
   const onMouseLeaveBar = useCallback(() => setHoveringBar(false), []);

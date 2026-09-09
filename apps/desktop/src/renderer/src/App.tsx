@@ -55,12 +55,13 @@ import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
 import { useFileTransfers } from './hooks/useFileTransfers';
+import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboardLibrary } from './hooks/useSoundboardLibrary';
 import { useSoundboardPlayback } from './hooks/useSoundboardPlayback';
 import { useSoundboardSync } from './hooks/useSoundboardSync';
 import { useWindowFocus } from './hooks/useWindowFocus';
-import { useAppUpdate } from './hooks/useAppUpdate';
 import { useFillScreen } from './hooks/useFillScreen';
+import { isTextEntryTarget } from './lib/soundboardPositions';
 import { selectStage } from './lib/stageSelection';
 import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
 import { resolveCustomStatus } from './lib/customStatus';
@@ -283,6 +284,8 @@ export function App(): React.JSX.Element {
   const [soundboardPanelKey] = useSetting('soundboardPanelKey');
   const [ttsToggleKey] = useSetting('ttsToggleKey');
   const [ttsStopKey] = useSetting('ttsStopKey');
+  const [leaveRoomKey] = useSetting('leaveRoomKey');
+  const [compactModeKey] = useSetting('compactModeKey');
 
   // Per-peer volume + click-to-silence (silence = volume 0, persisted by userId).
   const { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds, resetAll: resetPeerVolumes } =
@@ -1476,6 +1479,10 @@ export function App(): React.JSX.Element {
     onTtsToggle: () => applyChatTtsEnabled(!chatTtsEnabled),
     ttsStopKey,
     onTtsStop: cancelSpeech,
+    leaveRoomKey,
+    onLeaveRoomToggle: leaveRoom,
+    compactModeKey,
+    onCompactModeToggle: toggleCompactMode,
     localStream: mesh.localStream,
   });
 
@@ -1660,6 +1667,38 @@ export function App(): React.JSX.Element {
     suppressHide: anyMenuOpen,
     escapeReserved: anyOverlayOpen,
   });
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent): void {
+      if ((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<')) {
+        e.preventDefault();
+        setSettingsOpen((prev) => !prev);
+        return;
+      }
+      if (
+        e.key === '/' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !anyOverlayOpen &&
+        chatEnabled &&
+        !isTextEntryTarget(document.activeElement)
+      ) {
+        e.preventDefault();
+        if (!chatOpen) {
+          setChatOpen(true);
+          store.setChatVisible(true);
+          setChatUnreadCount(0);
+        }
+        requestAnimationFrame(() => {
+          document.querySelector<HTMLTextAreaElement>('.chat-composer textarea')?.focus();
+        });
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [anyOverlayOpen, chatEnabled, chatOpen]);
 
   const errors = [mesh.micError, mesh.cameraError, mesh.screenError, chatImageError, modNotice].filter(Boolean);
   const showReconnecting = signaling.status === 'reconnecting';

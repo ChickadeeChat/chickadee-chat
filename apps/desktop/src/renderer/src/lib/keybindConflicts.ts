@@ -27,7 +27,9 @@ export type KeybindSettingKey =
   | 'chatPanelKey'
   | 'soundboardPanelKey'
   | 'ttsToggleKey'
-  | 'ttsStopKey';
+  | 'ttsStopKey'
+  | 'leaveRoomKey'
+  | 'compactModeKey';
 
 /** Named once here so every editor reports a collision by the same name. */
 export const KEYBIND_LABELS: Record<KeybindSettingKey, string> = {
@@ -40,6 +42,8 @@ export const KEYBIND_LABELS: Record<KeybindSettingKey, string> = {
   soundboardPanelKey: 'Soundboard panel',
   ttsToggleKey: 'TTS toggle',
   ttsStopKey: 'TTS stop',
+  leaveRoomKey: 'Leave room',
+  compactModeKey: 'Compact mode',
 };
 
 /** Id of a soundboard trigger position, so both of its editors look up the same entry. */

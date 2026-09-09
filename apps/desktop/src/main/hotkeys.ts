@@ -54,6 +54,8 @@ const hotkeys: Record<string, HotkeyState> = {
   soundboardPanel: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:soundboard-panel-toggle' },
   ttsToggle: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:tts-toggle' },
   ttsStop: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:tts-stop' },
+  leaveRoom: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:leave-room-toggle' },
+  compactMode: { ...UNBOUND, mode: 'toggle', isHeld: false, onToggle: 'chickadee:compact-mode-toggle' },
   // Declared STATICALLY rather than added and removed as the user binds them:
   // both dispatch loops skip null-keyed entries and updateUiohookState() counts
   // only non-null ones, so an unbound slot is inert and a stale registration is
@@ -170,6 +172,8 @@ export function registerPushToTalk(): void {
   registerHotkeyIpc('chickadee:set-soundboard-panel-keybind', 'soundboardPanel', 'toggle');
   registerHotkeyIpc('chickadee:set-tts-toggle-keybind', 'ttsToggle', 'toggle');
   registerHotkeyIpc('chickadee:set-tts-stop-keybind', 'ttsStop', 'toggle');
+  registerHotkeyIpc('chickadee:set-leave-room-keybind', 'leaveRoom', 'toggle');
+  registerHotkeyIpc('chickadee:set-compact-mode-keybind', 'compactMode', 'toggle');
 
   /**
    * Full REPLACE rather than per-slot updates, so a renderer reload re-pushes the

@@ -103,6 +103,8 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Chat Panel Key', description: 'System-wide hotkey to toggle chat', tab: 'keybindings', sectionId: 'section-kb-chat', keywords: ['chat', 'keybind', 'hotkey', 'bind'] },
   { label: 'TTS Toggle Key', description: 'System-wide hotkey to toggle TTS', tab: 'keybindings', sectionId: 'section-kb-chat', keywords: ['tts', 'keybind', 'hotkey', 'bind'] },
   { label: 'TTS Stop Key', description: 'System-wide hotkey to stop current TTS', tab: 'keybindings', sectionId: 'section-kb-chat', keywords: ['tts', 'stop', 'keybind', 'hotkey', 'bind'] },
+  { label: 'Leave Room Key', description: 'System-wide hotkey to disconnect from the active room', tab: 'keybindings', sectionId: 'section-kb-voice', keywords: ['disconnect', 'leave', 'hang up', 'leave room', 'keybind', 'hotkey', 'bind'] },
+  { label: 'Compact Mode Key', description: 'System-wide hotkey to toggle compact dock mode', tab: 'keybindings', sectionId: 'section-kb-window', keywords: ['compact', 'dock', 'mini', 'window', 'keybind', 'hotkey', 'bind'] },
   { label: 'Soundboard Panel Key', description: 'System-wide hotkey to toggle soundboard', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['soundboard', 'panel', 'keybind', 'hotkey', 'bind'] },
   { label: 'Soundboard Trigger Keys', description: 'Bind keys to soundboard positions (each plays the Nth active clip)', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['soundboard', 'sound', 'clip', 'position', 'slot', 'keybind', 'hotkey', 'bind', 'trigger', 'f1', 'launchpad'] },
   { label: 'MIDI Input', description: 'Trigger soundboard clips from a MIDI controller or launchpad', tab: 'keybindings', sectionId: 'section-kb-soundboard', keywords: ['midi', 'launchpad', 'novation', 'controller', 'pad', 'note', 'soundboard', 'trigger'] },
@@ -124,12 +126,13 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
     { label: 'Processing', id: 'section-processing' },
     { label: 'Voice Quality', id: 'section-voice-quality' },
     { label: 'Default States', id: 'section-default-states' },
+    { label: 'Keybindings', id: 'section-audio-keybindings' },
   ],
   video: [
     { label: 'Video Upload Bandwidth', id: 'section-video-quality' },
     { label: 'Camera', id: 'section-camera' },
     { label: 'Screen Share', id: 'section-screen-share' },
-
+    { label: 'Keybindings', id: 'section-video-keybindings' },
   ],
   notifications: [
     { label: 'Desktop', id: 'section-notify-desktop' },
@@ -147,8 +150,10 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
     { label: 'Voice & Audio', id: 'section-kb-voice' },
     { label: 'Video', id: 'section-kb-video' },
     { label: 'Chat', id: 'section-kb-chat' },
+    { label: 'Window', id: 'section-kb-window' },
     { label: 'Soundboard', id: 'section-kb-soundboard' },
     { label: 'Sound Groups', id: 'section-kb-soundboard-groups' },
+    { label: 'Built-in Shortcuts', id: 'section-kb-builtin' },
   ],
   soundboard: [
     { label: 'General', id: 'section-soundboard-general' },
@@ -310,6 +315,8 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   soundboardPanelKey: 'Soundboard Panel Key',
   ttsToggleKey: 'TTS Toggle Key',
   ttsStopKey: 'TTS Stop Key',
+  leaveRoomKey: 'Leave Room Key',
+  compactModeKey: 'Compact Mode Key',
   compactMode: null,
   roomsSectionCollapsed: null,
   hideSpaceBanner: 'Hide Space Banner',

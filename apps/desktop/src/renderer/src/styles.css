@@ -5172,6 +5172,15 @@
   background: var(--active-bg);
 }
 
+.rebind--readonly {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  user-select: none;
+  opacity: 0.85;
+}
+
 
 .seg-group {
   display: flex;

@@ -10,6 +10,8 @@ import { SettingsRow } from './SettingsRow';
 import { SelectRow } from './SelectRow';
 import { SettingsDisclosure } from './SettingsDisclosure';
 import { ToggleRow } from './ToggleRow';
+import { KeybindRow } from '../KeybindRow';
+import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './qualityPresets';
 
 import {
@@ -21,7 +23,7 @@ import {
 
 type VideoTabProps = Pick<
   SettingsModalProps,
-  | 'hasCamera' | 'videoInputDevices' | 'cameraOn'
+  | 'hasCamera' | 'videoInputDevices' | 'cameraOn' | 'soundboardGroups'
 > & { openSectionId?: string | null };
 
 
@@ -29,16 +31,20 @@ export function VideoTab({
   hasCamera = true,
   videoInputDevices,
   cameraOn = false,
+  soundboardGroups,
   openSectionId,
 }: VideoTabProps): React.JSX.Element {
   const [cameraDeviceId, onChangeCameraDeviceId] = useSetting('cameraDeviceId');
   const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
+  const [cameraKey, onChangeCameraKey] = useSetting('cameraKey');
   const [cameraResolution, onChangeCameraResolution] = useSetting('cameraResolution');
   const [screenFramerate, onChangeScreenFramerate] = useSetting('screenFramerate');
   const [screenResolution, onChangeScreenResolution] = useSetting('screenResolution');
+  const [screenShareKey, onChangeScreenShareKey] = useSetting('screenShareKey');
   const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
   const [screenShareAudio, onChangeScreenShareAudio] = useSetting('screenShareAudio');
+  const conflictFor = useKeybindConflicts(soundboardGroups);
   const cameraControlsEnabled = hasCamera;
   // Behind a button, never auto-started: opening Settings must not light the
   // webcam LED. Yields to a live camera rather than opening a second handle.
@@ -294,6 +300,16 @@ export function VideoTab({
         disabled={!cameraControlsEnabled}
       >
         {sends('camera')}
+      </SettingsRow>
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-video-keybindings" title="Keybindings" />
+
+      <SettingsRow label="Camera Toggle Key" hint="System-wide hotkey to toggle camera.">
+        <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
+      </SettingsRow>
+      <SettingsRow label="Screen Share Toggle Key" hint="System-wide hotkey to toggle screen share.">
+        <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
       </SettingsRow>
     </>
   );

@@ -19,6 +19,11 @@ import { MicLevelMeter } from './MicMeter';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
 import type { SettingsModalProps } from './types';
 
+const HOLD_TOGGLE = [
+  { value: 'hold' as const, label: 'Hold' },
+  { value: 'toggle' as const, label: 'Toggle' },
+];
+
 type AudioTabProps = Pick<
   SettingsModalProps,
   | 'inputDevices' | 'outputDevices'
@@ -27,6 +32,7 @@ type AudioTabProps = Pick<
   | 'echoCancellation' | 'onChangeEchoCancellation'
   | 'autoGainControl' | 'onChangeAutoGainControl'
   | 'analyserNode'
+  | 'soundboardGroups'
 > & {
   micBars: React.MutableRefObject<Set<HTMLDivElement>>;
 };
@@ -43,6 +49,7 @@ export function AudioTab({
   autoGainControl,
   onChangeAutoGainControl,
   analyserNode,
+  soundboardGroups,
   micBars,
 }: AudioTabProps): React.JSX.Element {
   const [outputDeviceId, onChangeOutputDevice] = useSetting('outputDeviceId');
@@ -56,9 +63,14 @@ export function AudioTab({
   const [startMuted, onChangeStartMuted] = useSetting('startMuted');
   const [startDeafened, onChangeStartDeafened] = useSetting('startDeafened');
   const [pushToTalkKey, onChangePushToTalkKey] = useSetting('pushToTalkKey');
+  const [deafenKey, onChangeDeafenKey] = useSetting('deafenKey');
+  const [deafenMode, onChangeDeafenMode] = useSetting('deafenMode');
+  const [muteKey, onChangeMuteKey] = useSetting('muteKey');
+  const [muteMode, onChangeMuteMode] = useSetting('muteMode');
+  const [leaveRoomKey, onChangeLeaveRoomKey] = useSetting('leaveRoomKey');
   const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
   const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
-  const conflictFor = useKeybindConflicts();
+  const conflictFor = useKeybindConflicts(soundboardGroups);
 
   const [micTestActive, setMicTestActive] = useState(false);
 
@@ -235,10 +247,7 @@ export function AudioTab({
             hint="Hold: live while pressed. Toggle: press to mute/unmute."
             value={pttMode}
             onChange={onChangePttMode}
-            options={[
-              { value: 'hold', label: 'Hold' },
-              { value: 'toggle', label: 'Toggle' },
-            ]}
+            options={HOLD_TOGGLE}
           />
 
           <SettingsRow label="Push-to-talk key" hint="System-wide hotkey. Pick an unused key.">
@@ -333,6 +342,44 @@ export function AudioTab({
         value={startDeafened}
         onChange={onChangeStartDeafened}
       />
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-audio-keybindings" title="Keybindings" />
+
+      <SegmentedRow
+        label="Mute mode"
+        hint="Hold: muted while pressed. Toggle: press to mute/unmute."
+        value={muteMode}
+        onChange={onChangeMuteMode}
+        options={HOLD_TOGGLE}
+      />
+      <SegmentedRow
+        label="Deafen mode"
+        hint="Hold: deafened while pressed. Toggle: press to deafen/undeafen."
+        value={deafenMode}
+        onChange={onChangeDeafenMode}
+        options={HOLD_TOGGLE}
+      />
+      <SegmentedRow
+        label="Push-to-talk mode"
+        hint="Hold: live while pressed. Toggle: press to mute/unmute."
+        value={pttMode}
+        onChange={onChangePttMode}
+        options={HOLD_TOGGLE}
+      />
+
+      <SettingsRow label="Mute key">
+        <KeybindRow value={muteKey} onChange={onChangeMuteKey} clearLabel="Mute keybind" conflict={conflictFor('muteKey')} />
+      </SettingsRow>
+      <SettingsRow label="Deafen key">
+        <KeybindRow value={deafenKey} onChange={onChangeDeafenKey} clearLabel="Deafen keybind" conflict={conflictFor('deafenKey')} />
+      </SettingsRow>
+      <SettingsRow label="Push-to-talk key">
+        <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
+      </SettingsRow>
+      <SettingsRow label="Leave Room Key" hint="System-wide hotkey to disconnect from the active room.">
+        <KeybindRow value={leaveRoomKey} onChange={onChangeLeaveRoomKey} clearLabel="Leave room keybind" conflict={conflictFor('leaveRoomKey')} />
+      </SettingsRow>
     </>
   );
 }

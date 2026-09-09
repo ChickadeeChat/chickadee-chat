@@ -290,6 +290,8 @@ export interface PersistedSettings {
   soundboardPanelKey: string;
   ttsToggleKey: string;
   ttsStopKey: string;
+  leaveRoomKey: string;
+  compactModeKey: string;
   /** Sidebar-only dock: the window shrinks and the room header/grid/control-bar are hidden. */
   compactMode: boolean;
   roomsSectionCollapsed: boolean;
@@ -504,6 +506,8 @@ export function defaultSettings(): PersistedSettings {
     soundboardPanelKey: '',
     ttsToggleKey: '',
     ttsStopKey: '',
+    leaveRoomKey: '',
+    compactModeKey: '',
     compactMode: false,
     roomsSectionCollapsed: false,
     hideSpaceBanner: false,
@@ -667,6 +671,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardPanelKey: 'reset',
   ttsToggleKey: 'reset',
   ttsStopKey: 'reset',
+  leaveRoomKey: 'reset',
+  compactModeKey: 'reset',
   compactMode: 'reset',
   roomsSectionCollapsed: 'reset',
   hideSpaceBanner: 'reset',
@@ -834,6 +840,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   soundboardPanelKey: 'export',
   ttsToggleKey: 'export',
   ttsStopKey: 'export',
+  leaveRoomKey: 'export',
+  compactModeKey: 'export',
   hideSpaceBanner: 'export',
   customEmojis: 'export',
   quickReactions: 'export',

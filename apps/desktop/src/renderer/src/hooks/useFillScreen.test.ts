@@ -123,4 +123,33 @@ describe('useFillScreen', () => {
     act(() => vi.advanceTimersByTime(3000));
     expect(result.current.controlBarVisible).toBe(false);
   });
+
+  it('toggles fill screen on F and F11 when active', () => {
+    const { result } = setup({ active: true });
+    expect(result.current.fillScreen).toBe(false);
+
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' })));
+    expect(result.current.fillScreen).toBe(true);
+
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F11' })));
+    expect(result.current.fillScreen).toBe(false);
+
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F' })));
+    expect(result.current.fillScreen).toBe(true);
+
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(result.current.fillScreen).toBe(false);
+  });
+
+  it('does not toggle fill screen on F when target is text entry', () => {
+    const { result } = setup({ active: true });
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' })));
+    expect(result.current.fillScreen).toBe(false);
+
+    document.body.removeChild(input);
+  });
 });

@@ -19,6 +19,8 @@ const NO_KEYS: Record<KeybindSettingKey, string> = {
   soundboardPanelKey: '',
   ttsToggleKey: '',
   ttsStopKey: '',
+  leaveRoomKey: '',
+  compactModeKey: '',
 };
 
 const entry = (id: string, accelerator: string): KeybindEntry => ({ id, label: id, accelerator });

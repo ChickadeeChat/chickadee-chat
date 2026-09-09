@@ -175,6 +175,8 @@ export interface InvokeChannels {
   'chickadee:set-soundboard-panel-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
   'chickadee:set-tts-toggle-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
   'chickadee:set-tts-stop-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
+  'chickadee:set-leave-room-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
+  'chickadee:set-compact-mode-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
   'chickadee:set-soundboard-keybinds': (opts: {
     global: boolean;
     bindings: { position: number; key: string }[];
@@ -203,7 +205,7 @@ export type InvokeChannel = keyof InvokeChannels;
 export type InvokeArgs<C extends InvokeChannel> = Parameters<InvokeChannels[C]>;
 export type InvokeResult<C extends InvokeChannel> = Awaited<ReturnType<InvokeChannels[C]>>;
 
-/** The channels `registerHotkeyIpc` covers — all nine share one handler shape. */
+/** The channels `registerHotkeyIpc` covers. */
 export type KeybindChannel =
   | 'chickadee:set-ptt'
   | 'chickadee:set-mute-keybind'
@@ -213,4 +215,6 @@ export type KeybindChannel =
   | 'chickadee:set-chat-panel-keybind'
   | 'chickadee:set-soundboard-panel-keybind'
   | 'chickadee:set-tts-toggle-keybind'
-  | 'chickadee:set-tts-stop-keybind';
+  | 'chickadee:set-tts-stop-keybind'
+  | 'chickadee:set-leave-room-keybind'
+  | 'chickadee:set-compact-mode-keybind';
