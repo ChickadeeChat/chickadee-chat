@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeContextMenuPosition } from './ContextMenu';
+import { computeContextMenuPosition, contextMenuAnchor } from './ContextMenu';
 
 const VW = 1000;
 const VH = 800;
@@ -43,5 +43,34 @@ describe('computeContextMenuPosition', () => {
 
   it('honors a custom margin', () => {
     expect(computeContextMenuPosition(0, 0, 160, 120, VW, VH, 20)).toEqual({ left: 20, top: 20 });
+  });
+});
+
+describe('contextMenuAnchor', () => {
+  const at = (clientX: number, clientY: number) =>
+    contextMenuAnchor({
+      clientX,
+      clientY,
+      currentTarget: {
+        getBoundingClientRect: () => ({ left: 100, top: 50, right: 300, bottom: 150 }),
+      },
+    });
+
+  it('keeps the pointer position for a right-click inside the element', () => {
+    expect(at(180, 90)).toEqual({ x: 180, y: 90 });
+  });
+
+  it('accepts a click exactly on the element edge', () => {
+    expect(at(100, 50)).toEqual({ x: 100, y: 50 });
+    expect(at(300, 150)).toEqual({ x: 300, y: 150 });
+  });
+
+  it('falls back to the bottom-left corner for a keyboard-invoked menu at 0,0', () => {
+    expect(at(0, 0)).toEqual({ x: 100, y: 150 });
+  });
+
+  it('falls back when only one axis is outside the element', () => {
+    expect(at(180, 400)).toEqual({ x: 100, y: 150 });
+    expect(at(900, 90)).toEqual({ x: 100, y: 150 });
   });
 });

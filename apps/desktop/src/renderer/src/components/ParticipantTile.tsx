@@ -6,6 +6,7 @@ import { contrastInk, withAlpha } from '../lib/userColors';
 import { formatStatusLine } from '../lib/customStatus';
 import { TileVolumeControl } from './TileVolumeControl';
 import { RoleStar } from './RoleStar';
+import { contextMenuAnchor } from './ContextMenu';
 
 export interface ParticipantTileProps {
   displayName: string;
@@ -217,7 +218,8 @@ function ParticipantTileImpl({
         !isSelf && onUserContextMenu && userId != null
           ? (e) => {
               e.preventDefault();
-              onUserContextMenu(userId, displayName, e.clientX, e.clientY);
+              const p = contextMenuAnchor(e);
+              onUserContextMenu(userId, displayName, p.x, p.y);
             }
           : undefined
       }

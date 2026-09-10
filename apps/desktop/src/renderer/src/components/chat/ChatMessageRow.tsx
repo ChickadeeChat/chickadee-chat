@@ -8,6 +8,7 @@ import { contrastInk } from '../../lib/userColors';
 import { formatClock, formatFullTimestamp } from '../../lib/chatGrouping';
 import { RoleStar } from '../RoleStar';
 import { ChatMessageText } from './ChatMessageText';
+import { contextMenuAnchor } from '../ContextMenu';
 
 export interface ChatRowProps {
   id: string;
@@ -125,7 +126,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
       onContextMenu={(e) => {
         e.preventDefault();
         const link = (e.target as HTMLElement).closest('a[data-chat-link]');
-        onContextMenu(id, e.clientX, e.clientY, link?.getAttribute('data-chat-link') ?? null);
+        const p = contextMenuAnchor(e);
+        onContextMenu(id, p.x, p.y, link?.getAttribute('data-chat-link') ?? null);
       }}
     >
       {startsGroup && (

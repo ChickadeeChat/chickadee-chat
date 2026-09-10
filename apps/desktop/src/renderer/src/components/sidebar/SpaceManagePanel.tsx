@@ -15,6 +15,7 @@ import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { SpaceContextMenu } from './SpaceContextMenu';
+import { contextMenuAnchor } from '../ContextMenu';
 
 function copySpaceCode(spaceId: string): void {
   if (window.chickadee?.writeClipboard) {
@@ -68,13 +69,17 @@ export function SpaceManagePanel({
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
   const [copied, setCopied] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
-  const [ctxMenu, setCtxMenu] = useState<{ space: SpaceInfo; x: number; y: number } | null>(null);
-  // Each banner decodes to 1120x280x4 bytes of RGBA however few bytes it arrived
-  // as, and the panel is always in the DOM (the reveal is a 0fr grid track, not
-  // an unmount), so the grid exists only while the menu does. Unmounting on the
-  // COLLAPSE's transitionend rather than on `open` is what keeps the tiles on
-  // screen for that animation — dropped on the flag, they vanish on the first
-  // frame and the footer jumps up behind them.
+  // Keyed by id, never by the SpaceInfo itself: an ownership transfer landing
+  // while the menu is open would otherwise leave it on a captured record, and
+  // its Delete-vs-Leave label with it.
+  const [ctxMenu, setCtxMenu] = useState<{ spaceId: string; x: number; y: number } | null>(null);
+  // The panel is always in the DOM (the reveal is a 0fr grid track, not an
+  // unmount) and `loading="lazy"` does NOT save us there — measured on Chromium
+  // 148: 8/8 lazy images inside a collapsed 0fr track load anyway, because a
+  // zero-height element is not "below the viewport". So the grid exists only
+  // while the menu does. Unmounting on the COLLAPSE's transitionend rather than
+  // on `open` is what keeps the tiles on screen for that animation — dropped on
+  // the flag, they vanish on the first frame and the footer jumps up behind them.
   const [gridMounted, setGridMounted] = useState(open);
   if (open && !gridMounted) setGridMounted(true);
   const ownsSpace = (s: SpaceInfo): boolean => !!myUserId && s.ownerId === myUserId;
@@ -88,8 +93,12 @@ export function SpaceManagePanel({
 
   const openCtxMenu = (space: SpaceInfo) => (e: React.MouseEvent) => {
     e.preventDefault();
-    setCtxMenu({ space, x: e.clientX, y: e.clientY });
+    setCtxMenu({ spaceId: space.id, ...contextMenuAnchor(e) });
   };
+
+  const ctxSpace = ctxMenu
+    ? [activeSpace, ...otherSpaces].find((s) => s?.id === ctxMenu.spaceId)
+    : null;
 
   function handleCopy(e: React.MouseEvent): void {
     e.stopPropagation();
@@ -222,11 +231,11 @@ export function SpaceManagePanel({
         a descendant of SpaceSwitcher's container, so its outside-click handler
         reads clicks here as inside and its mouse-leave auto-close can't fire
         while the pointer is over the menu. */}
-    {ctxMenu && (
+    {ctxMenu && ctxSpace && (
       <SpaceContextMenu
-        menu={ctxMenu}
-        isOwned={ownsSpace(ctxMenu.space)}
-        canLock={canLockSpace && ctxMenu.space.id === activeSpace?.id}
+        menu={{ space: ctxSpace, x: ctxMenu.x, y: ctxMenu.y }}
+        isOwned={ownsSpace(ctxSpace)}
+        canLock={canLockSpace && ctxSpace.id === activeSpace?.id}
         locked={spaceLocked}
         onToggleLock={onToggleSpaceLock}
         onSpaceSettings={(id) => {

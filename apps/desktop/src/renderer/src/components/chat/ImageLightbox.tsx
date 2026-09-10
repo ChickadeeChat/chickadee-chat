@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Download, ImageIcon, X } from 'lucide-react';
 import type { ChatImageMime } from '@chickadee/shared';
 import { chatImageUrl } from '../../lib/chatImageUrl';
-import { ContextMenu } from '../ContextMenu';
+import { ContextMenu, contextMenuAnchor } from '../ContextMenu';
 
 interface ImageLightboxProps {
   hash: string;
@@ -72,7 +72,7 @@ export function ImageLightbox({
         onContextMenu={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          setMenu({ x: e.clientX, y: e.clientY });
+          setMenu(contextMenuAnchor(e));
         }}
       />
       {menu && (

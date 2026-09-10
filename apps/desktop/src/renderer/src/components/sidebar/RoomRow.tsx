@@ -2,6 +2,7 @@ import { VolumeX, Lock } from 'lucide-react';
 import { MAX_PEERS_HYBRID, sanitizeAvatarDataUrl, type Room } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { RoomIcon } from '../RoomIcon';
+import { contextMenuAnchor } from '../ContextMenu';
 
 interface RoomRowProps {
   room: Room;
@@ -109,7 +110,8 @@ export function RoomRow({
         onClick={() => onSelectRoom(r.id)}
         onContextMenu={(e) => {
           e.preventDefault();
-          onContextMenu(r, e.clientX, e.clientY);
+          const p = contextMenuAnchor(e);
+          onContextMenu(r, p.x, p.y);
         }}
       >
         <span className="room-row__icon"><RoomIcon name={r.icon} size={24} /></span>

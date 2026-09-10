@@ -4,6 +4,7 @@ import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
 import { formatStatusLine } from '../../lib/customStatus';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
+import { contextMenuAnchor } from '../ContextMenu';
 
 interface FriendRowProps {
   user: SpaceUser;
@@ -40,7 +41,8 @@ function FriendRowImpl({ user: u, role, arrived, onSendFile, onDropFiles, onCont
         onContextMenu
           ? (e) => {
               e.preventDefault();
-              onContextMenu(u.id, u.name, e.clientX, e.clientY);
+              const p = contextMenuAnchor(e);
+              onContextMenu(u.id, u.name, p.x, p.y);
             }
           : undefined
       }

@@ -27,6 +27,42 @@ export function computeContextMenuPosition(
   };
 }
 
+interface AnchorSource {
+  clientX: number;
+  clientY: number;
+  currentTarget: {
+    getBoundingClientRect(): { left: number; top: number; right: number; bottom: number };
+  };
+}
+
+/**
+ * The point a `contextmenu` event should hang its menu from.
+ *
+ * Shift+F10 and the Menu key fire a real `contextmenu` event, but its
+ * coordinates describe no pointer — so taking `clientX/clientY` verbatim drops
+ * the menu in the viewport's top-left, disconnected from the row that opened it.
+ * Rather than sniff for a keyboard event (Chromium's choice of coordinates there
+ * is not specified, and `button` differs across engines), this tests the ONE
+ * thing that is always true of a right-click: its point lies within the element
+ * it fired on. Anything else falls back to the element's bottom-left corner, the
+ * platform convention for a keyboard-invoked menu — and `computeContextMenuPosition`
+ * still clamps whatever comes out.
+ */
+export function contextMenuAnchor(e: AnchorSource): { x: number; y: number } {
+  const r = e.currentTarget.getBoundingClientRect();
+  const inside =
+    e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  return inside ? { x: e.clientX, y: e.clientY } : { x: r.left, y: r.bottom };
+}
+
+/** Wraps at both ends, so a menu is a loop however it was entered. */
+const ARROW_KEYS: Record<string, ((from: number, n: number) => number) | undefined> = {
+  ArrowDown: (from, n) => (from + 1) % n,
+  ArrowUp: (from, n) => (from <= 0 ? n - 1 : from - 1),
+  Home: () => 0,
+  End: (_from, n) => n - 1,
+};
+
 interface ContextMenuProps {
   /** Cursor position the menu hangs from. */
   x: number;
@@ -88,7 +124,22 @@ export function ContextMenu({ x, y, onClose, children }: ContextMenuProps): Reac
             e.preventDefault();
             e.stopPropagation();
             onClose();
+            return;
           }
+          const nav = ARROW_KEYS[e.key];
+          if (!nav) return;
+          // Focus starts on the menu root, not an item, so a mouse user gets no
+          // focus ring and Enter can't fire an item nobody chose. That is also
+          // why `from` is -1 until an item is focused: the first ArrowDown lands
+          // on the first item and the first ArrowUp on the last.
+          const items = Array.from(
+            e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+          );
+          if (items.length === 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const from = items.indexOf(document.activeElement as HTMLButtonElement);
+          items[nav(from, items.length)]?.focus();
         }}
       >
         {children}
