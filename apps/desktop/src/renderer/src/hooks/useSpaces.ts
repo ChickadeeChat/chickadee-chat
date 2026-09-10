@@ -23,6 +23,8 @@ export interface UseSpacesResult {
   updateSpaceBanner: (spaceId: string, bannerDataUrl: string | null) => void;
   /** Applies a Space UI accent color update (from a live `space-ui-accent-state`/`welcome`, or a local owner edit) to state + persisted store. */
   updateSpaceUiAccent: (spaceId: string, uiAccentColor: string | null) => void;
+  /** Marks a rename that never reached the server, for `useSpaceSync` to push on the next welcome. `null` clears it. */
+  setPendingSpaceName: (spaceId: string, name: string | null) => void;
   /** Applies a Space owner update (from a live `owner-state`/`welcome`) to state + persisted store. */
   updateSpaceOwnerId: (spaceId: string, ownerId: string | null) => void;
   /**
@@ -208,6 +210,22 @@ export function useSpaces(
     });
   }, []);
 
+  /** `null` DELETES the key rather than writing undefined, which would serialize into the settings JSON. */
+  const setPendingSpaceName = useCallback((spaceId: string, name: string | null): void => {
+    setSpaces((prev) => {
+      const next = prev.map((s) => {
+        if (s.id !== spaceId) return s;
+        if (name === null) {
+          const { pendingName: _drop, ...rest } = s;
+          return rest;
+        }
+        return { ...s, pendingName: name };
+      });
+      store.setSpaces(next);
+      return next;
+    });
+  }, []);
+
   const updateSpaceUiAccent = useCallback((spaceId: string, uiAccentColor: string | null): void => {
     setSpaces((prev) => {
       const next = prev.map((s) => (s.id === spaceId ? { ...s, uiAccentColor } : s));
@@ -281,6 +299,7 @@ export function useSpaces(
     updateSpaceSettings,
     updateSpaceBanner,
     updateSpaceUiAccent,
+    setPendingSpaceName,
     updateSpaceOwnerId,
     updateSpaceModeration,
     ensureSpaceIdentityToken,

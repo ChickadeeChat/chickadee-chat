@@ -15,6 +15,14 @@ export interface SpaceInfo {
    * undefined = not yet minted; `ensureSpaceIdentityToken` mints one on join.
    */
   identityToken?: string;
+  /**
+   * A rename made while this Space was not the live one, so it never reached the
+   * server. The next fresh-join `welcome` pushes it and clears this — or drops it
+   * and takes the server's name, if the server no longer says we own the Space.
+   * Persisted because renaming a Space you are not in and then quitting is the
+   * ordinary sequence; in memory it would lose the rename on the next launch.
+   */
+  pendingName?: string;
   /** null/undefined = unclaimed: nobody has claimed it, or its server-side record was lost across a restart. */
   ownerId?: string | null;
   /** WebP/JPEG, authored for the sidebar's widest resizable state. */
@@ -887,8 +895,14 @@ export interface SettingsBackup {
   settings: Partial<PersistedSettings>;
 }
 
+/**
+ * Both fields are obligations this machine owes one server, worthless anywhere
+ * else: a token re-minted against an existing binding locks the user out of
+ * their own Space, and a restored `pendingName` would push a months-old rename
+ * to everyone on the next join.
+ */
 function stripIdentity(spaces: SpaceInfo[]): SpaceInfo[] {
-  return spaces.map(({ identityToken: _token, ...rest }) => rest);
+  return spaces.map(({ identityToken: _token, pendingName: _pending, ...rest }) => rest);
 }
 
 /** The exportable subset of `s`, tokens stripped from every Space. */

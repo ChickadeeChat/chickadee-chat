@@ -164,3 +164,41 @@ describe('welcome', () => {
     expect(decideSpaceSync(welcome({ ownerId: ME }), ctx({ currentSpaceId: null }))).toEqual({});
   });
 });
+
+describe('welcome — a rename made while away', () => {
+  const pending = (over: Partial<SpaceInfo> = {}): SpaceSyncContext =>
+    ctx({ findSpace: () => space({ name: 'Attic', pendingName: 'Attic', ownerId: ME, ...over }) });
+
+  it('pushes it instead of taking the server name', () => {
+    const r = decideSpaceSync(welcome({ ownerId: ME, spaceName: 'Lounge' }), pending());
+    expect(r.pendingRename).toEqual({ spaceId: SPACE, push: 'Attic' });
+    // The whole bug: emitting both would revert the rename we are sending.
+    expect(r.rename).toBeUndefined();
+  });
+
+  it('drops it unsent when the server says somebody else owns the Space now', () => {
+    const r = decideSpaceSync(welcome({ ownerId: 'them', spaceName: 'Basement' }), pending());
+    expect(r.pendingRename).toEqual({ spaceId: SPACE });
+    expect(r.rename).toEqual({ spaceId: SPACE, name: 'Basement' });
+  });
+
+  it('pushes it through the post-restart ownership reclaim', () => {
+    // The reclaim branch skips seedIfOwner entirely, so without this the
+    // reclaim case has no path to the server at all.
+    const r = decideSpaceSync(welcome({ ownerId: null }), pending());
+    expect(r.claimOwnership).toBe(true);
+    expect(r.pendingRename).toEqual({ spaceId: SPACE, push: 'Attic' });
+  });
+
+  it('leaves it alone on an ordinary room switch', () => {
+    // A room-switch welcome omits ownerId, so the marker must survive to the
+    // next fresh join rather than being spent with nothing sent.
+    expect(decideSpaceSync(welcome({}), pending())).toEqual({});
+  });
+
+  it('still takes the server name for a Space with nothing pending', () => {
+    const r = decideSpaceSync(welcome({ ownerId: ME, spaceName: 'Den' }), ctx());
+    expect(r.rename).toEqual({ spaceId: SPACE, name: 'Den' });
+    expect(r.pendingRename).toBeUndefined();
+  });
+});

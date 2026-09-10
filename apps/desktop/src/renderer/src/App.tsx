@@ -239,6 +239,7 @@ export function App(): React.JSX.Element {
     updateSpaceUiAccent,
     updateSpaceOwnerId,
     updateSpaceModeration,
+    setPendingSpaceName,
     ensureSpaceIdentityToken,
     pendingOwnerClaimSpaceId,
     clearPendingOwnerClaim,
@@ -794,6 +795,7 @@ export function App(): React.JSX.Element {
     updateSpaceBanner,
     updateSpaceUiAccent,
     updateSpaceModeration,
+    setPendingSpaceName,
     leaveRoom,
     setModNotice,
   });
@@ -2554,16 +2556,23 @@ export function App(): React.JSX.Element {
             onSaveFallbacks={saveSpaceFallbacks}
             onSave={(name, url, secret) => {
               const oldSpaceId = spaceSettingsTarget;
-              const isRename = space.name.trim().toLowerCase() !== name.trim().toLowerCase();
+              const trimmed = name.trim();
+              // Case-SENSITIVE, like the server's record and like the `welcome`
+              // re-sync that compares against it: folding case here dropped the
+              // send for a capitalisation-only rename, which the re-sync then
+              // reverted on the next join.
+              const isRename = space.name.trim() !== trimmed;
+              const live = signaling.status === 'connected' && oldSpaceId === currentSpaceId;
 
-              if (isRename && signaling.status === 'connected' && oldSpaceId === currentSpaceId) {
-                signaling.send({
-                  type: 'rename-space',
-                  spaceId: oldSpaceId,
-                  newSpaceName: name.trim()
-                });
-              }
               updateSpaceSettings(oldSpaceId, name, url, secret);
+              if (!isRename) return;
+              if (live) {
+                signaling.send({ type: 'rename-space', spaceId: oldSpaceId, newSpaceName: trimmed });
+              } else {
+                // Nowhere to send it yet. Deliberately NOT marked on the live
+                // path too: that would re-push on every later reconnect.
+                setPendingSpaceName(oldSpaceId, trimmed);
+              }
             }}
             onClose={() => setSpaceSettingsTarget(null)}
           />

@@ -17,6 +17,8 @@ interface UseSpaceSyncOpts {
   updateSpaceBanner: (spaceId: string, bannerDataUrl: string | null) => void;
   updateSpaceUiAccent: (spaceId: string, uiAccentColor: string | null) => void;
   updateSpaceModeration: (spaceId: string, patch: SpaceModerationPatch) => void;
+  /** `null` clears the marker; the reducer decides when, this only performs it. */
+  setPendingSpaceName: (spaceId: string, name: string | null) => void;
   leaveRoom: () => void;
   setModNotice: (notice: string) => void;
 }
@@ -68,6 +70,16 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
       if (r.uiAccent) opts.updateSpaceUiAccent(r.uiAccent.spaceId, r.uiAccent.uiAccentColor);
       if (r.moderation) opts.updateSpaceModeration(r.moderation.spaceId, r.moderation.patch);
       if (r.claimOwnership) opts.send({ type: 'claim-ownership' });
+      // After the claim, never before: `handleRenameSpace` is owner-gated on the
+      // server's `spaceOwners`, which the claim is what repopulates after a
+      // restart. One socket and the server's single message loop keep the order.
+      if (r.pendingRename) {
+        const { spaceId, push } = r.pendingRename;
+        if (push !== undefined) {
+          opts.send({ type: 'rename-space', spaceId, newSpaceName: push });
+        }
+        opts.setPendingSpaceName(spaceId, null);
+      }
       if (r.seed) {
         const known = opts.spaces.find((s) => s.id === opts.currentSpaceId);
         opts.send({

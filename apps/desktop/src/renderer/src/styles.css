@@ -2162,8 +2162,19 @@
   transition: opacity var(--dur-2) var(--ease), filter var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 
-.tile:hover .tile__spotlight {
+/* Focus surfaces these exactly as hover does. Without it they are `opacity: 0`
+   yet still in the tab order — not display:none — so a keyboard user lands on an
+   invisible button. The inset ring follows .soundboard-panel__tile for the same
+   reason: .tile clips (overflow: hidden) inside a scrolling .filmstrip, so the
+   theme's zero-offset ring would be cut off. */
+.tile:hover .tile__spotlight,
+.tile__spotlight:focus-visible {
   opacity: 0.95;
+}
+
+.tile__spotlight:focus-visible,
+.tile__leave:focus-visible {
+  outline-offset: -2px;
 }
 
 .tile__spotlight:hover {
@@ -2194,7 +2205,8 @@
   transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
-.tile:hover .tile__leave {
+.tile:hover .tile__leave,
+.tile__leave:focus-visible {
   opacity: 0.9;
 }
 

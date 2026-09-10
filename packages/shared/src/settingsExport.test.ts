@@ -59,6 +59,14 @@ describe('exportableSettings', () => {
     expect(out.spaces?.map((sp) => sp.id)).toEqual(['a', 'b']);
     for (const sp of out.spaces ?? []) expect(sp).not.toHaveProperty('identityToken');
   });
+
+  it('strips an unsent rename too — restoring a backup must not push a stale name', () => {
+    const s = sample();
+    s.spaces = [{ ...space('a', 'tok-a'), pendingName: 'Attic' }];
+    const out = exportableSettings(s);
+    expect(out.spaces?.[0]).not.toHaveProperty('pendingName');
+    expect(out.spaces?.[0].name).toBe('Space a');
+  });
 });
 
 describe('readSettingsBackup', () => {

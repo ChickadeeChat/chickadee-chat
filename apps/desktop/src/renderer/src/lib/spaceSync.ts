@@ -52,6 +52,12 @@ export interface SpaceSyncResult {
   claimOwnership?: boolean;
   /** Send the one-shot moderation seed — this connection has confirmed us owner. */
   seed?: boolean;
+  /**
+   * The offline-rename marker is spent. `push` carries it to the server; a bare
+   * `spaceId` means it was dropped unsent, because the server no longer agrees
+   * we own this Space and `rename` carries the server's name instead.
+   */
+  pendingRename?: { spaceId: string; push?: string };
   /** Return to the lobby with this notice; the space connection survives. */
   roomKickNotice?: string;
 }
@@ -139,12 +145,30 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       }
       if (msg.bannerDataUrl !== undefined) out.banner = { spaceId, bannerDataUrl: msg.bannerDataUrl };
       if (msg.uiAccentColor !== undefined) out.uiAccent = { spaceId, uiAccentColor: msg.uiAccentColor };
-      // The one re-sync path for a rename we were offline for: the broadcast
-      // reached only the sockets open at the time. Same omit-means-keep rule,
-      // so a Space the server has no name record for keeps ours.
+      // Two directions over one field, decided together so neither can race the
+      // other. Ours is newer when a rename never reached the server (made while
+      // this Space was not the live one), so it PUSHES and the re-sync below is
+      // skipped — emitting both would revert the rename we are about to send.
+      // Otherwise the re-sync runs: it is the only path by which a rename we
+      // were offline for reaches us, since the broadcast went to the sockets
+      // open at the time. Same omit-means-keep rule, so a Space the server has
+      // no name record for keeps ours.
       const known = ctx.findSpace(spaceId);
-      if (msg.spaceName !== undefined && known && known.name !== msg.spaceName) {
-        out.rename = { spaceId, name: msg.spaceName };
+      // `msg.ownerId === undefined` is the fresh-join gate above: a room-switch
+      // welcome carries no Space fields, and must not spend the marker.
+      const pending = msg.ownerId === undefined ? undefined : known?.pendingName;
+      // The server's own answer this connection, not our possibly-stale copy —
+      // a rename it would refuse leaves us on a name nobody else has.
+      const stillOurs = out.claimOwnership === true || msg.ownerId === ctx.userId;
+      if (pending !== undefined && stillOurs) {
+        out.pendingRename = { spaceId, push: pending };
+      } else {
+        // Spent even when dropped: left standing it would suppress every future
+        // rename by whoever owns the Space now.
+        if (pending !== undefined) out.pendingRename = { spaceId };
+        if (msg.spaceName !== undefined && known && known.name !== msg.spaceName) {
+          out.rename = { spaceId, name: msg.spaceName };
+        }
       }
 
       const patch: SpaceModerationPatch = {};

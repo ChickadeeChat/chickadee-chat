@@ -143,3 +143,24 @@ describe('useSpaces — per-Space patches compose within one batch', () => {
     expect(space.ownerId).toBe('u-owner');
   });
 });
+
+describe('useSpaces.setPendingSpaceName', () => {
+  it('marks an unsent rename in state and on disk', () => {
+    const { result } = mount();
+
+    act(() => result.current.setPendingSpaceName('space-1', 'Attic'));
+
+    expect(result.current.spaces.find((s) => s.id === 'space-1')!.pendingName).toBe('Attic');
+    expect(store.getSpaces().find((s) => s.id === 'space-1')!.pendingName).toBe('Attic');
+  });
+
+  it('DELETES the key on null rather than writing undefined into the settings JSON', () => {
+    const { result } = mount();
+
+    act(() => result.current.setPendingSpaceName('space-1', 'Attic'));
+    act(() => result.current.setPendingSpaceName('space-1', null));
+
+    const persisted = store.getSpaces().find((s) => s.id === 'space-1')!;
+    expect('pendingName' in persisted).toBe(false);
+  });
+});
