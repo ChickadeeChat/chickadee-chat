@@ -40,7 +40,6 @@ import { gateKeybindNotes, normalizeKeybindMidiNotes, resolveNoteBindings } from
 import { groupId, type KeybindSettingKey } from './lib/keybindConflicts';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
-import { useSpaceJoin } from './hooks/useSpaceJoin';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
 import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
@@ -92,7 +91,17 @@ import { Logo } from './components/Logo';
 import { generateBadgeOverlay } from './lib/trayIcon';
 import { Modal } from './components/Modal';
 import { playCue } from './lib/sfx';
-import { SpaceJoinDialogs } from './components/SpaceJoinDialogs';
+
+/**
+ * What an overlay needs from the compact dock, in CSS px: the panel's own width
+ * plus `.backdrop--scrim`'s gutter on both sides. Mirrors styles.css — grep
+ * `.modal-panel` / `.settings-panel` if either max-width moves.
+ */
+const SCRIM_GUTTER_PX = 24;
+const MODAL_EXPAND_WIDTH = 420 + 2 * SCRIM_GUTTER_PX;
+const WIDE_MODAL_EXPAND_WIDTH = 780 + 2 * SCRIM_GUTTER_PX;
+/** The settings panel is 940px and goes full-bleed below a 900px viewport; this clears both. */
+const SETTINGS_EXPAND_WIDTH = 960;
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
 // cold start — each chunk loads the first time the modal opens. Named exports are
@@ -101,8 +110,8 @@ import { SpaceJoinDialogs } from './components/SpaceJoinDialogs';
 const ScreenSharePicker = lazy(() =>
   import('./components/ScreenSharePicker').then((m) => ({ default: m.ScreenSharePicker })),
 );
-const WelcomeWizard = lazy(() =>
-  import('./components/WelcomeWizard').then((m) => ({ default: m.WelcomeWizard })),
+const SpaceSetupModal = lazy(() =>
+  import('./components/SpaceSetupModal').then((m) => ({ default: m.SpaceSetupModal })),
 );
 const RoomModal = lazy(() => import('./components/RoomModal').then((m) => ({ default: m.RoomModal })));
 const SettingsModal = lazy(() =>
@@ -232,7 +241,6 @@ export function App(): React.JSX.Element {
     switchSpace,
     addSpace,
     deleteSpace,
-    initFirstSpace,
     updateRooms,
     updateSpaceSettings,
     updateSpaceBanner,
@@ -245,7 +253,9 @@ export function App(): React.JSX.Element {
     clearPendingOwnerClaim,
     importSpaces,
   } = useSpaces(leaveRoom, signaling.verifySpace, userId);
-  const spaceJoin = useSpaceJoin(addSpace);
+  // Which half `SpaceSetupModal` opens on, or null for closed. Onboarding mounts
+  // the same dialog off `onboardingNeeded` instead.
+  const [spaceSetup, setSpaceSetup] = useState<'create' | 'join' | null>(null);
 
   // Chat off wins over a remembered-open panel at launch: the effect below would
   // close it a frame later anyway, after the window had already been widened for it.
@@ -896,11 +906,11 @@ export function App(): React.JSX.Element {
     if (id === currentRoomId) leaveRoom();
   }
 
-  async function handleOnboardingSubmit(name: string, val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string): Promise<AddSpaceResult> {
-    const result = await initFirstSpace(val, action, customSignalingUrl, joinSecret);
-    // Only commit the display name once the space is confirmed, so a failed join
-    // doesn't leave the wizard in a half-applied state.
-    if (result.ok) {
+  async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string): Promise<AddSpaceResult> {
+    const result = await addSpace(val, action, customSignalingUrl, joinSecret);
+    // Onboarding commits the display name only once the space is confirmed, so a
+    // failed join doesn't leave the first run half-applied.
+    if (name && result.ok) {
       store.setName(name);
       setDisplayName(name);
     }
@@ -1138,25 +1148,27 @@ export function App(): React.JSX.Element {
   });
 
   // Sidebar actions open a real modal (Settings, Create/Rename Room, Space Settings,
-  // Create/Join Space) that needs more width than the compact dock strip. Rather than
+  // Add a Space) that needs more width than the compact dock strip. Rather than
   // leave compact mode (which would re-show the room + re-decode video behind the
   // modal, and persist the exit), temporarily widen the OS window while any of them is
   // open — the app stays compact and snaps back to the dock on close.
-  const overlayNeedsSpace =
-    compactMode &&
-    (settingsOpen ||
-      createOpen ||
-      renameTarget != null ||
-      spaceSettingsTarget != null ||
-      spaceJoin.createSpaceOpen ||
-      spaceJoin.joinSpaceOpen ||
-      aboutOpen ||
-      legalOpen ||
-      helpOpen);
+  //
+  // The width is the open overlay's OWN. One flat number sized for the settings
+  // panel left every 420px dialog centered in a 960px window, i.e. half a screen
+  // of empty scrim, and the dock visibly lurching twice as far as it had to.
+  const overlayExpandWidth = !compactMode
+    ? 0
+    : settingsOpen || spaceSettingsTarget != null
+      ? SETTINGS_EXPAND_WIDTH
+      : legalOpen
+        ? WIDE_MODAL_EXPAND_WIDTH
+        : createOpen || renameTarget != null || spaceSetup != null || aboutOpen || helpOpen
+          ? MODAL_EXPAND_WIDTH
+          : 0;
 
   useEffect(() => {
-    window.chickadee?.windowControls?.setOverlayExpand?.(overlayNeedsSpace);
-  }, [overlayNeedsSpace]);
+    window.chickadee?.windowControls?.setOverlayExpand?.(overlayExpandWidth);
+  }, [overlayExpandWidth]);
 
   // Same rule as the soundboard below: turning chat off closes an open panel
   // rather than only hiding its toggle, and drops a badge counting messages the
@@ -1696,8 +1708,7 @@ export function App(): React.JSX.Element {
     createOpen ||
     renameTarget != null ||
     spaceSettingsTarget != null ||
-    spaceJoin.createSpaceOpen ||
-    spaceJoin.joinSpaceOpen ||
+    spaceSetup != null ||
     aboutOpen ||
     legalOpen ||
     helpOpen ||
@@ -1948,8 +1959,8 @@ export function App(): React.JSX.Element {
           spaces={spaces}
           activeSpaceId={currentSpaceId}
           onSelectSpace={switchSpace}
-          onCreateSpace={spaceJoin.openCreateSpace}
-          onJoinSpace={spaceJoin.openJoinSpace}
+          onCreateSpace={() => setSpaceSetup('create')}
+          onJoinSpace={() => setSpaceSetup('join')}
           onDeleteSpace={deleteSpace}
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
           selfStatus={selfStatus}
@@ -2196,15 +2207,20 @@ export function App(): React.JSX.Element {
                   <h2>Pick a room to start</h2>
                   <p>Choose a room from the sidebar — or create your own.</p>
                 </>
+              ) : spaces.length > 0 ? (
+                <>
+                  <h2>Pick a space to continue</h2>
+                  <p>Choose one from the space menu in the sidebar.</p>
+                </>
               ) : (
                 <>
                   <h2>Chirp...? Aren't you forgetting something?</h2>
                   <p>Create or join a space to get started.</p>
                   <div className="empty-lounge__actions">
-                    <button className="btn btn--primary" onClick={spaceJoin.openCreateSpace}>
+                    <button className="btn btn--primary" onClick={() => setSpaceSetup('create')}>
                       Create Space
                     </button>
-                    <button className="btn btn--ghost" onClick={spaceJoin.openJoinSpace}>
+                    <button className="btn btn--ghost" onClick={() => setSpaceSetup('join')}>
                       Join Space
                     </button>
                   </div>
@@ -2362,13 +2378,16 @@ export function App(): React.JSX.Element {
         onDismiss={appUpdate.dismiss}
       />
 
-      {onboardingNeeded && (
+      {(onboardingNeeded || spaceSetup) && (
         <Suspense fallback={null}>
-          <WelcomeWizard onSubmit={handleOnboardingSubmit} />
+          <SpaceSetupModal
+            needsName={onboardingNeeded}
+            initialAction={spaceSetup ?? 'create'}
+            onSubmit={handleSpaceSetup}
+            onClose={onboardingNeeded ? undefined : () => setSpaceSetup(null)}
+          />
         </Suspense>
       )}
-
-      <SpaceJoinDialogs spaceJoin={spaceJoin} />
 
       {(createOpen || renameTarget) && (
         <Suspense fallback={null}>

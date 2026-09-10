@@ -14,7 +14,6 @@ export interface UseSpacesResult {
   /** Consolidated create/join handler for the space modals. */
   addSpace: (val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string) => Promise<AddSpaceResult>;
   deleteSpace: (spaceId: string) => void;
-  initFirstSpace: (val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string) => Promise<AddSpaceResult>;
   /** Updates settings for an existing space (supports renaming; the space id/invite code never changes). */
   updateSpaceSettings: (spaceId: string, name: string, customSignalingUrl: string, joinSecret: string) => void;
   /** Updates room list in state + persisted store. Used by createRoom/renameRoom/removeRoom/signaling sync. */
@@ -83,11 +82,13 @@ export function useSpaces(
   const [pendingOwnerClaimSpaceId, setPendingOwnerClaimSpaceId] = useState<string | null>(null);
   const clearPendingOwnerClaim = useCallback(() => setPendingOwnerClaimSpaceId(null), []);
 
-  function switchSpace(spaceId: string): void {
+  // `null` is the no-Space state: connected nowhere, with the space menu open.
+  // Not exposed on the result type — the only way in is leaving the active Space.
+  function switchSpace(spaceId: string | null): void {
     clearRoom();
     store.setActiveSpaceId(spaceId);
     setCurrentSpaceId(spaceId);
-    const active = store.getSpaces().find((s) => s.id === spaceId);
+    const active = spaceId ? store.getSpaces().find((s) => s.id === spaceId) : undefined;
     setRooms(active ? active.rooms : []);
   }
 
@@ -135,49 +136,17 @@ export function useSpaces(
   // Removal is local-only either way (the server is in-memory and other
   // members' persisted lists resurrect the Space) — confirmation happens
   // inline in the space banner before this is ever called.
+  //
+  // Leaving the active Space lands in the no-Space state even when others
+  // remain: joining opens a socket and rebuilds the mesh, so it stays something
+  // the user does deliberately from the space menu, never a side effect of
+  // leaving somewhere else.
   function deleteSpace(spaceId: string): void {
     const nextSpaces = spaces.filter((s) => s.id !== spaceId);
     store.setSpaces(nextSpaces);
     setSpaces(nextSpaces);
 
-    if (spaceId === currentSpaceId) {
-      if (nextSpaces.length > 0) {
-        switchSpace(nextSpaces[0].id);
-      } else {
-        clearRoom();
-        store.setActiveSpaceId(null);
-        setCurrentSpaceId(null);
-        setRooms([]);
-      }
-    }
-  }
-
-  async function initFirstSpace(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string): Promise<AddSpaceResult> {
-    let spaceId = val;
-    let spaceName = val;
-    if (action === 'create') {
-      spaceId = generateSpaceId(val);
-    } else {
-      // First-run join by invite code: gate on the space actually being live.
-      const result = await verifySpace(spaceId, resolveVerifyEndpoints(customSignalingUrl), joinSecret);
-      if (result !== 'exists') return { ok: false, reason: result };
-      spaceName = parseSpaceName(val);
-    }
-    const newSpace: SpaceInfo = {
-      id: spaceId,
-      name: spaceName,
-      rooms: DEFAULT_ROOMS,
-      customSignalingUrl,
-      joinSecret,
-      ...(action === 'create' ? { ownerId: userId } : {}),
-    };
-    store.setSpaces([newSpace]);
-    store.setActiveSpaceId(spaceId);
-    setSpaces([newSpace]);
-    setCurrentSpaceId(spaceId);
-    setRooms(DEFAULT_ROOMS);
-    if (action === 'create') setPendingOwnerClaimSpaceId(spaceId);
-    return { ok: true };
+    if (spaceId === currentSpaceId) switchSpace(null);
   }
 
   const updateRooms = useCallback((nextRooms: Room[]): void => {
@@ -294,7 +263,6 @@ export function useSpaces(
     switchSpace,
     addSpace,
     deleteSpace,
-    initFirstSpace,
     updateRooms,
     updateSpaceSettings,
     updateSpaceBanner,

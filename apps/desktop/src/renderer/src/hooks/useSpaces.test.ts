@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Room } from '@chickadee/shared';
+import type { Room, SpaceInfo } from '@chickadee/shared';
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
@@ -141,6 +141,58 @@ describe('useSpaces — per-Space patches compose within one batch', () => {
     expect(space.name).toBe('Renamed');
     expect(space.locked).toBe(true);
     expect(space.ownerId).toBe('u-owner');
+  });
+});
+
+/**
+ * Joining opens a socket and rebuilds the mesh, so it has to stay something the
+ * user does deliberately — leaving the active Space lands in the no-Space state
+ * even when others remain, rather than dropping them into the next one along.
+ */
+describe('useSpaces.deleteSpace', () => {
+  const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
+
+  beforeEach(() => {
+    store.setSpaces([{ id: 'space-1', name: 'Space One', rooms: ROOMS }, OTHER]);
+    store.setActiveSpaceId('space-1');
+  });
+
+  it('leaves the active Space without joining the survivor', () => {
+    const clearRoom = vi.fn();
+    const { result } = renderHook(() =>
+      useSpaces(clearRoom, vi.fn().mockResolvedValue('exists'), 'u-test'),
+    );
+
+    act(() => result.current.deleteSpace('space-1'));
+
+    expect(result.current.currentSpaceId).toBeNull();
+    expect(store.getActiveSpaceId()).toBeNull();
+    expect(result.current.rooms).toEqual([]);
+    expect(clearRoom).toHaveBeenCalled();
+    // Still there to be picked from the space menu — a no-Space state, not an empty one.
+    expect(result.current.spaces.map((s) => s.id)).toEqual(['space-2']);
+    expect(store.getSpaces().map((s) => s.id)).toEqual(['space-2']);
+  });
+
+  it('leaves the last Space the same way', () => {
+    const { result } = mount();
+
+    act(() => result.current.deleteSpace('space-2'));
+    act(() => result.current.deleteSpace('space-1'));
+
+    expect(result.current.currentSpaceId).toBeNull();
+    expect(store.getActiveSpaceId()).toBeNull();
+    expect(result.current.spaces).toEqual([]);
+  });
+
+  it('deleting a Space we are not in leaves the active one alone', () => {
+    const { result } = mount();
+
+    act(() => result.current.deleteSpace('space-2'));
+
+    expect(result.current.currentSpaceId).toBe('space-1');
+    expect(store.getActiveSpaceId()).toBe('space-1');
+    expect(result.current.rooms).toEqual(ROOMS);
   });
 });
 

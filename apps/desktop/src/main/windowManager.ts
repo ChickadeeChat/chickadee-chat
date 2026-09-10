@@ -9,7 +9,6 @@ import {
   DEFAULT_HEIGHT,
   NORMAL_MIN_HEIGHT,
   NORMAL_MIN_WIDTH,
-  OVERLAY_EXPAND_WIDTH,
   clampCompactWidth,
   compactWidthBounds,
   displaySignature,
@@ -302,21 +301,29 @@ export function registerWindowControls(): void {
   });
   // compactMode never flips, so only the window size changes — no room-view
   // flash, no video re-decode, no persisted exit.
-  ipcMain.on('chickadee:window-set-overlay-expand', (e, expand: boolean) => {
+  // The px is the OPEN overlay's own requirement, not one flat number: the
+  // renderer knows which is open, main only clamps and applies it.
+  ipcMain.on('chickadee:window-set-overlay-expand', (e, px: number) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win) return;
-    if (expand) {
-      if (!isCompact || overlayExpanded) return;
-      overlayExpanded = true;
+    const wanted = Math.round(Number(px)) || 0;
+    if (wanted > 0) {
+      if (!isCompact) return;
       const b = win.getBounds();
-      savedCompactWidth = b.width;
-      win.setMaximumSize(0, 0); // lift the compact cap so the overlay gets room
+      if (!overlayExpanded) {
+        overlayExpanded = true;
+        savedCompactWidth = b.width;
+        win.setMaximumSize(0, 0); // lift the compact cap so the overlay gets room
+      }
+      // Never SHRINKS: a dock already wider than this overlay asks for keeps its
+      // width, and a second overlay opening over the first can only grow it.
+      const width = Math.max(savedCompactWidth ?? b.width, wanted);
       // Raise the floor too, not just the cap — the compact dock's minimum (as low
       // as COMPACT_MIN_WIDTH) otherwise stays registered, so an interactive drag
       // (or Aero snap) can shrink the window out from under the overlay's layout,
-      // which has no responsive treatment below the normal-mode floor.
-      win.setMinimumSize(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT);
-      win.setBounds({ x: b.x, y: b.y, width: OVERLAY_EXPAND_WIDTH, height: b.height });
+      // which has no responsive treatment below the width it asked for.
+      win.setMinimumSize(width, NORMAL_MIN_HEIGHT);
+      win.setBounds({ x: b.x, y: b.y, width, height: b.height });
     } else {
       if (!overlayExpanded) return;
       overlayExpanded = false;

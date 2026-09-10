@@ -5262,12 +5262,23 @@
   padding: var(--s-1);
 }
 
+/* Scrolls itself rather than delegating to a .modal-panel__body: this panel has
+   no head/body split, and expanding Advanced Connection Settings outgrows the
+   80vh cap — which silently put the submit button past the panel's bottom edge. */
 .modal-panel--welcome {
+  position: relative;
   max-width: 380px;
   padding: var(--s-6) var(--s-6);
   align-items: center;
   text-align: center;
   gap: 0;
+  overflow-y: auto;
+}
+
+.welcome__close {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
 }
 
 .welcome__logo {
@@ -5289,6 +5300,40 @@
   width: 100%;
   text-align: center;
   margin-bottom: var(--s-4);
+}
+
+.welcome__seg {
+  width: 100%;
+  margin-bottom: var(--s-4);
+}
+
+.welcome__seg>.seg-btn {
+  flex: 1;
+  text-align: center;
+}
+
+.welcome__field {
+  width: 100%;
+  margin-bottom: var(--s-5);
+}
+
+.welcome__field>.field-label {
+  text-align: left;
+}
+
+.welcome__actions {
+  display: flex;
+  gap: var(--s-2);
+  width: 100%;
+}
+
+.welcome__back {
+  border: 1px solid var(--border);
+  flex: 1;
+}
+
+.welcome__submit {
+  flex: 2;
 }
 
 /* ── Screen-share picker — uses the shared .modal-panel shell ── */
@@ -5599,44 +5644,6 @@
   font-size: var(--fs-4);
 }
 
-/* Zero-space state: the card holds the two actions instead of a name + chevron. */
-.space-header__empty {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-2);
-  padding: 0 var(--s-2);
-}
-
-.space-header__empty-hint {
-  font-size: var(--fs-1);
-  font-weight: var(--fw-1);
-  font-style: italic;
-  color: var(--dim);
-}
-
-/* The minimal strip is 40px — room for the button row only. */
-.sidebar__space-header--minimal .space-header__empty-hint {
-  display: none;
-}
-
-.space-header__empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--s-2);
-}
-
-.space-header__empty-btn {
-  padding: var(--s-2) var(--s-3);
-}
-
 /* Manage Spaces panel — revealed below the banner in normal flow (pushes
    ROOMS/USERS down, never overlays them), flush against the banner's bottom edge.
    A single-track CSS Grid row animates 0fr -> 1fr for a smooth height reveal
@@ -5784,6 +5791,17 @@
      the rows their own height instead of stretching them across it. */
   flex: 1 1 auto;
   align-content: start;
+}
+
+/* Stands in for the grid when there is nothing to switch to, so it takes the
+   same leftover height and the footer still bottoms out. */
+.space-manage-panel__empty {
+  flex: 1 1 auto;
+  padding: var(--s-3) var(--s-2);
+  text-align: center;
+  font-size: var(--fs-1);
+  font-style: italic;
+  color: var(--dim);
 }
 
 .space-manage-grid-card {

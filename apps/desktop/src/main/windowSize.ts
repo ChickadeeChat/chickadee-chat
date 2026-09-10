@@ -36,10 +36,6 @@ export const DEFAULT_HEIGHT = 720;
 // width bounds are shared with the renderer, which clamps drags against the
 // same numbers this budgets the window and dock minimums from.
 
-/** Enough to host the settings panel above its 900px fullscreen breakpoint. The
- *  app stays in compact mode and snaps back to the dock width on close. */
-export const OVERLAY_EXPAND_WIDTH = 960;
-
 /**
  * n=0 -> {280, 560}   n=1 -> {514, 1144}   n=2 -> {736, 1716}
  *

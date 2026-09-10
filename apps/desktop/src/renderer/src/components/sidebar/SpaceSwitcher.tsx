@@ -47,7 +47,6 @@ export function SpaceSwitcher({
   const [typedCode, setTypedCode] = useState('');
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
   const otherSpaces = spaces.filter((s) => s.id !== activeSpaceId);
-  const noSpaces = spaces.length === 0;
   const safeBanner = !hideSpaceBanner && activeSpace ? sanitizeBannerDataUrl(activeSpace.bannerDataUrl) : null;
   const [bannerLoaded, setBannerLoaded] = useState(false);
 
@@ -91,6 +90,15 @@ export function SpaceSwitcher({
     }
   }, [menuOpen]);
 
+  // Out of a Space the menu IS the sidebar: leaving one, a first launch and a
+  // restored backup all land here, and picking the next Space is the only step
+  // left. Keyed on the id so it tracks TRANSITIONS — closing it by hand still
+  // works, and entering a Space puts it away even when no tile click did it
+  // (the welcome wizard's first join).
+  useEffect(() => {
+    setMenuOpen(!activeSpaceId);
+  }, [activeSpaceId]);
+
   // Typewriter effect for the Copy Space Code hover.
   useEffect(() => {
     if (!hovered || !activeSpace) {
@@ -121,7 +129,7 @@ export function SpaceSwitcher({
     <div
       ref={containerRef}
       className="sidebar__space-header-container"
-      onMouseLeave={() => { if (menuOpen) armMenuClose(1500); }}
+      onMouseLeave={() => { if (menuOpen && activeSpaceId) armMenuClose(1500); }}
       onMouseEnter={cancelMenuClose}
     >
       <div className={`sidebar__space-header${safeBanner ? ' sidebar__space-header--banner' : ' sidebar__space-header--minimal'}${menuOpen ? ' sidebar__space-header--open' : ''}`}>
@@ -137,40 +145,26 @@ export function SpaceSwitcher({
           />
         )}
 
-        {noSpaces ? (
-          <div className="space-header__empty">
-            <span className="space-header__empty-hint">No spaces yet</span>
-            <div className="space-header__empty-actions">
-              <button className="btn btn--primary space-header__empty-btn" onClick={onCreateSpace}>
-                Create Space
-              </button>
-              <button className="btn btn--ghost space-header__empty-btn" onClick={onJoinSpace}>
-                Join Space
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="space-header__title-row"
-            onClick={toggleMenu}
-            title={menuOpen ? 'Close space menu' : 'Open space menu'}
-            aria-expanded={menuOpen}
-          >
-            <span className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}>
-              {copied ? (
-                <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
-              ) : hovered && typedCode ? (
-                <span className="space-header__name--code">{typedCode}</span>
-              ) : (
-                activeSpace?.name ?? 'Create / Join Space'
-              )}
-            </span>
-            <span className="space-header__chevron-wrap">
-              <ChevronDown className="space-header__chevron" size={16} />
-            </span>
-          </button>
-        )}
+        <button
+          type="button"
+          className="space-header__title-row"
+          onClick={toggleMenu}
+          title={menuOpen ? 'Close space menu' : 'Open space menu'}
+          aria-expanded={menuOpen}
+        >
+          <span className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}>
+            {copied ? (
+              <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
+            ) : hovered && typedCode ? (
+              <span className="space-header__name--code">{typedCode}</span>
+            ) : (
+              activeSpace?.name ?? (spaces.length ? 'Select a Space' : 'Create / Join Space')
+            )}
+          </span>
+          <span className="space-header__chevron-wrap">
+            <ChevronDown className="space-header__chevron" size={16} />
+          </span>
+        </button>
       </div>
 
       <SpaceManagePanel

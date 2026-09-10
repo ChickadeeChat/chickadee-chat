@@ -115,3 +115,38 @@ describe('SpaceManagePanel — the switcher grid', () => {
     expect(container.querySelector('.space-manage-panel__grid')).not.toBeNull();
   });
 });
+
+describe('SpaceManagePanel — out of a Space', () => {
+  const noSpace = { ...baseProps, activeSpace: null, otherSpaces: [] };
+
+  it('drops the action row, since all four act on the Space we are in', () => {
+    const { container } = render(<SpaceManagePanel {...noSpace} otherSpaces={[other]} />);
+
+    expect(container.querySelector('.space-manage-panel__actions')).toBeNull();
+    expect(tiles(container)).toHaveLength(1);
+  });
+
+  it('says so with nothing to switch to, rather than showing an empty grid', () => {
+    const { container } = render(<SpaceManagePanel {...noSpace} />);
+
+    expect(container.querySelector('.space-manage-panel__grid')).toBeNull();
+    expect(container.querySelector('.space-manage-panel__empty')).not.toBeNull();
+    // Create/Join is the whole point of the panel in this state.
+    expect(container.querySelectorAll('.space-manage-panel__footer-btn')).toHaveLength(2);
+  });
+
+  it('keeps the menu open when leaving the Space, since it is the next step', () => {
+    const onClose = vi.fn();
+    const onDeleteSpace = vi.fn();
+    const { container } = render(
+      <SpaceManagePanel {...baseProps} onClose={onClose} onDeleteSpace={onDeleteSpace} />,
+    );
+    const leave = container.querySelector<HTMLElement>('.space-manage-action-btn--danger')!;
+
+    fireEvent.click(leave);
+    fireEvent.click(leave);
+
+    expect(onDeleteSpace).toHaveBeenCalledWith(active.id);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

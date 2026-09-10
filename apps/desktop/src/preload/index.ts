@@ -344,10 +344,11 @@ const api = {
     setPanels: (totalPx: number, panelCount: number): void =>
       ipcRenderer.send('chickadee:window-set-panels', totalPx, panelCount),
     setWindowWidth: (px: number): void => ipcRenderer.send('chickadee:window-set-width', px),
-    /** Temporarily widen the docked window to host a modal, then restore. Stays in
-     *  compact mode; no-op when not compact. */
-    setOverlayExpand: (expand: boolean): void =>
-      ipcRenderer.send('chickadee:window-set-overlay-expand', expand),
+    /** Temporarily widen the docked window to host a modal, then restore. The px
+     *  is what THAT overlay needs (0 to restore). Stays in compact mode; no-op
+     *  when not compact. */
+    setOverlayExpand: (px: number): void =>
+      ipcRenderer.send('chickadee:window-set-overlay-expand', px),
     resetPosition: (): void => ipcRenderer.send('chickadee:window-reset-position'),
     /** The docked window was resized by dragging its OS edge — payload is the new
      *  dock width in px, so the renderer can persist it exactly like an in-app

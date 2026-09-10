@@ -115,7 +115,9 @@ export function SpaceManagePanel({
     if (deleteArmed) {
       cancelArmDelete();
       setDeleteArmed(false);
-      onClose();
+      // Deliberately does NOT close: this row only ever leaves the ACTIVE
+      // Space, which lands in the no-Space state where this menu is the next
+      // step — closing would collapse it for a frame before it reopens.
       onDeleteSpace(activeSpace.id);
     } else {
       setDeleteArmed(true);
@@ -191,7 +193,7 @@ export function SpaceManagePanel({
             </div>
           )}
 
-          {gridMounted && (
+          {gridMounted && (activeSpace || otherSpaces.length > 0 ? (
             <div className="space-manage-panel__grid">
               {activeSpace && (
                 <SpaceGridCard
@@ -212,7 +214,9 @@ export function SpaceManagePanel({
                 />
               ))}
             </div>
-          )}
+          ) : (
+            <p className="space-manage-panel__empty">No spaces yet — create one, or join with an invite code.</p>
+          ))}
 
           <div className="space-manage-panel__footer">
             <button type="button" className="btn btn--ghost btn--block space-manage-panel__footer-btn" onClick={pick(onCreateSpace)}>
