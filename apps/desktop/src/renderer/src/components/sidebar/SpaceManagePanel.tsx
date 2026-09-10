@@ -127,6 +127,7 @@ export function SpaceManagePanel({
     <>
     <div
       className={`space-manage-panel${open ? ' space-manage-panel--open' : ''}`}
+      inert={!open}
       onTransitionEnd={(e) => {
         if (e.propertyName === 'grid-template-rows' && !open) setGridMounted(false);
       }}

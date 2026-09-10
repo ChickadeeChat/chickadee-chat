@@ -579,6 +579,12 @@
   color: var(--text);
 }
 
+.sidebar__section-header:focus-visible,
+.space-header__title-row:focus-visible,
+.live-row--watch:focus-visible {
+  border-radius: 0;
+}
+
 
 .sidebar__section-header--spaced {
   margin-top: var(--s-4);
@@ -2164,17 +2170,10 @@
 
 /* Focus surfaces these exactly as hover does. Without it they are `opacity: 0`
    yet still in the tab order — not display:none — so a keyboard user lands on an
-   invisible button. The inset ring follows .soundboard-panel__tile for the same
-   reason: .tile clips (overflow: hidden) inside a scrolling .filmstrip, so the
-   theme's zero-offset ring would be cut off. */
+   invisible button. */
 .tile:hover .tile__spotlight,
 .tile__spotlight:focus-visible {
   opacity: 0.95;
-}
-
-.tile__spotlight:focus-visible,
-.tile__leave:focus-visible {
-  outline-offset: -2px;
 }
 
 .tile__spotlight:hover {
@@ -4145,11 +4144,6 @@
   transform: scale(0.97);
 }
 
-/* Same reasoning for the keyboard focus ring, which the global rule draws
-   OUTSIDE the border box — pulled inward so it can't be clipped either. */
-.soundboard-panel__tile:focus-visible {
-  outline-offset: -2px;
-}
 
 .soundboard-panel__tile--unavailable {
   opacity: 0.45;

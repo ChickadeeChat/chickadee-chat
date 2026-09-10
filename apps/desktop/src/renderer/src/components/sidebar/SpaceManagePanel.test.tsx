@@ -48,6 +48,15 @@ describe('SpaceManagePanel — the switcher grid', () => {
     expect(container.querySelector('.space-manage-panel__grid')).toBeNull();
   });
 
+  it('marks the panel inert when closed so it cannot be tabbed into', () => {
+    const { container, rerender } = render(<SpaceManagePanel {...baseProps} open={false} />);
+    const panel = container.querySelector('.space-manage-panel')!;
+    expect(panel.hasAttribute('inert')).toBe(true);
+
+    rerender(<SpaceManagePanel {...baseProps} open />);
+    expect(panel.hasAttribute('inert')).toBe(false);
+  });
+
   it('renders the active Space first, and marks only it', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} />);
     const [first, second] = tiles(container);

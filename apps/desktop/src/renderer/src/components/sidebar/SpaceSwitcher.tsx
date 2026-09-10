@@ -64,14 +64,23 @@ export function SpaceSwitcher({
   useEffect(() => {
     if (!menuOpen) return;
 
+    function handleKeyDown(e: KeyboardEvent): void {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setMenuOpen(false);
+      }
+    }
+
     function handleOutsideClick(e: MouseEvent): void {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     }
 
+    document.addEventListener('keydown', handleKeyDown);
     document.addEventListener('click', handleOutsideClick);
     return () => {
+      document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('click', handleOutsideClick);
     };
   }, [menuOpen]);

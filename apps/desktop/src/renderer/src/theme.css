@@ -313,7 +313,7 @@ input:focus-visible,
 .pill:focus-visible,
 .ctrl-btn:focus-visible {
   outline: 2px solid var(--accent-ink);
-  outline-offset: 0;
+  outline-offset: -2px;
   border-radius: var(--r-1);
 }
 
