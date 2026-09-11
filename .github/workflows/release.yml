@@ -2,7 +2,7 @@ name: Release
 
 # Tag-triggered: push a version tag (e.g. `v0.4.2`, matching the version you
 # just bumped apps/desktop/package.json to) and this builds the Windows
-# installer + portable exe and uploads them to the Cloudflare R2 bucket that
+# installer and uploads it to the Cloudflare R2 bucket that
 # apps/desktop/src/main/autoUpdate.ts (electron-updater) checks against — this
 # workflow is what makes in-app auto-update work.
 #

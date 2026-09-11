@@ -55,7 +55,7 @@ Other scripts: `npm run dev:desktop`, `npm run dev:signaling`, `npm run build`, 
 
 ## Build for Windows
 
-Produces both a portable single executable and an NSIS installer via [electron-builder](https://www.electron.build/):
+Produces an NSIS installer via [electron-builder](https://www.electron.build/):
 
 ```bash
 npm run dist                    # from the repo root
@@ -65,26 +65,25 @@ npm run dist                    # from the repo root
 Output:
 
 - `apps/desktop/release/Chickadee-Chat-<version>-installer.exe` — classic wizard: pick the install directory, get Start Menu + Desktop shortcuts, includes an uninstaller. Installs per-user by default (no admin/UAC prompt).
-- `apps/desktop/release/Chickadee-Chat-<version>-portable.exe` — no installer, double-click to run.
 
 Notes:
 
 - **Windows only.** The app relies on Windows-specific features (system-audio loopback for screen share, the global push-to-talk hook).
-- Both builds are **unsigned**, so on first launch Windows SmartScreen shows a warning → click **More info → Run anyway**. (Code signing needs a certificate and is not set up.)
+- The installer is **unsigned**, so on first launch Windows SmartScreen shows a warning → click **More info → Run anyway**. (Code signing needs a certificate and is not set up.)
 - The app icon is generated from `apps/desktop/src/renderer/src/assets/chickadee-logo.svg` into `apps/desktop/resources/icon.ico` (committed to the repo). To regenerate it after changing the logo: `npm run icons --workspace @chickadee/desktop`.
 
 ## Releasing & auto-update
 
-The **installer build** (not the portable exe) auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking a **Cloudflare R2** feed. The GitHub repo is private and distributes nothing — R2 is the only channel, first-time downloads included. To ship a release:
+The **installer build** auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking a **Cloudflare R2** feed. The GitHub repo is private and distributes nothing — R2 is the only channel, first-time downloads included. To ship a release:
 
 1. Draft the patch notes — `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**; it is what users see in the update prompt.
 2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a section for that version, so a bump can't ship a release whose update prompt is blank.
 3. Tag that commit `v<version>` (e.g. `v0.6.4`) and push the tag.
-4. `.github/workflows/release.yml` builds both Windows artifacts and runs `scripts/publish-r2.mjs`, which uploads them plus `latest.yml` — the file electron-updater reads to detect a newer version — and then re-fetches that feed anonymously to prove installed clients can actually see the release.
+4. `.github/workflows/release.yml` builds the Windows installer and runs `scripts/publish-r2.mjs`, which uploads it, its `.blockmap` (what makes a delta update possible) and `latest.yml` — the file electron-updater reads to detect a newer version — and then re-fetches that feed anonymously to prove installed clients can actually see the release.
 
 `scripts/release-notes.mjs` (the root `predist` hook) extracts that one CHANGELOG section into `apps/desktop/release-notes.md`, which electron-builder's `releaseInfo.releaseNotesFile` turns into `latest.yml`'s `releaseNotes` — so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
 
-Installed apps check for updates ~10s after launch and every 4 hours, prompting **"Update available — Download?"** before pulling any bytes; a manual **Check for Updates** button lives in the title-bar → About dialog. Portable-exe users aren't offered auto-update (there's no installed app for it to replace) and should just grab the newer portable `.exe` from the bucket by hand — `publish-r2.mjs` prints both direct links when it finishes.
+Installed apps check for updates ~10s after launch and every 4 hours, prompting **"Update available — Download?"** before pulling any bytes; a manual **Check for Updates** button lives in the title-bar → About dialog. `publish-r2.mjs` prints the direct installer link when it finishes.
 
 **The bucket's public access must stay on.** electron-updater checks anonymously — it never ships a credential — so the repo can be private, but the day `r2.dev` public access is turned off, auto-update breaks invisibly for every installed client. (`r2.dev` is Cloudflare's rate-limited dev endpoint; attach a custom domain if download volume ever outgrows it.)
 
@@ -104,7 +103,7 @@ The desktop app needs a signaling server to broker the WebRTC handshake (it neve
 To use a different server, override the URL with **either**:
 
 - a system environment variable: `CHICKADEE_SIGNALING_URL=wss://your-host`, **or**
-- a `.env` file placed **next to the `.exe`** (the portable build also searches parent dirs):
+- a `.env` file placed **next to the `.exe`** (parent dirs are searched too):
 
   ```env
   CHICKADEE_SIGNALING_URL=wss://your-host

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { app } from 'electron';
 import { STUN_SERVERS, parseEndpointList } from '@chickadee/shared';
 
-/** Never overwrites an existing var. Lets a packaged (portable) build be configured by dropping a `.env` beside the `.exe`. */
+/** Never overwrites an existing var. Lets a packaged build be configured by dropping a `.env` beside the `.exe`. */
 export function loadDotEnv(): void {
   // A portable exe runs from a temp extraction dir, so process.cwd() won't see a
   // `.env` placed beside the exe. Search the portable launch dir and the exe's

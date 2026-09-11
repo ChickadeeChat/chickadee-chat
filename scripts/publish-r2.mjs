@@ -9,7 +9,7 @@
 // bakes the feed URL into app-update.yml), so this is the upload half.
 //
 // SigV4 is hand-rolled against node:crypto rather than pulled from an SDK: it is
-// four PUTs of a well-specified HMAC chain whose failure mode is an immediate,
+// three PUTs of a well-specified HMAC chain whose failure mode is an immediate,
 // loud 403, and it keeps `npm ci` free of a dependency used nowhere else. It was
 // cross-checked byte-for-byte against the `aws4` package before it shipped.
 //
@@ -106,7 +106,6 @@ async function putObject(key, bytes, extraHeaders) {
 }
 
 const installer = `Chickadee-Chat-${version}-installer.exe`;
-const portable = `Chickadee-Chat-${version}-portable.exe`;
 
 // latest.yml goes LAST, deliberately. It is the only file a client reads to
 // decide an update exists, so publishing it before the installer it names opens
@@ -114,7 +113,6 @@ const portable = `Chickadee-Chat-${version}-portable.exe`;
 const uploads = [
   { key: installer },
   { key: `${installer}.blockmap` },
-  { key: portable },
   // No-cache so a manual curl (and the verification below) can't be answered by
   // a stale CDN copy. electron-updater already busts this with its own
   // ?noCache= query, but only for the manifest — never for a debugging read.
@@ -176,4 +174,3 @@ await settled(async () => {
 
 console.log(`publish-r2: OK — ${version} is live and reachable anonymously`);
 console.log(`  installer: ${publicUrl}/${installer}`);
-console.log(`  portable:  ${publicUrl}/${portable}`);

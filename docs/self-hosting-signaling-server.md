@@ -131,8 +131,8 @@ action row) — the same two fields are there.
 ### The global way — make it the app's default everywhere
 
 If you'd rather every Space use your server unless told otherwise, set an environment variable
-where the app runs, or drop a `.env` file **next to the app's `.exe`** (the portable build also
-checks parent folders):
+where the app runs, or drop a `.env` file **next to the app's `.exe`** (parent folders are
+checked too):
 
 ```env
 CHICKADEE_SIGNALING_URL=wss://my-chickadee-signaling.onrender.com

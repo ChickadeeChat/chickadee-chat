@@ -58,7 +58,6 @@ npmRebuild: false
 win:
   target:
     - nsis
-    - portable
   icon: resources/icon.ico
 nsis:
   oneClick: false
@@ -80,5 +79,3 @@ nsis:
   # InvalidConfigurationError if it goes missing. deleteAppDataOnUninstall is
   # deliberately NOT set: the page makes it the user's call, not the build's.
   include: nsis/installer.nsh
-portable:
-  artifactName: Chickadee-Chat-${version}-portable.${ext}
