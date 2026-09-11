@@ -256,7 +256,7 @@ export function AppTab({
           onClick={onResetVolumesClick}
           disabled={savedVolumeCount === 0}
         >
-          {resetArmed ? 'Confirm reset' : 'Reset all'}
+          {resetArmed ? 'Confirm reset' : 'Reset volume'}
         </button>
       </SettingsRow>
 
