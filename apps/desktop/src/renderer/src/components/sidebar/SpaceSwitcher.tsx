@@ -14,18 +14,14 @@ interface SpaceSwitcherProps {
   onSpaceSettings: (id: string) => void;
   /** Hide the space banner image and show a shorter, text-only header instead. */
   hideSpaceBanner: boolean;
-  /** Owner-only Lock Space action in the banner's action row (active space only). */
-  canLockSpace?: boolean;
-  spaceLocked?: boolean;
-  onToggleSpaceLock?: (locked: boolean) => void;
-  /** Local stable userId — active-space owner check for "Leave" vs "Delete" labels. */
+  /** Local stable userId: active-space owner check for ownership actions. */
   myUserId: string;
 }
 
 /**
  * The sidebar's space header/banner: the active space's name over its banner
  * image with a hover chevron trigger across the title row that reveals the
- * unified dropdown menu (Space Settings, Copy Code, Lock, Delete/Leave, space switcher).
+ * unified dropdown menu (toolbar actions, space switcher).
  */
 export function SpaceSwitcher({
   spaces,
@@ -36,9 +32,6 @@ export function SpaceSwitcher({
   onDeleteSpace,
   onSpaceSettings,
   hideSpaceBanner,
-  canLockSpace = false,
-  spaceLocked = false,
-  onToggleSpaceLock,
   myUserId,
 }: SpaceSwitcherProps): React.JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -152,7 +145,10 @@ export function SpaceSwitcher({
           title={menuOpen ? 'Close space menu' : 'Open space menu'}
           aria-expanded={menuOpen}
         >
-          <span className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}>
+          <span
+            className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}
+            title={activeSpace?.name}
+          >
             {copied ? (
               <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
             ) : hovered && typedCode ? (
@@ -172,9 +168,6 @@ export function SpaceSwitcher({
         activeSpace={activeSpace}
         otherSpaces={otherSpaces}
         myUserId={myUserId}
-        canLockSpace={canLockSpace}
-        spaceLocked={spaceLocked}
-        onToggleSpaceLock={onToggleSpaceLock}
         onSpaceSettings={onSpaceSettings}
         onDeleteSpace={onDeleteSpace}
         onSelectSpace={onSelectSpace}

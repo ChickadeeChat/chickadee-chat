@@ -25,3 +25,12 @@ export const SIDEBAR_HEADER_MINIMAL_HEIGHT_PX = 40;
  * `width`, for the same reason as the height above.
  */
 export const SIDEBAR_MAX_WIDTH_PX = 560;
+
+/**
+ * The banner is authored for the header's widest state at its fixed height, so
+ * object-fit:cover never has to guess an aspect ratio that doesn't match what
+ * is actually rendered. Cropped at 2x pixel density for HiDPI displays.
+ */
+const BANNER_PIXEL_DENSITY = 2;
+export const BANNER_OUTPUT_WIDTH = SIDEBAR_MAX_WIDTH_PX * BANNER_PIXEL_DENSITY;
+export const BANNER_OUTPUT_HEIGHT = SIDEBAR_HEADER_HEIGHT_PX * BANNER_PIXEL_DENSITY;

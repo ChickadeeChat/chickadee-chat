@@ -57,19 +57,19 @@ describe('SpaceManagePanel — the switcher grid', () => {
     expect(panel.hasAttribute('inert')).toBe(false);
   });
 
-  it('renders the active Space first, and marks only it', () => {
+  it('leaves the active Space out — the banner above already shows it', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} />);
-    const [first, second] = tiles(container);
 
-    expect(tiles(container)).toHaveLength(2);
-    expect(first.classList.contains('space-manage-grid-card--active')).toBe(true);
-    expect(first.querySelector('.space-manage-grid-card__check')).not.toBeNull();
-    expect(second.classList.contains('space-manage-grid-card--active')).toBe(false);
-    expect(second.querySelector('.space-manage-grid-card__check')).toBeNull();
+    expect(tiles(container).map((t) => t.textContent)).toEqual(['Attic']);
   });
 
   it('gives a bannered tile its image and scrim class; a bannerless one neither', () => {
-    const { container } = render(<SpaceManagePanel {...baseProps} />);
+    const { container } = render(
+      <SpaceManagePanel
+        {...baseProps}
+        otherSpaces={[{ ...other, id: 'space-3', bannerDataUrl: BANNER }, other]}
+      />,
+    );
     const [bannered, flat] = tiles(container);
 
     expect(bannered.classList.contains('space-manage-grid-card--banner')).toBe(true);
@@ -85,7 +85,9 @@ describe('SpaceManagePanel — the switcher grid', () => {
 
   it('drops every thumbnail when banners are hidden, even for a Space that has one', () => {
     writeSetting('hideSpaceBanner', true);
-    const { container } = render(<SpaceManagePanel {...baseProps} />);
+    const { container } = render(
+      <SpaceManagePanel {...baseProps} otherSpaces={[{ ...other, bannerDataUrl: BANNER }]} />,
+    );
 
     for (const tile of tiles(container)) {
       expect(tile.classList.contains('space-manage-grid-card--compact')).toBe(true);
@@ -94,8 +96,8 @@ describe('SpaceManagePanel — the switcher grid', () => {
   });
 
   it('keeps the tiles mounted through the closing animation, not one frame into it', () => {
-    // Dropped on the `open` flag they vanish before the box collapses, taking
-    // the footer up with them — the pop this transitionend gate exists to stop.
+    // Dropped on the `open` flag they vanish before the box collapses — the
+    // pop this transitionend gate exists to stop.
     const { container, rerender } = render(<SpaceManagePanel {...baseProps} />);
     const panel = container.querySelector('.space-manage-panel')!;
 
@@ -119,10 +121,14 @@ describe('SpaceManagePanel — the switcher grid', () => {
 describe('SpaceManagePanel — out of a Space', () => {
   const noSpace = { ...baseProps, activeSpace: null, otherSpaces: [] };
 
-  it('drops the action row, since all four act on the Space we are in', () => {
+  it('renders Create and Join in the action row when out of a Space', () => {
     const { container } = render(<SpaceManagePanel {...noSpace} otherSpaces={[other]} />);
 
-    expect(container.querySelector('.space-manage-panel__actions')).toBeNull();
+    const labels = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
+    ).map((b) => b.getAttribute('aria-label'));
+
+    expect(labels).toEqual(['Create Space', 'Join Space']);
     expect(tiles(container)).toHaveLength(1);
   });
 
@@ -131,22 +137,57 @@ describe('SpaceManagePanel — out of a Space', () => {
 
     expect(container.querySelector('.space-manage-panel__grid')).toBeNull();
     expect(container.querySelector('.space-manage-panel__empty')).not.toBeNull();
-    // Create/Join is the whole point of the panel in this state.
-    expect(container.querySelectorAll('.space-manage-panel__footer-btn')).toHaveLength(2);
   });
 
-  it('keeps the menu open when leaving the Space, since it is the next step', () => {
-    const onClose = vi.fn();
-    const onDeleteSpace = vi.fn();
+  it('shows the same hint inside a Space that is the only one stored', () => {
+    const { container } = render(<SpaceManagePanel {...baseProps} otherSpaces={[]} />);
+
+    expect(container.querySelector('.space-manage-panel__grid')).toBeNull();
+    expect(container.querySelector('.space-manage-panel__empty')).not.toBeNull();
+  });
+
+  it('orders action buttons: Create and Join on the left, Copy Code and Space Settings on the right', () => {
     const { container } = render(
-      <SpaceManagePanel {...baseProps} onClose={onClose} onDeleteSpace={onDeleteSpace} />,
+      <SpaceManagePanel {...baseProps} activeSpace={active} />,
     );
-    const leave = container.querySelector<HTMLElement>('.space-manage-action-btn--danger')!;
+    const labels = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
+    ).map((b) => b.getAttribute('aria-label'));
 
-    fireEvent.click(leave);
-    fireEvent.click(leave);
+    expect(labels).toEqual([
+      'Create Space',
+      'Join Space',
+      'Copy Space Code',
+      'Space Settings',
+    ]);
+  });
 
-    expect(onDeleteSpace).toHaveBeenCalledWith(active.id);
-    expect(onClose).not.toHaveBeenCalled();
+  it('triggers onCreateSpace and onJoinSpace from the action row', () => {
+    const onCreateSpace = vi.fn();
+    const onJoinSpace = vi.fn();
+    const onClose = vi.fn();
+
+    const { container } = render(
+      <SpaceManagePanel
+        {...baseProps}
+        onCreateSpace={onCreateSpace}
+        onJoinSpace={onJoinSpace}
+        onClose={onClose}
+      />,
+    );
+
+    const createBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
+    ).find((b) => b.getAttribute('aria-label') === 'Create Space')!;
+    fireEvent.click(createBtn);
+    expect(onCreateSpace).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+
+    const joinBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
+    ).find((b) => b.getAttribute('aria-label') === 'Join Space')!;
+    fireEvent.click(joinBtn);
+    expect(onJoinSpace).toHaveBeenCalled();
   });
 });
+

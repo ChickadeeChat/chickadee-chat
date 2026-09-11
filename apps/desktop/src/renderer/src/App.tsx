@@ -906,8 +906,8 @@ export function App(): React.JSX.Element {
     if (id === currentRoomId) leaveRoom();
   }
 
-  async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string): Promise<AddSpaceResult> {
-    const result = await addSpace(val, action, customSignalingUrl, joinSecret);
+  async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
+    const result = await addSpace(val, action, customSignalingUrl, joinSecret, bannerDataUrl);
     // Onboarding commits the display name only once the space is confirmed, so a
     // failed join doesn't leave the first run half-applied.
     if (name && result.ok) {
@@ -1998,8 +1998,6 @@ export function App(): React.JSX.Element {
           amModerator={amModerator}
           lockedRoomIds={signaling.lockedRooms}
           onToggleRoomLock={signaling.status === 'connected' ? toggleRoomLock : undefined}
-          spaceLocked={signaling.spaceLocked}
-          onToggleSpaceLock={signaling.status === 'connected' ? toggleSpaceLock : undefined}
           onUserContextMenu={openUserMenu}
           live={
             compactMode ? (
@@ -2594,6 +2592,10 @@ export function App(): React.JSX.Element {
               }
             }}
             onClose={() => setSpaceSettingsTarget(null)}
+            onDeleteSpace={(id) => {
+              deleteSpace(id);
+              setSpaceSettingsTarget(null);
+            }}
           />
           </Suspense>
         );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Shield, Sliders, Wifi } from 'lucide-react';
+import { AlertTriangle, LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { normalizeEndpoint, type SpaceInfo } from '@chickadee/shared';
+import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { SettingsShell } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
 import { SpaceModerationTab } from './spaceSettings/SpaceModerationTab';
@@ -44,6 +45,7 @@ interface SpaceSettingsModalProps {
   fallbackSignalingUrls: string[];
   /** Owner-only: live-send a new backup list to every member (not batched into onSave). */
   onSaveFallbacks: (urls: string[]) => void;
+  onDeleteSpace: (spaceId: string) => void;
 }
 
 export function SpaceSettingsModal({
@@ -62,14 +64,29 @@ export function SpaceSettingsModal({
   onUnban,
   fallbackSignalingUrls,
   onSaveFallbacks,
+  onDeleteSpace,
 }: SpaceSettingsModalProps): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<SpaceTabId>('general');
   const [name, setName] = useState(space.name);
   const [customSignalingUrl, setCustomSignalingUrl] = useState(space.customSignalingUrl ?? '');
   const [joinSecret, setJoinSecret] = useState(space.joinSecret ?? '');
   const [urlError, setUrlError] = useState<string | null>(null);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
 
   const isOwner = space.ownerId === myUserId;
+
+  function handleDeleteClick(): void {
+    if (deleteArmed) {
+      cancelArmDelete();
+      setDeleteArmed(false);
+      onDeleteSpace(space.id);
+      onClose();
+    } else {
+      setDeleteArmed(true);
+      armDelete(4000);
+    }
+  }
 
   // The three text fields commit together — `onSave` replaces all of them at
   // once — so they live here rather than in their tabs, and a draft survives a
@@ -110,21 +127,43 @@ export function SpaceSettingsModal({
   ];
 
   const sidebar = (
-    <div className="settings-sidebar__nav">
-      <div className="settings-sidebar__title settings-sidebar__title--name" title={space.name}>
-        {space.name}
+    <>
+      <div className="settings-sidebar__nav">
+        <div className="settings-sidebar__title settings-sidebar__title--name" title={space.name}>
+          {space.name}
+        </div>
+        {tabs.map(({ id, icon: Icon }) => (
+          <button
+            key={id}
+            className={`settings-sidebar__item${activeTab === id ? ' settings-sidebar__item--active' : ''}`}
+            onClick={() => setActiveTab(id)}
+          >
+            <Icon size={15} />
+            <span>{TAB_LABELS[id]}</span>
+          </button>
+        ))}
       </div>
-      {tabs.map(({ id, icon: Icon }) => (
+
+      <div className="settings-sidebar__footer">
         <button
-          key={id}
-          className={`settings-sidebar__item${activeTab === id ? ' settings-sidebar__item--active' : ''}`}
-          onClick={() => setActiveTab(id)}
+          type="button"
+          className="btn btn--danger btn--block"
+          onClick={handleDeleteClick}
         >
-          <Icon size={15} />
-          <span>{TAB_LABELS[id]}</span>
+          {deleteArmed ? (
+            <>
+              <AlertTriangle size={14} />
+              <span>{isOwner ? 'Confirm delete?' : 'Confirm leave?'}</span>
+            </>
+          ) : (
+            <>
+              {isOwner ? <Trash2 size={14} /> : <LogOut size={14} />}
+              <span>{isOwner ? 'Delete Space' : 'Leave Space'}</span>
+            </>
+          )}
         </button>
-      ))}
-    </div>
+      </div>
+    </>
   );
 
   return (

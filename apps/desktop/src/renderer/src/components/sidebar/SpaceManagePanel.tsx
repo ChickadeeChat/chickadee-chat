@@ -1,17 +1,12 @@
 import { useState } from 'react';
 import {
-  AlertTriangle,
   Check,
   Copy,
-  Lock,
-  LockOpen,
-  LogOut,
+  LogIn,
   Plus,
   Settings,
-  Trash2,
 } from 'lucide-react';
 import { sanitizeBannerDataUrl, type SpaceInfo } from '@chickadee/shared';
-import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { SpaceContextMenu } from './SpaceContextMenu';
@@ -32,9 +27,6 @@ interface SpaceManagePanelProps {
   otherSpaces: SpaceInfo[];
   /** Local stable userId — ownership is derived per space, since the context menu reaches Spaces we aren't in. */
   myUserId: string;
-  canLockSpace?: boolean;
-  spaceLocked?: boolean;
-  onToggleSpaceLock?: (locked: boolean) => void;
   onSpaceSettings: (spaceId: string) => void;
   onDeleteSpace: (spaceId: string) => void;
   onSelectSpace: (spaceId: string) => void;
@@ -54,9 +46,6 @@ export function SpaceManagePanel({
   activeSpace,
   otherSpaces,
   myUserId,
-  canLockSpace = false,
-  spaceLocked = false,
-  onToggleSpaceLock,
   onSpaceSettings,
   onDeleteSpace,
   onSelectSpace,
@@ -68,7 +57,6 @@ export function SpaceManagePanel({
 }: SpaceManagePanelProps): React.JSX.Element {
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
   const [copied, setCopied] = useState(false);
-  const [deleteArmed, setDeleteArmed] = useState(false);
   // Keyed by id, never by the SpaceInfo itself: an ownership transfer landing
   // while the menu is open would otherwise leave it on a captured record, and
   // its Delete-vs-Leave label with it.
@@ -79,12 +67,10 @@ export function SpaceManagePanel({
   // zero-height element is not "below the viewport". So the grid exists only
   // while the menu does. Unmounting on the COLLAPSE's transitionend rather than
   // on `open` is what keeps the tiles on screen for that animation — dropped on
-  // the flag, they vanish on the first frame and the footer jumps up behind them.
+  // the flag, they vanish on the first frame and the card collapses prematurely.
   const [gridMounted, setGridMounted] = useState(open);
   if (open && !gridMounted) setGridMounted(true);
   const ownsSpace = (s: SpaceInfo): boolean => !!myUserId && s.ownerId === myUserId;
-  const isOwned = !!activeSpace && ownsSpace(activeSpace);
-  const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
 
   const pick = (fn: () => void) => () => {
     fn();
@@ -96,9 +82,7 @@ export function SpaceManagePanel({
     setCtxMenu({ spaceId: space.id, ...contextMenuAnchor(e) });
   };
 
-  const ctxSpace = ctxMenu
-    ? [activeSpace, ...otherSpaces].find((s) => s?.id === ctxMenu.spaceId)
-    : null;
+  const ctxSpace = ctxMenu ? otherSpaces.find((s) => s.id === ctxMenu.spaceId) : null;
 
   function handleCopy(e: React.MouseEvent): void {
     e.stopPropagation();
@@ -109,26 +93,13 @@ export function SpaceManagePanel({
     setTimeout(() => setCopied(false), 1500);
   }
 
-  function handleDeleteClick(e: React.MouseEvent): void {
-    e.stopPropagation();
-    if (!activeSpace) return;
-    if (deleteArmed) {
-      cancelArmDelete();
-      setDeleteArmed(false);
-      // Deliberately does NOT close: this row only ever leaves the ACTIVE
-      // Space, which lands in the no-Space state where this menu is the next
-      // step — closing would collapse it for a frame before it reopens.
-      onDeleteSpace(activeSpace.id);
-    } else {
-      setDeleteArmed(true);
-      armDelete(4000);
-    }
-  }
-
   return (
     <>
     <div
-      className={`space-manage-panel${open ? ' space-manage-panel--open' : ''}`}
+      // --solo: open with no Space active, the one state that still fills the sidebar.
+      className={`space-manage-panel${open ? ' space-manage-panel--open' : ''}${
+        open && !activeSpace ? ' space-manage-panel--solo' : ''
+      }`}
       inert={!open}
       onTransitionEnd={(e) => {
         if (e.propertyName === 'grid-template-rows' && !open) setGridMounted(false);
@@ -136,74 +107,60 @@ export function SpaceManagePanel({
     >
       <div className="space-manage-panel__inner">
         <div className="space-manage-panel__card">
-          {activeSpace && (
-            <div
-              className="space-manage-panel__actions"
-              style={{ gridTemplateColumns: `repeat(${canLockSpace ? 4 : 3}, 1fr)` }}
-            >
+          <div className="space-manage-panel__actions">
+            <div className="space-manage-panel__actions-group">
               <button
                 type="button"
-                className="space-manage-action-btn"
-                onClick={pick(() => onSpaceSettings(activeSpace.id))}
-                title="Space Settings"
-                aria-label="Space Settings"
+                className="space-manage-action-btn space-manage-action-btn--labeled"
+                onClick={pick(onCreateSpace)}
+                title="Create Space"
+                aria-label="Create Space"
               >
-                <Settings size={18} />
+                <Plus size={14} />
+                <span>Create</span>
               </button>
 
               <button
                 type="button"
-                className="space-manage-action-btn"
-                onClick={handleCopy}
-                onMouseEnter={() => onHoverCopyCode?.(true)}
-                onMouseLeave={() => onHoverCopyCode?.(false)}
-                title={copied ? 'Copied!' : 'Copy Space Code'}
-                aria-label="Copy Space Code"
+                className="space-manage-action-btn space-manage-action-btn--labeled"
+                onClick={pick(onJoinSpace)}
+                title="Join Space"
+                aria-label="Join Space"
               >
-                {copied ? <Check size={18} style={{ color: 'var(--green)' }} /> : <Copy size={18} />}
-              </button>
-
-              {canLockSpace && onToggleSpaceLock && (
-                <button
-                  type="button"
-                  className={`space-manage-action-btn${spaceLocked ? ' space-manage-action-btn--locked' : ''}`}
-                  onClick={() => onToggleSpaceLock(!spaceLocked)}
-                  title={spaceLocked ? 'Unlock Space' : 'Lock Space'}
-                  aria-label={spaceLocked ? 'Unlock Space' : 'Lock Space'}
-                >
-                  {spaceLocked ? <Lock size={18} /> : <LockOpen size={18} />}
-                </button>
-              )}
-
-              <button
-                type="button"
-                className={`space-manage-action-btn space-manage-action-btn--danger${deleteArmed ? ' space-manage-action-btn--armed' : ''}`}
-                onClick={handleDeleteClick}
-                title={deleteArmed ? (isOwned ? 'Confirm Delete Space' : 'Confirm Leave Space') : (isOwned ? 'Delete Space' : 'Leave Space')}
-                aria-label={isOwned ? 'Delete Space' : 'Leave Space'}
-              >
-                {deleteArmed ? (
-                  <AlertTriangle size={18} />
-                ) : isOwned ? (
-                  <Trash2 size={18} />
-                ) : (
-                  <LogOut size={18} />
-                )}
+                <LogIn size={14} />
+                <span>Join</span>
               </button>
             </div>
-          )}
 
-          {gridMounted && (activeSpace || otherSpaces.length > 0 ? (
+            {activeSpace && (
+              <div className="space-manage-panel__actions-group">
+                <button
+                  type="button"
+                  className="space-manage-action-btn space-manage-action-btn--icon"
+                  onClick={handleCopy}
+                  onMouseEnter={() => onHoverCopyCode?.(true)}
+                  onMouseLeave={() => onHoverCopyCode?.(false)}
+                  title={copied ? 'Copied!' : 'Copy Space Code'}
+                  aria-label="Copy Space Code"
+                >
+                  {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <Copy size={16} />}
+                </button>
+
+                <button
+                  type="button"
+                  className="space-manage-action-btn space-manage-action-btn--icon"
+                  onClick={pick(() => onSpaceSettings(activeSpace.id))}
+                  title="Space Settings"
+                  aria-label="Space Settings"
+                >
+                  <Settings size={16} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {gridMounted && (otherSpaces.length > 0 ? (
             <div className="space-manage-panel__grid">
-              {activeSpace && (
-                <SpaceGridCard
-                  space={activeSpace}
-                  isActive
-                  hideBanner={hideSpaceBanner}
-                  onClick={onClose}
-                  onContextMenu={openCtxMenu(activeSpace)}
-                />
-              )}
               {otherSpaces.map((s) => (
                 <SpaceGridCard
                   key={s.id}
@@ -215,19 +172,8 @@ export function SpaceManagePanel({
               ))}
             </div>
           ) : (
-            <p className="space-manage-panel__empty">No spaces yet — create one, or join with an invite code.</p>
+            <p className="space-manage-panel__empty">Nothing to switch to — create a Space, or join with an invite code.</p>
           ))}
-
-          <div className="space-manage-panel__footer">
-            <button type="button" className="btn btn--ghost btn--block space-manage-panel__footer-btn" onClick={pick(onCreateSpace)}>
-              <Plus size={14} />
-              <span>Create Space</span>
-            </button>
-            <button type="button" className="btn btn--ghost btn--block space-manage-panel__footer-btn" onClick={pick(onJoinSpace)}>
-              <Plus size={14} />
-              <span>Join Space</span>
-            </button>
-          </div>
         </div>
       </div>
     </div>
@@ -240,9 +186,6 @@ export function SpaceManagePanel({
       <SpaceContextMenu
         menu={{ space: ctxSpace, x: ctxMenu.x, y: ctxMenu.y }}
         isOwned={ownsSpace(ctxSpace)}
-        canLock={canLockSpace && ctxSpace.id === activeSpace?.id}
-        locked={spaceLocked}
-        onToggleLock={onToggleSpaceLock}
         onSpaceSettings={(id) => {
           onSpaceSettings(id);
           onClose();
@@ -258,14 +201,13 @@ export function SpaceManagePanel({
 
 interface SpaceGridCardProps {
   space: SpaceInfo;
-  isActive?: boolean;
   /** "Hide space banner image" — a flat name-only chip in place of the thumbnail. */
   hideBanner: boolean;
   onClick: () => void;
   onContextMenu: (e: React.MouseEvent) => void;
 }
 
-function SpaceGridCard({ space, isActive = false, hideBanner, onClick, onContextMenu }: SpaceGridCardProps): React.JSX.Element {
+function SpaceGridCard({ space, hideBanner, onClick, onContextMenu }: SpaceGridCardProps): React.JSX.Element {
   const [failedBanner, setFailedBanner] = useState<string | null>(null);
   const safeBanner = !hideBanner && space.bannerDataUrl && space.bannerDataUrl !== failedBanner
     ? sanitizeBannerDataUrl(space.bannerDataUrl)
@@ -277,11 +219,11 @@ function SpaceGridCard({ space, isActive = false, hideBanner, onClick, onContext
   return (
     <button
       type="button"
-      className={`space-manage-grid-card${isActive ? ' space-manage-grid-card--active' : ''}${safeBanner ? ' space-manage-grid-card--banner' : ''}${hideBanner ? ' space-manage-grid-card--compact' : ''}`}
+      className={`space-manage-grid-card${safeBanner ? ' space-manage-grid-card--banner' : ''}${hideBanner ? ' space-manage-grid-card--compact' : ''}`}
       style={{ '--space-fill': fill, color: contrastInk(fill) } as React.CSSProperties}
       onClick={onClick}
       onContextMenu={onContextMenu}
-      title={isActive ? `${space.name} (Current Space)` : `Switch to ${space.name}`}
+      title={`Switch to ${space.name}`}
     >
       {safeBanner && (
         <img
@@ -292,11 +234,6 @@ function SpaceGridCard({ space, isActive = false, hideBanner, onClick, onContext
           decoding="async"
           onError={() => setFailedBanner(space.bannerDataUrl ?? null)}
         />
-      )}
-      {isActive && (
-        <span className="space-manage-grid-card__check" aria-hidden="true">
-          <Check size={12} strokeWidth={3} />
-        </span>
       )}
       <span className="space-manage-grid-card__name">{space.name}</span>
     </button>

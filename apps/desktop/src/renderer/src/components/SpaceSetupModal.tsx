@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
+import { ImagePlus, X } from 'lucide-react';
+import { MAX_BANNER_DATA_URL_LEN } from '@chickadee/shared';
 import { Logo } from './Logo';
 import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
+import { AvatarCropModal } from './AvatarCropModal';
+import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../lib/spaceHeader';
 import type { AddSpaceResult } from '../hooks/useSpaces';
 
 interface SpaceSetupModalProps {
@@ -15,6 +18,7 @@ interface SpaceSetupModalProps {
     customSignalingUrl?: string,
     joinSecret?: string,
     displayName?: string,
+    bannerDataUrl?: string,
   ) => Promise<AddSpaceResult>;
   /** Absent during onboarding — there is nothing behind the dialog to return to. */
   onClose?: () => void;
@@ -36,6 +40,10 @@ export function SpaceSetupModal({
   const [displayName, setDisplayName] = useState('');
   const [action, setAction] = useState<'create' | 'join'>(initialAction);
   const [spaceValue, setSpaceValue] = useState('');
+  // Create-only, and kept across a switch to Join and back — it is work the
+  // user already did, and only the create branch ever reads it.
+  const [bannerDataUrl, setBannerDataUrl] = useState<string | null>(null);
+  const [bannerCropOpen, setBannerCropOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [customSignalingUrl, setCustomSignalingUrl] = useState('');
   const [joinSecret, setJoinSecret] = useState('');
@@ -44,7 +52,11 @@ export function SpaceSetupModal({
 
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Both yield while the crop modal is up: the window-focus refocus would pull
+  // focus out from under it when its file picker closes, and Escape belongs to
+  // the topmost dialog. Closing the crop returns focus here.
   useEffect(() => {
+    if (bannerCropOpen) return;
     function tryFocus(): void {
       inputRef.current?.focus();
     }
@@ -54,16 +66,16 @@ export function SpaceSetupModal({
       clearTimeout(timer);
       window.removeEventListener('focus', tryFocus);
     };
-  }, [step, action]);
+  }, [step, action, bannerCropOpen]);
 
   useEffect(() => {
     if (!onClose) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !bannerCropOpen) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, bannerCropOpen]);
 
   function next(): void {
     if (displayName.trim()) {
@@ -83,6 +95,7 @@ export function SpaceSetupModal({
       customSignalingUrl.trim() || undefined,
       joinSecret || undefined,
       needsName ? name : undefined,
+      action === 'create' ? bannerDataUrl ?? undefined : undefined,
     );
     // Onboarding unmounts itself once the name lands; only surface failures.
     if (result.ok) {
@@ -185,6 +198,39 @@ export function SpaceSetupModal({
 
               {error && <p className="field-error">{error}</p>}
 
+              {action === 'create' && (
+                <>
+                  <span className="field-label">Space Banner</span>
+                  <div className="welcome__banner">
+                    <button
+                      type="button"
+                      className="space-banner-preview"
+                      onClick={() => setBannerCropOpen(true)}
+                      disabled={checking}
+                    >
+                      {bannerDataUrl ? (
+                        <img src={bannerDataUrl} alt="" className="space-banner-preview__img" />
+                      ) : (
+                        <>
+                          <ImagePlus size={18} />
+                          <span>Add a banner (optional)</span>
+                        </>
+                      )}
+                    </button>
+                    {bannerDataUrl && (
+                      <button
+                        type="button"
+                        className="icon-btn welcome__banner-clear"
+                        onClick={() => setBannerDataUrl(null)}
+                        aria-label="Remove banner"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+
               <AdvancedConnectionSettings
                 customSignalingUrl={customSignalingUrl}
                 setCustomSignalingUrl={setCustomSignalingUrl}
@@ -218,6 +264,21 @@ export function SpaceSetupModal({
               </button>
             </div>
           </>
+        )}
+
+        {bannerCropOpen && (
+          <AvatarCropModal
+            outputWidth={BANNER_OUTPUT_WIDTH}
+            outputHeight={BANNER_OUTPUT_HEIGHT}
+            title="Set Space Banner"
+            saveLabel="Save Banner"
+            maxDataUrlLen={MAX_BANNER_DATA_URL_LEN}
+            onSave={(dataUrl) => {
+              setBannerDataUrl(dataUrl);
+              setBannerCropOpen(false);
+            }}
+            onCancel={() => setBannerCropOpen(false)}
+          />
         )}
       </div>
     </div>

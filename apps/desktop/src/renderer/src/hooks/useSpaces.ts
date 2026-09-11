@@ -11,8 +11,8 @@ export interface UseSpacesResult {
   currentSpaceId: string | null;
   rooms: Room[];
   switchSpace: (spaceId: string) => void;
-  /** Consolidated create/join handler for the space modals. */
-  addSpace: (val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string) => Promise<AddSpaceResult>;
+  /** Consolidated create/join handler for the space modals. `bannerDataUrl` is create-only. */
+  addSpace: (val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string) => Promise<AddSpaceResult>;
   deleteSpace: (spaceId: string) => void;
   /** Updates settings for an existing space (supports renaming; the space id/invite code never changes). */
   updateSpaceSettings: (spaceId: string, name: string, customSignalingUrl: string, joinSecret: string) => void;
@@ -92,7 +92,7 @@ export function useSpaces(
     setRooms(active ? active.rooms : []);
   }
 
-  async function addSpace(val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string): Promise<AddSpaceResult> {
+  async function addSpace(val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
     let spaceId: string;
     let spaceName: string;
 
@@ -123,7 +123,10 @@ export function useSpaces(
       rooms: DEFAULT_ROOMS,
       customSignalingUrl,
       joinSecret,
-      ...(type === 'create' ? { ownerId: userId } : {}),
+      // No `set-banner` send: the join payload carries the record's banner and
+      // handleJoin seeds it into an empty Space, which is the only path open
+      // here anyway — ownership isn't claimed until that connection lands.
+      ...(type === 'create' ? { ownerId: userId, ...(bannerDataUrl ? { bannerDataUrl } : {}) } : {}),
     };
     const nextSpaces = [...spaces, newSpace];
     store.setSpaces(nextSpaces);

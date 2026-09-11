@@ -105,10 +105,6 @@ interface SidebarProps {
   lockedRoomIds?: string[];
   /** Lock/unlock a room (owner any active room; moderator their own). */
   onToggleRoomLock?: (roomId: string, locked: boolean) => void;
-  /** Whether the active Space is locked to newcomers. */
-  spaceLocked?: boolean;
-  /** Owner-only: lock/unlock the active Space. */
-  onToggleSpaceLock?: (locked: boolean) => void;
   /** Open the moderation context menu for a USERS-list entry (right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   /** Compact-dock live strip, rendered above the footer. A slot rather than the
@@ -178,8 +174,6 @@ export function Sidebar({
   amModerator = false,
   lockedRoomIds,
   onToggleRoomLock,
-  spaceLocked = false,
-  onToggleSpaceLock,
   onUserContextMenu,
   live,
 }: SidebarProps): React.JSX.Element {
@@ -235,9 +229,6 @@ export function Sidebar({
         onDeleteSpace={onDeleteSpace}
         onSpaceSettings={onSpaceSettings}
         hideSpaceBanner={hideSpaceBanner}
-        canLockSpace={amOwner}
-        spaceLocked={spaceLocked}
-        onToggleSpaceLock={onToggleSpaceLock}
         myUserId={myUserId}
       />
 

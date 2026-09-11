@@ -1,17 +1,13 @@
 import { useState } from 'react';
-import { AlertTriangle, Check, Copy, Lock, LockOpen, LogOut, Settings, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, Copy, LogOut, Settings } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 
 interface SpaceContextMenuProps {
   menu: { space: SpaceInfo; x: number; y: number };
-  /** Owner of THIS space, read from the `ownerId` every member mirrors — so it holds for a Space we aren't connected to. */
+  /** Owner of THIS space, read from the `ownerId` every member mirrors, so it holds for a Space we aren't connected to. */
   isOwned: boolean;
-  /** Lock rides the live socket, so only the connected Space ever offers it. */
-  canLock?: boolean;
-  locked?: boolean;
-  onToggleLock?: (locked: boolean) => void;
   onSpaceSettings: (spaceId: string) => void;
   onCopyCode: (spaceId: string) => void;
   onDeleteSpace: (spaceId: string) => void;
@@ -19,17 +15,13 @@ interface SpaceContextMenuProps {
 }
 
 /**
- * Right-click menu for a space tile: the banner's action row minus Lock, which
- * is the only one of the four that needs a live socket. The rest hold for a
- * Space we are not currently in — `deleteSpace` removes only this client's copy
- * and `SpaceSettingsModal` already gates its live-only tabs behind `isLive`.
+ * Right-click menu for a space tile — every tile is a Space we are NOT in, so
+ * nothing here needs the live socket. Owners manage the space via Space
+ * Settings; non-owners also have a Leave Space action.
  */
 export function SpaceContextMenu({
   menu,
   isOwned,
-  canLock = false,
-  locked = false,
-  onToggleLock,
   onSpaceSettings,
   onCopyCode,
   onDeleteSpace,
@@ -79,44 +71,33 @@ export function SpaceContextMenu({
           )}
         </button>
 
-        {canLock && onToggleLock && (
+        {!isOwned && (
           <button
-            className="menu-item"
+            className={`menu-item menu-item--danger${deleteArmed ? ' menu-item--armed-danger' : ''}`}
             onClick={() => {
-              onToggleLock(!locked);
-              onClose();
+              if (deleteArmed) {
+                cancelArmDelete();
+                onClose();
+                onDeleteSpace(space.id);
+              } else {
+                setDeleteArmed(true);
+                armDelete(4000);
+              }
             }}
           >
-            {locked ? <LockOpen size={13} /> : <Lock size={13} />}
-            {locked ? 'Unlock Space' : 'Lock Space'}
+            {deleteArmed ? (
+              <>
+                <AlertTriangle size={13} />
+                Confirm leave?
+              </>
+            ) : (
+              <>
+                <LogOut size={13} />
+                Leave Space
+              </>
+            )}
           </button>
         )}
-
-        <button
-          className={`menu-item menu-item--danger${deleteArmed ? ' menu-item--armed-danger' : ''}`}
-          onClick={() => {
-            if (deleteArmed) {
-              cancelArmDelete();
-              onClose();
-              onDeleteSpace(space.id);
-            } else {
-              setDeleteArmed(true);
-              armDelete(4000);
-            }
-          }}
-        >
-          {deleteArmed ? (
-            <>
-              <AlertTriangle size={13} />
-              {isOwned ? 'Confirm delete?' : 'Confirm leave?'}
-            </>
-          ) : (
-            <>
-              {isOwned ? <Trash2 size={13} /> : <LogOut size={13} />}
-              {isOwned ? 'Delete Space' : 'Leave Space'}
-            </>
-          )}
-        </button>
       </>
     </ContextMenu>
   );

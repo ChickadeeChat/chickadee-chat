@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   MAX_BANNER_DATA_URL_LEN,
+  MAX_DISPLAY_NAME_LEN,
   sanitizeBannerDataUrl,
   sanitizeUiAccentColor,
   type SpaceInfo,
@@ -10,15 +11,7 @@ import { ColorPicker } from '../ColorPicker';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsSection } from '../settings/SettingsSection';
 import { SELF_COLOR, resolveAccentColor } from '../../lib/userColors';
-import { SIDEBAR_HEADER_HEIGHT_PX, SIDEBAR_MAX_WIDTH_PX } from '../../lib/spaceHeader';
-
-// The banner is authored for the sidebar's widest resizable state at its fixed
-// header height (see lib/spaceHeader.ts), so object-fit:cover never has to
-// guess an aspect ratio that doesn't match what's actually rendered. Cropped
-// at 2x pixel density for crisp rendering on HiDPI displays.
-const BANNER_PIXEL_DENSITY = 2;
-const BANNER_OUTPUT_WIDTH = SIDEBAR_MAX_WIDTH_PX * BANNER_PIXEL_DENSITY;
-const BANNER_OUTPUT_HEIGHT = SIDEBAR_HEADER_HEIGHT_PX * BANNER_PIXEL_DENSITY;
+import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../../lib/spaceHeader';
 
 interface SpaceGeneralTabProps {
   space: SpaceInfo;
@@ -85,6 +78,7 @@ export function SpaceGeneralTab({
           onBlur={commitName}
           onKeyDown={(e) => e.key === 'Enter' && commitName()}
           placeholder="Enter new space name"
+          maxLength={MAX_DISPLAY_NAME_LEN}
           disabled={!isOwner}
           style={{ width: '220px' }}
         />
@@ -99,11 +93,11 @@ export function SpaceGeneralTab({
           </span>
         </span>
         <div
-          className="space-banner-settings-preview"
+          className="space-banner-preview"
           style={bannerDataUrl ? undefined : { background: resolveAccentColor(space.uiAccentColor, space.id) }}
         >
           {bannerDataUrl && (
-            <img src={bannerDataUrl} alt="" className="space-banner-settings-preview__img" />
+            <img src={bannerDataUrl} alt="" className="space-banner-preview__img" />
           )}
         </div>
         {isOwner && (

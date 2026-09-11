@@ -26,35 +26,28 @@ const itemNamed = (c: HTMLElement, text: string): HTMLButtonElement =>
   )!;
 
 describe('SpaceContextMenu', () => {
-  it('offers the action row MINUS Lock, the one item needing a live socket', () => {
+  it('omits Delete Space for owners, offering Settings and Copy', () => {
     const { container } = render(<SpaceContextMenu {...baseProps} />);
-    expect(labels(container)).toEqual(['Space Settings', 'Copy Space Code', 'Delete Space']);
+    expect(labels(container)).toEqual(['Space Settings', 'Copy Space Code']);
   });
 
-  it('adds Lock only for the connected Space', () => {
-    const { container } = render(
-      <SpaceContextMenu {...baseProps} canLock onToggleLock={vi.fn()} />,
-    );
-    expect(labels(container)).toContain('Lock Space');
-  });
-
-  it('says Leave rather than Delete when we do not own the Space', () => {
+  it('offers Leave Space when we do not own the Space', () => {
     const { container } = render(<SpaceContextMenu {...baseProps} isOwned={false} />);
     expect(labels(container)).toContain('Leave Space');
     expect(labels(container)).not.toContain('Delete Space');
   });
 
-  it('arms before deleting, so one stray click cannot drop a Space', () => {
+  it('arms before leaving, so one stray click cannot drop a Space', () => {
     const onDeleteSpace = vi.fn();
     const { container } = render(
-      <SpaceContextMenu {...baseProps} onDeleteSpace={onDeleteSpace} />,
+      <SpaceContextMenu {...baseProps} isOwned={false} onDeleteSpace={onDeleteSpace} />,
     );
 
-    fireEvent.click(itemNamed(container, 'Delete Space'));
+    fireEvent.click(itemNamed(container, 'Leave Space'));
     expect(onDeleteSpace).not.toHaveBeenCalled();
-    expect(labels(container)).toContain('Confirm delete?');
+    expect(labels(container)).toContain('Confirm leave?');
 
-    fireEvent.click(itemNamed(container, 'Confirm delete?'));
+    fireEvent.click(itemNamed(container, 'Confirm leave?'));
     expect(onDeleteSpace).toHaveBeenCalledWith('space-1');
   });
 
