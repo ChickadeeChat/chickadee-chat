@@ -818,6 +818,8 @@ describe('sanitizeCustomSfxSlot', () => {
   it('accepts every known slot id', () => {
     expect(sanitizeCustomSfxSlot('join')).toBe('join');
     expect(sanitizeCustomSfxSlot('leave')).toBe('leave');
+    expect(sanitizeCustomSfxSlot('spaceJoin')).toBe('spaceJoin');
+    expect(sanitizeCustomSfxSlot('spaceLeave')).toBe('spaceLeave');
     expect(sanitizeCustomSfxSlot('connection')).toBe('connection');
   });
 

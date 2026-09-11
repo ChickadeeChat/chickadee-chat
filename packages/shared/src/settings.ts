@@ -138,6 +138,10 @@ export interface PersistedSettings {
   sfxJoinLeaveEnabled: boolean;
   /** The cue for someone LEAVING. */
   sfxLeaveEnabled: boolean;
+  /** The cue for joining/switching a Space. */
+  sfxSpaceJoinEnabled: boolean;
+  /** The cue for leaving a Space. */
+  sfxSpaceLeaveEnabled: boolean;
   sfxMuteEnabled: boolean;
   sfxMuteOtherEnabled: boolean;
   sfxTransmitEnabled: boolean;
@@ -439,6 +443,8 @@ export function defaultSettings(): PersistedSettings {
     sfxVolume: 0.25,
     sfxJoinLeaveEnabled: true,
     sfxLeaveEnabled: true,
+    sfxSpaceJoinEnabled: true,
+    sfxSpaceLeaveEnabled: true,
     sfxMuteEnabled: true,
     sfxMuteOtherEnabled: true,
     sfxTransmitEnabled: false,
@@ -615,6 +621,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   sfxVolume: 'reset',
   sfxJoinLeaveEnabled: 'reset',
   sfxLeaveEnabled: 'reset',
+  sfxSpaceJoinEnabled: 'reset',
+  sfxSpaceLeaveEnabled: 'reset',
   sfxMuteEnabled: 'reset',
   sfxMuteOtherEnabled: 'reset',
   sfxTransmitEnabled: 'reset',
@@ -779,6 +787,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   sfxVolume: 'export',
   sfxJoinLeaveEnabled: 'export',
   sfxLeaveEnabled: 'export',
+  sfxSpaceJoinEnabled: 'export',
+  sfxSpaceLeaveEnabled: 'export',
   sfxMuteEnabled: 'export',
   sfxMuteOtherEnabled: 'export',
   sfxTransmitEnabled: 'export',

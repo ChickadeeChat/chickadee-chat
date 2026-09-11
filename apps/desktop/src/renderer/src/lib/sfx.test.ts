@@ -12,7 +12,7 @@ const ALL_SFX_TYPES: SfxType[] = [
   'transmit-open', 'transmit-close', 'ptt-blocked', 'kicked', 'locked', 'unlocked',
   'ownership', 'spotlight-claim', 'spotlight-lose', 'screen-share-start',
   'screen-share-stop', 'transfer-done', 'transfer-failed', 'connection-warn',
-  'connection-lost', 'connection-restored',
+  'connection-lost', 'connection-restored', 'space-join', 'space-leave',
 ];
 
 describe('SFX_SLOTS', () => {
@@ -101,6 +101,7 @@ describe('playCue under Do Not Disturb', () => {
     'mute', 'unmute', 'ptt-blocked', 'mute-other', 'transmit-open', 'transmit-close',
     'deafen', 'undeafen', 'kicked', 'locked', 'unlocked', 'ownership',
     'connection-warn', 'connection-lost', 'connection-restored',
+    'space-join', 'space-leave',
   ];
 
   beforeEach(() => {

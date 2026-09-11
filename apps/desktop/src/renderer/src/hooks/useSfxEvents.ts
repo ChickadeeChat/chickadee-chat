@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { playCue } from '../lib/sfx';
 import {
+  POST_SPACE_CHANGE_SUPPRESS_MS,
   decideLocalRoomCue,
+  decideLocalSpaceCue,
   decideMuteCue,
   decideScreenShareCue,
   decideSpotlightCue,
@@ -9,6 +11,7 @@ import {
 } from '../lib/sfxTriggers';
 
 interface UseSfxEventsOpts {
+  currentSpaceId: string | null;
   currentRoomId: string | null;
   /** Raw mic-enabled state — drives the transmission SFX (VAD gate / PTT key). */
   micEnabled: boolean;
@@ -32,6 +35,7 @@ interface UseSfxEventsOpts {
  * lib/sfxTriggers; this hook only tracks previous values and timestamps.
  */
 export function useSfxEvents({
+  currentSpaceId,
   currentRoomId,
   micEnabled,
   micButtonOn,
@@ -41,6 +45,9 @@ export function useSfxEvents({
   spotlightHolderId,
   spotlightKind,
 }: UseSfxEventsOpts): void {
+  const prevSpaceIdRef = useRef<string | null>(currentSpaceId);
+  const spaceInitializedRef = useRef(false);
+  const lastSpaceChangeRef = useRef<number>(0);
   const prevRoomIdRef = useRef<string | null>(null);
   const prevMicButtonOnRef = useRef<boolean | null>(null);
   const prevMicEnabledRef = useRef<boolean | null>(null);
@@ -54,12 +61,27 @@ export function useSfxEvents({
   // its own copy for the roster-settle window rather than coupling to this one.
   const lastRoomChangeRef = useRef<number>(0);
 
+  // The local user's own Space join/switch/leave sound.
+  useEffect(() => {
+    const decision = decideLocalSpaceCue({
+      spaceId: currentSpaceId,
+      prevSpaceId: prevSpaceIdRef.current,
+      initialized: spaceInitializedRef.current,
+    });
+    spaceInitializedRef.current = true;
+    if (decision.spaceChanged) lastSpaceChangeRef.current = Date.now();
+    if (decision.cue) playCue(decision.cue);
+    prevSpaceIdRef.current = currentSpaceId;
+  }, [currentSpaceId]);
+
   // The local user's own room join/leave/switch sound. Peer arrivals and
   // departures are usePresenceEvents' job — see decideLocalRoomCue's note.
   useEffect(() => {
+    const suppressRoomLeave = Date.now() - lastSpaceChangeRef.current <= POST_SPACE_CHANGE_SUPPRESS_MS;
     const decision = decideLocalRoomCue({
       roomId: currentRoomId,
       prevRoomId: prevRoomIdRef.current,
+      suppressRoomLeave,
     });
     if (decision.roomChanged) lastRoomChangeRef.current = Date.now();
     if (decision.cue) playCue(decision.cue);

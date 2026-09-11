@@ -1390,6 +1390,7 @@ export function App(): React.JSX.Element {
   }, [signaling.peers, mesh.sharingScreen]);
 
   useSfxEvents({
+    currentSpaceId,
     currentRoomId,
     micEnabled: mesh.micEnabled,
     micButtonOn,

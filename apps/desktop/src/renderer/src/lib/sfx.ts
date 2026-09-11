@@ -27,7 +27,9 @@ export type SfxType =
   | 'transfer-failed'
   | 'connection-warn'
   | 'connection-lost'
-  | 'connection-restored';
+  | 'connection-restored'
+  | 'space-join'
+  | 'space-leave';
 
 /** One synthesized tone: an oscillator with an exponential-decay gain envelope. */
 interface Tone {
@@ -76,6 +78,19 @@ const RECIPES: Record<SfxType, Tone[]> = {
   leave: [
     { freq: 659.25, rampTo: 493.88, rampTime: 0.28, attack: 0.01, duration: 0.34, peak: 0.22 },
     { type: 'triangle', freq: 987.77, attack: 0.01, duration: 0.12, peak: 0.05 },
+  ],
+  // Warm ambient chime — soft ascending triad with gentle attack and subtle shimmer.
+  'space-join': [
+    { freq: 349.23, attack: 0.02, duration: 0.35, peak: 0.25 },
+    { freq: 440, at: 0.08, attack: 0.02, duration: 0.4, peak: 0.28 },
+    { freq: 523.25, at: 0.16, attack: 0.02, duration: 0.5, peak: 0.3 },
+    { type: 'triangle', freq: 1046.5, at: 0.16, attack: 0.02, duration: 0.35, peak: 0.06 },
+  ],
+  // Smooth warm descending resolution — calming mid-register chord descent.
+  'space-leave': [
+    { freq: 523.25, rampTo: 440, rampTime: 0.2, attack: 0.02, duration: 0.35, peak: 0.25 },
+    { freq: 349.23, at: 0.1, rampTo: 261.63, rampTime: 0.25, attack: 0.02, duration: 0.4, peak: 0.25 },
+    { type: 'triangle', freq: 174.61, at: 0.1, attack: 0.02, duration: 0.3, peak: 0.08 },
   ],
   // Very short descending click.
   mute: [{ freq: 400, rampTo: 150, duration: 0.08, peak: 0.5 }],
@@ -175,6 +190,8 @@ const RECIPES: Record<SfxType, Tone[]> = {
 export const SFX_SLOTS: Record<CustomSfxSlot, SfxType[]> = {
   join: ['join'],
   leave: ['leave'],
+  spaceJoin: ['space-join'],
+  spaceLeave: ['space-leave'],
   mute: ['mute', 'unmute', 'ptt-blocked'],
   muteOther: ['mute-other'],
   transmit: ['transmit-open', 'transmit-close'],
@@ -202,6 +219,8 @@ export const CUE_TO_SLOT: Record<SfxType, CustomSfxSlot> = Object.fromEntries(
 export const SLOT_TO_SETTING: Record<CustomSfxSlot, keyof PersistedSettings> = {
   join: 'sfxJoinLeaveEnabled',
   leave: 'sfxLeaveEnabled',
+  spaceJoin: 'sfxSpaceJoinEnabled',
+  spaceLeave: 'sfxSpaceLeaveEnabled',
   mute: 'sfxMuteEnabled',
   muteOther: 'sfxMuteOtherEnabled',
   transmit: 'sfxTransmitEnabled',

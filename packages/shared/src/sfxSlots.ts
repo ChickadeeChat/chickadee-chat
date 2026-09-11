@@ -9,6 +9,8 @@
 export const CUSTOM_SFX_SLOTS = [
   'join',
   'leave',
+  'spaceJoin',
+  'spaceLeave',
   'mute',
   'muteOther',
   'transmit',

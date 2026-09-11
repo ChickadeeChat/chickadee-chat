@@ -3,6 +3,7 @@ import {
   POST_ROOM_CHANGE_SUPPRESS_MS,
   ROSTER_SETTLE_MS,
   decideLocalRoomCue,
+  decideLocalSpaceCue,
   decideMuteCue,
   decideScreenShareCue,
   decideSpotlightCue,
@@ -30,8 +31,50 @@ describe('decideLocalRoomCue', () => {
     expect(decideLocalRoomCue({ ...base, roomId: 'lounge' }).cue).toBe('join');
   });
 
+  it('suppresses leave cue when suppressRoomLeave is true', () => {
+    const d = decideLocalRoomCue({ ...base, roomId: null, prevRoomId: 'general', suppressRoomLeave: true });
+    expect(d).toEqual({ cue: null, roomChanged: true });
+  });
+
   it('stays silent when the room did not change', () => {
     expect(decideLocalRoomCue(base)).toEqual({ cue: null, roomChanged: false });
+  });
+});
+
+describe('decideLocalSpaceCue', () => {
+  it('is silent on cold app launch when restoring saved Space', () => {
+    expect(decideLocalSpaceCue({ spaceId: 's1', prevSpaceId: null, initialized: false })).toEqual({
+      cue: null,
+      spaceChanged: false,
+    });
+  });
+
+  it('plays space-join when joining a Space from none', () => {
+    expect(decideLocalSpaceCue({ spaceId: 's1', prevSpaceId: null, initialized: true })).toEqual({
+      cue: 'space-join',
+      spaceChanged: true,
+    });
+  });
+
+  it('plays space-join when switching directly from one Space to another', () => {
+    expect(decideLocalSpaceCue({ spaceId: 's2', prevSpaceId: 's1', initialized: true })).toEqual({
+      cue: 'space-join',
+      spaceChanged: true,
+    });
+  });
+
+  it('plays space-leave when leaving a Space to no Space', () => {
+    expect(decideLocalSpaceCue({ spaceId: null, prevSpaceId: 's1', initialized: true })).toEqual({
+      cue: 'space-leave',
+      spaceChanged: true,
+    });
+  });
+
+  it('stays silent when the Space did not change', () => {
+    expect(decideLocalSpaceCue({ spaceId: 's1', prevSpaceId: 's1', initialized: true })).toEqual({
+      cue: null,
+      spaceChanged: false,
+    });
   });
 });
 

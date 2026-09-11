@@ -23,6 +23,8 @@ export function SfxTab({
   const [sfxVolume, onChangeSfxVolume] = useSetting('sfxVolume');
   const [sfxJoinLeaveEnabled, onChangeSfxJoinLeaveEnabled] = useSetting('sfxJoinLeaveEnabled');
   const [sfxLeaveEnabled, onChangeSfxLeaveEnabled] = useSetting('sfxLeaveEnabled');
+  const [sfxSpaceJoinEnabled, onChangeSfxSpaceJoinEnabled] = useSetting('sfxSpaceJoinEnabled');
+  const [sfxSpaceLeaveEnabled, onChangeSfxSpaceLeaveEnabled] = useSetting('sfxSpaceLeaveEnabled');
   const [sfxMuteEnabled, onChangeSfxMuteEnabled] = useSetting('sfxMuteEnabled');
   const [sfxMuteOtherEnabled, onChangeSfxMuteOtherEnabled] = useSetting('sfxMuteOtherEnabled');
   const [sfxTransmitEnabled, onChangeSfxTransmitEnabled] = useSetting('sfxTransmitEnabled');
@@ -90,6 +92,32 @@ export function SfxTab({
         slot="leave"
         hasCustom={hasCustom('leave')}
         busy={customSfxBusySlot === 'leave'}
+        onChoose={onChooseCustomSfx}
+        onReset={onResetCustomSfx}
+        onPreview={onPreviewCustomSfx}
+      />
+      <SfxCueRow
+        label="Join Space"
+        hint="Plays when you connect to or switch Spaces."
+        value={sfxSpaceJoinEnabled}
+        onChange={onChangeSfxSpaceJoinEnabled}
+        disabled={!sfxEnabled}
+        slot="spaceJoin"
+        hasCustom={hasCustom('spaceJoin')}
+        busy={customSfxBusySlot === 'spaceJoin'}
+        onChoose={onChooseCustomSfx}
+        onReset={onResetCustomSfx}
+        onPreview={onPreviewCustomSfx}
+      />
+      <SfxCueRow
+        label="Leave Space"
+        hint="Plays when you leave a Space."
+        value={sfxSpaceLeaveEnabled}
+        onChange={onChangeSfxSpaceLeaveEnabled}
+        disabled={!sfxEnabled}
+        slot="spaceLeave"
+        hasCustom={hasCustom('spaceLeave')}
+        busy={customSfxBusySlot === 'spaceLeave'}
         onChoose={onChooseCustomSfx}
         onReset={onResetCustomSfx}
         onPreview={onPreviewCustomSfx}

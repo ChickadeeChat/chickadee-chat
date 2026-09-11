@@ -15,10 +15,15 @@ export const ROSTER_SETTLE_MS = 1000;
 // Mute/transmit cues are suppressed this long after a local room change so the
 // join/leave cue and the (re)asserted gate state don't play over each other.
 export const POST_ROOM_CHANGE_SUPPRESS_MS = 1000;
+// Room leave cue is suppressed this long after a Space change so leaving a Space
+// while in a room doesn't play both room-leave and space-leave simultaneously.
+export const POST_SPACE_CHANGE_SUPPRESS_MS = 500;
 
 export interface LocalRoomCueInput {
   roomId: string | null;
   prevRoomId: string | null;
+  /** When true (e.g. space switch or leave), suppress the room leave cue. */
+  suppressRoomLeave?: boolean;
 }
 
 export interface LocalRoomCueDecision {
@@ -40,8 +45,30 @@ export function decideLocalRoomCue(i: LocalRoomCueInput): LocalRoomCueDecision {
   if (i.roomId === i.prevRoomId) return { cue: null, roomChanged: false };
 
   // A switch counts as a join into the new room.
-  const cue = i.roomId ? ('join' as const) : i.prevRoomId ? ('leave' as const) : null;
+  const cue = i.roomId ? ('join' as const) : i.prevRoomId && !i.suppressRoomLeave ? ('leave' as const) : null;
   return { cue, roomChanged: true };
+}
+
+export interface LocalSpaceCueInput {
+  spaceId: string | null;
+  prevSpaceId: string | null;
+  /** False on the very first evaluation so restoring a saved Space on startup stays silent. */
+  initialized: boolean;
+}
+
+export interface LocalSpaceCueDecision {
+  cue: 'space-join' | 'space-leave' | null;
+  /** True when space changed (join, switch, or leave). */
+  spaceChanged: boolean;
+}
+
+/** Cue for the LOCAL user's own Space join/switch/leave. */
+export function decideLocalSpaceCue(i: LocalSpaceCueInput): LocalSpaceCueDecision {
+  if (!i.initialized || i.spaceId === i.prevSpaceId) return { cue: null, spaceChanged: false };
+
+  // A space switch counts as a join into the new Space.
+  const cue = i.spaceId ? ('space-join' as const) : i.prevSpaceId ? ('space-leave' as const) : null;
+  return { cue, spaceChanged: true };
 }
 
 export interface MuteCueContext {
