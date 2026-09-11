@@ -5682,12 +5682,6 @@
   margin: 0;
   flex: 1 1 auto;
   min-height: 0;
-  /* The box and the track are sized by two different passes: content-sized, the
-     box is `t x content` from flex while the track re-resolves against that
-     definite height to `t^2 x content` (measured: 66px of box uncovered at
-     0.5fr). So the surface is painted here as well as on __inner, or that band
-     reads as a --panel gap opening and closing under the menu mid-reveal. */
-  background: var(--card);
 }
 
 .space-manage-panel--open {
@@ -5757,7 +5751,7 @@
   align-items: center;
   height: 38px;
   margin: calc(var(--s-2) * -1) calc(var(--s-2) * -1) 0;
-  background: var(--veil-1);
+  background: var(--panel);
   border: none;
   border-radius: 0;
   padding: 5px calc(var(--s-2) - var(--scrollbar-w)) 5px var(--s-2);
