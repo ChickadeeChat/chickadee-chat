@@ -132,18 +132,18 @@ describe('SpaceManagePanel — out of a Space', () => {
     expect(tiles(container)).toHaveLength(1);
   });
 
-  it('says so with nothing to switch to, rather than showing an empty grid', () => {
+  it('omits the tile grid when out of a Space with nothing to switch to', () => {
     const { container } = render(<SpaceManagePanel {...noSpace} />);
 
     expect(container.querySelector('.space-manage-panel__grid')).toBeNull();
-    expect(container.querySelector('.space-manage-panel__empty')).not.toBeNull();
+    expect(container.querySelector('.space-manage-panel__actions')).not.toBeNull();
   });
 
-  it('shows the same hint inside a Space that is the only one stored', () => {
+  it('omits the tile grid inside a Space that is the only one stored', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} otherSpaces={[]} />);
 
     expect(container.querySelector('.space-manage-panel__grid')).toBeNull();
-    expect(container.querySelector('.space-manage-panel__empty')).not.toBeNull();
+    expect(container.querySelector('.space-manage-panel__actions')).not.toBeNull();
   });
 
   it('orders action buttons: Create and Join on the left, Copy Code and Space Settings on the right', () => {

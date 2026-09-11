@@ -96,9 +96,9 @@ export function SpaceManagePanel({
   return (
     <>
     <div
-      // --solo: open with no Space active, the one state that still fills the sidebar.
+      // --solo: open with no Space active and tiles to show, filling the sidebar.
       className={`space-manage-panel${open ? ' space-manage-panel--open' : ''}${
-        open && !activeSpace ? ' space-manage-panel--solo' : ''
+        open && !activeSpace && otherSpaces.length > 0 ? ' space-manage-panel--solo' : ''
       }`}
       inert={!open}
       onTransitionEnd={(e) => {
@@ -116,7 +116,7 @@ export function SpaceManagePanel({
                 title="Create Space"
                 aria-label="Create Space"
               >
-                <Plus size={14} />
+                <Plus size={16} />
                 <span>Create</span>
               </button>
 
@@ -127,7 +127,7 @@ export function SpaceManagePanel({
                 title="Join Space"
                 aria-label="Join Space"
               >
-                <LogIn size={14} />
+                <LogIn size={16} />
                 <span>Join</span>
               </button>
             </div>
@@ -159,7 +159,7 @@ export function SpaceManagePanel({
             )}
           </div>
 
-          {gridMounted && (otherSpaces.length > 0 ? (
+          {gridMounted && otherSpaces.length > 0 && (
             <div className="space-manage-panel__grid">
               {otherSpaces.map((s) => (
                 <SpaceGridCard
@@ -171,9 +171,7 @@ export function SpaceManagePanel({
                 />
               ))}
             </div>
-          ) : (
-            <p className="space-manage-panel__empty">Nothing to switch to — create a Space, or join with an invite code.</p>
-          ))}
+          )}
         </div>
       </div>
     </div>

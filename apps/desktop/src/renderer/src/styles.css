@@ -5755,20 +5755,29 @@
 .space-manage-panel__actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 34px;
+  height: 38px;
   margin: calc(var(--s-2) * -1) calc(var(--s-2) * -1) 0;
   background: var(--veil-1);
   border: none;
   border-radius: 0;
-  padding: 3px;
-  gap: 3px;
+  padding: 5px calc(var(--s-2) - var(--scrollbar-w)) 5px var(--s-2);
+  gap: var(--s-2);
+}
+
+.space-manage-panel__actions:only-child {
+  margin-bottom: calc(var(--s-2) * -1);
 }
 
 .space-manage-panel__actions-group {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+
+.space-manage-panel__actions-group:first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .space-manage-action-btn {
@@ -5776,10 +5785,10 @@
   align-items: center;
   justify-content: center;
   height: 28px;
-  background: transparent;
+  background: var(--veil-1);
   border: 1px solid transparent;
   border-radius: var(--r-1);
-  color: var(--dim);
+  color: var(--text);
   font-family: inherit;
   font-size: var(--fs-1);
   cursor: pointer;
@@ -5793,13 +5802,16 @@
 }
 
 .space-manage-action-btn--labeled {
+  flex: 1;
   padding: 0 var(--s-2);
-  gap: var(--s-1);
+  gap: 6px;
+  font-size: var(--fs-2);
   font-weight: var(--fw-1);
 }
 
 .space-manage-action-btn--icon {
   width: 28px;
+  flex-shrink: 0;
   padding: 0;
 }
 
@@ -5822,17 +5834,6 @@
   align-content: start;
 }
 
-/* Stands in for the grid when there is nothing to switch to — which is the
-   no-Space state, i.e. exactly where the fill above applies — so it takes the same
-   leftover height. */
-.space-manage-panel__empty {
-  flex: 1 1 auto;
-  padding: var(--s-3) var(--s-2);
-  text-align: center;
-  font-size: var(--fs-1);
-  font-style: italic;
-  color: var(--dim);
-}
 
 .space-manage-grid-card {
   position: relative;
