@@ -164,6 +164,8 @@
   /* modal overlays + panels */
   --z-nested: 300;
   /* a dialog opened over a modal (e.g. avatar crop) */
+  --z-titlebar: 350;
+  /* the title bar over an open scrim — stays draggable, controls stay live */
   --z-tooltip: 400;
   /* tooltips — always on top */
 

@@ -334,6 +334,10 @@
    the entire app (including live video) for as long as a modal is open.
    --scrim is tuned slightly stronger to carry the focus on its own. */
 .backdrop--scrim {
+  /* Stops at the title bar instead of covering it: draggable regions compose in
+     DOM order, so a full-viewport `no-drag` mounted after TitleBar subtracts the
+     bar's `drag` rect whatever its z-index. */
+  top: 36px;
   background: var(--scrim);
   display: grid;
   place-items: center;
@@ -1538,6 +1542,23 @@
   /* Shell chrome — same --panel as the sidebar + control bar, so the three
      read as ONE continuous frame around the darker stage. */
   background: var(--panel);
+  -webkit-app-region: drag;
+}
+
+body:has(.backdrop--scrim) .title-bar {
+  z-index: var(--z-titlebar);
+  background: linear-gradient(var(--scrim), var(--scrim)), var(--panel);
+}
+
+body:has(.backdrop--scrim) .title-bar__right {
+  -webkit-app-region: drag;
+}
+
+body:has(.backdrop--scrim) .title-bar__brand,
+body:has(.backdrop--scrim) .title-bar__toggle-btn,
+body:has(.backdrop--scrim) .title-bar__collapse-btn {
+  opacity: 0.5;
+  pointer-events: none;
   -webkit-app-region: drag;
 }
 
@@ -3561,10 +3582,8 @@
 .lightbox__close {
   position: absolute;
   /* Clears the 36px title bar and its window controls, the same offsets
-     .update-card-tray uses. The backdrop covers the title bar, so a button in
-     that corner sits directly on the app's own X — and because the FIRST click
-     dismisses the lightbox and uncovers it, the second half of a double-click
-     lands on the real one and quits the app. */
+     .update-card-tray uses — the scrim stops above the bar, which stays live, so
+     a button in that corner would sit directly on the app's own X. */
   top: calc(36px + var(--s-3));
   right: var(--s-4);
   color: var(--on-media);
@@ -6379,9 +6398,9 @@
 
   .settings-panel {
     width: 100vw;
-    height: 100vh;
+    height: 100%;
     max-width: 100vw;
-    max-height: 100vh;
+    max-height: 100%;
     border-radius: 0;
     border: none;
   }
