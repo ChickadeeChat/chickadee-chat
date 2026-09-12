@@ -3976,6 +3976,39 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-color: var(--accent-ink);
 }
 
+.soundboard-panel__search-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.soundboard-panel__search-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.soundboard-panel__settings-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  /* Centers the 14px cog icon directly over the 14px section chevrons below. */
+  margin-right: -5px;
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  border-radius: var(--r-1);
+  color: var(--dim);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.soundboard-panel__settings-btn:hover {
+  color: var(--text);
+  background: var(--veil-1);
+}
+
 /* How many of an owner's clips have actually landed, shown only while some are
    still arriving. Per section rather than per tile: a spinner on each of 25
    tiles is 25 animated layers over live video, and the header is already the
@@ -6316,6 +6349,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
+  padding-bottom: var(--s-4);
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
   transition: scrollbar-color var(--dur-2) var(--ease);
@@ -6559,6 +6593,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     flex-direction: row;
     overflow-y: visible;
     overflow-x: auto;
+    padding-bottom: 0;
   }
 
   .settings-sidebar__title {
@@ -6833,49 +6868,56 @@ button.space-banner-preview:has(img) {
 }
 
 /* ─── Settings → Soundboard sounds manager ───────────────────────────────── */
-/* The X/Y counters in the running-totals line — bolded so they're legible at a glance. */
+/* The X/Y counters in the column header: bolded so they're legible at a glance. */
 .soundboard-manager__stat {
   font-weight: var(--fw-2);
   color: var(--text);
 }
 
-/* At the cap — --danger-fg (not raw --red) since this is label ink, not a fill. */
+/* At the cap: --danger-fg (not raw --red) since this is label ink, not a fill. */
 .soundboard-manager__stat--max {
   color: var(--danger-fg);
 }
 
-/* The totals line doubles as the manager's one feedback slot. Both halves are
-   single-line and never wrap, so this row is exactly one line high whether or
-   not there is a notice — which is the whole point: the message it replaced was
-   a block between a group header and its clips, so it shoved the list down
-   and back every time it appeared. The counts get min-width: 0 + ellipsis so a
-   long notice truncates the notice, never reflows the row. */
-.soundboard-manager__totals {
+.soundboard-manager__column-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--s-2);
-  flex-wrap: nowrap;
+  margin: 0 0 var(--s-1);
+  padding: 0 var(--s-1);
+  flex: none;
+  min-width: 0;
+}
+
+.soundboard-manager__column-header .soundboard-manager__column-title {
+  margin: 0;
+  padding: 0;
 }
 
 .soundboard-manager__counts {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  font-size: var(--fs-1);
+  color: var(--dim);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: normal;
   white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
+  margin-left: auto;
 }
 
 .soundboard-manager__notice {
   display: flex;
   align-items: center;
   gap: var(--s-1);
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  font-size: var(--fs-1);
   color: var(--danger-fg);
   animation: popIn var(--dur-2) var(--ease);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: auto;
 }
 
 .soundboard-manager__notice > svg {
@@ -6913,7 +6955,7 @@ button.space-banner-preview:has(img) {
      grow past the bounded track anyway. */
   grid-template-rows: minmax(0, 1fr);
   gap: var(--s-3);
-  height: 460px;
+  height: 554px;
   margin-top: var(--s-2);
 }
 

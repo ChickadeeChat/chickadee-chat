@@ -260,43 +260,28 @@ export function SoundboardManager({
 
   return (
     <div className="soundboard-manager">
-      {/* The notice shares the ALWAYS-PRESENT totals line rather than getting a
-          row of its own: a row that appears and vanishes pushes the whole clip
-          list down and back, which is exactly what made the old per-group
-          message disruptive. Both halves are single-line and nowrap, so this
-          row's height is fixed whether or not there is anything to say — and
-          the notice lands beside the counter it is explaining. */}
-      <p className="hint soundboard-manager__totals">
-        <span className="soundboard-manager__counts">
-          <strong className={statClass(activeClipCount, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
-            {activeClipCount}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
-          </strong>{' '}
-          active clips (
-          <strong className={statClass(clips.length, MAX_LOCAL_SOUNDBOARD_CLIPS)}>
-            {clips.length}/{MAX_LOCAL_SOUNDBOARD_CLIPS}
-          </strong>{' '}
-          total clips)
-        </span>
-        {notice && (
-          <span className="soundboard-manager__notice" role="status" title={notice}>
-            <AlertTriangle size={12} />
-            {notice}
-          </span>
-        )}
-      </p>
-
-
-      {/* Two columns, two scrollbars: the catalog on the left and every
-          trigger position on the right. Positional bindings re-point
-          themselves whenever clips are activated or reordered, which is the
-          launchpad behaviour the feature wants — but it was previously
-          readable only by scanning the whole catalog for active clips and
-          reading a key off each row. Putting the positions in their own list
-          beside it makes the whole mapping visible at a glance, and is why
-          the per-clip keybind control in a catalog row is gone. */}
-      <div className="soundboard-manager__columns">
+      <div className="soundboard-manager__columns" id="section-soundboard-catalog">
         <section className="soundboard-manager__column">
-          <h4 className="soundboard-manager__column-title">Sound Catalog</h4>
+          <div className="soundboard-manager__column-header">
+            <h4 className="soundboard-manager__column-title">Sound Catalog</h4>
+            {notice ? (
+              <span className="soundboard-manager__notice" role="status" title={notice}>
+                <AlertTriangle size={12} />
+                {notice}
+              </span>
+            ) : (
+              <span className="soundboard-manager__counts">
+                <strong className={statClass(activeClipCount, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
+                  {activeClipCount}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
+                </strong>{' '}
+                active clips (
+                <strong className={statClass(clips.length, MAX_LOCAL_SOUNDBOARD_CLIPS)}>
+                  {clips.length}/{MAX_LOCAL_SOUNDBOARD_CLIPS}
+                </strong>{' '}
+                total clips)
+              </span>
+            )}
+          </div>
           <div className="soundboard-manager__column-body">
           <div className="mod-row">
             <input
@@ -355,7 +340,9 @@ export function SoundboardManager({
         </section>
 
         <section className="soundboard-manager__column">
-          <h4 className="soundboard-manager__column-title">Hotkey Profile</h4>
+          <div className="soundboard-manager__column-header">
+            <h4 className="soundboard-manager__column-title">Hotkey Profile</h4>
+          </div>
           <div className="soundboard-manager__column-body">
             <SoundboardHotkeyProfile
               activeOwnClips={activeOwnClips}

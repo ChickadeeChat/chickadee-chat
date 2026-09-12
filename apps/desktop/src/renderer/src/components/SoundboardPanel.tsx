@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Music, Search, X } from 'lucide-react';
+import { ChevronDown, Music, Search, Settings, X } from 'lucide-react';
 import type { Peer, SoundboardGroup, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
@@ -82,6 +82,8 @@ interface SoundboardPanelProps {
    *  this panel grew; commit=true on release. What the drag actually moves —
    *  the room, or the chat panel beside it — is App's call, not this one's. */
   onDividerDrag?: (deltaPx: number, commit: boolean) => void;
+  /** Open the soundboard settings tab in SettingsModal. */
+  onOpenSettings?: () => void;
 }
 
 /**
@@ -129,6 +131,7 @@ export function SoundboardPanel({
   fillDock,
   onDividerStart,
   onDividerDrag,
+  onOpenSettings,
 }: SoundboardPanelProps): React.JSX.Element {
   // A divider on the panel's LEFT edge grows it with a leftward drag; on the
   // right it is the mirror image.
@@ -359,33 +362,50 @@ export function SoundboardPanel({
         </div>
       )}
 
-      {showSearch && (
-        <div className="search-field__wrap">
-          <Search size={12} className="search-field__icon" />
-          <input
-            type="text"
-            className="search-field__input"
-            placeholder="Search sounds…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              // stopPropagation is load-bearing: without it Escape reaches the
-              // window-level listeners and drops out of fill-screen instead of
-              // just clearing the box.
-              if (e.key === 'Escape' && query) {
-                e.stopPropagation();
-                setQuery('');
-              }
-            }}
-          />
-          {query && (
+      {(showSearch || onOpenSettings) && (
+        <div className="soundboard-panel__search-row">
+          {showSearch ? (
+            <div className="search-field__wrap soundboard-panel__search-field">
+              <Search size={12} className="search-field__icon" />
+              <input
+                type="text"
+                className="search-field__input"
+                placeholder="Search sounds…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  // stopPropagation is load-bearing: without it Escape reaches the
+                  // window-level listeners and drops out of fill-screen instead of
+                  // just clearing the box.
+                  if (e.key === 'Escape' && query) {
+                    e.stopPropagation();
+                    setQuery('');
+                  }
+                }}
+              />
+              {query && (
+                <button
+                  className="search-field__clear"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                >
+                  <X size={10} />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="soundboard-panel__search-field" />
+          )}
+          {onOpenSettings && (
             <button
-              className="search-field__clear"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setQuery('')}
-              aria-label="Clear search"
+              type="button"
+              className="soundboard-panel__settings-btn"
+              onClick={onOpenSettings}
+              title="Soundboard settings"
+              aria-label="Soundboard settings"
             >
-              <X size={10} />
+              <Settings size={14} />
             </button>
           )}
         </div>

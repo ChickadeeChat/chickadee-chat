@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, cleanup, fireEvent } from '@testing-library/react';
+import type { SoundboardLibraryClip } from '@chickadee/shared';
+import { SoundboardPanel } from './SoundboardPanel';
+
+describe('SoundboardPanel', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const baseProps = {
+    ownClips: [],
+    allOwnClips: [],
+    ownGroups: [],
+    peers: [],
+    presetsEnabled: true,
+    customEnabled: true,
+    iconsEnabled: true,
+    labelsEnabled: true,
+    keybindDisplay: 'off' as const,
+    hotkeys: [],
+    selfName: 'Alice',
+    selfAccent: '#ff6700',
+    onTrigger: vi.fn(),
+    subscribeRests: () => () => {},
+  };
+
+  it('renders settings cog button and calls onOpenSettings on click', () => {
+    const onOpenSettings = vi.fn();
+    const { container } = render(
+      <SoundboardPanel {...baseProps} onOpenSettings={onOpenSettings} />,
+    );
+
+    const btn = container.querySelector<HTMLButtonElement>('.soundboard-panel__settings-btn');
+    expect(btn).not.toBeNull();
+    expect(btn?.getAttribute('title')).toBe('Soundboard settings');
+    expect(btn?.getAttribute('aria-label')).toBe('Soundboard settings');
+
+    fireEvent.click(btn!);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders cog button alongside search input when search is shown', () => {
+    // Generate clips so total > 12 to trigger showSearch (10 presets + 5 custom clips)
+    const ownClips: SoundboardLibraryClip[] = Array.from({ length: 5 }, (_, i) => ({
+      hash: `hash-${i}`,
+      name: `Clip ${i}`,
+      durationMs: 1000,
+      sizeBytes: 1024,
+      groupId: 'ungrouped',
+      shared: true,
+    }));
+
+    const { container } = render(
+      <SoundboardPanel
+        {...baseProps}
+        ownClips={ownClips}
+        allOwnClips={ownClips}
+        onOpenSettings={vi.fn()}
+      />,
+    );
+
+    const searchRow = container.querySelector('.soundboard-panel__search-row');
+    expect(searchRow).not.toBeNull();
+
+    const searchInput = searchRow?.querySelector('.search-field__input');
+    expect(searchInput).not.toBeNull();
+
+    const btn = searchRow?.querySelector('.soundboard-panel__settings-btn');
+    expect(btn).not.toBeNull();
+  });
+});

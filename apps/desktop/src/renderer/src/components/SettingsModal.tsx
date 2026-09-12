@@ -1,4 +1,4 @@
-import { Fragment, useState, useRef } from 'react';
+import { Fragment, useEffect, useState, useRef } from 'react';
 import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi, Bell } from 'lucide-react';
 import { resetSettingsPatch, sanitizeUiAccentColor, type PersistedSettings } from '@chickadee/shared';
 
@@ -47,10 +47,16 @@ import { ConnectionTab } from './settings/ConnectionTab';
 export type { SettingsModalProps } from './settings/types';
 
 export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
-  const { displayName, initialTab, onClose, onChangeName, analyserNode } = props;
+  const { displayName, initialTab, initialSectionId, onClose, onChangeName, analyserNode } = props;
 
   const [name, setName] = useState(displayName);
   const [activeTab, setActiveTab] = useState<TabId>((initialTab as TabId) ?? 'profile');
+
+  useEffect(() => {
+    if (initialSectionId) {
+      scrollToSection(initialSectionId);
+    }
+  }, [initialSectionId]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);

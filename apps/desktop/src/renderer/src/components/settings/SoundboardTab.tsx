@@ -291,13 +291,9 @@ export function SoundboardTab({
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-soundboard-catalog" title="Sound Catalog" />
 
       {soundboardAddError && <p className="field-error">{soundboardAddError}</p>}
 
-      {/* Not a row of its own: an appearing/vanishing line above the manager
-          pushed the whole clip list down and back. The manager renders it in
-          its always-present totals line instead. */}
       <SoundboardManager
         clips={soundboardOwnClips}
         groups={soundboardGroups}

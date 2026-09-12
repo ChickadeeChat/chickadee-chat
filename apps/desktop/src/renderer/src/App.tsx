@@ -329,6 +329,7 @@ export function App(): React.JSX.Element {
   const menus = useControlBarMenus();
 
   const [settingsInitialTab, setSettingsInitialTab] = useState('profile');
+  const [settingsInitialSectionId, setSettingsInitialSectionId] = useState<string | undefined>(undefined);
   const [deafened, setDeafened] = useState(() => readSetting('startDeafened'));
   const lastJoinTimeRef = useRef<number>(0);
 
@@ -1907,6 +1908,11 @@ export function App(): React.JSX.Element {
         fillDock={compactMode && dockOutermost === 'soundboard'}
         onDividerStart={snapshotDivider}
         onDividerDrag={dividerFor('soundboard')}
+        onOpenSettings={() => {
+          setSettingsInitialTab('soundboard');
+          setSettingsInitialSectionId('section-soundboard-catalog');
+          setSettingsOpen(true);
+        }}
       />
     ) : null;
 
@@ -2463,6 +2469,7 @@ export function App(): React.JSX.Element {
         <Suspense fallback={null}>
         <SettingsModal
           initialTab={settingsInitialTab}
+          initialSectionId={settingsInitialSectionId}
           hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
           displayName={displayName}
@@ -2561,7 +2568,7 @@ export function App(): React.JSX.Element {
           voicePreference={localVoicePreference}
           onChangeVoicePreference={applyVoicePreference}
           analyserNode={mesh.analyserNode}
-          onClose={() => { setSettingsOpen(false); setSettingsInitialTab('profile'); }}
+          onClose={() => { setSettingsOpen(false); setSettingsInitialTab('profile'); setSettingsInitialSectionId(undefined); }}
           avatarDataUrl={localAvatarUrl}
           selfColor={selfColor}
           onChangeAvatar={handleSaveAvatar}

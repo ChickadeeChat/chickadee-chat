@@ -99,6 +99,7 @@ export interface SettingsModalProps {
   onRenameSoundboardClip: (hash: string, name: string) => void;
   soundboardActionError: string | null;
   initialTab?: string;
+  initialSectionId?: string;
 
 
   /** Master chat switch; off excludes this client from text chat entirely. */
