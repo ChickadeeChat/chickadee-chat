@@ -1,7 +1,8 @@
-import { memo, useMemo } from 'react';
-import { MicOff, VolumeX, Play, EyeOff, Maximize2 } from 'lucide-react';
+import { memo, useMemo, useState } from 'react';
+import { MicOff, Music, VolumeX, Play, EyeOff, Maximize2 } from 'lucide-react';
 import { sanitizeAvatarDataUrl } from '@chickadee/shared';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
+import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { contrastInk, withAlpha } from '../lib/userColors';
 import { formatStatusLine } from '../lib/customStatus';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -52,6 +53,10 @@ export interface ParticipantTileProps {
   onVolumeChange?: (peerId: string, v: number) => void;
   /** Remote only: toggle silence for this peer (click the volume icon). */
   onToggleMute?: (peerId: string) => void;
+  /** Whether this peer's SOUNDBOARD is muted for the local listener. Independent of their voice. */
+  soundboardMuted?: boolean;
+  /** Keyed by stable userId, unlike onToggleMute: the mute list persists across their reconnects. */
+  onToggleSoundboardMute?: (userId: string) => void;
   deafened?: boolean;
   /** Remote only: auto-level incoming audio (compressor + makeup gain) to even out quiet/loud talkers. */
   normalize?: boolean;
@@ -116,6 +121,8 @@ function ParticipantTileImpl({
   userId,
   onVolumeChange,
   onToggleMute,
+  soundboardMuted = false,
+  onToggleSoundboardMute,
   deafened,
   avatarUrl,
   normalize,
@@ -183,6 +190,9 @@ function ParticipantTileImpl({
 
   // Per-listener volume control (remote peers only): a corner icon that reveals a
   // slider on hover. Edits this peer's raw volume factor; master/deafen apply separately.
+  const [sbLinger, setSbLinger] = useState(false);
+  const { arm: armSbLinger, cancel: cancelSbLinger } = useDismissTimeout(() => setSbLinger(false));
+
   const showVolumeControl = !isSelf && onVolumeChange != null && peerId != null;
 
   const renderAvatar = (size: 'sm' | 'lg', showRing: boolean, extraOverlay?: React.ReactNode) => (
@@ -273,12 +283,40 @@ function ParticipantTileImpl({
       {connNote && <div className="tile__conn">{connNote}</div>}
 
       {showVolumeControl && peerId != null && (
-        <TileVolumeControl
-          displayName={displayName}
-          peerVolume={peerVolume ?? 1}
-          onVolumeChange={(v) => onVolumeChange?.(peerId, v)}
-          onToggleMute={onToggleMute ? () => onToggleMute(peerId) : undefined}
-        />
+        /* Stacked rather than a third control in the volume pill: that pill's
+           width is already animated between two fixed states, and a second
+           subject inside it would make the icon it collapses to ambiguous. */
+        <div className="tile__volume-stack">
+          {onToggleSoundboardMute && userId != null && (
+            <button
+              type="button"
+              className={`tile__sb-mute${soundboardMuted ? ' tile__sb-mute--on' : ''}${sbLinger ? ' tile__sb-mute--linger' : ''}`}
+              onClick={(e) => {
+                const wasMuted = soundboardMuted;
+                onToggleSoundboardMute(userId);
+                if (!wasMuted) return cancelSbLinger();
+                // Unmuting drops --on, but the click left the button focused and
+                // :focus-within would hold it on screen until you clicked away.
+                // Blur now and hold it with a class instead, so the state change
+                // is visible for a moment and then it goes on its own.
+                e.currentTarget.blur();
+                setSbLinger(true);
+                armSbLinger(1500);
+              }}
+              title={soundboardMuted ? `Unmute ${displayName}'s soundboard` : `Mute ${displayName}'s soundboard`}
+              aria-label={soundboardMuted ? `Unmute ${displayName}'s soundboard` : `Mute ${displayName}'s soundboard`}
+              aria-pressed={soundboardMuted}
+            >
+              <Music size={15} />
+            </button>
+          )}
+          <TileVolumeControl
+            displayName={displayName}
+            peerVolume={peerVolume ?? 1}
+            onVolumeChange={(v) => onVolumeChange?.(peerId, v)}
+            onToggleMute={onToggleMute ? () => onToggleMute(peerId) : undefined}
+          />
+        </div>
       )}
 
       {showWatch && userId != null && (

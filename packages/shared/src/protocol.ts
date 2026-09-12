@@ -205,6 +205,11 @@ export type ClientMessage =
   | { type: 'set-room-lock'; room: RoomId; locked: boolean }
   // Presence-roster members and the owner still get in while locked.
   | { type: 'set-space-lock'; locked: boolean }
+  // Room-scoped and ephemeral, like set-room-lock: both die with the room
+  // session. Unlike every other moderation command these are NOT silent on the
+  // target — see soundboard-mute-state.
+  | { type: 'set-soundboard-mute'; userId: string; muted: boolean }
+  | { type: 'set-room-soundboard'; room: RoomId; enabled: boolean }
   | { type: 'transfer-ownership'; toUserId: string }
   // Space-scoped rather than a per-user preference: failover only works if EVERY
   // member walks the same list in the same order.
@@ -237,8 +242,9 @@ export type ServerMessage =
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/spaceLocked/
   // bannedUsers/fallbackSignalingUrls/spaceName) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
-  // `moderatorId` is room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; wasEmpty?: boolean; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string }
+  // `moderatorId`, `mutedSoundboards` and `roomSoundboardOff` are room-scoped,
+  // like the spotlight fields.
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; wasEmpty?: boolean; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; roomSoundboardOff?: boolean; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   | { type: 'room-full'; room: RoomId }
@@ -291,6 +297,13 @@ export type ServerMessage =
   // Space-wide: sidebar lock icons must reach members outside the room.
   | { type: 'room-lock-state'; spaceId: string; room: RoomId; locked: boolean }
   | { type: 'space-lock-state'; spaceId: string; locked: boolean }
+  // Room-scoped, unlike room-lock-state: nothing outside the room renders these,
+  // and a soundboard only ever reaches the room. Broadcast rather than enforced
+  // silently because the target plays its own clips optimistically — dropped at
+  // the relay alone, they would hear themselves and reach nobody, indistinguishable
+  // from a network fault.
+  | { type: 'soundboard-mute-state'; room: RoomId; userId: string; muted: boolean }
+  | { type: 'room-soundboard-state'; room: RoomId; enabled: boolean }
   // Full list, space-wide — every member persists it so a future owner can
   // re-seed after a server restart.
   | { type: 'ban-state'; spaceId: string; bannedUsers: BannedUser[] }

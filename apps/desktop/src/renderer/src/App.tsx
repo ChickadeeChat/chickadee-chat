@@ -77,7 +77,7 @@ import { ControlBar } from './components/ControlBar';
 import { ParticipantTile } from './components/ParticipantTile';
 import { ScreenView } from './components/ScreenView';
 import { ChatPanel } from './components/ChatPanel';
-import { SoundboardPanel } from './components/SoundboardPanel';
+import { SoundboardPanel, type SoundboardBlock } from './components/SoundboardPanel';
 import type { ChatIdentity, ChatMessage } from './lib/chatTypes';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
@@ -366,6 +366,7 @@ export function App(): React.JSX.Element {
   const [soundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
+  const [soundboardMutedUsers, setSoundboardMutedUsers] = useSetting('soundboardMutedUsers');
   const [soundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
   const [soundboardShowPeerIcons] = useSetting('soundboardShowPeerIcons');
   const [soundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
@@ -720,6 +721,8 @@ export function App(): React.JSX.Element {
     banUser,
     unbanUser,
     toggleRoomLock,
+    toggleSoundboardMute,
+    toggleRoomSoundboard,
     toggleSpaceLock,
     transferOwnership,
     saveSpaceFallbacks,
@@ -1046,12 +1049,27 @@ export function App(): React.JSX.Element {
     () => new Set(soundboardLibrary.activeOwnClips.map((c) => c.hash)),
     [soundboardLibrary.activeOwnClips],
   );
+  // Both server-side states, resolved once: a moderator muted this client in
+  // the room, or the room's soundboard is off for everyone.
+  // Reads the list through readSetting rather than closing over it, so the
+  // callback identity is stable: ParticipantTile is memoized, and a prop that
+  // changed on every mute would defeat the memo the USERS grid depends on.
+  const toggleSoundboardMuteForUser = useCallback(
+    (uid: string) => {
+      const muted = readSetting('soundboardMutedUsers');
+      setSoundboardMutedUsers(muted.includes(uid) ? muted.filter((id) => id !== uid) : [...muted, uid]);
+    },
+    [setSoundboardMutedUsers],
+  );
+  const soundboardBlock: SoundboardBlock =
+    signaling.roomSoundboardOff ? 'room-off' : signaling.mutedSoundboards.includes(userId) ? 'muted' : null;
   const soundboardPlayback = useSoundboardPlayback({
     subscribe: signaling.subscribe,
     send: signaling.send,
     enabled: soundboardEnabled,
     volume: soundboardVolume,
-    volumes,
+    mutedUserIds: soundboardMutedUsers,
+    blocked: soundboardBlock !== null,
     customEnabled: soundboardCustomEnabled,
     peers: signaling.peers,
     activeOwnHashes,
@@ -1631,6 +1649,8 @@ export function App(): React.JSX.Element {
             userId={peer.userId}
             onVolumeChange={handleVolumeChange}
             onToggleMute={togglePeerMute}
+            soundboardMuted={soundboardMutedUsers.includes(peer.userId)}
+            onToggleSoundboardMute={toggleSoundboardMuteForUser}
             deafened={peer.deafened}
             normalize={normalizeVoices}
             screenSharing={!!peer.screenStreamId}
@@ -1879,6 +1899,8 @@ export function App(): React.JSX.Element {
         selfName={displayName}
         selfAccent={selfColor}
         onTrigger={soundboardPlayback.triggerClip}
+        subscribeRests={soundboardPlayback.subscribeRests}
+        block={soundboardBlock}
         side={soundboardPosition}
         dividerSide={dividerSideFor({ compact: compactMode, side: soundboardPosition })}
         panelWidth={soundboardPanelWidth}
@@ -1999,6 +2021,8 @@ export function App(): React.JSX.Element {
           amModerator={amModerator}
           lockedRoomIds={signaling.lockedRooms}
           onToggleRoomLock={signaling.status === 'connected' ? toggleRoomLock : undefined}
+          roomSoundboardOff={signaling.roomSoundboardOff}
+          onToggleRoomSoundboard={signaling.status === 'connected' ? toggleRoomSoundboard : undefined}
           onUserContextMenu={openUserMenu}
           live={
             compactMode ? (
@@ -2288,16 +2312,30 @@ export function App(): React.JSX.Element {
           !targetIsSelf && !targetIsOwner && (amOwner ? targetInARoom : amModerator && targetInMyRoom);
         const showKickSpace = amOwner && !targetIsSelf && targetOnline;
         const showBan = amOwner && !targetIsSelf;
-        if (!showKickRoom && !showKickSpace && !showBan) return null;
+        // Local mute is not moderation: anyone may silence anyone else's
+        // soundboard for themselves, so this is the one item the matrix above
+        // does not gate — only self is excluded, having nothing to mute.
+        const showLocalMute = !targetIsSelf;
+        const showModMute =
+          !targetIsSelf && !targetIsOwner && targetInMyRoom && (amOwner || amModerator);
+        if (!showKickRoom && !showKickSpace && !showBan && !showLocalMute && !showModMute) return null;
         return (
           <UserContextMenu
             menu={userMenu}
             showKickRoom={showKickRoom}
             showKickSpace={showKickSpace}
             showBan={showBan}
+            showLocalMute={showLocalMute}
+            locallyMuted={soundboardMutedUsers.includes(userMenu.userId)}
+            voiceMuted={mutedUserIds.has(userMenu.userId)}
+            showModMute={showModMute}
+            modMuted={signaling.mutedSoundboards.includes(userMenu.userId)}
             onKickFromRoom={kickFromRoom}
             onKickFromSpace={kickFromSpace}
             onBan={banUser}
+            onToggleLocalMute={toggleSoundboardMuteForUser}
+            onToggleVoiceMute={togglePeerMuteByUserId}
+            onToggleModMute={toggleSoundboardMute}
             onClose={() => setUserMenu(null)}
           />
         );

@@ -57,6 +57,10 @@ export interface SignalingState {
   spotlightKind: 'screen' | 'camera' | null;
   /** Session id of the current room's moderator (longest-present member), or null outside a room. */
   moderatorId: PeerId | null;
+  /** Stable userIds a moderator has muted the soundboard for, in THIS room. Room-scoped and ephemeral. */
+  mutedSoundboards: string[];
+  /** The current room's soundboard is switched off for everyone, the operator included. */
+  roomSoundboardOff: boolean;
   /** Bare ids of this Space's rooms currently locked to new entrants. */
   lockedRooms: string[];
   spaceLocked: boolean;

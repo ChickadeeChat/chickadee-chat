@@ -126,7 +126,7 @@ describe('evaluateRoomEntry', () => {
 });
 
 describe('canModerate', () => {
-  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks'];
+  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks', 'mute-soundboard', 'disable-room-soundboard'];
   const nobody = { isOwner: false, isModerator: false, targetInActorRoom: true, targetIsOwner: false, targetIsSelf: false };
   const owner = { ...nobody, isOwner: true };
   const mod = { ...nobody, isModerator: true };
@@ -160,14 +160,25 @@ describe('canModerate', () => {
     expect(canModerate('ban', { ...owner, targetInActorRoom: false })).toBe(true);
   });
 
-  it('limits a moderator to kick-room + lock-room', () => {
+  it('limits a moderator to the room-scoped actions', () => {
     expect(canModerate('kick-room', mod)).toBe(true);
     expect(canModerate('lock-room', mod)).toBe(true);
+    expect(canModerate('mute-soundboard', mod)).toBe(true);
+    expect(canModerate('disable-room-soundboard', mod)).toBe(true);
     expect(canModerate('kick-space', mod)).toBe(false);
     expect(canModerate('ban', mod)).toBe(false);
     expect(canModerate('unban', mod)).toBe(false);
     expect(canModerate('lock-space', mod)).toBe(false);
     expect(canModerate('transfer', mod)).toBe(false);
+  });
+
+  it('treats a soundboard mute as targeted, so self and the owner are out of reach', () => {
+    // Untargeted in the matrix it would let a moderator mute the owner, and
+    // anyone mute themselves into a state only someone else can undo.
+    expect(canModerate('mute-soundboard', { ...mod, targetIsSelf: true })).toBe(false);
+    expect(canModerate('mute-soundboard', { ...owner, targetIsSelf: true })).toBe(false);
+    expect(canModerate('mute-soundboard', { ...mod, targetIsOwner: true })).toBe(false);
+    expect(canModerate('mute-soundboard', { ...mod, targetInActorRoom: false })).toBe(false);
   });
 
   it('confines a moderator kick to their own room and shields the owner', () => {

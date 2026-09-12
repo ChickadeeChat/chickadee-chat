@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { SoundboardKeybindDisplay } from '@chickadee/shared';
 import { resolveSoundboardIcon } from '../../lib/soundboardIcons';
 import type { SoundboardTile } from '../../lib/soundboardSections';
@@ -10,7 +11,7 @@ interface SoundboardTileButtonProps {
   labelsEnabled: boolean;
   /** Which element the clip's trigger key takes over, if it has one. */
   keybindDisplay: SoundboardKeybindDisplay;
-  /** Global (not per-clip) — greys every tile until the rate gate will accept again. */
+  /** A gate is currently refusing this clip, so the tile greys until it stops. */
   cooldown: boolean;
   /** This clip's bytes are actually in flight right now, as opposed to merely absent. */
   pending?: boolean;
@@ -18,8 +19,14 @@ interface SoundboardTileButtonProps {
 }
 
 /** One launchpad pad. Extracted from the panel body so the section/grid render
- *  stays readable — the accent, icon-fallback and disabled rules all live here. */
-export function SoundboardTileButton({
+ *  stays readable — the accent, icon-fallback and disabled rules all live here.
+ *
+ *  Memoized because the cooldown countdown re-renders the PANEL several times a
+ *  second while any window is open, and a grid can hold ~100 tiles. Every prop
+ *  is a primitive except `tile` (identity-stable, built by the `sections` memo)
+ *  and `onTrigger` (the panel passes the hook's own useCallback straight
+ *  through). Keep both of those true or this memo silently stops paying. */
+function SoundboardTileButtonImpl({
   tile,
   iconsEnabled,
   labelsEnabled,
@@ -48,7 +55,7 @@ export function SoundboardTileButton({
       ? `${tile.name} — syncing…`
       : `${tile.name} — not available from this peer yet`
     : cooldown
-      ? 'Cooldown active...'
+      ? 'Cooling down'
       : keyInIcon || keyInLabel
         ? `${tile.name} — ${tile.keybind}`
         : tile.name;
@@ -96,3 +103,5 @@ export function SoundboardTileButton({
     </button>
   );
 }
+
+export const SoundboardTileButton = memo(SoundboardTileButtonImpl);

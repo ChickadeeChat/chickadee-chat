@@ -9,6 +9,10 @@
  * the call site: if that decision is ever revisited, swapping in the
  * existing file-transfer trust list (autoAcceptEnabled/autoAcceptUsers) is a
  * one-line change here, not a redesign of useSoundboardSync.
+ *
+ * `soundboardMutedUsers` deliberately does NOT come through here, despite
+ * fitting the signature: a mute is audio-only, so a muted peer's tiles stay
+ * pressable by you, and the fetch planner's deps would never re-plan on unmute.
  */
 export function shouldAutoSyncFrom(
   _peerUserId: string,

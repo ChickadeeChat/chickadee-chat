@@ -13,6 +13,8 @@ const BASE_STATE: SignalingState = {
   spotlightHolderId: null,
   spotlightKind: null,
   moderatorId: null,
+  mutedSoundboards: [],
+  roomSoundboardOff: false,
   lockedRooms: [],
   spaceLocked: false,
   bannedUsers: [],
@@ -339,6 +341,31 @@ describe('applyPresenceUpdate', () => {
     expect(modLeft.moderatorId).toBeNull();
     const otherLeft = applyPresenceUpdate(start, { type: 'peer-left', peerId: 'b' } as ServerMessage);
     expect(otherLeft.moderatorId).toBe('a');
+  });
+
+  it('soundboard-mute-state adds and removes userIds without duplicates', () => {
+    const muted = applyPresenceUpdate(BASE_STATE, { type: 'soundboard-mute-state', room: 'general', userId: 'user-a', muted: true } as ServerMessage);
+    expect(muted.mutedSoundboards).toEqual(['user-a']);
+    const again = applyPresenceUpdate(muted, { type: 'soundboard-mute-state', room: 'general', userId: 'user-a', muted: true } as ServerMessage);
+    expect(again.mutedSoundboards).toEqual(['user-a']);
+    const unmuted = applyPresenceUpdate(again, { type: 'soundboard-mute-state', room: 'general', userId: 'user-a', muted: false } as ServerMessage);
+    expect(unmuted.mutedSoundboards).toEqual([]);
+  });
+
+  it('room-soundboard-state stores the INVERSE, since the wire carries enabled', () => {
+    const off = applyPresenceUpdate(BASE_STATE, { type: 'room-soundboard-state', room: 'general', enabled: false } as ServerMessage);
+    expect(off.roomSoundboardOff).toBe(true);
+    const on = applyPresenceUpdate(off, { type: 'room-soundboard-state', room: 'general', enabled: true } as ServerMessage);
+    expect(on.roomSoundboardOff).toBe(false);
+  });
+
+  // Room-scoped, unlike the space fields beside them: leaving a room where you
+  // were muted must not carry that state into the next one.
+  it('a welcome without the room-scoped soundboard fields clears them', () => {
+    const muted = applyPresenceUpdate(BASE_STATE, { type: 'soundboard-mute-state', room: 'general', userId: 'user-a', muted: true } as ServerMessage);
+    const lobby = applyPresenceUpdate(muted, { type: 'welcome', selfId: 's', peers: [], rooms: [] } as ServerMessage);
+    expect(lobby.mutedSoundboards).toEqual([]);
+    expect(lobby.roomSoundboardOff).toBe(false);
   });
 
   it('room-lock-state adds and removes bare room ids without duplicates', () => {

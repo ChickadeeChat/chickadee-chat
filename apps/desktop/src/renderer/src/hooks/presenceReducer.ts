@@ -26,6 +26,8 @@ export const INITIAL: SignalingState = {
   spotlightHolderId: null,
   spotlightKind: null,
   moderatorId: null,
+  mutedSoundboards: [],
+  roomSoundboardOff: false,
   lockedRooms: [],
   spaceLocked: false,
   bannedUsers: [],
@@ -94,6 +96,10 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         spotlightKind: msg.spotlightKind ?? null,
         // Room-scoped like the spotlight: absent (lobby welcome) = no moderator.
         moderatorId: msg.moderatorId ?? null,
+        // Room-scoped too, so a lobby welcome clears them rather than keeping
+        // the state of the room just left.
+        mutedSoundboards: msg.mutedSoundboards ?? [],
+        roomSoundboardOff: msg.roomSoundboardOff ?? false,
         // Space-scoped: omitted on a room-switch welcome, so omit-means-keep.
         lockedRooms: msg.lockedRooms ?? state.lockedRooms,
         spaceLocked: msg.spaceLocked ?? state.spaceLocked,
@@ -151,6 +157,12 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       const others = state.lockedRooms.filter((id) => id !== msg.room);
       return { ...state, lockedRooms: msg.locked ? [...others, msg.room] : others };
     }
+    case 'soundboard-mute-state': {
+      const others = state.mutedSoundboards.filter((id) => id !== msg.userId);
+      return { ...state, mutedSoundboards: msg.muted ? [...others, msg.userId] : others };
+    }
+    case 'room-soundboard-state':
+      return { ...state, roomSoundboardOff: !msg.enabled };
     case 'space-lock-state':
       return { ...state, spaceLocked: msg.locked };
     case 'ban-state':

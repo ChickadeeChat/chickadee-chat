@@ -23,6 +23,16 @@ export const MSG_RATE_LIMIT = 200;
 export const MSG_RATE_WINDOW_MS = 1000;
 
 /**
+ * A backstop against a modified client, not a UX gate: every listener already
+ * runs its own token bucket, so what this bounds is relay fan-out. Well above
+ * the client's own 6/min sustained policy, so a compliant client is never
+ * charged. Unlike MSG_RATE_LIMIT, exceeding it drops the trigger rather than
+ * closing the socket — a soundboard flood is no reason to end someone's call.
+ */
+export const SOUNDBOARD_RATE_LIMIT = 40;
+export const SOUNDBOARD_RATE_WINDOW_MS = 60_000;
+
+/**
  * The Electron client sends no Origin, so an empty allowlist permits all
  * (current behaviour). CSWSH risk is low here (no cookies/auth), but this plus
  * the rate limit and payload cap blunt browser-based resource abuse.

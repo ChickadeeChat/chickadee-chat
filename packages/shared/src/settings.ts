@@ -367,6 +367,12 @@ export interface PersistedSettings {
    * Display only — a collapsed clip still plays and still syncs.
    */
   soundboardHiddenSections: string[];
+  /**
+   * Stable userIds whose soundboard triggers this client drops. Audio only:
+   * their clips keep syncing and their tiles stay pressable by YOU, since a
+   * trigger is gated on its sender and that sender is then you.
+   */
+  soundboardMutedUsers: string[];
   /** Presentational and local only — drops the tile color a peer picked for their clip; your own clips keep theirs. */
   soundboardShowPeerColors: boolean;
   /** Presentational and local only — hides the glyph on a peer's tiles; your own tiles keep theirs. */
@@ -547,6 +553,7 @@ export function defaultSettings(): PersistedSettings {
     soundboardCustomEnabled: true,
     soundboardShowPeerSounds: true,
     soundboardHiddenSections: [],
+    soundboardMutedUsers: [],
     soundboardShowPeerColors: true,
     soundboardShowPeerIcons: true,
     soundboardShowPeerLabels: true,
@@ -712,6 +719,9 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardCustomEnabled: 'reset',
   soundboardShowPeerSounds: 'reset',
   soundboardHiddenSections: 'reset',
+  // Per-person data, like peerVolumes: a reset must not silently un-mute
+  // everyone the user deliberately muted.
+  soundboardMutedUsers: 'preserve',
   soundboardShowPeerColors: 'reset',
   soundboardShowPeerIcons: 'reset',
   soundboardShowPeerLabels: 'reset',
@@ -777,6 +787,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   normalizeVoices: 'export',
   peerVolumes: 'export',
   peerScreenVolumes: 'export',
+  soundboardMutedUsers: 'export',
   inputMode: 'export',
   vadThreshold: 'export',
   vadReleaseMs: 'export',

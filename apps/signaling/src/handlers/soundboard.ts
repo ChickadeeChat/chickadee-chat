@@ -6,13 +6,29 @@ import {
   sanitizeSoundboardTriggerSource,
   type ClientMessage,
 } from '@chickadee/shared';
-import { broadcast, send, type Connection } from '../state';
+import { SOUNDBOARD_RATE_LIMIT, SOUNDBOARD_RATE_WINDOW_MS } from '../config';
+import { bumpRateWindow } from '../logic';
+import { broadcast, roomSoundboardOff, send, soundboardMutes, type Connection } from '../state';
 import { resolveRelayTarget } from './relayTarget';
 
+/**
+ * Gate order is deliberate: the two moderation states are cheap set lookups and
+ * the broadest, so they answer first. The rate window runs LAST so it only ever
+ * charges a trigger that would otherwise have been relayed — charged earlier, a
+ * muted user could exhaust their own budget against nothing.
+ */
 export function handleSoundboardTrigger(conn: Connection, source: unknown, clipId: unknown): void {
   const safeSource = sanitizeSoundboardTriggerSource(source);
   const safeClipId = clampString(clipId, MAX_ID_LEN);
   if (!safeSource || !safeClipId) return;
+  if (!conn.room) return;
+  if (roomSoundboardOff.has(conn.room)) return;
+  if (soundboardMutes.has(`${conn.room}:${conn.peer.userId}`)) return;
+
+  const rate = bumpRateWindow(conn.soundboardRate, Date.now(), SOUNDBOARD_RATE_LIMIT, SOUNDBOARD_RATE_WINDOW_MS);
+  conn.soundboardRate = rate.window;
+  if (rate.limited) return;
+
   broadcast(
     conn.room,
     { type: 'soundboard-trigger', from: conn.peer.id, source: safeSource, clipId: safeClipId },

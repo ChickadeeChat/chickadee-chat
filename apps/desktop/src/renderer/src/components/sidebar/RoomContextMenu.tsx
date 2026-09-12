@@ -1,4 +1,4 @@
-import { Pencil, Trash2, Lock, LockOpen } from 'lucide-react';
+import { Pencil, Trash2, Lock, LockOpen, Volume2, VolumeX } from 'lucide-react';
 import type { Room } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
 
@@ -15,9 +15,12 @@ interface RoomContextMenuProps {
   /** Whether this room is currently locked to new entrants. */
   locked?: boolean;
   onToggleLock?: (roomId: string, locked: boolean) => void;
+  /** Same authority as the lock, and the same ephemeral lifetime — both die with the room session. */
+  soundboardOff?: boolean;
+  onToggleSoundboard?: (roomId: string, enabled: boolean) => void;
 }
 
-/** Right-click context menu for a room row: Rename / Lock–Unlock / Remove, each shown only when authorized. */
+/** Right-click context menu for a room row: Rename / Lock–Unlock / soundboard / Remove, each shown only when authorized. */
 export function RoomContextMenu({
   menu,
   onClose,
@@ -27,6 +30,8 @@ export function RoomContextMenu({
   canLock = false,
   locked = false,
   onToggleLock,
+  soundboardOff = false,
+  onToggleSoundboard,
 }: RoomContextMenuProps): React.JSX.Element {
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
@@ -53,6 +58,19 @@ export function RoomContextMenu({
           >
             {locked ? <LockOpen size={13} /> : <Lock size={13} />}
             {locked ? 'Unlock room' : 'Lock room'}
+          </button>
+        )}
+        {canLock && onToggleSoundboard && (
+          <button
+            className="menu-item"
+            title={soundboardOff ? undefined : 'Silences every soundboard in this room, yours included.'}
+            onClick={() => {
+              onToggleSoundboard(menu.room.id, soundboardOff);
+              onClose();
+            }}
+          >
+            {soundboardOff ? <Volume2 size={13} /> : <VolumeX size={13} />}
+            {soundboardOff ? 'Enable room soundboard' : 'Disable room soundboard'}
           </button>
         )}
         {canManage && (

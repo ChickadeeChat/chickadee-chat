@@ -26,19 +26,33 @@ export interface RateState {
  * over time instead, and the escalating cooldown falls out of it — drain the
  * burst and the next trigger waits `refillMs` — with no penalty level, no decay
  * timer and nothing remembering the offence.
+ *
+ * The BURST is what makes rapid-fire fun and it is self-limiting; the REFILL is
+ * what decides whether someone can keep it up all night, so strictness belongs
+ * there. At 4s this was 15/min sustained per person, i.e. a clip a second
+ * room-wide in a four-person room, indefinitely. 10s is 6/min: four back to
+ * back whenever you want, then one every ten seconds.
+ *
+ * The FLOOR shapes that burst and nothing else — it cannot change the sustained
+ * rate, which is the refill's alone. 800ms rather than the original 400 because
+ * the case a short floor protected no longer exists: hammering ONE clip is
+ * forbidden outright by the repeat gate below, so this only governs how fast
+ * you cycle through different clips, and at 400 that read as a machine gun.
+ * Four clips now span 2.4s instead of 1.2s. Still about a beat, so a two-sound
+ * combo survives; at 1000 it starts to read as a pause between them.
  */
-export const LOCAL_TRIGGER_POLICY: RatePolicy = { floorMs: 400, burst: 4, refillMs: 4_000 };
+export const LOCAL_TRIGGER_POLICY: RatePolicy = { floorMs: 800, burst: 4, refillMs: 10_000 };
 
 /**
  * Deliberately MORE lenient than the local policy, and the ordering is
  * load-bearing in both halves. The floor: a sender allowed to fire faster than
  * its listeners accept would play clips audible to itself and to nobody else,
- * so 400 > 250 leaves jitter headroom. The rate: 20/min against the sender's
- * 15/min, so ordinary clock drift can never drop a compliant peer's trigger.
+ * so 800 > 250 leaves jitter headroom. The rate: 7.5/min against the sender's
+ * 6/min, so ordinary clock drift can never drop a compliant peer's trigger.
  * Any strictness beyond that buys nothing here — this gate exists for a
  * modified client, which the burst bounds either way.
  */
-export const PEER_TRIGGER_POLICY: RatePolicy = { floorMs: 250, burst: 6, refillMs: 3_000 };
+export const PEER_TRIGGER_POLICY: RatePolicy = { floorMs: 250, burst: 6, refillMs: 8_000 };
 
 /** Concurrency cap: a newest trigger is dropped (not queued) once at the cap. */
 export function canPlayTrigger(activeVoices: number, max: number = MAX_CONCURRENT_SOUNDBOARD_VOICES): boolean {
@@ -97,6 +111,49 @@ export function pruneRateStates(
 }
 
 /**
+ * Repeat gate: the same CLIP, whoever fired it. The bucket above bounds how
+ * much sound arrives; this bounds how much of it is the same sound, which is
+ * the half people actually complain about. Sender-agnostic on purpose — a
+ * per-sender window is defeated outright by two people alternating one airhorn.
+ *
+ * Local sits above inbound for the reason the two floors are asymmetric: a
+ * listener stamps its entry a network hop LATER than the sender did, so its
+ * elapsed time is the smaller of the two, and equal windows would drop a
+ * compliant sender's clip into a room that cannot hear it.
+ */
+export const CLIP_REPEAT_INBOUND_MS = 5_000;
+export const CLIP_REPEAT_LOCAL_MS = 6_000;
+
+/**
+ * `ok` is whether this clip may sound now; `waitMs` is how long until it may,
+ * which holds either way so the panel can grey exactly the tile that is resting
+ * — the same contract `takeToken` has for the whole board.
+ *
+ * Mutates on accept (the `prunePendingTriggers` idiom, not `takeToken`'s
+ * returned state) because one map is shared by the inbound and local paths:
+ * the whole point is that a peer's press and yours consume the same slot.
+ */
+export function takeClipSlot(
+  lastPlayed: Map<string, number>,
+  ref: string,
+  now: number,
+  windowMs: number,
+): { ok: boolean; waitMs: number } {
+  const last = lastPlayed.get(ref);
+  if (last !== undefined && now - last < windowMs) {
+    return { ok: false, waitMs: Math.ceil(windowMs - (now - last)) };
+  }
+  // Pruned on write, like prunePendingTriggers: nothing else ever revisits the
+  // entry of a clip that is never fired again. Keyed off the LONGER window, so
+  // the inbound path can't drop an entry the local path still owes a wait on.
+  for (const [key, at] of lastPlayed) {
+    if (now - at >= CLIP_REPEAT_LOCAL_MS) lastPlayed.delete(key);
+  }
+  lastPlayed.set(ref, now);
+  return { ok: true, waitMs: windowMs };
+}
+
+/**
  * How long a trigger naming a clip this device has not synced yet stays
  * eligible to play once the bytes land. Sync is a background pull, so a peer
  * can press a sound before this device holds it — `playClip` then reads an
@@ -111,8 +168,14 @@ export function pruneRateStates(
 export const PENDING_TRIGGER_TTL_MS = 10_000;
 
 export interface PendingTrigger {
-  /** Session id of the presser — the float note's anchor and the mute-gate key. */
+  /** Session id of the presser — the float note's anchor. */
   fromPeerId: string;
+  /**
+   * Stable id of the presser, captured at press time rather than resolved at
+   * replay: the mute gate keys on it, and a peer who reconnects inside the TTL
+   * has a new session id that no longer resolves to them.
+   */
+  fromUserId: string;
   at: number;
 }
 
@@ -148,13 +211,16 @@ export function takePendingTrigger(
 }
 
 /**
- * Local mute gate: usePeerVolumes has no separate mute flag — silence is just
- * volume <= 0 (see its pvMuted convention) — so a peer silenced that way
- * should be inaudible everywhere, including their soundboard triggers, not
- * just their mic.
+ * Local mute gate, keyed on the sender's STABLE userId and backed by its own
+ * setting rather than by `peerVolumes`. It used to read the voice map, which
+ * made silencing someone's sounds and silencing their voice the same act — the
+ * one thing people asked to separate.
+ *
+ * Audio only: a muted peer's clips keep syncing and their tiles stay pressable,
+ * because this gates the SENDER and pressing their tile makes that sender you.
  */
-export function isSenderMuted(fromPeerId: string, volumes: Record<string, number>): boolean {
-  return (volumes[fromPeerId] ?? 1) <= 0;
+export function isSenderMuted(fromUserId: string, mutedUserIds: readonly string[]): boolean {
+  return mutedUserIds.includes(fromUserId);
 }
 
 /** The slice of a Peer this module needs — the hashes they currently advertise. */

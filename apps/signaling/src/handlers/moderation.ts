@@ -7,11 +7,14 @@ import {
   type BannedUser,
 } from '@chickadee/shared';
 import {
+  broadcast,
   broadcastSpace,
   roomLocks,
   roomModeratorId,
+  roomSoundboardOff,
   rooms,
   send,
+  soundboardMutes,
   spaceBans,
   spaceConnections,
   spaceFallbacks,
@@ -168,6 +171,50 @@ export function handleSetRoomLock(conn: Connection, room: unknown, locked: boole
   if (!changed) return;
   broadcastSpace(conn.space, { type: 'room-lock-state', spaceId: conn.space, room: bare, locked });
   console.log(`[room-lock] ${conn.peer.displayName} ${locked ? 'locked' : 'unlocked'} room "${fullRoomId}"`);
+}
+
+/**
+ * Unlike every other command here, a deny is silent but a GRANT is announced to
+ * the room rather than only enforced at the relay: the target plays its own
+ * clips optimistically, so a silent drop would leave them hearing themselves and
+ * reaching nobody. Broadcast room-only, since nothing outside the room renders it.
+ */
+export function handleSetSoundboardMute(conn: Connection, userId: unknown, muted: boolean): void {
+  const targetUserId = clampString(userId, MAX_ID_LEN);
+  if (!targetUserId) return;
+  const grant = allowed(conn, 'mute-soundboard', targetUserId);
+  if (!grant) return;
+  // Scoped to the TARGET's room, never the actor's. They are the same room for a
+  // moderator (the matrix confines them to it), but an owner may act across
+  // rooms, and keying on theirs would file the mute against a room the target is
+  // not in — a no-op that still reported success. Also rules out a target who is
+  // offline or in the lobby, where there is no soundboard to mute.
+  const room = grant.target?.room;
+  if (!room) return;
+
+  const key = `${room}:${targetUserId}`;
+  const changed = muted ? !soundboardMutes.has(key) : soundboardMutes.delete(key);
+  if (muted) soundboardMutes.add(key);
+  if (!changed) return;
+  broadcast(room, { type: 'soundboard-mute-state', room: bareRoomId(conn.space, room), userId: targetUserId, muted });
+  console.log(`[soundboard-mute] ${conn.peer.displayName} ${muted ? 'muted' : 'unmuted'} userId ${targetUserId} in room "${room}"`);
+}
+
+/** The room-wide twin of the above, and the same operand rules as handleSetRoomLock. */
+export function handleSetRoomSoundboard(conn: Connection, room: unknown, enabled: boolean): void {
+  const bare = clampString(room, MAX_ID_LEN);
+  if (!bare) return;
+  if (!allowed(conn, 'disable-room-soundboard', '')) return;
+  const fullRoomId = `${conn.space}:${bare}`;
+  const isOwner = spaceOwners.get(conn.space) === conn.peer.userId;
+  if (!isOwner && fullRoomId !== conn.room) return;
+  if (!rooms.has(fullRoomId)) return;
+
+  const changed = enabled ? roomSoundboardOff.delete(fullRoomId) : !roomSoundboardOff.has(fullRoomId);
+  if (!enabled) roomSoundboardOff.add(fullRoomId);
+  if (!changed) return;
+  broadcast(fullRoomId, { type: 'room-soundboard-state', room: bare, enabled });
+  console.log(`[room-soundboard] ${conn.peer.displayName} ${enabled ? 'enabled' : 'disabled'} the soundboard in room "${fullRoomId}"`);
 }
 
 export function handleSetSpaceLock(conn: Connection, locked: boolean): void {

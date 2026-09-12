@@ -105,6 +105,10 @@ interface SidebarProps {
   lockedRoomIds?: string[];
   /** Lock/unlock a room (owner any active room; moderator their own). */
   onToggleRoomLock?: (roomId: string, locked: boolean) => void;
+  /** Whether THIS room's soundboard is switched off. Room-scoped, so it only ever describes the current room. */
+  roomSoundboardOff?: boolean;
+  /** Same authority and lifetime as the room lock. */
+  onToggleRoomSoundboard?: (roomId: string, enabled: boolean) => void;
   /** Open the moderation context menu for a USERS-list entry (right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   /** Compact-dock live strip, rendered above the footer. A slot rather than the
@@ -174,6 +178,8 @@ export function Sidebar({
   amModerator = false,
   lockedRoomIds,
   onToggleRoomLock,
+  roomSoundboardOff = false,
+  onToggleRoomSoundboard,
   onUserContextMenu,
   live,
 }: SidebarProps): React.JSX.Element {
@@ -330,6 +336,10 @@ export function Sidebar({
           canLock={roomLockable(menu.room.id)}
           locked={lockedRoomIds?.includes(menu.room.id) ?? false}
           onToggleLock={onToggleRoomLock}
+          // Room-scoped state, so it only ever describes the room we are IN.
+          // Offering it on another room's row would report this room's state there.
+          soundboardOff={menu.room.id === currentRoomId && roomSoundboardOff}
+          onToggleSoundboard={menu.room.id === currentRoomId ? onToggleRoomSoundboard : undefined}
         />
       )}
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Ban, DoorOpen, UserX } from 'lucide-react';
+import { AlertTriangle, Ban, DoorOpen, Music, UserX, Volume2, VolumeX } from 'lucide-react';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { ContextMenu } from './ContextMenu';
 
@@ -18,26 +18,53 @@ interface UserContextMenuProps {
   showKickSpace: boolean;
   /** Owner only: ban the target's userId from the Space (confirmed here). */
   showBan: boolean;
+  /** Anyone may silence anyone else for themselves — neither of these is moderation. */
+  showLocalMute: boolean;
+  locallyMuted: boolean;
+  /** Their VOICE, the same volume-0 silence the tile's volume icon toggles. */
+  voiceMuted: boolean;
+  /** Owner or the room's moderator: silence their soundboard for the WHOLE room. */
+  showModMute: boolean;
+  modMuted: boolean;
   onKickFromRoom: (userId: string) => void;
   onKickFromSpace: (userId: string) => void;
   onBan: (userId: string) => void;
+  onToggleLocalMute: (userId: string) => void;
+  onToggleVoiceMute: (userId: string) => void;
+  onToggleModMute: (userId: string, muted: boolean) => void;
   onClose: () => void;
 }
 
 /**
- * Right-click moderation menu for a user (sidebar USERS row or a participant
- * tile). The parent computes which actions the local user is authorized for
- * (mirroring the server's canModerate matrix) and renders this only when at
- * least one item applies — unauthorized users never see an empty shell.
+ * Right-click menu for a user (sidebar USERS row or a participant tile). The
+ * parent computes which items apply and renders this only when at least one
+ * does — nobody ever sees an empty shell.
+ *
+ * Mostly moderation, mirroring the server's canModerate matrix, but the two
+ * local mutes (voice and soundboard) are personal preferences shown to
+ * everyone, which is why this menu opens for a plain member at all. Both
+ * duplicate a control that already exists on the tile: the point is that a
+ * right-click is where people look for them.
+ *
+ * lucide has no MusicOff, so the soundboard rows keep a constant glyph and let
+ * the label carry the state — a Music/Music2 pair reads as two instruments.
  */
 export function UserContextMenu({
   menu,
   showKickRoom,
   showKickSpace,
   showBan,
+  showLocalMute,
+  locallyMuted,
+  voiceMuted,
+  showModMute,
+  modMuted,
   onKickFromRoom,
   onKickFromSpace,
   onBan,
+  onToggleLocalMute,
+  onToggleVoiceMute,
+  onToggleModMute,
   onClose,
 }: UserContextMenuProps): React.JSX.Element {
   const [banArmed, setBanArmed] = useState(false);
@@ -64,6 +91,45 @@ export function UserContextMenu({
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
       <>
+        {showLocalMute && (
+          <button
+            className="menu-item"
+            title={`Their voice only. ${menu.name}'s soundboard is unaffected.`}
+            onClick={() => {
+              onToggleVoiceMute(menu.userId);
+              onClose();
+            }}
+          >
+            {voiceMuted ? <Volume2 size={13} /> : <VolumeX size={13} />}
+            {voiceMuted ? 'Unmute voice' : 'Mute voice'}
+          </button>
+        )}
+        {showLocalMute && (
+          <button
+            className="menu-item"
+            title={`Their soundboard only. ${menu.name}'s voice is unaffected.`}
+            onClick={() => {
+              onToggleLocalMute(menu.userId);
+              onClose();
+            }}
+          >
+            <Music size={13} />
+            {locallyMuted ? 'Unmute soundboard' : 'Mute soundboard'}
+          </button>
+        )}
+        {showModMute && (
+          <button
+            className="menu-item"
+            title={`Silences ${menu.name}'s soundboard for everyone in this room until it empties.`}
+            onClick={() => {
+              onToggleModMute(menu.userId, !modMuted);
+              onClose();
+            }}
+          >
+            <Music size={13} />
+            {modMuted ? 'Unmute soundboard for room' : 'Mute soundboard for room'}
+          </button>
+        )}
         {showKickRoom && (
           <button
             className="menu-item"

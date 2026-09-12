@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ChevronDown, Music, Search, X } from 'lucide-react';
 import type { Peer, SoundboardGroup, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
@@ -7,9 +7,13 @@ import { PRESET_CLIPS } from '../lib/soundboardAssets';
 import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections, sectionDropsIcons } from '../lib/soundboardSections';
 import { positionKeysByHash } from '../lib/soundboardPositions';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
+import { BOARD_REST } from '../hooks/useSoundboardPlayback';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { useSetting } from '../hooks/useSetting';
 
+
+/** Which server-side moderation state is silencing this client, if either. */
+export type SoundboardBlock = 'muted' | 'room-off' | null;
 
 interface SoundboardPanelProps {
   /** This user's own clips currently marked SHARED (see useSoundboardLibrary.activeOwnClips) — inactive clips never appear here. */
@@ -57,8 +61,11 @@ interface SoundboardPanelProps {
   selfName: string;
   /** The local user's identity colour — tints their section heading and outlines their tiles. Peers' come off their presence entry. */
   selfAccent: string;
-  /** Returns ms until the next trigger is permitted; 0 when there is no window to show. */
-  onTrigger: (source: SoundboardClipSource, clipId: string) => number;
+  onTrigger: (source: SoundboardClipSource, clipId: string) => void;
+  /** Every rest the gates start, pushed. See useSoundboardPlayback.subscribeRests. */
+  subscribeRests: (listener: (key: string, untilMs: number) => void) => () => void;
+  /** A moderator has silenced this client's soundboard. Greys the board and says which. */
+  block?: SoundboardBlock;
   /** Which side of the room this panel docks on — drives its margins. */
   side?: 'left' | 'right';
   /** Which edge carries the divider. Not derived from `side`: the compact dock
@@ -114,6 +121,8 @@ export function SoundboardPanel({
   selfName,
   selfAccent,
   onTrigger,
+  subscribeRests,
+  block = null,
   side,
   dividerSide,
   panelWidth,
@@ -155,9 +164,16 @@ export function SoundboardPanel({
   // Read here rather than passed down: collapsing a section persists and does
   // nothing else, so App has no part in it.
   const [hiddenSections, setHiddenSections] = useSetting('soundboardHiddenSections');
-  const [cooldown, setCooldown] = useState(false);
+  /**
+   * key -> when it may be pressed again; BOARD_REST covers every tile. Written
+   * ONLY from the gates' own pushes, never inferred from a click, so it cannot
+   * drift from what the gates will actually accept.
+   */
+  const [restUntil, setRestUntil] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
-  const cooldownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Read here rather than passed down, exactly like hiddenSections above: muting
+  // a peer's sounds persists and does nothing else.
+  const [mutedUsers, setMutedUsers] = useSetting('soundboardMutedUsers');
 
   function toggleSection(hideKey: string): void {
     setHiddenSections(
@@ -165,30 +181,51 @@ export function SoundboardPanel({
     );
   }
 
-  // Greys every tile for exactly as long as the gate in triggerClip will
-  // refuse the next press, so the UI can't claim a cooldown of its own. That
-  // window grows as the user drains their burst — which is the whole feedback
-  // the rate limit gets, since a drained tile looks like any other cooldown.
-  function handleTrigger(source: SoundboardClipSource, clipId: string): void {
-    if (cooldown) return;
-    const waitMs = onTrigger(source, clipId);
-    if (waitMs <= 0) return;
-    setCooldown(true);
-    if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
-    cooldownTimerRef.current = setTimeout(() => {
-      cooldownTimerRef.current = null;
-      setCooldown(false);
-    }, waitMs);
+  // Two greyouts, one look. The bucket genuinely blocks every tile, so it greys
+  // every tile; the repeat gate blocks one clip, so it greys one. Both arrive
+  // from the gates themselves (see subscribeRests), which is what makes a tile
+  // grey for exactly as long as pressing it would be refused — including rests
+  // this panel never saw start, from a hotkey, a MIDI pad or a peer.
+  useEffect(
+    () =>
+      subscribeRests((key, untilMs) =>
+        setRestUntil((prev) => {
+          const at = Date.now();
+          // Pruned on write, like the gate's own map: nothing else revisits the
+          // entry of a clip that is never pressed again.
+          const next: Record<string, number> = {};
+          for (const [k, until] of Object.entries(prev)) if (until > at) next[k] = until;
+          next[key] = untilMs;
+          return next;
+        }),
+      ),
+    [subscribeRests],
+  );
+
+  function toggleMute(userId: string): void {
+    setMutedUsers(mutedUsers.includes(userId) ? mutedUsers.filter((id) => id !== userId) : [...mutedUsers, userId]);
   }
 
-  // The popover could leak this timer harmlessly (it unmounted on close); a
-  // panel that stays mounted while open cannot.
-  useEffect(
-    () => () => {
-      if (cooldownTimerRef.current) clearTimeout(cooldownTimerRef.current);
-    },
-    [],
-  );
+  // Nothing ticks: this wakes once, at the SOONEST deadline, purely to drop the
+  // rest that just lapsed and let its tiles render enabled again.
+  useEffect(() => {
+    const at = Date.now();
+    const future = Object.values(restUntil).filter((until) => until > at);
+    if (future.length === 0) return;
+    const id = setTimeout(() => {
+      const t = Date.now();
+      setRestUntil((prev) => {
+        const next: Record<string, number> = {};
+        for (const [k, until] of Object.entries(prev)) if (until > t) next[k] = until;
+        // A fresh object even when nothing lapsed, so this effect always re-runs
+        // and re-arms. Normally unreachable (the timer is set to the soonest
+        // deadline), but a backwards clock jump would otherwise strand the
+        // greyout with no timer left to clear it. One spare render beats that.
+        return Object.keys(next).length === Object.keys(prev).length ? { ...prev } : next;
+      });
+    }, Math.min(...future) - at);
+    return () => clearTimeout(id);
+  }, [restUntil]);
 
   useEffect(() => {
     if (!window.chickadee || uniquePeerHashes.length === 0) {
@@ -271,6 +308,10 @@ export function SoundboardPanel({
     return () => el.removeEventListener('wheel', onWheel);
   }, [showBanks, banks.length]);
 
+  // One clock read for the whole render, so every tile agrees about `now`.
+  const renderedAt = Date.now();
+  const boardResting = (restUntil[BOARD_REST] ?? 0) > renderedAt;
+
   return (
     <div
       className={`soundboard-panel side-panel${side === 'left' ? ' side-panel--left' : ''}${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}${fillDock ? ' side-panel--fill' : ''}`}
@@ -285,6 +326,14 @@ export function SoundboardPanel({
           aria-orientation="vertical"
           aria-label="Resize soundboard panel"
         />
+      )}
+
+      {block !== null && (
+        <div className="soundboard-panel__notice" role="status">
+          {block === 'room-off'
+            ? 'The soundboard is switched off for this room.'
+            : 'A moderator has muted your soundboard in this room.'}
+        </div>
       )}
 
       {showBanks && (
@@ -371,6 +420,10 @@ export function SoundboardPanel({
             (n, tile) => (!tile.available && pendingHashes?.has(tile.clipId) ? n + 1 : n),
             0,
           );
+          // Peer sections only: hideKey is a stable userId there, and 'presets'
+          // and 'own' are not people to mute.
+          const muteKey = hideKey !== undefined && hideKey !== 'presets' && hideKey !== 'own' ? hideKey : undefined;
+          const muted = muteKey !== undefined && mutedUsers.includes(muteKey);
           const foldProps: React.HTMLAttributes<HTMLDivElement> =
             hideKey === undefined
               ? {}
@@ -393,6 +446,22 @@ export function SoundboardPanel({
                     {section.tiles.length - syncing}/{section.tiles.length}
                   </span>
                 )}
+                {muteKey !== undefined && (
+                  <button
+                    type="button"
+                    className={`soundboard-panel__section-mute${muted ? ' soundboard-panel__section-mute--on' : ''}`}
+                    // The whole row is a role=button that folds the section, so
+                    // without this a mute would collapse what it just muted.
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleMute(muteKey);
+                    }}
+                    title={muted ? `Unmute ${section.label}'s sounds` : `Mute ${section.label}'s sounds`}
+                    aria-pressed={muted}
+                  >
+                    <Music size={13} />
+                  </button>
+                )}
                 {hideKey !== undefined && (
                   <ChevronDown
                     size={14}
@@ -410,8 +479,8 @@ export function SoundboardPanel({
                       iconsEnabled={!dropIcons && iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
                       labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
                       keybindDisplay={keybindDisplay}
-                      cooldown={cooldown}
-                      onTrigger={handleTrigger}
+                      cooldown={boardResting || (restUntil[tile.ref] ?? 0) > renderedAt}
+                      onTrigger={onTrigger}
                     />
                   ))}
                 </div>

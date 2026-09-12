@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CLIP_REPEAT_INBOUND_MS,
+  CLIP_REPEAT_LOCAL_MS,
   LOCAL_TRIGGER_POLICY,
   MAX_CONCURRENT_SOUNDBOARD_VOICES,
   PEER_TRIGGER_POLICY,
@@ -9,6 +11,7 @@ import {
   isTriggerAdvertised,
   prunePendingTriggers,
   pruneRateStates,
+  takeClipSlot,
   takePendingTrigger,
   takeToken,
   type PendingTrigger,
@@ -134,6 +137,80 @@ describe('takeToken', () => {
   });
 });
 
+describe('takeClipSlot', () => {
+  const WINDOW = 5_000;
+
+  it('accepts the first press of a clip and reports its whole window', () => {
+    const map = new Map<string, number>();
+    expect(takeClipSlot(map, 'preset:a', 1_000, WINDOW)).toEqual({ ok: true, waitMs: WINDOW });
+  });
+
+  it('refuses a repeat inside the window and reports the remainder', () => {
+    const map = new Map<string, number>();
+    takeClipSlot(map, 'preset:a', 1_000, WINDOW);
+    expect(takeClipSlot(map, 'preset:a', 3_000, WINDOW)).toEqual({ ok: false, waitMs: 3_000 });
+  });
+
+  // The same contract takeToken has: a wait it reports is a wait it honours,
+  // so a greyout derived from it can never be wrong in either direction.
+  it('honours its own reported wait exactly', () => {
+    const map = new Map<string, number>();
+    takeClipSlot(map, 'preset:a', 1_000, WINDOW);
+    const blocked = takeClipSlot(map, 'preset:a', 2_000, WINDOW);
+    expect(takeClipSlot(map, 'preset:a', 2_000 + blocked.waitMs - 1, WINDOW).ok).toBe(false);
+    expect(takeClipSlot(map, 'preset:a', 2_000 + blocked.waitMs, WINDOW).ok).toBe(true);
+  });
+
+  it('leaves the stamp untouched when it refuses, so mashing never extends the wait', () => {
+    const map = new Map<string, number>();
+    takeClipSlot(map, 'preset:a', 1_000, WINDOW);
+    for (let t = 1_100; t < 6_000; t += 100) takeClipSlot(map, 'preset:a', t, WINDOW);
+    expect(takeClipSlot(map, 'preset:a', 6_000, WINDOW).ok).toBe(true);
+  });
+
+  it('gates per clip, not globally', () => {
+    const map = new Map<string, number>();
+    takeClipSlot(map, 'preset:a', 1_000, WINDOW);
+    expect(takeClipSlot(map, 'preset:b', 1_000, WINDOW).ok).toBe(true);
+  });
+
+  // A preset id and a custom hash share one key space, so the caller keys on
+  // clipRef(); these are the two shapes it produces.
+  it('keeps a preset and a custom clip apart', () => {
+    const map = new Map<string, number>();
+    takeClipSlot(map, 'preset:air-horn', 1_000, WINDOW);
+    expect(takeClipSlot(map, 'custom:air-horn', 1_000, WINDOW).ok).toBe(true);
+  });
+
+  it('prunes entries past the LONGER window, never one the local path still owes', () => {
+    const map = new Map<string, number>();
+    takeClipSlot(map, 'preset:old', 0, CLIP_REPEAT_INBOUND_MS);
+    // Inside the local window but past the inbound one: pruning on the shorter
+    // window would drop it here and let the local path fire a repeat early.
+    takeClipSlot(map, 'preset:trigger', CLIP_REPEAT_INBOUND_MS + 1, CLIP_REPEAT_INBOUND_MS);
+    expect(map.has('preset:old')).toBe(true);
+
+    takeClipSlot(map, 'preset:trigger2', CLIP_REPEAT_LOCAL_MS, CLIP_REPEAT_INBOUND_MS);
+    expect(map.has('preset:old')).toBe(false);
+  });
+
+  // The sender/receiver ordering, the same implication the two rate policies
+  // are asserted on: anything the local window lets out, every listener's
+  // shorter window accepts — so a compliant press is never played to an empty
+  // room. Swap the two constants and this fails.
+  it('never lets the sender fire a repeat its listeners would drop', () => {
+    const sender = new Map<string, number>();
+    const listener = new Map<string, number>();
+    // The listener stamps a network hop later, which is what eats the slack.
+    const LATENCY = CLIP_REPEAT_LOCAL_MS - CLIP_REPEAT_INBOUND_MS;
+
+    for (let now = 0; now <= 120_000; now += 50) {
+      if (!takeClipSlot(sender, 'preset:a', now, CLIP_REPEAT_LOCAL_MS).ok) continue;
+      expect(takeClipSlot(listener, 'preset:a', now + LATENCY, CLIP_REPEAT_INBOUND_MS).ok).toBe(true);
+    }
+  });
+});
+
 describe('pruneRateStates', () => {
   it('drops a bucket back at capacity, which gates nothing a fresh one would not', () => {
     const states: Record<string, RateState> = { 'user-a': { tokens: 0, at: 0 } };
@@ -174,26 +251,23 @@ describe('pruneRateStates', () => {
 });
 
 describe('isSenderMuted', () => {
-  it('treats an unknown peer as unmuted (default volume 1)', () => {
-    expect(isSenderMuted('peer-a', {})).toBe(false);
+  it('treats an unlisted user as unmuted', () => {
+    expect(isSenderMuted('user-a', [])).toBe(false);
   });
 
-  it('treats volume 0 as muted', () => {
-    expect(isSenderMuted('peer-a', { 'peer-a': 0 })).toBe(true);
+  it('treats a listed user as muted', () => {
+    expect(isSenderMuted('user-a', ['user-a'])).toBe(true);
   });
 
-  it('treats a negative volume as muted', () => {
-    expect(isSenderMuted('peer-a', { 'peer-a': -1 })).toBe(true);
+  it('tracks users independently', () => {
+    expect(isSenderMuted('user-b', ['user-a'])).toBe(false);
   });
 
-  it('treats any positive volume as unmuted', () => {
-    expect(isSenderMuted('peer-a', { 'peer-a': 0.01 })).toBe(false);
-    expect(isSenderMuted('peer-a', { 'peer-a': 2 })).toBe(false);
-  });
-
-  it('tracks peers independently', () => {
-    const volumes = { 'peer-a': 0 };
-    expect(isSenderMuted('peer-b', volumes)).toBe(false);
+  // The gate keys on the STABLE userId, never the session id: keyed on the
+  // latter a mute would forget itself the next time that peer reconnected,
+  // exactly as the per-peer rate bucket would.
+  it('does not match a session id that merely looks similar', () => {
+    expect(isSenderMuted('peer-a', ['user-a'])).toBe(false);
   });
 });
 
@@ -301,12 +375,13 @@ describe('popover tiles agree with the inbound gate', () => {
 
 describe('pending triggers', () => {
   const pendingAt = (at: number): Map<string, PendingTrigger> =>
-    new Map([['hash-a', { fromPeerId: 'alice', at }]]);
+    new Map([['hash-a', { fromPeerId: 'alice', fromUserId: 'user-alice', at }]]);
 
   it('replays a press whose bytes land inside the TTL', () => {
     const pending = pendingAt(1_000);
     expect(takePendingTrigger(pending, 'hash-a', 1_000 + PENDING_TRIGGER_TTL_MS - 1)).toEqual({
       fromPeerId: 'alice',
+      fromUserId: 'user-alice',
       at: 1_000,
     });
   });
@@ -338,8 +413,8 @@ describe('pending triggers', () => {
   // have left, or never had it — so the write path is the only sweep there is.
   it('prunes only entries past the TTL', () => {
     const pending = new Map<string, PendingTrigger>([
-      ['old', { fromPeerId: 'alice', at: 1_000 }],
-      ['recent', { fromPeerId: 'bob', at: 50_000 }],
+      ['old', { fromPeerId: 'alice', fromUserId: 'user-alice', at: 1_000 }],
+      ['recent', { fromPeerId: 'bob', fromUserId: 'user-bob', at: 50_000 }],
     ]);
     prunePendingTriggers(pending, 50_500);
     expect([...pending.keys()]).toEqual(['recent']);

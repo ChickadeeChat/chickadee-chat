@@ -1145,6 +1145,69 @@ await wait(150);
 check('room entry works again after the mod unlocks',
   m3.events.filter((ev) => ev.type === 'welcome').length === 2);
 
+// (2b) Soundboard moderation: room-scoped, ephemeral, and — unlike every other
+// moderation command — announced to the room rather than enforced silently, so
+// the target's own client can stop playing to itself.
+const sbTrigger = () => JSON.stringify({ type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' });
+const sbCount = (c) => c.events.filter((ev) => ev.type === 'soundboard-trigger').length;
+
+m2.ws.send(JSON.stringify({ type: 'set-soundboard-mute', userId: 'uid-m3', muted: true }));
+await wait(150);
+const muteState = (ev) => ev.type === 'soundboard-mute-state' && ev.userId === 'uid-m3';
+check('mod set-soundboard-mute broadcasts soundboard-mute-state to the room',
+  m2.events.some((ev) => muteState(ev) && ev.muted === true && ev.room === MOD_ROOM));
+check('the muted user is told, so their client can stop playing to itself',
+  m3.events.some((ev) => muteState(ev) && ev.muted === true));
+
+const beforeMutedTrigger = sbCount(m2);
+m3.ws.send(sbTrigger());
+await wait(150);
+check('a muted soundboard-trigger is dropped', sbCount(m2) === beforeMutedTrigger);
+
+const beforeModTrigger = sbCount(m3);
+m2.ws.send(sbTrigger());
+await wait(150);
+check('muting one user does not silence the rest of the room', sbCount(m3) === beforeModTrigger + 1);
+
+m2.ws.send(JSON.stringify({ type: 'set-soundboard-mute', userId: 'uid-m3', muted: false }));
+await wait(150);
+const beforeUnmutedTrigger = sbCount(m2);
+m3.ws.send(sbTrigger());
+await wait(150);
+check('unmuting restores the user', sbCount(m2) === beforeUnmutedTrigger + 1);
+
+const beforeM3Mute = m2.events.length;
+m3.ws.send(JSON.stringify({ type: 'set-soundboard-mute', userId: 'uid-m2', muted: true }));
+await wait(150);
+check('non-mod set-soundboard-mute is silently ignored',
+  !m2.events.slice(beforeM3Mute).some((ev) => ev.type === 'soundboard-mute-state'));
+
+m2.ws.send(JSON.stringify({ type: 'set-room-soundboard', room: MOD_ROOM, enabled: false }));
+await wait(150);
+check('mod set-room-soundboard broadcasts room-soundboard-state',
+  m3.events.some((ev) => ev.type === 'room-soundboard-state' && ev.room === MOD_ROOM && ev.enabled === false));
+
+const beforeOffTriggers = sbCount(m2) + sbCount(m3);
+m2.ws.send(sbTrigger());
+m3.ws.send(sbTrigger());
+await wait(150);
+check('the room-wide switch binds the moderator who flipped it too',
+  sbCount(m2) + sbCount(m3) === beforeOffTriggers);
+
+m2.ws.send(JSON.stringify({ type: 'set-room-soundboard', room: MOD_ROOM, enabled: true }));
+await wait(150);
+const beforeBackOn = sbCount(m2);
+m3.ws.send(sbTrigger());
+await wait(150);
+check('re-enabling the room soundboard restores triggers', sbCount(m2) === beforeBackOn + 1);
+
+const m4 = client('ModFour', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m4' });
+const wm4 = await m4.ready;
+check('a mid-joiner inherits the room soundboard state from welcome',
+  Array.isArray(wm4.mutedSoundboards) && wm4.roomSoundboardOff === false);
+m4.ws.close();
+await wait(150);
+
 // (3) Owner authority: claim, then a cross-room kick-from-room.
 const modOwner = client('ModOwner', { room: null, spaceId: MOD_SPACE, userId: 'uid-mod-owner' });
 await modOwner.ready;

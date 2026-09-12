@@ -32,6 +32,9 @@ export interface ModerationActions {
   banUser: (targetUserId: string) => void;
   unbanUser: (targetUserId: string) => void;
   toggleRoomLock: (roomId: string, locked: boolean) => void;
+  /** Server-side, room-scoped and ephemeral — unrelated to the local soundboardMutedUsers list. */
+  toggleSoundboardMute: (targetUserId: string, muted: boolean) => void;
+  toggleRoomSoundboard: (roomId: string, enabled: boolean) => void;
   toggleSpaceLock: (locked: boolean) => void;
   transferOwnership: (toUserId: string) => void;
   saveSpaceFallbacks: (urls: string[]) => void;
@@ -57,12 +60,15 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
   // Inert for plain members, so unauthorized right-clicks never set state (the
   // render site re-checks the full per-target authority matrix anyway).
   const [userMenu, setUserMenu] = useState<UserMenuTarget | null>(null);
+  // Opens for EVERYONE now that the menu carries a local soundboard mute, which
+  // is a personal preference rather than an authority. The render site still
+  // re-checks the full per-target matrix and hides every moderation item, so a
+  // plain member sees only what they are actually allowed to do.
   const openUserMenu = useCallback(
     (targetUserId: string, name: string, x: number, y: number) => {
-      if (!amOwner && !amModerator) return;
       setUserMenu({ userId: targetUserId, name, x, y });
     },
-    [amOwner, amModerator],
+    [],
   );
 
   // Thin senders — authority is enforced server-side (canModerate); the UI only
@@ -83,6 +89,14 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
   );
   const toggleRoomLock = useCallback(
     (roomId: string, locked: boolean) => send({ type: 'set-room-lock', room: roomId, locked }),
+    [send],
+  );
+  const toggleSoundboardMute = useCallback(
+    (targetUserId: string, muted: boolean) => send({ type: 'set-soundboard-mute', userId: targetUserId, muted }),
+    [send],
+  );
+  const toggleRoomSoundboard = useCallback(
+    (roomId: string, enabled: boolean) => send({ type: 'set-room-soundboard', room: roomId, enabled }),
     [send],
   );
   const toggleSpaceLock = useCallback(
@@ -116,6 +130,8 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     userMenu,
     setUserMenu,
     openUserMenu,
+    toggleSoundboardMute,
+    toggleRoomSoundboard,
     kickFromRoom,
     kickFromSpace,
     banUser,

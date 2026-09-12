@@ -1,13 +1,20 @@
 import type { WebSocket } from 'ws';
 import type { Peer, PeerId, Room, RoomId, ServerMessage, SpacePresence } from '@chickadee/shared';
 import { MAX_STICKY_BANNERS, MAX_STICKY_SPACES } from './config';
-import { planLruEvictions } from './logic';
+import { planLruEvictions, type RateWindow } from './logic';
 
 export interface Connection {
   socket: WebSocket;
   peer: Peer;
   space: string;
   room: RoomId | null;
+  /**
+   * Soundboard-trigger rate window. Lives on the connection rather than in
+   * `guards` because every trigger is post-join, so a Connection always exists —
+   * the guards WeakMap is keyed on the socket precisely because the socket-wide
+   * limit also has to cover pre-join messages.
+   */
+  soundboardRate?: RateWindow;
 }
 
 /** room id -> (peer id -> connection). In-memory only; restart clears all state. */
@@ -91,6 +98,23 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
 
 /** Ephemeral room-session state, unlike the sticky space maps: a lock dies with the room session that created it. */
 export const roomLocks = new Set<RoomId>();
+
+/** `${roomId}:${userId}`, ephemeral like roomLocks. */
+export const soundboardMutes = new Set<string>();
+/** Rooms whose soundboard is switched off wholesale, ephemeral like roomLocks. */
+export const roomSoundboardOff = new Set<RoomId>();
+
+/** Muted userIds in one room, for the welcome carriage. */
+export function mutedSoundboardsIn(roomId: RoomId): string[] {
+  const prefix = `${roomId}:`;
+  return [...soundboardMutes].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
+}
+
+/** Both soundboard states die with the room, like the lock beside them. */
+export function clearRoomSoundboardState(roomId: RoomId): void {
+  roomSoundboardOff.delete(roomId);
+  for (const userId of mutedSoundboardsIn(roomId)) soundboardMutes.delete(`${roomId}:${userId}`);
+}
 
 /**
  * The longest-present member, i.e. the first entry of the room's
@@ -251,6 +275,8 @@ export function resetState(): void {
   rooms.clear();
   spotlights.clear();
   roomLocks.clear();
+  soundboardMutes.clear();
+  roomSoundboardOff.clear();
   spaces.clear();
   spacePresence.clear();
   spaceTimeouts.clear();

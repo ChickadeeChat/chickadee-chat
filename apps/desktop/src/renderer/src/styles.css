@@ -2068,6 +2068,73 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    animation — the max-width change is discrete (0s), timed so it snaps open
    before the children fade in and snaps shut only after they've faded out;
    the perceived motion is the children's compositor-only fade/slide. */
+/* The stack owns the corner so a second row can sit ABOVE the volume pill.
+   Only ParticipantTile builds one — ScreenView renders a bare .tile__volume, so
+   its own absolute positioning below has to stay. */
+.tile__volume-stack {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+}
+
+.tile__volume-stack .tile__volume {
+  position: static;
+}
+
+/* Folds out on hovering the stack, never on tile hover: it is a second choice
+   about one person, so it should appear when you reach for the first. Sized to
+   the volume pill's COLLAPSED width so the two read as one column. */
+.tile__sb-mute {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: color-mix(in srgb, var(--float) 96%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--r-1);
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease);
+}
+
+.tile__volume-stack:hover .tile__sb-mute,
+.tile__volume-stack:focus-within .tile__sb-mute {
+  opacity: 0.85;
+  transform: none;
+  pointer-events: auto;
+}
+
+.tile__sb-mute:hover {
+  opacity: 1;
+}
+
+/* Stays put unhovered once it is ON, like the panel's section mute: it is the
+   only thing on screen saying why that person's sounds went quiet. */
+.tile__sb-mute--on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  color: var(--danger-fg);
+}
+
+/* Held for a beat after an UNMUTE so the state change is visible before the
+   button leaves, then it fades out like any other hover reveal. */
+.tile__sb-mute--linger {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
 .tile__volume {
   position: absolute;
   bottom: 10px;
@@ -3921,6 +3988,43 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-variant-numeric: tabular-nums;
 }
 
+/* Sits between the ellipsising label and the fold chevron, so a narrow panel
+   spends its width on the peer's name rather than on this. */
+.soundboard-panel__section-mute {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+.soundboard-panel__section-head:hover .soundboard-panel__section-mute,
+.soundboard-panel__section-mute:focus-visible {
+  opacity: 1;
+}
+.soundboard-panel__section-mute:hover { color: var(--text); }
+/* A mute stays visible unhovered: it is the only thing on screen saying why
+   that person went quiet. Red rather than the accent, matching .tile__sb-mute —
+   one colour for "this person is silenced", wherever the switch happens to be. */
+.soundboard-panel__section-mute--on {
+  opacity: 1;
+  color: var(--danger-fg);
+}
+
+.soundboard-panel__notice {
+  margin-bottom: var(--s-2);
+  padding: var(--s-2);
+  border-radius: var(--r-1);
+  background: color-mix(in srgb, var(--red) 12%, var(--card));
+  color: var(--danger-fg);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+
 .soundboard-panel__scrollable {
   display: flex;
   flex-direction: column;
@@ -4006,6 +4110,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Base rule: compact 38px-tall pad when labels are OFF (icons-only, or both off).
    A lone centred 16px icon (or empty pad), stretching horizontally to fill the row. */
 .soundboard-panel__tile {
+  /* Positioning context for the countdown overlay, which is what keeps the
+     countdown out of the icon/label geometry entirely. */
+  position: relative;
   /* A faint fill (same treatment as .icon-grid__item) so each pad reads as its
      own surface against --float. Transparent tiles relied entirely on the
      hairline border, which is nearly invisible in dark theme. */
@@ -4206,11 +4313,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   cursor: not-allowed;
 }
 
+/* Opacity ONLY, deliberately: the tile's base rule already transitions opacity,
+   so the dim eases in and out, while the `filter: grayscale` this used to also
+   carry was not in that transition and snapped — which is what read as a flash
+   on a short rest. Adding filter to the transition is not the fix: that is
+   paint-per-frame on up to 210 tiles, where opacity is compositor-only. The dim
+   carries "unavailable" on its own. */
 .soundboard-panel__tile--cooldown {
   opacity: 0.5;
   cursor: not-allowed;
   pointer-events: none;
-  filter: grayscale(0.5);
+}
 }
 
 .soundboard-panel__empty {
@@ -5310,12 +5423,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 
 /* ── Room right-click context menu ────────────────────────── */
+/* r-1, not the r-2 every other .menu-surface takes. The radius roles split by
+   how a surface is ANCHORED, not by whether it floats: a cursor-anchored menu
+   reads as attached to the thing that was clicked, so it matches the buttons it
+   contains, while a popover hanging off a control keeps the softer card corner. */
 .ctx-menu {
   position: fixed;
   min-width: 140px;
   display: flex;
   flex-direction: column;
   padding: var(--s-1);
+  border-radius: var(--r-1);
 }
 
 /* Scrolls itself rather than delegating to a .modal-panel__body: this panel has

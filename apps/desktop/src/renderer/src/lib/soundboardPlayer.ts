@@ -20,6 +20,13 @@ const decodedCache = new Map<string, AudioBuffer>();
 const DECODED_CACHE_CAP = 12;
 
 /**
+ * The live node per clip, so a retrigger can restart it. Self-clearing via
+ * `onended`, which is why `clearDecodedCache` still has nothing to do here: a
+ * clip already sounding finishes (or is stopped) on its own either way.
+ */
+const playing = new Map<string, AudioBufferSourceNode>();
+
+/**
  * Pure LRU trim: `Map` iterates in insertion order, so the oldest (least-
  * recently-touched, since callers re-insert on access) entries are simply the
  * first ones — drop from the front until `cache.size` is back at `cap`.
@@ -138,11 +145,24 @@ export async function playClip(
     gain.gain.setValueAtTime(Math.max(0, cueVolume), ctx.currentTime);
     src.connect(gain);
     gain.connect(getMasterBus() ?? ctx.destination);
-    if (onEnded) src.onended = () => onEnded();
-    // Last statement: every earlier `onEnded?.()` returns immediately, and if
-    // this throws `onended` can never fire — so the catch below is always the
-    // FIRST and only call, never a second one.
+    const cacheKey = clipRef(source, clipId);
+    src.onended = () => {
+      // Only if it is still OURS: a restart registers its replacement before
+      // this fires, and deleting blindly would drop the live node's entry.
+      if (playing.get(cacheKey) === src) playing.delete(cacheKey);
+      onEnded?.();
+    };
+    // Retrigger restarts rather than layering. Stacking four copies of one
+    // buffer phases against itself, and it spends the concurrency cap on a
+    // sound already playing. `stop()` fires the old node's `onended`, so the
+    // voice count is decremented for it exactly once, as ever.
+    playing.get(cacheKey)?.stop();
+    // `start()` before `set`, never after: a node registered and then failing to
+    // start would leave an unstarted node in the map, and `stop()` on one of
+    // those throws — which the next press of this clip would swallow, breaking
+    // it for the session.
     src.start();
+    playing.set(cacheKey, src);
     return true;
   } catch {
     onEnded?.();

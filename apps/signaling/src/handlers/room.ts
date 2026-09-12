@@ -24,10 +24,13 @@ import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS } from '../config';
 import {
   broadcast,
   broadcastSpace,
+  clearRoomSoundboardState,
+  mutedSoundboardsIn,
   rememberBanner,
   rememberUiAccent,
   roomLocks,
   roomModeratorId,
+  roomSoundboardOff,
   rooms,
   scheduleSpaceCleanup,
   send,
@@ -243,6 +246,9 @@ function sendWelcome(
     // Computed after the joiner is in the room map, so a first joiner sees
     // themselves as moderator.
     moderatorId: roomModeratorId(fullRoomId),
+    // Room-scoped like moderatorId, so a mid-joiner inherits both.
+    mutedSoundboards: fullRoomId ? mutedSoundboardsIn(fullRoomId) : [],
+    roomSoundboardOff: fullRoomId ? roomSoundboardOff.has(fullRoomId) : false,
     lockedRooms: [...roomLocks].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
     spaceLocked: spaceLocks.get(spaceId) ?? false,
     bannedUsers: spaceBanList ? [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) : [],
@@ -356,6 +362,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
         spotlights.delete(oldFullRoomId);
         // Room locks are session-scoped: the lock dies with the room.
         roomLocks.delete(oldFullRoomId);
+        clearRoomSoundboardState(oldFullRoomId);
       } else {
         // Moderator = longest-present; announce if the departure passed it on.
         syncRoomModerator(oldFullRoomId, prevMod);
@@ -398,6 +405,8 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
         spotlightHolderId: roomSpotlight?.holderId ?? null,
         spotlightKind: roomSpotlight?.kind ?? null,
         moderatorId: roomModeratorId(newFullRoomId),
+        mutedSoundboards: mutedSoundboardsIn(newFullRoomId),
+        roomSoundboardOff: roomSoundboardOff.has(newFullRoomId),
       });
 
       broadcast(newFullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
@@ -458,6 +467,7 @@ export function handleDisconnect(conn: Connection): void {
         spotlights.delete(conn.room);
         // Room locks are session-scoped: the lock dies with the room.
         roomLocks.delete(conn.room);
+        clearRoomSoundboardState(conn.room);
       } else {
         // Moderator = longest-present; announce if the departure passed it on.
         syncRoomModerator(conn.room, prevMod);

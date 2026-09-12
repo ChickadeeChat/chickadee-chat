@@ -347,6 +347,8 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   soundboardShowPeerSounds: "Other Users' Sounds",
   // Collapsed per section from the panel's own headers, never from Settings.
   soundboardHiddenSections: null,
+  // Per-peer data, muted and unmuted from the panel header and the user menu.
+  soundboardMutedUsers: null,
   soundboardShowPeerColors: "Other Users' Tile Colors",
   soundboardShowPeerIcons: "Other Users' Tile Icons",
   soundboardShowPeerLabels: "Other Users' Tile Labels",

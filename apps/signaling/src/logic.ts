@@ -141,7 +141,9 @@ export type ModAction =
   | 'lock-room'
   | 'lock-space'
   | 'transfer'
-  | 'set-fallbacks';
+  | 'set-fallbacks'
+  | 'mute-soundboard'
+  | 'disable-room-soundboard';
 
 const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   'kick-space',
@@ -154,13 +156,14 @@ const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   'set-fallbacks',
 ]);
 /** Aimed at a specific user, vs. a room/space toggle. */
-const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-space', 'ban']);
+const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-space', 'ban', 'mute-soundboard']);
 
 /**
  * The single authority matrix every moderation handler opens with. Owner:
- * everything, but never against themselves. Moderator: kick-room + lock-room
- * only, confined to their own room, never against the owner or themselves.
- * `unban`/`transfer`/locks are untargeted; handlers enforce operand validity
+ * everything, but never against themselves. Moderator: kick-room, lock-room,
+ * mute-soundboard and disable-room-soundboard, confined to their own room,
+ * never against the owner or themselves. `unban`/`transfer`/locks and the
+ * room-wide soundboard switch are untargeted; handlers enforce operand validity
  * separately.
  */
 export function canModerate(
