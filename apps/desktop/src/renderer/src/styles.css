@@ -3572,21 +3572,39 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   z-index: var(--z-modal);
 }
 
+.lightbox__frame {
+  position: relative;
+  display: inline-flex;
+  max-width: 92vw;
+  max-height: 92vh;
+}
+
 .lightbox__img {
   max-width: 92vw;
   max-height: 92vh;
   object-fit: contain;
   border-radius: var(--r-2);
+  display: block;
 }
 
 .lightbox__close {
   position: absolute;
-  /* Clears the 36px title bar and its window controls, the same offsets
-     .update-card-tray uses — the scrim stops above the bar, which stays live, so
-     a button in that corner would sit directly on the app's own X. */
-  top: calc(36px + var(--s-3));
-  right: var(--s-4);
+  top: var(--s-3);
+  right: var(--s-3);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--scrim-media);
   color: var(--on-media);
+}
+
+.lightbox__close:hover {
+  background: var(--scrim-media-2);
+  color: var(--on-media);
+}
+
+.lightbox__close:focus-visible {
+  border-radius: 50%;
 }
 
 .chat-composer {

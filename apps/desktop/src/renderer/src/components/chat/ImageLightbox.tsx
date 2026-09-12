@@ -57,24 +57,30 @@ export function ImageLightbox({
 
   return createPortal(
     <div className="backdrop backdrop--scrim lightbox" onClick={onClose}>
-      <button type="button" className="icon-btn lightbox__close" onClick={onClose} aria-label="Close">
-        <X size={16} />
-      </button>
-      <img
-        ref={imgRef}
-        className="lightbox__img"
-        src={chatImageUrl(hash, mime)}
-        alt=""
-        // Pairs with the scheme's corsEnabled privilege + the handler's ACAO
-        // header, so "Copy image" below draws into an untainted canvas.
-        crossOrigin="anonymous"
-        onClick={(e) => e.stopPropagation()}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          setMenu(contextMenuAnchor(e));
-        }}
-      />
+      <div className="lightbox__frame" onClick={(e) => e.stopPropagation()}>
+        <img
+          ref={imgRef}
+          className="lightbox__img"
+          src={chatImageUrl(hash, mime)}
+          alt=""
+          // Pairs with the scheme's corsEnabled privilege + the handler's ACAO
+          // header, so "Copy image" below draws into an untainted canvas.
+          crossOrigin="anonymous"
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setMenu(contextMenuAnchor(e));
+          }}
+        />
+        <button
+          type="button"
+          className="icon-btn lightbox__close"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <X size={16} />
+        </button>
+      </div>
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
           <>
