@@ -66,8 +66,7 @@ export function AdvancedConnectionSettings({
             <span className="hint" style={{ fontSize: 'var(--fs-0)', opacity: 0.85 }}>
               Leave blank to use the default public signaling server. Anyone in the Space can
               change this, and it applies immediately without needing a working signaling
-              server — so it is also how you move everyone somewhere else while the usual one
-              is down.
+              server. Use this to move everyone somewhere else if the current server is down.
             </span>
           </div>
           <div className="field" style={{ gap: 'var(--s-1)' }}>

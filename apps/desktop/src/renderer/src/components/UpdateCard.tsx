@@ -36,7 +36,7 @@ export function UpdateCard({
         <div className="transfer-card__head">
           <span className="transfer-card__name">
             {status === 'downloaded' ? 'Update ready' : 'Update available'}
-            {version ? ` — v${version}` : ''}
+            {version ? ` (v${version})` : ''}
           </span>
           {status !== 'downloading' && (
             <button

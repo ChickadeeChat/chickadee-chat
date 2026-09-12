@@ -75,7 +75,7 @@ export interface SoundboardLibrary {
   actionError: string | null;
 }
 
-const CAP_ERROR_MESSAGE = `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use — deactivate or remove a sound first.`;
+const CAP_ERROR_MESSAGE = `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use. Deactivate or remove a sound first.`;
 
 /** A bulk activation that hit the cap is a partial success, not a failure — say what didn't fit, not what went wrong. */
 function skippedMessage(skipped: number): string {

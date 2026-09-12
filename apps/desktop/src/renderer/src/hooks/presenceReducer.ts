@@ -50,7 +50,7 @@ function joinDeniedMessage(
       // Realistically either another of your own devices/sessions holds the
       // binding, or someone claimed your userId while the server had no record
       // of it (see spaceIdentities' restart caveat). Say what to actually do.
-      return 'Another session is already using your identity in this Space. Close it and retry — or, if this persists, reset your identity in Settings.';
+      return 'Another session is already using your identity in this Space. Close it and retry. If this persists, reset your identity in Settings.';
   }
 }
 

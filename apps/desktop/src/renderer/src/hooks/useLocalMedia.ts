@@ -166,7 +166,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
       })
       .catch((err) => {
         console.error('getUserMedia failed', err);
-        setMicError('No microphone available — you are in listen-only mode.');
+        setMicError('No microphone available. You are in listen-only mode.');
         setMicEnabled(false);
         micEnabledRef.current = false;
         localStreamRef.current = null;
@@ -303,7 +303,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         setLocalStream(nextStream);
       } catch (err) {
         console.error('input device switch failed', err);
-        setMicError('Could not switch microphone — check the device is still connected.');
+        setMicError('Could not switch microphone. Check the device is still connected.');
       }
     })();
   }, [acquireMicStream, handleMicTrackEnded]);

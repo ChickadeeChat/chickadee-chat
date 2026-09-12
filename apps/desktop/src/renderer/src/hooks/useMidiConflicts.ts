@@ -39,7 +39,7 @@ export function useMidiConflicts(
     if (!conflict) return undefined;
     const names = conflict.others.join(', ');
     return conflict.kind === 'shadowed'
-      ? `Never fires — ${names} already uses this note`
+      ? `Never fires: ${names} already uses this note`
       : `Also on this note: ${names}, which never fires`;
   };
 }

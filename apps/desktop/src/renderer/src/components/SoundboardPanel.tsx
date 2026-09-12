@@ -345,7 +345,7 @@ export function SoundboardPanel({
       <div className="soundboard-panel__scrollable">
         {sections.length === 0 && (
           <div className="soundboard-panel__empty">
-            {query.trim() ? 'No sounds match that search.' : 'No sounds yet — add some in Settings.'}
+            {query.trim() ? 'No sounds match that search.' : 'No sounds yet. Add some in Settings.'}
           </div>
         )}
 

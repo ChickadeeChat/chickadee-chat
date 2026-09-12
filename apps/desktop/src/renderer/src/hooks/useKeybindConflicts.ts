@@ -67,7 +67,7 @@ export function useKeybindConflicts(
     if (!conflict) return undefined;
     const names = conflict.others.join(', ');
     return conflict.kind === 'shadowed'
-      ? `Never fires — ${names} already uses this key`
+      ? `Never fires: ${names} already uses this key`
       : `Also bound to ${names}`;
   };
 }

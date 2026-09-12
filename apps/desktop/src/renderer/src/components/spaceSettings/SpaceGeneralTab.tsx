@@ -89,7 +89,7 @@ export function SpaceGeneralTab({
           <span>Space Banner</span>
           <span className="hint">
             Shown at the top of the sidebar for everyone in this Space. Crops to{' '}
-            <strong>{BANNER_OUTPUT_WIDTH}×{BANNER_OUTPUT_HEIGHT}px</strong> — pick a source at least that large.
+            <strong>{BANNER_OUTPUT_WIDTH}×{BANNER_OUTPUT_HEIGHT}px</strong>. Pick a source at least that large.
           </span>
         </span>
         <div

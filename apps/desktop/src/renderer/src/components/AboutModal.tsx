@@ -26,11 +26,11 @@ function updateStatusLabel(status: UpdateStatus, version: string | null, error: 
     case 'not-available':
       return "You're up to date.";
     case 'available':
-      return `Update available — v${version}`;
+      return `Update available (v${version})`;
     case 'downloading':
       return 'Downloading update…';
     case 'downloaded':
-      return `Update v${version} ready — restart to install.`;
+      return `Update v${version} ready. Restart to install.`;
     case 'error':
       return `Couldn't check for updates${error ? `: ${error}` : ''}`;
     default:

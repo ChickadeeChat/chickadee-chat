@@ -105,7 +105,7 @@ export function SpaceSetupModal({
     setChecking(false);
     setError(
       result.reason === 'unreachable'
-        ? "Couldn't reach the signaling server — check your connection."
+        ? "Couldn't reach the signaling server. Check your connection."
         : 'That Space does not exist (or no one is currently in it).',
     );
   }

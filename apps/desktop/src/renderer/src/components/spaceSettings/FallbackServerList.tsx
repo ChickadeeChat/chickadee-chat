@@ -81,7 +81,7 @@ export function FallbackServerList({
           (!canEdit
             ? 'Tried in order if the signaling server above is unreachable. Only the Space Owner can change these.'
             : !isLive
-              ? "Connect to this Space to change its backup servers — they're shared through the signaling server itself, so they have to be set up in advance. To move everyone right now, change the signaling server above instead."
+              ? "Connect to this Space to change its backup servers. They're shared through the signaling server itself, so they have to be set up in advance. To move everyone right now, change the signaling server above instead."
               : atCap
                 ? `Tried in order if the signaling server above is unreachable. Limit of ${MAX_SPACE_FALLBACKS} reached.`
                 : 'Tried in order if the signaling server above is unreachable. Shared with everyone in the Space, so you all end up in the same place.')

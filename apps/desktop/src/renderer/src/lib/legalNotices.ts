@@ -49,7 +49,7 @@ export const LEGAL_NOTICES: LegalNotice[] = [
     sourceUrl: 'https://github.com/FFmpeg/FFmpeg/commit/e38092ef93',
   },
   {
-    name: 'Room icons — game-icons.net',
+    name: 'Room icons (game-icons.net)',
     license: 'CC BY 3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
     note: 'Icons by the game-icons.net contributors.',

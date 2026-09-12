@@ -90,7 +90,7 @@ function renderGroup(
       <h3 className="srcgroup__title">{title}</h3>
       {showFullScreenAudioWarning && (
         <p className="hint">
-          Sharing a full screen shares all system audio, including voice chat — sharing a single window avoids this.
+          Sharing a full screen shares all system audio, including voice chat. Share a single window to avoid this.
         </p>
       )}
       <div className="srcgroup__grid">

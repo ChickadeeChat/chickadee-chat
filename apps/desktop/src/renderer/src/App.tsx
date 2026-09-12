@@ -871,7 +871,7 @@ export function App(): React.JSX.Element {
     // Belt to the onCreateRoom pre-check's suspenders: one created room per
     // standard member (the server enforces this too and would resync us back).
     if (!amOwner && rooms.some((r) => r.createdBy === userId)) {
-      setModNotice('You already manage a room — delete it to create another.');
+      setModNotice('You already manage a room. Delete it to create another.');
       setCreateOpen(false);
       return;
     }
@@ -1942,7 +1942,7 @@ export function App(): React.JSX.Element {
             // One created room per standard member — say so instead of opening
             // a modal whose submit the server would bounce.
             if (!amOwner && rooms.some((r) => r.createdBy === userId)) {
-              setModNotice('You already manage a room — delete it to create another.');
+              setModNotice('You already manage a room. Delete it to create another.');
               return;
             }
             setCreateOpen(true);
@@ -2204,7 +2204,7 @@ export function App(): React.JSX.Element {
               {currentSpaceId ? (
                 <>
                   <h2>Pick a room to start</h2>
-                  <p>Choose a room from the sidebar — or create your own.</p>
+                  <p>Choose a room from the sidebar, or create your own.</p>
                 </>
               ) : spaces.length > 0 ? (
                 <>

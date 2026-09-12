@@ -207,7 +207,7 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: string): Promi
   let changed = false;
   for (const src of filePaths) {
     if (manifest.length >= MAX_LOCAL_SOUNDBOARD_CLIPS) {
-      errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}) — remove a clip to add more.`);
+      errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}). Remove a clip to add more.`);
       break; // stop before wasting an ffmpeg spawn on a pick that can't be added
     }
     const outcome = await ingestPickedFile(src);
@@ -224,7 +224,7 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: string): Promi
       manifest = added.manifest;
       changed = true;
     } else if (added.error === 'cap') {
-      errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}) — remove a clip to add more.`);
+      errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}). Remove a clip to add more.`);
       break;
     } else {
       // Reported rather than dropped silently, or the pick appears to do nothing.
