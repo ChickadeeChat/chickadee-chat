@@ -3628,8 +3628,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-jump-pill {
   position: absolute;
   bottom: var(--s-2);
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: fit-content;
   display: flex;
   align-items: center;
   gap: var(--s-1);
