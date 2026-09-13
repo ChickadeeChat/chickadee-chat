@@ -25,6 +25,16 @@ const DECODED_CACHE_CAP = 12;
  * clip already sounding finishes (or is stopped) on its own either way.
  */
 const playing = new Map<string, AudioBufferSourceNode>();
+let activePreview: AudioBufferSourceNode | null = null;
+// Bumped on every stop, so a preview whose decode resolves after a newer click
+// (or after the manager unmounts) is discarded instead of starting late.
+let previewSeq = 0;
+
+export function stopClipPreview(): void {
+  previewSeq += 1;
+  activePreview?.stop();
+  activePreview = null;
+}
 
 /**
  * Pure LRU trim: `Map` iterates in insertion order, so the oldest (least-
@@ -126,7 +136,10 @@ export async function playClip(
   source: SoundboardClipSource,
   cueVolume: number,
   onEnded?: () => void,
+  preview = false,
 ): Promise<boolean> {
+  if (preview) stopClipPreview();
+  const seq = preview ? previewSeq : 0;
   try {
     const ctx = getSharedAudioContext();
     if (!ctx) {
@@ -134,7 +147,7 @@ export async function playClip(
       return false;
     }
     const buffer = await getDecodedClip(ctx, clipId, source);
-    if (!buffer) {
+    if (!buffer || (preview && seq !== previewSeq)) {
       onEnded?.();
       return false;
     }
@@ -147,6 +160,7 @@ export async function playClip(
     gain.connect(getMasterBus() ?? ctx.destination);
     const cacheKey = clipRef(source, clipId);
     src.onended = () => {
+      if (activePreview === src) activePreview = null;
       // Only if it is still OURS: a restart registers its replacement before
       // this fires, and deleting blindly would drop the live node's entry.
       if (playing.get(cacheKey) === src) playing.delete(cacheKey);
@@ -162,6 +176,7 @@ export async function playClip(
     // those throws — which the next press of this clip would swallow, breaking
     // it for the session.
     src.start();
+    if (preview) activePreview = src;
     playing.set(cacheKey, src);
     return true;
   } catch {

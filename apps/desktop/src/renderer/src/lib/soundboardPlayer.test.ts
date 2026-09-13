@@ -1,11 +1,25 @@
-import { describe, expect, it } from 'vitest';
-import { evictOldest } from './soundboardPlayer';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearDecodedCache, evictOldest, playClip, stopClipPreview } from './soundboardPlayer';
+import { getSharedAudioContext } from './audioContext';
 
-// AudioBuffer isn't constructible in jsdom (no Web Audio API), so these tests
-// exercise only the pure eviction logic — `as unknown as AudioBuffer` stands
-// in for opaque cache values the function never actually reads.
+vi.mock('./audioContext', () => ({
+  getSharedAudioContext: vi.fn(),
+  getMasterBus: vi.fn(() => ({})),
+}));
+
+// AudioBuffer isn't constructible in jsdom (no Web Audio API), so
+// `as unknown as AudioBuffer` stands in for opaque buffers nothing here reads.
 function fakeBuffer(): AudioBuffer {
   return {} as unknown as AudioBuffer;
+}
+
+interface FakeSourceNode {
+  buffer: AudioBuffer | null;
+  connect: ReturnType<typeof vi.fn>;
+  start: ReturnType<typeof vi.fn>;
+  stop: ReturnType<typeof vi.fn>;
+  onended: (() => void) | null;
 }
 
 describe('evictOldest', () => {
@@ -46,5 +60,98 @@ describe('evictOldest', () => {
     const cache = new Map<string, AudioBuffer>();
     evictOldest(cache, 5);
     expect(cache.size).toBe(0);
+  });
+});
+
+describe('preview playback', () => {
+  let createdSources: FakeSourceNode[];
+
+  beforeEach(() => {
+    createdSources = [];
+    const ctx = {
+      currentTime: 0,
+      destination: {},
+      decodeAudioData: vi.fn().mockResolvedValue(fakeBuffer()),
+      createBufferSource: vi.fn(() => {
+        const src: FakeSourceNode = {
+          buffer: null,
+          connect: vi.fn(),
+          start: vi.fn(),
+          stop: vi.fn(),
+          onended: null,
+        };
+        createdSources.push(src);
+        return src as unknown as AudioBufferSourceNode;
+      }),
+      createGain: vi.fn(() => ({
+        gain: { setValueAtTime: vi.fn() },
+        connect: vi.fn(),
+      })),
+    };
+    vi.mocked(getSharedAudioContext).mockReturnValue(ctx as unknown as AudioContext);
+    window.chickadee = {
+      soundboard: {
+        cache: {
+          read: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
+        },
+      },
+    } as unknown as typeof window.chickadee;
+    clearDecodedCache();
+    stopClipPreview();
+  });
+
+  it('stops an ongoing preview when a different clip preview starts', async () => {
+    await playClip('clip-1', 'custom', 1, undefined, true);
+    expect(createdSources).toHaveLength(1);
+    expect(createdSources[0].start).toHaveBeenCalledTimes(1);
+    expect(createdSources[0].stop).not.toHaveBeenCalled();
+
+    await playClip('clip-2', 'custom', 1, undefined, true);
+    expect(createdSources).toHaveLength(2);
+    expect(createdSources[0].stop).toHaveBeenCalledTimes(1);
+    expect(createdSources[1].start).toHaveBeenCalledTimes(1);
+    expect(createdSources[1].stop).not.toHaveBeenCalled();
+  });
+
+  it('never stops a triggered clip when a preview starts', async () => {
+    await playClip('clip-1', 'custom', 1);
+    await playClip('clip-2', 'custom', 1, undefined, true);
+    expect(createdSources).toHaveLength(2);
+    expect(createdSources[0].stop).not.toHaveBeenCalled();
+
+    stopClipPreview();
+    expect(createdSources[0].stop).not.toHaveBeenCalled();
+    expect(createdSources[1].stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops active preview via stopClipPreview', async () => {
+    await playClip('clip-1', 'custom', 1, undefined, true);
+    expect(createdSources[0].stop).not.toHaveBeenCalled();
+
+    stopClipPreview();
+    expect(createdSources[0].stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards an in-flight preview if a newer preview starts before it decodes', async () => {
+    let resolveFirstRead: (val: Uint8Array) => void = () => {};
+    const firstReadPromise = new Promise<Uint8Array>((resolve) => {
+      resolveFirstRead = resolve;
+    });
+
+    vi.mocked(window.chickadee!.soundboard.cache.read)
+      .mockReturnValueOnce(firstReadPromise)
+      .mockResolvedValueOnce(new Uint8Array([4, 5, 6]));
+
+    const firstPlay = playClip('clip-slow', 'custom', 1, undefined, true);
+    const secondPlay = playClip('clip-fast', 'custom', 1, undefined, true);
+
+    await secondPlay;
+    expect(createdSources).toHaveLength(1);
+    expect(createdSources[0].start).toHaveBeenCalledTimes(1);
+
+    resolveFirstRead(new Uint8Array([1, 2, 3]));
+    await firstPlay;
+
+    expect(createdSources).toHaveLength(1);
   });
 });

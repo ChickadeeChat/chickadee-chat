@@ -7,6 +7,7 @@ import { SoundboardColorPicker } from './SoundboardColorPicker';
 import { GroupGroup } from './SoundboardGroupRow';
 import { SoundboardHotkeyProfile } from './SoundboardHotkeyProfile';
 import { resolveDropTarget, type DragStart, type DragTarget } from './soundboardDragTargets';
+import { stopClipPreview } from '../../lib/soundboardPlayer';
 
 interface SoundboardManagerProps {
   clips: SoundboardLibraryClip[];
@@ -159,6 +160,8 @@ export function SoundboardManager({
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const draggingHash = dragStart?.kind === 'clip' ? dragStart.id : null;
   const draggingGroupId = dragStart?.kind === 'group' ? dragStart.id : null;
+
+  useEffect(() => stopClipPreview, []);
 
   function handleCreate(): void {
     const name = newGroupName.trim();

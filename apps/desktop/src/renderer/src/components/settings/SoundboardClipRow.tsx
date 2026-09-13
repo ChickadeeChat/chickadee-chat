@@ -112,7 +112,7 @@ export function ClipRow({
         title="Preview"
         aria-label={`Preview ${clip.name}`}
         disabled={disabled}
-        onClick={() => void playClip(clip.hash, 'custom', soundboardVolume)}
+        onClick={() => void playClip(clip.hash, 'custom', soundboardVolume, undefined, true)}
       >
         <Play size={14} />
       </button>
