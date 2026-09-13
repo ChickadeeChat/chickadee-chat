@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
-import type { SoundboardLibraryClip } from '@chickadee/shared';
+import type { Peer, SoundboardLibraryClip } from '@chickadee/shared';
 import { SoundboardPanel } from './SoundboardPanel';
 
 describe('SoundboardPanel', () => {
@@ -69,5 +69,37 @@ describe('SoundboardPanel', () => {
 
     const btn = searchRow?.querySelector('.soundboard-panel__settings-btn');
     expect(btn).not.toBeNull();
+  });
+
+  it('renders section mute button for peer and toggles muted class on click', () => {
+    const peer = {
+      id: 'peer-1',
+      userId: 'user-bob',
+      displayName: 'Bob',
+      accentColor: '#33ccff',
+      soundboardClips: [
+        { hash: 'a'.repeat(64), name: 'Bob Clip', durationMs: 1000, sizeBytes: 1024 },
+      ],
+    } as unknown as Peer;
+
+    const { container } = render(
+      <SoundboardPanel
+        {...baseProps}
+        peers={[peer]}
+      />,
+    );
+
+    const muteBtn = container.querySelector<HTMLButtonElement>('.soundboard-panel__section-mute');
+    expect(muteBtn).not.toBeNull();
+    expect(muteBtn?.classList.contains('soundboard-panel__section-mute--on')).toBe(false);
+    expect(muteBtn?.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(muteBtn!);
+    expect(muteBtn?.classList.contains('soundboard-panel__section-mute--on')).toBe(true);
+    expect(muteBtn?.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(muteBtn!);
+    expect(muteBtn?.classList.contains('soundboard-panel__section-mute--on')).toBe(false);
+    expect(muteBtn?.getAttribute('aria-pressed')).toBe('false');
   });
 });

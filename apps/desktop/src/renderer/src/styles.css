@@ -4225,7 +4225,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* A mute stays visible unhovered: it is the only thing on screen saying why
    that person went quiet. Red rather than the accent, matching .tile__sb-mute —
    one colour for "this person is silenced", wherever the switch happens to be. */
-.soundboard-panel__section-mute--on {
+.soundboard-panel__section-mute--on,
+.soundboard-panel__section-mute--on:hover {
   opacity: 1;
   color: var(--danger-fg);
 }
