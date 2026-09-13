@@ -203,8 +203,10 @@ export function useSoundboardPlayback({
       const inboundSlot = takeClipSlot(lastPlayedRef.current, inboundRef, now, CLIP_REPEAT_INBOUND_MS);
       if (!inboundSlot.ok) return;
       // A peer's press rests the clip HERE too, so say so: this is the case a
-      // click-derived greyout could never see.
-      emitRest(inboundRef, now + inboundSlot.waitMs);
+      // click-derived greyout could never see. For the LOCAL window, not the
+      // inbound one: the rest promises when OUR press is accepted, and the local
+      // gate measures that from this same stamp.
+      emitRest(inboundRef, now + CLIP_REPEAT_LOCAL_MS);
       const rate = takeToken(peerRatesRef.current[rateKey], now, PEER_TRIGGER_POLICY);
       if (!rate.ok) return;
       // Prune before writing, or the map holds an entry per peer ever heard
