@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearDecodedCache, evictOldest, playClip, stopClipPreview } from './soundboardPlayer';
+import {
+  clearDecodedCache,
+  evictOldest,
+  playClip,
+  previewingClipId,
+  stopClipPreview,
+  subscribeClipPreview,
+} from './soundboardPlayer';
 import { getSharedAudioContext } from './audioContext';
 
 vi.mock('./audioContext', () => ({
@@ -153,5 +160,35 @@ describe('preview playback', () => {
     await firstPlay;
 
     expect(createdSources).toHaveLength(1);
+  });
+
+  it('reports the previewing clip to subscribers until it is stopped or ends', async () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeClipPreview(listener);
+
+    await playClip('clip-1', 'custom', 1);
+    expect(previewingClipId()).toBeNull();
+    expect(listener).not.toHaveBeenCalled();
+
+    await playClip('clip-2', 'custom', 1, undefined, true);
+    expect(previewingClipId()).toBe('clip-2');
+
+    stopClipPreview();
+    expect(previewingClipId()).toBeNull();
+
+    await playClip('clip-3', 'custom', 1, undefined, true);
+    createdSources[2].onended?.();
+    expect(previewingClipId()).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(4);
+
+    unsubscribe();
+  });
+
+  it('ignores a replaced preview ending after its successor started', async () => {
+    await playClip('clip-1', 'custom', 1, undefined, true);
+    await playClip('clip-2', 'custom', 1, undefined, true);
+
+    createdSources[0].onended?.();
+    expect(previewingClipId()).toBe('clip-2');
   });
 });

@@ -25,15 +25,31 @@ const DECODED_CACHE_CAP = 12;
  * clip already sounding finishes (or is stopped) on its own either way.
  */
 const playing = new Map<string, AudioBufferSourceNode>();
-let activePreview: AudioBufferSourceNode | null = null;
+let activePreview: { src: AudioBufferSourceNode; clipId: string } | null = null;
+const previewListeners = new Set<() => void>();
 // Bumped on every stop, so a preview whose decode resolves after a newer click
 // (or after the manager unmounts) is discarded instead of starting late.
 let previewSeq = 0;
 
+function setActivePreview(next: typeof activePreview): void {
+  activePreview = next;
+  previewListeners.forEach((listener) => listener());
+}
+
+export function subscribeClipPreview(listener: () => void): () => void {
+  previewListeners.add(listener);
+  return () => previewListeners.delete(listener);
+}
+
+export function previewingClipId(): string | null {
+  return activePreview?.clipId ?? null;
+}
+
 export function stopClipPreview(): void {
   previewSeq += 1;
-  activePreview?.stop();
-  activePreview = null;
+  if (!activePreview) return;
+  activePreview.src.stop();
+  setActivePreview(null);
 }
 
 /**
@@ -160,7 +176,7 @@ export async function playClip(
     gain.connect(getMasterBus() ?? ctx.destination);
     const cacheKey = clipRef(source, clipId);
     src.onended = () => {
-      if (activePreview === src) activePreview = null;
+      if (activePreview?.src === src) setActivePreview(null);
       // Only if it is still OURS: a restart registers its replacement before
       // this fires, and deleting blindly would drop the live node's entry.
       if (playing.get(cacheKey) === src) playing.delete(cacheKey);
@@ -176,7 +192,7 @@ export async function playClip(
     // those throws — which the next press of this clip would swallow, breaking
     // it for the session.
     src.start();
-    if (preview) activePreview = src;
+    if (preview) setActivePreview({ src, clipId });
     playing.set(cacheKey, src);
     return true;
   } catch {

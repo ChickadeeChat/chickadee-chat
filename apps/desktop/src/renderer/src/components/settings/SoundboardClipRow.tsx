@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { GripVertical, Play, Shapes, X } from 'lucide-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { GripVertical, Play, Shapes, Square, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_SOUNDBOARD_CLIP_NAME_LEN } from '@chickadee/shared';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
-import { playClip } from '../../lib/soundboardPlayer';
+import { playClip, previewingClipId, stopClipPreview, subscribeClipPreview } from '../../lib/soundboardPlayer';
 
 interface ClipRowProps {
   clip: SoundboardLibraryClip;
@@ -42,6 +42,8 @@ export function ClipRow({
   // distinct from "has an icon", so an unset clip gets the Shapes placeholder
   // rather than the panel's fallback glyph.
   const ClipIcon = clip.icon ? SOUNDBOARD_ICONS[clip.icon] : null;
+  // A boolean snapshot, so a preview starting or ending re-renders only the rows it touches.
+  const previewing = useSyncExternalStore(subscribeClipPreview, () => previewingClipId() === clip.hash);
 
   useEffect(() => {
     setName(clip.name);
@@ -109,12 +111,14 @@ export function ClipRow({
       />
       <button
         className="icon-btn icon-btn--sm"
-        title="Preview"
-        aria-label={`Preview ${clip.name}`}
-        disabled={disabled}
-        onClick={() => void playClip(clip.hash, 'custom', soundboardVolume, undefined, true)}
+        title={previewing ? 'Stop preview' : 'Preview'}
+        aria-label={previewing ? `Stop preview of ${clip.name}` : `Preview ${clip.name}`}
+        disabled={disabled && !previewing}
+        onClick={() =>
+          previewing ? stopClipPreview() : void playClip(clip.hash, 'custom', soundboardVolume, undefined, true)
+        }
       >
-        <Play size={14} />
+        {previewing ? <Square size={14} /> : <Play size={14} />}
       </button>
       {/* The trigger key that used to sit here now lives in the hotkey-profile
           column, where the whole position -> clip mapping is readable at once.
