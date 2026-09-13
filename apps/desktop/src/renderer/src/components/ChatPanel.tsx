@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ArrowDown, ImagePlus } from 'lucide-react';
 import type { ChatImageMeta } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
@@ -389,7 +390,12 @@ export function ChatPanel({
         attachRef.current?.(Array.from(e.dataTransfer.files));
       }}
     >
-      {dropActive && <div className="chat-panel__drop-hint">Drop an image to attach</div>}
+      {dropActive && (
+        <div className="chat-panel__drop-hint">
+          <ImagePlus size={14} />
+          <span className="chat-panel__drop-hint-label">Drop an image to attach</span>
+        </div>
+      )}
       {onDividerDrag && (
         <div
           className={`resize-handle side-panel__divider side-panel__divider--${dividerSide ?? 'left'}`}
@@ -466,9 +472,10 @@ export function ChatPanel({
         </div>
 
         {showJump && (
-          <button type="button" className="chat-jump-pill" onClick={jumpToLatest}>
+          <button type="button" className="chat-jump-pill" onClick={jumpToLatest} title="Jump to latest">
             <ArrowDown size={12} />
-            {unread > 0 ? `${unread} new` : 'Latest'}
+            {unread > 0 && unread}
+            <span className="chat-jump-pill__label">{unread > 0 ? 'new' : 'Latest'}</span>
           </button>
         )}
       </div>
@@ -486,18 +493,23 @@ export function ChatPanel({
         onHeightChange={keepPinned}
       />
 
-      {menu && (
-        <MessageContextMenu
-          menu={menu}
-          onCopy={handleCopy}
-          onCopyLink={handleCopyLink}
-          onReply={handleReply}
-          onDelete={handleDelete}
-          onCopyImage={handleCopyImage}
-          onSaveImage={handleSaveImage}
-          onClose={() => setMenu(null)}
-        />
-      )}
+      {/* Portaled: the panel is a size container, and containment makes it the
+          containing block for this fixed menu, which would then hang from the
+          panel's corner instead of the cursor. */}
+      {menu &&
+        createPortal(
+          <MessageContextMenu
+            menu={menu}
+            onCopy={handleCopy}
+            onCopyLink={handleCopyLink}
+            onReply={handleReply}
+            onDelete={handleDelete}
+            onCopyImage={handleCopyImage}
+            onSaveImage={handleSaveImage}
+            onClose={() => setMenu(null)}
+          />,
+          document.body,
+        )}
 
       {lightbox && (
         <ImageLightbox

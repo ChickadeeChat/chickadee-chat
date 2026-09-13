@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MIN_ROOM_WIDTH,
   PANEL_DEFAULT_WIDTH,
   arrangePanels,
   orderPanels,
@@ -13,7 +12,7 @@ import {
   resolveDockEdge,
   resolveRoomDivider,
 } from './sidePanels';
-import { PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
+import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 
 const NONE = {
   inRoom: true,
@@ -243,7 +242,8 @@ describe('resolveBalanceDivider', () => {
   it('can shift both ways from two default-width panels', () => {
     const start = { startLeftWidth: PANEL_DEFAULT_WIDTH, startRightWidth: PANEL_DEFAULT_WIDTH };
     expect(resolveBalanceDivider({ ...start, deltaPx: 70 }).leftWidth).toBe(350);
-    expect(resolveBalanceDivider({ ...start, deltaPx: -70 }).leftWidth).toBe(PANEL_MIN_WIDTH);
+    expect(resolveBalanceDivider({ ...start, deltaPx: -70 }).leftWidth).toBe(210);
+    expect(resolveBalanceDivider({ ...start, deltaPx: -500 }).leftWidth).toBe(PANEL_MIN_WIDTH);
   });
 });
 

@@ -461,13 +461,13 @@
   flex: 1;
 }
 
-.app--compact-panels .content-area>.grid,
+.app--compact-panels .content-area>.room,
 .app--compact-panels .content-area>.presentation,
 .app--compact-panels .control-bar-dock {
   display: none;
 }
 
-/* .grid/.presentation are hidden above, so a panel is no longer facing a sibling
+/* .room/.presentation are hidden above, so a panel is no longer facing a sibling
    that reserves its own inner-edge gap. The container owns every seam instead —
    an even var(--s-3) on both outer edges AND between two panels, which a margin
    on each panel would have doubled in the middle.
@@ -533,6 +533,22 @@
 
 .sidebar__resize-handle::after {
   right: -1px;
+}
+
+/* Full view never leaves less than 480px beside the sidebar: what the minimum
+   window (NORMAL_MIN_WIDTH 760 - COMPACT_WIDTH 280, main/windowSize.ts; CSS can't
+   import them, so change the three together) leaves anyway. That makes the minimum
+   window the worst case at every size, so a layout that works there works
+   everywhere. The stored width is untouched and returns as the window grows; at
+   the minimum there is nothing to drag, so the handle goes. */
+.app:not(.app--compact) .sidebar {
+  max-width: max(280px, calc(100vw - 480px));
+}
+
+@media (max-width: 760px) {
+  .app:not(.app--compact) .sidebar__resize-handle {
+    display: none;
+  }
 }
 
 
@@ -1790,6 +1806,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-height: 0;
 }
 
+/* The room's floor, which the side panels compress against (see the side-panel
+   sizing rule). MIN_ROOM_WIDTH via usePanelLayout; the literal is the fallback. */
+.content-area>.room,
+.content-area>.presentation {
+  min-width: calc(var(--room-min-width, 240) * 1px);
+}
+
+/* The grid's own box, so the column count can answer to the room's width: a
+   container query styles descendants only, never the container itself. */
+.room {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  container: room / inline-size;
+}
+
 .grid {
   flex: 1;
   min-height: 0;
@@ -1830,6 +1862,36 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   grid-template-rows: repeat(3, 1fr);
 }
 
+/* A narrow room never has more than 2 columns, and two people stack rather than
+   sit side by side as two slivers; 3-4 are already 2x2. Rows are generated.
+
+   The two switch points are deliberately DIFFERENT, and both answer to the small
+   tile query (under 144px wide, below). Dropping a column widens every tile at
+   once, so a switch that lands between "small" and "large" makes avatars shrink
+   and then grow back as the room narrows. Two people therefore stack at 336px,
+   while their side-by-side tiles (150px there) are still large; five or more
+   drop to 2 columns only at 308px, where 2-column tiles (136px) are already
+   small. One shared point could satisfy both only inside half a pixel. */
+@container room (max-width: 336px) {
+  .grid[data-count='2'] {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-rows: 1fr;
+  }
+}
+
+@container room (max-width: 308px) {
+  .grid[data-count='5'],
+  .grid[data-count='6'],
+  .grid[data-count='7'],
+  .grid[data-count='8'],
+  .grid[data-count='9'] {
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: 1fr;
+  }
+}
+
 /* ── Video tile ───────────────────────────────────────────── */
 .tile {
   position: relative;
@@ -1845,6 +1907,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: border var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
 }
 
+/* Grid tiles only: the filmstrip's fixed 124px tiles have their own layout. */
+.grid>.tile {
+  container: tile / size;
+}
 
 /* Arrival highlight, in the arriving peer's own identity color (--accent is a
    runtime var set by ParticipantTile). Above every tile child (they top out at
@@ -1912,8 +1978,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   /* Above the avatar speaking ring (.tile__avatar::after) so the mute/deafen badge
      is never hidden under the ring. */
   z-index: 1;
-  bottom: -2px;
-  right: -2px;
+  /* Centred on the avatar's bottom edge at every size: in the old corner it was
+     the first thing clipped once a narrow tile cut into the avatar. */
+  bottom: calc(-1 * var(--s-2));
+  left: 50%;
+  transform: translateX(-50%);
   min-width: 24px;
   height: 24px;
   padding: 0 var(--s-1);
@@ -1930,7 +1999,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Base badge = the VOICE-tile name: plain centered text beneath the grid-
    centered avatar (no floating tag). The offset is avatar--lg half (48px)
    + s-3, so it tracks the avatar at every tile size and clears the speaking
-   ring + mute chip. Video tiles override this into the bottom gradient bar. */
+   ring + mute chip. Video tiles override this into a top-left pill. */
 .tile__badge {
   position: absolute;
   top: calc(50% + 48px + var(--s-3));
@@ -1983,14 +2052,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* The full status line, one --fs-2/--lh-1 badge line below .tile__badge (which
    sits at the same anchor). Expressed in tokens rather than a magic offset so
-   it tracks the type scale. Long statuses wrap into up to 2 balanced lines. */
+   it tracks the type scale. Long statuses wrap into up to 2 balanced lines.
+   Its max-width keeps 46px clear on BOTH sides (the volume pill's 10px inset +
+   32px + a gap): in a tile just tall enough to stay large, two status lines reach
+   down into the pill's band, and only the name above them never does. */
 .tile__status {
   position: absolute;
   top: calc(50% + 48px + var(--s-3) + (var(--fs-2) * var(--lh-1)) + var(--s-1));
   left: 50%;
   transform: translateX(-50%);
   z-index: 2;
-  max-width: min(220px, calc(100% - var(--s-6)));
+  max-width: min(220px, calc(100% - 92px));
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   font-weight: var(--fw-1);
@@ -2027,7 +2099,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    shared `tiles` fragment for both layouts so React reconciles across the
    Theater transition, and a layout prop would fight that. Filmstrip tiles are
    only 124px tall, so the text line is dropped and the emoji rides inline in
-   the badge instead; the full text stays on the tile's title. */
+   the badge instead; the full text stays in the sidebar USERS list. */
 .tile__status-emoji {
   display: none;
   flex-shrink: 0;
@@ -2053,6 +2125,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   top: 8px;
   right: 8px;
   z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
   background: var(--scrim-media-2);
   border-radius: var(--r-1);
   padding: var(--s-1) var(--s-2);
@@ -2331,6 +2406,64 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: scale(0.92);
 }
 
+/* Small grid tiles (7-8 people in a short room, or any narrow room): the 96px
+   avatar with a name, status and volume corner stops fitting. The avatar snaps to
+   the base 48px size and centres with its name as ONE block, the status keeps only
+   its emoji (the filmstrip treatment), the volume and soundboard-mute buttons go
+   (the right-click menu carries both), and text labels shrink to their icons.
+   Last in the tile section on purpose: a query adds no specificity, so an earlier
+   position loses to the base rules. Voice-tile positions only; each override here
+   still loses to its (0,2,0) .tile--video rule. */
+/* 143px: narrower than the 96px avatar plus 24px each side. The width point is
+   tied to the room's column switches above; move one and re-check the other. */
+@container tile (max-height: 239px) or (max-width: 143px) {
+  .tile__avatar.avatar--lg {
+    width: 48px;
+    height: 48px;
+    font-size: var(--fs-3);
+  }
+
+  .tile__avatar-mute {
+    min-width: 20px;
+    height: 20px;
+  }
+
+  .tile__avatar-mute svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* Half the name line + its gap, up, so avatar and name centre together. */
+  .tile__center {
+    top: calc((var(--s-3) + var(--fs-1) * var(--lh-1)) / -2);
+  }
+
+  .tile__badge {
+    top: calc(50% + 24px + var(--s-3) - (var(--s-3) + var(--fs-1) * var(--lh-1)) / 2);
+    max-width: calc(100% - var(--s-3));
+  }
+
+  .tile__badge-name {
+    font-size: var(--fs-1);
+  }
+
+  /* (0,2,0) so a camera tile's status pill goes too. */
+  .tile .tile__status,
+  .tile__volume-stack,
+  .tile__watch-label,
+  .tile__conn-label {
+    display: none;
+  }
+
+  .tile__status-emoji {
+    display: inline-block;
+  }
+
+  .tile__watch {
+    padding: var(--s-2);
+  }
+}
+
 /* ── Screen share (presentation) ──────────────────────────── */
 .presentation {
   flex: 1;
@@ -2375,6 +2508,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border: none;
   border-radius: var(--r-2);
   box-shadow: 0 0 24px var(--glow), var(--sh-1);
+  container: stage / inline-size;
 }
 
 .screen__video {
@@ -2527,18 +2661,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: scale(0.92);
 }
 
-/* Screen-share audio volume control: reuses .tile__volume, but overrides its
-   icon-collapse/hover-expand behavior (an animated `max-width`, a layout
-   property) since there's ample room on the stage anyway — show the full
-   control always and only fade its opacity (cheap, compositor-only, and
-   incidentally rules out `max-width` as a contributor to the video-jitter bug
-   fixed below), matching the reveal-on-stage-hover convention already used by
-   .screen__info/.screen__leave. Bottom-left; the stage's other corners are
-   .screen__info (name + watchers, top-left) and .screen__leave (top-right). */
+/* Screen-share audio volume control: reuses .tile__volume, fading in with the
+   stage hover like .screen__info/.screen__leave. Bottom-left; the stage's other
+   corners are .screen__info (name + watchers, top-left) and .screen__leave
+   (top-right). */
 .screen .tile__volume {
-  max-width: 194px;
   opacity: 0;
-  transition: opacity var(--dur-2) var(--ease);
 }
 
 .screen:hover .tile__volume {
@@ -2550,10 +2678,48 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 1;
 }
 
-.screen .tile__volume>div,
-.screen .tile__volume>.tile__volume-pct {
-  opacity: 1;
-  transform: none;
+/* A wide stage has room for the whole control, so it drops the tile's
+   icon-collapse/hover-expand (an animated `max-width`, a layout property) and
+   only fades its opacity (cheap, compositor-only, and incidentally rules out
+   `max-width` as a contributor to the video-jitter bug fixed below). A narrow
+   stage has no room, so outside this query the tile's own collapse applies. */
+@container stage (min-width: 421px) {
+  .screen .tile__volume {
+    max-width: 194px;
+    transition: opacity var(--dur-2) var(--ease);
+  }
+
+  .screen .tile__volume>div,
+  .screen .tile__volume>.tile__volume-pct {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@container stage (max-width: 420px) {
+  .screen__leave-label {
+    display: none;
+  }
+
+  .screen__leave {
+    padding: var(--s-1);
+  }
+
+  /* Clear of the now icon-only leave button (10px inset + 24px + a gap), which
+     shares the top edge and appears on the same hover. */
+  .screen__info {
+    right: calc(34px + var(--s-2));
+  }
+
+  .screen__fillscreen {
+    width: 32px;
+    height: 32px;
+  }
+
+  .screen__fillscreen svg {
+    width: 16px;
+    height: 16px;
+  }
 }
 
 /* Confirmed culprit: .tile__volume-icon-btn:hover's `transform: scale(1.08)`
@@ -2991,17 +3157,21 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* ── Side panels (chat, soundboard) — shared sizing ───────────
    A side panel is a FIXED-WIDTH column. The room is the elastic one, so
    widening the window feeds the room and a panel keeps exactly the width the
-   user gave it — including when the window is maximized.
+   user gave it — including when the window is maximized. Opening a panel in
+   full view takes its width from the room; the window never moves.
 
    flex-grow: 0 is the load-bearing half. An earlier revision made panels the
    grow items so the window's edge would widen them; that also meant opening a
    second panel re-split the slack and silently resized the first, and it made
    "remembered width" a fiction the moment the window moved.
 
-   flex-shrink: 1 with a floor is a safety valve only: the window minimum
-   (fullViewMinWidth) budgets for every panel at PANEL_MIN_WIDTH, so this is
-   reached only when the window genuinely cannot honour them — and compressing
-   beats clipping there. */
+   When the window is too narrow for what is open, the room gives way first and
+   the panels second, with no JS: the room's flex-basis is 0, so its min-width
+   (above) freezes it at its floor, and flex-shrink takes the rest from the
+   panels in proportion to their widths, down to PANEL_MIN_WIDTH. That is the
+   same floor a divider drag and the compact dock use, and the width each of two
+   panels gets in the smallest full view, so it holds in both modes without ever
+   clipping. Stored widths return once there is room. */
 .chat-panel,
 .soundboard-panel {
   flex-grow: 0;
@@ -3010,7 +3180,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: calc(var(--panel-width, 280) * 1px);
   /* Published by usePanelLayout from the shared bounds; the literals are the
      pre-script fallback, not a second copy to keep in step. */
-  min-width: calc(var(--panel-min-width, 210) * 1px);
+  min-width: calc(var(--panel-min-width, 108) * 1px);
   max-width: calc(var(--panel-max-width, 560) * 1px);
   /* A fully floating tile, same as .tile: all four corners rounded and the same
      var(--s-3) gap on every side (.content-area has no padding of its own, and
@@ -3148,6 +3318,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   --chat-font-scale: calc(var(--chat-font-size, 14) / 13);
   --chat-text: calc(13px * var(--chat-font-scale));
   --chat-indent: calc(24px * var(--chat-font-scale) + var(--s-2));
+  /* The panel's own font-size exists only so the compact query below, written in
+     em, scales with the chat text size; the zero-specificity reset hands children
+     back the size they inherited before, so nothing else changes. */
+  container: chat / inline-size;
+  font-size: var(--chat-text);
+}
+
+:where(.chat-panel) > * {
+  font-size: var(--fs-2);
 }
 
 .chat-panel--no-avatars {
@@ -3625,6 +3804,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   z-index: 3;
   margin-inline: auto;
   width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
   padding: var(--s-1) var(--s-2);
   border-radius: var(--r-1);
   background: var(--float);
@@ -4129,7 +4311,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    2.0 scale. (The old 5 was pinned to the popover's fixed 400px shell.) */
 .soundboard-panel__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  /* min(…, 100%): a panel narrower than one track would otherwise overflow the
+     scroller sideways and grow a horizontal scrollbar; one column shrinks instead. */
+  grid-template-columns: repeat(auto-fill, minmax(min(38px, 100%), 1fr));
   gap: var(--s-2);
   /* The one thing that outweighs the header's own margin above, so tiles group
      with the name over them rather than with the owner below. */
@@ -4137,7 +4321,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .soundboard-panel--labels .soundboard-panel__grid {
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(72px, 100%), 1fr));
 }
 
 /* Base rule: compact 38px-tall pad when labels are OFF (icons-only, or both off).
@@ -4664,8 +4848,19 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-family: inherit;
   line-height: 1.4;
   resize: none;
+  field-sizing: content;
+  max-height: 120px;
   overflow-y: auto;
   transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+/* field-sizing sizes an EMPTY field from its placeholder, so a narrow input grew
+   a second line just to fit "Message…". Unwrapped and clipped instead, and only
+   while empty: typed text wraps as normal. overflow hidden also stops the unwrapped
+   placeholder adding a horizontal scrollbar. */
+.chat-panel__input-row textarea:placeholder-shown {
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .chat-panel__input-row textarea:focus {
@@ -4700,6 +4895,96 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   filter: grayscale(1);
   opacity: 0.45;
   cursor: default;
+}
+
+/* Compact chat: ONE layout for a narrow panel, whether a small window squeezed it
+   or it was dragged there. 17.14em is 240px at the default 14px text (the panel's
+   font-size is the chat text size), so larger text, which runs out of room sooner,
+   switches at a wider panel. Switches instantly: it happens mid-drag, while the
+   text is re-flowing anyway. After every chat base rule on purpose, since a query
+   adds no specificity. A query cannot style its own container, hence --chat-indent
+   redeclared on the scroller, at the "Show avatars" off value. The hover toolbar
+   goes because it would cover the name line; right-click has all its actions. */
+@container chat (max-width: 17.14em) {
+  .chat-panel__scroll {
+    --chat-indent: var(--s-2);
+  }
+
+  .chat-msg__avatar,
+  .chat-msg__actions,
+  .chat-jump-pill__label,
+  .chat-panel__drop-hint-label {
+    display: none;
+  }
+
+  .chat-panel__input-row,
+  .chat-search {
+    flex-wrap: wrap;
+  }
+
+  /* A grid, not a wrapping flex row: a wrapped line breaks BEFORE it shrinks, so
+     a long name pushed its crown onto a line of its own instead of truncating. */
+  .chat-msg__head {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto;
+    justify-content: start;
+    align-items: center;
+    row-gap: 0;
+  }
+
+  .chat-msg__time {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
+
+  /* Tighter insets: at the ~100px a minimum window leaves, the 24px default gutters
+     push send onto a third row and "Message…" onto a second line. */
+  .chat-panel__input-row,
+  .chat-search {
+    padding: var(--s-2);
+  }
+
+  .chat-panel__input-row textarea {
+    order: -1;
+    flex-basis: 100%;
+    padding-inline: var(--s-1);
+  }
+
+  .chat-panel__input-row .emoji-trigger-btn,
+  .chat-panel__input-row .send-btn {
+    margin-bottom: 0;
+  }
+
+  .chat-panel__input-row .send-btn {
+    margin-left: auto;
+  }
+
+  .chat-search .search-field__wrap {
+    flex-basis: 100%;
+  }
+
+  /* Takes whatever the three buttons leave, so it truncates before they wrap. */
+  .chat-search__count {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Reply names hold their width in a wide panel so the excerpt truncates first;
+     here that pushed the composer banner's cancel button out of the panel. */
+  .chat-reply__name,
+  .chat-composer__reply-name {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-composer__reply {
+    margin-inline: var(--s-2);
+  }
 }
 
 /* ── Floating particles (chat reactions + soundboard notes) ─── */
@@ -5467,6 +5752,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-direction: column;
   padding: var(--s-1);
   border-radius: var(--r-1);
+}
+
+/* The tile's volume control, fully open: a menu row has the room a tile corner
+   lacks, so there is nothing to collapse or reveal. */
+.ctx-menu__volume .tile__volume {
+  position: static;
+  max-width: none;
+  opacity: 1;
+  background: transparent;
+  border: none;
+}
+
+.ctx-menu__volume .tile__volume>div,
+.ctx-menu__volume .tile__volume>.tile__volume-pct {
+  opacity: 1;
+  transform: none;
 }
 
 /* Scrolls itself rather than delegating to a .modal-panel__body: this panel has

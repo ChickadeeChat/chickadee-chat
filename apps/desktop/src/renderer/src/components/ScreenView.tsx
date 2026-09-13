@@ -135,15 +135,22 @@ export function ScreenView({
           className="screen__leave"
           onClick={onUnspotlight}
           title={kind === 'camera' ? 'Remove from stage' : 'Stop sharing'}
+          aria-label={kind === 'camera' ? 'Unspotlight' : 'Stop sharing'}
         >
           <Minimize2 size={14} strokeWidth={2.5} />
-          {kind === 'camera' ? 'Unspotlight' : 'Stop sharing'}
+          <span className="screen__leave-label">{kind === 'camera' ? 'Unspotlight' : 'Stop sharing'}</span>
         </button>
       )}
       {!isSelf && onLeave && (
-        <button type="button" className="screen__leave" onClick={onLeave}>
+        <button
+          type="button"
+          className="screen__leave"
+          onClick={onLeave}
+          title="Stop watching"
+          aria-label="Stop watching"
+        >
           <EyeOff size={14} strokeWidth={2.5} />
-          Stop watching
+          <span className="screen__leave-label">Stop watching</span>
         </button>
       )}
     </div>

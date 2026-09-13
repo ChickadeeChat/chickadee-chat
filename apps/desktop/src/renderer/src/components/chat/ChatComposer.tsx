@@ -9,9 +9,6 @@ import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { applyMention, findMentionQuery, rankMentionCandidates } from '../../lib/chatMentions';
 import { MentionAutocomplete } from './MentionAutocomplete';
 
-/** Max height the textarea grows to before it starts scrolling internally. */
-const MAX_TEXTAREA_PX = 120;
-
 interface ChatComposerProps {
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
   /** Off hides the attach button and refuses paste/drop, matching the master chat switch. */
@@ -31,9 +28,8 @@ interface ChatComposerProps {
 
 /**
  * The message input. Owns its own `input` state deliberately: it used to live in
- * `ChatPanel`, so every keystroke re-rendered the entire message list (the
- * autogrow effect depends on the text). Isolating it here means typing touches
- * only this subtree.
+ * `ChatPanel`, so every keystroke re-rendered the entire message list. Isolating
+ * it here means typing touches only this subtree.
  */
 export function ChatComposer({
   onSend,
@@ -79,18 +75,13 @@ export function ChatComposer({
 
   const prevHeightRef = useRef(0);
 
+  // The textarea sizes itself (`field-sizing: content` in styles.css), so this
+  // only reports a change. A JS autogrow re-measured on typing alone, and a
+  // panel opened squeezed locked it at its tallest.
   useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    // box-sizing is border-box, but scrollHeight excludes border — add it back
-    // so the applied height has room for the content and doesn't self-overflow.
-    const borderY = el.offsetHeight - el.clientHeight;
-    const newHeight = Math.min(el.scrollHeight + borderY, MAX_TEXTAREA_PX);
-    el.style.height = `${newHeight}px`;
-
-    if (prevHeightRef.current && prevHeightRef.current !== newHeight) onHeightChange();
-    prevHeightRef.current = newHeight;
+    const height = textareaRef.current?.offsetHeight ?? 0;
+    if (prevHeightRef.current && prevHeightRef.current !== height) onHeightChange();
+    prevHeightRef.current = height;
   }, [input, replyToId, onHeightChange]);
 
   function submit(): void {
@@ -329,7 +320,6 @@ export function ChatComposer({
           }}
           placeholder="Message…"
           maxLength={CHAT_MAX_LEN}
-          rows={1}
         />
         <button
           className="send-btn"

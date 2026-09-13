@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
+import { MIN_ROOM_WIDTH, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 import {
   arrangePanels,
   computeDockBounds,
@@ -41,8 +41,8 @@ export interface PanelLayoutState {
 }
 
 /**
- * Side-panel and sidebar geometry: what the open panels cost in window width,
- * how a divider drag redistributes it, and the two IPC edges that keep the OS
+ * Side-panel and sidebar geometry: what the open panels cost the compact dock,
+ * how a divider drag redistributes width, and the IPC that keeps the docked OS
  * window in step. Owns the three dragged widths, which are local state synced
  * from the store rather than `useSetting` writes — a drag must not persist on
  * every pointer frame.
@@ -55,12 +55,13 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   const [soundboardPosition] = useSetting('soundboardPosition');
   const [swapSidePanels] = useSetting('swapSidePanels');
 
-  // Publish the shared width bounds so styles.css clamps against the same
-  // numbers a divider drag does, rather than its own copy of them.
+  // Publish the shared bounds so styles.css clamps against the same numbers a
+  // divider drag does, rather than its own copy of them.
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty('--panel-min-width', String(PANEL_MIN_WIDTH));
     root.style.setProperty('--panel-max-width', String(PANEL_MAX_WIDTH));
+    root.style.setProperty('--room-min-width', String(MIN_ROOM_WIDTH));
   }, []);
 
   const [storedChatPanelWidth] = useSetting('chatPanelWidth');
@@ -78,11 +79,10 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   const [sidebarWidthScale, setSidebarWidthScale] = useState(storedSidebarWidthScale);
   useEffect(() => setSidebarWidthScale(storedSidebarWidthScale), [storedSidebarWidthScale]);
 
-  // What the open side panels (chat, soundboard) cost in window width, and how
-  // many are open. ONE number drives both modes: main adds it to the dock width
-  // in compact, and applies it as a delta to the window in full view. Fully
-  // derived — no new persisted flag — so collapsing with a panel open, toggling
-  // a panel while compact, and leaving the room all just fall out of it.
+  // What the open side panels (chat, soundboard) cost in width, and how many are
+  // open. Only the compact dock pays it in WINDOW width; in full view the room
+  // does. Fully derived with no persisted flag, so collapsing with a panel open,
+  // toggling a panel while compact, and leaving the room all just fall out of it.
   const panelLayout: PanelLayout = useMemo(
     () =>
       computePanelLayout({
@@ -213,11 +213,11 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
       const clamped = Math.max(1.0, Math.min(2.0, scale));
       setSidebarWidthScale(clamped);
       if (compactMode && !showCompactPanels) {
-        window.chickadee?.windowControls?.setWindowWidth?.(Math.round(280 * clamped));
+        window.chickadee?.windowControls?.setWindowWidth?.(toWindowPx(280 * clamped));
       }
       if (commit) store.setSidebarWidthScale(clamped);
     },
-    [compactMode, showCompactPanels],
+    [compactMode, showCompactPanels, toWindowPx],
   );
 
   // The docked window can also be resized by dragging its OS edge — main pushes
@@ -296,10 +296,7 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   // .app--compact gives the OS resize a head start on the new layout. It narrows
   // the frame or two where the full-view layout paints at the still-narrow dock
   // width, but can't close it — main's setBounds is another process, async.
-  // ONE channel, with the panel COUNT discriminating its two jobs: a changed
-  // count means a panel opened or closed and the window must move by that
-  // panel's width; an unchanged count means a divider moved, which is pure
-  // bookkeeping and must NOT resize.
+  // Full view never touches the window for a panel: the room absorbs it in CSS.
   useLayoutEffect(() => {
     const wc = window.chickadee?.windowControls;
     if (compactMode) {
@@ -324,13 +321,9 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
       });
       return;
     }
-    // Order matters: leave compact first so main restores the full-view
-    // constraints and the bare room width, then account for the panels.
     wc?.setCompact?.(false);
-    wc?.setPanels?.(toWindowPx(panelLayout.totalPx), panelLayout.count);
   }, [
     compactMode,
-    panelLayout.totalPx,
     panelLayout.count,
     sidebarWidthScale,
     toWindowPx,

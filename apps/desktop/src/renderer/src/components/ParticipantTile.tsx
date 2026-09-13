@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { MicOff, Music, VolumeX, Play, EyeOff, Maximize2 } from 'lucide-react';
+import { MicOff, Music, VolumeX, Play, EyeOff, Maximize2, WifiOff } from 'lucide-react';
 import { sanitizeAvatarDataUrl } from '@chickadee/shared';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
@@ -280,7 +280,12 @@ function ParticipantTileImpl({
         </div>
       )}
 
-      {connNote && <div className="tile__conn">{connNote}</div>}
+      {connNote && (
+        <div className="tile__conn" title={connNote}>
+          <WifiOff size={12} />
+          <span className="tile__conn-label">{connNote}</span>
+        </div>
+      )}
 
       {showVolumeControl && peerId != null && (
         /* Stacked rather than a third control in the volume pill: that pill's
@@ -320,9 +325,15 @@ function ParticipantTileImpl({
       )}
 
       {showWatch && userId != null && (
-        <button type="button" className="tile__watch" onClick={() => onJoinVideo?.(userId)}>
+        <button
+          type="button"
+          className="tile__watch"
+          onClick={() => onJoinVideo?.(userId)}
+          title={`Watch ${displayName}`}
+          aria-label={`Watch ${displayName}`}
+        >
           <Play size={15} strokeWidth={2.5} fill="currentColor" />
-          Watch
+          <span className="tile__watch-label">Watch</span>
         </button>
       )}
 

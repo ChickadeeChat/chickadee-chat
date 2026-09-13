@@ -17,6 +17,8 @@ interface RoomRowProps {
   speakingUserIds: Set<string>;
   mutedUserIds: Set<string>;
   onTogglePeerMute: (userId: string) => void;
+  /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
+  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   onSelectRoom: (id: string) => void;
   onContextMenu: (room: Room, x: number, y: number) => void;
   /** Whether this room is currently locked to new entrants (moderation). */
@@ -36,6 +38,7 @@ export function RoomRow({
   speakingUserIds,
   mutedUserIds,
   onTogglePeerMute,
+  onUserContextMenu,
   onSelectRoom,
   onContextMenu,
   locked = false,
@@ -86,6 +89,12 @@ export function RoomRow({
             onClick: (e: React.MouseEvent) => {
               e.stopPropagation();
               onTogglePeerMute(u.id);
+            },
+            onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
+              if (!onUserContextMenu) return;
+              e.preventDefault();
+              const p = contextMenuAnchor(e);
+              onUserContextMenu(u.id, u.name, p.x, p.y);
             },
           }
           : {})}

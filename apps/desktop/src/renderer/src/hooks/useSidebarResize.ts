@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-/** Base width in px that maps to scale 1.0 — same for the sidebar and the chat panel. */
+/** Base width in px that maps to scale 1.0. */
 const BASE_WIDTH = 280;
 
 /**
@@ -8,10 +8,7 @@ const BASE_WIDTH = 280;
  * math is independent of layout reflow during the drag; base 280px maps to the
  * 1.0–2.0 scale.
  *
- * `sign` is which way the panel grows: the sidebar and a left-docked chat panel
- * grow with a rightward drag (+1), a right-docked chat panel grows with a
- * leftward one (−1). Shared by both consumers — `ChatPanel` used to carry a
- * hand-copied second implementation of exactly this.
+ * `sign` is which way the panel grows: +1 with a rightward drag, −1 leftward.
  *
  * Returns `navRef` to attach to the resized element and `handleResizeStart` for
  * the drag handle's `onPointerDown`.
@@ -30,10 +27,15 @@ export function useSidebarResize<T extends HTMLElement = HTMLElement>(
     e.preventDefault();
     const handle = e.currentTarget;
     const startX = e.screenX;
-    const startWidth = navRef.current?.getBoundingClientRect().width ?? BASE_WIDTH * widthScale;
+    const nav = navRef.current;
+    const startWidth = nav?.getBoundingClientRect().width ?? BASE_WIDTH * widthScale;
+    // A CSS max-width caps the sidebar in a small window; stop the drag there too,
+    // or the stored width runs ahead of what is on screen. 'none' parses as NaN.
+    const maxWidth = nav ? parseFloat(getComputedStyle(nav).maxWidth) : NaN;
+    const maxScale = Number.isFinite(maxWidth) ? Math.min(2.0, maxWidth / BASE_WIDTH) : 2.0;
     handle.setPointerCapture(e.pointerId);
     const scaleFor = (ev: PointerEvent): number =>
-      Math.max(1.0, Math.min(2.0, (startWidth + sign * (ev.screenX - startX)) / BASE_WIDTH));
+      Math.max(1.0, Math.min(maxScale, (startWidth + sign * (ev.screenX - startX)) / BASE_WIDTH));
     const onMove = (ev: PointerEvent): void => onResize(scaleFor(ev), false);
     const onUp = (ev: PointerEvent): void => {
       onResize(scaleFor(ev), true);

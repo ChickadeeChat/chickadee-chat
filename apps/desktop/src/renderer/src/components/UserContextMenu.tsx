@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, Ban, DoorOpen, Music, UserX, Volume2, VolumeX } from 'lucide-react';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { ContextMenu } from './ContextMenu';
+import { TileVolumeControl } from './TileVolumeControl';
 
 export interface UserMenuTarget {
   userId: string;
@@ -23,6 +24,9 @@ interface UserContextMenuProps {
   locallyMuted: boolean;
   /** Their VOICE, the same volume-0 silence the tile's volume icon toggles. */
   voiceMuted: boolean;
+  /** Set only for someone in your room, where a level applies right now. */
+  volume?: number;
+  onVolumeChange?: (volume: number) => void;
   /** Owner or the room's moderator: silence their soundboard for the WHOLE room. */
   showModMute: boolean;
   modMuted: boolean;
@@ -40,11 +44,11 @@ interface UserContextMenuProps {
  * parent computes which items apply and renders this only when at least one
  * does — nobody ever sees an empty shell.
  *
- * Mostly moderation, mirroring the server's canModerate matrix, but the two
- * local mutes (voice and soundboard) are personal preferences shown to
- * everyone, which is why this menu opens for a plain member at all. Both
- * duplicate a control that already exists on the tile: the point is that a
- * right-click is where people look for them.
+ * Mostly moderation, mirroring the server's canModerate matrix, but the volume
+ * slider and the two local mutes (voice and soundboard) are personal preferences
+ * shown to everyone, which is why this menu opens for a plain member at all.
+ * They duplicate the tile's own controls on purpose: a right-click is where
+ * people look for them, and a small tile has no room to show them at all.
  *
  * lucide has no MusicOff, so the soundboard rows keep a constant glyph and let
  * the label carry the state — a Music/Music2 pair reads as two instruments.
@@ -57,6 +61,8 @@ export function UserContextMenu({
   showLocalMute,
   locallyMuted,
   voiceMuted,
+  volume,
+  onVolumeChange,
   showModMute,
   modMuted,
   onKickFromRoom,
@@ -91,6 +97,16 @@ export function UserContextMenu({
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
       <>
+        {volume !== undefined && onVolumeChange && (
+          <div className="ctx-menu__volume">
+            <TileVolumeControl
+              displayName={menu.name}
+              peerVolume={volume}
+              onVolumeChange={onVolumeChange}
+              onToggleMute={() => onToggleVoiceMute(menu.userId)}
+            />
+          </div>
+        )}
         {showLocalMute && (
           <button
             className="menu-item"

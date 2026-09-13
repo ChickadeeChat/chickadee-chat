@@ -214,6 +214,7 @@ export function Sidebar({
       speakingUserIds={speakingUserIds}
       mutedUserIds={mutedUserIds}
       onTogglePeerMute={onTogglePeerMute}
+      onUserContextMenu={onUserContextMenu}
       onSelectRoom={onSelectRoom}
       onContextMenu={(room, x, y) => {
         // Open only when at least one item would show (mirrors UserContextMenu:

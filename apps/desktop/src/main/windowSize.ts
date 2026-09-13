@@ -25,19 +25,42 @@ export const COMPACT_MIN_HEIGHT = 360;
  *   448 × 16/9                                              = 796  .stage width
  *   280 (sidebar) + 24 (.presentation padding) + 796        = 1100
  *
- * Re-do this arithmetic if any of those five change. Side panels no longer eat
- * into it — they widen the window instead (see PANEL_GUTTER_PX below).
+ * Re-do this arithmetic if any of those five change. The exact fit holds with no
+ * side panel open: in full view a panel takes its width from the room.
  */
 export const DEFAULT_FULL_WIDTH = 1100;
 export const DEFAULT_HEIGHT = 720;
 
-// Side panels (room chat, soundboard). Opening one WIDENS the window rather
-// than squeezing the room, in full view and in the compact dock alike. Their
-// width bounds are shared with the renderer, which clamps drags against the
-// same numbers this budgets the window and dock minimums from.
+// Every size in this file is CSS px, the unit the layout is designed in. The OS
+// window is sized in window px, and UI Scale is a zoom factor between the two:
+// unconverted, the 760px minimum at 150% is a 507px layout, too narrow for the
+// room beside the sidebar. So main converts at the window boundary, never earlier.
+
+export function toWindowPx(cssPx: number, scale: number): number {
+  return Math.round(cssPx * (Number.isFinite(scale) && scale > 0 ? scale : 1));
+}
+
+/** Capped at the work area: a screen too small for the scaled size gets a
+ *  cramped layout rather than a window larger than itself. */
+export function fitWindowSize(
+  cssWidth: number,
+  cssHeight: number,
+  scale: number,
+  workArea: WindowRect,
+): { width: number; height: number } {
+  return {
+    width: Math.min(toWindowPx(cssWidth, scale), workArea.width),
+    height: Math.min(toWindowPx(cssHeight, scale), workArea.height),
+  };
+}
+
+// Side panels (room chat, soundboard). Opening one in the compact dock WIDENS
+// the window, since the dock has no room to give up the space; in full view the
+// window never moves. Their width bounds are shared with the renderer, which
+// clamps drags against the same numbers this budgets the dock from.
 
 /**
- * n=0 -> {280, 560}   n=1 -> {514, 1144}   n=2 -> {736, 1716}
+ * n=0 -> {280, 560}   n=1 -> {412, 1144}   n=2 -> {532, 1716}
  *
  * Budgeted from each panel's OWN limits, so every panel can independently reach
  * its minimum. Deriving the floor from their DEFAULT width bottomed the dock out
@@ -59,41 +82,6 @@ export function compactWidthBounds(panelCount: number): { min: number; max: numb
 export function clampCompactWidth(px: number, panelCount = 0): number {
   const { min, max } = compactWidthBounds(panelCount);
   return Math.max(min, Math.min(max, Math.round(px)));
-}
-
-/** Budgeted from PANEL_MIN_WIDTH, not the panels' CURRENT widths: two panels at
- *  their 560px maximum would hand the user a ~1900px floor they could never drag
- *  back from. -> 760 / 992 / 1224 */
-export function fullViewMinWidth(panelCount: number): number {
-  const n = Math.max(0, Math.round(panelCount) || 0);
-  return NORMAL_MIN_WIDTH + n * (PANEL_MIN_WIDTH + PANEL_GUTTER_PX);
-}
-
-/**
- * Delta-based, never "restore a remembered width": only the open/close delta may
- * move the window, since a user resize while a panel is open lands on the
- * elastic ROOM rather than the fixed-width panels.
- *
- * Growth can be refused (a work area narrower than the window wants, a window
- * already at the screen edge), so the returned `applied` is what ACTUALLY landed
- * — the caller reports that rather than assuming the request stuck.
- */
-export function planPanelResize(
-  current: WindowRect,
-  workArea: WindowRect,
-  deltaPx: number,
-  minWidth: number,
-): { bounds: WindowRect; applied: number } {
-  const desired = current.width + deltaPx;
-  const width = Math.round(Math.max(minWidth, Math.min(desired, workArea.width)));
-  // Grow leftward rather than off the right edge of the work area — the window
-  // is frameless, so a title bar pushed off-screen is unrecoverable.
-  const maxX = workArea.x + Math.max(0, workArea.width - width);
-  const x = Math.round(Math.max(workArea.x, Math.min(current.x, maxX)));
-  return {
-    bounds: { x, y: current.y, width, height: current.height },
-    applied: width - current.width,
-  };
 }
 
 // Restoring a persisted rect onto the CURRENT display arrangement. Callers pass
@@ -152,17 +140,17 @@ export function resolveStartupBounds(
   saved: WindowRect | null | undefined,
   workAreas: WindowRect[],
   compact: boolean,
+  scale: number,
 ): WindowRect | null {
   if (!saved || workAreas.length === 0) return null;
   const { x, y, width, height } = saved;
   if (![x, y, width, height].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
   if (width <= 0 || height <= 0) return null;
-  return clampBoundsToWorkArea(
-    saved,
-    pickWorkArea(saved, workAreas),
-    compact ? COMPACT_MIN_WIDTH : NORMAL_MIN_WIDTH,
-    compact ? COMPACT_MIN_HEIGHT : NORMAL_MIN_HEIGHT,
-  );
+  const area = pickWorkArea(saved, workAreas);
+  const min = compact
+    ? fitWindowSize(COMPACT_MIN_WIDTH, COMPACT_MIN_HEIGHT, scale, area)
+    : fitWindowSize(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT, scale, area);
+  return clampBoundsToWorkArea(saved, area, min.width, min.height);
 }
 
 // Per-ARRANGEMENT layout memory: a laptop docked to an ultrawide and the same

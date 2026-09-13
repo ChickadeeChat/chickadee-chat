@@ -13,15 +13,6 @@ import {
 import { type PersistedSettings } from '@chickadee/shared';
 import { loadSettings, saveSettings, getSettings, configureSettingsIo, setSettingsMainWindow } from './settings';
 import { loadDotEnv, buildConfig } from './config';
-import {
-  COMPACT_MAX_WIDTH,
-  COMPACT_MIN_HEIGHT,
-  COMPACT_MIN_WIDTH,
-  DEFAULT_FULL_WIDTH,
-  DEFAULT_HEIGHT,
-  NORMAL_MIN_HEIGHT,
-  NORMAL_MIN_WIDTH,
-} from './windowSize';
 import { registerPushToTalk, handleBeforeInput, setHotkeyMainWindow, stopHotkeys } from './hotkeys';
 import { configureTray, setTrayMainWindow, destroyTray } from './tray';
 import { configureScreenShare, setScreenShareMainWindow } from './screenShare';
@@ -35,6 +26,7 @@ import { configureAutoUpdate, setAutoUpdateMainWindow } from './autoUpdate';
 import { configureIdle, setIdleMainWindow } from './idle';
 import { handleInvoke } from './ipcHandle';
 import {
+  applyUiScale,
   attachWindowGeometry,
   cancelBoundsSave,
   flushBoundsSave,
@@ -116,17 +108,13 @@ let isQuitting = false;
 function createWindow(): void {
   const config = buildConfig();
 
-  const { startCompact, startCompactWidth, restored, restoreMaximized } = resolveInitialWindow();
+  const { startCompact, bounds, minWidth, minHeight, maxWidth, restoreMaximized } = resolveInitialWindow();
 
   const window = new BrowserWindow({
-    // In compact the width comes from sidebarWidthScale, not the persisted rect
-    // (which holds the FULL-view width) — but x/y/height are shared by both modes.
-    ...(restored ? { x: restored.x, y: restored.y } : {}),
-    width: startCompact ? startCompactWidth : (restored?.width ?? DEFAULT_FULL_WIDTH),
-    height: restored?.height ?? DEFAULT_HEIGHT,
-    minWidth: startCompact ? COMPACT_MIN_WIDTH : NORMAL_MIN_WIDTH,
-    minHeight: startCompact ? COMPACT_MIN_HEIGHT : NORMAL_MIN_HEIGHT,
-    maxWidth: startCompact ? COMPACT_MAX_WIDTH : undefined,
+    ...bounds,
+    minWidth,
+    minHeight,
+    maxWidth,
     resizable: true,
     maximizable: !startCompact,
     show: false,
@@ -316,9 +304,10 @@ app.whenReady().then(() => {
   ipcMain.on('chickadee:get-settings', (e) => {
     e.returnValue = getSettings();
   });
-  handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) =>
-    saveSettings(partial),
-  );
+  handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) => {
+    saveSettings(partial);
+    if (partial.uiScale !== undefined && mainWindow) applyUiScale(mainWindow);
+  });
   handleInvoke('chickadee:set-login-item', (_e, openAtLogin: boolean) => {
     app.setLoginItemSettings({ openAtLogin });
   });

@@ -2,14 +2,14 @@
  * Side-panel width bounds (room chat, soundboard), in CSS pixels.
  *
  * Shared because BOTH processes budget from them and must agree: the renderer
- * clamps a divider drag, and main sizes the window and the compact dock from the
- * same floor. They lived in main/windowSize.ts and renderer/lib/sidePanels.ts as
- * two hand-synced copies, each carrying a comment saying so — exactly the drift
- * a shared constant removes.
+ * clamps a divider drag, and main sizes the compact dock from the same bounds.
+ * They lived in main/windowSize.ts and renderer/lib/sidePanels.ts as two
+ * hand-synced copies, each carrying a comment saying so — exactly the drift a
+ * shared constant removes.
  *
- * styles.css reads them at runtime as `--panel-min-width` / `--panel-max-width`
- * (written once by usePanelLayout), so its literals are fallbacks for the
- * pre-script frame rather than a third copy to keep in step.
+ * styles.css reads them at runtime as `--panel-min-width` / `--panel-max-width` /
+ * `--room-min-width` (written once by usePanelLayout), so its literals are
+ * fallbacks for the pre-script frame rather than another copy to keep in step.
  */
 
 /**
@@ -18,7 +18,17 @@
  */
 export const PANEL_GUTTER_PX = 12;
 
-/** Narrowest a panel may be dragged to; also what main budgets its window and dock minimums from. */
-export const PANEL_MIN_WIDTH = 210;
+/** The room's floor, for both the divider drag and the flex layout. */
+export const MIN_ROOM_WIDTH = 240;
+
+/**
+ * The ONE absolute panel minimum: the divider drag, the compact dock's floor and
+ * the CSS min-width in both modes. Derived, not chosen: it is what each of two
+ * panels gets in the smallest full view (760 window - 280 locked sidebar -
+ * MIN_ROOM_WIDTH - two gutters, halved), so no full-view layout ever has to go
+ * below it. A drag minimum above what full view can honour is how the dock and
+ * full view ended up with two different floors.
+ */
+export const PANEL_MIN_WIDTH = 108;
 
 export const PANEL_MAX_WIDTH = 560;

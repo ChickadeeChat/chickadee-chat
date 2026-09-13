@@ -127,7 +127,8 @@ export function ContextMenu({ x, y, onClose, children }: ContextMenuProps): Reac
             return;
           }
           const nav = ARROW_KEYS[e.key];
-          if (!nav) return;
+          // A slider in the menu owns its arrow keys.
+          if (!nav || e.target instanceof HTMLInputElement) return;
           // Focus starts on the menu root, not an item, so a mouse user gets no
           // focus ring and Enter can't fire an item nobody chose. That is also
           // why `from` is -1 until an item is focused: the first ArrowDown lands

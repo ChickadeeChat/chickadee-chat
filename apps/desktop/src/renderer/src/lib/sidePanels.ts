@@ -3,28 +3,26 @@
  *
  *   [ sidebar ][ room ][ chat? ][ soundboard? ]
  *
- * One rule covers both modes: **a side panel is a fixed-width column, and every
- * divider shifts width between the two things it sits between.** Nothing else
- * moves — not the window, not the other panel.
+ * One rule covers both modes: **a side panel is a fixed-width column, and the
+ * elastic column pays for everything else.** A divider shifts width between the
+ * two things it sits between; nothing else moves.
  *
- * - Panels never grow with the window (`flex-grow: 0`). Maximizing gives all of
- *   the extra width to the room, which is the elastic column.
- * - Opening a panel widens the window by exactly that panel's width, so the room
- *   and any other panel keep the size they had.
- * - The compact dock has no room, so there the OUTERMOST panel is the elastic
- *   one and the dock's own edge resizes it.
+ * - Full view: the room is elastic. Panels never grow with the window
+ *   (`flex-grow: 0`), and opening one takes its width from the room; the window
+ *   never moves. When the window is too narrow the room holds MIN_ROOM_WIDTH and
+ *   the panels compress instead, without touching their stored widths.
+ * - Compact dock: there is no room, so opening a panel widens the window by that
+ *   panel's width, and the OUTERMOST panel is the elastic one that the dock's own
+ *   edge resizes.
  *
  * Every function is pure and takes plain numbers — the hook and the CSS own the
  * DOM. All values are CSS pixels; App converts at the IPC boundary, since
  * `uiScale` is a `setZoomFactor` and main works in window pixels.
  */
 
-import { PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
+import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 
 export const PANEL_DEFAULT_WIDTH = 280;
-/** Narrowest the room may be squeezed to by a divider drag. Not a CSS floor —
- *  just the point where dragging a panel wider stops. */
-export const MIN_ROOM_WIDTH = 320;
 
 export function clampPanelWidth(px: number): number {
   // A corrupt or missing value falls back to the DEFAULT, not the floor: an
@@ -146,7 +144,7 @@ export function dividerSideFor(input: {
 export interface PanelLayout {
   /** Total px the open panels occupy, gutters included. */
   totalPx: number;
-  /** How many are open — drives the window's minimum and the dock's bounds. */
+  /** How many are open. Drives the dock's bounds. */
   count: number;
 }
 

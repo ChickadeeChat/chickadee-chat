@@ -335,14 +335,6 @@ const api = {
       compact: boolean,
       dock?: { width: number; min: number; max: number; panelCount: number },
     ): void => ipcRenderer.send('chickadee:window-set-compact', compact, dock),
-    /** Full view: the total width the open side panels occupy, and how many are
-     *  open. The COUNT is the discriminator — when it changes a panel opened or
-     *  closed and the window grows or shrinks by that panel's width; when only
-     *  the total changes a divider moved, which is bookkeeping (main subtracts it
-     *  to persist the room width) and must NOT resize. No-op in compact, where
-     *  setCompact computes the dock width outright. */
-    setPanels: (totalPx: number, panelCount: number): void =>
-      ipcRenderer.send('chickadee:window-set-panels', totalPx, panelCount),
     setWindowWidth: (px: number): void => ipcRenderer.send('chickadee:window-set-width', px),
     /** Temporarily widen the docked window to host a modal, then restore. The px
      *  is what THAT overlay needs (0 to restore). Stays in compact mode; no-op

@@ -1186,8 +1186,9 @@ export function App(): React.JSX.Element {
           : 0;
 
   useEffect(() => {
-    window.chickadee?.windowControls?.setOverlayExpand?.(overlayExpandWidth);
-  }, [overlayExpandWidth]);
+    // CSS px to window px: at 150% an unscaled 960 would be a 640px layout.
+    window.chickadee?.windowControls?.setOverlayExpand?.(Math.round(overlayExpandWidth * uiScale));
+  }, [overlayExpandWidth, uiScale]);
 
   // Same rule as the soundboard below: turning chat off closes an open panel
   // rather than only hiding its toggle, and drops a badge counting messages the
@@ -2108,9 +2109,11 @@ export function App(): React.JSX.Element {
                   <ul className="filmstrip">{tiles}</ul>
                 </div>
               ) : (
-                <ul className="grid" data-count={Math.min(totalInRoom, currentRoomCap)}>
-                  {tiles}
-                </ul>
+                <div className="room">
+                  <ul className="grid" data-count={Math.min(totalInRoom, currentRoomCap)}>
+                    {tiles}
+                  </ul>
+                </div>
               )}
 
               {arrangement.right.map((id) => (id === 'chat' ? chatPanel : soundboardPanel))}
@@ -2316,7 +2319,8 @@ export function App(): React.JSX.Element {
         const targetPresence = signaling.spacePresence.find((p) => p.peer.userId === userMenu.userId);
         const targetOnline = targetPresence != null && targetPresence.leftAt === undefined;
         const targetInARoom = targetOnline && targetPresence.roomId != null;
-        const targetInMyRoom = inRoom && signaling.peers.some((p) => p.userId === userMenu.userId);
+        const targetPeer = inRoom ? signaling.peers.find((p) => p.userId === userMenu.userId) : undefined;
+        const targetInMyRoom = targetPeer != null;
         const showKickRoom =
           !targetIsSelf && !targetIsOwner && (amOwner ? targetInARoom : amModerator && targetInMyRoom);
         const showKickSpace = amOwner && !targetIsSelf && targetOnline;
@@ -2337,6 +2341,8 @@ export function App(): React.JSX.Element {
             showLocalMute={showLocalMute}
             locallyMuted={soundboardMutedUsers.includes(userMenu.userId)}
             voiceMuted={mutedUserIds.has(userMenu.userId)}
+            volume={targetPeer && !targetIsSelf ? (volumes[targetPeer.id] ?? 1) : undefined}
+            onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
             showModMute={showModMute}
             modMuted={signaling.mutedSoundboards.includes(userMenu.userId)}
             onKickFromRoom={kickFromRoom}
