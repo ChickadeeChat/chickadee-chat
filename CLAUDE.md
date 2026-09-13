@@ -217,7 +217,7 @@ Five places, and four of them are type-enforced so they cannot be skipped silent
 
 **There is no step for App.tsx.** Tabs read the store, so a new setting needs no value prop, no `onChange` prop and no mirror in App. Props are for the 19 settings whose write does more than persist — a mesh call, an IPC round-trip, a second key cleared in the same write, the chat log emptied, a send to peers, or a value App derives rather than stores — and those keep an `onChange` handler in App. Everything else reads its own key: `ReactionsTab` and `UiTab` take no props at all.
 
-**`preserve` means "a reset must not destroy this"**: identity (`userId`, name, avatar, accent), the user's Spaces, authored content (custom emojis, recent statuses), per-person data (peer volumes, the auto-accept trust list). Window geometry is preserved too, because Settings → App already has its own "Reset window position" control and resetting it from two places would surprise.
+**`preserve` means "a reset must not destroy this"**: identity (`userId`, name, avatar, accent), the user's Spaces, authored content (custom emojis, recent statuses), per-person data (peer volumes, the auto-accept trust list). Window geometry is preserved too, because Settings → App already has its own "Reset layout & sizes" control and resetting it from two places would surprise.
 
 ## Key conventions & gotchas
 

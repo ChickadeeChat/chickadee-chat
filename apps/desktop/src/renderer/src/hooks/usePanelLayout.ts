@@ -63,11 +63,17 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
     root.style.setProperty('--panel-max-width', String(PANEL_MAX_WIDTH));
   }, []);
 
-  const [chatPanelWidth, setChatPanelWidth] = useState(() => store.getChatPanelWidth());
-  const [soundboardPanelWidth, setSoundboardPanelWidth] = useState(() => store.getSoundboardPanelWidth());
-  // Dragged live, persisted only on release, so this keeps local state rather
-  // than writing through useSetting on every pointer frame. The sync effect is
-  // what still lets an external write — a settings reset — reach it.
+  const [storedChatPanelWidth] = useSetting('chatPanelWidth');
+  const [chatPanelWidth, setChatPanelWidth] = useState(storedChatPanelWidth);
+  useEffect(() => setChatPanelWidth(storedChatPanelWidth), [storedChatPanelWidth]);
+
+  const [storedSoundboardPanelWidth] = useSetting('soundboardPanelWidth');
+  const [soundboardPanelWidth, setSoundboardPanelWidth] = useState(storedSoundboardPanelWidth);
+  useEffect(() => setSoundboardPanelWidth(storedSoundboardPanelWidth), [storedSoundboardPanelWidth]);
+
+  // Dragged live, persisted only on release, so these keep local state rather
+  // than writing through useSetting on every pointer frame. The sync effects let
+  // external writes (like layout resets) reach them.
   const [storedSidebarWidthScale] = useSetting('sidebarWidthScale');
   const [sidebarWidthScale, setSidebarWidthScale] = useState(storedSidebarWidthScale);
   useEffect(() => setSidebarWidthScale(storedSidebarWidthScale), [storedSidebarWidthScale]);

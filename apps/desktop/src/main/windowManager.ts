@@ -347,12 +347,13 @@ export function registerWindowControls(): void {
     }
     // EVERY arrangement, not just the current one: the escape hatch should leave
     // nothing stale to restore next time the setup changes.
-    saveSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {} });
+    saveSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {}, sidebarWidthScale: 1.0 });
+    savedCompactWidth = null;
     if (win.isMaximized()) win.unmaximize();
     // No setResizable() here either — see the note in window-set-compact above.
     const width =
       isCompact && !overlayExpanded
-        ? clampDockWidth(COMPACT_WIDTH * (getSettings().sidebarWidthScale || 1))
+        ? clampDockWidth(COMPACT_WIDTH)
         : DEFAULT_FULL_WIDTH;
     win.setSize(width, DEFAULT_HEIGHT);
     win.center();

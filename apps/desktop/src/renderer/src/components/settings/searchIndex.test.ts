@@ -74,7 +74,7 @@ describe('settings search coverage', () => {
         'Clear Chat History',
         'Host a Signaling Server',
         'Image Storage',
-        'Reset Window Position',
+        'Reset Layout & Sizes',
         'Share Sounds',
         'Signaling Server',
         'Sound Storage',

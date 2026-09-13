@@ -14,7 +14,7 @@ type AppTabProps = Pick<
   SettingsModalProps,
   | 'launchOnStartup' | 'onChangeLaunchOnStartup'
   | 'alwaysOnTop' | 'onChangeAlwaysOnTop'
-  | 'rememberWindowBounds' | 'onChangeRememberWindowBounds' | 'onResetWindowPosition'
+  | 'rememberWindowBounds' | 'onChangeRememberWindowBounds' | 'onResetLayout'
   | 'onRemoveTrustedUser' | 'onResetPeerVolumes' | 'onImportSpaces'
 > & {
   onResetSettings: () => void;
@@ -27,7 +27,7 @@ export function AppTab({
   onChangeAlwaysOnTop,
   rememberWindowBounds,
   onChangeRememberWindowBounds,
-  onResetWindowPosition,
+  onResetLayout,
   onRemoveTrustedUser,
   onResetPeerVolumes,
   onImportSpaces,
@@ -154,9 +154,9 @@ export function AppTab({
         onChange={onChangeRememberWindowBounds}
       />
 
-      <SettingsRow label="Reset window position" hint="Recenter at the default size.">
-        <button className="btn" onClick={onResetWindowPosition}>
-          Reset Position
+      <SettingsRow label="Reset layout & sizes" hint="Recenter the window and restore the sidebar and panels to default sizes.">
+        <button className="btn" onClick={onResetLayout}>
+          Reset Layout
         </button>
       </SettingsRow>
 

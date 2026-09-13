@@ -67,7 +67,7 @@ import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, wi
 import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
-import { readSetting, store } from './lib/settings';
+import { readSetting, store, writeSetting } from './lib/settings';
 import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -1230,7 +1230,10 @@ export function App(): React.JSX.Element {
     void window.chickadee?.setAlwaysOnTop?.(on);
   }
 
-  function handleResetWindowPosition(): void {
+  function handleResetLayout(): void {
+    writeSetting('sidebarWidthScale', 1.0);
+    writeSetting('chatPanelWidth', 280);
+    writeSetting('soundboardPanelWidth', 280);
     window.chickadee?.windowControls?.resetPosition?.();
   }
 
@@ -2498,7 +2501,7 @@ export function App(): React.JSX.Element {
           onChangeAlwaysOnTop={applyAlwaysOnTop}
           rememberWindowBounds={rememberWindowBounds}
           onChangeRememberWindowBounds={applyRememberWindowBounds}
-          onResetWindowPosition={handleResetWindowPosition}
+          onResetLayout={handleResetLayout}
           customSfxSlots={customSfxSlots}
           customSfxBusySlot={customSfxBusySlot}
           customSfxError={customSfxError}

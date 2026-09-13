@@ -38,7 +38,7 @@ export interface SettingsModalProps {
   onChangeAlwaysOnTop: (on: boolean) => void;
   rememberWindowBounds: boolean;
   onChangeRememberWindowBounds: (on: boolean) => void;
-  onResetWindowPosition: () => void;
+  onResetLayout: () => void;
   /** Which of the 11 toggle-group slots currently play a local custom sound instead of the built-in cue. */
   customSfxSlots: CustomSfxSlot[];
   customSfxBusySlot: CustomSfxSlot | null;

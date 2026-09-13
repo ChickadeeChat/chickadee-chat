@@ -604,7 +604,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   peerVolumes: 'preserve',
   peerScreenVolumes: 'preserve',
   autoAcceptUsers: 'preserve',
-  // Window geometry has its own dedicated "Reset window position" control, so
+  // Window geometry has its own dedicated "Reset layout & sizes" control, so
   // it stays out of the blanket reset rather than being reset from two places.
   windowBounds: 'preserve',
   windowMaximized: 'preserve',
