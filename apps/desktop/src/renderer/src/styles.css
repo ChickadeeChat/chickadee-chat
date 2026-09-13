@@ -2406,17 +2406,38 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: scale(0.92);
 }
 
-/* Small grid tiles (7-8 people in a short room, or any narrow room): the 96px
-   avatar with a name, status and volume corner stops fitting. The avatar snaps to
-   the base 48px size and centres with its name as ONE block, the status keeps only
-   its emoji (the filmstrip treatment), the volume and soundboard-mute buttons go
-   (the right-click menu carries both), and text labels shrink to their icons.
-   Last in the tile section on purpose: a query adds no specificity, so an earlier
-   position loses to the base rules. Voice-tile positions only; each override here
-   still loses to its (0,2,0) .tile--video rule. */
-/* 143px: narrower than the 96px avatar plus 24px each side. The width point is
-   tied to the room's column switches above; move one and re-check the other. */
-@container tile (max-height: 239px) or (max-width: 143px) {
+/* Short grid tiles keep the 96px avatar, which with its chip and name needs only
+   ~176px, but two things stop fitting below it under 248px: the status line runs
+   out of the tile, and the name sits level with the volume pill in the bottom-left
+   corner. So the status keeps only its emoji (the filmstrip treatment), and the
+   name takes the status line's 46px side gutters, which keep it clear of the pill
+   however long it is. Voice tiles only: a camera tile's badge and status are pills
+   at the top, clear of both. After the tile base rules, like the query below. */
+@container tile (max-height: 247px) {
+  .tile:not(.tile--video) .tile__status {
+    display: none;
+  }
+
+  .tile:not(.tile--video) .tile__status-emoji {
+    display: inline-block;
+  }
+
+  .tile__badge {
+    max-width: calc(100% - 92px);
+  }
+}
+
+/* Small grid tiles (7-8 people at the minimum height, or any narrow room): the 96px
+   avatar and its name stop fitting. The avatar snaps to the base 48px size and
+   centres with its name as ONE block, the status keeps only its emoji, the volume
+   and soundboard-mute buttons go (the right-click menu carries both), and text
+   labels shrink to their icons. Last in the tile section on purpose: a query adds
+   no specificity, so an earlier position loses to the base rules. Voice-tile
+   positions only; each override here still loses to its (0,2,0) .tile--video rule.
+   175px tall: under that the name leaves the tile. 143px wide: narrower than the
+   96px avatar plus 24px each side, a point tied to the room's column switches
+   above; move one and re-sweep the other. */
+@container tile (max-height: 175px) or (max-width: 143px) {
   .tile__avatar.avatar--lg {
     width: 48px;
     height: 48px;
