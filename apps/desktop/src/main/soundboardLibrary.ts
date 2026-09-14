@@ -8,6 +8,8 @@ import {
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   UNGROUPED_GROUP_ID,
   defaultSharedForGroup,
+  isStoredTrim,
+  normalizeClipTrim,
   remainingActiveSlots,
   sanitizeContentHash,
   type SoundboardGroup,
@@ -20,6 +22,8 @@ import {
   CACHE_EXT,
   SUPPORTED_AUDIO_EXTENSIONS,
   addManifestClip,
+  applyClipTrim,
+  clipFileHashes,
   createGroup,
   deleteGroup,
   deriveClipName,
@@ -28,6 +32,7 @@ import {
   moveClipToGroup,
   normalizeGroupEntry,
   normalizeManifestEntry,
+  reconcileMissingFiles,
   reconcileOrphanGroups,
   renameGroup,
   reorderGroup,
@@ -36,8 +41,9 @@ import {
   setClipColor,
   setClipIcon,
   setClipShared,
+  unreferencedHashes,
 } from './soundboardLibraryLogic';
-import { transcodeClip } from './soundboardTranscode';
+import { transcodeClip, type TranscodeProfile } from './soundboardTranscode';
 import {
   abortCacheWrite,
   beginCacheWrite,
@@ -75,6 +81,8 @@ interface SoundboardManifestFile {
 
 let manifest: SoundboardLibraryClip[] = [];
 let groups: SoundboardGroup[] = [];
+/** A second trim of a clip while ffmpeg runs would cut from a base the first is about to replace. */
+const trimsInFlight = new Set<string>();
 
 /**
  * Writes back on LOAD when the file isn't already in the shape persistManifest
@@ -158,30 +166,35 @@ function pushManifestChanged(): void {
   pushToRenderer('chickadee:soundboard-manifest-changed', { clips: manifest.slice(), groups: groups.slice() });
 }
 
+/** `created` is false when identical processed content was already cached (e.g. re-adding the same clip). */
+async function transcodeIntoCache(
+  srcPath: string,
+  profile: TranscodeProfile,
+): Promise<{ hash: string; durationMs: number; sizeBytes: number; created: boolean }> {
+  const tempOutputPath = join(cacheDir(), `.tmp-${randomUUID()}${CACHE_EXT}`);
+  try {
+    const result = await transcodeClip(srcPath, tempOutputPath, profile, () => {});
+    const bytes = await readFile(tempOutputPath);
+    const hash = await sha256Hex(bytes);
+    const finalPath = cachePath(hash);
+    const created = !existsSync(finalPath);
+    if (created) await rename(tempOutputPath, finalPath);
+    else await unlink(tempOutputPath).catch(() => {});
+    return { hash, durationMs: result.durationMs, sizeBytes: bytes.length, created };
+  } catch (err) {
+    await unlink(tempOutputPath).catch(() => {});
+    throw err;
+  }
+}
+
 /** Straight from the picked file's own path — no copy step, same as main/customSfx.ts. */
 async function ingestPickedFile(
   srcPath: string,
 ): Promise<{ hash: string; name: string; durationMs: number; sizeBytes: number } | { error: string }> {
-  const tempOutputPath = join(cacheDir(), `.tmp-${randomUUID()}${CACHE_EXT}`);
   try {
-    const result = await transcodeClip(srcPath, tempOutputPath, 'soundboard', () => {});
-    const bytes = await readFile(tempOutputPath);
-    const hash = await sha256Hex(bytes);
-    const finalPath = cachePath(hash);
-    if (existsSync(finalPath)) {
-      // Identical processed content already cached (e.g. re-adding the same clip).
-      await unlink(tempOutputPath).catch(() => {});
-    } else {
-      await rename(tempOutputPath, finalPath);
-    }
-    return {
-      hash,
-      name: deriveClipName(srcPath.split(/[/\\]/).pop() ?? 'sound'),
-      durationMs: result.durationMs,
-      sizeBytes: bytes.length,
-    };
+    const { hash, durationMs, sizeBytes } = await transcodeIntoCache(srcPath, 'soundboard');
+    return { hash, name: deriveClipName(srcPath.split(/[/\\]/).pop() ?? 'sound'), durationMs, sizeBytes };
   } catch (err) {
-    await unlink(tempOutputPath).catch(() => {});
     return { error: err instanceof Error ? err.message : String(err) };
   }
 }
@@ -243,20 +256,15 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: string): Promi
 // scan + sweep below bounds them, using each file's mtime as its last-used
 // timestamp rather than a second index that could drift from the bytes.
 
-function manifestHashes(): Set<string> {
-  return new Set(manifest.map((c) => c.hash));
-}
-
 export function configureSoundboard(): void {
   loadManifest();
-  configureSoundboardCache(manifestHashes);
-  // Fire-and-forget: a directory scan must never delay window creation. Drops
+  configureSoundboardCache(() => clipFileHashes(manifest));
+  // Fire-and-forget: a directory scan must never delay window creation. Repairs
   // manifest rows whose cache file is gone — they would otherwise stay listed
   // forever and silently no-op on play.
   void sweepCache().then((missing) => {
     if (missing.length === 0) return;
-    const gone = new Set(missing);
-    manifest = manifest.filter((c) => !gone.has(c.hash));
+    manifest = reconcileMissingFiles(manifest, missing);
     persistManifest();
     // Safe before the window exists: pushManifestChanged no-ops until it does,
     // and the renderer's listLibrary() on mount reads the reconciled manifest.
@@ -433,12 +441,54 @@ export function configureSoundboard(): void {
 
   handleInvoke('chickadee:soundboard-remove-clip', async (_e, hash: unknown): Promise<void> => {
     const h = sanitizeContentHash(hash);
-    if (!h || !manifest.some((c) => c.hash === h)) return;
-    manifest = manifest.filter((c) => c.hash !== h);
+    const removed = manifest.find((c) => c.hash === h);
+    if (!removed) return;
+    manifest = manifest.filter((c) => c !== removed);
     persistManifest();
-    await removeCachedClip(h);
+    for (const stale of unreferencedHashes(manifest, clipFileHashes([removed]))) await removeCachedClip(stale);
     pushManifestChanged();
   });
+
+  // Cuts from the untrimmed original, never from the current cut, so a clip is
+  // one re-encode away from its source however often it is re-trimmed. Persist and
+  // push BEFORE unlinking the replaced cut, as delete-group does.
+  handleInvoke(
+    'chickadee:soundboard-trim-clip',
+    async (_e, hash: unknown, range: unknown): Promise<{ ok: true } | { ok: false; error: 'invalid' | 'duplicate' | 'failed' }> => {
+      const h = sanitizeContentHash(hash);
+      const clip = manifest.find((c) => c.hash === h);
+      if (!clip || trimsInFlight.has(clip.hash)) return { ok: false, error: 'invalid' };
+      const { hash: baseHash, durationMs, sizeBytes } = clip.trim?.original ?? clip;
+      const original = { hash: baseHash, durationMs, sizeBytes };
+      const selection = normalizeClipTrim(range, durationMs);
+      if (selection === null) return { ok: false, error: 'invalid' };
+      if (isStoredTrim(clip, selection)) return { ok: true };
+      trimsInFlight.add(clip.hash);
+      try {
+        // The input path is derived from a sanitized hash, never taken from the renderer.
+        const cut =
+          selection === 'full'
+            ? { ...original, created: false }
+            : await transcodeIntoCache(cachePath(baseHash), { ...selection, fullMs: durationMs });
+        const audio = { hash: cut.hash, durationMs: cut.durationMs, sizeBytes: cut.sizeBytes };
+        // Applied to the CURRENT manifest, which may have changed during the await.
+        const result = applyClipTrim(manifest, clip.hash, audio, selection === 'full' ? null : { ...selection, original });
+        if ('error' in result) {
+          if (cut.created) await removeCachedClip(cut.hash);
+          return { ok: false, error: result.error === 'duplicate' ? 'duplicate' : 'failed' };
+        }
+        manifest = result.clips;
+        persistManifest();
+        pushManifestChanged();
+        for (const stale of unreferencedHashes(manifest, [clip.hash])) await removeCachedClip(stale);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'failed' };
+      } finally {
+        trimsInFlight.delete(clip.hash);
+      }
+    },
+  );
 
   // Content-addressed cache IO, shared by local ingest output and by P2P-synced
   // clips written through useSoundboardSync.

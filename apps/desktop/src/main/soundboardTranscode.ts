@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import ffmpegPathRaw from 'ffmpeg-static';
+import { trimEdgeFades, type SoundboardTrimRange } from '@chickadee/shared';
 
 // ffmpeg-static's path resolution has no idea it runs under Electron and returns
 // the in-archive `app.asar` path, which CreateProcess cannot open — so every
@@ -15,8 +16,32 @@ const ffmpegPath = ffmpegPathRaw?.replace('app.asar', 'app.asar.unpacked') ?? nu
  */
 export const MAX_CLIP_DURATION_S = 10;
 
-/** Trim, filtergraph and container are shared; only the channel/bitrate pair differs, on whether the file ever leaves this machine. */
-export type TranscodeProfile = 'soundboard' | 'sfx';
+/**
+ * The two ingest profiles share trim, filtergraph and container, differing only
+ * in the channel/bitrate pair, on whether the file ever leaves this machine. A
+ * trim is the third: it re-cuts a soundboard clip that is already in the cache.
+ */
+export type TranscodeProfile = 'soundboard' | 'sfx' | TrimProfile;
+
+/** `fullMs` is the length of the clip being cut, which decides whether the end edge moved. */
+export interface TrimProfile extends SoundboardTrimRange {
+  fullMs: number;
+}
+
+/** Integer ms in, three fixed decimals out, so identical intent yields an identical argv and so an identical hash. */
+function seconds(ms: number): string {
+  return (ms / 1000).toFixed(3);
+}
+
+function trimFilter({ startMs, endMs, fullMs }: TrimProfile): string[] {
+  const { fadeInMs, fadeOutMs } = trimEdgeFades({ startMs, endMs }, fullMs);
+  const filters = [
+    ...(startMs > 0 ? [`atrim=start=${seconds(startMs)}`, 'asetpts=PTS-STARTPTS'] : []),
+    ...(fadeInMs ? [`afade=t=in:d=${seconds(fadeInMs)}`] : []),
+    ...(fadeOutMs ? [`afade=t=out:st=${seconds(endMs - startMs - fadeOutMs)}:d=${seconds(fadeOutMs)}`] : []),
+  ];
+  return filters.length ? ['-af', filters.join(',')] : [];
+}
 
 /**
  * Pure and spawn-free, so the exact command shape is unit-testable.
@@ -37,6 +62,13 @@ export type TranscodeProfile = 'soundboard' | 'sfx';
  *   peer, so it is a recurring cost. Stereo imaging is worthless in a voice mix.
  * - `sfx` keeps the source layout at 192kbps: cues are local-only, never synced
  *   and never hashed, so nothing is paid per-peer and quality wins.
+ * - a trim encodes like `soundboard` but skips `dynaudnorm`: its input is a clip
+ *   already normalized on ingest, and a second pass would reshape its dynamics.
+ *   It fades only the edges it moved (a cut through sounding audio clicks). Its
+ *   END is an input-side `-t` like the ingest cap, but its START is cut by the
+ *   `atrim` filter, never an input-side `-ss`: seeking into an MP3 loses the first
+ *   frame after the seek point, measured as ~40ms of silence ending in an abrupt
+ *   onset, while decoding a clip this short from 0 costs nothing.
  *
  * `-ac` is an OUTPUT option, so the downmix happens after `dynaudnorm`, and
  * ffmpeg averages the channels so it cannot exceed either input's peak.
@@ -47,12 +79,13 @@ export type TranscodeProfile = 'soundboard' | 'sfx';
  * content-addressed dedup. Re-verify actual bytes before changing codec.
  */
 export function buildTranscodeArgs(inputPath: string, outputPath: string, profile: TranscodeProfile): string[] {
-  const soundboard = profile === 'soundboard';
+  const trim = typeof profile === 'object' ? profile : null;
+  const soundboard = profile !== 'sfx';
   return [
     '-hide_banner',
     '-loglevel', 'error',
     '-y',
-    '-t', String(MAX_CLIP_DURATION_S),
+    '-t', trim ? seconds(trim.endMs) : String(MAX_CLIP_DURATION_S),
     '-i', inputPath,
     '-vn',
     // ffmpeg copies input tags by default, putting the source's ID3 inside the
@@ -66,7 +99,7 @@ export function buildTranscodeArgs(inputPath: string, outputPath: string, profil
     // fragments clip identity across the user base for the whole rollout window.
     // Touches headers only; the encoded audio is byte-identical either way.
     '-bitexact',
-    '-af', 'dynaudnorm=f=200:g=5',
+    ...(trim ? trimFilter(trim) : ['-af', 'dynaudnorm=f=200:g=5']),
     '-ar', '48000',
     // Omitted for cues, which PRESERVE the source layout rather than forcing
     // '-ac 2' and upmixing a mono source to two identical channels.

@@ -7255,7 +7255,7 @@ button.space-banner-preview:has(img) {
 
    The right track is sized so both clip-name fields end up the SAME width, and
    that takes a fixed offset, not a ratio: every other control in either row is
-   fixed-size, so a catalog row carries ~105px more chrome than a profile row.
+   fixed-size, so a catalog row carries ~133px more chrome than a profile row.
    Halving that out of the right track and letting 1fr take the rest holds the
    two names equal at every panel width — an fr ratio only matches at one. The
    offset is measured against an UNBOUND row, the narrower key control, so a
@@ -7265,10 +7265,12 @@ button.space-banner-preview:has(img) {
    name long enough to actually clamp in both columns — the mismatch is invisible
    until a name is long enough to hit the ellipsis) if a catalog row's fixed
    chrome changes width, as it did when the clip counter went from a bare digit
-   to "N clips" (114 → 105). */
+   to "N clips" (114 → 105) and when the trim button joined the row (105 → 133).
+   A headless read catches .settings-panel mid-modalIn at scale 0.98, so divide
+   what it reports by that. */
 .soundboard-manager__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, calc((100% - var(--s-3) - 105px) / 2));
+  grid-template-columns: minmax(0, 1fr) minmax(0, calc((100% - var(--s-3) - 133px) / 2));
   /* `height` bounds the CONTAINER, not the track. An implicit row is
      `grid-auto-rows: auto` = max-content, so the columns sized to their full
      content (760px against the bounded box), overflowed it, and painted straight
@@ -7707,7 +7709,8 @@ body.soundboard-manager-dragging * {
 /* Per-clip icon picker. A nested overlay rather than an anchored popover: the
    settings body scrolls, and a position:fixed menu would detach from its row.
    Sits at --z-nested (above --z-modal) via .backdrop--nested. */
-.soundboard-icon-picker {
+.soundboard-icon-picker,
+.soundboard-trim {
   width: 420px;
   max-width: calc(100vw - var(--s-6));
   max-height: 70vh;
@@ -7721,7 +7724,8 @@ body.soundboard-manager-dragging * {
   animation: modalIn var(--dur-2) var(--ease);
 }
 
-.soundboard-icon-picker__title {
+.soundboard-icon-picker__title,
+.soundboard-trim__title {
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
   color: var(--text);
@@ -7762,11 +7766,83 @@ body.soundboard-manager-dragging * {
   color: var(--text);
 }
 
-.soundboard-color-picker__actions {
+.soundboard-color-picker__actions,
+.soundboard-trim__actions {
   display: flex;
   gap: var(--s-3);
   justify-content: flex-end;
   margin-top: var(--s-2);
+}
+
+.soundboard-trim__preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  line-height: 1;
+}
+
+.soundboard-trim__preview svg {
+  flex-shrink: 0;
+}
+
+/* The canvas is drawn once per clip; the shades and handles are plain boxes above
+   it, so a drag moves boxes and never redraws the waveform. */
+.soundboard-trim__wave {
+  position: relative;
+  height: 72px;
+  border-radius: var(--r-1);
+  background: var(--bg);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.soundboard-trim__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--text-sub);
+}
+
+.soundboard-trim__shade,
+.soundboard-trim__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.soundboard-trim__shade {
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+}
+
+.soundboard-trim__handle {
+  width: 2px;
+  margin-left: -1px;
+  background: var(--orange);
+}
+
+.soundboard-trim__fields {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.soundboard-trim__field {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--fs-1);
+  color: var(--text-sub);
+}
+
+.soundboard-trim__input {
+  width: 64px;
+  text-align: right;
+}
+
+.soundboard-trim__length {
+  margin-left: auto;
 }
 
 .avatar-settings-remove {

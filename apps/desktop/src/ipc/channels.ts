@@ -7,6 +7,7 @@ import type {
   SoundboardIconName,
   SoundboardLibraryClip,
   SoundboardStorageStats,
+  SoundboardTrimRange,
   StoredChatMessage,
 } from '@chickadee/shared';
 
@@ -150,6 +151,10 @@ export interface InvokeChannels {
     hash: string,
     color: string | null,
   ) => Promise<{ ok: boolean }>;
+  'chickadee:soundboard-trim-clip': (
+    hash: string,
+    range: SoundboardTrimRange,
+  ) => Promise<{ ok: true } | { ok: false; error: 'invalid' | 'duplicate' | 'failed' }>;
   'chickadee:soundboard-cache-has-many': (hashes: string[]) => Promise<boolean[]>;
   'chickadee:soundboard-cache-read': (hash: string) => Promise<Uint8Array | null>;
   'chickadee:soundboard-cache-begin-write': (hash: string) => Promise<boolean>;

@@ -17,6 +17,7 @@ import {
   type SoundboardIconName,
   type SoundboardLibraryClip,
   type SoundboardStorageStats,
+  type SoundboardTrimRange,
   type StoredChatMessage,
 } from '@chickadee/shared';
 
@@ -255,6 +256,12 @@ const api = {
     /** Set one of this user's own clips' custom tile accent color; `null` or `''` clears it. */
     setClipColor: (hash: string, color: string | null): Promise<{ ok: boolean }> =>
       invoke('chickadee:soundboard-set-clip-color', hash, color),
+    /** Cut one of this user's own clips to `range` of its untrimmed original; the full range restores it. */
+    trimClip: (
+      hash: string,
+      range: SoundboardTrimRange,
+    ): Promise<{ ok: true } | { ok: false; error: 'invalid' | 'duplicate' | 'failed' }> =>
+      invoke('chickadee:soundboard-trim-clip', hash, range),
     onLibraryChanged: payloadSubscription<{ clips: SoundboardLibraryClip[]; groups: SoundboardGroup[] }>(
       'chickadee:soundboard-manifest-changed',
     ),

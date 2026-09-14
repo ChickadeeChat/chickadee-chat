@@ -28,6 +28,8 @@ interface GroupGroupProps extends DragContext {
   onEditIcon: (hash: string) => void;
   /** Open the color picker for this clip. Owned by SoundboardManager so the picker renders outside every drop-target subtree. */
   onEditColor: (hash: string) => void;
+  /** Open the trim editor for this clip, owned by SoundboardManager for the same reason. */
+  onEditTrim: (hash: string) => void;
   onRenameGroup: (id: string, name: string) => void;
   onDeleteGroup: (id: string) => void;
   onSetClipShared: (hash: string, shared: boolean) => void;
@@ -56,6 +58,7 @@ export function GroupGroup({
   onRenameClip,
   onEditIcon,
   onEditColor,
+  onEditTrim,
   onRenameGroup,
   onDeleteGroup,
   onSetClipShared,
@@ -257,6 +260,7 @@ export function GroupGroup({
           onRenameClip={onRenameClip}
           onEditIcon={onEditIcon}
           onEditColor={onEditColor}
+          onEditTrim={onEditTrim}
           onSetClipShared={onSetClipShared}
           blockedReason={clipBlockedReason}
           showColor={showColor}

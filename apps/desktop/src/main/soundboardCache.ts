@@ -65,7 +65,7 @@ async function unlinkAll(names: readonly string[]): Promise<void> {
 
 /**
  * Startup reconciliation. Returns the hashes the manifest claims but the cache
- * no longer has, so the caller can drop those rows — this module deliberately
+ * no longer has, so the caller can repair those rows — this module deliberately
  * does not write the manifest itself.
  */
 export async function sweepCache(): Promise<string[]> {

@@ -1,4 +1,4 @@
-import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardClipTrim, SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import {
   DEFAULT_GROUP_NAME,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
@@ -7,6 +7,7 @@ import {
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   UNGROUPED_GROUP_ID,
   clampString,
+  normalizeClipTrim,
   remainingActiveSlots,
   sanitizeAccentColor,
   sanitizeContentHash,
@@ -97,10 +98,31 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
   // before icons existed has no key at all.
   const icon = sanitizeSoundboardIcon(v.icon);
   const color = sanitizeAccentColor(v.color);
+  const trim = normalizeTrimEntry(v.trim, hash);
   let result = entry;
   if (icon) result = { ...result, icon };
   if (color) result = { ...result, color };
+  if (trim) result = { ...result, trim };
   return result;
+}
+
+/**
+ * Stripped rather than dropping the clip, like icon and color: an unreadable trim
+ * still plays its cut and only loses its re-trim base. The original's hash becomes
+ * an ffmpeg input path, hence the sanitizer, and a range that normalizes to
+ * anything but itself would misdescribe the audio actually cut.
+ */
+function normalizeTrimEntry(value: unknown, hash: string): SoundboardClipTrim | undefined {
+  const v = value as Partial<SoundboardClipTrim> | null | undefined;
+  const original = v?.original as Partial<SoundboardClipTrim['original']> | null | undefined;
+  if (!v || typeof v !== 'object' || !original || typeof original !== 'object') return undefined;
+  const originalHash = sanitizeContentHash(original.hash);
+  const { durationMs, sizeBytes } = original;
+  if (!originalHash || originalHash === hash || typeof durationMs !== 'number') return undefined;
+  if (typeof sizeBytes !== 'number' || !Number.isFinite(sizeBytes) || sizeBytes < 0) return undefined;
+  const range = normalizeClipTrim(v, durationMs);
+  if (range === null || range === 'full' || range.startMs !== v.startMs || range.endMs !== v.endMs) return undefined;
+  return { ...range, original: { hash: originalHash, durationMs, sizeBytes } };
 }
 
 /**
@@ -155,6 +177,54 @@ export function addManifestClip(
   return { manifest: [...manifest, { ...clip, groupId, shared }], changed: true };
 }
 
+/**
+ * Every cache file the manifest owns: each clip's audio plus the original a trim
+ * is cut from. One file can back two entries (a source re-added after trimming it
+ * hashes to that trim's original), so this set, never one clip's hash, decides
+ * whether a file may be deleted.
+ */
+export function clipFileHashes(clips: readonly SoundboardLibraryClip[]): Set<string> {
+  const hashes = new Set<string>();
+  for (const c of clips) {
+    hashes.add(c.hash);
+    if (c.trim) hashes.add(c.trim.original.hash);
+  }
+  return hashes;
+}
+
+export function unreferencedHashes(clips: readonly SoundboardLibraryClip[], candidates: Iterable<string>): string[] {
+  const referenced = clipFileHashes(clips);
+  return [...new Set(candidates)].filter((h) => !referenced.has(h));
+}
+
+function withoutTrim(clip: SoundboardLibraryClip): SoundboardLibraryClip {
+  const next = { ...clip };
+  delete next.trim;
+  return next;
+}
+
+/**
+ * Swaps a clip's audio IN PLACE, so its name, icon, colour, group, order and
+ * Active state survive, and so does every trigger position pointing at it.
+ * `trim: null` is a restore and deletes the key, matching an untrimmed entry.
+ */
+export function applyClipTrim(
+  clips: SoundboardLibraryClip[],
+  hash: string,
+  audio: SoundboardClipTrim['original'],
+  trim: SoundboardClipTrim | null,
+): { clips: SoundboardLibraryClip[] } | { error: 'missing' | 'duplicate' } {
+  if (!clips.some((c) => c.hash === hash)) return { error: 'missing' };
+  if (audio.hash !== hash && clips.some((c) => c.hash === audio.hash)) return { error: 'duplicate' };
+  return {
+    clips: clips.map((c) => {
+      if (c.hash !== hash) return c;
+      const next = { ...c, hash: audio.hash, durationMs: audio.durationMs, sizeBytes: audio.sizeBytes };
+      return trim ? { ...next, trim } : withoutTrim(next);
+    }),
+  };
+}
+
 
 /** The total-group ceiling is organization headroom, unrelated to the much smaller active-clip cap. */
 export function createGroup(
@@ -188,10 +258,10 @@ export function renameGroup(groups: SoundboardGroup[], id: string, name: unknown
  *
  * Deleting the LAST one has nowhere to cascade to, so its clips go with it and
  * the library is left with no groups at all — a legal state the user leaves
- * by adding one. `removed` names the clips whose cache files the caller must
- * unlink: this is the one path that deletes clips without going through
- * `removeClip`, and without it their bytes would sit in the cache looking like
- * peer-synced clips until the 30-day sweep collected them.
+ * by adding one. `removed` names the cache files (trim originals included) the
+ * caller must unlink: this is the one path that deletes clips without going
+ * through `removeClip`, and without it their bytes would sit in the cache looking
+ * like peer-synced clips until the 30-day sweep collected them.
  */
 export function deleteGroup(
   clips: SoundboardLibraryClip[],
@@ -202,7 +272,7 @@ export function deleteGroup(
 
   const survivors = groups.filter((c) => c.id !== id);
   if (survivors.length === 0) {
-    return { clips: [], groups: [], removed: clips.map((c) => c.hash) };
+    return { clips: [], groups: [], removed: [...clipFileHashes(clips)] };
   }
   const fallback = survivors[0]!.id;
   return {
@@ -430,7 +500,7 @@ export function isCacheDebris(name: string): boolean {
 export interface CachePartition {
   /** Files backing a manifest clip — the user's own sounds, never evicted by age. */
   own: CacheFileEntry[];
-  /** Manifest hashes with NO backing file (a vanished/never-written clip) — the manifest entry should be dropped. */
+  /** Manifest-owned hashes with NO backing file (a vanished/never-written clip), for `reconcileMissingFiles`. */
   missingOwnHashes: string[];
   /** Files not backing any manifest clip — pulled from peers. */
   synced: CacheFileEntry[];
@@ -470,7 +540,7 @@ export function partitionCache(entries: readonly CacheFileEntry[], manifestHashe
 export interface CacheSweepPlan {
   /** Filenames to unlink: crash debris plus peer clips past the TTL. */
   unlink: string[];
-  /** Manifest entries to drop — their cache file is gone, so they'd silently fail to play forever. */
+  /** Manifest-owned hashes whose file is gone, for `reconcileMissingFiles`. Left alone, those entries would silently fail to play forever. */
   missingOwnHashes: string[];
 }
 
@@ -517,4 +587,26 @@ export function planCacheSweep(
     unlink: [...debris, ...stale, ...overflow].map((entry) => entry.name),
     missingOwnHashes,
   };
+}
+
+/**
+ * The repair for files that vanished under the manifest. A trimmed clip whose cut
+ * is gone falls back to its original rather than disappearing, unless another
+ * entry already holds that audio; one whose original is gone keeps playing its cut
+ * and only loses its re-trim base; an untrimmed clip with no file is dropped.
+ */
+export function reconcileMissingFiles(
+  clips: readonly SoundboardLibraryClip[],
+  missingHashes: Iterable<string>,
+): SoundboardLibraryClip[] {
+  const missing = new Set(missingHashes);
+  const taken = new Set(clips.map((c) => c.hash));
+  return clips.flatMap((c) => {
+    const { trim } = c;
+    const originalGone = !!trim && missing.has(trim.original.hash);
+    if (!missing.has(c.hash)) return [originalGone ? withoutTrim(c) : c];
+    if (!trim || originalGone || taken.has(trim.original.hash)) return [];
+    taken.add(trim.original.hash);
+    return [withoutTrim({ ...c, ...trim.original })];
+  });
 }

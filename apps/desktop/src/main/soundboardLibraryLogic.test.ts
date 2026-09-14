@@ -10,7 +10,9 @@ import {
   MAX_SYNCED_CACHE_BYTES,
   SYNCED_CLIP_TTL_MS,
   addManifestClip,
+  applyClipTrim,
   cacheFileHash,
+  clipFileHashes,
   createGroup,
   deleteGroup,
   deriveClipName,
@@ -23,6 +25,7 @@ import {
   partitionCache,
   planCacheSweep,
   planSyncedEviction,
+  reconcileMissingFiles,
   reconcileOrphanGroups,
   reorderGroup,
   renameGroup,
@@ -31,6 +34,7 @@ import {
   setClipColor,
   setClipIcon,
   setClipShared,
+  unreferencedHashes,
   type CacheFileEntry,
 } from './soundboardLibraryLogic';
 
@@ -349,6 +353,11 @@ describe('deleteGroup', () => {
   it('reports the dropped clips so their cache files can be unlinked', () => {
     const clips = [clip('h1', 'party'), clip('h2', 'party')];
     expect(deleteGroup(clips, [group('party')], 'party').removed).toEqual(['h1', 'h2']);
+  });
+
+  it('reports trim originals too, since nothing references them once their clips go', () => {
+    const cut = { ...clip('h1', 'party'), trim: { startMs: 0, endMs: 500, original: { hash: 'o1', durationMs: 1000, sizeBytes: 1 } } };
+    expect(deleteGroup([cut, clip('h2', 'party')], [group('party')], 'party').removed).toEqual(['h1', 'o1', 'h2']);
   });
 
   it('empties an already-clipless last group with nothing to unlink', () => {
@@ -931,5 +940,120 @@ describe('makeRoomForGroup', () => {
     const clips = [...many(25, 'a', true), ...many(30, 'big', false)];
     const next = makeRoomForGroup(clips, [group('a'), group('big')], 'big');
     expect(setGroupShared(next, 'big', true).skipped).toBe(5);
+  });
+});
+
+// --- Trims ---
+
+const ORIGINAL = hex('d');
+const CUT = hex('e');
+const RECUT = hex('f');
+const original = { hash: ORIGINAL, durationMs: 10_000, sizeBytes: 120_000 };
+
+const trimmed = (hash: string, startMs = 1000, endMs = 6000): SoundboardLibraryClip => ({
+  ...clip(hash, 'party', 'Air Horn', true),
+  durationMs: endMs - startMs,
+  trim: { startMs, endMs, original },
+});
+
+/** What a trimmed clip reads as once it is back on its original. */
+const restored = (): SoundboardLibraryClip => ({ ...clip(ORIGINAL, 'party', 'Air Horn', true), ...original });
+
+describe('normalizeManifestEntry — trims', () => {
+  it('keeps a valid trim', () => {
+    expect(normalizeManifestEntry(trimmed(CUT))).toEqual(trimmed(CUT));
+  });
+
+  it('STRIPS an unusable trim but keeps the clip playing its cut', () => {
+    const { trim, ...cutOnly } = trimmed(CUT);
+    for (const bad of [
+      null,
+      'x',
+      { ...trim, original: undefined },
+      { ...trim, original: { ...original, hash: 'not-a-hash' } },
+      { ...trim, original: { ...original, hash: CUT } },
+      { ...trim, original: { ...original, sizeBytes: -1 } },
+      { ...trim, endMs: 20_000 },
+      { ...trim, startMs: 1000.5 },
+      { ...trim, startMs: 0, endMs: original.durationMs },
+    ]) {
+      const result = normalizeManifestEntry({ ...trimmed(CUT), trim: bad });
+      expect(result).toStrictEqual(cutOnly);
+    }
+  });
+});
+
+describe('clipFileHashes / unreferencedHashes', () => {
+  it('owns each clip file plus every trim original', () => {
+    expect([...clipFileHashes([clip(OWN), trimmed(CUT)])]).toEqual([OWN, CUT, ORIGINAL]);
+  });
+
+  // A source re-added after trimming it hashes to that trim's original.
+  it('keeps a file while any remaining entry still references it', () => {
+    expect(unreferencedHashes([clip(ORIGINAL)], [CUT, ORIGINAL])).toEqual([CUT]);
+    expect(unreferencedHashes([trimmed(CUT)], [ORIGINAL])).toEqual([]);
+    expect(unreferencedHashes([], [ORIGINAL, ORIGINAL])).toEqual([ORIGINAL]);
+  });
+});
+
+describe('applyClipTrim', () => {
+  const cutAudio = { hash: CUT, durationMs: 5000, sizeBytes: 60_000 };
+
+  it('swaps the audio in place on a first trim, keeping everything the user set', () => {
+    const before: SoundboardLibraryClip = { ...restored(), icon: 'bell', color: '#ff6700' };
+    const result = applyClipTrim([clip(OWN), before, clip(SYNCED)], ORIGINAL, cutAudio, {
+      startMs: 1000,
+      endMs: 6000,
+      original,
+    });
+    expect(result).toStrictEqual({
+      clips: [clip(OWN), { ...before, ...cutAudio, trim: { startMs: 1000, endMs: 6000, original } }, clip(SYNCED)],
+    });
+  });
+
+  it('re-trims against the same original', () => {
+    const recut = { hash: RECUT, durationMs: 3000, sizeBytes: 40_000 };
+    const result = applyClipTrim([trimmed(CUT)], CUT, recut, { startMs: 2000, endMs: 5000, original });
+    expect(result).toStrictEqual({ clips: [{ ...trimmed(CUT), ...recut, trim: { startMs: 2000, endMs: 5000, original } }] });
+  });
+
+  it('restores the original and deletes the key', () => {
+    expect(applyClipTrim([trimmed(CUT)], CUT, original, null)).toStrictEqual({ clips: [restored()] });
+  });
+
+  it('refuses to make a second entry for audio another clip already holds', () => {
+    const recut = { ...cutAudio, hash: RECUT };
+    expect(applyClipTrim([trimmed(CUT), clip(RECUT)], CUT, recut, { startMs: 1000, endMs: 6000, original })).toEqual({
+      error: 'duplicate',
+    });
+    expect(applyClipTrim([trimmed(CUT), clip(ORIGINAL)], CUT, original, null)).toEqual({ error: 'duplicate' });
+  });
+
+  it('reports a clip removed while its cut was being made', () => {
+    expect(applyClipTrim([clip(OWN)], CUT, cutAudio, null)).toEqual({ error: 'missing' });
+  });
+});
+
+describe('reconcileMissingFiles', () => {
+  it('drops an untrimmed clip with no file', () => {
+    expect(reconcileMissingFiles([clip(OWN), clip(STALE)], [STALE])).toEqual([clip(OWN)]);
+  });
+
+  it('falls back to the original when a cut is gone', () => {
+    expect(reconcileMissingFiles([trimmed(CUT)], [CUT])).toStrictEqual([restored()]);
+  });
+
+  it('keeps playing the cut when only the original is gone', () => {
+    const { trim: _trim, ...cutOnly } = trimmed(CUT);
+    expect(reconcileMissingFiles([trimmed(CUT)], [ORIGINAL])).toStrictEqual([cutOnly]);
+  });
+
+  it('drops a trimmed clip when both of its files are gone', () => {
+    expect(reconcileMissingFiles([trimmed(CUT)], [CUT, ORIGINAL])).toEqual([]);
+  });
+
+  it('never restores onto audio another entry already holds', () => {
+    expect(reconcileMissingFiles([trimmed(CUT), clip(ORIGINAL)], [CUT])).toEqual([clip(ORIGINAL)]);
+    expect(reconcileMissingFiles([trimmed(CUT), trimmed(RECUT)], [CUT, RECUT]).map((c) => c.hash)).toEqual([ORIGINAL]);
   });
 });

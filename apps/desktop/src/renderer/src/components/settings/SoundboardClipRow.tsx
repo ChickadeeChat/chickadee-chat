@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { GripVertical, Play, Shapes, Square, X } from 'lucide-react';
+import { GripVertical, Play, Scissors, Shapes, Square, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_SOUNDBOARD_CLIP_NAME_LEN } from '@chickadee/shared';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
@@ -13,6 +13,7 @@ interface ClipRowProps {
   onRenameClip: (hash: string, name: string) => void;
   onEditIcon: (hash: string) => void;
   onEditColor: (hash: string) => void;
+  onEditTrim: (hash: string) => void;
   onSetShared: (hash: string, shared: boolean) => void;
   /** Why activating is currently blocked (the active-clip cap), or null. Never blocks DEactivating. */
   blockedReason: string | null;
@@ -30,6 +31,7 @@ export function ClipRow({
   onRenameClip,
   onEditIcon,
   onEditColor,
+  onEditTrim,
   onSetShared,
   blockedReason,
   showColor,
@@ -95,6 +97,20 @@ export function ClipRow({
           {!clip.color && '+'}
         </button>
       )}
+      {/* Dimmed while untrimmed, the same unset-vs-set cue as the icon button. */}
+      <button
+        className={`icon-btn icon-btn--sm${clip.trim ? '' : ' soundboard-manager__icon-btn--empty'}`}
+        title={
+          clip.trim
+            ? `Trimmed to ${(clip.durationMs / 1000).toFixed(1)} s of ${(clip.trim.original.durationMs / 1000).toFixed(1)} s (click to change)`
+            : `Trim (${(clip.durationMs / 1000).toFixed(1)} s)`
+        }
+        aria-label={`Trim ${clip.name}`}
+        disabled={disabled}
+        onClick={() => onEditTrim(clip.hash)}
+      >
+        <Scissors size={14} />
+      </button>
       {/* An <input> scrolls rather than ellipsising, so the title is the only
           way to read a name longer than this column at rest. */}
       <input

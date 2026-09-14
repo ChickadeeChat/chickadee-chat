@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { SoundboardGroup, SoundboardLibraryClip } from './protocol';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
 import {
+  MIN_SOUNDBOARD_TRIM_MS,
+  SOUNDBOARD_TRIM_FADE_MS,
   activeClips,
   groupShareState,
   defaultSharedForGroup,
   deriveSharedClipMeta,
+  isStoredTrim,
+  normalizeClipTrim,
   remainingActiveSlots,
+  trimEdgeFades,
 } from './soundboard';
 
 function clip(
@@ -131,6 +136,70 @@ describe('deriveSharedClipMeta', () => {
   it('gives no colour to a clip past the end of the position list', () => {
     const clips = [clip('1', 'a'), clip('2', 'a')];
     expect(deriveSharedClipMeta(clips, [group('a', 'Party')], ['#ff6700'])[1]).not.toHaveProperty('color');
+  });
+
+  // The original's hash is a local cache file and nothing a peer can use.
+  it('never advertises a trim', () => {
+    const trim = { startMs: 0, endMs: 500, original: { hash: 'o', durationMs: 1000, sizeBytes: 2000 } };
+    expect(deriveSharedClipMeta([clip('1', 'a', true, { trim })], [group('a', 'Party')])[0]).not.toHaveProperty('trim');
+  });
+});
+
+describe('normalizeClipTrim', () => {
+  it('rounds to integer ms and clamps into the clip', () => {
+    expect(normalizeClipTrim({ startMs: 1000.4, endMs: 6000.6 }, 10_000)).toEqual({ startMs: 1000, endMs: 6001 });
+    expect(normalizeClipTrim({ startMs: -50, endMs: 6000 }, 10_000)).toEqual({ startMs: 0, endMs: 6000 });
+    expect(normalizeClipTrim({ startMs: 2000, endMs: 99_999 }, 10_000)).toEqual({ startMs: 2000, endMs: 10_000 });
+  });
+
+  // Selecting everything is a restore, never a re-encode of the whole clip.
+  it('reports the whole clip as full rather than as a trim', () => {
+    expect(normalizeClipTrim({ startMs: 0, endMs: 10_000 }, 10_000)).toBe('full');
+    expect(normalizeClipTrim({ startMs: -1, endMs: 12_000 }, 10_000)).toBe('full');
+  });
+
+  it('refuses a selection shorter than the minimum', () => {
+    expect(normalizeClipTrim({ startMs: 1000, endMs: 1000 + MIN_SOUNDBOARD_TRIM_MS - 1 }, 10_000)).toBeNull();
+    expect(normalizeClipTrim({ startMs: 1000, endMs: 1000 + MIN_SOUNDBOARD_TRIM_MS }, 10_000)).toEqual({
+      startMs: 1000,
+      endMs: 1000 + MIN_SOUNDBOARD_TRIM_MS,
+    });
+  });
+
+  it('refuses an inverted range', () => {
+    expect(normalizeClipTrim({ startMs: 6000, endMs: 1000 }, 10_000)).toBeNull();
+  });
+
+  it('refuses garbage', () => {
+    for (const bad of [null, undefined, 'x', 42, {}, { startMs: 0 }, { startMs: '0', endMs: '5000' }, { startMs: NaN, endMs: 5000 }]) {
+      expect(normalizeClipTrim(bad, 10_000)).toBeNull();
+    }
+    expect(normalizeClipTrim({ startMs: 0, endMs: 500 }, 0)).toBeNull();
+    expect(normalizeClipTrim({ startMs: 0, endMs: 500 }, NaN)).toBeNull();
+  });
+});
+
+describe('isStoredTrim', () => {
+  const trim = { startMs: 1000, endMs: 6000, original: { hash: 'o', durationMs: 10_000, sizeBytes: 2000 } };
+
+  it('matches the full range only on an untrimmed clip', () => {
+    expect(isStoredTrim({}, 'full')).toBe(true);
+    expect(isStoredTrim({ trim }, 'full')).toBe(false);
+  });
+
+  it('matches exactly the stored range', () => {
+    expect(isStoredTrim({ trim }, { startMs: 1000, endMs: 6000 })).toBe(true);
+    expect(isStoredTrim({ trim }, { startMs: 1000, endMs: 6001 })).toBe(false);
+    expect(isStoredTrim({}, { startMs: 1000, endMs: 6000 })).toBe(false);
+  });
+});
+
+describe('trimEdgeFades', () => {
+  it('fades only the edges the cut moved', () => {
+    const fade = SOUNDBOARD_TRIM_FADE_MS;
+    expect(trimEdgeFades({ startMs: 0, endMs: 6000 }, 10_000)).toEqual({ fadeInMs: 0, fadeOutMs: fade });
+    expect(trimEdgeFades({ startMs: 1000, endMs: 10_000 }, 10_000)).toEqual({ fadeInMs: fade, fadeOutMs: 0 });
+    expect(trimEdgeFades({ startMs: 1000, endMs: 6000 }, 10_000)).toEqual({ fadeInMs: fade, fadeOutMs: fade });
   });
 });
 

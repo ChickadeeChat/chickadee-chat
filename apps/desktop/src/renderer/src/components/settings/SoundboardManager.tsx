@@ -4,6 +4,7 @@ import type { SoundboardGroup, SoundboardIconName, SoundboardLibraryClip } from 
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS, remainingActiveSlots } from '@chickadee/shared';
 import { SoundboardIconPicker } from './SoundboardIconPicker';
 import { SoundboardColorPicker } from './SoundboardColorPicker';
+import { SoundboardTrimEditor } from './SoundboardTrimEditor';
 import { GroupGroup } from './SoundboardGroupRow';
 import { SoundboardHotkeyProfile } from './SoundboardHotkeyProfile';
 import { resolveDropTarget, type DragStart, type DragTarget } from './soundboardDragTargets';
@@ -149,6 +150,7 @@ export function SoundboardManager({
   const [newGroupName, setNewGroupName] = useState('');
   /** Hash of the clip whose icon picker is open, or null for closed. */
   const [iconEditHash, setIconEditHash] = useState<string | null>(null);
+  const [trimEditHash, setTrimEditHash] = useState<string | null>(null);
   /**
    * Which colour picker is open, or null for closed. A union rather than two
    * nullable states so "one picker at a time" holds by construction — the same
@@ -242,6 +244,7 @@ export function SoundboardManager({
   // the icon it just set and closes on its own if the clip is removed
   // underneath it (e.g. the manifest changes while it's open).
   const iconEditClip = iconEditHash === null ? null : (clips.find((c) => c.hash === iconEditHash) ?? null);
+  const trimEditClip = trimEditHash === null ? null : (clips.find((c) => c.hash === trimEditHash) ?? null);
   const colorEditClip = colorEdit?.kind === 'clip' ? (clips.find((c) => c.hash === colorEdit.hash) ?? null) : null;
   // One target, so the overlay has ONE mount site rather than two near-identical
   // blocks. Position colours live in settings, clip colours in the manifest, which is
@@ -335,6 +338,7 @@ export function SoundboardManager({
               isCollapsed={collapsedGroups.has(group.id)}
               onToggleCollapse={(val) => onToggleCollapseGroup(group.id, val)}
               onEditColor={(hash) => setColorEdit({ kind: 'clip', hash })}
+              onEditTrim={setTrimEditHash}
               showColor={!positionColors}
               {...dragContext}
             />
@@ -388,6 +392,14 @@ export function SoundboardManager({
             setIconEditHash(null);
           }}
           onClose={() => setIconEditHash(null)}
+        />
+      )}
+
+      {trimEditClip && (
+        <SoundboardTrimEditor
+          clip={trimEditClip}
+          soundboardVolume={soundboardVolume}
+          onClose={() => setTrimEditHash(null)}
         />
       )}
 

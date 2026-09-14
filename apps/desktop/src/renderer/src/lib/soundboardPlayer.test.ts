@@ -72,9 +72,11 @@ describe('evictOldest', () => {
 
 describe('preview playback', () => {
   let createdSources: FakeSourceNode[];
+  let createdGains: { gain: { setValueAtTime: ReturnType<typeof vi.fn>; linearRampToValueAtTime: ReturnType<typeof vi.fn> } }[];
 
   beforeEach(() => {
     createdSources = [];
+    createdGains = [];
     const ctx = {
       currentTime: 0,
       destination: {},
@@ -90,10 +92,11 @@ describe('preview playback', () => {
         createdSources.push(src);
         return src as unknown as AudioBufferSourceNode;
       }),
-      createGain: vi.fn(() => ({
-        gain: { setValueAtTime: vi.fn() },
-        connect: vi.fn(),
-      })),
+      createGain: vi.fn(() => {
+        const node = { gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() }, connect: vi.fn() };
+        createdGains.push(node);
+        return node;
+      }),
     };
     vi.mocked(getSharedAudioContext).mockReturnValue(ctx as unknown as AudioContext);
     window.chickadee = {
@@ -190,5 +193,29 @@ describe('preview playback', () => {
 
     createdSources[0].onended?.();
     expect(previewingClipId()).toBe('clip-2');
+  });
+
+  it('plays only a slice, fading the edges it was given', async () => {
+    await playClip('clip-1', 'custom', 0.8, undefined, true, { startMs: 1500, endMs: 4000, fadeInMs: 10, fadeOutMs: 10 });
+    expect(createdSources[0].start).toHaveBeenCalledWith(0, 1.5, 2.5);
+    const { gain } = createdGains[0];
+    expect(gain.setValueAtTime).toHaveBeenCalledWith(0, 0);
+    expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.8, expect.closeTo(0.01));
+    expect(gain.setValueAtTime).toHaveBeenCalledWith(0.8, expect.closeTo(2.49));
+    expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 2.5);
+  });
+
+  it('leaves an unfaded edge at full volume', async () => {
+    await playClip('clip-1', 'custom', 0.8, undefined, true, { startMs: 0, endMs: 4000, fadeInMs: 0, fadeOutMs: 10 });
+    const { gain } = createdGains[0];
+    expect(gain.setValueAtTime).toHaveBeenCalledWith(0.8, 0);
+    expect(gain.linearRampToValueAtTime).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays the whole clip untouched without a slice', async () => {
+    await playClip('clip-1', 'custom', 0.8);
+    expect(createdSources[0].start).toHaveBeenCalledWith();
+    expect(createdGains[0].gain.setValueAtTime).toHaveBeenCalledWith(0.8, 0);
+    expect(createdGains[0].gain.linearRampToValueAtTime).not.toHaveBeenCalled();
   });
 });

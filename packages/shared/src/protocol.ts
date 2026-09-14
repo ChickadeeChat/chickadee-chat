@@ -83,10 +83,24 @@ export interface SoundboardGroup {
   name: string;
 }
 
+export interface SoundboardTrimRange {
+  /** Integer ms into the untrimmed clip. */
+  startMs: number;
+  endMs: number;
+}
+
 /**
- * Deliberately separate from the wire-shaped `SoundboardClipMeta` despite
- * matching it field-for-field today — an owned-library entry the user manages
- * vs. what is advertised to peers.
+ * Never advertised: peers only ever see the cut. Every trim is cut from
+ * `original`, which stays in the cache, so repeated edits cost one MP3 re-encode
+ * rather than one per edit, and a trim can be undone.
+ */
+export interface SoundboardClipTrim extends SoundboardTrimRange {
+  original: Pick<SoundboardLibraryClip, 'hash' | 'durationMs' | 'sizeBytes'>;
+}
+
+/**
+ * Deliberately separate from the wire-shaped `SoundboardClipMeta`: an
+ * owned-library entry the user manages vs. what is advertised to peers.
  */
 export interface SoundboardLibraryClip {
   /** SHA-256 hex of the transcoded clip — also its cache filename. */
@@ -106,6 +120,7 @@ export interface SoundboardLibraryClip {
   icon?: SoundboardIconName;
   /** #rrggbb. Advertised to peers like `icon`, so a clip looks the same on every screen. */
   color?: string;
+  trim?: SoundboardClipTrim;
 }
 
 /**

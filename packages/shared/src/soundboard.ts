@@ -1,4 +1,4 @@
-import type { SoundboardGroup, SoundboardClipMeta, SoundboardLibraryClip } from './protocol';
+import type { SoundboardGroup, SoundboardClipMeta, SoundboardLibraryClip, SoundboardTrimRange } from './protocol';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
 
 /**
@@ -150,5 +150,49 @@ export function defaultSharedForGroup(
 ): boolean {
   const state = groupShareState(clips, groupId);
   return state !== 'none';
+}
+
+/** Shorter than this, a trim is almost certainly a slipped handle rather than a sound. */
+export const MIN_SOUNDBOARD_TRIM_MS = 100;
+
+/**
+ * Applied to each MOVED edge of a trim, in the ffmpeg cut and in the editor's
+ * preview alike: a cut through audio that is still sounding clicks on every play.
+ * Short, so a cut placed on an attack keeps it.
+ */
+export const SOUNDBOARD_TRIM_FADE_MS = 10;
+
+/**
+ * The one validator for a trim selection, shared by main's handler, manifest load
+ * and the editor's Save gate so the three cannot disagree. Integer ms keeps the
+ * ffmpeg argv, and so the output hash, identical for identical intent. `'full'` is
+ * not a trim: selecting everything restores the original instead of re-encoding it.
+ */
+export function normalizeClipTrim(value: unknown, fullMs: number): SoundboardTrimRange | 'full' | null {
+  const v = value as Partial<SoundboardTrimRange> | null;
+  if (!v || typeof v !== 'object' || !Number.isFinite(fullMs) || fullMs <= 0) return null;
+  const { startMs, endMs } = v;
+  if (typeof startMs !== 'number' || typeof endMs !== 'number' || !Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    return null;
+  }
+  const full = Math.round(fullMs);
+  const start = Math.min(full, Math.max(0, Math.round(startMs)));
+  const end = Math.min(full, Math.max(0, Math.round(endMs)));
+  if (end - start < MIN_SOUNDBOARD_TRIM_MS) return null;
+  return start === 0 && end === full ? 'full' : { startMs: start, endMs: end };
+}
+
+/** Whether saving `selection` would change nothing: the stored trim, or the full range on an untrimmed clip. */
+export function isStoredTrim(clip: Pick<SoundboardLibraryClip, 'trim'>, selection: SoundboardTrimRange | 'full'): boolean {
+  if (selection === 'full') return !clip.trim;
+  return clip.trim?.startMs === selection.startMs && clip.trim.endMs === selection.endMs;
+}
+
+/** A natural edge keeps its own attack or tail; only an edge the cut moved is faded. */
+export function trimEdgeFades(range: SoundboardTrimRange, fullMs: number): { fadeInMs: number; fadeOutMs: number } {
+  return {
+    fadeInMs: range.startMs > 0 ? SOUNDBOARD_TRIM_FADE_MS : 0,
+    fadeOutMs: range.endMs < fullMs ? SOUNDBOARD_TRIM_FADE_MS : 0,
+  };
 }
 

@@ -1,3 +1,4 @@
+import type { SoundboardTrimRange } from '@chickadee/shared';
 import { getMasterBus, getSharedAudioContext } from './audioContext';
 import { getPresetUrl } from './soundboardAssets';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
@@ -122,6 +123,23 @@ async function getDecodedClip(
   return buffer;
 }
 
+/** Through the same cache playback uses, so drawing a clip and previewing it cost one decode. */
+export async function decodeClip(clipId: string, source: SoundboardClipSource): Promise<AudioBuffer | null> {
+  const ctx = getSharedAudioContext();
+  if (!ctx) return null;
+  try {
+    return await getDecodedClip(ctx, clipId, source);
+  } catch {
+    return null;
+  }
+}
+
+/** Part of a clip, with a fade in ms on each edge (0 leaves that edge alone), for auditioning a trim before it is cut. */
+export interface ClipSlice extends SoundboardTrimRange {
+  fadeInMs: number;
+  fadeOutMs: number;
+}
+
 /**
  * Play a soundboard clip locally: decode (cached after the first play) and
  * route through a per-trigger gain node into the shared master bus — the
@@ -153,6 +171,7 @@ export async function playClip(
   cueVolume: number,
   onEnded?: () => void,
   preview = false,
+  slice?: ClipSlice,
 ): Promise<boolean> {
   if (preview) stopClipPreview();
   const seq = preview ? previewSeq : 0;
@@ -171,7 +190,16 @@ export async function playClip(
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(Math.max(0, cueVolume), ctx.currentTime);
+    const volume = Math.max(0, cueVolume);
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(slice?.fadeInMs ? 0 : volume, now);
+    // The same edge fades the ffmpeg cut applies, so a preview clicks exactly where the saved clip would.
+    if (slice?.fadeInMs) gain.gain.linearRampToValueAtTime(volume, now + slice.fadeInMs / 1000);
+    if (slice?.fadeOutMs) {
+      const end = now + (slice.endMs - slice.startMs) / 1000;
+      gain.gain.setValueAtTime(volume, end - slice.fadeOutMs / 1000);
+      gain.gain.linearRampToValueAtTime(0, end);
+    }
     src.connect(gain);
     gain.connect(getMasterBus() ?? ctx.destination);
     const cacheKey = clipRef(source, clipId);
@@ -191,7 +219,8 @@ export async function playClip(
     // start would leave an unstarted node in the map, and `stop()` on one of
     // those throws — which the next press of this clip would swallow, breaking
     // it for the session.
-    src.start();
+    if (slice) src.start(0, slice.startMs / 1000, (slice.endMs - slice.startMs) / 1000);
+    else src.start();
     if (preview) setActivePreview({ src, clipId });
     playing.set(cacheKey, src);
     return true;
