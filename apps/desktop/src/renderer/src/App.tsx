@@ -1742,7 +1742,6 @@ export function App(): React.JSX.Element {
     incomingOffer != null;
   const fillScreenState = useFillScreen({
     active: fillScreenAvailable && !compactMode,
-    suppressHide: anyMenuOpen,
     escapeReserved: anyOverlayOpen,
   });
 
@@ -2089,6 +2088,8 @@ export function App(): React.JSX.Element {
                         }
                         fillScreen={fillScreenState.fillScreen}
                         onToggleFillScreen={fillScreenState.toggleFillScreen}
+                        selfMuted={!micButtonOn}
+                        selfDeafened={deafened}
                       />
                     ) : (
                       <div className="screen stage__placeholder">
@@ -2147,9 +2148,7 @@ export function App(): React.JSX.Element {
               onMouseLeaveReact={menus.startReactionCloseTimeout}
               selfSpeaking={selfSpeaking}
               fillScreen={fillScreenState.fillScreen}
-              controlBarVisible={fillScreenState.controlBarVisible}
-              onMouseEnterBar={fillScreenState.onMouseEnterBar}
-              onMouseLeaveBar={fillScreenState.onMouseLeaveBar}
+              menuOpen={anyMenuOpen}
             />
 
             {menus.inputMenuOpen && menus.inputMenuAnchor && (

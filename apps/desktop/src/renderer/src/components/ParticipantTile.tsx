@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import { MicOff, Music, VolumeX, Play, EyeOff, Maximize2, WifiOff } from 'lucide-react';
+import { MicOff, Music, HeadphoneOff, Play, EyeOff, Maximize2, WifiOff } from 'lucide-react';
 import { sanitizeAvatarDataUrl } from '@chickadee/shared';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
@@ -252,8 +252,8 @@ function ParticipantTileImpl({
             showCenterAvatarRing,
             (deafened || showMuteIcon) && (
               <span className="tile__avatar-mute">
-                {deafened && <VolumeX size={14} strokeWidth={2.5} />}
                 {showMuteIcon && <MicOff size={14} strokeWidth={2.5} />}
+                {deafened && <HeadphoneOff size={14} strokeWidth={2.5} />}
               </span>
             )
           )}
@@ -270,8 +270,8 @@ function ParticipantTileImpl({
         {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
         <span className="tile__badge-name">{displayName}</span>
         {role && <RoleStar role={role} />}
-        {deafened && showVideo && <VolumeX size={14} className="tile__badge-mute" />}
         {showMuteIcon && showVideo && <MicOff size={14} className="tile__badge-mute" />}
+        {deafened && showVideo && <HeadphoneOff size={14} className="tile__badge-mute" />}
       </div>
 
       {statusLine && (

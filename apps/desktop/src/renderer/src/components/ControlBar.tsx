@@ -73,10 +73,8 @@ interface ControlBarProps {
   selfSpeaking: boolean;
   /** Fill screen (toggled from the stage video itself) puts the dock into floating/auto-hide mode. */
   fillScreen: boolean;
-  /** Only meaningful while fillScreen — drives the floating dock's show/hide. */
-  controlBarVisible: boolean;
-  onMouseEnterBar?: () => void;
-  onMouseLeaveBar?: () => void;
+  /** A popover anchored to the bar is open. Its backdrop takes the hover that reveals the floating bar. */
+  menuOpen: boolean;
 }
 
 export function ControlBar({
@@ -103,20 +101,14 @@ export function ControlBar({
   onMouseLeaveReact,
   selfSpeaking,
   fillScreen,
-  controlBarVisible,
-  onMouseEnterBar,
-  onMouseLeaveBar,
+  menuOpen,
 }: ControlBarProps): React.JSX.Element {
   const dockClassName = fillScreen
-    ? `control-bar-dock control-bar-dock--overlay${controlBarVisible ? ' control-bar-dock--visible' : ''}`
+    ? `control-bar-dock control-bar-dock--overlay${menuOpen ? ' control-bar-dock--pinned' : ''}`
     : 'control-bar-dock';
   return (
     <div className={dockClassName}>
-      <footer
-        className="control-bar"
-        onMouseEnter={fillScreen ? onMouseEnterBar : undefined}
-        onMouseLeave={fillScreen ? onMouseLeaveBar : undefined}
-      >
+      <footer className="control-bar">
         <div className="ctrl-group">
           <ControlButton
             icon={micEnabled ? Mic : MicOff}

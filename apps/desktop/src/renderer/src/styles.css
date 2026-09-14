@@ -1973,6 +1973,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 1;
 }
 
+.tile__avatar-mute,
+.screen__self-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  padding: 0 var(--s-1);
+  border-radius: var(--r-1);
+  background: var(--orange);
+  color: var(--on-accent);
+}
+
 .tile__avatar-mute {
   position: absolute;
   /* Above the avatar speaking ring (.tile__avatar::after) so the mute/deafen badge
@@ -1985,15 +1997,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: translateX(-50%);
   min-width: 24px;
   height: 24px;
-  padding: 0 var(--s-1);
-  border-radius: var(--r-1);
-  background: var(--orange);
   outline: 2px solid var(--card);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-1);
-  color: var(--on-accent);
 }
 
 /* Base badge = the VOICE-tile name: plain centered text beneath the grid-
@@ -2143,9 +2147,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    animation — the max-width change is discrete (0s), timed so it snaps open
    before the children fade in and snaps shut only after they've faded out;
    the perceived motion is the children's compositor-only fade/slide. */
-/* The stack owns the corner so a second row can sit ABOVE the volume pill.
-   Only ParticipantTile builds one — ScreenView renders a bare .tile__volume, so
-   its own absolute positioning below has to stay. */
+/* The stack owns the corner so a second row can sit ABOVE the volume pill. */
 .tile__volume-stack {
   position: absolute;
   bottom: 10px;
@@ -2155,10 +2157,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--s-1);
-}
-
-.tile__volume-stack .tile__volume {
-  position: static;
 }
 
 /* Folds out on hovering the stack, never on tile hover: it is a second choice
@@ -2211,10 +2209,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .tile__volume {
-  position: absolute;
-  bottom: 10px;
-  left: 10px;
-  z-index: 3;
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -2585,7 +2579,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: opacity var(--dur-2) var(--ease);
 }
 
-.screen:hover .screen__info {
+/* The fill-screen bar floats over the stage without being inside it, so
+   hovering it has to hold these overlays as well. */
+.screen:hover .screen__info,
+.main:has(.control-bar-dock--overlay .control-bar:hover) .screen__info {
   opacity: 1;
 }
 
@@ -2634,7 +2631,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
-.screen:hover .screen__leave {
+.screen:hover .screen__leave,
+.main:has(.control-bar-dock--overlay .control-bar:hover) .screen__leave {
   opacity: 0.95;
 }
 
@@ -2669,7 +2667,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
-.screen:hover .screen__fillscreen {
+.screen:hover .screen__fillscreen,
+.main:has(.control-bar-dock--overlay .control-bar:hover) .screen__fillscreen {
   opacity: 0.95;
 }
 
@@ -2690,13 +2689,23 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 0;
 }
 
-.screen:hover .tile__volume {
+.screen:hover .tile__volume,
+.main:has(.control-bar-dock--overlay .control-bar:hover) .screen .tile__volume {
   opacity: 0.95;
 }
 
 .screen .tile__volume:hover,
 .screen .tile__volume:focus-within {
   opacity: 1;
+}
+
+/* Fill screen's own mute/deafen chip. Never hover-gated, unlike every other stage
+   overlay, since fill screen hides everything else that shows this state. It sits
+   above the volume pill rather than below so muting never moves the pill. Sized to
+   the pill's collapsed width so the two read as one column. */
+.screen__self-state {
+  min-width: 32px;
+  height: 32px;
 }
 
 /* A wide stage has room for the whole control, so it drops the tile's
@@ -2844,7 +2853,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
 
-.control-bar-dock--overlay.control-bar-dock--visible .control-bar {
+/* Pinned while a bar popover is open, since its backdrop takes the hover. */
+.main:has(.screen:hover, .control-bar:hover) .control-bar-dock--overlay .control-bar,
+.control-bar-dock--overlay.control-bar-dock--pinned .control-bar {
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
@@ -5780,7 +5791,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* The tile's volume control, fully open: a menu row has the room a tile corner
    lacks, so there is nothing to collapse or reveal. */
 .ctx-menu__volume .tile__volume {
-  position: static;
   max-width: none;
   opacity: 1;
   background: transparent;

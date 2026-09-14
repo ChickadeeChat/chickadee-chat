@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EyeOff, Eye, Minimize2, Expand, Shrink } from 'lucide-react';
+import { EyeOff, Eye, Minimize2, Expand, Shrink, MicOff, HeadphoneOff } from 'lucide-react';
 import { useAudioGraph } from '../hooks/useAudioGraph';
 import { TileVolumeControl } from './TileVolumeControl';
 
@@ -30,6 +30,9 @@ export interface ScreenViewProps {
   /** Whether this stage stream currently fills the whole window. */
   fillScreen: boolean;
   onToggleFillScreen: () => void;
+  /** The LOCAL user's mute and deafen, whoever is on stage. */
+  selfMuted: boolean;
+  selfDeafened: boolean;
 }
 
 /**
@@ -55,6 +58,8 @@ export function ScreenView({
   onToggleScreenAudioMute,
   fillScreen,
   onToggleFillScreen,
+  selfMuted,
+  selfDeafened,
 }: ScreenViewProps): React.JSX.Element {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -112,14 +117,22 @@ export function ScreenView({
           </span>
         )}
       </div>
-      {hasScreenAudio && onScreenAudioVolumeChange && (
-        <TileVolumeControl
-          displayName={`${displayName}'s screen audio`}
-          peerVolume={screenAudioLevel ?? 1}
-          onVolumeChange={onScreenAudioVolumeChange}
-          onToggleMute={onToggleScreenAudioMute}
-        />
-      )}
+      <div className="tile__volume-stack">
+        {fillScreen && (selfMuted || selfDeafened) && (
+          <span className="screen__self-state">
+            {selfMuted && <MicOff size={16} strokeWidth={2.5} />}
+            {selfDeafened && <HeadphoneOff size={16} strokeWidth={2.5} />}
+          </span>
+        )}
+        {hasScreenAudio && onScreenAudioVolumeChange && (
+          <TileVolumeControl
+            displayName={`${displayName}'s screen audio`}
+            peerVolume={screenAudioLevel ?? 1}
+            onVolumeChange={onScreenAudioVolumeChange}
+            onToggleMute={onToggleScreenAudioMute}
+          />
+        )}
+      </div>
       <button
         type="button"
         className="screen__fillscreen"
