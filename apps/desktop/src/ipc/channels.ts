@@ -60,6 +60,7 @@ export type SoundboardWriteResult = { ok: true } | { ok: false; error?: 'too-man
 export interface InvokeChannels {
   'chickadee:save-settings': (partial: Partial<PersistedSettings>) => Promise<void>;
   'chickadee:write-clipboard': (text: string) => Promise<void>;
+  'chickadee:read-clipboard': () => Promise<string>;
 
   'chickadee:get-screen-sources': () => Promise<ScreenSource[]>;
   'chickadee:set-share-source': (

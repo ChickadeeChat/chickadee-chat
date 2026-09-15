@@ -2031,6 +2031,8 @@ export function App(): React.JSX.Element {
           onJoinSpace={() => setSpaceSetup('join')}
           onDeleteSpace={deleteSpace}
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
+          spaceLocked={signaling.status === 'connected' ? signaling.spaceLocked : (spaces.find((s) => s.id === currentSpaceId)?.locked ?? false)}
+          onToggleSpaceLock={toggleSpaceLock}
           selfStatus={selfStatus}
           onChangeStatus={applyStatus}
           customStatus={customStatus}

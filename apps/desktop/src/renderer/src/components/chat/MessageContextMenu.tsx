@@ -51,34 +51,35 @@ export function MessageContextMenu({
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
       <>
         <button className="menu-item" onClick={act(() => onCopy(menu.id))}>
-          <Copy size={13} />
+          <Copy size={14} />
           Copy text
         </button>
         {menu.linkHref && (
           <button className="menu-item" onClick={act(() => onCopyLink(menu.linkHref!))}>
-            <Link2 size={13} />
+            <Link2 size={14} />
             Copy link
           </button>
         )}
         {menu.imageHash && menu.imageMime && (
           <>
             <button className="menu-item" onClick={act(() => onCopyImage(menu.id))}>
-              <ImageIcon size={13} />
+              <ImageIcon size={14} />
               Copy image
             </button>
             <button
               className="menu-item"
               onClick={act(() => onSaveImage(menu.imageHash!, menu.imageMime!))}
             >
-              <Download size={13} />
+              <Download size={14} />
               Save image as…
             </button>
           </>
         )}
         <button className="menu-item" onClick={act(() => onReply(menu.id))}>
-          <CornerUpLeft size={13} />
+          <CornerUpLeft size={14} />
           Reply
         </button>
+        {menu.self && <hr className="ctx-menu__divider" />}
         {menu.self && (
           <button
             className="menu-item menu-item--danger"
@@ -87,7 +88,7 @@ export function MessageContextMenu({
             title="Removes it from your view only; other people keep their copy."
             onClick={act(() => onDelete(menu.id))}
           >
-            <Trash2 size={13} />
+            <Trash2 size={14} />
             Delete for me
           </button>
         )}

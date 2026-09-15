@@ -77,4 +77,19 @@ describe('RoomContextMenu', () => {
     fireEvent.click(itemNamed(container, 'Confirm delete?'));
     expect(onDeleteRoom).toHaveBeenCalledWith('gaming');
   });
+
+  it('renders dividers separating sections when features and delete are present', () => {
+    const { container: plain } = render(<RoomContextMenu {...baseProps} />);
+    expect(plain.querySelectorAll('.ctx-menu__divider').length).toBe(0);
+
+    const { container: full } = render(
+      <RoomContextMenu
+        {...baseProps}
+        canLock
+        canManage
+        onToggleFeature={vi.fn()}
+      />,
+    );
+    expect(full.querySelectorAll('.ctx-menu__divider').length).toBe(2);
+  });
 });

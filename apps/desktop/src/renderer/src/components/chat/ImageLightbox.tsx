@@ -85,11 +85,11 @@ export function ImageLightbox({
         <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
           <>
             <button className="menu-item" onClick={act(() => onCopy(imgRef.current))}>
-              <ImageIcon size={13} />
+              <ImageIcon size={14} />
               Copy image
             </button>
             <button className="menu-item" onClick={act(() => onSave(hash, mime))}>
-              <Download size={13} />
+              <Download size={14} />
               Save image as…
             </button>
           </>

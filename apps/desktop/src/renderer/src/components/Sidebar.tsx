@@ -54,6 +54,9 @@ interface SidebarProps {
   onJoinSpace: () => void;
   onDeleteSpace: (id: string) => void;
   onSpaceSettings: (id: string) => void;
+  /** Whether the active space is currently locked. */
+  spaceLocked?: boolean;
+  onToggleSpaceLock?: (locked: boolean) => void;
 
   // Collapsible ROOMS section (rooms are unified hybrid — one list).
   roomsCollapsed: boolean;
@@ -148,6 +151,8 @@ export function Sidebar({
   onJoinSpace,
   onDeleteSpace,
   onSpaceSettings,
+  spaceLocked,
+  onToggleSpaceLock,
 
   roomsCollapsed,
   onToggleRoomsSection,
@@ -228,6 +233,8 @@ export function Sidebar({
         onSpaceSettings={onSpaceSettings}
         hideSpaceBanner={hideSpaceBanner}
         myUserId={myUserId}
+        spaceLocked={spaceLocked}
+        onToggleSpaceLock={onToggleSpaceLock}
       />
 
       <div className="sidebar__scroll">

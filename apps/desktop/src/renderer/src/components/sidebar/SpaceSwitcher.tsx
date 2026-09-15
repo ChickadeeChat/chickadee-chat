@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { SpaceManagePanel } from './SpaceManagePanel';
+import { SpaceContextMenu } from './SpaceContextMenu';
 import { sanitizeBannerDataUrl, type SpaceInfo } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { contextMenuAnchor } from '../ContextMenu';
 
 interface SpaceSwitcherProps {
   spaces: SpaceInfo[];
@@ -16,6 +18,9 @@ interface SpaceSwitcherProps {
   hideSpaceBanner: boolean;
   /** Local stable userId: active-space owner check for ownership actions. */
   myUserId: string;
+  /** Whether the active space is currently locked. */
+  spaceLocked?: boolean;
+  onToggleSpaceLock?: (locked: boolean) => void;
 }
 
 /**
@@ -33,8 +38,11 @@ export function SpaceSwitcher({
   onSpaceSettings,
   hideSpaceBanner,
   myUserId,
+  spaceLocked,
+  onToggleSpaceLock,
 }: SpaceSwitcherProps): React.JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const [copied, setCopied] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [typedCode, setTypedCode] = useState('');
@@ -125,7 +133,15 @@ export function SpaceSwitcher({
       onMouseLeave={() => { if (menuOpen && activeSpaceId) armMenuClose(1500); }}
       onMouseEnter={cancelMenuClose}
     >
-      <div className={`sidebar__space-header${safeBanner ? ' sidebar__space-header--banner' : ' sidebar__space-header--minimal'}${menuOpen ? ' sidebar__space-header--open' : ''}`}>
+      <div
+        className={`sidebar__space-header${safeBanner ? ' sidebar__space-header--banner' : ' sidebar__space-header--minimal'}${menuOpen ? ' sidebar__space-header--open' : ''}`}
+        onContextMenu={(e) => {
+          if (!activeSpace) return;
+          e.preventDefault();
+          setMenuOpen(false);
+          setCtxMenu(contextMenuAnchor(e));
+        }}
+      >
         {safeBanner && (
           <img
             key={safeBanner}
@@ -180,6 +196,27 @@ export function SpaceSwitcher({
           setTimeout(() => setCopied(false), 1500);
         }}
       />
+
+      {ctxMenu && activeSpace && (
+        <SpaceContextMenu
+          menu={{ space: activeSpace, x: ctxMenu.x, y: ctxMenu.y }}
+          isOwned={!!myUserId && activeSpace.ownerId === myUserId}
+          isHeader={true}
+          locked={spaceLocked}
+          onToggleLock={onToggleSpaceLock}
+          onSpaceSettings={onSpaceSettings}
+          onCopyCode={(id) => {
+            const s = spaces.find((sp) => sp.id === id);
+            if (!s) return;
+            navigator.clipboard.writeText(s.id);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+          onCreateSpace={onCreateSpace}
+          onJoinSpace={onJoinSpace}
+          onClose={() => setCtxMenu(null)}
+        />
+      )}
     </div>
   );
 }

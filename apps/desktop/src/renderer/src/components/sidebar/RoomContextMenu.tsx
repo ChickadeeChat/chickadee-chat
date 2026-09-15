@@ -53,7 +53,7 @@ export function RoomContextMenu({
             onClose();
           }}
         >
-          <Settings size={13} />
+          <Settings size={14} />
           Room Settings
         </button>
         {canLock && onToggleLock && (
@@ -64,10 +64,11 @@ export function RoomContextMenu({
               onClose();
             }}
           >
-            {locked ? <LockOpen size={13} /> : <Lock size={13} />}
+            {locked ? <LockOpen size={14} /> : <Lock size={14} />}
             {locked ? 'Unlock room' : 'Lock room'}
           </button>
         )}
+        {canManage && onToggleFeature && <hr className="ctx-menu__divider" />}
         {canManage &&
           onToggleFeature &&
           ROOM_FEATURES.map((feature) => {
@@ -83,7 +84,7 @@ export function RoomContextMenu({
                 aria-checked={on}
                 onClick={() => onToggleFeature(menu.room.id, feature, !on)}
               >
-                <Icon size={13} />
+                <Icon size={14} />
                 {label}
                 <span className={`switch menu-item__switch${on ? ' switch--on' : ''}`} aria-hidden="true">
                   <span className="switch__knob" />
@@ -91,6 +92,7 @@ export function RoomContextMenu({
               </button>
             );
           })}
+        {canManage && <hr className="ctx-menu__divider" />}
         {canManage && (
           <button
             className={`menu-item menu-item--danger${deleteArmed ? ' menu-item--armed-danger' : ''}`}
@@ -107,12 +109,12 @@ export function RoomContextMenu({
           >
             {deleteArmed ? (
               <>
-                <AlertTriangle size={13} />
+                <AlertTriangle size={14} />
                 Confirm delete?
               </>
             ) : (
               <>
-                <Trash2 size={13} />
+                <Trash2 size={14} />
                 Delete room
               </>
             )}

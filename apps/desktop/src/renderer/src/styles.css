@@ -5695,7 +5695,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-shrink: 0;
   width: 38px;
   height: 22px;
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   background: var(--border);
   border: 1px solid var(--border);
   position: relative;
@@ -5764,7 +5764,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .seg-btn {
   padding: var(--s-1) var(--s-3);
   border: 1px solid var(--border);
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   background: var(--bg);
   color: var(--text);
   font-size: var(--fs-1);
@@ -5773,16 +5773,24 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   position: relative;
 }
 
+.seg-group>.seg-btn {
+  border-radius: 0;
+}
+
 .seg-group>.seg-btn:not(:first-child) {
   margin-left: -1px;
 }
 
 .seg-group>.seg-btn:first-child {
-  border-radius: var(--r-1) 0 0 var(--r-1);
+  border-radius: var(--r-2) 0 0 var(--r-2);
 }
 
 .seg-group>.seg-btn:last-child {
-  border-radius: 0 var(--r-1) var(--r-1) 0;
+  border-radius: 0 var(--r-2) var(--r-2) 0;
+}
+
+.seg-group>.seg-btn:only-child {
+  border-radius: var(--r-2);
 }
 
 .seg-btn--active {
@@ -5832,18 +5840,52 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 
-/* ── Room right-click context menu ────────────────────────── */
-/* r-1, not the r-2 every other .menu-surface takes. The radius roles split by
-   how a surface is ANCHORED, not by whether it floats: a cursor-anchored menu
-   reads as attached to the thing that was clicked, so it matches the buttons it
-   contains, while a popover hanging off a control keeps the softer card corner. */
+/* ── Cursor-anchored context menu ─────────────────────────── */
 .ctx-menu {
   position: fixed;
-  min-width: 140px;
+  min-width: 180px;
   display: flex;
   flex-direction: column;
-  padding: var(--s-1);
+  padding: 6px;
+  gap: 2px;
+  border-radius: var(--r-2);
+}
+
+.ctx-menu .menu-item {
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
   border-radius: var(--r-1);
+}
+
+.ctx-menu .menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
+.ctx-menu .menu-item__shortcut {
+  margin-left: auto;
+  color: var(--fade);
+  font-size: 11px;
+  font-weight: var(--fw-1);
+  letter-spacing: 0.02em;
+}
+
+.ctx-menu .menu-item:hover .menu-item__shortcut {
+  color: var(--dim);
+}
+
+.ctx-menu .menu-item__switch {
+  margin-left: auto;
+  margin-block: 0;
+}
+
+.ctx-menu__divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 3px 0;
+  width: 100%;
 }
 
 /* The tile's volume control, fully open: a menu row has the room a tile corner

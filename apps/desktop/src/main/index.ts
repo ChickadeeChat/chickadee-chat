@@ -317,6 +317,7 @@ app.whenReady().then(() => {
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);
   });
+  handleInvoke('chickadee:read-clipboard', () => clipboard.readText());
   handleInvoke('chickadee:set-badge', (_e, count: number, dataUrl: string | null) => {
     if (process.platform === 'darwin') {
       app.setBadgeCount(count);

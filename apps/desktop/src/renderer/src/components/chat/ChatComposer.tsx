@@ -7,7 +7,9 @@ import { EmojiPickerPopover } from '../EmojiPickerPopover';
 import { getRandomEmoji } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { applyMention, findMentionQuery, rankMentionCandidates } from '../../lib/chatMentions';
+import { contextMenuAnchor } from '../ContextMenu';
 import { MentionAutocomplete } from './MentionAutocomplete';
+import { ChatInputContextMenu, type ChatInputMenuTarget } from './ChatInputContextMenu';
 
 interface ChatComposerProps {
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
@@ -54,6 +56,9 @@ export function ChatComposer({
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
   const [mention, setMention] = useState<{ start: number; candidates: string[] } | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [contextMenu, setContextMenu] = useState<
+    (ChatInputMenuTarget & { selectionStart: number; selectionEnd: number }) | null
+  >(null);
   const hasEnteredPopoverRef = useRef(false);
   const { arm, cancel: cancelCloseTimeout } = useDismissTimeout(() => setPickerOpen(false));
 
@@ -224,6 +229,73 @@ export function ChatComposer({
     }
   }
 
+  function handleCut(): void {
+    const el = textareaRef.current;
+    if (!el || !contextMenu) return;
+    const { selectionStart, selectionEnd } = contextMenu;
+    if (selectionStart >= selectionEnd) return;
+    const selected = el.value.slice(selectionStart, selectionEnd);
+    if (window.chickadee?.writeClipboard) {
+      void window.chickadee.writeClipboard(selected);
+    } else {
+      void navigator.clipboard?.writeText(selected);
+    }
+    const nextVal = el.value.slice(0, selectionStart) + el.value.slice(selectionEnd);
+    setInput(nextVal);
+    syncMention(nextVal, selectionStart);
+    setTimeout(() => {
+      el.focus();
+      el.setSelectionRange(selectionStart, selectionStart);
+    }, 0);
+  }
+
+  function handleCopy(): void {
+    const el = textareaRef.current;
+    if (!el || !contextMenu) return;
+    const { selectionStart, selectionEnd } = contextMenu;
+    if (selectionStart >= selectionEnd) return;
+    const selected = el.value.slice(selectionStart, selectionEnd);
+    if (window.chickadee?.writeClipboard) {
+      void window.chickadee.writeClipboard(selected);
+    } else {
+      void navigator.clipboard?.writeText(selected);
+    }
+    setTimeout(() => {
+      el.focus();
+      el.setSelectionRange(selectionStart, selectionEnd);
+    }, 0);
+  }
+
+  async function handlePaste(): Promise<void> {
+    const el = textareaRef.current;
+    if (!el || !contextMenu) return;
+    const { selectionStart, selectionEnd } = contextMenu;
+    let clipText = '';
+    if (window.chickadee?.readClipboard) {
+      clipText = await window.chickadee.readClipboard();
+    } else if (navigator.clipboard?.readText) {
+      try {
+        clipText = await navigator.clipboard.readText();
+      } catch {
+        clipText = '';
+      }
+    }
+    if (!clipText) return;
+    const before = el.value.slice(0, selectionStart);
+    const after = el.value.slice(selectionEnd);
+    const maxInsert = CHAT_MAX_LEN - before.length - after.length;
+    if (maxInsert <= 0) return;
+    const toInsert = clipText.slice(0, maxInsert);
+    const nextVal = before + toInsert + after;
+    const newPos = selectionStart + toInsert.length;
+    setInput(nextVal);
+    syncMention(nextVal, newPos);
+    setTimeout(() => {
+      el.focus();
+      el.setSelectionRange(newPos, newPos);
+    }, 0);
+  }
+
   return (
     <div className="chat-composer">
       {mention && (
@@ -311,6 +383,20 @@ export function ChatComposer({
             const el = e.currentTarget;
             syncMention(el.value, el.selectionStart ?? el.value.length);
           }}
+          onContextMenu={(e) => {
+            if (disabled) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const anchor = contextMenuAnchor(e);
+            const start = e.currentTarget.selectionStart ?? 0;
+            const end = e.currentTarget.selectionEnd ?? 0;
+            setContextMenu({
+              ...anchor,
+              selectionStart: start,
+              selectionEnd: end,
+              hasSelection: start < end,
+            });
+          }}
           onBlur={() => setMention(null)}
           // The paste EVENT, never navigator.clipboard.read(): GRANTED_PERMISSIONS
           // is deny-by-default and has no 'clipboard-read', so the async API is
@@ -349,6 +435,16 @@ export function ChatComposer({
             hasEnteredPopoverRef.current = true;
           }}
           onMouseLeave={startCloseTimeout}
+        />
+      )}
+
+      {contextMenu && (
+        <ChatInputContextMenu
+          menu={contextMenu}
+          onCut={handleCut}
+          onCopy={handleCopy}
+          onPaste={() => void handlePaste()}
+          onClose={() => setContextMenu(null)}
         />
       )}
     </div>

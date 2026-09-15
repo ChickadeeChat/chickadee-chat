@@ -107,6 +107,9 @@ export function UserContextMenu({
             />
           </div>
         )}
+        {volume !== undefined && onVolumeChange && (showLocalMute || showModMute || showKickRoom || showKickSpace || showBan) && (
+          <hr className="ctx-menu__divider" />
+        )}
         {showLocalMute && (
           <button
             className="menu-item"
@@ -116,7 +119,7 @@ export function UserContextMenu({
               onClose();
             }}
           >
-            {voiceMuted ? <Volume2 size={13} /> : <VolumeX size={13} />}
+            {voiceMuted ? <Volume2 size={14} /> : <VolumeX size={14} />}
             {voiceMuted ? 'Unmute voice' : 'Mute voice'}
           </button>
         )}
@@ -129,7 +132,7 @@ export function UserContextMenu({
               onClose();
             }}
           >
-            <Music size={13} />
+            <Music size={14} />
             {locallyMuted ? 'Unmute soundboard' : 'Mute soundboard'}
           </button>
         )}
@@ -142,7 +145,7 @@ export function UserContextMenu({
               onClose();
             }}
           >
-            <Music size={13} />
+            <Music size={14} />
             {modMuted ? 'Unmute soundboard for room' : 'Mute soundboard for room'}
           </button>
         )}
@@ -154,9 +157,12 @@ export function UserContextMenu({
               onClose();
             }}
           >
-            <DoorOpen size={13} />
+            <DoorOpen size={14} />
             Kick from room
           </button>
+        )}
+        {(showKickSpace || showBan) && (showLocalMute || showModMute || showKickRoom || volume !== undefined) && (
+          <hr className="ctx-menu__divider" />
         )}
         {showKickSpace && (
           <button
@@ -166,7 +172,7 @@ export function UserContextMenu({
               onClose();
             }}
           >
-            <UserX size={13} />
+            <UserX size={14} />
             Kick from Space
           </button>
         )}
@@ -178,12 +184,12 @@ export function UserContextMenu({
           >
             {banArmed ? (
               <>
-                <AlertTriangle size={13} />
+                <AlertTriangle size={14} />
                 Confirm ban?
               </>
             ) : (
               <>
-                <Ban size={13} />
+                <Ban size={14} />
                 Ban from Space
               </>
             )}
