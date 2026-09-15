@@ -42,7 +42,20 @@ export interface Room {
    * seeded before the quota existed): owner-managed, counting against nobody.
    */
   createdBy?: string;
+  /**
+   * Fewer people than the mesh cap, 2..7 (`roomCapacity` reads it). Room policy,
+   * so it is governed like the label and icon, and binds the owner too.
+   */
+  userLimit?: number;
+  /**
+   * Switched off for everyone inside, the room's managers included. Saved and
+   * governed like the user limit, so it holds for an empty room too.
+   */
+  featuresOff?: RoomFeature[];
 }
+
+export type RoomFeature = 'soundboard' | 'chat' | 'reactions';
+export const ROOM_FEATURES: readonly RoomFeature[] = ['soundboard', 'chat', 'reactions'];
 
 export interface SpacePresence {
   peer: Peer;
@@ -134,9 +147,9 @@ export interface SoundboardClipMeta {
   durationMs: number;
   sizeBytes: number;
   group: string;
-  /** Absent from a pre-icon client; an unrecognized name is STRIPPED, never a reason to drop the clip. */
+  /** Absent when the clip has none; an unrecognized name is STRIPPED, never a reason to drop the clip. */
   icon?: SoundboardIconName;
-  /** #rrggbb. Absent from a pre-color client; a malformed value is STRIPPED, never a reason to drop the clip. */
+  /** #rrggbb, absent when the clip has none; a malformed value is STRIPPED, never a reason to drop the clip. */
   color?: string;
 }
 
@@ -145,7 +158,7 @@ export type ClientMessage =
   // it in this space. The whole authority model keys on userId, so unbound,
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken?: string; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips?: SoundboardClipMeta[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken: string; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips?: SoundboardClipMeta[] }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -220,11 +233,10 @@ export type ClientMessage =
   | { type: 'set-room-lock'; room: RoomId; locked: boolean }
   // Presence-roster members and the owner still get in while locked.
   | { type: 'set-space-lock'; locked: boolean }
-  // Room-scoped and ephemeral, like set-room-lock: both die with the room
-  // session. Unlike every other moderation command these are NOT silent on the
-  // target — see soundboard-mute-state.
+  // Room-scoped and ephemeral, like set-room-lock: it dies with the room session.
+  // Unlike every other moderation command it is NOT silent on the target — see
+  // soundboard-mute-state.
   | { type: 'set-soundboard-mute'; userId: string; muted: boolean }
-  | { type: 'set-room-soundboard'; room: RoomId; enabled: boolean }
   | { type: 'transfer-ownership'; toUserId: string }
   // Space-scoped rather than a per-user preference: failover only works if EVERY
   // member walks the same list in the same order.
@@ -257,12 +269,10 @@ export type ServerMessage =
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/spaceLocked/
   // bannedUsers/fallbackSignalingUrls/spaceName) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
-  // `moderatorId`, `mutedSoundboards` and `roomSoundboardOff` are room-scoped,
-  // like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; wasEmpty?: boolean; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; roomSoundboardOff?: boolean; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string }
+  // `moderatorId` and `mutedSoundboards` are room-scoped, like the spotlight fields.
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
-  | { type: 'room-full'; room: RoomId }
   | { type: 'space-status'; spaceId: string; exists: boolean }
   // Relayed WebRTC signaling, with `from` stamped by the server.
   | { type: 'offer'; from: PeerId; sdp: RTCSessionDescriptionInit }
@@ -312,24 +322,25 @@ export type ServerMessage =
   // Space-wide: sidebar lock icons must reach members outside the room.
   | { type: 'room-lock-state'; spaceId: string; room: RoomId; locked: boolean }
   | { type: 'space-lock-state'; spaceId: string; locked: boolean }
-  // Room-scoped, unlike room-lock-state: nothing outside the room renders these,
+  // Room-scoped, unlike room-lock-state: nothing outside the room renders it,
   // and a soundboard only ever reaches the room. Broadcast rather than enforced
   // silently because the target plays its own clips optimistically — dropped at
   // the relay alone, they would hear themselves and reach nobody, indistinguishable
   // from a network fault.
   | { type: 'soundboard-mute-state'; room: RoomId; userId: string; muted: boolean }
-  | { type: 'room-soundboard-state'; room: RoomId; enabled: boolean }
   // Full list, space-wide — every member persists it so a future owner can
   // re-seed after a server restart.
   | { type: 'ban-state'; spaceId: string; bannedUsers: BannedUser[] }
   // Persisted by EVERY member for the same reason as ban-state, plus one of its
   // own: this list cannot be delivered through the server it exists to replace.
   | { type: 'space-fallbacks-state'; spaceId: string; urls: string[] }
-  // scope 'room' = returned to the lobby, connection survives; scope 'space' =
-  // the socket closes right after (terminal client-side, no auto-reconnect).
-  | { type: 'kicked'; scope: 'room' | 'space'; room?: RoomId; reason: 'kicked' | 'banned' }
-  // Terminal client-side, like room-full.
-  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict' | 'space-full' }
+  // scope 'room' = returned to the lobby, connection survives: a kick, the room
+  // being deleted, or a refused entry, which is why a full or locked room never
+  // ends the Space session. scope 'space' = the socket closes right after
+  // (terminal client-side, no auto-reconnect).
+  | { type: 'kicked'; scope: 'room' | 'space'; room?: RoomId; reason: 'kicked' | 'banned' | 'room-deleted' | 'room-full' | 'room-locked' }
+  // Terminal client-side: every reason here refuses the Space itself.
+  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' }
   // `userId` is SERVER-stamped from the identity-bound connection, never taken
   // from the client. It is what makes a message attributable at all: `from` is a
   // session id reminted on every reconnect, so resolving the sender through the

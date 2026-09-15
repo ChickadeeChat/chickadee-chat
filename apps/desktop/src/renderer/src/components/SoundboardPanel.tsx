@@ -12,7 +12,7 @@ import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { useSetting } from '../hooks/useSetting';
 
 
-/** Which server-side moderation state is silencing this client, if either. */
+/** What the server is silencing this client for, if anything: a moderator's mute, or the room's saved switch. */
 export type SoundboardBlock = 'muted' | 'room-off' | null;
 
 interface SoundboardPanelProps {

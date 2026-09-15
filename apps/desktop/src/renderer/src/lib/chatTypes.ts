@@ -21,7 +21,7 @@ import type { ChatImageMeta } from '@chickadee/shared';
 export interface ChatMessage {
   /**
    * Random, globally unique, and what `replyTo` targets. Minted by the sender,
-   * or by the server when the sender is a pre-update client that sends no `mid`.
+   * or by the server when a message arrives without a usable `mid`.
    *
    * Deliberately NOT a per-session counter: restored history outlives a session,
    * so a counter restarting at 0 collides with ids already on disk.

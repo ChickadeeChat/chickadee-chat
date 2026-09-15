@@ -11,7 +11,6 @@ import {
   broadcastSpace,
   roomLocks,
   roomModeratorId,
-  roomSoundboardOff,
   rooms,
   send,
   soundboardMutes,
@@ -164,11 +163,13 @@ export function handleSetRoomLock(conn: Connection, room: unknown, locked: boole
   // own room, and only an ACTIVE room session can be locked — locks are cleared
   // when a room empties, so locking an empty one creates a lock nothing clears.
   if (!isOwner && fullRoomId !== conn.room) return;
-  if (!rooms.has(fullRoomId)) return;
+  const members = rooms.get(fullRoomId);
+  if (!members) return;
 
   const changed = locked ? !roomLocks.has(fullRoomId) : roomLocks.delete(fullRoomId);
-  if (locked) roomLocks.add(fullRoomId);
   if (!changed) return;
+  // Only on the change: re-snapshotting on a repeated lock would drop anyone mid-reconnect.
+  if (locked) roomLocks.set(fullRoomId, new Set([...members.values()].map((c) => c.peer.userId)));
   broadcastSpace(conn.space, { type: 'room-lock-state', spaceId: conn.space, room: bare, locked });
   console.log(`[room-lock] ${conn.peer.displayName} ${locked ? 'locked' : 'unlocked'} room "${fullRoomId}"`);
 }
@@ -198,23 +199,6 @@ export function handleSetSoundboardMute(conn: Connection, userId: unknown, muted
   if (!changed) return;
   broadcast(room, { type: 'soundboard-mute-state', room: bareRoomId(conn.space, room), userId: targetUserId, muted });
   console.log(`[soundboard-mute] ${conn.peer.displayName} ${muted ? 'muted' : 'unmuted'} userId ${targetUserId} in room "${room}"`);
-}
-
-/** The room-wide twin of the above, and the same operand rules as handleSetRoomLock. */
-export function handleSetRoomSoundboard(conn: Connection, room: unknown, enabled: boolean): void {
-  const bare = clampString(room, MAX_ID_LEN);
-  if (!bare) return;
-  if (!allowed(conn, 'disable-room-soundboard', '')) return;
-  const fullRoomId = `${conn.space}:${bare}`;
-  const isOwner = spaceOwners.get(conn.space) === conn.peer.userId;
-  if (!isOwner && fullRoomId !== conn.room) return;
-  if (!rooms.has(fullRoomId)) return;
-
-  const changed = enabled ? roomSoundboardOff.delete(fullRoomId) : !roomSoundboardOff.has(fullRoomId);
-  if (!enabled) roomSoundboardOff.add(fullRoomId);
-  if (!changed) return;
-  broadcast(fullRoomId, { type: 'room-soundboard-state', room: bare, enabled });
-  console.log(`[room-soundboard] ${conn.peer.displayName} ${enabled ? 'enabled' : 'disabled'} the soundboard in room "${fullRoomId}"`);
 }
 
 export function handleSetSpaceLock(conn: Connection, locked: boolean): void {
@@ -262,8 +246,8 @@ export function handleSeedModeration(
   conn: Connection,
   bannedUsers: unknown,
   locked: unknown,
-  fallbackUrls?: unknown,
-  spaceName?: unknown,
+  fallbackUrls: unknown,
+  spaceName: unknown,
 ): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;

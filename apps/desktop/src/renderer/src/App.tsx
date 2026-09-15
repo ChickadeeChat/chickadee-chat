@@ -13,10 +13,13 @@ import {
   MAX_PEERS_HYBRID,
   freshEndpointPreference,
   resolveEndpoints,
+  roomCapacity,
+  sanitizeRoomFeatures,
   sanitizeUiAccentColor,
   type ChatImageMeta,
   type ChatImageMime,
   type Room,
+  type RoomFeature,
 } from '@chickadee/shared';
 import { useAutoIdle } from './hooks/useAutoIdle';
 import { useSignaling } from './hooks/useSignaling';
@@ -71,6 +74,7 @@ import { readSetting, store, writeSetting } from './lib/settings';
 import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
+import type { RoomRefusal } from './components/sidebar/RoomRow';
 import { SidebarLive } from './components/sidebar/SidebarLive';
 import { TitleBar } from './components/TitleBar';
 import { ControlBar } from './components/ControlBar';
@@ -119,6 +123,9 @@ const SettingsModal = lazy(() =>
 );
 const SpaceSettingsModal = lazy(() =>
   import('./components/SpaceSettingsModal').then((m) => ({ default: m.SpaceSettingsModal })),
+);
+const RoomSettingsModal = lazy(() =>
+  import('./components/RoomSettingsModal').then((m) => ({ default: m.RoomSettingsModal })),
 );
 import { AboutModal } from './components/AboutModal';
 import { LegalModal } from './components/LegalModal';
@@ -275,7 +282,7 @@ export function App(): React.JSX.Element {
     [],
   );
   const [createOpen, setCreateOpen] = useState(false);
-  const [renameTarget, setRenameTarget] = useState<Room | null>(null);
+  const [roomSettingsTarget, setRoomSettingsTarget] = useState<string | null>(null);
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -638,6 +645,14 @@ export function App(): React.JSX.Element {
     [rawUsers, userId],
   );
 
+  // Looked up rather than stored, so a room deleted while its settings are open just closes them.
+  const roomSettingsRoom = rooms.find((r) => r.id === roomSettingsTarget) ?? null;
+  // ...and forgotten, because room ids are slugs: a later "general" (every Space has
+  // one) would otherwise reopen them out of nowhere.
+  useEffect(() => {
+    if (roomSettingsTarget && !roomSettingsRoom) setRoomSettingsTarget(null);
+  }, [roomSettingsTarget, roomSettingsRoom]);
+
   // Space Owner sets/clears the banner: persist locally immediately, and live-sync
   // only while connected to that same space (the server's owner check keys off
   // the current connection, so a sync while viewing another space would be a no-op anyway).
@@ -723,7 +738,6 @@ export function App(): React.JSX.Element {
     unbanUser,
     toggleRoomLock,
     toggleSoundboardMute,
-    toggleRoomSoundboard,
     toggleSpaceLock,
     transferOwnership,
     saveSpaceFallbacks,
@@ -736,6 +750,15 @@ export function App(): React.JSX.Element {
     peers: signaling.peers,
     send: signaling.send,
   });
+
+  // The owner may lock any OCCUPIED room (the server no-ops an empty one, since
+  // nothing would ever clear its lock); a moderator only their own. One rule for
+  // the menu and Room Settings.
+  const canLockRoom = (roomId: string): boolean =>
+    signaling.status === 'connected' &&
+    (amOwner
+      ? roomId === currentRoomId || users.some((u) => u.roomId === roomId)
+      : amModerator && roomId === currentRoomId);
 
   /**
    * '' = back to the app default. A purely LOCAL write, so it is the one
@@ -839,7 +862,7 @@ export function App(): React.JSX.Element {
   } = useCustomStatus(signaling.send, signaling.status === 'connected', windowFocused);
   useAutoIdle(selfStatus, applyStatus);
 
-  function joinRoom(id: string): void {
+  function joinRoom(id: string): RoomRefusal | undefined {
     if (!currentSpaceId) return;
 
     if (id === currentRoomId) {
@@ -853,17 +876,13 @@ export function App(): React.JSX.Element {
       return;
     }
 
-    // Block joining a locked room (server rejects too, as a backstop — and its
-    // reject is terminal like room-full, so the pre-block is the friendly path).
-    if (signaling.lockedRooms.includes(id) && !amOwner) {
-      setModNotice('That room is locked.');
-      return;
-    }
-
-    // Block joining a room that's already at capacity (server rejects too, as a backstop).
+    // Locked and full rooms are refused here, and the row flashes whatever refused
+    // it. The server refuses them too, but only after leaving the current room,
+    // so this pre-block is what keeps you where you were.
+    if (signaling.lockedRooms.includes(id) && !amOwner) return 'room-locked';
     const target = rooms.find((r) => r.id === id);
     const occupancy = users.filter((u) => u.roomId === id).length;
-    if (target && occupancy >= MAX_PEERS_HYBRID) return;
+    if (target && occupancy >= roomCapacity(target)) return 'room-full';
 
     lastJoinTimeRef.current = Date.now();
     setCurrentRoomId(id);
@@ -891,23 +910,36 @@ export function App(): React.JSX.Element {
     joinRoom(id);
   }
 
-  // Rename is cosmetic — the room `id` (signaling room) and `type` stay stable.
-  function renameRoom(id: string, label: string, icon: string): void {
-    const next = rooms.map((r) => (r.id === id ? { ...r, label, icon } : r));
+  // Edits never move anyone: the room `id` is the signaling room, and it stays put.
+  function updateRoom(id: string, patch: Partial<Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>>): void {
+    const next = rooms.map((r) => (r.id === id ? { ...r, ...patch } : r));
     updateRooms(next);
-    setRenameTarget(null);
     if (signaling.status === 'connected' && currentSpaceId) {
       signaling.send({ type: 'update-rooms', spaceId: currentSpaceId, rooms: next });
     }
   }
 
-  function removeRoom(id: string): void {
+  function setRoomFeature(id: string, feature: RoomFeature, enabled: boolean): void {
+    const off = sanitizeRoomFeatures(rooms.find((r) => r.id === id)?.featuresOff).filter((f) => f !== feature);
+    const next = enabled ? off : sanitizeRoomFeatures([...off, feature]);
+    updateRoom(id, { featuresOff: next.length ? next : undefined });
+  }
+
+  function deleteRoom(id: string): void {
     const next = rooms.filter((r) => r.id !== id);
     updateRooms(next);
     if (signaling.status === 'connected' && currentSpaceId) {
       signaling.send({ type: 'update-rooms', spaceId: currentSpaceId, rooms: next });
     }
     if (id === currentRoomId) leaveRoom();
+  }
+
+  // The live buffer has to go too when it is this room: it is still on screen,
+  // and its next save would write the erased messages straight back.
+  function clearRoomChat(id: string): void {
+    if (!currentSpaceId) return;
+    if (id === currentRoomId) clearChatView();
+    void window.chickadee?.chatHistory?.clear(currentSpaceId, id);
   }
 
   async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
@@ -1062,8 +1094,14 @@ export function App(): React.JSX.Element {
     },
     [setSoundboardMutedUsers],
   );
+  // Revalidated, since a Space may point at any signaling server and a malformed
+  // value here would throw in render.
+  const roomFeaturesOff = sanitizeRoomFeatures(currentRoom?.featuresOff);
+  const roomSoundboardOff = roomFeaturesOff.includes('soundboard');
+  const roomChatOff = roomFeaturesOff.includes('chat');
+  const roomReactionsOff = roomFeaturesOff.includes('reactions');
   const soundboardBlock: SoundboardBlock =
-    signaling.roomSoundboardOff ? 'room-off' : signaling.mutedSoundboards.includes(userId) ? 'muted' : null;
+    roomSoundboardOff ? 'room-off' : signaling.mutedSoundboards.includes(userId) ? 'muted' : null;
   const soundboardPlayback = useSoundboardPlayback({
     subscribe: signaling.subscribe,
     send: signaling.send,
@@ -1166,7 +1204,7 @@ export function App(): React.JSX.Element {
     acceptIncoming: fileTransfers.acceptIncoming,
   });
 
-  // Sidebar actions open a real modal (Settings, Create/Rename Room, Space Settings,
+  // Sidebar actions open a real modal (Settings, Create Room, Room Settings, Space Settings,
   // Add a Space) that needs more width than the compact dock strip. Rather than
   // leave compact mode (which would re-show the room + re-decode video behind the
   // modal, and persist the exit), temporarily widen the OS window while any of them is
@@ -1177,11 +1215,11 @@ export function App(): React.JSX.Element {
   // of empty scrim, and the dock visibly lurching twice as far as it had to.
   const overlayExpandWidth = !compactMode
     ? 0
-    : settingsOpen || spaceSettingsTarget != null
+    : settingsOpen || spaceSettingsTarget != null || roomSettingsRoom != null
       ? SETTINGS_EXPAND_WIDTH
       : legalOpen
         ? WIDE_MODAL_EXPAND_WIDTH
-        : createOpen || renameTarget != null || spaceSetup != null || aboutOpen || helpOpen
+        : createOpen || spaceSetup != null || aboutOpen || helpOpen
           ? MODAL_EXPAND_WIDTH
           : 0;
 
@@ -1202,6 +1240,12 @@ export function App(): React.JSX.Element {
       return false;
     });
   }, [chatEnabled]);
+
+  // A popover opened before reactions were switched off would still send them,
+  // and each would float locally while reaching nobody.
+  useEffect(() => {
+    if (roomReactionsOff) menus.closeReactionMenu();
+  }, [roomReactionsOff, menus.closeReactionMenu]);
 
   // Turning the soundboard (or just its toggle) off must CLOSE an open panel,
   // not merely hide the button — otherwise the panel is stranded with nothing
@@ -1377,9 +1421,9 @@ export function App(): React.JSX.Element {
     }
   }, [signaling.rooms, signaling.status, updateRooms]);
 
-  // Reset selected room if connection hits a terminal state (closed, room-full, kicked, or error)
+  // Reset selected room if connection hits a terminal state (closed, kicked, or error)
   useEffect(() => {
-    if (signaling.status === 'room-full' || signaling.status === 'kicked' || signaling.status === 'error' || signaling.status === 'closed') {
+    if (signaling.status === 'kicked' || signaling.status === 'error' || signaling.status === 'closed') {
       setCurrentRoomId(null);
     }
   }, [signaling.status]);
@@ -1732,7 +1776,7 @@ export function App(): React.JSX.Element {
     anyMenuOpen ||
     settingsOpen ||
     createOpen ||
-    renameTarget != null ||
+    roomSettingsRoom != null ||
     spaceSettingsTarget != null ||
     spaceSetup != null ||
     aboutOpen ||
@@ -1856,10 +1900,11 @@ export function App(): React.JSX.Element {
       <ChatPanel
         messages={chat.messages}
         onSend={chat.sendChat}
+        chatOff={roomChatOff}
         onDeleteLocal={chat.deleteLocal}
         imageStateFor={chatImages.stateFor}
         onLoadImage={loadChatImage}
-        imagesEnabled={chatEnabled && chatImageDownload !== 'off'}
+        imagesEnabled={chatEnabled && chatImageDownload !== 'off' && !roomChatOff}
         onImageError={setChatImageError}
         identities={chatIdentities}
         selfName={displayName}
@@ -1978,9 +2023,10 @@ export function App(): React.JSX.Element {
             }
             setCreateOpen(true);
           }}
-          onRequestRename={(room) => setRenameTarget(room)}
-          onRemoveRoom={removeRoom}
+          onRoomSettings={setRoomSettingsTarget}
+          onDeleteRoom={deleteRoom}
           canManageRoom={canManageRoom}
+          canLockRoom={canLockRoom}
           myUserId={userId}
           users={users}
           selfName={displayName}
@@ -2027,11 +2073,9 @@ export function App(): React.JSX.Element {
           ownerUserId={ownerUserId}
           moderatorUserId={moderatorUserId}
           amOwner={amOwner}
-          amModerator={amModerator}
           lockedRoomIds={signaling.lockedRooms}
-          onToggleRoomLock={signaling.status === 'connected' ? toggleRoomLock : undefined}
-          roomSoundboardOff={signaling.roomSoundboardOff}
-          onToggleRoomSoundboard={signaling.status === 'connected' ? toggleRoomSoundboard : undefined}
+          onToggleRoomLock={toggleRoomLock}
+          onToggleRoomFeature={setRoomFeature}
           onUserContextMenu={openUserMenu}
           live={
             compactMode ? (
@@ -2140,6 +2184,7 @@ export function App(): React.JSX.Element {
               onInputModeMenu={menus.openInputModeMenu}
               onReactMenu={menus.openReactionMenu}
               reactionsButtonVisible={reactionsEnabled && reactionsButtonEnabled}
+              reactionsOff={roomReactionsOff}
               onLeave={leaveRoom}
               deafened={deafened}
               onToggleDeafen={toggleDeafen}
@@ -2440,28 +2485,35 @@ export function App(): React.JSX.Element {
         </Suspense>
       )}
 
-      {(createOpen || renameTarget) && (
+      {createOpen && (
         <Suspense fallback={null}>
-          {createOpen && (
-            <RoomModal
-              title="Create a room"
-              submitLabel="Create room"
-              onSubmit={createRoom}
-              onClose={() => setCreateOpen(false)}
-            />
-          )}
-          {renameTarget && (
-            <RoomModal
-              title="Rename room"
-              submitLabel="Save"
-              initialLabel={renameTarget.label}
-              initialIcon={renameTarget.icon}
-              onSubmit={(label, icon) => renameRoom(renameTarget.id, label, icon)}
-              onClose={() => setRenameTarget(null)}
-            />
-          )}
+          <RoomModal onSubmit={createRoom} onClose={() => setCreateOpen(false)} />
         </Suspense>
       )}
+
+      {roomSettingsRoom && (() => {
+        const room = roomSettingsRoom;
+        const inThisRoom = room.id === currentRoomId;
+        return (
+          <Suspense fallback={null}>
+            <RoomSettingsModal
+              room={room}
+              occupancy={users.filter((u) => u.roomId === room.id).length + (inThisRoom ? 1 : 0)}
+              canManage={canManageRoom(room)}
+              canModerate={amOwner || (amModerator && inThisRoom)}
+              canLock={canLockRoom(room.id)}
+              isLive={signaling.status === 'connected'}
+              locked={signaling.lockedRooms.includes(room.id)}
+              onUpdate={(patch) => updateRoom(room.id, patch)}
+              onToggleLock={(locked) => toggleRoomLock(room.id, locked)}
+              onToggleFeature={(feature, enabled) => setRoomFeature(room.id, feature, enabled)}
+              onClearChat={() => clearRoomChat(room.id)}
+              onDelete={() => deleteRoom(room.id)}
+              onClose={() => setRoomSettingsTarget(null)}
+            />
+          </Suspense>
+        );
+      })()}
       {aboutOpen && (
         <AboutModal
           onClose={() => setAboutOpen(false)}

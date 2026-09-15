@@ -10,7 +10,7 @@ import {
   type PeerMirrorType,
   type ServerMessage,
 } from '@chickadee/shared';
-import { broadcast, broadcastSpace, spacePresence, type Connection } from '../state';
+import { broadcast, broadcastSpace, isRoomFeatureOff, spacePresence, type Connection } from '../state';
 
 type MirrorMessage = Extract<ClientMessage, { type: PeerMirrorType }>;
 
@@ -67,6 +67,9 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
  *
  * `image` is metadata only — the bytes are pulled peer-to-peer over
  * chat-image-fetch-*, so an image post stays as cheap to relay as a text line.
+ *
+ * Chat and reactions share this message but are separate room features, so a
+ * room can have either switched off without the other.
  */
 export function handleChat(
   conn: Connection,
@@ -76,6 +79,7 @@ export function handleChat(
   replyTo: unknown,
   image: unknown,
 ): void {
+  if (isRoomFeatureOff(conn, reaction ? 'reactions' : 'chat')) return;
   const trimmed = clampString(text, CHAT_MAX_LEN);
   const safeImage = reaction ? null : sanitizeChatImage(image);
   // An image-only post has no text, so emptiness alone is no longer a drop.

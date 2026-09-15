@@ -34,7 +34,6 @@ export interface ModerationActions {
   toggleRoomLock: (roomId: string, locked: boolean) => void;
   /** Server-side, room-scoped and ephemeral — unrelated to the local soundboardMutedUsers list. */
   toggleSoundboardMute: (targetUserId: string, muted: boolean) => void;
-  toggleRoomSoundboard: (roomId: string, enabled: boolean) => void;
   toggleSpaceLock: (locked: boolean) => void;
   transferOwnership: (toUserId: string) => void;
   saveSpaceFallbacks: (urls: string[]) => void;
@@ -54,7 +53,7 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     ? userId
     : peers.find((p) => p.id === moderatorId)?.userId ?? null;
 
-  // Transient moderation notice (room-kick received, locked-room pre-block).
+  // Transient moderation notice (a room kick or refusal received, the one-room quota).
   const [modNotice, setModNotice] = useAutoClearError(4000);
   // Right-click moderation menu target (from a USERS row or a participant tile).
   // Inert for plain members, so unauthorized right-clicks never set state (the
@@ -95,10 +94,6 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     (targetUserId: string, muted: boolean) => send({ type: 'set-soundboard-mute', userId: targetUserId, muted }),
     [send],
   );
-  const toggleRoomSoundboard = useCallback(
-    (roomId: string, enabled: boolean) => send({ type: 'set-room-soundboard', room: roomId, enabled }),
-    [send],
-  );
   const toggleSpaceLock = useCallback(
     (locked: boolean) => send({ type: 'set-space-lock', locked }),
     [send],
@@ -131,7 +126,6 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     setUserMenu,
     openUserMenu,
     toggleSoundboardMute,
-    toggleRoomSoundboard,
     kickFromRoom,
     kickFromSpace,
     banUser,

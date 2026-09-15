@@ -125,7 +125,7 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry({ ...base, icon: 'bell' })).toEqual({ ...base, icon: 'bell' });
   });
 
-  it('leaves the icon key absent for a pre-icon manifest entry', () => {
+  it('leaves the icon key absent for an entry with no icon', () => {
     expect(normalizeManifestEntry(base)).not.toHaveProperty('icon');
   });
 

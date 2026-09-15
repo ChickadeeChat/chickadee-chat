@@ -97,7 +97,7 @@ describe('deriveSharedClipMeta', () => {
   });
 
   it('omits the icon key entirely for a clip with none', () => {
-    // Must match what a pre-icon client sends, so the two shapes can't diverge.
+    // Must match the shape the server's sanitizer relays, so the two can't diverge.
     expect(deriveSharedClipMeta([clip('1', 'a')], [group('a', 'Party')])[0]).not.toHaveProperty('icon');
   });
 

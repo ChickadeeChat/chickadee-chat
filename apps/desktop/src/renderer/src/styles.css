@@ -33,7 +33,7 @@
 
 .btn:disabled {
   opacity: 0.45;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 
@@ -153,6 +153,13 @@
 .menu-item--armed-danger:hover {
   background: var(--danger-bg);
   color: var(--danger-fg);
+}
+
+/* The negative block margin cancels the item's own padding, so a row carrying
+   the settings switch is no taller than a plain one beside it. */
+.menu-item__switch {
+  margin-left: auto;
+  margin-block: calc(-1 * var(--s-1));
 }
 
 /* ── Avatar primitive ────────────────────────────────────────
@@ -692,13 +699,17 @@
 }
 
 
-.room-row__main:hover,
+/* Keyed on the ROW, so the veil holds while the pointer is on the settings cog,
+   which is a sibling of the main button rather than inside it. */
+.room-row:hover .room-row__main,
 .room-row--create:hover {
   background: var(--veil-1);
 }
 
+/* Must match the hover rule's specificity, and come after it, or a hovered
+   active row loses its orange to the veil. */
 .room-row--active .room-row__main,
-.room-row--active .room-row__main:hover {
+.room-row--active:hover .room-row__main {
   background: var(--active-bg);
   color: var(--active-text);
 }
@@ -795,8 +806,38 @@
   color: var(--active-text);
 }
 
-.room-row--full .room-row__main {
-  cursor: not-allowed;
+.room-row__refused {
+  animation: refusedFlash var(--dur-2) var(--ease) 2;
+}
+
+/* Revealed by keyboard focus on the cog itself, never :focus-within: a clicked
+   row keeps focus on its main button and would pin the cog open. */
+.room-row__settings {
+  position: absolute;
+  top: 4px;
+  right: var(--s-2);
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.room-row:hover .room-row__settings,
+.room-row__settings:focus-visible {
+  opacity: 1;
+}
+
+/* The lock and count step aside for the cog: a discrete snap, never animated. */
+.room-row:hover .room-row__main,
+.room-row:has(.room-row__settings:focus-visible) .room-row__main {
+  padding-right: calc(var(--s-2) * 2 + 24px);
+}
+
+.room-row--active .room-row__settings,
+.room-row--active .room-row__settings:hover {
+  color: var(--active-text);
+}
+
+.room-row--active .room-row__settings:hover {
+  background: color-mix(in srgb, var(--active-text) 12%, transparent);
 }
 
 .room-row__avatar {
@@ -922,7 +963,7 @@
 
 .room-row__mini-btn:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 
@@ -1346,7 +1387,7 @@
 
 .self__mini-btn:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .self__mini-btn--active,
@@ -2913,7 +2954,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .ctrl-btn:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .ctrl-btn__label {
@@ -3945,6 +3986,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: scale(0.9);
 }
 
+.emoji-trigger-btn:disabled,
+.chat-panel__input-row textarea:disabled {
+  cursor: default;
+}
+
+.emoji-trigger-btn:disabled {
+  opacity: 0.45;
+}
+
 /* ── Reaction Popover ─────────────────────────────────────── */
 .reaction-pop {
   position: fixed;
@@ -4091,7 +4141,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .reaction-pop__btn--cooldown {
   opacity: 0.5;
-  cursor: not-allowed;
   pointer-events: none;
   filter: grayscale(0.5);
 }
@@ -4561,7 +4610,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .soundboard-panel__tile--unavailable {
   opacity: 0.45;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* Opacity ONLY, deliberately: the tile's base rule already transitions opacity,
@@ -4572,9 +4621,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    carries "unavailable" on its own. */
 .soundboard-panel__tile--cooldown {
   opacity: 0.5;
-  cursor: not-allowed;
   pointer-events: none;
-}
 }
 
 .soundboard-panel__empty {
@@ -6449,7 +6496,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .settings-slider:disabled {
   opacity: 0.3;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .settings-slider::-webkit-slider-runnable-track {

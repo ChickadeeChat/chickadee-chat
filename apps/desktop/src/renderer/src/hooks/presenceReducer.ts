@@ -27,7 +27,6 @@ export const INITIAL: SignalingState = {
   spotlightKind: null,
   moderatorId: null,
   mutedSoundboards: [],
-  roomSoundboardOff: false,
   lockedRooms: [],
   spaceLocked: false,
   bannedUsers: [],
@@ -37,15 +36,13 @@ export const INITIAL: SignalingState = {
 };
 
 function joinDeniedMessage(
-  reason: 'banned' | 'space-locked' | 'room-locked' | 'identity-conflict' | 'space-full',
+  reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full',
 ): string {
   switch (reason) {
     case 'banned':
       return 'You are banned from this Space.';
     case 'space-locked':
       return 'This Space is locked.';
-    case 'room-locked':
-      return 'That room is locked.';
     case 'space-full':
       return 'This Space is full. Try again once someone leaves.';
     case 'identity-conflict':
@@ -96,10 +93,9 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         spotlightKind: msg.spotlightKind ?? null,
         // Room-scoped like the spotlight: absent (lobby welcome) = no moderator.
         moderatorId: msg.moderatorId ?? null,
-        // Room-scoped too, so a lobby welcome clears them rather than keeping
+        // Room-scoped too, so a lobby welcome clears it rather than keeping
         // the state of the room just left.
         mutedSoundboards: msg.mutedSoundboards ?? [],
-        roomSoundboardOff: msg.roomSoundboardOff ?? false,
         // Space-scoped: omitted on a room-switch welcome, so omit-means-keep.
         lockedRooms: msg.lockedRooms ?? state.lockedRooms,
         spaceLocked: msg.spaceLocked ?? state.spaceLocked,
@@ -161,8 +157,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       const others = state.mutedSoundboards.filter((id) => id !== msg.userId);
       return { ...state, mutedSoundboards: msg.muted ? [...others, msg.userId] : others };
     }
-    case 'room-soundboard-state':
-      return { ...state, roomSoundboardOff: !msg.enabled };
     case 'space-lock-state':
       return { ...state, spaceLocked: msg.locked };
     case 'ban-state':
@@ -171,7 +165,7 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       return { ...state, spaceFallbackUrls: msg.urls };
     case 'kicked':
       // Room-scope is handled by App (leaveRoom + notice); only a space-scope
-      // kick/ban ends the session (room-full shape — terminal).
+      // kick/ban ends the session, like join-denied.
       return msg.scope === 'space'
         ? {
             ...INITIAL,
@@ -188,13 +182,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         ...INITIAL,
         status: 'kicked',
         error: joinDeniedMessage(msg.reason),
-        rooms: state.rooms,
-      };
-    case 'room-full':
-      return {
-        ...INITIAL,
-        status: 'room-full',
-        error: `Room "${msg.room}" is full.`,
         rooms: state.rooms,
       };
     default:

@@ -14,7 +14,6 @@ const BASE_STATE: SignalingState = {
   spotlightKind: null,
   moderatorId: null,
   mutedSoundboards: [],
-  roomSoundboardOff: false,
   lockedRooms: [],
   spaceLocked: false,
   bannedUsers: [],
@@ -209,22 +208,6 @@ describe('applyPresenceUpdate', () => {
     expect(next.peers).toEqual(start.peers);
   });
 
-  it('room-full resets peers/selfId but keeps the room list', () => {
-    const start: SignalingState = {
-      ...BASE_STATE,
-      status: 'connected',
-      selfId: 'me',
-      peers: [makePeer({ id: 'a' })],
-      rooms: [{ id: 'gaming', label: 'Gaming', icon: 'sofa' }],
-    };
-    const next = applyPresenceUpdate(start, { type: 'room-full', room: 'gaming' } as ServerMessage);
-    expect(next.status).toBe('room-full');
-    expect(next.peers).toEqual([]);
-    expect(next.selfId).toBeNull();
-    expect(next.rooms).toEqual(start.rooms);
-    expect(next.error).toContain('full');
-  });
-
   it('returns the same state for an unhandled message type', () => {
     const next = applyPresenceUpdate(BASE_STATE, { type: 'pong' } as ServerMessage);
     expect(next).toBe(BASE_STATE);
@@ -352,20 +335,12 @@ describe('applyPresenceUpdate', () => {
     expect(unmuted.mutedSoundboards).toEqual([]);
   });
 
-  it('room-soundboard-state stores the INVERSE, since the wire carries enabled', () => {
-    const off = applyPresenceUpdate(BASE_STATE, { type: 'room-soundboard-state', room: 'general', enabled: false } as ServerMessage);
-    expect(off.roomSoundboardOff).toBe(true);
-    const on = applyPresenceUpdate(off, { type: 'room-soundboard-state', room: 'general', enabled: true } as ServerMessage);
-    expect(on.roomSoundboardOff).toBe(false);
-  });
-
-  // Room-scoped, unlike the space fields beside them: leaving a room where you
+  // Room-scoped, unlike the space fields beside it: leaving a room where you
   // were muted must not carry that state into the next one.
-  it('a welcome without the room-scoped soundboard fields clears them', () => {
+  it('a welcome without the room-scoped mute list clears it', () => {
     const muted = applyPresenceUpdate(BASE_STATE, { type: 'soundboard-mute-state', room: 'general', userId: 'user-a', muted: true } as ServerMessage);
     const lobby = applyPresenceUpdate(muted, { type: 'welcome', selfId: 's', peers: [], rooms: [] } as ServerMessage);
     expect(lobby.mutedSoundboards).toEqual([]);
-    expect(lobby.roomSoundboardOff).toBe(false);
   });
 
   it('room-lock-state adds and removes bare room ids without duplicates', () => {
@@ -388,7 +363,7 @@ describe('applyPresenceUpdate', () => {
     expect(banned.bannedUsers).toEqual([{ userId: 'u1', displayName: 'Troll' }]);
   });
 
-  it('kicked scope:space is terminal (room-full shape) with a reason-specific message', () => {
+  it('kicked scope:space is terminal, like join-denied, with a reason-specific message', () => {
     const start: SignalingState = {
       ...BASE_STATE,
       status: 'connected',
@@ -412,6 +387,9 @@ describe('applyPresenceUpdate', () => {
     const start: SignalingState = { ...BASE_STATE, status: 'connected', selfId: 'me' };
     const next = applyPresenceUpdate(start, { type: 'kicked', scope: 'room', room: 'gaming', reason: 'kicked' } as ServerMessage);
     expect(next).toBe(start);
+    // A full or locked room is refused the same way, so it never ends the session.
+    const refused = applyPresenceUpdate(start, { type: 'kicked', scope: 'room', room: 'duo', reason: 'room-full' } as ServerMessage);
+    expect(refused).toBe(start);
   });
 
   it('join-denied is terminal with a per-reason message', () => {
@@ -422,7 +400,7 @@ describe('applyPresenceUpdate', () => {
     expect(banned.rooms).toEqual(start.rooms);
 
     expect(applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'space-locked' } as ServerMessage).error).toContain('Space is locked');
-    expect(applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'room-locked' } as ServerMessage).error).toContain('room is locked');
+    expect(applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'space-full' } as ServerMessage).error).toContain('Space is full');
   });
 });
 

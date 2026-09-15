@@ -1,8 +1,12 @@
-import { VolumeX, Lock } from 'lucide-react';
-import { MAX_PEERS_HYBRID, sanitizeAvatarDataUrl, type Room } from '@chickadee/shared';
+import { useState } from 'react';
+import { VolumeX, Lock, Settings } from 'lucide-react';
+import { roomCapacity, sanitizeAvatarDataUrl, type Room } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
+
+/** Why a click on a room row did not join it. */
+export type RoomRefusal = 'room-locked' | 'room-full';
 
 interface RoomRowProps {
   room: Room;
@@ -19,8 +23,9 @@ interface RoomRowProps {
   onTogglePeerMute: (userId: string) => void;
   /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
-  onSelectRoom: (id: string) => void;
+  onSelectRoom: (id: string) => RoomRefusal | undefined;
   onContextMenu: (room: Room, x: number, y: number) => void;
+  onRoomSettings: (roomId: string) => void;
   /** Whether this room is currently locked to new entrants (moderation). */
   locked?: boolean;
 }
@@ -41,9 +46,12 @@ export function RoomRow({
   onUserContextMenu,
   onSelectRoom,
   onContextMenu,
+  onRoomSettings,
   locked = false,
 }: RoomRowProps): React.JSX.Element {
   const active = r.id === currentRoomId;
+  // Cleared when the flash ends, so a lock icon that mounts later can't replay it.
+  const [refused, setRefused] = useState<RoomRefusal | null>(null);
 
   const roomUsers = users.filter((u) => u.roomId === r.id);
   if (active) {
@@ -63,7 +71,7 @@ export function RoomRow({
     });
   }
 
-  const cap = MAX_PEERS_HYBRID;
+  const cap = roomCapacity(r);
   const occupancy = roomUsers.length;
   const full = occupancy >= cap;
 
@@ -110,13 +118,11 @@ export function RoomRow({
   };
 
   return (
-    <div
-      key={r.id}
-      className={`room-row${active ? ' room-row--active' : ''}${full && !active ? ' room-row--full' : ''}`}
-    >
+    <div key={r.id} className={`room-row${active ? ' room-row--active' : ''}`}>
       <button
         className="room-row__main"
-        onClick={() => onSelectRoom(r.id)}
+        onClick={() => setRefused(onSelectRoom(r.id) ?? null)}
+        onAnimationEnd={() => setRefused(null)}
         onContextMenu={(e) => {
           e.preventDefault();
           const p = contextMenuAnchor(e);
@@ -125,12 +131,29 @@ export function RoomRow({
       >
         <span className="room-row__icon"><RoomIcon name={r.icon} size={24} /></span>
         <span className="room-row__name">{r.label}</span>
-        {locked && <Lock size={12} className="room-row__lock" aria-label="Room locked" />}
+        {locked && (
+          <Lock
+            size={12}
+            className={`room-row__lock${refused === 'room-locked' ? ' room-row__refused' : ''}`}
+            aria-label="Room locked"
+          />
+        )}
         {occupancy > 0 && (
-          <span className={`room-row__count${full ? ' room-row__count--full' : ''}`}>
+          <span
+            className={`room-row__count${full ? ' room-row__count--full' : ''}${refused === 'room-full' ? ' room-row__refused' : ''}`}
+          >
             {occupancy}/{cap}
           </span>
         )}
+      </button>
+      {/* A sibling, never a child: .room-row__main is itself a button, and a click inside it joins or leaves. */}
+      <button
+        className="icon-btn icon-btn--sm room-row__settings"
+        onClick={() => onRoomSettings(r.id)}
+        aria-label="Room Settings"
+        title="Room Settings"
+      >
+        <Settings size={14} />
       </button>
       {active && roomUsers.length > 0 && (
         <div className="room-row__avatar-strip">

@@ -38,9 +38,9 @@ export type ConnectionStatus =
   | 'connecting'
   | 'connected'
   | 'reconnecting'
-  | 'room-full'
-  // Terminal, like room-full: kicked/banned from the Space, or a join was
-  // denied by a moderation gate (banned / space-locked / room-locked).
+  // Terminal: kicked/banned from the Space, or a join was denied by a Space gate
+  // (banned / space-locked / identity / space-full). A refused ROOM is not
+  // terminal: it arrives as a room-scope `kicked` and the connection survives.
   | 'kicked'
   | 'error'
   | 'closed';
@@ -59,8 +59,6 @@ export interface SignalingState {
   moderatorId: PeerId | null;
   /** Stable userIds a moderator has muted the soundboard for, in THIS room. Room-scoped and ephemeral. */
   mutedSoundboards: string[];
-  /** The current room's soundboard is switched off for everyone, the operator included. */
-  roomSoundboardOff: boolean;
   /** Bare ids of this Space's rooms currently locked to new entrants. */
   lockedRooms: string[];
   spaceLocked: boolean;
@@ -108,7 +106,7 @@ export interface JoinParams {
    * `join`). Replayed on every reconnect, since the join payload is rebuilt
    * from refs on each socket open.
    */
-  identityToken?: string;
+  identityToken: string;
   /**
    * Ordered endpoints to walk (see shared/signalingEndpoints). The first is the
    * primary; the rest are tried on failure. An empty/absent list keeps the
@@ -126,8 +124,8 @@ export interface Signaling extends SignalingState {
   joinRoom: (room: string | null) => void;
   /**
    * Skip the current backoff/cooldown wait and retry immediately. No-op if
-   * there's no session to reconnect (e.g. after `leave()`, `kicked`, or
-   * `room-full`). Doesn't reset the attempt counter — a manual retry should
+   * there's no session to reconnect (e.g. after `leave()` or `kicked`).
+   * Doesn't reset the attempt counter — a manual retry should
    * skip the wait, not re-arm the fast exponential burst.
    */
   reconnect: () => void;
@@ -332,13 +330,9 @@ export function useSignaling(): Signaling {
       // 4. Apply the presence state update.
       setState((prev) => applyPresenceUpdate(prev, msg));
 
-      // 5. Side effects for terminal cases: room-full, a moderation join
-      // denial, and a space-scope kick/ban all end the session (no reconnect).
-      if (
-        msg.type === 'room-full' ||
-        msg.type === 'join-denied' ||
-        (msg.type === 'kicked' && msg.scope === 'space')
-      ) {
+      // 5. Side effects for terminal cases: a Space join denial and a
+      // space-scope kick/ban end the session (no reconnect).
+      if (msg.type === 'join-denied' || (msg.type === 'kicked' && msg.scope === 'space')) {
         shouldReconnectRef.current = false;
         clearTimers();
         closeSocket();
@@ -358,7 +352,7 @@ export function useSignaling(): Signaling {
         scheduleReconnect();
       } else {
         setState((prev) =>
-          prev.status === 'room-full' || prev.status === 'kicked' || prev.status === 'error'
+          prev.status === 'kicked' || prev.status === 'error'
             ? prev
             : { ...INITIAL, status: 'closed' },
         );
@@ -388,7 +382,7 @@ export function useSignaling(): Signaling {
       voicePreferenceRef.current = params.voicePreference ?? '';
       accentColorRef.current = params.accentColor ?? '';
       joinSecretRef.current = params.joinSecret ?? '';
-      identityTokenRef.current = params.identityToken ?? '';
+      identityTokenRef.current = params.identityToken;
       if (params.signalingUrls?.length) {
         endpointsRef.current = params.signalingUrls;
         endpointIndexRef.current = 0;

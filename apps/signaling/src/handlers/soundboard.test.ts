@@ -4,15 +4,15 @@ import type { Peer, PeerId, ServerMessage } from '@chickadee/shared';
 import { SOUNDBOARD_RATE_LIMIT } from '../config';
 import {
   resetState,
-  roomSoundboardOff,
   rooms,
   soundboardMutes,
   spaceConnections,
   spaceOwners,
   spacePresence,
+  spaces,
   type Connection,
 } from '../state';
-import { handleSetRoomSoundboard, handleSetSoundboardMute } from './moderation';
+import { handleSetSoundboardMute } from './moderation';
 import { handleSoundboardTrigger } from './soundboard';
 
 const SPACE = 'space-1';
@@ -106,16 +106,30 @@ describe('handleSoundboardTrigger', () => {
     expect(listener.fake.triggers()).toHaveLength(1);
   });
 
-  it('the room-wide switch binds the moderator who flipped it too', () => {
-    const mod = join('mod', 'user-mod');
+  it("a room's saved soundboard switch drops every trigger, the owner's included", () => {
+    spaceOwners.set(SPACE, 'user-owner');
+    const owner = join('owner', 'user-owner');
     const listener = join('b', 'user-b');
-    handleSetRoomSoundboard(mod, 'general', false);
+    spaces.set(SPACE, [{ id: 'general', label: 'General', icon: 'i', featuresOff: ['soundboard'] }]);
 
-    fire(mod);
+    fire(owner);
     fire(listener);
 
     expect(listener.fake.triggers()).toHaveLength(0);
-    expect(mod.fake.triggers()).toHaveLength(0);
+    expect(owner.fake.triggers()).toHaveLength(0);
+  });
+
+  it('reads the switch off the room the sender is in, not any room in the Space', () => {
+    const noisy = join('a', 'user-a');
+    const listener = join('b', 'user-b');
+    spaces.set(SPACE, [
+      { id: 'general', label: 'General', icon: 'i' },
+      { id: 'gaming', label: 'Gaming', icon: 'i', featuresOff: ['soundboard'] },
+    ]);
+
+    fire(noisy);
+
+    expect(listener.fake.triggers()).toHaveLength(1);
   });
 
   it('rate-limits a flood without closing the socket', () => {
@@ -145,16 +159,14 @@ describe('handleSoundboardTrigger', () => {
 });
 
 describe('soundboard moderation authority', () => {
-  it('a plain member can neither mute nor disable', () => {
+  it('a plain member cannot mute', () => {
     join('mod', 'user-mod');
     const member = join('a', 'user-a');
     join('b', 'user-b');
 
     handleSetSoundboardMute(member, 'user-b', true);
-    handleSetRoomSoundboard(member, 'general', false);
 
     expect(soundboardMutes.size).toBe(0);
-    expect(roomSoundboardOff.size).toBe(0);
     expect(member.fake.sent).toEqual([]);
   });
 
@@ -163,10 +175,8 @@ describe('soundboard moderation authority', () => {
     join('outsider', 'user-outsider', OTHER_ROOM);
 
     handleSetSoundboardMute(mod, 'user-outsider', true);
-    handleSetRoomSoundboard(mod, 'gaming', false);
 
     expect(soundboardMutes.size).toBe(0);
-    expect(roomSoundboardOff.size).toBe(0);
   });
 
   // The actor's room and the target's are the same for a moderator, but an
@@ -197,16 +207,6 @@ describe('soundboard moderation authority', () => {
     expect(soundboardMutes.size).toBe(0);
   });
 
-  it('the owner reaches any room, unlike the moderator', () => {
-    const owner = join('owner', 'user-owner', OTHER_ROOM);
-    spaceOwners.set(SPACE, 'user-owner');
-    join('mod', 'user-mod');
-
-    handleSetRoomSoundboard(owner, 'general', false);
-
-    expect(roomSoundboardOff.has(ROOM)).toBe(true);
-  });
-
   it('announces a grant to the room rather than enforcing it silently', () => {
     const mod = join('mod', 'user-mod');
     const target = join('a', 'user-a');
@@ -225,20 +225,9 @@ describe('soundboard moderation authority', () => {
     const target = join('a', 'user-a');
 
     handleSetSoundboardMute(mod, 'user-a', true);
-    handleSetRoomSoundboard(mod, 'general', false);
     target.fake.sent.length = 0;
     handleSetSoundboardMute(mod, 'user-a', true);
-    handleSetRoomSoundboard(mod, 'general', false);
 
     expect(target.fake.sent).toEqual([]);
-  });
-
-  it('only an ACTIVE room can be switched off, so no state outlives its room', () => {
-    const owner = join('owner', 'user-owner');
-    spaceOwners.set(SPACE, 'user-owner');
-
-    handleSetRoomSoundboard(owner, 'empty-room', false);
-
-    expect(roomSoundboardOff.size).toBe(0);
   });
 });

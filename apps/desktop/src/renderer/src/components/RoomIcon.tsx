@@ -16,6 +16,9 @@ export const ROOM_ICONS = Object.keys(svgModules)
   })
   .sort((a, b) => a.localeCompare(b));
 
+/** Shorter than the server's display-name clamp, so a name fits a sidebar row beside its count. */
+export const MAX_ROOM_LABEL_LEN = 24;
+
 /**
  * Retrieve raw SVG string for a given icon name.
  */

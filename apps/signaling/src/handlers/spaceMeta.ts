@@ -1,12 +1,16 @@
 import { MAX_DISPLAY_NAME_LEN, clampString, sanitizeBannerDataUrl, sanitizeUiAccentColor } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, rememberUiAccent, send, spaceNames, spaceOwners, spaces, type Connection } from '../state';
+import { broadcastSpace, rememberBanner, rememberUiAccent, rooms, send, spaceNames, spaceOwners, spaces, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
+import { handleJoinRoom } from './room';
 
 /**
  * Always keyed on the CONNECTION's space — the wire `spaceId` is ignored, so a
  * client can never rewrite another space's rooms. On deny, the sender ALONE is
  * resynced with the authoritative list so their optimistic local update reverts;
  * everyone else never sees the attempt.
+ *
+ * A deleted room's live session is emptied, or whoever is inside stays in a room
+ * nobody's list shows. The sender is skipped: its own client leaves by itself.
  */
 export function handleUpdateRooms(conn: Connection, roomsList: unknown): void {
   const spaceId = conn.space;
@@ -20,6 +24,14 @@ export function handleUpdateRooms(conn: Connection, roomsList: unknown): void {
   spaces.set(spaceId, decision.rooms);
   broadcastSpace(spaceId, { type: 'rooms-updated', spaceId, rooms: decision.rooms });
   console.log(`[rooms-update] space "${spaceId}" rooms updated by ${conn.peer.displayName}; broadcasted to members`);
+
+  for (const room of decision.removed) {
+    for (const member of [...(rooms.get(`${spaceId}:${room}`)?.values() ?? [])]) {
+      if (member === conn) continue;
+      send(member.socket, { type: 'kicked', scope: 'room', room, reason: 'room-deleted' });
+      handleJoinRoom(member, null);
+    }
+  }
 }
 
 /**

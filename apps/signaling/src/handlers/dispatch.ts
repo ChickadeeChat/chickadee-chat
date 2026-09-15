@@ -12,7 +12,6 @@ import {
   handleKickUser,
   handleSeedModeration,
   handleSetRoomLock,
-  handleSetRoomSoundboard,
   handleSetSoundboardMute,
   handleSetSpaceFallbacks,
   handleSetSpaceLock,
@@ -82,8 +81,6 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     handleSetSpaceLock(conn, msg.locked === true);
   } else if (msg.type === 'set-soundboard-mute') {
     handleSetSoundboardMute(conn, msg.userId, msg.muted === true);
-  } else if (msg.type === 'set-room-soundboard') {
-    handleSetRoomSoundboard(conn, msg.room, msg.enabled === true);
   } else if (msg.type === 'set-space-fallbacks') {
     handleSetSpaceFallbacks(conn, msg.urls);
   } else if (msg.type === 'transfer-ownership') {

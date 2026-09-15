@@ -1,13 +1,22 @@
-import { Pencil, Trash2, Lock, LockOpen, Volume2, VolumeX } from 'lucide-react';
-import type { Room } from '@chickadee/shared';
+import { useState } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import { AlertTriangle, Lock, LockOpen, MessageSquare, Music, Settings, Smile, Trash2 } from 'lucide-react';
+import { ROOM_FEATURES, sanitizeRoomFeatures, type Room, type RoomFeature } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
+import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+
+const FEATURE_ITEMS: Record<RoomFeature, { label: string; icon: LucideIcon }> = {
+  soundboard: { label: 'Soundboard', icon: Music },
+  chat: { label: 'Chat', icon: MessageSquare },
+  reactions: { label: 'Reactions', icon: Smile },
+};
 
 interface RoomContextMenuProps {
   menu: { room: Room; x: number; y: number };
   onClose: () => void;
-  onRequestRename: (room: Room) => void;
-  onRemoveRoom: (id: string) => void;
-  /** Room governance: whether the local user may rename/remove this room
+  onRoomSettings: (roomId: string) => void;
+  onDeleteRoom: (id: string) => void;
+  /** Room governance: whether the local user may change or delete this room
    *  (owner: any room; member: only the one they created). */
   canManage?: boolean;
   /** Whether the local user may lock/unlock this room (owner anywhere; the room's moderator for their own room). */
@@ -15,39 +24,38 @@ interface RoomContextMenuProps {
   /** Whether this room is currently locked to new entrants. */
   locked?: boolean;
   onToggleLock?: (roomId: string, locked: boolean) => void;
-  /** Same authority as the lock, and the same ephemeral lifetime — both die with the room session. */
-  soundboardOff?: boolean;
-  onToggleSoundboard?: (roomId: string, enabled: boolean) => void;
+  onToggleFeature?: (roomId: string, feature: RoomFeature, enabled: boolean) => void;
 }
 
-/** Right-click context menu for a room row: Rename / Lock–Unlock / soundboard / Remove, each shown only when authorized. */
+/** Right-click context menu for a room row: Room Settings for everyone, then Lock–Unlock / feature switches / Delete, each shown only when authorized. */
 export function RoomContextMenu({
   menu,
   onClose,
-  onRequestRename,
-  onRemoveRoom,
+  onRoomSettings,
+  onDeleteRoom,
   canManage = false,
   canLock = false,
   locked = false,
   onToggleLock,
-  soundboardOff = false,
-  onToggleSoundboard,
+  onToggleFeature,
 }: RoomContextMenuProps): React.JSX.Element {
+  const featuresOff = sanitizeRoomFeatures(menu.room.featuresOff);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
+
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
       <>
-        {canManage && (
-          <button
-            className="menu-item"
-            onClick={() => {
-              onRequestRename(menu.room);
-              onClose();
-            }}
-          >
-            <Pencil size={13} />
-            Rename
-          </button>
-        )}
+        <button
+          className="menu-item"
+          onClick={() => {
+            onRoomSettings(menu.room.id);
+            onClose();
+          }}
+        >
+          <Settings size={13} />
+          Room Settings
+        </button>
         {canLock && onToggleLock && (
           <button
             className="menu-item"
@@ -60,29 +68,54 @@ export function RoomContextMenu({
             {locked ? 'Unlock room' : 'Lock room'}
           </button>
         )}
-        {canLock && onToggleSoundboard && (
-          <button
-            className="menu-item"
-            title={soundboardOff ? undefined : 'Silences every soundboard in this room, yours included.'}
-            onClick={() => {
-              onToggleSoundboard(menu.room.id, soundboardOff);
-              onClose();
-            }}
-          >
-            {soundboardOff ? <Volume2 size={13} /> : <VolumeX size={13} />}
-            {soundboardOff ? 'Enable room soundboard' : 'Disable room soundboard'}
-          </button>
-        )}
+        {canManage &&
+          onToggleFeature &&
+          ROOM_FEATURES.map((feature) => {
+            const { label, icon: Icon } = FEATURE_ITEMS[feature];
+            const on = !featuresOff.includes(feature);
+            return (
+              // Stays open, unlike the actions: the switch shows the change in
+              // place, and a second feature is one more click, not another right-click.
+              <button
+                key={feature}
+                className="menu-item"
+                role="menuitemcheckbox"
+                aria-checked={on}
+                onClick={() => onToggleFeature(menu.room.id, feature, !on)}
+              >
+                <Icon size={13} />
+                {label}
+                <span className={`switch menu-item__switch${on ? ' switch--on' : ''}`} aria-hidden="true">
+                  <span className="switch__knob" />
+                </span>
+              </button>
+            );
+          })}
         {canManage && (
           <button
-            className="menu-item menu-item--danger"
+            className={`menu-item menu-item--danger${deleteArmed ? ' menu-item--armed-danger' : ''}`}
             onClick={() => {
-              onRemoveRoom(menu.room.id);
-              onClose();
+              if (deleteArmed) {
+                cancelArmDelete();
+                onClose();
+                onDeleteRoom(menu.room.id);
+              } else {
+                setDeleteArmed(true);
+                armDelete(4000);
+              }
             }}
           >
-            <Trash2 size={13} />
-            Remove
+            {deleteArmed ? (
+              <>
+                <AlertTriangle size={13} />
+                Confirm delete?
+              </>
+            ) : (
+              <>
+                <Trash2 size={13} />
+                Delete room
+              </>
+            )}
           </button>
         )}
       </>

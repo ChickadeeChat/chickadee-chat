@@ -64,6 +64,8 @@ interface ControlBarProps {
   onReactMenu: (rect: DOMRect) => void;
   /** When false, the React button + its flanking divider are hidden. Caller ANDs the master enable + button-visibility settings into this one flag. */
   reactionsButtonVisible: boolean;
+  /** The room's settings switch reactions off: the button stays, disabled, and says why. */
+  reactionsOff: boolean;
   onLeave: () => void;
   deafened: boolean;
   onToggleDeafen: () => void;
@@ -93,6 +95,7 @@ export function ControlBar({
   onInputModeMenu,
   onReactMenu,
   reactionsButtonVisible,
+  reactionsOff,
   onLeave,
   deafened,
   onToggleDeafen,
@@ -198,6 +201,8 @@ export function ControlBar({
             <ControlButton
               icon={Smile}
               label="React"
+              disabled={reactionsOff}
+              title={reactionsOff ? 'Reactions are off for this room' : ''}
               onClick={(e) => onReactMenu(e.currentTarget.getBoundingClientRect())}
             />
           </div>

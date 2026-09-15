@@ -107,28 +107,26 @@ describe('scheduleSpaceCleanup', () => {
   it('drops an empty Space once the grace window closes', () => {
     vi.useFakeTimers();
     spaceConnections.set('space-1', new Map());
-    spaces.set('space-1', []);
     spacePresence.set('space-1', new Map());
 
     scheduleSpaceCleanup('space-1');
-    expect(spaces.has('space-1')).toBe(true); // still inside the grace window
+    expect(spacePresence.has('space-1')).toBe(true); // still inside the grace window
 
     vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
     expect(spaceConnections.has('space-1')).toBe(false);
-    expect(spaces.has('space-1')).toBe(false);
     expect(spacePresence.has('space-1')).toBe(false);
   });
 
   it('keeps a Space someone rejoined during the grace window', () => {
     vi.useFakeTimers();
     spaceConnections.set('space-1', new Map());
-    spaces.set('space-1', []);
+    spacePresence.set('space-1', new Map());
 
     scheduleSpaceCleanup('space-1');
     spaceConnections.get('space-1')!.set('a', conn('a')); // the rejoin
 
     vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
-    expect(spaces.has('space-1')).toBe(true);
+    expect(spacePresence.has('space-1')).toBe(true);
   });
 
   it('a second call does not re-arm the timer', () => {
@@ -145,12 +143,16 @@ describe('scheduleSpaceCleanup', () => {
     spaceConnections.set('space-1', new Map());
     spaceOwners.set('space-1', 'user-a');
     spaceBans.set('space-1', new Map([['user-b', 'Bob']]));
+    // The room list too: it carries each room's saved settings, which a stale
+    // local copy would otherwise re-seed over the next time the Space fills.
+    spaces.set('space-1', [{ id: 'quiet', label: 'Quiet', icon: 'i', featuresOff: ['chat'] }]);
 
     scheduleSpaceCleanup('space-1');
     vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
 
     expect(spaceOwners.get('space-1')).toBe('user-a');
     expect(spaceBans.get('space-1')?.has('user-b')).toBe(true);
+    expect(spaces.get('space-1')?.[0]?.featuresOff).toEqual(['chat']);
   });
 });
 
@@ -165,6 +167,7 @@ describe('touchStickySpace', () => {
     spaceFallbacks.set('old', ['ws://backup']);
     spaceUiAccents.set('old', '#ff6700');
     spaceNames.set('old', 'Old Space');
+    spaces.set('old', [{ id: 'general', label: 'General', icon: 'i' }]);
     rememberBanner('old', { dataUrl: 'data:image/webp;base64,AA', setBy: 'user-a' });
     touchStickySpace('old');
 
@@ -178,6 +181,7 @@ describe('touchStickySpace', () => {
       ['fallbacks', spaceFallbacks.has('old')],
       ['uiAccents', spaceUiAccents.has('old')],
       ['names', spaceNames.has('old')],
+      ['rooms', spaces.has('old')],
     ] as const) {
       expect(present, `${label} should have been evicted`).toBe(false);
     }
@@ -216,6 +220,7 @@ describe('resetState', () => {
     spaceFallbacks.set('space-1', ['ws://backup']);
     spaceNames.set('space-1', 'Space One');
     spaceUiAccents.set('space-1', '#ff6700');
+    spaces.set('space-1', []);
     rememberBanner('space-1', { dataUrl: null, setBy: 'user-a' });
 
     resetState();
@@ -227,6 +232,7 @@ describe('resetState', () => {
     expect(spaceFallbacks.size).toBe(0);
     expect(spaceNames.size).toBe(0);
     expect(spaceUiAccents.size).toBe(0);
+    expect(spaces.size).toBe(0);
   });
 
   it('cancels armed grace timers, so one cannot fire against the next run', () => {
@@ -239,8 +245,8 @@ describe('resetState', () => {
     expect(spaceGraceTimers.size).toBe(0);
 
     // The next run's Space shares the id; the old timer must not tear it down.
-    spaces.set('space-1', []);
+    spaceConnections.set('space-1', new Map());
     vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
-    expect(spaces.has('space-1')).toBe(true);
+    expect(spaceConnections.has('space-1')).toBe(true);
   });
 });

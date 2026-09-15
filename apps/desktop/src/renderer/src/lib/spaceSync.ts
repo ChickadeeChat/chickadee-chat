@@ -96,10 +96,15 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 
     case 'kicked':
       // Space scope is terminal and handled by the presence reducer; room scope
-      // only returns us to the lobby.
-      return msg.scope === 'room'
-        ? { cue: 'kicked', roomKickNotice: 'You were removed from the room.' }
-        : { cue: 'kicked' };
+      // only returns us to the lobby. A refused entry is not something done TO
+      // us, so it gets its notice without the moderation cue.
+      if (msg.scope === 'space') return { cue: 'kicked' };
+      if (msg.reason === 'room-full') return { roomKickNotice: 'That room is full.' };
+      if (msg.reason === 'room-locked') return { roomKickNotice: 'That room is locked.' };
+      return {
+        cue: 'kicked',
+        roomKickNotice: msg.reason === 'room-deleted' ? 'This room was deleted.' : 'You were removed from the room.',
+      };
 
     case 'ban-state':
       return msg.spaceId === ctx.currentSpaceId

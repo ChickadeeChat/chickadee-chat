@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import type { Peer, PeerId, Room, RoomId, ServerMessage, SpacePresence } from '@chickadee/shared';
+import type { Peer, PeerId, Room, RoomFeature, RoomId, ServerMessage, SpacePresence } from '@chickadee/shared';
 import { MAX_STICKY_BANNERS, MAX_STICKY_SPACES } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 
@@ -22,7 +22,7 @@ export const rooms = new Map<RoomId, Map<PeerId, Connection>>();
 
 /**
  * composite room id -> the single "stage" holder. Server-arbitrated so two
- * claimants can't both win (mirror of the `room-full` reject pattern).
+ * claimants can't both win (a losing claim is refused to the claimant alone).
  */
 export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | 'camera' }>();
 
@@ -81,6 +81,13 @@ export const spaceLocks = new Map<string, boolean>();
 export const spaceFallbacks = new Map<string, string[]>();
 
 /**
+ * space id -> Room[] list. Sticky like the name, because a room's saved settings
+ * live on it: a joiner's local copy seeds it only when there is no record, so a
+ * stale copy can win only after a restart.
+ */
+export const spaces = new Map<string, Room[]>();
+
+/**
  * Every sticky space map, in one place. Eviction and reset both walk this rather
  * than repeating the list, so a new sticky map cannot be dropped from one of
  * them and silently outlive the Space it belongs to.
@@ -94,15 +101,25 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceBans,
   spaceLocks,
   spaceFallbacks,
+  spaces,
 ];
 
-/** Ephemeral room-session state, unlike the sticky space maps: a lock dies with the room session that created it. */
-export const roomLocks = new Set<RoomId>();
+/**
+ * Ephemeral room-session state, unlike the sticky space maps: a lock dies with the
+ * room session that set it. The value is the userIds inside at the time, because
+ * a lock blocks newcomers, not blips: a dropped connection may come back into it,
+ * while leaving on purpose gives the place up.
+ */
+export const roomLocks = new Map<RoomId, Set<string>>();
 
 /** `${roomId}:${userId}`, ephemeral like roomLocks. */
 export const soundboardMutes = new Set<string>();
-/** Rooms whose soundboard is switched off wholesale, ephemeral like roomLocks. */
-export const roomSoundboardOff = new Set<RoomId>();
+
+export function isRoomFeatureOff(conn: Connection, feature: RoomFeature): boolean {
+  if (!conn.room) return false;
+  const id = conn.room.slice(conn.space.length + 1);
+  return spaces.get(conn.space)?.find((r) => r.id === id)?.featuresOff?.includes(feature) ?? false;
+}
 
 /** Muted userIds in one room, for the welcome carriage. */
 export function mutedSoundboardsIn(roomId: RoomId): string[] {
@@ -110,10 +127,18 @@ export function mutedSoundboardsIn(roomId: RoomId): string[] {
   return [...soundboardMutes].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
 }
 
-/** Both soundboard states die with the room, like the lock beside them. */
-export function clearRoomSoundboardState(roomId: RoomId): void {
-  roomSoundboardOff.delete(roomId);
+/**
+ * The last member left, so everything scoped to the room session goes with it.
+ * Only the lock is announced: sidebars outside the room show it, and would
+ * otherwise go on refusing entry to a room that is empty.
+ */
+export function endRoomSession(spaceId: string, roomId: RoomId): void {
+  rooms.delete(roomId);
+  spotlights.delete(roomId);
   for (const userId of mutedSoundboardsIn(roomId)) soundboardMutes.delete(`${roomId}:${userId}`);
+  if (roomLocks.delete(roomId)) {
+    broadcastSpace(spaceId, { type: 'room-lock-state', spaceId, room: roomId.slice(spaceId.length + 1), locked: false });
+  }
 }
 
 /**
@@ -143,9 +168,6 @@ export function syncRoomModerator(roomId: RoomId | null, prevModeratorId: PeerId
   }
 }
 
-/** space id -> Room[] list. Cleared when no users remain in the space. */
-export const spaces = new Map<string, Room[]>();
-
 /** space id -> userId -> SpacePresence */
 export const spacePresence = new Map<string, Map<string, SpacePresence>>();
 
@@ -168,7 +190,6 @@ export function scheduleSpaceCleanup(spaceId: string): void {
     const conns = spaceConnections.get(spaceId);
     if (conns && conns.size === 0) {
       spaceConnections.delete(spaceId);
-      spaces.delete(spaceId);
       spacePresence.delete(spaceId);
       const timeouts = spaceTimeouts.get(spaceId);
       if (timeouts) {
@@ -276,8 +297,6 @@ export function resetState(): void {
   spotlights.clear();
   roomLocks.clear();
   soundboardMutes.clear();
-  roomSoundboardOff.clear();
-  spaces.clear();
   spacePresence.clear();
   spaceTimeouts.clear();
   spaceConnections.clear();

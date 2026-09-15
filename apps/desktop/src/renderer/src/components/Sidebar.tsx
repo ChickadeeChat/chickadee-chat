@@ -4,13 +4,14 @@ import {
   type CustomStatus,
   type PresenceStatus,
   type Room,
+  type RoomFeature,
   type SpaceInfo,
 } from '@chickadee/shared';
 
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSidebarResize } from '../hooks/useSidebarResize';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
-import { RoomRow } from './sidebar/RoomRow';
+import { RoomRow, type RoomRefusal } from './sidebar/RoomRow';
 import { FriendRow } from './sidebar/FriendRow';
 import { SidebarSelf } from './sidebar/SidebarSelf';
 import { RoomContextMenu } from './sidebar/RoomContextMenu';
@@ -18,13 +19,16 @@ import { RoomContextMenu } from './sidebar/RoomContextMenu';
 interface SidebarProps {
   rooms: Room[];
   currentRoomId: string | null;
-  onSelectRoom: (id: string) => void;
+  /** Reports a refusal back, so the row can flash what refused it. */
+  onSelectRoom: (id: string) => RoomRefusal | undefined;
   onCreateRoom: () => void;
-  onRequestRename: (room: Room) => void;
-  onRemoveRoom: (id: string) => void;
-  /** Room governance: whether the local user may rename/remove this room
+  onRoomSettings: (roomId: string) => void;
+  onDeleteRoom: (id: string) => void;
+  /** Room governance: whether the local user may edit/delete this room
    *  (owner: all rooms; member: only the one they created). */
   canManageRoom: (room: Room) => boolean;
+  /** Live lock authority, shared with Room Settings so the two can't disagree. */
+  canLockRoom: (roomId: string) => boolean;
   /** Local stable userId — drives per-space owner checks in the switcher
    *  ("Leave Space" vs "Delete Space" labels). */
   myUserId: string;
@@ -99,16 +103,12 @@ interface SidebarProps {
   moderatorUserId?: string | null;
   /** Whether the local user owns the active Space. */
   amOwner?: boolean;
-  /** Whether the local user is the current room's moderator. */
-  amModerator?: boolean;
   /** Bare ids of rooms currently locked to new entrants. */
   lockedRoomIds?: string[];
   /** Lock/unlock a room (owner any active room; moderator their own). */
   onToggleRoomLock?: (roomId: string, locked: boolean) => void;
-  /** Whether THIS room's soundboard is switched off. Room-scoped, so it only ever describes the current room. */
-  roomSoundboardOff?: boolean;
-  /** Same authority and lifetime as the room lock. */
-  onToggleRoomSoundboard?: (roomId: string, enabled: boolean) => void;
+  /** Saved room settings, so they take the same authority as the room's name. */
+  onToggleRoomFeature?: (roomId: string, feature: RoomFeature, enabled: boolean) => void;
   /** Open the moderation context menu for a USERS-list entry (right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   /** Compact-dock live strip, rendered above the footer. A slot rather than the
@@ -122,9 +122,10 @@ export function Sidebar({
   currentRoomId,
   onSelectRoom,
   onCreateRoom,
-  onRequestRename,
-  onRemoveRoom,
+  onRoomSettings,
+  onDeleteRoom,
   canManageRoom,
+  canLockRoom,
   myUserId,
   users,
   selfName,
@@ -175,29 +176,21 @@ export function Sidebar({
   ownerUserId,
   moderatorUserId,
   amOwner = false,
-  amModerator = false,
   lockedRoomIds,
   onToggleRoomLock,
-  roomSoundboardOff = false,
-  onToggleRoomSoundboard,
+  onToggleRoomFeature,
   onUserContextMenu,
   live,
 }: SidebarProps): React.JSX.Element {
   const selfInitial = selfName.trim().charAt(0).toUpperCase() || 'Y';
   const [menu, setMenu] = useState<{ room: Room; x: number; y: number } | null>(null);
+  // The live room, not the copy taken at right-click: the menu's switches flip while it stays open.
+  const menuRoom = menu && (rooms.find((r) => r.id === menu.room.id) ?? menu.room);
   const [usersCollapsed, setUsersCollapsed] = useState(false);
 
   const { navRef, handleResizeStart } = useSidebarResize(widthScale, onResize);
 
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
-
-  // Owner may lock any ACTIVE room (the server no-ops empty ones — an
-  // ephemeral lock on an empty room would never clear); a mod only their own.
-  const roomLockable = (roomId: string): boolean =>
-    onToggleRoomLock != null &&
-    (amOwner
-      ? roomId === currentRoomId || users.some((u) => u.roomId === roomId)
-      : amModerator && roomId === currentRoomId);
 
   const renderRoomRow = (r: Room): React.JSX.Element => (
     <RoomRow
@@ -216,11 +209,9 @@ export function Sidebar({
       onTogglePeerMute={onTogglePeerMute}
       onUserContextMenu={onUserContextMenu}
       onSelectRoom={onSelectRoom}
-      onContextMenu={(room, x, y) => {
-        // Open only when at least one item would show (mirrors UserContextMenu:
-        // unauthorized users never see an empty menu shell).
-        if (canManageRoom(room) || roomLockable(room.id)) setMenu({ room, x, y });
-      }}
+      // Always opens: Room Settings is there for everyone.
+      onContextMenu={(room, x, y) => setMenu({ room, x, y })}
+      onRoomSettings={onRoomSettings}
       locked={lockedRoomIds?.includes(r.id) ?? false}
     />
   );
@@ -327,20 +318,17 @@ export function Sidebar({
         isOwner={amOwner}
       />
 
-      {menu && (
+      {menu && menuRoom && (
         <RoomContextMenu
-          menu={menu}
+          menu={{ room: menuRoom, x: menu.x, y: menu.y }}
           onClose={() => setMenu(null)}
-          onRequestRename={onRequestRename}
-          onRemoveRoom={onRemoveRoom}
-          canManage={canManageRoom(menu.room)}
-          canLock={roomLockable(menu.room.id)}
-          locked={lockedRoomIds?.includes(menu.room.id) ?? false}
+          onRoomSettings={onRoomSettings}
+          onDeleteRoom={onDeleteRoom}
+          canManage={canManageRoom(menuRoom)}
+          canLock={canLockRoom(menuRoom.id)}
+          locked={lockedRoomIds?.includes(menuRoom.id) ?? false}
           onToggleLock={onToggleRoomLock}
-          // Room-scoped state, so it only ever describes the room we are IN.
-          // Offering it on another room's row would report this room's state there.
-          soundboardOff={menu.room.id === currentRoomId && roomSoundboardOff}
-          onToggleSoundboard={menu.room.id === currentRoomId ? onToggleRoomSoundboard : undefined}
+          onToggleFeature={onToggleRoomFeature}
         />
       )}
 

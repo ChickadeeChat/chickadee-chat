@@ -101,7 +101,7 @@ export function deriveSharedClipMeta(
     };
     const color = positionColors ? positionColors[position] : clip.color;
     // Conditional rather than `icon: clip.icon`, so a clip with no icon or
-    // colour advertises no key at all — matching what an older client sends.
+    // colour advertises no key at all, the shape the server's sanitizer relays.
     out.push({ ...meta, ...(clip.icon ? { icon: clip.icon } : {}), ...(color ? { color } : {}) });
   }
   return out;

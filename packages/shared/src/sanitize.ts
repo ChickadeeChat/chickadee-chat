@@ -1,11 +1,10 @@
 /** Input bounds + sanitizers: enforced server-side, reused client-side for defense in depth. All pure. */
 import { CUSTOM_SFX_SLOTS, type CustomSfxSlot } from './sfxSlots';
 import { normalizeEndpoint } from './signalingEndpoints';
-// Type-only in BOTH directions (protocol.ts imports CustomStatus/PresenceStatus
-// from here), so this cycle erases at compile time — there is no runtime cycle.
+// protocol.ts imports only TYPES from here, so this cycle has no runtime half.
 // Reusing the real wire type keeps the clip-meta field list in ONE place, so
 // adding a wire field can't silently miss a sanitizer return literal.
-import type { SoundboardClipMeta } from './protocol';
+import { ROOM_FEATURES, type RoomFeature, type SoundboardClipMeta } from './protocol';
 import {
   MAX_SOUNDBOARD_ICON_NAME_LEN,
   SOUNDBOARD_ICON_NAME_SET,
@@ -246,6 +245,11 @@ export function sanitizeBannedUsers(value: unknown): { userId: string; displayNa
   return out;
 }
 
+/** Always in `ROOM_FEATURES` order, so two lists meaning the same thing compare equal. */
+export function sanitizeRoomFeatures(value: unknown): RoomFeature[] {
+  return Array.isArray(value) ? ROOM_FEATURES.filter((f) => value.includes(f)) : [];
+}
+
 /**
  * Deliberately small: the client walks the whole list on every reconnect burst,
  * so a long list is a long stall before reaching a working host.
@@ -310,9 +314,9 @@ export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 25;
 export const MAX_SOUNDBOARD_DURATION_MS = 10_500;
 /**
  * Deliberately NOT tightened to the current 96kbps-mono worst case (~126KB at
- * 10.5s): clips ingested before the mono switch are 128kbps stereo and peers on
- * older builds still advertise them, so a snug cap would silently drop
- * legitimate clips. Re-check this if the duration cap or the bitrate moves.
+ * 10.5s): clips ingested before the mono switch are 128kbps stereo and stay in
+ * their owners' libraries, so a snug cap would silently drop legitimate clips.
+ * Re-check this if the duration cap or the bitrate moves.
  */
 export const MAX_SOUNDBOARD_CLIP_SIZE_BYTES = 256 * 1024;
 
@@ -357,8 +361,7 @@ export function sanitizeSoundboardClipMeta(value: unknown): SoundboardClipMeta |
   }
   const icon = sanitizeSoundboardIcon((value as { icon?: unknown }).icon);
   // sanitizeAccentColor yields '' for anything invalid, so the truthiness spread
-  // IS the strip rule — and an absent color is byte-identical to what a
-  // pre-color client sends.
+  // IS the strip rule.
   const color = sanitizeAccentColor((value as { color?: unknown }).color);
   const meta: SoundboardClipMeta = { hash, name, durationMs, sizeBytes, group };
   return { ...meta, ...(icon ? { icon } : {}), ...(color ? { color } : {}) };

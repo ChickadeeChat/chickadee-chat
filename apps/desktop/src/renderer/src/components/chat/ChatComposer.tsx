@@ -11,6 +11,8 @@ import { MentionAutocomplete } from './MentionAutocomplete';
 
 interface ChatComposerProps {
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  /** The room's settings switch chat off: the draft stays, but nothing sends. */
+  disabled: boolean;
   /** Off hides the attach button and refuses paste/drop, matching the master chat switch. */
   imagesEnabled: boolean;
   onImageError: (message: string) => void;
@@ -33,6 +35,7 @@ interface ChatComposerProps {
  */
 export function ChatComposer({
   onSend,
+  disabled,
   imagesEnabled,
   onImageError,
   attachRef,
@@ -279,6 +282,7 @@ export function ChatComposer({
         )}
         <button
           className="emoji-trigger-btn"
+          disabled={disabled}
           onClick={(e) => {
             setPickerAnchor(e.currentTarget.getBoundingClientRect());
             setPickerOpen((prev) => !prev);
@@ -318,14 +322,15 @@ export function ChatComposer({
             e.preventDefault();
             void attachFiles(files);
           }}
-          placeholder="Message…"
+          placeholder={disabled ? 'Chat is off for this room' : 'Message…'}
+          disabled={disabled}
           maxLength={CHAT_MAX_LEN}
         />
         <button
           className="send-btn"
           onClick={submit}
           aria-label="Send"
-          disabled={!input.trim() && attachments.length === 0}
+          disabled={disabled || (!input.trim() && attachments.length === 0)}
         >
           <SendHorizontal size={14} />
         </button>

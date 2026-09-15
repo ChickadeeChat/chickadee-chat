@@ -29,6 +29,7 @@ import {
   sanitizeUiAccentColor,
   sanitizeAvatarDataUrl,
   sanitizeBannedUsers,
+  sanitizeRoomFeatures,
   sanitizeSignalingEndpoints,
   sanitizeBannerDataUrl,
   sanitizeChatId,
@@ -117,8 +118,8 @@ describe('sanitizeChatId', () => {
   });
 
   it('returns undefined (not "") for absent/empty/non-string values', () => {
-    // The receiver distinguishes "no id" (pre-update sender) from a real one,
-    // so an empty result must not become a falsy-but-present ''.
+    // The receiver distinguishes "no id" from a real one, so an empty result
+    // must not become a falsy-but-present ''.
     expect(sanitizeChatId(undefined)).toBeUndefined();
     expect(sanitizeChatId('')).toBeUndefined();
     expect(sanitizeChatId('   ')).toBeUndefined();
@@ -346,6 +347,18 @@ describe('sanitizeBannedUsers', () => {
   });
 });
 
+describe('sanitizeRoomFeatures', () => {
+  it('keeps known features in one canonical order, once each', () => {
+    expect(sanitizeRoomFeatures(['reactions', 'soundboard', 'reactions'])).toEqual(['soundboard', 'reactions']);
+  });
+
+  it('drops anything else, and reads a non-array as nothing switched off', () => {
+    expect(sanitizeRoomFeatures(['chat', 'camera', 7, null])).toEqual(['chat']);
+    expect(sanitizeRoomFeatures('chat')).toEqual([]);
+    expect(sanitizeRoomFeatures(undefined)).toEqual([]);
+  });
+});
+
 describe('sanitizeFileOfferFiles', () => {
   const file = (name: string, size: number): { name: string; size: number } => ({ name, size });
 
@@ -543,8 +556,8 @@ describe('sanitizeSoundboardClipMeta', () => {
   });
 
   it('leaves the icon key ABSENT (never null or empty) when there is none', () => {
-    // Absent must be byte-identical to what a pre-icon client sends, so the two
-    // can't drift apart on the wire.
+    // Absent, the shape deriveSharedClipMeta advertises, so the two can't drift
+    // apart on the wire.
     const entry = sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, group: 'c' });
     expect(entry).not.toHaveProperty('icon');
     for (const bad of [null, '', 42, {}, ['bell']]) {

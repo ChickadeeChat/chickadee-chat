@@ -73,7 +73,7 @@ export const MAX_STICKY_SPACES = envCount('CHICKADEE_MAX_STICKY_SPACES', 2_000);
 
 /**
  * Far tighter than MAX_STICKY_SPACES because a banner is up to 400 KB against
- * ~100 bytes for the rest of a Space's sticky state — three orders of magnitude
+ * a few hundred bytes for the rest of a Space's sticky state — three orders of magnitude
  * apart, so one shared cap would either leak hundreds of MB or discard
  * governance data far too eagerly. Eviction here is self-healing: the next
  * joiner re-seeds the banner from its own local cache.

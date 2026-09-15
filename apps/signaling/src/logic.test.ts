@@ -64,8 +64,9 @@ describe('bumpRateWindow', () => {
 });
 
 describe('sanitizeJoinRequest', () => {
-  it('rejects a join without a usable spaceId', () => {
+  it('rejects a join without a usable spaceId or userId', () => {
     expect(sanitizeJoinRequest({ spaceId: '', userId: 'u' })).toBeNull();
+    expect(sanitizeJoinRequest({ spaceId: 's', userId: '  ' })).toBeNull();
   });
 
   it('clamps oversized ids and passes rooms through', () => {
@@ -106,7 +107,7 @@ describe('evaluateJoinGate', () => {
 });
 
 describe('evaluateRoomEntry', () => {
-  const base = { locked: false, isOwner: false, memberCount: 0, cap: 8 };
+  const base = { locked: false, knownToLock: false, isOwner: false, memberCount: 0, cap: 8 };
 
   it('admits into an open, non-full room', () => {
     expect(evaluateRoomEntry(base)).toBe('ok');
@@ -120,13 +121,23 @@ describe('evaluateRoomEntry', () => {
 
   it('owner bypasses the lock but never the capacity cap', () => {
     expect(evaluateRoomEntry({ ...base, locked: true, isOwner: true })).toBe('ok');
-    expect(evaluateRoomEntry({ ...base, locked: true, isOwner: true, memberCount: 8 })).toBe('full');
-    expect(evaluateRoomEntry({ ...base, isOwner: true, memberCount: 8 })).toBe('full');
+    expect(evaluateRoomEntry({ ...base, locked: true, isOwner: true, memberCount: 8 })).toBe('room-full');
+    expect(evaluateRoomEntry({ ...base, isOwner: true, memberCount: 8 })).toBe('room-full');
+  });
+
+  it('a lock blocks newcomers, not someone it remembers coming back', () => {
+    expect(evaluateRoomEntry({ ...base, locked: true, knownToLock: true })).toBe('ok');
+    expect(evaluateRoomEntry({ ...base, locked: true, knownToLock: true, memberCount: 8 })).toBe('room-full');
+  });
+
+  it("a room's own user limit binds the owner too", () => {
+    expect(evaluateRoomEntry({ ...base, cap: 2, memberCount: 1 })).toBe('ok');
+    expect(evaluateRoomEntry({ ...base, cap: 2, memberCount: 2, isOwner: true })).toBe('room-full');
   });
 });
 
 describe('canModerate', () => {
-  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks', 'mute-soundboard', 'disable-room-soundboard'];
+  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks', 'mute-soundboard'];
   const nobody = { isOwner: false, isModerator: false, targetInActorRoom: true, targetIsOwner: false, targetIsSelf: false };
   const owner = { ...nobody, isOwner: true };
   const mod = { ...nobody, isModerator: true };
@@ -164,7 +175,6 @@ describe('canModerate', () => {
     expect(canModerate('kick-room', mod)).toBe(true);
     expect(canModerate('lock-room', mod)).toBe(true);
     expect(canModerate('mute-soundboard', mod)).toBe(true);
-    expect(canModerate('disable-room-soundboard', mod)).toBe(true);
     expect(canModerate('kick-space', mod)).toBe(false);
     expect(canModerate('ban', mod)).toBe(false);
     expect(canModerate('unban', mod)).toBe(false);
@@ -223,6 +233,25 @@ describe('sanitizeRoomList', () => {
     const flood = Array.from({ length: MAX_ROOMS + 10 }, (_, i) => ({ id: `r${i}`, label: 'R', icon: 'i' }));
     expect(sanitizeRoomList(flood)).toHaveLength(MAX_ROOMS);
   });
+
+  it('keeps a valid user limit and strips a malformed one without dropping the room', () => {
+    const rooms = sanitizeRoomList([
+      { id: 'duo', label: 'Duo', icon: 'i', userLimit: 2 },
+      { id: 'big', label: 'Big', icon: 'i', userLimit: 99 },
+      { id: 'odd', label: 'Odd', icon: 'i', userLimit: '3' },
+    ]);
+    expect(rooms.map((r) => r.userLimit)).toEqual([2, undefined, undefined]);
+    expect(rooms[1]).not.toHaveProperty('userLimit');
+  });
+
+  it('keeps switched-off features in canonical order, and omits the key when none remain', () => {
+    const [quiet, loud] = sanitizeRoomList([
+      { id: 'quiet', label: 'Quiet', icon: 'i', featuresOff: ['reactions', 'bogus', 'chat'] },
+      { id: 'loud', label: 'Loud', icon: 'i', featuresOff: ['bogus'] },
+    ]);
+    expect(quiet!.featuresOff).toEqual(['chat', 'reactions']);
+    expect(loud).not.toHaveProperty('featuresOff');
+  });
 });
 
 describe('evaluateRoomsUpdate', () => {
@@ -280,6 +309,29 @@ describe('evaluateRoomsUpdate', () => {
     expect(evaluateRoomsUpdate([unstamped], [unstamped, { id: 'new', label: 'N', icon: 'i' }], false, '').ok).toBe(false);
     expect(evaluateRoomsUpdate([unstamped], [], false, '').ok).toBe(false);
   });
+
+  it('governs the user limit like the name: only on a room the sender owns', () => {
+    expect(evaluateRoomsUpdate([theirs], [{ ...theirs, userLimit: 2 }], false, 'me').ok).toBe(false);
+    expect(evaluateRoomsUpdate([{ ...theirs, userLimit: 2 }], [theirs], false, 'me').ok).toBe(false);
+    expect(evaluateRoomsUpdate([mine], [{ ...mine, userLimit: 2 }], false, 'me').ok).toBe(true);
+    expect(evaluateRoomsUpdate([theirs], [{ ...theirs, userLimit: 2 }], true, 'owner').ok).toBe(true);
+  });
+
+  it('governs the feature switches the same way, reading a reordered list as no change', () => {
+    const quiet = { ...theirs, featuresOff: ['chat' as const, 'reactions' as const] };
+    expect(evaluateRoomsUpdate([theirs], [{ ...theirs, featuresOff: ['chat'] }], false, 'me').ok).toBe(false);
+    expect(evaluateRoomsUpdate([quiet], [theirs], false, 'me').ok).toBe(false);
+    expect(evaluateRoomsUpdate([quiet], [{ ...theirs, featuresOff: ['reactions', 'chat'] }], false, 'me').ok).toBe(true);
+    expect(evaluateRoomsUpdate([mine], [{ ...mine, featuresOff: ['soundboard'] }], false, 'me').ok).toBe(true);
+    expect(evaluateRoomsUpdate([theirs], [{ ...theirs, featuresOff: ['soundboard'] }], true, 'owner').ok).toBe(true);
+  });
+
+  it('reports the rooms an accepted update deleted, so their sessions can be emptied', () => {
+    const d = evaluateRoomsUpdate([unstamped, theirs, mine], [mine], true, 'owner');
+    expect(d.ok && d.removed).toEqual(['general', 'their-room']);
+    const unchanged = evaluateRoomsUpdate([unstamped], [unstamped], true, 'owner');
+    expect(unchanged.ok && unchanged.removed).toEqual([]);
+  });
 });
 
 describe('shouldAdoptSeed', () => {
@@ -294,13 +346,8 @@ describe('shouldAdoptSeed', () => {
       .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: false, adoptName: false });
   });
 
-  it('adopts fallbacks and the name when a pre-update client omits them, so the other parts still restore', () => {
-    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true }))
-      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: true, adoptName: true });
-  });
-
   it('leaves a recorded name alone, so a stale seed cannot undo a live rename', () => {
-    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasNameRecord: true }).adoptName)
+    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false, hasNameRecord: true }).adoptName)
       .toBe(false);
   });
 });
@@ -329,11 +376,8 @@ describe('evaluateIdentityClaim', () => {
     expect(evaluateIdentityClaim({ stored: TOKEN, presented: null })).toEqual({ verdict: 'deny' });
   });
 
-  it('leaves an unbound userId unbound when no token is presented', () => {
-    // Back-compat: a pre-update client gets no protection, but must still join.
-    // Critically it does NOT bind — every such client presents the same absent
-    // token, so binding would authenticate nobody while locking out the real user.
-    expect(evaluateIdentityClaim({ stored: undefined, presented: null })).toEqual({ verdict: 'ok' });
+  it('denies a claim with no token even while the userId is unbound, rather than admitting it unbound', () => {
+    expect(evaluateIdentityClaim({ stored: undefined, presented: null })).toEqual({ verdict: 'deny' });
   });
 
   it('binds first-claim-wins, so a later claimant with their own token is denied', () => {

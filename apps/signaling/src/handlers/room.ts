@@ -5,6 +5,7 @@ import {
   MAX_PEERS_HYBRID,
   MAX_VOICE_PREF_LEN,
   clampString,
+  roomCapacity,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
   sanitizeBannerDataUrl,
@@ -24,13 +25,12 @@ import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS } from '../config';
 import {
   broadcast,
   broadcastSpace,
-  clearRoomSoundboardState,
+  endRoomSession,
   mutedSoundboardsIn,
   rememberBanner,
   rememberUiAccent,
   roomLocks,
   roomModeratorId,
-  roomSoundboardOff,
   rooms,
   scheduleSpaceCleanup,
   send,
@@ -59,6 +59,7 @@ import {
   evaluateSpaceCapacity,
   planLruEvictions,
   sanitizeJoinRequest,
+  type RoomEntryDecision,
 } from '../logic';
 import { clearSpotlightIfHeld } from './spotlight';
 
@@ -68,10 +69,10 @@ import { clearSpotlightIfHeld } from './spotlight';
  */
 function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean): boolean {
   const gate = evaluateJoinGate({
-    isBanned: !!userId && (spaceBans.get(spaceId)?.has(userId) ?? false),
+    isBanned: spaceBans.get(spaceId)?.has(userId) ?? false,
     spaceLocked: spaceLocks.get(spaceId) ?? false,
     isOwner,
-    knownToPresence: !!userId && (spacePresence.get(spaceId)?.has(userId) ?? false),
+    knownToPresence: spacePresence.get(spaceId)?.has(userId) ?? false,
   });
   if (gate === 'ok') return true;
   send(socket, { type: 'join-denied', spaceId, reason: gate });
@@ -87,7 +88,7 @@ function admitSpaceCapacity(socket: WebSocket, spaceId: string, userId: string):
   for (const c of spaceConnections.get(spaceId)?.values() ?? []) memberUserIds.add(c.peer.userId);
   const verdict = evaluateSpaceCapacity({
     memberCount: memberUserIds.size,
-    alreadyMember: !!userId && memberUserIds.has(userId),
+    alreadyMember: memberUserIds.has(userId),
     cap: MAX_SPACE_MEMBERS,
   });
   if (verdict !== 'space-full') return true;
@@ -98,7 +99,6 @@ function admitSpaceCapacity(socket: WebSocket, spaceId: string, userId: string):
 
 /** Binds userId to its per-space token: adopt-if-absent, enforce-if-present. */
 function claimIdentity(socket: WebSocket, spaceId: string, userId: string, presented: unknown): boolean {
-  if (!userId) return true;
   const identities = spaceIdentities.get(spaceId);
   const claim = evaluateIdentityClaim({
     stored: identities?.get(userId),
@@ -119,7 +119,7 @@ function claimIdentity(socket: WebSocket, spaceId: string, userId: string, prese
     for (const stale of planLruEvictions(map.keys(), map.size, MAX_IDENTITIES_PER_SPACE)) {
       map.delete(stale);
     }
-  } else if (identities && claim.verdict === 'ok' && identities.has(userId)) {
+  } else if (identities) {
     // Refresh LRU recency, so the eviction above reaches dormant identities
     // rather than the earliest-bound ones.
     const token = identities.get(userId)!;
@@ -132,7 +132,6 @@ function claimIdentity(socket: WebSocket, spaceId: string, userId: string, prese
 /** Closes any live connection already holding this userId — a reconnect on a
  *  half-open socket the server hasn't reaped yet. */
 function evictGhosts(spaceId: string, userId: string): void {
-  if (!userId) return;
   const spaceConns = spaceConnections.get(spaceId);
   if (!spaceConns) return;
   const ghosts = [...spaceConns.values()].filter((conn) => conn.peer.userId === userId);
@@ -145,38 +144,26 @@ function evictGhosts(spaceId: string, userId: string): void {
   }
 }
 
-/** Room lock beats the cap; the owner bypasses the lock but never the cap. */
-function admitToRoom(
-  socket: WebSocket,
-  spaceId: string,
-  room: string,
-  fullRoomId: RoomId,
-  memberCount: number,
-  isOwner: boolean,
-  cap: number,
-): boolean {
-  const entry = evaluateRoomEntry({
+/**
+ * Never refuses the Space itself: both callers land a refused peer in no room and
+ * send the decision as its `kicked` reason, so a full or locked room can't end a
+ * session the way the Space gates above do.
+ */
+function roomEntryFor(spaceId: string, room: string, userId: string, spaceRooms: readonly Room[]): RoomEntryDecision {
+  const fullRoomId = `${spaceId}:${room}`;
+  return evaluateRoomEntry({
     locked: roomLocks.has(fullRoomId),
-    isOwner,
-    memberCount,
-    cap,
+    knownToLock: roomLocks.get(fullRoomId)?.has(userId) ?? false,
+    isOwner: spaceOwners.get(spaceId) === userId,
+    memberCount: rooms.get(fullRoomId)?.size ?? 0,
+    cap: roomCapacity(spaceRooms.find((r) => r.id === room)),
   });
-  if (entry === 'room-locked') {
-    send(socket, { type: 'join-denied', spaceId, reason: 'room-locked' });
-    return false;
-  }
-  if (entry === 'full') {
-    send(socket, { type: 'room-full', room });
-    return false;
-  }
-  return true;
 }
 
 function buildPeer(id: PeerId, userId: string, msg: Extract<ClientMessage, { type: 'join' }>): Peer {
   return {
     id,
-    // Tolerant: fall back to the session id if a client omits a stable userId.
-    userId: userId || id,
+    userId,
     displayName: clampString(msg.displayName, MAX_DISPLAY_NAME_LEN) || 'Anonymous',
     muted: false,
     speaking: false,
@@ -227,7 +214,6 @@ function sendWelcome(
   fullRoomId: RoomId | null,
   existingPeers: Peer[],
   spaceRooms: Room[],
-  wasEmpty: boolean,
 ): void {
   const joinSpotlight = fullRoomId ? spotlights.get(fullRoomId) : undefined;
   const spaceBanList = spaceBans.get(spaceId);
@@ -237,7 +223,6 @@ function sendWelcome(
     selfId: conn.peer.id,
     peers: existingPeers,
     rooms: spaceRooms,
-    wasEmpty,
     spotlightHolderId: joinSpotlight?.holderId ?? null,
     spotlightKind: joinSpotlight?.kind ?? null,
     ownerId: spaceOwners.get(spaceId) ?? null,
@@ -248,8 +233,7 @@ function sendWelcome(
     moderatorId: roomModeratorId(fullRoomId),
     // Room-scoped like moderatorId, so a mid-joiner inherits both.
     mutedSoundboards: fullRoomId ? mutedSoundboardsIn(fullRoomId) : [],
-    roomSoundboardOff: fullRoomId ? roomSoundboardOff.has(fullRoomId) : false,
-    lockedRooms: [...roomLocks].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
+    lockedRooms: [...roomLocks.keys()].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
     spaceLocked: spaceLocks.get(spaceId) ?? false,
     bannedUsers: spaceBanList ? [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) : [],
     // Space-scoped like the two above, so it rides the fresh-join welcome only
@@ -265,7 +249,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   const sanitized = sanitizeJoinRequest(msg);
   if (!sanitized) return null;
   const { spaceId, userId, room, joinRooms } = sanitized;
-  const isOwner = !!userId && spaceOwners.get(spaceId) === userId;
+  const isOwner = spaceOwners.get(spaceId) === userId;
 
   // Every gate runs BEFORE evictGhosts, and that order is load-bearing rather
   // than incidental: the cleanup closes any live connection holding this userId,
@@ -277,17 +261,15 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
 
   evictGhosts(spaceId, userId);
 
-  const fullRoomId = room ? `${spaceId}:${room}` : null;
+  const entry = room ? roomEntryFor(spaceId, room, userId, spaces.get(spaceId) ?? joinRooms) : 'ok';
+  const admittedRoom = entry === 'ok' ? room : null;
+  const fullRoomId = admittedRoom ? `${spaceId}:${admittedRoom}` : null;
   const members = fullRoomId ? (rooms.get(fullRoomId) ?? new Map<PeerId, Connection>()) : null;
-  if (members && fullRoomId && room) {
-    if (!admitToRoom(socket, spaceId, room, fullRoomId, members.size, isOwner, MAX_PEERS_HYBRID)) return null;
-  }
 
   const peer = buildPeer(randomUUID(), userId, msg);
   const conn: Connection = { socket, peer, space: spaceId, room: fullRoomId };
 
-  const wasEmpty = !spaces.has(spaceId);
-  if (wasEmpty && joinRooms.length > 0) {
+  if (!spaces.has(spaceId) && joinRooms.length > 0) {
     spaces.set(spaceId, joinRooms);
   }
   const spaceRooms = spaces.get(spaceId) ?? joinRooms;
@@ -312,10 +294,10 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   }
 
   seedStickySpaceState(spaceId, msg, peer.userId);
-  sendWelcome(conn, spaceId, fullRoomId, existingPeers, spaceRooms, wasEmpty);
+  sendWelcome(conn, spaceId, fullRoomId, existingPeers, spaceRooms);
 
   const presenceMap = spacePresence.get(spaceId) ?? new Map<string, SpacePresence>();
-  const presence: SpacePresence = { peer, roomId: room };
+  const presence: SpacePresence = { peer, roomId: admittedRoom };
   presenceMap.set(peer.userId, presence);
   spacePresence.set(spaceId, presenceMap);
 
@@ -337,6 +319,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   } else {
     console.log(`[join] ${peer.displayName} (${peer.id}) -> Space "${spaceId}" (no room)`);
   }
+  if (room && entry !== 'ok') send(socket, { type: 'kicked', scope: 'room', room, reason: entry });
 
   return conn;
 }
@@ -351,6 +334,8 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
   if (oldFullRoomId) {
     // Free the stage if the leaver held it, before dropping them from the room.
     clearSpotlightIfHeld(oldFullRoomId, conn.peer.id);
+    // A deliberate leave gives up a place in the lock; handleDisconnect keeps it.
+    roomLocks.get(oldFullRoomId)?.delete(conn.peer.userId);
     const members = rooms.get(oldFullRoomId);
     if (members) {
       const prevMod = roomModeratorId(oldFullRoomId);
@@ -358,11 +343,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
       broadcast(oldFullRoomId, { type: 'peer-left', peerId: conn.peer.id });
       console.log(`[leave-room] ${conn.peer.displayName} (${conn.peer.id}) <- room "${oldFullRoomId}" (${members.size})`);
       if (members.size === 0) {
-        rooms.delete(oldFullRoomId);
-        spotlights.delete(oldFullRoomId);
-        // Room locks are session-scoped: the lock dies with the room.
-        roomLocks.delete(oldFullRoomId);
-        clearRoomSoundboardState(oldFullRoomId);
+        endRoomSession(conn.space, oldFullRoomId);
       } else {
         // Moderator = longest-present; announce if the departure passed it on.
         syncRoomModerator(oldFullRoomId, prevMod);
@@ -370,50 +351,39 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
     }
   }
 
-  if (!newRoom) {
+  // The old room is already left, so a refused switch lands in no room rather
+  // than back where it started.
+  const entry = newRoom ? roomEntryFor(conn.space, newRoom, conn.peer.userId, spaceRooms) : 'ok';
+  const admittedRoom = entry === 'ok' ? newRoom : null;
+
+  if (admittedRoom) {
+    const fullRoomId = `${conn.space}:${admittedRoom}`;
+    const members = rooms.get(fullRoomId) ?? new Map<PeerId, Connection>();
+    conn.room = fullRoomId;
+    const existingPeers = [...members.values()].map((c) => c.peer);
+    members.set(conn.peer.id, conn);
+    rooms.set(fullRoomId, members);
+
+    // Computed post-insert, so a first joiner sees themselves as moderator.
+    const roomSpotlight = spotlights.get(fullRoomId);
+    send(conn.socket, {
+      type: 'welcome',
+      selfId: conn.peer.id,
+      peers: existingPeers,
+      rooms: spaceRooms,
+      spotlightHolderId: roomSpotlight?.holderId ?? null,
+      spotlightKind: roomSpotlight?.kind ?? null,
+      moderatorId: roomModeratorId(fullRoomId),
+      mutedSoundboards: mutedSoundboardsIn(fullRoomId),
+    });
+
+    broadcast(fullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
+    console.log(`[join-room] ${conn.peer.displayName} (${conn.peer.id}) -> room "${fullRoomId}" (${members.size}/${MAX_PEERS_HYBRID})`);
+  } else {
+    if (newRoom && entry !== 'ok') send(conn.socket, { type: 'kicked', scope: 'room', room: newRoom, reason: entry });
+    conn.room = null;
     conn.peer.cameraOn = false;
     conn.peer.screenStreamId = null;
-  }
-
-  if (newRoom && newFullRoomId) {
-    const members = rooms.get(newFullRoomId) ?? new Map<PeerId, Connection>();
-    const entry = evaluateRoomEntry({
-      locked: roomLocks.has(newFullRoomId),
-      isOwner: spaceOwners.get(conn.space) === conn.peer.userId,
-      memberCount: members.size,
-      cap: MAX_PEERS_HYBRID,
-    });
-    if (entry === 'room-locked') {
-      send(conn.socket, { type: 'join-denied', spaceId: conn.space, reason: 'room-locked' });
-      conn.room = null;
-    } else if (entry === 'full') {
-      send(conn.socket, { type: 'room-full', room: newRoom });
-      conn.room = null;
-    } else {
-      conn.room = newFullRoomId;
-      const existingPeers = [...members.values()].map((c) => c.peer);
-      members.set(conn.peer.id, conn);
-      rooms.set(newFullRoomId, members);
-
-      // Computed post-insert, so a first joiner sees themselves as moderator.
-      const roomSpotlight = spotlights.get(newFullRoomId);
-      send(conn.socket, {
-        type: 'welcome',
-        selfId: conn.peer.id,
-        peers: existingPeers,
-        rooms: spaceRooms,
-        spotlightHolderId: roomSpotlight?.holderId ?? null,
-        spotlightKind: roomSpotlight?.kind ?? null,
-        moderatorId: roomModeratorId(newFullRoomId),
-        mutedSoundboards: mutedSoundboardsIn(newFullRoomId),
-        roomSoundboardOff: roomSoundboardOff.has(newFullRoomId),
-      });
-
-      broadcast(newFullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
-      console.log(`[join-room] ${conn.peer.displayName} (${conn.peer.id}) -> room "${newFullRoomId}" (${members.size}/${MAX_PEERS_HYBRID})`);
-    }
-  } else {
-    conn.room = null;
     // Empty peers, so the client tears its mesh down.
     send(conn.socket, { type: 'welcome', selfId: conn.peer.id, peers: [], rooms: spaceRooms });
     console.log(`[leave-room-complete] ${conn.peer.displayName} (${conn.peer.id}) -> no room`);
@@ -423,7 +393,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
   if (presenceMap) {
     const p = presenceMap.get(conn.peer.userId);
     if (p) {
-      p.roomId = newRoom;
+      p.roomId = admittedRoom;
       p.peer = conn.peer;
       broadcastSpace(conn.space, { type: 'space-peer-update', presence: p });
     }
@@ -463,11 +433,7 @@ export function handleDisconnect(conn: Connection): void {
       broadcast(conn.room, { type: 'peer-left', peerId: conn.peer.id });
       console.log(`[leave] ${conn.peer.displayName} (${conn.peer.id}) <- room "${conn.room}" (${members.size})`);
       if (members.size === 0) {
-        rooms.delete(conn.room);
-        spotlights.delete(conn.room);
-        // Room locks are session-scoped: the lock dies with the room.
-        roomLocks.delete(conn.room);
-        clearRoomSoundboardState(conn.room);
+        endRoomSession(conn.space, conn.room);
       } else {
         // Moderator = longest-present; announce if the departure passed it on.
         syncRoomModerator(conn.room, prevMod);

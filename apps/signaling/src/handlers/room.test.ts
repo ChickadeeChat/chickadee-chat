@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { ClientMessage, ServerMessage } from '@chickadee/shared';
-import { resetState, spaceBans, spaceLocks, spaceOwners, spaceConnections, rooms, roomLocks } from '../state';
-import { handleJoin } from './room';
+import { resetState, spaceBans, spaceLocks, spaceOwners, spaceConnections, spacePresence, spaces, rooms, roomLocks } from '../state';
+import { handleJoin, handleJoinRoom } from './room';
 
 /**
  * Minimal stand-in for a ws socket: `send` records, `close` flips readyState so
@@ -37,12 +37,15 @@ const socket = (): FakeSocket => new FakeSocket();
 const asWs = (s: FakeSocket): WebSocket => s as unknown as WebSocket;
 
 function joinMsg(over: Partial<Extract<ClientMessage, { type: 'join' }>> = {}): Extract<ClientMessage, { type: 'join' }> {
+  const userId = over.userId ?? 'user-ada';
   return {
     type: 'join',
     spaceId: 'space-1',
     room: 'general',
     displayName: 'Ada',
-    userId: 'user-ada',
+    userId,
+    // One per user, so each user's rejoins keep matching the binding their first join made.
+    identityToken: `token-of-${userId}-0000000000`,
     rooms: [{ id: 'general', name: 'General', type: 'hybrid' }],
     ...over,
   } as Extract<ClientMessage, { type: 'join' }>;
@@ -80,31 +83,104 @@ describe('handleJoin — admission gates', () => {
     expect(join(owner, { userId: 'user-owner' })).not.toBeNull();
   });
 
-  it('denies entry to a locked room, and the owner bypasses that lock', () => {
+  it('refuses a locked room without refusing the Space, and the owner bypasses that lock', () => {
     join(socket()); // creates the room
-    roomLocks.add('space-1:general');
+    roomLocks.set('space-1:general', new Set(['user-ada']));
 
     const blocked = socket();
-    expect(join(blocked, { userId: 'user-bob' })).toBeNull();
-    expect(blocked.first('join-denied')?.reason).toBe('room-locked');
+    const conn = join(blocked, { userId: 'user-bob' });
+    expect(conn?.room).toBeNull();
+    expect(blocked.first('kicked')).toMatchObject({ scope: 'room', room: 'general', reason: 'room-locked' });
+    expect(blocked.has('join-denied')).toBe(false);
+    expect(spacePresence.get('space-1')?.get('user-bob')?.roomId).toBeNull();
 
     spaceOwners.set('space-1', 'user-owner');
-    expect(join(socket(), { userId: 'user-owner' })).not.toBeNull();
+    expect(join(socket(), { userId: 'user-owner' })?.room).toBe('space-1:general');
   });
 
-  it('rejects the ninth peer in a room with room-full', () => {
+  it('lands the ninth peer in no room with a room-full kick, still connected', () => {
     for (let i = 0; i < 8; i++) {
-      expect(join(socket(), { userId: `user-${i}` })).not.toBeNull();
+      expect(join(socket(), { userId: `user-${i}` })?.room).toBe('space-1:general');
     }
     const ninth = socket();
-    expect(join(ninth, { userId: 'user-9' })).toBeNull();
-    expect(ninth.first('room-full')?.room).toBe('general');
+    expect(join(ninth, { userId: 'user-9' })?.room).toBeNull();
+    expect(ninth.first('kicked')).toMatchObject({ room: 'general', reason: 'room-full' });
+    expect(ninth.closed).toBe(false);
+  });
+
+  it("refuses a room at its own user limit, which binds the owner too", () => {
+    const limited = { rooms: [{ id: 'general', label: 'General', icon: 'i', userLimit: 2 }] };
+    spaceOwners.set('space-1', 'user-owner');
+    expect(join(socket(), { userId: 'user-1', ...limited })?.room).toBe('space-1:general');
+    expect(join(socket(), { userId: 'user-2', ...limited })?.room).toBe('space-1:general');
+    const owner = socket();
+    expect(join(owner, { userId: 'user-owner', ...limited })?.room).toBeNull();
+    expect(owner.first('kicked')?.reason).toBe('room-full');
+  });
+
+  it("seeds the room list only when the server has none, so a joiner's stale copy cannot undo a saved setting", () => {
+    const saved = [{ id: 'general', label: 'General', icon: 'i', featuresOff: ['soundboard' as const] }];
+    spaces.set('space-1', saved);
+
+    const s = socket();
+    join(s, { rooms: [{ id: 'general', label: 'Stale', icon: 'i' }] });
+
+    expect(spaces.get('space-1')).toBe(saved);
+    expect(s.first('welcome')).toMatchObject({ rooms: saved });
+  });
+
+  it('ignores a join without a userId, as it does one without a spaceId', () => {
+    const s = socket();
+    expect(join(s, { userId: '' })).toBeNull();
+    expect(s.sent).toEqual([]);
+  });
+});
+
+describe('room lock: blocks newcomers, not blips', () => {
+  it('re-admits someone it remembers when their connection comes back', () => {
+    join(socket(), { userId: 'user-ada' });
+    join(socket(), { userId: 'user-bob' });
+    roomLocks.set('space-1:general', new Set(['user-ada', 'user-bob']));
+
+    // A reconnect on a half-open socket: the ghost cleanup drops the old connection first.
+    const back = socket();
+    expect(join(back, { userId: 'user-bob' })?.room).toBe('space-1:general');
+    expect(back.has('kicked')).toBe(false);
+  });
+
+  it('forgets someone who left on purpose, and a refused switch keeps them in the Space', () => {
+    join(socket(), { userId: 'user-ada' });
+    const bobSocket = socket();
+    const bob = join(bobSocket, { userId: 'user-bob' })!;
+    roomLocks.set('space-1:general', new Set(['user-ada', 'user-bob']));
+
+    handleJoinRoom(bob, null);
+    handleJoinRoom(bob, 'general');
+
+    expect(bob.room).toBeNull();
+    expect(bobSocket.closed).toBe(false);
+    expect(bobSocket.sent.filter((m) => m.type === 'kicked').at(-1)).toMatchObject({ reason: 'room-locked' });
+    const welcome = bobSocket.sent.filter((m) => m.type === 'welcome').at(-1);
+    expect(welcome?.type === 'welcome' && welcome.peers).toEqual([]);
+    expect(spacePresence.get('space-1')?.get('user-bob')?.roomId).toBeNull();
+  });
+
+  it('announces the lock lifting when the last member leaves', () => {
+    const ada = join(socket(), { userId: 'user-ada' })!;
+    const lobby = socket();
+    join(lobby, { userId: 'user-lobby', room: null });
+    roomLocks.set('space-1:general', new Set(['user-ada']));
+
+    handleJoinRoom(ada, null);
+
+    expect(roomLocks.has('space-1:general')).toBe(false);
+    expect(lobby.first('room-lock-state')).toMatchObject({ room: 'general', locked: false });
   });
 });
 
 // Tokens are opaque bearer secrets with a 16-char floor — anything shorter is
-// sanitized to null and binds nothing, so realistic (UUID-length) values here
-// are load-bearing, not decoration.
+// sanitized to null and refused, so realistic (UUID-length) values here are
+// load-bearing, not decoration.
 const ADA_TOKEN = '11111111-2222-3333-4444-555555555555';
 const OTHER_TOKEN = '99999999-8888-7777-6666-555555555555';
 
@@ -116,11 +192,15 @@ describe('handleJoin — identity binding runs before ghost cleanup', () => {
     expect(impostor.first('join-denied')?.reason).toBe('identity-conflict');
   });
 
-  it('a token under the length floor is treated as absent, so it binds nothing', () => {
-    expect(join(socket(), { identityToken: 'short' })).not.toBeNull();
-    const other = socket();
-    expect(join(other, { identityToken: 'also-short' })).not.toBeNull();
-    expect(other.has('join-denied')).toBe(false);
+  it('refuses a join with no usable token, even for a userId nobody has claimed, and binds nothing', () => {
+    const short = socket();
+    expect(join(short, { identityToken: 'short' })).toBeNull();
+    expect(short.first('join-denied')?.reason).toBe('identity-conflict');
+    const none = socket();
+    expect(join(none, { identityToken: undefined })).toBeNull();
+    expect(none.first('join-denied')?.reason).toBe('identity-conflict');
+
+    expect(join(socket(), { identityToken: ADA_TOKEN })).not.toBeNull();
   });
 
   /**
@@ -152,12 +232,5 @@ describe('handleJoin — identity binding runs before ghost cleanup', () => {
     const live = spaceConnections.get('space-1')!;
     expect(live.has(first.peer.id)).toBe(false);
     expect(live.has(second.peer.id)).toBe(true);
-  });
-
-  it('a tokenless client stays unbound, so it can rejoin tokenless', () => {
-    expect(join(socket())).not.toBeNull();
-    const again = socket();
-    expect(join(again)).not.toBeNull();
-    expect(again.has('join-denied')).toBe(false);
   });
 });

@@ -84,6 +84,20 @@ describe('kicked', () => {
     expect(r.cue).toBe('kicked');
     expect(r.roomKickNotice).toBeUndefined();
   });
+
+  it('says the room was deleted, with the cue, when that is why we are out', () => {
+    const r = decideSpaceSync({ type: 'kicked', scope: 'room', room: 'gaming', reason: 'room-deleted' }, ctx());
+    expect(r).toEqual({ cue: 'kicked', roomKickNotice: 'This room was deleted.' });
+  });
+
+  it('explains a refused entry without the moderation cue, since nobody acted on us', () => {
+    expect(decideSpaceSync({ type: 'kicked', scope: 'room', room: 'duo', reason: 'room-full' }, ctx())).toEqual({
+      roomKickNotice: 'That room is full.',
+    });
+    expect(decideSpaceSync({ type: 'kicked', scope: 'room', room: 'duo', reason: 'room-locked' }, ctx())).toEqual({
+      roomKickNotice: 'That room is locked.',
+    });
+  });
 });
 
 describe('scoping', () => {

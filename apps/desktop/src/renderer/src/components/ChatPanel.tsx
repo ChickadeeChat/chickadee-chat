@@ -24,6 +24,8 @@ const REPLY_EXCERPT_LEN = 80;
 interface ChatPanelProps {
   messages: ChatMessage[];
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  /** The room's settings switch chat off. The log stays readable. */
+  chatOff: boolean;
   onDeleteLocal: (id: string) => void;
   /** How a given image hash currently renders. A function, not a map, so what reaches a row is a string. */
   imageStateFor: (hash: string) => ChatImageState;
@@ -64,6 +66,7 @@ interface ChatPanelProps {
 export function ChatPanel({
   messages,
   onSend,
+  chatOff,
   onDeleteLocal,
   imageStateFor,
   onLoadImage,
@@ -482,6 +485,7 @@ export function ChatPanel({
 
       <ChatComposer
         onSend={onSend}
+        disabled={chatOff}
         imagesEnabled={imagesEnabled}
         onImageError={onImageError}
         attachRef={attachRef}

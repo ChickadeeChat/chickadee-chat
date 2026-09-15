@@ -69,7 +69,7 @@ export interface PeerMesh {
   setCameraError: (error: string | null) => void;
 }
 
-const TERMINAL_STATUSES = new Set(['idle', 'closed', 'error', 'room-full']);
+const TERMINAL_STATUSES = new Set(['idle', 'closed', 'error']);
 
 /** This client's own profile fields, mirrored to peers on join and on reconnect. */
 export interface LocalIdentity {

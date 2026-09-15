@@ -184,6 +184,19 @@ describe('owner commands take effect', () => {
     expect(spaceLocks.get(SPACE)).toBe(true);
   });
 
+  it('a room lock remembers who was inside, and a repeated lock does not re-snapshot', () => {
+    const owner = asOwner();
+    join('b', 'user-b');
+    handleSetRoomLock(owner, 'general', true);
+    expect([...roomLocks.get(ROOM)!]).toEqual(['user-owner', 'user-b']);
+
+    // user-b's connection drops, so they are out of the room mid-reconnect when
+    // the lock is pressed again: they must keep their remembered place.
+    rooms.get(ROOM)!.delete('b');
+    handleSetRoomLock(owner, 'general', true);
+    expect(roomLocks.get(ROOM)!.has('user-b')).toBe(true);
+  });
+
   it('sanitizes the backup list rather than trusting it', () => {
     const owner = asOwner();
     handleSetSpaceFallbacks(owner, ['ws://good', 'http://nope', 'not a url']);

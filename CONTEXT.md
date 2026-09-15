@@ -13,12 +13,16 @@ repeated here — this file is the *domain*, not the method.
 A group of people. Holds rooms, membership, an owner, and its own connection
 settings (signaling URL, backup endpoints, join secret). Shareable by invite
 code. A Space "exists" only while at least one member is connected — the
-signaling server is in-memory and resurrects a Space from a joining client's
-local room list.
+signaling server is in-memory and resurrects a Space when someone joins, keeping
+the room list it already holds and taking the joiner's local copy only when it
+holds none.
 
 ## Room
 
-A call inside a Space. Capped at 8 people. Every room is audio plus optional
+A call inside a Space. Capped at 8 people, or at a lower user limit the room
+sets for itself. A room can also switch off its soundboard, chat or reactions;
+like the user limit, that is saved on the room and binds everyone inside, the
+owner included. Every room is audio plus optional
 video; there is no voice/video distinction any more, and a room carries no type
 field at all — `RoomType` and its capacity lookups were deleted outright.
 
@@ -75,7 +79,7 @@ How far a peer mirror travels:
 At most one high-quality stream per room — a spotlighted screen or camera.
 Everyone else's webcam is a compressed thumbnail. The stage is a
 server-arbitrated single slot (claim / release / take-over), not a peer mirror:
-it follows the `room-full` reject pattern instead.
+a losing claim is refused to the claimant alone.
 
 The layout follows the stage: **Voice Lounge** (no video) → **Gallery** (video,
 none spotlighted) → **Theater** (one stage tile plus a filmstrip).

@@ -340,6 +340,7 @@ input:focus-visible,
   --motion-sway-hint: transform;
   --motion-pop-y: 7px;
   --motion-pop-s: 0.97;
+  --motion-flash-s: 1.35;
 }
 
 /* Reduced does NOT mean motionless: the reaction still climbs (that IS the
@@ -354,6 +355,7 @@ input:focus-visible,
   --motion-sway-hint: auto;
   --motion-pop-y: 0px;
   --motion-pop-s: 1;
+  --motion-flash-s: 1;
 }
 
 /* ── Animations ───────────────────────────────────────────── */
@@ -492,6 +494,19 @@ input:focus-visible,
 
   to {
     opacity: 0;
+  }
+}
+
+/*
+ * A click a room refused: the indicator that refused it (the lock, or the full
+ * count) blinks red, which says why where a not-allowed cursor only said no.
+ * The pop is travel, so reduced motion keeps just the blink.
+ */
+@keyframes refusedFlash {
+  50% {
+    opacity: 0.35;
+    transform: scale(var(--motion-flash-s));
+    color: var(--danger-fg);
   }
 }
 

@@ -16,7 +16,7 @@ export interface UseSpacesResult {
   deleteSpace: (spaceId: string) => void;
   /** Updates settings for an existing space (supports renaming; the space id/invite code never changes). */
   updateSpaceSettings: (spaceId: string, name: string, customSignalingUrl: string, joinSecret: string) => void;
-  /** Updates room list in state + persisted store. Used by createRoom/renameRoom/removeRoom/signaling sync. */
+  /** Updates room list in state + persisted store. Used by createRoom/updateRoom/deleteRoom/signaling sync. */
   updateRooms: (rooms: Room[]) => void;
   /** Applies a Space banner update (from a live `banner-state`/`welcome`, or a local owner edit) to state + persisted store. */
   updateSpaceBanner: (spaceId: string, bannerDataUrl: string | null) => void;
@@ -105,7 +105,7 @@ export function useSpaces(
       spaceId = val.trim();
       if (!spaceId) return { ok: true };
       // Already a known (locally-persisted) space — just switch to it; the server
-      // resurrects it from our local room list. Never gated on existence.
+      // resurrects it, seeding its room list from ours if it has none. Never gated on existence.
       if (spaces.some((s) => s.id === spaceId)) {
         switchSpace(spaceId);
         return { ok: true };

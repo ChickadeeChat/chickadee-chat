@@ -16,23 +16,24 @@ const URL = 'ws://localhost:8080';
 const ROOM = 'smoke';
 const SPACE = 'smoke-space';
 
-function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms, bannerDataUrl, soundboardClips, identityToken } = {}) {
+// Every join carries a token, as the app's does: one per userId by default, so a
+// user's rejoins keep matching the binding their first join made. Pass null to omit it.
+function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms, bannerDataUrl, soundboardClips, identityToken = `smoke-token:${userId}` } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
     ws.on('open', () => {
-      const join = { type: 'join', spaceId, room, displayName };
-      if (userId !== null) join.userId = userId;
+      const join = { type: 'join', spaceId, room, displayName, userId };
       if (rooms) join.rooms = rooms;
       if (bannerDataUrl !== undefined) join.bannerDataUrl = bannerDataUrl;
       if (soundboardClips) join.soundboardClips = soundboardClips;
-      if (identityToken !== undefined) join.identityToken = identityToken;
+      if (identityToken !== null) join.identityToken = identityToken;
       ws.send(JSON.stringify(join));
     });
     ws.on('message', (d) => {
       const msg = JSON.parse(d.toString());
       events.push(msg);
-      if (msg.type === 'welcome' || msg.type === 'room-full' || msg.type === 'join-denied') resolve(msg);
+      if (msg.type === 'welcome' || msg.type === 'join-denied') resolve(msg);
     });
   });
   return { ws, events, ready, displayName };
@@ -114,7 +115,13 @@ check(
 );
 const e = client('Echo', { userId: 'uid-echo' });
 const we = await e.ready;
-check('hybrid room rejects a 9th peer with room-full (cap 8)', we.type === 'room-full');
+await wait(100);
+check(
+  'hybrid room refuses a 9th peer: lobby welcome + kicked room-full, connection kept (cap 8)',
+  we.type === 'welcome' && we.peers.length === 0 && e.ws.readyState === WebSocket.OPEN &&
+    e.events.some((ev) => ev.type === 'kicked' && ev.scope === 'room' && ev.room === ROOM && ev.reason === 'room-full'),
+);
+e.ws.close();
 for (const fc of fillers) fc.ws.close();
 await wait(150);
 
@@ -627,17 +634,14 @@ check(
 foxtrot.ws.close();
 golf.ws.close();
 
-// Phase 6C: a join without userId still gets a non-empty userId (server fallback).
-const f1 = client('Foxtrot', { room: 'fb', userId: null });
-await f1.ready;
-const f2 = client('Golf', { room: 'fb' });
-const wf2 = await f2.ready;
-check(
-  'missing userId falls back to a non-empty id',
-  typeof wf2.peers[0].userId === 'string' && wf2.peers[0].userId.length > 0,
-);
-f1.ws.close();
-f2.ws.close();
+// Phase 6C: a join without a userId gets no reply, like one without a spaceId.
+const noUser = new WebSocket(URL);
+let noUserReplied = false;
+noUser.on('open', () => noUser.send(JSON.stringify({ type: 'join', spaceId: SPACE, room: 'fb', displayName: 'NoUser', identityToken: 'smoke-token:no-user' })));
+noUser.on('message', () => { noUserReplied = true; });
+await wait(200);
+check('join without userId is rejected (no reply)', noUserReplied === false);
+noUser.close();
 
 // Space presence and room switching tests
 const clientA = client('SpaceAlpha', { room: null, userId: 'uid-s-alpha' });
@@ -691,7 +695,7 @@ check('over-long displayName capped to 32 chars', wCap.peers[0].displayName.leng
 longName.ws.close();
 capPeer.ws.close();
 
-// Input validation: a join without spaceId is rejected (no welcome / no room-full).
+// Input validation: a join without spaceId is rejected (no reply of any kind).
 const noSpace = new WebSocket(URL);
 let noSpaceReplied = false;
 noSpace.on('open', () => noSpace.send(JSON.stringify({ type: 'join', room: 'x', displayName: 'NoSpace' })));
@@ -1124,7 +1128,10 @@ check('mod lock-room broadcasts room-lock-state (space-wide, incl. self)',
 
 const m3a = client('ModThreeA', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m3' });
 const wm3a = await m3a.ready;
-check('join into a locked room -> join-denied room-locked', wm3a.type === 'join-denied' && wm3a.reason === 'room-locked');
+await wait(100);
+check('join into a locked room -> lobby welcome + kicked room-locked, connection kept',
+  wm3a.type === 'welcome' && wm3a.peers.length === 0 && m3a.ws.readyState === WebSocket.OPEN &&
+  m3a.events.some((ev) => ev.type === 'kicked' && ev.scope === 'room' && ev.room === MOD_ROOM && ev.reason === 'room-locked'));
 m3a.ws.close();
 
 const m3 = client('ModThree', { room: null, spaceId: MOD_SPACE, userId: 'uid-m3' });
@@ -1144,6 +1151,43 @@ m3.ws.send(JSON.stringify({ type: 'join-room', room: MOD_ROOM }));
 await wait(150);
 check('room entry works again after the mod unlocks',
   m3.events.filter((ev) => ev.type === 'welcome').length === 2);
+
+// (2a) A lock blocks newcomers, not blips: whoever was inside can reconnect,
+// leaving on purpose gives the place up, and an emptied room announces the lift.
+// Its own room, so the flow above and below keeps its welcome counts.
+const LOCK_ROOM = 'lock-room';
+const lk1 = client('LockOne', { room: LOCK_ROOM, spaceId: MOD_SPACE, userId: 'uid-lk1' });
+await lk1.ready;
+const lk2 = client('LockTwo', { room: LOCK_ROOM, spaceId: MOD_SPACE, userId: 'uid-lk2' });
+await lk2.ready;
+lk1.ws.send(JSON.stringify({ type: 'set-room-lock', room: LOCK_ROOM, locked: true }));
+await wait(150);
+
+lk2.ws.close();
+await wait(150);
+const lk2back = client('LockTwoBack', { room: LOCK_ROOM, spaceId: MOD_SPACE, userId: 'uid-lk2' });
+const wlk2back = await lk2back.ready;
+await wait(100);
+check('someone inside when the room was locked can reconnect into it',
+  wlk2back.type === 'welcome' && wlk2back.peers.some((p) => p.userId === 'uid-lk1') &&
+  !lk2back.events.some((ev) => ev.type === 'kicked'));
+
+lk2back.ws.send(JSON.stringify({ type: 'join-room', room: null }));
+await wait(150);
+lk2back.ws.send(JSON.stringify({ type: 'join-room', room: LOCK_ROOM }));
+await wait(150);
+check('leaving a locked room on purpose gives the place up (refused, still connected)',
+  lk2back.events.some((ev) => ev.type === 'kicked' && ev.scope === 'room' && ev.room === LOCK_ROOM && ev.reason === 'room-locked') &&
+  lk2back.ws.readyState === WebSocket.OPEN);
+
+const beforeLift = lk2back.events.length;
+lk1.ws.send(JSON.stringify({ type: 'join-room', room: null }));
+await wait(150);
+check('a locked room that empties announces the lock lifting space-wide',
+  lk2back.events.slice(beforeLift).some((ev) => ev.type === 'room-lock-state' && ev.room === LOCK_ROOM && ev.locked === false));
+lk1.ws.close();
+lk2back.ws.close();
+await wait(100);
 
 // (2b) Soundboard moderation: room-scoped, ephemeral, and — unlike every other
 // moderation command — announced to the room rather than enforced silently, so
@@ -1182,29 +1226,9 @@ await wait(150);
 check('non-mod set-soundboard-mute is silently ignored',
   !m2.events.slice(beforeM3Mute).some((ev) => ev.type === 'soundboard-mute-state'));
 
-m2.ws.send(JSON.stringify({ type: 'set-room-soundboard', room: MOD_ROOM, enabled: false }));
-await wait(150);
-check('mod set-room-soundboard broadcasts room-soundboard-state',
-  m3.events.some((ev) => ev.type === 'room-soundboard-state' && ev.room === MOD_ROOM && ev.enabled === false));
-
-const beforeOffTriggers = sbCount(m2) + sbCount(m3);
-m2.ws.send(sbTrigger());
-m3.ws.send(sbTrigger());
-await wait(150);
-check('the room-wide switch binds the moderator who flipped it too',
-  sbCount(m2) + sbCount(m3) === beforeOffTriggers);
-
-m2.ws.send(JSON.stringify({ type: 'set-room-soundboard', room: MOD_ROOM, enabled: true }));
-await wait(150);
-const beforeBackOn = sbCount(m2);
-m3.ws.send(sbTrigger());
-await wait(150);
-check('re-enabling the room soundboard restores triggers', sbCount(m2) === beforeBackOn + 1);
-
 const m4 = client('ModFour', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m4' });
 const wm4 = await m4.ready;
-check('a mid-joiner inherits the room soundboard state from welcome',
-  Array.isArray(wm4.mutedSoundboards) && wm4.roomSoundboardOff === false);
+check("a mid-joiner inherits the room's soundboard mutes from welcome", Array.isArray(wm4.mutedSoundboards));
 m4.ws.close();
 await wait(150);
 
@@ -1437,8 +1461,101 @@ await wait(150);
 check('quota frees after removal — member may create again',
   govOwner.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'my-room-2' && r.createdBy === 'uid-gov-user')));
 
+// User limit: saved on the room, governed like its name, enforced for everyone.
+const MINE_AGAIN = { id: 'my-room-2', label: 'Mine Again', icon: 'sofa' };
+govOwner.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], userLimit: 2 }, MINE_AGAIN] }));
+await wait(150);
+check('owner sets a user limit and rooms-updated carries it',
+  govUser.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'general' && r.userLimit === 2)));
+
+const beforeLimitHack = govOwner.events.length;
+govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], userLimit: 7 }, MINE_AGAIN] }));
+await wait(150);
+check("member cannot change the user limit of a room they don't manage",
+  !govOwner.events.slice(beforeLimitHack).some((ev) => ev.type === 'rooms-updated'));
+
+const lim1 = client('LimitOne', { room: 'general', spaceId: GOV_SPACE, userId: 'uid-lim1' });
+await lim1.ready;
+const lim2 = client('LimitTwo', { room: 'general', spaceId: GOV_SPACE, userId: 'uid-lim2' });
+await lim2.ready;
+const lim3 = client('LimitThree', { room: null, spaceId: GOV_SPACE, userId: 'uid-lim3' });
+await lim3.ready;
+lim3.ws.send(JSON.stringify({ type: 'join-room', room: 'general' }));
+await wait(150);
+check('a room at its user limit refuses the next person with room-full, connection kept',
+  lim3.events.some((ev) => ev.type === 'kicked' && ev.scope === 'room' && ev.room === 'general' && ev.reason === 'room-full') &&
+  lim3.ws.readyState === WebSocket.OPEN);
+const lastLim3 = govOwner.events.filter((ev) => ev.type === 'space-peer-update' && ev.presence.peer.userId === 'uid-lim3').at(-1);
+check('a refused person never shows as being in that room', lastLim3?.presence.roomId === null);
+
+// Room features: saved on the room like the user limit, and enforced for everyone
+// inside, the owner included.
+const LIMITED = { ...GOV_ROOMS[0], userLimit: 2 };
+const chatCount = (c, reaction) => c.events.filter((ev) => ev.type === 'chat' && Boolean(ev.reaction) === reaction).length;
+const sendAll = (c) => {
+  c.ws.send(JSON.stringify({ type: 'chat', text: 'anyone there?' }));
+  c.ws.send(JSON.stringify({ type: 'chat', text: '👍', reaction: true }));
+  c.ws.send(sbTrigger());
+};
+
+const beforeAllOff = [chatCount(lim2, false), chatCount(lim2, true), sbCount(lim2)];
+govOwner.ws.send(JSON.stringify({
+  type: 'update-rooms', spaceId: GOV_SPACE,
+  rooms: [{ ...LIMITED, featuresOff: ['reactions', 'soundboard', 'chat', 'camera'] }, MINE_AGAIN],
+}));
+await wait(150);
+check('owner switches room features off; rooms-updated carries them known-only, in one order',
+  govUser.events.some((ev) => ev.type === 'rooms-updated' &&
+    ev.rooms.some((r) => r.id === 'general' && JSON.stringify(r.featuresOff) === '["soundboard","chat","reactions"]')));
+sendAll(lim1);
+await wait(150);
+check('with every feature off, messages, reactions and triggers are all dropped',
+  JSON.stringify([chatCount(lim2, false), chatCount(lim2, true), sbCount(lim2)]) === JSON.stringify(beforeAllOff));
+
+const beforeChatOnly = [chatCount(lim2, false), chatCount(lim2, true), sbCount(lim2)];
+govOwner.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...LIMITED, featuresOff: ['chat'] }, MINE_AGAIN] }));
+await wait(150);
+sendAll(lim1);
+await wait(150);
+check('with only chat off, a message is dropped while a reaction and a trigger still go through',
+  JSON.stringify([chatCount(lim2, false), chatCount(lim2, true), sbCount(lim2)]) ===
+  JSON.stringify([beforeChatOnly[0], beforeChatOnly[1] + 1, beforeChatOnly[2] + 1]));
+
+const beforeFeatureHack = govOwner.events.length;
+govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [LIMITED, MINE_AGAIN] }));
+await wait(150);
+check("member cannot switch the features of a room they don't manage",
+  !govOwner.events.slice(beforeFeatureHack).some((ev) => ev.type === 'rooms-updated'));
+
+// Deleting an occupied room moves the people inside out, rather than leaving
+// them in a room nobody's list shows any more.
+const lim1WelcomesBefore = lim1.events.filter((ev) => ev.type === 'welcome').length;
+govOwner.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [MINE_AGAIN] }));
+await wait(200);
+const lim1Welcomes = lim1.events.filter((ev) => ev.type === 'welcome');
+check('deleting an occupied room sends its occupants kicked room-deleted and a lobby welcome',
+  lim1.events.some((ev) => ev.type === 'kicked' && ev.scope === 'room' && ev.room === 'general' && ev.reason === 'room-deleted') &&
+  lim1Welcomes.length === lim1WelcomesBefore + 1 && lim1Welcomes.at(-1).peers.length === 0);
+lim1.ws.close();
+lim2.ws.close();
+lim3.ws.close();
+
 govOwner.ws.close();
 govUser.ws.close();
+
+// The room list is sticky like the name: it carries saved room settings, so a
+// joiner's stale local copy must not re-seed it once the Space has emptied.
+let govGone = false;
+for (let i = 0; i < 40 && !govGone; i++) {
+  await wait(250);
+  govGone = !(await checkSpace(GOV_SPACE));
+}
+check('an emptied Space stops reporting as existing once its grace window closes', govGone);
+const govBack = client('GovBack', { room: null, spaceId: GOV_SPACE, userId: 'uid-gov-back', rooms: GOV_ROOMS });
+const wGovBack = await govBack.ready;
+check("the server keeps an emptied Space's room list over a joiner's stale copy",
+  wGovBack.rooms.length === 1 && wGovBack.rooms[0].id === 'my-room-2' && wGovBack.rooms[0].createdBy === 'uid-gov-user');
+govBack.ws.close();
 await wait(100);
 
 // Phase 10: Identity binding — a userId, once claimed with a token, can only be
@@ -1464,7 +1581,7 @@ check('a different token for a bound userId is denied',
   wImpostor.type === 'join-denied' && wImpostor.reason === 'identity-conflict');
 
 // Omitting the field entirely must not slip past the binding either.
-const impostor2 = client('Impostor2', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner' });
+const impostor2 = client('Impostor2', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner', identityToken: null });
 const wImpostor2 = await impostor2.ready;
 check('a bound userId claimed with NO token is denied',
   wImpostor2.type === 'join-denied' && wImpostor2.reason === 'identity-conflict');
@@ -1490,35 +1607,21 @@ const idElsewhere = client('IdElsewhere', {
 const wIdElsewhere = await idElsewhere.ready;
 check('bindings are scoped per space', wIdElsewhere.type === 'welcome');
 
-// A tokenless join must still be admitted, and must NOT get bound — every such
-// join presents the same absent token, so binding would authenticate nobody
-// while locking out the real user.
-const untokened = client('Untokened', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened' });
+// A join with no usable token is refused even for a userId nobody has claimed,
+// and the refusal binds nothing: that userId's first real token still claims it.
+const untokened = client('Untokened', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: null });
 const wUntokened = await untokened.ready;
-check('a tokenless client still joins', wUntokened.type === 'welcome');
-untokened.ws.close();
-await wait(150);
-const untokenedAgain = client('Untokened', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened' });
-const wUntokenedAgain = await untokenedAgain.ready;
-check('a tokenless client is not bound, so it can rejoin tokenless', wUntokenedAgain.type === 'welcome');
-
-// ...and once that user updates, their first tokened join claims the binding.
-untokenedAgain.ws.close();
-await wait(150);
-const upgraded = client('Untokened', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: ID_TOKEN });
-const wUpgraded = await upgraded.ready;
-check('an upgraded client claims its previously-unbound userId', wUpgraded.type === 'welcome');
-const upgradeThief = client('Thief', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: ID_OTHER_TOKEN });
-const wUpgradeThief = await upgradeThief.ready;
-check('once upgraded, that userId is protected',
-  wUpgradeThief.type === 'join-denied' && wUpgradeThief.reason === 'identity-conflict');
-
-// A token below the sanitizer's floor is treated as absent, never bound.
-const shortTok = client('ShortTok', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-short', identityToken: 'abc' });
+check('a join with no token is denied, even for an unclaimed userId',
+  wUntokened.type === 'join-denied' && wUntokened.reason === 'identity-conflict');
+const shortTok = client('ShortTok', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: 'abc' });
 const wShortTok = await shortTok.ready;
-check('a too-short token is treated as absent (joins, unbound)', wShortTok.type === 'welcome');
+check('a too-short token is denied the same way',
+  wShortTok.type === 'join-denied' && wShortTok.reason === 'identity-conflict');
+const claimed = client('Claimed', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: ID_TOKEN });
+const wClaimed = await claimed.ready;
+check('a refused join binds nothing, so the first real token still claims the userId', wClaimed.type === 'welcome');
 
-for (const cl of [idOwnerAgain, idElsewhere, upgraded, shortTok]) cl.ws.close();
+for (const cl of [idOwnerAgain, idElsewhere, untokened, shortTok, claimed]) cl.ws.close();
 await wait(100);
 
 

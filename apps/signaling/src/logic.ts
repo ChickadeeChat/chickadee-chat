@@ -1,7 +1,9 @@
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
+  clampRoomUserLimit,
   clampString,
+  sanitizeRoomFeatures,
   type PeerId,
   type Room,
 } from '@chickadee/shared';
@@ -52,7 +54,10 @@ export interface SanitizedJoin {
   joinRooms: Room[];
 }
 
-/** spaceId is used as an in-memory map key, so a join without a sane one is rejected outright (null). */
+/**
+ * Rejected outright (null) without a sane spaceId, which is an in-memory map
+ * key, or userId, which every authority check keys on.
+ */
 export function sanitizeJoinRequest(msg: {
   spaceId: string;
   userId: string;
@@ -60,8 +65,8 @@ export function sanitizeJoinRequest(msg: {
   rooms?: Room[];
 }): SanitizedJoin | null {
   const spaceId = clampString(msg.spaceId, MAX_ID_LEN);
-  if (!spaceId) return null;
   const userId = clampString(msg.userId, MAX_ID_LEN);
+  if (!spaceId || !userId) return null;
   const room = msg.room == null ? null : clampString(msg.room, MAX_ID_LEN) || null;
   // The joiner's local list may SEED the space (incl. `createdBy` stamps, which
   // is how governance survives a server restart), so sanitize it like any other
@@ -73,27 +78,23 @@ export function sanitizeJoinRequest(msg: {
 export type IdentityDecision =
   /** Bind `presented` to this userId — no prior record existed. */
   | { verdict: 'adopt'; token: string }
-  /** The presented token matches the binding (or there's nothing to enforce). */
+  /** The presented token matches the binding. */
   | { verdict: 'ok' }
-  /** Someone else holds this userId's binding. */
+  /** No usable token, or someone else holds this userId's binding. */
   | { verdict: 'deny' };
 
 /**
  * Adopt-if-absent, enforce-if-present. The token is a client-minted opaque
  * secret, so it never travels server -> client and there is nothing on the wire
- * for another member to capture.
- *
- * A join with NO token against an UNBOUND userId stays unbound rather than
- * binding: every tokenless join presents the same "no token", so the binding
- * would authenticate nobody while locking out the real user.
+ * for another member to capture. A join without a usable one is refused even
+ * for an unbound userId, since it could only be admitted unbound.
  */
 export function evaluateIdentityClaim(p: {
   stored: string | undefined;
   presented: string | null;
 }): IdentityDecision {
-  if (p.stored === undefined) {
-    return p.presented === null ? { verdict: 'ok' } : { verdict: 'adopt', token: p.presented };
-  }
+  if (p.presented === null) return { verdict: 'deny' };
+  if (p.stored === undefined) return { verdict: 'adopt', token: p.presented };
   return p.stored === p.presented ? { verdict: 'ok' } : { verdict: 'deny' };
 }
 
@@ -116,20 +117,23 @@ export function evaluateJoinGate(p: {
   return 'ok';
 }
 
-export type RoomEntryDecision = 'ok' | 'room-locked' | 'full';
+/** The refusals double as the `kicked` reason the refused peer is sent. */
+export type RoomEntryDecision = 'ok' | 'room-locked' | 'room-full';
 
 /**
- * Lock beats full (the lock is the intended signal). The owner bypasses the lock
- * but never the capacity cap — the 8-cap is a mesh-safety bound, not a policy.
+ * Lock beats full (the lock is the intended signal). A lock blocks newcomers, not
+ * blips: the owner and anyone it remembers get past it. Nobody gets past the cap,
+ * whether that is the 8-person mesh bound or the room's own user limit.
  */
 export function evaluateRoomEntry(p: {
   locked: boolean;
+  knownToLock: boolean;
   isOwner: boolean;
   memberCount: number;
   cap: number;
 }): RoomEntryDecision {
-  if (p.locked && !p.isOwner) return 'room-locked';
-  if (p.memberCount >= p.cap) return 'full';
+  if (p.locked && !p.isOwner && !p.knownToLock) return 'room-locked';
+  if (p.memberCount >= p.cap) return 'room-full';
   return 'ok';
 }
 
@@ -142,8 +146,7 @@ export type ModAction =
   | 'lock-space'
   | 'transfer'
   | 'set-fallbacks'
-  | 'mute-soundboard'
-  | 'disable-room-soundboard';
+  | 'mute-soundboard';
 
 const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   'kick-space',
@@ -160,11 +163,10 @@ const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-spa
 
 /**
  * The single authority matrix every moderation handler opens with. Owner:
- * everything, but never against themselves. Moderator: kick-room, lock-room,
- * mute-soundboard and disable-room-soundboard, confined to their own room,
- * never against the owner or themselves. `unban`/`transfer`/locks and the
- * room-wide soundboard switch are untargeted; handlers enforce operand validity
- * separately.
+ * everything, but never against themselves. Moderator: kick-room, lock-room and
+ * mute-soundboard, confined to their own room, never against the owner or
+ * themselves. `unban`/`transfer`/locks are untargeted; handlers enforce operand
+ * validity separately.
  */
 export function canModerate(
   action: ModAction,
@@ -204,24 +206,29 @@ export function sanitizeRoomList(value: unknown): Room[] {
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const createdBy = clampString(e.createdBy, MAX_ID_LEN);
+    const userLimit = clampRoomUserLimit(e.userLimit);
+    const featuresOff = sanitizeRoomFeatures(e.featuresOff);
     out.push({
       id,
       label: clampString(e.label, MAX_DISPLAY_NAME_LEN) || id,
       icon: clampString(e.icon, MAX_ID_LEN),
       ...(createdBy ? { createdBy } : {}),
+      ...(userLimit ? { userLimit } : {}),
+      ...(featuresOff.length ? { featuresOff } : {}),
     });
   }
   return out;
 }
 
-export type RoomsUpdateDecision = { ok: true; rooms: Room[] } | { ok: false };
+/** `removed` names the rooms the update deleted, whose live sessions the caller has to empty. */
+export type RoomsUpdateDecision = { ok: true; rooms: Room[]; removed: string[] } | { ok: false };
 
 /**
  * Diffs proposed vs current on the stable room id:
  * - Surviving rooms keep their CURRENT `createdBy`, so a sender can never
  *   re-stamp someone else's (or an unstamped) room; adds are stamped with the sender.
- * - Owner: anything. Non-owner: may rename/remove only rooms they created
- *   (unstamped rooms are owner-managed), and may hold at most ONE created
+ * - Owner: anything. Non-owner: may edit (name, icon, user limit, features) or remove
+ *   only rooms they created (unstamped rooms are owner-managed), and may hold at most ONE created
  *   room afterwards — which permits delete-then-recreate in one update but
  *   blocks a second room.
  *
@@ -250,7 +257,13 @@ export function evaluateRoomsUpdate(
       const next = rooms.find((r) => r.id === cur.id);
       if (!next) {
         if (!ownsRoom(cur)) return { ok: false };
-      } else if (next.label !== cur.label || next.icon !== cur.icon) {
+      } else if (
+        next.label !== cur.label ||
+        next.icon !== cur.icon ||
+        next.userLimit !== cur.userLimit ||
+        // Both sides are sanitized into one canonical order, so the joined form compares.
+        String(next.featuresOff) !== String(cur.featuresOff)
+      ) {
         if (!ownsRoom(cur)) return { ok: false };
       }
     }
@@ -259,7 +272,8 @@ export function evaluateRoomsUpdate(
       if (rooms.filter((r) => r.createdBy === userId).length > 1) return { ok: false };
     }
   }
-  return { ok: true, rooms };
+  const kept = new Set(rooms.map((r) => r.id));
+  return { ok: true, rooms, removed: current.filter((r) => !kept.has(r.id)).map((r) => r.id) };
 }
 
 /**
@@ -270,8 +284,8 @@ export function evaluateRoomsUpdate(
 export function shouldAdoptSeed(p: {
   hasBanRecord: boolean;
   hasLockRecord: boolean;
-  hasFallbackRecord?: boolean;
-  hasNameRecord?: boolean;
+  hasFallbackRecord: boolean;
+  hasNameRecord: boolean;
 }): {
   adoptBans: boolean;
   adoptLock: boolean;
