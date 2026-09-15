@@ -16,6 +16,7 @@ import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../../lib/spaceHeader
 interface SpaceGeneralTabProps {
   space: SpaceInfo;
   isOwner: boolean;
+  isLive: boolean;
   name: string;
   setName: (name: string) => void;
   /** Commits the name draft (blur / Enter), like Settings → Profile's display name. */
@@ -29,6 +30,7 @@ interface SpaceGeneralTabProps {
 export function SpaceGeneralTab({
   space,
   isOwner,
+  isLive,
   name,
   setName,
   commitName,
@@ -54,10 +56,12 @@ export function SpaceGeneralTab({
           hint={
             space.ownerId
               ? 'Only the Space Owner can change the name, banner and accent color.'
-              : 'This Space has no owner yet. Claiming it lets you rename it, set its banner and moderate it.'
+              : isLive
+                ? 'This Space has no owner yet. Claiming it lets you rename it, set its banner and moderate it.'
+                : 'This Space has no owner yet. Connect to it to claim ownership.'
           }
         >
-          {!space.ownerId && (
+          {!space.ownerId && isLive && (
             <button className="seg-btn" onClick={() => onClaimOwnership(space.id)}>
               Claim ownership
             </button>

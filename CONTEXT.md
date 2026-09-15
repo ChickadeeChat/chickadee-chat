@@ -98,7 +98,8 @@ is not free.
 
 ## Space Owner / Room Moderator
 
-The Space Owner (gold crown) is first-claim-wins and transferable, and holds
+The Space Owner (gold crown) is claimed by the Space's creator, transferable,
+and restored after a server restart from the copy every member saves; it holds
 every moderation power. The Room Moderator (silver crown) is *derived, never
 stored*: the longest-present member of a room, read off the room Map's insertion
 order. The owner outranks the moderator rather than displacing the slot.

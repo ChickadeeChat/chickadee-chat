@@ -34,7 +34,11 @@ export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | '
  * comment records only what is specific to it.
  */
 
-/** space id -> owning member's stable userId. No take-over mechanic exists, unlike spotlight. */
+/**
+ * space id -> owning member's stable userId. No take-over mechanic exists, unlike
+ * spotlight. After a restart the first joiner's saved copy restores it, so the
+ * window above reaches ownership only when nobody who connects knew the owner.
+ */
 export const spaceOwners = new Map<string, string>();
 
 /**

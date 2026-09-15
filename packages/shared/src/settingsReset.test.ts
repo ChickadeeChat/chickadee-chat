@@ -37,6 +37,7 @@ describe('SETTING_RESET_POLICY', () => {
       'spaces',
       'activeSpaceId',
       'lastGoodSignalingUrl',
+      'removedSpaceIdentityTokens',
       'customEmojis',
       'peerVolumes',
       'peerScreenVolumes',

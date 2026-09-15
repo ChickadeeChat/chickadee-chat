@@ -129,17 +129,15 @@ describe('welcome', () => {
     expect(decideSpaceSync(welcome({}), ctx())).toEqual({});
   });
 
-  it('reclaims ownership when the server forgot a record we still hold', () => {
-    const r = decideSpaceSync(welcome({ ownerId: null }), ctx({ findSpace: () => space({ ownerId: ME }) }));
-    expect(r.claimOwnership).toBe(true);
-    // Crucially NOT a demote to unowned while the reclaim is in flight.
+  it('keeps the recorded owner when the server has none, since erasing it offers the Space to anyone', () => {
+    const r = decideSpaceSync(welcome({ ownerId: null }), ctx({ findSpace: () => space({ ownerId: 'them' }) }));
     expect(r.ownerId).toBeUndefined();
   });
 
-  it('accepts an unowned Space we never owned', () => {
-    const r = decideSpaceSync(welcome({ ownerId: null }), ctx());
-    expect(r.claimOwnership).toBeUndefined();
-    expect(r.ownerId).toEqual({ spaceId: SPACE, ownerId: null });
+  it('records the owner the server holds', () => {
+    const r = decideSpaceSync(welcome({ ownerId: 'them' }), ctx());
+    expect(r.ownerId).toEqual({ spaceId: SPACE, ownerId: 'them' });
+    expect(r.seed).toBeUndefined();
   });
 
   it('picks up a rename we were offline for', () => {
@@ -194,14 +192,6 @@ describe('welcome — a rename made while away', () => {
     const r = decideSpaceSync(welcome({ ownerId: 'them', spaceName: 'Basement' }), pending());
     expect(r.pendingRename).toEqual({ spaceId: SPACE });
     expect(r.rename).toEqual({ spaceId: SPACE, name: 'Basement' });
-  });
-
-  it('pushes it through the post-restart ownership reclaim', () => {
-    // The reclaim branch skips seedIfOwner entirely, so without this the
-    // reclaim case has no path to the server at all.
-    const r = decideSpaceSync(welcome({ ownerId: null }), pending());
-    expect(r.claimOwnership).toBe(true);
-    expect(r.pendingRename).toEqual({ spaceId: SPACE, push: 'Attic' });
   });
 
   it('leaves it alone on an ordinary room switch', () => {

@@ -26,7 +26,7 @@ interface SpaceSettingsModalProps {
   onSaveBanner: (spaceId: string, bannerDataUrl: string | null) => void;
   /** Owner-only: set/change/clear the Space UI accent color. Live-sends immediately. */
   onSaveUiAccent: (spaceId: string, uiAccentColor: string | null) => void;
-  /** First-claim-wins ownership claim, shown when the Space has no recorded owner yet. */
+  /** First-claim-wins ownership claim, offered while connected to a Space with no recorded owner. */
   onClaimOwnership: (spaceId: string) => void;
   onClose: () => void;
   /** Whether the app is live-connected to THIS space (moderation actions need the live socket). */
@@ -172,6 +172,7 @@ export function SpaceSettingsModal({
         <SpaceGeneralTab
           space={space}
           isOwner={isOwner}
+          isLive={isLive}
           name={name}
           setName={setName}
           commitName={commit}

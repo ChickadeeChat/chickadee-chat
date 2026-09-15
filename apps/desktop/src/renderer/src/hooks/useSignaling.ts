@@ -114,6 +114,8 @@ export interface JoinParams {
    * can't accidentally strand the connection.
    */
   signalingUrls?: string[];
+  /** The persisted owner, which restores the server's record after a restart. */
+  ownerId?: string | null;
   bannerDataUrl?: string | null;
   uiAccentColor?: string | null;
 }
@@ -187,6 +189,10 @@ export function useSignaling(): Signaling {
   // Replayed on every socket open below, so an auto-reconnect re-proves this
   // client's claim to userId without any extra plumbing. '' = not yet minted.
   const identityTokenRef = useRef<string>('');
+  // Followed from the wire rather than fixed at join like the banner: a
+  // reconnect replaying a pre-transfer owner into a restarted server would hand
+  // the Space back to whoever gave it away.
+  const ownerIdRef = useRef<string | null>(null);
   /** Ordered endpoints to walk; index of the one the next connect() will use. */
   const endpointsRef = useRef<string[]>(['ws://localhost:8080']);
   const endpointIndexRef = useRef(0);
@@ -293,6 +299,7 @@ export function useSignaling(): Signaling {
           // Use space-specific secret if provided, else fallback to global.
           secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
           identityToken: identityTokenRef.current,
+          ownerId: ownerIdRef.current,
           bannerDataUrl: bannerDataUrlRef.current,
           uiAccentColor: uiAccentColorRef.current,
           soundboardClips: soundboardClipsRef.current,
@@ -326,6 +333,7 @@ export function useSignaling(): Signaling {
 
       // 3. Side effect: reset attempt counter on successful (re)connect.
       if (msg.type === 'welcome') attemptsRef.current = 0;
+      if ((msg.type === 'welcome' || msg.type === 'owner-state') && msg.ownerId) ownerIdRef.current = msg.ownerId;
 
       // 4. Apply the presence state update.
       setState((prev) => applyPresenceUpdate(prev, msg));
@@ -387,6 +395,7 @@ export function useSignaling(): Signaling {
         endpointsRef.current = params.signalingUrls;
         endpointIndexRef.current = 0;
       }
+      ownerIdRef.current = params.ownerId ?? null;
       bannerDataUrlRef.current = params.bannerDataUrl ?? null;
       uiAccentColorRef.current = params.uiAccentColor ?? null;
       setState({ ...INITIAL, status: 'connecting', rooms: params.rooms });

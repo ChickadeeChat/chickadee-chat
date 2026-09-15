@@ -93,3 +93,22 @@ describe('SpaceSettingsModal — Sidebar Delete/Leave action', () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe('SpaceSettingsModal — Claim ownership', () => {
+  const unowned = { ...space, ownerId: null };
+
+  it('claims an unowned Space while connected to it', () => {
+    const onClaimOwnership = vi.fn();
+    render(<SpaceSettingsModal {...baseProps} space={unowned} myUserId="user-2" isLive onClaimOwnership={onClaimOwnership} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Claim ownership' }));
+    expect(onClaimOwnership).toHaveBeenCalledWith('space-1');
+  });
+
+  it('asks to connect first rather than offering a claim that cannot be sent', () => {
+    render(<SpaceSettingsModal {...baseProps} space={unowned} myUserId="user-2" />);
+
+    expect(screen.queryByRole('button', { name: 'Claim ownership' })).toBeNull();
+    expect(screen.getByText('This Space has no owner yet. Connect to it to claim ownership.')).toBeDefined();
+  });
+});

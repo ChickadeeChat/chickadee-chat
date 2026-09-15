@@ -196,6 +196,32 @@ describe('useSpaces.deleteSpace', () => {
   });
 });
 
+/**
+ * The server keeps a userId's token binding after the Space leaves our list, so
+ * a Space added back with a freshly minted token is refused as identity-conflict.
+ */
+describe('useSpaces — identity token across removing a Space', () => {
+  it('adding a removed Space back presents the token it had', async () => {
+    const { result } = mount();
+    let before = '';
+    act(() => {
+      before = result.current.ensureSpaceIdentityToken('space-1');
+    });
+
+    act(() => result.current.deleteSpace('space-1'));
+    await act(async () => {
+      await result.current.addSpace('space-1', 'join');
+    });
+
+    let after = '';
+    act(() => {
+      after = result.current.ensureSpaceIdentityToken('space-1');
+    });
+    expect(after).toBe(before);
+    expect(store.getSpaces().find((s) => s.id === 'space-1')!.identityToken).toBe(before);
+  });
+});
+
 describe('useSpaces.setPendingSpaceName', () => {
   it('marks an unsent rename in state and on disk', () => {
     const { result } = mount();

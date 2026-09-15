@@ -256,8 +256,6 @@ export function App(): React.JSX.Element {
     updateSpaceModeration,
     setPendingSpaceName,
     ensureSpaceIdentityToken,
-    pendingOwnerClaimSpaceId,
-    clearPendingOwnerClaim,
     importSpaces,
   } = useSpaces(leaveRoom, signaling.verifySpace, userId);
   // Which half `SpaceSetupModal` opens on, or null for closed. Onboarding mounts
@@ -796,6 +794,7 @@ export function App(): React.JSX.Element {
         // available before the socket opens and on every later reconnect.
         identityToken: ensureSpaceIdentityToken(currentSpaceId),
         signalingUrls: signalingEndpoints,
+        ownerId: activeSpace?.ownerId ?? null,
         bannerDataUrl: activeSpace?.bannerDataUrl ?? null,
         uiAccentColor: activeSpace?.uiAccentColor ?? null,
       });
@@ -836,15 +835,6 @@ export function App(): React.JSX.Element {
     leaveRoom,
     setModNotice,
   });
-
-  // One-shot: right after a brand-new space's first successful connection,
-  // auto-claim ownership (guaranteed to win — the space is empty at this point).
-  useEffect(() => {
-    if (signaling.status === 'connected' && pendingOwnerClaimSpaceId && pendingOwnerClaimSpaceId === currentSpaceId) {
-      signaling.send({ type: 'claim-ownership' });
-      clearPendingOwnerClaim();
-    }
-  }, [signaling.status, pendingOwnerClaimSpaceId, currentSpaceId, signaling.send, clearPendingOwnerClaim]);
 
   // Both halves of this client's presence (the enum + the custom status line)
   // live in one hook because they ride one `status-state` message and must

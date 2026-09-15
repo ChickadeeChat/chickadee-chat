@@ -158,7 +158,7 @@ export type ClientMessage =
   // it in this space. The whole authority model keys on userId, so unbound,
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken: string; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips?: SoundboardClipMeta[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken: string; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips?: SoundboardClipMeta[] }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }

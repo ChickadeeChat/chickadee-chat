@@ -69,10 +69,6 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
       if (r.banner) opts.updateSpaceBanner(r.banner.spaceId, r.banner.bannerDataUrl);
       if (r.uiAccent) opts.updateSpaceUiAccent(r.uiAccent.spaceId, r.uiAccent.uiAccentColor);
       if (r.moderation) opts.updateSpaceModeration(r.moderation.spaceId, r.moderation.patch);
-      if (r.claimOwnership) opts.send({ type: 'claim-ownership' });
-      // After the claim, never before: `handleRenameSpace` is owner-gated on the
-      // server's `spaceOwners`, which the claim is what repopulates after a
-      // restart. One socket and the server's single message loop keep the order.
       if (r.pendingRename) {
         const { spaceId, push } = r.pendingRename;
         if (push !== undefined) {

@@ -44,12 +44,6 @@ export interface SpaceSyncResult {
   uiAccent?: { spaceId: string; uiAccentColor: string | null };
   moderation?: { spaceId: string; patch: SpaceModerationPatch };
   cue?: SfxType;
-  /**
-   * Take ownership back after a server restart dropped the record while we are
-   * still the locally-recorded owner. Uncontested: first-claim-wins is already
-   * the trust model and nobody else has claimed it.
-   */
-  claimOwnership?: boolean;
   /** Send the one-shot moderation seed — this connection has confirmed us owner. */
   seed?: boolean;
   /**
@@ -81,7 +75,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 
     case 'owner-state': {
       const out: SpaceSyncResult = { ownerId: { spaceId: msg.spaceId, ownerId: msg.ownerId } };
-      // A real transfer-in, not our own creation or reclaim confirming: the
+      // A real transfer-in, not our own creation or claim confirming: the
       // locally-known owner was somebody else.
       if (msg.ownerId === ctx.userId && ctx.findSpace(msg.spaceId)?.ownerId !== ctx.userId) out.cue = 'ownership';
       if (msg.spaceId === ctx.currentSpaceId && seedIfOwner(ctx, msg.ownerId)) out.seed = true;
@@ -139,14 +133,13 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 
       // Fresh space-join only: a same-space room-switch welcome omits these
       // fields entirely, so `!== undefined` (not `?? null`) is what keeps an
-      // ordinary room switch from wiping known owner/banner state.
-      if (msg.ownerId !== undefined) {
-        if (msg.ownerId === null && ctx.findSpace(spaceId)?.ownerId === ctx.userId) {
-          out.claimOwnership = true;
-        } else {
-          out.ownerId = { spaceId, ownerId: msg.ownerId };
-          if (seedIfOwner(ctx, msg.ownerId)) out.seed = true;
-        }
+      // ordinary room switch from wiping known banner state. A null owner is
+      // never recorded: our join seeds the server from this record, so null
+      // means nobody connected knew one, and erasing ours there is what offered
+      // a restarted Space to whoever clicked Claim first.
+      if (msg.ownerId) {
+        out.ownerId = { spaceId, ownerId: msg.ownerId };
+        if (seedIfOwner(ctx, msg.ownerId)) out.seed = true;
       }
       if (msg.bannerDataUrl !== undefined) out.banner = { spaceId, bannerDataUrl: msg.bannerDataUrl };
       if (msg.uiAccentColor !== undefined) out.uiAccent = { spaceId, uiAccentColor: msg.uiAccentColor };
@@ -164,7 +157,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       const pending = msg.ownerId === undefined ? undefined : known?.pendingName;
       // The server's own answer this connection, not our possibly-stale copy —
       // a rename it would refuse leaves us on a name nobody else has.
-      const stillOurs = out.claimOwnership === true || msg.ownerId === ctx.userId;
+      const stillOurs = msg.ownerId === ctx.userId;
       if (pending !== undefined && stillOurs) {
         out.pendingRename = { spaceId, push: pending };
       } else {

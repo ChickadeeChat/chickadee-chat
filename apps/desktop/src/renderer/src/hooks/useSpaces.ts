@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { DEFAULT_ROOMS, mergeImportedSpaces, resolveEndpoints, type BannedUser, type SpaceInfo, type Room } from '@chickadee/shared';
-import { store } from '../lib/settings';
+import { readSetting, store, writeSetting } from '../lib/settings';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 
 /** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
@@ -43,9 +43,6 @@ export interface UseSpacesResult {
   ensureSpaceIdentityToken: (spaceId: string) => string;
   /** Restores Spaces from a settings backup — a union by id, the local record (and its token) winning. */
   importSpaces: (imported: SpaceInfo[]) => void;
-  /** Set right after creating a brand-new space, so the app can auto-send `claim-ownership` once connected. */
-  pendingOwnerClaimSpaceId: string | null;
-  clearPendingOwnerClaim: () => void;
 }
 
 export function useSpaces(
@@ -79,8 +76,6 @@ export function useSpaces(
   const [spaces, setSpaces] = useState<SpaceInfo[]>(() => store.getSpaces());
   const [currentSpaceId, setCurrentSpaceId] = useState<string | null>(() => store.getActiveSpaceId());
   const [rooms, setRooms] = useState<Room[]>(() => store.getRooms());
-  const [pendingOwnerClaimSpaceId, setPendingOwnerClaimSpaceId] = useState<string | null>(null);
-  const clearPendingOwnerClaim = useCallback(() => setPendingOwnerClaimSpaceId(null), []);
 
   // `null` is the no-Space state: connected nowhere, with the space menu open.
   // Not exposed on the result type — the only way in is leaving the active Space.
@@ -123,16 +118,14 @@ export function useSpaces(
       rooms: DEFAULT_ROOMS,
       customSignalingUrl,
       joinSecret,
-      // No `set-banner` send: the join payload carries the record's banner and
-      // handleJoin seeds it into an empty Space, which is the only path open
-      // here anyway — ownership isn't claimed until that connection lands.
+      // No `set-banner` or `claim-ownership` send: the join payload carries the
+      // record's banner and owner, and handleJoin seeds both into an empty Space.
       ...(type === 'create' ? { ownerId: userId, ...(bannerDataUrl ? { bannerDataUrl } : {}) } : {}),
     };
     const nextSpaces = [...spaces, newSpace];
     store.setSpaces(nextSpaces);
     setSpaces(nextSpaces);
     switchSpace(spaceId);
-    if (type === 'create') setPendingOwnerClaimSpaceId(spaceId);
     return { ok: true };
   }
 
@@ -145,6 +138,10 @@ export function useSpaces(
   // the user does deliberately from the space menu, never a side effect of
   // leaving somewhere else.
   function deleteSpace(spaceId: string): void {
+    const token = store.getSpaces().find((s) => s.id === spaceId)?.identityToken;
+    if (token) {
+      writeSetting('removedSpaceIdentityTokens', { ...readSetting('removedSpaceIdentityTokens'), [spaceId]: token });
+    }
     const nextSpaces = spaces.filter((s) => s.id !== spaceId);
     store.setSpaces(nextSpaces);
     setSpaces(nextSpaces);
@@ -215,7 +212,8 @@ export function useSpaces(
   }, []);
 
   /**
-   * This Space's identity token, minting and persisting one on first use.
+   * This Space's identity token: the one it had if it was removed and added
+   * back, otherwise minted and persisted on first use.
    *
    * Synchronous by necessity: the caller is the join effect, which needs the
    * token in the same tick to put it on the wire — waiting a render for
@@ -228,9 +226,12 @@ export function useSpaces(
   const ensureSpaceIdentityToken = useCallback((spaceId: string): string => {
     const persisted = store.getSpaces().find((s) => s.id === spaceId);
     if (persisted?.identityToken) return persisted.identityToken;
-    const token = crypto.randomUUID();
+    const { [spaceId]: removed, ...stillRemoved } = readSetting('removedSpaceIdentityTokens');
+    const token = removed ?? crypto.randomUUID();
     store.setSpaces(store.getSpaces().map((s) => (s.id === spaceId ? { ...s, identityToken: token } : s)));
     setSpaces((prev) => prev.map((s) => (s.id === spaceId ? { ...s, identityToken: token } : s)));
+    // Only once the record holds it, so a crash in between can't lose the token.
+    if (removed) writeSetting('removedSpaceIdentityTokens', stillRemoved);
     return token;
   }, []);
 
@@ -275,7 +276,5 @@ export function useSpaces(
     updateSpaceModeration,
     ensureSpaceIdentityToken,
     importSpaces,
-    pendingOwnerClaimSpaceId,
-    clearPendingOwnerClaim,
   };
 }

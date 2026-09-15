@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { ClientMessage, ServerMessage } from '@chickadee/shared';
 import { resetState, spaceBans, spaceLocks, spaceOwners, spaceConnections, spacePresence, spaces, rooms, roomLocks } from '../state';
-import { handleJoin, handleJoinRoom } from './room';
+import { MAX_IDENTITIES_PER_SPACE } from '../config';
+import { handleDisconnect, handleJoin, handleJoinRoom } from './room';
 
 /**
  * Minimal stand-in for a ws socket: `send` records, `close` flips readyState so
@@ -129,6 +130,16 @@ describe('handleJoin — admission gates', () => {
     expect(s.first('welcome')).toMatchObject({ rooms: saved });
   });
 
+  it("restores the owner from a joiner's saved copy, never over the owner the server holds", () => {
+    const s = socket();
+    join(s, { userId: 'user-bob', ownerId: 'user-ada' });
+    expect(spaceOwners.get('space-1')).toBe('user-ada');
+    expect(s.first('welcome')?.ownerId).toBe('user-ada');
+
+    join(socket(), { userId: 'user-cy', ownerId: 'user-cy' });
+    expect(spaceOwners.get('space-1')).toBe('user-ada');
+  });
+
   it('ignores a join without a userId, as it does one without a spaceId', () => {
     const s = socket();
     expect(join(s, { userId: '' })).toBeNull();
@@ -232,5 +243,22 @@ describe('handleJoin — identity binding runs before ghost cleanup', () => {
     const live = spaceConnections.get('space-1')!;
     expect(live.has(first.peer.id)).toBe(false);
     expect(live.has(second.peer.id)).toBe(true);
+  });
+
+  it('never evicts the owner or a connected member to make room for throwaway identities', () => {
+    spaceOwners.set('space-1', 'user-owner');
+    handleDisconnect(join(socket(), { userId: 'user-owner', identityToken: ADA_TOKEN, room: null })!);
+    join(socket(), { userId: 'user-bob', identityToken: ADA_TOKEN, room: null });
+    for (let i = 0; i < MAX_IDENTITIES_PER_SPACE; i++) {
+      handleDisconnect(join(socket(), { userId: `user-junk-${i}`, room: null })!);
+    }
+
+    for (const userId of ['user-owner', 'user-bob']) {
+      const impostor = socket();
+      expect(join(impostor, { userId, identityToken: OTHER_TOKEN, room: null })).toBeNull();
+      expect(impostor.first('join-denied')?.reason).toBe('identity-conflict');
+    }
+    // The cap still trims: the oldest throwaway binding is gone.
+    expect(join(socket(), { userId: 'user-junk-0', identityToken: OTHER_TOKEN, room: null })).not.toBeNull();
   });
 });

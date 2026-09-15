@@ -46,10 +46,10 @@ function joinDeniedMessage(
     case 'space-full':
       return 'This Space is full. Try again once someone leaves.';
     case 'identity-conflict':
-      // Realistically either another of your own devices/sessions holds the
-      // binding, or someone claimed your userId while the server had no record
-      // of it (see spaceIdentities' restart caveat). Say what to actually do.
-      return 'Another session is already using your identity in this Space. Close it and retry. If this persists, reset your identity in Settings.';
+      // Our userId is bound to a token this device doesn't hold: one it lost, or
+      // one presented by someone who claimed our userId while the server had no
+      // record. Nothing in the app can clear that binding; a server restart does.
+      return 'This Space has your identity on record under a different key, so its signaling server refused the connection. You can rejoin once that server restarts.';
   }
 }
 

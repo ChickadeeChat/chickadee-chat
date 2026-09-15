@@ -216,6 +216,7 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   spaces: null,
   activeSpaceId: null,
   lastGoodSignalingUrl: null,
+  removedSpaceIdentityTokens: null,
   chatVisible: null,
   noiseSuppression: 'Noise Suppression',
   echoCancellation: 'Echo Cancellation',

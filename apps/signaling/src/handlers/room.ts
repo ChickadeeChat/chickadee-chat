@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
   MAX_DISPLAY_NAME_LEN,
+  MAX_ID_LEN,
   MAX_PEERS_HYBRID,
   MAX_VOICE_PREF_LEN,
   clampString,
@@ -115,8 +116,13 @@ function claimIdentity(socket: WebSocket, spaceId: string, userId: string, prese
     spaceIdentities.set(spaceId, map);
     // Unlike bans, this map grows with every distinct userId that has ever
     // joined, so a client cycling userIds could inflate one Space indefinitely.
-    // Evicting a binding just makes that userId claimable again.
-    for (const stale of planLruEvictions(map.keys(), map.size, MAX_IDENTITIES_PER_SPACE)) {
+    // Evicting a binding makes that userId claimable again, so the owner and
+    // anyone connected are never evicted: otherwise a burst of throwaway joins
+    // pushes them out and the next join under their userId takes their place.
+    const owner = spaceOwners.get(spaceId);
+    const live = new Set([...(spaceConnections.get(spaceId)?.values() ?? [])].map((c) => c.peer.userId));
+    const evictable = (uid: string) => uid !== userId && uid !== owner && !live.has(uid);
+    for (const stale of planLruEvictions(map.keys(), map.size, MAX_IDENTITIES_PER_SPACE, evictable)) {
       map.delete(stale);
     }
   } else if (identities) {
@@ -183,10 +189,12 @@ function buildPeer(id: PeerId, userId: string, msg: Extract<ClientMessage, { typ
 
 /**
  * Resurrect-from-the-joining-client, the same discipline as the room-list seed.
- * Any joiner may seed these: unlike ownership, a wrong seed is a stale picture
- * until the owner re-sends, not a trust concern. Only a NON-NULL value seeds — a
- * joiner with no cached banner must not lock the map to "no banner" ahead of the
- * owner's rejoin, wiping a real one it never saw.
+ * Any joiner may seed these. A wrong banner or accent is a stale picture until
+ * the owner re-sends. The owner is seeded too, because every member persists it:
+ * left empty after a restart, the record goes to whoever claims first, while
+ * seeded, a stock client can only restore the owner everyone recorded. Only a
+ * NON-NULL value seeds — a joiner with no cached banner must not lock the map to
+ * "no banner" ahead of the owner's rejoin, wiping a real one it never saw.
  *
  * Runs after the connection is registered in spaceConnections and before
  * `welcome` reads the banner back. That ordering is load-bearing: both LRUs
@@ -195,6 +203,8 @@ function buildPeer(id: PeerId, userId: string, msg: Extract<ClientMessage, { typ
  * entries are all live would evict the sticky state of the Space being joined.
  */
 function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { type: 'join' }>, userId: string): void {
+  const ownerId = clampString(msg.ownerId, MAX_ID_LEN);
+  if (!spaceOwners.has(spaceId) && ownerId) spaceOwners.set(spaceId, ownerId);
   if (!spaceBanners.has(spaceId) && msg.bannerDataUrl != null) {
     rememberBanner(spaceId, { dataUrl: sanitizeBannerDataUrl(msg.bannerDataUrl), setBy: userId });
   }

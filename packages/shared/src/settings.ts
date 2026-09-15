@@ -102,6 +102,13 @@ export interface PersistedSettings {
    * drifts back to the primary once it recovers.
    */
   lastGoodSignalingUrl: Record<string, EndpointPreference>;
+  /**
+   * Space id -> the `identityToken` of a Space removed from this device. The
+   * server keeps that binding after the Space leaves our list, so adding it back
+   * has to present the same token: a fresh one is refused as `identity-conflict`
+   * until the server restarts.
+   */
+  removedSpaceIdentityTokens: Record<string, string>;
   chatVisible: boolean;
   noiseSuppression: boolean;
   echoCancellation: boolean;
@@ -429,6 +436,7 @@ export function defaultSettings(): PersistedSettings {
     spaces: [],
     activeSpaceId: null,
     lastGoodSignalingUrl: {},
+    removedSpaceIdentityTokens: {},
     chatVisible: false,
     noiseSuppression: true,
     echoCancellation: true,
@@ -594,6 +602,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   spaces: 'preserve',
   activeSpaceId: 'preserve',
   lastGoodSignalingUrl: 'preserve',
+  removedSpaceIdentityTokens: 'preserve',
   // Authored content and per-person data, not preferences.
   customStatusEmoji: 'preserve',
   customStatusText: 'preserve',
@@ -764,6 +773,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   userId: 'skip',
   activeSpaceId: 'skip',
   lastGoodSignalingUrl: 'skip',
+  removedSpaceIdentityTokens: 'skip',
   inputDeviceId: 'skip',
   outputDeviceId: 'skip',
   cameraDeviceId: 'skip',
