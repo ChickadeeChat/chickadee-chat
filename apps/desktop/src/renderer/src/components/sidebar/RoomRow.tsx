@@ -138,13 +138,12 @@ export function RoomRow({
             aria-label="Room locked"
           />
         )}
-        {occupancy > 0 && (
-          <span
-            className={`room-row__count${full ? ' room-row__count--full' : ''}${refused === 'room-full' ? ' room-row__refused' : ''}`}
-          >
-            {occupancy}/{cap}
-          </span>
-        )}
+        <span
+          className={`room-row__count${occupancy === 0 ? ' room-row__count--empty' : ''}${full ? ' room-row__count--full' : ''}${refused === 'room-full' ? ' room-row__refused' : ''}`}
+          title={`${occupancy}/${cap}`}
+        >
+          {occupancy}/{cap}
+        </span>
       </button>
       {/* A sibling, never a child: .room-row__main is itself a button, and a click inside it joins or leaves. */}
       <button

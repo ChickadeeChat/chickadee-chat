@@ -806,6 +806,17 @@
   color: var(--active-text);
 }
 
+.room-row__count--empty {
+  display: none;
+  color: var(--dim);
+}
+
+.room-row:hover .room-row__count--empty,
+.room-row__main:focus-visible .room-row__count--empty,
+.room-row:has(.room-row__settings:focus-visible) .room-row__count--empty {
+  display: inline-flex;
+}
+
 .room-row__refused {
   animation: refusedFlash var(--dur-2) var(--ease) 2;
 }

@@ -75,3 +75,32 @@ describe('RoomRow refusal flash', () => {
     expect(container.querySelector('.room-row__refused')).toBeNull();
   });
 });
+
+describe('RoomRow capacity count', () => {
+  it('renders count with empty class for room with no users', () => {
+    const { container } = render(<RoomRow {...baseProps} users={[]} />);
+    const count = container.querySelector('.room-row__count');
+    expect(count).not.toBeNull();
+    expect(count?.classList.contains('room-row__count--empty')).toBe(true);
+    expect(count?.textContent).toBe('0/2');
+    expect(count?.getAttribute('title')).toBe('0/2');
+  });
+
+  it('renders count without empty class for room with users', () => {
+    const { container } = render(<RoomRow {...baseProps} users={[inside('a')]} />);
+    const count = container.querySelector('.room-row__count');
+    expect(count).not.toBeNull();
+    expect(count?.classList.contains('room-row__count--empty')).toBe(false);
+    expect(count?.textContent).toBe('1/2');
+    expect(count?.getAttribute('title')).toBe('1/2');
+  });
+
+  it('renders default capacity of 8 when room has no userLimit', () => {
+    const defaultRoom: Room = { id: 'lounge', label: 'Lounge', icon: 'sofa' };
+    const { container } = render(<RoomRow {...baseProps} room={defaultRoom} users={[]} />);
+    const count = container.querySelector('.room-row__count');
+    expect(count?.textContent).toBe('0/8');
+    expect(count?.getAttribute('title')).toBe('0/8');
+  });
+});
+
