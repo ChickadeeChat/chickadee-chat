@@ -699,9 +699,8 @@
 }
 
 
-/* Keyed on the ROW, so the veil holds while the pointer is on the settings cog,
-   which is a sibling of the main button rather than inside it. */
-.room-row:hover .room-row__main,
+.room-row__main:hover,
+.room-row:has(.room-row__settings:hover) .room-row__main,
 .room-row--create:hover {
   background: var(--veil-1);
 }
@@ -740,7 +739,8 @@
   transition: transform var(--dur-2) var(--ease), opacity var(--dur-2) var(--ease);
 }
 
-.room-row:hover .room-row__main::before {
+.room-row__main:hover::before,
+.room-row:has(.room-row__settings:hover) .room-row__main::before {
   opacity: 1;
   transform: translateY(-50%) scaleY(1);
 }
@@ -811,9 +811,9 @@
   color: var(--dim);
 }
 
-.room-row:hover .room-row__count--empty,
+.room-row__main:hover .room-row__count--empty,
 .room-row__main:focus-visible .room-row__count--empty,
-.room-row:has(.room-row__settings:focus-visible) .room-row__count--empty {
+.room-row:has(.room-row__settings:hover, .room-row__settings:focus-visible) .room-row__count--empty {
   display: inline-flex;
 }
 
@@ -831,14 +831,15 @@
   transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
-.room-row:hover .room-row__settings,
+.room-row__main:hover ~ .room-row__settings,
+.room-row__settings:hover,
 .room-row__settings:focus-visible {
   opacity: 1;
 }
 
 /* The lock and count step aside for the cog: a discrete snap, never animated. */
-.room-row:hover .room-row__main,
-.room-row:has(.room-row__settings:focus-visible) .room-row__main {
+.room-row__main:hover,
+.room-row:has(.room-row__settings:hover, .room-row__settings:focus-visible) .room-row__main {
   padding-right: calc(var(--s-2) * 2 + 24px);
 }
 
