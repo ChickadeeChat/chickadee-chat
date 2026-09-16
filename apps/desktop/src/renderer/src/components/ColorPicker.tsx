@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useSetting } from '../hooks/useSetting';
 import { readSetting } from '../lib/settings';
-import { MAX_CUSTOM_COLORS, randomAccentColor, rememberColor, USER_COLORS } from '../lib/userColors';
+import { MAX_CUSTOM_COLORS, randomAccentColor, rememberColor, rememberRandomColor, replaceCustomColor, USER_COLORS } from '../lib/userColors';
 
 interface ColorPickerProps {
   /** The selected color ('#rrggbb'); '' or null when nothing is picked. */
@@ -25,6 +25,13 @@ interface ColorPickerProps {
   children?: React.ReactNode;
 }
 
+/** A saved swatch being re-mixed; `from` is the color it held when the chooser opened. */
+interface Edit {
+  index: number;
+  from: string;
+  color: string;
+}
+
 /**
  * The one color picker: a row of curated presets over a row of the user's own
  * remembered picks. The custom row is `PersistedSettings.customColors`, shared
@@ -39,6 +46,12 @@ interface ColorPickerProps {
  * the still-open dialog belongs to, killing it under the user's cursor. One
  * session therefore contributes at most one color, so that can only happen
  * once the dialog is already gone.
+ *
+ * Double-clicking a saved swatch re-mixes it the same way, recoloring it in
+ * place and saving over it once the chooser closes. Each saved swatch carries
+ * its own input instead of sharing one moved into place on open: Chromium
+ * reads the input's box without running layout when the chooser opens, so a
+ * moved input anchors the chooser wherever it sat at the last layout.
  */
 export function ColorPicker({
   value,
@@ -52,6 +65,8 @@ export function ColorPicker({
   const [customColors, setCustomColors] = useSetting('customColors');
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
+  const [editing, setEditing] = useState<Edit | null>(null);
+  const editRef = useRef<Edit | null>(null);
   const addRef = useRef<HTMLLabelElement>(null);
   const canAdd = customColors.length < MAX_CUSTOM_COLORS;
 
@@ -65,6 +80,16 @@ export function ColorPicker({
     setCustomColors(rememberColor(readSetting('customColors'), color));
   }, [setCustomColors]);
 
+  const commitEdit = useCallback(() => {
+    const edit = editRef.current;
+    if (!edit) return;
+    editRef.current = null;
+    setEditing(null);
+    if (edit.color !== edit.from) {
+      setCustomColors(replaceCustomColor(readSetting('customColors'), edit.index, edit.color));
+    }
+  }, [setCustomColors]);
+
   useEffect(() => {
     // What ends a mix: a press anywhere but the add slot (the user moving on),
     // or the window coming back if the chooser took focus away — Chromium's
@@ -74,30 +99,42 @@ export function ColorPicker({
     // INSIDE the chooser, which graduates a swatch per drag stroke and, at the
     // cap, unmounts the input under the open dialog. Pressing the slot itself
     // resumes the same draft, deliberately: graduating there could unmount the
-    // input before the chooser opens.
+    // input before the chooser opens. A re-mix ends on any press, the slot
+    // included: committing one never changes the row's length, so it cannot
+    // unmount the slot.
+    const end = (): void => {
+      commit();
+      commitEdit();
+    };
     const outside = (e: PointerEvent): void => {
+      commitEdit();
       if (!addRef.current?.contains(e.target as Node)) commit();
     };
-    window.addEventListener('focus', commit);
+    window.addEventListener('focus', end);
     document.addEventListener('pointerdown', outside, true);
     return () => {
-      window.removeEventListener('focus', commit);
+      window.removeEventListener('focus', end);
       document.removeEventListener('pointerdown', outside, true);
-      commit();
+      end();
     };
-  }, [commit]);
+  }, [commit, commitEdit]);
 
   const shown = (value || '').toLowerCase();
   const listed = [...USER_COLORS, ...customColors].some((c) => c.toLowerCase() === shown);
 
-  function swatch(color: string): React.JSX.Element {
+  function swatch(
+    color: string,
+    key = color,
+    onEdit?: React.MouseEventHandler<HTMLButtonElement>,
+  ): React.JSX.Element {
     return (
       <button
-        key={color}
+        key={key}
         type="button"
         className={`accent-swatch${color.toLowerCase() === shown ? ' accent-swatch--active' : ''}`}
         style={{ background: color }}
         onClick={() => onPick(color)}
+        onDoubleClick={onEdit}
         aria-label={`Use ${label} ${color}`}
       />
     );
@@ -110,27 +147,53 @@ export function ColorPicker({
     (onDraft ?? onPick)(color);
   }
 
+  function startEdit(index: number, color: string, input: HTMLInputElement): void {
+    const from = color.toLowerCase();
+    editRef.current = { index, from, color: from };
+    input.showPicker();
+  }
+
+  function draftEdit(next: string): void {
+    if (!editRef.current) return;
+    const edit = { ...editRef.current, color: next.toLowerCase() };
+    editRef.current = edit;
+    setEditing(edit);
+    (onDraft ?? onPick)(edit.color);
+  }
+
   return (
     <div className="color-picker">
-      <div className="accent-swatches">{USER_COLORS.map(swatch)}</div>
+      <div className="accent-swatches">{USER_COLORS.map((c) => swatch(c))}</div>
       <div className="accent-swatches">
-        {customColors.map((c) => (
+        {customColors.map((c, i) => (
           // Sibling, not nested: a <button> inside a <button> is invalid and
           // the inner one would never receive the click.
-          <span key={c} className="color-picker__saved">
-            {swatch(c)}
+          <span key={`${c}-${i}`} className="color-picker__saved">
+            {/* Keyed on the saved color, not the draft: while this box anchors
+                an open chooser, only attributes may change inside it (see the
+                add slot below). */}
+            {swatch(editing?.index === i ? editing.color : c, c, (e) =>
+              startEdit(i, c, e.currentTarget.nextElementSibling as HTMLInputElement),
+            )}
+            <input
+              type="color"
+              defaultValue={c}
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => draftEdit(e.target.value)}
+            />
             <button
               type="button"
               className="color-picker__forget"
               title="Forget this color"
               aria-label={`Forget the custom color ${c}`}
-              onClick={() => setCustomColors(customColors.filter((x) => x !== c))}
+              onClick={() => setCustomColors(customColors.filter((_, idx) => idx !== i))}
             >
               <X size={9} />
             </button>
           </span>
         ))}
-        {shown && !listed && shown !== pending && (
+        {shown && !listed && shown !== pending && shown !== editing?.color && (
           <button
             type="button"
             className="accent-swatch accent-swatch--active"
@@ -166,7 +229,7 @@ export function ColorPicker({
             className="seg-btn accent-reset"
             onClick={() => {
               const color = randomAccentColor();
-              setCustomColors(rememberColor(readSetting('customColors'), color));
+              setCustomColors(rememberRandomColor(readSetting('customColors'), color));
               onPick(color);
             }}
           >

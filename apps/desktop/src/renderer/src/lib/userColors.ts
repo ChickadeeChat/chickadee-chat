@@ -34,6 +34,17 @@ export function rememberColor(list: string[], color: string): string[] {
   return known || list.length >= MAX_CUSTOM_COLORS ? list : [...list, color];
 }
 
+export function rememberRandomColor(list: string[], color: string): string[] {
+  return [...list.slice(0, MAX_CUSTOM_COLORS - 1), color];
+}
+
+export function replaceCustomColor(list: string[], index: number, color: string): string[] {
+  if (index < 0 || index >= list.length) return list;
+  const next = [...list];
+  next[index] = color;
+  return next;
+}
+
 /** The UI accent baked into theme.css as `--orange`. Must stay equal to it:
  *  matching this value is how the accent effect knows to drop its overrides
  *  and let the stylesheet's own token stand. Lowercase — call sites compare. */

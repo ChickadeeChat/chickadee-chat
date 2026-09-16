@@ -8061,9 +8061,10 @@ body.soundboard-manager-dragging * {
   border-color: var(--text);
 }
 
-/* Not scoped to --custom: the add slot drops that class while it holds a
-   drafted color, and the input has to stay invisibly on top either way. */
-.accent-swatch input[type='color'] {
+/* Invisible, filling the swatch it opens from: the OS chooser anchors to the
+   input's own box. */
+.accent-swatch input[type='color'],
+.color-picker__saved input[type='color'] {
   position: absolute;
   inset: 0;
   /* The native color input has its own intrinsic min-width (larger than this
@@ -8074,6 +8075,11 @@ body.soundboard-manager-dragging * {
   min-width: 0;
   opacity: 0;
   cursor: pointer;
+}
+
+/* Opened by double-click only, so presses fall through to the swatch. */
+.color-picker__saved input[type='color'] {
+  pointer-events: none;
 }
 
 .accent-reset {

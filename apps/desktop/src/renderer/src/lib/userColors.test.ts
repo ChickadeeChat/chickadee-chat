@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MAX_CUSTOM_COLORS, USER_COLORS, contrastInk, hslToHex, randomAccentColor, rememberColor, resolveAccentColor, resolveOnAccent, userColor, withAlpha } from './userColors';
+import { MAX_CUSTOM_COLORS, USER_COLORS, contrastInk, hslToHex, randomAccentColor, rememberColor, rememberRandomColor, replaceCustomColor, resolveAccentColor, resolveOnAccent, userColor, withAlpha } from './userColors';
 
 describe('withAlpha', () => {
   it('wraps a hex color in a color-mix with the given opacity percent', () => {
@@ -127,5 +127,30 @@ describe('rememberColor', () => {
   it('evicts nothing at the cap — the add slot is hidden instead', () => {
     const full = Array.from({ length: MAX_CUSTOM_COLORS }, (_, i) => `#0000${i}${i}`);
     expect(rememberColor(full, '#abcdef')).toEqual(full);
+  });
+});
+
+describe('rememberRandomColor', () => {
+  it('appends a rolled color when below cap', () => {
+    expect(rememberRandomColor(['#111111'], '#222222')).toEqual(['#111111', '#222222']);
+  });
+
+  it('cycles the 8th slot in place when at cap', () => {
+    const full = Array.from({ length: MAX_CUSTOM_COLORS }, (_, i) => `#0000${i}${i}`);
+    const cycled = rememberRandomColor(full, '#abcdef');
+    expect(cycled.length).toBe(MAX_CUSTOM_COLORS);
+    expect(cycled[MAX_CUSTOM_COLORS - 1]).toBe('#abcdef');
+    expect(cycled.slice(0, MAX_CUSTOM_COLORS - 1)).toEqual(full.slice(0, MAX_CUSTOM_COLORS - 1));
+  });
+});
+
+describe('replaceCustomColor', () => {
+  it('replaces a color at the specified index in-place', () => {
+    expect(replaceCustomColor(['#111111', '#222222', '#333333'], 1, '#444444')).toEqual(['#111111', '#444444', '#333333']);
+  });
+
+  it('leaves the list untouched when index is out of bounds', () => {
+    expect(replaceCustomColor(['#111111'], -1, '#222222')).toEqual(['#111111']);
+    expect(replaceCustomColor(['#111111'], 1, '#222222')).toEqual(['#111111']);
   });
 });
