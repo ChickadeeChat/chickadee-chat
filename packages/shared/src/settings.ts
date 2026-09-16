@@ -281,6 +281,8 @@ export interface PersistedSettings {
   chatImageDownload: 'auto' | 'manual' | 'off';
   /** Off also erases what is already stored. */
   chatHistoryPersist: boolean;
+  /** Highlight misspelled words using the system language dictionary. Off by default. */
+  chatSpellCheck: boolean;
   /** Relative to normal (1.0–2.0). */
   sidebarWidthScale: number;
   /** Web Speech API. */
@@ -515,6 +517,7 @@ export function defaultSettings(): PersistedSettings {
     chatShowAvatars: true,
     chatImageDownload: 'auto',
     chatHistoryPersist: true,
+    chatSpellCheck: false,
     sidebarWidthScale: 1.0,
     chatTtsEnabled: false,
     chatTtsSpeakName: true,
@@ -687,6 +690,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatShowAvatars: 'reset',
   chatImageDownload: 'reset',
   chatHistoryPersist: 'reset',
+  chatSpellCheck: 'reset',
   sidebarWidthScale: 'reset',
   chatTtsEnabled: 'reset',
   chatTtsSpeakName: 'reset',
@@ -860,6 +864,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatShowAvatars: 'export',
   chatImageDownload: 'export',
   chatHistoryPersist: 'export',
+  chatSpellCheck: 'export',
   sidebarWidthScale: 'export',
   chatTtsEnabled: 'export',
   chatTtsSpeakName: 'export',

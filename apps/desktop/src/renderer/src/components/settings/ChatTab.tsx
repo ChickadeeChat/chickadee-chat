@@ -42,6 +42,7 @@ export function ChatTab({
   const [chatFontSize, onChangeChatFontSize] = useSetting('chatFontSize');
   const [chatPanelKey, onChangeChatPanelKey] = useSetting('chatPanelKey');
   const [chatShowAvatars, onChangeChatShowAvatars] = useSetting('chatShowAvatars');
+  const [chatSpellCheck, onChangeChatSpellCheck] = useSetting('chatSpellCheck');
   const [chatImageDownload, onChangeChatImageDownload] = useSetting('chatImageDownload');
   const [chatTtsSpeakName, onChangeChatTtsSpeakName] = useSetting('chatTtsSpeakName');
   const [chatTtsSpeakOwnMessages, onChangeChatTtsSpeakOwnMessages] = useSetting('chatTtsSpeakOwnMessages');
@@ -87,6 +88,14 @@ export function ChatTab({
         hint="Show avatars beside message groups."
         value={chatShowAvatars}
         onChange={onChangeChatShowAvatars}
+        disabled={!chatEnabled}
+      />
+
+      <ToggleRow
+        label="Spell check"
+        hint="Highlight misspelled words in the chat input using your system language dictionary."
+        value={chatSpellCheck}
+        onChange={onChangeChatSpellCheck}
         disabled={!chatEnabled}
       />
 

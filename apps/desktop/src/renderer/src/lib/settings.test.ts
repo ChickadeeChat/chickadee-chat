@@ -29,6 +29,7 @@ describe('settings store (bridge path)', () => {
     // Off by default: an enum key silently defaulting to 'icon' would change
     // the geometry of every soundboard tile.
     expect(readSetting('soundboardKeybindDisplay')).toBe('off');
+    expect(readSetting('chatSpellCheck')).toBe(false);
     // Same fallback, reached through the store's remaining hand-written accessors.
     expect(store.getAvatarDataUrl()).toBeNull();
     expect(store.getActiveSpaceId()).toBeNull();

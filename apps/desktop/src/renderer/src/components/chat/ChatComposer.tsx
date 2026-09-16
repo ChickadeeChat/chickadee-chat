@@ -10,6 +10,7 @@ import { applyMention, findMentionQuery, rankMentionCandidates } from '../../lib
 import { contextMenuAnchor } from '../ContextMenu';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { ChatInputContextMenu, type ChatInputMenuTarget } from './ChatInputContextMenu';
+import { useSetting } from '../../hooks/useSetting';
 
 interface ChatComposerProps {
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
@@ -51,6 +52,7 @@ export function ChatComposer({
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<ChatImageMeta[]>([]);
   const [triggerEmoji, setTriggerEmoji] = useState('😊');
+  const [chatSpellCheck] = useSetting('chatSpellCheck');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
@@ -370,6 +372,7 @@ export function ChatComposer({
         </button>
         <textarea
           ref={textareaRef}
+          spellCheck={chatSpellCheck}
           value={input}
           onChange={(e) => {
             setInput(e.target.value);
