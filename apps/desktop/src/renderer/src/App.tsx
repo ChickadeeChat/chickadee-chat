@@ -169,6 +169,7 @@ export function App(): React.JSX.Element {
   const [autoGainControl, setAutoGainControl] = useSetting('autoGainControl');
   const [normalizeVoices] = useSetting('normalizeVoices');
   const [autoAcceptUsers] = useSetting('autoAcceptUsers');
+  const [incomingFiles] = useSetting('incomingFiles');
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
   const [outputDeviceId, setOutputDeviceId] = useSetting('outputDeviceId');
@@ -2438,7 +2439,7 @@ export function App(): React.JSX.Element {
             onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
             onBrowseFolder={browsableUserIds.has(userMenu.userId) ? openBrowser : undefined}
             trustedSender={autoAcceptUsers.some((u) => u.userId === userMenu.userId)}
-            onToggleTrustedSender={targetIsSelf ? undefined : toggleTrustedSender}
+            onToggleTrustedSender={targetIsSelf || incomingFiles === 'nobody' ? undefined : toggleTrustedSender}
             trustedViewer={trustedViewers.has(userMenu.userId)}
             onToggleTrustedViewer={sharedFolderEnabled && !targetIsSelf ? toggleTrustedViewer : undefined}
             showModMute={showModMute}
