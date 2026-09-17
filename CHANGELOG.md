@@ -8,6 +8,19 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.6.9 - 2026-09-17
+
+- Added peer-to-peer Shared Folders: share a local folder with members of a Space (everyone or trusted viewers) so they can browse and download files directly.
+- Added a dedicated File Sharing settings tab with controls for who can send you files, upload and download speed limits, and a configurable download folder.
+- Multi-file transfers now stream sequentially over a single connection instead of opening separate connections for each file.
+- Audio clips can now be trimmed directly inside the sound manager, complete with waveform peaks and live preview.
+- Rapidly triggering soundboard clips incurs an escalating cooldown to prevent audio flooding.
+- Hovering over a room in the sidebar displays current and maximum user limits.
+- Added an optional spell check toggle for the chat panel under Settings > Chat (default off).
+- Dropdowns automatically open upward when there is not enough room below the trigger.
+- Reset Layout in Settings now also resets sidebar and side panel widths.
+- Double-clicking any custom color swatch in the color picker allows editing it directly.
+
 ## 0.6.8 — 2026-09-11
 
 - MIDI controllers now work with every keybind, not just the soundboard: push-to-talk, mute, deafen, camera, screen share, chat, TTS, leave room and compact mode can each learn a pad or a pedal, from any Settings tab that shows that keybind.
