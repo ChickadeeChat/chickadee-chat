@@ -125,6 +125,7 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
         recordShareActivity({
           id: requestId,
           at: Date.now(),
+          userId: job.userId,
           who: job.name,
           what: baseName(files[0].path),
           files: sentFiles,

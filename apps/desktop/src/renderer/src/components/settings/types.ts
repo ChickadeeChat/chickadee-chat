@@ -39,7 +39,7 @@ export interface SettingsModalProps {
   rememberWindowBounds: boolean;
   onChangeRememberWindowBounds: (on: boolean) => void;
   onResetLayout: () => void;
-  /** Which of the 11 toggle-group slots currently play a local custom sound instead of the built-in cue. */
+  /** Which toggle-group slots currently play a local custom sound instead of the built-in cue. */
   customSfxSlots: CustomSfxSlot[];
   customSfxBusySlot: CustomSfxSlot | null;
   /** Transient error from a failed pick (auto-clears). */
@@ -49,6 +49,8 @@ export interface SettingsModalProps {
   onPreviewCustomSfx: (slot: CustomSfxSlot) => void;
   /** Clears every saved per-person voice AND screen-audio level, live maps included. */
   onResetPeerVolumes: () => void;
+  /** Accent color by userId for everyone this Space knows, as the USERS list shows them. */
+  userColors: ReadonlyMap<string, string>;
   /** Restores Spaces from a backup through useSpaces, the single writer, so the live list updates too. */
   onImportSpaces: (spaces: SpaceInfo[]) => void;
   /** Show icons on soundboard tiles; off centres the label instead. Presentational only. */

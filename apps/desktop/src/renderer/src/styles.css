@@ -7500,6 +7500,11 @@ button.space-banner-preview:has(img) {
   white-space: nowrap;
 }
 
+/* A person's name, in their own accent (injected per row). */
+.mod-row__who {
+  color: var(--user-accent);
+}
+
 .mod-row__select {
   flex: 1;
   min-width: 0;
@@ -7515,6 +7520,11 @@ button.space-banner-preview:has(img) {
 /* The download log's lines match the hint-sized size and time beside them. */
 .share-log .mod-row__label {
   font-size: var(--fs-0);
+}
+
+/* The shared folder's path, green while it is actually being shared. */
+.share-path--live {
+  color: var(--green);
 }
 
 /* ─── Settings → Soundboard sounds manager ───────────────────────────────── */

@@ -9,6 +9,7 @@ import { LIMIT_CHOICES_MBPS, normalizeLimitMbps, type LimitDirection } from '../
 import { store } from '../../lib/settings';
 import { parseCatalog } from '../../lib/sharedFolderCatalog';
 import { audienceFor } from '../../lib/sharedFolderPolicy';
+import { resolveAccentColor } from '../../lib/userColors';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SharedFolderBrowser } from '../SharedFolderBrowser';
@@ -77,7 +78,7 @@ async function loadOwnCatalog(): Promise<CatalogResult> {
   return catalog ? { catalog } : { error: 'failed' };
 }
 
-export function FilesTab(): React.JSX.Element {
+export function FilesTab({ userColors }: { userColors: ReadonlyMap<string, string> }): React.JSX.Element {
   const [incomingFiles, setIncomingFiles] = useSetting('incomingFiles');
   const [autoAcceptEnabled, setAutoAcceptEnabled] = useSetting('autoAcceptEnabled');
   const [autoAcceptUsers] = useSetting('autoAcceptUsers');
@@ -100,6 +101,10 @@ export function FilesTab(): React.JSX.Element {
   const [folderProblem, setFolderProblem] = useState<ShareRootRefusal | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const people = Array.isArray(sharedFolderPeople) ? sharedFolderPeople : [];
+  // Someone this Space has not seen still gets the color the USERS list would give them.
+  const nameStyle = (userId: string): React.CSSProperties =>
+    ({ '--user-accent': userColors.get(userId) ?? resolveAccentColor(null, userId) }) as React.CSSProperties;
+  const sharing = sharedFolderEnabled && status?.state === 'ready';
 
   // Reads the bridge directly rather than threading a prop through SettingsModal:
   // the picker is a picker, not a persistence round-trip (the SoundboardStorageRow precedent).
@@ -133,7 +138,7 @@ export function FilesTab(): React.JSX.Element {
     'No folder chosen yet.'
   ) : (
     <>
-      <strong>{sharedFolderPath}</strong>.
+      <strong className={sharing ? 'share-path--live' : undefined}>{sharedFolderPath}</strong>.
       {status?.state === 'error' && status.error ? ` ${FOLDER_PROBLEMS[status.error]}` : ''}
       {scan
         ? ` ${scan.files.toLocaleString()} files, ${formatBytes(scan.bytes)}.${
@@ -219,7 +224,7 @@ export function FilesTab(): React.JSX.Element {
           <div className="mod-banlist">
             {autoAcceptUsers.map((u) => (
               <div key={u.userId} className="mod-row">
-                <span className="mod-row__label" title={u.userId}>
+                <span className="mod-row__label mod-row__who" style={nameStyle(u.userId)} title={u.userId}>
                   {u.displayName || u.userId}
                 </span>
                 <button className="seg-btn" onClick={() => store.removeAutoAcceptUser(u.userId)}>
@@ -294,7 +299,7 @@ export function FilesTab(): React.JSX.Element {
           <div className="mod-banlist">
             {people.map((p) => (
               <div key={p.userId} className="mod-row">
-                <span className="mod-row__label" title={p.userId}>
+                <span className="mod-row__label mod-row__who" style={nameStyle(p.userId)} title={p.userId}>
                   {p.displayName || p.userId}
                 </span>
                 <button
@@ -318,7 +323,10 @@ export function FilesTab(): React.JSX.Element {
             {activity.map((a) => (
               <div key={a.id} className="mod-row">
                 <span className="mod-row__label">
-                  {a.who}: {a.files > 1 ? `${a.what} and ${a.files - 1} more` : a.what}
+                  <span className="mod-row__who" style={nameStyle(a.userId)}>
+                    {a.who}
+                  </span>
+                  : {a.files > 1 ? `${a.what} and ${a.files - 1} more` : a.what}
                 </span>
                 <span className="hint">
                   {a.outcome === 'done' ? formatBytes(a.bytes) : 'Stopped'},{' '}

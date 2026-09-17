@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 export interface ShareActivity {
   id: string;
   at: number;
+  userId: string;
   who: string;
   /** The first file, or the only one. */
   what: string;
