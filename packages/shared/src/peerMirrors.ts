@@ -30,6 +30,7 @@ export type PeerMirrorType =
   | 'voice-state'
   | 'accent-state'
   | 'soundboard-manifest-state'
+  | 'shared-folder-state'
   | 'sink-state';
 
 /** What travels: the message minus its discriminant, which the relay re-stamps. */
@@ -129,6 +130,13 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     wire: (m) => ({ clips: sanitizeSoundboardClips(m.clips) }),
     patch: (p) => ({ soundboardClips: p.clips }),
     delta: (userId, peer) => ({ type: 'space-peer-soundboard', userId, clips: peer.soundboardClips }),
+  },
+  'shared-folder-state': {
+    // A delta for the same reason: an audience change must not re-fan the avatar.
+    scope: 'space-delta',
+    wire: (m) => ({ shared: Boolean(m.shared) }),
+    patch: (p) => ({ sharedFolder: p.shared }),
+    delta: (userId, peer) => ({ type: 'space-peer-shared-folder', userId, shared: peer.sharedFolder }),
   },
   'sink-state': {
     scope: 'room',

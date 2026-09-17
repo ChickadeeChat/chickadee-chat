@@ -16,7 +16,7 @@ const ALL_TYPES = Object.keys(PEER_MIRRORS) as PeerMirrorType[];
 
 describe('PEER_MIRRORS', () => {
   it('every entry declares a scope, a wire shaper and a patch', () => {
-    expect(ALL_TYPES).toHaveLength(11);
+    expect(ALL_TYPES).toHaveLength(12);
     for (const type of ALL_TYPES) {
       const spec = PEER_MIRRORS[type];
       expect(['room', 'space-full', 'space-delta']).toContain(spec.scope);
@@ -30,7 +30,7 @@ describe('PEER_MIRRORS', () => {
     // onto the parsed object must not survive into the broadcast.
     const smuggled = { evil: 'x'.repeat(5000), __proto__: { polluted: true } };
     for (const type of ALL_TYPES) {
-      const out = wire(type, { ...smuggled, muted: true, speaking: true, on: true, streamId: 's', deafened: true, status: 'online', customStatus: null, avatarDataUrl: null, voicePreference: 'uk-female', accentColor: '#ff6700', clips: [], wantsVideo: true, subscriptions: [] });
+      const out = wire(type, { ...smuggled, muted: true, speaking: true, on: true, streamId: 's', deafened: true, status: 'online', customStatus: null, avatarDataUrl: null, voicePreference: 'uk-female', accentColor: '#ff6700', clips: [], shared: true, wantsVideo: true, subscriptions: [] });
       expect(Object.keys(out)).not.toContain('evil');
       expect(Object.keys(out)).not.toContain('polluted');
     }
@@ -51,6 +51,7 @@ describe('PEER_MIRRORS', () => {
   it('coerces non-boolean flags rather than relaying them', () => {
     expect(wire('mic-state', { muted: 'yes' }).muted).toBe(true);
     expect(wire('cam-state', { on: 0 }).on).toBe(false);
+    expect(wire('shared-folder-state', { shared: 'yes' }).shared).toBe(true);
   });
 
   it('caps sink subscriptions and drops non-string entries', () => {
@@ -64,10 +65,11 @@ describe('PEER_MIRRORS', () => {
     expect(wire('sink-state', { wantsVideo: true, subscriptions: 'not-an-array' }).subscriptions).toEqual([]);
   });
 
-  it('patch renames the four fields whose wire and Peer names differ', () => {
+  it('patch renames the fields whose wire and Peer names differ', () => {
     expect(patch('cam-state', { on: true })).toEqual({ cameraOn: true });
     expect(patch('screen-state', { streamId: 'abc' })).toEqual({ screenStreamId: 'abc' });
     expect(patch('soundboard-manifest-state', { clips: [] })).toEqual({ soundboardClips: [] });
+    expect(patch('shared-folder-state', { shared: true })).toEqual({ sharedFolder: true });
     expect(patch('sink-state', { wantsVideo: false, subscriptions: ['u1'] })).toEqual({
       wantsVideo: false,
       videoSubscriptions: ['u1'],
@@ -79,6 +81,7 @@ describe('PEER_MIRRORS', () => {
     // field: an idle timer, and every library edit.
     expect(PEER_MIRRORS['status-state'].scope).toBe('space-delta');
     expect(PEER_MIRRORS['soundboard-manifest-state'].scope).toBe('space-delta');
+    expect(PEER_MIRRORS['shared-folder-state'].scope).toBe('space-delta');
     expect(PEER_MIRRORS['avatar-state'].scope).toBe('space-full');
     expect(PEER_MIRRORS['accent-state'].scope).toBe('space-full');
     expect(PEER_MIRRORS['mic-state'].scope).toBe('room');
@@ -98,7 +101,7 @@ describe('PEER_MIRRORS', () => {
   });
 
   it('each delta builder names its OWN message type and reads its OWN fields', () => {
-    const peer = { userId: 'u1', status: 'idle', customStatus: null, soundboardClips: [{ hash: 'h' }] };
+    const peer = { userId: 'u1', status: 'idle', customStatus: null, soundboardClips: [{ hash: 'h' }], sharedFolder: true };
     const build = (type: PeerMirrorType): Record<string, unknown> =>
       (PEER_MIRRORS[type].delta as (id: string, p: unknown) => Record<string, unknown>)('u1', peer);
 
@@ -113,5 +116,6 @@ describe('PEER_MIRRORS', () => {
       userId: 'u1',
       clips: [{ hash: 'h' }],
     });
+    expect(build('shared-folder-state')).toEqual({ type: 'space-peer-shared-folder', userId: 'u1', shared: true });
   });
 });

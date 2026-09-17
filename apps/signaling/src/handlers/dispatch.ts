@@ -6,6 +6,7 @@ import { applyPeerMirror, handleChat } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
 import { handleSoundboardTrigger, relaySoundboardFetchMessage } from './soundboard';
 import { relayChatImageFetchMessage } from './chatImage';
+import { relaySharedFolderMessage } from './sharedFolder';
 import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
 import {
   handleBanUser,
@@ -15,6 +16,7 @@ import {
   handleSetSoundboardMute,
   handleSetSpaceFallbacks,
   handleSetSpaceLock,
+  handleSetSpaceSharedFolders,
   handleTransferOwnership,
   handleUnbanUser,
 } from './moderation';
@@ -59,6 +61,13 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     msg.type === 'chat-image-fetch-cancel'
   ) {
     relayChatImageFetchMessage(conn, msg);
+  } else if (
+    msg.type === 'shared-folder-fetch-request' ||
+    msg.type === 'shared-folder-fetch-signal' ||
+    msg.type === 'shared-folder-fetch-cancel' ||
+    msg.type === 'shared-folder-notice'
+  ) {
+    relaySharedFolderMessage(conn, msg);
   } else if (msg.type === 'update-rooms') {
     handleUpdateRooms(conn, msg.rooms);
   } else if (msg.type === 'rename-space') {
@@ -79,6 +88,8 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     handleSetRoomLock(conn, msg.room, msg.locked === true);
   } else if (msg.type === 'set-space-lock') {
     handleSetSpaceLock(conn, msg.locked === true);
+  } else if (msg.type === 'set-space-shared-folders') {
+    handleSetSpaceSharedFolders(conn, msg.off === true);
   } else if (msg.type === 'set-soundboard-mute') {
     handleSetSoundboardMute(conn, msg.userId, msg.muted === true);
   } else if (msg.type === 'set-space-fallbacks') {
@@ -86,7 +97,7 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
   } else if (msg.type === 'transfer-ownership') {
     handleTransferOwnership(conn, msg.toUserId);
   } else if (msg.type === 'seed-moderation') {
-    handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls, msg.spaceName);
+    handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls, msg.spaceName, msg.sharedFoldersOff);
   } else if (msg.type === 'chat') {
     handleChat(conn, msg.text, msg.reaction, msg.mid, msg.replyTo, msg.image);
   }

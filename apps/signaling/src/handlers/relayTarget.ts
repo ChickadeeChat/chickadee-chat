@@ -13,9 +13,14 @@ export function resolveRelayTarget(
   to: unknown,
   id: unknown,
 ): { target: Connection; id: string } | null {
-  const safeTo = clampString(to, MAX_ID_LEN);
   const safeId = clampString(id, MAX_ID_LEN);
-  if (!safeTo || !safeId || safeTo === conn.peer.id) return null;
-  const target = spaceConnections.get(conn.space)?.get(safeTo);
+  const target = safeId ? resolveSpaceTarget(conn, to) : null;
   return target ? { target, id: safeId } : null;
+}
+
+/** The target half alone, for a directed message that carries no id of its own. */
+export function resolveSpaceTarget(conn: Connection, to: unknown): Connection | null {
+  const safeTo = clampString(to, MAX_ID_LEN);
+  if (!safeTo || safeTo === conn.peer.id) return null;
+  return spaceConnections.get(conn.space)?.get(safeTo) ?? null;
 }

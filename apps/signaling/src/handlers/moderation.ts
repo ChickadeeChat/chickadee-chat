@@ -21,6 +21,7 @@ import {
   spaceNames,
   spaceOwners,
   spacePresence,
+  spaceSharedFoldersOff,
   spaceTimeouts,
   type Connection,
 } from '../state';
@@ -209,6 +210,15 @@ export function handleSetSpaceLock(conn: Connection, locked: boolean): void {
   console.log(`[space-lock] ${conn.peer.displayName} ${locked ? 'locked' : 'unlocked'} space "${conn.space}"`);
 }
 
+/** Saved like the lock: every member persists it, so the owner can re-seed it after a restart. */
+export function handleSetSpaceSharedFolders(conn: Connection, off: boolean): void {
+  if (!allowed(conn, 'shared-folders', '')) return;
+  if (spaceSharedFoldersOff.get(conn.space) === off) return;
+  spaceSharedFoldersOff.set(conn.space, off);
+  broadcastSpace(conn.space, { type: 'space-shared-folders-state', spaceId: conn.space, off });
+  console.log(`[shared-folders] ${conn.peer.displayName} turned shared folders ${off ? 'off' : 'on'} in space "${conn.space}"`);
+}
+
 /**
  * Broadcast space-wide so every member persists a local copy: the point is that
  * the list is already on disk when the primary is unreachable, and it obviously
@@ -248,14 +258,16 @@ export function handleSeedModeration(
   locked: unknown,
   fallbackUrls: unknown,
   spaceName: unknown,
+  sharedFoldersOff: unknown,
 ): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  const { adoptBans, adoptLock, adoptFallbacks, adoptName } = shouldAdoptSeed({
+  const { adoptBans, adoptLock, adoptFallbacks, adoptName, adoptSharedFolders } = shouldAdoptSeed({
     hasBanRecord: spaceBans.has(spaceId),
     hasLockRecord: spaceLocks.has(spaceId),
     hasFallbackRecord: spaceFallbacks.has(spaceId),
     hasNameRecord: spaceNames.has(spaceId),
+    hasSharedFoldersRecord: spaceSharedFoldersOff.has(spaceId),
   });
   if (adoptBans) {
     const seed = sanitizeBannedUsers(bannedUsers);
@@ -269,6 +281,13 @@ export function handleSeedModeration(
     spaceLocks.set(spaceId, flag);
     if (flag) {
       broadcastSpace(spaceId, { type: 'space-lock-state', spaceId, locked: flag });
+    }
+  }
+  if (adoptSharedFolders) {
+    const off = sharedFoldersOff === true;
+    spaceSharedFoldersOff.set(spaceId, off);
+    if (off) {
+      broadcastSpace(spaceId, { type: 'space-shared-folders-state', spaceId, off });
     }
   }
   if (adoptFallbacks) {
@@ -290,7 +309,7 @@ export function handleSeedModeration(
       adoptedName = true;
     }
   }
-  if (adoptBans || adoptLock || adoptFallbacks || adoptedName) {
+  if (adoptBans || adoptLock || adoptSharedFolders || adoptFallbacks || adoptedName) {
     console.log(`[seed-moderation] space "${spaceId}" restored from owner's persisted copy`);
   }
 }

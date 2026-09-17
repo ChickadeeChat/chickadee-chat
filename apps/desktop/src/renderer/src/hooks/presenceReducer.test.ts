@@ -39,6 +39,7 @@ function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
     wantsVideo: true,
     videoSubscriptions: [],
     soundboardClips: [],
+    sharedFolder: false,
     ...over,
   };
 }

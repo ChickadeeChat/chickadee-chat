@@ -137,7 +137,7 @@ describe('evaluateRoomEntry', () => {
 });
 
 describe('canModerate', () => {
-  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks', 'mute-soundboard'];
+  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks', 'shared-folders', 'mute-soundboard'];
   const nobody = { isOwner: false, isModerator: false, targetInActorRoom: true, targetIsOwner: false, targetIsSelf: false };
   const owner = { ...nobody, isOwner: true };
   const mod = { ...nobody, isModerator: true };
@@ -154,6 +154,12 @@ describe('canModerate', () => {
     expect(canModerate('set-fallbacks', owner)).toBe(true);
     expect(canModerate('set-fallbacks', mod)).toBe(false);
     expect(canModerate('set-fallbacks', nobody)).toBe(false);
+  });
+
+  it('lets only the owner switch shared folders off for the Space', () => {
+    expect(canModerate('shared-folders', owner)).toBe(true);
+    expect(canModerate('shared-folders', mod)).toBe(false);
+    expect(canModerate('shared-folders', nobody)).toBe(false);
   });
 
   it('grants the owner everything (targets included), except acting on self', () => {
@@ -336,18 +342,19 @@ describe('evaluateRoomsUpdate', () => {
 
 describe('shouldAdoptSeed', () => {
   it('adopts only the parts the server has no record of', () => {
-    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false, hasNameRecord: false }))
-      .toEqual({ adoptBans: true, adoptLock: true, adoptFallbacks: true, adoptName: true });
-    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: false, hasFallbackRecord: true, hasNameRecord: true }))
-      .toEqual({ adoptBans: false, adoptLock: true, adoptFallbacks: false, adoptName: false });
-    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: true, hasFallbackRecord: false, hasNameRecord: true }))
-      .toEqual({ adoptBans: true, adoptLock: false, adoptFallbacks: true, adoptName: false });
-    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true, hasFallbackRecord: true, hasNameRecord: true }))
-      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: false, adoptName: false });
+    const none = { hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false, hasNameRecord: false, hasSharedFoldersRecord: false };
+    expect(shouldAdoptSeed(none))
+      .toEqual({ adoptBans: true, adoptLock: true, adoptFallbacks: true, adoptName: true, adoptSharedFolders: true });
+    expect(shouldAdoptSeed({ ...none, hasBanRecord: true, hasFallbackRecord: true, hasNameRecord: true }))
+      .toEqual({ adoptBans: false, adoptLock: true, adoptFallbacks: false, adoptName: false, adoptSharedFolders: true });
+    expect(shouldAdoptSeed({ ...none, hasLockRecord: true, hasNameRecord: true, hasSharedFoldersRecord: true }))
+      .toEqual({ adoptBans: true, adoptLock: false, adoptFallbacks: true, adoptName: false, adoptSharedFolders: false });
+    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true, hasFallbackRecord: true, hasNameRecord: true, hasSharedFoldersRecord: true }))
+      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: false, adoptName: false, adoptSharedFolders: false });
   });
 
   it('leaves a recorded name alone, so a stale seed cannot undo a live rename', () => {
-    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false, hasNameRecord: true }).adoptName)
+    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false, hasNameRecord: true, hasSharedFoldersRecord: false }).adoptName)
       .toBe(false);
   });
 });

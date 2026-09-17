@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { ClientMessage, ServerMessage } from '@chickadee/shared';
-import { resetState, spaceBans, spaceLocks, spaceOwners, spaceConnections, spacePresence, spaces, rooms, roomLocks } from '../state';
+import { resetState, spaceBans, spaceLocks, spaceOwners, spaceConnections, spacePresence, spaceSharedFoldersOff, spaces, rooms, roomLocks } from '../state';
 import { MAX_IDENTITIES_PER_SPACE } from '../config';
 import { handleDisconnect, handleJoin, handleJoinRoom } from './room';
 
@@ -56,6 +56,25 @@ const join = (s: FakeSocket, over?: Partial<Extract<ClientMessage, { type: 'join
   handleJoin(asWs(s), joinMsg(over));
 
 afterEach(() => resetState());
+
+describe('handleJoin — shared folders', () => {
+  it("takes the joiner's shared-folder flag, and nothing but true turns it on", () => {
+    expect(join(socket(), { userId: 'user-a', sharedFolder: true })?.peer.sharedFolder).toBe(true);
+    expect(join(socket(), { userId: 'user-b', sharedFolder: 'yes' as never })?.peer.sharedFolder).toBe(false);
+    expect(join(socket(), { userId: 'user-c' })?.peer.sharedFolder).toBe(false);
+  });
+
+  it("carries the owner's switch in welcome only when the server holds a record", () => {
+    const before = socket();
+    join(before);
+    expect(before.first('welcome')).not.toHaveProperty('sharedFoldersOff');
+
+    spaceSharedFoldersOff.set('space-1', true);
+    const after = socket();
+    join(after, { userId: 'user-b' });
+    expect(after.first('welcome')?.sharedFoldersOff).toBe(true);
+  });
+});
 
 describe('handleJoin — admission gates', () => {
   it('admits a fresh joiner and welcomes them', () => {

@@ -146,6 +146,7 @@ export type ModAction =
   | 'lock-space'
   | 'transfer'
   | 'set-fallbacks'
+  | 'shared-folders'
   | 'mute-soundboard';
 
 const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
@@ -157,6 +158,7 @@ const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   // Owner-only because this list decides which servers every member's client
   // connects to when the primary is unreachable.
   'set-fallbacks',
+  'shared-folders',
 ]);
 /** Aimed at a specific user, vs. a room/space toggle. */
 const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-space', 'ban', 'mute-soundboard']);
@@ -286,17 +288,20 @@ export function shouldAdoptSeed(p: {
   hasLockRecord: boolean;
   hasFallbackRecord: boolean;
   hasNameRecord: boolean;
+  hasSharedFoldersRecord: boolean;
 }): {
   adoptBans: boolean;
   adoptLock: boolean;
   adoptFallbacks: boolean;
   adoptName: boolean;
+  adoptSharedFolders: boolean;
 } {
   return {
     adoptBans: !p.hasBanRecord,
     adoptLock: !p.hasLockRecord,
     adoptFallbacks: !p.hasFallbackRecord,
     adoptName: !p.hasNameRecord,
+    adoptSharedFolders: !p.hasSharedFoldersRecord,
   };
 }
 

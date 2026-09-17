@@ -2,9 +2,10 @@
 // unified hybrid room cap (8), the stage spotlight (claim/busy/take-over/release/
 // leave-frees), the per-peer state broadcasts, the moderation layer (room
 // moderator derivation, kick/ban, room/space locks, ownership transfer, seed),
-// identity binding (a claimed userId can only be re-claimed with its token), and
-// the sticky Space name (a rename reaches members who were offline for it)
-// against a running signaling server on ws://localhost:8080.
+// identity binding (a claimed userId can only be re-claimed with its token), the
+// sticky Space name (a rename reaches members who were offline for it), and the
+// shared-folder relay and switch, against a running signaling server on
+// ws://localhost:8080.
 //
 // The moderation, governance, identity and space-name phases all exercise STICKY
 // server maps that are never cleared short of a process restart, so run this against a
@@ -1775,6 +1776,74 @@ check('a stale seed cannot undo a rename the server already recorded',
   wNameSeedLate.spaceName === 'Renamed After Seed');
 
 for (const cl of [nameOwner, nameMemberBack, nameNewcomer, nameProbe, nameSeedOwner, nameSeedWatcher, nameSeedLate]) cl.ws.close();
+await wait(100);
+
+// Shared folder: its own directed, space-scoped pull family, the Picked-mode
+// notice that never touches presence, the Everyone-mode delta, and the owner's
+// switch that silences all of it.
+const FOLDER_SPACE = 'folder-space';
+const FOLDER_REV = '0123456789abcdef';
+const folderHost = client('FolderHost', { room: 'folder-a', spaceId: FOLDER_SPACE, userId: 'uid-folder-host' });
+const wFolderHost = await folderHost.ready;
+const folderViewer = client('FolderViewer', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: 'uid-folder-viewer' });
+const wFolderViewer = await folderViewer.ready;
+const folderOutsider = client('FolderOutsider', { room: 'folder-a', spaceId: 'folder-other-space', userId: 'uid-folder-out' });
+await folderOutsider.ready;
+
+const folderRequest = (from, requestId, extra = {}) =>
+  from.ws.send(JSON.stringify({ type: 'shared-folder-fetch-request', to: wFolderHost.selfId, requestId, ...extra }));
+folderRequest(folderViewer, 'cat-1', { rev: FOLDER_REV });
+folderRequest(folderViewer, 'dl-1', { files: [{ path: 'Mods/a.txt', size: 3 }] });
+folderRequest(folderViewer, 'dl-bad', { files: [{ path: 'ok.txt', size: 1 }, { path: '../x', size: 1 }] });
+folderRequest(folderOutsider, 'cat-x');
+await wait(200);
+const hostRequests = () => folderHost.events.filter((ev) => ev.type === 'shared-folder-fetch-request');
+check('shared-folder catalog request relayed cross-room, from stamped, revision kept',
+  hostRequests().some((ev) => ev.requestId === 'cat-1' && ev.from === wFolderViewer.selfId && ev.rev === FOLDER_REV));
+check('shared-folder download request relayed with its refs intact',
+  hostRequests().some((ev) => ev.requestId === 'dl-1' && ev.files?.length === 1 && ev.files[0].path === 'Mods/a.txt' && ev.files[0].size === 3));
+check('a download request with one bad ref is dropped whole', !hostRequests().some((ev) => ev.requestId === 'dl-bad'));
+check('shared-folder requests never cross Spaces', !hostRequests().some((ev) => ev.requestId === 'cat-x'));
+
+folderHost.ws.send(JSON.stringify({ type: 'shared-folder-notice', to: wFolderViewer.selfId, shared: true }));
+await wait(150);
+check('a Picked-mode notice reaches its target, from stamped',
+  folderViewer.events.some((ev) => ev.type === 'shared-folder-notice' && ev.from === wFolderHost.selfId && ev.shared === true));
+
+folderHost.ws.send(JSON.stringify({ type: 'shared-folder-state', shared: true }));
+await wait(150);
+check('Everyone mode reaches the Space as a delta, with no full presence fan-out',
+  folderViewer.events.some((ev) => ev.type === 'space-peer-shared-folder' && ev.userId === 'uid-folder-host' && ev.shared === true) &&
+  !folderViewer.events.some((ev) => ev.type === 'space-peer-update' && ev.presence.peer.sharedFolder === true));
+const folderLate = client('FolderLate', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: 'uid-folder-late' });
+await folderLate.ready;
+await wait(100);
+check('a later joiner sees the flag in its presence snapshot',
+  folderLate.events.some((ev) => ev.type === 'space-presence' &&
+    ev.presence.some((entry) => entry.peer.userId === 'uid-folder-host' && entry.peer.sharedFolder === true)));
+
+folderViewer.ws.send(JSON.stringify({ type: 'set-space-shared-folders', off: true }));
+await wait(150);
+check('a non-owner (even a room moderator) cannot switch shared folders off',
+  !folderHost.events.some((ev) => ev.type === 'space-shared-folders-state'));
+folderHost.ws.send(JSON.stringify({ type: 'claim-ownership' }));
+await wait(150);
+folderHost.ws.send(JSON.stringify({ type: 'set-space-shared-folders', off: true }));
+await wait(150);
+check("the owner's switch is broadcast space-wide",
+  folderViewer.events.some((ev) => ev.type === 'space-shared-folders-state' && ev.spaceId === FOLDER_SPACE && ev.off === true));
+const requestsBeforeOff = hostRequests().length;
+folderRequest(folderViewer, 'cat-off');
+folderHost.ws.send(JSON.stringify({ type: 'shared-folder-notice', to: wFolderViewer.selfId, shared: false }));
+await wait(150);
+check('nothing shared-folder is relayed while the switch is off',
+  hostRequests().length === requestsBeforeOff &&
+  !folderViewer.events.some((ev) => ev.type === 'shared-folder-notice' && ev.shared === false));
+const folderMid = client('FolderMid', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: 'uid-folder-mid' });
+const wFolderMid = await folderMid.ready;
+check('a mid-joiner learns the switch from welcome', wFolderMid.sharedFoldersOff === true);
+
+for (const cl of [folderHost, folderViewer, folderOutsider, folderLate, folderMid]) cl.ws.close();
 await wait(100);
 
 for (const cl of [a, c, d, e]) cl.ws.close();

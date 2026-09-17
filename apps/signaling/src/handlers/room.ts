@@ -44,6 +44,7 @@ import {
   spaceFallbacks,
   spaceLocks,
   spaceNames,
+  spaceSharedFoldersOff,
   spaceOwners,
   spacePresence,
   spaceTimeouts,
@@ -184,6 +185,7 @@ function buildPeer(id: PeerId, userId: string, msg: Extract<ClientMessage, { typ
     wantsVideo: true,
     videoSubscriptions: [],
     soundboardClips: sanitizeSoundboardClips(msg.soundboardClips),
+    sharedFolder: msg.sharedFolder === true,
   };
 }
 
@@ -252,6 +254,8 @@ function sendWelcome(
     // Omitted entirely when the server has no record, so a post-restart welcome
     // can't overwrite a client's own name with a blank before the owner reseeds.
     ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
+    // Same omission, so the owner's post-restart seed can restore it.
+    ...(spaceSharedFoldersOff.has(spaceId) ? { sharedFoldersOff: spaceSharedFoldersOff.get(spaceId)! } : {}),
   });
 }
 

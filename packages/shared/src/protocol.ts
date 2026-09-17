@@ -1,5 +1,6 @@
 import type { SoundboardIconName } from './soundboardIcons';
 import type { ChatImageMeta, CustomStatus, PresenceStatus } from './sanitize';
+import type { SharedFolderFileRef } from './sharedFolder';
 
 export type RoomId = string;
 export type PeerId = string;
@@ -30,6 +31,8 @@ export interface Peer {
   videoSubscriptions: string[];
   /** Custom clips only — presets are bundled identically in every build and need no sync. */
   soundboardClips: SoundboardClipMeta[];
+  /** Shares a folder with everyone in this Space. Picked mode never shows here (see shared-folder-notice). */
+  sharedFolder: boolean;
 }
 
 export interface Room {
@@ -158,7 +161,7 @@ export type ClientMessage =
   // it in this space. The whole authority model keys on userId, so unbound,
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken: string; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips?: SoundboardClipMeta[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status?: PresenceStatus; customStatus?: CustomStatus | null; avatarDataUrl?: string | null; voicePreference?: string; accentColor?: string; secret?: string; identityToken: string; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips?: SoundboardClipMeta[]; sharedFolder?: boolean }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -209,6 +212,18 @@ export type ClientMessage =
   | { type: 'chat-image-fetch-request'; to: PeerId; requestId: string; hashes: string[] }
   | { type: 'chat-image-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'chat-image-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
+  // The shared folder's pull, host = sender = offerer, on its own family for the
+  // reason the two above have theirs. No `files` asks for the catalog, which
+  // `rev` makes conditional (the host answers -cancel 'unchanged' with no link).
+  // With `files`, one link carries them in that order. No "answer" here either.
+  | { type: 'shared-folder-fetch-request'; to: PeerId; requestId: string; rev?: string; files?: SharedFolderFileRef[] }
+  | { type: 'shared-folder-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'shared-folder-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
+  // Picked mode's private "you may browse" and its withdrawal: directed, so the
+  // rest of the Space never learns the folder exists.
+  | { type: 'shared-folder-notice'; to: PeerId; shared: boolean }
+  // Everyone mode, space-wide like the manifest.
+  | { type: 'shared-folder-state'; shared: boolean }
   | { type: 'sink-state'; subscriptions: string[]; wantsVideo: boolean }
   // `force` takes the stage over from the current holder (after a confirm).
   | { type: 'claim-spotlight'; kind: 'screen' | 'camera'; force?: boolean }
@@ -239,10 +254,12 @@ export type ClientMessage =
   // Space-scoped rather than a per-user preference: failover only works if EVERY
   // member walks the same list in the same order.
   | { type: 'set-space-fallbacks'; urls: string[] }
+  // Owner only: while off, the server relays no shared-folder message in the Space.
+  | { type: 'set-space-shared-folders'; off: boolean }
   // Post-restart restore from the owner's persisted copy. The server adopts each
   // part only if it has no record, so duplicate/late seeds are no-ops. `spaceName`
   // is absent when the seeder has no local record to restore from.
-  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls: string[]; spaceName?: string }
+  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls: string[]; spaceName?: string; sharedFoldersOff?: boolean }
   // A Space "exists" only while >=1 member is connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
   // Ephemeral on the SERVER — it relays and forgets; each client persists its own
@@ -264,11 +281,12 @@ export type ServerMessage =
   // a scope of 'space-delta' cannot exist without one.
   | { type: 'space-peer-status'; userId: string; status: PresenceStatus; customStatus: CustomStatus | null }
   | { type: 'space-peer-soundboard'; userId: string; clips: SoundboardClipMeta[] }
+  | { type: 'space-peer-shared-folder'; userId: string; shared: boolean }
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/spaceLocked/
-  // bannedUsers/fallbackSignalingUrls/spaceName) are populated only on a fresh Space join:
+  // bannedUsers/fallbackSignalingUrls/spaceName/sharedFoldersOff) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId` and `mutedSoundboards` are room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string; sharedFoldersOff?: boolean }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   | { type: 'space-status'; spaceId: string; exists: boolean }
@@ -304,6 +322,12 @@ export type ServerMessage =
   | { type: 'chat-image-fetch-request'; from: PeerId; requestId: string; hashes: string[] }
   | { type: 'chat-image-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'chat-image-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
+  | { type: 'shared-folder-fetch-request'; from: PeerId; requestId: string; rev?: string; files?: SharedFolderFileRef[] }
+  | { type: 'shared-folder-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'shared-folder-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
+  | { type: 'shared-folder-notice'; from: PeerId; shared: boolean }
+  // Space-wide.
+  | { type: 'shared-folder-state'; from: PeerId; shared: boolean }
   // Room-scoped, like the mesh it drives.
   | { type: 'sink-state'; from: PeerId; subscriptions: string[]; wantsVideo: boolean }
   // holderId null = stage free.
@@ -320,6 +344,7 @@ export type ServerMessage =
   // Space-wide: sidebar lock icons must reach members outside the room.
   | { type: 'room-lock-state'; spaceId: string; room: RoomId; locked: boolean }
   | { type: 'space-lock-state'; spaceId: string; locked: boolean }
+  | { type: 'space-shared-folders-state'; spaceId: string; off: boolean }
   // Room-scoped, unlike room-lock-state: nothing outside the room renders it,
   // and a soundboard only ever reaches the room. Broadcast rather than enforced
   // silently because the target plays its own clips optimistically — dropped at

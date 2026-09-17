@@ -33,6 +33,14 @@ export const SOUNDBOARD_RATE_LIMIT = 40;
 export const SOUNDBOARD_RATE_WINDOW_MS = 60_000;
 
 /**
+ * Shared-folder requests and notices per connection, dropped past it like the
+ * soundboard window. An open browser's conditional refresh costs two a minute,
+ * so a compliant client never comes near it.
+ */
+export const SHARED_FOLDER_RATE_LIMIT = 60;
+export const SHARED_FOLDER_RATE_WINDOW_MS = 60_000;
+
+/**
  * The Electron client sends no Origin, so an empty allowlist permits all
  * (current behaviour). CSWSH risk is low here (no cookies/auth), but this plus
  * the rate limit and payload cap blunt browser-based resource abuse.

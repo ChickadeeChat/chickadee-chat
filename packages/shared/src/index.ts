@@ -10,5 +10,6 @@ export * from './ice';
 export * from './signalingEndpoints';
 export * from './sfxSlots';
 export * from './soundboard';
+export * from './sharedFolder';
 export * from './soundboardIcons';
 export * from './chat';

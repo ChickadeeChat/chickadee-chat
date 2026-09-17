@@ -15,6 +15,8 @@ export interface Connection {
    * limit also has to cover pre-join messages.
    */
   soundboardRate?: RateWindow;
+  /** Shared-folder requests and notices, on the same terms as `soundboardRate`. */
+  sharedFolderRate?: RateWindow;
 }
 
 /** room id -> (peer id -> connection). In-memory only; restart clears all state. */
@@ -77,6 +79,9 @@ export const spaceBans = new Map<string, Map<string, string>>();
  */
 export const spaceLocks = new Map<string, boolean>();
 
+/** space id -> shared folders switched off by the owner. A Map for spaceLocks' reason. */
+export const spaceSharedFoldersOff = new Map<string, boolean>();
+
 /**
  * space id -> backup signaling URLs. Mirrored to every member rather than held
  * only here: the list cannot be delivered through the server it exists to
@@ -104,6 +109,7 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceNames,
   spaceBans,
   spaceLocks,
+  spaceSharedFoldersOff,
   spaceFallbacks,
   spaces,
 ];
