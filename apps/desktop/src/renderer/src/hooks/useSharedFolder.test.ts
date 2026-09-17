@@ -42,7 +42,7 @@ beforeEach(() => {
   for (const fn of Object.values(sharedFolder)) fn.mockReset();
   sharedFolder.catalog.mockResolvedValue(null);
   writeSetting('sharedFolderSpaces', { 'space-1': 'everyone' });
-  writeSetting('sharedFolderPeople', []);
+  writeSetting('trustedFolderViewers', []);
   writeSetting('transferLimitScope', 'room');
   writeSetting('downloadLimitMbps', 25);
 });
@@ -99,9 +99,9 @@ const flush = (): Promise<void> =>
   });
 
 describe('shared folder host: who gets served', () => {
-  it('denies a requester who is not picked, and never connects or reads the folder', async () => {
-    writeSetting('sharedFolderSpaces', { 'space-1': 'picked' });
-    writeSetting('sharedFolderPeople', [{ userId: 'user-2', displayName: 'P2' }]);
+  it('denies a requester who is not a Trusted Folder Viewer, and never connects or reads the folder', async () => {
+    writeSetting('sharedFolderSpaces', { 'space-1': 'trusted' });
+    writeSetting('trustedFolderViewers', [{ userId: 'user-2', displayName: 'P2' }]);
     const { deliver, cancels } = mount();
     deliver('peer-1', download('r1'));
     deliver('peer-1', { type: 'shared-folder-fetch-request', requestId: 'c1' });
@@ -112,9 +112,9 @@ describe('shared folder host: who gets served', () => {
     expect(sharedFolder.catalog).not.toHaveBeenCalled();
   });
 
-  it('serves a picked requester', () => {
-    writeSetting('sharedFolderSpaces', { 'space-1': 'picked' });
-    writeSetting('sharedFolderPeople', [{ userId: 'user-2', displayName: 'P2' }]);
+  it('serves a Trusted Folder Viewer', () => {
+    writeSetting('sharedFolderSpaces', { 'space-1': 'trusted' });
+    writeSetting('trustedFolderViewers', [{ userId: 'user-2', displayName: 'P2' }]);
     const { deliver, cancels } = mount();
     deliver('peer-2', download('r2'));
     expect(cancels('r2')).toEqual([]);
@@ -190,8 +190,8 @@ describe('shared folder host: revocation', () => {
     const { deliver, cancels, hook } = mount();
     for (const i of [0, 1, 2]) deliver(`peer-${i}`, download(`r${i}`));
     act(() => {
-      writeSetting('sharedFolderSpaces', { 'space-1': 'picked' });
-      writeSetting('sharedFolderPeople', [{ userId: 'user-1', displayName: 'P1' }]);
+      writeSetting('sharedFolderSpaces', { 'space-1': 'trusted' });
+      writeSetting('trustedFolderViewers', [{ userId: 'user-1', displayName: 'P1' }]);
     });
     expect(cancels('r0')[0]).toMatchObject({ reason: 'denied' });
     expect(cancels('r2')[0]).toMatchObject({ reason: 'denied' });

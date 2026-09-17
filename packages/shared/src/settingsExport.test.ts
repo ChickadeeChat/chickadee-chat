@@ -48,7 +48,7 @@ describe('SETTING_EXPORT_POLICY', () => {
     for (const key of ['sharedFolderEnabled', 'sharedFolderPath', 'sharedFolderSpaces'] as const) {
       expect(SETTING_EXPORT_POLICY[key], key).toBe('skip');
     }
-    expect(SETTING_EXPORT_POLICY.sharedFolderPeople).toBe('export');
+    expect(SETTING_EXPORT_POLICY.trustedFolderViewers).toBe('export');
   });
 });
 

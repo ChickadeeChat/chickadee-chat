@@ -368,8 +368,8 @@ export interface PersistedSettings {
   sharedFolderIncludeHidden: boolean;
   /** Space id -> who may browse there. A Space missing here shares nothing. */
   sharedFolderSpaces: Record<string, SharedFolderAudience>;
-  /** The Picked audience, in every Space set to Picked; `displayName` is a snapshot, like autoAcceptUsers'. */
-  sharedFolderPeople: { userId: string; displayName: string }[];
+  /** The Trusted Folder Viewers, who may browse in every Space set to them. `displayName` is a snapshot, like autoAcceptUsers'. */
+  trustedFolderViewers: { userId: string; displayName: string }[];
   /** An OS toast when someone starts downloading from you while the window is unfocused. */
   notifySharedFolder: boolean;
   /** Master switch: background manifest sync, playback and the ingest pipeline all gate on this. */
@@ -594,7 +594,7 @@ export function defaultSettings(): PersistedSettings {
     sharedFolderPath: '',
     sharedFolderIncludeHidden: false,
     sharedFolderSpaces: {},
-    sharedFolderPeople: [],
+    trustedFolderViewers: [],
     notifySharedFolder: true,
     soundboardEnabled: true,
     soundboardVolume: 0.5,
@@ -659,7 +659,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   peerVolumes: 'preserve',
   peerScreenVolumes: 'preserve',
   autoAcceptUsers: 'preserve',
-  sharedFolderPeople: 'preserve',
+  trustedFolderViewers: 'preserve',
   // Window geometry has its own dedicated "Reset layout & sizes" control, so
   // it stays out of the blanket reset rather than being reset from two places.
   windowBounds: 'preserve',
@@ -967,7 +967,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   sharedFolderPath: 'skip',
   sharedFolderIncludeHidden: 'export',
   sharedFolderSpaces: 'skip',
-  sharedFolderPeople: 'export',
+  trustedFolderViewers: 'export',
   notifySharedFolder: 'export',
   soundboardEnabled: 'export',
   soundboardVolume: 'export',

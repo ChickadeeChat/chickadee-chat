@@ -137,7 +137,7 @@ import { HelpModal } from './components/HelpModal';
 import { speakChatMessage, cancelSpeech } from './lib/tts';
 import { notify } from './lib/notify';
 import { setTransferInRoom } from './lib/transferLimits';
-import { audienceFor, pickedUserIds } from './lib/sharedFolderPolicy';
+import { audienceFor, trustedViewerIds } from './lib/sharedFolderPolicy';
 import { shouldSpeakChatMessage } from './lib/ttsTriggers';
 import { initVoices } from './lib/voices';
 
@@ -1051,22 +1051,22 @@ export function App(): React.JSX.Element {
 
   const [sharedFolderEnabled] = useSetting('sharedFolderEnabled');
   const [sharedFolderSpaces] = useSetting('sharedFolderSpaces');
-  const [sharedFolderPeople] = useSetting('sharedFolderPeople');
+  const [trustedFolderViewers] = useSetting('trustedFolderViewers');
   const sharedFolderStatus = useSharedFolderStatus(false);
   const sharingLive = sharedFolderEnabled && sharedFolderStatus?.state === 'ready';
   const sharedFoldersOff =
     signaling.status === 'connected' ? signaling.sharedFoldersOff : (activeSpace?.sharedFoldersOff ?? false);
   const shareAudience = sharingLive && !sharedFoldersOff ? audienceFor(sharedFolderSpaces, currentSpaceId) : undefined;
-  // Presence carries Everyone mode only; Picked mode travels as directed notices.
+  // Presence carries Everyone mode only; Trusted Folder Viewers get directed notices.
   useEffect(() => {
     signaling.setSharedFolder(shareAudience === 'everyone');
   }, [shareAudience, signaling.setSharedFolder]);
-  const pickedIds = useMemo(() => pickedUserIds(sharedFolderPeople), [sharedFolderPeople]);
+  const trustedViewers = useMemo(() => trustedViewerIds(trustedFolderViewers), [trustedFolderViewers]);
   const sharingLabel =
     shareAudience === 'everyone'
       ? `Sharing your folder with everyone in ${activeSpace?.name ?? 'this Space'}`
-      : shareAudience === 'picked'
-        ? `Sharing your folder with ${pickedIds.size} picked ${pickedIds.size === 1 ? 'person' : 'people'}`
+      : shareAudience === 'trusted'
+        ? `Sharing your folder with ${trustedViewers.size} Trusted Folder Viewer${trustedViewers.size === 1 ? '' : 's'}`
         : undefined;
 
   // P2P file transfers to space members (USERS-row send button + drag-drop +
@@ -1240,7 +1240,7 @@ export function App(): React.JSX.Element {
     setTrustSender,
     acceptIncomingOffer,
     toggleTrustedSender,
-    togglePickedPerson,
+    toggleTrustedViewer,
   } = useFileTransferGlue({
     sendFilesTo,
     incomingOffer,
@@ -2436,11 +2436,11 @@ export function App(): React.JSX.Element {
             voiceMuted={mutedUserIds.has(userMenu.userId)}
             volume={targetPeer && !targetIsSelf ? (volumes[targetPeer.id] ?? 1) : undefined}
             onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
-            fileTrusted={autoAcceptUsers.some((u) => u.userId === userMenu.userId)}
-            onToggleFileTrust={targetIsSelf ? undefined : toggleTrustedSender}
             onBrowseFolder={browsableUserIds.has(userMenu.userId) ? openBrowser : undefined}
-            folderPicked={pickedIds.has(userMenu.userId)}
-            onTogglePicked={sharedFolderEnabled && !targetIsSelf ? togglePickedPerson : undefined}
+            trustedSender={autoAcceptUsers.some((u) => u.userId === userMenu.userId)}
+            onToggleTrustedSender={targetIsSelf ? undefined : toggleTrustedSender}
+            trustedViewer={trustedViewers.has(userMenu.userId)}
+            onToggleTrustedViewer={sharedFolderEnabled && !targetIsSelf ? toggleTrustedViewer : undefined}
             showModMute={showModMute}
             modMuted={signaling.mutedSoundboards.includes(userMenu.userId)}
             onKickFromRoom={kickFromRoom}

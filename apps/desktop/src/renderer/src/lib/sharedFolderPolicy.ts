@@ -15,47 +15,47 @@ export type ServeVerdict = 'ok' | 'denied' | 'off';
 export function audienceFor(spaces: unknown, spaceId: string | null): SharedFolderAudience | undefined {
   if (!spaceId || !spaces || typeof spaces !== 'object') return undefined;
   const value = (spaces as Record<string, unknown>)[spaceId];
-  return value === 'everyone' || value === 'picked' ? value : undefined;
+  return value === 'everyone' || value === 'trusted' ? value : undefined;
 }
 
 /** The store does not validate on read either. */
-export function pickedUserIds(people: unknown): Set<string> {
-  if (!Array.isArray(people)) return new Set();
+export function trustedViewerIds(viewers: unknown): Set<string> {
+  if (!Array.isArray(viewers)) return new Set();
   return new Set(
-    people.flatMap((p) => (p && typeof (p as { userId?: unknown }).userId === 'string' ? [(p as { userId: string }).userId] : [])),
+    viewers.flatMap((v) => (v && typeof (v as { userId?: unknown }).userId === 'string' ? [(v as { userId: string }).userId] : [])),
   );
 }
 
 /**
  * Whether a requester may pull right now. Asked on every request and again
- * whenever an input changes, which is what makes unpicking someone cancel a
- * download already running.
+ * whenever an input changes, which is what makes removing a Trusted Folder
+ * Viewer cancel a download already running.
  */
 export function authorizeRequester(input: {
   /** Sharing is on and main reports the folder ready. */
   live: boolean;
   spaceOff: boolean;
   audience: SharedFolderAudience | undefined;
-  picked: ReadonlySet<string>;
+  trustedViewers: ReadonlySet<string>;
   requesterUserId: string;
 }): ServeVerdict {
   if (!input.live || input.spaceOff || !input.audience) return 'off';
-  if (input.audience === 'picked' && !input.picked.has(input.requesterUserId)) return 'denied';
+  if (input.audience === 'trusted' && !input.trustedViewers.has(input.requesterUserId)) return 'denied';
   return 'ok';
 }
 
 /**
- * The online members who should hold a Picked-mode notice, by session id, plus
- * a signature to key an effect on: presence arrays are rebuilt on every status
- * flip, which must not re-send anything.
+ * The online Trusted Folder Viewers who should hold a notice, by session id,
+ * plus a signature to key an effect on: presence arrays are rebuilt on every
+ * status flip, which must not re-send anything.
  */
 export function noticeTargets(
   presence: SpacePresence[],
   selfUserId: string,
-  picked: ReadonlySet<string>,
+  trustedViewers: ReadonlySet<string>,
 ): { sessionIds: string[]; key: string } {
   const sessionIds = presence
-    .filter((p) => p.leftAt === undefined && p.peer.userId !== selfUserId && picked.has(p.peer.userId))
+    .filter((p) => p.leftAt === undefined && p.peer.userId !== selfUserId && trustedViewers.has(p.peer.userId))
     .map((p) => p.peer.id)
     .sort();
   return { sessionIds, key: sessionIds.join(',') };

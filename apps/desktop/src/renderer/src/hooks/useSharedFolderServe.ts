@@ -13,8 +13,8 @@ import {
   SERVE_CONCURRENCY,
   audienceFor,
   authorizeRequester,
-  pickedUserIds,
   takeCatalogSlot,
+  trustedViewerIds,
   type RateWindow,
   type ServeVerdict,
 } from '../lib/sharedFolderPolicy';
@@ -89,7 +89,7 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
       // The switch is only known for the Space this client is connected to.
       spaceOff: spaceOff && spaceId === currentSpaceId,
       audience: audienceFor(readSetting('sharedFolderSpaces'), spaceId),
-      picked: pickedUserIds(readSetting('sharedFolderPeople')),
+      trustedViewers: trustedViewerIds(readSetting('trustedFolderViewers')),
       requesterUserId: userId,
     });
   };
@@ -268,7 +268,7 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
   };
 
   // Every input a grant rests on: a change re-asks each one, and ends what no longer holds.
-  const [people] = useSetting('sharedFolderPeople');
+  const [viewers] = useSetting('trustedFolderViewers');
   const [spaces] = useSetting('sharedFolderSpaces');
   useEffect(() => {
     queueRef.current = queueRef.current.filter((job) => {
@@ -291,7 +291,7 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
     }
     // verdictFor reads these through refs and the store; they are listed to re-run it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [people, spaces, args.live, args.spaceOff, args.currentSpaceId]);
+  }, [viewers, spaces, args.live, args.spaceOff, args.currentSpaceId]);
 
   return { handleRequest, handleSignal, handleCancel };
 }

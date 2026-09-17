@@ -1778,7 +1778,7 @@ check('a stale seed cannot undo a rename the server already recorded',
 for (const cl of [nameOwner, nameMemberBack, nameNewcomer, nameProbe, nameSeedOwner, nameSeedWatcher, nameSeedLate]) cl.ws.close();
 await wait(100);
 
-// Shared folder: its own directed, space-scoped pull family, the Picked-mode
+// Shared folder: its own directed, space-scoped pull family, the trusted-viewer
 // notice that never touches presence, the Everyone-mode delta, and the owner's
 // switch that silences all of it.
 const FOLDER_SPACE = 'folder-space';
@@ -1807,7 +1807,7 @@ check('shared-folder requests never cross Spaces', !hostRequests().some((ev) => 
 
 folderHost.ws.send(JSON.stringify({ type: 'shared-folder-notice', to: wFolderViewer.selfId, shared: true }));
 await wait(150);
-check('a Picked-mode notice reaches its target, from stamped',
+check('a trusted-viewer notice reaches its target, from stamped',
   folderViewer.events.some((ev) => ev.type === 'shared-folder-notice' && ev.from === wFolderHost.selfId && ev.shared === true));
 
 folderHost.ws.send(JSON.stringify({ type: 'shared-folder-state', shared: true }));

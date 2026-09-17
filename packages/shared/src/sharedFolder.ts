@@ -14,7 +14,7 @@ const MAX_SEGMENT_LEN = 255;
 export const MAX_SHARED_FOLDER_FETCH_FILES = 256;
 
 /** How a Space sees a shared folder; absent from the settings map = Off. */
-export type SharedFolderAudience = 'everyone' | 'picked';
+export type SharedFolderAudience = 'everyone' | 'trusted';
 
 /**
  * One file of a download request, named by its catalog path AND size, so a

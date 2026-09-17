@@ -101,9 +101,9 @@ is not free.
 One local folder a user publishes, browsed and pulled peer to peer from their
 disk while they are online. Its **catalog** is the whole listing (paths, sizes,
 times) sent as one payload to whoever browses; its **audience** is set per Space
-(Off, Everyone or Picked people); **picked people** is one list across every
-Space. A Picked-mode share is announced by a directed **notice** to each online
-picked member rather than through presence, and the host authorizes every
+(Off, Everyone or Trusted Folder Viewers); the **Trusted Folder Viewers** are
+one list across every Space. A share limited to them is announced by a directed
+**notice** to each one online rather than through presence, and the host authorizes every
 request itself, so a notice decides only whether a button shows.
 
 ## Space Owner / Room Moderator

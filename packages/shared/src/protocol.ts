@@ -31,7 +31,7 @@ export interface Peer {
   videoSubscriptions: string[];
   /** Custom clips only — presets are bundled identically in every build and need no sync. */
   soundboardClips: SoundboardClipMeta[];
-  /** Shares a folder with everyone in this Space. Picked mode never shows here (see shared-folder-notice). */
+  /** Shares a folder with everyone in this Space. A share for Trusted Folder Viewers never shows here (see shared-folder-notice). */
   sharedFolder: boolean;
 }
 
@@ -219,7 +219,7 @@ export type ClientMessage =
   | { type: 'shared-folder-fetch-request'; to: PeerId; requestId: string; rev?: string; files?: SharedFolderFileRef[] }
   | { type: 'shared-folder-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'shared-folder-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
-  // Picked mode's private "you may browse" and its withdrawal: directed, so the
+  // A Trusted Folder Viewer's private "you may browse" and its withdrawal: directed, so the
   // rest of the Space never learns the folder exists.
   | { type: 'shared-folder-notice'; to: PeerId; shared: boolean }
   // Everyone mode, space-wide like the manifest.

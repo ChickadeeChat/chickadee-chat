@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { AlertTriangle, Lock, LockOpen, MessageSquare, Music, Settings, Smile, Trash2 } from 'lucide-react';
 import { ROOM_FEATURES, sanitizeRoomFeatures, type Room, type RoomFeature } from '@chickadee/shared';
-import { ContextMenu } from '../ContextMenu';
+import { ContextMenu, MenuSwitchItem } from '../ContextMenu';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 
 const FEATURE_ITEMS: Record<RoomFeature, { label: string; icon: LucideIcon }> = {
@@ -72,24 +72,16 @@ export function RoomContextMenu({
         {canManage &&
           onToggleFeature &&
           ROOM_FEATURES.map((feature) => {
-            const { label, icon: Icon } = FEATURE_ITEMS[feature];
+            const { label, icon } = FEATURE_ITEMS[feature];
             const on = !featuresOff.includes(feature);
             return (
-              // Stays open, unlike the actions: the switch shows the change in
-              // place, and a second feature is one more click, not another right-click.
-              <button
+              <MenuSwitchItem
                 key={feature}
-                className="menu-item"
-                role="menuitemcheckbox"
-                aria-checked={on}
-                onClick={() => onToggleFeature(menu.room.id, feature, !on)}
-              >
-                <Icon size={14} />
-                {label}
-                <span className={`switch menu-item__switch${on ? ' switch--on' : ''}`} aria-hidden="true">
-                  <span className="switch__knob" />
-                </span>
-              </button>
+                icon={icon}
+                label={label}
+                on={on}
+                onToggle={() => onToggleFeature(menu.room.id, feature, !on)}
+              />
             );
           })}
         {canManage && <hr className="ctx-menu__divider" />}

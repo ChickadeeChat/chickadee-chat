@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import type { LucideIcon } from 'lucide-react';
 
 /**
  * Clamp a cursor-anchored menu so it stays fully on screen.
@@ -146,5 +147,29 @@ export function ContextMenu({ x, y, onClose, children }: ContextMenuProps): Reac
         {children}
       </div>
     </div>
+  );
+}
+
+interface MenuSwitchItemProps {
+  icon: LucideIcon;
+  label: string;
+  on: boolean;
+  onToggle: () => void;
+  title?: string;
+}
+
+/**
+ * A menu row with an on/off switch. Unlike an action it leaves the menu open:
+ * the switch shows the change in place, so its caller must pass live state.
+ */
+export function MenuSwitchItem({ icon: Icon, label, on, onToggle, title }: MenuSwitchItemProps): React.JSX.Element {
+  return (
+    <button className="menu-item" role="menuitemcheckbox" aria-checked={on} title={title} onClick={onToggle}>
+      <Icon size={14} />
+      {label}
+      <span className={`switch menu-item__switch${on ? ' switch--on' : ''}`} aria-hidden="true">
+        <span className="switch__knob" />
+      </span>
+    </button>
   );
 }

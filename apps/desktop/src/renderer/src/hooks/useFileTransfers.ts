@@ -10,7 +10,7 @@ import {
 import type { MessageListener } from './useSignaling';
 import type { TransferStatus } from '../webrtc/fileTransferPolicy';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
-import { audienceFor, noticeTargets, pickedUserIds } from '../lib/sharedFolderPolicy';
+import { audienceFor, noticeTargets, trustedViewerIds } from '../lib/sharedFolderPolicy';
 import { useTransferCards, type TransferCard } from './useTransferCards';
 import { useFileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
@@ -66,7 +66,7 @@ export interface FileTransfers {
   cancel: (transferId: string) => void;
   dismiss: (transferId: string) => void;
   showInFolder: (transferId: string) => void;
-  /** Sessions of hosts sharing with this client in Picked mode. */
+  /** Sessions of hosts that made this client a Trusted Folder Viewer. */
   grantedSessions: ReadonlySet<PeerId>;
   loadCatalog: (hostUserId: string) => Promise<CatalogResult>;
   download: (hostUserId: string, hostName: string, items: DownloadItem[], label: string) => void;
@@ -133,15 +133,15 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     windowFocusedRef,
   });
   const pull = useSharedFolderFetch({ store: cards, send, iceServers, spacePresenceRef });
-  const [people] = useSetting('sharedFolderPeople');
+  const [viewers] = useSetting('trustedFolderViewers');
   const [spaces] = useSetting('sharedFolderSpaces');
-  const pickedMode = sharingLive && !spaceOff && audienceFor(spaces, currentSpaceId) === 'picked';
+  const viewersOnly = sharingLive && !spaceOff && audienceFor(spaces, currentSpaceId) === 'trusted';
   const targets = useMemo(
     () =>
-      pickedMode
-        ? noticeTargets(args.spacePresence, selfUserId, pickedUserIds(people))
+      viewersOnly
+        ? noticeTargets(args.spacePresence, selfUserId, trustedViewerIds(viewers))
         : { sessionIds: [], key: '' },
-    [pickedMode, args.spacePresence, selfUserId, people],
+    [viewersOnly, args.spacePresence, selfUserId, viewers],
   );
   const notices = useSharedFolderNotices({
     send,

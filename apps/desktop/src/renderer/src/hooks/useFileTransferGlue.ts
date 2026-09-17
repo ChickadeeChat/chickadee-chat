@@ -17,8 +17,8 @@ export interface FileTransferGlue {
   acceptIncomingOffer: () => void;
   /** The right-click toggle: the one way to trust someone who has never sent you anything. */
   toggleTrustedSender: (userId: string, displayName: string) => void;
-  /** Adds or removes someone from the people a Picked-mode share admits. */
-  togglePickedPerson: (userId: string, displayName: string) => void;
+  /** Adds or removes a Trusted Folder Viewer. */
+  toggleTrustedViewer: (userId: string, displayName: string) => void;
 }
 
 /**
@@ -34,14 +34,14 @@ export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlu
     else store.addAutoAcceptUser(userId, displayName);
   }, []);
 
-  const togglePickedPerson = useCallback((userId: string, displayName: string) => {
-    const stored = readSetting('sharedFolderPeople');
-    const people = Array.isArray(stored) ? stored : [];
+  const toggleTrustedViewer = useCallback((userId: string, displayName: string) => {
+    const stored = readSetting('trustedFolderViewers');
+    const viewers = Array.isArray(stored) ? stored : [];
     writeSetting(
-      'sharedFolderPeople',
-      people.some((p) => p.userId === userId)
-        ? people.filter((p) => p.userId !== userId)
-        : [...people, { userId, displayName }],
+      'trustedFolderViewers',
+      viewers.some((v) => v.userId === userId)
+        ? viewers.filter((v) => v.userId !== userId)
+        : [...viewers, { userId, displayName }],
     );
   }, []);
 
@@ -97,6 +97,6 @@ export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlu
     setTrustSender,
     acceptIncomingOffer,
     toggleTrustedSender,
-    togglePickedPerson,
+    toggleTrustedViewer,
   };
 }

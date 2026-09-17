@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, Ban, DoorOpen, FileCheck, FolderKey, FolderOpen, Music, UserX, Volume2, VolumeX } from 'lucide-react';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
-import { ContextMenu } from './ContextMenu';
+import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
 
 export interface UserMenuTarget {
@@ -27,14 +27,14 @@ interface UserContextMenuProps {
   /** Set only for someone in your room, where a level applies right now. */
   volume?: number;
   onVolumeChange?: (volume: number) => void;
-  fileTrusted: boolean;
-  /** Absent for yourself. Trusting is a personal preference, like the mutes. */
-  onToggleFileTrust?: (userId: string, name: string) => void;
   /** Present when their shared folder is open to this client. */
   onBrowseFolder?: (userId: string, name: string) => void;
-  folderPicked: boolean;
+  trustedSender: boolean;
+  /** Absent for yourself. Trusting is a personal preference, like the mutes. */
+  onToggleTrustedSender?: (userId: string, name: string) => void;
+  trustedViewer: boolean;
   /** Present while this client shares a folder, and never for yourself. */
-  onTogglePicked?: (userId: string, name: string) => void;
+  onToggleTrustedViewer?: (userId: string, name: string) => void;
   /** Owner or the room's moderator: silence their soundboard for the WHOLE room. */
   showModMute: boolean;
   modMuted: boolean;
@@ -53,7 +53,7 @@ interface UserContextMenuProps {
  * does — nobody ever sees an empty shell.
  *
  * Mostly moderation, mirroring the server's canModerate matrix, but the volume
- * slider, the two local mutes (voice and soundboard) and the file items are
+ * slider, the two local mutes (voice and soundboard) and the file group are
  * personal preferences shown to everyone, which is why this menu opens for a
  * plain member at all.
  * They duplicate the tile's own controls on purpose: a right-click is where
@@ -72,11 +72,11 @@ export function UserContextMenu({
   voiceMuted,
   volume,
   onVolumeChange,
-  fileTrusted,
-  onToggleFileTrust,
   onBrowseFolder,
-  folderPicked,
-  onTogglePicked,
+  trustedSender,
+  onToggleTrustedSender,
+  trustedViewer,
+  onToggleTrustedViewer,
   showModMute,
   modMuted,
   onKickFromRoom,
@@ -89,6 +89,8 @@ export function UserContextMenu({
 }: UserContextMenuProps): React.JSX.Element {
   const [banArmed, setBanArmed] = useState(false);
   const { arm: armBan, cancel: cancelArmBan } = useDismissTimeout(() => setBanArmed(false));
+  const hasGeneral = showLocalMute || showModMute || showKickRoom;
+  const hasFileItems = Boolean(onBrowseFolder || onToggleTrustedSender || onToggleTrustedViewer);
 
   // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button): a
   // first click grows this row into a labeled danger state INSTEAD of
@@ -121,7 +123,7 @@ export function UserContextMenu({
             />
           </div>
         )}
-        {volume !== undefined && onVolumeChange && (showLocalMute || showModMute || showKickRoom || showKickSpace || showBan) && (
+        {volume !== undefined && onVolumeChange && (hasGeneral || hasFileItems || showKickSpace || showBan) && (
           <hr className="ctx-menu__divider" />
         )}
         {showLocalMute && (
@@ -150,44 +152,6 @@ export function UserContextMenu({
             {locallyMuted ? 'Unmute soundboard' : 'Mute soundboard'}
           </button>
         )}
-        {onBrowseFolder && (
-          <button
-            className="menu-item"
-            onClick={() => {
-              onBrowseFolder(menu.userId, menu.name);
-              onClose();
-            }}
-          >
-            <FolderOpen size={14} />
-            Browse shared folder
-          </button>
-        )}
-        {onToggleFileTrust && (
-          <button
-            className="menu-item"
-            title={`Files from ${menu.name} skip the prompt and save to your download folder.`}
-            onClick={() => {
-              onToggleFileTrust(menu.userId, menu.name);
-              onClose();
-            }}
-          >
-            <FileCheck size={14} />
-            {fileTrusted ? 'Stop auto-accepting files' : 'Auto-accept files'}
-          </button>
-        )}
-        {onTogglePicked && (
-          <button
-            className="menu-item"
-            title={`Spaces set to Picked people show ${menu.name} your shared folder.`}
-            onClick={() => {
-              onTogglePicked(menu.userId, menu.name);
-              onClose();
-            }}
-          >
-            <FolderKey size={14} />
-            {folderPicked ? 'Stop letting them browse your folder' : 'Let them browse your folder'}
-          </button>
-        )}
         {showModMute && (
           <button
             className="menu-item"
@@ -213,7 +177,38 @@ export function UserContextMenu({
             Kick from room
           </button>
         )}
-        {(showKickSpace || showBan) && (showLocalMute || showModMute || showKickRoom || volume !== undefined) && (
+        {hasFileItems && hasGeneral && <hr className="ctx-menu__divider" />}
+        {onBrowseFolder && (
+          <button
+            className="menu-item"
+            onClick={() => {
+              onBrowseFolder(menu.userId, menu.name);
+              onClose();
+            }}
+          >
+            <FolderOpen size={14} />
+            Browse shared folder
+          </button>
+        )}
+        {onToggleTrustedSender && (
+          <MenuSwitchItem
+            icon={FileCheck}
+            label="Trusted File Sender"
+            title={`Files from ${menu.name} skip the prompt and save to your download folder.`}
+            on={trustedSender}
+            onToggle={() => onToggleTrustedSender(menu.userId, menu.name)}
+          />
+        )}
+        {onToggleTrustedViewer && (
+          <MenuSwitchItem
+            icon={FolderKey}
+            label="Trusted Folder Viewer"
+            title={`${menu.name} can browse your shared folder in Spaces set to Trusted Folder Viewers.`}
+            on={trustedViewer}
+            onToggle={() => onToggleTrustedViewer(menu.userId, menu.name)}
+          />
+        )}
+        {(showKickSpace || showBan) && (hasGeneral || hasFileItems || volume !== undefined) && (
           <hr className="ctx-menu__divider" />
         )}
         {showKickSpace && (

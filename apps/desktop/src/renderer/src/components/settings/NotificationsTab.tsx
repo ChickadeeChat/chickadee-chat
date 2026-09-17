@@ -38,7 +38,7 @@ export function NotificationsTab(): React.JSX.Element {
       />
       <ToggleRow
         label="File transfers"
-        hint="An incoming offer, or a trusted sender's transfer starting."
+        hint="An incoming offer, or a Trusted File Sender's transfer starting."
         value={notifyTransfers}
         onChange={onChangeNotifyTransfers}
       />

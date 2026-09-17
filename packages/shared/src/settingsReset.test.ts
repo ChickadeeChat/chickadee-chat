@@ -42,7 +42,7 @@ describe('SETTING_RESET_POLICY', () => {
       'peerVolumes',
       'peerScreenVolumes',
       'autoAcceptUsers',
-      'sharedFolderPeople',
+      'trustedFolderViewers',
       'recentCustomStatuses',
     ] as const) {
       expect(key in patch, `reset must not touch "${key}"`).toBe(false);

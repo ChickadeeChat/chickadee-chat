@@ -21,7 +21,7 @@ import { ToggleRow } from './ToggleRow';
 
 const INCOMING_HINTS: Record<IncomingFilesPolicy, string> = {
   everyone: 'Anyone in the Space can offer you a file, and you decide on each one.',
-  trusted: 'Offers from anyone who is not a trusted sender are declined without a prompt.',
+  trusted: 'Offers from anyone who is not a Trusted File Sender are declined without a prompt.',
   nobody: 'Every offer is declined without a prompt.',
 };
 
@@ -48,13 +48,13 @@ const FOLDER_PROBLEMS: Record<ShareRootRefusal | 'missing' | 'unreadable', strin
 const AUDIENCE_HINTS: Record<SharedFolderAudience | 'off', string> = {
   off: 'Nobody here can see your folder.',
   everyone: 'Everyone in this Space can browse it while you are online.',
-  picked: 'Only your picked people can browse it, and nobody else here can tell you share one.',
+  trusted: 'Only your Trusted Folder Viewers can browse it, and nobody else here can tell you share one.',
 };
 
 const AUDIENCE_OPTIONS: { value: SharedFolderAudience | 'off'; label: string }[] = [
   { value: 'off', label: 'Off' },
   { value: 'everyone', label: 'Everyone' },
-  { value: 'picked', label: 'Picked people' },
+  { value: 'trusted', label: 'Trusted Folder Viewers' },
 ];
 
 const SKIPPED_LABELS: [keyof SharedFolderSkipCounts, string][] = [
@@ -88,7 +88,7 @@ export function FilesTab({ userColors }: { userColors: ReadonlyMap<string, strin
   const [sharedFolderPath, setSharedFolderPath] = useSetting('sharedFolderPath');
   const [includeHidden, setIncludeHidden] = useSetting('sharedFolderIncludeHidden');
   const [sharedFolderSpaces, setSharedFolderSpaces] = useSetting('sharedFolderSpaces');
-  const [sharedFolderPeople, setSharedFolderPeople] = useSetting('sharedFolderPeople');
+  const [trustedFolderViewers, setTrustedFolderViewers] = useSetting('trustedFolderViewers');
   const [spaces] = useSetting('spaces');
   const [uploadLimitMbps, setUploadLimitMbps] = useSetting('uploadLimitMbps');
   const [downloadLimitMbps, setDownloadLimitMbps] = useSetting('downloadLimitMbps');
@@ -100,7 +100,7 @@ export function FilesTab({ userColors }: { userColors: ReadonlyMap<string, strin
   const [downloadProblem, setDownloadProblem] = useState(false);
   const [folderProblem, setFolderProblem] = useState<ShareRootRefusal | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const people = Array.isArray(sharedFolderPeople) ? sharedFolderPeople : [];
+  const viewers = Array.isArray(trustedFolderViewers) ? trustedFolderViewers : [];
   // Someone this Space has not seen still gets the color the USERS list would give them.
   const nameStyle = (userId: string): React.CSSProperties =>
     ({ '--user-accent': userColors.get(userId) ?? resolveAccentColor(null, userId) }) as React.CSSProperties;
@@ -162,13 +162,13 @@ export function FilesTab({ userColors }: { userColors: ReadonlyMap<string, strin
         onChange={setIncomingFiles}
         options={[
           { value: 'everyone', label: 'Everyone' },
-          { value: 'trusted', label: 'Trusted senders' },
+          { value: 'trusted', label: 'Trusted File Senders' },
           { value: 'nobody', label: 'Nobody' },
         ]}
       />
 
       <ToggleRow
-        label="Auto-accept files from trusted senders"
+        label="Auto-accept files from Trusted File Senders"
         hint="Their files skip the prompt and save straight to the folder below."
         value={autoAcceptEnabled}
         onChange={setAutoAcceptEnabled}
@@ -213,11 +213,11 @@ export function FilesTab({ userColors }: { userColors: ReadonlyMap<string, strin
       />
 
       <SettingsRow
-        label="Trusted senders"
+        label="Trusted File Senders"
         hint={
           autoAcceptUsers.length > 0
             ? 'Files from these people are accepted automatically while auto-accept is on.'
-            : 'Tick "Always accept" on an incoming-file prompt, or right-click someone, to trust them.'
+            : 'Tick "Always accept" on an incoming-file prompt, or right-click someone and switch on Trusted File Sender.'
         }
       >
         {autoAcceptUsers.length > 0 ? (
@@ -288,23 +288,23 @@ export function FilesTab({ userColors }: { userColors: ReadonlyMap<string, strin
       })}
 
       <SettingsRow
-        label="Picked people"
+        label="Trusted Folder Viewers"
         hint={
-          people.length > 0
-            ? 'In Spaces set to Picked people, only these people can browse your folder.'
-            : 'Right-click someone and choose "Let them browse your folder" to pick them.'
+          viewers.length > 0
+            ? 'In Spaces set to Trusted Folder Viewers, only these people can browse your folder.'
+            : 'Right-click someone and switch on Trusted Folder Viewer to add them.'
         }
       >
-        {people.length > 0 ? (
+        {viewers.length > 0 ? (
           <div className="mod-banlist">
-            {people.map((p) => (
-              <div key={p.userId} className="mod-row">
-                <span className="mod-row__label mod-row__who" style={nameStyle(p.userId)} title={p.userId}>
-                  {p.displayName || p.userId}
+            {viewers.map((v) => (
+              <div key={v.userId} className="mod-row">
+                <span className="mod-row__label mod-row__who" style={nameStyle(v.userId)} title={v.userId}>
+                  {v.displayName || v.userId}
                 </span>
                 <button
                   className="seg-btn"
-                  onClick={() => setSharedFolderPeople(people.filter((other) => other.userId !== p.userId))}
+                  onClick={() => setTrustedFolderViewers(viewers.filter((other) => other.userId !== v.userId))}
                 >
                   Remove
                 </button>
