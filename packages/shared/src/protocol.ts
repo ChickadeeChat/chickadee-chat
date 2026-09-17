@@ -168,10 +168,8 @@ export type ClientMessage =
   // never accept, so both sides must rebuild.
   | { type: 'relink'; to: PeerId }
   // Relayed SPACE-wide, unlike the room-scoped offer/answer above, so a transfer
-  // can cross rooms. `files` present = a batch (2..MAX_BATCH_FILES): `transferId`
-  // is then the batch id and per-file transfers use DERIVED ids
-  // `${transferId}:${index}` in file-signal, while file-answer/file-cancel always
-  // carry the ROOT id (batch-wide semantics).
+  // can cross rooms. `files` present = a batch (2..MAX_BATCH_FILES), streamed
+  // over ONE link in that order, so every message names the batch by its id.
   | { type: 'file-offer'; to: PeerId; transferId: string; name: string; size: number; files?: { name: string; size: number }[] }
   | { type: 'file-answer'; to: PeerId; transferId: string; accept: boolean }
   // Sender = offerer, fixed roles (no perfect negotiation). Relayed verbatim.
@@ -197,8 +195,8 @@ export type ClientMessage =
   // and must never mistake this silent background pull for a user-facing
   // transfer. A whole request is ONE connection carrying its clips in the order
   // the hashes were sent, so `requestId` always names the request itself — the
-  // derived `${requestId}:${index}` form belongs to file transfer and chat
-  // images, which still open a link per item. There is no "answer": the
+  // derived `${requestId}:${index}` form belongs to chat images, which still
+  // open a link per item. There is no "answer": the
   // possessor opens one send link for what it has, or -cancels.
   | { type: 'soundboard-fetch-request'; to: PeerId; requestId: string; hashes: string[] }
   | { type: 'soundboard-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }

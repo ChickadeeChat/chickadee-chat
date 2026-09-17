@@ -7,8 +7,7 @@ import {
   type SpacePresence,
 } from '@chickadee/shared';
 import type { MessageListener } from './useSignaling';
-import { createSendLink } from '../webrtc/fileTransferLink';
-import { parseBatchFileId, type TransferStatus } from '../webrtc/fileTransferPolicy';
+import type { TransferStatus } from '../webrtc/fileTransferPolicy';
 import { useTransferCards, type TransferCard } from './useTransferCards';
 import { useFileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
@@ -57,13 +56,12 @@ export interface FileTransfers {
 /**
  * Composes the card store with the two directions and owns the signaling
  * dispatch, which is the one part belonging to neither: `file-signal` resolves
- * against links from both halves, and `file-cancel` can name a queued offer, a
- * live card, or a batch's derived per-file id.
+ * against links from both halves, and `file-cancel` can name a queued offer or a
+ * live card.
  *
- * One dedicated WebRTC link per FILE — the engine stays single-file, and
- * multi-file batches are pure orchestration on top: one offer/answer keyed by
- * the batch id, then files run sequentially over links keyed by DERIVED ids
- * `${batchId}:${index}`, first failure aborting the rest.
+ * One dedicated WebRTC link per TRANSFER, carrying all of its files in
+ * lock-step: a batch connects once, keyed by the batch id, and the first
+ * failure ends the rest.
  *
  * Handshake messages address the session ids captured at offer time, so a peer
  * reconnecting mid-handshake times out by design (accepted). An already-open
@@ -80,23 +78,9 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   windowFocusedRef.current = args.windowFocused;
 
   const cards = useTransferCards({ send, onSettled });
-  const {
-    transfers,
-    transfersRef,
-    linksRef,
-    filesRef,
-    sendBatchesRef,
-    peerSessionRef,
-    clearTimer,
-    patch,
-    dismiss,
-    settleCard,
-    sendCancelSignal,
-    linkCallbacks,
-    destroyAll,
-  } = cards;
+  const { transfers, transfersRef, linksRef, clearTimer, dismiss, settleCard, sendCancelSignal, destroyAll } = cards;
 
-  const { sendFilesTo, startNextBatchFile } = useFileSend({
+  const { sendFilesTo, startSend } = useFileSend({
     store: cards,
     send,
     iceServers,
@@ -110,7 +94,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     receiveOffer,
     isKnownOffer,
     handleSenderCancel,
-    createBatchReceiveLink,
   } = useFileReceive({
     store: cards,
     send,
@@ -120,12 +103,8 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
 
   const cancel = useCallback(
     (id: string) => {
-      // Cancel the live channel(s): the plain link for singles, the active
-      // derived-id link for batches ({t:'cancel'} rides the open channel).
-      const prefix = `${id}:`;
-      for (const [linkId, link] of linksRef.current) {
-        if (linkId === id || linkId.startsWith(prefix)) link.cancel();
-      }
+      // {t:'cancel'} rides the open channel; the signal covers the phases before it.
+      linksRef.current.get(id)?.cancel();
       sendCancelSignal(id, 'cancelled');
       settleCard(id, 'cancelled');
     },
@@ -174,70 +153,23 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
             return;
           }
           clearTimer(id); // the offer timeout
-          if (sendBatchesRef.current.has(id)) {
-            patch(id, { status: 'connecting' });
-            startNextBatchFile(id);
-            return;
-          }
-          const file = filesRef.current.get(id);
-          const to = peerSessionRef.current.get(id);
-          if (!file || !to) return;
-          linksRef.current.set(
-            id,
-            createSendLink({
-              transferId: id,
-              payloads: [async () => file],
-              iceServers,
-              sendSignal: (payload) => send({ type: 'file-signal', to, transferId: id, ...payload }),
-              cb: linkCallbacks(id, file.size),
-            }),
-          );
-          patch(id, { status: 'connecting' });
+          startSend(id);
           break;
         }
-        case 'file-signal': {
-          const id = msg.transferId;
-          let link = linksRef.current.get(id);
-          if (!link) {
-            // A batch file's first signal creates its receive link on demand.
-            const parsed = parseBatchFileId(id);
-            if (parsed) link = createBatchReceiveLink(parsed.batchId, parsed.index, id) ?? undefined;
-          }
-          if (link) void link.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
+        case 'file-signal':
+          void linksRef.current.get(msg.transferId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
           break;
-        }
         case 'file-cancel': {
           const id = msg.transferId;
           if (handleSenderCancel(id)) return;
-          if (transfersRef.current.some((t) => t.id === id)) {
-            settleCard(id, 'cancelled');
-            return;
-          }
-          // A derived per-file id maps to its batch's card.
-          const parsed = parseBatchFileId(id);
-          if (parsed && transfersRef.current.some((t) => t.id === parsed.batchId)) {
-            settleCard(parsed.batchId, 'cancelled');
-          }
+          if (transfersRef.current.some((t) => t.id === id)) settleCard(id, 'cancelled');
           break;
         }
         default:
           break;
       }
     });
-  }, [
-    subscribe,
-    send,
-    iceServers,
-    linkCallbacks,
-    patch,
-    settleCard,
-    clearTimer,
-    isKnownOffer,
-    receiveOffer,
-    handleSenderCancel,
-    startNextBatchFile,
-    createBatchReceiveLink,
-  ]);
+  }, [subscribe, settleCard, clearTimer, isKnownOffer, receiveOffer, handleSenderCancel, startSend]);
 
   // Teardown on unmount: close every live link (receivers abort their .part via
   // the link's own close path) and drop all timers.

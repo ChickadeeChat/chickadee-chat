@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { ClientMessage } from '@chickadee/shared';
-import { createReceiveLink, type FileLink } from '../webrtc/fileTransferLink';
+import { createReceiveLink } from '../webrtc/fileTransferLink';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
-import type { ReceiverIo } from '../webrtc/transferQueue';
+import { batchFileIo, openSaveIo } from '../lib/saveIo';
 import { store } from '../lib/settings';
 import { notify } from '../lib/notify';
 import type { TransferCardStore } from './useTransferCards';
@@ -26,8 +26,6 @@ export interface FileReceive {
   isKnownOffer: (id: string) => boolean;
   /** Consume a sender's cancel for a still-queued offer. False = not ours. */
   handleSenderCancel: (id: string) => boolean;
-  /** A batch file's first signal creates its receive link on demand. */
-  createBatchReceiveLink: (batchId: string, index: number, fileId: string) => FileLink | null;
 }
 
 /**
@@ -39,17 +37,7 @@ export interface FileReceive {
  */
 export function useFileReceive(args: FileReceiveArgs): FileReceive {
   const { store: cards, send, iceServers, windowFocusedRef } = args;
-  const {
-    linksRef,
-    recvBatchesRef,
-    peerSessionRef,
-    addCard,
-    patch,
-    settleCard,
-    sendCancelSignal,
-    handleProgress,
-    linkCallbacks,
-  } = cards;
+  const { linksRef, batchFoldersRef, peerSessionRef, addCard, patch, linkCallbacks } = cards;
 
   const [offerQueue, setOfferQueue] = useState<IncomingOffer[]>([]);
   // True while the head offer is at a native dialog (Save As / folder pick):
@@ -62,72 +50,36 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
   offerQueueRef.current = offerQueue;
 
   /**
-   * Lazily create the receive link for one batch file when its first
-   * file-signal arrives. Synchronous — the save stream itself opens lazily in
-   * main on the first write (or at finish, for zero-byte files), so there is
-   * no SDP-vs-registration race and no pile of idle PeerConnections.
+   * Created before the answer goes out, so the sender's SDP can't race the
+   * handler registration. Main already holds the destination: the open save
+   * for a single file, the authorized folder for a batch.
    */
-  const createBatchReceiveLink = useCallback(
-    (batchId: string, index: number, fileId: string): FileLink | null => {
-      const batch = recvBatchesRef.current.get(batchId);
-      const bridge = window.chickadee?.fileTransfer;
-      const meta = batch?.files[index];
-      if (!batch || !bridge || !meta || batch.started.has(index)) return null;
-      batch.started.add(index);
-      let opened = false;
-      const ensureStream = async (): Promise<void> => {
-        if (opened) return;
-        const name = await bridge.beginBatchFileSave(batchId, fileId, meta.name);
-        if (name == null) throw new Error('save rejected');
-        opened = true;
-      };
-      const io: ReceiverIo = {
-        write: async (chunk) => {
-          await ensureStream();
-          return bridge.writeChunk(fileId, chunk);
-        },
-        finish: async () => {
-          await ensureStream(); // zero-byte file: no writes ever happened
-          await bridge.endSave(fileId);
-        },
-        abort: () => (opened ? bridge.abortSave(fileId) : Promise.resolve()),
-      };
-      const link = createReceiveLink({
-        transferId: fileId,
-        payloads: [{ size: meta.size, io }],
-        iceServers,
-        sendSignal: (payload) =>
-          send({ type: 'file-signal', to: batch.from, transferId: fileId, ...payload }),
-        cb: {
-          onProgress: (bytes) => {
-            const b = recvBatchesRef.current.get(batchId);
-            if (!b) return;
-            handleProgress(batchId, b.total, b.doneBytes + bytes, { fileIndex: index, fileName: meta.name });
+  const openLink = useCallback(
+    (offer: IncomingOffer, bridge: Window['chickadee']['fileTransfer']) => {
+      const id = offer.transferId;
+      const { files } = offer;
+      if (files) batchFoldersRef.current.add(id);
+      const cb = linkCallbacks(id, offer.size, { canReveal: true });
+      linksRef.current.set(
+        id,
+        createReceiveLink({
+          transferId: id,
+          payloads: files
+            ? files.map((f, index) => ({ size: f.size, io: batchFileIo(bridge, id, index, f.name) }))
+            : [{ size: offer.size, io: openSaveIo(bridge, id) }],
+          iceServers,
+          sendSignal: (payload) => send({ type: 'file-signal', to: offer.fromPeerId, transferId: id, ...payload }),
+          cb: {
+            ...cb,
+            onPayload: (index) => {
+              const next = files?.[index + 1];
+              if (next) patch(id, { fileIndex: index + 1, fileName: next.name });
+            },
           },
-          onDone: () => {
-            const b = recvBatchesRef.current.get(batchId);
-            if (!b) return;
-            linksRef.current.get(fileId)?.close();
-            linksRef.current.delete(fileId);
-            b.doneCount += 1;
-            b.doneBytes += meta.size;
-            if (b.doneCount >= b.files.length) {
-              settleCard(batchId, 'done', { bytesDone: b.doneBytes, canReveal: true });
-            } else {
-              patch(batchId, { bytesDone: b.doneBytes });
-            }
-          },
-          onError: (reason) => {
-            sendCancelSignal(batchId, reason);
-            settleCard(batchId, 'error', { error: reason });
-          },
-          onPeerCancel: () => settleCard(batchId, 'cancelled'),
-        },
-      });
-      linksRef.current.set(fileId, link);
-      return link;
+        }),
+      );
     },
-    [iceServers, send, handleProgress, settleCard, patch, sendCancelSignal],
+    [iceServers, send, linkCallbacks, patch],
   );
 
   const removeOffer = useCallback((id: string) => {
@@ -183,49 +135,18 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
       let ok = false;
       if (bridge) {
         try {
-          if (offer.files) {
-            ok = (await bridge.authorizeAutoBatch(id)) != null;
-            if (ok) {
-              recvBatchesRef.current.set(id, {
-                files: offer.files,
-                from: offer.fromPeerId,
-                started: new Set(),
-                doneCount: 0,
-                doneBytes: 0,
-                total: offer.size,
-              });
-            }
-          } else {
-            ok = (await bridge.beginAutoSave(id, offer.name)) != null;
-            if (ok) {
-              const io: ReceiverIo = {
-                write: (chunk) => bridge.writeChunk(id, chunk),
-                finish: async () => {
-                  await bridge.endSave(id);
-                },
-                abort: () => bridge.abortSave(id),
-              };
-              linksRef.current.set(
-                id,
-                createReceiveLink({
-                  transferId: id,
-                  payloads: [{ size: offer.size, io }],
-                  iceServers,
-                  sendSignal: (payload) =>
-                    send({ type: 'file-signal', to: offer.fromPeerId, transferId: id, ...payload }),
-                  cb: linkCallbacks(id, offer.size, { canReveal: true }),
-                }),
-              );
-            }
-          }
+          ok = offer.files
+            ? (await bridge.authorizeAutoBatch(id)) != null
+            : (await bridge.beginAutoSave(id, offer.name)) != null;
         } catch {
           ok = false;
         }
       }
-      if (!ok) {
+      if (!ok || !bridge) {
         enqueueOffer(offer);
         return;
       }
+      openLink(offer, bridge);
       startReceive(offer);
       // A background action the user never clicked, so the toast is the only
       // sign it began — but only while the progress card can't be seen.
@@ -239,7 +160,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         );
       }
     },
-    [iceServers, send, linkCallbacks, enqueueOffer, startReceive],
+    [openLink, enqueueOffer, startReceive],
   );
 
   const acceptIncoming = useCallback(() => {
@@ -253,15 +174,11 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
       // Authorize the destination behind the native dialog: Save As for a
       // single file, one folder pick for a batch.
       let authorized = false;
-      let batchDirOk = false;
       if (bridge) {
         try {
-          if (offer.files) {
-            batchDirOk = (await bridge.beginBatchSave(id)) != null;
-            authorized = batchDirOk;
-          } else {
-            authorized = (await bridge.beginSave(id, offer.name)) != null;
-          }
+          authorized = offer.files
+            ? (await bridge.beginBatchSave(id)) != null
+            : (await bridge.beginSave(id, offer.name)) != null;
         } catch {
           authorized = false;
         }
@@ -273,49 +190,19 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         if (authorized && bridge) {
           void (offer.files ? bridge.releaseBatch(id) : bridge.abortSave(id)).catch(() => undefined);
         }
-      } else if (!authorized) {
+      } else if (!authorized || !bridge) {
         // Dialog cancelled (or no preload bridge): treat as a decline.
         send({ type: 'file-answer', to: offer.fromPeerId, transferId: id, accept: false });
         removeOffer(id);
       } else {
-        if (offer.files && batchDirOk) {
-          recvBatchesRef.current.set(id, {
-            files: offer.files,
-            from: offer.fromPeerId,
-            started: new Set(),
-            doneCount: 0,
-            doneBytes: 0,
-            total: offer.size,
-          });
-        } else if (!offer.files && bridge) {
-          const io: ReceiverIo = {
-            write: (chunk) => bridge.writeChunk(id, chunk),
-            finish: async () => {
-              await bridge.endSave(id);
-            },
-            abort: () => bridge.abortSave(id),
-          };
-          // Create the link before answering so the sender's SDP can't race
-          // the handler registration.
-          linksRef.current.set(
-            id,
-            createReceiveLink({
-              transferId: id,
-              payloads: [{ size: offer.size, io }],
-              iceServers,
-              sendSignal: (payload) =>
-                send({ type: 'file-signal', to: offer.fromPeerId, transferId: id, ...payload }),
-              cb: linkCallbacks(id, offer.size, { canReveal: true }),
-            }),
-          );
-        }
+        openLink(offer, bridge);
         startReceive(offer);
         removeOffer(id);
       }
       decidingRef.current = false;
       setDeciding(false);
     })();
-  }, [send, iceServers, linkCallbacks, removeOffer, startReceive]);
+  }, [send, openLink, removeOffer, startReceive]);
 
   const declineIncoming = useCallback(() => {
     const offer = offerQueueRef.current[0];
@@ -357,6 +244,5 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
     receiveOffer,
     isKnownOffer,
     handleSenderCancel,
-    createBatchReceiveLink,
   };
 }

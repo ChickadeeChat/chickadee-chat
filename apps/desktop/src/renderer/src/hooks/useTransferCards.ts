@@ -30,20 +30,9 @@ export interface TransferCard {
   fileCount?: number;
 }
 
-export interface SendBatch {
+/** An offer's files, held until the receiver answers (a single file is a batch of one). */
+export interface OutgoingFiles {
   files: File[];
-  to: PeerId;
-  index: number;
-  doneBytes: number;
-  total: number;
-}
-
-export interface RecvBatch {
-  files: { name: string; size: number }[];
-  from: PeerId;
-  started: Set<number>;
-  doneCount: number;
-  doneBytes: number;
   total: number;
 }
 
@@ -51,11 +40,11 @@ export interface TransferCardStore {
   transfers: TransferCard[];
   /** Read inside the once-attached subscribe handler and async flows. */
   transfersRef: RefObject<TransferCard[]>;
-  /** Live links keyed by transferId — for batches, by the derived per-file id. */
+  /** Live links keyed by transferId: one per transfer, however many files it carries. */
   linksRef: RefObject<Map<string, FileLink>>;
-  filesRef: RefObject<Map<string, File>>;
-  sendBatchesRef: RefObject<Map<string, SendBatch>>;
-  recvBatchesRef: RefObject<Map<string, RecvBatch>>;
+  outgoingRef: RefObject<Map<string, OutgoingFiles>>;
+  /** Ids holding a batch-folder authorization in main, released on cleanup. */
+  batchFoldersRef: RefObject<Set<string>>;
   peerSessionRef: RefObject<Map<string, PeerId>>;
   addCard: (card: TransferCard) => void;
   scheduleTimer: (id: string, ms: number, fn: () => void) => void;
@@ -83,9 +72,8 @@ export interface TransferCardStoreArgs {
 
 /**
  * The transfer tray's cards and the imperative bookkeeping that rides alongside
- * them — live links, batch state, rate samples and auto-dismiss timers. Both
- * directions share it: a card is a card whichever way the bytes flow, and
- * cleanup has to reach a batch's derived per-file links either way.
+ * them: live links, pending offers, rate samples and auto-dismiss timers. Both
+ * directions share it, since a card is a card whichever way the bytes flow.
  *
  * Imperative objects stay in refs, mirroring usePeerMesh.
  */
@@ -99,9 +87,8 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
   transfersRef.current = transfers;
 
   const linksRef = useRef(new Map<string, FileLink>());
-  const filesRef = useRef(new Map<string, File>());
-  const sendBatchesRef = useRef(new Map<string, SendBatch>());
-  const recvBatchesRef = useRef(new Map<string, RecvBatch>());
+  const outgoingRef = useRef(new Map<string, OutgoingFiles>());
+  const batchFoldersRef = useRef(new Set<string>());
   const peerSessionRef = useRef(new Map<string, PeerId>());
   const ratesRef = useRef(new Map<string, RateSample>());
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -149,21 +136,10 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
     (id: string) => {
       linksRef.current.get(id)?.close();
       linksRef.current.delete(id);
-      // Batch: close every derived per-file link and drop the folder authorization.
-      if (sendBatchesRef.current.has(id) || recvBatchesRef.current.has(id)) {
-        const prefix = `${id}:`;
-        for (const [linkId, link] of [...linksRef.current]) {
-          if (linkId.startsWith(prefix)) {
-            link.close();
-            linksRef.current.delete(linkId);
-          }
-        }
-        sendBatchesRef.current.delete(id);
-        if (recvBatchesRef.current.delete(id)) {
-          void window.chickadee?.fileTransfer?.releaseBatch(id).catch(() => undefined);
-        }
+      outgoingRef.current.delete(id);
+      if (batchFoldersRef.current.delete(id)) {
+        void window.chickadee?.fileTransfer?.releaseBatch(id).catch(() => undefined);
       }
-      filesRef.current.delete(id);
       peerSessionRef.current.delete(id);
       ratesRef.current.delete(id);
       clearTimer(id);
@@ -234,9 +210,8 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
     transfers,
     transfersRef,
     linksRef,
-    filesRef,
-    sendBatchesRef,
-    recvBatchesRef,
+    outgoingRef,
+    batchFoldersRef,
     peerSessionRef,
     addCard,
     scheduleTimer,

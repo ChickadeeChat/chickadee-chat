@@ -86,15 +86,15 @@ export function parseControlMessage(data: unknown): ControlMessage | null {
 }
 
 /**
- * Per-file transfer id inside a multi-file batch. Derived, never carried in
- * the offer — `file-signal` routing and main's save-stream map key on it.
- * The batch id is a UUID (no ':'), so the last colon is the separator.
+ * Per-item id under a root id: a chat image's own link id on the wire, and a
+ * batch file's save-stream key in main. The root id is a UUID (no ':'), so the
+ * last colon is the separator.
  */
 export function makeBatchFileId(batchId: string, index: number): string {
   return `${batchId}:${index}`;
 }
 
-/** Parse a derived batch-file id; null for plain (single-file) transfer ids. */
+/** Parse a per-item id; null for a plain root id. */
 export function parseBatchFileId(id: string): { batchId: string; index: number } | null {
   const sep = id.lastIndexOf(':');
   if (sep <= 0 || sep === id.length - 1) return null;
