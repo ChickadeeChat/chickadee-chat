@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createReceiveLink, createSendLink, type PayloadSource } from './fileTransferLink';
+import { createReceiveLink, createSendLink, type PayloadSource, type RateLimitSource } from './fileTransferLink';
 import { CHUNK_BYTES } from './fileTransferPolicy';
 import { FakeDataChannel, installRtcFakes, lastPeerConnection } from './rtcFakes';
 import type { ReceiverIo } from './transferQueue';
@@ -412,6 +412,92 @@ describe('createSendLink — upload throttle', () => {
     release();
     await flush();
     expect(dc.sent.filter((d) => typeof d !== 'string')).toHaveLength(0);
+  });
+});
+
+describe("the receiver's rate limit", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  function fakeLimit(initial: number | null) {
+    let value = initial;
+    const listeners = new Set<() => void>();
+    const source: RateLimitSource = {
+      current: () => value,
+      subscribe: (onChange) => {
+        listeners.add(onChange);
+        return () => {
+          listeners.delete(onChange);
+        };
+      },
+    };
+    const set = (next: number | null): void => {
+      value = next;
+      for (const onChange of listeners) onChange();
+    };
+    return { source, set, listeners };
+  }
+
+  function makeLimitedReceiveLink(rateLimit: RateLimitSource) {
+    const link = createReceiveLink({
+      transferId: 'r1',
+      payloads: [{ size: 4, io: { write: async () => {}, finish: async () => {}, abort: async () => {} } }],
+      iceServers: [],
+      sendSignal: vi.fn(),
+      cb: makeCallbacks(),
+      rateLimit,
+    });
+    const dc = new FakeDataChannel('r1');
+    lastPeerConnection().ondatachannel?.({ channel: dc });
+    return { link, dc };
+  }
+
+  const limits = (dc: FakeDataChannel) => dc.controls().filter((c) => c.t === 'limit');
+
+  it('asks for its limit once the channel opens, then again only when it changes', () => {
+    const limit = fakeLimit(3_125_000);
+    const { dc } = makeLimitedReceiveLink(limit.source);
+    expect(limits(dc)).toEqual([]);
+    dc.open();
+    limit.set(3_125_000);
+    limit.set(1_250_000);
+    limit.set(null);
+    expect(limits(dc)).toEqual([
+      { t: 'limit', bytesPerSec: 3_125_000 },
+      { t: 'limit', bytesPerSec: 1_250_000 },
+      { t: 'limit', bytesPerSec: null },
+    ]);
+  });
+
+  it('says nothing while it has no limit, and stops listening once closed', () => {
+    const limit = fakeLimit(null);
+    const { link, dc } = makeLimitedReceiveLink(limit.source);
+    dc.open();
+    expect(limits(dc)).toEqual([]);
+    link.close();
+    expect(limit.listeners.size).toBe(0);
+  });
+
+  it('is paced by the sender at the limit the receiver asked for, until it is lifted', async () => {
+    createSendLink({
+      transferId: 't1',
+      payloads: [async () => new File([new Uint8Array(CHUNK_BYTES * 8)], 'f.bin')],
+      iceServers: [],
+      sendSignal: vi.fn(),
+      cb: makeCallbacks(),
+    });
+    const dc = lastPeerConnection().channels[0] as FakeDataChannel;
+    const chunks = () => dc.sent.filter((d) => typeof d !== 'string').length;
+    dc.open();
+    dc.deliverControl({ t: 'limit', bytesPerSec: CHUNK_BYTES * 2 });
+    // Two chunks a second, less the bucket's quarter-second of credit.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(chunks()).toBe(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(chunks()).toBe(4);
+    dc.deliverControl({ t: 'limit', bytesPerSec: null });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(chunks()).toBe(8);
   });
 });
 

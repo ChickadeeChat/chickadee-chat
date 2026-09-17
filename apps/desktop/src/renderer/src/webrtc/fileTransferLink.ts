@@ -1,4 +1,5 @@
 import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
+import { createPacer } from '../lib/tokenBucket';
 import {
   CHUNK_BYTES,
   CONNECT_TIMEOUT_MS,
@@ -219,6 +220,12 @@ function createLinkCore(
   };
 }
 
+/** A receiver's own pace for its links, in bytes per second (null = none), and a way to hear it change. */
+export interface RateLimitSource {
+  current: () => number | null;
+  subscribe: (onChange: () => void) => () => void;
+}
+
 /** A payload read on demand, for bytes that live in main rather than in a Blob. */
 export interface PayloadSource {
   size: number;
@@ -280,6 +287,10 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
   let peerPaused = false;
   let doneSent = false;
   let acked = false;
+  // The receiver's limit is only enforceable here: its own brake, pause, lets
+  // megabytes through at full speed per cycle.
+  let peerLimit: number | null = null;
+  const pacePeer = createPacer(() => peerLimit);
 
   dc.onbufferedamountlow = wakeUp;
 
@@ -306,6 +317,9 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
         core.settle();
         wakeUp();
         cb.onPeerCancel();
+        break;
+      case 'limit':
+        peerLimit = msg.bytesPerSec;
         break;
       case 'error':
         core.fail(msg.reason);
@@ -348,6 +362,7 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
         core.fail('File changed or unreadable');
         return false;
       }
+      if (peerLimit !== null) await pacePeer(buf.byteLength);
       if (throttle) await throttle(buf.byteLength);
       if (core.isSettled()) return false;
       try {
@@ -465,6 +480,8 @@ export interface ReceiveLinkOptions {
   iceServers: RTCIceServer[];
   sendSignal: (payload: FileSignalPayload) => void;
   cb: FileLinkCallbacks;
+  /** A pace to ask the sender for, sent once the channel opens and again on every change. */
+  rateLimit?: RateLimitSource;
 }
 
 /** Receiver side: answers the offer, streams inbound chunks to disk via one receive queue per payload. */
@@ -477,6 +494,15 @@ export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
   let index = 0;
   let receivedBefore = 0;
   let gapTimer: ReturnType<typeof setTimeout> | null = null;
+  // The sender starts unlimited, so there is nothing to send until a limit exists.
+  let sentLimit: number | null = null;
+
+  function sendLimit(): void {
+    const limit = opts.rateLimit?.current() ?? null;
+    if (limit === sentLimit || core.isSettled() || dc?.readyState !== 'open') return;
+    sentLimit = limit;
+    core.sendControl({ t: 'limit', bytesPerSec: limit }, dc);
+  }
 
   // One queue per payload rather than one reusable queue: createReceiveQueue is
   // terminal after onComplete and treats a byte past its declared size as a
@@ -534,6 +560,8 @@ export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
     dc = channel;
     dc.binaryType = 'arraybuffer';
     core.clearConnectTimeout();
+    dc.onopen = sendLimit;
+    sendLimit();
     dc.onmessage = ({ data }) => {
       if (core.isSettled()) return;
       if (gapTimer) {
@@ -564,7 +592,7 @@ export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
           void queue.abort();
           break;
         default:
-          break; // pause/resume are sender-bound
+          break; // pause/resume/limit are sender-bound
       }
     };
     dc.onclose = () => {
@@ -575,8 +603,11 @@ export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
   };
 
   core.armConnectTimeout();
+  const unsubscribeLimit = opts.rateLimit?.subscribe(sendLimit);
   core.onClosed(() => {
+    unsubscribeLimit?.();
     if (dc) {
+      dc.onopen = null;
       dc.onmessage = null;
       dc.onclose = null;
     }

@@ -8,6 +8,7 @@ import type { MessageListener } from './useSignaling';
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import.
 let useFileTransfers: typeof import('./useFileTransfers').useFileTransfers;
+let writeSetting: typeof import('../lib/settings').writeSetting;
 
 const bridge = {
   beginSave: vi.fn(),
@@ -29,6 +30,7 @@ beforeAll(async () => {
     fileTransfer: bridge,
   } as unknown as typeof window.chickadee;
   ({ useFileTransfers } = await import('./useFileTransfers'));
+  ({ writeSetting } = await import('../lib/settings'));
 });
 
 let restoreRtc: () => void;
@@ -41,6 +43,7 @@ beforeEach(() => {
   bridge.writeChunk.mockResolvedValue(undefined);
   bridge.endSave.mockResolvedValue('D:/in/file');
   bridge.releaseBatch.mockResolvedValue(undefined);
+  writeSetting('transferLimitScope', 'room');
 });
 afterEach(() => {
   restoreRtc();
@@ -148,5 +151,17 @@ describe('useFileTransfers: a batch rides one link', () => {
     expect(dc.controls().filter((c) => c.t === 'ack-done')).toHaveLength(3);
     expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', canReveal: true });
     expect(bridge.releaseBatch).toHaveBeenCalledWith('batch-1');
+  });
+
+  it('a receiver asks the sender to keep under its download limit', async () => {
+    writeSetting('transferLimitScope', 'always');
+    const { hook, deliver } = mount();
+    deliver({ type: 'file-offer', transferId: 'batch-2', name: 'a.txt', size: 9, files: FILES });
+    act(() => hook.result.current.acceptIncoming());
+    await flush();
+    const dc = new FakeDataChannel('batch-2');
+    act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
+    dc.open();
+    expect(dc.controls()).toEqual([{ t: 'limit', bytesPerSec: 3_125_000 }]);
   });
 });

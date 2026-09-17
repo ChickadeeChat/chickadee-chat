@@ -3,7 +3,7 @@ import { MAX_BATCH_FILES, sanitizeFileOfferMeta, type ClientMessage, type SpaceP
 import type { RefObject } from 'react';
 import { createSendLink } from '../webrtc/fileTransferLink';
 import { OFFER_TIMEOUT_MS } from '../webrtc/fileTransferPolicy';
-import { throttleUpload } from '../lib/uploadThrottle';
+import { throttleUpload } from '../lib/transferLimits';
 import { fileCancel, type TransferCard, type TransferCardStore } from './useTransferCards';
 
 export interface FileSendArgs {

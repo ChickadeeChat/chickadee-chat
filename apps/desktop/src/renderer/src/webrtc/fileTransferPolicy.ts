@@ -54,7 +54,8 @@ export function isTerminalStatus(status: TransferStatus): boolean {
  * a link carrying N payloads exchanges N of each. `skip` is sender-to-receiver
  * only: a payload the sender cannot produce is skipped so the untried remainder
  * still runs, where a receive-side failure stays link-fatal (a full disk or a
- * rejected write fails everything after it anyway).
+ * rejected write fails everything after it anyway). `limit` is receiver-to-sender
+ * only: the pace the receiver asks for, null lifting it.
  */
 export type ControlMessage =
   | { t: 'pause' }
@@ -63,9 +64,16 @@ export type ControlMessage =
   | { t: 'ack-done' }
   | { t: 'skip' }
   | { t: 'cancel' }
-  | { t: 'error'; reason: string };
+  | { t: 'error'; reason: string }
+  | { t: 'limit'; bytesPerSec: number | null };
 
-const CONTROL_TYPES = new Set(['pause', 'resume', 'done', 'ack-done', 'skip', 'cancel', 'error']);
+const CONTROL_TYPES = new Set(['pause', 'resume', 'done', 'ack-done', 'skip', 'cancel', 'error', 'limit']);
+
+/**
+ * A requested pace is raised to this: a near-zero rate would park a serve slot,
+ * and a wait past setTimeout's range fires at once instead of waiting. Bytes per second.
+ */
+export const MIN_PEER_LIMIT_BPS = 125_000;
 
 /** Parse + validate an inbound DataChannel string frame; null = ignore (forward compat). */
 export function parseControlMessage(data: unknown): ControlMessage | null {
@@ -82,6 +90,12 @@ export function parseControlMessage(data: unknown): ControlMessage | null {
   if (t === 'error') {
     const reason = clampString((parsed as { reason?: unknown }).reason, MAX_FILE_REASON_LEN);
     return { t: 'error', reason: reason || 'Peer error' };
+  }
+  if (t === 'limit') {
+    const bps = (parsed as { bytesPerSec?: unknown }).bytesPerSec;
+    if (bps === null) return { t: 'limit', bytesPerSec: null };
+    if (typeof bps !== 'number' || !Number.isFinite(bps) || bps <= 0) return null;
+    return { t: 'limit', bytesPerSec: Math.max(MIN_PEER_LIMIT_BPS, Math.floor(bps)) };
   }
   return { t } as ControlMessage;
 }

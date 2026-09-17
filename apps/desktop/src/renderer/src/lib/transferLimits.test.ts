@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The store reads window.chickadee at module load, so the bridge is stubbed
+// before the dynamic imports.
+let limits: typeof import('./transferLimits');
+let writeSetting: typeof import('./settings').writeSetting;
+
+beforeAll(async () => {
+  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  ({ writeSetting } = await import('./settings'));
+  limits = await import('./transferLimits');
+});
+
+beforeEach(() => {
+  limits.setTransferInRoom(false);
+  writeSetting('transferLimitScope', 'room');
+  writeSetting('downloadLimitMbps', 25);
+  writeSetting('uploadLimitMbps', 5);
+});
+
+describe('downloadLimit', () => {
+  it('binds only while in a room by default', () => {
+    expect(limits.downloadLimit.current()).toBeNull();
+    limits.setTransferInRoom(true);
+    expect(limits.downloadLimit.current()).toBe(3_125_000);
+    writeSetting('transferLimitScope', 'always');
+    limits.setTransferInRoom(false);
+    expect(limits.downloadLimit.current()).toBe(3_125_000);
+  });
+
+  it('tells its listeners when anything it depends on changes, and nothing else', () => {
+    const listener = vi.fn();
+    const unsubscribe = limits.downloadLimit.subscribe(listener);
+    limits.setTransferInRoom(true);
+    limits.setTransferInRoom(true);
+    writeSetting('downloadLimitMbps', 10);
+    writeSetting('transferLimitScope', 'always');
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    writeSetting('uploadLimitMbps', 50);
+    writeSetting('sfxVolume', 0.5);
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    unsubscribe();
+    limits.setTransferInRoom(false);
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('throttleUpload', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const settledAfter = async (bytes: number): Promise<boolean> => {
+    let settled = false;
+    void limits.throttleUpload(bytes).then(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    return settled;
+  };
+
+  it('holds uploads to the cap only while in a room by default', async () => {
+    // 5 Mbps is 625 KB/s: a full second's worth goes straight out outside a room.
+    expect(await settledAfter(625_000)).toBe(true);
+    limits.setTransferInRoom(true);
+    expect(await settledAfter(625_000)).toBe(false);
+  });
+
+  it('reads the download limit as nothing to do with uploads', async () => {
+    writeSetting('uploadLimitMbps', 0);
+    writeSetting('transferLimitScope', 'always');
+    writeSetting('downloadLimitMbps', 5);
+    expect(await settledAfter(10_000_000)).toBe(true);
+  });
+});

@@ -22,3 +22,12 @@ export function createTokenBucket(burstMs = 250): TokenBucket {
     },
   };
 }
+
+/** Resolves once `bytes` may go out at `rate()`: one pacer per budget, shared by everything under it. */
+export function createPacer(rate: () => number | null): (bytes: number) => Promise<void> {
+  const bucket = createTokenBucket();
+  return (bytes) => {
+    const wait = bucket.take(bytes, rate(), performance.now());
+    return wait > 0 ? new Promise((resolve) => setTimeout(resolve, wait)) : Promise.resolve();
+  };
+}

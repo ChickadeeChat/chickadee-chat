@@ -54,7 +54,7 @@ export type ThemeName = 'light' | 'dark';
 export type MotionPreference = 'system' | 'full' | 'reduced';
 
 export type IncomingFilesPolicy = 'everyone' | 'trusted' | 'nobody';
-export type UploadLimitScope = 'room' | 'always';
+export type TransferLimitScope = 'room' | 'always';
 
 /**
  * Which soundboard tile element the clip's trigger key replaces. A
@@ -353,8 +353,10 @@ export interface PersistedSettings {
   incomingFiles: IncomingFilesPolicy;
   /** Upload speed cap in Mbps, shared by every file upload. 0 = unlimited. */
   uploadLimitMbps: number;
-  /** `room` applies the cap only while in a room, where uploads compete with the call. */
-  uploadLimitScope: UploadLimitScope;
+  /** Mbps that whoever sends you files is asked to stay under. 0 = unlimited. */
+  downloadLimitMbps: number;
+  /** `room` applies both limits only while in a room, where transfers compete with the call. */
+  transferLimitScope: TransferLimitScope;
   /** A download you start from someone's shared folder asks where to save instead of landing in the download folder. */
   askWhereToSave: boolean;
   sharedFolderEnabled: boolean;
@@ -582,7 +584,8 @@ export function defaultSettings(): PersistedSettings {
     downloadDirectory: '',
     incomingFiles: 'everyone',
     uploadLimitMbps: 5,
-    uploadLimitScope: 'room',
+    downloadLimitMbps: 25,
+    transferLimitScope: 'room',
     askWhereToSave: false,
     sharedFolderEnabled: false,
     sharedFolderPath: '',
@@ -762,7 +765,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   downloadDirectory: 'reset',
   incomingFiles: 'reset',
   uploadLimitMbps: 'reset',
-  uploadLimitScope: 'reset',
+  downloadLimitMbps: 'reset',
+  transferLimitScope: 'reset',
   askWhereToSave: 'reset',
   // Resetting stops sharing: the safe direction, and a fresh pick is one click.
   sharedFolderEnabled: 'reset',
@@ -949,7 +953,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   autoAcceptUsers: 'export',
   incomingFiles: 'export',
   uploadLimitMbps: 'export',
-  uploadLimitScope: 'export',
+  downloadLimitMbps: 'export',
+  transferLimitScope: 'export',
   askWhereToSave: 'export',
   // A restored backup must never expose a folder on a new machine: sharing is
   // switched on, pointed and scoped there deliberately.

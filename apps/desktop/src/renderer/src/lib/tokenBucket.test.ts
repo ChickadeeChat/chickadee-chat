@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { createTokenBucket } from './tokenBucket';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPacer, createTokenBucket } from './tokenBucket';
 
 // 100 KB/s throughout, so a 25 KB take costs 250 ms of budget.
 const RATE = 100_000;
@@ -31,5 +31,36 @@ describe('createTokenBucket', () => {
     expect(bucket.take(1_000_000, RATE, 0)).toBe(9750);
     expect(bucket.take(1_000_000, null, 0)).toBe(0);
     expect(bucket.take(10_000, RATE, 0)).toBe(100);
+  });
+});
+
+describe('createPacer', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('holds a take until the rate allows it, and follows the rate as it changes', async () => {
+    let rate: number | null = RATE;
+    const pace = createPacer(() => rate);
+    let done = 0;
+    const take = (bytes: number): void => {
+      void pace(bytes).then(() => {
+        done += 1;
+      });
+    };
+    take(25_000);
+    take(25_000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(1);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(done).toBe(2);
+
+    rate = null;
+    take(1_000_000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(3);
   });
 });

@@ -99,7 +99,8 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Download Folder', description: 'Where auto-accepted files are saved and where the Save dialog starts', tab: 'files', sectionId: 'section-files-receiving', keywords: ['download', 'downloads', 'folder', 'directory', 'save', 'location', 'path', 'where', 'files', 'transfer', 'auto accept'] },
   { label: 'Trusted Senders', description: 'People whose file transfers save straight to your download folder', tab: 'files', sectionId: 'section-files-receiving', keywords: ['file', 'transfer', 'trust', 'trusted', 'sender', 'users', 'allow', 'list', 'auto accept', 'remove'] },
   { label: 'Who Can Send Me Files', description: 'Decline file offers from everyone, or from anyone you have not trusted', tab: 'files', sectionId: 'section-files-receiving', keywords: ['file', 'files', 'transfer', 'receive', 'incoming', 'offer', 'block', 'decline', 'nobody', 'trusted', 'spam', 'privacy'] },
-  { label: 'Upload Speed Limit', description: 'Cap how fast files upload, by default only while you are in a room', tab: 'files', sectionId: 'section-files-uploads', keywords: ['upload', 'speed', 'limit', 'bandwidth', 'throttle', 'cap', 'mbps', 'file', 'transfer', 'send', 'call'] },
+  { label: 'Upload Speed Limit', description: 'Cap how fast files upload, by default only while you are in a room', tab: 'files', sectionId: 'section-files-limits', keywords: ['upload', 'speed', 'limit', 'bandwidth', 'throttle', 'cap', 'mbps', 'file', 'transfer', 'send', 'call'] },
+  { label: 'Download Speed Limit', description: 'Cap how fast files and shared-folder downloads arrive, by default only while you are in a room', tab: 'files', sectionId: 'section-files-limits', keywords: ['download', 'speed', 'limit', 'bandwidth', 'throttle', 'cap', 'mbps', 'file', 'transfer', 'receive', 'shared folder', 'call', 'lag'] },
   { label: 'Always Ask Where to Save', description: 'Pick a folder for each download from a shared folder', tab: 'files', sectionId: 'section-files-receiving', keywords: ['ask', 'save', 'where', 'folder', 'location', 'download', 'dialog', 'shared folder', 'choose'] },
   { label: 'Shared Folder', description: 'Let people browse a folder of yours and download from it', tab: 'files', sectionId: 'section-files-shared', keywords: ['share', 'shared', 'folder', 'browse', 'library', 'host', 'download', 'files', 'directory', 'preview'] },
   { label: 'Include Hidden Files', description: 'Share files and folders whose names start with a dot', tab: 'files', sectionId: 'section-files-shared', keywords: ['hidden', 'dot', 'dotfiles', 'git', 'env', 'shared folder', 'include', 'skip'] },
@@ -187,7 +188,7 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
   files: [
     { label: 'Receiving Files', id: 'section-files-receiving' },
     { label: 'Shared Folder', id: 'section-files-shared' },
-    { label: 'Uploads', id: 'section-files-uploads' },
+    { label: 'Speed Limits', id: 'section-files-limits' },
   ],
   app: [
     { label: 'Startup & Window', id: 'section-app-window' },
@@ -354,7 +355,8 @@ export const SETTINGS_SEARCH_COVERAGE: Record<keyof PersistedSettings, string | 
   downloadDirectory: 'Download Folder',
   incomingFiles: 'Who Can Send Me Files',
   uploadLimitMbps: 'Upload Speed Limit',
-  uploadLimitScope: 'Upload Speed Limit',
+  downloadLimitMbps: 'Download Speed Limit',
+  transferLimitScope: 'Upload Speed Limit',
   askWhereToSave: 'Always Ask Where to Save',
   sharedFolderEnabled: 'Shared Folder',
   sharedFolderPath: 'Shared Folder',

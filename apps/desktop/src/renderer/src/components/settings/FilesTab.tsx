@@ -5,7 +5,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { useShareActivity } from '../../hooks/useShareActivity';
 import { useSharedFolderStatus } from '../../hooks/useSharedFolderStatus';
 import type { CatalogResult } from '../../hooks/useSharedFolderFetch';
-import { UPLOAD_LIMIT_CHOICES_MBPS, normalizeUploadLimitMbps } from '../../lib/filePolicy';
+import { LIMIT_CHOICES_MBPS, normalizeLimitMbps, type LimitDirection } from '../../lib/filePolicy';
 import { store } from '../../lib/settings';
 import { parseCatalog } from '../../lib/sharedFolderCatalog';
 import { audienceFor } from '../../lib/sharedFolderPolicy';
@@ -24,10 +24,13 @@ const INCOMING_HINTS: Record<IncomingFilesPolicy, string> = {
   nobody: 'Every offer is declined without a prompt.',
 };
 
-const LIMIT_OPTIONS = UPLOAD_LIMIT_CHOICES_MBPS.map((mbps) => ({
-  value: String(mbps),
-  label: mbps === 0 ? 'Unlimited' : `${mbps} Mbps`,
-}));
+const limitOptions = (direction: LimitDirection) =>
+  LIMIT_CHOICES_MBPS[direction].map((mbps) => ({
+    value: String(mbps),
+    label: mbps === 0 ? 'Unlimited' : `${mbps} Mbps`,
+  }));
+const UPLOAD_OPTIONS = limitOptions('upload');
+const DOWNLOAD_OPTIONS = limitOptions('download');
 
 const FOLDER_PROBLEMS: Record<ShareRootRefusal | 'missing' | 'unreadable', string> = {
   'not-absolute': 'That folder cannot be shared.',
@@ -87,8 +90,10 @@ export function FilesTab(): React.JSX.Element {
   const [sharedFolderPeople, setSharedFolderPeople] = useSetting('sharedFolderPeople');
   const [spaces] = useSetting('spaces');
   const [uploadLimitMbps, setUploadLimitMbps] = useSetting('uploadLimitMbps');
-  const [uploadLimitScope, setUploadLimitScope] = useSetting('uploadLimitScope');
-  const limit = normalizeUploadLimitMbps(uploadLimitMbps);
+  const [downloadLimitMbps, setDownloadLimitMbps] = useSetting('downloadLimitMbps');
+  const [transferLimitScope, setTransferLimitScope] = useSetting('transferLimitScope');
+  const uploadLimit = normalizeLimitMbps('upload', uploadLimitMbps);
+  const downloadLimit = normalizeLimitMbps('download', downloadLimitMbps);
   const status = useSharedFolderStatus(true);
   const activity = useShareActivity();
   const [downloadProblem, setDownloadProblem] = useState(false);
@@ -326,26 +331,34 @@ export function FilesTab(): React.JSX.Element {
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-files-uploads" title="Uploads" />
+      <SettingsSection id="section-files-limits" title="Speed Limits" />
 
       <SelectRow
         label="Upload speed limit"
         hint="One budget shared by everything you upload, downloads from your shared folder included."
-        value={String(limit)}
+        value={String(uploadLimit)}
         onChange={(value) => setUploadLimitMbps(Number(value))}
-        options={LIMIT_OPTIONS}
+        options={UPLOAD_OPTIONS}
+      />
+
+      <SelectRow
+        label="Download speed limit"
+        hint="Files sent to you and downloads from shared folders arrive no faster than this. The sender does the slowing down."
+        value={String(downloadLimit)}
+        onChange={(value) => setDownloadLimitMbps(Number(value))}
+        options={DOWNLOAD_OPTIONS}
       />
 
       <SegmentedRow
-        label="Apply the limit"
-        hint="While in a room keeps uploads from crowding your call, and lets them run at full speed otherwise."
-        value={uploadLimitScope}
-        onChange={setUploadLimitScope}
+        label="Apply the limits"
+        hint="While in a room keeps transfers from crowding your call, and lets them run at full speed otherwise."
+        value={transferLimitScope}
+        onChange={setTransferLimitScope}
         options={[
           { value: 'room', label: 'While in a room' },
           { value: 'always', label: 'Always' },
         ]}
-        disabled={limit === 0}
+        disabled={uploadLimit === 0 && downloadLimit === 0}
       />
 
       {previewOpen && (

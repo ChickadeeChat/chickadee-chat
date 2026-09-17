@@ -6,7 +6,7 @@ import { openDiskSource } from '../lib/diskSource';
 import { notify } from '../lib/notify';
 import { readSetting } from '../lib/settings';
 import { playCue } from '../lib/sfx';
-import { throttleUpload } from '../lib/uploadThrottle';
+import { throttleUpload } from '../lib/transferLimits';
 import {
   CATALOG_CONCURRENCY,
   MAX_QUEUED_SERVES,

@@ -6,6 +6,7 @@ import { batchFileIo, openSaveIo } from '../lib/saveIo';
 import { declinesOffer } from '../lib/filePolicy';
 import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
+import { downloadLimit } from '../lib/transferLimits';
 import { fileCancel, type TransferCardStore } from './useTransferCards';
 import type { IncomingOffer } from './useFileTransfers';
 
@@ -70,6 +71,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
             : [{ size: offer.size, io: openSaveIo(bridge, id) }],
           iceServers,
           sendSignal: (payload) => send({ type: 'file-signal', to: offer.fromPeerId, transferId: id, ...payload }),
+          rateLimit: downloadLimit,
           cb: {
             ...cb,
             onPayload: (index) => {

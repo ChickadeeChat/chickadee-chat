@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Peer, ServerMessage, SpacePresence } from '@chickadee/shared';
-import { FakePeerConnection, installRtcFakes } from '../webrtc/rtcFakes';
+import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import type { FileTransfersArgs } from './useFileTransfers';
 import type { MessageListener } from './useSignaling';
 
@@ -24,7 +24,11 @@ beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'me' },
     saveSettings: vi.fn(),
-    fileTransfer: { releaseBatch: vi.fn(async () => undefined) },
+    fileTransfer: {
+      releaseBatch: vi.fn(async () => undefined),
+      authorizeAutoBatch: vi.fn(async () => 'D:/in'),
+      freeSpace: vi.fn(async () => null),
+    },
     sharedFolder,
   } as unknown as typeof window.chickadee;
   ({ useFileTransfers } = await import('./useFileTransfers'));
@@ -39,6 +43,8 @@ beforeEach(() => {
   sharedFolder.catalog.mockResolvedValue(null);
   writeSetting('sharedFolderSpaces', { 'space-1': 'everyone' });
   writeSetting('sharedFolderPeople', []);
+  writeSetting('transferLimitScope', 'room');
+  writeSetting('downloadLimitMbps', 25);
 });
 afterEach(() => {
   restoreRtc();
@@ -233,6 +239,30 @@ describe('shared folder requester', () => {
     await flush();
     expect(result).toEqual({ error: 'denied' });
     expect(FakePeerConnection.instances[0].closed).toBe(true);
+  });
+
+  it('asks the host to keep a download under the download limit, and lifts it', async () => {
+    writeSetting('transferLimitScope', 'always');
+    writeSetting('downloadLimitMbps', 10);
+    const { deliver, sent, hook } = mount();
+    act(() =>
+      hook.result.current.download('user-1', 'P1', [{ ref: { path: 'Mods/a.txt', size: 3 }, name: 'a.txt', relDir: 'Mods' }], 'Mods'),
+    );
+    await flush();
+    const request = sent.find((m) => m.type === 'shared-folder-fetch-request' && m.files !== undefined);
+    expect(request).toMatchObject({ to: 'peer-1', files: [{ path: 'Mods/a.txt', size: 3 }] });
+    const requestId = (request as Extract<ClientMessage, { type: 'shared-folder-fetch-request' }>).requestId;
+
+    deliver('peer-1', { type: 'shared-folder-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'x' } });
+    await flush();
+    const dc = new FakeDataChannel(requestId);
+    act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
+    dc.open();
+    act(() => writeSetting('downloadLimitMbps', 0));
+    expect(dc.controls()).toEqual([
+      { t: 'limit', bytesPerSec: 1_250_000 },
+      { t: 'limit', bytesPerSec: null },
+    ]);
   });
 
   it('reports a host who is not online without asking anyone', async () => {

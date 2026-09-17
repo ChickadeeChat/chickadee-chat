@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MIN_PEER_LIMIT_BPS,
   RECV_QUEUE_HIGH,
   RECV_QUEUE_LOW,
   SEND_HIGH_WATER,
@@ -164,6 +165,23 @@ describe('parseControlMessage', () => {
     expect(parseControlMessage(JSON.stringify({ t: 'done' }))).toEqual({ t: 'done' });
     expect(parseControlMessage(JSON.stringify({ t: 'ack-done' }))).toEqual({ t: 'ack-done' });
     expect(parseControlMessage(JSON.stringify({ t: 'cancel' }))).toEqual({ t: 'cancel' });
+  });
+
+  it('carries the pace a receiver asks for, raised to the floor, and null to lift it', () => {
+    const limit = (bytesPerSec: unknown) => parseControlMessage(JSON.stringify({ t: 'limit', bytesPerSec }));
+    expect(limit(3_125_000)).toEqual({ t: 'limit', bytesPerSec: 3_125_000 });
+    expect(limit(1_000_000.7)).toEqual({ t: 'limit', bytesPerSec: 1_000_000 });
+    expect(limit(1)).toEqual({ t: 'limit', bytesPerSec: MIN_PEER_LIMIT_BPS });
+    expect(limit(null)).toEqual({ t: 'limit', bytesPerSec: null });
+  });
+
+  it('ignores a limit it cannot read rather than guessing one', () => {
+    for (const bad of [0, -5, '5000000', true, {}]) {
+      expect(parseControlMessage(JSON.stringify({ t: 'limit', bytesPerSec: bad })), JSON.stringify(bad)).toBeNull();
+    }
+    expect(parseControlMessage(JSON.stringify({ t: 'limit' }))).toBeNull();
+    // An overflowing literal parses to Infinity.
+    expect(parseControlMessage('{"t":"limit","bytesPerSec":1e999}')).toBeNull();
   });
 
   it('carries a clamped reason on error frames', () => {

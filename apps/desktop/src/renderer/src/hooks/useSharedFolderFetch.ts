@@ -11,6 +11,7 @@ import { formatBytes } from '../webrtc/fileTransferPolicy';
 import type { ReceiverIo } from '../webrtc/transferQueue';
 import { batchFileIo, openSaveIo } from '../lib/saveIo';
 import { readSetting } from '../lib/settings';
+import { downloadLimit } from '../lib/transferLimits';
 import { MAX_CATALOG_BYTES, parseCatalog, type Catalog, type DownloadItem } from '../lib/sharedFolderCatalog';
 import type { TransferCardStore, TransferHooks } from './useTransferCards';
 
@@ -251,6 +252,7 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
         }),
         iceServers: argsRef.current.iceServers,
         sendSignal: (payload) => send({ type: 'shared-folder-fetch-signal', to: host, requestId, ...payload }),
+        rateLimit: downloadLimit,
         cb: {
           // Per payload the link emits on completion, which for a folder of small
           // files would patch the card once per file.

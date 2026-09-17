@@ -136,7 +136,7 @@ import { LegalModal } from './components/LegalModal';
 import { HelpModal } from './components/HelpModal';
 import { speakChatMessage, cancelSpeech } from './lib/tts';
 import { notify } from './lib/notify';
-import { setUploadInRoom } from './lib/uploadThrottle';
+import { setTransferInRoom } from './lib/transferLimits';
 import { audienceFor, pickedUserIds } from './lib/sharedFolderPolicy';
 import { shouldSpeakChatMessage } from './lib/ttsTriggers';
 import { initVoices } from './lib/voices';
@@ -636,7 +636,7 @@ export function App(): React.JSX.Element {
 
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
-  useEffect(() => setUploadInRoom(inRoom), [inRoom]);
+  useEffect(() => setTransferInRoom(inRoom), [inRoom]);
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
   const currentRoomCap = MAX_PEERS_HYBRID;
   const totalInRoom = inRoom ? signaling.peers.length + 1 : 0;
