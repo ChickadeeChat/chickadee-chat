@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ClientMessage, PeerId, ServerMessage } from '@chickadee/shared';
 
 export interface SharedFolderNoticesArgs {
@@ -50,7 +50,7 @@ export function useSharedFolderNotices(args: SharedFolderNoticesArgs): SharedFol
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [args.targetsKey, args.connectionKey]);
 
-  const handleNotice = (msg: Extract<ServerMessage, { type: 'shared-folder-notice' }>): void => {
+  const handleNotice = useCallback((msg: Extract<ServerMessage, { type: 'shared-folder-notice' }>): void => {
     setGranted((prev) => {
       if (prev.has(msg.from) === msg.shared) return prev;
       const next = new Set(prev);
@@ -58,15 +58,15 @@ export function useSharedFolderNotices(args: SharedFolderNoticesArgs): SharedFol
       else next.delete(msg.from);
       return next;
     });
-  };
+  }, []);
 
   // Cleared in the listener rather than an effect: a host's notice to the new
   // session can arrive before the welcome has rendered, and must not be wiped.
-  const handleWelcome = (selfId: PeerId): void => {
+  const handleWelcome = useCallback((selfId: PeerId): void => {
     if (selfIdRef.current === selfId) return;
     selfIdRef.current = selfId;
     setGranted(new Set());
-  };
+  }, []);
 
   return { grantedSessions, handleNotice, handleWelcome };
 }

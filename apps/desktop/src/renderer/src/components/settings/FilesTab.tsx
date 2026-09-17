@@ -1,5 +1,10 @@
-import { useState } from 'react';
-import { MAX_SHARED_FOLDER_FILES, type IncomingFilesPolicy, type SharedFolderAudience } from '@chickadee/shared';
+import { useMemo, useState } from 'react';
+import {
+  MAX_SHARED_FOLDER_FILES,
+  type IncomingFilesPolicy,
+  type SharedFolderAudience,
+  type SpacePresence,
+} from '@chickadee/shared';
 import type { ShareRootRefusal, SharedFolderSkipCounts } from '../../../../ipc/channels';
 import { useSetting } from '../../hooks/useSetting';
 import { useShareActivity } from '../../hooks/useShareActivity';
@@ -78,7 +83,7 @@ async function loadOwnCatalog(): Promise<CatalogResult> {
   return catalog ? { catalog } : { error: 'failed' };
 }
 
-export function FilesTab({ userColors }: { userColors: ReadonlyMap<string, string> }): React.JSX.Element {
+export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }): React.JSX.Element {
   const [incomingFiles, setIncomingFiles] = useSetting('incomingFiles');
   const [autoAcceptEnabled, setAutoAcceptEnabled] = useSetting('autoAcceptEnabled');
   const [autoAcceptUsers] = useSetting('autoAcceptUsers');
@@ -101,9 +106,13 @@ export function FilesTab({ userColors }: { userColors: ReadonlyMap<string, strin
   const [folderProblem, setFolderProblem] = useState<ShareRootRefusal | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const viewers = Array.isArray(trustedFolderViewers) ? trustedFolderViewers : [];
-  // Someone this Space has not seen still gets the color the USERS list would give them.
+  const accents = useMemo(
+    () => new Map(spacePresence.map((p) => [p.peer.userId, p.peer.accentColor])),
+    [spacePresence],
+  );
+  // The USERS list's rule, so someone this Space has not seen gets the color it would give them.
   const nameStyle = (userId: string): React.CSSProperties =>
-    ({ '--user-accent': userColors.get(userId) ?? resolveAccentColor(null, userId) }) as React.CSSProperties;
+    ({ '--user-accent': resolveAccentColor(accents.get(userId), userId) }) as React.CSSProperties;
   const sharing = sharedFolderEnabled && status?.state === 'ready';
 
   // Reads the bridge directly rather than threading a prop through SettingsModal:

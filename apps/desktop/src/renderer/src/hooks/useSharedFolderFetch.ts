@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import {
   MAX_SHARED_FOLDER_FETCH_FILES,
   type ClientMessage,
@@ -83,24 +83,32 @@ const CATALOG_ERRORS: ReadonlySet<string> = new Set(['denied', 'busy', 'off']);
  * session the request went to.
  */
 export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderFetch {
-  const { store, spacePresenceRef } = args;
-  const { linksRef, addCard, track, patch, revive, settleCard, sendCancelSignal, handleProgress } = store;
   const argsRef = useRef(args);
   argsRef.current = args;
+  // Built once per mount: it holds only refs and the store's stable callbacks,
+  // and App re-renders on every speaking change.
+  const [pull] = useState(() => createSharedFolderFetch(args, argsRef));
+  return pull;
+}
 
-  const cacheRef = useRef(new Map<string, Catalog>());
-  const catalogsRef = useRef(new Map<string, PendingCatalog>());
-  const jobsRef = useRef(new Map<string, PullJob>());
-  const requestJobRef = useRef(new Map<string, string>());
+function createSharedFolderFetch(
+  { store, spacePresenceRef }: SharedFolderFetchArgs,
+  argsRef: RefObject<SharedFolderFetchArgs>,
+): SharedFolderFetch {
+  const { linksRef, addCard, track, patch, revive, settleCard, sendCancelSignal, handleProgress } = store;
+  const catalogCache = new Map<string, Catalog>();
+  const pendingCatalogs = new Map<string, PendingCatalog>();
+  const pullJobs = new Map<string, PullJob>();
+  const requestJobs = new Map<string, string>();
 
   const send = (message: ClientMessage): void => argsRef.current.send(message);
   const findHost = (userId: string): PeerId | undefined =>
     spacePresenceRef.current.find((p) => p.peer.userId === userId && p.leftAt === undefined)?.peer.id;
 
   const settleCatalog = (requestId: string, result: CatalogResult): void => {
-    const pending = catalogsRef.current.get(requestId);
+    const pending = pendingCatalogs.get(requestId);
     if (!pending) return;
-    catalogsRef.current.delete(requestId);
+    pendingCatalogs.delete(requestId);
     clearTimeout(pending.timer);
     linksRef.current.get(requestId)?.close();
     linksRef.current.delete(requestId);
@@ -115,8 +123,8 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
         return;
       }
       const requestId = crypto.randomUUID();
-      const cached = cacheRef.current.get(hostUserId);
-      catalogsRef.current.set(requestId, {
+      const cached = catalogCache.get(hostUserId);
+      pendingCatalogs.set(requestId, {
         host,
         hostUserId,
         resolve,
@@ -149,7 +157,7 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
           onDone: () => {
             void new Blob(chunks as BlobPart[]).text().then((text) => {
               const catalog = parseCatalog(text);
-              if (catalog) cacheRef.current.set(pending.hostUserId, catalog);
+              if (catalog) catalogCache.set(pending.hostUserId, catalog);
               settleCatalog(requestId, catalog ? { catalog } : { error: 'failed' });
             });
           },
@@ -173,7 +181,7 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
   };
 
   const startNextFor = (hostUserId: string): void => {
-    const jobs = [...jobsRef.current.values()].filter((job) => job.hostUserId === hostUserId);
+    const jobs = [...pullJobs.values()].filter((job) => job.hostUserId === hostUserId);
     if (jobs.some(isRunning)) return;
     const next = jobs.find((job) => job.state === 'queued');
     if (next) void runJob(next);
@@ -194,9 +202,9 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
     },
     dismissed: () => {
       release(job);
-      jobsRef.current.delete(job.id);
-      for (const [requestId, jobId] of requestJobRef.current) {
-        if (jobId === job.id) requestJobRef.current.delete(requestId);
+      pullJobs.delete(job.id);
+      for (const [requestId, jobId] of requestJobs) {
+        if (jobId === job.id) requestJobs.delete(requestId);
       }
     },
   });
@@ -223,7 +231,7 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
     const requestId = crypto.randomUUID();
     job.chunk = chunk;
     job.requestId = requestId;
-    requestJobRef.current.set(requestId, job.id);
+    requestJobs.set(requestId, job.id);
     job.timer = setTimeout(() => fail(job, `${job.hostName} did not respond`, true), REQUEST_TIMEOUT_MS);
     send({
       type: 'shared-folder-fetch-request',
@@ -354,7 +362,7 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
       chunk: [],
       lastProgress: 0,
     };
-    jobsRef.current.set(job.id, job);
+    pullJobs.set(job.id, job);
     addCard({
       id: job.id,
       direction: 'receive',
@@ -371,7 +379,7 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
   };
 
   const retry = (jobId: string): void => {
-    const job = jobsRef.current.get(jobId);
+    const job = pullJobs.get(jobId);
     if (!job || job.state !== 'settled') return;
     revive(jobId, { status: 'queued', error: undefined, canRetry: undefined });
     job.state = 'queued';
@@ -379,14 +387,14 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
   };
 
   const handleSignal = (msg: FetchSignal): boolean => {
-    const pending = catalogsRef.current.get(msg.requestId);
+    const pending = pendingCatalogs.get(msg.requestId);
     if (pending) {
       if (pending.host !== msg.from) return true;
       if (!linksRef.current.has(msg.requestId)) openCatalogLink(msg.requestId, pending);
       void linksRef.current.get(msg.requestId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
       return true;
     }
-    const job = jobsRef.current.get(requestJobRef.current.get(msg.requestId) ?? '');
+    const job = pullJobs.get(requestJobs.get(msg.requestId) ?? '');
     if (!job) return false;
     if (job.requestId !== msg.requestId || job.host !== msg.from || !isRunning(job)) return true;
     if (!linksRef.current.has(job.id)) openJobLink(job, msg.from, msg.requestId);
@@ -395,10 +403,10 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
   };
 
   const handleCancel = (msg: FetchCancel): boolean => {
-    const pending = catalogsRef.current.get(msg.requestId);
+    const pending = pendingCatalogs.get(msg.requestId);
     if (pending) {
       if (pending.host !== msg.from) return true;
-      const cached = cacheRef.current.get(pending.hostUserId);
+      const cached = catalogCache.get(pending.hostUserId);
       const reason = msg.reason ?? '';
       settleCatalog(
         msg.requestId,
@@ -408,7 +416,7 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
       );
       return true;
     }
-    const job = jobsRef.current.get(requestJobRef.current.get(msg.requestId) ?? '');
+    const job = pullJobs.get(requestJobs.get(msg.requestId) ?? '');
     if (!job) return false;
     if (job.requestId !== msg.requestId || job.host !== msg.from || !isRunning(job)) return true;
     if (msg.reason === 'cancelled') settleCard(job.id, 'cancelled');
@@ -419,8 +427,8 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
   };
 
   const cancelAll = (): void => {
-    for (const requestId of [...catalogsRef.current.keys()]) settleCatalog(requestId, { error: 'off' });
-    const live = [...jobsRef.current.values()].filter((job) => job.state !== 'settled');
+    for (const requestId of [...pendingCatalogs.keys()]) settleCatalog(requestId, { error: 'off' });
+    const live = [...pullJobs.values()].filter((job) => job.state !== 'settled');
     // First, or ending one job would start the next queued one (and maybe its save dialog).
     for (const job of live) if (job.state === 'queued') job.state = 'settled';
     for (const job of live) {

@@ -98,6 +98,18 @@ const flush = (): Promise<void> =>
     await vi.advanceTimersByTimeAsync(1);
   });
 
+describe('shared folder hooks', () => {
+  // App re-renders on every speaking change; these must not be rebuilt each time.
+  it('keep the same functions across renders', () => {
+    const { hook } = mount();
+    const first = hook.result.current;
+    hook.rerender({ windowFocused: false });
+    for (const name of ['loadCatalog', 'download', 'retry'] as const) {
+      expect(hook.result.current[name], name).toBe(first[name]);
+    }
+  });
+});
+
 describe('shared folder host: who gets served', () => {
   it('denies a requester who is not a Trusted Folder Viewer, and never connects or reads the folder', async () => {
     writeSetting('sharedFolderSpaces', { 'space-1': 'trusted' });

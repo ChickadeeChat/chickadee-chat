@@ -1,4 +1,4 @@
-import type { SpaceInfo } from '@chickadee/shared';
+import type { SpaceInfo, SpacePresence } from '@chickadee/shared';
 import type {
   CustomSfxSlot,
   CustomStatus,
@@ -49,8 +49,8 @@ export interface SettingsModalProps {
   onPreviewCustomSfx: (slot: CustomSfxSlot) => void;
   /** Clears every saved per-person voice AND screen-audio level, live maps included. */
   onResetPeerVolumes: () => void;
-  /** Accent color by userId for everyone this Space knows, as the USERS list shows them. */
-  userColors: ReadonlyMap<string, string>;
+  /** Everyone this Space knows, for the accent colors of the names the File Sharing lists show. */
+  spacePresence: SpacePresence[];
   /** Restores Spaces from a backup through useSpaces, the single writer, so the live list updates too. */
   onImportSpaces: (spaces: SpaceInfo[]) => void;
   /** Show icons on soundboard tiles; off centres the label instead. Presentational only. */

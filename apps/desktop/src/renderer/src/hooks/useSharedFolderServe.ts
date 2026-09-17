@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { ClientMessage, PeerId, ServerMessage, SharedFolderFileRef, SpacePresence } from '@chickadee/shared';
 import { createSendLink } from '../webrtc/fileTransferLink';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
@@ -68,15 +68,32 @@ const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
  * never waits behind a download.
  */
 export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderServe {
-  const { store, spacePresenceRef, windowFocusedRef } = args;
-  const { linksRef, addCard, track, patch, settleCard, linkCallbacks } = store;
   const argsRef = useRef(args);
   argsRef.current = args;
+  // Built once per mount, like useSharedFolderFetch's.
+  const [serve] = useState(() => createSharedFolderServe(args, argsRef));
 
-  const queueRef = useRef<ServeJob[]>([]);
-  const activeRef = useRef(new Map<string, ServeJob>());
-  const catalogsRef = useRef(new Map<string, Grant>());
-  const ledgerRef = useRef(new Map<string, RateWindow>());
+  // Every input a grant rests on: a change re-asks each one, and ends what no longer holds.
+  const [viewers] = useSetting('trustedFolderViewers');
+  const [spaces] = useSetting('sharedFolderSpaces');
+  useEffect(() => {
+    serve.revalidate();
+    // revalidate reads these through refs and the store; they are listed to re-run it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewers, spaces, args.live, args.spaceOff, args.currentSpaceId]);
+
+  return serve;
+}
+
+function createSharedFolderServe(
+  { store, spacePresenceRef, windowFocusedRef }: SharedFolderServeArgs,
+  argsRef: RefObject<SharedFolderServeArgs>,
+): SharedFolderServe & { revalidate: () => void } {
+  const { linksRef, addCard, track, patch, settleCard, linkCallbacks } = store;
+  let queue: ServeJob[] = [];
+  const activeJobs = new Map<string, ServeJob>();
+  const catalogSends = new Map<string, Grant>();
+  const ledger = new Map<string, RateWindow>();
 
   const cancelTo = (to: PeerId, requestId: string, reason: string): void => {
     argsRef.current.send({ type: 'shared-folder-fetch-cancel', to, requestId, reason });
@@ -95,15 +112,15 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
   };
 
   const drain = (): void => {
-    while (activeRef.current.size < SERVE_CONCURRENCY && queueRef.current.length > 0) {
-      startJob(queueRef.current.shift() as ServeJob);
+    while (activeJobs.size < SERVE_CONCURRENCY && queue.length > 0) {
+      startJob(queue.shift() as ServeJob);
     }
   };
 
   const startJob = (job: ServeJob): void => {
     const { requestId, to, files } = job;
     const total = files.reduce((sum, f) => sum + f.size, 0);
-    activeRef.current.set(requestId, job);
+    activeJobs.set(requestId, job);
     addCard({
       id: requestId,
       direction: 'send',
@@ -121,7 +138,7 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
     track(requestId, {
       cancel: (reason) => cancelTo(to, requestId, reason ?? 'cancelled'),
       settled: (status) => {
-        activeRef.current.delete(requestId);
+        activeJobs.delete(requestId);
         recordShareActivity({
           id: requestId,
           at: Date.now(),
@@ -170,27 +187,27 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
 
   const serveCatalog = async (grant: Grant, rev: string | undefined): Promise<void> => {
     const { requestId, to, userId } = grant;
-    const catalogs = [...catalogsRef.current.values()];
+    const catalogs = [...catalogSends.values()];
     if (
       catalogs.length >= CATALOG_CONCURRENCY ||
       catalogs.some((c) => c.userId === userId) ||
-      !takeCatalogSlot(ledgerRef.current, userId, Date.now())
+      !takeCatalogSlot(ledger, userId, Date.now())
     ) {
       cancelTo(to, requestId, 'busy');
       return;
     }
     // Held across the await, which may be a whole rescan.
-    catalogsRef.current.set(requestId, grant);
+    catalogSends.set(requestId, grant);
     const catalog = await window.chickadee?.sharedFolder.catalog(rev).catch(() => null);
     // Revoked, or cancelled by the requester, while main was answering.
-    if (!catalogsRef.current.has(requestId)) return;
+    if (!catalogSends.has(requestId)) return;
     if (!catalog || 'unchanged' in catalog) {
-      catalogsRef.current.delete(requestId);
+      catalogSends.delete(requestId);
       cancelTo(to, requestId, catalog ? 'unchanged' : 'unavailable');
       return;
     }
     const release = (): void => {
-      catalogsRef.current.delete(requestId);
+      catalogSends.delete(requestId);
       linksRef.current.get(requestId)?.close();
       linksRef.current.delete(requestId);
     };
@@ -230,68 +247,63 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
       void serveCatalog(grant, msg.rev);
       return;
     }
-    const pending = [...activeRef.current.values(), ...queueRef.current];
-    if (pending.some((job) => job.userId === grant.userId) || queueRef.current.length >= MAX_QUEUED_SERVES) {
+    const pending = [...activeJobs.values(), ...queue];
+    if (pending.some((job) => job.userId === grant.userId) || queue.length >= MAX_QUEUED_SERVES) {
       cancelTo(msg.from, msg.requestId, 'busy');
       return;
     }
-    queueRef.current.push({ ...grant, name: presence.peer.displayName, files: msg.files });
+    queue.push({ ...grant, name: presence.peer.displayName, files: msg.files });
     drain();
   };
 
   const handleSignal = (msg: FetchSignal): boolean => {
-    const grant = activeRef.current.get(msg.requestId) ?? catalogsRef.current.get(msg.requestId);
+    const grant = activeJobs.get(msg.requestId) ?? catalogSends.get(msg.requestId);
     if (!grant) return false;
     if (grant.to === msg.from) void linksRef.current.get(msg.requestId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
     return true;
   };
 
   const dropCatalog = (requestId: string): void => {
-    catalogsRef.current.delete(requestId);
+    catalogSends.delete(requestId);
     linksRef.current.get(requestId)?.close();
     linksRef.current.delete(requestId);
   };
 
   const handleCancel = (msg: FetchCancel): boolean => {
-    const queued = queueRef.current.findIndex((job) => job.requestId === msg.requestId && job.to === msg.from);
+    const queued = queue.findIndex((job) => job.requestId === msg.requestId && job.to === msg.from);
     if (queued >= 0) {
-      queueRef.current.splice(queued, 1);
+      queue.splice(queued, 1);
       return true;
     }
-    if (catalogsRef.current.get(msg.requestId)?.to === msg.from) {
+    if (catalogSends.get(msg.requestId)?.to === msg.from) {
       dropCatalog(msg.requestId);
       return true;
     }
-    if (activeRef.current.get(msg.requestId)?.to !== msg.from) return false;
+    if (activeJobs.get(msg.requestId)?.to !== msg.from) return false;
     settleCard(msg.requestId, 'cancelled');
     return true;
   };
 
-  // Every input a grant rests on: a change re-asks each one, and ends what no longer holds.
-  const [viewers] = useSetting('trustedFolderViewers');
-  const [spaces] = useSetting('sharedFolderSpaces');
-  useEffect(() => {
-    queueRef.current = queueRef.current.filter((job) => {
+  const revalidate = (): void => {
+    queue = queue.filter((job) => {
       const verdict = verdictFor(job.userId, job.spaceId);
       if (verdict !== 'ok') cancelTo(job.to, job.requestId, verdict);
       return verdict === 'ok';
     });
-    for (const grant of [...catalogsRef.current.values()]) {
+    for (const grant of [...catalogSends.values()]) {
       const verdict = verdictFor(grant.userId, grant.spaceId);
       if (verdict === 'ok') continue;
       dropCatalog(grant.requestId);
       cancelTo(grant.to, grant.requestId, verdict);
     }
-    for (const job of [...activeRef.current.values()]) {
+    for (const job of [...activeJobs.values()]) {
       const verdict = verdictFor(job.userId, job.spaceId);
       if (verdict === 'ok') continue;
       linksRef.current.get(job.requestId)?.cancel();
       cancelTo(job.to, job.requestId, verdict);
       settleCard(job.requestId, 'cancelled');
     }
-    // verdictFor reads these through refs and the store; they are listed to re-run it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewers, spaces, args.live, args.spaceOff, args.currentSpaceId]);
+  };
 
-  return { handleRequest, handleSignal, handleCancel };
+  return { handleRequest, handleSignal, handleCancel, revalidate };
 }

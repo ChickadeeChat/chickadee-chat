@@ -642,7 +642,6 @@ export function App(): React.JSX.Element {
   const currentRoomCap = MAX_PEERS_HYBRID;
   const totalInRoom = inRoom ? signaling.peers.length + 1 : 0;
   const rawUsers = useSpacePresence(signaling, signaling.rooms);
-  const userColors = useMemo(() => new Map(rawUsers.map((u) => [u.id, u.color])), [rawUsers]);
 
   // The USERS list shows only OTHER users — self has its own section at the
   // bottom of the sidebar, so listing self here would be redundant.
@@ -2635,7 +2634,7 @@ export function App(): React.JSX.Element {
           onResetCustomSfx={resetCustomSfxSlot}
           onPreviewCustomSfx={previewCustomSfxSlot}
           onImportSpaces={importSpaces}
-          userColors={userColors}
+          spacePresence={signaling.spacePresence}
           onResetPeerVolumes={() => {
             resetPeerVolumes();
             resetPeerScreenVolumes();
