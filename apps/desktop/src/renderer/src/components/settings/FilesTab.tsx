@@ -314,7 +314,7 @@ export function FilesTab(): React.JSX.Element {
         hint={activity.length > 0 ? 'Since Chickadee started.' : 'Nobody has downloaded from your folder since Chickadee started.'}
       >
         {activity.length > 0 ? (
-          <div className="mod-banlist">
+          <div className="mod-banlist share-log">
             {activity.map((a) => (
               <div key={a.id} className="mod-row">
                 <span className="mod-row__label">

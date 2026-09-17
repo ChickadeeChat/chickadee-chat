@@ -7512,6 +7512,11 @@ button.space-banner-preview:has(img) {
   border-top: 1px solid var(--border);
 }
 
+/* The download log's lines match the hint-sized size and time beside them. */
+.share-log .mod-row__label {
+  font-size: var(--fs-0);
+}
+
 /* ─── Settings → Soundboard sounds manager ───────────────────────────────── */
 /* The X/Y counters in the column header: bolded so they're legible at a glance. */
 .soundboard-manager__stat {
