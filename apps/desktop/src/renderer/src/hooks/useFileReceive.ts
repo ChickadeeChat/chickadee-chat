@@ -3,7 +3,8 @@ import type { ClientMessage } from '@chickadee/shared';
 import { createReceiveLink } from '../webrtc/fileTransferLink';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { batchFileIo, openSaveIo } from '../lib/saveIo';
-import { store } from '../lib/settings';
+import { declinesOffer } from '../lib/filePolicy';
+import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
 import type { TransferCardStore } from './useTransferCards';
 import type { IncomingOffer } from './useFileTransfers';
@@ -20,7 +21,7 @@ export interface FileReceive {
   incomingOffer: IncomingOffer | null;
   acceptIncoming: () => void;
   declineIncoming: () => void;
-  /** Route a fresh offer: trusted senders skip the prompt, everyone else queues. */
+  /** Route a fresh offer: declined if "Who can send me files" refuses it, else trusted senders skip the prompt. */
   receiveOffer: (offer: IncomingOffer) => void;
   /** True when this id is already queued — the dispatch's duplicate guard. */
   isKnownOffer: (id: string) => boolean;
@@ -214,13 +215,15 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
   const receiveOffer = useCallback(
     (offer: IncomingOffer) => {
       const trusted =
-        offer.fromUserId !== '' &&
-        store.getAutoAcceptEnabled() &&
-        store.getAutoAcceptUsers().some((u) => u.userId === offer.fromUserId);
-      if (trusted) void autoAccept(offer);
+        offer.fromUserId !== '' && store.getAutoAcceptUsers().some((u) => u.userId === offer.fromUserId);
+      if (declinesOffer(readSetting('incomingFiles'), trusted)) {
+        send({ type: 'file-answer', to: offer.fromPeerId, transferId: offer.transferId, accept: false });
+        return;
+      }
+      if (trusted && store.getAutoAcceptEnabled()) void autoAccept(offer);
       else enqueueOffer(offer);
     },
-    [autoAccept, enqueueOffer],
+    [send, autoAccept, enqueueOffer],
   );
 
   const isKnownOffer = useCallback((id: string) => offerQueueRef.current.some((o) => o.transferId === id), []);

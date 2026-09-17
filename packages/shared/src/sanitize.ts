@@ -205,15 +205,18 @@ export function suffixedFileName(name: string, n: number): string {
   return `${name.slice(0, dot)} (${n})${name.slice(dot)}`;
 }
 
+// Control characters, plus the invisible bidi controls: U+202E alone makes
+// "invoice<U+202E>gpj.exe" read as "invoiceexe.jpg" in a prompt or a folder.
 // eslint-disable-next-line no-control-regex -- stripping control chars is the point
-const UNSAFE_FILENAME_CHARS_RE = /[\\/:*?"<>|\u0000-\u001f]/g;
+const UNSAFE_FILENAME_CHARS_RE = /[\\/:*?"<>|\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const WINDOWS_RESERVED_BASENAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
 /**
- * Shape an untrusted filename into a safe Save-dialog defaultPath basename on
- * Windows, prefixing reserved device names (CON, PRN, AUX, NUL, COM1-9,
- * LPT1-9). '' collapses to 'download'. The native Save dialog remains the final
- * guard — this only shapes the suggestion.
+ * Shape an untrusted filename into a safe basename on Windows, prefixing
+ * reserved device names (CON, PRN, AUX, NUL, COM1-9, LPT1-9). '' collapses to
+ * 'download'. It is also the name an incoming-file prompt shows, so the prompt
+ * names what will actually be saved; the native Save dialog remains the final
+ * guard where one opens.
  */
 export function sanitizeSaveFileName(value: unknown): string {
   let name = clampString(value, MAX_FILE_NAME_LEN).replace(UNSAFE_FILENAME_CHARS_RE, '_');

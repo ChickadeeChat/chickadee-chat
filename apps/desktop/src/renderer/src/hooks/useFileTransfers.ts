@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import {
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
+  sanitizeSaveFileName,
   type ClientMessage,
   type PeerId,
   type SpacePresence,
@@ -127,7 +128,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           if (msg.files !== undefined) {
             const sanitized = sanitizeFileOfferFiles(msg.files);
             if (!sanitized) return;
-            files = sanitized;
+            files = sanitized.map((f) => ({ ...f, name: sanitizeSaveFileName(f.name) }));
           }
           const id = msg.transferId;
           if (isKnownOffer(id) || transfersRef.current.some((t) => t.id === id)) return;
@@ -137,7 +138,9 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
             fromPeerId: msg.from,
             fromUserId: presence?.peer.userId ?? '',
             fromName: presence?.peer.displayName ?? 'Someone',
-            name: meta.name,
+            // Shown as it will be saved, so an invisible character can't dress
+            // up an .exe as something else in the prompt.
+            name: sanitizeSaveFileName(meta.name),
             size: files ? files.reduce((sum, f) => sum + f.size, 0) : meta.size,
             files,
           };

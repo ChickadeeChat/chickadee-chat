@@ -167,7 +167,7 @@ describe('search entries point at a tab that can change the setting', () => {
 
   it('finds every tab', () => {
     expect([...TAB_KEYS.keys()].sort()).toEqual(
-      ['app', 'audio', 'chat', 'connection', 'keybindings', 'notifications', 'profile', 'reactions', 'sfx', 'soundboard', 'ui', 'video'].sort(),
+      ['app', 'audio', 'chat', 'connection', 'files', 'keybindings', 'notifications', 'profile', 'reactions', 'sfx', 'soundboard', 'ui', 'video'].sort(),
     );
   });
 

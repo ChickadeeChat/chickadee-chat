@@ -50,6 +50,9 @@ export type ThemeName = 'light' | 'dark';
 /** `system` follows the OS `prefers-reduced-motion`; the other two override it in either direction. */
 export type MotionPreference = 'system' | 'full' | 'reduced';
 
+export type IncomingFilesPolicy = 'everyone' | 'trusted' | 'nobody';
+export type UploadLimitScope = 'room' | 'always';
+
 /**
  * Which soundboard tile element the clip's trigger key replaces. A
  * SUBSTITUTION, not an extra element — the tile keeps its geometry either way —
@@ -342,6 +345,12 @@ export interface PersistedSettings {
    * path no longer exists, so an unplugged drive can't silently fail a transfer.
    */
   downloadDirectory: string;
+  /** Who may put an incoming-file prompt in front of you; anyone else is declined without one. */
+  incomingFiles: IncomingFilesPolicy;
+  /** Upload speed cap in Mbps, shared by every file upload. 0 = unlimited. */
+  uploadLimitMbps: number;
+  /** `room` applies the cap only while in a room, where uploads compete with the call. */
+  uploadLimitScope: UploadLimitScope;
   /** Master switch: background manifest sync, playback and the ingest pipeline all gate on this. */
   soundboardEnabled: boolean;
   /** 0–2. Separate from `sfxVolume` — these are full-fidelity user clips, not UI chimes. */
@@ -553,6 +562,9 @@ export function defaultSettings(): PersistedSettings {
     autoAcceptEnabled: true,
     autoAcceptUsers: [],
     downloadDirectory: '',
+    incomingFiles: 'everyone',
+    uploadLimitMbps: 5,
+    uploadLimitScope: 'room',
     soundboardEnabled: true,
     soundboardVolume: 0.5,
     soundboardButtonEnabled: true,
@@ -721,6 +733,9 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   reactionsButtonEnabled: 'reset',
   autoAcceptEnabled: 'reset',
   downloadDirectory: 'reset',
+  incomingFiles: 'reset',
+  uploadLimitMbps: 'reset',
+  uploadLimitScope: 'reset',
   soundboardEnabled: 'reset',
   soundboardVolume: 'reset',
   soundboardButtonEnabled: 'reset',
@@ -897,6 +912,9 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   reactionsButtonEnabled: 'export',
   autoAcceptEnabled: 'export',
   autoAcceptUsers: 'export',
+  incomingFiles: 'export',
+  uploadLimitMbps: 'export',
+  uploadLimitScope: 'export',
   soundboardEnabled: 'export',
   soundboardVolume: 'export',
   soundboardButtonEnabled: 'export',

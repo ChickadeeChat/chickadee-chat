@@ -421,6 +421,22 @@ describe('sanitizeSaveFileName', () => {
     expect(sanitizeSaveFileName(`a${bell}b.txt`)).toBe('a_b.txt');
   });
 
+  it('strips invisible bidi controls, DEL and C1 controls', () => {
+    const rlo = String.fromCharCode(0x202e);
+    expect(sanitizeSaveFileName(`invoice${rlo}gpj.exe`)).toBe('invoice_gpj.exe');
+    for (const code of [0x7f, 0x85, 0x9f, 0x200e, 0x200f, 0x202a, 0x2066, 0x2069]) {
+      expect(sanitizeSaveFileName(`a${String.fromCharCode(code)}b.txt`)).toBe('a_b.txt');
+    }
+    expect(sanitizeSaveFileName('naïve café 日本.txt')).toBe('naïve café 日本.txt');
+  });
+
+  it('is idempotent, since a prompt shows the name main sanitizes again', () => {
+    for (const raw of ['con.txt', 'a/b?.txt', ' .hidden. ', '', 'COM1', `x${String.fromCharCode(0x202e)}y`]) {
+      const once = sanitizeSaveFileName(raw);
+      expect(sanitizeSaveFileName(once)).toBe(once);
+    }
+  });
+
   it('trims leading/trailing dots and spaces', () => {
     expect(sanitizeSaveFileName('...hidden.txt')).toBe('hidden.txt');
     expect(sanitizeSaveFileName('name.txt. . ')).toBe('name.txt');

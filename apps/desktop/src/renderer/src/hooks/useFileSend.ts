@@ -3,6 +3,7 @@ import { MAX_BATCH_FILES, sanitizeFileOfferMeta, type ClientMessage, type SpaceP
 import type { RefObject } from 'react';
 import { createSendLink } from '../webrtc/fileTransferLink';
 import { OFFER_TIMEOUT_MS } from '../webrtc/fileTransferPolicy';
+import { throttleUpload } from '../lib/uploadThrottle';
 import type { TransferCard, TransferCardStore } from './useTransferCards';
 
 export interface FileSendArgs {
@@ -99,6 +100,7 @@ export function useFileSend(args: FileSendArgs): FileSend {
           transferId,
           payloads: files.map((file) => async () => file),
           iceServers,
+          throttle: throttleUpload,
           sendSignal: (payload) => send({ type: 'file-signal', to, transferId, ...payload }),
           cb: {
             ...cb,

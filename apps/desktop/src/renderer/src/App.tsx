@@ -132,6 +132,7 @@ import { LegalModal } from './components/LegalModal';
 import { HelpModal } from './components/HelpModal';
 import { speakChatMessage, cancelSpeech } from './lib/tts';
 import { notify } from './lib/notify';
+import { setUploadInRoom } from './lib/uploadThrottle';
 import { shouldSpeakChatMessage } from './lib/ttsTriggers';
 import { initVoices } from './lib/voices';
 
@@ -162,6 +163,7 @@ export function App(): React.JSX.Element {
   const [echoCancellation, setEchoCancellation] = useSetting('echoCancellation');
   const [autoGainControl, setAutoGainControl] = useSetting('autoGainControl');
   const [normalizeVoices] = useSetting('normalizeVoices');
+  const [autoAcceptUsers] = useSetting('autoAcceptUsers');
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
   const [outputDeviceId, setOutputDeviceId] = useSetting('outputDeviceId');
@@ -629,6 +631,7 @@ export function App(): React.JSX.Element {
 
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
+  useEffect(() => setUploadInRoom(inRoom), [inRoom]);
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
   const currentRoomCap = MAX_PEERS_HYBRID;
   const totalInRoom = inRoom ? signaling.peers.length + 1 : 0;
@@ -1182,12 +1185,12 @@ export function App(): React.JSX.Element {
 
   // Send/drop entry points, the window-level drop guard, and the trust list.
   const {
-    removeTrustedUser,
     sendFileTo,
     dropFiles,
     trustSender,
     setTrustSender,
     acceptIncomingOffer,
+    toggleTrustedSender,
   } = useFileTransferGlue({
     sendFilesTo,
     incomingOffer,
@@ -2379,6 +2382,8 @@ export function App(): React.JSX.Element {
             voiceMuted={mutedUserIds.has(userMenu.userId)}
             volume={targetPeer && !targetIsSelf ? (volumes[targetPeer.id] ?? 1) : undefined}
             onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
+            fileTrusted={autoAcceptUsers.some((u) => u.userId === userMenu.userId)}
+            onToggleFileTrust={targetIsSelf ? undefined : toggleTrustedSender}
             showModMute={showModMute}
             modMuted={signaling.mutedSoundboards.includes(userMenu.userId)}
             onKickFromRoom={kickFromRoom}
@@ -2557,7 +2562,6 @@ export function App(): React.JSX.Element {
           onChooseCustomSfx={chooseCustomSfxFile}
           onResetCustomSfx={resetCustomSfxSlot}
           onPreviewCustomSfx={previewCustomSfxSlot}
-          onRemoveTrustedUser={removeTrustedUser}
           onImportSpaces={importSpaces}
           onResetPeerVolumes={() => {
             resetPeerVolumes();

@@ -15,7 +15,7 @@ type AppTabProps = Pick<
   | 'launchOnStartup' | 'onChangeLaunchOnStartup'
   | 'alwaysOnTop' | 'onChangeAlwaysOnTop'
   | 'rememberWindowBounds' | 'onChangeRememberWindowBounds' | 'onResetLayout'
-  | 'onRemoveTrustedUser' | 'onResetPeerVolumes' | 'onImportSpaces'
+  | 'onResetPeerVolumes' | 'onImportSpaces'
 > & {
   onResetSettings: () => void;
 };
@@ -28,13 +28,10 @@ export function AppTab({
   rememberWindowBounds,
   onChangeRememberWindowBounds,
   onResetLayout,
-  onRemoveTrustedUser,
   onResetPeerVolumes,
   onImportSpaces,
   onResetSettings,
 }: AppTabProps): React.JSX.Element {
-  const [autoAcceptUsers] = useSetting('autoAcceptUsers');
-  const [autoAcceptEnabled, onChangeAutoAcceptEnabled] = useSetting('autoAcceptEnabled');
   const [closeBehavior, onChangeCloseBehavior] = useSetting('closeBehavior');
   const [startMinimized, onChangeStartMinimized] = useSetting('startMinimized');
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
@@ -85,9 +82,8 @@ export function AppTab({
       showNotice(`Imported ${Object.keys(restored).length} settings.`);
     });
   };
-  const [downloadDirectory, setDownloadDirectory] = useSetting('downloadDirectory');
-  // A LIST would render raw userIds — unlike autoAcceptUsers, these maps snapshot
-  // no display name — so the honest control is a count plus one reset.
+  // A LIST would render raw userIds — unlike the trusted senders, these maps
+  // snapshot no display name — so the honest control is a count plus one reset.
   const [peerVolumes] = useSetting('peerVolumes');
   const [peerScreenVolumes] = useSetting('peerScreenVolumes');
   const savedVolumeCount = new Set([...Object.keys(peerVolumes), ...Object.keys(peerScreenVolumes)]).size;
@@ -102,13 +98,6 @@ export function AppTab({
     disarmReset.cancel();
     setResetArmed(false);
     onResetPeerVolumes();
-  };
-  // Reads the bridge directly rather than threading a prop through SettingsModal:
-  // the picker is a picker, not a persistence round-trip (the SoundboardStorageRow precedent).
-  const chooseFolder = (): void => {
-    void window.chickadee?.fileTransfer?.chooseDownloadDirectory?.().then((dir) => {
-      if (dir) setDownloadDirectory(dir);
-    });
   };
   return (
     <>
@@ -158,62 +147,6 @@ export function AppTab({
         <button className="btn" onClick={onResetLayout}>
           Reset Layout
         </button>
-      </SettingsRow>
-
-      <hr className="settings-divider" />
-      <SettingsSection id="section-app-files" title="File Sharing" />
-
-      <ToggleRow
-        label="Auto-accept files from trusted users"
-        hint="Transfers from trusted users skip the prompt and save straight to the folder below."
-        value={autoAcceptEnabled}
-        onChange={onChangeAutoAcceptEnabled}
-      />
-
-      <SettingsRow
-        label="Save received files to"
-        hint={
-          downloadDirectory ? (
-            <><strong>{downloadDirectory}</strong>. Location for received files and default folder for save dialogs.</>
-          ) : (
-            'Your Downloads folder. Location for received files and default folder for save dialogs.'
-          )
-        }
-      >
-        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-          {downloadDirectory && (
-            <button className="seg-btn" onClick={() => setDownloadDirectory('')}>
-              Use Downloads
-            </button>
-          )}
-          <button className="seg-btn" onClick={chooseFolder}>
-            Change…
-          </button>
-        </div>
-      </SettingsRow>
-
-      <SettingsRow
-        label="Trusted users"
-        hint={
-          autoAcceptUsers.length > 0
-            ? 'Files from these users are accepted automatically.'
-            : 'Tick "Always accept" on an incoming-file prompt to trust someone.'
-        }
-      >
-        {autoAcceptUsers.length > 0 ? (
-          <div className="mod-banlist">
-            {autoAcceptUsers.map((u) => (
-              <div key={u.userId} className="mod-row">
-                <span className="mod-row__label" title={u.userId}>
-                  {u.displayName || u.userId}
-                </span>
-                <button className="seg-btn" onClick={() => onRemoveTrustedUser(u.userId)}>
-                  Remove
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : null}
       </SettingsRow>
 
       <hr className="settings-divider" />

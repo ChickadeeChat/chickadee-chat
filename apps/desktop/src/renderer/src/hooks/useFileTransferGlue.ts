@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
-import type { PersistedSettings } from '@chickadee/shared';
 import { store } from '../lib/settings';
 import type { IncomingOffer } from './useFileTransfers';
-
-type AutoAcceptUser = PersistedSettings['autoAcceptUsers'][number];
 
 export interface FileTransferGlueArgs {
   sendFilesTo: (userId: string, files: File[]) => void;
@@ -12,14 +9,14 @@ export interface FileTransferGlueArgs {
 }
 
 export interface FileTransferGlue {
-  autoAcceptUsers: AutoAcceptUser[];
-  removeTrustedUser: (userId: string) => void;
   sendFileTo: (userId: string) => void;
   dropFiles: (userId: string, files: File[]) => void;
   /** "Always accept files from X" on the incoming prompt; resets per offer. */
   trustSender: boolean;
   setTrustSender: Dispatch<SetStateAction<boolean>>;
   acceptIncomingOffer: () => void;
+  /** The right-click toggle: the one way to trust someone who has never sent you anything. */
+  toggleTrustedSender: (userId: string, displayName: string) => void;
 }
 
 /**
@@ -30,16 +27,9 @@ export interface FileTransferGlue {
 export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlue {
   const { sendFilesTo, incomingOffer, acceptIncoming } = args;
 
-  // The store cache is what useFileTransfers reads at offer time; this state
-  // mirror keeps the Settings list + modal checkbox live.
-  const [autoAcceptUsers, setAutoAcceptUsers] = useState(() => store.getAutoAcceptUsers());
-  const trustUser = useCallback((userId: string, displayName: string) => {
-    store.addAutoAcceptUser(userId, displayName);
-    setAutoAcceptUsers(store.getAutoAcceptUsers());
-  }, []);
-  const removeTrustedUser = useCallback((userId: string) => {
-    store.removeAutoAcceptUser(userId);
-    setAutoAcceptUsers(store.getAutoAcceptUsers());
+  const toggleTrustedSender = useCallback((userId: string, displayName: string) => {
+    if (store.getAutoAcceptUsers().some((u) => u.userId === userId)) store.removeAutoAcceptUser(userId);
+    else store.addAutoAcceptUser(userId, displayName);
   }, []);
 
   // Transient picker per gesture: input.click() must run synchronously inside
@@ -82,18 +72,17 @@ export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlu
 
   const acceptIncomingOffer = useCallback(() => {
     if (incomingOffer && trustSender && incomingOffer.fromUserId) {
-      trustUser(incomingOffer.fromUserId, incomingOffer.fromName);
+      store.addAutoAcceptUser(incomingOffer.fromUserId, incomingOffer.fromName);
     }
     acceptIncoming();
-  }, [incomingOffer, trustSender, trustUser, acceptIncoming]);
+  }, [incomingOffer, trustSender, acceptIncoming]);
 
   return {
-    autoAcceptUsers,
-    removeTrustedUser,
     sendFileTo,
     dropFiles,
     trustSender,
     setTrustSender,
     acceptIncomingOffer,
+    toggleTrustedSender,
   };
 }

@@ -231,11 +231,13 @@ export interface SendLinkOptions {
   iceServers: RTCIceServer[];
   sendSignal: (payload: FileSignalPayload) => void;
   cb: FileLinkCallbacks;
+  /** Awaited before each chunk goes out; the upload cap lives behind it. */
+  throttle?: (bytes: number) => Promise<void>;
 }
 
 /** Sender side: creates the DataChannel, offers, then pumps payload chunks with backpressure. */
 export function createSendLink(opts: SendLinkOptions): FileLink {
-  const { payloads, sendSignal, cb } = opts;
+  const { payloads, sendSignal, cb, throttle } = opts;
 
   // One shared wake-up for everything that can unblock the pump: the SCTP
   // buffer draining, the receiver's resume or ack, or teardown.
@@ -332,6 +334,7 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
         core.fail('File changed or unreadable');
         return false;
       }
+      if (throttle) await throttle(buf.byteLength);
       if (core.isSettled()) return false;
       try {
         dc.send(buf);

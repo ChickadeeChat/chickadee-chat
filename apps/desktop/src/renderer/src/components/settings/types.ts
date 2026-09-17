@@ -8,7 +8,7 @@ import type {
 } from '@chickadee/shared';
 import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 
-export type TabId = 'profile' | 'audio' | 'video' | 'sfx' | 'chat' | 'reactions' | 'notifications' | 'ui' | 'app' | 'keybindings' | 'soundboard' | 'connection';
+export type TabId = 'profile' | 'audio' | 'video' | 'sfx' | 'chat' | 'reactions' | 'files' | 'notifications' | 'ui' | 'app' | 'keybindings' | 'soundboard' | 'connection';
 
 export interface SearchEntry {
   label: string;
@@ -47,7 +47,6 @@ export interface SettingsModalProps {
   onChooseCustomSfx: (slot: CustomSfxSlot) => void;
   onResetCustomSfx: (slot: CustomSfxSlot) => void;
   onPreviewCustomSfx: (slot: CustomSfxSlot) => void;
-  onRemoveTrustedUser: (userId: string) => void;
   /** Clears every saved per-person voice AND screen-audio level, live maps included. */
   onResetPeerVolumes: () => void;
   /** Restores Spaces from a backup through useSpaces, the single writer, so the live list updates too. */

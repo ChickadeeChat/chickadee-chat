@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { rename, unlink } from 'node:fs/promises';
+import { rename, unlink, writeFile } from 'node:fs/promises';
 import { createWriteStream, existsSync, unlinkSync, type WriteStream } from 'node:fs';
 import { app, dialog, shell } from 'electron';
 import { handleInvoke } from './ipcHandle';
@@ -195,6 +195,12 @@ export function configureFileTransfer(): void {
     // Node's rename replaces an existing target on Windows — covers the user
     // having picked an existing file to overwrite in the Save dialog.
     await rename(save.partPath, save.finalPath);
+    // Mark-of-the-Web, as a browser download gets: SmartScreen then vets an
+    // executable before it runs and Office opens documents in Protected View.
+    // FAT, exFAT and some network drives have no alternate streams.
+    if (process.platform === 'win32') {
+      await writeFile(`${save.finalPath}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n').catch(() => undefined);
+    }
     saves.delete(id);
     completed.set(id, save.finalPath);
     // First finished file of a batch also answers show-in-folder(batchId),

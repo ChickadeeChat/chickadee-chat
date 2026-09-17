@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createReceiveLink, createSendLink } from './fileTransferLink';
+import { CHUNK_BYTES } from './fileTransferPolicy';
 import { FakeDataChannel, installRtcFakes, lastPeerConnection } from './rtcFakes';
 import type { ReceiverIo } from './transferQueue';
 
@@ -361,5 +362,55 @@ describe('createReceiveLink — payload sequence', () => {
     await flush();
     expect(cb.onError).toHaveBeenCalledWith('disk full');
     expect(cb.onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('createSendLink — upload throttle', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  function makeThrottledLink(bytes: number, throttle: (n: number) => Promise<void>) {
+    const link = createSendLink({
+      transferId: 't1',
+      payloads: [async () => new File([new Uint8Array(bytes)], 'f.bin')],
+      iceServers: [],
+      sendSignal: vi.fn(),
+      cb: makeCallbacks(),
+      throttle,
+    });
+    return { link, dc: lastPeerConnection().channels[0] as FakeDataChannel };
+  }
+
+  it('awaits the throttle for every chunk, before that chunk goes out', async () => {
+    const order: string[] = [];
+    const { dc } = makeThrottledLink(CHUNK_BYTES + 1, async (n) => {
+      order.push(`throttle ${n}`);
+    });
+    const send = dc.send.bind(dc);
+    dc.send = (data) => {
+      if (typeof data !== 'string') order.push(`send ${data.byteLength}`);
+      send(data);
+    };
+    dc.open();
+    await flush();
+    expect(order).toEqual([`throttle ${CHUNK_BYTES}`, `send ${CHUNK_BYTES}`, 'throttle 1', 'send 1']);
+  });
+
+  it('sends nothing once the link is closed during a wait', async () => {
+    let release: () => void = () => {};
+    const throttle = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const { link, dc } = makeThrottledLink(8, throttle);
+    dc.open();
+    await flush();
+    expect(throttle).toHaveBeenCalledTimes(1);
+    link.close();
+    release();
+    await flush();
+    expect(dc.sent.filter((d) => typeof d !== 'string')).toHaveLength(0);
   });
 });

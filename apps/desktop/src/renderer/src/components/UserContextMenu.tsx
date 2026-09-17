@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Ban, DoorOpen, Music, UserX, Volume2, VolumeX } from 'lucide-react';
+import { AlertTriangle, Ban, DoorOpen, FileCheck, Music, UserX, Volume2, VolumeX } from 'lucide-react';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { ContextMenu } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -27,6 +27,9 @@ interface UserContextMenuProps {
   /** Set only for someone in your room, where a level applies right now. */
   volume?: number;
   onVolumeChange?: (volume: number) => void;
+  fileTrusted: boolean;
+  /** Absent for yourself. Trusting is a personal preference, like the mutes. */
+  onToggleFileTrust?: (userId: string, name: string) => void;
   /** Owner or the room's moderator: silence their soundboard for the WHOLE room. */
   showModMute: boolean;
   modMuted: boolean;
@@ -45,8 +48,9 @@ interface UserContextMenuProps {
  * does — nobody ever sees an empty shell.
  *
  * Mostly moderation, mirroring the server's canModerate matrix, but the volume
- * slider and the two local mutes (voice and soundboard) are personal preferences
- * shown to everyone, which is why this menu opens for a plain member at all.
+ * slider, the two local mutes (voice and soundboard) and the file trust toggle
+ * are personal preferences shown to everyone, which is why this menu opens for a
+ * plain member at all.
  * They duplicate the tile's own controls on purpose: a right-click is where
  * people look for them, and a small tile has no room to show them at all.
  *
@@ -63,6 +67,8 @@ export function UserContextMenu({
   voiceMuted,
   volume,
   onVolumeChange,
+  fileTrusted,
+  onToggleFileTrust,
   showModMute,
   modMuted,
   onKickFromRoom,
@@ -134,6 +140,19 @@ export function UserContextMenu({
           >
             <Music size={14} />
             {locallyMuted ? 'Unmute soundboard' : 'Mute soundboard'}
+          </button>
+        )}
+        {onToggleFileTrust && (
+          <button
+            className="menu-item"
+            title={`Files from ${menu.name} skip the prompt and save to your download folder.`}
+            onClick={() => {
+              onToggleFileTrust(menu.userId, menu.name);
+              onClose();
+            }}
+          >
+            <FileCheck size={14} />
+            {fileTrusted ? 'Stop auto-accepting files' : 'Auto-accept files'}
           </button>
         )}
         {showModMute && (
