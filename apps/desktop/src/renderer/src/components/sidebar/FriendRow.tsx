@@ -3,6 +3,7 @@ import { FileUp, FolderOpen } from 'lucide-react';
 import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
 import { formatStatusLine } from '../../lib/customStatus';
+import { useSetting } from '../../hooks/useSetting';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { contextMenuAnchor } from '../ContextMenu';
 
@@ -36,6 +37,8 @@ function FriendRowImpl({
   onContextMenu,
 }: FriendRowProps): React.JSX.Element {
   const [dragOver, setDragOver] = useState(false);
+  // Subscribed here: a store update re-renders the row whatever the memo comparator says.
+  const [pinFolderButton] = useSetting('alwaysShowSharedFolderButton');
   // dragenter/dragleave fire per child element; a depth counter turns them
   // into one enter/leave pair for the whole row.
   const dragDepthRef = useRef(0);
@@ -116,24 +119,24 @@ function FriendRowImpl({
           </div>
         )}
       </div>
-      {canBrowse && onBrowseFolder && u.status !== 'offline' && (
-        <button
-          className="icon-btn icon-btn--sm friend-row__action"
-          title={`Browse ${u.name}'s shared folder`}
-          aria-label={`Browse ${u.name}'s shared folder`}
-          onClick={() => onBrowseFolder(u.id, u.name)}
-        >
-          <FolderOpen size={14} />
-        </button>
-      )}
       {onSendFile && u.status !== 'offline' && (
         <button
-          className="icon-btn icon-btn--sm friend-row__action"
+          className="icon-btn icon-btn--sm friend-row__action friend-row__action--hover"
           title={`Send a file to ${u.name}`}
           aria-label={`Send a file to ${u.name}`}
           onClick={() => onSendFile(u.id)}
         >
           <FileUp size={14} />
+        </button>
+      )}
+      {canBrowse && onBrowseFolder && u.status !== 'offline' && (
+        <button
+          className={`icon-btn icon-btn--sm friend-row__action${pinFolderButton ? '' : ' friend-row__action--hover'}`}
+          title={`Browse ${u.name}'s shared folder`}
+          aria-label={`Browse ${u.name}'s shared folder`}
+          onClick={() => onBrowseFolder(u.id, u.name)}
+        >
+          <FolderOpen size={14} />
         </button>
       )}
     </div>

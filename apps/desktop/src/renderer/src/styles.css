@@ -1114,15 +1114,28 @@
   margin-left: 0;
 }
 
-/* Hover-revealed row actions (browse, send); also surface on keyboard focus. */
 .friend-row__action {
   flex-shrink: 0;
+}
+
+/* Hover-revealed row actions, also surfaced on keyboard focus. Collapsed, not
+   just transparent, until then, so an idle row never truncates its name for
+   buttons nobody can see; the margin gives back the row gap a zero-width item
+   still takes. Not display: none, which would drop them from the tab order.
+   The width snaps (layout); only the fade animates. */
+.friend-row__action--hover {
   opacity: 0;
   transition: opacity var(--dur-1) var(--ease);
 }
 
-.friend-row:hover .friend-row__action,
-.friend-row__action:focus-visible {
+.friend-row:not(:hover) .friend-row__action--hover:not(:focus-visible) {
+  width: 0;
+  margin-left: calc(-1 * var(--s-2));
+  overflow: hidden;
+}
+
+.friend-row:hover .friend-row__action--hover,
+.friend-row__action--hover:focus-visible {
   opacity: 1;
 }
 

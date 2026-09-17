@@ -328,6 +328,8 @@ export interface PersistedSettings {
   compactMode: boolean;
   roomsSectionCollapsed: boolean;
   hideSpaceBanner: boolean;
+  /** Keeps the folder button on the rows of people sharing with you, rather than only on hover. */
+  alwaysShowSharedFolderButton: boolean;
   customEmojis: string[];
   quickReactions: string[];
   /** When true, quick reactions sync directly with customEmojis (Chat Favorites). */
@@ -574,6 +576,7 @@ export function defaultSettings(): PersistedSettings {
     compactMode: false,
     roomsSectionCollapsed: false,
     hideSpaceBanner: false,
+    alwaysShowSharedFolderButton: true,
     customEmojis: [],
     quickReactions: [...DEFAULT_QUICK_REACTIONS],
     reactionsUseFavorites: false,
@@ -757,6 +760,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   compactMode: 'reset',
   roomsSectionCollapsed: 'reset',
   hideSpaceBanner: 'reset',
+  alwaysShowSharedFolderButton: 'reset',
   quickReactions: 'reset',
   reactionsUseFavorites: 'reset',
   reactionsEnabled: 'reset',
@@ -944,6 +948,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   midiEnabled: 'export',
   keybindMidiNotes: 'export',
   hideSpaceBanner: 'export',
+  alwaysShowSharedFolderButton: 'export',
   customEmojis: 'export',
   quickReactions: 'export',
   reactionsUseFavorites: 'export',

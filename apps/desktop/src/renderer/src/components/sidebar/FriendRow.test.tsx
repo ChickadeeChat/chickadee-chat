@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { SpaceUser } from '../../hooks/useSpacePresence';
+
+// The settings store reads window.chickadee at module load, so the bridge is
+// stubbed before the dynamic imports.
+let FriendRow: typeof import('./FriendRow').FriendRow;
+let writeSetting: typeof import('../../lib/settings').writeSetting;
+
+beforeAll(async () => {
+  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  ({ writeSetting } = await import('../../lib/settings'));
+  ({ FriendRow } = await import('./FriendRow'));
+});
+
+afterEach(() => {
+  cleanup();
+  writeSetting('alwaysShowSharedFolderButton', true);
+});
+
+const user = (status: SpaceUser['status'] = 'online'): SpaceUser => ({
+  id: 'u1',
+  name: 'Ada',
+  initial: 'A',
+  color: '#ff6700',
+  status,
+  where: '',
+  statusEmoji: '',
+  statusText: '',
+});
+
+const actions = (): HTMLElement[] =>
+  screen.queryAllByRole('button').filter((button) => button.classList.contains('friend-row__action'));
+const hoverOnly = (button: HTMLElement): boolean => button.classList.contains('friend-row__action--hover');
+
+describe('FriendRow actions', () => {
+  it('puts send before browse, and keeps browse in view by default', () => {
+    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse onBrowseFolder={vi.fn()} />);
+    const [send, browse] = actions();
+    expect(send.getAttribute('aria-label')).toBe('Send a file to Ada');
+    expect(browse.getAttribute('aria-label')).toBe("Browse Ada's shared folder");
+    expect(hoverOnly(send)).toBe(true);
+    expect(hoverOnly(browse)).toBe(false);
+  });
+
+  it('moves browse behind hover when the setting is turned off, with no new props', () => {
+    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse onBrowseFolder={vi.fn()} />);
+    act(() => writeSetting('alwaysShowSharedFolderButton', false));
+    expect(actions().map(hoverOnly)).toEqual([true, true]);
+  });
+
+  it('offers browse only for someone sharing with you, and nothing for someone offline', () => {
+    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse={false} onBrowseFolder={vi.fn()} />);
+    expect(actions().map((button) => button.getAttribute('aria-label'))).toEqual(['Send a file to Ada']);
+    cleanup();
+    render(<FriendRow user={user('offline')} onSendFile={vi.fn()} canBrowse onBrowseFolder={vi.fn()} />);
+    expect(actions()).toEqual([]);
+  });
+});

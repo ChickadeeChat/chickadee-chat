@@ -11,6 +11,7 @@ export function UiTab(): React.JSX.Element {
   const [uiAccentColor, onChangeUiAccentColor] = useSetting('uiAccentColor');
   const [chatPosition, onChangeChatPosition] = useSetting('chatPosition');
   const [hideSpaceBanner, onChangeHideSpaceBanner] = useSetting('hideSpaceBanner');
+  const [alwaysShowSharedFolderButton, onChangeAlwaysShowSharedFolderButton] = useSetting('alwaysShowSharedFolderButton');
   const [motionPreference, onChangeMotionPreference] = useSetting('motionPreference');
   const [soundboardPosition, onChangeSoundboardPosition] = useSetting('soundboardPosition');
   const [swapSidePanels, onChangeSwapSidePanels] = useSetting('swapSidePanels');
@@ -106,6 +107,13 @@ export function UiTab(): React.JSX.Element {
         hint="Show a compact, text-only space header, and drop the banner thumbnails from the space switcher."
         value={hideSpaceBanner}
         onChange={onChangeHideSpaceBanner}
+      />
+
+      <ToggleRow
+        label="Always show shared folder buttons"
+        hint="People sharing a folder with you keep a folder button on their row in USERS. Off shows it only on hover."
+        value={alwaysShowSharedFolderButton}
+        onChange={onChangeAlwaysShowSharedFolderButton}
       />
 
       <hr className="settings-divider" />
