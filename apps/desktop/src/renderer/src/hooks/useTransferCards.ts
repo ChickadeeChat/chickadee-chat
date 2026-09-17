@@ -24,6 +24,10 @@ export interface TransferCard {
   error?: string;
   /** Receive + done: "Show in folder" is available. */
   canReveal?: boolean;
+  /** An error the user can retry; such a card stays until dismissed. */
+  canRetry?: boolean;
+  /** Files the sender no longer had (changed or gone since they were listed). */
+  skipped?: number;
   /** Batch only: 0-based index of the active file. */
   fileIndex?: number;
   /** Batch only: number of files (absent = single-file transfer). */
@@ -34,22 +38,43 @@ export interface TransferCard {
 export interface OutgoingFiles {
   files: File[];
   total: number;
+  to: PeerId;
+}
+
+/**
+ * What a card's owner wires in when it creates one. Every family cancels on
+ * its own wire (file-* or shared-folder-fetch-*), so the store asks rather than knows.
+ */
+export interface TransferHooks {
+  /** Best-effort cancel over signaling (pre-channel phases, and a backup to the channel's own). */
+  cancel: (reason?: string) => void;
+  /** After the card reached a terminal status, whatever reached it: link, peer or a local cancel. */
+  settled?: (status: TransferStatus) => void;
+  /** The card left the tray. */
+  dismissed?: () => void;
+}
+
+/** The push family's wire cancel. */
+export function fileCancel(send: (message: ClientMessage) => void, to: PeerId, transferId: string): TransferHooks['cancel'] {
+  return (reason) => send({ type: 'file-cancel', to, transferId, ...(reason ? { reason } : {}) });
 }
 
 export interface TransferCardStore {
   transfers: TransferCard[];
   /** Read inside the once-attached subscribe handler and async flows. */
   transfersRef: RefObject<TransferCard[]>;
-  /** Live links keyed by transferId: one per transfer, however many files it carries. */
+  /** Live links keyed by card id (or, for a catalog send, by request id): one per transfer. */
   linksRef: RefObject<Map<string, FileLink>>;
   outgoingRef: RefObject<Map<string, OutgoingFiles>>;
   /** Ids holding a batch-folder authorization in main, released on cleanup. */
   batchFoldersRef: RefObject<Set<string>>;
-  peerSessionRef: RefObject<Map<string, PeerId>>;
   addCard: (card: TransferCard) => void;
+  track: (id: string, hooks: TransferHooks) => void;
   scheduleTimer: (id: string, ms: number, fn: () => void) => void;
   clearTimer: (id: string) => void;
   patch: (id: string, partial: Partial<TransferCard>) => void;
+  /** Brings a settled card back to life (Retry), which `patch` refuses to do. */
+  revive: (id: string, partial: Partial<TransferCard>) => void;
   dismiss: (id: string) => void;
   settleCard: (id: string, status: TransferStatus, extra?: Partial<TransferCard>) => void;
   sendCancelSignal: (id: string, reason?: string) => void;
@@ -66,21 +91,20 @@ export interface TransferCardStore {
 }
 
 export interface TransferCardStoreArgs {
-  send: (message: ClientMessage) => void;
   onSettled?: (status: TransferStatus) => void;
 }
 
 /**
  * The transfer tray's cards and the imperative bookkeeping that rides alongside
- * them: live links, pending offers, rate samples and auto-dismiss timers. Both
- * directions share it, since a card is a card whichever way the bytes flow.
+ * them: live links, pending offers, rate samples and auto-dismiss timers. Every
+ * flow shares it (pushes both ways, shared-folder pulls and serves), since a
+ * card is a card whichever way the bytes flow.
  *
  * Imperative objects stay in refs, mirroring usePeerMesh.
  */
 export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore {
-  const { send, onSettled } = args;
-  const onSettledRef = useRef(onSettled);
-  onSettledRef.current = onSettled;
+  const onSettledRef = useRef(args.onSettled);
+  onSettledRef.current = args.onSettled;
 
   const [transfers, setTransfers] = useState<TransferCard[]>([]);
   const transfersRef = useRef(transfers);
@@ -89,12 +113,17 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
   const linksRef = useRef(new Map<string, FileLink>());
   const outgoingRef = useRef(new Map<string, OutgoingFiles>());
   const batchFoldersRef = useRef(new Set<string>());
-  const peerSessionRef = useRef(new Map<string, PeerId>());
+  // Kept until the card is dismissed, not just settled: `dismissed` fires then.
+  const hooksRef = useRef(new Map<string, TransferHooks>());
   const ratesRef = useRef(new Map<string, RateSample>());
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const addCard = useCallback((card: TransferCard) => {
     setTransfers((prev) => [...prev, card]);
+  }, []);
+
+  const track = useCallback((id: string, hooks: TransferHooks) => {
+    hooksRef.current.set(id, hooks);
   }, []);
 
   const scheduleTimer = useCallback((id: string, ms: number, fn: () => void) => {
@@ -124,10 +153,25 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
     );
   }, []);
 
+  const revive = useCallback(
+    (id: string, partial: Partial<TransferCard>) => {
+      clearTimer(id);
+      const revived = (list: TransferCard[]): TransferCard[] =>
+        list.map((t) => (t.id === id ? { ...t, ...partial } : t));
+      // The ref too, at once: the caller's next step may settle against it before a render.
+      transfersRef.current = revived(transfersRef.current);
+      setTransfers(revived);
+    },
+    [clearTimer],
+  );
+
   const dismiss = useCallback(
     (id: string) => {
       clearTimer(id);
       setTransfers((prev) => prev.filter((t) => t.id !== id));
+      const hooks = hooksRef.current.get(id);
+      hooksRef.current.delete(id);
+      hooks?.dismissed?.();
     },
     [clearTimer],
   );
@@ -140,7 +184,6 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
       if (batchFoldersRef.current.delete(id)) {
         void window.chickadee?.fileTransfer?.releaseBatch(id).catch(() => undefined);
       }
-      peerSessionRef.current.delete(id);
       ratesRef.current.delete(id);
       clearTimer(id);
     },
@@ -155,20 +198,16 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
       cleanupTransfer(id);
       patch(id, { ...extra, status });
       onSettledRef.current?.(status);
-      const delay = dismissDelayMs(status, card?.direction ?? 'send');
+      hooksRef.current.get(id)?.settled?.(status);
+      const delay = extra?.canRetry ? 0 : dismissDelayMs(status, card?.direction ?? 'send');
       if (delay > 0) scheduleTimer(id, delay, () => dismiss(id));
     },
     [cleanupTransfer, patch, scheduleTimer, dismiss],
   );
 
-  /** Best-effort file-cancel over signaling (pre-channel phases + backup). */
-  const sendCancelSignal = useCallback(
-    (id: string, reason?: string) => {
-      const to = peerSessionRef.current.get(id);
-      if (to) send({ type: 'file-cancel', to, transferId: id, ...(reason ? { reason } : {}) });
-    },
-    [send],
-  );
+  const sendCancelSignal = useCallback((id: string, reason?: string) => {
+    hooksRef.current.get(id)?.cancel(reason);
+  }, []);
 
   /** Progress callback shared by all transfers: rate EMA + status flip. `bytes` is cumulative. */
   const handleProgress = useCallback(
@@ -212,11 +251,12 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
     linksRef,
     outgoingRef,
     batchFoldersRef,
-    peerSessionRef,
     addCard,
+    track,
     scheduleTimer,
     clearTimer,
     patch,
+    revive,
     dismiss,
     settleCard,
     sendCancelSignal,

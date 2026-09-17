@@ -19,13 +19,19 @@ export function openSaveIo(bridge: FileTransferBridge, id: string): ReceiverIo {
  * opens on the first write (or at finish, for a zero-byte file), so a batch
  * holds only the one `.part` its link is writing.
  */
-export function batchFileIo(bridge: FileTransferBridge, batchId: string, index: number, name: string): ReceiverIo {
+export function batchFileIo(
+  bridge: FileTransferBridge,
+  batchId: string,
+  index: number,
+  name: string,
+  relDir?: string,
+): ReceiverIo {
   // Main's key for this file's save stream; it never travels on the wire.
   const fileId = makeBatchFileId(batchId, index);
   let opened = false;
   const ensureStream = async (): Promise<void> => {
     if (opened) return;
-    if ((await bridge.beginBatchFileSave(batchId, fileId, name)) == null) throw new Error('save rejected');
+    if ((await bridge.beginBatchFileSave(batchId, fileId, name, relDir)) == null) throw new Error('save rejected');
     opened = true;
   };
   return {

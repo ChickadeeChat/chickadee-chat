@@ -110,12 +110,20 @@ describe('scoping', () => {
     expect(
       decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://a'] }, other).moderation,
     ).toBeUndefined();
+    expect(
+      decideSpaceSync({ type: 'space-shared-folders-state', spaceId: SPACE, off: true }, other).moderation,
+    ).toBeUndefined();
   });
 
   it('cues a room lock only for the room we are actually in', () => {
     const lock = (room: string): ServerMessage => ({ type: 'room-lock-state', spaceId: SPACE, room, locked: true });
     expect(decideSpaceSync(lock('general'), ctx()).cue).toBe('locked');
     expect(decideSpaceSync(lock('other-room'), ctx()).cue).toBeUndefined();
+  });
+
+  it("persists the owner's shared-folder switch, with no cue", () => {
+    const r = decideSpaceSync({ type: 'space-shared-folders-state', spaceId: SPACE, off: true }, ctx());
+    expect(r).toEqual({ moderation: { spaceId: SPACE, patch: { sharedFoldersOff: true } } });
   });
 
   it('persists the fallback list every member carries', () => {
@@ -156,6 +164,14 @@ describe('welcome', () => {
   it('patches only the moderation fields the welcome actually carried', () => {
     const r = decideSpaceSync(welcome({ spaceLocked: true }), ctx());
     expect(r.moderation).toEqual({ spaceId: SPACE, patch: { locked: true } });
+  });
+
+  it('patches the shared-folder switch only when the welcome carries a record of it', () => {
+    expect(decideSpaceSync(welcome({ sharedFoldersOff: false }), ctx()).moderation).toEqual({
+      spaceId: SPACE,
+      patch: { sharedFoldersOff: false },
+    });
+    expect(decideSpaceSync(welcome({ spaceLocked: false }), ctx()).moderation?.patch).not.toHaveProperty('sharedFoldersOff');
   });
 
   it('omits the moderation patch entirely when none of its fields are present', () => {

@@ -242,3 +242,25 @@ describe('createReceiveQueue', () => {
     expect(ev.error).not.toHaveBeenCalled();
   });
 });
+
+describe('createReceiveQueue with a bound instead of an exact size', () => {
+  const autoIo = (): ReceiverIo => ({ write: async () => {}, finish: async () => {}, abort: async () => {} });
+
+  it('completes on done with fewer bytes than the bound', async () => {
+    const ev = events();
+    const q = createReceiveQueue(100, autoIo(), ev, false);
+    q.push(chunk(30));
+    q.markDone();
+    await flush();
+    expect(ev.complete).toHaveBeenCalledTimes(1);
+    expect(ev.error).not.toHaveBeenCalled();
+  });
+
+  it('still refuses a byte past the bound', async () => {
+    const ev = events();
+    const q = createReceiveQueue(20, autoIo(), ev, false);
+    q.push(chunk(21));
+    await flush();
+    expect(ev.error).toHaveBeenCalledWith('Protocol violation');
+  });
+});

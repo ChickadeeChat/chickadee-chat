@@ -42,6 +42,14 @@ describe('SETTING_EXPORT_POLICY', () => {
       expect(SETTING_EXPORT_POLICY[key], key).toBe('skip');
     }
   });
+
+  it('never restores a shared folder onto another machine', () => {
+    // A backup opened elsewhere must not start publishing a folder there.
+    for (const key of ['sharedFolderEnabled', 'sharedFolderPath', 'sharedFolderSpaces'] as const) {
+      expect(SETTING_EXPORT_POLICY[key], key).toBe('skip');
+    }
+    expect(SETTING_EXPORT_POLICY.sharedFolderPeople).toBe('export');
+  });
 });
 
 describe('exportableSettings', () => {

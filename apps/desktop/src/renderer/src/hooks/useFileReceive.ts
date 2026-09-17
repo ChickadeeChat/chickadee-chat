@@ -6,7 +6,7 @@ import { batchFileIo, openSaveIo } from '../lib/saveIo';
 import { declinesOffer } from '../lib/filePolicy';
 import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
-import type { TransferCardStore } from './useTransferCards';
+import { fileCancel, type TransferCardStore } from './useTransferCards';
 import type { IncomingOffer } from './useFileTransfers';
 
 export interface FileReceiveArgs {
@@ -38,7 +38,7 @@ export interface FileReceive {
  */
 export function useFileReceive(args: FileReceiveArgs): FileReceive {
   const { store: cards, send, iceServers, windowFocusedRef } = args;
-  const { linksRef, batchFoldersRef, peerSessionRef, addCard, patch, linkCallbacks } = cards;
+  const { linksRef, batchFoldersRef, addCard, track, patch, linkCallbacks } = cards;
 
   const [offerQueue, setOfferQueue] = useState<IncomingOffer[]>([]);
   // True while the head offer is at a native dialog (Save As / folder pick):
@@ -105,7 +105,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
   const startReceive = useCallback(
     (offer: IncomingOffer) => {
       const id = offer.transferId;
-      peerSessionRef.current.set(id, offer.fromPeerId);
+      track(id, { cancel: fileCancel(send, offer.fromPeerId, id) });
       addCard(
         {
           id,
@@ -121,7 +121,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
       );
       send({ type: 'file-answer', to: offer.fromPeerId, transferId: id, accept: true });
     },
-    [send],
+    [send, addCard, track],
   );
 
   /**

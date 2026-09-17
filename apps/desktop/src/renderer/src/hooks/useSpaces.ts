@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
-import { DEFAULT_ROOMS, mergeImportedSpaces, resolveEndpoints, type BannedUser, type SpaceInfo, type Room } from '@chickadee/shared';
+import { DEFAULT_ROOMS, mergeImportedSpaces, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
 import { readSetting, store, writeSetting } from '../lib/settings';
+import type { SpaceModerationPatch } from '../lib/spaceSync';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 
 /** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
@@ -32,10 +33,7 @@ export interface UseSpacesResult {
    * what lets a (possibly newly transferred) owner re-seed the server after a
    * restart via `seed-moderation`.
    */
-  updateSpaceModeration: (
-    spaceId: string,
-    patch: { bannedUsers?: BannedUser[]; locked?: boolean; fallbackSignalingUrls?: string[] },
-  ) => void;
+  updateSpaceModeration: (spaceId: string, patch: SpaceModerationPatch) => void;
   /**
    * This Space's per-space identity token, minted + persisted on first call.
    * Synchronous so the join effect can put it on the wire in the same tick.
@@ -145,6 +143,9 @@ export function useSpaces(
     const nextSpaces = spaces.filter((s) => s.id !== spaceId);
     store.setSpaces(nextSpaces);
     setSpaces(nextSpaces);
+    // A Space added back later must not come back already sharing a folder.
+    const { [spaceId]: sharedHere, ...sharedElsewhere } = readSetting('sharedFolderSpaces');
+    if (sharedHere) writeSetting('sharedFolderSpaces', sharedElsewhere);
 
     if (spaceId === currentSpaceId) switchSpace(null);
   }
@@ -235,10 +236,7 @@ export function useSpaces(
     return token;
   }, []);
 
-  const updateSpaceModeration = useCallback((
-    spaceId: string,
-    patch: { bannedUsers?: BannedUser[]; locked?: boolean; fallbackSignalingUrls?: string[] },
-  ): void => {
+  const updateSpaceModeration = useCallback((spaceId: string, patch: SpaceModerationPatch): void => {
     setSpaces((prev) => {
       const next = prev.map((s) => (s.id === spaceId ? { ...s, ...patch } : s));
       store.setSpaces(next);

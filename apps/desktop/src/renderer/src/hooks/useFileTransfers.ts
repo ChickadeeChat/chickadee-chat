@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
@@ -9,9 +9,15 @@ import {
 } from '@chickadee/shared';
 import type { MessageListener } from './useSignaling';
 import type { TransferStatus } from '../webrtc/fileTransferPolicy';
+import type { DownloadItem } from '../lib/sharedFolderCatalog';
+import { audienceFor, noticeTargets, pickedUserIds } from '../lib/sharedFolderPolicy';
 import { useTransferCards, type TransferCard } from './useTransferCards';
 import { useFileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
+import { useSetting } from './useSetting';
+import { useSharedFolderFetch, type CatalogResult } from './useSharedFolderFetch';
+import { useSharedFolderNotices } from './useSharedFolderNotices';
+import { useSharedFolderServe } from './useSharedFolderServe';
 
 export type { TransferCard } from './useTransferCards';
 
@@ -39,6 +45,14 @@ export interface FileTransfersArgs {
   windowFocused: boolean;
   /** Fired once per transfer/batch reaching a terminal status (for the done/failed SFX cue). */
   onSettled?: (status: TransferStatus) => void;
+  selfUserId: string;
+  /** This client's session while connected, '' otherwise. */
+  selfSessionId: string;
+  currentSpaceId: string | null;
+  /** Sharing is on and main reports the folder ready. */
+  sharingLive: boolean;
+  /** The current Space's owner switched shared folders off. */
+  spaceOff: boolean;
 }
 
 export interface FileTransfers {
@@ -52,13 +66,19 @@ export interface FileTransfers {
   cancel: (transferId: string) => void;
   dismiss: (transferId: string) => void;
   showInFolder: (transferId: string) => void;
+  /** Sessions of hosts sharing with this client in Picked mode. */
+  grantedSessions: ReadonlySet<PeerId>;
+  loadCatalog: (hostUserId: string) => Promise<CatalogResult>;
+  download: (hostUserId: string, hostName: string, items: DownloadItem[], label: string) => void;
+  retry: (transferId: string) => void;
 }
 
 /**
- * Composes the card store with the two directions and owns the signaling
- * dispatch, which is the one part belonging to neither: `file-signal` resolves
- * against links from both halves, and `file-cancel` can name a queued offer or a
- * live card.
+ * Composes the card store with every flow (pushes both ways, and the shared
+ * folder's pulls, serves and notices) and owns the signaling dispatch, which
+ * belongs to none of them: `file-signal` resolves against links from both push
+ * halves, `file-cancel` can name a queued offer or a live card, and a
+ * shared-folder signal or cancel is offered to the pull side first.
  *
  * One dedicated WebRTC link per TRANSFER, carrying all of its files in
  * lock-step: a batch connects once, keyed by the batch id, and the first
@@ -69,7 +89,7 @@ export interface FileTransfers {
  * DataChannel is unaffected by signaling churn — the point of the dedicated link.
  */
 export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
-  const { send, subscribe, iceServers, onSettled } = args;
+  const { send, subscribe, iceServers, onSettled, selfUserId, selfSessionId, currentSpaceId, sharingLive, spaceOff } = args;
 
   // Mirrored so the once-attached subscribe handler and async flows read fresh
   // values without re-subscribing (useStageSpotlight's peersRef pattern).
@@ -78,7 +98,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const windowFocusedRef = useRef(args.windowFocused);
   windowFocusedRef.current = args.windowFocused;
 
-  const cards = useTransferCards({ send, onSettled });
+  const cards = useTransferCards({ onSettled });
   const { transfers, transfersRef, linksRef, clearTimer, dismiss, settleCard, sendCancelSignal, destroyAll } = cards;
 
   const { sendFilesTo, startSend } = useFileSend({
@@ -101,6 +121,40 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     iceServers,
     windowFocusedRef,
   });
+
+  const serve = useSharedFolderServe({
+    store: cards,
+    send,
+    iceServers,
+    spacePresenceRef,
+    currentSpaceId,
+    live: sharingLive,
+    spaceOff,
+    windowFocusedRef,
+  });
+  const pull = useSharedFolderFetch({ store: cards, send, iceServers, spacePresenceRef });
+  const [people] = useSetting('sharedFolderPeople');
+  const [spaces] = useSetting('sharedFolderSpaces');
+  const pickedMode = sharingLive && !spaceOff && audienceFor(spaces, currentSpaceId) === 'picked';
+  const targets = useMemo(
+    () =>
+      pickedMode
+        ? noticeTargets(args.spacePresence, selfUserId, pickedUserIds(people))
+        : { sessionIds: [], key: '' },
+    [pickedMode, args.spacePresence, selfUserId, people],
+  );
+  const notices = useSharedFolderNotices({
+    send,
+    targets: targets.sessionIds,
+    targetsKey: targets.key,
+    connectionKey: selfSessionId,
+  });
+  const sharedRef = useRef({ serve, pull, notices });
+  sharedRef.current = { serve, pull, notices };
+
+  useEffect(() => {
+    if (spaceOff) sharedRef.current.pull.cancelAll();
+  }, [spaceOff]);
 
   const cancel = useCallback(
     (id: string) => {
@@ -168,6 +222,21 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           if (transfersRef.current.some((t) => t.id === id)) settleCard(id, 'cancelled');
           break;
         }
+        case 'shared-folder-fetch-request':
+          sharedRef.current.serve.handleRequest(msg);
+          break;
+        case 'shared-folder-fetch-signal':
+          if (!sharedRef.current.pull.handleSignal(msg)) sharedRef.current.serve.handleSignal(msg);
+          break;
+        case 'shared-folder-fetch-cancel':
+          if (!sharedRef.current.pull.handleCancel(msg)) sharedRef.current.serve.handleCancel(msg);
+          break;
+        case 'shared-folder-notice':
+          sharedRef.current.notices.handleNotice(msg);
+          break;
+        case 'welcome':
+          sharedRef.current.notices.handleWelcome(msg.selfId);
+          break;
         default:
           break;
       }
@@ -187,5 +256,9 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     cancel,
     dismiss,
     showInFolder,
+    grantedSessions: notices.grantedSessions,
+    loadCatalog: pull.loadCatalog,
+    download: pull.download,
+    retry: pull.retry,
   };
 }

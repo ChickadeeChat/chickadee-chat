@@ -97,6 +97,11 @@ interface SidebarProps {
   onSendFile?: (userId: string) => void;
   /** OS files dropped onto a USERS row (multiple files = one batch). */
   onDropFiles?: (userId: string, files: File[]) => void;
+  /** Stable userIds whose shared folder this client may browse. */
+  browsableUserIds?: ReadonlySet<string>;
+  onBrowseFolder?: (userId: string, name: string) => void;
+  /** Who can browse this client's shared folder in this Space; absent while nobody can. */
+  sharingLabel?: string;
 
   // Moderation (Space Owner / Room Moderator)
   /** Stable userId of the Space Owner (gold star), or null when unowned. */
@@ -178,6 +183,9 @@ export function Sidebar({
   onLeaveRoom,
   onSendFile,
   onDropFiles,
+  browsableUserIds,
+  onBrowseFolder,
+  sharingLabel,
   ownerUserId,
   moderatorUserId,
   amOwner = false,
@@ -288,6 +296,8 @@ export function Sidebar({
                   arrived={arrivedUserIds.has(u.id)}
                   onSendFile={onSendFile}
                   onDropFiles={onDropFiles}
+                  canBrowse={browsableUserIds?.has(u.id) ?? false}
+                  onBrowseFolder={onBrowseFolder}
                   onContextMenu={onUserContextMenu}
                 />
               ))}
@@ -323,6 +333,7 @@ export function Sidebar({
         inRoom={currentRoomId !== null}
         onLeaveRoom={onLeaveRoom}
         isOwner={amOwner}
+        sharingLabel={sharingLabel}
       />
 
       {menu && menuRoom && (

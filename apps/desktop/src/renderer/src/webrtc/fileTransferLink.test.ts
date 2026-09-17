@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createReceiveLink, createSendLink } from './fileTransferLink';
+import { createReceiveLink, createSendLink, type PayloadSource } from './fileTransferLink';
 import { CHUNK_BYTES } from './fileTransferPolicy';
 import { FakeDataChannel, installRtcFakes, lastPeerConnection } from './rtcFakes';
 import type { ReceiverIo } from './transferQueue';
@@ -412,5 +412,94 @@ describe('createSendLink — upload throttle', () => {
     release();
     await flush();
     expect(dc.sent.filter((d) => typeof d !== 'string')).toHaveLength(0);
+  });
+});
+
+describe('createSendLink — a payload read on demand', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  function makeSourceLink(source: () => Promise<PayloadSource | null>) {
+    const cb = makeCallbacks();
+    const link = createSendLink({ transferId: 't1', payloads: [source], iceServers: [], sendSignal: vi.fn(), cb });
+    return { link, cb, pc: lastPeerConnection(), dc: lastPeerConnection().channels[0] as FakeDataChannel };
+  }
+
+  const fakeSource = (size: number) => {
+    const close = vi.fn();
+    const read = vi.fn(async (start: number, end: number) => new ArrayBuffer(end - start));
+    return { source: { size, read, close } satisfies PayloadSource, read, close };
+  };
+
+  it('reads each chunk through the source and closes it once acked', async () => {
+    const { source, read, close } = fakeSource(CHUNK_BYTES + 5);
+    const { cb, dc } = makeSourceLink(async () => source);
+    dc.open();
+    await flush();
+    expect(read.mock.calls).toEqual([[0, CHUNK_BYTES], [CHUNK_BYTES, CHUNK_BYTES + 5]]);
+    expect(close).not.toHaveBeenCalled();
+    dc.deliverControl({ t: 'ack-done' });
+    await flush();
+    expect(cb.onDone).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails a short read and still closes the source', async () => {
+    const { close } = fakeSource(8);
+    const source: PayloadSource = { size: 8, read: async () => new ArrayBuffer(3), close };
+    const { cb, dc } = makeSourceLink(async () => source);
+    dc.open();
+    await flush();
+    expect(cb.onError).toHaveBeenCalledWith('File changed or unreadable');
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes a source that resolves after the link was torn down', async () => {
+    const { source, close } = fakeSource(8);
+    let resolve: (s: PayloadSource) => void = () => {};
+    const { link, dc } = makeSourceLink(() => new Promise((r) => { resolve = r; }));
+    dc.open();
+    await flush();
+    link.close();
+    resolve(source);
+    await flush();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(dc.sent.filter((d) => typeof d !== 'string')).toHaveLength(0);
+  });
+
+  it('closes a source when the link is torn down mid-payload', async () => {
+    const { source, close } = fakeSource(8);
+    const { link, dc } = makeSourceLink(async () => source);
+    dc.open();
+    await flush();
+    link.close();
+    await flush();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createReceiveLink — a bounded payload', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('finishes with whatever arrived under the bound and reports those bytes', async () => {
+    const cb = makeCallbacks();
+    const written: number[] = [];
+    createReceiveLink({
+      transferId: 'r1',
+      payloads: [{ size: 1000, upTo: true, io: { write: async (c) => { written.push(c.byteLength); }, finish: async () => {}, abort: async () => {} } }],
+      iceServers: [],
+      sendSignal: vi.fn(),
+      cb,
+    });
+    const dc = new FakeDataChannel('r1');
+    lastPeerConnection().ondatachannel?.({ channel: dc });
+    dc.readyState = 'open';
+    dc.deliver(new ArrayBuffer(12));
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    expect(written).toEqual([12]);
+    expect(cb.onDone).toHaveBeenCalledTimes(1);
+    expect(cb.onProgress).toHaveBeenLastCalledWith(12);
   });
 });

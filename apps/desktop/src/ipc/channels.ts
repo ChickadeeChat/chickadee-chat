@@ -44,6 +44,35 @@ export interface ToggleKeybindOptions {
 
 export type SoundboardWriteResult = { ok: true } | { ok: false; error?: 'too-many-active-clips' };
 
+/** Why main refuses a folder as the shared folder. */
+export type ShareRootRefusal = 'not-absolute' | 'drive-root' | 'home' | 'system' | 'app-data' | 'overlap-downloads';
+
+export interface SharedFolderSkipCounts {
+  hidden: number;
+  /** Symlinks and junctions: never followed, never listed. */
+  links: number;
+  system: number;
+  cloud: number;
+  /** Names a catalog path cannot carry honestly, or files that vanished mid-scan. */
+  invalid: number;
+}
+
+export interface SharedFolderStatus {
+  /** `ready` = on, with a folder that passes the guard. Counts arrive with the first scan. */
+  state: 'off' | 'no-folder' | 'ready' | 'error';
+  path: string;
+  error?: ShareRootRefusal | 'missing' | 'unreadable';
+  warning?: 'broad';
+  scan?: { files: number; bytes: number; truncated: boolean; skipped: SharedFolderSkipCounts; scannedAt: number };
+}
+
+export type SharedFolderChoice = { ok: true; path: string; warning?: 'broad' } | { ok: false; reason: ShareRootRefusal };
+
+/** `unchanged`: the caller already holds this revision, so nothing needs to travel. */
+export type SharedFolderCatalog = { rev: string; bytes: Uint8Array } | { rev: string; unchanged: true };
+
+export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; reason: 'overlap-share' };
+
 /**
  * Every `ipcRenderer.invoke` channel, with its arguments and its resolved value.
  *
@@ -96,7 +125,7 @@ export interface InvokeChannels {
   'chickadee:abort-file-save': (transferId: string) => Promise<void>;
   'chickadee:show-file-in-folder': (transferId: string) => Promise<void>;
   'chickadee:begin-batch-save': (batchId: string) => Promise<string | null>;
-  'chickadee:choose-download-directory': () => Promise<string | null>;
+  'chickadee:choose-download-directory': () => Promise<DownloadFolderChoice | null>;
   'chickadee:set-idle-threshold': (seconds: number) => Promise<void>;
   'chickadee:export-settings': (json: string) => Promise<string | null>;
   'chickadee:import-settings': () => Promise<string | null>;
@@ -106,8 +135,16 @@ export interface InvokeChannels {
     batchId: string,
     fileTransferId: string,
     suggestedName: string,
+    relDir?: string,
   ) => Promise<string | null>;
   'chickadee:release-batch': (batchId: string) => Promise<void>;
+  'chickadee:save-free-space': (id: string) => Promise<number | null>;
+  'chickadee:shared-folder-choose': () => Promise<SharedFolderChoice | null>;
+  'chickadee:shared-folder-status': (scan: boolean) => Promise<SharedFolderStatus>;
+  'chickadee:shared-folder-catalog': (ifRev?: string) => Promise<SharedFolderCatalog | null>;
+  'chickadee:shared-folder-open': (path: string, size: number) => Promise<string | null>;
+  'chickadee:shared-folder-read': (handle: string, offset: number, length: number) => Promise<Uint8Array>;
+  'chickadee:shared-folder-close': (handle: string) => Promise<void>;
 
   'chickadee:soundboard-add-files': (groupId?: string) => Promise<{ errors: string[] }>;
   'chickadee:soundboard-add-files-from-paths': (

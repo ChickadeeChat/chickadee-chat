@@ -17,6 +17,12 @@ import { registerPushToTalk, handleBeforeInput, setHotkeyMainWindow, stopHotkeys
 import { configureTray, setTrayMainWindow, destroyTray } from './tray';
 import { configureScreenShare, setScreenShareMainWindow } from './screenShare';
 import { configureFileTransfer, setFileTransferMainWindow } from './fileTransfer';
+import {
+  configureSharedFolder,
+  onSharedFolderSettingsChanged,
+  setSharedFolderMainWindow,
+  touchesSharedFolder,
+} from './sharedFolder';
 import { configureSoundboard, setSoundboardMainWindow } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { configureChatImageCache, destroyImageWrites, setChatImageMainWindow } from './chatImageCache';
@@ -255,6 +261,7 @@ function createWindow(): void {
     setHotkeyMainWindow(null);
     setTrayMainWindow(null);
     setFileTransferMainWindow(null);
+    setSharedFolderMainWindow(null);
     setSoundboardMainWindow(null);
     setChatImageMainWindow(null);
     setCustomSfxMainWindow(null);
@@ -267,6 +274,7 @@ function createWindow(): void {
   setHotkeyMainWindow(window);
   setTrayMainWindow(window);
   setFileTransferMainWindow(window);
+  setSharedFolderMainWindow(window);
   setSoundboardMainWindow(window);
   setChatImageMainWindow(window);
   setCustomSfxMainWindow(window);
@@ -307,6 +315,7 @@ app.whenReady().then(() => {
   handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) => {
     saveSettings(partial);
     if (partial.uiScale !== undefined && mainWindow) applyUiScale(mainWindow);
+    if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
   });
   handleInvoke('chickadee:set-login-item', (_e, openAtLogin: boolean) => {
     app.setLoginItemSettings({ openAtLogin });
@@ -337,6 +346,7 @@ app.whenReady().then(() => {
   configureMediaPermissions();
   configureScreenShare();
   configureFileTransfer();
+  configureSharedFolder();
   configureSoundboard();
   configureChatHistory();
   configureChatImageCache();

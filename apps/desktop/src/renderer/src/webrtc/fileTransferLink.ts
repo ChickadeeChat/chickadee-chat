@@ -219,6 +219,18 @@ function createLinkCore(
   };
 }
 
+/** A payload read on demand, for bytes that live in main rather than in a Blob. */
+export interface PayloadSource {
+  size: number;
+  read: (start: number, end: number) => Promise<ArrayBuffer>;
+  /** Called once the payload is finished with, however it ended. */
+  close?: () => void;
+}
+
+function closeSource(source: Blob | PayloadSource | null): void {
+  if (source && !(source instanceof Blob)) source.close?.();
+}
+
 export interface SendLinkOptions {
   transferId: string;
   /**
@@ -227,7 +239,7 @@ export interface SendLinkOptions {
    * memory per link. A thunk resolving null (or throwing) skips that payload
    * instead of failing the link — the bytes went away, the rest still work.
    */
-  payloads: (() => Promise<Blob | null>)[];
+  payloads: (() => Promise<Blob | PayloadSource | null>)[];
   iceServers: RTCIceServer[];
   sendSignal: (payload: FileSignalPayload) => void;
   cb: FileLinkCallbacks;
@@ -314,18 +326,20 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
   let lastBytes = 0;
 
   /** One payload's chunks plus its done/ack-done handshake. False = the link is finished. */
-  async function sendPayload(blob: Blob): Promise<boolean> {
+  async function sendPayload(source: Blob | PayloadSource): Promise<boolean> {
+    const read =
+      source instanceof Blob ? (start: number, end: number) => source.slice(start, end).arrayBuffer() : source.read;
     let offset = 0;
-    while (offset < blob.size) {
+    while (offset < source.size) {
       if (core.isSettled()) return false;
       if (shouldPauseSend(dc.bufferedAmount) || peerPaused) {
         await waitForWake();
         continue;
       }
-      const end = Math.min(offset + CHUNK_BYTES, blob.size);
+      const end = Math.min(offset + CHUNK_BYTES, source.size);
       let buf: ArrayBuffer;
       try {
-        buf = await blob.slice(offset, end).arrayBuffer();
+        buf = await read(offset, end);
       } catch {
         core.fail('File changed or unreadable');
         return false;
@@ -348,7 +362,7 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
       // Totals are running rather than final — the sequence's full size is
       // unknown here (payloads are lazy), and shouldEmitProgress only reads the
       // total to force one emit on completion, which per payload is what we want.
-      if (shouldEmitProgress(lastTs, now, lastBytes, sent, sentBefore + blob.size)) {
+      if (shouldEmitProgress(lastTs, now, lastBytes, sent, sentBefore + source.size)) {
         lastTs = now;
         lastBytes = sent;
         cb.onProgress(sent);
@@ -366,28 +380,37 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
     core.clearTimer(finishTimer);
     doneSent = false;
     if (core.isSettled()) return false;
-    sentBefore += blob.size;
+    sentBefore += source.size;
     return true;
   }
 
   async function pump(): Promise<void> {
     for (let index = 0; index < payloads.length; index += 1) {
       if (core.isSettled()) return;
-      let blob: Blob | null = null;
+      let source: Blob | PayloadSource | null = null;
       try {
-        blob = await payloads[index]();
+        source = await payloads[index]();
       } catch {
-        blob = null;
+        source = null;
       }
-      if (core.isSettled()) return;
-      if (!blob) {
+      if (core.isSettled()) {
+        closeSource(source);
+        return;
+      }
+      if (!source) {
         // Never silent to the receiver — it settles one payload per index and
         // would otherwise wait out its gap watchdog on bytes that aren't coming.
         core.sendControl({ t: 'skip' }, dc);
         cb.onPayload?.(index, false);
         continue;
       }
-      if (!(await sendPayload(blob))) return;
+      let sent: boolean;
+      try {
+        sent = await sendPayload(source);
+      } finally {
+        closeSource(source);
+      }
+      if (!sent) return;
       cb.onPayload?.(index, true);
     }
     if (core.isSettled()) return;
@@ -434,9 +457,11 @@ export interface ReceiveLinkOptions {
   transferId: string;
   /**
    * Expected in this order down one channel, index-aligned with the sender's.
-   * Never empty — both call sites derive it from a non-empty request.
+   * Never empty — every call site derives it from a non-empty request. `upTo`
+   * makes `size` a bound rather than the exact count, for a payload whose
+   * length only the sender knows.
    */
-  payloads: { size: number; io: ReceiverIo }[];
+  payloads: { size: number; io: ReceiverIo; upTo?: true }[];
   iceServers: RTCIceServer[];
   sendSignal: (payload: FileSignalPayload) => void;
   cb: FileLinkCallbacks;
@@ -458,12 +483,14 @@ export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
   // protocol violation, both of which stay CORRECT per payload. Lock-step means
   // only ever one is alive, so it needs no notion of sequences.
   function makeQueue(i: number): ReturnType<typeof createReceiveQueue> {
-    const { size, io } = payloads[i];
+    const { size, io, upTo } = payloads[i];
     let lastTs = 0;
     let lastBytes = 0;
+    let written = 0;
     return createReceiveQueue(size, io, {
       onFlowControl: (action) => core.sendControl({ t: action }, dc),
       onProgress: (bytes) => {
+        written = bytes;
         const now = Date.now();
         if (shouldEmitProgress(lastTs, now, lastBytes, bytes, size)) {
           lastTs = now;
@@ -474,14 +501,14 @@ export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
       onComplete: () => {
         if (core.isSettled()) return;
         core.sendControl({ t: 'ack-done' }, dc);
-        receivedBefore += size;
+        receivedBefore += written;
         advance(true);
       },
       onError: (reason) => {
         core.sendControl({ t: 'error', reason }, dc);
         core.fail(reason);
       },
-    });
+    }, !upTo);
   }
 
   let queue = makeQueue(0);

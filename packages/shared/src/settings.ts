@@ -1,5 +1,6 @@
 import type { BannedUser, Room } from './protocol';
 import type { CustomStatus, PresenceStatus } from './sanitize';
+import type { SharedFolderAudience } from './sharedFolder';
 import type { EndpointPreference } from './signalingEndpoints';
 
 export interface SpaceInfo {
@@ -37,6 +38,8 @@ export interface SpaceInfo {
   bannedUsers?: BannedUser[];
   /** Mirrored and re-seeded like `bannedUsers`. undefined = never seen (false). */
   locked?: boolean;
+  /** The owner's shared-folder switch, mirrored and re-seeded like `locked`. */
+  sharedFoldersOff?: boolean;
   /**
    * Mirrored and re-seeded like `bannedUsers`, plus a reason of its own: this
    * list cannot be delivered through the server it exists to replace, so it has
@@ -161,6 +164,7 @@ export interface PersistedSettings {
   sfxSpotlightEnabled: boolean;
   sfxScreenShareEnabled: boolean;
   sfxTransferEnabled: boolean;
+  sfxSharedFolderEnabled: boolean;
   sfxConnectionEnabled: boolean;
   badgeNotificationsEnabled: boolean;
   /** Reads a join/leave aloud in the arriving peer's own synced voice. Off by default — it's chatty. */
@@ -351,6 +355,19 @@ export interface PersistedSettings {
   uploadLimitMbps: number;
   /** `room` applies the cap only while in a room, where uploads compete with the call. */
   uploadLimitScope: UploadLimitScope;
+  /** A download you start from someone's shared folder asks where to save instead of landing in the download folder. */
+  askWhereToSave: boolean;
+  sharedFolderEnabled: boolean;
+  /** The one shared folder, absolute; '' = none. Main re-validates it on every scan. */
+  sharedFolderPath: string;
+  /** Dot-named files and folders are left out unless this is on. */
+  sharedFolderIncludeHidden: boolean;
+  /** Space id -> who may browse there. A Space missing here shares nothing. */
+  sharedFolderSpaces: Record<string, SharedFolderAudience>;
+  /** The Picked audience, in every Space set to Picked; `displayName` is a snapshot, like autoAcceptUsers'. */
+  sharedFolderPeople: { userId: string; displayName: string }[];
+  /** An OS toast when someone starts downloading from you while the window is unfocused. */
+  notifySharedFolder: boolean;
   /** Master switch: background manifest sync, playback and the ingest pipeline all gate on this. */
   soundboardEnabled: boolean;
   /** 0–2. Separate from `sfxVolume` — these are full-fidelity user clips, not UI chimes. */
@@ -479,6 +496,7 @@ export function defaultSettings(): PersistedSettings {
     sfxSpotlightEnabled: true,
     sfxScreenShareEnabled: true,
     sfxTransferEnabled: true,
+    sfxSharedFolderEnabled: true,
     sfxConnectionEnabled: true,
     badgeNotificationsEnabled: true,
     presenceTtsEnabled: false,
@@ -565,6 +583,13 @@ export function defaultSettings(): PersistedSettings {
     incomingFiles: 'everyone',
     uploadLimitMbps: 5,
     uploadLimitScope: 'room',
+    askWhereToSave: false,
+    sharedFolderEnabled: false,
+    sharedFolderPath: '',
+    sharedFolderIncludeHidden: false,
+    sharedFolderSpaces: {},
+    sharedFolderPeople: [],
+    notifySharedFolder: true,
     soundboardEnabled: true,
     soundboardVolume: 0.5,
     soundboardButtonEnabled: true,
@@ -628,6 +653,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   peerVolumes: 'preserve',
   peerScreenVolumes: 'preserve',
   autoAcceptUsers: 'preserve',
+  sharedFolderPeople: 'preserve',
   // Window geometry has its own dedicated "Reset layout & sizes" control, so
   // it stays out of the blanket reset rather than being reset from two places.
   windowBounds: 'preserve',
@@ -663,6 +689,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   sfxSpotlightEnabled: 'reset',
   sfxScreenShareEnabled: 'reset',
   sfxTransferEnabled: 'reset',
+  sfxSharedFolderEnabled: 'reset',
   sfxConnectionEnabled: 'reset',
   badgeNotificationsEnabled: 'reset',
   presenceTtsEnabled: 'reset',
@@ -736,6 +763,13 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   incomingFiles: 'reset',
   uploadLimitMbps: 'reset',
   uploadLimitScope: 'reset',
+  askWhereToSave: 'reset',
+  // Resetting stops sharing: the safe direction, and a fresh pick is one click.
+  sharedFolderEnabled: 'reset',
+  sharedFolderPath: 'reset',
+  sharedFolderIncludeHidden: 'reset',
+  sharedFolderSpaces: 'reset',
+  notifySharedFolder: 'reset',
   soundboardEnabled: 'reset',
   soundboardVolume: 'reset',
   soundboardButtonEnabled: 'reset',
@@ -838,6 +872,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   sfxSpotlightEnabled: 'export',
   sfxScreenShareEnabled: 'export',
   sfxTransferEnabled: 'export',
+  sfxSharedFolderEnabled: 'export',
   sfxConnectionEnabled: 'export',
   badgeNotificationsEnabled: 'export',
   presenceTtsEnabled: 'export',
@@ -915,6 +950,15 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   incomingFiles: 'export',
   uploadLimitMbps: 'export',
   uploadLimitScope: 'export',
+  askWhereToSave: 'export',
+  // A restored backup must never expose a folder on a new machine: sharing is
+  // switched on, pointed and scoped there deliberately.
+  sharedFolderEnabled: 'skip',
+  sharedFolderPath: 'skip',
+  sharedFolderIncludeHidden: 'export',
+  sharedFolderSpaces: 'skip',
+  sharedFolderPeople: 'export',
+  notifySharedFolder: 'export',
   soundboardEnabled: 'export',
   soundboardVolume: 'export',
   soundboardButtonEnabled: 'export',

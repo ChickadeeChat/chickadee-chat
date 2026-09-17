@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { notify, type NotifyKind } from './notify';
 import { writeSetting } from './settings';
 
-const KINDS: NotifyKind[] = ['mention', 'transfer', 'presence'];
+const KINDS: NotifyKind[] = ['mention', 'transfer', 'presence', 'shared-folder'];
 const SETTING = {
   mention: 'notifyMentions',
   transfer: 'notifyTransfers',
   presence: 'presenceNotifyEnabled',
+  'shared-folder': 'notifySharedFolder',
 } as const;
 
 const shown = vi.fn();

@@ -4,7 +4,7 @@ import type { RefObject } from 'react';
 import { createSendLink } from '../webrtc/fileTransferLink';
 import { OFFER_TIMEOUT_MS } from '../webrtc/fileTransferPolicy';
 import { throttleUpload } from '../lib/uploadThrottle';
-import type { TransferCard, TransferCardStore } from './useTransferCards';
+import { fileCancel, type TransferCard, type TransferCardStore } from './useTransferCards';
 
 export interface FileSendArgs {
   store: TransferCardStore;
@@ -33,9 +33,9 @@ export function useFileSend(args: FileSendArgs): FileSend {
     scheduleTimer,
     sendCancelSignal,
     linkCallbacks,
+    track,
     linksRef,
     outgoingRef,
-    peerSessionRef,
   } = store;
 
   const sendFilesTo = useCallback(
@@ -69,8 +69,8 @@ export function useFileSend(args: FileSendArgs): FileSend {
         });
         return;
       }
-      peerSessionRef.current.set(transferId, presence.peer.id);
-      outgoingRef.current.set(transferId, { files, total });
+      track(transferId, { cancel: fileCancel(send, presence.peer.id, transferId) });
+      outgoingRef.current.set(transferId, { files, total, to: presence.peer.id });
       send({
         type: 'file-offer',
         to: presence.peer.id,
@@ -84,15 +84,14 @@ export function useFileSend(args: FileSendArgs): FileSend {
         settleCard(transferId, 'error', { error: 'No response' });
       });
     },
-    [send, scheduleTimer, sendCancelSignal, settleCard],
+    [send, scheduleTimer, sendCancelSignal, settleCard, track],
   );
 
   const startSend = useCallback(
     (transferId: string) => {
       const outgoing = outgoingRef.current.get(transferId);
-      const to = peerSessionRef.current.get(transferId);
-      if (!outgoing || !to) return;
-      const { files, total } = outgoing;
+      if (!outgoing) return;
+      const { files, total, to } = outgoing;
       const cb = linkCallbacks(transferId, total);
       linksRef.current.set(
         transferId,

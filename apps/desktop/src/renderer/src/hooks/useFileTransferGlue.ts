@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
-import { store } from '../lib/settings';
+import { readSetting, store, writeSetting } from '../lib/settings';
 import type { IncomingOffer } from './useFileTransfers';
 
 export interface FileTransferGlueArgs {
@@ -17,12 +17,14 @@ export interface FileTransferGlue {
   acceptIncomingOffer: () => void;
   /** The right-click toggle: the one way to trust someone who has never sent you anything. */
   toggleTrustedSender: (userId: string, displayName: string) => void;
+  /** Adds or removes someone from the people a Picked-mode share admits. */
+  togglePickedPerson: (userId: string, displayName: string) => void;
 }
 
 /**
  * App-side glue around useFileTransfers: the two ways a send starts (picker,
- * drop), the window-level drop guard, and the trust list the accept prompt
- * writes to.
+ * drop), the window-level drop guard, and the two people lists the right-click
+ * menu toggles.
  */
 export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlue {
   const { sendFilesTo, incomingOffer, acceptIncoming } = args;
@@ -30,6 +32,17 @@ export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlu
   const toggleTrustedSender = useCallback((userId: string, displayName: string) => {
     if (store.getAutoAcceptUsers().some((u) => u.userId === userId)) store.removeAutoAcceptUser(userId);
     else store.addAutoAcceptUser(userId, displayName);
+  }, []);
+
+  const togglePickedPerson = useCallback((userId: string, displayName: string) => {
+    const stored = readSetting('sharedFolderPeople');
+    const people = Array.isArray(stored) ? stored : [];
+    writeSetting(
+      'sharedFolderPeople',
+      people.some((p) => p.userId === userId)
+        ? people.filter((p) => p.userId !== userId)
+        : [...people, { userId, displayName }],
+    );
   }, []);
 
   // Transient picker per gesture: input.click() must run synchronously inside
@@ -84,5 +97,6 @@ export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlu
     setTrustSender,
     acceptIncomingOffer,
     toggleTrustedSender,
+    togglePickedPerson,
   };
 }

@@ -1,5 +1,5 @@
 import { memo, useRef, useState } from 'react';
-import { FileUp } from 'lucide-react';
+import { FileUp, FolderOpen } from 'lucide-react';
 import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
 import { formatStatusLine } from '../../lib/customStatus';
@@ -17,12 +17,24 @@ interface FriendRowProps {
   onSendFile?: (userId: string) => void;
   /** OS files dropped onto this row (multiple files = one batch). Online users only. */
   onDropFiles?: (userId: string, files: File[]) => void;
+  /** This user shares a folder this client may browse. */
+  canBrowse?: boolean;
+  onBrowseFolder?: (userId: string, name: string) => void;
   /** Open the moderation context menu for this user (right-click). */
   onContextMenu?: (userId: string, name: string, x: number, y: number) => void;
 }
 
 /** A single entry in the sidebar USERS list: avatar + presence dot, name, and "in <room>". */
-function FriendRowImpl({ user: u, role, arrived, onSendFile, onDropFiles, onContextMenu }: FriendRowProps): React.JSX.Element {
+function FriendRowImpl({
+  user: u,
+  role,
+  arrived,
+  onSendFile,
+  onDropFiles,
+  canBrowse,
+  onBrowseFolder,
+  onContextMenu,
+}: FriendRowProps): React.JSX.Element {
   const [dragOver, setDragOver] = useState(false);
   // dragenter/dragleave fire per child element; a depth counter turns them
   // into one enter/leave pair for the whole row.
@@ -104,9 +116,19 @@ function FriendRowImpl({ user: u, role, arrived, onSendFile, onDropFiles, onCont
           </div>
         )}
       </div>
+      {canBrowse && onBrowseFolder && u.status !== 'offline' && (
+        <button
+          className="icon-btn icon-btn--sm friend-row__action"
+          title={`Browse ${u.name}'s shared folder`}
+          aria-label={`Browse ${u.name}'s shared folder`}
+          onClick={() => onBrowseFolder(u.id, u.name)}
+        >
+          <FolderOpen size={14} />
+        </button>
+      )}
       {onSendFile && u.status !== 'offline' && (
         <button
-          className="icon-btn icon-btn--sm friend-row__send"
+          className="icon-btn icon-btn--sm friend-row__action"
           title={`Send a file to ${u.name}`}
           aria-label={`Send a file to ${u.name}`}
           onClick={() => onSendFile(u.id)}
@@ -142,6 +164,8 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     prev.arrived === next.arrived &&
     prev.onSendFile === next.onSendFile &&
     prev.onDropFiles === next.onDropFiles &&
+    prev.canBrowse === next.canBrowse &&
+    prev.onBrowseFolder === next.onBrowseFolder &&
     prev.onContextMenu === next.onContextMenu
   );
 });

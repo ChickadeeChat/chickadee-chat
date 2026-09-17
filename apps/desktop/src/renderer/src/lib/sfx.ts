@@ -25,6 +25,7 @@ export type SfxType =
   | 'screen-share-stop'
   | 'transfer-done'
   | 'transfer-failed'
+  | 'shared-folder-download'
   | 'connection-warn'
   | 'connection-lost'
   | 'connection-restored'
@@ -166,6 +167,11 @@ const RECIPES: Record<SfxType, Tone[]> = {
   ],
   // Low descending triangle — a file transfer failed.
   'transfer-failed': [{ type: 'triangle', freq: 300, rampTo: 150, duration: 0.18, peak: 0.35 }],
+  // Two soft descending notes: someone started downloading from your shared folder.
+  'shared-folder-download': [
+    { freq: 880, duration: 0.07, peak: 0.25 },
+    { freq: 660, at: 0.08, duration: 0.12, peak: 0.25 },
+  ],
   // Two quick wobbling triangle tones — a peer link is degrading.
   'connection-warn': [
     { type: 'triangle', freq: 400, duration: 0.08, peak: 0.3 },
@@ -204,6 +210,7 @@ export const SFX_SLOTS: Record<CustomSfxSlot, SfxType[]> = {
   spotlight: ['spotlight-claim', 'spotlight-lose'],
   screenShare: ['screen-share-start', 'screen-share-stop'],
   transfer: ['transfer-done', 'transfer-failed'],
+  sharedFolder: ['shared-folder-download'],
   connection: ['connection-warn', 'connection-lost', 'connection-restored'],
 };
 
@@ -230,6 +237,7 @@ export const SLOT_TO_SETTING: Record<CustomSfxSlot, keyof PersistedSettings> = {
   spotlight: 'sfxSpotlightEnabled',
   screenShare: 'sfxScreenShareEnabled',
   transfer: 'sfxTransferEnabled',
+  sharedFolder: 'sfxSharedFolderEnabled',
   connection: 'sfxConnectionEnabled',
 };
 
@@ -247,12 +255,13 @@ const DND_SILENCED_SLOTS = new Set<CustomSfxSlot>([
   'spotlight',
   'screenShare',
   'transfer',
+  'sharedFolder',
 ]);
 
 /**
  * Decoded custom-sound buffers, keyed by slot — populated by
- * hooks/useCustomSfx.ts (which owns the IPC read + decode). At most 12
- * entries by construction, so no LRU eviction is needed. A slot with no
+ * hooks/useCustomSfx.ts (which owns the IPC read + decode). At most one
+ * entry per slot by construction, so no LRU eviction is needed. A slot with no
  * entry (never set, reset, or still decoding) transparently falls back to
  * the synthesized RECIPES tone below — a cue always plays.
  */

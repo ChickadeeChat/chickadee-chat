@@ -6,6 +6,7 @@ import { ToggleRow } from './ToggleRow';
 export function NotificationsTab(): React.JSX.Element {
   const [notifyMentions, onChangeNotifyMentions] = useSetting('notifyMentions');
   const [notifyTransfers, onChangeNotifyTransfers] = useSetting('notifyTransfers');
+  const [notifySharedFolder, onChangeNotifySharedFolder] = useSetting('notifySharedFolder');
   const [presenceNotifyEnabled, onChangePresenceNotifyEnabled] = useSetting('presenceNotifyEnabled');
   const [badgeNotificationsEnabled, onChangeBadgeNotificationsEnabled] = useSetting('badgeNotificationsEnabled');
   const [presencePulseEnabled, onChangePresencePulseEnabled] = useSetting('presencePulseEnabled');
@@ -40,6 +41,12 @@ export function NotificationsTab(): React.JSX.Element {
         hint="An incoming offer, or a trusted sender's transfer starting."
         value={notifyTransfers}
         onChange={onChangeNotifyTransfers}
+      />
+      <ToggleRow
+        label="Shared folder downloads"
+        hint="Someone starting a download from your shared folder."
+        value={notifySharedFolder}
+        onChange={onChangeNotifySharedFolder}
       />
       <ToggleRow
         label="Someone arrives"

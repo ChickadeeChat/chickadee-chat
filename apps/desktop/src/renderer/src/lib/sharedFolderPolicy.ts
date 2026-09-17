@@ -1,0 +1,78 @@
+import type { SharedFolderAudience, SpacePresence } from '@chickadee/shared';
+
+/** File jobs uploading at once, across every requester. */
+export const SERVE_CONCURRENCY = 2;
+/** Catalog sends are small and get their own slots, so browsing never waits behind a download. */
+export const CATALOG_CONCURRENCY = 2;
+/** Past this a request is declined `busy`: a place in a long queue would outlast the requester's watchdog. */
+export const MAX_QUEUED_SERVES = 8;
+/** Per requester. An open browser's conditional refresh costs two a minute. */
+export const CATALOG_REQUESTS_PER_MINUTE = 12;
+
+export type ServeVerdict = 'ok' | 'denied' | 'off';
+
+/** The store does not validate on read, so an unknown value means Off. */
+export function audienceFor(spaces: unknown, spaceId: string | null): SharedFolderAudience | undefined {
+  if (!spaceId || !spaces || typeof spaces !== 'object') return undefined;
+  const value = (spaces as Record<string, unknown>)[spaceId];
+  return value === 'everyone' || value === 'picked' ? value : undefined;
+}
+
+/** The store does not validate on read either. */
+export function pickedUserIds(people: unknown): Set<string> {
+  if (!Array.isArray(people)) return new Set();
+  return new Set(
+    people.flatMap((p) => (p && typeof (p as { userId?: unknown }).userId === 'string' ? [(p as { userId: string }).userId] : [])),
+  );
+}
+
+/**
+ * Whether a requester may pull right now. Asked on every request and again
+ * whenever an input changes, which is what makes unpicking someone cancel a
+ * download already running.
+ */
+export function authorizeRequester(input: {
+  /** Sharing is on and main reports the folder ready. */
+  live: boolean;
+  spaceOff: boolean;
+  audience: SharedFolderAudience | undefined;
+  picked: ReadonlySet<string>;
+  requesterUserId: string;
+}): ServeVerdict {
+  if (!input.live || input.spaceOff || !input.audience) return 'off';
+  if (input.audience === 'picked' && !input.picked.has(input.requesterUserId)) return 'denied';
+  return 'ok';
+}
+
+/**
+ * The online members who should hold a Picked-mode notice, by session id, plus
+ * a signature to key an effect on: presence arrays are rebuilt on every status
+ * flip, which must not re-send anything.
+ */
+export function noticeTargets(
+  presence: SpacePresence[],
+  selfUserId: string,
+  picked: ReadonlySet<string>,
+): { sessionIds: string[]; key: string } {
+  const sessionIds = presence
+    .filter((p) => p.leftAt === undefined && p.peer.userId !== selfUserId && picked.has(p.peer.userId))
+    .map((p) => p.peer.id)
+    .sort();
+  return { sessionIds, key: sessionIds.join(',') };
+}
+
+export interface RateWindow {
+  count: number;
+  resetAt: number;
+}
+
+/** Charges one catalog request to a requester; false = over the per-minute budget. */
+export function takeCatalogSlot(ledger: Map<string, RateWindow>, userId: string, now: number): boolean {
+  let window = ledger.get(userId);
+  if (!window || now >= window.resetAt) {
+    window = { count: 0, resetAt: now + 60_000 };
+    ledger.set(userId, window);
+  }
+  window.count += 1;
+  return window.count <= CATALOG_REQUESTS_PER_MINUTE;
+}

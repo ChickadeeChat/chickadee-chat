@@ -33,7 +33,8 @@ export const FINISH_TIMEOUT_MS = 30_000;
 /** Lifecycle of one transfer card (send + receive unioned; see the state machines in useFileTransfers). */
 export type TransferStatus =
   | 'awaiting-accept'
-  | 'choosing-save'
+  /** A download waiting for an earlier one from the same host. */
+  | 'queued'
   | 'connecting'
   | 'transferring'
   | 'finishing'

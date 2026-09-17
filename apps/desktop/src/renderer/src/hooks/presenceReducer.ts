@@ -29,6 +29,7 @@ export const INITIAL: SignalingState = {
   mutedSoundboards: [],
   lockedRooms: [],
   spaceLocked: false,
+  sharedFoldersOff: false,
   bannedUsers: [],
   spaceFallbackUrls: [],
   endpoint: '',
@@ -99,6 +100,7 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         // Space-scoped: omitted on a room-switch welcome, so omit-means-keep.
         lockedRooms: msg.lockedRooms ?? state.lockedRooms,
         spaceLocked: msg.spaceLocked ?? state.spaceLocked,
+        sharedFoldersOff: msg.sharedFoldersOff ?? state.sharedFoldersOff,
         bannedUsers: msg.bannedUsers ?? state.bannedUsers,
         spaceFallbackUrls: msg.fallbackSignalingUrls ?? state.spaceFallbackUrls,
       };
@@ -120,6 +122,8 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       });
     case 'space-peer-soundboard':
       return patchSpacePeer(state, msg.userId, { soundboardClips: msg.clips });
+    case 'space-peer-shared-folder':
+      return patchSpacePeer(state, msg.userId, { sharedFolder: msg.shared });
     case 'space-peer-remove':
       return {
         ...state,
@@ -159,6 +163,8 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
     }
     case 'space-lock-state':
       return { ...state, spaceLocked: msg.locked };
+    case 'space-shared-folders-state':
+      return { ...state, sharedFoldersOff: msg.off };
     case 'ban-state':
       return { ...state, bannedUsers: msg.bannedUsers };
     case 'space-fallbacks-state':

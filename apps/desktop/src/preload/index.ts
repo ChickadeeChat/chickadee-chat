@@ -1,10 +1,14 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import type {
   ChatImageStorageStats,
+  DownloadFolderChoice,
   InvokeArgs,
   InvokeChannel,
   InvokeResult,
   LocalSignalingStatus,
+  SharedFolderCatalog,
+  SharedFolderChoice,
+  SharedFolderStatus,
 } from '../ipc/channels';
 import {
   DEFAULT_ICE_SERVERS,
@@ -196,7 +200,7 @@ const api = {
     beginBatchSave: (batchId: string): Promise<string | null> =>
       invoke('chickadee:begin-batch-save', batchId),
     /** Pick the folder auto-accepted files land in; resolves null when dismissed. */
-    chooseDownloadDirectory: (): Promise<string | null> =>
+    chooseDownloadDirectory: (): Promise<DownloadFolderChoice | null> =>
       invoke('chickadee:choose-download-directory'),
     /** Trusted sender: authorize the download folder as the batch folder, no dialog. */
     authorizeAutoBatch: (batchId: string): Promise<string | null> =>
@@ -204,12 +208,37 @@ const api = {
     /** Trusted sender, single file: dialog-less save into the download folder (collision-suffixed). */
     beginAutoSave: (transferId: string, suggestedName: string): Promise<string | null> =>
       invoke('chickadee:begin-auto-save', transferId, suggestedName),
-    /** Open one batch file's .part stream inside the authorized folder; resolves the (suffixed) name. */
-    beginBatchFileSave: (batchId: string, fileTransferId: string, suggestedName: string): Promise<string | null> =>
-      invoke('chickadee:begin-batch-file-save', batchId, fileTransferId, suggestedName),
+    /**
+     * Open one batch file's .part stream inside the authorized folder, under
+     * `relDir` for a shared-folder download that keeps its folders; resolves the
+     * (suffixed) name.
+     */
+    beginBatchFileSave: (
+      batchId: string,
+      fileTransferId: string,
+      suggestedName: string,
+      relDir?: string,
+    ): Promise<string | null> =>
+      invoke('chickadee:begin-batch-file-save', batchId, fileTransferId, suggestedName, relDir),
     /** Batch settled: drop its folder authorization. */
     releaseBatch: (batchId: string): Promise<void> =>
       invoke('chickadee:release-batch', batchId),
+    /** Free bytes where a batch or an opened save lands, or null when that cannot be told. */
+    freeSpace: (id: string): Promise<number | null> => invoke('chickadee:save-free-space', id),
+  },
+  /** The index lives in main: the renderer names catalog paths and reads through opaque handles. */
+  sharedFolder: {
+    choose: (): Promise<SharedFolderChoice | null> => invoke('chickadee:shared-folder-choose'),
+    /** `scan` builds the index first, for counts; without it this only checks the folder. */
+    status: (scan: boolean): Promise<SharedFolderStatus> => invoke('chickadee:shared-folder-status', scan),
+    catalog: (ifRev?: string): Promise<SharedFolderCatalog | null> =>
+      invoke('chickadee:shared-folder-catalog', ifRev),
+    open: (path: string, size: number): Promise<string | null> =>
+      invoke('chickadee:shared-folder-open', path, size),
+    read: (handle: string, offset: number, length: number): Promise<Uint8Array> =>
+      invoke('chickadee:shared-folder-read', handle, offset, length),
+    close: (handle: string): Promise<void> => invoke('chickadee:shared-folder-close', handle),
+    onChanged: subscription('chickadee:shared-folder-changed'),
   },
   /** Ingest (ffmpeg transcode + hashing) runs entirely in main; the renderer only moves opaque hash-keyed bytes. */
   soundboard: {

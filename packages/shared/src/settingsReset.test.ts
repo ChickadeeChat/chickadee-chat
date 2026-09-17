@@ -42,10 +42,17 @@ describe('SETTING_RESET_POLICY', () => {
       'peerVolumes',
       'peerScreenVolumes',
       'autoAcceptUsers',
+      'sharedFolderPeople',
       'recentCustomStatuses',
     ] as const) {
       expect(key in patch, `reset must not touch "${key}"`).toBe(false);
     }
+  });
+
+  it('stops sharing a folder, the safe direction for a reset', () => {
+    const patch = resetSettingsPatch();
+    expect(patch.sharedFolderEnabled).toBe(false);
+    expect(patch.sharedFolderSpaces).toEqual({});
   });
 
   it('every reset key carries its schema default', () => {

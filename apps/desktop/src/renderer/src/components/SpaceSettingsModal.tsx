@@ -35,6 +35,10 @@ interface SpaceSettingsModalProps {
   spaceLocked: boolean;
   /** Owner-only: lock/unlock the Space to newcomers. */
   onToggleSpaceLock: (locked: boolean) => void;
+  /** Live value when connected, else persisted, like `spaceLocked`. */
+  sharedFoldersOff: boolean;
+  /** Owner-only. */
+  onToggleSharedFoldersOff: (off: boolean) => void;
   /** Online space members (≠ self) offered as transfer targets. */
   onlineMembers: TransferCandidate[];
   /** Owner-only: hand ownership to an online member. */
@@ -59,6 +63,8 @@ export function SpaceSettingsModal({
   isLive,
   spaceLocked,
   onToggleSpaceLock,
+  sharedFoldersOff,
+  onToggleSharedFoldersOff,
   onlineMembers,
   onTransferOwnership,
   onUnban,
@@ -186,6 +192,8 @@ export function SpaceSettingsModal({
           isLive={isLive}
           spaceLocked={spaceLocked}
           onToggleSpaceLock={onToggleSpaceLock}
+          sharedFoldersOff={sharedFoldersOff}
+          onToggleSharedFoldersOff={onToggleSharedFoldersOff}
           onlineMembers={onlineMembers}
           onTransferOwnership={onTransferOwnership}
           bannedUsers={space.bannedUsers ?? []}

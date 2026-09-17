@@ -20,6 +20,7 @@ export const CUSTOM_SFX_SLOTS = [
   'spotlight',
   'screenShare',
   'transfer',
+  'sharedFolder',
   'connection',
 ] as const;
 

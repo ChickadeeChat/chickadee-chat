@@ -8,7 +8,7 @@ import type { SfxType } from './sfx';
  * This is the Space half of what `applyPresenceUpdate` does for the Peer half:
  * both read the same wire, and both must stay pure so the cases that only
  * appear across a server restart or an offline window are reachable from a
- * test. Five message types are handled on BOTH sides — the presence reducer
+ * test. Several message types are handled on BOTH sides — the presence reducer
  * keeps them in memory for the current connection, this one persists them onto
  * the Space, which is what survives the process.
  */
@@ -32,6 +32,7 @@ export interface SpaceSyncContext {
 export interface SpaceModerationPatch {
   bannedUsers?: BannedUser[];
   locked?: boolean;
+  sharedFoldersOff?: boolean;
   fallbackSignalingUrls?: string[];
 }
 
@@ -118,6 +119,11 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
         ? { moderation: { spaceId: msg.spaceId, patch: { fallbackSignalingUrls: msg.urls } } }
         : EMPTY;
 
+    case 'space-shared-folders-state':
+      return msg.spaceId === ctx.currentSpaceId
+        ? { moderation: { spaceId: msg.spaceId, patch: { sharedFoldersOff: msg.off } } }
+        : EMPTY;
+
     case 'space-lock-state':
       return msg.spaceId === ctx.currentSpaceId
         ? {
@@ -172,6 +178,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       const patch: SpaceModerationPatch = {};
       if (msg.bannedUsers !== undefined) patch.bannedUsers = msg.bannedUsers;
       if (msg.spaceLocked !== undefined) patch.locked = msg.spaceLocked;
+      if (msg.sharedFoldersOff !== undefined) patch.sharedFoldersOff = msg.sharedFoldersOff;
       if (msg.fallbackSignalingUrls !== undefined) patch.fallbackSignalingUrls = msg.fallbackSignalingUrls;
       if (Object.keys(patch).length > 0) out.moderation = { spaceId, patch };
 

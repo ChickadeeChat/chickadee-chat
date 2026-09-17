@@ -12,7 +12,7 @@ const ALL_SFX_TYPES: SfxType[] = [
   'transmit-open', 'transmit-close', 'ptt-blocked', 'kicked', 'locked', 'unlocked',
   'ownership', 'spotlight-claim', 'spotlight-lose', 'screen-share-start',
   'screen-share-stop', 'transfer-done', 'transfer-failed', 'connection-warn',
-  'connection-lost', 'connection-restored', 'space-join', 'space-leave',
+  'connection-lost', 'connection-restored', 'space-join', 'space-leave', 'shared-folder-download',
 ];
 
 describe('SFX_SLOTS', () => {
@@ -95,7 +95,7 @@ describe('playCue under Do Not Disturb', () => {
   // cue moved between slots has to be re-read here too.
   const SILENCED: SfxType[] = [
     'join', 'leave', 'chat', 'chat-mention', 'spotlight-claim', 'spotlight-lose',
-    'screen-share-start', 'screen-share-stop', 'transfer-done', 'transfer-failed',
+    'screen-share-start', 'screen-share-stop', 'transfer-done', 'transfer-failed', 'shared-folder-download',
   ];
   const STILL_AUDIBLE: SfxType[] = [
     'mute', 'unmute', 'ptt-blocked', 'mute-other', 'transmit-open', 'transmit-close',

@@ -69,6 +69,11 @@ function mount() {
       },
       iceServers: [],
       windowFocused: true,
+      selfUserId: 'me',
+      selfSessionId: 'self-session',
+      currentSpaceId: 'space-1',
+      sharingLive: false,
+      spaceOff: false,
     }),
   );
   const deliver = (msg: Record<string, unknown>): void => {
@@ -136,9 +141,9 @@ describe('useFileTransfers: a batch rides one link', () => {
 
     expect(FakePeerConnection.instances).toHaveLength(1);
     expect(bridge.beginBatchFileSave.mock.calls).toEqual([
-      ['batch-1', 'batch-1:0', 'a.txt'],
-      ['batch-1', 'batch-1:1', 'b.txt'],
-      ['batch-1', 'batch-1:2', 'c.txt'],
+      ['batch-1', 'batch-1:0', 'a.txt', undefined],
+      ['batch-1', 'batch-1:1', 'b.txt', undefined],
+      ['batch-1', 'batch-1:2', 'c.txt', undefined],
     ]);
     expect(dc.controls().filter((c) => c.t === 'ack-done')).toHaveLength(3);
     expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', canReveal: true });

@@ -34,6 +34,7 @@ export function SfxTab({
   const [sfxSpotlightEnabled, onChangeSfxSpotlightEnabled] = useSetting('sfxSpotlightEnabled');
   const [sfxScreenShareEnabled, onChangeSfxScreenShareEnabled] = useSetting('sfxScreenShareEnabled');
   const [sfxTransferEnabled, onChangeSfxTransferEnabled] = useSetting('sfxTransferEnabled');
+  const [sfxSharedFolderEnabled, onChangeSfxSharedFolderEnabled] = useSetting('sfxSharedFolderEnabled');
   const [sfxConnectionEnabled, onChangeSfxConnectionEnabled] = useSetting('sfxConnectionEnabled');
   const hasCustom = (slot: (typeof customSfxSlots)[number]): boolean => customSfxSlots.includes(slot);
 
@@ -235,6 +236,19 @@ export function SfxTab({
         slot="transfer"
         hasCustom={hasCustom('transfer')}
         busy={customSfxBusySlot === 'transfer'}
+        onChoose={onChooseCustomSfx}
+        onReset={onResetCustomSfx}
+        onPreview={onPreviewCustomSfx}
+      />
+      <SfxCueRow
+        label="Shared folder downloads"
+        hint="Plays when someone starts downloading from your shared folder."
+        value={sfxSharedFolderEnabled}
+        onChange={onChangeSfxSharedFolderEnabled}
+        disabled={!sfxEnabled}
+        slot="sharedFolder"
+        hasCustom={hasCustom('sharedFolder')}
+        busy={customSfxBusySlot === 'sharedFolder'}
         onChoose={onChooseCustomSfx}
         onReset={onResetCustomSfx}
         onPreview={onPreviewCustomSfx}

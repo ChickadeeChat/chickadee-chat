@@ -62,6 +62,8 @@ export interface SignalingState {
   /** Bare ids of this Space's rooms currently locked to new entrants. */
   lockedRooms: string[];
   spaceLocked: boolean;
+  /** The Space's owner switched shared folders off. */
+  sharedFoldersOff: boolean;
   /** The Space's ban list (mirrored to every member; persisted for owner re-seeding). */
   bannedUsers: BannedUser[];
   /**
@@ -153,6 +155,8 @@ export interface Signaling extends SignalingState {
    * rides `join` directly, unlike media state).
    */
   setSoundboardClips: (clips: SoundboardClipMeta[]) => void;
+  /** Everyone-mode sharing: sent when it changes, and carried by every join so a reconnect keeps it. */
+  setSharedFolder: (shared: boolean) => void;
 }
 
 
@@ -183,6 +187,8 @@ export function useSignaling(): Signaling {
   // manifest CHANGE, which a reconnect isn't, so a reset would advertise an
   // empty library that nothing ever corrects.
   const soundboardClipsRef = useRef<SoundboardClipMeta[]>([]);
+  // Not reset by join() either: the Space it describes is App's to re-derive.
+  const sharedFolderRef = useRef(false);
   const voicePreferenceRef = useRef<string>('');
   const accentColorRef = useRef<string>('');
   const joinSecretRef = useRef<string>('');
@@ -303,6 +309,7 @@ export function useSignaling(): Signaling {
           bannerDataUrl: bannerDataUrlRef.current,
           uiAccentColor: uiAccentColorRef.current,
           soundboardClips: soundboardClipsRef.current,
+          sharedFolder: sharedFolderRef.current,
         }),
       );
       // Heartbeat: ping periodically; if pongs stop, force-close → reconnect.
@@ -434,6 +441,15 @@ export function useSignaling(): Signaling {
     soundboardClipsRef.current = clips;
   }, []);
 
+  const setSharedFolder = useCallback(
+    (shared: boolean) => {
+      if (sharedFolderRef.current === shared) return;
+      sharedFolderRef.current = shared;
+      send({ type: 'shared-folder-state', shared });
+    },
+    [send],
+  );
+
   const leave = useCallback(() => {
     shouldReconnectRef.current = false;
     clearTimers();
@@ -502,5 +518,6 @@ export function useSignaling(): Signaling {
     claimSpotlight,
     releaseSpotlight,
     setSoundboardClips,
+    setSharedFolder,
   };
 }

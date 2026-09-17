@@ -16,6 +16,7 @@ const BASE_STATE: SignalingState = {
   mutedSoundboards: [],
   lockedRooms: [],
   spaceLocked: false,
+  sharedFoldersOff: false,
   bannedUsers: [],
   spaceFallbackUrls: [],
   endpoint: '',
@@ -295,10 +296,12 @@ describe('applyPresenceUpdate', () => {
       rooms: [],
       lockedRooms: ['gaming'],
       spaceLocked: true,
+      sharedFoldersOff: true,
       bannedUsers: [{ userId: 'u1', displayName: 'Troll' }],
     } as ServerMessage);
     expect(fresh.lockedRooms).toEqual(['gaming']);
     expect(fresh.spaceLocked).toBe(true);
+    expect(fresh.sharedFoldersOff).toBe(true);
     expect(fresh.bannedUsers).toEqual([{ userId: 'u1', displayName: 'Troll' }]);
 
     // A room-switch welcome omits the space fields — they must survive.
@@ -311,6 +314,7 @@ describe('applyPresenceUpdate', () => {
     } as ServerMessage);
     expect(switched.lockedRooms).toEqual(['gaming']);
     expect(switched.spaceLocked).toBe(true);
+    expect(switched.sharedFoldersOff).toBe(true);
     expect(switched.bannedUsers).toEqual([{ userId: 'u1', displayName: 'Troll' }]);
   });
 
@@ -351,6 +355,13 @@ describe('applyPresenceUpdate', () => {
     expect(relocked.lockedRooms).toEqual(['gaming']);
     const unlocked = applyPresenceUpdate(relocked, { type: 'room-lock-state', spaceId: 's', room: 'gaming', locked: false } as ServerMessage);
     expect(unlocked.lockedRooms).toEqual([]);
+  });
+
+  it('space-shared-folders-state replaces the switch', () => {
+    const off = applyPresenceUpdate(BASE_STATE, { type: 'space-shared-folders-state', spaceId: 's', off: true } as ServerMessage);
+    expect(off.sharedFoldersOff).toBe(true);
+    const on = applyPresenceUpdate(off, { type: 'space-shared-folders-state', spaceId: 's', off: false } as ServerMessage);
+    expect(on.sharedFoldersOff).toBe(false);
   });
 
   it('space-lock-state and ban-state replace their fields', () => {
@@ -461,11 +472,25 @@ describe('applyPresenceUpdate — space presence deltas', () => {
     expect(patched.avatarDataUrl).toBe('data:image/webp;base64,AAA');
   });
 
+  it('a shared-folder delta patches only the flag', () => {
+    const peer = makePeer({ id: 'a', avatarDataUrl: 'data:image/webp;base64,AAA', status: 'idle' });
+    const next = applyPresenceUpdate(stateWith(peer), {
+      type: 'space-peer-shared-folder',
+      userId: 'uid-a',
+      shared: true,
+    } as ServerMessage);
+    const patched = next.spacePresence[0].peer;
+    expect(patched.sharedFolder).toBe(true);
+    expect(patched.status).toBe('idle');
+    expect(patched.avatarDataUrl).toBe('data:image/webp;base64,AAA');
+  });
+
   it('a delta for an unknown user is a no-op, not an insert', () => {
     const start = stateWith(makePeer({ id: 'a' }));
     for (const msg of [
       { type: 'space-peer-status', userId: 'uid-ghost', status: 'idle', customStatus: null },
       { type: 'space-peer-soundboard', userId: 'uid-ghost', clips: [] },
+      { type: 'space-peer-shared-folder', userId: 'uid-ghost', shared: true },
     ]) {
       expect(applyPresenceUpdate(start, msg as ServerMessage)).toBe(start);
     }

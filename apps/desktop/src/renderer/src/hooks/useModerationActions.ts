@@ -35,6 +35,7 @@ export interface ModerationActions {
   /** Server-side, room-scoped and ephemeral — unrelated to the local soundboardMutedUsers list. */
   toggleSoundboardMute: (targetUserId: string, muted: boolean) => void;
   toggleSpaceLock: (locked: boolean) => void;
+  setSpaceSharedFoldersOff: (off: boolean) => void;
   transferOwnership: (toUserId: string) => void;
   saveSpaceFallbacks: (urls: string[]) => void;
   canManageRoom: (room: Room) => boolean;
@@ -98,6 +99,10 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     (locked: boolean) => send({ type: 'set-space-lock', locked }),
     [send],
   );
+  const setSpaceSharedFoldersOff = useCallback(
+    (off: boolean) => send({ type: 'set-space-shared-folders', off }),
+    [send],
+  );
   const transferOwnership = useCallback(
     (toUserId: string) => send({ type: 'transfer-ownership', toUserId }),
     [send],
@@ -132,6 +137,7 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     unbanUser,
     toggleRoomLock,
     toggleSpaceLock,
+    setSpaceSharedFoldersOff,
     transferOwnership,
     saveSpaceFallbacks,
     canManageRoom,

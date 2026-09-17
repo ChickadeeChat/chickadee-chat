@@ -83,6 +83,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
           bannedUsers: known?.bannedUsers ?? [],
           locked: known?.locked ?? false,
           fallbackUrls: known?.fallbackSignalingUrls ?? [],
+          sharedFoldersOff: known?.sharedFoldersOff ?? false,
           spaceName: known?.name,
         });
         seededRef.current = true;

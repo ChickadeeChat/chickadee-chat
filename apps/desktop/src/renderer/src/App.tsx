@@ -58,6 +58,7 @@ import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
 import { useFileTransfers } from './hooks/useFileTransfers';
+import { useSharedFolderStatus } from './hooks/useSharedFolderStatus';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboardLibrary } from './hooks/useSoundboardLibrary';
 import { useSoundboardPlayback } from './hooks/useSoundboardPlayback';
@@ -127,12 +128,16 @@ const SpaceSettingsModal = lazy(() =>
 const RoomSettingsModal = lazy(() =>
   import('./components/RoomSettingsModal').then((m) => ({ default: m.RoomSettingsModal })),
 );
+const SharedFolderBrowser = lazy(() =>
+  import('./components/SharedFolderBrowser').then((m) => ({ default: m.SharedFolderBrowser })),
+);
 import { AboutModal } from './components/AboutModal';
 import { LegalModal } from './components/LegalModal';
 import { HelpModal } from './components/HelpModal';
 import { speakChatMessage, cancelSpeech } from './lib/tts';
 import { notify } from './lib/notify';
 import { setUploadInRoom } from './lib/uploadThrottle';
+import { audienceFor, pickedUserIds } from './lib/sharedFolderPolicy';
 import { shouldSpeakChatMessage } from './lib/ttsTriggers';
 import { initVoices } from './lib/voices';
 
@@ -740,6 +745,7 @@ export function App(): React.JSX.Element {
     toggleRoomLock,
     toggleSoundboardMute,
     toggleSpaceLock,
+    setSpaceSharedFoldersOff,
     transferOwnership,
     saveSpaceFallbacks,
     canManageRoom,
@@ -1042,8 +1048,28 @@ export function App(): React.JSX.Element {
       peers: signaling.peers,
     });
 
+  const [sharedFolderEnabled] = useSetting('sharedFolderEnabled');
+  const [sharedFolderSpaces] = useSetting('sharedFolderSpaces');
+  const [sharedFolderPeople] = useSetting('sharedFolderPeople');
+  const sharedFolderStatus = useSharedFolderStatus(false);
+  const sharingLive = sharedFolderEnabled && sharedFolderStatus?.state === 'ready';
+  const sharedFoldersOff =
+    signaling.status === 'connected' ? signaling.sharedFoldersOff : (activeSpace?.sharedFoldersOff ?? false);
+  const shareAudience = sharingLive && !sharedFoldersOff ? audienceFor(sharedFolderSpaces, currentSpaceId) : undefined;
+  // Presence carries Everyone mode only; Picked mode travels as directed notices.
+  useEffect(() => {
+    signaling.setSharedFolder(shareAudience === 'everyone');
+  }, [shareAudience, signaling.setSharedFolder]);
+  const pickedIds = useMemo(() => pickedUserIds(sharedFolderPeople), [sharedFolderPeople]);
+  const sharingLabel =
+    shareAudience === 'everyone'
+      ? `Sharing your folder with everyone in ${activeSpace?.name ?? 'this Space'}`
+      : shareAudience === 'picked'
+        ? `Sharing your folder with ${pickedIds.size} picked ${pickedIds.size === 1 ? 'person' : 'people'}`
+        : undefined;
+
   // P2P file transfers to space members (USERS-row send button + drag-drop +
-  // accept modal + the floating transfer tray).
+  // accept modal + the floating transfer tray), and the shared folder's pulls.
   const fileTransfers = useFileTransfers({
     spacePresence: signaling.spacePresence,
     send: signaling.send,
@@ -1054,9 +1080,31 @@ export function App(): React.JSX.Element {
       if (status === 'done') playCue('transfer-done');
       else if (status === 'error') playCue('transfer-failed');
     },
+    selfUserId: userId,
+    selfSessionId: signaling.status === 'connected' ? (signaling.selfId ?? '') : '',
+    currentSpaceId,
+    sharingLive,
+    spaceOff: sharedFoldersOff,
   });
-  const { sendFilesTo } = fileTransfers;
+  const { sendFilesTo, grantedSessions } = fileTransfers;
   const incomingOffer = fileTransfers.incomingOffer;
+
+  const browsableUserIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (sharedFoldersOff) return ids;
+    for (const p of signaling.spacePresence) {
+      if (p.leftAt !== undefined || p.peer.userId === userId) continue;
+      if (p.peer.sharedFolder || grantedSessions.has(p.peer.id)) ids.add(p.peer.userId);
+    }
+    return ids;
+  }, [sharedFoldersOff, signaling.spacePresence, grantedSessions, userId]);
+  const [browseTarget, setBrowseTarget] = useState<{ userId: string; name: string } | null>(null);
+  const openBrowser = useCallback((id: string, name: string) => setBrowseTarget({ userId: id, name }), []);
+  useEffect(() => {
+    if (!browseTarget || browsableUserIds.has(browseTarget.userId)) return;
+    setBrowseTarget(null);
+    setModNotice(`${browseTarget.name}'s shared folder is no longer available.`);
+  }, [browseTarget, browsableUserIds, setModNotice]);
 
   // electron-updater bridge (NSIS-installed builds only — no-op on portable/dev).
   const appUpdate = useAppUpdate();
@@ -1191,6 +1239,7 @@ export function App(): React.JSX.Element {
     setTrustSender,
     acceptIncomingOffer,
     toggleTrustedSender,
+    togglePickedPerson,
   } = useFileTransferGlue({
     sendFilesTo,
     incomingOffer,
@@ -1210,7 +1259,7 @@ export function App(): React.JSX.Element {
     ? 0
     : settingsOpen || spaceSettingsTarget != null || roomSettingsRoom != null
       ? SETTINGS_EXPAND_WIDTH
-      : legalOpen
+      : legalOpen || browseTarget != null
         ? WIDE_MODAL_EXPAND_WIDTH
         : createOpen || spaceSetup != null || aboutOpen || helpOpen
           ? MODAL_EXPAND_WIDTH
@@ -1776,7 +1825,8 @@ export function App(): React.JSX.Element {
     legalOpen ||
     helpOpen ||
     pendingTakeover != null ||
-    incomingOffer != null;
+    incomingOffer != null ||
+    browseTarget != null;
   const fillScreenState = useFillScreen({
     active: fillScreenAvailable && !compactMode,
     escapeReserved: anyOverlayOpen,
@@ -2065,6 +2115,9 @@ export function App(): React.JSX.Element {
           onLeaveRoom={leaveRoom}
           onSendFile={sendFileTo}
           onDropFiles={dropFiles}
+          browsableUserIds={browsableUserIds}
+          onBrowseFolder={openBrowser}
+          sharingLabel={sharingLabel}
           ownerUserId={ownerUserId}
           moderatorUserId={moderatorUserId}
           amOwner={amOwner}
@@ -2384,6 +2437,9 @@ export function App(): React.JSX.Element {
             onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
             fileTrusted={autoAcceptUsers.some((u) => u.userId === userMenu.userId)}
             onToggleFileTrust={targetIsSelf ? undefined : toggleTrustedSender}
+            onBrowseFolder={browsableUserIds.has(userMenu.userId) ? openBrowser : undefined}
+            folderPicked={pickedIds.has(userMenu.userId)}
+            onTogglePicked={sharedFolderEnabled && !targetIsSelf ? togglePickedPerson : undefined}
             showModMute={showModMute}
             modMuted={signaling.mutedSoundboards.includes(userMenu.userId)}
             onKickFromRoom={kickFromRoom}
@@ -2407,6 +2463,19 @@ export function App(): React.JSX.Element {
             <button className="btn btn--primary" onClick={confirmTakeover}>Take over</button>
           </div>
         </Modal>
+      )}
+
+      {browseTarget && (
+        <Suspense fallback={null}>
+          <SharedFolderBrowser
+            key={browseTarget.userId}
+            title={`${browseTarget.name}'s shared folder`}
+            load={() => fileTransfers.loadCatalog(browseTarget.userId)}
+            onDownload={(items, label) => fileTransfers.download(browseTarget.userId, browseTarget.name, items, label)}
+            poll={windowFocused}
+            onClose={() => setBrowseTarget(null)}
+          />
+        </Suspense>
       )}
 
       {incomingOffer && (
@@ -2458,6 +2527,7 @@ export function App(): React.JSX.Element {
         onCancel={fileTransfers.cancel}
         onDismiss={fileTransfers.dismiss}
         onShowInFolder={fileTransfers.showInFolder}
+        onRetry={fileTransfers.retry}
       />
 
       <UpdateCard
@@ -2663,6 +2733,8 @@ export function App(): React.JSX.Element {
             isLive={isLive}
             spaceLocked={isLive ? signaling.spaceLocked : space.locked ?? false}
             onToggleSpaceLock={toggleSpaceLock}
+            sharedFoldersOff={isLive ? signaling.sharedFoldersOff : space.sharedFoldersOff ?? false}
+            onToggleSharedFoldersOff={setSpaceSharedFoldersOff}
             onlineMembers={onlineMembers}
             onTransferOwnership={transferOwnership}
             onUnban={unbanUser}

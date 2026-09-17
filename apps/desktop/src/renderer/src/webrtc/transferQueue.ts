@@ -38,7 +38,8 @@ export interface ReceiveQueue {
   abort: () => Promise<void>;
 }
 
-export function createReceiveQueue(size: number, io: ReceiverIo, ev: ReceiveQueueEvents): ReceiveQueue {
+/** `exact` false makes `size` only an upper bound: whatever arrives before `done` completes it. */
+export function createReceiveQueue(size: number, io: ReceiverIo, ev: ReceiveQueueEvents, exact = true): ReceiveQueue {
   const queue: ArrayBuffer[] = [];
   let queuedBytes = 0;
   let bytesReceived = 0;
@@ -83,7 +84,7 @@ export function createReceiveQueue(size: number, io: ReceiverIo, ev: ReceiveQueu
         maybeFlowControl();
       }
       if (done && !settled) {
-        if (bytesWritten !== size) {
+        if (exact && bytesWritten !== size) {
           fail('Incomplete transfer');
           return;
         }

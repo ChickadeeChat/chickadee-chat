@@ -13,6 +13,8 @@ interface SpaceModerationTabProps {
   isLive: boolean;
   spaceLocked: boolean;
   onToggleSpaceLock: (locked: boolean) => void;
+  sharedFoldersOff: boolean;
+  onToggleSharedFoldersOff: (off: boolean) => void;
   onlineMembers: TransferCandidate[];
   onTransferOwnership: (toUserId: string) => void;
   bannedUsers: BannedUser[];
@@ -20,14 +22,16 @@ interface SpaceModerationTabProps {
 }
 
 /**
- * Space Settings → Moderation, owner-only: the space lock, ownership transfer
- * and the ban list. A disabled SettingsRow is `pointer-events: none`, so every
+ * Space Settings → Moderation, owner-only: the space lock, the shared-folder
+ * switch, ownership transfer and the ban list. A disabled SettingsRow is `pointer-events: none`, so every
  * row here states the offline reason in its own hint rather than a tooltip.
  */
 export function SpaceModerationTab({
   isLive,
   spaceLocked,
   onToggleSpaceLock,
+  sharedFoldersOff,
+  onToggleSharedFoldersOff,
   onlineMembers,
   onTransferOwnership,
   bannedUsers,
@@ -73,6 +77,20 @@ export function SpaceModerationTab({
         }
         value={spaceLocked}
         onChange={onToggleSpaceLock}
+        disabled={!isLive}
+      />
+
+      <ToggleRow
+        label="Allow shared folders"
+        hint={
+          !isLive
+            ? 'Connect to this Space to change this.'
+            : sharedFoldersOff
+              ? "Nobody can browse anyone's shared folder here, and downloads stop when this turns off."
+              : 'Members may let others here browse a folder they share.'
+        }
+        value={!sharedFoldersOff}
+        onChange={(allowed) => onToggleSharedFoldersOff(!allowed)}
         disabled={!isLive}
       />
 
