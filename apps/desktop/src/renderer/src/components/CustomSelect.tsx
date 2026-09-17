@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 interface SelectOption {
@@ -13,33 +13,61 @@ interface CustomSelectProps {
   className?: string;
 }
 
+const MENU_GAP = 4;
+const VIEWPORT_MARGIN = 8;
+
+export interface SelectMenuPlacement {
+  top?: number;
+  bottom?: number;
+  /** Px the menu may grow on that side; past it, it scrolls. */
+  room: number;
+}
+
+/**
+ * Below the trigger when the menu fits there, otherwise on whichever side has
+ * more room: a select near the bottom of the window opens upward rather than
+ * past its edge, where the window clips it.
+ */
+export function placeSelectMenu(
+  trigger: { top: number; bottom: number },
+  menuHeight: number,
+  viewportHeight: number,
+): SelectMenuPlacement {
+  const below = Math.max(0, viewportHeight - VIEWPORT_MARGIN - trigger.bottom - MENU_GAP);
+  const above = Math.max(0, trigger.top - MENU_GAP - VIEWPORT_MARGIN);
+  if (menuHeight <= below || below >= above) return { top: trigger.bottom + MENU_GAP, room: below };
+  return { bottom: viewportHeight - trigger.top + MENU_GAP, room: above };
+}
+
 export function CustomSelect({
   value,
   onChange,
   options,
   className,
 }: CustomSelectProps): React.JSX.Element {
-  const [open, setOpen] = useState(false);
-  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [placement, setPlacement] = useState<SelectMenuPlacement | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
 
   const selectedLabel = options.find((o) => o.value === value)?.label ?? options[0]?.label ?? '';
 
-  function handleOpen(): void {
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setMenuStyle({
-        top: rect.bottom + 4,
-        left: rect.left,
-        width: rect.width,
-      });
+  // The menu's height is only known once it renders; a layout effect places it
+  // before the first paint, so it never shows on the wrong side first.
+  useLayoutEffect(() => {
+    if (anchor && menuRef.current) {
+      setPlacement(placeSelectMenu(anchor, menuRef.current.offsetHeight, window.innerHeight));
     }
-    setOpen(true);
+  }, [anchor]);
+
+  function handleOpen(): void {
+    setPlacement(null);
+    setAnchor(triggerRef.current?.getBoundingClientRect() ?? null);
   }
 
   function handleSelect(val: string): void {
     onChange(val);
-    setOpen(false);
+    setAnchor(null);
   }
 
   return (
@@ -54,10 +82,22 @@ export function CustomSelect({
         <ChevronDown size={11} />
       </button>
 
-      {open && (
+      {anchor && (
         <>
-          <div className="backdrop backdrop--dropdown" onClick={() => setOpen(false)} />
-          <ul className="custom-select__menu menu-surface" style={menuStyle}>
+          <div className="backdrop backdrop--dropdown" onClick={() => setAnchor(null)} />
+          <ul
+            ref={menuRef}
+            className="custom-select__menu menu-surface"
+            style={
+              {
+                left: anchor.left,
+                width: anchor.width,
+                top: placement ? placement.top : anchor.bottom + MENU_GAP,
+                bottom: placement?.bottom,
+                ...(placement ? { '--menu-room': `${placement.room}px` } : {}),
+              } as React.CSSProperties
+            }
+          >
             {options.map((opt) => (
               <li key={opt.value}>
                 <button
