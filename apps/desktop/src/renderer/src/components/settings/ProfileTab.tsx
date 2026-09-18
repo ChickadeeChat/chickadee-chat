@@ -11,18 +11,12 @@ import type { SettingsModalProps } from './types';
 
 type ProfileTabProps = Pick<
   SettingsModalProps,
-  | 'avatarDataUrl'
   | 'selfColor'
-  | 'onChangeAvatar'
-  | 'accentColor'
-  | 'onChangeAccent'
   | 'customStatus'
   | 'customStatusExpiresAt'
   | 'recentStatuses'
   | 'onRemoveRecentStatus'
   | 'onApplyCustomStatus'
-  | 'rememberRecentStatuses'
-  | 'onChangeRememberRecentStatuses'
 > & {
   name: string;
   setName: (name: string) => void;
@@ -33,20 +27,17 @@ export function ProfileTab({
   name,
   setName,
   commitName,
-  avatarDataUrl,
   selfColor,
-  onChangeAvatar,
-  accentColor,
-  onChangeAccent,
   customStatus,
   customStatusExpiresAt,
   recentStatuses,
   onRemoveRecentStatus,
   onApplyCustomStatus,
-  rememberRecentStatuses,
-  onChangeRememberRecentStatuses,
 }: ProfileTabProps): React.JSX.Element {
   const [cropOpen, setCropOpen] = useState(false);
+  const [avatarDataUrl, onChangeAvatar] = useSetting('avatarDataUrl');
+  const [accentColor, onChangeAccent] = useSetting('accentColor');
+  const [rememberRecentStatuses, onChangeRememberRecentStatuses] = useSetting('rememberRecentStatuses');
   const [autoIdleMinutes, onChangeAutoIdleMinutes] = useSetting('autoIdleMinutes');
 
   return (

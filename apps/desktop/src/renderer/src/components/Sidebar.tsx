@@ -9,6 +9,7 @@ import {
 } from '@chickadee/shared';
 
 import type { SpaceUser } from '../hooks/useSpacePresence';
+import { useSetting } from '../hooks/useSetting';
 import { useSidebarResize } from '../hooks/useSidebarResize';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
 import { RoomRow, type RoomRefusal } from './sidebar/RoomRow';
@@ -57,10 +58,6 @@ interface SidebarProps {
   /** Whether the active space is currently locked. */
   spaceLocked?: boolean;
   onToggleSpaceLock?: (locked: boolean) => void;
-
-  // Collapsible ROOMS section (rooms are unified hybrid — one list).
-  roomsCollapsed: boolean;
-  onToggleRoomsSection: () => void;
 
   /** Hide the space banner image and show a shorter, text-only header instead. */
   hideSpaceBanner: boolean;
@@ -159,9 +156,6 @@ export function Sidebar({
   spaceLocked,
   onToggleSpaceLock,
 
-  roomsCollapsed,
-  onToggleRoomsSection,
-
   hideSpaceBanner,
 
   compact,
@@ -196,6 +190,7 @@ export function Sidebar({
   live,
 }: SidebarProps): React.JSX.Element {
   const selfInitial = selfName.trim().charAt(0).toUpperCase() || 'Y';
+  const [roomsCollapsed, setRoomsCollapsed] = useSetting('roomsSectionCollapsed');
   const [menu, setMenu] = useState<{ room: Room; x: number; y: number } | null>(null);
   // The live room, not the copy taken at right-click: the menu's switches flip while it stays open.
   const menuRoom = menu && (rooms.find((r) => r.id === menu.room.id) ?? menu.room);
@@ -250,7 +245,7 @@ export function Sidebar({
           <>
             <div
               className="sidebar__section-header"
-              onClick={onToggleRoomsSection}
+              onClick={() => setRoomsCollapsed(!roomsCollapsed)}
               title={roomsCollapsed ? 'Expand rooms' : 'Collapse rooms'}
               role="button"
               tabIndex={0}

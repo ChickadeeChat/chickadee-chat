@@ -1,6 +1,7 @@
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
+import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import type { KeybindSettingKey } from '../../lib/keybindConflicts';
 import { KeybindRow } from '../KeybindRow';
 import { MidiLearnControl } from './MidiLearnControl';
@@ -13,10 +14,6 @@ import type { SettingsModalProps } from './types';
 
 type KeybindingsTabProps = Pick<
   SettingsModalProps,
-  | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys'
-  | 'soundboardMidiNotes' | 'onChangeSoundboardMidiNotes'
-  | 'soundboardGroupHotkeys' | 'onChangeSoundboardGroupHotkeys'
-  | 'soundboardGroupMidiNotes' | 'onChangeSoundboardGroupMidiNotes'
   | 'soundboardGroups'
   | 'midiAvailable' | 'midiDeviceCount'
   | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
@@ -29,14 +26,6 @@ const HOLD_TOGGLE = [
 ];
 
 export function KeybindingsTab({
-  soundboardHotkeys,
-  onChangeSoundboardHotkeys,
-  soundboardMidiNotes,
-  onChangeSoundboardMidiNotes,
-  soundboardGroupHotkeys,
-  onChangeSoundboardGroupHotkeys,
-  soundboardGroupMidiNotes,
-  onChangeSoundboardGroupMidiNotes,
   soundboardGroups,
   midiAvailable,
   midiDeviceCount,
@@ -44,6 +33,7 @@ export function KeybindingsTab({
   onChangeMidiLearnTarget,
   soundboardActiveOwnClips,
 }: KeybindingsTabProps): React.JSX.Element {
+  const bindings = useSoundboardBindings();
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [chatEnabled] = useSetting('chatEnabled');
@@ -194,15 +184,15 @@ export function KeybindingsTab({
         soundboardPanelKey={soundboardPanelKey}
         onChangeSoundboardPanelKey={onChangeSoundboardPanelKey}
         soundboardEnabled={soundboardEnabled}
-        hotkeys={soundboardHotkeys}
-        onChangeHotkeys={onChangeSoundboardHotkeys}
-        midiNotes={soundboardMidiNotes}
-        onChangeMidiNotes={onChangeSoundboardMidiNotes}
+        hotkeys={bindings.hotkeys}
+        onChangeHotkeys={bindings.setHotkeys}
+        midiNotes={bindings.midiNotes}
+        onChangeMidiNotes={bindings.setMidiNotes}
         groups={soundboardGroups}
-        groupHotkeys={soundboardGroupHotkeys}
-        onChangeGroupHotkeys={onChangeSoundboardGroupHotkeys}
-        groupMidiNotes={soundboardGroupMidiNotes}
-        onChangeGroupMidiNotes={onChangeSoundboardGroupMidiNotes}
+        groupHotkeys={bindings.groupHotkeys}
+        onChangeGroupHotkeys={bindings.setGroupHotkeys}
+        groupMidiNotes={bindings.groupMidiNotes}
+        onChangeGroupMidiNotes={bindings.setGroupMidiNotes}
         midiAvailable={midiAvailable}
         learnTarget={midiLearnTarget}
         onChangeLearnTarget={onChangeMidiLearnTarget}

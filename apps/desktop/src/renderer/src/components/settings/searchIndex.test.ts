@@ -107,12 +107,13 @@ describe('settings search coverage', () => {
 describe('search entries point at a tab that can change the setting', () => {
   const SETTINGS_DIR = __dirname;
   const COMPONENTS = join(SETTINGS_DIR, '..');
+  const HOOKS = join(COMPONENTS, '..', 'hooks');
 
   /**
-   * Bound through App's hooks rather than a settings read, so the key name never
+   * Bound through props rather than a settings read, so the key name never
    * appears in the tab's tree. The control is real — these are ProfileTab's name
-   * field and its CustomStatusEditor, which take composed props (`customStatus`,
-   * `recentStatuses`, `name`) instead of key names.
+   * field, a draft SettingsModal holds, and its CustomStatusEditor, which take
+   * composed props (`name`, `customStatus`, `recentStatuses`) instead of key names.
    */
   const BOUND_THROUGH_PROPS: (keyof PersistedSettings)[] = [
     'displayName',
@@ -132,12 +133,17 @@ describe('search entries point at a tab that can change the setting', () => {
       seen.add(file);
       const src = readFileSync(file, 'utf8');
 
-      for (const m of src.matchAll(/(?:useSetting|readSetting|writeSetting)\(\s*'([^']+)'/g)) keys.add(m[1]);
-      for (const m of src.matchAll(/store\.(?:get|set)([A-Z]\w*)\(/g)) {
-        keys.add(m[1][0].toLowerCase() + m[1].slice(1));
+      // A hook reaches only the keys it takes a setter for: one that merely reads
+      // a key, like the conflict warnings every tab imports, is no control for it.
+      if (file.startsWith(HOOKS)) {
+        for (const m of src.matchAll(/\[\s*\w+\s*,\s*\w+\s*\]\s*=\s*useSetting\(\s*'([^']+)'/g)) keys.add(m[1]);
+      } else {
+        for (const m of src.matchAll(/(?:useSetting|readSetting|writeSetting)\(\s*'([^']+)'/g)) keys.add(m[1]);
+        for (const m of src.matchAll(/store\.(?:get|set)([A-Z]\w*)\(/g)) {
+          keys.add(m[1][0].toLowerCase() + m[1].slice(1));
+        }
       }
-      // Props picked off SettingsModalProps count too: 19 keys still arrive that
-      // way, because their write does more than persist.
+      // Props picked off SettingsModalProps count too, for the settings App still carries.
       const pick = src.match(/Pick<\s*SettingsModalProps,([\s\S]*?)>\s*(?:;|&)/);
       if (pick) {
         for (const m of pick[1].matchAll(/'([^']+)'/g)) {
@@ -148,11 +154,12 @@ describe('search entries point at a tab that can change the setting', () => {
       }
 
       // Follow relative imports that stay inside components/, which is the tab's
-      // own tree — the rows, editors and pickers it renders.
+      // own tree — the rows, editors and pickers it renders — or reach hooks/.
       for (const m of src.matchAll(/from\s+'(\.[^']+)'/g)) {
         const resolved = resolve(dirname(file), m[1]);
+        const followed = resolved.startsWith(COMPONENTS) || resolved.startsWith(HOOKS);
         for (const ext of ['.tsx', '.ts']) {
-          if (existsSync(resolved + ext) && resolved.startsWith(COMPONENTS)) stack.push(resolved + ext);
+          if (existsSync(resolved + ext) && followed) stack.push(resolved + ext);
         }
       }
     }

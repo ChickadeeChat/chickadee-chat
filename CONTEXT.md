@@ -149,14 +149,26 @@ One persisted user preference. The schema is `PersistedSettings` in
 `packages/shared/src/settings.ts` and is the single source of truth for what
 exists and what its default is.
 
-Two total maps hang off that schema, both typed `Record<keyof PersistedSettings, …>`
-so a new key cannot skip either:
+Three total maps hang off that schema, each typed `Record<keyof PersistedSettings, …>`
+so a new key cannot skip any:
 
-- **Reset policy** (`SETTING_RESET_POLICY`, beside the schema) — whether "Reset to
+- **Reset policy** (`SETTING_RESET_POLICY`, beside the schema): whether "Reset to
   defaults" touches the key. `preserve` is for what a reset must not destroy:
   identity, the user's Spaces, authored content, per-person data.
-- **Search coverage** (`SETTINGS_SEARCH_COVERAGE`, in the renderer) — which search
+- **Export policy** (`SETTING_EXPORT_POLICY`, beside the schema): whether a settings
+  backup carries the key. `skip` is identity and anything bound to this machine,
+  such as device ids, window geometry and the download folder.
+- **Search coverage** (`SETTINGS_SEARCH_COVERAGE`, in the renderer): which search
   entry surfaces the key, or `null` for deliberately unsearchable.
 
 Values are read through `useSetting('key')`, which subscribes per key: a write
-re-renders only what reads that key.
+re-renders only what reads that key. A value on screen is read this way, never
+seeded into component state once, since a seeded copy is what Reset and Import
+write past.
+
+A **setting effect** is what a write must do beyond persisting, such as switching
+the live mic when `inputDeviceId` changes, or erasing the stored chat logs when
+chat history is turned off. It is registered on the key with `onSettingChange`,
+or applied by main's save handler when main has to do it (the window, the login
+item). Either way it runs for every writer (a tab, the control bar, Reset or
+Import) and is never wired to the one control that happens to write the key.

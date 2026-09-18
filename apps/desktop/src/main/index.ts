@@ -314,14 +314,13 @@ app.whenReady().then(() => {
   });
   handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) => {
     saveSettings(partial);
+    // Applied on the save every writer sends, so Reset and Import reach the OS too.
     if (partial.uiScale !== undefined && mainWindow) applyUiScale(mainWindow);
+    if (partial.launchOnStartup !== undefined) app.setLoginItemSettings({ openAtLogin: partial.launchOnStartup });
+    if (partial.alwaysOnTop !== undefined && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setAlwaysOnTop(partial.alwaysOnTop);
+    }
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
-  });
-  handleInvoke('chickadee:set-login-item', (_e, openAtLogin: boolean) => {
-    app.setLoginItemSettings({ openAtLogin });
-  });
-  handleInvoke('chickadee:set-always-on-top', (_e, on: boolean) => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setAlwaysOnTop(on);
   });
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);

@@ -30,6 +30,17 @@ export function resolveCustomStatus(raw: unknown): CustomStatus | null {
 }
 
 /**
+ * The stored recents list, re-validated entry by entry: nothing checks a
+ * hand-edited settings file, and Import checks only that the list is an array,
+ * so a malformed entry must not reach the recents chips.
+ */
+export function resolveRecentStatuses(raw: unknown): CustomStatus[] {
+  return Array.isArray(raw)
+    ? raw.map((s) => sanitizeCustomStatus(s)).filter((s): s is CustomStatus => s !== null)
+    : [];
+}
+
+/**
  * Turn an expiry preset into an absolute epoch-ms deadline (null = never).
  *
  * `'today'` is the LOCAL end of day, not "now + 24h" — "clear it today" means

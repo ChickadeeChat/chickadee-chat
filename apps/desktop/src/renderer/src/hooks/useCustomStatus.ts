@@ -1,28 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import type { CustomStatus, PresenceStatus } from '@chickadee/shared';
-import { store } from '../lib/settings';
+import { writeSetting, writeSettings } from '../lib/settings';
 import {
   isStatusExpired,
   pushRecentStatus,
   removeRecentStatus as dropRecentStatus,
   resolveCustomStatus,
+  resolveRecentStatuses,
 } from '../lib/customStatus';
+import { useSetting } from './useSetting';
 
 export interface CustomStatusState {
   selfStatus: PresenceStatus;
-  /** Set the presence enum; re-sends BOTH halves. */
   applyStatus: (status: PresenceStatus) => void;
   customStatus: CustomStatus | null;
   /** Local-only auto-clear deadline (epoch ms), or null for never. */
   customStatusExpiresAt: number | null;
-  /** Previously used statuses, most recent first. Always empty while `rememberRecents` is off. */
+  /** Previously used statuses, most recent first. Always empty while remembering is off. */
   recentStatuses: CustomStatus[];
-  /** Set (or clear, with null) the custom status; re-sends BOTH halves. */
+  /** Set (or clear, with null) the custom status. */
   applyCustomStatus: (next: CustomStatus | null, expiresAt: number | null) => void;
   removeRecentStatus: (status: CustomStatus) => void;
-  rememberRecents: boolean;
-  /** Toggle recents; turning it off forgets the list that was already stored. */
-  setRememberRecents: (on: boolean) => void;
 }
 
 /**
@@ -30,6 +28,10 @@ export interface CustomStatusState {
  * line — because they ride one `status-state` message and must never be sent
  * apart (see protocol.ts). Keeping them in one hook is what makes that
  * structural rather than a convention App.tsx has to remember.
+ *
+ * Every half is read from the settings store and announced from it, so whoever
+ * writes it reaches the room: the pickers, auto-idle, the expiry below, Reset
+ * and Import.
  *
  * `send` is the raw signaling sender; the hook no-ops it when disconnected via
  * `connected`, matching how the other announce paths behave. `windowFocused` is
@@ -40,80 +42,45 @@ export function useCustomStatus(
   connected: boolean,
   windowFocused: boolean,
 ): CustomStatusState {
-  const [selfStatus, setSelfStatus] = useState<PresenceStatus>(() => store.getStatus());
-  const [customStatus, setCustomStatus] = useState<CustomStatus | null>(() =>
-    resolveCustomStatus({ emoji: store.getCustomStatusEmoji(), text: store.getCustomStatusText() }),
-  );
-  const [customStatusExpiresAt, setCustomStatusExpiresAt] = useState<number | null>(() =>
-    store.getCustomStatusExpiresAt(),
-  );
-  const [rememberRecents, setRememberRecentsState] = useState<boolean>(() =>
-    store.getRememberRecentStatuses(),
-  );
-  const [recentStatuses, setRecentStatuses] = useState<CustomStatus[]>(() =>
-    store.getRememberRecentStatuses() ? store.getRecentCustomStatuses() : [],
+  const [selfStatus, applyStatus] = useSetting('status');
+  const [emoji] = useSetting('customStatusEmoji');
+  const [text] = useSetting('customStatusText');
+  const [customStatusExpiresAt] = useSetting('customStatusExpiresAt');
+  const [rememberRecents] = useSetting('rememberRecentStatuses');
+  const [storedRecents] = useSetting('recentCustomStatuses');
+  // Memoised on its halves: the announce below keys on its identity, and App
+  // re-renders on every speaking edge.
+  const customStatus = useMemo(() => resolveCustomStatus({ emoji, text }), [emoji, text]);
+  const recentStatuses = useMemo(
+    () => (rememberRecents ? resolveRecentStatuses(storedRecents) : []),
+    [rememberRecents, storedRecents],
   );
 
   /**
-   * The ONE place `status-state` is sent. Routing every caller through here is
-   * what stops the dot and the custom status line from ever being sent apart.
+   * The ONE place `status-state` is sent. Keyed on the stored values rather than
+   * sent by each writer, so a change goes out once however it was made, and a
+   * reconnect re-announces.
    */
-  const sendStatusState = useCallback(
-    (status: PresenceStatus, custom: CustomStatus | null) => {
-      if (connected) send({ type: 'status-state', status, customStatus: custom });
-    },
-    [connected, send],
-  );
-
-  const applyStatus = useCallback(
-    (status: PresenceStatus) => {
-      setSelfStatus(status);
-      store.setStatus(status);
-      sendStatusState(status, customStatus);
-    },
-    [sendStatusState, customStatus],
-  );
+  useEffect(() => {
+    if (connected) send({ type: 'status-state', status: selfStatus, customStatus });
+  }, [connected, send, selfStatus, customStatus]);
 
   const applyCustomStatus = useCallback(
     (next: CustomStatus | null, expiresAt: number | null) => {
-      setCustomStatus(next);
-      setCustomStatusExpiresAt(expiresAt);
-      store.setCustomStatusEmoji(next?.emoji ?? '');
-      store.setCustomStatusText(next?.text ?? '');
-      store.setCustomStatusExpiresAt(expiresAt);
-      if (next && rememberRecents) {
-        setRecentStatuses((prev) => {
-          const updated = pushRecentStatus(prev, next);
-          store.setRecentCustomStatuses(updated);
-          return updated;
-        });
-      }
-      sendStatusState(selfStatus, next);
+      writeSettings({
+        customStatusEmoji: next?.emoji ?? '',
+        customStatusText: next?.text ?? '',
+        customStatusExpiresAt: expiresAt,
+        ...(next && rememberRecents ? { recentCustomStatuses: pushRecentStatus(recentStatuses, next) } : {}),
+      });
     },
-    [sendStatusState, selfStatus, rememberRecents],
+    [rememberRecents, recentStatuses],
   );
 
-  const removeRecent = useCallback((status: CustomStatus) => {
-    setRecentStatuses((prev) => {
-      const updated = dropRecentStatus(prev, status);
-      store.setRecentCustomStatuses(updated);
-      return updated;
-    });
-  }, []);
-
-  /**
-   * Turning remembering OFF also forgets what was already stored — leaving a
-   * stale list on disk (and one re-appearing the moment it's turned back on) is
-   * exactly what someone switching this off is asking not to happen.
-   */
-  const setRememberRecents = useCallback((on: boolean) => {
-    setRememberRecentsState(on);
-    store.setRememberRecentStatuses(on);
-    if (!on) {
-      setRecentStatuses([]);
-      store.setRecentCustomStatuses([]);
-    }
-  }, []);
+  const removeRecent = useCallback(
+    (status: CustomStatus) => writeSetting('recentCustomStatuses', dropRecentStatus(recentStatuses, status)),
+    [recentStatuses],
+  );
 
   /**
    * Auto-clear an expired custom status. Purely local — the deadline never goes
@@ -141,7 +108,5 @@ export function useCustomStatus(
     recentStatuses,
     applyCustomStatus,
     removeRecentStatus: removeRecent,
-    rememberRecents,
-    setRememberRecents,
   };
 }

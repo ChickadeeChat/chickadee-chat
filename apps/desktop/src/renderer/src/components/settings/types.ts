@@ -19,25 +19,9 @@ export interface SearchEntry {
 }
 
 export interface SettingsModalProps {
-  displayName: string;
-  onChangeName: (name: string) => void;
-  noiseSuppression: boolean;
-  onChangeNoiseSuppression: (on: boolean) => void;
-  echoCancellation: boolean;
-  onChangeEchoCancellation: (on: boolean) => void;
-  autoGainControl: boolean;
-  onChangeAutoGainControl: (on: boolean) => void;
   inputDevices: MediaDeviceOption[];
   outputDevices: MediaDeviceOption[];
   videoInputDevices: MediaDeviceOption[];
-  inputDeviceId: string;
-  onChangeInputDevice: (id: string) => void;
-  launchOnStartup: boolean;
-  onChangeLaunchOnStartup: (on: boolean) => void;
-  alwaysOnTop: boolean;
-  onChangeAlwaysOnTop: (on: boolean) => void;
-  rememberWindowBounds: boolean;
-  onChangeRememberWindowBounds: (on: boolean) => void;
   onResetLayout: () => void;
   /** Which toggle-group slots currently play a local custom sound instead of the built-in cue. */
   customSfxSlots: CustomSfxSlot[];
@@ -53,13 +37,6 @@ export interface SettingsModalProps {
   spacePresence: SpacePresence[];
   /** Restores Spaces from a backup through useSpaces, the single writer, so the live list updates too. */
   onImportSpaces: (spaces: SpaceInfo[]) => void;
-  /** Show icons on soundboard tiles; off centres the label instead. Presentational only. */
-  soundboardIconsEnabled: boolean;
-  onChangeSoundboardIconsEnabled: (on: boolean) => void;
-  /** Show text labels on soundboard tiles; off centres the icon instead. Presentational only. */
-  soundboardLabelsEnabled: boolean;
-  onChangeSoundboardLabelsEnabled: (on: boolean) => void;
-  /** Replace a tile's icon or label with its trigger key. Presentational only; own bound clips only. */
   soundboardOwnClips: SoundboardLibraryClip[];
   soundboardGroups: SoundboardGroup[];
   soundboardActiveClipCount: number;
@@ -81,15 +58,6 @@ export interface SettingsModalProps {
   onMoveSoundboardClip: (hash: string, groupId: string, beforeHash: string | null) => void;
   /** Reposition a group. Order decides which hotkey positions its clips occupy (see activeClips). */
   onReorderSoundboardGroup: (id: string, beforeId: string | null) => void;
-  /** Positional trigger bindings — index N fires the Nth active clip (see activeClips' ordering contract). */
-  soundboardHotkeys: string[];
-  onChangeSoundboardHotkeys: (keys: string[]) => void;
-  soundboardMidiNotes: (number | null)[];
-  onChangeSoundboardMidiNotes: (notes: (number | null)[]) => void;
-  soundboardGroupHotkeys: Record<string, string>;
-  onChangeSoundboardGroupHotkeys: (keys: Record<string, string>) => void;
-  soundboardGroupMidiNotes: Record<string, number | null>;
-  onChangeSoundboardGroupMidiNotes: (notes: Record<string, number | null>) => void;
   midiAvailable: boolean;
   midiDeviceCount: number;
   /** Which binding id is capturing the next pad press, or null. One target for every family. */
@@ -103,24 +71,11 @@ export interface SettingsModalProps {
   initialSectionId?: string;
 
 
-  /** Master chat switch; off excludes this client from text chat entirely. */
-  chatHistoryPersist: boolean;
-  onChangeChatHistoryPersist: (on: boolean) => void;
   /** Empty the live chat buffer alongside the stored logs. */
   onClearChatHistory: () => void;
-  chatTtsEnabled: boolean;
-  onChangeChatTtsEnabled: (on: boolean) => void;
-  /** Show the control-bar React button; ANDed with reactionsEnabled. */
-  voicePreference: string;
-  onChangeVoicePreference: (id: string) => void;
   analyserNode: AnalyserNode | null;
   onClose: () => void;
-  avatarDataUrl: string | null;
   selfColor: string;
-  onChangeAvatar: (dataUrl: string | null) => void;
-  /** Chosen accent color (`#rrggbb`), or '' for auto-assigned. */
-  accentColor: string;
-  onChangeAccent: (color: string) => void;
   /** The applied custom status line, or null when none is set. */
   customStatus: CustomStatus | null;
   /** Local-only auto-clear deadline (epoch ms), or null for never. */
@@ -128,9 +83,6 @@ export interface SettingsModalProps {
   recentStatuses: CustomStatus[];
   onRemoveRecentStatus: (status: CustomStatus) => void;
   onApplyCustomStatus: (status: CustomStatus | null, expiresAt: number | null) => void;
-  /** Whether used statuses are recorded into the recents chips at all. */
-  rememberRecentStatuses: boolean;
-  onChangeRememberRecentStatuses: (on: boolean) => void;
   hasCamera?: boolean;
   /** The mesh camera is live; the Video tab's preview yields to it rather than opening a second handle. */
   cameraOn?: boolean;

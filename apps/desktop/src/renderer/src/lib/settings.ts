@@ -1,8 +1,6 @@
 import {
   DEFAULT_ROOMS,
   defaultSettings,
-  sanitizeCustomStatus,
-  type CustomStatus,
   type EndpointPreference,
   type PersistedSettings,
   type Room,
@@ -48,8 +46,10 @@ let cache = initialSettings();
 type SettingsKey = keyof PersistedSettings;
 
 const listeners = new Map<SettingsKey, Set<() => void>>();
+const effects = new Map<SettingsKey, Set<(value: never) => void>>();
 
 function persist(partial: Partial<PersistedSettings>): void {
+  const prev = cache;
   cache = { ...cache, ...partial };
   const save = window.chickadee?.saveSettings;
   if (save) {
@@ -65,10 +65,31 @@ function persist(partial: Partial<PersistedSettings>): void {
   // what actually changed so an unrelated write can't re-render a subscriber.
   // Every write path funnels through here, including the older `store.setX`
   // accessors, so a `useSetting` subscriber sees writes from either surface.
-  for (const key of Object.keys(partial) as SettingsKey[]) {
+  const keys = Object.keys(partial) as SettingsKey[];
+  for (const key of keys) {
     const forKey = listeners.get(key);
     if (forKey) for (const notify of forKey) notify();
   }
+  // After every listener, so an effect that throws can't leave a subscriber stale.
+  for (const key of keys) {
+    const value = readSetting(key);
+    if (Object.is(prev[key] ?? DEFAULTS[key], value)) continue;
+    const forKey = effects.get(key);
+    if (forKey) for (const run of forKey) run(value as never);
+  }
+}
+
+function register<T>(map: Map<SettingsKey, Set<T>>, key: SettingsKey, entry: T): () => void {
+  let forKey = map.get(key);
+  if (!forKey) {
+    forKey = new Set();
+    map.set(key, forKey);
+  }
+  forKey.add(entry);
+  return () => {
+    forKey.delete(entry);
+    if (forKey.size === 0) map.delete(key);
+  };
 }
 
 /**
@@ -84,17 +105,25 @@ export function writeSetting<K extends SettingsKey>(key: K, value: PersistedSett
   persist({ [key]: value } as Partial<PersistedSettings>);
 }
 
+/** Several keys in one save, as Reset and Import write; each changed key's effects run once. */
+export function writeSettings(patch: Partial<PersistedSettings>): void {
+  persist(patch);
+}
+
 export function subscribeSetting(key: SettingsKey, notify: () => void): () => void {
-  let forKey = listeners.get(key);
-  if (!forKey) {
-    forKey = new Set();
-    listeners.set(key, forKey);
-  }
-  forKey.add(notify);
-  return () => {
-    forKey.delete(notify);
-    if (forKey.size === 0) listeners.delete(key);
-  };
+  return register(listeners, key, notify);
+}
+
+/**
+ * Runs `effect` after every write that CHANGES `key`, whoever made it: a tab, the
+ * control bar, Reset or Import. What a write must also do is registered here,
+ * never beside the one control that happens to write it.
+ */
+export function onSettingChange<K extends SettingsKey>(
+  key: K,
+  effect: (value: PersistedSettings[K]) => void,
+): () => void {
+  return register<(value: never) => void>(effects, key, effect);
 }
 
 /** Schema defaults, used as read fallbacks for settings files written before a key existed. */
@@ -115,8 +144,6 @@ function setter<K extends keyof PersistedSettings>(key: K): (value: PersistedSet
 // below it.
 export const store = {
   getUserId: (): string => cache.userId,
-  getName: getter('displayName'),
-  setName: setter('displayName'),
   getSpaces: getter('spaces'),
   setSpaces: setter('spaces'),
   getActiveSpaceId: getter('activeSpaceId'),
@@ -140,8 +167,6 @@ export const store = {
     );
     persist({ spaces: nextSpaces });
   },
-  getChatVisible: getter('chatVisible'),
-  setChatVisible: setter('chatVisible'),
   getPeerVolumes: getter('peerVolumes'),
   setPeerVolume: (userId: string, volume: number): void =>
     persist({ peerVolumes: { ...(cache.peerVolumes ?? {}), [userId]: volume } }),
@@ -157,70 +182,26 @@ export const store = {
   },
   removeAutoAcceptUser: (userId: string): void =>
     persist({ autoAcceptUsers: (cache.autoAcceptUsers ?? []).filter((u) => u.userId !== userId) }),
-  setInputDeviceId: setter('inputDeviceId'),
-  setOutputDeviceId: setter('outputDeviceId'),
-  getStatus: getter('status'),
-  setStatus: setter('status'),
-  getCustomStatusEmoji: getter('customStatusEmoji'),
-  setCustomStatusEmoji: setter('customStatusEmoji'),
-  getCustomStatusText: getter('customStatusText'),
-  setCustomStatusText: setter('customStatusText'),
-  getCustomStatusExpiresAt: getter('customStatusExpiresAt'),
-  setCustomStatusExpiresAt: setter('customStatusExpiresAt'),
-  // Normalized on read rather than via getter(): `??` only catches
-  // null/undefined, so a hand-edited or truncated file must not put a malformed
-  // entry into the recents chips.
-  getRecentCustomStatuses: (): CustomStatus[] =>
-    Array.isArray(cache.recentCustomStatuses)
-      ? cache.recentCustomStatuses
-          .map((s) => sanitizeCustomStatus(s))
-          .filter((s): s is CustomStatus => s !== null)
-      : [],
-  setRecentCustomStatuses: setter('recentCustomStatuses'),
-  getRememberRecentStatuses: getter('rememberRecentStatuses'),
-  setRememberRecentStatuses: setter('rememberRecentStatuses'),
-  // Turning it off clears the stored rect in the same write, so "off" really is
-  // off and re-enabling starts from the current window, not a stale rect. (Main
-  // owns writing windowBounds; this is the one place the renderer touches it.)
-  setRememberWindowBounds: (on: boolean): void =>
-    persist(
-      on
-        ? { rememberWindowBounds: true }
-        : {
-            rememberWindowBounds: false,
-            windowBounds: null,
-            windowMaximized: false,
-            windowLayouts: {},
-          },
-    ),
-  getChatEnabled: getter('chatEnabled'),
-  getChatPanelWidth: getter('chatPanelWidth'),
   setChatPanelWidth: setter('chatPanelWidth'),
-  /**
-   * Turning history off also erases what's already stored, in the same action —
-   * "off means off, not just stopped", matching setRememberWindowBounds.
-   */
-  setChatHistoryPersist: (on: boolean): void => {
-    persist({ chatHistoryPersist: on });
-    if (!on) void window.chickadee?.chatHistory?.clear();
-  },
   setSidebarWidthScale: setter('sidebarWidthScale'),
   getChatTtsEnabled: getter('chatTtsEnabled'),
   getChatTtsSpeakName: getter('chatTtsSpeakName'),
   getChatTtsSpeakOwnMessages: getter('chatTtsSpeakOwnMessages'),
   getChatTtsSpeakWhenFocused: getter('chatTtsSpeakWhenFocused'),
   getVoicePreference: getter('voicePreference'),
-  getAvatarDataUrl: getter('avatarDataUrl'),
-  setAvatarDataUrl: setter('avatarDataUrl'),
-  getAccentColor: getter('accentColor'),
-  setAccentColor: setter('accentColor'),
-  getCompactMode: getter('compactMode'),
-  setCompactMode: setter('compactMode'),
-  getRoomsSectionCollapsed: getter('roomsSectionCollapsed'),
-  setRoomsSectionCollapsed: setter('roomsSectionCollapsed'),
   getReactionsEnabled: getter('reactionsEnabled'),
-  getSoundboardPanelVisible: getter('soundboardPanelVisible'),
-  setSoundboardPanelVisible: setter('soundboardPanelVisible'),
-  getSoundboardPanelWidth: getter('soundboardPanelWidth'),
   setSoundboardPanelWidth: setter('soundboardPanelWidth'),
 };
+
+// Off means off: turning any of these off erases what it kept, whoever turned it
+// off, so turning it back on starts clean. Main owns writing the geometry; this is
+// the one place the renderer touches it.
+onSettingChange('rememberWindowBounds', (on) => {
+  if (!on) writeSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {} });
+});
+onSettingChange('chatHistoryPersist', (on) => {
+  if (!on) void window.chickadee?.chatHistory?.clear();
+});
+onSettingChange('rememberRecentStatuses', (on) => {
+  if (!on) writeSetting('recentCustomStatuses', []);
+});

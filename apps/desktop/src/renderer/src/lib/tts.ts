@@ -2,6 +2,7 @@
 // `speechSynthesis.speak()` maintains its own FIFO queue, so back-to-back messages are
 // serialized automatically — we don't manage a queue ourselves.
 
+import { onSettingChange } from './settings';
 import { resolveVoice, pitchForGroup } from './voices';
 
 const MAX_LEN = 300; // don't read walls of text aloud
@@ -54,3 +55,8 @@ export function cancelSpeech(): void {
   window.speechSynthesis?.cancel();
   pending.clear();
 }
+
+// Turning read-aloud off stops what is already speaking, whoever turned it off.
+onSettingChange('chatTtsEnabled', (on) => {
+  if (!on) cancelSpeech();
+});

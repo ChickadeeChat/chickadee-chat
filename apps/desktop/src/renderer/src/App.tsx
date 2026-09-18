@@ -32,13 +32,9 @@ import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
 import { useCustomStatus } from './hooks/useCustomStatus';
 import { useSetting } from './hooks/useSetting';
-import {
-  normalizeGroupHotkeys,
-  normalizeGroupMidiNotes,
-  normalizeHotkeys,
-  normalizeMidiNotes,
-  normalizePositionColors,
-} from './lib/soundboardPositions';
+import { normalizePositionColors } from './lib/soundboardPositions';
+import { useSoundboardBindings } from './hooks/useSoundboardBindings';
+import { useSoundboardTileSlots } from './hooks/useSoundboardTileSlots';
 import { gateKeybindNotes, normalizeKeybindMidiNotes, resolveNoteBindings } from './lib/midiBindings';
 import { groupId, type KeybindSettingKey } from './lib/keybindConflicts';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
@@ -46,7 +42,7 @@ import { useSpaceSync } from './hooks/useSpaceSync';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
 import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
-import { useProfileActions } from './hooks/useProfileActions';
+import { useProfileSync } from './hooks/useProfileSync';
 import { useFileTransferGlue } from './hooks/useFileTransferGlue';
 import { useKeybindSync } from './hooks/useKeybindSync';
 import { useVoiceActivation } from './hooks/useVoiceActivation';
@@ -71,7 +67,7 @@ import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, wi
 import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
-import { readSetting, store, writeSetting } from './lib/settings';
+import { onSettingChange, readSetting, store, writeSetting } from './lib/settings';
 import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -163,10 +159,9 @@ interface KeybindAction {
 export function App(): React.JSX.Element {
   const iceServers = useMemo(() => window.chickadee?.iceServers ?? DEFAULT_ICE_SERVERS, []);
   const signaling = useSignaling();
-  // Media-constraint settings with side effects (mesh.*) keep explicit apply handlers below;
-  const [noiseSuppression, setNoiseSuppression] = useSetting('noiseSuppression');
-  const [echoCancellation, setEchoCancellation] = useSetting('echoCancellation');
-  const [autoGainControl, setAutoGainControl] = useSetting('autoGainControl');
+  const [noiseSuppression] = useSetting('noiseSuppression');
+  const [echoCancellation] = useSetting('echoCancellation');
+  const [autoGainControl] = useSetting('autoGainControl');
   const [normalizeVoices] = useSetting('normalizeVoices');
   const [autoAcceptUsers] = useSetting('autoAcceptUsers');
   const [incomingFiles] = useSetting('incomingFiles');
@@ -187,10 +182,7 @@ export function App(): React.JSX.Element {
     localAvatarUrl,
     localVoicePreference,
     localAccentColor,
-    handleSaveAvatar,
-    applyVoicePreference,
-    handleSaveAccent,
-  } = useProfileActions({ status: signaling.status, send: signaling.send });
+  } = useProfileSync({ status: signaling.status, send: signaling.send });
   const userId = useMemo(() => store.getUserId(), []);
   // Our effective accent color: the chosen one, else a deterministic hash of our userId —
   // the same rule every peer applies to us, so self and remote views always agree.
@@ -242,8 +234,14 @@ export function App(): React.JSX.Element {
     },
     onCameraDeviceStale: () => setCameraDeviceId(''),
   });
+  // Bound on the write rather than on one control, so every writer reaches the live
+  // mic: Settings, the control bar, Reset and Import.
+  useEffect(() => onSettingChange('inputDeviceId', mesh.setInputDevice), [mesh.setInputDevice]);
+  useEffect(() => onSettingChange('noiseSuppression', mesh.setNoiseSuppression), [mesh.setNoiseSuppression]);
+  useEffect(() => onSettingChange('echoCancellation', mesh.setEchoCancellation), [mesh.setEchoCancellation]);
+  useEffect(() => onSettingChange('autoGainControl', mesh.setAutoGainControl), [mesh.setAutoGainControl]);
 
-  const [displayName, setDisplayName] = useState(() => store.getName());
+  const [displayName, setDisplayName] = useSetting('displayName');
   const [currentRoomId, setCurrentRoomId] = useState<string | null>(null);
   const leaveRoom = useCallback(() => {
     signaling.joinRoom(null);
@@ -270,12 +268,8 @@ export function App(): React.JSX.Element {
   // the same dialog off `onboardingNeeded` instead.
   const [spaceSetup, setSpaceSetup] = useState<'create' | 'join' | null>(null);
 
-  // Chat off wins over a remembered-open panel at launch: the effect below would
-  // close it a frame later anyway, after the window had already been widened for it.
-  const [chatOpen, setChatOpen] = useState(() => store.getChatVisible() && store.getChatEnabled());
-  const [compactMode, setCompactMode] = useState(() => store.getCompactMode());
-  const [soundboardPanelOpen, setSoundboardPanelOpen] = useState(() => store.getSoundboardPanelVisible());
-  const [roomsSectionCollapsed, setRoomsSectionCollapsed] = useState(() => store.getRoomsSectionCollapsed());
+  const [compactMode, setCompactMode] = useSetting('compactMode');
+  const [soundboardPanelOpen, setSoundboardPanelOpen] = useSetting('soundboardPanelVisible');
   // Opt-in video: stable userIds whose video/screen we've joined ("Watch").
   // Session-only (cleared on room change); broadcast to the room via sink-state.
   const [videoSubscriptions, setVideoSubscriptions] = useState<string[]>([]);
@@ -367,10 +361,13 @@ export function App(): React.JSX.Element {
   const [chatPosition] = useSetting('chatPosition');
   const [soundboardPosition] = useSetting('soundboardPosition');
   const [chatEnabled] = useSetting('chatEnabled');
+  const [chatVisible, setChatVisible] = useSetting('chatVisible');
+  // Chat off wins over a remembered-open panel in the same render: the effect that
+  // closes it runs a frame later, and at launch the window would already have been
+  // widened for it.
+  const chatOpen = chatVisible && chatEnabled;
   const [chatShowAvatars] = useSetting('chatShowAvatars');
   const [chatHistoryPersist] = useSetting('chatHistoryPersist');
-  // Writes stay on the store: this setter also clears the stored logs.
-  const applyChatHistoryPersist = store.setChatHistoryPersist;
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
@@ -384,22 +381,8 @@ export function App(): React.JSX.Element {
   const [soundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
   const [soundboardShowPeerIcons] = useSetting('soundboardShowPeerIcons');
   const [soundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
-  const [soundboardIconsEnabled, applySoundboardIconsEnabled] = useSetting('soundboardIconsEnabled');
-  const [soundboardLabelsEnabled, applySoundboardLabelsEnabled] = useSetting('soundboardLabelsEnabled');
   const [soundboardKeybindDisplay] = useSetting('soundboardKeybindDisplay');
-  // A trigger key goes in the icon's slot or the label's, so that slot has to
-  // exist: the matching toggle is forced on for as long as it does.
-  //
-  // DERIVED rather than written through, which is what makes it revert on its
-  // own — the stored preference is untouched underneath, so going back to Off
-  // restores exactly what the user had, with no remembered-previous-value state
-  // to keep in sync. The single expression of the rule; Settings only asks
-  // whether the row is currently locked.
-  const soundboardIconsShown = soundboardIconsEnabled || soundboardKeybindDisplay === 'icon';
-  const soundboardLabelsShown = soundboardLabelsEnabled || soundboardKeybindDisplay === 'label';
-  // Both the panel and Settings read these EFFECTIVE values (a forced row shows
-  // on); the row's writer is disabled while forced, so the stored preference
-  // underneath can't drift out from under the derivation.
+  const soundboardTileSlots = useSoundboardTileSlots();
   const [soundboardColorSource] = useSetting('soundboardColorSource');
   const [rawSoundboardPositionColors] = useSetting('soundboardPositionColors');
   // null IS clip mode, which is why the two settings collapse into ONE value:
@@ -417,11 +400,6 @@ export function App(): React.JSX.Element {
   const [useSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
   const [motionPreference] = useSetting('motionPreference');
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
-  const [launchOnStartup, setLaunchOnStartup] = useSetting('launchOnStartup');
-  const [alwaysOnTop, setAlwaysOnTop] = useSetting('alwaysOnTop');
-  const [rememberWindowBounds] = useSetting('rememberWindowBounds');
-  // Writes stay on the store: turning this off also clears the saved geometry.
-  const applyRememberWindowBounds = store.setRememberWindowBounds;
   const [activeVideoMode, setActiveVideoMode] = useSetting('defaultVideoAction');
 
   // Connection params for the active space — defined early so effectiveUiAccentColor can read it.
@@ -485,11 +463,6 @@ export function App(): React.JSX.Element {
     return () => mq.removeEventListener('change', apply);
   }, [motionPreference]);
 
-  // Apply always-on-top on mount and whenever it changes.
-  useEffect(() => {
-    void window.chickadee?.setAlwaysOnTop?.(alwaysOnTop);
-  }, [alwaysOnTop]);
-
   // Assigned once useChatImages exists below. handleNewMessage must stay an
   // empty-deps callback, so it reaches the image queue through a ref rather than
   // taking it as a dependency.
@@ -501,7 +474,7 @@ export function App(): React.JSX.Element {
     if (!focused) setUnreadCount((c) => c + 1);
     // A mention counts even with the panel open — that's the point of being
     // pinged. Everything else only counts while chat is hidden.
-    if (msg.mentioned || !store.getChatVisible()) setChatUnreadCount((c) => c + 1);
+    if (msg.mentioned || !readSetting('chatVisible')) setChatUnreadCount((c) => c + 1);
     // Chat has no OS notification of its own (it would be far too noisy), but
     // being named directly while you're in another window is exactly the case
     // that warrants one.
@@ -620,6 +593,7 @@ export function App(): React.JSX.Element {
     chat.hydrate([]);
     setChatUnreadCount(0);
   }, [chat.hydrate]);
+  useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearChatView(); }), [clearChatView]);
   // Both modes (PTT / voice activation) gate the mic, so a live mic means we're
   // transmitting — which is also exactly the local "speaking" signal driving the
   // self ripple AND the broadcast (so every client renders an identical ripple).
@@ -857,8 +831,6 @@ export function App(): React.JSX.Element {
     recentStatuses,
     applyCustomStatus,
     removeRecentStatus,
-    rememberRecents,
-    setRememberRecents,
   } = useCustomStatus(signaling.send, signaling.status === 'connected', windowFocused);
   useAutoIdle(selfStatus, applyStatus);
 
@@ -946,54 +918,18 @@ export function App(): React.JSX.Element {
     const result = await addSpace(val, action, customSignalingUrl, joinSecret, bannerDataUrl);
     // Onboarding commits the display name only once the space is confirmed, so a
     // failed join doesn't leave the first run half-applied.
-    if (name && result.ok) {
-      store.setName(name);
-      setDisplayName(name);
-    }
+    if (name && result.ok) setDisplayName(name);
     return result;
   }
 
   function toggleChat(): void {
-    setChatOpen((v) => {
-      const next = !v;
-      store.setChatVisible(next);
-      if (next) setChatUnreadCount(0);
-      return next;
-    });
+    setChatVisible(!chatVisible);
+    if (!chatVisible) setChatUnreadCount(0);
   }
 
   function toggleSoundboardPanel(): void {
-    setSoundboardPanelOpen((v) => {
-      const next = !v;
-      store.setSoundboardPanelVisible(next);
-      return next;
-    });
+    setSoundboardPanelOpen(!soundboardPanelOpen);
   }
-
-  function saveName(name: string): void {
-    store.setName(name);
-    setDisplayName(name);
-  }
-
-  function applyNoiseSuppression(on: boolean): void {
-    setNoiseSuppression(on);
-    mesh.setNoiseSuppression(on);
-  }
-
-  function applyEchoCancellation(on: boolean): void {
-    setEchoCancellation(on);
-    mesh.setEchoCancellation(on);
-  }
-
-  function applyAutoGainControl(on: boolean): void {
-    setAutoGainControl(on);
-    mesh.setAutoGainControl(on);
-  }
-
-  const applyInputDevice = useCallback((id: string) => {
-    setInputDeviceId(id);
-    mesh.setInputDevice(id);
-  }, [mesh.setInputDevice]);
 
   // Side-panel + sidebar geometry: the dragged widths, the divider handlers and
   // the two IPC edges that keep the OS window in step.
@@ -1017,21 +953,7 @@ export function App(): React.JSX.Element {
     applyInputMode(order[(order.indexOf(inputMode) + 1) % order.length]);
   }, [inputMode, applyInputMode]);
 
-  const toggleCompactMode = useCallback(() => {
-    setCompactMode((c) => {
-      const next = !c;
-      store.setCompactMode(next);
-      return next;
-    });
-  }, []);
-
-  const toggleRoomsSection = useCallback(() => {
-    setRoomsSectionCollapsed((c) => {
-      const next = !c;
-      store.setRoomsSectionCollapsed(next);
-      return next;
-    });
-  }, []);
+  const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
   // Stage (spotlight) slot: claim/release intent, screen-share auto-claim,
   // take-over prompt, and the reconnect re-claim.
@@ -1167,14 +1089,15 @@ export function App(): React.JSX.Element {
     activeOwnHashes,
   });
 
-  const [rawSoundboardHotkeys, applySoundboardHotkeys] = useSetting('soundboardHotkeys');
-  const soundboardHotkeys = useMemo(() => normalizeHotkeys(rawSoundboardHotkeys), [rawSoundboardHotkeys]);
-  const [rawSoundboardMidiNotes, applySoundboardMidiNotes] = useSetting('soundboardMidiNotes');
-  const soundboardMidiNotes = useMemo(() => normalizeMidiNotes(rawSoundboardMidiNotes), [rawSoundboardMidiNotes]);
-  const [rawSoundboardGroupHotkeys, applySoundboardGroupHotkeys] = useSetting('soundboardGroupHotkeys');
-  const soundboardGroupHotkeys = useMemo(() => normalizeGroupHotkeys(rawSoundboardGroupHotkeys), [rawSoundboardGroupHotkeys]);
-  const [rawSoundboardGroupMidiNotes, applySoundboardGroupMidiNotes] = useSetting('soundboardGroupMidiNotes');
-  const soundboardGroupMidiNotes = useMemo(() => normalizeGroupMidiNotes(rawSoundboardGroupMidiNotes), [rawSoundboardGroupMidiNotes]);
+  const {
+    hotkeys: soundboardHotkeys,
+    midiNotes: soundboardMidiNotes,
+    setMidiNotes: applySoundboardMidiNotes,
+    groupHotkeys: soundboardGroupHotkeys,
+    setGroupHotkeys: applySoundboardGroupHotkeys,
+    groupMidiNotes: soundboardGroupMidiNotes,
+    setGroupMidiNotes: applySoundboardGroupMidiNotes,
+  } = useSoundboardBindings();
   const [soundboardHotkeysGlobal] = useSetting('soundboardHotkeysGlobal');
   const [midiEnabled] = useSetting('midiEnabled');
   const [rawKeybindMidiNotes, applyKeybindMidiNotes] = useSetting('keybindMidiNotes');
@@ -1277,12 +1200,8 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (chatEnabled) return;
     setChatUnreadCount(0);
-    setChatOpen((open) => {
-      if (!open) return open;
-      store.setChatVisible(false);
-      return false;
-    });
-  }, [chatEnabled]);
+    if (readSetting('chatVisible')) setChatVisible(false);
+  }, [chatEnabled, setChatVisible]);
 
   // A popover opened before reactions were switched off would still send them,
   // and each would float locally while reaching nobody.
@@ -1292,31 +1211,12 @@ export function App(): React.JSX.Element {
 
   // Turning the soundboard (or just its toggle) off must CLOSE an open panel,
   // not merely hide the button — otherwise the panel is stranded with nothing
-  // left to dismiss it.
+  // left to dismiss it. Read rather than a dependency: a bound panel key still
+  // opens the panel while only the button is hidden, and would be shut at once.
   useEffect(() => {
     if (soundboardEnabled && soundboardButtonEnabled) return;
-    setSoundboardPanelOpen((open) => {
-      if (!open) return open;
-      store.setSoundboardPanelVisible(false);
-      return false;
-    });
-  }, [soundboardEnabled, soundboardButtonEnabled]);
-
-
-  function applyChatTtsEnabled(on: boolean): void {
-    setChatTtsEnabled(on);
-    if (!on) cancelSpeech(); // stop any in-progress speech when disabled
-  }
-
-  function applyLaunchOnStartup(on: boolean): void {
-    setLaunchOnStartup(on);
-    void window.chickadee?.setLoginItem?.(on);
-  }
-
-  function applyAlwaysOnTop(on: boolean): void {
-    setAlwaysOnTop(on);
-    void window.chickadee?.setAlwaysOnTop?.(on);
-  }
+    if (readSetting('soundboardPanelVisible')) setSoundboardPanelOpen(false);
+  }, [soundboardEnabled, soundboardButtonEnabled, setSoundboardPanelOpen]);
 
   function handleResetLayout(): void {
     writeSetting('sidebarWidthScale', 1.0);
@@ -1394,17 +1294,12 @@ export function App(): React.JSX.Element {
     }
   }, [settingsOpen, inRoom, mesh.prepareMedia, mesh.teardown]);
 
-  // Broadcast our deafen state and status to the room (re-announces on join/reconnect).
+  // Broadcast our deafen state to the room (re-announces on join/reconnect).
   useEffect(() => {
-    if (signaling.status === 'connected') {
-      if (deafened) {
-        signaling.send({ type: 'deafen-state', deafened: true });
-      }
-      // Both halves together — the message carries them as a pair, so
-      // re-announcing only the enum would clear our custom status on the room.
-      signaling.send({ type: 'status-state', status: selfStatus, customStatus });
+    if (signaling.status === 'connected' && deafened) {
+      signaling.send({ type: 'deafen-state', deafened: true });
     }
-  }, [currentRoomId, signaling.status, signaling.send, deafened, selfStatus, customStatus]);
+  }, [currentRoomId, signaling.status, signaling.send, deafened]);
 
   // Broadcast mute *intent* (not the per-frame VAD/PTT transmit gate) so remote
   // mute icons reflect a deliberate mute and don't flicker as the user talks.
@@ -1573,7 +1468,7 @@ export function App(): React.JSX.Element {
     },
     chatPanelKey: { toggle: toggleChat },
     soundboardPanelKey: { toggle: toggleSoundboardPanel },
-    ttsToggleKey: { toggle: () => applyChatTtsEnabled(!chatTtsEnabled) },
+    ttsToggleKey: { toggle: () => setChatTtsEnabled(!chatTtsEnabled) },
     ttsStopKey: { toggle: cancelSpeech },
     leaveRoomKey: { toggle: leaveRoom },
     compactModeKey: { toggle: toggleCompactMode },
@@ -1800,13 +1695,12 @@ export function App(): React.JSX.Element {
 
   // Watch from the compact dock. Leaving compact is not a convenience here: the
   // dock broadcasts wantsVideo:false, so senders pause our video while docked
-  // and there is nothing to render until we're out. Both setStates batch, so the
+  // and there is nothing to render until we're out. Both updates batch, so the
   // sink-state effect sends the subscription and wantsVideo:true in one message.
   const watchStage = useCallback(() => {
     if (stageUserId) joinVideo(stageUserId);
     setCompactMode(false);
-    store.setCompactMode(false);
-  }, [stageUserId, joinVideo]);
+  }, [stageUserId, joinVideo, setCompactMode]);
 
   const fillScreenAvailable = theater && stageStream != null;
   const anyMenuOpen =
@@ -1851,8 +1745,7 @@ export function App(): React.JSX.Element {
       ) {
         e.preventDefault();
         if (!chatOpen) {
-          setChatOpen(true);
-          store.setChatVisible(true);
+          setChatVisible(true);
           setChatUnreadCount(0);
         }
         requestAnimationFrame(() => {
@@ -1863,7 +1756,7 @@ export function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [anyOverlayOpen, chatEnabled, chatOpen]);
+  }, [anyOverlayOpen, chatEnabled, chatOpen, setChatVisible]);
 
   const errors = [mesh.micError, mesh.cameraError, mesh.screenError, chatImageError, modNotice].filter(Boolean);
   const showReconnecting = signaling.status === 'reconnecting';
@@ -1983,8 +1876,8 @@ export function App(): React.JSX.Element {
         peerColorsEnabled={soundboardShowPeerColors}
         peerIconsEnabled={soundboardShowPeerIcons}
         peerLabelsEnabled={soundboardShowPeerLabels}
-        iconsEnabled={soundboardIconsShown}
-        labelsEnabled={soundboardLabelsShown}
+        iconsEnabled={soundboardTileSlots.icons}
+        labelsEnabled={soundboardTileSlots.labels}
         keybindDisplay={soundboardKeybindDisplay}
         hotkeys={soundboardHotkeys}
         groupHotkeys={soundboardGroupHotkeys}
@@ -2094,8 +1987,6 @@ export function App(): React.JSX.Element {
           recentStatuses={recentStatuses}
           onRemoveRecentStatus={removeRecentStatus}
           onApplyCustomStatus={applyCustomStatus}
-          roomsCollapsed={roomsSectionCollapsed}
-          onToggleRoomsSection={toggleRoomsSection}
           hideSpaceBanner={hideSpaceBanner}
           compact={compactMode}
           compactPanels={showCompactPanels}
@@ -2250,7 +2141,7 @@ export function App(): React.JSX.Element {
                 mode="input"
                 devices={devices.inputs}
                 selectedDeviceId={inputDeviceId}
-                onSelectDevice={(id) => { setInputDeviceId(id); store.setInputDeviceId(id); }}
+                onSelectDevice={setInputDeviceId}
                 volume={micVolume}
                 onChangeVolume={applyMicVolume}
                 keybindLabel="Mute/Unmute key"
@@ -2268,7 +2159,7 @@ export function App(): React.JSX.Element {
                 mode="output"
                 devices={devices.outputs}
                 selectedDeviceId={outputDeviceId}
-                onSelectDevice={(id) => { setOutputDeviceId(id); store.setOutputDeviceId(id); }}
+                onSelectDevice={setOutputDeviceId}
                 volume={outputVolume}
                 onChangeVolume={applyOutputVolume}
                 keybindLabel="Deafen/Undeafen key"
@@ -2600,8 +2491,6 @@ export function App(): React.JSX.Element {
           initialSectionId={settingsInitialSectionId}
           hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
-          displayName={displayName}
-          onChangeName={saveName}
           signalingStatus={signaling.status}
           signalingEndpoint={signaling.endpoint}
           signalingUsingFallback={signaling.usingFallback}
@@ -2609,23 +2498,9 @@ export function App(): React.JSX.Element {
           activeSpaceName={activeSpace?.name ?? ''}
           activeSpaceSignalingUrl={activeSpaceSignalingUrl}
           onChangeActiveSpaceSignalingUrl={setActiveSpaceSignalingUrl}
-          noiseSuppression={noiseSuppression}
-          onChangeNoiseSuppression={applyNoiseSuppression}
-          echoCancellation={echoCancellation}
-          onChangeEchoCancellation={applyEchoCancellation}
-          autoGainControl={autoGainControl}
-          onChangeAutoGainControl={applyAutoGainControl}
           inputDevices={devices.inputs}
           videoInputDevices={devices.videoInputs}
           outputDevices={devices.outputs}
-          inputDeviceId={inputDeviceId}
-          onChangeInputDevice={applyInputDevice}
-          launchOnStartup={launchOnStartup}
-          onChangeLaunchOnStartup={applyLaunchOnStartup}
-          alwaysOnTop={alwaysOnTop}
-          onChangeAlwaysOnTop={applyAlwaysOnTop}
-          rememberWindowBounds={rememberWindowBounds}
-          onChangeRememberWindowBounds={applyRememberWindowBounds}
           onResetLayout={handleResetLayout}
           customSfxSlots={customSfxSlots}
           customSfxBusySlot={customSfxBusySlot}
@@ -2639,10 +2514,6 @@ export function App(): React.JSX.Element {
             resetPeerVolumes();
             resetPeerScreenVolumes();
           }}
-          soundboardIconsEnabled={soundboardIconsShown}
-          onChangeSoundboardIconsEnabled={applySoundboardIconsEnabled}
-          soundboardLabelsEnabled={soundboardLabelsShown}
-          onChangeSoundboardLabelsEnabled={applySoundboardLabelsEnabled}
           soundboardOwnClips={soundboardLibrary.ownClips}
           soundboardGroups={soundboardLibrary.groups}
           soundboardActiveClipCount={soundboardLibrary.activeClipCount}
@@ -2671,14 +2542,6 @@ export function App(): React.JSX.Element {
           onSetSoundboardGroupShared={soundboardLibrary.setGroupShared}
           onMoveSoundboardClip={soundboardLibrary.moveClip}
           onReorderSoundboardGroup={soundboardLibrary.reorderGroup}
-          soundboardHotkeys={soundboardHotkeys}
-          onChangeSoundboardHotkeys={applySoundboardHotkeys}
-          soundboardMidiNotes={soundboardMidiNotes}
-          onChangeSoundboardMidiNotes={applySoundboardMidiNotes}
-          soundboardGroupHotkeys={soundboardGroupHotkeys}
-          onChangeSoundboardGroupHotkeys={applySoundboardGroupHotkeys}
-          soundboardGroupMidiNotes={soundboardGroupMidiNotes}
-          onChangeSoundboardGroupMidiNotes={applySoundboardGroupMidiNotes}
           midiAvailable={midiStatus.available}
           midiDeviceCount={midiStatus.deviceCount}
           midiLearnTarget={midiLearnTarget}
@@ -2688,27 +2551,15 @@ export function App(): React.JSX.Element {
           onSetSoundboardClipIcon={soundboardLibrary.setClipIcon}
           onSetSoundboardClipColor={soundboardLibrary.setClipColor}
           soundboardActionError={soundboardLibrary.actionError}
-          chatHistoryPersist={chatHistoryPersist}
-          onChangeChatHistoryPersist={(on) => { applyChatHistoryPersist(on); if (!on) clearChatView(); }}
           onClearChatHistory={clearChatView}
-          chatTtsEnabled={chatTtsEnabled}
-          onChangeChatTtsEnabled={applyChatTtsEnabled}
-          voicePreference={localVoicePreference}
-          onChangeVoicePreference={applyVoicePreference}
           analyserNode={mesh.analyserNode}
           onClose={() => { setSettingsOpen(false); setSettingsInitialTab('profile'); setSettingsInitialSectionId(undefined); }}
-          avatarDataUrl={localAvatarUrl}
           selfColor={selfColor}
-          onChangeAvatar={handleSaveAvatar}
-          accentColor={localAccentColor}
-          onChangeAccent={handleSaveAccent}
           customStatus={customStatus}
           customStatusExpiresAt={customStatusExpiresAt}
           recentStatuses={recentStatuses}
           onRemoveRecentStatus={removeRecentStatus}
           onApplyCustomStatus={applyCustomStatus}
-          rememberRecentStatuses={rememberRecents}
-          onChangeRememberRecentStatuses={setRememberRecents}
         />
         </Suspense>
       )}

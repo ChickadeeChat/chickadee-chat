@@ -185,7 +185,7 @@ export type ClientMessage =
   | { type: 'screen-state'; streamId: string | null }
   | { type: 'deafen-state'; deafened: boolean }
   // Both halves ride one message and are set from one editor, so they can never
-  // arrive out of order. `sendStatusState` is the only send site for that reason.
+  // arrive out of order. `useCustomStatus` is the only send site for that reason.
   | { type: 'status-state'; status: PresenceStatus; customStatus: CustomStatus | null }
   | { type: 'avatar-state'; avatarDataUrl: string | null }
   | { type: 'voice-state'; voicePreference: string }

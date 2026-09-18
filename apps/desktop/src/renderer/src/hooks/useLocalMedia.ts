@@ -66,6 +66,10 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   const localStreamRef = useRef<MediaStream | null>(null);
   const localStreamPromiseRef = useRef<Promise<MediaStream | null> | null>(null);
   const micEnabledRef = useRef(true);
+  // Only the newest device switch may go live: an older one landing late would
+  // leave its stream running. The stale-device fallback re-enters setInputDevice
+  // through its own settings write while its replacement is still pending.
+  const switchSeqRef = useRef(0);
 
   // Auto-recover from the mic track dying unexpectedly mid-call (device
   // unplugged, OS revokes access): clear every ref pointing at the dead
@@ -247,10 +251,11 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, inputDeviceId: deviceId });
     const oldRaw = rawStreamRef.current;
     if (!oldRaw) return; // not yet acquired — applies on next ensureLocalStream
+    const seq = ++switchSeqRef.current;
     void (async () => {
       try {
         const newRaw = await acquireMicStream(deviceId);
-        if (disposedRef.current) {
+        if (disposedRef.current || seq !== switchSeqRef.current) {
           for (const t of newRaw.getTracks()) t.stop();
           return;
         }
@@ -302,6 +307,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         localStreamPromiseRef.current = Promise.resolve(nextStream);
         setLocalStream(nextStream);
       } catch (err) {
+        if (seq !== switchSeqRef.current) return;
         console.error('input device switch failed', err);
         setMicError('Could not switch microphone. Check the device is still connected.');
       }

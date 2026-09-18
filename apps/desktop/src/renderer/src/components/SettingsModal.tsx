@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useState, useRef } from 'react';
 import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi, Bell, FolderOpen } from 'lucide-react';
-import { resetSettingsPatch, sanitizeUiAccentColor, type PersistedSettings } from '@chickadee/shared';
+import { resetSettingsPatch, sanitizeUiAccentColor } from '@chickadee/shared';
 
 import { useSetting } from '../hooks/useSetting';
 import { DEFAULT_UI_ACCENT } from '../lib/userColors';
-import { writeSetting } from '../lib/settings';
+import { writeSettings } from '../lib/settings';
 import { SettingsShell } from './settings/SettingsShell';
 import type { SettingsModalProps, TabId } from './settings/types';
 import { SUBSECTIONS, TAB_LABELS, getSearchResults } from './settings/searchIndex';
@@ -49,9 +49,13 @@ import { ConnectionTab } from './settings/ConnectionTab';
 export type { SettingsModalProps } from './settings/types';
 
 export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
-  const { displayName, initialTab, initialSectionId, onClose, onChangeName, analyserNode } = props;
+  const { initialTab, initialSectionId, onClose, analyserNode } = props;
 
+  const [displayName, saveName] = useSetting('displayName');
   const [name, setName] = useState(displayName);
+  // Follows the saved name, or a rename from elsewhere (Import) would be written
+  // back over on the next blur.
+  useEffect(() => setName(displayName), [displayName]);
   const [activeTab, setActiveTab] = useState<TabId>((initialTab as TabId) ?? 'profile');
 
   useEffect(() => {
@@ -127,15 +131,13 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
 
   function commitName(): void {
     const trimmed = name.trim();
-    if (trimmed) onChangeName(trimmed);
+    if (trimmed) saveName(trimmed);
   }
 
   function resetAppSettings(): void {
     // Derived from SETTING_RESET_POLICY rather than listed by hand: the list
     // this replaced had silently stopped resetting five preferences.
-    for (const [key, value] of Object.entries(resetSettingsPatch())) {
-      writeSetting(key as keyof PersistedSettings, value as never);
-    }
+    writeSettings(resetSettingsPatch());
   }
 
   const searchResults = getSearchResults(searchQuery);

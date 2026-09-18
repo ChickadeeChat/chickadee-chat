@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
-import { normalizeHotkeys, normalizeMidiNotes, normalizePositionColors } from '../../lib/soundboardPositions';
+import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
+import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
+import { normalizePositionColors } from '../../lib/soundboardPositions';
 import { DEFAULTS } from '../../lib/settings';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
@@ -19,26 +21,18 @@ import type { SettingsModalProps } from './types';
 type SoundboardTabProps = Pick<
   SettingsModalProps,
   | 'midiAvailable'
-  | 'soundboardIconsEnabled' | 'onChangeSoundboardIconsEnabled'
-  | 'soundboardLabelsEnabled' | 'onChangeSoundboardLabelsEnabled'
   | 'selfColor'
   | 'onSetSoundboardClipIcon'
   | 'onSetSoundboardClipColor'
   | 'soundboardOwnClips' | 'soundboardGroups' | 'soundboardActiveClipCount'
   | 'onAddSoundboardFiles' | 'onAddSoundboardFilesFromPaths' | 'isAddingSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
   | 'onCreateSoundboardGroup' | 'onRenameSoundboardGroup' | 'onDeleteSoundboardGroup'
-  | 'onSetSoundboardClipShared' | 'onSetSoundboardGroupShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardGroup' | 'soundboardHotkeys' | 'onChangeSoundboardHotkeys' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
-  | 'soundboardMidiNotes' | 'onChangeSoundboardMidiNotes'
-  | 'soundboardGroupHotkeys' | 'onChangeSoundboardGroupHotkeys' | 'soundboardGroupMidiNotes' | 'onChangeSoundboardGroupMidiNotes'
+  | 'onSetSoundboardClipShared' | 'onSetSoundboardGroupShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardGroup' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
   | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
 >;
 
 export function SoundboardTab({
   midiAvailable,
-  soundboardIconsEnabled,
-  onChangeSoundboardIconsEnabled,
-  soundboardLabelsEnabled,
-  onChangeSoundboardLabelsEnabled,
   selfColor,
   onSetSoundboardClipIcon,
   onSetSoundboardClipColor,
@@ -57,14 +51,6 @@ export function SoundboardTab({
   onSetSoundboardGroupShared,
   onMoveSoundboardClip,
   onReorderSoundboardGroup,
-  soundboardHotkeys,
-  onChangeSoundboardHotkeys,
-  soundboardMidiNotes,
-  onChangeSoundboardMidiNotes,
-  soundboardGroupHotkeys,
-  onChangeSoundboardGroupHotkeys,
-  soundboardGroupMidiNotes,
-  onChangeSoundboardGroupMidiNotes,
   midiLearnTarget,
   onChangeMidiLearnTarget,
   soundboardActiveOwnClips,
@@ -111,23 +97,23 @@ export function SoundboardTab({
   const conflictFor = useKeybindConflicts(soundboardGroups);
   const midiConflictFor = useMidiConflicts(soundboardGroups);
 
-  // The same array Settings → Keybindings writes — one value, two entry points.
-  // Normalized first because the persisted default is `[]`: mapping over a
-  // short array would silently drop a write to any position past its end.
+  // The same lists Settings → Keybindings writes: one value, two entry points.
+  const bindings = useSoundboardBindings();
+
   function setPositionKey(position: number, key: string): void {
-    onChangeSoundboardHotkeys(normalizeHotkeys(soundboardHotkeys).map((k, i) => (i === position ? key : k)));
+    bindings.setHotkeys(bindings.hotkeys.map((k, i) => (i === position ? key : k)));
   }
 
   function setPositionMidiNote(position: number, note: number | null): void {
-    onChangeSoundboardMidiNotes(normalizeMidiNotes(soundboardMidiNotes).map((n, i) => (i === position ? note : n)));
+    bindings.setMidiNotes(bindings.midiNotes.map((n, i) => (i === position ? note : n)));
   }
 
   function setGroupKey(groupId: string, key: string): void {
-    onChangeSoundboardGroupHotkeys({ ...soundboardGroupHotkeys, [groupId]: key });
+    bindings.setGroupHotkeys({ ...bindings.groupHotkeys, [groupId]: key });
   }
 
   function setGroupMidiNote(groupId: string, note: number | null): void {
-    onChangeSoundboardGroupMidiNotes({ ...soundboardGroupMidiNotes, [groupId]: note });
+    bindings.setGroupMidiNotes({ ...bindings.groupMidiNotes, [groupId]: note });
   }
 
   // null when colouring by clip, which is what hides the manager's position swatches
@@ -141,13 +127,9 @@ export function SoundboardTab({
     );
   }
 
-  // A trigger key is shown IN the icon's slot or the label's, so the chosen
-  // slot is forced on and its row locked for as long as trigger keys use it.
-  // App owns the forcing itself (the values arriving here are already the
-  // effective ones); this is only the affordance, and the hint has to say why —
-  // a dimmed row also loses its tooltip to `pointer-events: none`.
-  const iconsForced = soundboardKeybindDisplay === 'icon';
-  const labelsForced = soundboardKeybindDisplay === 'label';
+  // A forced row is locked, and its hint has to say why: a dimmed row also loses
+  // its tooltip to `pointer-events: none`.
+  const tileSlots = useSoundboardTileSlots();
 
   return (
     <>
@@ -220,25 +202,25 @@ export function SoundboardTab({
       <ToggleRow
         label="Tile icons"
         hint={
-          iconsForced
+          tileSlots.iconsForced
             ? 'Locked on while trigger keys replace icons. Set "Show trigger keys" to Off to change.'
             : 'Show an icon on every soundboard tile.'
         }
-        value={soundboardIconsEnabled}
-        onChange={onChangeSoundboardIconsEnabled}
-        disabled={!soundboardEnabled || iconsForced}
+        value={tileSlots.icons}
+        onChange={tileSlots.setIconsEnabled}
+        disabled={!soundboardEnabled || tileSlots.iconsForced}
       />
 
       <ToggleRow
         label="Tile labels"
         hint={
-          labelsForced
+          tileSlots.labelsForced
             ? 'Locked on while trigger keys replace labels. Set "Show trigger keys" to Off to change.'
             : 'Show the sound name on every soundboard tile.'
         }
-        value={soundboardLabelsEnabled}
-        onChange={onChangeSoundboardLabelsEnabled}
-        disabled={!soundboardEnabled || labelsForced}
+        value={tileSlots.labels}
+        onChange={tileSlots.setLabelsEnabled}
+        disabled={!soundboardEnabled || tileSlots.labelsForced}
       />
 
       <SegmentedRow
@@ -315,9 +297,9 @@ export function SoundboardTab({
         onMoveClip={onMoveSoundboardClip}
         onReorderGroup={onReorderSoundboardGroup}
         activeOwnClips={soundboardActiveOwnClips}
-        hotkeys={soundboardHotkeys}
+        hotkeys={bindings.hotkeys}
         onBindPositionKey={setPositionKey}
-        midiNotes={soundboardMidiNotes}
+        midiNotes={bindings.midiNotes}
         onBindPositionMidiNote={setPositionMidiNote}
         learnTarget={midiLearnTarget}
         onChangeLearnTarget={onChangeMidiLearnTarget}
@@ -327,9 +309,9 @@ export function SoundboardTab({
         onSetClipColor={onSetSoundboardClipColor}
         positionColors={positionColors}
         onSetPositionColor={setPositionColor}
-        groupHotkeys={soundboardGroupHotkeys}
+        groupHotkeys={bindings.groupHotkeys}
         onBindGroupKey={setGroupKey}
-        groupMidiNotes={soundboardGroupMidiNotes}
+        groupMidiNotes={bindings.groupMidiNotes}
         onBindGroupMidiNote={setGroupMidiNote}
         midiAvailable={midiAvailable}
       />

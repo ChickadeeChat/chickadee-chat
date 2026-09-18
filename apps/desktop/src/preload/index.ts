@@ -445,12 +445,6 @@ const api = {
     invoke('chickadee:set-badge', count, dataUrl),
   /** Adjust the UI zoom factor */
   setZoomFactor: (factor: number): void => webFrame.setZoomFactor(factor),
-  /** Toggle launch-on-system-startup (packaged builds). */
-  setLoginItem: (open: boolean): Promise<void> =>
-    invoke('chickadee:set-login-item', open),
-  /** Pin/unpin the window above all other apps. */
-  setAlwaysOnTop: (on: boolean): Promise<void> =>
-    invoke('chickadee:set-always-on-top', on),
   /**
    * electron-updater against GitHub releases (NSIS-installed builds only —
    * main is a silent no-op for portable/dev, so these calls/events just never

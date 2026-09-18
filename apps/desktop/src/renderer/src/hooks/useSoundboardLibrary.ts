@@ -128,7 +128,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
     [enabled, customEnabled, library, positionColors],
   );
 
-  // Send-on-local-change (mirrors handleSaveAccent) + keep the join ref fresh.
+  // Send-on-local-change + keep the join ref fresh.
   //
   // Keyed on a VALUE signature of the advertised manifest, never on `library`
   // identity: this message fans out to the WHOLE space (broadcastSpace), and

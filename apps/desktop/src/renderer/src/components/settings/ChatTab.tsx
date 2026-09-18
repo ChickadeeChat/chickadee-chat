@@ -20,30 +20,25 @@ import type { SettingsModalProps } from './types';
 
 type ChatTabProps = Pick<
   SettingsModalProps,
-  | 'chatHistoryPersist' | 'onChangeChatHistoryPersist' | 'onClearChatHistory'
+  | 'onClearChatHistory'
   | 'midiAvailable' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
-  | 'chatTtsEnabled' | 'onChangeChatTtsEnabled'
-  | 'voicePreference' | 'onChangeVoicePreference'
 >;
 
 export function ChatTab({
-  chatHistoryPersist,
-  onChangeChatHistoryPersist,
   onClearChatHistory,
-  chatTtsEnabled,
-  onChangeChatTtsEnabled,
-  voicePreference,
-  onChangeVoicePreference,
   midiAvailable,
   midiLearnTarget,
   onChangeMidiLearnTarget,
 }: ChatTabProps): React.JSX.Element {
   const [chatEnabled, onChangeChatEnabled] = useSetting('chatEnabled');
+  const [voicePreference, onChangeVoicePreference] = useSetting('voicePreference');
   const [chatFontSize, onChangeChatFontSize] = useSetting('chatFontSize');
+  const [chatHistoryPersist, onChangeChatHistoryPersist] = useSetting('chatHistoryPersist');
   const [chatPanelKey, onChangeChatPanelKey] = useSetting('chatPanelKey');
   const [chatShowAvatars, onChangeChatShowAvatars] = useSetting('chatShowAvatars');
   const [chatSpellCheck, onChangeChatSpellCheck] = useSetting('chatSpellCheck');
   const [chatImageDownload, onChangeChatImageDownload] = useSetting('chatImageDownload');
+  const [chatTtsEnabled, onChangeChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [chatTtsSpeakName, onChangeChatTtsSpeakName] = useSetting('chatTtsSpeakName');
   const [chatTtsSpeakOwnMessages, onChangeChatTtsSpeakOwnMessages] = useSetting('chatTtsSpeakOwnMessages');
   const [chatTtsSpeakWhenFocused, onChangeChatTtsSpeakWhenFocused] = useSetting('chatTtsSpeakWhenFocused');

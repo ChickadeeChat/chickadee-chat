@@ -236,8 +236,6 @@ export interface InvokeChannels {
   'chickadee:set-tray-icon': (dataUrl: string) => Promise<void>;
   'chickadee:set-tray-room': (label: string | null) => Promise<void>;
   'chickadee:set-badge': (count: number, dataUrl: string | null) => Promise<void>;
-  'chickadee:set-login-item': (open: boolean) => Promise<void>;
-  'chickadee:set-always-on-top': (on: boolean) => Promise<void>;
 
   'chickadee:check-for-updates': () => Promise<void>;
   'chickadee:download-update': () => Promise<void>;

@@ -9,6 +9,7 @@ import {
   removeRecentStatus,
   resolveCustomStatus,
   resolveExpiryTimestamp,
+  resolveRecentStatuses,
 } from './customStatus';
 
 const GAMEPAD = String.fromCodePoint(0x1f3ae);
@@ -165,6 +166,14 @@ describe('resolveCustomStatus', () => {
     });
     expect(resolveCustomStatus({ emoji: 'not-an-emoji', text: '' })).toBeNull();
     expect(resolveCustomStatus(undefined)).toBeNull();
+  });
+});
+
+describe('resolveRecentStatuses', () => {
+  it('drops malformed entries one by one, and a list that is not a list', () => {
+    const brb = { emoji: '', text: 'brb' };
+    expect(resolveRecentStatuses([brb, { emoji: 'x', text: '' }, null, 'brb'])).toEqual([brb]);
+    expect(resolveRecentStatuses('brb')).toEqual([]);
   });
 });
 

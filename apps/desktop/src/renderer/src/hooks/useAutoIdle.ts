@@ -6,8 +6,8 @@ import { useSetting } from './useSetting';
 
 /**
  * Main detects (powerMonitor, pushed on transitions only); this decides. Main
- * never writes `status` itself — `applyStatus` is the single writer and the one
- * `status-state` send site, and a second writer would break that invariant.
+ * never writes `status` itself: its copy of the settings never reaches the
+ * renderer's store, which is what the UI shows and useCustomStatus announces.
  */
 export function useAutoIdle(status: PresenceStatus, applyStatus: (s: PresenceStatus) => void): void {
   const [autoIdleMinutes] = useSetting('autoIdleMinutes');

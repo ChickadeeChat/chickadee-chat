@@ -30,10 +30,6 @@ type AudioTabProps = Pick<
   SettingsModalProps,
   | 'inputDevices' | 'outputDevices'
   | 'midiAvailable' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
-  | 'inputDeviceId' | 'onChangeInputDevice'
-  | 'noiseSuppression' | 'onChangeNoiseSuppression'
-  | 'echoCancellation' | 'onChangeEchoCancellation'
-  | 'autoGainControl' | 'onChangeAutoGainControl'
   | 'analyserNode'
   | 'soundboardGroups'
 > & {
@@ -43,14 +39,6 @@ type AudioTabProps = Pick<
 export function AudioTab({
   inputDevices,
   outputDevices,
-  inputDeviceId,
-  onChangeInputDevice,
-  noiseSuppression,
-  onChangeNoiseSuppression,
-  echoCancellation,
-  onChangeEchoCancellation,
-  autoGainControl,
-  onChangeAutoGainControl,
   analyserNode,
   soundboardGroups,
   micBars,
@@ -58,6 +46,10 @@ export function AudioTab({
   midiLearnTarget,
   onChangeMidiLearnTarget,
 }: AudioTabProps): React.JSX.Element {
+  const [inputDeviceId, onChangeInputDevice] = useSetting('inputDeviceId');
+  const [noiseSuppression, onChangeNoiseSuppression] = useSetting('noiseSuppression');
+  const [echoCancellation, onChangeEchoCancellation] = useSetting('echoCancellation');
+  const [autoGainControl, onChangeAutoGainControl] = useSetting('autoGainControl');
   const [outputDeviceId, onChangeOutputDevice] = useSetting('outputDeviceId');
   const [audioQuality, onChangeAudioQuality] = useSetting('audioQuality');
   const [inputMode, onChangeInputMode] = useSetting('inputMode');

@@ -40,8 +40,8 @@ function SoundboardTileButtonImpl({
   // slot the icon or the label would have occupied, so the tile keeps the
   // geometry the panel's --icons/--labels classes size it for.
   //
-  // Still gated on that element being shown, even though App forces the chosen
-  // one on (soundboardIconsShown/soundboardLabelsShown): the alternative is a
+  // Still gated on that element being shown, even though useSoundboardTileSlots
+  // forces the chosen one on: the alternative is a
   // key rendered into a slot the grid isn't sized for, off a settings file that
   // predates the forcing or was hand-edited. The tile degrades to its normal
   // look instead.

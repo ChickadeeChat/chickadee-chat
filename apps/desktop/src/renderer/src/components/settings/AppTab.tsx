@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
-import { DEFAULTS, readSetting, writeSetting } from '../../lib/settings';
+import { DEFAULTS, readSetting, writeSettings } from '../../lib/settings';
 import { buildSettingsBackup, readSettingsBackup, type PersistedSettings } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
@@ -12,26 +12,21 @@ import type { SettingsModalProps } from './types';
 
 type AppTabProps = Pick<
   SettingsModalProps,
-  | 'launchOnStartup' | 'onChangeLaunchOnStartup'
-  | 'alwaysOnTop' | 'onChangeAlwaysOnTop'
-  | 'rememberWindowBounds' | 'onChangeRememberWindowBounds' | 'onResetLayout'
+  | 'onResetLayout'
   | 'onResetPeerVolumes' | 'onImportSpaces'
 > & {
   onResetSettings: () => void;
 };
 
 export function AppTab({
-  launchOnStartup,
-  onChangeLaunchOnStartup,
-  alwaysOnTop,
-  onChangeAlwaysOnTop,
-  rememberWindowBounds,
-  onChangeRememberWindowBounds,
   onResetLayout,
   onResetPeerVolumes,
   onImportSpaces,
   onResetSettings,
 }: AppTabProps): React.JSX.Element {
+  const [launchOnStartup, onChangeLaunchOnStartup] = useSetting('launchOnStartup');
+  const [alwaysOnTop, onChangeAlwaysOnTop] = useSetting('alwaysOnTop');
+  const [rememberWindowBounds, onChangeRememberWindowBounds] = useSetting('rememberWindowBounds');
   const [closeBehavior, onChangeCloseBehavior] = useSetting('closeBehavior');
   const [startMinimized, onChangeStartMinimized] = useSetting('startMinimized');
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
@@ -76,8 +71,8 @@ export function AppTab({
         return;
       }
       const { spaces, ...rest } = restored;
-      // Same loop as Reset, so every useSetting subscriber updates live.
-      for (const [key, value] of Object.entries(rest)) writeSetting(key as keyof PersistedSettings, value as never);
+      // Through the store, like Reset, so subscribers update live and setting effects run.
+      writeSettings(rest);
       if (spaces) onImportSpaces(spaces);
       showNotice(`Imported ${Object.keys(restored).length} settings.`);
     });
