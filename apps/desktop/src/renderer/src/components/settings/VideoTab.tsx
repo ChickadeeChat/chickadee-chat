@@ -25,7 +25,7 @@ import {
 
 type VideoTabProps = Pick<
   SettingsModalProps,
-  | 'hasCamera' | 'videoInputDevices' | 'cameraOn' | 'soundboardGroups'
+  | 'hasCamera' | 'videoInputDevices' | 'cameraOn'
   | 'midiAvailable' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
 > & { openSectionId?: string | null };
 
@@ -34,7 +34,6 @@ export function VideoTab({
   hasCamera = true,
   videoInputDevices,
   cameraOn = false,
-  soundboardGroups,
   openSectionId,
   midiAvailable,
   midiLearnTarget,
@@ -50,8 +49,8 @@ export function VideoTab({
   const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
   const [screenShareAudio, onChangeScreenShareAudio] = useSetting('screenShareAudio');
-  const conflictFor = useKeybindConflicts(soundboardGroups);
-  const midiConflictFor = useMidiConflicts(soundboardGroups);
+  const conflictFor = useKeybindConflicts();
+  const midiConflictFor = useMidiConflicts();
   const cameraControlsEnabled = hasCamera;
   // Behind a button, never auto-started: opening Settings must not light the
   // webcam LED. Yields to a live camera rather than opening a second handle.

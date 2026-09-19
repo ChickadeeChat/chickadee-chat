@@ -1,11 +1,5 @@
 import type { SpaceInfo, SpacePresence } from '@chickadee/shared';
-import type {
-  CustomSfxSlot,
-  CustomStatus,
-  SoundboardGroup,
-  SoundboardIconName,
-  SoundboardLibraryClip,
-} from '@chickadee/shared';
+import type { CustomSfxSlot, CustomStatus } from '@chickadee/shared';
 import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 
 export type TabId = 'profile' | 'audio' | 'video' | 'sfx' | 'chat' | 'reactions' | 'files' | 'notifications' | 'ui' | 'app' | 'keybindings' | 'soundboard' | 'connection';
@@ -37,36 +31,11 @@ export interface SettingsModalProps {
   spacePresence: SpacePresence[];
   /** Restores Spaces from a backup through useSpaces, the single writer, so the live list updates too. */
   onImportSpaces: (spaces: SpaceInfo[]) => void;
-  soundboardOwnClips: SoundboardLibraryClip[];
-  soundboardGroups: SoundboardGroup[];
-  soundboardActiveClipCount: number;
-  onAddSoundboardFiles: (groupId?: string) => void;
-  onAddSoundboardFilesFromPaths: (paths: string[], groupId?: string) => void;
-  isAddingSoundboardFiles: boolean;
-  onRemoveSoundboardClip: (hash: string) => void;
-  soundboardAddError: string | null;
-  onCreateSoundboardGroup: (name: string) => void;
-  onRenameSoundboardGroup: (id: string, name: string) => void;
-  /** Set a clip's tile icon, or `null` to clear it. Advertised to peers. */
-  onSetSoundboardClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
-  /** Set a clip's custom tile accent color, or `null`/`''` to clear it. Advertised to peers, so it re-broadcasts the manifest. */
-  onSetSoundboardClipColor: (hash: string, color: string | null) => void;
-  onDeleteSoundboardGroup: (id: string) => void;
-  /** Advertise or retract ONE clip; the group toggle is the bulk arm of the same switch. */
-  onSetSoundboardClipShared: (hash: string, shared: boolean) => void;
-  onSetSoundboardGroupShared: (id: string, shared: boolean) => void;
-  onMoveSoundboardClip: (hash: string, groupId: string, beforeHash: string | null) => void;
-  /** Reposition a group. Order decides which hotkey positions its clips occupy (see activeClips). */
-  onReorderSoundboardGroup: (id: string, beforeId: string | null) => void;
   midiAvailable: boolean;
   midiDeviceCount: number;
   /** Which binding id is capturing the next pad press, or null. One target for every family. */
   midiLearnTarget: string | null;
   onChangeMidiLearnTarget: (id: string | null) => void;
-  /** Active clips in display order, for each position's live 'currently plays' label. */
-  soundboardActiveOwnClips: SoundboardLibraryClip[];
-  onRenameSoundboardClip: (hash: string, name: string) => void;
-  soundboardActionError: string | null;
   initialTab?: string;
   initialSectionId?: string;
 

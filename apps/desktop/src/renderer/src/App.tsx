@@ -55,23 +55,8 @@ import { useStageSpotlight } from './hooks/useStageSpotlight';
 import { useFileTransfers } from './hooks/useFileTransfers';
 import { useSharedFolderStatus } from './hooks/useSharedFolderStatus';
 import { useAppUpdate } from './hooks/useAppUpdate';
-import { useSoundboardLibrary, useSoundboardLibraryStatus } from './hooks/useSoundboardLibrary';
+import { useSoundboardLibrary } from './hooks/useSoundboardLibrary';
 import { useSoundboardManifest } from './hooks/useSoundboardManifest';
-import {
-  addFiles as addSoundboardFiles,
-  addFilesFromPaths as addSoundboardFilesFromPaths,
-  createGroup as createSoundboardGroup,
-  deleteGroup as deleteSoundboardGroup,
-  moveClip as moveSoundboardClip,
-  removeClip as removeSoundboardClip,
-  renameClip as renameSoundboardClip,
-  renameGroup as renameSoundboardGroup,
-  reorderGroup as reorderSoundboardGroup,
-  setClipColor as setSoundboardClipColor,
-  setClipIcon as setSoundboardClipIcon,
-  setClipShared as setSoundboardClipShared,
-  setGroupShared as setSoundboardGroupShared,
-} from './lib/soundboardLibrary';
 import { useSoundboardPlayback } from './hooks/useSoundboardPlayback';
 import { useSoundboardSync } from './hooks/useSoundboardSync';
 import { useWindowFocus } from './hooks/useWindowFocus';
@@ -1050,7 +1035,6 @@ export function App(): React.JSX.Element {
     positionColors: activePositionColors,
   });
   const soundboardLibrary = useSoundboardLibrary();
-  const soundboardStatus = useSoundboardLibraryStatus();
   // The only clips this device will serve to a peer, and the only ones a peer
   // may trigger on it beyond what the room advertises: its own, currently
   // marked shared. Memoized so both hooks' ref mirrors are stable.
@@ -1106,7 +1090,6 @@ export function App(): React.JSX.Element {
     midiNotes: soundboardMidiNotes,
     setMidiNotes: applySoundboardMidiNotes,
     groupHotkeys: soundboardGroupHotkeys,
-    setGroupHotkeys: applySoundboardGroupHotkeys,
     groupMidiNotes: soundboardGroupMidiNotes,
     setGroupMidiNotes: applySoundboardGroupMidiNotes,
   } = useSoundboardBindings();
@@ -1115,6 +1098,13 @@ export function App(): React.JSX.Element {
   const [rawKeybindMidiNotes, applyKeybindMidiNotes] = useSetting('keybindMidiNotes');
   const keybindMidiNotes = useMemo(() => normalizeKeybindMidiNotes(rawKeybindMidiNotes), [rawKeybindMidiNotes]);
   const [midiLearnTarget, setMidiLearnTarget] = useState<string | null>(null);
+  // Armed on a group that has since been deleted, the learn would swallow the
+  // next pad press into a binding for a group no longer there.
+  useEffect(() => {
+    if (midiLearnTarget?.startsWith('group:') && !soundboardLibrary.groups.some((g) => groupId(g.id) === midiLearnTarget)) {
+      setMidiLearnTarget(null);
+    }
+  }, [midiLearnTarget, soundboardLibrary.groups]);
 
   const soundboardPositions = useSoundboardHotkeys({
     hotkeys: soundboardHotkeys,
@@ -2518,43 +2508,10 @@ export function App(): React.JSX.Element {
             resetPeerVolumes();
             resetPeerScreenVolumes();
           }}
-          soundboardOwnClips={soundboardLibrary.clips}
-          soundboardGroups={soundboardLibrary.groups}
-          soundboardActiveClipCount={soundboardLibrary.active.length}
-          onAddSoundboardFiles={addSoundboardFiles}
-          onAddSoundboardFilesFromPaths={addSoundboardFilesFromPaths}
-          isAddingSoundboardFiles={soundboardStatus.adding}
-          onRemoveSoundboardClip={removeSoundboardClip}
-          soundboardAddError={soundboardStatus.addError}
-          onCreateSoundboardGroup={createSoundboardGroup}
-          onRenameSoundboardGroup={renameSoundboardGroup}
-          onDeleteSoundboardGroup={(id) => {
-            deleteSoundboardGroup(id);
-            if (midiLearnTarget === groupId(id)) setMidiLearnTarget(null);
-            if (id in soundboardGroupHotkeys) {
-              const nextKeys = { ...soundboardGroupHotkeys };
-              delete nextKeys[id];
-              applySoundboardGroupHotkeys(nextKeys);
-            }
-            if (id in soundboardGroupMidiNotes) {
-              const nextMidi = { ...soundboardGroupMidiNotes };
-              delete nextMidi[id];
-              applySoundboardGroupMidiNotes(nextMidi);
-            }
-          }}
-          onSetSoundboardClipShared={setSoundboardClipShared}
-          onSetSoundboardGroupShared={setSoundboardGroupShared}
-          onMoveSoundboardClip={moveSoundboardClip}
-          onReorderSoundboardGroup={reorderSoundboardGroup}
           midiAvailable={midiStatus.available}
           midiDeviceCount={midiStatus.deviceCount}
           midiLearnTarget={midiLearnTarget}
           onChangeMidiLearnTarget={setMidiLearnTarget}
-          soundboardActiveOwnClips={soundboardLibrary.active}
-          onRenameSoundboardClip={renameSoundboardClip}
-          onSetSoundboardClipIcon={setSoundboardClipIcon}
-          onSetSoundboardClipColor={setSoundboardClipColor}
-          soundboardActionError={soundboardStatus.notice}
           onClearChatHistory={clearChatView}
           analyserNode={mesh.analyserNode}
           onClose={() => { setSettingsOpen(false); setSettingsInitialTab('profile'); setSettingsInitialSectionId(undefined); }}

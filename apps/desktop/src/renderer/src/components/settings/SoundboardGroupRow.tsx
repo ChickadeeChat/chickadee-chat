@@ -3,6 +3,8 @@ import { AlertTriangle, ChevronDown, GripVertical, Pencil, Plus, Trash2 } from '
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
+import { addFiles, deleteGroup, groupToggleTurnsOn, renameGroup, toggleGroup } from '../../lib/soundboardLibrary';
 import { ClipDropZone } from './SoundboardClipDropZone';
 
 export interface DragContext {
@@ -19,21 +21,12 @@ interface GroupGroupProps extends DragContext {
   /** Why activating ONE more clip is blocked, or null. Library-wide, so it's the same string for every row. */
   clipBlockedReason: string | null;
   showColor: boolean;
-  onAddFiles: (groupId?: string) => void;
-  onAddFilesFromPaths: (paths: string[], groupId?: string) => void;
-  isAddingFiles: boolean;
-  onRemoveClip: (hash: string) => void;
-  onRenameClip: (hash: string, name: string) => void;
   /** Open the icon picker for this clip. Owned by SoundboardManager so the picker renders outside every drop-target subtree. */
   onEditIcon: (hash: string) => void;
   /** Open the color picker for this clip. Owned by SoundboardManager so the picker renders outside every drop-target subtree. */
   onEditColor: (hash: string) => void;
   /** Open the trim editor for this clip, owned by SoundboardManager for the same reason. */
   onEditTrim: (hash: string) => void;
-  onRenameGroup: (id: string, name: string) => void;
-  onDeleteGroup: (id: string) => void;
-  onSetClipShared: (hash: string, shared: boolean) => void;
-  onSetGroupShared: (id: string, shared: boolean) => void;
   /** The last group can't cascade its clips anywhere, so deleting it takes them with it. */
   isLastGroup: boolean;
   onGroupGripPointerDown: (id: string, e: React.PointerEvent) => void;
@@ -51,23 +44,15 @@ export function GroupGroup({
   soundboardVolume,
   clipBlockedReason,
   showColor,
-  onAddFiles,
-  onAddFilesFromPaths,
-  isAddingFiles,
-  onRemoveClip,
-  onRenameClip,
   onEditIcon,
   onEditColor,
   onEditTrim,
-  onRenameGroup,
-  onDeleteGroup,
-  onSetClipShared,
-  onSetGroupShared,
   isLastGroup,
   isCollapsed,
   onToggleCollapse,
   ...dragContext
 }: GroupGroupProps): React.JSX.Element {
+  const { adding } = useSoundboardLibraryStatus();
   const [name, setName] = useState(group.name);
   const [isEditingName, setIsEditingName] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
@@ -86,7 +71,7 @@ export function GroupGroup({
 
   function commitRename(): void {
     const trimmed = name.trim();
-    if (trimmed && trimmed !== group.name) onRenameGroup(group.id, trimmed);
+    if (trimmed && trimmed !== group.name) renameGroup(group.id, trimmed);
     else setName(group.name);
     setIsEditingName(false);
   }
@@ -104,7 +89,7 @@ export function GroupGroup({
     if (deleteArmed) {
       cancelArmDelete();
       setDeleteArmed(false);
-      onDeleteGroup(group.id);
+      deleteGroup(group.id);
     } else {
       setDeleteArmed(true);
       armDelete(4000);
@@ -113,14 +98,12 @@ export function GroupGroup({
 
   // Derived from the clips, never stored: a group is order plus this bulk
   // switch, so "Active" has to mean "all of these are", not a flag that can
-  // disagree with them. **Only a fully-inactive group turns ON** — anything
-  // partly lit turns fully off, the way a tri-state checkbox behaves: the
-  // button reads as one switch, and "some are on" is nearer on than off. It is
-  // never disabled by the cap: main fills as many as fit and reports the rest,
-  // so a group too big for the free slots still activates as far as it can
-  // (landing on Partial, from which one more click clears it).
+  // disagree with them. It is never disabled by the cap: main fills as many as
+  // fit and reports the rest, so a group too big for the free slots still
+  // activates as far as it can (landing on Partial, from which one more click
+  // clears it).
   const shareState = groupShareState(clips, group.id);
-  const shareTurnsOn = shareState === 'none';
+  const shareTurnsOn = groupToggleTurnsOn(shareState);
   const shareLabel = shareState === 'all' ? 'Active' : shareState === 'partial' ? 'Partial' : 'Inactive';
   const shareClass = `seg-btn soundboard-manager__state-btn seg-btn--soundboard-${shareLabel.toLowerCase()}`;
 
@@ -203,12 +186,12 @@ export function GroupGroup({
         <button
           type="button"
           className="icon-btn icon-btn--sm"
-          disabled={disabled || isAddingFiles}
+          disabled={disabled || adding}
           title={`Add a sound to "${group.name}"`}
           aria-label={`Add a sound to ${group.name}`}
           onClick={() => {
             onToggleCollapse(false);
-            onAddFiles(group.id);
+            addFiles(group.id);
           }}
         >
           <Plus size={14} strokeWidth={2.5} />
@@ -219,7 +202,7 @@ export function GroupGroup({
             className={shareClass}
             disabled={disabled}
             title={`${shareTurnsOn ? 'Share' : 'Retract'} every sound in "${group.name}"`}
-            onClick={() => onSetGroupShared(group.id, shareTurnsOn)}
+            onClick={() => toggleGroup(group.id)}
           >
             <span>{shareLabel}</span>
           </button>
@@ -255,13 +238,9 @@ export function GroupGroup({
           clips={clips}
           disabled={disabled}
           soundboardVolume={soundboardVolume}
-          onAddFilesFromPaths={onAddFilesFromPaths}
-          onRemoveClip={onRemoveClip}
-          onRenameClip={onRenameClip}
           onEditIcon={onEditIcon}
           onEditColor={onEditColor}
           onEditTrim={onEditTrim}
-          onSetClipShared={onSetClipShared}
           blockedReason={clipBlockedReason}
           showColor={showColor}
           {...dragContext}

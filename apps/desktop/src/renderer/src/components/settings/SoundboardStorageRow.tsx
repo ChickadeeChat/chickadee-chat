@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import type { SoundboardLibraryClip, SoundboardStorageStats } from '@chickadee/shared';
+import type { SoundboardStorageStats } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SettingsRow } from './SettingsRow';
-
-interface SoundboardStorageRowProps {
-  /** The own-clip library — only used as a refresh trigger, since adding/removing a clip shifts `ownBytes`. */
-  clips: SoundboardLibraryClip[];
-}
 
 /**
  * The clip cache's on-disk footprint, split into "yours" and "synced from
@@ -27,7 +23,9 @@ interface SoundboardStorageRowProps {
  * rather than threading four more props through SettingsModal (same call
  * SoundboardManager's own preview button makes with playClip).
  */
-export function SoundboardStorageRow({ clips }: SoundboardStorageRowProps): React.JSX.Element {
+export function SoundboardStorageRow(): React.JSX.Element {
+  // Only a refresh trigger: adding or removing a clip shifts `ownBytes`.
+  const { clips } = useSoundboardLibrary();
   const [stats, setStats] = useState<SoundboardStorageStats | null>(null);
   const [clearing, setClearing] = useState(false);
   const [armed, setArmed] = useState(false);

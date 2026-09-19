@@ -3,6 +3,7 @@ import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
+import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
 import { normalizePositionColors } from '../../lib/soundboardPositions';
 import { DEFAULTS } from '../../lib/settings';
@@ -20,43 +21,16 @@ import type { SettingsModalProps } from './types';
 
 type SoundboardTabProps = Pick<
   SettingsModalProps,
-  | 'midiAvailable'
-  | 'selfColor'
-  | 'onSetSoundboardClipIcon'
-  | 'onSetSoundboardClipColor'
-  | 'soundboardOwnClips' | 'soundboardGroups' | 'soundboardActiveClipCount'
-  | 'onAddSoundboardFiles' | 'onAddSoundboardFilesFromPaths' | 'isAddingSoundboardFiles' | 'onRemoveSoundboardClip' | 'soundboardAddError'
-  | 'onCreateSoundboardGroup' | 'onRenameSoundboardGroup' | 'onDeleteSoundboardGroup'
-  | 'onSetSoundboardClipShared' | 'onSetSoundboardGroupShared' | 'onMoveSoundboardClip' | 'onReorderSoundboardGroup' | 'soundboardActiveOwnClips' | 'onRenameSoundboardClip' | 'soundboardActionError'
-  | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
+  'midiAvailable' | 'selfColor' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
 >;
 
 export function SoundboardTab({
   midiAvailable,
   selfColor,
-  onSetSoundboardClipIcon,
-  onSetSoundboardClipColor,
-  soundboardOwnClips,
-  soundboardGroups,
-  soundboardActiveClipCount,
-  onAddSoundboardFiles,
-  onAddSoundboardFilesFromPaths,
-  isAddingSoundboardFiles,
-  onRemoveSoundboardClip,
-  soundboardAddError,
-  onCreateSoundboardGroup,
-  onRenameSoundboardGroup,
-  onDeleteSoundboardGroup,
-  onSetSoundboardClipShared,
-  onSetSoundboardGroupShared,
-  onMoveSoundboardClip,
-  onReorderSoundboardGroup,
   midiLearnTarget,
   onChangeMidiLearnTarget,
-  soundboardActiveOwnClips,
-  onRenameSoundboardClip,
-  soundboardActionError,
 }: SoundboardTabProps): React.JSX.Element {
+  const { addError } = useSoundboardLibraryStatus();
   const [soundboardButtonEnabled, onChangeSoundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
   const [soundboardCustomEnabled, onChangeSoundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled, onChangeSoundboardEnabled] = useSetting('soundboardEnabled');
@@ -84,18 +58,9 @@ export function SoundboardTab({
     onChangeCollapsedGroups([...next]);
   }
 
-  function handleDeleteGroup(id: string): void {
-    if (collapsedGroups.has(id)) {
-      const next = new Set(collapsedGroups);
-      next.delete(id);
-      onChangeCollapsedGroups([...next]);
-    }
-    onDeleteSoundboardGroup(id);
-  }
-
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
-  const conflictFor = useKeybindConflicts(soundboardGroups);
-  const midiConflictFor = useMidiConflicts(soundboardGroups);
+  const conflictFor = useKeybindConflicts();
+  const midiConflictFor = useMidiConflicts();
 
   // The same lists Settings → Keybindings writes: one value, two entry points.
   const bindings = useSoundboardBindings();
@@ -274,39 +239,20 @@ export function SoundboardTab({
 
       <hr className="settings-divider" />
 
-      {soundboardAddError && <p className="field-error">{soundboardAddError}</p>}
+      {addError && <p className="field-error">{addError}</p>}
 
       <SoundboardManager
-        clips={soundboardOwnClips}
-        groups={soundboardGroups}
-        activeClipCount={soundboardActiveClipCount}
-        notice={soundboardActionError}
         disabled={customDisabled}
         soundboardVolume={soundboardVolume}
-        onAddFiles={onAddSoundboardFiles}
-        onAddFilesFromPaths={onAddSoundboardFilesFromPaths}
-        isAddingFiles={isAddingSoundboardFiles}
-        onRemoveClip={onRemoveSoundboardClip}
-        onCreateGroup={onCreateSoundboardGroup}
-        onRenameGroup={onRenameSoundboardGroup}
-        onDeleteGroup={handleDeleteGroup}
         collapsedGroups={collapsedGroups}
         onToggleCollapseGroup={handleToggleCollapseGroup}
-        onSetClipShared={onSetSoundboardClipShared}
-        onSetGroupShared={onSetSoundboardGroupShared}
-        onMoveClip={onMoveSoundboardClip}
-        onReorderGroup={onReorderSoundboardGroup}
-        activeOwnClips={soundboardActiveOwnClips}
         hotkeys={bindings.hotkeys}
         onBindPositionKey={setPositionKey}
         midiNotes={bindings.midiNotes}
         onBindPositionMidiNote={setPositionMidiNote}
         learnTarget={midiLearnTarget}
         onChangeLearnTarget={onChangeMidiLearnTarget}
-        onRenameClip={onRenameSoundboardClip}
         selfColor={selfColor}
-        onSetClipIcon={onSetSoundboardClipIcon}
-        onSetClipColor={onSetSoundboardClipColor}
         positionColors={positionColors}
         onSetPositionColor={setPositionColor}
         groupHotkeys={bindings.groupHotkeys}
@@ -319,7 +265,7 @@ export function SoundboardTab({
       <hr className="settings-divider" />
       <SettingsSection id="section-soundboard-storage" title="Storage" />
 
-      <SoundboardStorageRow clips={soundboardOwnClips} />
+      <SoundboardStorageRow />
 
       <hr className="settings-divider" />
       <SettingsSection id="section-soundboard-keybindings" title="Keybindings" />

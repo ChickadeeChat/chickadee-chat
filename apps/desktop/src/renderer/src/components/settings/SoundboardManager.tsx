@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, GripVertical } from 'lucide-react';
-import type { SoundboardGroup, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS, remainingActiveSlots } from '@chickadee/shared';
+import { useSoundboardLibrary, useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
+import { createGroup, moveClip, reorderGroup, setClipColor, setClipIcon } from '../../lib/soundboardLibrary';
 import { SoundboardIconPicker } from './SoundboardIconPicker';
 import { SoundboardColorPicker } from './SoundboardColorPicker';
 import { SoundboardTrimEditor } from './SoundboardTrimEditor';
@@ -11,26 +13,8 @@ import { resolveDropTarget, type DragStart, type DragTarget } from './soundboard
 import { stopClipPreview } from '../../lib/soundboardPlayer';
 
 interface SoundboardManagerProps {
-  clips: SoundboardLibraryClip[];
-  groups: SoundboardGroup[];
-  activeClipCount: number;
-  /** Transient feedback for the last action — rendered in the totals row, which is always one line, so it can never shift the list. */
-  notice: string | null;
   disabled: boolean;
   soundboardVolume: number;
-  onAddFiles: (groupId?: string) => void;
-  onAddFilesFromPaths: (paths: string[], groupId?: string) => void;
-  isAddingFiles: boolean;
-  onRemoveClip: (hash: string) => void;
-  onCreateGroup: (name: string) => void;
-  onRenameGroup: (id: string, name: string) => void;
-  onDeleteGroup: (id: string) => void;
-  onSetClipShared: (hash: string, shared: boolean) => void;
-  onSetGroupShared: (id: string, shared: boolean) => void;
-  onMoveClip: (hash: string, groupId: string, beforeHash: string | null) => void;
-  onReorderGroup: (id: string, beforeId: string | null) => void;
-  /** Active clips in display order — index N is what trigger position N plays. Drives the hotkey-profile column. */
-  activeOwnClips: SoundboardLibraryClip[];
   /** Index-aligned accelerators for the trigger positions, already normalized. */
   hotkeys: string[];
   /** Bind (or clear, with '') the key for one position — the same value Settings → Keybindings edits. */
@@ -39,10 +23,7 @@ interface SoundboardManagerProps {
   onBindPositionMidiNote: (position: number, note: number | null) => void;
   learnTarget: string | null;
   onChangeLearnTarget: (id: string | null) => void;
-  onRenameClip: (hash: string, name: string) => void;
   selfColor: string;
-  onSetClipIcon: (hash: string, icon: SoundboardIconName | null) => void;
-  onSetClipColor: (hash: string, color: string | null) => void;
   /** Index-aligned tile colours for the trigger positions, or null when colouring by clip. */
   positionColors: string[] | null;
   /** Set (or clear, with null) one position's colour. */
@@ -109,34 +90,15 @@ function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
  * drag-drop cursor artifacts of any kind.
  */
 export function SoundboardManager({
-  clips,
-  groups,
-  activeClipCount,
-  notice,
   disabled,
   soundboardVolume,
-  onAddFiles,
-  onAddFilesFromPaths,
-  isAddingFiles,
-  onRemoveClip,
-  onCreateGroup,
-  onRenameGroup,
-  onDeleteGroup,
-  onSetClipShared,
-  onSetGroupShared,
-  onMoveClip,
-  onReorderGroup,
-  activeOwnClips,
   hotkeys,
   onBindPositionKey,
   midiNotes,
   onBindPositionMidiNote,
   learnTarget,
   onChangeLearnTarget,
-  onRenameClip,
   selfColor,
-  onSetClipIcon,
-  onSetClipColor,
   positionColors,
   onSetPositionColor,
   groupHotkeys,
@@ -147,6 +109,10 @@ export function SoundboardManager({
   collapsedGroups,
   onToggleCollapseGroup,
 }: SoundboardManagerProps): React.JSX.Element {
+  const { clips, groups, active } = useSoundboardLibrary();
+  // Transient feedback for the last action, rendered in the totals row, which is
+  // always one line, so it can never shift the list.
+  const { notice } = useSoundboardLibraryStatus();
   const [newGroupName, setNewGroupName] = useState('');
   /** Hash of the clip whose icon picker is open, or null for closed. */
   const [iconEditHash, setIconEditHash] = useState<string | null>(null);
@@ -168,7 +134,7 @@ export function SoundboardManager({
   function handleCreate(): void {
     const name = newGroupName.trim();
     if (!name) return;
-    onCreateGroup(name);
+    createGroup(name);
     setNewGroupName('');
   }
 
@@ -212,10 +178,10 @@ export function SoundboardManager({
         rafId = null;
       }
       if (target?.kind === 'clip') {
-        onMoveClip(dragStart!.id, target.groupId, target.beforeHash);
+        moveClip(dragStart!.id, target.groupId, target.beforeHash);
         onToggleCollapseGroup(target.groupId, false);
       } else if (target?.kind === 'group') {
-        onReorderGroup(dragStart!.id, target.beforeId);
+        reorderGroup(dragStart!.id, target.beforeId);
       }
       setDragStart(null);
       setDragPos(null);
@@ -236,7 +202,7 @@ export function SoundboardManager({
     };
     // dragStart is only ever set once per gesture (a fresh object at pointerdown,
     // null at drag end) so it's a stable effect-identity, not a per-frame dependency.
-  }, [dragStart, onMoveClip, onReorderGroup]);
+  }, [dragStart]);
 
   const dragContext = { draggingHash, dragOverKey, onGripPointerDown: handleGripPointerDown };
   const clipBlocked = clipBlockedReason(clips);
@@ -260,7 +226,7 @@ export function SoundboardManager({
         ? {
             heading: `Color for “${colorEditClip.name}”`,
             current: colorEditClip.color ?? null,
-            commit: (color: string | null) => onSetClipColor(colorEditClip.hash, color),
+            commit: (color: string | null) => setClipColor(colorEditClip.hash, color),
           }
         : null;
 
@@ -277,8 +243,8 @@ export function SoundboardManager({
               </span>
             ) : (
               <span className="soundboard-manager__counts">
-                <strong className={statClass(activeClipCount, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
-                  {activeClipCount}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
+                <strong className={statClass(active.length, MAX_ACTIVE_SOUNDBOARD_CLIPS)}>
+                  {active.length}/{MAX_ACTIVE_SOUNDBOARD_CLIPS}
                 </strong>{' '}
                 active clips (
                 <strong className={statClass(clips.length, MAX_LOCAL_SOUNDBOARD_CLIPS)}>
@@ -322,16 +288,7 @@ export function SoundboardManager({
               disabled={disabled}
               soundboardVolume={soundboardVolume}
               clipBlockedReason={clipBlocked}
-              onAddFiles={onAddFiles}
-              onAddFilesFromPaths={onAddFilesFromPaths}
-              isAddingFiles={isAddingFiles}
-              onRemoveClip={onRemoveClip}
-              onRenameClip={onRenameClip}
               onEditIcon={setIconEditHash}
-              onRenameGroup={onRenameGroup}
-              onDeleteGroup={onDeleteGroup}
-              onSetClipShared={onSetClipShared}
-              onSetGroupShared={onSetGroupShared}
               isLastGroup={groups.length === 1}
               onGroupGripPointerDown={handleGroupGripPointerDown}
               isGroupDragging={draggingGroupId === group.id}
@@ -352,7 +309,6 @@ export function SoundboardManager({
           </div>
           <div className="soundboard-manager__column-body">
             <SoundboardHotkeyProfile
-              activeOwnClips={activeOwnClips}
               hotkeys={hotkeys}
               onBindPositionKey={onBindPositionKey}
               midiNotes={midiNotes}
@@ -361,7 +317,6 @@ export function SoundboardManager({
               onChangeLearnTarget={onChangeLearnTarget}
               positionColors={positionColors}
               onEditPositionColor={(position) => setColorEdit({ kind: 'position', position })}
-              groups={groups}
               groupHotkeys={groupHotkeys}
               onBindGroupKey={onBindGroupKey}
               groupMidiNotes={groupMidiNotes}
@@ -388,7 +343,7 @@ export function SoundboardManager({
           clipName={iconEditClip.name}
           current={iconEditClip.icon ?? null}
           onPick={(icon) => {
-            onSetClipIcon(iconEditClip.hash, icon);
+            setClipIcon(iconEditClip.hash, icon);
             setIconEditHash(null);
           }}
           onClose={() => setIconEditHash(null)}

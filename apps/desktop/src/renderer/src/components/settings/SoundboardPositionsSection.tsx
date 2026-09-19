@@ -1,4 +1,3 @@
-import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
@@ -6,6 +5,7 @@ import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
 import { MidiLearnControl } from './MidiLearnControl';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
+import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { groupId, positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
@@ -21,9 +21,6 @@ interface SoundboardPositionsSectionProps {
   /** Which binding id is capturing the next pad press, or null. */
   learnTarget: string | null;
   onChangeLearnTarget: (id: string | null) => void;
-  /** Active clips in display order — index N is what position N plays right now. */
-  activeOwnClips: SoundboardLibraryClip[];
-  groups?: SoundboardGroup[];
   groupHotkeys?: Record<string, string>;
   onChangeGroupHotkeys?: (keys: Record<string, string>) => void;
   groupMidiNotes?: Record<string, number | null>;
@@ -51,14 +48,15 @@ export function SoundboardPositionsSection({
   midiAvailable,
   learnTarget,
   onChangeLearnTarget,
-  activeOwnClips,
-  groups,
   groupHotkeys,
   onChangeGroupHotkeys,
   groupMidiNotes,
   onChangeGroupMidiNotes,
   disabled,
 }: SoundboardPositionsSectionProps): React.JSX.Element {
+  // Index N of `active` is what position N plays right now.
+  const { active, groups } = useSoundboardLibrary();
+
   function setKeyAt(position: number, key: string): void {
     onChangeHotkeys(hotkeys.map((k, i) => (i === position ? key : k)));
   }
@@ -67,8 +65,8 @@ export function SoundboardPositionsSection({
     onChangeMidiNotes(midiNotes.map((n, i) => (i === position ? note : n)));
   }
 
-  const conflictFor = useKeybindConflicts(groups);
-  const midiConflictFor = useMidiConflicts(groups);
+  const conflictFor = useKeybindConflicts();
+  const midiConflictFor = useMidiConflicts();
 
   return (
     <>
@@ -98,7 +96,7 @@ export function SoundboardPositionsSection({
       <SoundboardGlobalToggle disabled={disabled} />
 
       {Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, position) => {
-        const clip = activeOwnClips[position];
+        const clip = active[position];
         return (
           <SettingsRow
             key={position}
@@ -131,7 +129,7 @@ export function SoundboardPositionsSection({
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-soundboard-groups" title="Sound Groups" />
 
-      {(!groups || groups.length === 0) ? (
+      {groups.length === 0 ? (
         <SettingsRow label="Groups" hint="No groups yet. Add groups in Settings > Soundboard.">
           <span />
         </SettingsRow>

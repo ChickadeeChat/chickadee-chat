@@ -4,18 +4,18 @@ import { collectMidiEntries, findKeybindConflicts } from '../lib/keybindConflict
 import { normalizeKeybindMidiNotes } from '../lib/midiBindings';
 import { normalizeGroupMidiNotes, normalizeMidiNotes } from '../lib/soundboardPositions';
 import { useSetting } from './useSetting';
+import { useSoundboardLibrary } from './useSoundboardLibrary';
 
 /**
  * The MIDI twin of `useKeybindConflicts`, kept separate rather than folded into
  * it because one binding can collide on its key and its note independently, and
  * a single lookup could only report one of them.
  *
- * Reads the settings rather than being threaded down, so every editor of the
- * same note sees the same answer.
+ * Reads the settings, and the soundboard groups from the library, rather than
+ * being threaded down, so every editor of the same note sees the same answer.
  */
-export function useMidiConflicts(
-  groups?: readonly { id: string; name: string }[],
-): (id: string) => string | undefined {
+export function useMidiConflicts(): (id: string) => string | undefined {
+  const { groups } = useSoundboardLibrary();
   const [keybindMidiNotes] = useSetting('keybindMidiNotes');
   const [soundboardMidiNotes] = useSetting('soundboardMidiNotes');
   const [soundboardGroupMidiNotes] = useSetting('soundboardGroupMidiNotes');

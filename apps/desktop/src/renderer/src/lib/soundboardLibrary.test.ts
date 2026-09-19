@@ -118,8 +118,8 @@ describe('edits', () => {
     ['an empty group name', (l: Library) => l.createGroup(' '), { ok: false, error: 'invalid' }, 'Enter a group name.'],
     ['a refused group rename', (l: Library) => l.renameGroup('g', ''), { ok: false, error: 'invalid' }, 'Enter a group name.'],
     ['one clip past the cap', (l: Library) => l.setClipShared('h', true), { ok: false, error: 'too-many-active-clips' }, CAP],
-    ['a group that did not fit', (l: Library) => l.setGroupShared('g', true), { ok: true, skipped: 3 }, `3 clips could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`],
-    ['one clip that did not fit', (l: Library) => l.setGroupShared('g', true), { ok: true, skipped: 1 }, `1 clip could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`],
+    ['a group that did not fit', (l: Library) => l.toggleGroup('g'), { ok: true, skipped: 3 }, `3 clips could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`],
+    ['one clip that did not fit', (l: Library) => l.toggleGroup('g'), { ok: true, skipped: 1 }, `1 clip could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`],
     ['a refused clip rename', (l: Library) => l.renameClip('h', ''), { ok: false, error: 'invalid' }, 'Enter a sound name.'],
     ['a refused icon', (l: Library) => l.setClipIcon('h', null), { ok: false, error: 'invalid' }, "Couldn't set that icon."],
     ['a refused colour', (l: Library) => l.setClipColor('h', null), { ok: false, error: 'invalid' }, "Couldn't set that color."],
@@ -135,7 +135,7 @@ describe('edits', () => {
 
   it.each([
     ['a clip switch refused as malformed', (l: Library) => l.setClipShared('h', true), { ok: false, error: 'invalid' }],
-    ['a group that fit whole', (l: Library) => l.setGroupShared('g', true), { ok: true, skipped: 0 }],
+    ['a group that fit whole', (l: Library) => l.toggleGroup('g'), { ok: true, skipped: 0 }],
     ['a rename that landed', (l: Library) => l.renameClip('h', 'Horn'), { ok: true }],
   ] as const)('says nothing for %s', async (_what, run, result) => {
     const library = await load();
@@ -168,7 +168,6 @@ describe('edits', () => {
     library.renameGroup('g', 'Party');
     library.deleteGroup('g');
     library.reorderGroup('g', null);
-    library.setGroupShared('g', true);
     library.toggleGroup('g');
     library.setClipShared('h', true);
     library.moveClip('h', 'g', null);
@@ -199,6 +198,48 @@ describe('edits', () => {
     finish({ errors: ['a.wav: bad', 'b.wav: bad'] });
     await settle();
     expect(library.readSoundboardLibraryStatus()).toMatchObject({ adding: false, addError: 'a.wav: bad\nb.wav: bad' });
+  });
+});
+
+describe('deleting a group', () => {
+  const bindings: Partial<PersistedSettings> = {
+    soundboardGroupHotkeys: { g1: 'F5', g2: 'F6' },
+    soundboardGroupMidiNotes: { g1: 36, g2: 37 },
+    soundboardCollapsedGroups: ['g1', 'g2'],
+  };
+  const saved = (): ReturnType<typeof vi.fn> =>
+    (window.chickadee as unknown as { saveSettings: ReturnType<typeof vi.fn> }).saveSettings;
+
+  // Whoever deleted it: the settings keyed by its id go with it.
+  it('forgets the group\'s key, pad and collapsed state once main stops listing it', async () => {
+    const library = await load(bindings);
+    const { readSetting } = await import('./settings');
+    library.subscribeSoundboardLibrary(() => {});
+    await settle();
+    push({ clips: [], groups: [group('g1'), group('g2')] });
+
+    push({ clips: [], groups: [group('g2')] });
+
+    expect(readSetting('soundboardGroupHotkeys')).toEqual({ g2: 'F6' });
+    expect(readSetting('soundboardGroupMidiNotes')).toEqual({ g2: 37 });
+    expect(readSetting('soundboardCollapsedGroups')).toEqual(['g2']);
+    expect(saved()).toHaveBeenCalledTimes(1);
+  });
+
+  // Before main's first answer every group looks gone, and a group with nothing
+  // bound has nothing to forget.
+  it('forgets nothing on the first library, and writes nothing for a group with nothing bound', async () => {
+    const library = await load(bindings, {
+      listLibrary: () => Promise.resolve({ clips: [], groups: [group('g2'), group('g3')] }),
+    });
+    const { readSetting } = await import('./settings');
+    library.subscribeSoundboardLibrary(() => {});
+    await settle();
+
+    push({ clips: [], groups: [group('g2')] });
+
+    expect(readSetting('soundboardGroupHotkeys')).toEqual(bindings.soundboardGroupHotkeys);
+    expect(saved()).not.toHaveBeenCalled();
   });
 });
 

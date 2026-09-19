@@ -1,13 +1,11 @@
-import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { KeybindRow } from '../KeybindRow';
 import { MidiLearnControl } from './MidiLearnControl';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
+import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { groupId, positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardHotkeyProfileProps {
-  /** Active clips in display order — index N is what position N plays right now. */
-  activeOwnClips: SoundboardLibraryClip[];
   /** Index-aligned accelerators; '' is unbound. Already normalized to SOUNDBOARD_POSITION_COUNT entries. */
   hotkeys: string[];
   onBindPositionKey: (position: number, key: string) => void;
@@ -18,7 +16,6 @@ interface SoundboardHotkeyProfileProps {
   /** Index-aligned tile colours, or null when colouring by clip — which is what hides the swatches. */
   positionColors: string[] | null;
   onEditPositionColor: (position: number) => void;
-  groups: SoundboardGroup[];
   groupHotkeys: Record<string, string>;
   onBindGroupKey: (groupId: string, key: string) => void;
   groupMidiNotes: Record<string, number | null>;
@@ -33,7 +30,6 @@ interface SoundboardHotkeyProfileProps {
  * and MIDI bindings for live hot-swapping.
  */
 export function SoundboardHotkeyProfile({
-  activeOwnClips,
   hotkeys,
   onBindPositionKey,
   midiNotes,
@@ -42,7 +38,6 @@ export function SoundboardHotkeyProfile({
   onChangeLearnTarget,
   positionColors,
   onEditPositionColor,
-  groups,
   groupHotkeys,
   onBindGroupKey,
   groupMidiNotes,
@@ -50,12 +45,14 @@ export function SoundboardHotkeyProfile({
   midiAvailable,
   disabled,
 }: SoundboardHotkeyProfileProps): React.JSX.Element {
-  const conflictFor = useKeybindConflicts(groups);
+  // Index N of `active` is what position N plays right now.
+  const { active, groups } = useSoundboardLibrary();
+  const conflictFor = useKeybindConflicts();
   return (
     <>
       <div className="soundboard-profile__section-header">Positions</div>
       {Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, position) => {
-        const clip = activeOwnClips[position];
+        const clip = active[position];
         return (
           <div
             key={position}

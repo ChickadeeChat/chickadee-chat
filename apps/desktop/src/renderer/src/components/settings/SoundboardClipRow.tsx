@@ -3,18 +3,16 @@ import { GripVertical, Play, Scissors, Shapes, Square, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_SOUNDBOARD_CLIP_NAME_LEN } from '@chickadee/shared';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
+import { removeClip, renameClip, setClipShared } from '../../lib/soundboardLibrary';
 import { playClip, previewingClipId, stopClipPreview, subscribeClipPreview } from '../../lib/soundboardPlayer';
 
 interface ClipRowProps {
   clip: SoundboardLibraryClip;
   disabled: boolean;
   soundboardVolume: number;
-  onRemoveClip: (hash: string) => void;
-  onRenameClip: (hash: string, name: string) => void;
   onEditIcon: (hash: string) => void;
   onEditColor: (hash: string) => void;
   onEditTrim: (hash: string) => void;
-  onSetShared: (hash: string, shared: boolean) => void;
   /** Why activating is currently blocked (the active-clip cap), or null. Never blocks DEactivating. */
   blockedReason: string | null;
   showColor: boolean;
@@ -27,12 +25,9 @@ export function ClipRow({
   clip,
   disabled,
   soundboardVolume,
-  onRemoveClip,
-  onRenameClip,
   onEditIcon,
   onEditColor,
   onEditTrim,
-  onSetShared,
   blockedReason,
   showColor,
   isDragging,
@@ -53,7 +48,7 @@ export function ClipRow({
 
   function commitRename(): void {
     const trimmed = name.trim();
-    if (trimmed && trimmed !== clip.name) onRenameClip(clip.hash, trimmed);
+    if (trimmed && trimmed !== clip.name) renameClip(clip.hash, trimmed);
     else setName(clip.name);
   }
 
@@ -145,7 +140,7 @@ export function ClipRow({
         className={`seg-btn soundboard-manager__state-btn ${clip.shared ? 'seg-btn--soundboard-active' : 'seg-btn--soundboard-inactive'}`}
         disabled={disabled || (!clip.shared && blockedReason !== null)}
         title={!clip.shared && blockedReason ? blockedReason : `${clip.shared ? 'Retract' : 'Share'} "${clip.name}"`}
-        onClick={() => onSetShared(clip.hash, !clip.shared)}
+        onClick={() => setClipShared(clip.hash, !clip.shared)}
       >
         <span>{clip.shared ? 'Active' : 'Inactive'}</span>
       </button>
@@ -154,7 +149,7 @@ export function ClipRow({
         disabled={disabled}
         title={`Remove "${clip.name}" from your library`}
         aria-label={`Remove ${clip.name}`}
-        onClick={() => onRemoveClip(clip.hash)}
+        onClick={() => removeClip(clip.hash)}
       >
         <X size={14} />
       </button>

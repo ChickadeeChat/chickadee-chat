@@ -14,10 +14,7 @@ import type { SettingsModalProps } from './types';
 
 type KeybindingsTabProps = Pick<
   SettingsModalProps,
-  | 'soundboardGroups'
-  | 'midiAvailable' | 'midiDeviceCount'
-  | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
-  | 'soundboardActiveOwnClips'
+  'midiAvailable' | 'midiDeviceCount' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
 >;
 
 const HOLD_TOGGLE = [
@@ -26,12 +23,10 @@ const HOLD_TOGGLE = [
 ];
 
 export function KeybindingsTab({
-  soundboardGroups,
   midiAvailable,
   midiDeviceCount,
   midiLearnTarget,
   onChangeMidiLearnTarget,
-  soundboardActiveOwnClips,
 }: KeybindingsTabProps): React.JSX.Element {
   const bindings = useSoundboardBindings();
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
@@ -51,8 +46,8 @@ export function KeybindingsTab({
   const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
   const [leaveRoomKey, onChangeLeaveRoomKey] = useSetting('leaveRoomKey');
   const [compactModeKey, onChangeCompactModeKey] = useSetting('compactModeKey');
-  const conflictFor = useKeybindConflicts(soundboardGroups);
-  const midiConflictFor = useMidiConflicts(soundboardGroups);
+  const conflictFor = useKeybindConflicts();
+  const midiConflictFor = useMidiConflicts();
   const [midiEnabled, onChangeMidiEnabled] = useSetting('midiEnabled');
 
   /** Every action row is a key editor plus, when MIDI is on, a Learn for the same action. */
@@ -188,7 +183,6 @@ export function KeybindingsTab({
         onChangeHotkeys={bindings.setHotkeys}
         midiNotes={bindings.midiNotes}
         onChangeMidiNotes={bindings.setMidiNotes}
-        groups={soundboardGroups}
         groupHotkeys={bindings.groupHotkeys}
         onChangeGroupHotkeys={bindings.setGroupHotkeys}
         groupMidiNotes={bindings.groupMidiNotes}
@@ -196,7 +190,6 @@ export function KeybindingsTab({
         midiAvailable={midiAvailable}
         learnTarget={midiLearnTarget}
         onChangeLearnTarget={onChangeMidiLearnTarget}
-        activeOwnClips={soundboardActiveOwnClips}
         disabled={!soundboardEnabled || !soundboardCustomEnabled}
       />
 

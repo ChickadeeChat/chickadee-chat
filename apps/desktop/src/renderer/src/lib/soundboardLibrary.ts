@@ -7,7 +7,8 @@ import type {
   SoundboardLibraryEdit,
 } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, activeClips, groupShareState } from '@chickadee/shared';
-import { readSetting } from './settings';
+import { readSetting, writeSettings } from './settings';
+import { normalizeGroupHotkeys, normalizeGroupMidiNotes } from './soundboardPositions';
 
 /**
  * The user's own library as the renderer holds it: one module-level mirror of
@@ -38,7 +39,32 @@ function notify(): void {
   for (const listener of listeners) listener();
 }
 
+/**
+ * A group's key, pad and collapsed state are settings keyed by its id, so they
+ * go when the group does, whoever deleted it. Diffed against the last library
+ * main sent rather than against the settings: the mirror starts with no groups,
+ * so main's first answer can never look like a deletion.
+ */
+function forgetGroups(gone: ReadonlySet<string>): void {
+  const kept = <T>(record: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(record).filter(([id]) => !gone.has(id)));
+  const hotkeys = normalizeGroupHotkeys(readSetting('soundboardGroupHotkeys'));
+  const notes = normalizeGroupMidiNotes(readSetting('soundboardGroupMidiNotes'));
+  const collapsed = readSetting('soundboardCollapsedGroups');
+  const patch = {
+    ...(Object.keys(hotkeys).some((id) => gone.has(id)) ? { soundboardGroupHotkeys: kept(hotkeys) } : {}),
+    ...(Object.keys(notes).some((id) => gone.has(id)) ? { soundboardGroupMidiNotes: kept(notes) } : {}),
+    ...(Array.isArray(collapsed) && collapsed.some((id) => gone.has(id))
+      ? { soundboardCollapsedGroups: collapsed.filter((id) => !gone.has(id)) }
+      : {}),
+  };
+  if (Object.keys(patch).length > 0) writeSettings(patch);
+}
+
 function receive(next: SoundboardLibrary): void {
+  const gone = new Set(library.groups.map((g) => g.id));
+  for (const g of next.groups) gone.delete(g.id);
+  if (gone.size > 0) forgetGroups(gone);
   library = { ...next, active: activeClips(next.clips, next.groups) };
   notify();
 }
@@ -110,7 +136,7 @@ export const setClipShared = (hash: string, shared: boolean): void =>
   edit({ type: 'set-clip-shared', hash, shared }, (r) => (r.error === 'too-many-active-clips' ? CAP_NOTICE : null));
 
 /** A group that did not fit whole is a partial success, so the notice says what didn't fit, not what went wrong. */
-export const setGroupShared = (id: string, shared: boolean): void =>
+const setGroupShared = (id: string, shared: boolean): void =>
   edit({ type: 'set-group-shared', id, shared }, (r) =>
     r.skipped
       ? `${r.skipped} clip${r.skipped === 1 ? '' : 's'} could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`

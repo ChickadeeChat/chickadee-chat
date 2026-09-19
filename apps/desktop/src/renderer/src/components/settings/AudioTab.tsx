@@ -31,7 +31,6 @@ type AudioTabProps = Pick<
   | 'inputDevices' | 'outputDevices'
   | 'midiAvailable' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
   | 'analyserNode'
-  | 'soundboardGroups'
 > & {
   micBars: React.MutableRefObject<Set<HTMLDivElement>>;
 };
@@ -40,7 +39,6 @@ export function AudioTab({
   inputDevices,
   outputDevices,
   analyserNode,
-  soundboardGroups,
   micBars,
   midiAvailable,
   midiLearnTarget,
@@ -68,8 +66,8 @@ export function AudioTab({
   const [leaveRoomKey, onChangeLeaveRoomKey] = useSetting('leaveRoomKey');
   const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
   const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
-  const conflictFor = useKeybindConflicts(soundboardGroups);
-  const midiConflictFor = useMidiConflicts(soundboardGroups);
+  const conflictFor = useKeybindConflicts();
+  const midiConflictFor = useMidiConflicts();
 
   const [micTestActive, setMicTestActive] = useState(false);
 

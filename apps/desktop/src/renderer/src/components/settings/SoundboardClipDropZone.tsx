@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
+import { addFilesFromPaths } from '../../lib/soundboardLibrary';
 import { ClipRow } from './SoundboardClipRow';
 import type { DragContext } from './SoundboardGroupRow';
 
@@ -19,13 +20,9 @@ interface ClipDropZoneProps extends DragContext {
   clips: SoundboardLibraryClip[];
   disabled: boolean;
   soundboardVolume: number;
-  onAddFilesFromPaths: (paths: string[], groupId?: string) => void;
-  onRemoveClip: (hash: string) => void;
-  onRenameClip: (hash: string, name: string) => void;
   onEditIcon: (hash: string) => void;
   onEditColor: (hash: string) => void;
   onEditTrim: (hash: string) => void;
-  onSetClipShared: (hash: string, shared: boolean) => void;
   /** Why activating anything here is blocked (the active-clip cap), or null. */
   blockedReason: string | null;
   showColor: boolean;
@@ -37,13 +34,9 @@ export function ClipDropZone({
   clips,
   disabled,
   soundboardVolume,
-  onAddFilesFromPaths,
-  onRemoveClip,
-  onRenameClip,
   onEditIcon,
   onEditColor,
   onEditTrim,
-  onSetClipShared,
   blockedReason,
   showColor,
   draggingHash,
@@ -95,7 +88,7 @@ export function ClipDropZone({
               osDragDepthRef.current = 0;
               setOsDragOver(false);
               const paths = resolveDroppedPaths(e.dataTransfer.files);
-              if (paths.length > 0) onAddFilesFromPaths(paths, dropKey);
+              if (paths.length > 0) addFilesFromPaths(paths, dropKey);
             }
       }
     >
@@ -108,12 +101,9 @@ export function ClipDropZone({
             clip={clip}
             disabled={disabled}
             soundboardVolume={soundboardVolume}
-            onRemoveClip={onRemoveClip}
-            onRenameClip={onRenameClip}
             onEditIcon={onEditIcon}
             onEditColor={onEditColor}
             onEditTrim={onEditTrim}
-            onSetShared={onSetClipShared}
             blockedReason={blockedReason}
             showColor={showColor}
             isDragging={draggingHash === clip.hash}
