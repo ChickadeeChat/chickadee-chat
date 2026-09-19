@@ -8,6 +8,8 @@ export const CATALOG_CONCURRENCY = 2;
 export const MAX_QUEUED_SERVES = 8;
 /** Per requester. An open browser's conditional refresh costs two a minute. */
 export const CATALOG_REQUESTS_PER_MINUTE = 12;
+/** The requester's watchdog: a host this long without answering, signaling or sending ends that catalog or chunk. */
+export const REQUEST_IDLE_TIMEOUT_MS = 45_000;
 
 export type ServeVerdict = 'ok' | 'denied' | 'off';
 

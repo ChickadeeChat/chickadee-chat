@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
@@ -9,15 +9,24 @@ import {
 } from '@chickadee/shared';
 import type { MessageListener } from './useSignaling';
 import type { TransferStatus } from '../webrtc/fileTransferPolicy';
+import { createPull } from '../webrtc/pull';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
-import { audienceFor, noticeTargets, trustedViewerIds } from '../lib/sharedFolderPolicy';
+import {
+  CATALOG_CONCURRENCY,
+  MAX_QUEUED_SERVES,
+  REQUEST_IDLE_TIMEOUT_MS,
+  SERVE_CONCURRENCY,
+  audienceFor,
+  noticeTargets,
+  trustedViewerIds,
+} from '../lib/sharedFolderPolicy';
 import { useTransferCards, type TransferCard } from './useTransferCards';
 import { useFileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
 import { useSetting } from './useSetting';
 import { useSharedFolderFetch, type CatalogResult } from './useSharedFolderFetch';
 import { useSharedFolderNotices } from './useSharedFolderNotices';
-import { useSharedFolderServe } from './useSharedFolderServe';
+import { useSharedFolderServe, type SharedFolderGrant, type SharedFolderServe } from './useSharedFolderServe';
 
 export type { TransferCard } from './useTransferCards';
 
@@ -77,8 +86,8 @@ export interface FileTransfers {
  * Composes the card store with every flow (pushes both ways, and the shared
  * folder's pulls, serves and notices) and owns the signaling dispatch, which
  * belongs to none of them: `file-signal` resolves against links from both push
- * halves, `file-cancel` can name a queued offer or a live card, and a
- * shared-folder signal or cancel is offered to the pull side first.
+ * halves, `file-cancel` can name a queued offer or a live card, and the shared
+ * folder's three pull messages go to its one pull, which serves both directions.
  *
  * One dedicated WebRTC link per TRANSFER, carrying all of its files in
  * lock-step: a batch connects once, keyed by the batch id, and the first
@@ -122,17 +131,35 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     windowFocusedRef,
   });
 
+  // One pull carries both directions. Its requests are answered by the serving
+  // half, which needs the pull itself, so it is bound once that half exists.
+  const pullArgsRef = useRef({ send, iceServers });
+  pullArgsRef.current = { send, iceServers };
+  const serveRef = useRef<SharedFolderServe | null>(null);
+  const [folderPull] = useState(() =>
+    createPull<'shared-folder', SharedFolderGrant>({
+      family: 'shared-folder',
+      send: (message) => pullArgsRef.current.send(message),
+      iceServers: () => pullArgsRef.current.iceServers,
+      idleTimeoutMs: REQUEST_IDLE_TIMEOUT_MS,
+      pools: {
+        default: { concurrency: SERVE_CONCURRENCY, maxQueued: MAX_QUEUED_SERVES },
+        catalog: { concurrency: CATALOG_CONCURRENCY, maxQueued: 0 },
+      },
+      onRequest: (msg) => (serveRef.current as SharedFolderServe).decide(msg),
+    }),
+  );
   const serve = useSharedFolderServe({
     store: cards,
-    send,
-    iceServers,
+    pull: folderPull,
     spacePresenceRef,
     currentSpaceId,
     live: sharingLive,
     spaceOff,
     windowFocusedRef,
   });
-  const pull = useSharedFolderFetch({ store: cards, send, iceServers, spacePresenceRef });
+  serveRef.current = serve;
+  const pull = useSharedFolderFetch({ store: cards, pull: folderPull, spacePresenceRef });
   const [viewers] = useSetting('trustedFolderViewers');
   const [spaces] = useSetting('sharedFolderSpaces');
   const viewersOnly = sharingLive && !spaceOff && audienceFor(spaces, currentSpaceId) === 'trusted';
@@ -149,8 +176,8 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     targetsKey: targets.key,
     connectionKey: selfSessionId,
   });
-  const sharedRef = useRef({ serve, pull, notices });
-  sharedRef.current = { serve, pull, notices };
+  const sharedRef = useRef({ pull, notices });
+  sharedRef.current = { pull, notices };
 
   useEffect(() => {
     if (spaceOff) sharedRef.current.pull.cancelAll();
@@ -223,13 +250,9 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           break;
         }
         case 'shared-folder-fetch-request':
-          sharedRef.current.serve.handleRequest(msg);
-          break;
         case 'shared-folder-fetch-signal':
-          if (!sharedRef.current.pull.handleSignal(msg)) sharedRef.current.serve.handleSignal(msg);
-          break;
         case 'shared-folder-fetch-cancel':
-          if (!sharedRef.current.pull.handleCancel(msg)) sharedRef.current.serve.handleCancel(msg);
+          folderPull.handle(msg);
           break;
         case 'shared-folder-notice':
           sharedRef.current.notices.handleNotice(msg);
@@ -241,11 +264,18 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           break;
       }
     });
-  }, [subscribe, settleCard, clearTimer, isKnownOffer, receiveOffer, handleSenderCancel, startSend]);
+  }, [subscribe, settleCard, clearTimer, isKnownOffer, receiveOffer, handleSenderCancel, startSend, folderPull]);
 
   // Teardown on unmount: close every live link (receivers abort their .part via
-  // the link's own close path) and drop all timers.
-  useEffect(() => destroyAll, [destroyAll]);
+  // the link's own close path) and drop all timers. The shared folder's links
+  // live in its pull, which destroyAll does not reach.
+  useEffect(
+    () => () => {
+      destroyAll();
+      folderPull.reset();
+    },
+    [destroyAll, folderPull],
+  );
 
   return {
     transfers,

@@ -96,6 +96,17 @@ re-render that changes nothing cannot re-acquire the mic. A second, narrower
 signature covers only the encoding inputs, because re-applying sender parameters
 is not free.
 
+## Pull
+
+One peer asking another for content it holds: a soundboard clip, a chat image,
+a shared folder's catalog or files. The **requester** asks; the **serving side**
+declines or opens one dedicated link that carries every item of the request in
+order. Each kind has its own messages (`*-fetch-request/-signal/-cancel`), and
+all of them run on `webrtc/pull.ts`: it binds every signal and cancel to the
+session the request went to or came from, gives up on a peer gone silent, caps
+the serving side's links and backlog, and tears down. A kind supplies only what
+to ask for, how to serve it, where the bytes land, and its numbers.
+
 ## Shared folder
 
 One local folder a user publishes, browsed and pulled peer to peer from their

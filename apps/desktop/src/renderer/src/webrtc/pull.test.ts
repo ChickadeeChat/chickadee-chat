@@ -397,6 +397,60 @@ describe('pull: the serving side', () => {
   });
 });
 
+describe('pull: pools, keys and withdraw', () => {
+  it('holds one serve per key in a pool, and keeps pools apart', () => {
+    const { deliver, cancels } = setup({
+      pools: { default: { concurrency: 2, maxQueued: 2 }, catalog: { concurrency: 2, maxQueued: 0 } },
+      onRequest: (msg) => ({ pool: msg.hashes[0], key: 'same-user', start: served }),
+    });
+    deliver('p1', { type: 'chat-image-fetch-request', requestId: 'd1', hashes: ['default'] });
+    deliver('p1', { type: 'chat-image-fetch-request', requestId: 'd2', hashes: ['default'] });
+    deliver('p1', { type: 'chat-image-fetch-request', requestId: 'c1', hashes: ['catalog'] });
+    expect(cancels('d2')[0]).toMatchObject({ reason: 'busy' });
+    expect(cancels('c1')).toEqual([]);
+    expect(FakePeerConnection.instances).toHaveLength(2);
+  });
+
+  it('withdraws what it names with that reason, starting nothing it withdraws, and calls nothing back', async () => {
+    const end = vi.fn();
+    const { pull, deliver, cancels } = setup({
+      onRequest: (msg) => ({ meta: msg.requestId, start: () => ({ payloads: [blobPayload], on: { end } }) }),
+    });
+    deliver('p1', requestMsg('r1'));
+    deliver('p2', requestMsg('r2'));
+    const started = pull.withdraw(({ meta }) => (meta === 'r1' || meta === 'r2' ? 'denied' : null));
+    expect(started.map((s) => s.id)).toEqual(['r1']);
+    expect(cancels('r1')[0]).toMatchObject({ to: 'p1', reason: 'denied' });
+    expect(cancels('r2')[0]).toMatchObject({ to: 'p2', reason: 'denied' });
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(FakePeerConnection.instances[0].closed).toBe(true);
+    await flush();
+    expect(end).not.toHaveBeenCalled();
+  });
+
+  it("tells a started serve once how it ended: done, or its requester's reason", async () => {
+    const on = { done: vi.fn(), end: vi.fn(), payload: vi.fn() };
+    const { deliver } = setup({
+      pools: { default: { concurrency: 2, maxQueued: 0 } },
+      onRequest: () => ({ start: () => ({ payloads: [blobPayload], on }) }),
+    });
+    deliver('p1', requestMsg('r1'));
+    const dc = FakePeerConnection.instances[0].channels[0];
+    dc.open();
+    await flush();
+    dc.deliverControl({ t: 'ack-done' });
+    await flush();
+    expect(on.payload).toHaveBeenCalledWith(0, true);
+    expect(on.done).toHaveBeenCalledTimes(1);
+
+    deliver('p2', requestMsg('r2'));
+    deliver('p2', cancelMsg('r2', 'cancelled'));
+    deliver('p2', cancelMsg('r2', 'cancelled'));
+    expect(on.end.mock.calls).toEqual([[{ kind: 'declined', reason: 'cancelled' }]]);
+    expect(on.done).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('pull: reset', () => {
   it('ends everything, tells every peer, calls nothing back, and leaves the pull usable', async () => {
     const { pull, deliver, cancels, asked } = setup();

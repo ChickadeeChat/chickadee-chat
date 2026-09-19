@@ -1,25 +1,14 @@
-import { useRef, useState, type RefObject } from 'react';
-import {
-  MAX_SHARED_FOLDER_FETCH_FILES,
-  type ClientMessage,
-  type PeerId,
-  type ServerMessage,
-  type SpacePresence,
-} from '@chickadee/shared';
-import { createReceiveLink } from '../webrtc/fileTransferLink';
+import { useState, type RefObject } from 'react';
+import { MAX_SHARED_FOLDER_FETCH_FILES, type PeerId, type SpacePresence } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
-import type { ReceiverIo } from '../webrtc/transferQueue';
+import type { PullFailure } from '../webrtc/pull';
 import { batchFileIo, openSaveIo } from '../lib/saveIo';
 import { readSetting } from '../lib/settings';
 import { downloadLimit } from '../lib/transferLimits';
 import { MAX_CATALOG_BYTES, parseCatalog, type Catalog, type DownloadItem } from '../lib/sharedFolderCatalog';
+import type { SharedFolderPull } from './useSharedFolderServe';
 import type { TransferCardStore, TransferHooks } from './useTransferCards';
 
-type FetchSignal = Extract<ServerMessage, { type: 'shared-folder-fetch-signal' }>;
-type FetchCancel = Extract<ServerMessage, { type: 'shared-folder-fetch-cancel' }>;
-
-/** A host that never answers: gone mid-request, or the request lost on the way. */
-const REQUEST_TIMEOUT_MS = 45_000;
 const PROGRESS_INTERVAL_MS = 250;
 
 export type CatalogError = 'offline' | 'denied' | 'busy' | 'unavailable' | 'off' | 'failed';
@@ -27,8 +16,7 @@ export type CatalogResult = { catalog: Catalog } | { error: CatalogError };
 
 export interface SharedFolderFetchArgs {
   store: TransferCardStore;
-  send: (message: ClientMessage) => void;
-  iceServers: RTCIceServer[];
+  pull: SharedFolderPull;
   spacePresenceRef: RefObject<SpacePresence[]>;
 }
 
@@ -38,18 +26,8 @@ export interface SharedFolderFetch {
   download: (hostUserId: string, hostName: string, items: DownloadItem[], label: string) => void;
   /** Requests only what did not arrive, into the same folder. */
   retry: (jobId: string) => void;
-  /** False when the message belongs to none of this client's requests. */
-  handleSignal: (msg: FetchSignal) => boolean;
-  handleCancel: (msg: FetchCancel) => boolean;
   /** The owner switched shared folders off: every pull still pending ends. */
   cancelAll: () => void;
-}
-
-interface PendingCatalog {
-  host: PeerId;
-  hostUserId: string;
-  resolve: (result: CatalogResult) => void;
-  timer: ReturnType<typeof setTimeout>;
 }
 
 interface PullJob {
@@ -69,51 +47,39 @@ interface PullJob {
   doneBytes: number;
   host?: PeerId;
   requestId?: string;
-  chunk: number[];
-  timer?: ReturnType<typeof setTimeout>;
   lastProgress: number;
 }
 
 const CATALOG_ERRORS: ReadonlySet<string> = new Set(['denied', 'busy', 'off']);
 
-/**
- * The requester side of the shared folder. Every download is a job with one
- * card, run one host at a time, over one link per request of at most
- * MAX_SHARED_FOLDER_FETCH_FILES files. A signal is accepted only from the
- * session the request went to.
- */
-export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderFetch {
-  const argsRef = useRef(args);
-  argsRef.current = args;
-  // Built once per mount: it holds only refs and the store's stable callbacks,
-  // and App re-renders on every speaking change.
-  const [pull] = useState(() => createSharedFolderFetch(args, argsRef));
-  return pull;
+/** A cancel over the channel is the link failing under us, as it always was; a decline over signaling is the host's answer. */
+function catalogFailure(failure: PullFailure, cached: Catalog | undefined): CatalogResult {
+  if (failure.kind !== 'declined' || failure.reason === 'cancelled') return { error: 'failed' };
+  if (failure.reason === 'unchanged' && cached) return { catalog: cached };
+  return { error: CATALOG_ERRORS.has(failure.reason) ? (failure.reason as CatalogError) : 'unavailable' };
 }
 
-function createSharedFolderFetch(
-  { store, spacePresenceRef }: SharedFolderFetchArgs,
-  argsRef: RefObject<SharedFolderFetchArgs>,
-): SharedFolderFetch {
-  const { linksRef, addCard, track, patch, revive, settleCard, sendCancelSignal, handleProgress } = store;
-  const catalogCache = new Map<string, Catalog>();
-  const pendingCatalogs = new Map<string, PendingCatalog>();
-  const pullJobs = new Map<string, PullJob>();
-  const requestJobs = new Map<string, string>();
+/**
+ * The requester side of the shared folder. Every download is a job with one
+ * card, run one host at a time, over one pull request per chunk of at most
+ * MAX_SHARED_FOLDER_FETCH_FILES files.
+ */
+export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderFetch {
+  // Built once per mount: it holds only the pull, a ref and the store's stable
+  // callbacks, and App re-renders on every speaking change.
+  const [fetch] = useState(() => createSharedFolderFetch(args));
+  return fetch;
+}
 
-  const send = (message: ClientMessage): void => argsRef.current.send(message);
+function createSharedFolderFetch({ store, pull, spacePresenceRef }: SharedFolderFetchArgs): SharedFolderFetch {
+  const { addCard, track, patch, revive, settleCard, handleProgress } = store;
+  const catalogCache = new Map<string, Catalog>();
+  /** Kept so the owner's switch can answer them: the pull calls nothing back for a request it was told to cancel. */
+  const pendingCatalogs = new Map<string, (result: CatalogResult) => void>();
+  const pullJobs = new Map<string, PullJob>();
+
   const findHost = (userId: string): PeerId | undefined =>
     spacePresenceRef.current.find((p) => p.peer.userId === userId && p.leftAt === undefined)?.peer.id;
-
-  const settleCatalog = (requestId: string, result: CatalogResult): void => {
-    const pending = pendingCatalogs.get(requestId);
-    if (!pending) return;
-    pendingCatalogs.delete(requestId);
-    clearTimeout(pending.timer);
-    linksRef.current.get(requestId)?.close();
-    linksRef.current.delete(requestId);
-    pending.resolve(result);
-  };
 
   const loadCatalog = (hostUserId: string): Promise<CatalogResult> =>
     new Promise((resolve) => {
@@ -122,58 +88,58 @@ function createSharedFolderFetch(
         resolve({ error: 'offline' });
         return;
       }
-      const requestId = crypto.randomUUID();
       const cached = catalogCache.get(hostUserId);
-      pendingCatalogs.set(requestId, {
-        host,
-        hostUserId,
-        resolve,
-        timer: setTimeout(() => settleCatalog(requestId, { error: 'failed' }), REQUEST_TIMEOUT_MS),
-      });
-      send({ type: 'shared-folder-fetch-request', to: host, requestId, ...(cached ? { rev: cached.rev } : {}) });
-    });
-
-  const openCatalogLink = (requestId: string, pending: PendingCatalog): void => {
-    const chunks: Uint8Array[] = [];
-    const io: ReceiverIo = {
-      write: async (chunk) => {
-        chunks.push(chunk);
-      },
-      finish: async () => {},
-      abort: async () => {
-        chunks.length = 0;
-      },
-    };
-    const fail = (): void => settleCatalog(requestId, { error: 'failed' });
-    linksRef.current.set(
-      requestId,
-      createReceiveLink({
-        transferId: requestId,
-        payloads: [{ size: MAX_CATALOG_BYTES, upTo: true, io }],
-        iceServers: argsRef.current.iceServers,
-        sendSignal: (payload) => send({ type: 'shared-folder-fetch-signal', to: pending.host, requestId, ...payload }),
-        cb: {
-          onProgress: () => {},
-          onDone: () => {
+      const chunks: Uint8Array[] = [];
+      const settle = (result: CatalogResult): void => {
+        pendingCatalogs.delete(requestId);
+        resolve(result);
+      };
+      const requestId = pull.request({
+        to: host,
+        body: cached ? { rev: cached.rev } : {},
+        payloads: [
+          {
+            size: MAX_CATALOG_BYTES,
+            upTo: true,
+            io: {
+              write: async (chunk) => {
+                chunks.push(chunk);
+              },
+              finish: async () => {},
+              abort: async () => {
+                chunks.length = 0;
+              },
+            },
+          },
+        ],
+        on: {
+          done: () => {
             void new Blob(chunks as BlobPart[]).text().then((text) => {
               const catalog = parseCatalog(text);
-              if (catalog) catalogCache.set(pending.hostUserId, catalog);
-              settleCatalog(requestId, catalog ? { catalog } : { error: 'failed' });
+              if (catalog) catalogCache.set(hostUserId, catalog);
+              settle(catalog ? { catalog } : { error: 'failed' });
             });
           },
-          onError: fail,
-          onPeerCancel: fail,
+          fail: (failure) => settle(catalogFailure(failure, cached)),
         },
-      }),
-    );
-  };
+      });
+      pendingCatalogs.set(requestId, resolve);
+    });
 
   const isRunning = (job: PullJob): boolean => job.state === 'running';
 
   const fail = (job: PullJob, reason: string, canRetry: boolean): void => {
     if (!isRunning(job)) return;
-    sendCancelSignal(job.id, 'cancelled');
     settleCard(job.id, 'error', { error: reason, ...(canRetry ? { canRetry: true } : {}) });
+  };
+
+  const failJob = (job: PullJob, failure: PullFailure): void => {
+    if (failure.kind === 'timeout') fail(job, `${job.hostName} did not respond`, true);
+    else if (failure.kind === 'error') fail(job, failure.reason, true);
+    else if (failure.reason === 'cancelled') settleCard(job.id, 'cancelled');
+    else if (failure.reason === 'denied' || failure.reason === 'off') fail(job, 'No longer shared with you', false);
+    else if (failure.reason === 'busy') fail(job, `${job.hostName}'s folder is busy`, true);
+    else fail(job, 'Not available right now', true);
   };
 
   const release = (job: PullJob): void => {
@@ -188,13 +154,9 @@ function createSharedFolderFetch(
   };
 
   const hooksFor = (job: PullJob): TransferHooks => ({
-    cancel: (reason) => {
-      if (job.host && job.requestId) {
-        send({ type: 'shared-folder-fetch-cancel', to: job.host, requestId: job.requestId, ...(reason ? { reason } : {}) });
-      }
-    },
     settled: (status) => {
-      clearTimeout(job.timer);
+      // However the card settled, a cancel included, its request ends with it.
+      if (job.requestId) pull.cancel(job.requestId);
       job.state = 'settled';
       // An error may be retried into the same folder, so it holds on until dismissed.
       if (status !== 'error') release(job);
@@ -203,9 +165,6 @@ function createSharedFolderFetch(
     dismissed: () => {
       release(job);
       pullJobs.delete(job.id);
-      for (const [requestId, jobId] of requestJobs) {
-        if (jobId === job.id) requestJobs.delete(requestId);
-      }
     },
   });
 
@@ -228,67 +187,41 @@ function createSharedFolderFetch(
       return;
     }
     for (const index of chunk) job.attempted.add(index);
-    const requestId = crypto.randomUUID();
-    job.chunk = chunk;
-    job.requestId = requestId;
-    requestJobs.set(requestId, job.id);
-    job.timer = setTimeout(() => fail(job, `${job.hostName} did not respond`, true), REQUEST_TIMEOUT_MS);
-    send({
-      type: 'shared-folder-fetch-request',
-      to: job.host,
-      requestId,
-      files: chunk.map((index) => job.items[index].ref),
-    });
-  };
-
-  const openJobLink = (job: PullJob, host: PeerId, requestId: string): void => {
-    const bridge = window.chickadee?.fileTransfer;
-    if (!bridge) return;
-    clearTimeout(job.timer);
-    const { chunk } = job;
+    const bridge = window.chickadee.fileTransfer;
     const base = job.doneBytes;
-    linksRef.current.set(
-      job.id,
-      createReceiveLink({
-        transferId: requestId,
-        payloads: chunk.map((index) => {
-          const item = job.items[index];
-          return {
-            size: item.ref.size,
-            io: job.single ? openSaveIo(bridge, job.id) : batchFileIo(bridge, job.id, index, item.name, item.relDir),
-          };
-        }),
-        iceServers: argsRef.current.iceServers,
-        sendSignal: (payload) => send({ type: 'shared-folder-fetch-signal', to: host, requestId, ...payload }),
-        rateLimit: downloadLimit,
-        cb: {
-          // Per payload the link emits on completion, which for a folder of small
-          // files would patch the card once per file.
-          onProgress: (bytes) => {
-            const now = Date.now();
-            if (now - job.lastProgress < PROGRESS_INTERVAL_MS) return;
-            job.lastProgress = now;
-            handleProgress(job.id, job.total, base + bytes);
-          },
-          onPayload: (position, ok) => {
-            const index = chunk[position];
-            if (ok) {
-              job.done.add(index);
-              job.doneBytes += job.items[index].ref.size;
-            }
-            const next = chunk[position + 1];
-            if (next !== undefined) patch(job.id, { fileIndex: next, fileName: job.items[next].name });
-          },
-          onDone: () => {
-            linksRef.current.get(job.id)?.close();
-            linksRef.current.delete(job.id);
-            requestChunk(job);
-          },
-          onError: (reason) => fail(job, reason, true),
-          onPeerCancel: () => settleCard(job.id, 'cancelled'),
-        },
+    job.requestId = pull.request({
+      to: job.host,
+      body: { files: chunk.map((index) => job.items[index].ref) },
+      payloads: chunk.map((index) => {
+        const item = job.items[index];
+        return {
+          size: item.ref.size,
+          io: job.single ? openSaveIo(bridge, job.id) : batchFileIo(bridge, job.id, index, item.name, item.relDir),
+        };
       }),
-    );
+      rateLimit: downloadLimit,
+      on: {
+        // Per payload the link emits on completion, which for a folder of small
+        // files would patch the card once per file.
+        progress: (bytes) => {
+          const now = Date.now();
+          if (now - job.lastProgress < PROGRESS_INTERVAL_MS) return;
+          job.lastProgress = now;
+          handleProgress(job.id, job.total, base + bytes);
+        },
+        payload: (position, ok) => {
+          const index = chunk[position];
+          if (ok) {
+            job.done.add(index);
+            job.doneBytes += job.items[index].ref.size;
+          }
+          const next = chunk[position + 1];
+          if (next !== undefined) patch(job.id, { fileIndex: next, fileName: job.items[next].name });
+        },
+        done: () => requestChunk(job),
+        fail: (failure) => failJob(job, failure),
+      },
+    });
   };
 
   const runJob = async (job: PullJob): Promise<void> => {
@@ -359,7 +292,6 @@ function createSharedFolderFetch(
       done: new Set(),
       attempted: new Set(),
       doneBytes: 0,
-      chunk: [],
       lastProgress: 0,
     };
     pullJobs.set(job.id, job);
@@ -386,57 +318,17 @@ function createSharedFolderFetch(
     startNextFor(job.hostUserId);
   };
 
-  const handleSignal = (msg: FetchSignal): boolean => {
-    const pending = pendingCatalogs.get(msg.requestId);
-    if (pending) {
-      if (pending.host !== msg.from) return true;
-      if (!linksRef.current.has(msg.requestId)) openCatalogLink(msg.requestId, pending);
-      void linksRef.current.get(msg.requestId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
-      return true;
-    }
-    const job = pullJobs.get(requestJobs.get(msg.requestId) ?? '');
-    if (!job) return false;
-    if (job.requestId !== msg.requestId || job.host !== msg.from || !isRunning(job)) return true;
-    if (!linksRef.current.has(job.id)) openJobLink(job, msg.from, msg.requestId);
-    void linksRef.current.get(job.id)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
-    return true;
-  };
-
-  const handleCancel = (msg: FetchCancel): boolean => {
-    const pending = pendingCatalogs.get(msg.requestId);
-    if (pending) {
-      if (pending.host !== msg.from) return true;
-      const cached = catalogCache.get(pending.hostUserId);
-      const reason = msg.reason ?? '';
-      settleCatalog(
-        msg.requestId,
-        reason === 'unchanged' && cached
-          ? { catalog: cached }
-          : { error: CATALOG_ERRORS.has(reason) ? (reason as CatalogError) : 'unavailable' },
-      );
-      return true;
-    }
-    const job = pullJobs.get(requestJobs.get(msg.requestId) ?? '');
-    if (!job) return false;
-    if (job.requestId !== msg.requestId || job.host !== msg.from || !isRunning(job)) return true;
-    if (msg.reason === 'cancelled') settleCard(job.id, 'cancelled');
-    else if (msg.reason === 'denied' || msg.reason === 'off') fail(job, 'No longer shared with you', false);
-    else if (msg.reason === 'busy') fail(job, `${job.hostName}'s folder is busy`, true);
-    else fail(job, 'Not available right now', true);
-    return true;
-  };
-
   const cancelAll = (): void => {
-    for (const requestId of [...pendingCatalogs.keys()]) settleCatalog(requestId, { error: 'off' });
+    for (const [requestId, resolve] of pendingCatalogs) {
+      pull.cancel(requestId);
+      resolve({ error: 'off' });
+    }
+    pendingCatalogs.clear();
     const live = [...pullJobs.values()].filter((job) => job.state !== 'settled');
     // First, or ending one job would start the next queued one (and maybe its save dialog).
     for (const job of live) if (job.state === 'queued') job.state = 'settled';
-    for (const job of live) {
-      linksRef.current.get(job.id)?.cancel();
-      sendCancelSignal(job.id, 'cancelled');
-      settleCard(job.id, 'cancelled');
-    }
+    for (const job of live) settleCard(job.id, 'cancelled');
   };
 
-  return { loadCatalog, download, retry, handleSignal, handleCancel, cancelAll };
+  return { loadCatalog, download, retry, cancelAll };
 }

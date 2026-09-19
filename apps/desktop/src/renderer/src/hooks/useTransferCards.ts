@@ -46,8 +46,12 @@ export interface OutgoingFiles {
  * its own wire (file-* or shared-folder-fetch-*), so the store asks rather than knows.
  */
 export interface TransferHooks {
-  /** Best-effort cancel over signaling (pre-channel phases, and a backup to the channel's own). */
-  cancel: (reason?: string) => void;
+  /**
+   * Best-effort cancel over signaling (pre-channel phases, and a backup to the
+   * channel's own). A pull's card has none: `settled` ends its request, over
+   * both at once, however the card ended.
+   */
+  cancel?: (reason?: string) => void;
   /** After the card reached a terminal status, whatever reached it: link, peer or a local cancel. */
   settled?: (status: TransferStatus) => void;
   /** The card left the tray. */
@@ -63,7 +67,7 @@ export interface TransferCardStore {
   transfers: TransferCard[];
   /** Read inside the once-attached subscribe handler and async flows. */
   transfersRef: RefObject<TransferCard[]>;
-  /** Live links keyed by card id (or, for a catalog send, by request id): one per transfer. */
+  /** Live push links keyed by card id; a shared-folder link lives in that folder's pull. */
   linksRef: RefObject<Map<string, FileLink>>;
   outgoingRef: RefObject<Map<string, OutgoingFiles>>;
   /** Ids holding a batch-folder authorization in main, released on cleanup. */
@@ -96,9 +100,9 @@ export interface TransferCardStoreArgs {
 
 /**
  * The transfer tray's cards and the imperative bookkeeping that rides alongside
- * them: live links, pending offers, rate samples and auto-dismiss timers. Every
- * flow shares it (pushes both ways, shared-folder pulls and serves), since a
- * card is a card whichever way the bytes flow.
+ * them: pending offers, rate samples, auto-dismiss timers, and the pushes' live
+ * links. Every flow shares the cards (pushes both ways, shared-folder pulls and
+ * serves), since a card is a card whichever way the bytes flow.
  *
  * Imperative objects stay in refs, mirroring usePeerMesh.
  */
@@ -206,7 +210,7 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
   );
 
   const sendCancelSignal = useCallback((id: string, reason?: string) => {
-    hooksRef.current.get(id)?.cancel(reason);
+    hooksRef.current.get(id)?.cancel?.(reason);
   }, []);
 
   /** Progress callback shared by all transfers: rate EMA + status flip. `bytes` is cumulative. */

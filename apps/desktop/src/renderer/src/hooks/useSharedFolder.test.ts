@@ -7,6 +7,11 @@ import type { FileTransfersArgs } from './useFileTransfers';
 import type { MessageListener } from './useSignaling';
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
+const { throttleUpload } = vi.hoisted(() => ({ throttleUpload: vi.fn(async () => {}) }));
+vi.mock('../lib/transferLimits', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/transferLimits')>()),
+  throttleUpload,
+}));
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
@@ -28,6 +33,11 @@ beforeAll(async () => {
       releaseBatch: vi.fn(async () => undefined),
       authorizeAutoBatch: vi.fn(async () => 'D:/in'),
       freeSpace: vi.fn(async () => null),
+      beginAutoSave: vi.fn(),
+      beginBatchFileSave: vi.fn(async (_batch: string, _file: string, name: string) => name),
+      writeChunk: vi.fn(async () => undefined),
+      endSave: vi.fn(),
+      abortSave: vi.fn(),
     },
     sharedFolder,
   } as unknown as typeof window.chickadee;
@@ -301,5 +311,252 @@ describe('shared folder requester', () => {
     hook.rerender({ spaceOff: true });
     await flush();
     expect(result).toEqual({ error: 'off' });
+  });
+});
+
+describe('shared folder: what the pull lifecycle must keep', () => {
+  // Main refuses a save id it still holds open, which is what a leaked save costs a retry.
+  const openSaves = new Set<string>();
+  const ft = () => window.chickadee.fileTransfer as unknown as Record<string, ReturnType<typeof vi.fn>>;
+  beforeEach(() => {
+    openSaves.clear();
+    for (const fn of Object.values(ft())) fn.mockClear();
+    ft().beginAutoSave.mockImplementation(async (id: string, name: string) => {
+      if (openSaves.has(id)) return null;
+      openSaves.add(id);
+      return `D:/in/${name}`;
+    });
+    ft().endSave.mockImplementation(async (id: string) => {
+      openSaves.delete(id);
+      return 'D:/in/file';
+    });
+    ft().abortSave.mockImplementation(async (id: string) => {
+      openSaves.delete(id);
+    });
+  });
+
+  type Download = Extract<ClientMessage, { type: 'shared-folder-fetch-request' }>;
+  const downloads = (sent: ClientMessage[]) =>
+    sent.filter((m): m is Download => m.type === 'shared-folder-fetch-request' && m.files !== undefined);
+  const file = (path: string, size = 1, relDir = '') => ({
+    ref: { path, size },
+    name: path.slice(path.lastIndexOf('/') + 1),
+    relDir,
+  });
+
+  /** Answers the host's offer and opens the channel it would have created. */
+  async function connect(deliver: (from: string, msg: Record<string, unknown>) => void, from: string, requestId: string) {
+    deliver(from, { type: 'shared-folder-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'x' } });
+    await flush();
+    const dc = new FakeDataChannel(requestId);
+    act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
+    dc.readyState = 'open';
+    return dc;
+  }
+
+  it('serves a catalog over one link, and answers a repeat or an unchanged folder without one', async () => {
+    sharedFolder.catalog.mockResolvedValue({ rev: '0123456789abcdef', bytes: new Uint8Array([1, 2, 3]) });
+    const { deliver, cancels, sent } = mount();
+    deliver('peer-1', { type: 'shared-folder-fetch-request', requestId: 'c1' });
+    deliver('peer-1', { type: 'shared-folder-fetch-request', requestId: 'c2' });
+    expect(cancels('c2')[0]).toMatchObject({ to: 'peer-1', reason: 'busy' });
+    await flush();
+    expect(sharedFolder.catalog).toHaveBeenCalledTimes(1);
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(sent).toContainEqual(expect.objectContaining({ type: 'shared-folder-fetch-signal', to: 'peer-1', requestId: 'c1' }));
+
+    sharedFolder.catalog.mockResolvedValue({ rev: '0123456789abcdef', unchanged: true });
+    deliver('peer-2', { type: 'shared-folder-fetch-request', requestId: 'c3', rev: '0123456789abcdef' });
+    await flush();
+    expect(cancels('c3')[0]).toMatchObject({ to: 'peer-2', reason: 'unchanged' });
+    expect(FakePeerConnection.instances).toHaveLength(1);
+  });
+
+  it("ends a download with the card its host's answer calls for", async () => {
+    const { hook, deliver, sent } = mount();
+    act(() => {
+      for (const n of [1, 2, 3]) hook.result.current.download(`user-${n}`, `P${n}`, [file('a.txt', 3)], 'a.txt');
+    });
+    await flush();
+    const [busy, denied, unavailable] = downloads(sent);
+    deliver('peer-1', { type: 'shared-folder-fetch-cancel', requestId: busy.requestId, reason: 'busy' });
+    deliver('peer-2', { type: 'shared-folder-fetch-cancel', requestId: denied.requestId, reason: 'denied' });
+    deliver('peer-3', { type: 'shared-folder-fetch-cancel', requestId: unavailable.requestId, reason: 'unavailable' });
+    const card = (peerName: string) => hook.result.current.transfers.find((t) => t.peerName === peerName);
+    expect(card('P1')).toMatchObject({ status: 'error', error: "P1's folder is busy", canRetry: true });
+    expect(card('P2')).toMatchObject({ status: 'error', error: 'No longer shared with you' });
+    expect(card('P2')?.canRetry).toBeUndefined();
+    expect(card('P3')).toMatchObject({ status: 'error', error: 'Not available right now', canRetry: true });
+  });
+
+  it("settles the host's upload card cancelled when its requester cancels", () => {
+    const { hook, deliver } = mount();
+    deliver('peer-0', download('r0'));
+    expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('connecting');
+    deliver('peer-0', { type: 'shared-folder-fetch-cancel', requestId: 'r0', reason: 'cancelled' });
+    expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('cancelled');
+  });
+
+  it('ends the upload, not just its card, when the card is settled from anywhere', async () => {
+    const { hook, deliver } = mount();
+    deliver('peer-0', download('r0'));
+    await flush();
+    deliver('peer-5', { type: 'file-cancel', transferId: 'r0' });
+    expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('cancelled');
+    expect(FakePeerConnection.instances[0].closed).toBe(true);
+  });
+
+  it('pulls more than 256 files over two requests in turn, counting what the host skipped', async () => {
+    const { hook, deliver, sent } = mount();
+    const items = Array.from({ length: 257 }, (_, i) => file(`Mods/f${i}.txt`, 1, 'Mods'));
+    act(() => hook.result.current.download('user-1', 'P1', items, 'Mods'));
+    await flush();
+    const [first] = downloads(sent);
+    expect(first.files).toHaveLength(256);
+
+    const dc1 = await connect(deliver, 'peer-1', first.requestId);
+    dc1.deliverControl({ t: 'skip' });
+    for (let i = 1; i < 256; i += 1) {
+      dc1.deliver(new ArrayBuffer(1));
+      dc1.deliverControl({ t: 'done' });
+      await flush();
+    }
+    const [, second] = downloads(sent);
+    expect(second.files).toEqual([{ path: 'Mods/f256.txt', size: 1 }]);
+
+    const dc2 = await connect(deliver, 'peer-1', second.requestId);
+    dc2.deliver(new ArrayBuffer(1));
+    dc2.deliverControl({ t: 'done' });
+    await flush();
+    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', skipped: 1 });
+  });
+
+  it('retries only what did not arrive, into the same folder', async () => {
+    const { hook, deliver, sent } = mount();
+    act(() => hook.result.current.download('user-1', 'P1', [0, 1, 2].map((i) => file(`Mods/f${i}.txt`, 1, 'Mods')), 'Mods'));
+    await flush();
+    const [first] = downloads(sent);
+    const dc = await connect(deliver, 'peer-1', first.requestId);
+    dc.deliver(new ArrayBuffer(1));
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    deliver('peer-1', { type: 'shared-folder-fetch-cancel', requestId: first.requestId, reason: 'unavailable' });
+    const job = hook.result.current.transfers[0];
+    expect(job).toMatchObject({ status: 'error', canRetry: true });
+
+    act(() => hook.result.current.retry(job.id));
+    await flush();
+    const [, second] = downloads(sent);
+    expect(second.files).toEqual([
+      { path: 'Mods/f1.txt', size: 1 },
+      { path: 'Mods/f2.txt', size: 1 },
+    ]);
+    expect(ft().authorizeAutoBatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a single-file download declined before any link be retried', async () => {
+    const { hook, deliver, sent } = mount();
+    act(() => hook.result.current.download('user-1', 'P1', [file('a.txt', 3)], 'a.txt'));
+    await flush();
+    const [first] = downloads(sent);
+    deliver('peer-1', { type: 'shared-folder-fetch-cancel', requestId: first.requestId, reason: 'busy' });
+    await flush();
+    const job = hook.result.current.transfers[0];
+    expect(job).toMatchObject({ status: 'error', canRetry: true });
+
+    act(() => hook.result.current.retry(job.id));
+    await flush();
+    expect(downloads(sent)).toHaveLength(2);
+    expect(hook.result.current.transfers[0].status).toBe('connecting');
+  });
+
+  it('gives up on a host that stops sending mid-file, retryably, after 45 s without progress', async () => {
+    const advance = (ms: number): Promise<void> =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    const { hook, deliver, sent } = mount();
+    act(() => hook.result.current.download('user-1', 'P1', [file('a.txt', 8)], 'a.txt'));
+    await flush();
+    const [first] = downloads(sent);
+    const dc = await connect(deliver, 'peer-1', first.requestId);
+    dc.deliver(new ArrayBuffer(4));
+    await flush();
+    await advance(44_000);
+    expect(hook.result.current.transfers[0].status).toBe('transferring');
+
+    await advance(2_000);
+    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'P1 did not respond', canRetry: true });
+    expect(sent).toContainEqual({ type: 'shared-folder-fetch-cancel', to: 'peer-1', requestId: first.requestId, reason: 'cancelled' });
+  });
+
+  it("keeps a file-signal away from a shared-folder upload's link", async () => {
+    const { deliver } = mount();
+    deliver('peer-0', download('r0'));
+    await flush();
+    const pc = FakePeerConnection.instances[0];
+    deliver('peer-0', { type: 'file-signal', transferId: 'r0', sdp: { type: 'answer', sdp: 'via file-signal' } });
+    await flush();
+    expect(pc.remoteDescription).toBeNull();
+  });
+
+  it('uploads a download under the upload cap', async () => {
+    sharedFolder.open.mockResolvedValue('handle');
+    sharedFolder.read.mockResolvedValue(new Uint8Array(3));
+    const { deliver } = mount();
+    deliver('peer-0', download('r0'));
+    await flush();
+    FakePeerConnection.instances[0].channels[0].open();
+    await flush();
+    expect(throttleUpload).toHaveBeenCalledWith(3);
+  });
+
+  it('closes the shared-folder links it holds when it unmounts', async () => {
+    const { deliver, hook } = mount();
+    deliver('peer-0', download('r0'));
+    await flush();
+    hook.unmount();
+    expect(FakePeerConnection.instances[0].closed).toBe(true);
+  });
+
+  it('cancels a download over its link and to its host', async () => {
+    const { hook, deliver, sent } = mount();
+    act(() => hook.result.current.download('user-1', 'P1', [file('a.txt', 3)], 'a.txt'));
+    await flush();
+    const [first] = downloads(sent);
+    const dc = await connect(deliver, 'peer-1', first.requestId);
+    act(() => hook.result.current.cancel(hook.result.current.transfers[0].id));
+    expect(dc.controls()).toContainEqual({ t: 'cancel' });
+    expect(sent).toContainEqual({ type: 'shared-folder-fetch-cancel', to: 'peer-1', requestId: first.requestId, reason: 'cancelled' });
+    expect(hook.result.current.transfers[0].status).toBe('cancelled');
+  });
+
+  it('keeps its catalog when the host says the folder has not changed', async () => {
+    const { hook, deliver, sent } = mount();
+    const load = () => {
+      let result: unknown;
+      act(() => {
+        void hook.result.current.loadCatalog('user-1').then((r) => {
+          result = r;
+        });
+      });
+      const [request] = sent.filter((m) => m.type === 'shared-folder-fetch-request').slice(-1);
+      return { request: request as Extract<ClientMessage, { type: 'shared-folder-fetch-request' }>, result: () => result };
+    };
+
+    const first = load();
+    const dc = await connect(deliver, 'peer-1', first.request.requestId);
+    const text = JSON.stringify({ v: 1, rev: '0123456789abcdef', truncated: false, files: [['a.txt', 3, 1]] });
+    dc.deliver(new TextEncoder().encode(text).buffer);
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    await flush();
+    expect(first.result()).toMatchObject({ catalog: { rev: '0123456789abcdef' } });
+
+    const second = load();
+    expect(second.request.rev).toBe('0123456789abcdef');
+    deliver('peer-1', { type: 'shared-folder-fetch-cancel', requestId: second.request.requestId, reason: 'unchanged' });
+    await flush();
+    expect(second.result()).toEqual(first.result());
   });
 });

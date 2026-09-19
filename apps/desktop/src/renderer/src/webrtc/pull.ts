@@ -4,6 +4,7 @@ import {
   createSendLink,
   type FileLink,
   type FileSignalPayload,
+  type RateLimitSource,
   type ReceiveLinkOptions,
   type SendLinkOptions,
 } from './fileTransferLink';
@@ -59,7 +60,9 @@ export interface PullRequest<F extends PullFamily> {
   to: PeerId;
   body: RequestBody<F>;
   payloads: ReceiveLinkOptions['payloads'];
+  rateLimit?: RateLimitSource;
   on?: {
+    progress?: (bytes: number) => void;
     payload?: (index: number, ok: boolean) => void;
     done?: () => void;
     /** `outstanding` lists the indices no `payload` call settled. */
@@ -67,12 +70,35 @@ export interface PullRequest<F extends PullFamily> {
   };
 }
 
-export type ServeStart = { payloads: SendLinkOptions['payloads'] } | { decline: string };
+/** A started serve's own events: exactly one of `done` and `end`, and only for an end the family did not cause. */
+export interface ServeHandlers {
+  progress?: (bytes: number) => void;
+  payload?: (index: number, ok: boolean) => void;
+  done?: () => void;
+  end?: (failure: PullFailure) => void;
+}
 
-/** Runs when the serve gets a send slot, so what it checks is judged at the moment of serving. */
-export type ServeDecision = { decline: string } | { pool?: string; start: () => ServeStart | Promise<ServeStart> };
+export type ServeStart =
+  | { payloads: SendLinkOptions['payloads']; throttle?: SendLinkOptions['throttle']; on?: ServeHandlers }
+  | { decline: string };
 
-export interface PullOptions<F extends PullFamily> {
+/**
+ * `start` runs when the serve gets a send slot, so what it checks is judged at
+ * the moment of serving. A pool holds one serve per `key` at most; `meta` rides
+ * along for `withdraw` to judge by.
+ */
+export type ServeDecision<M = unknown> =
+  | { decline: string }
+  | { pool?: string; key?: string; meta?: M; start: () => ServeStart | Promise<ServeStart> };
+
+export interface ServeView<M = unknown> {
+  id: string;
+  to: PeerId;
+  pool: string;
+  meta: M;
+}
+
+export interface PullOptions<F extends PullFamily, M = unknown> {
   family: F;
   send: (message: ClientMessage) => void;
   iceServers: () => RTCIceServer[];
@@ -82,14 +108,20 @@ export interface PullOptions<F extends PullFamily> {
   /** Send links open at once per pool, and how many more serves may wait for one. A decision's pool defaults to `default`. */
   pools: Record<string, { concurrency: number; maxQueued: number }>;
   /** Synchronous, so every inbound request is answered exactly once. */
-  onRequest: (msg: RequestMessage<F>) => ServeDecision;
+  onRequest: (msg: RequestMessage<F>) => ServeDecision<M>;
 }
 
-export interface Pull<F extends PullFamily> {
+export interface Pull<F extends PullFamily, M = unknown> {
   request: (request: PullRequest<F>) => string;
   /** Give up on a request: tells the peer over the channel and over signaling, and calls nothing back. */
   cancel: (id: string) => void;
   handle: (msg: ServerMessage) => void;
+  /**
+   * Ends every serve `reasonFor` names a reason for, telling its requester that
+   * reason, and calls nothing back. Returns the ones that had started, whose
+   * owner may have something of its own to settle.
+   */
+  withdraw: (reasonFor: (serve: ServeView<M>) => string | null) => ServeView<M>[];
   /** Ends everything, tells every peer, calls nothing back. The pull stays usable. */
   reset: () => void;
 }
@@ -134,23 +166,22 @@ interface OpenRequest<F extends PullFamily> extends PullRequest<F> {
   timer?: ReturnType<typeof setTimeout>;
 }
 
-interface Serve {
-  id: string;
-  to: PeerId;
-  pool: string;
+interface Serve<M> extends ServeView<M> {
+  key?: string;
   state: 'queued' | 'starting' | 'active';
   start: () => ServeStart | Promise<ServeStart>;
   link?: FileLink;
+  on?: ServeHandlers;
 }
 
-export function createPull<F extends PullFamily>(opts: PullOptions<F>): Pull<F> {
+export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<F, M>): Pull<F, M> {
   const types = {
     request: `${opts.family}-fetch-request`,
     signal: `${opts.family}-fetch-signal`,
     cancel: `${opts.family}-fetch-cancel`,
   };
   const requests = new Map<string, OpenRequest<F>>();
-  const serves = new Map<string, Serve>();
+  const serves = new Map<string, Serve<M>>();
   let draining = false;
 
   const wire = (message: Record<string, unknown>): void => opts.send(message as unknown as ClientMessage);
@@ -215,9 +246,12 @@ export function createPull<F extends PullFamily>(opts: PullOptions<F>): Pull<F> 
       payloads: r.payloads,
       iceServers: opts.iceServers(),
       sendSignal: signalTo(r.to, r.id),
+      rateLimit: r.rateLimit,
       cb: {
-        onProgress: () => {
-          if (live()) arm(r);
+        onProgress: (bytes) => {
+          if (!live()) return;
+          arm(r);
+          r.on?.progress?.(bytes);
         },
         onPayload: (index, ok) => {
           if (!live()) return;
@@ -232,15 +266,17 @@ export function createPull<F extends PullFamily>(opts: PullOptions<F>): Pull<F> 
     });
   };
 
-  const endServe = (s: Serve, tellPeer: boolean): void => {
+  const endServe = (s: Serve<M>, failure: PullFailure | null): void => {
     if (serves.get(s.id) !== s) return;
     serves.delete(s.id);
     s.link?.close();
-    if (tellPeer) sendCancel(s.to, s.id, 'unavailable');
+    if (failure?.kind === 'error') sendCancel(s.to, s.id, 'unavailable');
+    if (failure) s.on?.end?.(failure);
+    else s.on?.done?.();
     drain();
   };
 
-  const launch = (s: Serve, started: ServeStart): void => {
+  const launch = (s: Serve<M>, started: ServeStart): void => {
     // Ended while start() was awaited: its requester cancelled, or a reset.
     if (serves.get(s.id) !== s) return;
     if ('decline' in started) {
@@ -250,21 +286,24 @@ export function createPull<F extends PullFamily>(opts: PullOptions<F>): Pull<F> 
       return;
     }
     s.state = 'active';
+    s.on = started.on;
     s.link = createSendLink({
       transferId: s.id,
       payloads: started.payloads,
       iceServers: opts.iceServers(),
       sendSignal: signalTo(s.to, s.id),
+      throttle: started.throttle,
       cb: {
-        onProgress: () => {},
-        onDone: () => endServe(s, false),
-        onError: () => endServe(s, true),
-        onPeerCancel: () => endServe(s, false),
+        onProgress: (bytes) => s.on?.progress?.(bytes),
+        onPayload: (index, ok) => s.on?.payload?.(index, ok),
+        onDone: () => endServe(s, null),
+        onError: (reason) => endServe(s, { kind: 'error', reason }),
+        onPeerCancel: () => endServe(s, { kind: 'declined', reason: 'cancelled' }),
       },
     });
   };
 
-  const startServe = (s: Serve): void => {
+  const startServe = (s: Serve<M>): void => {
     s.state = 'starting';
     let started: ServeStart | Promise<ServeStart>;
     try {
@@ -308,7 +347,7 @@ export function createPull<F extends PullFamily>(opts: PullOptions<F>): Pull<F> 
       sendCancel(from, requestId, 'busy');
       return;
     }
-    let decision: ServeDecision;
+    let decision: ServeDecision<M>;
     try {
       decision = opts.onRequest(msg);
     } catch {
@@ -318,15 +357,19 @@ export function createPull<F extends PullFamily>(opts: PullOptions<F>): Pull<F> 
       sendCancel(from, requestId, decision.decline);
       return;
     }
+    const { key, start } = decision;
     const pool = decision.pool ?? 'default';
     const caps = opts.pools[pool];
     const members = [...serves.values()].filter((s) => s.pool === pool);
     const active = members.filter((s) => s.state !== 'queued').length;
-    if (active >= caps.concurrency && members.length - active >= caps.maxQueued) {
+    if (
+      (active >= caps.concurrency && members.length - active >= caps.maxQueued) ||
+      (key !== undefined && members.some((s) => s.key === key))
+    ) {
       sendCancel(from, requestId, 'busy');
       return;
     }
-    serves.set(requestId, { id: requestId, to: from, pool, state: 'queued', start: decision.start });
+    serves.set(requestId, { id: requestId, to: from, pool, key, meta: decision.meta as M, state: 'queued', start });
     drain();
   };
 
@@ -350,7 +393,7 @@ export function createPull<F extends PullFamily>(opts: PullOptions<F>): Pull<F> 
       return;
     }
     const s = serves.get(msg.requestId);
-    if (s?.to === msg.from) endServe(s, false);
+    if (s?.to === msg.from) endServe(s, { kind: 'declined', reason: msg.reason ?? 'cancelled' });
   };
 
   return {
@@ -374,6 +417,21 @@ export function createPull<F extends PullFamily>(opts: PullOptions<F>): Pull<F> 
       if (msg.type === types.request) onRequestMessage(msg as RequestMessage<F>);
       else if (msg.type === types.signal) onSignal(msg as unknown as SignalMessage);
       else if (msg.type === types.cancel) onCancel(msg as unknown as CancelMessage);
+    },
+    // One drain, after every end: a serve being withdrawn never takes the slot another frees.
+    withdraw(reasonFor) {
+      const started: ServeView<M>[] = [];
+      for (const s of [...serves.values()]) {
+        const view = { id: s.id, to: s.to, pool: s.pool, meta: s.meta };
+        const reason = reasonFor(view);
+        if (reason === null) continue;
+        serves.delete(s.id);
+        s.link?.cancel();
+        sendCancel(s.to, s.id, reason);
+        if (s.state === 'active') started.push(view);
+      }
+      drain();
+      return started;
     },
     reset() {
       for (const r of requests.values()) {

@@ -1,16 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { ClientMessage, PeerId, ServerMessage, SharedFolderFileRef, SpacePresence } from '@chickadee/shared';
-import { createSendLink } from '../webrtc/fileTransferLink';
+import type { ServerMessage, SharedFolderFileRef, SpacePresence } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
+import type { Pull, ServeDecision, ServeStart } from '../webrtc/pull';
 import { openDiskSource } from '../lib/diskSource';
 import { notify } from '../lib/notify';
 import { readSetting } from '../lib/settings';
 import { playCue } from '../lib/sfx';
 import { throttleUpload } from '../lib/transferLimits';
 import {
-  CATALOG_CONCURRENCY,
-  MAX_QUEUED_SERVES,
-  SERVE_CONCURRENCY,
   audienceFor,
   authorizeRequester,
   takeCatalogSlot,
@@ -23,13 +20,18 @@ import { recordShareActivity } from './useShareActivity';
 import type { TransferCardStore } from './useTransferCards';
 
 type FetchRequest = Extract<ServerMessage, { type: 'shared-folder-fetch-request' }>;
-type FetchSignal = Extract<ServerMessage, { type: 'shared-folder-fetch-signal' }>;
-type FetchCancel = Extract<ServerMessage, { type: 'shared-folder-fetch-cancel' }>;
+
+/** A requester, and the Space their access was granted in: revocation re-asks that Space. */
+export interface SharedFolderGrant {
+  userId: string;
+  spaceId: string | null;
+}
+
+export type SharedFolderPull = Pull<'shared-folder', SharedFolderGrant>;
 
 export interface SharedFolderServeArgs {
   store: TransferCardStore;
-  send: (message: ClientMessage) => void;
-  iceServers: RTCIceServer[];
+  pull: SharedFolderPull;
   spacePresenceRef: RefObject<SpacePresence[]>;
   currentSpaceId: string | null;
   /** Sharing is on and main reports the folder ready. */
@@ -40,31 +42,16 @@ export interface SharedFolderServeArgs {
 }
 
 export interface SharedFolderServe {
-  handleRequest: (msg: FetchRequest) => void;
-  /** False when the message belongs to none of this client's serves. */
-  handleSignal: (msg: FetchSignal) => boolean;
-  handleCancel: (msg: FetchCancel) => boolean;
-}
-
-/** A requester, and the Space its access was granted in: revocation re-asks that Space. */
-interface Grant {
-  requestId: string;
-  to: PeerId;
-  userId: string;
-  spaceId: string | null;
-}
-
-interface ServeJob extends Grant {
-  name: string;
-  files: SharedFolderFileRef[];
+  /** The pull's answer to a request: who asked, whether they may, and which pool serves them. */
+  decide: (msg: FetchRequest) => ServeDecision<SharedFolderGrant>;
 }
 
 const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 
 /**
- * The host side of the shared folder: a hook-level cap on file jobs across
- * every requester (their queue bounded, and one job per requester), and catalog
- * sends on slots of their own so browsing never waits behind a download.
+ * The host side of the shared folder. Downloads and catalog sends are pools of
+ * their own in the pull, one of each per requester, so browsing never waits
+ * behind a download; this side decides who may pull, and runs the upload cards.
  */
 export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderServe {
   const argsRef = useRef(args);
@@ -85,20 +72,13 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
 }
 
 function createSharedFolderServe(
-  { store, spacePresenceRef, windowFocusedRef }: SharedFolderServeArgs,
+  { store, pull, spacePresenceRef, windowFocusedRef }: SharedFolderServeArgs,
   argsRef: RefObject<SharedFolderServeArgs>,
 ): SharedFolderServe & { revalidate: () => void } {
-  const { linksRef, addCard, track, patch, settleCard, linkCallbacks } = store;
-  let queue: ServeJob[] = [];
-  const activeJobs = new Map<string, ServeJob>();
-  const catalogSends = new Map<string, Grant>();
+  const { addCard, track, patch, settleCard, handleProgress } = store;
   const ledger = new Map<string, RateWindow>();
 
-  const cancelTo = (to: PeerId, requestId: string, reason: string): void => {
-    argsRef.current.send({ type: 'shared-folder-fetch-cancel', to, requestId, reason });
-  };
-
-  const verdictFor = (userId: string, spaceId: string | null): ServeVerdict => {
+  const verdictFor = ({ userId, spaceId }: SharedFolderGrant): ServeVerdict => {
     const { live, spaceOff, currentSpaceId } = argsRef.current;
     return authorizeRequester({
       live,
@@ -110,20 +90,12 @@ function createSharedFolderServe(
     });
   };
 
-  const drain = (): void => {
-    while (activeJobs.size < SERVE_CONCURRENCY && queue.length > 0) {
-      startJob(queue.shift() as ServeJob);
-    }
-  };
-
-  const startJob = (job: ServeJob): void => {
-    const { requestId, to, files } = job;
+  const startJob = (requestId: string, name: string, userId: string, files: SharedFolderFileRef[]): ServeStart => {
     const total = files.reduce((sum, f) => sum + f.size, 0);
-    activeJobs.set(requestId, job);
     addCard({
       id: requestId,
       direction: 'send',
-      peerName: job.name,
+      peerName: name,
       fileName: baseName(files[0].path),
       size: total,
       bytesDone: 0,
@@ -135,174 +107,82 @@ function createSharedFolderServe(
     let sentBytes = 0;
     let skipped = 0;
     track(requestId, {
-      cancel: (reason) => cancelTo(to, requestId, reason ?? 'cancelled'),
+      // However the card settled, a cancel or a file-cancel naming it included, its upload ends with it.
       settled: (status) => {
-        activeJobs.delete(requestId);
+        pull.withdraw((serve) => (serve.id === requestId ? 'cancelled' : null));
         recordShareActivity({
           id: requestId,
           at: Date.now(),
-          userId: job.userId,
-          who: job.name,
+          userId,
+          who: name,
           what: baseName(files[0].path),
           files: sentFiles,
           bytes: sentBytes,
           outcome: status === 'done' ? 'done' : status === 'cancelled' ? 'cancelled' : 'error',
         });
-        drain();
       },
     });
-    const cb = linkCallbacks(requestId, total);
-    linksRef.current.set(
-      requestId,
-      createSendLink({
-        transferId: requestId,
-        payloads: files.map((f) => () => openDiskSource(f.path, f.size)),
-        iceServers: argsRef.current.iceServers,
-        throttle: throttleUpload,
-        sendSignal: (payload) =>
-          argsRef.current.send({ type: 'shared-folder-fetch-signal', to, requestId, ...payload }),
-        cb: {
-          ...cb,
-          onPayload: (index, ok) => {
-            if (ok) {
-              sentFiles += 1;
-              sentBytes += files[index].size;
-            } else {
-              skipped += 1;
-            }
-            const next = files[index + 1];
-            if (next) patch(requestId, { fileIndex: index + 1, fileName: baseName(next.path) });
-          },
-          onDone: () => settleCard(requestId, 'done', { bytesDone: sentBytes, ...(skipped ? { skipped } : {}) }),
-        },
-      }),
-    );
     playCue('shared-folder-download');
     if (!windowFocusedRef.current) {
       const what = files.length > 1 ? `${files.length} files` : baseName(files[0].path);
-      notify('shared-folder', 'Shared folder', `${job.name} is downloading ${what} (${formatBytes(total)}) from you`);
+      notify('shared-folder', 'Shared folder', `${name} is downloading ${what} (${formatBytes(total)}) from you`);
     }
-  };
-
-  const serveCatalog = async (grant: Grant, rev: string | undefined): Promise<void> => {
-    const { requestId, to, userId } = grant;
-    const catalogs = [...catalogSends.values()];
-    if (
-      catalogs.length >= CATALOG_CONCURRENCY ||
-      catalogs.some((c) => c.userId === userId) ||
-      !takeCatalogSlot(ledger, userId, Date.now())
-    ) {
-      cancelTo(to, requestId, 'busy');
-      return;
-    }
-    // Held across the await, which may be a whole rescan.
-    catalogSends.set(requestId, grant);
-    const catalog = await window.chickadee?.sharedFolder.catalog(rev).catch(() => null);
-    // Revoked, or cancelled by the requester, while main was answering.
-    if (!catalogSends.has(requestId)) return;
-    if (!catalog || 'unchanged' in catalog) {
-      catalogSends.delete(requestId);
-      cancelTo(to, requestId, catalog ? 'unchanged' : 'unavailable');
-      return;
-    }
-    const release = (): void => {
-      catalogSends.delete(requestId);
-      linksRef.current.get(requestId)?.close();
-      linksRef.current.delete(requestId);
+    return {
+      payloads: files.map((f) => () => openDiskSource(f.path, f.size)),
+      throttle: throttleUpload,
+      on: {
+        progress: (bytes) => handleProgress(requestId, total, bytes),
+        payload: (index, ok) => {
+          if (ok) {
+            sentFiles += 1;
+            sentBytes += files[index].size;
+          } else {
+            skipped += 1;
+          }
+          const next = files[index + 1];
+          if (next) patch(requestId, { fileIndex: index + 1, fileName: baseName(next.path) });
+        },
+        done: () => settleCard(requestId, 'done', { bytesDone: sentBytes, ...(skipped ? { skipped } : {}) }),
+        end: (failure) =>
+          failure.kind === 'error'
+            ? settleCard(requestId, 'error', { error: failure.reason })
+            : settleCard(requestId, 'cancelled'),
+      },
     };
-    linksRef.current.set(
-      requestId,
-      createSendLink({
-        transferId: requestId,
-        payloads: [async () => new Blob([catalog.bytes as Uint8Array<ArrayBuffer>])],
-        iceServers: argsRef.current.iceServers,
-        throttle: throttleUpload,
-        sendSignal: (payload) =>
-          argsRef.current.send({ type: 'shared-folder-fetch-signal', to, requestId, ...payload }),
-        cb: { onProgress: () => {}, onDone: release, onError: release, onPeerCancel: release },
-      }),
-    );
   };
 
-  const handleRequest = (msg: FetchRequest): void => {
+  const serveCatalog = async (userId: string, rev: string | undefined): Promise<ServeStart> => {
+    if (!takeCatalogSlot(ledger, userId, Date.now())) return { decline: 'busy' };
+    // The pull holds the slot across this, which may be a whole rescan.
+    const catalog = await window.chickadee.sharedFolder.catalog(rev).catch(() => null);
+    if (!catalog) return { decline: 'unavailable' };
+    if ('unchanged' in catalog) return { decline: 'unchanged' };
+    return { payloads: [async () => new Blob([catalog.bytes as Uint8Array<ArrayBuffer>])], throttle: throttleUpload };
+  };
+
+  const decide = (msg: FetchRequest): ServeDecision<SharedFolderGrant> => {
     const presence = spacePresenceRef.current.find((p) => p.peer.id === msg.from && p.leftAt === undefined);
     // Their presence may not have rendered yet; a busy answer is one they retry.
-    if (!presence) {
-      cancelTo(msg.from, msg.requestId, 'busy');
-      return;
-    }
-    const grant: Grant = {
-      requestId: msg.requestId,
-      to: msg.from,
-      userId: presence.peer.userId,
-      spaceId: argsRef.current.currentSpaceId,
+    if (!presence) return { decline: 'busy' };
+    const grant: SharedFolderGrant = { userId: presence.peer.userId, spaceId: argsRef.current.currentSpaceId };
+    const verdict = verdictFor(grant);
+    if (verdict !== 'ok') return { decline: verdict };
+    const { files } = msg;
+    if (!files) return { pool: 'catalog', key: grant.userId, meta: grant, start: () => serveCatalog(grant.userId, msg.rev) };
+    return {
+      key: grant.userId,
+      meta: grant,
+      start: () => startJob(msg.requestId, presence.peer.displayName, grant.userId, files),
     };
-    const verdict = verdictFor(grant.userId, grant.spaceId);
-    if (verdict !== 'ok') {
-      cancelTo(msg.from, msg.requestId, verdict);
-      return;
-    }
-    if (!msg.files) {
-      void serveCatalog(grant, msg.rev);
-      return;
-    }
-    const pending = [...activeJobs.values(), ...queue];
-    if (pending.some((job) => job.userId === grant.userId) || queue.length >= MAX_QUEUED_SERVES) {
-      cancelTo(msg.from, msg.requestId, 'busy');
-      return;
-    }
-    queue.push({ ...grant, name: presence.peer.displayName, files: msg.files });
-    drain();
-  };
-
-  const handleSignal = (msg: FetchSignal): boolean => {
-    const grant = activeJobs.get(msg.requestId) ?? catalogSends.get(msg.requestId);
-    if (!grant) return false;
-    if (grant.to === msg.from) void linksRef.current.get(msg.requestId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
-    return true;
-  };
-
-  const dropCatalog = (requestId: string): void => {
-    catalogSends.delete(requestId);
-    linksRef.current.get(requestId)?.close();
-    linksRef.current.delete(requestId);
-  };
-
-  const handleCancel = (msg: FetchCancel): boolean => {
-    const queued = queue.findIndex((job) => job.requestId === msg.requestId && job.to === msg.from);
-    if (queued >= 0) {
-      queue.splice(queued, 1);
-      return true;
-    }
-    if (catalogSends.get(msg.requestId)?.to === msg.from) {
-      dropCatalog(msg.requestId);
-      return true;
-    }
-    if (activeJobs.get(msg.requestId)?.to !== msg.from) return false;
-    settleCard(msg.requestId, 'cancelled');
-    return true;
   };
 
   const revalidate = (): void => {
-    queue = queue.filter((job) => {
-      const verdict = verdictFor(job.userId, job.spaceId);
-      if (verdict !== 'ok') cancelTo(job.to, job.requestId, verdict);
-      return verdict === 'ok';
+    const ended = pull.withdraw(({ meta }) => {
+      const verdict = verdictFor(meta);
+      return verdict === 'ok' ? null : verdict;
     });
-    for (const grant of [...catalogSends.values()]) {
-      const verdict = verdictFor(grant.userId, grant.spaceId);
-      if (verdict === 'ok') continue;
-      dropCatalog(grant.requestId);
-      cancelTo(grant.to, grant.requestId, verdict);
-    }
-    for (const job of [...activeJobs.values()]) {
-      const verdict = verdictFor(job.userId, job.spaceId);
-      if (verdict === 'ok') continue;
-      linksRef.current.get(job.requestId)?.cancel();
-      cancelTo(job.to, job.requestId, verdict);
-      settleCard(job.requestId, 'cancelled');
-    }
+    for (const serve of ended) if (serve.pool === 'default') settleCard(serve.id, 'cancelled');
   };
 
-  return { handleRequest, handleSignal, handleCancel, revalidate };
+  return { decide, revalidate };
 }
