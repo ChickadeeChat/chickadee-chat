@@ -1,10 +1,6 @@
 import { MAX_CHAT_IMAGE_FETCH_HASHES, type ChatImageMime } from '@chickadee/shared';
 
-/**
- * Pure decisions for the chat image pull; useChatImages owns the links and refs.
- * The concurrency/drain helpers come from soundboardSyncPolicy unchanged — they
- * already take a `max` — so only what genuinely differs lives here.
- */
+/** Pure decisions and numbers for the chat image pull; the pull module (webrtc/pull.ts) runs it. */
 
 /**
  * One sender's simultaneous send links, across EVERY requester at once — not per
@@ -13,6 +9,12 @@ import { MAX_CHAT_IMAGE_FETCH_HASHES, type ChatImageMime } from '@chickadee/shar
  * a link per peer. Half the soundboard's, because an image is up to 8x a clip.
  */
 export const CHAT_IMAGE_FETCH_CONCURRENCY = 2;
+/**
+ * Requests waiting for one of those links. Past it a request is declined `busy`,
+ * which its requester settles at once, rather than queued so long that its
+ * watchdog fires first. Well above the 7 an 8-cap room can produce.
+ */
+export const CHAT_IMAGE_MAX_QUEUED_SERVES = 16;
 /** Distinct senders contacted at once, so the worst case is 2x2 = 4 fresh negotiations. */
 export const CHAT_IMAGE_REQUEST_CONCURRENCY = 2;
 /**
@@ -23,14 +25,14 @@ export const CHAT_IMAGE_REQUEST_CONCURRENCY = 2;
 export const MAX_CHAT_IMAGE_FETCHES_PER_PEER = 64;
 /** Images arrive one message at a time; this coalesces a burst into one request. */
 export const CHAT_IMAGE_QUEUE_DEBOUNCE_MS = 1000;
-/** Rearmed on every per-image settlement, so it bounds IDLE time. Same role as SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS. */
+/** The requester's watchdog: silence this long, with no answer and no progress, ends a request. */
 export const CHAT_IMAGE_REQUEST_IDLE_TIMEOUT_MS = 90_000;
 
 export interface PendingImage {
   hash: string;
   mime: ChatImageMime;
   sizeBytes: number;
-  /** The sender — the ONLY peer authorized to serve this image (see useChatImageServe). */
+  /** The sender — the ONLY peer authorized to serve this image (see useChatImages). */
   fromUserId: string;
 }
 

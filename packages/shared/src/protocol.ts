@@ -197,18 +197,16 @@ export type ClientMessage =
   // Deliberately NOT the file-* types: useFileTransfers pattern-matches on those
   // and must never mistake this silent background pull for a user-facing
   // transfer. A whole request is ONE connection carrying its clips in the order
-  // the hashes were sent, so `requestId` always names the request itself — the
-  // derived `${requestId}:${index}` form belongs to chat images, which still
-  // open a link per item. There is no "answer": the
-  // possessor opens one send link for what it has, or -cancels.
+  // the hashes were sent, so `requestId` always names the request itself. There
+  // is no "answer": the possessor opens one send link for what it has, or -cancels.
   | { type: 'soundboard-fetch-request'; to: PeerId; requestId: string; hashes: string[] }
   | { type: 'soundboard-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'soundboard-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
   // The same silent content-addressed pull as soundboard-fetch-*, over its own
   // family for the same reason that one isn't file-*: a chat image is neither a
   // user-facing transfer nor part of a soundboard manifest, and each consumer
-  // pattern-matches on exact type strings. Same shape throughout — derived
-  // `${requestId}:${index}` on -signal, and no "answer".
+  // pattern-matches on exact type strings. Same shape throughout: one
+  // connection per request, and no "answer".
   | { type: 'chat-image-fetch-request'; to: PeerId; requestId: string; hashes: string[] }
   | { type: 'chat-image-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'chat-image-fetch-cancel'; to: PeerId; requestId: string; reason?: string }

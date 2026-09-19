@@ -1,0 +1,361 @@
+import type { ClientMessage, PeerId, ServerMessage } from '@chickadee/shared';
+import {
+  createReceiveLink,
+  createSendLink,
+  type FileLink,
+  type FileSignalPayload,
+  type ReceiveLinkOptions,
+  type SendLinkOptions,
+} from './fileTransferLink';
+
+/**
+ * A pull: one peer asks another for content it holds, and the holder serves it
+ * over one dedicated link carrying every item of the request in order. Each
+ * family pulls on its own message family (protocol.ts); this module is the one
+ * place their shared lifecycle lives. A family supplies what to ask for, how to
+ * serve it, where the bytes land, and its numbers.
+ *
+ * Signals and cancels are bound to a session: a request's to the peer it went
+ * to, a serve's to the peer that asked. The two directions keep separate maps,
+ * so an id one side minted can never resolve to the other side's link.
+ *
+ * Only a remote or link end reaches a family's callbacks. What the family ends
+ * itself (`cancel`, `reset`) it already knows about, and calling back into it
+ * from there is how an end gets settled twice.
+ *
+ * The requester's watchdog ends a request after `idleTimeoutMs` with no answer,
+ * no signal and no progress; the link's own timers cannot see a connected peer
+ * that simply stops sending. Accepted: a peer trickling one chunk per window
+ * holds one request slot until it leaves, bounded by what the family's payload
+ * caps and budgets let it cost.
+ */
+
+export type PullFamily = 'chat-image' | 'soundboard' | 'shared-folder';
+
+type RequestMessage<F extends PullFamily> = Extract<ServerMessage, { type: `${F}-fetch-request` }>;
+type RequestBody<F extends PullFamily> = Omit<
+  Extract<ClientMessage, { type: `${F}-fetch-request` }>,
+  'type' | 'to' | 'requestId'
+>;
+
+interface Addressed {
+  from: PeerId;
+  requestId: string;
+}
+
+interface SignalMessage extends Addressed {
+  sdp?: RTCSessionDescriptionInit;
+  candidate?: RTCIceCandidateInit;
+}
+
+interface CancelMessage extends Addressed {
+  reason?: string;
+}
+
+/** How a request ended without finishing. A cancel over the channel reads as declined `cancelled`. */
+export type PullFailure = { kind: 'declined'; reason: string } | { kind: 'error'; reason: string } | { kind: 'timeout' };
+
+export interface PullRequest<F extends PullFamily> {
+  to: PeerId;
+  body: RequestBody<F>;
+  payloads: ReceiveLinkOptions['payloads'];
+  on?: {
+    payload?: (index: number, ok: boolean) => void;
+    done?: () => void;
+    /** `outstanding` lists the indices no `payload` call settled. */
+    fail?: (failure: PullFailure, outstanding: number[]) => void;
+  };
+}
+
+export type ServeStart = { payloads: SendLinkOptions['payloads'] } | { decline: string };
+
+/** Runs when the serve gets a send slot, so what it checks is judged at the moment of serving. */
+export type ServeDecision = { decline: string } | { pool?: string; start: () => ServeStart | Promise<ServeStart> };
+
+export interface PullOptions<F extends PullFamily> {
+  family: F;
+  send: (message: ClientMessage) => void;
+  iceServers: () => RTCIceServer[];
+  idleTimeoutMs: number;
+  /** Distinct peers asked at once. Omitted, every request goes out at once. */
+  requestConcurrency?: number;
+  /** Send links open at once per pool, and how many more serves may wait for one. A decision's pool defaults to `default`. */
+  pools: Record<string, { concurrency: number; maxQueued: number }>;
+  /** Synchronous, so every inbound request is answered exactly once. */
+  onRequest: (msg: RequestMessage<F>) => ServeDecision;
+}
+
+export interface Pull<F extends PullFamily> {
+  request: (request: PullRequest<F>) => string;
+  /** Give up on a request: tells the peer over the channel and over signaling, and calls nothing back. */
+  cancel: (id: string) => void;
+  handle: (msg: ServerMessage) => void;
+  /** Ends everything, tells every peer, calls nothing back. The pull stays usable. */
+  reset: () => void;
+}
+
+interface OpenRequest<F extends PullFamily> extends PullRequest<F> {
+  id: string;
+  sent: boolean;
+  settled: Set<number>;
+  link?: FileLink;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+interface Serve {
+  id: string;
+  to: PeerId;
+  pool: string;
+  state: 'queued' | 'starting' | 'active';
+  start: () => ServeStart | Promise<ServeStart>;
+  link?: FileLink;
+}
+
+export function createPull<F extends PullFamily>(opts: PullOptions<F>): Pull<F> {
+  const types = {
+    request: `${opts.family}-fetch-request`,
+    signal: `${opts.family}-fetch-signal`,
+    cancel: `${opts.family}-fetch-cancel`,
+  };
+  const requests = new Map<string, OpenRequest<F>>();
+  const serves = new Map<string, Serve>();
+  let draining = false;
+
+  const wire = (message: Record<string, unknown>): void => opts.send(message as unknown as ClientMessage);
+  const sendCancel = (to: PeerId, requestId: string, reason: string): void =>
+    wire({ type: types.cancel, to, requestId, reason });
+  const signalTo =
+    (to: PeerId, requestId: string) =>
+    (payload: FileSignalPayload): void =>
+      wire({ type: types.signal, to, requestId, ...payload });
+
+  // A request that never got a link still holds whatever its IOs opened up
+  // front: a single-file save's .part, which would refuse the retry's save.
+  const abortPayloads = (r: OpenRequest<F>): void => {
+    for (const payload of r.payloads) void payload.io.abort().catch(() => undefined);
+  };
+
+  const arm = (r: OpenRequest<F>): void => {
+    clearTimeout(r.timer);
+    r.timer = setTimeout(() => {
+      r.link?.cancel();
+      end(r, { kind: 'timeout' }, true);
+    }, opts.idleTimeoutMs);
+  };
+
+  const end = (r: OpenRequest<F>, failure: PullFailure | null, tellPeer: boolean): void => {
+    if (requests.get(r.id) !== r) return;
+    requests.delete(r.id);
+    clearTimeout(r.timer);
+    if (r.link) r.link.close();
+    else abortPayloads(r);
+    if (tellPeer) sendCancel(r.to, r.id, 'cancelled');
+    if (failure) {
+      const outstanding = r.payloads.map((_, index) => index).filter((index) => !r.settled.has(index));
+      r.on?.fail?.(failure, outstanding);
+    } else {
+      r.on?.done?.();
+    }
+    startRequests();
+  };
+
+  const startRequests = (): void => {
+    const cap = opts.requestConcurrency;
+    const busy = new Set<PeerId>();
+    for (const r of requests.values()) if (r.sent) busy.add(r.to);
+    for (const r of requests.values()) {
+      if (r.sent) continue;
+      if (cap !== undefined) {
+        if (busy.size >= cap) return;
+        if (busy.has(r.to)) continue;
+        busy.add(r.to);
+      }
+      r.sent = true;
+      wire({ type: types.request, to: r.to, requestId: r.id, ...r.body });
+      arm(r);
+    }
+  };
+
+  const openReceiveLink = (r: OpenRequest<F>): FileLink => {
+    const live = (): boolean => requests.get(r.id) === r;
+    return createReceiveLink({
+      transferId: r.id,
+      payloads: r.payloads,
+      iceServers: opts.iceServers(),
+      sendSignal: signalTo(r.to, r.id),
+      cb: {
+        onProgress: () => {
+          if (live()) arm(r);
+        },
+        onPayload: (index, ok) => {
+          if (!live()) return;
+          r.settled.add(index);
+          arm(r);
+          r.on?.payload?.(index, ok);
+        },
+        onDone: () => end(r, null, false),
+        onError: (reason) => end(r, { kind: 'error', reason }, true),
+        onPeerCancel: () => end(r, { kind: 'declined', reason: 'cancelled' }, false),
+      },
+    });
+  };
+
+  const endServe = (s: Serve, tellPeer: boolean): void => {
+    if (serves.get(s.id) !== s) return;
+    serves.delete(s.id);
+    s.link?.close();
+    if (tellPeer) sendCancel(s.to, s.id, 'unavailable');
+    drain();
+  };
+
+  const launch = (s: Serve, started: ServeStart): void => {
+    // Ended while start() was awaited: its requester cancelled, or a reset.
+    if (serves.get(s.id) !== s) return;
+    if ('decline' in started) {
+      serves.delete(s.id);
+      sendCancel(s.to, s.id, started.decline);
+      drain();
+      return;
+    }
+    s.state = 'active';
+    s.link = createSendLink({
+      transferId: s.id,
+      payloads: started.payloads,
+      iceServers: opts.iceServers(),
+      sendSignal: signalTo(s.to, s.id),
+      cb: {
+        onProgress: () => {},
+        onDone: () => endServe(s, false),
+        onError: () => endServe(s, true),
+        onPeerCancel: () => endServe(s, false),
+      },
+    });
+  };
+
+  const startServe = (s: Serve): void => {
+    s.state = 'starting';
+    let started: ServeStart | Promise<ServeStart>;
+    try {
+      started = s.start();
+    } catch {
+      started = { decline: 'unavailable' };
+    }
+    if (started instanceof Promise) {
+      started.then(
+        (result) => launch(s, result),
+        () => launch(s, { decline: 'unavailable' }),
+      );
+    } else {
+      launch(s, started);
+    }
+  };
+
+  // Guarded rather than recursive: a start that declines at once frees its slot
+  // and calls drain again from inside this loop.
+  const drain = (): void => {
+    if (draining) return;
+    draining = true;
+    try {
+      for (const [pool, caps] of Object.entries(opts.pools)) {
+        for (;;) {
+          const members = [...serves.values()].filter((s) => s.pool === pool);
+          const next = members.find((s) => s.state === 'queued');
+          if (!next || members.filter((s) => s.state !== 'queued').length >= caps.concurrency) break;
+          startServe(next);
+        }
+      }
+    } finally {
+      draining = false;
+    }
+  };
+
+  const onRequestMessage = (msg: RequestMessage<F>): void => {
+    const { from, requestId } = msg as unknown as Addressed;
+    if (serves.has(requestId)) return;
+    if (requests.has(requestId)) {
+      sendCancel(from, requestId, 'busy');
+      return;
+    }
+    let decision: ServeDecision;
+    try {
+      decision = opts.onRequest(msg);
+    } catch {
+      decision = { decline: 'unavailable' };
+    }
+    if ('decline' in decision) {
+      sendCancel(from, requestId, decision.decline);
+      return;
+    }
+    const pool = decision.pool ?? 'default';
+    const caps = opts.pools[pool];
+    const members = [...serves.values()].filter((s) => s.pool === pool);
+    const active = members.filter((s) => s.state !== 'queued').length;
+    if (active >= caps.concurrency && members.length - active >= caps.maxQueued) {
+      sendCancel(from, requestId, 'busy');
+      return;
+    }
+    serves.set(requestId, { id: requestId, to: from, pool, state: 'queued', start: decision.start });
+    drain();
+  };
+
+  const onSignal = (msg: SignalMessage): void => {
+    const r = requests.get(msg.requestId);
+    if (r) {
+      if (!r.sent || r.to !== msg.from) return;
+      arm(r);
+      r.link ??= openReceiveLink(r);
+      void r.link.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
+      return;
+    }
+    const s = serves.get(msg.requestId);
+    if (s?.to === msg.from) void s.link?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
+  };
+
+  const onCancel = (msg: CancelMessage): void => {
+    const r = requests.get(msg.requestId);
+    if (r) {
+      if (r.sent && r.to === msg.from) end(r, { kind: 'declined', reason: msg.reason ?? '' }, false);
+      return;
+    }
+    const s = serves.get(msg.requestId);
+    if (s?.to === msg.from) endServe(s, false);
+  };
+
+  return {
+    request(request) {
+      const id = crypto.randomUUID();
+      requests.set(id, { ...request, id, sent: false, settled: new Set() });
+      startRequests();
+      return id;
+    },
+    cancel(id) {
+      const r = requests.get(id);
+      if (!r) return;
+      requests.delete(id);
+      clearTimeout(r.timer);
+      if (r.link) r.link.cancel();
+      else abortPayloads(r);
+      if (r.sent) sendCancel(r.to, id, 'cancelled');
+      startRequests();
+    },
+    handle(msg) {
+      if (msg.type === types.request) onRequestMessage(msg as RequestMessage<F>);
+      else if (msg.type === types.signal) onSignal(msg as unknown as SignalMessage);
+      else if (msg.type === types.cancel) onCancel(msg as unknown as CancelMessage);
+    },
+    reset() {
+      for (const r of requests.values()) {
+        clearTimeout(r.timer);
+        if (r.link) r.link.close();
+        else abortPayloads(r);
+        if (r.sent) sendCancel(r.to, r.id, 'cancelled');
+      }
+      requests.clear();
+      for (const s of serves.values()) {
+        s.link?.close();
+        sendCancel(s.to, s.id, 'unavailable');
+      }
+      serves.clear();
+    },
+  };
+}

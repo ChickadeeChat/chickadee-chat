@@ -16,7 +16,6 @@ import {
   roomCapacity,
   sanitizeRoomFeatures,
   sanitizeUiAccentColor,
-  type ChatImageMeta,
   type ChatImageMime,
   type Room,
   type RoomFeature,
@@ -580,11 +579,6 @@ export function App(): React.JSX.Element {
     chatImages.probe(chat.messages.flatMap((m) => (m.image ? [m.image] : [])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatImageKey]);
-
-  const loadChatImage = useCallback(
-    (image: ChatImageMeta, fromUserId: string) => chatImages.loadImage(image, fromUserId),
-    [chatImages],
-  );
 
   // Erasing the stored logs has to take the live buffer with it: the panel is
   // the one place those messages are still visible, and a badge counting
@@ -1840,7 +1834,7 @@ export function App(): React.JSX.Element {
         chatOff={roomChatOff}
         onDeleteLocal={chat.deleteLocal}
         imageStateFor={chatImages.stateFor}
-        onLoadImage={loadChatImage}
+        onLoadImage={chatImages.loadImage}
         imagesEnabled={chatEnabled && chatImageDownload !== 'off' && !roomChatOff}
         onImageError={setChatImageError}
         identities={chatIdentities}

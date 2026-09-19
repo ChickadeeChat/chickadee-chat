@@ -1,9 +1,13 @@
-import { useEffect, useRef } from 'react';
-import type { ChatImageMime, ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
-import type { FileLink } from '../webrtc/fileTransferLink';
-import { useChatImageFetch, type ChatImageFetch, type ChatImageMode } from './useChatImageFetch';
-import { useChatImageServe } from './useChatImageServe';
-import type { FileLinkRegistry } from './linkRegistry';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import type { ChatImageMeta, ChatImageMime, ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
+import { createPull, type ServeStart } from '../webrtc/pull';
+import {
+  CHAT_IMAGE_FETCH_CONCURRENCY,
+  CHAT_IMAGE_MAX_QUEUED_SERVES,
+  CHAT_IMAGE_REQUEST_CONCURRENCY,
+  CHAT_IMAGE_REQUEST_IDLE_TIMEOUT_MS,
+} from '../webrtc/chatImagePolicy';
+import { createChatImageFetch, type ChatImageMode, type ChatImageState } from './useChatImageFetch';
 
 export interface ChatImagesArgs {
   peers: Peer[];
@@ -19,107 +23,110 @@ export interface ChatImagesArgs {
   ownImages: ReadonlyMap<string, ChatImageMime>;
 }
 
+export interface ChatImages {
+  queueFromMessage: (image: ChatImageMeta, fromUserId: string) => void;
+  loadImage: (image: ChatImageMeta, fromUserId: string) => void;
+  probe: (images: readonly ChatImageMeta[]) => void;
+  /** A new function whenever an image's state changes, so a memo keyed on it recomputes; otherwise stable. */
+  stateFor: (hash: string) => ChatImageState;
+}
+
 /**
- * Reuses the file-transfer WebRTC machinery UNCHANGED as a silent pull, exactly
- * as the soundboard sync does; only the orchestration and the cache-backed IO
- * are new. Composes the two directions and owns the link registry plus the
- * dispatch, which belongs to neither: a fetch-signal resolves against links
- * either side opened, and a fetch-cancel can name one image of my own pending
- * request or a whole request being torn down.
- *
- * Its own message family rather than file-* or soundboard-fetch-*: each consumer
- * pattern-matches on exact type strings, and a chat image is neither a
- * user-facing transfer nor part of a soundboard manifest.
+ * Served index-aligned with the request: payload order is all that names an
+ * image on the wire, so an image this device no longer has rides as a skip
+ * rather than shifting the rest onto the wrong hashes.
  */
-export function useChatImages({
-  peers,
-  send,
-  subscribe,
-  iceServers,
-  enabled,
-  mode,
-  roomId,
-  ownImages,
-}: ChatImagesArgs): ChatImageFetch {
-  const linksRef = useRef<Map<string, FileLink>>(new Map());
-
-  const closeLink = (id: string): void => {
-    linksRef.current.get(id)?.close();
-    linksRef.current.delete(id);
+async function serveImages(hashes: string[], own: ReadonlyMap<string, ChatImageMime>): Promise<ServeStart> {
+  const bridge = window.chickadee.chatImages;
+  const probeAt = hashes.flatMap((hash, index) => (own.has(hash) ? [index] : []));
+  const probed = await bridge.hasMany(
+    probeAt.map((index) => ({ hash: hashes[index], mime: own.get(hashes[index]) as ChatImageMime })),
+  );
+  const mimes = hashes.map((): ChatImageMime | null => null);
+  probeAt.forEach((index, i) => {
+    if (probed[i]) mimes[index] = own.get(hashes[index]) ?? null;
+  });
+  if (!mimes.some(Boolean)) return { decline: 'unavailable' };
+  return {
+    payloads: hashes.map((hash, index) => async () => {
+      const mime = mimes[index];
+      if (!mime) return null;
+      const bytes = await bridge.read(hash, mime);
+      // IPC-delivered bytes are always backed by a real ArrayBuffer (never SharedArrayBuffer).
+      return bytes ? new Blob([bytes as Uint8Array<ArrayBuffer>]) : null;
+    }),
   };
+}
 
-  const links: FileLinkRegistry = { linksRef, closeLink };
-
-  const fetch = useChatImageFetch({ links, peers, send, iceServers, mode, enabled });
-  const serve = useChatImageServe({ links, send, iceServers, enabled, ownImages });
-
-  const enabledRef = useRef(enabled);
-  enabledRef.current = enabled;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const fetchRef = useRef(fetch);
-  fetchRef.current = fetch;
-  const serveRef = useRef(serve);
-  serveRef.current = serve;
-
-  useEffect(() => {
-    return subscribe((msg) => {
-      if (!enabledRef.current || modeRef.current === 'off') return;
-      if (msg.type === 'chat-image-fetch-request') {
-        void serveRef.current.handleFetchRequest(msg);
-        return;
-      }
-      if (msg.type === 'chat-image-fetch-signal') {
-        // -signal always carries the DERIVED per-image id (see protocol.ts).
-        const derivedId = msg.requestId;
-        const existing = linksRef.current.get(derivedId);
-        if (existing) {
-          void existing.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
-          return;
-        }
-        fetchRef.current.createLinkForSignal(derivedId, msg.from);
-        void linksRef.current.get(derivedId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
-        return;
-      }
-      if (msg.type === 'chat-image-fetch-cancel') {
-        // Checked first, and against my OWN pending requests, so a SENDER
-        // receiving a derived cancel still falls through to the link teardown.
-        if (fetchRef.current.handleImageCancel(msg.requestId)) return;
-        const prefix = `${msg.requestId}:`;
-        for (const id of [...linksRef.current.keys()]) {
-          if (id === msg.requestId || id.startsWith(prefix)) closeLink(id);
-        }
-        // Closing a send link doesn't fire its settle callback, so the sender
-        // side has to be told directly or it holds those slots for the session.
-        serveRef.current.releaseRequest(msg.requestId);
-        fetchRef.current.settleWholeRequest(msg.requestId);
-      }
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subscribe]);
-
-  const teardown = (): void => {
-    for (const link of linksRef.current.values()) link.close();
-    linksRef.current.clear();
-    fetchRef.current.reset();
-    serveRef.current.reset();
+function createChatImages(argsRef: RefObject<ChatImagesArgs>, changed: () => void) {
+  const pull = createPull({
+    family: 'chat-image',
+    send: (message) => argsRef.current.send(message),
+    iceServers: () => argsRef.current.iceServers,
+    idleTimeoutMs: CHAT_IMAGE_REQUEST_IDLE_TIMEOUT_MS,
+    requestConcurrency: CHAT_IMAGE_REQUEST_CONCURRENCY,
+    pools: { default: { concurrency: CHAT_IMAGE_FETCH_CONCURRENCY, maxQueued: CHAT_IMAGE_MAX_QUEUED_SERVES } },
+    // Possession is not authorization: the cache also holds images pulled from
+    // other people, in other rooms and other Spaces. Asked again at start, since
+    // "Delete for me" or a room switch can retract an image while it waits.
+    onRequest: ({ hashes }) =>
+      hashes.some((hash) => argsRef.current.ownImages.has(hash))
+        ? { start: () => serveImages(hashes, argsRef.current.ownImages) }
+        : { decline: 'unavailable' },
+  });
+  const fetch = createChatImageFetch(argsRef, pull, changed);
+  return {
+    pull,
+    fetch,
+    reset(): void {
+      pull.reset();
+      fetch.reset();
+    },
   };
+}
+
+/**
+ * Chat images are pulled from whoever posted them, on the `chat-image-fetch-*`
+ * family; only the planning, the render state and the cache-backed IO are chat's
+ * own. Built once per mount, like the shared-folder hooks: App re-renders on
+ * every speaking change, and a fresh object per render reached every memoized
+ * chat row through ChatPanel's callbacks.
+ */
+export function useChatImages(args: ChatImagesArgs): ChatImages {
+  const argsRef = useRef(args);
+  argsRef.current = args;
+  const [version, setVersion] = useState(0);
+  const [images] = useState(() => createChatImages(argsRef, () => setVersion((n) => n + 1)));
+  const { subscribe, enabled, mode, roomId } = args;
+
+  useEffect(
+    () =>
+      subscribe((msg) => {
+        if (argsRef.current.enabled && argsRef.current.mode !== 'off') images.pull.handle(msg);
+      }),
+    [subscribe, images],
+  );
 
   // Off means off: close everything in flight, not just "stop starting". An
   // in-flight send would otherwise keep uploading an image the user just
   // stopped sharing by turning chat off.
   useEffect(() => {
     if (enabled && mode !== 'off') return;
-    teardown();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, mode]);
+    images.reset();
+  }, [enabled, mode, images]);
 
   // A room change empties the live buffer, which retracts every authorization at
   // once — so an outbound send for the room just left must go with it.
-  useEffect(() => {
-    return teardown;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roomId]);
+  useEffect(() => images.reset, [roomId, images]);
 
-  return fetch;
+  useEffect(() => images.fetch.watchCache(), [images]);
+
+  const stateFor = useCallback(
+    (hash: string) => images.fetch.stateFor(hash),
+    // The sets it reads live in the fetch; `version` is how a change there shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [images, version, enabled, mode],
+  );
+  const { queueFromMessage, loadImage, probe } = images.fetch;
+  return { queueFromMessage, loadImage, probe, stateFor };
 }

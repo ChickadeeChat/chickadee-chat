@@ -100,22 +100,9 @@ export function parseControlMessage(data: unknown): ControlMessage | null {
   return { t } as ControlMessage;
 }
 
-/**
- * Per-item id under a root id: a chat image's own link id on the wire, and a
- * batch file's save-stream key in main. The root id is a UUID (no ':'), so the
- * last colon is the separator.
- */
+/** A batch file's save-stream key in main, under its batch id. */
 export function makeBatchFileId(batchId: string, index: number): string {
   return `${batchId}:${index}`;
-}
-
-/** Parse a per-item id; null for a plain root id. */
-export function parseBatchFileId(id: string): { batchId: string; index: number } | null {
-  const sep = id.lastIndexOf(':');
-  if (sep <= 0 || sep === id.length - 1) return null;
-  const digits = id.slice(sep + 1);
-  if (!/^\d{1,3}$/.test(digits)) return null;
-  return { batchId: id.slice(0, sep), index: Number(digits) };
 }
 
 /** Sender-side backpressure: stop slicing while the SCTP buffer is at/above high water. */

@@ -962,23 +962,23 @@ check(
   ftB.events.filter((ev) => ev.type === 'soundboard-fetch-request').length === ftBFetchRequestsBefore,
 );
 
-// soundboard-fetch-signal carries the DERIVED per-clip id and relays sdp/candidate verbatim.
+// soundboard-fetch-signal carries the request's own id and relays sdp/candidate verbatim.
 ftB.ws.send(
   JSON.stringify({
     type: 'soundboard-fetch-signal',
     to: wFtA.selfId,
-    requestId: 'req-1:0',
+    requestId: 'req-1',
     sdp: { type: 'answer', sdp: 'v=0 fake-answer' },
   }),
 );
 await wait(200);
 check(
-  'soundboard-fetch-signal relayed verbatim with the derived id preserved',
+  'soundboard-fetch-signal relayed verbatim with its request id preserved',
   ftA.events.some(
     (ev) =>
       ev.type === 'soundboard-fetch-signal' &&
       ev.from === wFtB.selfId &&
-      ev.requestId === 'req-1:0' &&
+      ev.requestId === 'req-1' &&
       ev.sdp &&
       ev.sdp.type === 'answer' &&
       ev.sdp.sdp === 'v=0 fake-answer',
@@ -1055,18 +1055,18 @@ ftB.ws.send(
   JSON.stringify({
     type: 'chat-image-fetch-signal',
     to: wFtA.selfId,
-    requestId: 'img-1:0',
+    requestId: 'img-1',
     sdp: { type: 'answer', sdp: 'v=0 fake-image-answer' },
   }),
 );
 await wait(200);
 check(
-  'chat-image-fetch-signal relayed verbatim with the derived id preserved',
+  'chat-image-fetch-signal relayed verbatim with its request id preserved',
   ftA.events.some(
     (ev) =>
       ev.type === 'chat-image-fetch-signal' &&
       ev.from === wFtB.selfId &&
-      ev.requestId === 'img-1:0' &&
+      ev.requestId === 'img-1' &&
       ev.sdp &&
       ev.sdp.sdp === 'v=0 fake-image-answer',
   ),
