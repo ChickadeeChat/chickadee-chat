@@ -1,0 +1,240 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClientMessage, Peer, ServerMessage, SoundboardClipMeta } from '@chickadee/shared';
+import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
+import { FETCH_RETRY_DELAY_MS, SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy';
+import { useSoundboardSync, type SoundboardSyncArgs } from './useSoundboardSync';
+
+const soundboard = {
+  cache: {
+    hasMany: vi.fn(),
+    read: vi.fn(),
+    beginWrite: vi.fn(),
+    writeChunk: vi.fn(),
+    endWrite: vi.fn(),
+    abortWrite: vi.fn(),
+  },
+  storage: { onCleared: vi.fn() },
+};
+
+beforeAll(() => {
+  window.chickadee = { soundboard } as unknown as typeof window.chickadee;
+});
+
+let restoreRtc: () => void;
+beforeEach(() => {
+  vi.useFakeTimers();
+  restoreRtc = installRtcFakes();
+  vi.clearAllMocks();
+  // Only this device's own clip is on disk, so a peer's clips always need pulling.
+  soundboard.cache.hasMany.mockImplementation(async (hashes: string[]) => hashes.map((hash) => hash === 'mine'));
+  soundboard.cache.read.mockResolvedValue(new Uint8Array(4));
+  soundboard.cache.beginWrite.mockResolvedValue(true);
+  soundboard.cache.writeChunk.mockResolvedValue(undefined);
+  soundboard.cache.endWrite.mockResolvedValue(undefined);
+  soundboard.cache.abortWrite.mockResolvedValue(undefined);
+  soundboard.storage.onCleared.mockReturnValue(() => {});
+});
+afterEach(() => {
+  restoreRtc();
+  vi.useRealTimers();
+});
+
+const clip = (hash: string): SoundboardClipMeta => ({ hash, name: hash, durationMs: 100, sizeBytes: 4, group: 'g' });
+const peer = (id: string, userId: string, hashes: string[]) =>
+  ({ id, userId, soundboardClips: hashes.map(clip) }) as unknown as Peer;
+const MINE = new Set(['mine']);
+
+function mount(initial: Partial<SoundboardSyncArgs> = {}) {
+  let listener: ((message: ServerMessage) => void) | null = null;
+  const sent: ClientMessage[] = [];
+  const send = (m: ClientMessage): void => {
+    sent.push(m);
+  };
+  const subscribe = (l: (message: ServerMessage) => void) => {
+    listener = l;
+    return () => {
+      listener = null;
+    };
+  };
+  const hook = renderHook(
+    (props: Partial<SoundboardSyncArgs>) =>
+      useSoundboardSync({
+        peers: [],
+        send,
+        subscribe,
+        iceServers: [],
+        enabled: true,
+        customEnabled: true,
+        activeOwnHashes: new Set(),
+        ...props,
+      }),
+    { initialProps: initial },
+  );
+  const deliver = (from: string, msg: Record<string, unknown>): void => {
+    act(() => listener?.({ from, ...msg } as unknown as ServerMessage));
+  };
+  const ofType = (type: ClientMessage['type']) => sent.filter((m) => m.type === type) as (ClientMessage & { to: string; requestId: string })[];
+  return { hook, sent, deliver, ofType };
+}
+
+const flush = (ms = 1): Promise<void> =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+
+const request = (requestId: string, hashes: string[]) => ({ type: 'soundboard-fetch-request', requestId, hashes });
+const signal = (requestId: string, type: 'offer' | 'answer', sdp = 'x') => ({
+  type: 'soundboard-fetch-signal',
+  requestId,
+  sdp: { type, sdp },
+});
+const cancel = (requestId: string, reason = 'cancelled') => ({ type: 'soundboard-fetch-cancel', requestId, reason });
+
+describe('soundboard sync: pulling', () => {
+  it('asks the first peer advertising missing clips, after the startup delay, over one link', async () => {
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1', 'h2'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS - 10);
+    expect(m.ofType('soundboard-fetch-request')).toEqual([]);
+
+    await flush(20);
+    const [req] = m.ofType('soundboard-fetch-request');
+    expect(req).toEqual({ type: 'soundboard-fetch-request', to: 'peer-a', requestId: req.requestId, hashes: ['h1', 'h2'] });
+    expect([...m.hook.result.current.pendingHashes]).toEqual(['h1', 'h2']);
+
+    m.deliver('peer-a', signal(req.requestId, 'offer'));
+    await flush();
+    const dc = new FakeDataChannel(req.requestId);
+    act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
+    dc.readyState = 'open';
+    for (const _ of ['h1', 'h2']) {
+      dc.deliver(new ArrayBuffer(4));
+      dc.deliverControl({ t: 'done' });
+      await flush();
+    }
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(soundboard.cache.beginWrite.mock.calls).toEqual([['h1'], ['h2']]);
+    expect(m.hook.result.current.pendingHashes.size).toBe(0);
+  });
+
+  it('lets the clips of a failed request go, and asks again after the retry delay', async () => {
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    const [first] = m.ofType('soundboard-fetch-request');
+    m.deliver('peer-a', cancel(first.requestId, 'busy'));
+    expect(m.hook.result.current.pendingHashes.size).toBe(0);
+
+    // Two steps: the re-plan is a state change, so its startup wait only begins once React has rendered it.
+    await flush(FETCH_RETRY_DELAY_MS);
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a', 'peer-a']);
+  });
+
+  // `peers` is rebuilt on every VAD edge; keyed on it, the wait would restart forever in a busy room.
+  it('keeps waiting through a new peers array that advertises the same clips', async () => {
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(1000);
+    m.hook.rerender({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS - 1000);
+    expect(m.ofType('soundboard-fetch-request')).toHaveLength(1);
+  });
+
+  it('takes a signal or a cancel only from the peer it asked', async () => {
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    const [req] = m.ofType('soundboard-fetch-request');
+    m.deliver('peer-b', signal(req.requestId, 'offer', 'spoof'));
+    m.deliver('peer-b', cancel(req.requestId));
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+    expect([...m.hook.result.current.pendingHashes]).toEqual(['h1']);
+
+    m.deliver('peer-a', signal(req.requestId, 'offer'));
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(1);
+  });
+});
+
+describe('soundboard sync: serving', () => {
+  it('serves only its own active clips, a clip it does not share riding as a skip', async () => {
+    const m = mount({ activeOwnHashes: MINE });
+    m.deliver('peer-a', request('r1', ['mine', 'other']));
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(1);
+
+    const dc = lastPeerConnection().channels[0];
+    dc.open();
+    await flush();
+    dc.deliverControl({ t: 'ack-done' });
+    await flush();
+    expect(soundboard.cache.read.mock.calls).toEqual([['mine']]);
+    expect(dc.controls()).toContainEqual({ t: 'skip' });
+  });
+
+  it('declines a request for nothing it shares at once, with no connection and no cache probe', async () => {
+    const m = mount({ activeOwnHashes: MINE });
+    m.deliver('peer-a', request('r1', ['other']));
+    expect(m.ofType('soundboard-fetch-cancel')).toEqual([
+      { type: 'soundboard-fetch-cancel', to: 'peer-a', requestId: 'r1', reason: 'unavailable' },
+    ]);
+    await flush();
+    expect(soundboard.cache.hasMany).not.toHaveBeenCalled();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+  });
+
+  it('asks again when a queued request gets its link, so a clip deactivated meanwhile is not served', async () => {
+    const m = mount({ activeOwnHashes: MINE });
+    for (const i of [0, 1, 2, 3]) m.deliver(`peer-${i}`, request(`r${i}`, ['mine']));
+    await flush();
+    m.hook.rerender({ activeOwnHashes: new Set() });
+    m.deliver('peer-0', cancel('r0'));
+    await flush();
+    expect(m.ofType('soundboard-fetch-cancel')).toEqual([
+      { type: 'soundboard-fetch-cancel', to: 'peer-3', requestId: 'r3', reason: 'unavailable' },
+    ]);
+    expect(FakePeerConnection.instances).toHaveLength(3);
+  });
+
+  it('serves three at once, queues sixteen, turns the next away busy, and drains as links end', async () => {
+    const m = mount({ activeOwnHashes: MINE });
+    for (let i = 0; i < 20; i += 1) m.deliver(`peer-${i}`, request(`r${i}`, ['mine']));
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(3);
+    expect(m.ofType('soundboard-fetch-cancel')).toEqual([
+      { type: 'soundboard-fetch-cancel', to: 'peer-19', requestId: 'r19', reason: 'busy' },
+    ]);
+
+    m.deliver('peer-0', cancel('r0'));
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(4);
+  });
+
+  it('ends what it is sending when custom clips go off, and ignores what arrives after', async () => {
+    const m = mount({ activeOwnHashes: MINE });
+    m.deliver('peer-a', request('r1', ['mine']));
+    await flush();
+    m.hook.rerender({ activeOwnHashes: MINE, customEnabled: false });
+    expect(FakePeerConnection.instances[0].closed).toBe(true);
+
+    m.deliver('peer-a', request('r2', ['mine']));
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(1);
+  });
+
+  it('takes a signal or a cancel for a serve only from the peer that asked', async () => {
+    const m = mount({ activeOwnHashes: MINE });
+    m.deliver('peer-a', request('r1', ['mine']));
+    await flush();
+    const pc = FakePeerConnection.instances[0];
+    m.deliver('peer-b', signal('r1', 'answer', 'spoof'));
+    m.deliver('peer-b', cancel('r1'));
+    await flush();
+    expect(pc.remoteDescription).toBeNull();
+    expect(pc.closed).toBe(false);
+
+    m.deliver('peer-a', signal('r1', 'answer', 'real'));
+    await flush();
+    expect(pc.remoteDescription).toEqual({ type: 'answer', sdp: 'real' });
+  });
+});

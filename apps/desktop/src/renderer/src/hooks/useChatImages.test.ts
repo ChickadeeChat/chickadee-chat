@@ -80,7 +80,7 @@ function mount(initial: Partial<ChatImagesArgs> = {}) {
   const deliver = (from: string, msg: Record<string, unknown>): void => {
     act(() => listener?.({ from, ...msg } as unknown as ServerMessage));
   };
-  const ofType = (type: ClientMessage['type']) => sent.filter((m) => m.type === type) as (ClientMessage & { requestId: string })[];
+  const ofType = (type: ClientMessage['type']) => sent.filter((m) => m.type === type) as (ClientMessage & { to: string; requestId: string })[];
   return { hook, sent, deliver, ofType };
 }
 

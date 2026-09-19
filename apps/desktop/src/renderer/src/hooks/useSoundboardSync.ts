@@ -1,8 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
-import type { FileLink } from '../webrtc/fileTransferLink';
+import { createPull, serveFromCache } from '../webrtc/pull';
+import {
+  SOUNDBOARD_FETCH_CONCURRENCY,
+  SOUNDBOARD_MAX_QUEUED_SERVES,
+  SOUNDBOARD_REQUEST_CONCURRENCY,
+  SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
+} from '../webrtc/soundboardSyncPolicy';
 import { useSoundboardFetch } from './useSoundboardFetch';
-import { useSoundboardServe } from './useSoundboardServe';
 
 export interface SoundboardSync {
   /**
@@ -32,86 +37,54 @@ export interface SoundboardSyncArgs {
 }
 
 /**
- * Reuses the file-transfer WebRTC machinery UNCHANGED as a silent pull instead
- * of a user-prompted push; only the orchestration here and the cache-backed IO
- * are new. Gated on `enabled` AND `customEnabled` — there is no separate
- * auto-sync toggle, since presets never need this hook at all.
- *
- * Composes the two directions and owns the link registry plus the dispatch,
- * which belongs to neither: a fetch-signal resolves against links either side
- * opened, and a fetch-cancel tears down a request from either end.
- *
- * Every id here — the link registry's keys, `-signal`'s and `-cancel`'s
- * `requestId` — is a whole request, because a request IS one link. It used to be
- * one link per CLIP, which in a full room meant a possessor opening 7 x 25
- * connections to move ~21MB: the requesters each ask the one advertiser for
- * everything, so the per-clip cost multiplied by the room. Both concurrency caps
- * survive that change and now bound requests rather than clips.
+ * Peers' custom clips, pulled silently over the `soundboard-fetch-*` family;
+ * only the planning and the cache-backed IO are the soundboard's own. Gated on
+ * `enabled` AND `customEnabled` — there is no separate auto-sync toggle, since
+ * presets never need this hook at all.
  */
-export function useSoundboardSync({
-  peers,
-  send,
-  subscribe,
-  iceServers,
-  enabled,
-  customEnabled,
-  activeOwnHashes,
-}: SoundboardSyncArgs): SoundboardSync {
-  const linksRef = useRef<Map<string, FileLink>>(new Map());
+export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
+  const argsRef = useRef(args);
+  argsRef.current = args;
+  const [pull] = useState(() =>
+    createPull({
+      family: 'soundboard',
+      send: (message) => argsRef.current.send(message),
+      iceServers: () => argsRef.current.iceServers,
+      idleTimeoutMs: SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
+      requestConcurrency: SOUNDBOARD_REQUEST_CONCURRENCY,
+      pools: { default: { concurrency: SOUNDBOARD_FETCH_CONCURRENCY, maxQueued: SOUNDBOARD_MAX_QUEUED_SERVES } },
+      // Asked again at start: a clip deactivated while its request waited is
+      // no longer this device's to hand out.
+      onRequest: ({ hashes }) =>
+        hashes.some((hash) => argsRef.current.activeOwnHashes.has(hash))
+          ? {
+              start: () => {
+                const own = argsRef.current.activeOwnHashes;
+                const cache = window.chickadee.soundboard.cache;
+                return serveFromCache(hashes, {
+                  owns: (hash) => own.has(hash),
+                  has: (held) => cache.hasMany(held),
+                  read: (hash) => cache.read(hash),
+                });
+              },
+            }
+          : { decline: 'unavailable' },
+    }),
+  );
+  const { peers, subscribe, enabled, customEnabled } = args;
+  const fetch = useSoundboardFetch({ pull, peers, enabled, customEnabled });
 
-  const closeLink = (id: string): void => {
-    linksRef.current.get(id)?.close();
-    linksRef.current.delete(id);
-  };
-
-  const links = { linksRef, closeLink };
-
-  const fetch = useSoundboardFetch({ links, peers, send, iceServers, enabled, customEnabled });
-  const serve = useSoundboardServe({ links, send, iceServers, enabled, customEnabled, activeOwnHashes });
-
-  const enabledRef = useRef(enabled);
-  enabledRef.current = enabled;
-  const customEnabledRef = useRef(customEnabled);
-  customEnabledRef.current = customEnabled;
-  const fetchRef = useRef(fetch);
-  fetchRef.current = fetch;
-  const serveRef = useRef(serve);
-  serveRef.current = serve;
-
-  useEffect(() => {
-    return subscribe((msg) => {
-      if (!enabledRef.current || !customEnabledRef.current) return;
-      if (msg.type === 'soundboard-fetch-request') {
-        void serveRef.current.handleFetchRequest(msg);
-        return;
-      }
-      if (msg.type === 'soundboard-fetch-signal') {
-        const { requestId } = msg;
-        const existing = linksRef.current.get(requestId);
-        if (existing) {
-          void existing.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
-          return;
-        }
-        fetchRef.current.createLinkForSignal(requestId, msg.from);
-        void linksRef.current.get(requestId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
-        return;
-      }
-      if (msg.type === 'soundboard-fetch-cancel') {
-        closeLink(msg.requestId);
-        // Closing a send link doesn't fire its settle callback, so the possessor
-        // side has to be told directly or it holds that slot for the session.
-        serveRef.current.releaseRequest(msg.requestId);
-        fetchRef.current.settleWholeRequest(msg.requestId);
-      }
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subscribe]);
+  useEffect(
+    () =>
+      subscribe((msg) => {
+        if (argsRef.current.enabled && argsRef.current.customEnabled) pull.handle(msg);
+      }),
+    [subscribe, pull],
+  );
 
   const teardown = (): void => {
-    for (const link of linksRef.current.values()) link.close();
-    linksRef.current.clear();
-    fetchRef.current.reset();
-    serveRef.current.reset();
+    pull.reset();
+    fetch.reset();
   };
 
   // Off means off: close everything in flight, not just "stop starting new

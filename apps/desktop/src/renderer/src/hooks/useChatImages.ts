@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ChatImageMeta, ChatImageMime, ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
-import { createPull, type ServeStart } from '../webrtc/pull';
+import { createPull, serveFromCache, type ServeStart } from '../webrtc/pull';
 import {
   CHAT_IMAGE_FETCH_CONCURRENCY,
   CHAT_IMAGE_MAX_QUEUED_SERVES,
@@ -31,31 +31,13 @@ export interface ChatImages {
   stateFor: (hash: string) => ChatImageState;
 }
 
-/**
- * Served index-aligned with the request: payload order is all that names an
- * image on the wire, so an image this device no longer has rides as a skip
- * rather than shifting the rest onto the wrong hashes.
- */
-async function serveImages(hashes: string[], own: ReadonlyMap<string, ChatImageMime>): Promise<ServeStart> {
+function serveOwnImages(hashes: string[], own: ReadonlyMap<string, ChatImageMime>): Promise<ServeStart> {
   const bridge = window.chickadee.chatImages;
-  const probeAt = hashes.flatMap((hash, index) => (own.has(hash) ? [index] : []));
-  const probed = await bridge.hasMany(
-    probeAt.map((index) => ({ hash: hashes[index], mime: own.get(hashes[index]) as ChatImageMime })),
-  );
-  const mimes = hashes.map((): ChatImageMime | null => null);
-  probeAt.forEach((index, i) => {
-    if (probed[i]) mimes[index] = own.get(hashes[index]) ?? null;
+  return serveFromCache(hashes, {
+    owns: (hash) => own.has(hash),
+    has: (held) => bridge.hasMany(held.map((hash) => ({ hash, mime: own.get(hash) as ChatImageMime }))),
+    read: (hash) => bridge.read(hash, own.get(hash) as ChatImageMime),
   });
-  if (!mimes.some(Boolean)) return { decline: 'unavailable' };
-  return {
-    payloads: hashes.map((hash, index) => async () => {
-      const mime = mimes[index];
-      if (!mime) return null;
-      const bytes = await bridge.read(hash, mime);
-      // IPC-delivered bytes are always backed by a real ArrayBuffer (never SharedArrayBuffer).
-      return bytes ? new Blob([bytes as Uint8Array<ArrayBuffer>]) : null;
-    }),
-  };
 }
 
 function createChatImages(argsRef: RefObject<ChatImagesArgs>, changed: () => void) {
@@ -71,7 +53,7 @@ function createChatImages(argsRef: RefObject<ChatImagesArgs>, changed: () => voi
     // "Delete for me" or a room switch can retract an image while it waits.
     onRequest: ({ hashes }) =>
       hashes.some((hash) => argsRef.current.ownImages.has(hash))
-        ? { start: () => serveImages(hashes, argsRef.current.ownImages) }
+        ? { start: () => serveOwnImages(hashes, argsRef.current.ownImages) }
         : { decline: 'unavailable' },
   });
   const fetch = createChatImageFetch(argsRef, pull, changed);

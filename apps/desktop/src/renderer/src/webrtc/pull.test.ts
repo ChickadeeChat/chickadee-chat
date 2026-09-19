@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '@chickadee/shared';
-import { createPull, type PullOptions, type ServeStart } from './pull';
+import { createPull, serveFromCache, type PullOptions, type ServeStart } from './pull';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes } from './rtcFakes';
 import type { ReceiverIo } from './transferQueue';
 
@@ -420,5 +420,25 @@ describe('pull: reset', () => {
     expect(asked().at(-1)).toBe(again.id);
     deliver('p3', requestMsg('r3'));
     expect(FakePeerConnection.instances.at(-1)?.closed).toBe(false);
+  });
+});
+
+describe('serveFromCache', () => {
+  // Payload order is all that names an item on the wire, so a shift here serves one item under another's hash.
+  it('keeps every item at its own index, anything it cannot serve riding as a skip', async () => {
+    const has = vi.fn(async (hashes: string[]) => hashes.map((hash) => hash === 'c'));
+    const read = vi.fn(async (hash: string) => new TextEncoder().encode(hash));
+    const started = await serveFromCache(['a', 'b', 'c'], { owns: (hash) => hash !== 'a', has, read });
+    expect(has).toHaveBeenCalledWith(['b', 'c']);
+    if ('decline' in started) throw new Error('declined');
+    const blobs = await Promise.all(started.payloads.map((payload) => payload()));
+    expect(blobs.slice(0, 2)).toEqual([null, null]);
+    expect(await (blobs[2] as Blob).text()).toBe('c');
+    expect(read.mock.calls).toEqual([['c']]);
+  });
+
+  it('declines when it can serve none of them', async () => {
+    const started = await serveFromCache(['a'], { owns: () => true, has: async () => [false], read: vi.fn() });
+    expect(started).toEqual({ decline: 'unavailable' });
   });
 });

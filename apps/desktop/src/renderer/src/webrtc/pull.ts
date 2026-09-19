@@ -94,6 +94,38 @@ export interface Pull<F extends PullFamily> {
   reset: () => void;
 }
 
+/**
+ * A serve of content-addressed items, index-aligned with the request: payload
+ * order is all that names an item on the wire, so one this side does not own or
+ * no longer holds rides as a skip rather than shifting the rest onto the wrong
+ * hashes.
+ */
+export async function serveFromCache(
+  hashes: string[],
+  cache: {
+    owns: (hash: string) => boolean;
+    has: (hashes: string[]) => Promise<boolean[]>;
+    read: (hash: string) => Promise<Uint8Array | null>;
+  },
+): Promise<ServeStart> {
+  const probeAt = hashes.flatMap((hash, index) => (cache.owns(hash) ? [index] : []));
+  const held = await cache.has(probeAt.map((index) => hashes[index]));
+  const servable = hashes.map(() => false);
+  probeAt.forEach((index, i) => {
+    servable[index] = held[i] ?? false;
+  });
+  if (!servable.some(Boolean)) return { decline: 'unavailable' };
+  return {
+    // Read inside the pump, one at a time: resolved up front, a whole request would sit in memory per link.
+    payloads: hashes.map((hash, index) => async () => {
+      if (!servable[index]) return null;
+      const bytes = await cache.read(hash);
+      // IPC-delivered bytes are always backed by a real ArrayBuffer (never SharedArrayBuffer).
+      return bytes ? new Blob([bytes as Uint8Array<ArrayBuffer>]) : null;
+    }),
+  };
+}
+
 interface OpenRequest<F extends PullFamily> extends PullRequest<F> {
   id: string;
   sent: boolean;

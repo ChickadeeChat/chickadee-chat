@@ -1,10 +1,6 @@
 import { MAX_SOUNDBOARD_FETCH_HASHES } from '@chickadee/shared';
 
-/**
- * Pure decisions; useSoundboardSync owns the links and refs. A different domain
- * from fileTransferPolicy.ts, whose chunk/flow-control helpers are nonetheless
- * reused unchanged by useSoundboardSync.
- */
+/** Pure decisions and numbers for the soundboard clip sync; the pull module (webrtc/pull.ts) runs it. */
 
 /**
  * Max simultaneous send links a possessor keeps open, across EVERY requester at
@@ -26,7 +22,7 @@ export const SOUNDBOARD_FETCH_CONCURRENCY = 3;
  * Comfortably above the 7 an 8-cap room can produce, so only a peer spamming
  * requests reaches it.
  */
-export const MAX_QUEUED_SERVES = 16;
+export const SOUNDBOARD_MAX_QUEUED_SERVES = 16;
 
 export interface MissingClipPeer {
   id: string;
@@ -167,11 +163,6 @@ export function planMissingClipFetches(
   return requests;
 }
 
-/** Concurrency gate for starting the next send link to a possessor's requester. */
-export function canStartFetch(activeCount: number, max: number = SOUNDBOARD_FETCH_CONCURRENCY): boolean {
-  return activeCount < max;
-}
-
 /**
  * Distinct from SOUNDBOARD_FETCH_CONCURRENCY, which gates one POSSESSOR's own
  * sends. Without this, a join where N peers each have missing clips fires N
@@ -181,45 +172,14 @@ export function canStartFetch(activeCount: number, max: number = SOUNDBOARD_FETC
  */
 export const SOUNDBOARD_REQUEST_CONCURRENCY = 2;
 
-/** Concurrency gate for starting the next possessor's fetch-request. */
-export function canStartRequest(activeCount: number, max: number = SOUNDBOARD_REQUEST_CONCURRENCY): boolean {
-  return activeCount < max;
-}
-
-/** Pure planning: the caller tracks which peers are active and removes queued entries once started. */
-export function nextRequestsToStart<T extends { toPeerId: string }>(
-  queued: readonly T[],
-  activePeerIds: ReadonlySet<string>,
-  max: number = SOUNDBOARD_REQUEST_CONCURRENCY,
-): T[] {
-  const toStart: T[] = [];
-  let activeCount = activePeerIds.size;
-  for (const request of queued) {
-    if (!canStartRequest(activeCount, max)) break;
-    if (activePeerIds.has(request.toPeerId) || toStart.some((r) => r.toPeerId === request.toPeerId)) continue;
-    toStart.push(request);
-    activeCount += 1;
-  }
-  return toStart;
-}
-
 /** Delay before the requester-side effect starts planning/sending fetch-requests after a peers[] change, to let the media mesh's own PCs get past initial signaling first. */
 export const SOUNDBOARD_SYNC_STARTUP_DELAY_MS = 1500;
 
 /**
- * Rearmed on every per-clip settlement, so it bounds IDLE time rather than total
- * duration — a request steadily working through 32 clips never trips it.
- *
- * It backstops the one case no message and no link timer can cover: a possessor
- * that never opens a link AT ALL, having left or never received the request.
- * Everything else now settles through the request's own link — each clip as it
- * lands or is skipped, the whole request on any fatal — so `remaining` reaching
- * zero no longer depends on the possessor being well-behaved. Without this a
- * request would still hold one of only two concurrency slots for the session,
- * and two of them would deadlock syncing until restart.
- *
- * Deliberately longer than the link's own worst case, so a request that DID get
- * a link always fails through the link instead.
+ * The requester's watchdog: silence this long, with no answer and no progress,
+ * ends a request. Without it a possessor that never opens a link (gone, or the
+ * request lost) would hold one of only two request slots for the session, and
+ * two of them would deadlock syncing until restart.
  */
 export const SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS = 90_000;
 

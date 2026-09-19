@@ -62,10 +62,9 @@ interface ServeJob extends Grant {
 const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 
 /**
- * The host side of the shared folder, shaped like useSoundboardServe: a
- * hook-level cap on file jobs across every requester (their queue bounded, and
- * one job per requester), and catalog sends on slots of their own so browsing
- * never waits behind a download.
+ * The host side of the shared folder: a hook-level cap on file jobs across
+ * every requester (their queue bounded, and one job per requester), and catalog
+ * sends on slots of their own so browsing never waits behind a download.
  */
 export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderServe {
   const argsRef = useRef(args);
