@@ -1,18 +1,35 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, fireEvent } from '@testing-library/react';
-import type { Peer, SoundboardLibraryClip } from '@chickadee/shared';
+import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
+import type { Peer, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
+import { subscribeSoundboardLibrary } from '../lib/soundboardLibrary';
 import { SoundboardPanel } from './SoundboardPanel';
 
 describe('SoundboardPanel', () => {
+  // The panel reads the library mirror, which connects once per file: this
+  // captures its push so each test can hand it the library it needs.
+  let pushLibrary: (library: SoundboardLibrary) => void = () => {};
+
+  beforeAll(() => {
+    window.chickadee = {
+      soundboard: {
+        listLibrary: () => Promise.resolve({ clips: [], groups: [] }),
+        onLibraryChanged: (receive: (library: SoundboardLibrary) => void) => {
+          pushLibrary = receive;
+          return () => {};
+        },
+        cache: { hasMany: () => Promise.resolve([]), onAdded: () => () => {} },
+      },
+    } as unknown as typeof window.chickadee;
+    subscribeSoundboardLibrary(() => {});
+  });
+
   afterEach(() => {
     cleanup();
+    act(() => pushLibrary({ clips: [], groups: [] }));
   });
 
   const baseProps = {
-    ownClips: [],
-    allOwnClips: [],
-    ownGroups: [],
     peers: [],
     presetsEnabled: true,
     customEnabled: true,
@@ -51,15 +68,9 @@ describe('SoundboardPanel', () => {
       groupId: 'ungrouped',
       shared: true,
     }));
+    act(() => pushLibrary({ clips: ownClips, groups: [{ id: 'ungrouped', name: 'Ungrouped' }] }));
 
-    const { container } = render(
-      <SoundboardPanel
-        {...baseProps}
-        ownClips={ownClips}
-        allOwnClips={ownClips}
-        onOpenSettings={vi.fn()}
-      />,
-    );
+    const { container } = render(<SoundboardPanel {...baseProps} onOpenSettings={vi.fn()} />);
 
     const searchRow = container.querySelector('.soundboard-panel__search-row');
     expect(searchRow).not.toBeNull();

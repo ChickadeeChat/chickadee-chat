@@ -183,7 +183,7 @@ export function useSignaling(): Signaling {
   const bannerDataUrlRef = useRef<string | null>(null);
   const uiAccentColorRef = useRef<string | null>(null);
   // Written ONLY by setSoundboardClips — deliberately not reset by join(),
-  // unlike every other ref here. useSoundboardLibrary's broadcast fires on a
+  // unlike every other ref here. useSoundboardManifest's broadcast fires on a
   // manifest CHANGE, which a reconnect isn't, so a reset would advertise an
   // empty library that nothing ever corrects.
   const soundboardClipsRef = useRef<SoundboardClipMeta[]>([]);

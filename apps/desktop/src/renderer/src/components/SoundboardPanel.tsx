@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Music, Search, Settings, X } from 'lucide-react';
-import type { Peer, SoundboardGroup, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
+import type { Peer, SoundboardKeybindDisplay } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
+import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
+import { groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
 import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections, sectionDropsIcons } from '../lib/soundboardSections';
 import { positionKeysByHash } from '../lib/soundboardPositions';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
@@ -16,17 +18,6 @@ import { useSetting } from '../hooks/useSetting';
 export type SoundboardBlock = 'muted' | 'room-off' | null;
 
 interface SoundboardPanelProps {
-  /** This user's own clips currently marked SHARED (see useSoundboardLibrary.activeOwnClips) — inactive clips never appear here. */
-  ownClips: SoundboardLibraryClip[];
-  /**
-   * The WHOLE local library, active or not. Only the bank chips read it: they
-   * need to know which groups hold anything, which the active set cannot
-   * say — every group but the current one has nothing in it by definition.
-   */
-  allOwnClips: SoundboardLibraryClip[];
-  ownGroups: SoundboardGroup[];
-  /** Turn a whole group on or off — the sounds manager's bulk arm, in the panel. Absent hides the chips. */
-  onToggleGroup?: (groupId: string, shared: boolean) => void;
   /**
    * Peer clip hashes currently being pulled (useSoundboardSync). Paired with the
    * cache probe below, this is what lets an unplayable tile say WHICH it is:
@@ -102,10 +93,6 @@ interface SoundboardPanelProps {
  * `presetsEnabled`.
  */
 export function SoundboardPanel({
-  ownClips,
-  allOwnClips,
-  ownGroups,
-  onToggleGroup,
   pendingHashes,
   peers,
   presetsEnabled,
@@ -141,11 +128,13 @@ export function SoundboardPanel({
     onDrag: (dx, commit) => onDividerDrag?.(growSign * dx, commit),
   });
 
+  // Only the ACTIVE clips become tiles, but the bank chips read the whole
+  // library: which groups hold anything is something the active set cannot say.
+  const { active: ownClips, clips: allOwnClips, groups: ownGroups } = useSoundboardLibrary();
   const peerGroups = useMemo(() => collectPeerGroups(peers), [peers]);
-  // ownClips IS the positional list (App passes activeOwnClips, the same array
-  // the bindings index into), so this is the whole translation from positions
-  // to tiles. Empty while the feature is off, so no tile carries a key it
-  // wouldn't render.
+  // ownClips IS the positional list (the same array the bindings index into),
+  // so this is the whole translation from positions to tiles. Empty while the
+  // feature is off, so no tile carries a key it wouldn't render.
   const ownKeybinds = useMemo(
     () => (keybindDisplay === 'off' ? {} : positionKeysByHash(ownClips, hotkeys)),
     [keybindDisplay, ownClips, hotkeys],
@@ -295,7 +284,7 @@ export function SoundboardPanel({
         .filter((cat) => cat.state !== 'empty'),
     [ownGroups, allOwnClips],
   );
-  const showBanks = customEnabled && onToggleGroup !== undefined && banks.length > 1;
+  const showBanks = customEnabled && banks.length > 1;
 
   const banksRef = useRef<HTMLDivElement | null>(null);
   // React attaches wheel listeners passively, so preventDefault only lands here.
@@ -342,9 +331,7 @@ export function SoundboardPanel({
       {showBanks && (
         <div ref={banksRef} className="soundboard-panel__banks" role="group" aria-label="Sound banks">
           {banks.map((bank) => {
-            // Only a fully-off group turns ON — Active and Partial both turn the
-            // whole thing off, the tri-state behaviour the manager's button has.
-            const turnsOn = bank.state === 'none';
+            const turnsOn = groupToggleTurnsOn(bank.state);
             const groupKey = groupHotkeys?.[bank.id];
             return (
               <button
@@ -353,7 +340,7 @@ export function SoundboardPanel({
                 className={`seg-btn soundboard-panel__bank${bank.state === 'none' ? '' : ` seg-btn--soundboard-${bank.state === 'all' ? 'active' : 'partial'}`}`}
                 aria-pressed={!turnsOn}
                 title={`${turnsOn ? 'Activate' : 'Deactivate'} every sound in "${bank.name}"${groupKey ? ` (${groupKey})` : ''}`}
-                onClick={() => onToggleGroup?.(bank.id, turnsOn)}
+                onClick={() => toggleGroup(bank.id)}
               >
                 {bank.name}
               </button>

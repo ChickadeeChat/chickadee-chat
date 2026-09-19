@@ -17,7 +17,7 @@ export interface CustomSfx {
   previewSlot: (slot: CustomSfxSlot) => void;
 }
 
-/** Purely local — no P2P or signaling involvement, unlike the very similarly-shaped useSoundboardLibrary. */
+/** Purely local — no P2P or signaling involvement, unlike the soundboard library, whose shared clips are advertised to peers. */
 export function useCustomSfx(): CustomSfx {
   const [customSfxSlots, setCustomSfxSlots] = useState<CustomSfxSlot[]>([]);
   const [busySlot, setBusySlot] = useState<CustomSfxSlot | null>(null);

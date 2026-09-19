@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef } from 'react';
-import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
-import { groupShareState } from '@chickadee/shared';
 import {
   bindingsSignature,
   groupBindingsSignature,
@@ -8,7 +6,9 @@ import {
   resolveGroupKeyBindings,
   resolveKeyBindings,
 } from '../lib/soundboardPositions';
+import { readSoundboardLibrary, toggleGroup } from '../lib/soundboardLibrary';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
+import { useSoundboardLibrary } from './useSoundboardLibrary';
 
 export interface SoundboardHotkeysArgs {
   /** Index-aligned accelerators, '' unbound (already normalized by the settings store). */
@@ -17,15 +17,9 @@ export interface SoundboardHotkeysArgs {
   global: boolean;
   enabled: boolean;
   customEnabled: boolean;
-  /** The active clips, in display order — position N is `activeOwnClips[N]`. */
-  activeOwnClips: SoundboardLibraryClip[];
   triggerClip: (source: SoundboardClipSource, clipId: string) => void;
   /** Group id -> accelerator; '' unbound. */
   groupHotkeys?: Record<string, string>;
-  /** All own clips to determine whether a group is active or inactive. */
-  allOwnClips?: SoundboardLibraryClip[];
-  groups?: SoundboardGroup[];
-  onToggleGroup?: (groupId: string, shared: boolean) => void;
 }
 
 export interface SoundboardHotkeys {
@@ -44,13 +38,10 @@ export function useSoundboardHotkeys({
   global,
   enabled,
   customEnabled,
-  activeOwnClips,
   triggerClip,
   groupHotkeys,
-  allOwnClips,
-  groups,
-  onToggleGroup,
 }: SoundboardHotkeysArgs): SoundboardHotkeys {
+  const { groups } = useSoundboardLibrary();
   const bindings = useMemo(() => resolveKeyBindings(hotkeys), [hotkeys]);
   const signature = bindingsSignature(bindings, global);
 
@@ -62,8 +53,6 @@ export function useSoundboardHotkeys({
 
   const bindingsRef = useRef(bindings);
   bindingsRef.current = bindings;
-  const clipsRef = useRef(activeOwnClips);
-  clipsRef.current = activeOwnClips;
   const triggerRef = useRef(triggerClip);
   triggerRef.current = triggerClip;
   const activeRef = useRef(enabled && customEnabled);
@@ -71,23 +60,16 @@ export function useSoundboardHotkeys({
 
   const groupBindingsRef = useRef(groupBindings);
   groupBindingsRef.current = groupBindings;
-  const allClipsRef = useRef(allOwnClips ?? []);
-  allClipsRef.current = allOwnClips ?? [];
-  const onToggleGroupRef = useRef(onToggleGroup);
-  onToggleGroupRef.current = onToggleGroup;
 
   const triggerPositionRef = useRef((position: number) => {
     if (!activeRef.current) return;
-    const clip = clipsRef.current[position];
+    const clip = readSoundboardLibrary().active[position];
     if (!clip) return;
     triggerRef.current('custom', clip.hash);
   });
 
   const triggerGroupRef = useRef((groupId: string) => {
-    if (!activeRef.current) return;
-    const clips = allClipsRef.current;
-    const turnsOn = groupShareState(clips, groupId) === 'none';
-    onToggleGroupRef.current?.(groupId, turnsOn);
+    if (activeRef.current) toggleGroup(groupId);
   });
 
   useEffect(() => {

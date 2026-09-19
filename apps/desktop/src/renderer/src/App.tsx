@@ -55,7 +55,23 @@ import { useStageSpotlight } from './hooks/useStageSpotlight';
 import { useFileTransfers } from './hooks/useFileTransfers';
 import { useSharedFolderStatus } from './hooks/useSharedFolderStatus';
 import { useAppUpdate } from './hooks/useAppUpdate';
-import { useSoundboardLibrary } from './hooks/useSoundboardLibrary';
+import { useSoundboardLibrary, useSoundboardLibraryStatus } from './hooks/useSoundboardLibrary';
+import { useSoundboardManifest } from './hooks/useSoundboardManifest';
+import {
+  addFiles as addSoundboardFiles,
+  addFilesFromPaths as addSoundboardFilesFromPaths,
+  createGroup as createSoundboardGroup,
+  deleteGroup as deleteSoundboardGroup,
+  moveClip as moveSoundboardClip,
+  removeClip as removeSoundboardClip,
+  renameClip as renameSoundboardClip,
+  renameGroup as renameSoundboardGroup,
+  reorderGroup as reorderSoundboardGroup,
+  setClipColor as setSoundboardClipColor,
+  setClipIcon as setSoundboardClipIcon,
+  setClipShared as setSoundboardClipShared,
+  setGroupShared as setSoundboardGroupShared,
+} from './lib/soundboardLibrary';
 import { useSoundboardPlayback } from './hooks/useSoundboardPlayback';
 import { useSoundboardSync } from './hooks/useSoundboardSync';
 import { useWindowFocus } from './hooks/useWindowFocus';
@@ -385,7 +401,7 @@ export function App(): React.JSX.Element {
   const [soundboardColorSource] = useSetting('soundboardColorSource');
   const [rawSoundboardPositionColors] = useSetting('soundboardPositionColors');
   // null IS clip mode, which is why the two settings collapse into ONE value:
-  // it is the sole dependency of the manifest memo in useSoundboardLibrary, so a
+  // it is the sole dependency of the manifest memo in useSoundboardManifest, so a
   // mode flip and a colour edit both move it. Threaded separately, forgetting
   // either dep silently stops the re-broadcast. Read up here rather than beside
   // the other positional settings because that hook is called above them.
@@ -1026,19 +1042,21 @@ export function App(): React.JSX.Element {
   // electron-updater bridge (NSIS-installed builds only — no-op on portable/dev).
   const appUpdate = useAppUpdate();
 
-  const soundboardLibrary = useSoundboardLibrary({
+  useSoundboardManifest({
     send: signaling.send,
     setSoundboardClips: signaling.setSoundboardClips,
     enabled: soundboardEnabled,
     customEnabled: soundboardCustomEnabled,
     positionColors: activePositionColors,
   });
+  const soundboardLibrary = useSoundboardLibrary();
+  const soundboardStatus = useSoundboardLibraryStatus();
   // The only clips this device will serve to a peer, and the only ones a peer
   // may trigger on it beyond what the room advertises: its own, currently
   // marked shared. Memoized so both hooks' ref mirrors are stable.
   const activeOwnHashes = useMemo(
-    () => new Set(soundboardLibrary.activeOwnClips.map((c) => c.hash)),
-    [soundboardLibrary.activeOwnClips],
+    () => new Set(soundboardLibrary.active.map((c) => c.hash)),
+    [soundboardLibrary.active],
   );
   // Both server-side states, resolved once: a moderator muted this client in
   // the room, or the room's soundboard is off for everyone.
@@ -1103,12 +1121,8 @@ export function App(): React.JSX.Element {
     global: soundboardHotkeysGlobal,
     enabled: soundboardEnabled,
     customEnabled: soundboardCustomEnabled,
-    activeOwnClips: soundboardLibrary.activeOwnClips,
     triggerClip: soundboardPlayback.triggerClip,
     groupHotkeys: soundboardGroupHotkeys,
-    allOwnClips: soundboardLibrary.ownClips,
-    groups: soundboardLibrary.groups,
-    onToggleGroup: soundboardLibrary.setGroupShared,
   });
 
   // Notes are gated exactly as the accelerators below are blanked to '', so a
@@ -1858,10 +1872,6 @@ export function App(): React.JSX.Element {
   const soundboardPanel =
     soundboardPanelOpen && inRoom ? (
       <SoundboardPanel
-        ownClips={soundboardLibrary.activeOwnClips}
-        allOwnClips={soundboardLibrary.ownClips}
-        ownGroups={soundboardLibrary.groups}
-        onToggleGroup={soundboardLibrary.setGroupShared}
         pendingHashes={soundboardSync.pendingHashes}
         peers={signaling.peers}
         presetsEnabled={soundboardPresetsEnabled}
@@ -2508,18 +2518,18 @@ export function App(): React.JSX.Element {
             resetPeerVolumes();
             resetPeerScreenVolumes();
           }}
-          soundboardOwnClips={soundboardLibrary.ownClips}
+          soundboardOwnClips={soundboardLibrary.clips}
           soundboardGroups={soundboardLibrary.groups}
-          soundboardActiveClipCount={soundboardLibrary.activeClipCount}
-          onAddSoundboardFiles={soundboardLibrary.addFiles}
-          onAddSoundboardFilesFromPaths={soundboardLibrary.addFilesFromPaths}
-          isAddingSoundboardFiles={soundboardLibrary.isAddingFiles}
-          onRemoveSoundboardClip={soundboardLibrary.removeClip}
-          soundboardAddError={soundboardLibrary.addError}
-          onCreateSoundboardGroup={soundboardLibrary.createGroup}
-          onRenameSoundboardGroup={soundboardLibrary.renameGroup}
+          soundboardActiveClipCount={soundboardLibrary.active.length}
+          onAddSoundboardFiles={addSoundboardFiles}
+          onAddSoundboardFilesFromPaths={addSoundboardFilesFromPaths}
+          isAddingSoundboardFiles={soundboardStatus.adding}
+          onRemoveSoundboardClip={removeSoundboardClip}
+          soundboardAddError={soundboardStatus.addError}
+          onCreateSoundboardGroup={createSoundboardGroup}
+          onRenameSoundboardGroup={renameSoundboardGroup}
           onDeleteSoundboardGroup={(id) => {
-            soundboardLibrary.deleteGroup(id);
+            deleteSoundboardGroup(id);
             if (midiLearnTarget === groupId(id)) setMidiLearnTarget(null);
             if (id in soundboardGroupHotkeys) {
               const nextKeys = { ...soundboardGroupHotkeys };
@@ -2532,19 +2542,19 @@ export function App(): React.JSX.Element {
               applySoundboardGroupMidiNotes(nextMidi);
             }
           }}
-          onSetSoundboardClipShared={soundboardLibrary.setClipShared}
-          onSetSoundboardGroupShared={soundboardLibrary.setGroupShared}
-          onMoveSoundboardClip={soundboardLibrary.moveClip}
-          onReorderSoundboardGroup={soundboardLibrary.reorderGroup}
+          onSetSoundboardClipShared={setSoundboardClipShared}
+          onSetSoundboardGroupShared={setSoundboardGroupShared}
+          onMoveSoundboardClip={moveSoundboardClip}
+          onReorderSoundboardGroup={reorderSoundboardGroup}
           midiAvailable={midiStatus.available}
           midiDeviceCount={midiStatus.deviceCount}
           midiLearnTarget={midiLearnTarget}
           onChangeMidiLearnTarget={setMidiLearnTarget}
-          soundboardActiveOwnClips={soundboardLibrary.activeOwnClips}
-          onRenameSoundboardClip={soundboardLibrary.renameClip}
-          onSetSoundboardClipIcon={soundboardLibrary.setClipIcon}
-          onSetSoundboardClipColor={soundboardLibrary.setClipColor}
-          soundboardActionError={soundboardLibrary.actionError}
+          soundboardActiveOwnClips={soundboardLibrary.active}
+          onRenameSoundboardClip={renameSoundboardClip}
+          onSetSoundboardClipIcon={setSoundboardClipIcon}
+          onSetSoundboardClipColor={setSoundboardClipColor}
+          soundboardActionError={soundboardStatus.notice}
           onClearChatHistory={clearChatView}
           analyserNode={mesh.analyserNode}
           onClose={() => { setSettingsOpen(false); setSettingsInitialTab('profile'); setSettingsInitialSectionId(undefined); }}
