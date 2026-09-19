@@ -6,14 +6,12 @@ import { app, dialog } from 'electron';
 import type { BrowserWindow } from 'electron';
 import {
   MAX_LOCAL_SOUNDBOARD_CLIPS,
-  UNGROUPED_GROUP_ID,
-  defaultSharedForGroup,
   isStoredTrim,
   normalizeClipTrim,
-  remainingActiveSlots,
   sanitizeContentHash,
-  type SoundboardGroup,
-  type SoundboardLibraryClip,
+  type SoundboardEditResult,
+  type SoundboardLibrary,
+  type SoundboardLibraryEdit,
   type SoundboardStorageStats,
 } from '@chickadee/shared';
 import { atomicWriteFileSync } from './atomicWrite';
@@ -21,27 +19,14 @@ import { sha256Hex } from './soundboardHash';
 import {
   CACHE_EXT,
   SUPPORTED_AUDIO_EXTENSIONS,
-  addManifestClip,
-  applyClipTrim,
+  addIngestedClip,
+  applyLibraryEdit,
+  applyTrimResult,
   clipFileHashes,
-  createGroup,
-  deleteGroup,
   deriveClipName,
   defaultGroups,
-  makeRoomForGroup,
-  moveClipToGroup,
-  normalizeGroupEntry,
-  normalizeManifestEntry,
+  normalizeManifestFile,
   reconcileMissingFiles,
-  reconcileOrphanGroups,
-  renameGroup,
-  reorderGroup,
-  renameClip,
-  setGroupShared,
-  setClipColor,
-  setClipIcon,
-  setClipShared,
-  unreferencedHashes,
 } from './soundboardLibraryLogic';
 import { transcodeClip, type TranscodeProfile } from './soundboardTranscode';
 import {
@@ -66,76 +51,42 @@ import { handleInvoke } from './ipcHandle';
  * A content-addressed cache shared by local ingest AND P2P-synced clips, plus
  * the manifest of "my own" clips. All filesystem and process work lives here;
  * the sandboxed renderer only ever sees opaque hashes and clip metadata over
- * IPC, mirroring main/fileTransfer.ts's split. Pure decisions live in
- * soundboardLibraryLogic.ts so they are testable without Electron.
+ * IPC, mirroring main/fileTransfer.ts's split. Every decision about the library
+ * is a pure step in soundboardLibraryLogic.ts, testable without Electron, so
+ * what is left here is IO and one commit.
  */
 
 function manifestPath(): string {
   return join(app.getPath('userData'), 'soundboard-manifest.json');
 }
 
-interface SoundboardManifestFile {
-  clips: SoundboardLibraryClip[];
-  groups: SoundboardGroup[];
-}
-
-let manifest: SoundboardLibraryClip[] = [];
-let groups: SoundboardGroup[] = [];
+let library: SoundboardLibrary = { clips: [], groups: [] };
 /** A second trim of a clip while ffmpeg runs would cut from a base the first is about to replace. */
 const trimsInFlight = new Set<string>();
 
 /**
  * Writes back on LOAD when the file isn't already in the shape persistManifest
- * produces, so the repairs below (dropped entries, orphan clips reparented)
- * reach disk. The manifest is otherwise written on user EDIT alone, so without
- * this a load-time normalization never settles on a machine whose soundboard
- * nobody touches — which is what made the 0.6.4 group rename undeletable until
- * a release carrying this had shipped. Comparing the serialized round-trip
- * rather than probing per field covers every normalization at once.
+ * produces, so normalizeManifestFile's repairs (dropped entries, orphan clips
+ * reparented) reach disk. The manifest is otherwise written on user EDIT alone,
+ * so without this a load-time normalization never settles on a machine whose
+ * soundboard nobody touches — which is what made the 0.6.4 group rename
+ * undeletable until a release carrying this had shipped. Comparing the
+ * serialized round-trip rather than probing per field covers every
+ * normalization at once.
  */
 function loadManifest(): void {
   try {
     const raw = readFileSync(manifestPath(), 'utf8');
-    const parsed: unknown = JSON.parse(raw);
-    const p = parsed as Partial<SoundboardManifestFile> | null;
-    // An old bare-array (pre-group) manifest fails this guard and loads empty
-    // — the intended drop-on-load behaviour, no migration.
-    if (
-      !p ||
-      typeof p !== 'object' ||
-      Array.isArray(p) ||
-      !Array.isArray(p.clips) ||
-      !Array.isArray(p.groups)
-    ) {
-      manifest = [];
-      groups = defaultGroups();
-      return;
-    }
-    const parsedGroups = p.groups
-      .map(normalizeGroupEntry)
-      .filter((c): c is SoundboardGroup => c !== null);
-    const loadedClips = p.clips
-      .map(normalizeManifestEntry)
-      .filter((e): e is SoundboardLibraryClip => e !== null);
-    // Zero groups is LEGAL — the user may delete them all — but only
-    // alongside zero clips, since a clip has to live in one. A manifest that
-    // still lists clips with no group left is corrupt, not deliberate, so it
-    // gets the default back for reconcileOrphanGroups to land them on.
-    // Seeding unconditionally is what would resurrect a deleted group.
-    const loadedGroups =
-      parsedGroups.length === 0 && loadedClips.length > 0 ? defaultGroups() : parsedGroups;
-    groups = loadedGroups;
-    manifest = reconcileOrphanGroups(loadedClips, loadedGroups);
-    if (serializeManifest() !== raw) persistManifest();
+    const loaded = normalizeManifestFile(JSON.parse(raw));
+    library = loaded ?? { clips: [], groups: defaultGroups() };
+    if (loaded && serializeManifest() !== raw) persistManifest();
   } catch {
-    manifest = [];
-    groups = defaultGroups();
+    library = { clips: [], groups: defaultGroups() };
   }
 }
 
 function serializeManifest(): string {
-  const file: SoundboardManifestFile = { clips: manifest, groups };
-  return JSON.stringify(file);
+  return JSON.stringify({ clips: library.clips, groups: library.groups });
 }
 
 function persistManifest(): void {
@@ -160,11 +111,27 @@ function pushToRenderer(channel: string, payload: unknown): void {
   }
 }
 
-function pushManifestChanged(): void {
-  // Both arrays together, so the renderer's state is never one tick out of sync
-  // — the cap math reads clips and groups as a pair.
-  pushToRenderer('chickadee:soundboard-manifest-changed', { clips: manifest.slice(), groups: groups.slice() });
+/**
+ * The one order every change takes: persist, push, then delete the files no
+ * entry references any more. The manifest is the source of truth and an unlink
+ * is best effort, so a failed one must never leave a listed clip with no bytes.
+ * Clips and groups are pushed as one value, since the cap math reads them as a
+ * pair.
+ */
+async function commit(next: SoundboardLibrary, unlinks: readonly string[] = []): Promise<void> {
+  library = next;
+  persistManifest();
+  pushToRenderer('chickadee:soundboard-manifest-changed', library);
+  for (const hash of unlinks) await removeCachedClip(hash);
 }
+
+async function edit(change: SoundboardLibraryEdit): Promise<SoundboardEditResult> {
+  const step = applyLibraryEdit(library, change, randomUUID);
+  if (step.library !== library) await commit(step.library, step.unlink);
+  return step.result;
+}
+
+const REJECTED: SoundboardEditResult = { ok: false };
 
 /** `created` is false when identical processed content was already cached (e.g. re-adding the same clip). */
 async function transcodeIntoCache(
@@ -199,28 +166,22 @@ async function ingestPickedFile(
   }
 }
 
-/**
- * A stale id (deleted mid-picker) falls back to the FIRST group, not the
- * reserved one — which the user may have deleted, and pointing an ingest at a
- * group that isn't there would orphan the clip until the next load.
- */
-function resolveTargetGroupId(groupId: unknown): string {
-  if (typeof groupId === 'string' && groups.some((c) => c.id === groupId)) return groupId;
-  return groups[0]?.id ?? UNGROUPED_GROUP_ID;
-}
+const LIBRARY_FULL = `Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}). Remove a clip to add more.`;
 
 /**
  * Shared by the "Add Sound" dialog and a direct OS file drop, so both entry
  * points get identical cap/dedupe/error handling. Sequential because ffmpeg is a
  * real child-process spawn and a large multi-select shouldn't fan out unbounded
- * transcodes. One file failing doesn't abort the rest.
+ * transcodes. One file failing doesn't abort the rest. Each clip lands in the
+ * library as it is when that clip is ready, and the batch commits once, so a
+ * pick is one broadcast however many files it holds.
  */
-async function ingestFilesIntoGroup(filePaths: string[], groupId: string): Promise<{ errors: string[] }> {
+async function ingestFilesIntoGroup(filePaths: string[], groupId: unknown): Promise<{ errors: string[] }> {
   const errors: string[] = [];
   let changed = false;
   for (const src of filePaths) {
-    if (manifest.length >= MAX_LOCAL_SOUNDBOARD_CLIPS) {
-      errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}). Remove a clip to add more.`);
+    if (library.clips.length >= MAX_LOCAL_SOUNDBOARD_CLIPS) {
+      errors.push(LIBRARY_FULL);
       break; // stop before wasting an ffmpeg spawn on a pick that can't be added
     }
     const outcome = await ingestPickedFile(src);
@@ -228,26 +189,19 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: string): Promi
       errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: ${outcome.error}`);
       continue;
     }
-    // The cap decides how the clip LANDS, never whether the pick is refused:
-    // an inactive clip is always legal, so hitting 25 costs the user one switch
-    // rather than the whole ingest.
-    const shared = defaultSharedForGroup(manifest, groupId) && remainingActiveSlots(manifest) > 0;
-    const added = addManifestClip(manifest, outcome, MAX_LOCAL_SOUNDBOARD_CLIPS, groupId, shared);
-    if (added.changed) {
-      manifest = added.manifest;
+    const step = addIngestedClip(library, outcome, groupId);
+    if (step.result === 'added') {
+      library = step.library;
       changed = true;
-    } else if (added.error === 'cap') {
-      errors.push(`Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX_LOCAL_SOUNDBOARD_CLIPS}). Remove a clip to add more.`);
+    } else if (step.result === 'full') {
+      errors.push(LIBRARY_FULL);
       break;
     } else {
       // Reported rather than dropped silently, or the pick appears to do nothing.
       errors.push(`${outcome.name}: already in your library.`);
     }
   }
-  if (changed) {
-    persistManifest();
-    pushManifestChanged();
-  }
+  if (changed) await commit(library);
   return { errors };
 }
 
@@ -258,37 +212,31 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: string): Promi
 
 export function configureSoundboard(): void {
   loadManifest();
-  configureSoundboardCache(() => clipFileHashes(manifest));
+  configureSoundboardCache(() => clipFileHashes(library.clips));
   // Fire-and-forget: a directory scan must never delay window creation. Repairs
   // manifest rows whose cache file is gone — they would otherwise stay listed
-  // forever and silently no-op on play.
+  // forever and silently no-op on play. Safe before the window exists: the push
+  // no-ops until it does, and the renderer's listLibrary() on mount reads the
+  // repaired library.
   void sweepCache().then((missing) => {
-    if (missing.length === 0) return;
-    manifest = reconcileMissingFiles(manifest, missing);
-    persistManifest();
-    // Safe before the window exists: pushManifestChanged no-ops until it does,
-    // and the renderer's listLibrary() on mount reads the reconciled manifest.
-    pushManifestChanged();
+    if (missing.length > 0) void commit({ ...library, clips: reconcileMissingFiles(library.clips, missing) });
   });
-
 
   handleInvoke('chickadee:soundboard-add-files', async (_e, groupId: unknown): Promise<{ errors: string[] }> => {
     if (!mainWindow || mainWindow.isDestroyed()) return { errors: [] };
-    const target = resolveTargetGroupId(groupId);
     const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
       title: 'Add sounds',
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Audio', extensions: [...SUPPORTED_AUDIO_EXTENSIONS].map((ext) => ext.slice(1)) }],
     });
     if (canceled) return { errors: [] };
-    return ingestFilesIntoGroup(filePaths, target);
+    return ingestFilesIntoGroup(filePaths, groupId);
   });
 
   handleInvoke(
     'chickadee:soundboard-add-files-from-paths',
     async (_e, paths: unknown, groupId: unknown): Promise<{ errors: string[] }> => {
       if (!Array.isArray(paths) || paths.length === 0 || !paths.every((p) => typeof p === 'string')) return { errors: [] };
-      const target = resolveTargetGroupId(groupId);
       const filePaths = paths as string[];
       const errors: string[] = [];
       const supported = filePaths.filter((src) => {
@@ -298,165 +246,86 @@ export function configureSoundboard(): void {
         if (!ok) errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: unsupported file type`);
         return ok;
       });
-      const result = await ingestFilesIntoGroup(supported, target);
+      const result = await ingestFilesIntoGroup(supported, groupId);
       return { errors: [...errors, ...result.errors] };
     },
   );
 
-  handleInvoke(
-    'chickadee:soundboard-list-library',
-    (): { clips: SoundboardLibraryClip[]; groups: SoundboardGroup[] } => ({
-      clips: manifest.slice(),
-      groups: groups.slice(),
-    }),
+  handleInvoke('chickadee:soundboard-list-library', (): SoundboardLibrary => library);
+
+  handleInvoke('chickadee:soundboard-create-group', (_e, name: unknown) =>
+    typeof name === 'string' ? edit({ type: 'create-group', name }) : REJECTED,
   );
 
-
-  handleInvoke(
-    'chickadee:soundboard-create-group',
-    (_e, name: unknown): { ok: true; group: SoundboardGroup } | { ok: false; error: 'invalid-name' | 'too-many-groups' } => {
-      const result = createGroup(groups, randomUUID(), name);
-      if ('error' in result) return { ok: false, error: result.error };
-      groups = result.groups;
-      persistManifest();
-      pushManifestChanged();
-      return { ok: true, group: result.group };
-    },
+  handleInvoke('chickadee:soundboard-rename-group', (_e, id: unknown, name: unknown) =>
+    typeof id === 'string' && typeof name === 'string' ? edit({ type: 'rename-group', id, name }) : REJECTED,
   );
 
-  handleInvoke('chickadee:soundboard-rename-group', (_e, id: unknown, name: unknown): { ok: boolean } => {
-    if (typeof id !== 'string') return { ok: false };
-    const result = renameGroup(groups, id, name);
-    if (!result) return { ok: false };
-    groups = result;
-    persistManifest();
-    pushManifestChanged();
-    return { ok: true };
+  // Deleting the LAST group drops its clips (see deleteGroup), so this is the
+  // one path besides remove-clip that has cache files to unlink.
+  handleInvoke('chickadee:soundboard-delete-group', (_e, id: unknown) =>
+    typeof id === 'string' ? edit({ type: 'delete-group', id }) : REJECTED,
+  );
+
+  handleInvoke('chickadee:soundboard-set-clip-shared', (_e, hash: unknown, shared: unknown) => {
+    const h = sanitizeContentHash(hash);
+    return h && typeof shared === 'boolean' ? edit({ type: 'set-clip-shared', hash: h, shared }) : REJECTED;
   });
 
-  // Deleting the LAST group drops its clips (see deleteGroup), so this is
-  // the one path besides remove-clip that has cache files to unlink. Persist and
-  // push FIRST: the manifest is the source of truth and the unlinks are
-  // best-effort, so a failed unlink must not leave a listed clip with no bytes.
-  handleInvoke('chickadee:soundboard-delete-group', async (_e, id: unknown): Promise<void> => {
-    if (typeof id !== 'string') return;
-    const result = deleteGroup(manifest, groups, id);
-    manifest = result.clips;
-    groups = result.groups;
-    persistManifest();
-    pushManifestChanged();
-    for (const hash of result.removed) await removeCachedClip(hash);
+  // The bulk arm of the same switch: ONE edit for the whole group, so a "share
+  // all of these" click costs one persist and one space-wide broadcast. It fills
+  // to the cap instead of refusing, so `skipped` — not an error — is what the
+  // renderer reports.
+  handleInvoke('chickadee:soundboard-set-group-shared', (_e, id: unknown, shared: unknown) =>
+    typeof id === 'string' && typeof shared === 'boolean' ? edit({ type: 'set-group-shared', id, shared }) : REJECTED,
+  );
+
+  handleInvoke('chickadee:soundboard-move-clip', (_e, hash: unknown, groupId: unknown, beforeHash: unknown) => {
+    const h = sanitizeContentHash(hash);
+    if (!h || typeof groupId !== 'string') return REJECTED;
+    if (typeof beforeHash !== 'string' && beforeHash !== null && beforeHash !== undefined) return REJECTED;
+    return edit({ type: 'move-clip', hash: h, groupId, beforeHash: beforeHash ?? null });
   });
-
-  handleInvoke(
-    'chickadee:soundboard-set-clip-shared',
-    (_e, hash: unknown, shared: unknown): { ok: true } | { ok: false; error?: 'too-many-active-clips' } => {
-      const h = sanitizeContentHash(hash);
-      if (!h || typeof shared !== 'boolean') return { ok: false };
-      const result = setClipShared(manifest, h, shared);
-      if ('error' in result) return { ok: false, error: result.error };
-      manifest = result.clips;
-      persistManifest();
-      pushManifestChanged();
-      return { ok: true };
-    },
-  );
-
-  // The bulk arm of the same switch: ONE mutation for the whole group, so a
-  // "share all of these" click costs one persist and one space-wide broadcast.
-  // It fills to the cap instead of refusing, so `skipped` — not an error — is
-  // what the renderer reports.
-  handleInvoke(
-    'chickadee:soundboard-set-group-shared',
-    (_e, id: unknown, shared: unknown): { ok: boolean; skipped: number } => {
-      if (typeof id !== 'string' || typeof shared !== 'boolean') return { ok: false, skipped: 0 };
-      // Activating makes room first, so a click on a group that cannot fit
-      // swaps instead of activating nothing and reporting every clip skipped.
-      const result = setGroupShared(shared ? makeRoomForGroup(manifest, groups, id) : manifest, id, shared);
-      manifest = result.clips;
-      persistManifest();
-      pushManifestChanged();
-      return { ok: true, skipped: result.skipped };
-    },
-  );
-
-  handleInvoke(
-    'chickadee:soundboard-move-clip',
-    (_e, hash: unknown, groupId: unknown, beforeHash: unknown): void => {
-      const h = sanitizeContentHash(hash);
-      if (!h || typeof groupId !== 'string') return;
-      if (typeof beforeHash !== 'string' && beforeHash !== null && beforeHash !== undefined) return;
-      manifest = moveClipToGroup(manifest, h, groupId, beforeHash ?? null);
-      persistManifest();
-      pushManifestChanged();
-    },
-  );
 
   // Group order decides which block of hotkey positions each group
   // occupies (see activeClips' ordering contract) — behaviour, not presentation.
-  handleInvoke('chickadee:soundboard-reorder-group', (_e, id: unknown, beforeId: unknown): void => {
-    if (typeof id !== 'string') return;
-    if (typeof beforeId !== 'string' && beforeId !== null && beforeId !== undefined) return;
-    groups = reorderGroup(groups, id, beforeId ?? null);
-    persistManifest();
-    pushManifestChanged();
+  handleInvoke('chickadee:soundboard-reorder-group', (_e, id: unknown, beforeId: unknown) => {
+    if (typeof id !== 'string') return REJECTED;
+    if (typeof beforeId !== 'string' && beforeId !== null && beforeId !== undefined) return REJECTED;
+    return edit({ type: 'reorder-group', id, beforeId: beforeId ?? null });
   });
 
-  handleInvoke('chickadee:soundboard-rename-clip', (_e, hash: unknown, name: unknown): { ok: boolean } => {
+  handleInvoke('chickadee:soundboard-rename-clip', (_e, hash: unknown, name: unknown) => {
     const h = sanitizeContentHash(hash);
-    if (!h) return { ok: false };
-    const result = renameClip(manifest, h, name);
-    if (!result) return { ok: false };
-    manifest = result;
-    persistManifest();
-    pushManifestChanged();
-    return { ok: true };
+    return h && typeof name === 'string' ? edit({ type: 'rename-clip', hash: h, name }) : REJECTED;
   });
 
   // `icon: null` clears the clip's icon (the picker's "None" cell); any other
   // value must be an allowlisted name or the call is a no-op.
-  handleInvoke('chickadee:soundboard-set-clip-icon', (_e, hash: unknown, icon: unknown): { ok: boolean } => {
+  handleInvoke('chickadee:soundboard-set-clip-icon', (_e, hash: unknown, icon: unknown) => {
     const h = sanitizeContentHash(hash);
-    if (!h) return { ok: false };
-    const result = setClipIcon(manifest, h, icon);
-    if (!result) return { ok: false };
-    manifest = result;
-    persistManifest();
-    pushManifestChanged();
-    return { ok: true };
+    return h && (icon === null || typeof icon === 'string') ? edit({ type: 'set-clip-icon', hash: h, icon }) : REJECTED;
   });
 
   // `color: null` or `''` clears the clip's custom accent color; any other
   // value must be a valid #rrggbb hex string.
-  handleInvoke('chickadee:soundboard-set-clip-color', (_e, hash: unknown, color: unknown): { ok: boolean } => {
+  handleInvoke('chickadee:soundboard-set-clip-color', (_e, hash: unknown, color: unknown) => {
     const h = sanitizeContentHash(hash);
-    if (!h) return { ok: false };
-    const result = setClipColor(manifest, h, color);
-    if (!result) return { ok: false };
-    manifest = result;
-    persistManifest();
-    pushManifestChanged();
-    return { ok: true };
+    return h && (color === null || typeof color === 'string') ? edit({ type: 'set-clip-color', hash: h, color }) : REJECTED;
   });
 
-  handleInvoke('chickadee:soundboard-remove-clip', async (_e, hash: unknown): Promise<void> => {
+  handleInvoke('chickadee:soundboard-remove-clip', (_e, hash: unknown) => {
     const h = sanitizeContentHash(hash);
-    const removed = manifest.find((c) => c.hash === h);
-    if (!removed) return;
-    manifest = manifest.filter((c) => c !== removed);
-    persistManifest();
-    for (const stale of unreferencedHashes(manifest, clipFileHashes([removed]))) await removeCachedClip(stale);
-    pushManifestChanged();
+    return h ? edit({ type: 'remove-clip', hash: h }) : REJECTED;
   });
 
   // Cuts from the untrimmed original, never from the current cut, so a clip is
-  // one re-encode away from its source however often it is re-trimmed. Persist and
-  // push BEFORE unlinking the replaced cut, as delete-group does.
+  // one re-encode away from its source however often it is re-trimmed.
   handleInvoke(
     'chickadee:soundboard-trim-clip',
     async (_e, hash: unknown, range: unknown): Promise<{ ok: true } | { ok: false; error: 'invalid' | 'duplicate' | 'failed' }> => {
       const h = sanitizeContentHash(hash);
-      const clip = manifest.find((c) => c.hash === h);
+      const clip = library.clips.find((c) => c.hash === h);
       if (!clip || trimsInFlight.has(clip.hash)) return { ok: false, error: 'invalid' };
       const { hash: baseHash, durationMs, sizeBytes } = clip.trim?.original ?? clip;
       const original = { hash: baseHash, durationMs, sizeBytes };
@@ -471,16 +340,13 @@ export function configureSoundboard(): void {
             ? { ...original, created: false }
             : await transcodeIntoCache(cachePath(baseHash), { ...selection, fullMs: durationMs });
         const audio = { hash: cut.hash, durationMs: cut.durationMs, sizeBytes: cut.sizeBytes };
-        // Applied to the CURRENT manifest, which may have changed during the await.
-        const result = applyClipTrim(manifest, clip.hash, audio, selection === 'full' ? null : { ...selection, original });
-        if ('error' in result) {
+        // Applied to the CURRENT library, which may have changed during the await.
+        const step = applyTrimResult(library, clip.hash, audio, selection === 'full' ? null : { ...selection, original });
+        if (step.result !== 'ok') {
           if (cut.created) await removeCachedClip(cut.hash);
-          return { ok: false, error: result.error === 'duplicate' ? 'duplicate' : 'failed' };
+          return { ok: false, error: step.result === 'duplicate' ? 'duplicate' : 'failed' };
         }
-        manifest = result.clips;
-        persistManifest();
-        pushManifestChanged();
-        for (const stale of unreferencedHashes(manifest, [clip.hash])) await removeCachedClip(stale);
+        await commit(step.library, step.unlink);
         return { ok: true };
       } catch {
         return { ok: false, error: 'failed' };

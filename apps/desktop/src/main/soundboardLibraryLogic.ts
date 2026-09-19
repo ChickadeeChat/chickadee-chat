@@ -1,4 +1,11 @@
-import type { SoundboardClipTrim, SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
+import type {
+  SoundboardClipTrim,
+  SoundboardEditResult,
+  SoundboardGroup,
+  SoundboardLibrary,
+  SoundboardLibraryClip,
+  SoundboardLibraryEdit,
+} from '@chickadee/shared';
 import {
   DEFAULT_GROUP_NAME,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
@@ -7,6 +14,7 @@ import {
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   UNGROUPED_GROUP_ID,
   clampString,
+  defaultSharedForGroup,
   normalizeClipTrim,
   remainingActiveSlots,
   sanitizeAccentColor,
@@ -161,6 +169,29 @@ export function reconcileOrphanGroups(
 }
 
 /**
+ * The manifest file as load reads it. Null for a shape it cannot read at all,
+ * an old bare-array manifest included (the intended drop-on-load, no
+ * migration), so the caller starts from the first-run library and leaves the
+ * file as it was.
+ *
+ * Zero groups is LEGAL, since the user may delete them all, but only alongside
+ * zero clips, since a clip has to live in one. A manifest that still lists clips
+ * with no group left is corrupt rather than deliberate, so it gets the first-run
+ * group back to land them on; seeding unconditionally would resurrect a group
+ * the user had deleted.
+ */
+export function normalizeManifestFile(parsed: unknown): SoundboardLibrary | null {
+  const p = parsed as Partial<SoundboardLibrary> | null;
+  if (!p || typeof p !== 'object' || Array.isArray(p) || !Array.isArray(p.clips) || !Array.isArray(p.groups)) {
+    return null;
+  }
+  const parsedGroups = p.groups.map(normalizeGroupEntry).filter((g): g is SoundboardGroup => g !== null);
+  const clips = p.clips.map(normalizeManifestEntry).filter((c): c is SoundboardLibraryClip => c !== null);
+  const groups = parsedGroups.length === 0 && clips.length > 0 ? defaultGroups() : parsedGroups;
+  return { clips: reconcileOrphanGroups(clips, groups), groups };
+}
+
+/**
  * A hash already present is a silent no-op. `shared` is the caller's decision
  * (see `defaultSharedForGroup`), already cap-checked — landing a clip
  * INACTIVE is always legal, so this never fails on the active cap.
@@ -175,6 +206,39 @@ export function addManifestClip(
   if (manifest.some((c) => c.hash === clip.hash)) return { manifest, changed: false };
   if (manifest.length >= maxClips) return { manifest, changed: false, error: 'cap' };
   return { manifest: [...manifest, { ...clip, groupId, shared }], changed: true };
+}
+
+/**
+ * One edit's effect on the whole library. `library` is the INPUT object itself
+ * when nothing changed, which is how the caller knows to skip the write and the
+ * space-wide broadcast behind it. `unlink` names the cache files no entry
+ * references any more, to delete only after the commit.
+ */
+export interface LibraryStep<R = SoundboardEditResult> {
+  library: SoundboardLibrary;
+  result: R;
+  unlink: string[];
+}
+
+/**
+ * Where a freshly transcoded clip lands, decided against the library as it is
+ * NOW: a batch transcodes for seconds while the manager stays usable, so the
+ * group it was picked for may be gone by the time a clip is ready. A stale id
+ * falls to the first group, and a library left with none gets the first-run
+ * group back, the repair load makes. The cap decides how a clip LANDS, never
+ * whether it is refused, since an inactive clip is always legal.
+ */
+export function addIngestedClip(
+  library: SoundboardLibrary,
+  clip: { hash: string; name: string; durationMs: number; sizeBytes: number },
+  groupId: unknown,
+): LibraryStep<'added' | 'duplicate' | 'full'> {
+  const groups = library.groups.length > 0 ? library.groups : defaultGroups();
+  const target = typeof groupId === 'string' && groups.some((g) => g.id === groupId) ? groupId : groups[0]!.id;
+  const shared = defaultSharedForGroup(library.clips, target) && remainingActiveSlots(library.clips) > 0;
+  const added = addManifestClip(library.clips, clip, MAX_LOCAL_SOUNDBOARD_CLIPS, target, shared);
+  if (!added.changed) return { library, result: added.error === 'cap' ? 'full' : 'duplicate', unlink: [] };
+  return { library: { clips: added.manifest, groups }, result: 'added', unlink: [] };
 }
 
 /**
@@ -222,6 +286,22 @@ export function applyClipTrim(
       const next = { ...c, hash: audio.hash, durationMs: audio.durationMs, sizeBytes: audio.sizeBytes };
       return trim ? { ...next, trim } : withoutTrim(next);
     }),
+  };
+}
+
+/** A trim's last step: the cut swapped in, and the cut it replaced deleted once no entry references it. */
+export function applyTrimResult(
+  library: SoundboardLibrary,
+  hash: string,
+  audio: SoundboardClipTrim['original'],
+  trim: SoundboardClipTrim | null,
+): LibraryStep<'ok' | 'missing' | 'duplicate'> {
+  const applied = applyClipTrim(library.clips, hash, audio, trim);
+  if ('error' in applied) return { library, result: applied.error, unlink: [] };
+  return {
+    library: { clips: applied.clips, groups: library.groups },
+    result: 'ok',
+    unlink: unreferencedHashes(applied.clips, [hash]),
   };
 }
 
@@ -471,6 +551,84 @@ export function setGroupShared(
     return { ...c, shared: true };
   });
   return { clips: next, skipped };
+}
+
+const DONE: SoundboardEditResult = { ok: true };
+
+function changed(
+  library: SoundboardLibrary,
+  clips: SoundboardLibraryClip[],
+  groups: SoundboardGroup[],
+  result: SoundboardEditResult = DONE,
+  unlink: string[] = [],
+): LibraryStep {
+  const same = clips === library.clips && groups === library.groups;
+  return { library: same ? library : { clips, groups }, result, unlink };
+}
+
+function refused(library: SoundboardLibrary, error: SoundboardEditResult['error']): LibraryStep {
+  return { library, result: { ok: false, error }, unlink: [] };
+}
+
+/**
+ * Every renderer edit as one step over the whole library, composed from the
+ * decisions above, so the handler has one commit to make and nothing to decide.
+ * `newId` mints a created group's id, a parameter so this stays pure.
+ */
+export function applyLibraryEdit(
+  library: SoundboardLibrary,
+  edit: SoundboardLibraryEdit,
+  newId: () => string,
+): LibraryStep {
+  const { clips, groups } = library;
+  switch (edit.type) {
+    case 'create-group': {
+      const created = createGroup(groups, newId(), edit.name);
+      if ('error' in created) return refused(library, created.error === 'too-many-groups' ? 'too-many-groups' : 'invalid');
+      return changed(library, clips, created.groups);
+    }
+    case 'rename-group': {
+      const renamed = renameGroup(groups, edit.id, edit.name);
+      return renamed ? changed(library, clips, renamed) : refused(library, 'invalid');
+    }
+    case 'delete-group': {
+      const deleted = deleteGroup(clips, groups, edit.id);
+      return changed(library, deleted.clips, deleted.groups, DONE, deleted.removed);
+    }
+    case 'reorder-group':
+      return changed(library, clips, reorderGroup(groups, edit.id, edit.beforeId));
+    case 'set-group-shared': {
+      // Activating makes room first, so a click on a group that cannot fit
+      // swaps instead of activating nothing and reporting every clip skipped.
+      const base = edit.shared ? makeRoomForGroup(clips, groups, edit.id) : clips;
+      const next = setGroupShared(base, edit.id, edit.shared);
+      return changed(library, next.clips, groups, { ok: true, skipped: next.skipped });
+    }
+    case 'set-clip-shared': {
+      const next = setClipShared(clips, edit.hash, edit.shared);
+      return 'error' in next ? refused(library, next.error) : changed(library, next.clips, groups);
+    }
+    case 'move-clip':
+      return changed(library, moveClipToGroup(clips, edit.hash, edit.groupId, edit.beforeHash), groups);
+    case 'rename-clip': {
+      const next = renameClip(clips, edit.hash, edit.name);
+      return next ? changed(library, next, groups) : refused(library, 'invalid');
+    }
+    case 'set-clip-icon': {
+      const next = setClipIcon(clips, edit.hash, edit.icon);
+      return next ? changed(library, next, groups) : refused(library, 'invalid');
+    }
+    case 'set-clip-color': {
+      const next = setClipColor(clips, edit.hash, edit.color);
+      return next ? changed(library, next, groups) : refused(library, 'invalid');
+    }
+    case 'remove-clip': {
+      const removed = clips.find((c) => c.hash === edit.hash);
+      if (!removed) return changed(library, clips, groups);
+      const kept = clips.filter((c) => c !== removed);
+      return changed(library, kept, groups, DONE, unreferencedHashes(kept, clipFileHashes([removed])));
+    }
+  }
 }
 
 

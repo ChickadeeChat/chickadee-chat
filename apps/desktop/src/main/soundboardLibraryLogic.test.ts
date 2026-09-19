@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardGroup, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
 import {
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
+  MAX_SOUNDBOARD_GROUPS_TOTAL,
   UNGROUPED_GROUP_ID,
 } from '@chickadee/shared';
 import {
   MAX_SYNCED_CACHE_BYTES,
   SYNCED_CLIP_TTL_MS,
+  addIngestedClip,
   addManifestClip,
   applyClipTrim,
+  applyLibraryEdit,
+  applyTrimResult,
   cacheFileHash,
   clipFileHashes,
   createGroup,
@@ -22,6 +26,7 @@ import {
   moveClipToGroup,
   normalizeGroupEntry,
   normalizeManifestEntry,
+  normalizeManifestFile,
   partitionCache,
   planCacheSweep,
   planSyncedEviction,
@@ -879,20 +884,23 @@ describe('makeRoomForGroup', () => {
     Array.from({ length: n }, (_, i) => clip(`${groupId}${i}`, groupId, 'Clip', shared));
   const activeIds = (clips: SoundboardLibraryClip[]) =>
     [...new Set(clips.filter((c) => c.shared).map((c) => c.groupId))].sort();
+  /** The click itself, which composes this with the fill. */
+  const activate = (clips: SoundboardLibraryClip[], groups: SoundboardGroup[], id: string) =>
+    applyLibraryEdit({ clips, groups }, { type: 'set-group-shared', id, shared: true }, () => 'unused');
 
   it('swaps a full board for another full group', () => {
     const clips = [...many(25, 'a', true), ...many(25, 'b', false)];
-    const next = makeRoomForGroup(clips, [group('a'), group('b')], 'b');
-    expect(activeIds(next)).toEqual([]);
-    expect(setGroupShared(next, 'b', true).skipped).toBe(0);
+    const step = activate(clips, [group('a'), group('b')], 'b');
+    expect(activeIds(step.library.clips)).toEqual(['b']);
+    expect(step.result).toEqual({ ok: true, skipped: 0 });
   });
 
   /** The base-group case the toggle exists for: a small base at the top survives. */
   it('evicts only the LAST group, leaving a base group at the top on', () => {
     const clips = [...many(5, 'base', true), ...many(20, 'rotA', true), ...many(20, 'rotB', false)];
-    const next = makeRoomForGroup(clips, [group('base'), group('rotA'), group('rotB')], 'rotB');
-    expect(activeIds(next)).toEqual(['base']);
-    expect(setGroupShared(next, 'rotB', true).skipped).toBe(0);
+    const step = activate(clips, [group('base'), group('rotA'), group('rotB')], 'rotB');
+    expect(activeIds(step.library.clips)).toEqual(['base', 'rotB']);
+    expect(step.result).toEqual({ ok: true, skipped: 0 });
   });
 
   /** Same rule with the sizes reversed — order decides, not size. */
@@ -938,8 +946,13 @@ describe('makeRoomForGroup', () => {
 
   it('still reports the tail of a group larger than the cap', () => {
     const clips = [...many(25, 'a', true), ...many(30, 'big', false)];
-    const next = makeRoomForGroup(clips, [group('a'), group('big')], 'big');
-    expect(setGroupShared(next, 'big', true).skipped).toBe(5);
+    expect(activate(clips, [group('a'), group('big')], 'big').result).toEqual({ ok: true, skipped: 5 });
+  });
+
+  it('makes no room when switching a group off', () => {
+    const clips = [...many(20, 'a', true), ...many(5, 'b', true)];
+    const step = applyLibraryEdit({ clips, groups: [group('a'), group('b')] }, { type: 'set-group-shared', id: 'b', shared: false }, () => 'unused');
+    expect(activeIds(step.library.clips)).toEqual(['a']);
   });
 });
 
@@ -1055,5 +1068,192 @@ describe('reconcileMissingFiles', () => {
   it('never restores onto audio another entry already holds', () => {
     expect(reconcileMissingFiles([trimmed(CUT), clip(ORIGINAL)], [CUT])).toEqual([clip(ORIGINAL)]);
     expect(reconcileMissingFiles([trimmed(CUT), trimmed(RECUT)], [CUT, RECUT]).map((c) => c.hash)).toEqual([ORIGINAL]);
+  });
+});
+
+// --- One step per edit ---
+
+/** A distinct valid content hash per index. */
+const nth = (i: number): string => i.toString(16).padStart(64, '0');
+const A = nth(1);
+const B = nth(2);
+
+const library = (clips: SoundboardLibraryClip[], groups = [group('g1'), group('g2')]): SoundboardLibrary => ({
+  clips,
+  groups,
+});
+
+const noId = (): string => {
+  throw new Error('minted an id for an edit that creates nothing');
+};
+
+describe('applyLibraryEdit', () => {
+  // The identity is the signal: the caller skips the write and the space-wide
+  // broadcast behind it only when it gets its own library back.
+  it.each([
+    ['moving an unknown clip', { type: 'move-clip', hash: nth(9), groupId: 'g2', beforeHash: null }],
+    ['moving a clip onto itself', { type: 'move-clip', hash: A, groupId: 'g1', beforeHash: A }],
+    ['reordering an unknown group', { type: 'reorder-group', id: 'nope', beforeId: null }],
+    ['reordering a group before itself', { type: 'reorder-group', id: 'g1', beforeId: 'g1' }],
+    ['deleting an unknown group', { type: 'delete-group', id: 'nope' }],
+    ['sharing an unknown clip', { type: 'set-clip-shared', hash: nth(9), shared: true }],
+    ['removing an unknown clip', { type: 'remove-clip', hash: nth(9) }],
+  ] as const)('hands back the library itself for an edit that changes nothing: %s', (_what, edit) => {
+    const before = library([clip(A, 'g1')]);
+    const step = applyLibraryEdit(before, edit, noId);
+    expect(step.library).toBe(before);
+    expect(step).toEqual({ library: before, result: { ok: true }, unlink: [] });
+  });
+
+  it.each([
+    ['an empty group name', { type: 'create-group', name: '  ' }],
+    ['renaming an unknown group', { type: 'rename-group', id: 'nope', name: 'Party' }],
+    ['an empty clip name', { type: 'rename-clip', hash: A, name: '' }],
+    ['an icon off the allowlist', { type: 'set-clip-icon', hash: A, icon: 'not-an-icon' }],
+    ['a malformed colour', { type: 'set-clip-color', hash: A, color: 'orange' }],
+  ] as const)('refuses %s and changes nothing', (_what, edit) => {
+    const before = library([clip(A, 'g1')]);
+    expect(applyLibraryEdit(before, edit, () => 'fresh')).toEqual({
+      library: before,
+      result: { ok: false, error: 'invalid' },
+      unlink: [],
+    });
+  });
+
+  it('refuses a group past the ceiling, and one more active clip at the cap', () => {
+    const ceiling = library([], Array.from({ length: MAX_SOUNDBOARD_GROUPS_TOTAL }, (_, i) => group(`g${i}`)));
+    expect(applyLibraryEdit(ceiling, { type: 'create-group', name: 'Party' }, () => 'fresh').result).toEqual({
+      ok: false,
+      error: 'too-many-groups',
+    });
+
+    const full = library([
+      ...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(nth(100 + i), 'g1', 'Clip', true)),
+      clip(A, 'g1'),
+    ]);
+    const step = applyLibraryEdit(full, { type: 'set-clip-shared', hash: A, shared: true }, noId);
+    expect(step.library).toBe(full);
+    expect(step.result).toEqual({ ok: false, error: 'too-many-active-clips' });
+  });
+
+  it('creates a group under the id it is given', () => {
+    const step = applyLibraryEdit(library([]), { type: 'create-group', name: ' Party ' }, () => 'fresh');
+    expect(step.library.groups.at(-1)).toEqual({ id: 'fresh', name: 'Party' });
+    expect(step.result).toEqual({ ok: true });
+  });
+
+  it('names the last group\'s files for deletion, trim originals included, and a cascade none', () => {
+    const last = applyLibraryEdit(library([trimmed(CUT)], [group('party')]), { type: 'delete-group', id: 'party' }, noId);
+    expect(last.library).toEqual({ clips: [], groups: [] });
+    expect(last.unlink).toEqual([CUT, ORIGINAL]);
+
+    const cascade = applyLibraryEdit(
+      library([trimmed(CUT)], [group('g0'), group('party')]),
+      { type: 'delete-group', id: 'party' },
+      noId,
+    );
+    expect(cascade.library.clips.map((c) => c.groupId)).toEqual(['g0']);
+    expect(cascade.unlink).toEqual([]);
+  });
+
+  // A source re-added after trimming it hashes to that trim's original.
+  it('names a removed clip\'s files, but not one another entry still references', () => {
+    const step = applyLibraryEdit(
+      library([trimmed(CUT), clip(ORIGINAL, 'party')], [group('party')]),
+      { type: 'remove-clip', hash: CUT },
+      noId,
+    );
+    expect(step.library.clips).toEqual([clip(ORIGINAL, 'party')]);
+    expect(step.unlink).toEqual([CUT]);
+  });
+
+  it('never touches the library it was handed', () => {
+    const before = library([clip(A, 'g1'), clip(B, 'g2')]);
+    const snapshot = structuredClone(before);
+    const step = applyLibraryEdit(before, { type: 'rename-clip', hash: A, name: 'Horn' }, noId);
+    expect(step.library.clips[0]!.name).toBe('Horn');
+    expect(before).toEqual(snapshot);
+  });
+});
+
+describe('addIngestedClip', () => {
+  it('lands active in an empty or active group, and inactive in one switched off', () => {
+    expect(addIngestedClip(library([]), ingested(A), 'g1').library.clips).toEqual([
+      { ...ingested(A), groupId: 'g1', shared: true },
+    ]);
+    const off = library([clip(B, 'g1')]);
+    expect(addIngestedClip(off, ingested(A), 'g1').library.clips.at(-1)!.shared).toBe(false);
+  });
+
+  it('lands inactive, rather than being refused, once the active cap is reached', () => {
+    const full = library(Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(nth(100 + i), 'g1', 'Clip', true)));
+    const step = addIngestedClip(full, ingested(A), 'g1');
+    expect(step.result).toBe('added');
+    expect(step.library.clips.at(-1)!.shared).toBe(false);
+  });
+
+  it('reports content already in the library, and a full library, changing nothing', () => {
+    const has = library([clip(A, 'g1')]);
+    expect(addIngestedClip(has, ingested(A), 'g1')).toEqual({ library: has, result: 'duplicate', unlink: [] });
+    const full = library(Array.from({ length: MAX_LOCAL_SOUNDBOARD_CLIPS }, (_, i) => clip(nth(100 + i), 'g1')));
+    expect(addIngestedClip(full, ingested(A), 'g1')).toEqual({ library: full, result: 'full', unlink: [] });
+  });
+
+  // Decided when the clip is ready, not when the pick was made: the batch
+  // transcodes for seconds while the manager stays usable.
+  it('lands in the first group when the one it was picked for is gone', () => {
+    expect(addIngestedClip(library([]), ingested(A), 'deleted').library.clips[0]!.groupId).toBe('g1');
+    expect(addIngestedClip(library([]), ingested(A), undefined).library.clips[0]!.groupId).toBe('g1');
+  });
+
+  it('gives a library with no group left the first-run group back', () => {
+    const step = addIngestedClip(library([], []), ingested(A), 'deleted');
+    expect(step.library.groups).toEqual(defaultGroups());
+    expect(step.library.clips[0]!.groupId).toBe(UNGROUPED_GROUP_ID);
+  });
+});
+
+describe('normalizeManifestFile', () => {
+  it.each([null, 'text', [], {}, { clips: [] }, { groups: [] }, { clips: {}, groups: [] }])(
+    'reads %j as no library at all',
+    (value) => {
+      expect(normalizeManifestFile(value)).toBeNull();
+    },
+  );
+
+  it('drops malformed entries and moves orphaned clips to the first group', () => {
+    expect(
+      normalizeManifestFile({ clips: [clip(A, 'gone'), { hash: 7 }], groups: [group('g1'), { id: 1 }] }),
+    ).toEqual({ clips: [clip(A, 'g1')], groups: [group('g1')] });
+  });
+
+  it('gives clips with no group left the first-run group, and keeps an empty library empty', () => {
+    expect(normalizeManifestFile({ clips: [clip(A, 'gone')], groups: [] })).toEqual({
+      clips: [clip(A)],
+      groups: defaultGroups(),
+    });
+    expect(normalizeManifestFile({ clips: [], groups: [] })).toEqual({ clips: [], groups: [] });
+  });
+});
+
+describe('applyTrimResult', () => {
+  const party = (clips: SoundboardLibraryClip[]): SoundboardLibrary => ({ clips, groups: [group('party')] });
+  const cutAudio = { hash: CUT, durationMs: 5000, sizeBytes: 60_000 };
+
+  it('keeps the file a first trim replaced, since it is now the original', () => {
+    const step = applyTrimResult(party([restored()]), ORIGINAL, cutAudio, { startMs: 1000, endMs: 6000, original });
+    expect(step.result).toBe('ok');
+    expect(step.unlink).toEqual([]);
+  });
+
+  it('names the cut a re-trim or a restore replaced', () => {
+    const recut = { hash: RECUT, durationMs: 3000, sizeBytes: 40_000 };
+    expect(applyTrimResult(party([trimmed(CUT)]), CUT, recut, { startMs: 2000, endMs: 5000, original }).unlink).toEqual([CUT]);
+    expect(applyTrimResult(party([trimmed(CUT)]), CUT, original, null).unlink).toEqual([CUT]);
+  });
+
+  it('hands back the library itself when the trim cannot apply', () => {
+    const before = party([clip(OWN)]);
+    expect(applyTrimResult(before, CUT, cutAudio, null)).toEqual({ library: before, result: 'missing', unlink: [] });
   });
 });

@@ -231,6 +231,23 @@ describe('library edits', () => {
 
     expect(env.events).toEqual([]);
   });
+
+  // A write is a space-wide fan-out on the renderer's side, so an edit that
+  // leaves the library as it was must not produce one.
+  it.each([
+    ['moving an unknown clip', 'chickadee:soundboard-move-clip', [h('9'), 'g2', null]],
+    ['moving a clip onto itself', 'chickadee:soundboard-move-clip', [A, 'g1', A]],
+    ['reordering an unknown group', 'chickadee:soundboard-reorder-group', ['nope', null]],
+    ['reordering a group before itself', 'chickadee:soundboard-reorder-group', ['g1', 'g1']],
+    ['deleting an unknown group', 'chickadee:soundboard-delete-group', ['nope']],
+    ['sharing an unknown clip', 'chickadee:soundboard-set-clip-shared', [h('9'), true]],
+  ] as const)('writes and pushes nothing for an edit that changes nothing: %s', async (_what, channel, args) => {
+    await setup({ clips: [clip(A, 'g1')], groups: [group('g1'), group('g2')] });
+
+    await invoke(channel, ...args);
+
+    expect(env.events).toEqual([]);
+  });
 });
 
 describe('group activation', () => {
@@ -296,6 +313,19 @@ describe('deleting', () => {
     expect(existsSync(cacheFile(CUT))).toBe(true);
   });
 
+  // The manifest is the source of truth and an unlink is best effort, so the
+  // renderer hears about the edit before any file goes.
+  it.each([
+    ['removing a clip', 'chickadee:soundboard-remove-clip', [CUT], [`unlink:${CUT}`, `unlink:${ORIGINAL}`]],
+    ['deleting the last group', 'chickadee:soundboard-delete-group', ['g1'], [`unlink:${CUT}`, `unlink:${ORIGINAL}`]],
+  ] as const)('commits before it deletes files: %s', async (_what, channel, args, unlinks) => {
+    await setup({ clips: [trimmed], groups: [group('g1')] });
+
+    await invoke(channel, ...args);
+
+    expect(env.events).toEqual(['persist', 'push', ...unlinks]);
+  });
+
   it('a clip takes its files but keeps one another entry still references', async () => {
     // The trimmed clip's original is also a clip of its own: the source re-added.
     await setup({ clips: [trimmed, clip(ORIGINAL, 'g1')], groups: [group('g1')] });
@@ -341,6 +371,27 @@ describe('ingest', () => {
     await invoke('chickadee:soundboard-add-files-from-paths', ['C:/x/air-horn.wav'], 'g1');
 
     expect(readManifest().clips.find((c) => c.hash === HORN)!.shared).toBe(false);
+  });
+
+  // Transcoding a batch takes seconds, and the manager is usable meanwhile.
+  it.each([
+    ['the first surviving group', [group('g1'), group('g2')], [group('g1')], 'g1'],
+    ['the first-run group when none is left', [group('g2')], [{ id: UNGROUPED_GROUP_ID, name: 'Ungrouped' }], UNGROUPED_GROUP_ID],
+  ] as const)('lands a batch whose group is deleted mid-batch in %s', async (_what, groups, after, landing) => {
+    await setup({ clips: [], groups: [...groups] });
+    let release!: () => void;
+    env.gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const batch = invoke('chickadee:soundboard-add-files-from-paths', ['C:/x/a.wav', 'C:/x/b.wav'], 'g2');
+    await vi.waitFor(() => expect(env.events).toContain('transcode'));
+    await invoke('chickadee:soundboard-delete-group', 'g2');
+    release();
+    await batch;
+
+    expect(readManifest().groups).toEqual(after);
+    expect(readManifest().clips.map((c) => c.groupId)).toEqual([landing, landing]);
   });
 
   it('commits a whole batch once', async () => {
@@ -408,9 +459,9 @@ describe('trim', () => {
 
 describe('loading', () => {
   it.each([
-    ['unreadable', 'not json'],
-    ['pre-group (a bare array)', '[]'],
-  ])('starts an %s manifest from the first-run library and leaves the file alone', async (_what, text) => {
+    ['an unreadable manifest', 'not json'],
+    ['a pre-group manifest (a bare array)', '[]'],
+  ])('starts %s from the first-run library and leaves the file alone', async (_what, text) => {
     const { loadEvents } = await setup(text);
 
     expect(await list()).toEqual({ clips: [], groups: [{ id: UNGROUPED_GROUP_ID, name: 'Ungrouped' }] });

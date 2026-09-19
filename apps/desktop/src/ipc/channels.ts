@@ -3,9 +3,9 @@ import type {
   CustomSfxSlot,
   PersistedSettings,
   ScreenSource,
-  SoundboardGroup,
+  SoundboardEditResult,
   SoundboardIconName,
-  SoundboardLibraryClip,
+  SoundboardLibrary,
   SoundboardStorageStats,
   SoundboardTrimRange,
   StoredChatMessage,
@@ -41,8 +41,6 @@ export interface ToggleKeybindOptions {
   key: string;
   mode: 'toggle';
 }
-
-export type SoundboardWriteResult = { ok: true } | { ok: false; error?: 'too-many-active-clips' };
 
 /** Why main refuses a folder as the shared folder. */
 export type ShareRootRefusal = 'not-absolute' | 'drive-root' | 'home' | 'system' | 'app-data' | 'overlap-downloads';
@@ -151,44 +149,26 @@ export interface InvokeChannels {
     paths: string[],
     groupId?: string,
   ) => Promise<{ errors: string[] }>;
-  'chickadee:soundboard-list-library': () => Promise<{
-    clips: SoundboardLibraryClip[];
-    groups: SoundboardGroup[];
-  }>;
-  'chickadee:soundboard-remove-clip': (hash: string) => Promise<void>;
-  'chickadee:soundboard-create-group': (
-    name: string,
-  ) => Promise<
-    | { ok: true; group: SoundboardGroup }
-    | { ok: false; error: 'invalid-name' | 'too-many-groups' }
-  >;
-  'chickadee:soundboard-rename-group': (id: string, name: string) => Promise<{ ok: boolean }>;
-  'chickadee:soundboard-delete-group': (id: string) => Promise<void>;
-  'chickadee:soundboard-set-clip-shared': (
-    hash: string,
-    shared: boolean,
-  ) => Promise<SoundboardWriteResult>;
+  'chickadee:soundboard-list-library': () => Promise<SoundboardLibrary>;
+  'chickadee:soundboard-remove-clip': (hash: string) => Promise<SoundboardEditResult>;
+  'chickadee:soundboard-create-group': (name: string) => Promise<SoundboardEditResult>;
+  'chickadee:soundboard-rename-group': (id: string, name: string) => Promise<SoundboardEditResult>;
+  'chickadee:soundboard-delete-group': (id: string) => Promise<SoundboardEditResult>;
+  'chickadee:soundboard-set-clip-shared': (hash: string, shared: boolean) => Promise<SoundboardEditResult>;
   /** Fills to the active cap rather than refusing; `skipped` is what didn't fit. */
-  'chickadee:soundboard-set-group-shared': (
-    id: string,
-    shared: boolean,
-  ) => Promise<{ ok: boolean; skipped: number }>;
-  /** Void: `shared` travels with the clip, so a move can't breach the active cap. */
+  'chickadee:soundboard-set-group-shared': (id: string, shared: boolean) => Promise<SoundboardEditResult>;
   'chickadee:soundboard-move-clip': (
     hash: string,
     groupId: string,
     beforeHash: string | null,
-  ) => Promise<void>;
-  'chickadee:soundboard-reorder-group': (id: string, beforeId: string | null) => Promise<void>;
-  'chickadee:soundboard-rename-clip': (hash: string, name: string) => Promise<{ ok: boolean }>;
+  ) => Promise<SoundboardEditResult>;
+  'chickadee:soundboard-reorder-group': (id: string, beforeId: string | null) => Promise<SoundboardEditResult>;
+  'chickadee:soundboard-rename-clip': (hash: string, name: string) => Promise<SoundboardEditResult>;
   'chickadee:soundboard-set-clip-icon': (
     hash: string,
     icon: SoundboardIconName | null,
-  ) => Promise<{ ok: boolean }>;
-  'chickadee:soundboard-set-clip-color': (
-    hash: string,
-    color: string | null,
-  ) => Promise<{ ok: boolean }>;
+  ) => Promise<SoundboardEditResult>;
+  'chickadee:soundboard-set-clip-color': (hash: string, color: string | null) => Promise<SoundboardEditResult>;
   'chickadee:soundboard-trim-clip': (
     hash: string,
     range: SoundboardTrimRange,

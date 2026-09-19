@@ -61,6 +61,33 @@ function activeClipCount(clips: readonly SoundboardLibraryClip[]): number {
   return clips.reduce((n, c) => (c.shared ? n + 1 : n), 0);
 }
 
+/** An IPC payload shape, never a wire message: the owned library, clips and groups as one value. */
+export interface SoundboardLibrary {
+  clips: SoundboardLibraryClip[];
+  groups: SoundboardGroup[];
+}
+
+/** Every edit the renderer makes to the library. Main applies each as one pure step, then commits once. */
+export type SoundboardLibraryEdit =
+  | { type: 'create-group'; name: string }
+  | { type: 'rename-group'; id: string; name: string }
+  | { type: 'delete-group'; id: string }
+  | { type: 'reorder-group'; id: string; beforeId: string | null }
+  | { type: 'set-group-shared'; id: string; shared: boolean }
+  | { type: 'set-clip-shared'; hash: string; shared: boolean }
+  | { type: 'move-clip'; hash: string; groupId: string; beforeHash: string | null }
+  | { type: 'rename-clip'; hash: string; name: string }
+  | { type: 'set-clip-icon'; hash: string; icon: string | null }
+  | { type: 'set-clip-color'; hash: string; color: string | null }
+  | { type: 'remove-clip'; hash: string };
+
+/** `skipped`: what a group activation could not fit under the cap, a partial success rather than an error. */
+export interface SoundboardEditResult {
+  ok: boolean;
+  skipped?: number;
+  error?: 'invalid' | 'too-many-groups' | 'too-many-active-clips';
+}
+
 /** An IPC payload shape, never a wire message; here so preload and the renderer share one definition. */
 export interface SoundboardStorageStats {
   /** This user's own clips — bounded by MAX_LOCAL_SOUNDBOARD_CLIPS. */
