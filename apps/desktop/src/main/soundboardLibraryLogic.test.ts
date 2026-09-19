@@ -27,6 +27,7 @@ import {
   normalizeGroupEntry,
   normalizeManifestEntry,
   normalizeManifestFile,
+  parseLibraryEdit,
   partitionCache,
   planCacheSweep,
   planSyncedEviction,
@@ -1233,6 +1234,58 @@ describe('normalizeManifestFile', () => {
       groups: defaultGroups(),
     });
     expect(normalizeManifestFile({ clips: [], groups: [] })).toEqual({ clips: [], groups: [] });
+  });
+});
+
+describe('parseLibraryEdit', () => {
+  it.each([
+    { type: 'create-group', name: 'Party' },
+    { type: 'rename-group', id: 'g1', name: 'Party' },
+    { type: 'delete-group', id: 'g1' },
+    { type: 'reorder-group', id: 'g1', beforeId: 'g2' },
+    { type: 'reorder-group', id: 'g1', beforeId: null },
+    { type: 'set-group-shared', id: 'g1', shared: true },
+    { type: 'set-clip-shared', hash: A, shared: false },
+    { type: 'move-clip', hash: A, groupId: 'g1', beforeHash: null },
+    { type: 'move-clip', hash: A, groupId: 'g1', beforeHash: B },
+    { type: 'rename-clip', hash: A, name: 'Horn' },
+    { type: 'set-clip-icon', hash: A, icon: 'bell' },
+    { type: 'set-clip-icon', hash: A, icon: null },
+    { type: 'set-clip-color', hash: A, color: '#ff6700' },
+    { type: 'set-clip-color', hash: A, color: null },
+    { type: 'remove-clip', hash: A },
+  ])('accepts %o as it is', (edit) => {
+    expect(parseLibraryEdit(edit)).toEqual(edit);
+  });
+
+  it('reads an absent beforeId or beforeHash as null, and carries nothing an edit does not name', () => {
+    expect(parseLibraryEdit({ type: 'reorder-group', id: 'g1' })).toEqual({ type: 'reorder-group', id: 'g1', beforeId: null });
+    expect(parseLibraryEdit({ type: 'move-clip', hash: A, groupId: 'g1' })).toEqual({
+      type: 'move-clip',
+      hash: A,
+      groupId: 'g1',
+      beforeHash: null,
+    });
+    expect(parseLibraryEdit({ type: 'delete-group', id: 'g1', extra: 'x' })).toStrictEqual({ type: 'delete-group', id: 'g1' });
+  });
+
+  it.each([
+    ['nothing', null],
+    ['a bare string', 'remove-clip'],
+    ['an unknown edit', { type: 'explode' }],
+    ['a malformed hash', { type: 'remove-clip', hash: 'not-a-hash' }],
+    ['an uppercase hash', { type: 'remove-clip', hash: A.toUpperCase().replace(/0/g, 'F') }],
+    ['a non-string id', { type: 'delete-group', id: 7 }],
+    ['a non-string name', { type: 'create-group', name: 7 }],
+    ['a non-boolean group flag', { type: 'set-group-shared', id: 'g1', shared: 'yes' }],
+    ['a non-boolean clip flag', { type: 'set-clip-shared', hash: A, shared: 1 }],
+    ['a non-string target group', { type: 'move-clip', hash: A, groupId: 7, beforeHash: null }],
+    ['a stray beforeHash', { type: 'move-clip', hash: A, groupId: 'g1', beforeHash: 7 }],
+    ['a stray beforeId', { type: 'reorder-group', id: 'g1', beforeId: 7 }],
+    ['a non-string icon', { type: 'set-clip-icon', hash: A, icon: 7 }],
+    ['a non-string colour', { type: 'set-clip-color', hash: A, color: 7 }],
+  ])('refuses %s', (_what, value) => {
+    expect(parseLibraryEdit(value)).toBeNull();
   });
 });
 

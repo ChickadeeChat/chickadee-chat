@@ -26,6 +26,7 @@ import {
   deriveClipName,
   defaultGroups,
   normalizeManifestFile,
+  parseLibraryEdit,
   reconcileMissingFiles,
 } from './soundboardLibraryLogic';
 import { transcodeClip, type TranscodeProfile } from './soundboardTranscode';
@@ -131,7 +132,7 @@ async function edit(change: SoundboardLibraryEdit): Promise<SoundboardEditResult
   return step.result;
 }
 
-const REJECTED: SoundboardEditResult = { ok: false };
+const INVALID: SoundboardEditResult = { ok: false, error: 'invalid' };
 
 /** `created` is false when identical processed content was already cached (e.g. re-adding the same clip). */
 async function transcodeIntoCache(
@@ -253,70 +254,9 @@ export function configureSoundboard(): void {
 
   handleInvoke('chickadee:soundboard-list-library', (): SoundboardLibrary => library);
 
-  handleInvoke('chickadee:soundboard-create-group', (_e, name: unknown) =>
-    typeof name === 'string' ? edit({ type: 'create-group', name }) : REJECTED,
-  );
-
-  handleInvoke('chickadee:soundboard-rename-group', (_e, id: unknown, name: unknown) =>
-    typeof id === 'string' && typeof name === 'string' ? edit({ type: 'rename-group', id, name }) : REJECTED,
-  );
-
-  // Deleting the LAST group drops its clips (see deleteGroup), so this is the
-  // one path besides remove-clip that has cache files to unlink.
-  handleInvoke('chickadee:soundboard-delete-group', (_e, id: unknown) =>
-    typeof id === 'string' ? edit({ type: 'delete-group', id }) : REJECTED,
-  );
-
-  handleInvoke('chickadee:soundboard-set-clip-shared', (_e, hash: unknown, shared: unknown) => {
-    const h = sanitizeContentHash(hash);
-    return h && typeof shared === 'boolean' ? edit({ type: 'set-clip-shared', hash: h, shared }) : REJECTED;
-  });
-
-  // The bulk arm of the same switch: ONE edit for the whole group, so a "share
-  // all of these" click costs one persist and one space-wide broadcast. It fills
-  // to the cap instead of refusing, so `skipped` — not an error — is what the
-  // renderer reports.
-  handleInvoke('chickadee:soundboard-set-group-shared', (_e, id: unknown, shared: unknown) =>
-    typeof id === 'string' && typeof shared === 'boolean' ? edit({ type: 'set-group-shared', id, shared }) : REJECTED,
-  );
-
-  handleInvoke('chickadee:soundboard-move-clip', (_e, hash: unknown, groupId: unknown, beforeHash: unknown) => {
-    const h = sanitizeContentHash(hash);
-    if (!h || typeof groupId !== 'string') return REJECTED;
-    if (typeof beforeHash !== 'string' && beforeHash !== null && beforeHash !== undefined) return REJECTED;
-    return edit({ type: 'move-clip', hash: h, groupId, beforeHash: beforeHash ?? null });
-  });
-
-  // Group order decides which block of hotkey positions each group
-  // occupies (see activeClips' ordering contract) — behaviour, not presentation.
-  handleInvoke('chickadee:soundboard-reorder-group', (_e, id: unknown, beforeId: unknown) => {
-    if (typeof id !== 'string') return REJECTED;
-    if (typeof beforeId !== 'string' && beforeId !== null && beforeId !== undefined) return REJECTED;
-    return edit({ type: 'reorder-group', id, beforeId: beforeId ?? null });
-  });
-
-  handleInvoke('chickadee:soundboard-rename-clip', (_e, hash: unknown, name: unknown) => {
-    const h = sanitizeContentHash(hash);
-    return h && typeof name === 'string' ? edit({ type: 'rename-clip', hash: h, name }) : REJECTED;
-  });
-
-  // `icon: null` clears the clip's icon (the picker's "None" cell); any other
-  // value must be an allowlisted name or the call is a no-op.
-  handleInvoke('chickadee:soundboard-set-clip-icon', (_e, hash: unknown, icon: unknown) => {
-    const h = sanitizeContentHash(hash);
-    return h && (icon === null || typeof icon === 'string') ? edit({ type: 'set-clip-icon', hash: h, icon }) : REJECTED;
-  });
-
-  // `color: null` or `''` clears the clip's custom accent color; any other
-  // value must be a valid #rrggbb hex string.
-  handleInvoke('chickadee:soundboard-set-clip-color', (_e, hash: unknown, color: unknown) => {
-    const h = sanitizeContentHash(hash);
-    return h && (color === null || typeof color === 'string') ? edit({ type: 'set-clip-color', hash: h, color }) : REJECTED;
-  });
-
-  handleInvoke('chickadee:soundboard-remove-clip', (_e, hash: unknown) => {
-    const h = sanitizeContentHash(hash);
-    return h ? edit({ type: 'remove-clip', hash: h }) : REJECTED;
+  handleInvoke('chickadee:soundboard-edit', (_e, raw: unknown) => {
+    const change = parseLibraryEdit(raw);
+    return change ? edit(change) : INVALID;
   });
 
   // Cuts from the untrimmed original, never from the current cut, so a clip is

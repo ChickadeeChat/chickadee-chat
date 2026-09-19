@@ -4,8 +4,8 @@ import type {
   PersistedSettings,
   ScreenSource,
   SoundboardEditResult,
-  SoundboardIconName,
   SoundboardLibrary,
+  SoundboardLibraryEdit,
   SoundboardStorageStats,
   SoundboardTrimRange,
   StoredChatMessage,
@@ -150,25 +150,7 @@ export interface InvokeChannels {
     groupId?: string,
   ) => Promise<{ errors: string[] }>;
   'chickadee:soundboard-list-library': () => Promise<SoundboardLibrary>;
-  'chickadee:soundboard-remove-clip': (hash: string) => Promise<SoundboardEditResult>;
-  'chickadee:soundboard-create-group': (name: string) => Promise<SoundboardEditResult>;
-  'chickadee:soundboard-rename-group': (id: string, name: string) => Promise<SoundboardEditResult>;
-  'chickadee:soundboard-delete-group': (id: string) => Promise<SoundboardEditResult>;
-  'chickadee:soundboard-set-clip-shared': (hash: string, shared: boolean) => Promise<SoundboardEditResult>;
-  /** Fills to the active cap rather than refusing; `skipped` is what didn't fit. */
-  'chickadee:soundboard-set-group-shared': (id: string, shared: boolean) => Promise<SoundboardEditResult>;
-  'chickadee:soundboard-move-clip': (
-    hash: string,
-    groupId: string,
-    beforeHash: string | null,
-  ) => Promise<SoundboardEditResult>;
-  'chickadee:soundboard-reorder-group': (id: string, beforeId: string | null) => Promise<SoundboardEditResult>;
-  'chickadee:soundboard-rename-clip': (hash: string, name: string) => Promise<SoundboardEditResult>;
-  'chickadee:soundboard-set-clip-icon': (
-    hash: string,
-    icon: SoundboardIconName | null,
-  ) => Promise<SoundboardEditResult>;
-  'chickadee:soundboard-set-clip-color': (hash: string, color: string | null) => Promise<SoundboardEditResult>;
+  'chickadee:soundboard-edit': (edit: SoundboardLibraryEdit) => Promise<SoundboardEditResult>;
   'chickadee:soundboard-trim-clip': (
     hash: string,
     range: SoundboardTrimRange,

@@ -553,6 +553,56 @@ export function setGroupShared(
   return { clips: next, skipped };
 }
 
+/**
+ * The renderer's edit as main accepts it, or null. Every check the per-edit
+ * handlers used to make lives here, so the one channel is never reached with
+ * anything the steps were not written for: the shape by type, a sanitized
+ * content hash wherever one is named, an absent `beforeId`/`beforeHash` read as
+ * null. It builds a fresh object rather than passing the payload on, so nothing
+ * else the renderer put on it travels further. Icon and colour only have to be
+ * strings or null here; whether one is allowlisted or well formed is the step's
+ * refusal to make.
+ */
+export function parseLibraryEdit(value: unknown): SoundboardLibraryEdit | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  const text = (x: unknown): x is string => typeof x === 'string';
+  const before = (x: unknown): string | null | undefined => (x === undefined || x === null ? null : text(x) ? x : undefined);
+  const hash = sanitizeContentHash(v.hash);
+  switch (v.type) {
+    case 'create-group':
+      return text(v.name) ? { type: 'create-group', name: v.name } : null;
+    case 'rename-group':
+      return text(v.id) && text(v.name) ? { type: 'rename-group', id: v.id, name: v.name } : null;
+    case 'delete-group':
+      return text(v.id) ? { type: 'delete-group', id: v.id } : null;
+    case 'reorder-group': {
+      const beforeId = before(v.beforeId);
+      return text(v.id) && beforeId !== undefined ? { type: 'reorder-group', id: v.id, beforeId } : null;
+    }
+    case 'set-group-shared':
+      return text(v.id) && typeof v.shared === 'boolean' ? { type: 'set-group-shared', id: v.id, shared: v.shared } : null;
+    case 'set-clip-shared':
+      return hash && typeof v.shared === 'boolean' ? { type: 'set-clip-shared', hash, shared: v.shared } : null;
+    case 'move-clip': {
+      const beforeHash = before(v.beforeHash);
+      return hash && text(v.groupId) && beforeHash !== undefined
+        ? { type: 'move-clip', hash, groupId: v.groupId, beforeHash }
+        : null;
+    }
+    case 'rename-clip':
+      return hash && text(v.name) ? { type: 'rename-clip', hash, name: v.name } : null;
+    case 'set-clip-icon':
+      return hash && (v.icon === null || text(v.icon)) ? { type: 'set-clip-icon', hash, icon: v.icon } : null;
+    case 'set-clip-color':
+      return hash && (v.color === null || text(v.color)) ? { type: 'set-clip-color', hash, color: v.color } : null;
+    case 'remove-clip':
+      return hash ? { type: 'remove-clip', hash } : null;
+    default:
+      return null;
+  }
+}
+
 const DONE: SoundboardEditResult = { ok: true };
 
 function changed(

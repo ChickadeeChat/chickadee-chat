@@ -18,8 +18,8 @@ import {
   type PersistedSettings,
   type ScreenSource,
   type SoundboardEditResult,
-  type SoundboardIconName,
   type SoundboardLibrary,
+  type SoundboardLibraryEdit,
   type SoundboardStorageStats,
   type SoundboardTrimRange,
   type StoredChatMessage,
@@ -248,38 +248,8 @@ const api = {
     addFilesFromPaths: (paths: string[], groupId?: string): Promise<{ errors: string[] }> =>
       invoke('chickadee:soundboard-add-files-from-paths', paths, groupId),
     listLibrary: (): Promise<SoundboardLibrary> => invoke('chickadee:soundboard-list-library'),
-    removeClip: (hash: string): Promise<SoundboardEditResult> => invoke('chickadee:soundboard-remove-clip', hash),
-    /** Create a new, initially-empty group. */
-    createGroup: (name: string): Promise<SoundboardEditResult> => invoke('chickadee:soundboard-create-group', name),
-    renameGroup: (id: string, name: string): Promise<SoundboardEditResult> =>
-      invoke('chickadee:soundboard-rename-group', id, name),
-    /** Delete a group — its clips cascade to the first surviving one. Deleting the LAST group has nowhere to cascade to, so its clips go with it and the library is left with none. */
-    deleteGroup: (id: string): Promise<SoundboardEditResult> => invoke('chickadee:soundboard-delete-group', id),
-    /** Advertise or retract ONE clip; rejected if it would exceed the active-clip cap. */
-    setClipShared: (hash: string, shared: boolean): Promise<SoundboardEditResult> =>
-      invoke('chickadee:soundboard-set-clip-shared', hash, shared),
-    /** The bulk arm of setClipShared, over every clip in a group (including Ungrouped) in one write. Activating fills to the cap and reports how many clips didn't fit. */
-    setGroupShared: (id: string, shared: boolean): Promise<SoundboardEditResult> =>
-      invoke('chickadee:soundboard-set-group-shared', id, shared),
-    /**
-     * Move a clip to a group and/or reposition it — drag position IS clip
-     * order. `beforeHash: null` appends to the end (of the destination
-     * group); a given hash inserts immediately before that clip. Cannot
-     * fail: `shared` travels with the clip, so the active total is unchanged.
-     */
-    moveClip: (hash: string, groupId: string, beforeHash: string | null): Promise<SoundboardEditResult> =>
-      invoke('chickadee:soundboard-move-clip', hash, groupId, beforeHash),
-    /** Reposition a group. `beforeId: null` moves it to the end. Group order decides which hotkey positions its clips occupy. */
-    reorderGroup: (id: string, beforeId: string | null): Promise<SoundboardEditResult> =>
-      invoke('chickadee:soundboard-reorder-group', id, beforeId),
-    renameClip: (hash: string, name: string): Promise<SoundboardEditResult> =>
-      invoke('chickadee:soundboard-rename-clip', hash, name),
-    /** Set one of this user's own clips' tile icon; `null` clears it. */
-    setClipIcon: (hash: string, icon: SoundboardIconName | null): Promise<SoundboardEditResult> =>
-      invoke('chickadee:soundboard-set-clip-icon', hash, icon),
-    /** Set one of this user's own clips' custom tile accent color; `null` or `''` clears it. */
-    setClipColor: (hash: string, color: string | null): Promise<SoundboardEditResult> =>
-      invoke('chickadee:soundboard-set-clip-color', hash, color),
+    /** Any change to the library but an ingest or a trim, applied in main as one step and committed once. */
+    edit: (edit: SoundboardLibraryEdit): Promise<SoundboardEditResult> => invoke('chickadee:soundboard-edit', edit),
     /** Cut one of this user's own clips to `range` of its untrimmed original; the full range restores it. */
     trimClip: (
       hash: string,

@@ -165,6 +165,8 @@ async function invoke<T = unknown>(channel: string, ...args: unknown[]): Promise
 
 const list = (): Promise<Library> => invoke<Library>('chickadee:soundboard-list-library');
 
+const edit = (change: unknown): Promise<unknown> => invoke('chickadee:soundboard-edit', change);
+
 afterEach(() => {
   rmSync(env.userData, { recursive: true, force: true });
 });
@@ -176,18 +178,18 @@ describe('library edits', () => {
   // Every edit that changes something: exactly one persist, then one push, and
   // what reached disk is what the renderer was sent.
   it.each([
-    ['create-group', ['chickadee:soundboard-create-group', 'Party'], (lib: Library) => lib.groups.some((g) => g.name === 'Party')],
-    ['rename-group', ['chickadee:soundboard-rename-group', 'g1', 'Renamed'], (lib: Library) => lib.groups[0]!.name === 'Renamed'],
-    ['reorder-group', ['chickadee:soundboard-reorder-group', 'g2', 'g1'], (lib: Library) => lib.groups[0]!.id === 'g2'],
-    ['rename-clip', ['chickadee:soundboard-rename-clip', A, 'Airhorn'], (lib: Library) => lib.clips[0]!.name === 'Airhorn'],
-    ['move-clip', ['chickadee:soundboard-move-clip', A, 'g2', null], (lib: Library) => lib.clips.find((c) => c.hash === A)!.groupId === 'g2'],
-    ['set-clip-icon', ['chickadee:soundboard-set-clip-icon', A, 'bell'], (lib: Library) => lib.clips[0]!.icon === 'bell'],
-    ['set-clip-color', ['chickadee:soundboard-set-clip-color', A, '#ff6700'], (lib: Library) => lib.clips[0]!.color === '#ff6700'],
-    ['set-clip-shared', ['chickadee:soundboard-set-clip-shared', A, true], (lib: Library) => lib.clips[0]!.shared],
-  ] as const)('%s persists once, then pushes the same library once', async (_name, [channel, ...args], changed) => {
+    [{ type: 'create-group', name: 'Party' }, (lib: Library) => lib.groups.some((g) => g.name === 'Party')],
+    [{ type: 'rename-group', id: 'g1', name: 'Renamed' }, (lib: Library) => lib.groups[0]!.name === 'Renamed'],
+    [{ type: 'reorder-group', id: 'g2', beforeId: 'g1' }, (lib: Library) => lib.groups[0]!.id === 'g2'],
+    [{ type: 'rename-clip', hash: A, name: 'Airhorn' }, (lib: Library) => lib.clips[0]!.name === 'Airhorn'],
+    [{ type: 'move-clip', hash: A, groupId: 'g2', beforeHash: null }, (lib: Library) => lib.clips.find((c) => c.hash === A)!.groupId === 'g2'],
+    [{ type: 'set-clip-icon', hash: A, icon: 'bell' }, (lib: Library) => lib.clips[0]!.icon === 'bell'],
+    [{ type: 'set-clip-color', hash: A, color: '#ff6700' }, (lib: Library) => lib.clips[0]!.color === '#ff6700'],
+    [{ type: 'set-clip-shared', hash: A, shared: true }, (lib: Library) => lib.clips[0]!.shared],
+  ] as const)('%o persists once, then pushes the same library once', async (change, changed) => {
     await setup({ clips: [clip(A, 'g1'), clip(B, 'g2')], groups: [group('g1'), group('g2')] });
 
-    await invoke(channel, ...args);
+    await edit(change);
 
     expect(env.events).toEqual(['persist', 'push']);
     expect(changed(readManifest())).toBe(true);
@@ -198,9 +200,9 @@ describe('library edits', () => {
     const groups = Array.from({ length: MAX_SOUNDBOARD_GROUPS_TOTAL }, (_, i) => group(`g${i}`));
     await setup({ clips: [], groups });
 
-    const result = await invoke<{ ok: boolean; error?: string }>('chickadee:soundboard-create-group', 'One more');
+    const result = await edit({ type: 'create-group', name: 'One more' });
 
-    expect(result).toMatchObject({ ok: false, error: 'too-many-groups' });
+    expect(result).toEqual({ ok: false, error: 'too-many-groups' });
     expect(env.events).toEqual([]);
   });
 
@@ -208,43 +210,44 @@ describe('library edits', () => {
     const full = clips(MAX_ACTIVE_SOUNDBOARD_CLIPS, 'g1', true, 'on');
     await setup({ clips: [...full, clip(A, 'g1')], groups: [group('g1')] });
 
-    const result = await invoke<{ ok: boolean; error?: string }>('chickadee:soundboard-set-clip-shared', A, true);
+    const result = await edit({ type: 'set-clip-shared', hash: A, shared: true });
 
     expect(result).toEqual({ ok: false, error: 'too-many-active-clips' });
     expect(env.events).toEqual([]);
   });
 
   it.each([
-    ['a bad hash', 'chickadee:soundboard-rename-clip', ['not-a-hash', 'Name']],
-    ['a bad hash', 'chickadee:soundboard-remove-clip', ['not-a-hash']],
-    ['a bad hash', 'chickadee:soundboard-set-clip-icon', ['not-a-hash', 'bell']],
-    ['a non-string group', 'chickadee:soundboard-move-clip', [A, 7, null]],
-    ['a non-string target', 'chickadee:soundboard-move-clip', [A, 'g2', 7]],
-    ['a non-string id', 'chickadee:soundboard-reorder-group', [7, null]],
-    ['a non-string id', 'chickadee:soundboard-delete-group', [7]],
-    ['a non-boolean flag', 'chickadee:soundboard-set-clip-shared', [A, 'yes']],
-    ['a non-boolean flag', 'chickadee:soundboard-set-group-shared', ['g1', 'yes']],
-  ] as const)('writes and pushes nothing for %s (%s)', async (_what, channel, args) => {
+    ['nothing at all', null],
+    ['an unknown edit', { type: 'explode' }],
+    ['a bad hash', { type: 'rename-clip', hash: 'not-a-hash', name: 'Name' }],
+    ['a bad hash', { type: 'remove-clip', hash: 'not-a-hash' }],
+    ['a bad hash', { type: 'set-clip-icon', hash: 'not-a-hash', icon: 'bell' }],
+    ['a non-string group', { type: 'move-clip', hash: A, groupId: 7, beforeHash: null }],
+    ['a non-string target', { type: 'move-clip', hash: A, groupId: 'g2', beforeHash: 7 }],
+    ['a non-string id', { type: 'reorder-group', id: 7, beforeId: null }],
+    ['a non-string id', { type: 'delete-group', id: 7 }],
+    ['a non-boolean flag', { type: 'set-clip-shared', hash: A, shared: 'yes' }],
+    ['a non-boolean flag', { type: 'set-group-shared', id: 'g1', shared: 'yes' }],
+  ] as const)('refuses %s (%o) and writes nothing', async (_what, change) => {
     await setup({ clips: [clip(A, 'g1')], groups: [group('g1'), group('g2')] });
 
-    await invoke(channel, ...args);
-
+    expect(await edit(change)).toEqual({ ok: false, error: 'invalid' });
     expect(env.events).toEqual([]);
   });
 
   // A write is a space-wide fan-out on the renderer's side, so an edit that
   // leaves the library as it was must not produce one.
   it.each([
-    ['moving an unknown clip', 'chickadee:soundboard-move-clip', [h('9'), 'g2', null]],
-    ['moving a clip onto itself', 'chickadee:soundboard-move-clip', [A, 'g1', A]],
-    ['reordering an unknown group', 'chickadee:soundboard-reorder-group', ['nope', null]],
-    ['reordering a group before itself', 'chickadee:soundboard-reorder-group', ['g1', 'g1']],
-    ['deleting an unknown group', 'chickadee:soundboard-delete-group', ['nope']],
-    ['sharing an unknown clip', 'chickadee:soundboard-set-clip-shared', [h('9'), true]],
-  ] as const)('writes and pushes nothing for an edit that changes nothing: %s', async (_what, channel, args) => {
+    ['moving an unknown clip', { type: 'move-clip', hash: h('9'), groupId: 'g2', beforeHash: null }],
+    ['moving a clip onto itself', { type: 'move-clip', hash: A, groupId: 'g1', beforeHash: A }],
+    ['reordering an unknown group', { type: 'reorder-group', id: 'nope', beforeId: null }],
+    ['reordering a group before itself', { type: 'reorder-group', id: 'g1', beforeId: 'g1' }],
+    ['deleting an unknown group', { type: 'delete-group', id: 'nope' }],
+    ['sharing an unknown clip', { type: 'set-clip-shared', hash: h('9'), shared: true }],
+  ] as const)('writes and pushes nothing for an edit that changes nothing: %s', async (_what, change) => {
     await setup({ clips: [clip(A, 'g1')], groups: [group('g1'), group('g2')] });
 
-    await invoke(channel, ...args);
+    await edit(change);
 
     expect(env.events).toEqual([]);
   });
@@ -257,7 +260,7 @@ describe('group activation', () => {
     const bank2 = clips(20, 'bank2', false, 'bank2');
     await setup({ clips: [...base, ...bank1, ...bank2], groups: [group('base'), group('bank1'), group('bank2')] });
 
-    const result = await invoke('chickadee:soundboard-set-group-shared', 'bank2', true);
+    const result = await edit({ type: 'set-group-shared', id: 'bank2', shared: true });
 
     const lib = readManifest();
     const activeIn = (id: string): number => lib.clips.filter((c) => c.groupId === id && c.shared).length;
@@ -270,7 +273,7 @@ describe('group activation', () => {
     const big = clips(MAX_ACTIVE_SOUNDBOARD_CLIPS + 2, 'big', false, 'big');
     await setup({ clips: big, groups: [group('big')] });
 
-    const result = await invoke('chickadee:soundboard-set-group-shared', 'big', true);
+    const result = await edit({ type: 'set-group-shared', id: 'big', shared: true });
 
     expect(result).toEqual({ ok: true, skipped: 2 });
     expect(readManifest().clips.filter((c) => c.shared)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
@@ -279,7 +282,7 @@ describe('group activation', () => {
   it('switches a whole group off', async () => {
     await setup({ clips: clips(3, 'g1', true, 'g1'), groups: [group('g1')] });
 
-    await invoke('chickadee:soundboard-set-group-shared', 'g1', false);
+    await edit({ type: 'set-group-shared', id: 'g1', shared: false });
 
     expect(readManifest().clips.every((c) => !c.shared)).toBe(true);
   });
@@ -296,7 +299,7 @@ describe('deleting', () => {
   it('the last group takes its clips and their files with it, trim originals included', async () => {
     await setup({ clips: [trimmed], groups: [group('g1')] });
 
-    await invoke('chickadee:soundboard-delete-group', 'g1');
+    await edit({ type: 'delete-group', id: 'g1' });
 
     expect(readManifest()).toEqual({ clips: [], groups: [] });
     expect(existsSync(cacheFile(CUT))).toBe(false);
@@ -306,7 +309,7 @@ describe('deleting', () => {
   it('any other group moves its clips to the first survivor and deletes no file', async () => {
     await setup({ clips: [trimmed], groups: [group('g0'), group('g1')] });
 
-    await invoke('chickadee:soundboard-delete-group', 'g1');
+    await edit({ type: 'delete-group', id: 'g1' });
 
     expect(readManifest().clips.map((c) => c.groupId)).toEqual(['g0']);
     expect(env.events.filter((e) => e.startsWith('unlink'))).toEqual([]);
@@ -316,21 +319,21 @@ describe('deleting', () => {
   // The manifest is the source of truth and an unlink is best effort, so the
   // renderer hears about the edit before any file goes.
   it.each([
-    ['removing a clip', 'chickadee:soundboard-remove-clip', [CUT], [`unlink:${CUT}`, `unlink:${ORIGINAL}`]],
-    ['deleting the last group', 'chickadee:soundboard-delete-group', ['g1'], [`unlink:${CUT}`, `unlink:${ORIGINAL}`]],
-  ] as const)('commits before it deletes files: %s', async (_what, channel, args, unlinks) => {
+    ['removing a clip', { type: 'remove-clip', hash: CUT }],
+    ['deleting the last group', { type: 'delete-group', id: 'g1' }],
+  ] as const)('commits before it deletes files: %s', async (_what, change) => {
     await setup({ clips: [trimmed], groups: [group('g1')] });
 
-    await invoke(channel, ...args);
+    await edit(change);
 
-    expect(env.events).toEqual(['persist', 'push', ...unlinks]);
+    expect(env.events).toEqual(['persist', 'push', `unlink:${CUT}`, `unlink:${ORIGINAL}`]);
   });
 
   it('a clip takes its files but keeps one another entry still references', async () => {
     // The trimmed clip's original is also a clip of its own: the source re-added.
     await setup({ clips: [trimmed, clip(ORIGINAL, 'g1')], groups: [group('g1')] });
 
-    await invoke('chickadee:soundboard-remove-clip', CUT);
+    await edit({ type: 'remove-clip', hash: CUT });
 
     expect(readManifest().clips.map((c) => c.hash)).toEqual([ORIGINAL]);
     expect(existsSync(cacheFile(CUT))).toBe(false);
@@ -386,7 +389,7 @@ describe('ingest', () => {
 
     const batch = invoke('chickadee:soundboard-add-files-from-paths', ['C:/x/a.wav', 'C:/x/b.wav'], 'g2');
     await vi.waitFor(() => expect(env.events).toContain('transcode'));
-    await invoke('chickadee:soundboard-delete-group', 'g2');
+    await edit({ type: 'delete-group', id: 'g2' });
     release();
     await batch;
 

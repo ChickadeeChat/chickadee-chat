@@ -198,7 +198,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const removeClip = useCallback(
     (hash: string) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.removeClip(hash);
+      void window.chickadee?.soundboard.edit({ type: 'remove-clip', hash });
     },
     [enabled],
   );
@@ -206,7 +206,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const createGroup = useCallback(
     (name: string) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.createGroup(name).then((result) => {
+      void window.chickadee?.soundboard.edit({ type: 'create-group', name }).then((result) => {
         if (!result?.ok) {
           setActionError(
             result?.error === 'too-many-groups' ? "You've reached the group limit." : 'Enter a group name.',
@@ -220,7 +220,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const renameGroup = useCallback(
     (id: string, name: string) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.renameGroup(id, name).then((result) => {
+      void window.chickadee?.soundboard.edit({ type: 'rename-group', id, name }).then((result) => {
         if (!result?.ok) setActionError('Enter a group name.');
       });
     },
@@ -230,7 +230,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const deleteGroup = useCallback(
     (id: string) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.deleteGroup(id);
+      void window.chickadee?.soundboard.edit({ type: 'delete-group', id });
     },
     [enabled],
   );
@@ -238,8 +238,8 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const setClipShared = useCallback(
     (hash: string, shared: boolean) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.setClipShared(hash, shared).then((result) => {
-        if (!result?.ok && result?.error) setActionError(CAP_ERROR_MESSAGE);
+      void window.chickadee?.soundboard.edit({ type: 'set-clip-shared', hash, shared }).then((result) => {
+        if (result?.error === 'too-many-active-clips') setActionError(CAP_ERROR_MESSAGE);
       });
     },
     [enabled, setActionError],
@@ -248,7 +248,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const setGroupShared = useCallback(
     (id: string, shared: boolean) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.setGroupShared(id, shared).then((result) => {
+      void window.chickadee?.soundboard.edit({ type: 'set-group-shared', id, shared }).then((result) => {
         if (result?.skipped) setActionError(skippedMessage(result.skipped));
       });
     },
@@ -258,7 +258,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const moveClip = useCallback(
     (hash: string, groupId: string, beforeHash: string | null) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.moveClip(hash, groupId, beforeHash);
+      void window.chickadee?.soundboard.edit({ type: 'move-clip', hash, groupId, beforeHash });
     },
     [enabled],
   );
@@ -266,7 +266,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const reorderGroup = useCallback(
     (id: string, beforeId: string | null) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.reorderGroup(id, beforeId);
+      void window.chickadee?.soundboard.edit({ type: 'reorder-group', id, beforeId });
     },
     [enabled],
   );
@@ -274,7 +274,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const renameClip = useCallback(
     (hash: string, name: string) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.renameClip(hash, name).then((result) => {
+      void window.chickadee?.soundboard.edit({ type: 'rename-clip', hash, name }).then((result) => {
         if (!result?.ok) setActionError('Enter a sound name.');
       });
     },
@@ -284,7 +284,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const setClipIcon = useCallback(
     (hash: string, icon: SoundboardIconName | null) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.setClipIcon(hash, icon).then((result) => {
+      void window.chickadee?.soundboard.edit({ type: 'set-clip-icon', hash, icon }).then((result) => {
         if (!result?.ok) setActionError("Couldn't set that icon.");
       });
     },
@@ -294,7 +294,7 @@ export function useSoundboardLibrary({ send, setSoundboardClips, enabled, custom
   const setClipColor = useCallback(
     (hash: string, color: string | null) => {
       if (!enabled) return;
-      void window.chickadee?.soundboard.setClipColor(hash, color).then((result) => {
+      void window.chickadee?.soundboard.edit({ type: 'set-clip-color', hash, color }).then((result) => {
         if (!result?.ok) setActionError("Couldn't set that color.");
       });
     },
