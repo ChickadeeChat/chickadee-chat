@@ -9,6 +9,9 @@ describe('SoundboardPanel', () => {
   // The panel reads the library mirror, which connects once per file: this
   // captures its push so each test can hand it the library it needs.
   let pushLibrary: (library: SoundboardLibrary) => void = () => {};
+  /** What the cache probe answers for every peer clip. */
+  let cached = false;
+  let clearSynced: () => void = () => {};
 
   beforeAll(() => {
     window.chickadee = {
@@ -18,7 +21,13 @@ describe('SoundboardPanel', () => {
           pushLibrary = receive;
           return () => {};
         },
-        cache: { hasMany: () => Promise.resolve([]), onAdded: () => () => {} },
+        cache: { hasMany: (hashes: string[]) => Promise.resolve(hashes.map(() => cached)), onAdded: () => () => {} },
+        storage: {
+          onCleared: (listener: () => void) => {
+            clearSynced = listener;
+            return () => {};
+          },
+        },
       },
     } as unknown as typeof window.chickadee;
     subscribeSoundboardLibrary(() => {});
@@ -27,7 +36,18 @@ describe('SoundboardPanel', () => {
   afterEach(() => {
     cleanup();
     act(() => pushLibrary({ clips: [], groups: [] }));
+    cached = false;
   });
+
+  const bob = {
+    id: 'peer-1',
+    userId: 'user-bob',
+    displayName: 'Bob',
+    accentColor: '#33ccff',
+    soundboardClips: [
+      { hash: 'a'.repeat(64), name: 'Bob Clip', durationMs: 1000, sizeBytes: 1024 },
+    ],
+  } as unknown as Peer;
 
   const baseProps = {
     peers: [],
@@ -83,20 +103,10 @@ describe('SoundboardPanel', () => {
   });
 
   it('renders section mute button for peer and toggles muted class on click', () => {
-    const peer = {
-      id: 'peer-1',
-      userId: 'user-bob',
-      displayName: 'Bob',
-      accentColor: '#33ccff',
-      soundboardClips: [
-        { hash: 'a'.repeat(64), name: 'Bob Clip', durationMs: 1000, sizeBytes: 1024 },
-      ],
-    } as unknown as Peer;
-
     const { container } = render(
       <SoundboardPanel
         {...baseProps}
-        peers={[peer]}
+        peers={[bob]}
       />,
     );
 
@@ -112,5 +122,23 @@ describe('SoundboardPanel', () => {
     fireEvent.click(muteBtn!);
     expect(muteBtn?.classList.contains('soundboard-panel__section-mute--on')).toBe(false);
     expect(muteBtn?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  // Clearing them deletes the bytes behind a peer's tiles, which moves neither
+  // the roster nor what the peer advertises.
+  it('asks the cache again once the synced sounds are cleared', async () => {
+    cached = true;
+    const { container } = render(<SoundboardPanel {...baseProps} peers={[bob]} />);
+    const unavailable = (): boolean =>
+      [...container.querySelectorAll('.soundboard-panel__tile')]
+        .find((tile) => tile.textContent?.includes('Bob Clip'))!
+        .classList.contains('soundboard-panel__tile--unavailable');
+    await act(async () => {});
+    expect(unavailable()).toBe(false);
+
+    cached = false;
+    await act(async () => clearSynced());
+
+    expect(unavailable()).toBe(true);
   });
 });

@@ -151,7 +151,7 @@ export function SoundboardPanel({
   );
   const uniquePeerHashes = useMemo(() => (peerHashKey === '' ? [] : peerHashKey.split(',')), [peerHashKey]);
   const [availableHashes, setAvailableHashes] = useState<Set<string>>(new Set());
-  /** Bumped when a peer clip's bytes land in the cache, to re-run the availability probe. */
+  /** Bumped when the cache changes under the probe (a peer clip lands, or the synced sounds are cleared), to re-run it. */
   const [syncedNonce, setSyncedNonce] = useState(0);
   // Read here rather than passed down: collapsing a section persists and does
   // nothing else, so App has no part in it.
@@ -245,6 +245,8 @@ export function SoundboardPanel({
   // directly keeps that effect the ONE writer — a patch would be clobbered by
   // a probe resolving just after it.
   useEffect(() => window.chickadee?.soundboard.cache.onAdded(() => setSyncedNonce((n) => n + 1)), []);
+  // Nor does Clear synced sounds, which takes the bytes away instead.
+  useEffect(() => window.chickadee?.soundboard.storage.onCleared(() => setSyncedNonce((n) => n + 1)), []);
 
   const allSections = useMemo(
     () =>
