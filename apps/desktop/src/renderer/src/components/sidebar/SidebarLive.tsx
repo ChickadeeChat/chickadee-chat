@@ -49,7 +49,7 @@ export function SidebarLive({
           <span className="live-row__label">{selfLabel}</span>
           {selfScreen && (
             <button
-              className="room-row__mini-btn"
+              className="room-row__mini-btn room-row__mini-btn--danger"
               onClick={onStopScreen}
               title="Stop sharing"
               aria-label="Stop sharing"
@@ -59,7 +59,7 @@ export function SidebarLive({
           )}
           {selfCamera && (
             <button
-              className="room-row__mini-btn"
+              className="room-row__mini-btn room-row__mini-btn--danger"
               onClick={onStopCamera}
               title="Turn camera off"
               aria-label="Turn camera off"

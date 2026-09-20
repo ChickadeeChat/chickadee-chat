@@ -54,6 +54,8 @@ describe('SidebarLive', () => {
     );
     const buttons = container.querySelectorAll<HTMLButtonElement>('.room-row__mini-btn');
     expect(buttons).toHaveLength(2);
+    expect(buttons[0].classList.contains('room-row__mini-btn--danger')).toBe(true);
+    expect(buttons[1].classList.contains('room-row__mini-btn--danger')).toBe(true);
 
     buttons[0].click();
     buttons[1].click();
