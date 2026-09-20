@@ -70,6 +70,14 @@ function isGroupId(id: string): boolean {
   return id.startsWith('group:');
 }
 
+/**
+ * Membership tested against a SET, never `id in KEYBIND_LABELS`: that map is an
+ * object literal, so `toString` and `constructor` resolve up the prototype chain
+ * and would name an "action" whose `toggle` is undefined for the dispatch to
+ * call. Same rule, same reason, as `resolveSoundboardIcon`.
+ */
+const ACTION_IDS = new Set<string>(KEYBIND_SETTING_KEYS);
+
 export type BindingId =
   | { kind: 'action'; key: KeybindSettingKey }
   | { kind: 'position'; position: number }
@@ -89,7 +97,7 @@ export function parseBindingId(id: string): BindingId | null {
     const groupId = id.slice('group:'.length);
     return groupId ? { kind: 'group', id: groupId } : null;
   }
-  return id in KEYBIND_LABELS ? { kind: 'action', key: id as KeybindSettingKey } : null;
+  return ACTION_IDS.has(id) ? { kind: 'action', key: id as KeybindSettingKey } : null;
 }
 
 /** `wins` is the `singleWinner` counterpart of `shadowed`: this one fires, the others don't. */

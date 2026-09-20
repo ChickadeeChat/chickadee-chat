@@ -35,7 +35,7 @@ import { normalizePositionColors } from './lib/soundboardPositions';
 import { useSoundboardBindings } from './hooks/useSoundboardBindings';
 import { useSoundboardTileSlots } from './hooks/useSoundboardTileSlots';
 import { gateKeybindNotes, normalizeKeybindMidiNotes, resolveNoteBindings } from './lib/midiBindings';
-import { groupId, type KeybindSettingKey } from './lib/keybindConflicts';
+import { parseBindingId, type KeybindSettingKey } from './lib/keybindConflicts';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
@@ -1094,7 +1094,8 @@ export function App(): React.JSX.Element {
   // Armed on a group that has since been deleted, the learn would swallow the
   // next pad press into a binding for a group no longer there.
   useEffect(() => {
-    if (midiLearnTarget?.startsWith('group:') && !soundboardLibrary.groups.some((g) => groupId(g.id) === midiLearnTarget)) {
+    const armed = midiLearnTarget ? parseBindingId(midiLearnTarget) : null;
+    if (armed?.kind === 'group' && !soundboardLibrary.groups.some((g) => g.id === armed.id)) {
       setMidiLearnTarget(null);
     }
   }, [midiLearnTarget, soundboardLibrary.groups]);
@@ -1121,13 +1122,14 @@ export function App(): React.JSX.Element {
   const handleMidiLearned = useCallback(
     (id: string, note: number) => {
       setMidiLearnTarget(null);
-      if (id.startsWith('position:')) {
-        const position = Number(id.slice('position:'.length));
-        applySoundboardMidiNotes(soundboardMidiNotes.map((n, i) => (i === position ? note : n)));
-      } else if (id.startsWith('group:')) {
-        applySoundboardGroupMidiNotes({ ...soundboardGroupMidiNotes, [id.slice('group:'.length)]: note });
+      const target = parseBindingId(id);
+      if (!target) return;
+      if (target.kind === 'position') {
+        applySoundboardMidiNotes(soundboardMidiNotes.map((n, i) => (i === target.position ? note : n)));
+      } else if (target.kind === 'group') {
+        applySoundboardGroupMidiNotes({ ...soundboardGroupMidiNotes, [target.id]: note });
       } else {
-        applyKeybindMidiNotes({ ...keybindMidiNotes, [id]: note });
+        applyKeybindMidiNotes({ ...keybindMidiNotes, [target.key]: note });
       }
     },
     [

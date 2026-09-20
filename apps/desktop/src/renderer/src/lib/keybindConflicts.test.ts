@@ -4,6 +4,7 @@ import {
   type KeybindEntry,
   type KeybindSettingKey,
   collectKeybindEntries,
+  parseBindingId,
   collectMidiEntries,
   findKeybindConflicts,
   groupId,
@@ -200,3 +201,18 @@ describe('findKeybindConflicts with singleWinner', () => {
   });
 });
 
+describe('parseBindingId', () => {
+  it('round-trips what the minters make', () => {
+    expect(parseBindingId(positionId(4))).toEqual({ kind: 'position', position: 4 });
+    expect(parseBindingId(groupId('party'))).toEqual({ kind: 'group', id: 'party' });
+    expect(parseBindingId('muteKey')).toEqual({ kind: 'action', key: 'muteKey' });
+  });
+
+  // A dispatch reading null does nothing, which is what any of these must cost.
+  it('refuses an id nothing could have minted', () => {
+    expect(parseBindingId('position:seven')).toBeNull();
+    expect(parseBindingId('group:')).toBeNull();
+    expect(parseBindingId('notAnAction')).toBeNull();
+    expect(parseBindingId('toString')).toBeNull();
+  });
+});
