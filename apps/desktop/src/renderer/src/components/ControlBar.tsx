@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Mic,
@@ -13,8 +14,9 @@ import {
   Smile,
 } from 'lucide-react';
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
+import { useDismissTimeout } from '../hooks/useDismissTimeout';
 
-type ButtonState = 'default' | 'active' | 'leave' | 'fade';
+type ButtonState = 'default' | 'active' | 'leave' | 'fade' | 'danger';
 
 function ControlButton({
   icon: Icon,
@@ -106,6 +108,30 @@ export function ControlBar({
   fillScreen,
   menuOpen,
 }: ControlBarProps): React.JSX.Element {
+  const isBroadcasting = cameraEnabled || sharingScreen;
+  const [leaveArmed, setLeaveArmed] = useState(false);
+  const disarmLeave = useDismissTimeout(() => setLeaveArmed(false));
+
+  useEffect(() => {
+    if (!isBroadcasting && leaveArmed) {
+      disarmLeave.cancel();
+      setLeaveArmed(false);
+    }
+  }, [isBroadcasting, leaveArmed, disarmLeave]);
+
+  const handleLeaveClick = (): void => {
+    if (isBroadcasting) {
+      if (!leaveArmed) {
+        setLeaveArmed(true);
+        disarmLeave.arm(3000);
+        return;
+      }
+      disarmLeave.cancel();
+      setLeaveArmed(false);
+    }
+    onLeave();
+  };
+
   const dockClassName = fillScreen
     ? `control-bar-dock control-bar-dock--overlay${menuOpen ? ' control-bar-dock--pinned' : ''}`
     : 'control-bar-dock';
@@ -168,7 +194,7 @@ export function ControlBar({
           <ControlButton
             icon={cameraEnabled ? VideoOff : (sharingScreen ? ScreenShareOff : (activeVideoMode === 'screen' ? ScreenShare : Video))}
             label={cameraEnabled ? 'Stop Cam' : (sharingScreen ? 'Stop Share' : (activeVideoMode === 'screen' ? 'Share' : 'Camera'))}
-            state={(cameraEnabled || sharingScreen) ? 'active' : 'default'}
+            state={isBroadcasting ? 'danger' : 'default'}
             onClick={() => {
               if (cameraEnabled) {
                 onToggleCamera();
@@ -208,7 +234,12 @@ export function ControlBar({
           </div>
         )}
 
-        <ControlButton icon={PhoneOff} label="Leave" state="leave" onClick={onLeave} />
+        <ControlButton
+          icon={PhoneOff}
+          label={leaveArmed ? 'Confirm' : 'Leave'}
+          state="leave"
+          onClick={handleLeaveClick}
+        />
       </footer>
     </div>
   );

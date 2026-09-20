@@ -3019,19 +3019,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--on-accent);
 }
 
-.ctrl-btn--leave {
+.ctrl-btn--leave,
+.ctrl-btn--danger {
   background: var(--red);
   border-color: var(--red);
   color: var(--badge-fg);
 }
 
-.ctrl-btn--leave:hover:not(:disabled) {
+.ctrl-btn--leave:hover:not(:disabled),
+.ctrl-btn--danger:hover:not(:disabled) {
   background: var(--red);
   color: var(--badge-fg);
 }
 
 .ctrl-btn--active .ctrl-btn__label,
-.ctrl-btn--leave .ctrl-btn__label {
+.ctrl-btn--leave .ctrl-btn__label,
+.ctrl-btn--danger .ctrl-btn__label {
   color: inherit;
 }
 
