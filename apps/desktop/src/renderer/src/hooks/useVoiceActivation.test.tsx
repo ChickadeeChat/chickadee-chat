@@ -42,7 +42,7 @@ function setup(releaseMs = RELEASE_MS) {
         threshold: props.threshold,
         releaseMs,
         analyserNode: node,
-        setMicEnabled: onChange,
+        onVoiceChange: onChange,
       }),
     { initialProps: { active: true, threshold: THRESHOLD } },
   );

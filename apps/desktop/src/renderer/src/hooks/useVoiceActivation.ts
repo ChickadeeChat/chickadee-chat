@@ -22,7 +22,8 @@ interface UseVoiceActivationOpts {
    * only ever see silence and the gate could never open.
    */
   analyserNode: AnalyserNode | null;
-  setMicEnabled: (on: boolean) => void;
+  /** The gate's open/closed edges. It feeds the voice gate, which owns the mic. */
+  onVoiceChange: (open: boolean) => void;
 }
 
 /**
@@ -34,14 +35,14 @@ interface UseVoiceActivationOpts {
  *     `releaseMs` continuously, so brief pauses don't clip speech.
  *
  * Hysteresis (close threshold < open threshold) avoids chattering near the line.
- * setMicEnabled fires only on real edges, so there is no React state thrashing.
+ * onVoiceChange fires only on real edges, so the gate can take it raw.
  */
 export function useVoiceActivation({
   active,
   threshold,
   releaseMs,
   analyserNode,
-  setMicEnabled,
+  onVoiceChange,
 }: UseVoiceActivationOpts): void {
   // Keep the latest tunables without restarting the analyser loop each change.
   const thresholdRef = useRef(threshold);
@@ -58,7 +59,7 @@ export function useVoiceActivation({
     let belowSince = 0; // when the level first fell below the close threshold (0 = above)
 
     // Start closed; the gate opens on the first detected speech.
-    setMicEnabled(false);
+    onVoiceChange(false);
 
     const tick = (): void => {
       const now = performance.now(); // setInterval gives no timestamp; the gate math is now-based
@@ -79,7 +80,7 @@ export function useVoiceActivation({
           if (now - aboveSince >= ATTACK_MS) {
             open = true;
             belowSince = 0;
-            setMicEnabled(true);
+            onVoiceChange(true);
           }
         } else {
           aboveSince = 0;
@@ -93,7 +94,7 @@ export function useVoiceActivation({
           if (now - belowSince >= releaseMsRef.current) {
             open = false;
             aboveSince = 0;
-            setMicEnabled(false);
+            onVoiceChange(false);
           }
         }
       }
@@ -103,5 +104,5 @@ export function useVoiceActivation({
     return () => {
       clearInterval(id);
     };
-  }, [active, analyserNode, setMicEnabled]);
+  }, [active, analyserNode, onVoiceChange]);
 }

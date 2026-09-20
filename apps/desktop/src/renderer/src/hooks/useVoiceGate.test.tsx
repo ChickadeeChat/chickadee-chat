@@ -1,0 +1,356 @@
+// @vitest-environment jsdom
+import { useCallback, useRef, useState } from 'react';
+import { renderHook, act } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVoiceGate } from './useVoiceGate';
+
+/**
+ * The invariants that used to exist only as comments spread across App: mute is
+ * the master switch, the release hangover must not outlive the intent that
+ * ended it, and a mode change re-derives rather than being pushed.
+ *
+ * The mic stub mirrors `useLocalMedia.setMicEnabled` exactly — it no-ops on an
+ * unchanged value and with no stream — because a test that reported those as
+ * edges would show gate churn the app never has.
+ */
+
+const env = vi.hoisted(() => ({
+  settings: { startMuted: false, startDeafened: false } as Record<string, unknown>,
+  cues: [] as string[],
+}));
+
+vi.mock('../lib/settings', () => ({
+  readSetting: (key: string) => env.settings[key],
+}));
+
+vi.mock('../lib/sfx', () => ({
+  playCue: (cue: string) => {
+    env.cues.push(cue);
+    return true;
+  },
+}));
+
+const TICK = 20;
+const VAD_RELEASE_MS = 40;
+const PTT_RELEASE_MS = 100;
+
+interface Props {
+  inputMode: 'voice' | 'ptt';
+  inRoom: boolean;
+  hasStream: boolean;
+  currentRoomId: string | null;
+  pttReleaseMs: number;
+}
+
+function setup(initial: Partial<Props> = {}) {
+  /** Every change the gate asked of the mic, in order. */
+  const micCalls: boolean[] = [];
+  /** Every mirror it sent, as `type:value`. */
+  const sent: string[] = [];
+  let level = 0;
+  const analyserNode = {
+    fftSize: 8,
+    getByteTimeDomainData: (out: Uint8Array) => out.fill(Math.round(128 + level * 128)),
+  } as unknown as AnalyserNode;
+
+  const props: Props = {
+    inputMode: 'voice',
+    inRoom: true,
+    hasStream: true,
+    currentRoomId: 'general',
+    pttReleaseMs: PTT_RELEASE_MS,
+    ...initial,
+  };
+
+  const view = renderHook(
+    (p: Props) => {
+      const [micEnabled, setEnabled] = useState(true);
+      const enabledRef = useRef(true);
+      // Stable across renders, as a real MediaStream is: a fresh object each
+      // render would re-run the gate's re-derive effect unconditionally and
+      // hide whether it is actually keyed on anything.
+      const streamOnce = useRef({} as MediaStream);
+      const stream = p.hasStream ? streamOnce.current : null;
+      const streamRef = useRef(stream);
+      streamRef.current = stream;
+      const setMicEnabled = useCallback((on: boolean) => {
+        if (!streamRef.current) return;
+        if (enabledRef.current === on) return;
+        enabledRef.current = on;
+        micCalls.push(on);
+        setEnabled(on);
+      }, []);
+      const send = useCallback((msg: { type: string; muted?: boolean; speaking?: boolean; deafened?: boolean }) => {
+        sent.push(`${msg.type}:${msg.muted ?? msg.speaking ?? msg.deafened}`);
+      }, []);
+
+      return useVoiceGate({
+        inputMode: p.inputMode,
+        inRoom: p.inRoom,
+        currentRoomId: p.currentRoomId,
+        pttReleaseMs: p.pttReleaseMs,
+        vadThreshold: 0.25,
+        vadReleaseMs: VAD_RELEASE_MS,
+        analyserNode,
+        localStream: stream,
+        micEnabled,
+        setMicEnabled,
+        signalingStatus: 'connected',
+        send: send as never,
+      });
+    },
+    { initialProps: props },
+  );
+
+  const rerender = (next: Partial<Props>): void => {
+    Object.assign(props, next);
+    act(() => view.rerender({ ...props }));
+  };
+  const run = (ms: number): void => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+  /** Cross the voice-activation threshold for long enough to open its gate. */
+  const speak = (): void => {
+    level = 0.5;
+    run(TICK * 3);
+  };
+  const hush = (): void => {
+    level = 0;
+    run(VAD_RELEASE_MS + TICK * 3);
+  };
+  const gate = () => view.result.current;
+  const taken = (): boolean[] => micCalls.splice(0, micCalls.length);
+  const takenSent = (): string[] => sent.splice(0, sent.length);
+
+  /** Drop what mounting produced, so a test reads as deltas from a settled gate. */
+  const settle = (): void => {
+    micCalls.length = 0;
+    sent.length = 0;
+    env.cues.length = 0;
+  };
+
+  return { view, gate, rerender, run, speak, hush, taken, takenSent, settle, micCalls, sent };
+}
+
+beforeEach(() => {
+  env.settings = { startMuted: false, startDeafened: false };
+  env.cues.length = 0;
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('mute as the master switch', () => {
+  it('opens nothing on a push-to-talk press while muted, and says so', () => {
+    const { gate, rerender, taken, settle } = setup({ inputMode: 'ptt' });
+    settle();
+    act(() => gate().toggleMute());
+    taken();
+    env.cues.length = 0;
+
+    act(() => gate().actions.pushToTalkKey.start?.());
+    expect(taken()).toEqual([]);
+    expect(env.cues).toEqual(['ptt-blocked']);
+
+    act(() => gate().actions.pushToTalkKey.toggle());
+    expect(taken()).toEqual([]);
+    expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+    rerender({});
+  });
+
+  it('cuts transmission the moment it is muted', () => {
+    const { gate, taken, speak, settle } = setup();
+    settle();
+    speak();
+    expect(taken()).toEqual([true]);
+
+    act(() => gate().toggleMute());
+    expect(taken()).toEqual([false]);
+  });
+
+  it('does not reopen on unmute until something asks again', () => {
+    const { gate, taken, speak, hush, settle } = setup();
+    settle();
+    speak();
+    taken();
+    act(() => gate().toggleMute());
+    taken();
+
+    act(() => gate().toggleMute());
+    expect(taken()).toEqual([]);
+
+    // The voice gate restarts closed when it goes active again, so it takes
+    // real speech to reopen: unmuting mid-sentence must not transmit the rest.
+    speak();
+    expect(taken()).toEqual([true]);
+    hush();
+    expect(taken()).toEqual([false]);
+  });
+
+  it('drops a latched push-to-talk when muted, so unmuting does not resume it', () => {
+    const { gate, taken, settle } = setup({ inputMode: 'ptt' });
+    settle();
+    act(() => gate().actions.pushToTalkKey.toggle());
+    expect(taken()).toEqual([true]);
+
+    act(() => gate().toggleMute());
+    expect(taken()).toEqual([false]);
+    act(() => gate().toggleMute());
+    expect(taken()).toEqual([]);
+  });
+});
+
+describe('the release hangover', () => {
+  it('holds the mic open after the key comes up, then closes', () => {
+    const { gate, taken, run, settle } = setup({ inputMode: 'ptt' });
+    settle();
+    act(() => gate().actions.pushToTalkKey.start?.());
+    expect(taken()).toEqual([true]);
+
+    act(() => gate().actions.pushToTalkKey.stop?.());
+    run(PTT_RELEASE_MS - TICK);
+    expect(taken()).toEqual([]);
+
+    run(TICK * 2);
+    expect(taken()).toEqual([false]);
+  });
+
+  it('closes at once when there is no hangover configured', () => {
+    const { gate, taken, run, settle } = setup({ inputMode: 'ptt', pttReleaseMs: 0 });
+    settle();
+    act(() => gate().actions.pushToTalkKey.start?.());
+    act(() => gate().actions.pushToTalkKey.stop?.());
+    expect(taken()).toEqual([true, false]);
+    run(500);
+    expect(taken()).toEqual([]);
+  });
+
+  // The timer from the FIRST release must not close the mic partway through the
+  // second one's window. Arming is what cancels it.
+  it('gives the second release its own full window', () => {
+    const { gate, taken, run, settle } = setup({ inputMode: 'ptt' });
+    settle();
+    act(() => gate().actions.pushToTalkKey.start?.());
+    act(() => gate().actions.pushToTalkKey.stop?.());
+    run(PTT_RELEASE_MS / 2);
+    act(() => gate().actions.pushToTalkKey.start?.());
+    act(() => gate().actions.pushToTalkKey.stop?.());
+    expect(taken()).toEqual([true]);
+
+    run(PTT_RELEASE_MS / 2 + TICK);
+    expect(taken()).toEqual([]);
+    run(PTT_RELEASE_MS);
+    expect(taken()).toEqual([false]);
+  });
+
+  it('is overruled by a mute, and its timer changes nothing afterwards', () => {
+    const { gate, taken, run, settle } = setup({ inputMode: 'ptt' });
+    settle();
+    act(() => gate().actions.pushToTalkKey.start?.());
+    act(() => gate().actions.pushToTalkKey.stop?.());
+    act(() => gate().toggleMute());
+    expect(taken()).toEqual([true, false]);
+
+    run(PTT_RELEASE_MS * 3);
+    expect(taken()).toEqual([]);
+  });
+});
+
+describe('switching mode', () => {
+  it('closes an open voice gate on the way to push-to-talk', () => {
+    const { rerender, taken, speak, settle } = setup();
+    settle();
+    speak();
+    expect(taken()).toEqual([true]);
+
+    rerender({ inputMode: 'ptt' });
+    expect(taken()).toEqual([false]);
+  });
+
+  it('comes back to voice closed, whatever the gate was before', () => {
+    const { gate, rerender, taken, speak, settle } = setup();
+    settle();
+    speak();
+    taken();
+    rerender({ inputMode: 'ptt' });
+    taken();
+
+    rerender({ inputMode: 'voice' });
+    expect(taken()).toEqual([]);
+    act(() => gate());
+    speak();
+    expect(taken()).toEqual([true]);
+  });
+});
+
+describe('the stream arriving', () => {
+  // With no stream there is nothing to gate, so a client that started muted has
+  // to be re-derived the moment the mic is acquired at join.
+  it('applies a started-muted intent as soon as there is a mic', () => {
+    env.settings = { startMuted: true, startDeafened: false };
+    const { gate, rerender, taken } = setup({ hasStream: false, inRoom: false });
+    expect(taken()).toEqual([]);
+    expect(gate().muted).toBe(true);
+
+    rerender({ hasStream: true, inRoom: true });
+    expect(taken()).toEqual([false]);
+  });
+});
+
+describe('the mirrors', () => {
+  it('sends the mute INTENT, and never on a voice-gate edge', () => {
+    const { takenSent, speak, hush, gate } = setup();
+    // Mounting announces all three, and the gate's own first derivation closes
+    // the mic that `useLocalMedia` hands over open.
+    expect(takenSent()).toEqual([
+      'mic-state:false',
+      'speaking-state:true',
+      'deafen-state:false',
+      'speaking-state:false',
+    ]);
+
+    speak();
+    expect(takenSent()).toEqual(['speaking-state:true']);
+    hush();
+    expect(takenSent()).toEqual(['speaking-state:false']);
+
+    act(() => gate().toggleMute());
+    expect(takenSent()).toEqual(['mic-state:true']);
+  });
+
+  it('announces deafen on the toggle and again on a room change', () => {
+    const { gate, rerender, takenSent, settle } = setup();
+    settle();
+
+    act(() => gate().toggleDeafen());
+    expect(gate().deafened).toBe(true);
+    expect(takenSent()).toEqual(['deafen-state:true']);
+    expect(env.cues.at(-1)).toBe('deafen');
+
+    rerender({ currentRoomId: 'other' });
+    expect(takenSent()).toEqual(['deafen-state:true']);
+
+    act(() => gate().toggleDeafen());
+    expect(takenSent()).toEqual(['deafen-state:false']);
+    expect(env.cues.at(-1)).toBe('undeafen');
+  });
+
+  it('offers deafen as a hold binding that only ever moves one way per edge', () => {
+    const { gate, takenSent, settle } = setup();
+    settle();
+
+    act(() => gate().actions.deafenKey.start?.());
+    act(() => gate().actions.deafenKey.start?.());
+    expect(gate().deafened).toBe(true);
+    expect(takenSent()).toEqual(['deafen-state:true']);
+
+    act(() => gate().actions.deafenKey.stop?.());
+    act(() => gate().actions.deafenKey.stop?.());
+    expect(gate().deafened).toBe(false);
+    expect(takenSent()).toEqual(['deafen-state:false']);
+  });
+});

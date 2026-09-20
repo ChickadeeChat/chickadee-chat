@@ -44,7 +44,7 @@ import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync } from './hooks/useProfileSync';
 import { useFileTransferGlue } from './hooks/useFileTransferGlue';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
-import { useVoiceActivation } from './hooks/useVoiceActivation';
+import { useVoiceGate } from './hooks/useVoiceGate';
 import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
@@ -289,7 +289,6 @@ export function App(): React.JSX.Element {
   // switches (open/voice/PTT). The mic gate (mesh.micEnabled) is forced off while
   // muted, regardless of mode; modes only manage the gate when unmuted.
   // Seeded once from the preference; a live useSetting binding would fight every toggle.
-  const [micMuted, setMicMuted] = useState(() => readSetting('startMuted'));
   const [pushToTalkKey, applyPushToTalkKey] = useSetting('pushToTalkKey');
   const [pttMode, applyPttMode] = useSetting('pttMode');
   const [pttReleaseMs] = useSetting('pttReleaseMs');
@@ -330,7 +329,6 @@ export function App(): React.JSX.Element {
 
   const [settingsInitialTab, setSettingsInitialTab] = useState('profile');
   const [settingsInitialSectionId, setSettingsInitialSectionId] = useState<string | undefined>(undefined);
-  const [deafened, setDeafened] = useState(() => readSetting('startDeafened'));
   const lastJoinTimeRef = useRef<number>(0);
 
   const [badgeNotificationsEnabled] = useSetting('badgeNotificationsEnabled');
@@ -582,14 +580,6 @@ export function App(): React.JSX.Element {
     setChatUnreadCount(0);
   }, [chat.hydrate]);
   useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearChatView(); }), [clearChatView]);
-  // Both modes (PTT / voice activation) gate the mic, so a live mic means we're
-  // transmitting — which is also exactly the local "speaking" signal driving the
-  // self ripple AND the broadcast (so every client renders an identical ripple).
-  const transmitting = mesh.micEnabled;
-  // What the mic button reflects: the persistent mute intent, independent of mode
-  // and of the transient transmit gate (so it doesn't flicker with VAD/PTT).
-  const micButtonOn = !micMuted;
-  const selfSpeaking = transmitting;
   // Stable userIds of peers currently speaking — drives the compact sidebar's
   // per-avatar speaking outline (self handled separately via selfSpeaking).
   const speakingUserIds = useMemo(
@@ -601,6 +591,31 @@ export function App(): React.JSX.Element {
   const inRoom = currentRoomId !== null;
   useEffect(() => setTransferInRoom(inRoom), [inRoom]);
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
+
+  // One owner of whether the mic is open. Push-to-talk, mute, the voice gate and
+  // the input mode all feed it, and it is the only caller of setMicEnabled left.
+  const voice = useVoiceGate({
+    inputMode,
+    inRoom,
+    currentRoomId,
+    pttReleaseMs,
+    vadThreshold,
+    vadReleaseMs,
+    analyserNode: mesh.analyserNode,
+    localStream: mesh.localStream,
+    micEnabled: mesh.micEnabled,
+    setMicEnabled: mesh.setMicEnabled,
+    signalingStatus: signaling.status,
+    send: signaling.send,
+  });
+  const deafened = voice.deafened;
+  // Both modes (PTT / voice activation) gate the mic, so a live mic means we're
+  // transmitting — which is also exactly the local "speaking" signal driving the
+  // self ripple AND the broadcast (so every client renders an identical ripple).
+  const selfSpeaking = voice.transmitting;
+  // What the mic button reflects: the persistent mute intent, independent of mode
+  // and of the transient transmit gate (so it doesn't flicker with VAD/PTT).
+  const micButtonOn = !voice.muted;
   const currentRoomCap = MAX_PEERS_HYBRID;
   const totalInRoom = inRoom ? signaling.peers.length + 1 : 0;
   const rawUsers = useSpacePresence(signaling, signaling.rooms);
@@ -1230,43 +1245,6 @@ export function App(): React.JSX.Element {
     }
   }, [unreadCount, badgeNotificationsEnabled]);
 
-  const toggleDeafen = useCallback(() => {
-    setDeafened((d) => {
-      const nextDeaf = !d;
-      playCue(nextDeaf ? 'deafen' : 'undeafen');
-      if (signaling.status === 'connected') {
-        signaling.send({ type: 'deafen-state', deafened: nextDeaf });
-      }
-      return nextDeaf;
-    });
-  }, [signaling.status, signaling.send]);
-
-  /**
-   * Holds the mic open for `pttReleaseMs` after the key comes up, so releasing
-   * on the last syllable doesn't clip it. Cleared by anything that must cut
-   * transmission NOW — a re-press, and either mute path — or the delay would
-   * outlive the intent that ended it.
-   */
-  const pttReleaseTimerRef = useRef<number | null>(null);
-  const cancelPttRelease = useCallback(() => {
-    if (pttReleaseTimerRef.current == null) return;
-    window.clearTimeout(pttReleaseTimerRef.current);
-    pttReleaseTimerRef.current = null;
-  }, []);
-
-  useEffect(() => cancelPttRelease, [cancelPttRelease]);
-
-  const handleToggleMic = useCallback(() => {
-    // Flip the persistent mute intent; the baseline gating effect re-derives the
-    // transmit gate per mode. Cut transmit immediately on mute so it feels instant.
-    cancelPttRelease();
-    setMicMuted((m) => {
-      const next = !m;
-      if (next) mesh.setMicEnabled(false);
-      return next;
-    });
-  }, [mesh.setMicEnabled, cancelPttRelease]);
-
   // Acquire mic for test when settings is open, release if not in room when closed.
   useEffect(() => {
     if (settingsOpen) {
@@ -1277,29 +1255,6 @@ export function App(): React.JSX.Element {
       }
     }
   }, [settingsOpen, inRoom, mesh.prepareMedia, mesh.teardown]);
-
-  // Broadcast our deafen state to the room (re-announces on join/reconnect).
-  useEffect(() => {
-    if (signaling.status === 'connected' && deafened) {
-      signaling.send({ type: 'deafen-state', deafened: true });
-    }
-  }, [currentRoomId, signaling.status, signaling.send, deafened]);
-
-  // Broadcast mute *intent* (not the per-frame VAD/PTT transmit gate) so remote
-  // mute icons reflect a deliberate mute and don't flicker as the user talks.
-  // Keyed on signaling.status so it re-announces on (re)connect.
-  useEffect(() => {
-    if (signaling.status === 'connected') {
-      signaling.send({ type: 'mic-state', muted: !micButtonOn });
-    }
-  }, [micButtonOn, signaling.status, signaling.send]);
-
-  // Broadcast our speaking state so peers render the same ripple we show locally.
-  useEffect(() => {
-    if (signaling.status === 'connected') {
-      signaling.send({ type: 'speaking-state', speaking: selfSpeaking });
-    }
-  }, [selfSpeaking, signaling.status, signaling.send]);
 
   // Tell the room our video opt-in state: which peers we've joined (subscriptions)
   // and whether we're rendering video (false while docked, so senders pause our
@@ -1390,62 +1345,11 @@ export function App(): React.JSX.Element {
     spotlightKind: signaling.spotlightKind,
   });
 
-  // The PTT key is a no-op while manually muted — mute is the master switch and
-  // must survive a stray key press, not just the mode-change gating effect.
-  const onPttStart = useCallback(() => {
-    cancelPttRelease();
-    if (micMuted) {
-      playCue('ptt-blocked');
-      return;
-    }
-    mesh.setMicEnabled(true);
-  }, [micMuted, mesh.setMicEnabled, cancelPttRelease]);
-
-  const onPttStop = useCallback(() => {
-    cancelPttRelease();
-    if (pttReleaseMs <= 0) {
-      mesh.setMicEnabled(false);
-      return;
-    }
-    pttReleaseTimerRef.current = window.setTimeout(() => {
-      pttReleaseTimerRef.current = null;
-      mesh.setMicEnabled(false);
-    }, pttReleaseMs);
-  }, [mesh.setMicEnabled, pttReleaseMs, cancelPttRelease]);
-
-  const onPttToggle = useCallback(() => {
-    if (micMuted) {
-      playCue('ptt-blocked');
-      return;
-    }
-    mesh.toggleMic();
-  }, [micMuted, mesh.toggleMic]);
-
-  const onMuteStart = useCallback(() => {
-    cancelPttRelease();
-    setMicMuted(true);
-    mesh.setMicEnabled(false); // cut transmit immediately; the gating effect reasserts
-  }, [mesh.setMicEnabled, cancelPttRelease]);
-
-  const onMuteStop = useCallback(() => {
-    setMicMuted(false); // the baseline gating effect re-opens per the current mode
-  }, []);
-
-  const onMuteToggle = useCallback(() => {
-    handleToggleMic();
-  }, [handleToggleMic]);
-
   // One definition of what each bindable action DOES, so the key path and the
   // MIDI path can never drift. `start`/`stop` exist only for the three actions
   // with a Hold mode; everything else is toggle-only.
   const keybindActions: Record<KeybindSettingKey, KeybindAction> = {
-    pushToTalkKey: { toggle: onPttToggle, start: onPttStart, stop: onPttStop },
-    muteKey: { toggle: onMuteToggle, start: onMuteStart, stop: onMuteStop },
-    deafenKey: {
-      toggle: toggleDeafen,
-      start: () => { if (!deafened) toggleDeafen(); },
-      stop: () => { if (deafened) toggleDeafen(); },
-    },
+    ...voice.actions,
     cameraKey: { toggle: () => { mesh.toggleCamera(); } },
     screenShareKey: {
       toggle: () => { mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true); },
@@ -1457,16 +1361,6 @@ export function App(): React.JSX.Element {
     leaveRoomKey: { toggle: leaveRoom },
     compactModeKey: { toggle: toggleCompactMode },
   };
-
-  // Baseline mic gating per input mode + the persistent mute intent. While muted
-  // the mic stays off in every mode (so mute survives mode switches). When not
-  // muted: PTT starts off (the key opens it); Voice Activation is left to
-  // useVoiceActivation. Not a binding concern at all — it belongs with the rest
-  // of the voice gate, which is still spread across this file.
-  useEffect(() => {
-    if (!mesh.localStream) return;
-    if (micMuted || inputMode === 'ptt') onPttStop();
-  }, [inputMode, micMuted, mesh.localStream, onPttStop]);
 
   const keybinds = useKeybinds({
     sources: {
@@ -1504,16 +1398,6 @@ export function App(): React.JSX.Element {
     onLearned: handleMidiLearned,
   });
 
-  // Voice-activation gate (voice mode). Paused while manually muted (micMuted).
-  // Reads the pre-gate analyser so it sees the live mic even while muted.
-  useVoiceActivation({
-    active: inputMode === 'voice' && inRoom && !micMuted,
-    threshold: vadThreshold,
-    releaseMs: vadReleaseMs,
-    analyserNode: mesh.analyserNode,
-    setMicEnabled: mesh.setMicEnabled,
-  });
-
   // Audio/video device lists for Settings and the chevron menus.
   const devices = useMediaDevices(inRoom || settingsOpen || menus.inputMenuOpen || menus.outputMenuOpen || menus.videoMenuOpen);
 
@@ -1540,7 +1424,7 @@ export function App(): React.JSX.Element {
   const cameraAvailable = hasCamera;
 
 
-  useTraySync({ currentRoomLabel: currentRoom?.label ?? null, handleToggleMic, toggleDeafen });
+  useTraySync({ currentRoomLabel: currentRoom?.label ?? null, handleToggleMic: voice.toggleMute, toggleDeafen: voice.toggleDeafen });
 
   // A tile/stream is only truly on-screen when the window is visible AND not docked
   // to the sidebar. Drives the incoming-video detach so a docked user stops decoding.
@@ -1949,9 +1833,9 @@ export function App(): React.JSX.Element {
           onResize={handleSidebarResize}
           micEnabled={micButtonOn}
           hasMic={!!mesh.localStream}
-          onToggleMic={handleToggleMic}
+          onToggleMic={voice.toggleMute}
           deafened={deafened}
-          onToggleDeafen={toggleDeafen}
+          onToggleDeafen={voice.toggleDeafen}
           inputMode={inputMode}
           onCycleInputMode={cycleInputMode}
           selfSpeaking={selfSpeaking}
@@ -2062,7 +1946,7 @@ export function App(): React.JSX.Element {
             <ControlBar
               micEnabled={micButtonOn}
               hasMic={!!mesh.localStream}
-              onToggleMic={handleToggleMic}
+              onToggleMic={voice.toggleMute}
               onInputMenu={menus.openInputMenu}
               cameraEnabled={mesh.cameraEnabled}
               onToggleCamera={mesh.toggleCamera}
@@ -2082,7 +1966,7 @@ export function App(): React.JSX.Element {
               reactionsOff={roomReactionsOff}
               onLeave={leaveRoom}
               deafened={deafened}
-              onToggleDeafen={toggleDeafen}
+              onToggleDeafen={voice.toggleDeafen}
               onOutputMenu={menus.openOutputMenu}
               onMouseEnterReact={menus.cancelReactionCloseTimeout}
               onMouseLeaveReact={menus.startReactionCloseTimeout}
