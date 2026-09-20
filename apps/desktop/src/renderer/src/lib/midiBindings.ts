@@ -1,4 +1,5 @@
 import { KEYBIND_SETTING_KEYS, groupId, positionId } from './keybindConflicts';
+import { gatedBindingIds, type FeatureGates } from './keyBindings';
 import { normalizeMidiNote } from './soundboardPositions';
 
 /**
@@ -53,27 +54,15 @@ export function normalizeKeybindMidiNotes(raw: unknown): Record<string, number |
   return out;
 }
 
-export interface FeatureGates {
-  chatEnabled: boolean;
-  soundboardEnabled: boolean;
-}
-
 /**
- * Blank the notes whose feature is switched off, mirroring how App already
- * blanks those accelerators to '' before pushing them to main. Both input paths
- * have to agree about what is bound, or turning chat off leaves a pad that still
- * opens a panel the user cannot see.
+ * Blank the notes whose feature is switched off, from the one table the key path
+ * reads too: both input paths must agree about what is bound.
  */
 export function gateKeybindNotes(
   notes: Record<string, number | null>,
-  { chatEnabled, soundboardEnabled }: FeatureGates,
+  gates: FeatureGates,
 ): Record<string, number | null> {
   const out = { ...notes };
-  if (!chatEnabled) {
-    out.chatPanelKey = null;
-    out.ttsToggleKey = null;
-    out.ttsStopKey = null;
-  }
-  if (!soundboardEnabled) out.soundboardPanelKey = null;
+  for (const id of gatedBindingIds(gates)) out[id] = null;
   return out;
 }

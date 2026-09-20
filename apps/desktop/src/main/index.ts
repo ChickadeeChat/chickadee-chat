@@ -13,7 +13,7 @@ import {
 import { type PersistedSettings } from '@chickadee/shared';
 import { loadSettings, saveSettings, getSettings, configureSettingsIo, setSettingsMainWindow } from './settings';
 import { loadDotEnv, buildConfig } from './config';
-import { registerPushToTalk, handleBeforeInput, setHotkeyMainWindow, stopHotkeys } from './hotkeys';
+import { registerHotkeys, handleBeforeInput, setHotkeyMainWindow, stopHotkeys } from './hotkeys';
 import { configureTray, setTrayMainWindow, destroyTray } from './tray';
 import { configureScreenShare, setScreenShareMainWindow } from './screenShare';
 import { configureFileTransfer, setFileTransferMainWindow } from './fileTransfer';
@@ -355,7 +355,7 @@ app.whenReady().then(() => {
   configureSettingsIo();
   registerWindowControls();
   registerLocalSignalingIpc();
-  registerPushToTalk();
+  registerHotkeys();
   configureTray();
   createWindow();
 

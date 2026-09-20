@@ -70,6 +70,28 @@ function isGroupId(id: string): boolean {
   return id.startsWith('group:');
 }
 
+export type BindingId =
+  | { kind: 'action'; key: KeybindSettingKey }
+  | { kind: 'position'; position: number }
+  | { kind: 'group'; id: string };
+
+/**
+ * The decode half of `positionId`/`groupId`, here so both live together: the
+ * dispatch reads ids this module mints, and a slice in the caller is how the two
+ * drift.
+ */
+export function parseBindingId(id: string): BindingId | null {
+  if (isPositionId(id)) {
+    const position = Number(id.slice('position:'.length));
+    return Number.isInteger(position) ? { kind: 'position', position } : null;
+  }
+  if (isGroupId(id)) {
+    const groupId = id.slice('group:'.length);
+    return groupId ? { kind: 'group', id: groupId } : null;
+  }
+  return id in KEYBIND_LABELS ? { kind: 'action', key: id as KeybindSettingKey } : null;
+}
+
 /** `wins` is the `singleWinner` counterpart of `shadowed`: this one fires, the others don't. */
 export type ConflictKind = 'both-fire' | 'shadowed' | 'wins';
 

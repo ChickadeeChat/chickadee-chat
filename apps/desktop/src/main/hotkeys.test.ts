@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrowserWindow, Input } from 'electron';
-import { MAX_SOUNDBOARD_GROUPS_TOTAL } from '@chickadee/shared';
+import type { KeyBinding } from '../ipc/channels';
 
 /**
  * The hotkey glue, end to end, with uiohook and the IPC registration faked.
- * hotkeyLogic.test.ts proves each rule in isolation; this proves what the two
- * dispatch paths do with them — which channel is sent, with what payload, and
- * what the two paths do to EACH OTHER, which is where a bug here would live.
+ * hotkeyLogic.test.ts proves each matching rule in isolation; this proves what
+ * main does with them — which id is reported, on which edge, and what the two
+ * dispatch paths do to EACH OTHER, which is where a bug here would live.
+ *
+ * What main deliberately does NOT know is hold-vs-toggle: it reports a press and
+ * a release, and useKeybinds.test.tsx proves what each of them means.
  *
  * `electron` needs no mock: hotkeys.ts imports only its types.
  */
@@ -42,6 +45,8 @@ interface Mods {
   shift?: boolean;
 }
 
+const bind = (id: string, key: string, global = true): KeyBinding => ({ id, key, global });
+
 async function setup() {
   env.handlers.clear();
   env.listeners.clear();
@@ -51,20 +56,23 @@ async function setup() {
 
   const sent: string[] = [];
   const win = {
-    webContents: { send: (channel: string, payload?: string) => sent.push(payload === undefined ? channel : `${channel}:${payload}`) },
+    webContents: {
+      send: (channel: string, payload: { id: string; edge: string }) =>
+        sent.push(`${channel === 'chickadee:keybind-edge' ? '' : `${channel}!`}${payload.id}:${payload.edge}`),
+    },
   } as unknown as BrowserWindow;
   mod.setHotkeyMainWindow(win);
-  mod.registerPushToTalk();
+  mod.registerHotkeys();
 
-  const call = (channel: string, opts: unknown): void => {
-    env.handlers.get(channel)?.(null, opts);
+  const set = (bindings: KeyBinding[]): void => {
+    env.handlers.get('chickadee:set-keybinds')?.(null, bindings);
   };
   /** The system-wide path. */
   const hookDown = (keycode: number, m: Mods = {}): void =>
     env.listeners.get('keydown')?.({ keycode, ctrlKey: !!m.ctrl, altKey: !!m.alt, shiftKey: !!m.shift });
   const hookUp = (keycode: number, m: Mods = {}): void =>
     env.listeners.get('keyup')?.({ keycode, ctrlKey: !!m.ctrl, altKey: !!m.alt, shiftKey: !!m.shift });
-  /** The focused path, which Electron drives instead while the window has focus. */
+  /** The focused path, which Electron drives while the window has focus. */
   const input = (code: string, type: 'keyDown' | 'keyUp', m: Mods & { isAutoRepeat?: boolean } = {}): void =>
     mod.handleBeforeInput(win, {
       type,
@@ -77,91 +85,101 @@ async function setup() {
 
   const taken = (): string[] => sent.splice(0, sent.length);
 
-  return { call, hookDown, hookUp, input, taken, stopHotkeys: mod.stopHotkeys };
+  return { set, hookDown, hookUp, input, taken };
 }
-
-/** The 11 single-action channels, each with the mode main defaults it to. */
-const ACTIONS: [channel: string, emits: string][] = [
-  ['chickadee:set-ptt', 'chickadee:ptt'],
-  ['chickadee:set-mute-keybind', 'chickadee:mute'],
-  ['chickadee:set-deafen-keybind', 'chickadee:deafen'],
-  ['chickadee:set-camera-keybind', 'chickadee:camera-toggle'],
-  ['chickadee:set-screen-share-keybind', 'chickadee:screen-share-toggle'],
-  ['chickadee:set-chat-panel-keybind', 'chickadee:chat-panel-toggle'],
-  ['chickadee:set-soundboard-panel-keybind', 'chickadee:soundboard-panel-toggle'],
-  ['chickadee:set-tts-toggle-keybind', 'chickadee:tts-toggle'],
-  ['chickadee:set-tts-stop-keybind', 'chickadee:tts-stop'],
-  ['chickadee:set-leave-room-keybind', 'chickadee:leave-room-toggle'],
-  ['chickadee:set-compact-mode-keybind', 'chickadee:compact-mode-toggle'],
-];
 
 beforeEach(() => {
   env.hook.length = 0;
 });
 
-describe('binding a key', () => {
-  it('registers every action channel, and unbinds when it is switched off', async () => {
-    for (const [channel] of ACTIONS) {
-      const { call, hookDown, taken } = await setup();
-      call(channel, { enabled: true, key: 'F5', mode: 'toggle' });
-      hookDown(KEYCODE.F5);
-      expect(taken(), channel).toHaveLength(1);
+describe('the binding list', () => {
+  it('answers any id it is given, on whichever accelerator carries it', async () => {
+    const { set, hookDown, taken } = await setup();
+    set([bind('muteKey', 'F5'), bind('position:3', 'F6'), bind('group:party', 'A')]);
 
-      call(channel, { enabled: false, key: '', mode: 'toggle' });
-      hookDown(KEYCODE.F5);
-      expect(taken(), channel).toEqual([]);
-    }
+    hookDown(KEYCODE.F5);
+    hookDown(KEYCODE.F6);
+    hookDown(KEYCODE.A);
+    expect(taken()).toEqual(['muteKey:press', 'position:3:press', 'group:party:press']);
   });
 
-  it('starts the native hook once something is bound, and stops it when nothing is', async () => {
-    const { call } = await setup();
+  // A full replace rather than per-binding updates, so a renderer reload
+  // re-registers everything and a cleared binding cannot survive in here.
+  it('takes the replacement as the whole truth', async () => {
+    const { set, hookDown, taken } = await setup();
+    set([bind('muteKey', 'F5'), bind('position:0', 'F6')]);
+    set([bind('position:0', 'F6')]);
+
+    hookDown(KEYCODE.F5);
+    expect(taken()).toEqual([]);
+    hookDown(KEYCODE.F6);
+    expect(taken()).toEqual(['position:0:press']);
+
+    set([]);
+    hookDown(KEYCODE.F6);
+    expect(taken()).toEqual([]);
+  });
+
+  // Nothing enforces this: an empty accelerator resolves to no keycode and a
+  // falsy input code, so it can match neither path.
+  it('leaves a binding carrying no key inert', async () => {
+    const { set, hookDown, taken } = await setup();
+    set([bind('muteKey', ''), bind('deafenKey', 'F5')]);
+    hookDown(KEYCODE.F5);
+    expect(taken()).toEqual(['deafenKey:press']);
+  });
+
+  it('starts the native hook once something global is bound, and stops it when nothing is', async () => {
+    const { set } = await setup();
     expect(env.hook).toEqual([]);
 
-    call('chickadee:set-mute-keybind', { enabled: true, key: 'F5', mode: 'toggle' });
+    set([bind('muteKey', 'F5')]);
     expect(env.hook).toEqual(['start']);
 
-    call('chickadee:set-deafen-keybind', { enabled: true, key: 'F6', mode: 'toggle' });
+    set([bind('muteKey', 'F5'), bind('deafenKey', 'F6')]);
     expect(env.hook).toEqual(['start']);
 
-    call('chickadee:set-mute-keybind', { enabled: false, key: '', mode: 'toggle' });
-    expect(env.hook).toEqual(['start']);
-
-    call('chickadee:set-deafen-keybind', { enabled: false, key: '', mode: 'toggle' });
+    set([]);
     expect(env.hook).toEqual(['start', 'stop']);
+  });
+
+  it('answers only the focused path when a binding is not global', async () => {
+    const { set, hookDown, input, taken } = await setup();
+    set([bind('position:0', 'F5', false)]);
+    expect(env.hook).toEqual([]);
+
+    hookDown(KEYCODE.F5);
+    expect(taken()).toEqual([]);
+    input('F5', 'keyDown');
+    expect(taken()).toEqual(['position:0:press']);
   });
 });
 
 describe('edges', () => {
-  it('emits start then stop in hold mode, and toggle with nothing on release in toggle mode', async () => {
-    const { call, hookDown, hookUp, taken } = await setup();
-    call('chickadee:set-ptt', { enabled: true, key: 'F5', mode: 'hold' });
+  it('reports a press and then a release, leaving what they mean to the renderer', async () => {
+    const { set, hookDown, hookUp, taken } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
     hookDown(KEYCODE.F5);
-    expect(taken()).toEqual(['chickadee:ptt-start']);
+    expect(taken()).toEqual(['pushToTalkKey:press']);
     hookUp(KEYCODE.F5);
-    expect(taken()).toEqual(['chickadee:ptt-stop']);
-
-    call('chickadee:set-ptt', { enabled: true, key: 'F5', mode: 'toggle' });
-    hookDown(KEYCODE.F5);
-    expect(taken()).toEqual(['chickadee:ptt-toggle']);
-    hookUp(KEYCODE.F5);
-    expect(taken()).toEqual([]);
+    expect(taken()).toEqual(['pushToTalkKey:release']);
   });
 
   it('swallows OS key-repeat until the key is released', async () => {
-    const { call, hookDown, hookUp, taken } = await setup();
-    call('chickadee:set-ptt', { enabled: true, key: 'F5', mode: 'hold' });
+    const { set, hookDown, hookUp, taken } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
     hookDown(KEYCODE.F5);
     hookDown(KEYCODE.F5);
     hookDown(KEYCODE.F5);
-    expect(taken()).toEqual(['chickadee:ptt-start']);
+    expect(taken()).toEqual(['pushToTalkKey:press']);
     hookUp(KEYCODE.F5);
     hookDown(KEYCODE.F5);
-    expect(taken()).toEqual(['chickadee:ptt-stop', 'chickadee:ptt-start']);
+    expect(taken()).toEqual(['pushToTalkKey:release', 'pushToTalkKey:press']);
   });
 
   it('ignores a release for a key that was never pressed', async () => {
-    const { call, hookUp, taken } = await setup();
-    call('chickadee:set-ptt', { enabled: true, key: 'F5', mode: 'hold' });
+    const { set, hookUp, taken } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
     hookUp(KEYCODE.F5);
     expect(taken()).toEqual([]);
   });
@@ -170,39 +188,28 @@ describe('edges', () => {
   // module twice while the window has focus. The held flag is what makes that one
   // edge; without it every focused press of a global key fires the action twice.
   it('fires once when both dispatch paths see the same press', async () => {
-    const { call, hookDown, hookUp, input, taken } = await setup();
-    call('chickadee:set-ptt', { enabled: true, key: 'F5', mode: 'hold' });
+    const { set, hookDown, hookUp, input, taken } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
 
     hookDown(KEYCODE.F5);
     input('F5', 'keyDown');
-    expect(taken()).toEqual(['chickadee:ptt-start']);
+    expect(taken()).toEqual(['pushToTalkKey:press']);
 
     input('F5', 'keyUp');
     hookUp(KEYCODE.F5);
-    expect(taken()).toEqual(['chickadee:ptt-stop']);
-  });
-
-  it('ignores an auto-repeat on the focused path without clearing the held flag', async () => {
-    const { call, input, taken } = await setup();
-    call('chickadee:set-ptt', { enabled: true, key: 'F5', mode: 'hold' });
-    input('F5', 'keyDown');
-    expect(taken()).toEqual(['chickadee:ptt-start']);
-    input('F5', 'keyDown', { isAutoRepeat: true });
-    expect(taken()).toEqual([]);
-    input('F5', 'keyUp');
-    expect(taken()).toEqual(['chickadee:ptt-stop']);
+    expect(taken()).toEqual(['pushToTalkKey:release']);
   });
 
   // The held flag covers an ordinary repeat, so this guard is only load-bearing
-  // for the one case that clears it mid-hold: re-binding the key while it is
-  // physically down. The next OS repeat must not read as a fresh press.
-  it('ignores an auto-repeat arriving after the key was re-bound mid-hold', async () => {
-    const { call, input, taken } = await setup();
-    call('chickadee:set-mute-keybind', { enabled: true, key: 'F5', mode: 'toggle' });
+  // for the one case that clears it mid-hold: re-pushing the list while the key
+  // is physically down. The next OS repeat must not read as a fresh press.
+  it('ignores an auto-repeat arriving after the list was re-pushed mid-hold', async () => {
+    const { set, input, taken } = await setup();
+    set([bind('muteKey', 'F5')]);
     input('F5', 'keyDown');
-    expect(taken()).toEqual(['chickadee:mute-toggle']);
+    expect(taken()).toEqual(['muteKey:press']);
 
-    call('chickadee:set-mute-keybind', { enabled: true, key: 'F5', mode: 'toggle' });
+    set([bind('muteKey', 'F5')]);
     input('F5', 'keyDown', { isAutoRepeat: true });
     expect(taken()).toEqual([]);
   });
@@ -210,120 +217,54 @@ describe('edges', () => {
 
 describe('modifiers', () => {
   it('lets a bare binding fire whatever is held down', async () => {
-    const { call, hookDown, taken } = await setup();
-    call('chickadee:set-mute-keybind', { enabled: true, key: 'A', mode: 'toggle' });
+    const { set, hookDown, taken } = await setup();
+    set([bind('muteKey', 'A')]);
     hookDown(KEYCODE.A, { shift: true, ctrl: true });
-    expect(taken()).toEqual(['chickadee:mute-toggle']);
+    expect(taken()).toEqual(['muteKey:press']);
   });
 
   it('requires a modified binding to match exactly', async () => {
-    const { call, hookDown, hookUp, taken } = await setup();
-    call('chickadee:set-mute-keybind', { enabled: true, key: 'Alt+A', mode: 'toggle' });
+    const { set, hookDown, hookUp, taken } = await setup();
+    set([bind('muteKey', 'Alt+A')]);
     hookDown(KEYCODE.A);
     expect(taken()).toEqual([]);
     hookDown(KEYCODE.A, { alt: true, ctrl: true });
     expect(taken()).toEqual([]);
     hookUp(KEYCODE.A);
     hookDown(KEYCODE.A, { alt: true });
-    expect(taken()).toEqual(['chickadee:mute-toggle']);
+    expect(taken()).toEqual(['muteKey:press']);
   });
 
   it('suppresses a bare binding when a modified one on the same key matches', async () => {
-    const { call, hookDown, taken } = await setup();
-    call('chickadee:set-mute-keybind', { enabled: true, key: 'A', mode: 'toggle' });
-    call('chickadee:set-camera-keybind', { enabled: true, key: 'Shift+A', mode: 'toggle' });
+    const { set, hookDown, taken } = await setup();
+    set([bind('muteKey', 'A'), bind('cameraKey', 'Shift+A')]);
     hookDown(KEYCODE.A, { shift: true });
-    expect(taken()).toEqual(['chickadee:camera-toggle']);
+    expect(taken()).toEqual(['cameraKey:press']);
     hookDown(KEYCODE.B);
     expect(taken()).toEqual([]);
   });
 
-  it('fires every action sharing one key, which two bindings may deliberately do', async () => {
-    const { call, hookDown, taken } = await setup();
-    call('chickadee:set-mute-keybind', { enabled: true, key: 'F5', mode: 'toggle' });
-    call('chickadee:set-camera-keybind', { enabled: true, key: 'F5', mode: 'toggle' });
+  it('fires every binding sharing one key, which two of them may deliberately do', async () => {
+    const { set, hookDown, taken } = await setup();
+    set([bind('muteKey', 'F5'), bind('cameraKey', 'F5')]);
     hookDown(KEYCODE.F5);
-    expect(taken().sort()).toEqual(['chickadee:camera-toggle', 'chickadee:mute-toggle']);
+    expect(taken()).toEqual(['muteKey:press', 'cameraKey:press']);
   });
 
   // Releasing Shift before the base key is ordinary, and an up-edge that still
   // demanded it would never match — leaving a hold binding latched with the mic
-  // open. Safe because a release only emits for an entry actually held.
+  // open. Safe because a release only fires for a binding actually held.
   it('takes a release on the base key alone, on both paths', async () => {
-    const { call, hookDown, hookUp, input, taken } = await setup();
-    call('chickadee:set-ptt', { enabled: true, key: 'Shift+A', mode: 'hold' });
+    const { set, hookDown, hookUp, input, taken } = await setup();
+    set([bind('pushToTalkKey', 'Shift+A')]);
     hookDown(KEYCODE.A, { shift: true });
-    expect(taken()).toEqual(['chickadee:ptt-start']);
+    expect(taken()).toEqual(['pushToTalkKey:press']);
     hookUp(KEYCODE.A);
-    expect(taken()).toEqual(['chickadee:ptt-stop']);
+    expect(taken()).toEqual(['pushToTalkKey:release']);
 
     input('KeyA', 'keyDown', { shift: true });
-    expect(taken()).toEqual(['chickadee:ptt-start']);
+    expect(taken()).toEqual(['pushToTalkKey:press']);
     input('KeyA', 'keyUp');
-    expect(taken()).toEqual(['chickadee:ptt-stop']);
-  });
-});
-
-describe('the soundboard lists', () => {
-  const SLOT = 'chickadee:soundboard-slot';
-  const GROUP = 'chickadee:soundboard-group';
-
-  it('carries each binding position as the payload', async () => {
-    const { call, hookDown, taken } = await setup();
-    call('chickadee:set-soundboard-keybinds', {
-      global: true,
-      bindings: [{ position: 0, key: 'F5' }, { position: 3, key: 'F6' }],
-    });
-    hookDown(KEYCODE.F5);
-    hookDown(KEYCODE.F6);
-    expect(taken()).toEqual([`${SLOT}:0`, `${SLOT}:3`]);
-  });
-
-  it('clears the slots a replacement no longer names', async () => {
-    const { call, hookDown, taken } = await setup();
-    call('chickadee:set-soundboard-keybinds', {
-      global: true,
-      bindings: [{ position: 0, key: 'F5' }, { position: 3, key: 'F6' }],
-    });
-    call('chickadee:set-soundboard-keybinds', { global: true, bindings: [{ position: 3, key: 'F6' }] });
-    hookDown(KEYCODE.F5);
-    expect(taken()).toEqual([]);
-    hookDown(KEYCODE.F6);
-    expect(taken()).toEqual([`${SLOT}:3`]);
-  });
-
-  it('answers only the focused path when the bindings are not global', async () => {
-    const { call, hookDown, input, taken } = await setup();
-    call('chickadee:set-soundboard-keybinds', { global: false, bindings: [{ position: 0, key: 'F5' }] });
-    hookDown(KEYCODE.F5);
-    expect(taken()).toEqual([]);
-    input('F5', 'keyDown');
-    expect(taken()).toEqual([`${SLOT}:0`]);
-  });
-
-  it('carries a group id as the payload, and stops at the cap', async () => {
-    const { call, input, taken } = await setup();
-    // Non-global so the focused path can key off F1..F17 without a uiohook map.
-    const bindings = Array.from({ length: MAX_SOUNDBOARD_GROUPS_TOTAL + 1 }, (_, i) => ({
-      id: `g${i}`,
-      key: `F${i + 1}`,
-    }));
-    call('chickadee:set-soundboard-group-keybinds', { global: false, bindings });
-
-    input('F1', 'keyDown');
-    expect(taken()).toEqual([`${GROUP}:g0`]);
-    input(`F${MAX_SOUNDBOARD_GROUPS_TOTAL}`, 'keyDown');
-    expect(taken()).toEqual([`${GROUP}:g${MAX_SOUNDBOARD_GROUPS_TOTAL - 1}`]);
-    input(`F${MAX_SOUNDBOARD_GROUPS_TOTAL + 1}`, 'keyDown');
-    expect(taken()).toEqual([]);
-  });
-
-  it('never emits on a position release, since a position is toggle-only', async () => {
-    const { call, hookDown, hookUp, taken } = await setup();
-    call('chickadee:set-soundboard-keybinds', { global: true, bindings: [{ position: 0, key: 'F5' }] });
-    hookDown(KEYCODE.F5);
-    expect(taken()).toEqual([`${SLOT}:0`]);
-    hookUp(KEYCODE.F5);
-    expect(taken()).toEqual([]);
+    expect(taken()).toEqual(['pushToTalkKey:release']);
   });
 });

@@ -112,12 +112,14 @@ describe('gateKeybindNotes', () => {
     expect(gateKeybindNotes(bound, { chatEnabled: true, soundboardEnabled: true })).toEqual(bound);
   });
 
-  it('blanks the chat notes when chat is off', () => {
+  it('blanks the chat notes when chat is off, but never the one that stops speech', () => {
     const gated = gateKeybindNotes(bound, { chatEnabled: false, soundboardEnabled: true });
 
     expect(gated.chatPanelKey).toBeNull();
     expect(gated.ttsToggleKey).toBeNull();
-    expect(gated.ttsStopKey).toBeNull();
+    // Presence announcements still read aloud with chat off, so the pad that
+    // cancels them has to keep working.
+    expect(gated.ttsStopKey).toBe(13);
     expect(gated.soundboardPanelKey).toBe(14);
     expect(gated.muteKey).toBe(10);
   });

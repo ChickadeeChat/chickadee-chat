@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   SOUNDBOARD_POSITION_COUNT,
-  bindingsSignature,
-  groupBindingsSignature,
   isTextEntryTarget,
   normalizeGroupHotkeys,
   normalizeGroupMidiNotes,
@@ -105,31 +103,6 @@ describe('resolveKeyBindings', () => {
 
   it('returns [] when nothing is bound', () => {
     expect(resolveKeyBindings(['', '', ''])).toEqual([]);
-  });
-});
-
-describe('bindingsSignature', () => {
-  it('is stable across a rebuilt-but-equal binding list', () => {
-    const a = bindingsSignature(resolveKeyBindings(['F1', '', 'F3']), true);
-    const b = bindingsSignature(resolveKeyBindings(['F1', '', 'F3']), true);
-    expect(a).toBe(b);
-  });
-
-  it('changes when a key changes', () => {
-    const a = bindingsSignature(resolveKeyBindings(['F1']), true);
-    expect(bindingsSignature(resolveKeyBindings(['F2']), true)).not.toBe(a);
-  });
-
-  it('changes when a binding moves to a different position', () => {
-    const a = bindingsSignature(resolveKeyBindings(['F1', '']), true);
-    expect(bindingsSignature(resolveKeyBindings(['', 'F1']), true)).not.toBe(a);
-  });
-
-  // Global vs focused-only is registered differently in main (keyCode vs
-  // inputCode only), so it has to be part of the signature.
-  it('changes when the global flag flips', () => {
-    const bindings = resolveKeyBindings(['F1']);
-    expect(bindingsSignature(bindings, true)).not.toBe(bindingsSignature(bindings, false));
   });
 });
 
@@ -253,19 +226,5 @@ describe('resolveGroupKeyBindings', () => {
       { id: 'b', key: 'F2' },
       { id: 'a', key: 'F1' },
     ]);
-  });
-});
-
-describe('groupBindingsSignature', () => {
-  it('is stable across identical binding arrays', () => {
-    const a = groupBindingsSignature([{ id: 'g1', key: 'F1' }], true);
-    const b = groupBindingsSignature([{ id: 'g1', key: 'F1' }], true);
-    expect(a).toBe(b);
-  });
-
-  it('changes when global flag or keys change', () => {
-    const bindings = [{ id: 'g1', key: 'F1' }];
-    expect(groupBindingsSignature(bindings, true)).not.toBe(groupBindingsSignature(bindings, false));
-    expect(groupBindingsSignature([{ id: 'g1', key: 'F2' }], true)).not.toBe(groupBindingsSignature(bindings, true));
   });
 });

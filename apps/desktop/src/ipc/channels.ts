@@ -29,17 +29,26 @@ export interface ChatImageStorageStats {
   count: number;
 }
 
-export interface KeybindOptions {
-  enabled: boolean;
+/**
+ * One resolved key binding. `id` is the app-wide binding id — an action's
+ * settings key, `position:N` or `group:<id>` — the same space MIDI notes
+ * resolve into, so both input paths name the same thing.
+ */
+export interface KeyBinding {
+  id: string;
+  /** An Electron accelerator. An unbound binding is simply absent from the list. */
   key: string;
-  mode: 'hold' | 'toggle';
+  /** False registers the focused path only: "trigger while other apps are focused", off. */
+  global: boolean;
 }
 
-/** A keybind that only makes sense as a toggle — there is nothing to hold. */
-export interface ToggleKeybindOptions {
-  enabled: boolean;
-  key: string;
-  mode: 'toggle';
+/**
+ * The one thing main reports about a key. It carries no mode: hold-vs-toggle is
+ * the renderer's, so a pad and a key reach one dispatch and mean the same by it.
+ */
+export interface KeybindEdge {
+  id: string;
+  edge: 'press' | 'release';
 }
 
 /** Why main refuses a folder as the shared folder. */
@@ -171,25 +180,7 @@ export interface InvokeChannels {
   'chickadee:custom-sfx-list': () => Promise<CustomSfxSlot[]>;
   'chickadee:custom-sfx-read': (slot: CustomSfxSlot) => Promise<Uint8Array | null>;
 
-  'chickadee:set-ptt': (opts: KeybindOptions) => Promise<void>;
-  'chickadee:set-mute-keybind': (opts: KeybindOptions) => Promise<void>;
-  'chickadee:set-deafen-keybind': (opts: KeybindOptions) => Promise<void>;
-  'chickadee:set-camera-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
-  'chickadee:set-screen-share-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
-  'chickadee:set-chat-panel-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
-  'chickadee:set-soundboard-panel-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
-  'chickadee:set-tts-toggle-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
-  'chickadee:set-tts-stop-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
-  'chickadee:set-leave-room-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
-  'chickadee:set-compact-mode-keybind': (opts: ToggleKeybindOptions) => Promise<void>;
-  'chickadee:set-soundboard-keybinds': (opts: {
-    global: boolean;
-    bindings: { position: number; key: string }[];
-  }) => Promise<void>;
-  'chickadee:set-soundboard-group-keybinds': (opts: {
-    global: boolean;
-    bindings: { id: string; key: string }[];
-  }) => Promise<void>;
+  'chickadee:set-keybinds': (bindings: KeyBinding[]) => Promise<void>;
 
   'chickadee:local-signaling-start': (port?: number) => Promise<LocalSignalingStatus>;
   'chickadee:local-signaling-stop': () => Promise<LocalSignalingStatus>;
@@ -207,17 +198,3 @@ export interface InvokeChannels {
 export type InvokeChannel = keyof InvokeChannels;
 export type InvokeArgs<C extends InvokeChannel> = Parameters<InvokeChannels[C]>;
 export type InvokeResult<C extends InvokeChannel> = Awaited<ReturnType<InvokeChannels[C]>>;
-
-/** The channels `registerHotkeyIpc` covers. */
-export type KeybindChannel =
-  | 'chickadee:set-ptt'
-  | 'chickadee:set-mute-keybind'
-  | 'chickadee:set-deafen-keybind'
-  | 'chickadee:set-camera-keybind'
-  | 'chickadee:set-screen-share-keybind'
-  | 'chickadee:set-chat-panel-keybind'
-  | 'chickadee:set-soundboard-panel-keybind'
-  | 'chickadee:set-tts-toggle-keybind'
-  | 'chickadee:set-tts-stop-keybind'
-  | 'chickadee:set-leave-room-keybind'
-  | 'chickadee:set-compact-mode-keybind';

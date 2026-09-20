@@ -43,7 +43,7 @@ import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync } from './hooks/useProfileSync';
 import { useFileTransferGlue } from './hooks/useFileTransferGlue';
-import { useKeybindSync } from './hooks/useKeybindSync';
+import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
 import { useVoiceActivation } from './hooks/useVoiceActivation';
 import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
@@ -56,6 +56,7 @@ import { useFileTransfers } from './hooks/useFileTransfers';
 import { useSharedFolderStatus } from './hooks/useSharedFolderStatus';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboardLibrary } from './hooks/useSoundboardLibrary';
+import { readSoundboardLibrary, toggleGroup as toggleSoundboardGroup } from './lib/soundboardLibrary';
 import { useSoundboardManifest } from './hooks/useSoundboardManifest';
 import { useSoundboardPlayback } from './hooks/useSoundboardPlayback';
 import { useSoundboardSync } from './hooks/useSoundboardSync';
@@ -68,7 +69,6 @@ import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
 import { onSettingChange, readSetting, store, writeSetting } from './lib/settings';
-import { useSoundboardHotkeys } from './hooks/useSoundboardHotkeys';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
 import type { RoomRefusal } from './components/sidebar/RoomRow';
@@ -147,13 +147,6 @@ const playMuteOtherCue = (): void => void playCue('mute-other');
 
 function slugify(label: string): string {
   return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
-}
-
-/** What a bindable action does; `start`/`stop` only for the actions with a Hold mode. */
-interface KeybindAction {
-  toggle: () => void;
-  start?: () => void;
-  stop?: () => void;
 }
 
 export function App(): React.JSX.Element {
@@ -1106,15 +1099,6 @@ export function App(): React.JSX.Element {
     }
   }, [midiLearnTarget, soundboardLibrary.groups]);
 
-  const soundboardPositions = useSoundboardHotkeys({
-    hotkeys: soundboardHotkeys,
-    global: soundboardHotkeysGlobal,
-    enabled: soundboardEnabled,
-    customEnabled: soundboardCustomEnabled,
-    triggerClip: soundboardPlayback.triggerClip,
-    groupHotkeys: soundboardGroupHotkeys,
-  });
-
   // Notes are gated exactly as the accelerators below are blanked to '', so a
   // switched-off feature can't be driven from a pad either. The soundboard's
   // notes must DROP OUT of the map rather than merely no-op, or an inert
@@ -1472,73 +1456,48 @@ export function App(): React.JSX.Element {
     compactModeKey: { toggle: toggleCompactMode },
   };
 
-  useKeybindSync({
-    inputMode,
-    muted: micMuted,
-    pushToTalkKey,
-    pttMode,
-    muteKey,
-    muteMode,
-    onPttStart,
-    onPttStop,
-    onPttToggle,
-    onMuteStart,
-    onMuteStop,
-    onMuteToggle,
-    deafenKey,
-    deafenMode,
-    onDeafenStart: keybindActions.deafenKey.start!,
-    onDeafenStop: keybindActions.deafenKey.stop!,
-    onDeafenToggle: keybindActions.deafenKey.toggle,
-    cameraKey,
-    onCameraToggle: keybindActions.cameraKey.toggle,
-    screenShareKey,
-    onScreenShareToggle: keybindActions.screenShareKey.toggle,
-    chatPanelKey: chatEnabled ? chatPanelKey : '',
-    onChatPanelToggle: keybindActions.chatPanelKey.toggle,
-    soundboardPanelKey: soundboardEnabled ? soundboardPanelKey : '',
-    onSoundboardPanelToggle: keybindActions.soundboardPanelKey.toggle,
-    ttsToggleKey,
-    onTtsToggle: keybindActions.ttsToggleKey.toggle,
-    ttsStopKey,
-    onTtsStop: keybindActions.ttsStopKey.toggle,
-    leaveRoomKey,
-    onLeaveRoomToggle: keybindActions.leaveRoomKey.toggle,
-    compactModeKey,
-    onCompactModeToggle: keybindActions.compactModeKey.toggle,
-    localStream: mesh.localStream,
-  });
+  // Baseline mic gating per input mode + the persistent mute intent. While muted
+  // the mic stays off in every mode (so mute survives mode switches). When not
+  // muted: PTT starts off (the key opens it); Voice Activation is left to
+  // useVoiceActivation. Not a binding concern at all — it belongs with the rest
+  // of the voice gate, which is still spread across this file.
+  useEffect(() => {
+    if (!mesh.localStream) return;
+    if (micMuted || inputMode === 'ptt') onPttStop();
+  }, [inputMode, micMuted, mesh.localStream, onPttStop]);
 
-  // Hold/toggle applied the way main's `hotkeyKeyDown`/`hotkeyKeyUp` apply it to
-  // a key. No `isHeld` bookkeeping: that swallows OS key-repeat, which MIDI has
-  // none of. `src/main` is outside the renderer's tsconfig, so this is a
-  // deliberate re-statement of those four lines rather than an import.
-  const holdModes: Partial<Record<KeybindSettingKey, 'hold' | 'toggle'>> = {
-    pushToTalkKey: pttMode,
-    muteKey: muteMode,
-    deafenKey: deafenMode,
-  };
-  const fireMidi = (id: string, edge: 'press' | 'release'): void => {
-    if (id.startsWith('position:')) {
-      if (edge === 'press') soundboardPositions.triggerPosition(Number(id.slice('position:'.length)));
-      return;
-    }
-    if (id.startsWith('group:')) {
-      if (edge === 'press') soundboardPositions.triggerGroup(id.slice('group:'.length));
-      return;
-    }
-    const action = keybindActions[id as KeybindSettingKey];
-    if (!action) return;
-    const hold = holdModes[id as KeybindSettingKey] === 'hold';
-    if (edge === 'press') (hold && action.start ? action.start : action.toggle)();
-    else if (hold && action.stop) action.stop();
-  };
+  const keybinds = useKeybinds({
+    sources: {
+      keys: {
+        pushToTalkKey, muteKey, deafenKey, cameraKey, screenShareKey, chatPanelKey,
+        soundboardPanelKey, ttsToggleKey, ttsStopKey, leaveRoomKey, compactModeKey,
+      },
+      positionKeys: soundboardHotkeys,
+      groupKeys: soundboardGroupHotkeys,
+      groups: soundboardLibrary.groups,
+      soundboardGlobal: soundboardHotkeysGlobal,
+      soundboardActive: soundboardMidiActive,
+      chatEnabled,
+      soundboardEnabled,
+    },
+    actions: keybindActions,
+    // Everything else is toggle-only, so an absent entry is the common case.
+    holdModes: { pushToTalkKey: pttMode, muteKey: muteMode, deafenKey: deafenMode },
+    triggerPosition: (position) => {
+      if (!soundboardMidiActive) return;
+      const clip = readSoundboardLibrary().active[position];
+      if (clip) soundboardPlayback.triggerClip('custom', clip.hash);
+    },
+    toggleGroup: (id) => {
+      if (soundboardMidiActive) toggleSoundboardGroup(id);
+    },
+  });
 
   const midiStatus = useMidiTriggers({
     enabled: midiEnabled,
     bindings: midiBindings,
-    onPress: (id) => fireMidi(id, 'press'),
-    onRelease: (id) => fireMidi(id, 'release'),
+    onPress: (id) => keybinds.dispatch(id, 'press', 'midi'),
+    onRelease: (id) => keybinds.dispatch(id, 'release', 'midi'),
     learnTarget: midiLearnTarget,
     onLearned: handleMidiLearned,
   });

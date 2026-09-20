@@ -124,16 +124,6 @@ export function resolveKeyBindings(keys: readonly string[]): PositionKeyBinding[
 }
 
 /**
- * Value signature of what should be registered with the main process — the
- * dependency the registration effect keys on, never the array identity.
- * Mirrors `advertisedManifestKey`'s role in useSoundboardSync: without it every
- * settings write would re-push the whole set and restart the global hook.
- */
-export function bindingsSignature(bindings: readonly PositionKeyBinding[], global: boolean): string {
-  return `${global ? 'g' : 'f'}|${bindings.map((b) => `${b.position}:${b.key}`).join(',')}`;
-}
-
-/**
  * Whether an element is somewhere the user is typing, so a bare-letter binding
  * shouldn't fire. Takes a plain shape rather than an Element so it stays
  * testable in the node-env vitest setup.
@@ -189,8 +179,4 @@ export function resolveGroupKeyBindings(
     out.push({ id, key });
   }
   return out;
-}
-
-export function groupBindingsSignature(bindings: readonly GroupKeyBinding[], global: boolean): string {
-  return `${global ? 'g' : 'f'}|${bindings.map((b) => `${b.id}:${b.key}`).join(',')}`;
 }

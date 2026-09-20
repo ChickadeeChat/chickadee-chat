@@ -25,33 +25,6 @@ export function acceleratorToInputCode(accel: string): string {
   return accel; // F1-F24, Space, Tab, Insert, Delete, Home, End match as-is
 }
 
-export interface HotkeyEdgeState {
-  mode: 'hold' | 'toggle';
-  isHeld: boolean;
-  onStart?: string;
-  onToggle: string;
-  onStop?: string;
-}
-
-export interface HotkeyEdgeResult {
-  /** IPC channel to send, or null (already-held repeat / toggle-mode key-up). */
-  emit: string | null;
-  /** The next isHeld value (suppresses OS key-repeat until key-up). */
-  isHeld: boolean;
-}
-
-/** Key-down edge: hold mode emits onStart, toggle mode emits onToggle; repeats are swallowed. */
-export function hotkeyKeyDown(hk: HotkeyEdgeState): HotkeyEdgeResult {
-  if (hk.isHeld) return { emit: null, isHeld: true };
-  return { emit: hk.mode === 'hold' && hk.onStart ? hk.onStart : hk.onToggle, isHeld: true };
-}
-
-/** Key-up edge: hold mode emits onStop; toggle mode emits nothing. */
-export function hotkeyKeyUp(hk: HotkeyEdgeState): HotkeyEdgeResult {
-  if (!hk.isHeld) return { emit: null, isHeld: false };
-  return { emit: hk.mode === 'hold' && hk.onStop ? hk.onStop : null, isHeld: false };
-}
-
 /** The three modifiers a binding can carry. Meta/Win is deliberately not bindable — see `toAccelerator`. */
 export interface HotkeyModifiers {
   ctrl: boolean;

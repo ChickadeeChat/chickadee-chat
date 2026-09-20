@@ -5,6 +5,8 @@ import type {
   InvokeArgs,
   InvokeChannel,
   InvokeResult,
+  KeyBinding,
+  KeybindEdge,
   LocalSignalingStatus,
   SharedFolderCatalog,
   SharedFolderChoice,
@@ -291,14 +293,15 @@ const api = {
     listSlots: (): Promise<CustomSfxSlot[]> => invoke('chickadee:custom-sfx-list'),
     read: (slot: CustomSfxSlot): Promise<Uint8Array | null> => invoke('chickadee:custom-sfx-read', slot),
   },
-  /** One full-replace push of every bound slot. Positions map to clips at trigger time in the renderer, so main never needs the library. */
-  soundboardKeybinds: {
-    set: (opts: { global: boolean; bindings: { position: number; key: string }[] }): Promise<void> =>
-      invoke('chickadee:set-soundboard-keybinds', opts),
-    onSlot: payloadSubscription<string>('chickadee:soundboard-slot'),
-    setGroups: (opts: { global: boolean; bindings: { id: string; key: string }[] }): Promise<void> =>
-      invoke('chickadee:set-soundboard-group-keybinds', opts),
-    onGroup: payloadSubscription<string>('chickadee:soundboard-group'),
+  /**
+   * One full-replace push of every binding — actions, soundboard positions and
+   * groups alike — and one edge back. Main matches accelerators and nothing
+   * else: what a binding MEANS, hold mode included, is resolved in the renderer,
+   * which is what lets a MIDI pad enter the same dispatch.
+   */
+  keybinds: {
+    set: (bindings: KeyBinding[]): Promise<void> => invoke('chickadee:set-keybinds', bindings),
+    onEdge: payloadSubscription<KeybindEdge>('chickadee:keybind-edge'),
   },
   /**
    * Host a signaling server from this machine, as a backup for when the hosted
@@ -352,50 +355,6 @@ const api = {
     ipcRenderer.on('chickadee:window-visibility', listener);
     return () => ipcRenderer.removeListener('chickadee:window-visibility', listener);
   },
-  setPushToTalk: (opts: { enabled: boolean; key: string; mode: 'hold' | 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-ptt', opts),
-  onPushToTalk: subscription('chickadee:ptt-toggle'),
-  onPttStart: subscription('chickadee:ptt-start'),
-  onPttStop: subscription('chickadee:ptt-stop'),
-  setMuteKeybind: (opts: { enabled: boolean; key: string; mode: 'hold' | 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-mute-keybind', opts),
-  onMuteToggle: subscription('chickadee:mute-toggle'),
-  onMuteStart: subscription('chickadee:mute-start'),
-  onMuteStop: subscription('chickadee:mute-stop'),
-  setDeafenKeybind: (opts: { enabled: boolean; key: string; mode: 'hold' | 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-deafen-keybind', opts),
-  onDeafenToggle: subscription('chickadee:deafen-toggle'),
-  onDeafenStart: subscription('chickadee:deafen-start'),
-  onDeafenStop: subscription('chickadee:deafen-stop'),
-  setCameraKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-camera-keybind', opts),
-  onCameraToggle: subscription('chickadee:camera-toggle'),
-  /** Register/unregister the screen share toggle hotkey in main. */
-  setScreenShareKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-screen-share-keybind', opts),
-  onScreenShareToggle: subscription('chickadee:screen-share-toggle'),
-  /** Register/unregister the chat panel toggle hotkey in main. */
-  setChatPanelKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-chat-panel-keybind', opts),
-  onChatPanelToggle: subscription('chickadee:chat-panel-toggle'),
-  /** Register/unregister the soundboard panel toggle hotkey in main. */
-  setSoundboardPanelKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-soundboard-panel-keybind', opts),
-  onSoundboardPanelToggle: subscription('chickadee:soundboard-panel-toggle'),
-  /** Register/unregister the TTS toggle hotkey in main. */
-  setTtsToggleKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-tts-toggle-keybind', opts),
-  onTtsToggle: subscription('chickadee:tts-toggle'),
-  /** Register/unregister the TTS stop hotkey in main. */
-  setTtsStopKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-tts-stop-keybind', opts),
-  onTtsStop: subscription('chickadee:tts-stop'),
-  setLeaveRoomKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-leave-room-keybind', opts),
-  onLeaveRoomToggle: subscription('chickadee:leave-room-toggle'),
-  setCompactModeKeybind: (opts: { enabled: boolean; key: string; mode: 'toggle' }): Promise<void> =>
-    invoke('chickadee:set-compact-mode-keybind', opts),
-  onCompactModeToggle: subscription('chickadee:compact-mode-toggle'),
   /** Tray: set its icon (data URL), current room label, and mute-from-tray. */
   setTrayIcon: (dataUrl: string): Promise<void> => invoke('chickadee:set-tray-icon', dataUrl),
   setTrayRoom: (label: string | null): Promise<void> =>
