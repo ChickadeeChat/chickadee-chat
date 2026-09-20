@@ -49,7 +49,7 @@ export function SoundboardIconPicker({
         // Scopes Escape to this picker. SettingsModal has a window-level
         // keydown that closes the whole panel, and React's root listener runs
         // before the event reaches window — same load-bearing pattern as
-        // SoundboardPopover's search input.
+        // SoundboardPanel's search input.
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;
           e.stopPropagation();

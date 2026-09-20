@@ -4579,13 +4579,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    plus an inset shadow, never a scale-up or an outset ring.
    A grow-on-hover (this was `transform: scale(1.04)`) is wrong here for two
    reasons that only show up inside a scroll container: the scaled tile is
-   clipped by the popover's `overflow: hidden` at the edges, and — because a
+   clipped by the panel's `overflow: hidden` at the edges, and — because a
    transform contributes to the SCROLLABLE OVERFLOW REGION even though it
    doesn't affect layout — merely hovering a tile could push the content over
    the threshold and summon a scrollbar. Colour-only feedback costs nothing to
    composite and can't do either. */
 /* The ring is the OWNER'S identity colour: --sb-accent is injected per tile by
-   SoundboardPopover from the same resolveAccentColor the tiles and sidebar use,
+   SoundboardTileButton from the same resolveAccentColor the tiles and sidebar use,
    so a sound is visibly attributable to whoever shared it before you play it.
    Presets set no var and fall through to blaze — they belong to nobody. */
 .soundboard-panel__tile:hover:not(:disabled) {
