@@ -128,8 +128,6 @@ const SharedFolderBrowser = lazy(() =>
   import('./components/SharedFolderBrowser').then((m) => ({ default: m.SharedFolderBrowser })),
 );
 import { AboutModal } from './components/AboutModal';
-import { LegalModal } from './components/LegalModal';
-import { HelpModal } from './components/HelpModal';
 import { speakChatMessage, cancelSpeech } from './lib/tts';
 import { notify } from './lib/notify';
 import { setTransferInRoom } from './lib/transferLimits';
@@ -279,8 +277,6 @@ export function App(): React.JSX.Element {
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [legalOpen, setLegalOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [inputMode, applyInputMode] = useSetting('inputMode');
   const [vadThreshold, applyVadThreshold] = useSetting('vadThreshold');
@@ -1180,11 +1176,11 @@ export function App(): React.JSX.Element {
   // of empty scrim, and the dock visibly lurching twice as far as it had to.
   const overlayExpandWidth = !compactMode
     ? 0
-    : settingsOpen || spaceSettingsTarget != null || roomSettingsRoom != null
+    : settingsOpen || spaceSettingsTarget != null || roomSettingsRoom != null || aboutOpen
       ? SETTINGS_EXPAND_WIDTH
-      : legalOpen || browseTarget != null
+      : browseTarget != null
         ? WIDE_MODAL_EXPAND_WIDTH
-        : createOpen || spaceSetup != null || aboutOpen || helpOpen
+        : createOpen || spaceSetup != null
           ? MODAL_EXPAND_WIDTH
           : 0;
 
@@ -1560,8 +1556,6 @@ export function App(): React.JSX.Element {
     spaceSettingsTarget != null ||
     spaceSetup != null ||
     aboutOpen ||
-    legalOpen ||
-    helpOpen ||
     pendingTakeover != null ||
     incomingOffer != null ||
     browseTarget != null;
@@ -1758,9 +1752,6 @@ export function App(): React.JSX.Element {
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onOpenAbout={() => setAboutOpen(true)}
-        onOpenLegal={() => setLegalOpen(true)}
-        onOpenHelp={() => setHelpOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       <div className="app-body">
@@ -2319,10 +2310,9 @@ export function App(): React.JSX.Element {
           updateVersion={appUpdate.version}
           updateError={appUpdate.error}
           onCheckForUpdates={appUpdate.check}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
       )}
-      {legalOpen && <LegalModal onClose={() => setLegalOpen(false)} />}
-      {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
       {settingsOpen && (
         <Suspense fallback={null}>
         <SettingsModal

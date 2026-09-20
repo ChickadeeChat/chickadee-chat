@@ -49,6 +49,23 @@
 }
 
 
+.btn--secondary {
+  background: var(--card);
+  border-color: color-mix(in srgb, var(--dim) 30%, var(--border));
+  color: var(--text-sub);
+}
+
+.btn--secondary:hover:not(:disabled) {
+  background: var(--veil-2);
+  border-color: var(--dim);
+  color: var(--text);
+}
+
+.btn--secondary:active:not(:disabled) {
+  background: var(--veil-1);
+}
+
+
 .btn--ghost {
   color: var(--dim);
 }
@@ -85,6 +102,11 @@
 
 .btn--block {
   width: 100%;
+}
+
+.btn--pill {
+  border-radius: 9999px;
+  padding: var(--s-2) var(--s-5);
 }
 
 /* ── Menu surface primitive ──────────────────────────────────
@@ -1698,18 +1720,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: 0;
 }
 
-.brand-menu {
-  position: fixed;
-  z-index: var(--z-dropdown);
-  padding: var(--s-1);
-}
-
-.brand-menu__divider {
-  border: none;
-  height: 1px;
-  background: transparent;
-  margin: var(--s-3) 0 var(--s-2);
-}
 
 .title-bar__logo {
   width: 20px;
@@ -5633,7 +5643,30 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-4);
 }
 
-/* ── About modal ─────────────────────────────────────────── */
+/* About modal */
+.about-modal__sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  margin-bottom: var(--s-1);
+}
+
+.about-modal__sidebar-logo {
+  width: 18px;
+  height: 18px;
+  --logo-fill: var(--text-sub);
+  flex-shrink: 0;
+}
+
+.about-modal__sidebar-wordmark {
+  font-weight: var(--fw-2);
+  font-size: var(--fs-1);
+  letter-spacing: 0.05em;
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+
 .about-modal {
   display: flex;
   flex-direction: column;
@@ -5657,7 +5690,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--text-sub);
   font-size: var(--fs-1);
   line-height: var(--lh-2);
-  max-width: 320px;
+  max-width: 480px;
+}
+
+.about-modal__check-btn {
+  margin: var(--s-2) 0 var(--s-1);
 }
 
 .about-modal__update-status {

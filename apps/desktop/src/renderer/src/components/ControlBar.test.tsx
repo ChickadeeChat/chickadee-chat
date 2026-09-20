@@ -31,6 +31,8 @@ describe('ControlBar', () => {
     onToggleDeafen: vi.fn(),
     onOutputMenu: vi.fn(),
     selfSpeaking: false,
+    fillScreen: false,
+    menuOpen: false,
   };
 
   it('leaves room immediately on click when not broadcasting', () => {

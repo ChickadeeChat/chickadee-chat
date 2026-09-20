@@ -1,8 +1,6 @@
-import { useState } from 'react';
-import { MessageSquare, ChevronsLeft, Info, Scale, CircleHelp, Settings } from 'lucide-react';
+import { MessageSquare, ChevronsLeft } from 'lucide-react';
 import { Logo } from './Logo';
 import { WindowControls } from './WindowControls';
-import { ChevronMenu } from './ChevronMenu';
 
 /** A horizontal, non-slanted beamed sixteenth note icon. Avoids diagonal
  *  subpixel aliasing at small sizes (14px) on the title bar. */
@@ -29,7 +27,7 @@ function BeamedSixteenthNote({ size = 14, className }: { size?: number; classNam
 }
 
 interface TitleBarProps {
-  /** Master chat enable — off removes the toggle, matching the soundboard's. */
+  /** Master chat enable: off removes the toggle, matching the soundboard. */
   chatToggleVisible: boolean;
   chatOpen: boolean;
   chatUnreadCount: number;
@@ -44,9 +42,6 @@ interface TitleBarProps {
   compact: boolean;
   onToggleCompact: () => void;
   onOpenAbout: () => void;
-  onOpenLegal: () => void;
-  onOpenHelp: () => void;
-  onOpenSettings: () => void;
 }
 
 export function TitleBar({
@@ -62,13 +57,7 @@ export function TitleBar({
   compact,
   onToggleCompact,
   onOpenAbout,
-  onOpenLegal,
-  onOpenHelp,
-  onOpenSettings,
 }: TitleBarProps): React.JSX.Element {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
-
   const chatBadge = chatUnreadCount > 0 && (
     <span className="chat-badge">{chatUnreadCount > 99 ? '99+' : chatUnreadCount}</span>
   );
@@ -127,49 +116,19 @@ export function TitleBar({
       <div className="title-bar__center">
         <button
           className="title-bar__brand"
-          onClick={(e) => {
-            setMenuAnchor(e.currentTarget.getBoundingClientRect());
-            setMenuOpen((v) => !v);
-          }}
-          title="Chickadee Chat menu"
-          aria-label="Chickadee Chat menu"
+          onClick={onOpenAbout}
+          title="About Chickadee Chat"
+          aria-label="About Chickadee Chat"
         >
           <Logo size={16} staticLogo className="title-bar__logo" />
           <span className="title-bar__wordmark">CHICKADEE CHAT</span>
         </button>
-        {menuOpen && menuAnchor && (
-          <ChevronMenu
-            anchorRect={menuAnchor}
-            onClose={() => setMenuOpen(false)}
-            placement="below"
-            width={200}
-            className="brand-menu menu-surface"
-          >
-            <button className="menu-item" onClick={() => { onOpenAbout(); setMenuOpen(false); }}>
-              <Info size={16} />
-              <span>About</span>
-            </button>
-            <button className="menu-item" onClick={() => { onOpenLegal(); setMenuOpen(false); }}>
-              <Scale size={16} />
-              <span>Legal Information</span>
-            </button>
-            <button className="menu-item" onClick={() => { onOpenHelp(); setMenuOpen(false); }}>
-              <CircleHelp size={16} />
-              <span>Help</span>
-            </button>
-            <hr className="brand-menu__divider" />
-            <button className="menu-item" onClick={() => { onOpenSettings(); setMenuOpen(false); }}>
-              <Settings size={16} />
-              <span>Settings</span>
-            </button>
-          </ChevronMenu>
-        )}
       </div>
 
       <div className="title-bar__spacer" />
 
       <div className="title-bar__right">
-        {/* Ordered to match the docked panels — the caller resolves that from
+        {/* Ordered to match the docked panels: the caller resolves that from
             both panel positions plus the swap setting (`orderPanels`), which is
             not the swap setting alone: with the panels on opposite sides the
             sides decide the order and the swap is inert. */}
