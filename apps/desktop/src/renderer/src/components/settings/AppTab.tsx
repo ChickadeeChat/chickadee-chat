@@ -94,6 +94,18 @@ export function AppTab({
     setResetArmed(false);
     onResetPeerVolumes();
   };
+  const [resetSettingsArmed, setResetSettingsArmed] = useState(false);
+  const disarmResetSettings = useDismissTimeout(() => setResetSettingsArmed(false));
+  const onResetSettingsClick = (): void => {
+    if (!resetSettingsArmed) {
+      setResetSettingsArmed(true);
+      disarmResetSettings.arm(4000);
+      return;
+    }
+    disarmResetSettings.cancel();
+    setResetSettingsArmed(false);
+    onResetSettings();
+  };
   return (
     <>
       <SettingsSection id="section-app-window" title="Startup & Window" />
@@ -138,12 +150,6 @@ export function AppTab({
         onChange={onChangeRememberWindowBounds}
       />
 
-      <SettingsRow label="Reset layout & sizes" hint="Recenter the window and restore the sidebar and panels to default sizes.">
-        <button className="btn" onClick={onResetLayout}>
-          Reset Layout
-        </button>
-      </SettingsRow>
-
       <hr className="settings-divider" />
       <SettingsSection id="section-app-backup" title="Backup & Restore" />
 
@@ -171,6 +177,12 @@ export function AppTab({
       <hr className="settings-divider" />
       <SettingsSection id="section-app-reset" title="Reset" />
 
+      <SettingsRow label="Reset layout & sizes" hint="Recenter the window and restore the sidebar and panels to default sizes.">
+        <button className="seg-btn" onClick={onResetLayout}>
+          Reset layout
+        </button>
+      </SettingsRow>
+
       <SettingsRow
         label="Per-person volumes"
         hint={
@@ -192,8 +204,8 @@ export function AppTab({
         label={<span style={{ color: 'var(--red)', fontWeight: 'var(--fw-2)' }}>Reset Application Settings</span>}
         hint="Restore settings to defaults. Profiles and Spaces are preserved."
       >
-        <button className="btn btn--danger" onClick={onResetSettings}>
-          Reset Settings
+        <button className="btn btn--danger" onClick={onResetSettingsClick}>
+          {resetSettingsArmed ? 'Confirm reset' : 'Reset Settings'}
         </button>
       </SettingsRow>
     </>
