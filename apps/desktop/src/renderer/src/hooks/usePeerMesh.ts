@@ -557,10 +557,12 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
     const handle: MessageListener = (msg) => {
       switch (msg.type) {
         case 'welcome': {
-          // A second welcome means we reconnected with a fresh identity: peers
-          // tore down their links to our old id when our socket dropped, so
-          // rebuild every link from scratch (local media streams are kept).
-          const isReconnect = selfIdRef.current !== null;
+          // Every welcome rebuilds every link (local media streams are kept): a
+          // new room holds other peers, and after a reconnect peers tore down
+          // their links to our old id. Only a NEW id means a new socket and a
+          // Peer the server rebuilt from the join; a room join, switch or leave
+          // keeps our id and our Peer, which the new room learns from peer-joined.
+          const isReconnect = selfIdRef.current !== null && selfIdRef.current !== msg.selfId;
           selfIdRef.current = msg.selfId;
           for (const link of linksRef.current.values()) link.close();
           linksRef.current.clear();

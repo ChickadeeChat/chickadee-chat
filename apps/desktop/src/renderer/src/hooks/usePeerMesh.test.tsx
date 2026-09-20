@@ -125,6 +125,31 @@ describe('link lifecycle', () => {
     expect(FakePeerConnection.instances).toHaveLength(4);
   });
 
+  // The server answers every room join, switch and leave with a welcome that
+  // keeps our id, and keeps our Peer across it; the new room already learned
+  // it from peer-joined. Only a new socket, a new id, starts from a fresh Peer.
+  it('tells the room our profile again after a reconnect, never after a room change', async () => {
+    const { deliver, setPeers, sent } = setup();
+    const told = (): string[] =>
+      sent.map((m) => m.type).filter((t) => ['avatar-state', 'voice-state', 'accent-state'].includes(t));
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    const inFirstRoom = FakePeerConnection.instances[0]!;
+
+    setPeers([peer('b')]);
+    deliver(welcome([peer('b')]));
+    await settle();
+    // The links still go, since the room we left holds none of these peers.
+    expect(inFirstRoom.closed).toBe(true);
+    expect(FakePeerConnection.instances).toHaveLength(2);
+    expect(told()).toEqual([]);
+
+    deliver(welcome([peer('b')], 'self-2'));
+    await settle();
+    expect(told()).toEqual(['avatar-state', 'voice-state', 'accent-state']);
+  });
+
   it('drops only its own half on an inbound relink, and waits for the offer', async () => {
     const { deliver, setPeers } = setup();
     setPeers([peer('a'), peer('b')]);
