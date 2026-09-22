@@ -119,6 +119,44 @@ describe('ColorPicker', () => {
     expect(readSetting('customColors')).toEqual(['#222222']);
   });
 
+  it('resets to fallback when forgetting the active custom swatch', () => {
+    writeSetting('customColors', ['#111111', '#222222']);
+    const onPick = vi.fn();
+    const view = render(
+      <ColorPicker value="#222222" onPick={onPick} fallback="#ff6700" label="color" />,
+    );
+    fireEvent.click(view.getByLabelText('Forget the custom color #222222'));
+    expect(readSetting('customColors')).toEqual(['#111111']);
+    expect(onPick).toHaveBeenCalledWith('#ff6700');
+  });
+
+  it('falls back to SELF_COLOR if fallback equals the active swatch being forgotten', () => {
+    writeSetting('customColors', ['#111111', '#222222']);
+    const onPick = vi.fn();
+    const view = render(
+      <ColorPicker value="#222222" onPick={onPick} fallback="#222222" label="color" />,
+    );
+    fireEvent.click(view.getByLabelText('Forget the custom color #222222'));
+    expect(readSetting('customColors')).toEqual(['#111111']);
+    expect(onPick).toHaveBeenCalledWith('#ff6700');
+  });
+
+  it('does not linger as an unlisted swatch when deleting the active custom swatch at cap', () => {
+    const full = Array.from({ length: MAX_CUSTOM_COLORS }, (_, i) => `#0000${i}${i}`);
+    writeSetting('customColors', full);
+    const activeColor = full[MAX_CUSTOM_COLORS - 1];
+    const onPick = vi.fn();
+    const view = render(
+      <ColorPicker value={activeColor} onPick={onPick} fallback={activeColor} label="color" />,
+    );
+    fireEvent.click(view.getByLabelText(`Forget the custom color ${activeColor}`));
+    expect(readSetting('customColors')).toEqual(full.slice(0, MAX_CUSTOM_COLORS - 1));
+    expect(onPick).toHaveBeenCalledWith('#ff6700');
+    expect(view.queryByLabelText(`Use custom color ${activeColor}`)).toBeNull();
+    expect(view.queryByLabelText(`Use color ${activeColor}`)).toBeNull();
+    expect(view.getByLabelText('Pick a custom color')).toBeTruthy();
+  });
+
   it('shows a current color that is neither a preset nor remembered, where a new one lands', () => {
     writeSetting('customColors', ['#111111']);
     const { view } = setup('#abcdef');
@@ -165,7 +203,7 @@ describe('ColorPicker', () => {
     const view = render(
       <ColorPicker value={null} onPick={onPick} fallback="#ff6700" label="color" random />,
     );
-    fireEvent.click(view.getByText('Random'));
+    fireEvent.click(view.getByLabelText(/random/i));
     const [rolled] = onPick.mock.calls[0];
     expect(readSetting('customColors')).toEqual(['#111111', rolled]);
   });
@@ -177,7 +215,7 @@ describe('ColorPicker', () => {
     const view = render(
       <ColorPicker value={null} onPick={onPick} fallback="#ff6700" label="color" random />,
     );
-    fireEvent.click(view.getByText('Random'));
+    fireEvent.click(view.getByLabelText(/random/i));
     const [rolled] = onPick.mock.calls[0];
     const updated = readSetting('customColors');
     expect(updated.length).toBe(MAX_CUSTOM_COLORS);
@@ -187,6 +225,16 @@ describe('ColorPicker', () => {
     view.rerender(<ColorPicker value="#ff6700" onPick={onPick} fallback="#ff6700" label="color" random />);
     expect(view.getByLabelText(`Use color ${rolled}`)).toBeTruthy();
     expect(view.queryByLabelText(`Use custom color ${rolled}`)).toBeNull();
+  });
+
+  it('fires onReset when the reset action swatch is clicked', () => {
+    const onPick = vi.fn();
+    const onReset = vi.fn();
+    const view = render(
+      <ColorPicker value="#112233" onPick={onPick} onReset={onReset} fallback="#ff6700" label="accent color" />,
+    );
+    fireEvent.click(view.getByLabelText('Reset accent color to default'));
+    expect(onReset).toHaveBeenCalledTimes(1);
   });
 
   it('does not double up on the draft: the add slot is the only copy', () => {

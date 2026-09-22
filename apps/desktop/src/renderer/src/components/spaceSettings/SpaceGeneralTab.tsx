@@ -137,17 +137,10 @@ export function SpaceGeneralTab({
             <ColorPicker
               value={uiAccentColor || SELF_COLOR}
               onPick={(c) => onSaveUiAccent(space.id, c)}
+              onReset={() => onSaveUiAccent(space.id, null)}
               fallback={SELF_COLOR}
               label="Space UI accent color"
-            >
-              <button
-                type="button"
-                className="seg-btn accent-reset"
-                onClick={() => onSaveUiAccent(space.id, null)}
-              >
-                Reset
-              </button>
-            </ColorPicker>
+            />
           </div>
         </>
       )}

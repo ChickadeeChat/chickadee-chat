@@ -51,17 +51,10 @@ export function UiTab(): React.JSX.Element {
         <ColorPicker
           value={uiAccentColor || SELF_COLOR}
           onPick={onChangeUiAccentColor}
+          onReset={() => onChangeUiAccentColor(SELF_COLOR)}
           fallback={SELF_COLOR}
           label="UI accent color"
-        >
-          <button
-            type="button"
-            className="seg-btn accent-reset"
-            onClick={() => onChangeUiAccentColor(SELF_COLOR)}
-          >
-            Reset
-          </button>
-        </ColorPicker>
+        />
       </div>
 
       <hr className="settings-divider" />

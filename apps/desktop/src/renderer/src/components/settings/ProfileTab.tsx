@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AvatarCropModal } from '../AvatarCropModal';
-import { contrastInk } from '../../lib/userColors';
+import { contrastInk, SELF_COLOR } from '../../lib/userColors';
 import { ColorPicker } from '../ColorPicker';
 import { useSetting } from '../../hooks/useSetting';
 import { SelectRow } from './SelectRow';
@@ -54,7 +54,7 @@ export function ProfileTab({
           onBlur={commitName}
           onKeyDown={(e) => e.key === 'Enter' && commitName()}
           maxLength={32}
-          style={{ width: '220px' }}
+          style={{ width: '320px' }}
         />
       </div>
 
@@ -97,7 +97,7 @@ export function ProfileTab({
           <span>User Accent Color</span>
           <span className="hint">Avatar ring and speaking glow color.</span>
         </div>
-        <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={selfColor} label="accent color" random />
+        <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
       </div>
 
       <hr className="settings-divider" />

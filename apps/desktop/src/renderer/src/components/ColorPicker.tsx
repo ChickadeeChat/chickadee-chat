@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { RotateCcw, Shuffle, X } from 'lucide-react';
 import { useSetting } from '../hooks/useSetting';
 import { readSetting } from '../lib/settings';
-import { MAX_CUSTOM_COLORS, randomAccentColor, rememberColor, rememberRandomColor, replaceCustomColor, USER_COLORS } from '../lib/userColors';
+import { MAX_CUSTOM_COLORS, randomAccentColor, rememberColor, rememberRandomColor, replaceCustomColor, SELF_COLOR, USER_COLORS } from '../lib/userColors';
 
 interface ColorPickerProps {
   /** The selected color ('#rrggbb'); '' or null when nothing is picked. */
@@ -21,6 +21,8 @@ interface ColorPickerProps {
   label: string;
   /** Offers a Random button; what it rolls is remembered like a mixed color. */
   random?: boolean;
+  /** Offers a Reset button to return to default/unset color. */
+  onReset?: () => void;
   /** Trailing actions (Random / Reset), at the end of the custom row. */
   children?: React.ReactNode;
 }
@@ -60,6 +62,7 @@ export function ColorPicker({
   fallback,
   label,
   random,
+  onReset,
   children,
 }: ColorPickerProps): React.JSX.Element {
   const [customColors, setCustomColors] = useSetting('customColors');
@@ -67,6 +70,7 @@ export function ColorPicker({
   const pendingRef = useRef<string | null>(null);
   const [editing, setEditing] = useState<Edit | null>(null);
   const editRef = useRef<Edit | null>(null);
+  const [deletedColor, setDeletedColor] = useState<string | null>(null);
   const addRef = useRef<HTMLLabelElement>(null);
   const canAdd = customColors.length < MAX_CUSTOM_COLORS;
 
@@ -133,7 +137,10 @@ export function ColorPicker({
         type="button"
         className={`accent-swatch${color.toLowerCase() === shown ? ' accent-swatch--active' : ''}`}
         style={{ background: color }}
-        onClick={() => onPick(color)}
+        onClick={() => {
+          setDeletedColor(null);
+          onPick(color);
+        }}
         onDoubleClick={onEdit}
         aria-label={`Use ${label} ${color}`}
       />
@@ -141,6 +148,7 @@ export function ColorPicker({
   }
 
   function draft(next: string): void {
+    setDeletedColor(null);
     const color = next.toLowerCase();
     pendingRef.current = color;
     setPending(color);
@@ -148,6 +156,7 @@ export function ColorPicker({
   }
 
   function startEdit(index: number, color: string, input: HTMLInputElement): void {
+    setDeletedColor(null);
     const from = color.toLowerCase();
     editRef.current = { index, from, color: from };
     input.showPicker();
@@ -187,13 +196,32 @@ export function ColorPicker({
               className="color-picker__forget"
               title="Forget this color"
               aria-label={`Forget the custom color ${c}`}
-              onClick={() => setCustomColors(customColors.filter((_, idx) => idx !== i))}
+              onClick={() => {
+                const lower = c.toLowerCase();
+                setCustomColors(customColors.filter((_, idx) => idx !== i));
+                setDeletedColor(lower);
+                if (editing?.index === i) {
+                  editRef.current = null;
+                  setEditing(null);
+                }
+                if (lower === shown) {
+                  const candidate =
+                    fallback && fallback.toLowerCase() !== lower
+                      ? fallback
+                      : SELF_COLOR;
+                  const nextFallback =
+                    candidate.toLowerCase() !== lower
+                      ? candidate
+                      : USER_COLORS[1];
+                  (onDraft ?? onPick)(nextFallback);
+                }
+              }}
             >
               <X size={9} />
             </button>
           </span>
         ))}
-        {shown && !listed && shown !== pending && shown !== editing?.color && (
+        {shown && !listed && shown !== pending && shown !== editing?.color && shown !== deletedColor && (
           <button
             type="button"
             className="accent-swatch accent-swatch--active"
@@ -223,17 +251,30 @@ export function ColorPicker({
             />
           </label>
         )}
+        {onReset && (
+          <button
+            type="button"
+            className="accent-swatch accent-swatch--action"
+            title={`Reset ${label} to default`}
+            aria-label={`Reset ${label} to default`}
+            onClick={onReset}
+          >
+            <RotateCcw size={14} />
+          </button>
+        )}
         {random && (
           <button
             type="button"
-            className="seg-btn accent-reset"
+            className="accent-swatch accent-swatch--action"
+            title={`Roll random ${label}`}
+            aria-label={`Roll random ${label}`}
             onClick={() => {
               const color = randomAccentColor();
               setCustomColors(rememberRandomColor(readSetting('customColors'), color));
               onPick(color);
             }}
           >
-            Random
+            <Shuffle size={14} />
           </button>
         )}
         {children}
