@@ -2671,7 +2671,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   position: absolute;
   top: 10px;
   left: 10px;
-  right: 10px;
+  right: calc(180px + var(--s-2));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2712,14 +2712,21 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 
-.screen__leave {
+.screen__actions {
   position: absolute;
   top: 10px;
   right: 10px;
   z-index: 3;
   display: flex;
   align-items: center;
+  gap: var(--s-1);
+}
+
+.screen__leave {
+  display: flex;
+  align-items: center;
   gap: var(--s-2);
+  height: 40px;
   padding: var(--s-1) var(--s-3);
   font-size: var(--fs-1);
   font-weight: var(--fw-2);
@@ -2747,17 +2754,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: scale(0.95);
 }
 
-/* Bottom-right — the stage's other corners are .screen__info (top-left),
-   .screen__leave (top-right), and the screen-audio volume pill (bottom-left). */
 .screen__fillscreen {
-  position: absolute;
-  bottom: 10px;
-  right: 10px;
-  z-index: 3;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   color: var(--on-media);
   background: var(--scrim-media);
@@ -2766,6 +2767,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
+}
+
+.screen__fillscreen svg {
+  width: 20px;
+  height: 20px;
 }
 
 .screen:hover .screen__fillscreen,
@@ -2783,9 +2789,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Screen-share audio volume control: reuses .tile__volume, fading in with the
-   stage hover like .screen__info/.screen__leave. Bottom-left; the stage's other
-   corners are .screen__info (name + watchers, top-left) and .screen__leave
-   (top-right). */
+   stage hover like .screen__info/.screen__actions. Bottom-left; stage actions
+   (.screen__fillscreen and .screen__leave) sit at top-right. */
 .screen .tile__volume {
   opacity: 0;
 }
@@ -2833,13 +2838,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 
   .screen__leave {
-    padding: var(--s-1);
-  }
-
-  /* Clear of the now icon-only leave button (10px inset + 24px + a gap), which
-     shares the top edge and appears on the same hover. */
-  .screen__info {
-    right: calc(34px + var(--s-2));
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
   }
 
   .screen__fillscreen {
@@ -2850,6 +2852,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   .screen__fillscreen svg {
     width: 16px;
     height: 16px;
+  }
+
+  /* Clear of the icon-only top-right actions */
+  .screen__info {
+    right: calc(74px + var(--s-2));
   }
 }
 

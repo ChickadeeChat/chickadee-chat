@@ -956,7 +956,7 @@ export function App(): React.JSX.Element {
 
   // Stage (spotlight) slot: claim/release intent, screen-share auto-claim,
   // take-over prompt, and the reconnect re-claim.
-  const { pendingTakeover, cancelTakeover, confirmTakeover, spotlightCamera, unspotlight } =
+  const { pendingTakeover, cancelTakeover, confirmTakeover, spotlightCamera } =
     useStageSpotlight({
       status: signaling.status,
       selfId: signaling.selfId,
@@ -1893,13 +1893,6 @@ export function App(): React.JSX.Element {
                           isRemoteScreenStage && stagePeer ? () => toggleScreenMute(stagePeer.id) : undefined
                         }
                         onLeave={!isSelfStage && stageUserId ? () => leaveVideo(stageUserId) : undefined}
-                        onUnspotlight={
-                          isSelfStage
-                            ? signaling.spotlightKind === 'screen'
-                              ? mesh.stopScreenShare
-                              : unspotlight
-                            : undefined
-                        }
                         fillScreen={fillScreenState.fillScreen}
                         onToggleFillScreen={fillScreenState.toggleFillScreen}
                         selfMuted={!micButtonOn}

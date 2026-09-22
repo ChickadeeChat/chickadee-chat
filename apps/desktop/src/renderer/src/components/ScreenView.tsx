@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EyeOff, Eye, Minimize2, Expand, Shrink, MicOff, HeadphoneOff } from 'lucide-react';
+import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff } from 'lucide-react';
 import { useAudioGraph } from '../hooks/useAudioGraph';
 import { TileVolumeControl } from './TileVolumeControl';
 
@@ -15,8 +15,6 @@ export interface ScreenViewProps {
   onLeave?: () => void;
   /** Self only: display names of peers currently watching our stream. */
   watcherNames?: string[];
-  /** Self only: drop this stream off the stage (stop screen share / unspotlight camera). */
-  onUnspotlight?: () => void;
   /**
    * Remote screen share only: this peer's screen-share audio gain (0–2,
    * already folded in deafen/master-output-volume) — independent of their
@@ -51,7 +49,6 @@ export function ScreenView({
   windowVisible = true,
   onLeave,
   watcherNames,
-  onUnspotlight,
   screenAudioVolume,
   screenAudioLevel,
   onScreenAudioVolumeChange,
@@ -133,39 +130,29 @@ export function ScreenView({
           />
         )}
       </div>
-      <button
-        type="button"
-        className="screen__fillscreen"
-        onClick={onToggleFillScreen}
-        title={fillScreen ? 'Exit fill screen' : 'Fill screen'}
-        aria-label={fillScreen ? 'Exit fill screen' : 'Fill screen'}
-      >
-        {fillScreen ? <Shrink size={28} strokeWidth={2.5} /> : <Expand size={28} strokeWidth={2.5} />}
-      </button>
-      {isSelf && onUnspotlight && (
+      <div className="screen__actions">
+        {!isSelf && onLeave && (
+          <button
+            type="button"
+            className="screen__leave"
+            onClick={onLeave}
+            title="Stop watching"
+            aria-label="Stop watching"
+          >
+            <EyeOff size={16} strokeWidth={2.5} />
+            <span className="screen__leave-label">Stop watching</span>
+          </button>
+        )}
         <button
           type="button"
-          className="screen__leave"
-          onClick={onUnspotlight}
-          title={kind === 'camera' ? 'Remove from stage' : 'Stop sharing'}
-          aria-label={kind === 'camera' ? 'Unspotlight' : 'Stop sharing'}
+          className="screen__fillscreen"
+          onClick={onToggleFillScreen}
+          title={fillScreen ? 'Exit fill screen' : 'Fill screen'}
+          aria-label={fillScreen ? 'Exit fill screen' : 'Fill screen'}
         >
-          <Minimize2 size={14} strokeWidth={2.5} />
-          <span className="screen__leave-label">{kind === 'camera' ? 'Unspotlight' : 'Stop sharing'}</span>
+          {fillScreen ? <Shrink size={20} strokeWidth={2.5} /> : <Expand size={20} strokeWidth={2.5} />}
         </button>
-      )}
-      {!isSelf && onLeave && (
-        <button
-          type="button"
-          className="screen__leave"
-          onClick={onLeave}
-          title="Stop watching"
-          aria-label="Stop watching"
-        >
-          <EyeOff size={14} strokeWidth={2.5} />
-          <span className="screen__leave-label">Stop watching</span>
-        </button>
-      )}
+      </div>
     </div>
   );
 }
