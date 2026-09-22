@@ -53,11 +53,13 @@ describe('ControlBar', () => {
     expect(stopShareBtn.classList.contains('ctrl-btn--danger')).toBe(true);
 
     const leaveBtn = screen.getByRole('button', { name: 'Leave' });
+    expect(leaveBtn.getAttribute('title')).toBe('Leave room');
     fireEvent.click(leaveBtn);
 
     expect(onLeave).not.toHaveBeenCalled();
     const confirmBtn = screen.getByRole('button', { name: 'Confirm' });
     expect(confirmBtn).toBeDefined();
+    expect(confirmBtn.getAttribute('title')).toBe('Confirm leave');
 
     fireEvent.click(confirmBtn);
     expect(onLeave).toHaveBeenCalledTimes(1);

@@ -8,6 +8,7 @@ import {
   ScreenShare,
   ScreenShareOff,
   PhoneOff,
+  AlertTriangle,
   Headphones,
   HeadphoneOff,
   ChevronUp,
@@ -235,8 +236,9 @@ export function ControlBar({
         )}
 
         <ControlButton
-          icon={PhoneOff}
+          icon={leaveArmed ? AlertTriangle : PhoneOff}
           label={leaveArmed ? 'Confirm' : 'Leave'}
+          title={leaveArmed ? 'Confirm leave' : 'Leave room'}
           state="leave"
           onClick={handleLeaveClick}
         />
