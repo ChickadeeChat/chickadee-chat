@@ -22,12 +22,14 @@ export interface SoundboardLibraryView extends SoundboardLibrary {
   active: SoundboardLibraryClip[];
 }
 
+export type SoundboardLibraryNotice = string | { text: string; title?: string };
+
 export interface SoundboardLibraryStatus {
   /** A pick is being ingested. The native dialog is effectively singleton, so every Add Sound button waits. */
   adding: boolean;
   addError: string | null;
   /** Why the last edit did less than it was asked, e.g. the active cap. */
-  notice: string | null;
+  notice: SoundboardLibraryNotice | null;
 }
 
 let library: SoundboardLibraryView = { clips: [], groups: [], active: [] };
@@ -103,14 +105,14 @@ const NOTICE_MS = 3000;
 const noticeTimers: Partial<Record<'addError' | 'notice', ReturnType<typeof setTimeout>>> = {};
 
 /** A new message restarts its timer, as useAutoClearError does. */
-function flash(key: 'addError' | 'notice', message: string): void {
+function flash(key: 'addError' | 'notice', message: string | SoundboardLibraryNotice): void {
   clearTimeout(noticeTimers[key]);
-  setStatus({ [key]: message });
+  setStatus({ [key]: message } as Partial<SoundboardLibraryStatus>);
   noticeTimers[key] = setTimeout(() => setStatus({ [key]: null }), NOTICE_MS);
 }
 
 /** Asks main for nothing while the soundboard is off, and reports whatever `noticeFor` makes of the answer. */
-function edit(change: SoundboardLibraryEdit, noticeFor?: (result: SoundboardEditResult) => string | null): void {
+function edit(change: SoundboardLibraryEdit, noticeFor?: (result: SoundboardEditResult) => SoundboardLibraryNotice | null): void {
   if (!readSetting('soundboardEnabled')) return;
   void window.chickadee?.soundboard.edit(change).then((result) => {
     const notice = noticeFor?.(result);
@@ -118,7 +120,10 @@ function edit(change: SoundboardLibraryEdit, noticeFor?: (result: SoundboardEdit
   });
 }
 
-const CAP_NOTICE = `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use. Deactivate or remove a sound first.`;
+const CAP_NOTICE: SoundboardLibraryNotice = {
+  text: `${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit reached`,
+  title: `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use. Deactivate or remove a sound first.`,
+};
 
 export const removeClip = (hash: string): void => edit({ type: 'remove-clip', hash });
 
@@ -139,7 +144,10 @@ export const setClipShared = (hash: string, shared: boolean): void =>
 const setGroupShared = (id: string, shared: boolean): void =>
   edit({ type: 'set-group-shared', id, shared }, (r) =>
     r.skipped
-      ? `${r.skipped} clip${r.skipped === 1 ? '' : 's'} could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`
+      ? {
+          text: `${r.skipped} clip${r.skipped === 1 ? '' : 's'} skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
+          title: `${r.skipped} clip${r.skipped === 1 ? '' : 's'} could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
+        }
       : null,
   );
 

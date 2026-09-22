@@ -237,9 +237,13 @@ export function SoundboardManager({
           <div className="soundboard-manager__column-header">
             <h4 className="soundboard-manager__column-title">Sound Catalog</h4>
             {notice ? (
-              <span className="soundboard-manager__notice" role="status" title={notice}>
+              <span
+                className="soundboard-manager__notice"
+                role="status"
+                title={(typeof notice === 'string' ? notice : notice.title) ?? (typeof notice === 'string' ? notice : notice.text)}
+              >
                 <AlertTriangle size={12} />
-                {notice}
+                {typeof notice === 'string' ? notice : notice.text}
               </span>
             ) : (
               <span className="soundboard-manager__counts">

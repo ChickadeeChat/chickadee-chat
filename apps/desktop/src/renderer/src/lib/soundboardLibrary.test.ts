@@ -111,15 +111,34 @@ describe('the library mirror', () => {
 });
 
 describe('edits', () => {
-  const CAP = `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use. Deactivate or remove a sound first.`;
+  const CAP = {
+    text: `${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit reached`,
+    title: `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use. Deactivate or remove a sound first.`,
+  };
 
   it.each([
     ['a group past the ceiling', (l: Library) => l.createGroup('Party'), { ok: false, error: 'too-many-groups' }, "You've reached the group limit."],
     ['an empty group name', (l: Library) => l.createGroup(' '), { ok: false, error: 'invalid' }, 'Enter a group name.'],
     ['a refused group rename', (l: Library) => l.renameGroup('g', ''), { ok: false, error: 'invalid' }, 'Enter a group name.'],
     ['one clip past the cap', (l: Library) => l.setClipShared('h', true), { ok: false, error: 'too-many-active-clips' }, CAP],
-    ['a group that did not fit', (l: Library) => l.toggleGroup('g'), { ok: true, skipped: 3 }, `3 clips could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`],
-    ['one clip that did not fit', (l: Library) => l.toggleGroup('g'), { ok: true, skipped: 1 }, `1 clip could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`],
+    [
+      'a group that did not fit',
+      (l: Library) => l.toggleGroup('g'),
+      { ok: true, skipped: 3 },
+      {
+        text: `3 clips skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
+        title: `3 clips could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
+      },
+    ],
+    [
+      'one clip that did not fit',
+      (l: Library) => l.toggleGroup('g'),
+      { ok: true, skipped: 1 },
+      {
+        text: `1 clip skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
+        title: `1 clip could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
+      },
+    ],
     ['a refused clip rename', (l: Library) => l.renameClip('h', ''), { ok: false, error: 'invalid' }, 'Enter a sound name.'],
     ['a refused icon', (l: Library) => l.setClipIcon('h', null), { ok: false, error: 'invalid' }, "Couldn't set that icon."],
     ['a refused colour', (l: Library) => l.setClipColor('h', null), { ok: false, error: 'invalid' }, "Couldn't set that color."],
@@ -130,7 +149,7 @@ describe('edits', () => {
     run(library);
     await settle();
 
-    expect(library.readSoundboardLibraryStatus().notice).toBe(notice);
+    expect(library.readSoundboardLibraryStatus().notice).toEqual(notice);
   });
 
   it.each([
