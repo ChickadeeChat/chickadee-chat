@@ -110,7 +110,7 @@ export function SidebarSelf({
           style={{ '--user-accent': selfColor } as React.CSSProperties}
           title={selfName || 'You'}
         >
-          {selfName || 'You'}
+          <span className="self__name-text">{selfName || 'You'}</span>
           {isOwner && <RoleStar role="owner" />}
           {sharingLabel && (
             <span className="self__sharing" title={sharingLabel} role="img" aria-label={sharingLabel}>

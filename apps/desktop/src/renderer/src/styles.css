@@ -1053,15 +1053,23 @@
 }
 
 .friend-row__name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
   /* The user's own accent, injected per row (--off below overrides it back to
      --dim, so an offline row still reads as offline). */
   color: var(--user-accent, var(--text));
   line-height: var(--lh-1);
-  white-space: nowrap;
+}
+
+.friend-row__name-text,
+.self__name-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .friend-row__name--off {
@@ -1092,6 +1100,8 @@
   /* Un-bolds from the parent __name (fw-2). */
   font-weight: var(--fw-1);
   margin-left: var(--s-2);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* Authority badge (gold = Space Owner, silver = room moderator).
@@ -1307,14 +1317,13 @@
 }
 
 .self__name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
   color: var(--user-accent, var(--text));
-  /* Had no truncation at all, so a long name overflowed the footer; a status
-     line beneath makes that far more likely. Full name on the title attr. */
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: var(--lh-1);
 }
 
 /* Second line under the self name. .sidebar__self keeps its hard 76px height:

@@ -68,9 +68,9 @@ describe('SidebarSelf', () => {
     expect(container.querySelector<HTMLButtonElement>('.self__mini-btn')?.disabled).toBe(false);
   });
 
-  it('renders self username correctly', () => {
+  it('renders self username correctly inside self__name-text', () => {
     const { container } = render(<SidebarSelf {...baseProps} selfName="Alice" />);
-    const nameEl = container.querySelector('.self__name');
-    expect(nameEl?.textContent).toContain('Alice');
+    const textEl = container.querySelector('.self__name .self__name-text');
+    expect(textEl?.textContent).toBe('Alice');
   });
 });

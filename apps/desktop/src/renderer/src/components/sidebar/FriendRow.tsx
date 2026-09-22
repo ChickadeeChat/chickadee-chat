@@ -107,7 +107,7 @@ function FriendRowImpl({
           style={{ '--user-accent': u.color } as React.CSSProperties}
           title={u.name}
         >
-          {u.name}
+          <span className="friend-row__name-text">{u.name}</span>
           {role && <RoleStar role={role} />}
           {u.where ? <span className="friend-row__where">{u.where}</span> : null}
         </div>

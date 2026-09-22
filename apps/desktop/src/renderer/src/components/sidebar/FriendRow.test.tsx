@@ -57,4 +57,10 @@ describe('FriendRow actions', () => {
     render(<FriendRow user={user('offline')} onSendFile={vi.fn()} canBrowse onBrowseFolder={vi.fn()} />);
     expect(actions()).toEqual([]);
   });
+
+  it('renders user name inside friend-row__name-text', () => {
+    const { container } = render(<FriendRow user={user()} />);
+    const textEl = container.querySelector('.friend-row__name .friend-row__name-text');
+    expect(textEl?.textContent).toBe('Ada');
+  });
 });
