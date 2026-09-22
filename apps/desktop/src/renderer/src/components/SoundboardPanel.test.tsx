@@ -141,4 +141,32 @@ describe('SoundboardPanel', () => {
 
     expect(unavailable()).toBe(true);
   });
+
+  it('renders bank pills with active and partial state classes', () => {
+    const ownClips: SoundboardLibraryClip[] = [
+      { hash: 'h-1', name: 'Clip 1', durationMs: 1000, sizeBytes: 1024, groupId: 'g1', shared: true },
+      { hash: 'h-2', name: 'Clip 2', durationMs: 1000, sizeBytes: 1024, groupId: 'g1', shared: false },
+      { hash: 'h-3', name: 'Clip 3', durationMs: 1000, sizeBytes: 1024, groupId: 'g2', shared: true },
+    ];
+    act(() =>
+      pushLibrary({
+        clips: ownClips,
+        groups: [
+          { id: 'g1', name: 'Group 1' },
+          { id: 'g2', name: 'Group 2' },
+        ],
+      }),
+    );
+
+    const { container } = render(<SoundboardPanel {...baseProps} />);
+    const banks = container.querySelectorAll<HTMLButtonElement>('.soundboard-panel__bank');
+    expect(banks).toHaveLength(2);
+
+    expect(banks[0].classList.contains('seg-btn--soundboard-partial')).toBe(true);
+    expect(banks[0].classList.contains('seg-btn--soundboard-active')).toBe(false);
+
+    expect(banks[1].classList.contains('seg-btn--soundboard-active')).toBe(true);
+    expect(banks[1].classList.contains('seg-btn--soundboard-partial')).toBe(false);
+  });
 });
+

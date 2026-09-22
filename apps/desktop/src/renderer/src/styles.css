@@ -7980,9 +7980,9 @@ button.space-banner-preview:has(img) {
 }
 
 .seg-btn--soundboard-partial {
-  border-color: var(--orange);
-  color: var(--accent-ink);
-  background: color-mix(in srgb, var(--orange) 14%, transparent);
+  border-color: var(--partial);
+  color: var(--partial);
+  background: color-mix(in srgb, var(--partial) 14%, transparent);
 }
 
 .seg-btn--soundboard-inactive {

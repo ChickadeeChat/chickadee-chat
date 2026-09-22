@@ -24,6 +24,7 @@
   --green: #5fb81f;
   --orange: #ff6700;
   --red: #c20114;
+  --partial: #ff6700;
 
   /* The accent as INK. #FF6700 is a fill/ring color; as text or a focus
      indicator on paper it fails contrast (2.3:1), so light deepens it to a
