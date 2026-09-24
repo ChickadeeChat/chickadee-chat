@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import { useStageSpotlight, type StageSpotlightArgs } from './useStageSpotlight';
+import type { MessageListener } from './useSignaling';
+
+const peers = [
+  { id: 'peer-b', displayName: 'Bob' },
+  { id: 'peer-c', displayName: 'Cara' },
+];
+
+function setup(initial: Partial<StageSpotlightArgs> = {}) {
+  let listener: MessageListener | null = null;
+  const fns = {
+    claimSpotlight: vi.fn(),
+    releaseSpotlight: vi.fn(),
+    stopScreenShare: vi.fn(),
+    onTakenOver: vi.fn(),
+    subscribe: vi.fn((l: MessageListener) => {
+      listener = l;
+      return () => {};
+    }),
+  };
+  let props: StageSpotlightArgs = {
+    status: 'connected',
+    selfId: 'self',
+    spotlightHolderId: null,
+    sharingScreen: false,
+    cameraEnabled: false,
+    currentRoomId: 'room-1',
+    peers,
+    ...fns,
+    ...initial,
+  };
+  const hook = renderHook((p: StageSpotlightArgs) => useStageSpotlight(p), { initialProps: props });
+  const update = (patch: Partial<StageSpotlightArgs>) => {
+    props = { ...props, ...patch };
+    hook.rerender(props);
+  };
+  const busy = (holderId: string) => act(() => listener?.({ type: 'spotlight-busy', holderId }));
+  return { ...fns, result: hook.result, update, busy };
+}
+
+describe('useStageSpotlight', () => {
+  it('claims the stage when a share starts and releases it when the share stops', () => {
+    const s = setup();
+    s.update({ sharingScreen: true });
+    expect(s.claimSpotlight).toHaveBeenCalledWith('screen');
+    s.update({ spotlightHolderId: 'self' });
+    s.update({ sharingScreen: false });
+    expect(s.releaseSpotlight).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops a taken-over screen share and names who took the stage', () => {
+    const s = setup();
+    s.update({ sharingScreen: true });
+    s.update({ spotlightHolderId: 'self' });
+    s.update({ spotlightHolderId: 'peer-b' });
+    expect(s.stopScreenShare).toHaveBeenCalledTimes(1);
+    expect(s.onTakenOver).toHaveBeenCalledWith('Bob');
+  });
+
+  it('keeps a taken-over camera running', () => {
+    const s = setup({ cameraEnabled: true });
+    act(() => s.result.current.spotlightCamera());
+    s.update({ spotlightHolderId: 'self' });
+    s.update({ spotlightHolderId: 'peer-b' });
+    expect(s.onTakenOver).toHaveBeenCalledWith('Bob');
+    expect(s.stopScreenShare).not.toHaveBeenCalled();
+  });
+
+  it('does not stop a share the user already ended as the take-over landed', () => {
+    const s = setup();
+    s.update({ sharingScreen: true });
+    s.update({ spotlightHolderId: 'self' });
+    s.update({ sharingScreen: false });
+    s.update({ spotlightHolderId: 'peer-b' });
+    expect(s.stopScreenShare).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing when the stage is released or was never ours', () => {
+    const s = setup({ spotlightHolderId: 'self' });
+    s.update({ spotlightHolderId: null });
+    s.update({ spotlightHolderId: 'peer-b' });
+    expect(s.onTakenOver).not.toHaveBeenCalled();
+  });
+
+  it('treats the next room holder as no take-over after a room switch', () => {
+    const s = setup({ sharingScreen: true });
+    s.update({ spotlightHolderId: 'self' });
+    s.update({ currentRoomId: 'room-2' });
+    s.update({ spotlightHolderId: 'peer-c' });
+    expect(s.onTakenOver).not.toHaveBeenCalled();
+    expect(s.stopScreenShare).not.toHaveBeenCalled();
+  });
+
+  it('keeps the intent of a share started under someone else, so a free stage is re-claimed', () => {
+    const s = setup({ spotlightHolderId: 'peer-b' });
+    s.update({ sharingScreen: true });
+    s.claimSpotlight.mockClear();
+    s.update({ currentRoomId: 'room-2', spotlightHolderId: null });
+    expect(s.claimSpotlight).toHaveBeenCalledWith('screen');
+  });
+
+  it('offers a take-over when the claim is busy, and confirming forces it', () => {
+    const s = setup({ spotlightHolderId: 'peer-b' });
+    s.update({ sharingScreen: true });
+    s.busy('peer-b');
+    expect(s.result.current.pendingTakeover).toEqual({ kind: 'screen', holderName: 'Bob' });
+    act(() => s.result.current.confirmTakeover());
+    expect(s.claimSpotlight).toHaveBeenLastCalledWith('screen', true);
+    expect(s.result.current.pendingTakeover).toBeNull();
+  });
+
+  it('declining a screen take-over stops the share', () => {
+    const s = setup({ spotlightHolderId: 'peer-b' });
+    s.update({ sharingScreen: true });
+    s.busy('peer-b');
+    act(() => s.result.current.cancelTakeover());
+    expect(s.stopScreenShare).toHaveBeenCalledTimes(1);
+    expect(s.result.current.pendingTakeover).toBeNull();
+  });
+
+  it('declining a camera take-over leaves the camera alone', () => {
+    const s = setup({ spotlightHolderId: 'peer-b', cameraEnabled: true });
+    act(() => s.result.current.spotlightCamera());
+    s.busy('peer-b');
+    expect(s.result.current.pendingTakeover?.kind).toBe('camera');
+    act(() => s.result.current.cancelTakeover());
+    expect(s.stopScreenShare).not.toHaveBeenCalled();
+  });
+});

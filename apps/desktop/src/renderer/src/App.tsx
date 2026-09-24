@@ -545,6 +545,7 @@ export function App(): React.JSX.Element {
 
   const [chatImageDownload] = useSetting('chatImageDownload');
   const [chatImageError, setChatImageError] = useAutoClearError();
+  const [stageNotice, setStageNotice] = useAutoClearError(4000);
   const chatImages = useChatImages({
     peers: signaling.peers,
     send: signaling.send,
@@ -955,7 +956,7 @@ export function App(): React.JSX.Element {
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
   // Stage (spotlight) slot: claim/release intent, screen-share auto-claim,
-  // take-over prompt, and the reconnect re-claim.
+  // take-over prompt and being taken over, and the reconnect re-claim.
   const { pendingTakeover, cancelTakeover, confirmTakeover, spotlightCamera } =
     useStageSpotlight({
       status: signaling.status,
@@ -965,9 +966,11 @@ export function App(): React.JSX.Element {
       releaseSpotlight: signaling.releaseSpotlight,
       subscribe: signaling.subscribe,
       sharingScreen: mesh.sharingScreen,
+      stopScreenShare: mesh.stopScreenShare,
       cameraEnabled: mesh.cameraEnabled,
       currentRoomId,
       peers: signaling.peers,
+      onTakenOver: (holderName) => setStageNotice(`${holderName} took over the stage`),
     });
 
   const [sharedFolderEnabled] = useSetting('sharedFolderEnabled');
@@ -2072,7 +2075,7 @@ export function App(): React.JSX.Element {
           </div>
         )}
 
-        {(errors.length > 0 || showReconnecting || showConnError) && (() => {
+        {(errors.length > 0 || stageNotice || showReconnecting || showConnError) && (() => {
           const activeToastAnchor =
             (menus.videoMenuOpen && menus.videoMenuAnchor) ||
             (menus.inputMenuOpen && menus.inputMenuAnchor) ||
@@ -2095,6 +2098,7 @@ export function App(): React.JSX.Element {
               </div>
             )}
             {showReconnecting && <div className="toast toast--info">Reconnecting…</div>}
+            {stageNotice && <div className="toast toast--info">{stageNotice}</div>}
             {errors.map((e, i) => (
               <div key={i} className="toast">
                 {e}
@@ -2174,7 +2178,9 @@ export function App(): React.JSX.Element {
             {pendingTakeover.holderName} is streaming on the stage. Take it over?
           </p>
           <div style={{ display: 'flex', gap: 'var(--s-2)', justifyContent: 'flex-end' }}>
-            <button className="btn btn--ghost" onClick={cancelTakeover}>Cancel</button>
+            <button className="btn btn--ghost" onClick={cancelTakeover}>
+              {pendingTakeover.kind === 'screen' && mesh.sharingScreen ? 'Stop sharing' : 'Cancel'}
+            </button>
             <button className="btn btn--primary" onClick={confirmTakeover}>Take over</button>
           </div>
         </Modal>

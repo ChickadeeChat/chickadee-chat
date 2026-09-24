@@ -14,9 +14,11 @@ export interface StageSpotlightArgs {
   releaseSpotlight: () => void;
   subscribe: (listener: MessageListener) => () => void;
   sharingScreen: boolean;
+  stopScreenShare: () => void;
   cameraEnabled: boolean;
   currentRoomId: string | null;
   peers: readonly StagePeer[];
+  onTakenOver: (holderName: string) => void;
 }
 
 export interface StageSpotlight {
@@ -28,7 +30,9 @@ export interface StageSpotlight {
 }
 
 // Client side of the server-arbitrated single stage slot: claim/release intent,
-// auto-claim on screen share, the take-over prompt, and the reconnect re-claim.
+// auto-claim on screen share, the take-over prompt (both sides of it), and the
+// reconnect re-claim. Only the stage renders a screen, so a share that loses the
+// stage, or never gets it, is stopped rather than left running unseen.
 export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
   const {
     status,
@@ -38,9 +42,11 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
     releaseSpotlight,
     subscribe,
     sharingScreen,
+    stopScreenShare,
     cameraEnabled,
     currentRoomId,
     peers,
+    onTakenOver,
   } = args;
 
   // Take-over prompt: set when our (non-force) claim lost to the current holder.
@@ -74,7 +80,10 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
     });
   }, [claimSpotlight]);
 
-  const cancelTakeover = useCallback(() => setPendingTakeover(null), []);
+  const cancelTakeover = useCallback(() => {
+    if (pendingTakeover?.kind === 'screen' && sharingScreen) stopScreenShare();
+    setPendingTakeover(null);
+  }, [pendingTakeover, sharingScreen, stopScreenShare]);
 
   // Auto-claim the single room stage when a screen share starts (a thumbnail-sized
   // screen is unreadable); release it when the share stops if we still held it.
@@ -102,11 +111,29 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
     }
   }, [cameraEnabled, releaseSpotlight]);
 
-  // If someone else holds/took the stage, drop our own desire to hold it.
+  // A room switch delivers the new room's holder in a welcome, which is no
+  // take-over; declared above the effect below so it resets first.
+  const prevHolderRef = useRef<string | null>(null);
   useEffect(() => {
+    prevHolderRef.current = null;
+  }, [currentRoomId]);
+
+  // If someone else holds/took the stage, drop our own desire to hold it; if it
+  // was ours, we were taken over.
+  useEffect(() => {
+    const wasOurs = selfId != null && prevHolderRef.current === selfId;
+    prevHolderRef.current = spotlightHolderId;
     if (spotlightHolderId != null && spotlightHolderId !== selfId) {
+      const lostKind = desiredStageKindRef.current;
       desiredStageKindRef.current = null;
+      if (wasOurs) {
+        if (lostKind === 'screen') stopScreenShare();
+        onTakenOver(peersRef.current.find((p) => p.id === spotlightHolderId)?.displayName ?? 'Someone');
+      }
     }
+    // Holder changes only: a re-run while someone else holds the stage would
+    // clear an intent a take-over prompt is still waiting on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spotlightHolderId, selfId]);
 
   // A blocked (non-force) claim replies `spotlight-busy` → offer to take over.
