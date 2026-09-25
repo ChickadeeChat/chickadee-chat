@@ -200,6 +200,19 @@ describe('useSignaling join payload', () => {
     });
   });
 
+  // The server builds the new socket's Peer with defaults for what the join does
+  // not carry, so those follow it; what it carries is never sent twice.
+  it('follows every join with the mirrors it does not carry, and nothing else', () => {
+    const signaling = connected();
+    act(() => signaling.current.setMirror('mic-state', { muted: true }));
+    act(() => signaling.current.setMirror('deafen-state', { deafened: true }));
+    act(() => signaling.current.setMirror('avatar-state', { avatarDataUrl: AVATAR }));
+
+    const next = reconnect();
+    expect(next.sent.map((m) => m.type)).toEqual(['join', 'mic-state', 'deafen-state']);
+    expect(next.sent[1]).toEqual({ type: 'mic-state', muted: true });
+  });
+
   it('sends the shared-folder flag once per change', () => {
     const signaling = connected();
     act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));

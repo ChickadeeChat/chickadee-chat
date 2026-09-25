@@ -20,15 +20,21 @@ export type SetMirror = <T extends PeerMirrorType>(type: T, payload: MirrorPaylo
 export interface LocalPeer {
   /** Records one of this client's mirrors; it reaches the socket whenever it differs from what that socket was told. */
   set: SetMirror;
-  /** A socket just opened: the mirror fields for its join, which is all that socket has been told. */
-  open: () => JoinMirrorFields;
+  /**
+   * A socket just opened: the mirror fields for its join, then what to send right
+   * after it, one message per mirror the join does not carry. Together they are
+   * all that socket has been told.
+   */
+  open: () => { joinFields: JoinMirrorFields; replay: ClientMessage[] };
 }
 
 /**
  * This client's own Peer as the server should hold it: the latest value of
  * every mirror it owns, and what the current socket has been told of each.
  * Compared by value, so setting what is already there sends nothing, and a
- * change undone before a held-back send goes out sends nothing either.
+ * change undone before a held-back send goes out sends nothing either. The
+ * server builds a fresh socket's Peer from its join and defaults the rest, which
+ * is why every open replays whatever the join does not carry.
  */
 export function createLocalPeer(send: (message: ClientMessage) => void): LocalPeer {
   const current = new Map<PeerMirrorType, { payload: object; key: string }>();
@@ -57,15 +63,15 @@ export function createLocalPeer(send: (message: ClientMessage) => void): LocalPe
       timers.set(type, setTimeout(() => flush(type), delay));
     },
     open: () => {
-      told.clear();
-      const fields: JoinMirrorFields = {};
+      const joinFields: JoinMirrorFields = {};
+      const replay: ClientMessage[] = [];
       for (const [type, { payload, key }] of current) {
         const toJoin = PEER_MIRRORS[type].join as ((p: object) => JoinMirrorFields) | undefined;
-        if (!toJoin) continue;
-        Object.assign(fields, toJoin(payload));
+        if (toJoin) Object.assign(joinFields, toJoin(payload));
+        else replay.push({ type, ...payload } as ClientMessage);
         told.set(type, key);
       }
-      return fields;
+      return { joinFields, replay };
     },
   };
 }

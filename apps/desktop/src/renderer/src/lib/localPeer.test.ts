@@ -42,7 +42,24 @@ describe('createLocalPeer', () => {
     peer.set('shared-folder-state', { shared: true });
     peer.set('soundboard-manifest-state', manifest(clip('a')));
     peer.set('mic-state', { muted: true });
-    expect(peer.open()).toEqual({ sharedFolder: true, soundboardClips: [clip('a')] });
+    expect(peer.open().joinFields).toEqual({ sharedFolder: true, soundboardClips: [clip('a')] });
+  });
+
+  // The server builds a fresh socket's Peer with defaults for everything its
+  // join does not carry, so each of those has to follow the join, every time.
+  it('replays every mirror the join does not carry, and none it does, on every socket', () => {
+    const { peer, taken } = setup();
+    peer.set('mic-state', { muted: true });
+    peer.set('cam-state', { on: false });
+    peer.set('avatar-state', { avatarDataUrl: null });
+    taken();
+
+    const first = peer.open();
+    expect(first.replay).toEqual([
+      { type: 'mic-state', muted: true },
+      { type: 'cam-state', on: false },
+    ]);
+    expect(peer.open().replay).toEqual(first.replay);
   });
 
   it('holds the manifest back, then sends a burst of changes as one message with the last value', () => {
@@ -91,7 +108,7 @@ describe('createLocalPeer', () => {
   it('sends nothing held back once a join has carried it', () => {
     const { peer, taken, wait } = setup();
     peer.set('soundboard-manifest-state', manifest(clip('a')));
-    expect(peer.open()).toEqual({ soundboardClips: [clip('a')] });
+    expect(peer.open().joinFields).toEqual({ soundboardClips: [clip('a')] });
     wait(300);
     expect(taken()).toEqual([]);
   });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ClientMessage } from '@chickadee/shared';
 import { micOpen, type VoiceGateState } from '../lib/voiceGate';
+import type { SetMirror } from '../lib/localPeer';
 import { playCue } from '../lib/sfx';
 import { readSetting } from '../lib/settings';
 import { useVoiceActivation } from './useVoiceActivation';
@@ -9,8 +9,6 @@ import type { KeybindAction } from './useKeybinds';
 export interface VoiceGateArgs {
   inputMode: 'voice' | 'ptt';
   inRoom: boolean;
-  /** Re-announces deafen on a room change, as the other mirrors re-announce on connect. */
-  currentRoomId: string | null;
   /** Hangover after a push-to-talk key comes up; 0 closes at once. */
   pttReleaseMs: number;
   vadThreshold: number;
@@ -19,8 +17,7 @@ export interface VoiceGateArgs {
   localStream: MediaStream | null;
   micEnabled: boolean;
   setMicEnabled: (on: boolean) => void;
-  signalingStatus: string;
-  send: (msg: ClientMessage) => void;
+  setMirror: SetMirror;
 }
 
 export interface VoiceGate {
@@ -49,7 +46,6 @@ export interface VoiceGate {
 export function useVoiceGate({
   inputMode,
   inRoom,
-  currentRoomId,
   pttReleaseMs,
   vadThreshold,
   vadReleaseMs,
@@ -57,8 +53,7 @@ export function useVoiceGate({
   localStream,
   micEnabled,
   setMicEnabled,
-  signalingStatus,
-  send,
+  setMirror,
 }: VoiceGateArgs): VoiceGate {
   // Preferences seeded once, deliberately not remembered transients: mute is
   // edge-driven from four sources, so persisting the live state would silently
@@ -169,22 +164,12 @@ export function useVoiceGate({
     apply();
   }, [apply, inputMode, localStream]);
 
-  useEffect(() => {
-    if (signalingStatus === 'connected') send({ type: 'mic-state', muted });
-  }, [muted, signalingStatus, send]);
+  useEffect(() => setMirror('mic-state', { muted }), [muted, setMirror]);
 
   // The transmit gate, not the intent: peers render the same speaking cue we do.
-  useEffect(() => {
-    if (signalingStatus === 'connected') send({ type: 'speaking-state', speaking: micEnabled });
-  }, [micEnabled, signalingStatus, send]);
+  useEffect(() => setMirror('speaking-state', { speaking: micEnabled }), [micEnabled, setMirror]);
 
-  // One send site, keyed like its two siblings above. It used to be a toggle
-  // that sent imperatively AND an effect that re-announced only a TRUE state,
-  // so deafening put the same message on the wire twice; the cost of folding
-  // them is one small message on a room change while not deafened.
-  useEffect(() => {
-    if (signalingStatus === 'connected') send({ type: 'deafen-state', deafened });
-  }, [currentRoomId, signalingStatus, send, deafened]);
+  useEffect(() => setMirror('deafen-state', { deafened }), [deafened, setMirror]);
 
   return {
     muted,

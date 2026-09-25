@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { ClientMessage, PeerId } from '@chickadee/shared';
+import type { PeerId } from '@chickadee/shared';
+import type { SetMirror } from '../lib/localPeer';
 import { useAutoClearError } from './useAutoClearError';
 import type { PeerLink } from '../webrtc/peerLink';
 import type { MediaProfile } from '../webrtc/mediaProfile';
@@ -10,14 +11,14 @@ export interface ScreenCaptureArgs {
   profileRef: RefObject<MediaProfile>;
   /** Set once the mesh is torn down, so an in-flight picker result is discarded. */
   disposedRef: RefObject<boolean>;
-  send: (message: ClientMessage) => void;
+  setMirror: SetMirror;
 }
 
 export interface ScreenCapture {
   sharingScreen: boolean;
   localScreenStream: MediaStream | null;
   screenError: string | null;
-  /** Read by ensureLink and the reconnect re-announce. */
+  /** Read by ensureLink. */
   sharingScreenRef: RefObject<boolean>;
   /**
    * The persistent wire stream whose id peers match against screen-state. Its
@@ -38,7 +39,7 @@ export interface ScreenCapture {
  * the getDisplayMedia stream itself.
  */
 export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
-  const { linksRef, profileRef, disposedRef, send } = args;
+  const { linksRef, profileRef, disposedRef, setMirror } = args;
 
   const [sharingScreen, setSharingScreen] = useState(false);
   const [localScreenStream, setLocalScreenStream] = useState<MediaStream | null>(null);
@@ -87,8 +88,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
     sharingScreenRef.current = false;
     setSharingScreen(false);
     setLocalScreenStream(null);
-    send({ type: 'screen-state', streamId: null });
-  }, [send, stopScreenAudioGenerator]);
+  }, [stopScreenAudioGenerator]);
 
   const startScreenShare = useCallback(
     (sourceId: string, withAudio: boolean) => {
@@ -146,7 +146,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
           screenStreamRef.current = screen;
           sharingScreenRef.current = true;
           // Swap the fresh capture tracks into the persistent wire stream so its
-          // id stays stable across stop/restart, and send/announce that wire id.
+          // id, which the screen mirror announces, stays stable across stop/restart.
           const wire = (screenWireStreamRef.current ??= new MediaStream());
           for (const track of wire.getTracks()) wire.removeTrack(track);
           for (const track of screen.getTracks()) wire.addTrack(track);
@@ -192,14 +192,21 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
 
           setSharingScreen(true);
           setLocalScreenStream(screen);
-          send({ type: 'screen-state', streamId: wire.id });
         } catch (err) {
           console.error('screen share failed', err);
           setScreenError('Could not start screen share.');
         }
       })();
     },
-    [send, stopScreenShare],
+    [stopScreenShare],
+  );
+
+  // Keyed on the state, so every way a share ends reaches the Local Peer: a mesh
+  // teardown resets it without going through stopScreenShare. The wire stream is
+  // in place before the flag flips.
+  useEffect(
+    () => setMirror('screen-state', { streamId: sharingScreen ? (screenWireStreamRef.current?.id ?? null) : null }),
+    [sharingScreen, setMirror],
   );
 
   // The native capture can self-stop mid-share (e.g. the shared window's

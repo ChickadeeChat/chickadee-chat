@@ -59,9 +59,9 @@ interface PeerMirror<P> {
   readonly delta?: (userId: string, peer: Peer) => ServerMessage;
   /**
    * Client-only: the join fields that carry this mirror, so the Peer a fresh
-   * socket's join builds already holds it. The client's Local Peer builds the
-   * join from this; room.test.ts checks every mirror declared here lands on the
-   * Peer `handleJoin` builds.
+   * socket's join builds already holds it. Absent, the client's Local Peer sends
+   * the mirror right after the join instead. room.test.ts checks every mirror
+   * declared here lands on the Peer `handleJoin` builds.
    */
   readonly join?: (payload: P) => JoinMirrorFields;
 }

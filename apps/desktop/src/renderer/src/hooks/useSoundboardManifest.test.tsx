@@ -105,7 +105,7 @@ describe('useSoundboardManifest', () => {
     const { send, peer } = await setup();
 
     change([clip('a', true)]);
-    expect(peer.open().soundboardClips?.map((c) => c.hash)).toEqual(['a']);
+    expect(peer.open().joinFields.soundboardClips?.map((c) => c.hash)).toEqual(['a']);
     expect(send).not.toHaveBeenCalled();
   });
 

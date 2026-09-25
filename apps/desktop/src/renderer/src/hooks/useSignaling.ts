@@ -272,7 +272,7 @@ export function useSignaling(): Signaling {
     socketRef.current = socket;
 
     socket.onopen = () => {
-      const mirrors = localPeer.open();
+      const { joinFields, replay } = localPeer.open();
       socket.send(
         JSON.stringify({
           type: 'join',
@@ -287,9 +287,10 @@ export function useSignaling(): Signaling {
           ownerId: ownerIdRef.current,
           bannerDataUrl: bannerDataUrlRef.current,
           uiAccentColor: uiAccentColorRef.current,
-          ...mirrors,
+          ...joinFields,
         }),
       );
+      for (const message of replay) socket.send(JSON.stringify(message));
       // Heartbeat: ping periodically; if pongs stop, force-close → reconnect.
       lastPongRef.current = Date.now();
       pingTimerRef.current = setInterval(() => {

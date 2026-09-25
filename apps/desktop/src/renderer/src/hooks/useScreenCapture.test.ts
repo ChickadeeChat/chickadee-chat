@@ -2,13 +2,15 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage } from '@chickadee/shared';
+import type { SetMirror } from '../lib/localPeer';
 import type { MediaProfile } from '../webrtc/mediaProfile';
 import { useScreenCapture } from './useScreenCapture';
 
 /**
- * What a share tells the room. Peers match incoming stream ids against the id
- * announced here, and replaceTrack keeps the msid a sender was created with, so
- * a restart must announce the SAME wire stream rather than a fresh one.
+ * What a share tells the room, through the screen mirror it sets on the Local
+ * Peer (logged here as the message it goes out as). Peers match incoming stream
+ * ids against the id announced, and replaceTrack keeps the msid a sender was
+ * created with, so a restart must announce the SAME wire stream, not a fresh one.
  */
 
 /** jsdom has no MediaStream; the hook builds its wire stream with `new MediaStream()`. */
@@ -54,16 +56,17 @@ function setup() {
       linksRef: { current: new Map() },
       profileRef: { current: { screenConstraints: {} } as unknown as MediaProfile },
       disposedRef: { current: false },
-      send: (message) => void sent.push(message),
+      setMirror: ((type: string, payload: object) => void sent.push({ type, ...payload } as ClientMessage)) as SetMirror,
     }),
   );
   const announced = (): (string | null)[] => sent.flatMap((m) => (m.type === 'screen-state' ? [m.streamId] : []));
-  return { view, announced };
+  return { view, sent, announced };
 }
 
 describe('useScreenCapture', () => {
   it('announces the wire stream while sharing, null once stopped, and the same id after a restart', async () => {
-    const { view, announced } = setup();
+    const { view, sent, announced } = setup();
+    sent.length = 0;
 
     act(() => view.result.current.startScreenShare('screen:1', false));
     await flush();
@@ -74,5 +77,15 @@ describe('useScreenCapture', () => {
     act(() => view.result.current.startScreenShare('screen:1', false));
     await flush();
     expect(announced()).toEqual([id, null, id]);
+  });
+
+  // A mesh teardown resets the capture without stopping the share, and whatever
+  // the Local Peer last recorded is what the next socket is told.
+  it('records the share as stopped when the capture state is reset', async () => {
+    const { view, announced } = setup();
+    act(() => view.result.current.startScreenShare('screen:1', false));
+    await flush();
+    act(() => view.result.current.resetScreenState());
+    expect(announced().at(-1)).toBeNull();
   });
 });

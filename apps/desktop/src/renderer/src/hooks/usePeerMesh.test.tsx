@@ -16,9 +16,10 @@ import type { Signaling } from './useSignaling';
  * half had no coverage, and it is where the pure ladder's guarantees are either
  * honoured or quietly dropped.
  *
- * usePeerMesh reads only four fields off `signaling`, so the transport fake is
+ * usePeerMesh reads only five fields off `signaling`, so the transport fake is
  * small; RTCPeerConnection comes from the shared rtcFakes, the same way
- * useSignaling.test.ts stubs WebSocket.
+ * useSignaling.test.ts stubs WebSocket. A mirror set on the Local Peer is logged
+ * as the message it goes out as, beside everything sent directly.
  */
 
 const peer = (id: string): Peer =>
@@ -30,6 +31,7 @@ function setup(status: Signaling['status'] = 'connected') {
   const base = {
     status,
     send: (msg: ClientMessage) => void sent.push(msg),
+    setMirror: (type: string, payload: object) => void sent.push({ type, ...payload } as ClientMessage),
     subscribe: (fn: (msg: ServerMessage) => void) => {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -223,6 +225,7 @@ describe('our own mirrors', () => {
   it('announces the camera as it starts and as it stops', async () => {
     withCamera();
     const { view, sent } = setup();
+    sent.length = 0;
     const camera = (): boolean[] => sent.flatMap((m) => (m.type === 'cam-state' ? [m.on] : []));
 
     act(() => view.result.current.toggleCamera());
@@ -232,6 +235,33 @@ describe('our own mirrors', () => {
 
     act(() => view.result.current.toggleCamera());
     expect(camera()).toEqual([true, false]);
+  });
+
+  // Teardown stops the camera without going through its stop, and whatever the
+  // Local Peer last recorded is what the next socket is told.
+  it('records the camera off when the mesh is torn down', async () => {
+    withCamera();
+    const { view, sent } = setup();
+    const camera = (): boolean[] => sent.flatMap((m) => (m.type === 'cam-state' ? [m.on] : []));
+
+    act(() => view.result.current.toggleCamera());
+    await flush();
+    act(() => view.result.current.teardown());
+    expect(camera().at(-1)).toBe(false);
+  });
+
+  it('leaves telling a new socket about the camera to the Local Peer', async () => {
+    withCamera();
+    const { view, deliver, sent } = setup();
+    deliver(welcome([]));
+    await flush();
+    act(() => view.result.current.toggleCamera());
+    await flush();
+
+    const before = sent.length;
+    deliver(welcome([], 'self-2'));
+    await flush();
+    expect(sent.slice(before).filter((m) => m.type === 'cam-state')).toEqual([]);
   });
 });
 

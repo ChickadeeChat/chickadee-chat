@@ -91,7 +91,7 @@ export interface PeerMeshOptions {
 
 /** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
 export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): PeerMesh {
-  const { subscribe, send, status, peers } = signaling;
+  const { subscribe, send, status, peers, setMirror } = signaling;
 
   const { iceServers, media, userId, onHealthChange, onInputDeviceStale, onCameraDeviceStale } = options;
 
@@ -179,7 +179,7 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
     startScreenShare,
     stopScreenShare,
     resetScreenState,
-  } = useScreenCapture({ linksRef, profileRef, disposedRef, send });
+  } = useScreenCapture({ linksRef, profileRef, disposedRef, setMirror });
 
   const {
     localStream,
@@ -471,8 +471,7 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
     videoTrackRef.current = null;
     cameraEnabledRef.current = false;
     setCameraEnabled(false);
-    send({ type: 'cam-state', on: false });
-  }, [send]);
+  }, []);
 
   const toggleCamera = useCallback(() => {
     if (cameraEnabledRef.current) {
@@ -504,13 +503,16 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
         videoTrack.onended = () => stopCamera();
 
         setCameraEnabled(true);
-        send({ type: 'cam-state', on: true });
       } catch (err) {
         console.error('camera getUserMedia failed', err);
         setCameraError('Could not start the camera.');
       }
     })();
-  }, [send, ensureLocalStream, stopCamera, acquireCameraStream]);
+  }, [ensureLocalStream, stopCamera, acquireCameraStream]);
+
+  // Keyed on the state, so every way the camera stops reaches the Local Peer:
+  // teardown resets it without going through stopCamera.
+  useEffect(() => setMirror('cam-state', { on: cameraEnabled }), [cameraEnabled, setMirror]);
 
   // A camera pick while the camera is live restarts it — stop + start, not a
   // hot-swap: unlike the mic there is no audio graph to rebuild and no sender
@@ -526,17 +528,6 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
   }, [profile.cameraDeviceId, stopCamera, toggleCamera]);
 
 
-  // After a reconnect the server reset our peer to defaults; re-broadcast any
-  // non-default local state so others' tiles reflect reality.
-  const reannounceLocalState = useCallback(() => {
-    // mic-state (mute intent) is re-announced by App.tsx's broadcast effect (keyed
-    // on signaling.status), so it isn't sent here.
-    if (cameraEnabledRef.current) send({ type: 'cam-state', on: true });
-    if (sharingScreenRef.current && screenWireStreamRef.current) {
-      send({ type: 'screen-state', streamId: screenWireStreamRef.current.id });
-    }
-  }, [send]);
-
   // React to signaling messages: set up / tear down links and route negotiation.
   useEffect(() => {
     const handle: MessageListener = (msg) => {
@@ -544,10 +535,7 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
         case 'welcome': {
           // Every welcome rebuilds every link (local media streams are kept): a
           // new room holds other peers, and after a reconnect peers tore down
-          // their links to our old id. Only a NEW id means a new socket and a
-          // Peer the server rebuilt from the join; a room join, switch or leave
-          // keeps our id and our Peer, which the new room learns from peer-joined.
-          const isReconnect = selfIdRef.current !== null && selfIdRef.current !== msg.selfId;
+          // their links to our old id.
           selfIdRef.current = msg.selfId;
           for (const link of linksRef.current.values()) link.close();
           linksRef.current.clear();
@@ -571,8 +559,6 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
           void (async () => {
             await ensureLocalStream();
             for (const peer of msg.peers) ensureLink(peer.id);
-            // The server reset our peer to defaults; re-tell the room our state.
-            if (isReconnect) reannounceLocalState();
           })();
           break;
         }
@@ -641,7 +627,7 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
       }
     };
     return subscribe(handle);
-  }, [subscribe, ensureLocalStream, ensureLink, closeLink, dropLinkForRebuild, recomputeRemote, reannounceLocalState, computeWants]);
+  }, [subscribe, ensureLocalStream, ensureLink, closeLink, dropLinkForRebuild, recomputeRemote, computeWants]);
 
   // Health monitor: the one interval in this hook (setInterval, never rAF — it
   // must keep firing while minimized; backgroundThrottling:false protects it).

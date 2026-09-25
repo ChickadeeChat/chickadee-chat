@@ -38,14 +38,13 @@ interface Props {
   inputMode: 'voice' | 'ptt';
   inRoom: boolean;
   hasStream: boolean;
-  currentRoomId: string | null;
   pttReleaseMs: number;
 }
 
 function setup(initial: Partial<Props> = {}) {
   /** Every change the gate asked of the mic, in order. */
   const micCalls: boolean[] = [];
-  /** Every mirror it sent, as `type:value`. */
+  /** Every mirror it set, as `type:value`. */
   const sent: string[] = [];
   let level = 0;
   const analyserNode = {
@@ -57,7 +56,6 @@ function setup(initial: Partial<Props> = {}) {
     inputMode: 'voice',
     inRoom: true,
     hasStream: true,
-    currentRoomId: 'general',
     pttReleaseMs: PTT_RELEASE_MS,
     ...initial,
   };
@@ -80,14 +78,13 @@ function setup(initial: Partial<Props> = {}) {
         micCalls.push(on);
         setEnabled(on);
       }, []);
-      const send = useCallback((msg: { type: string; muted?: boolean; speaking?: boolean; deafened?: boolean }) => {
-        sent.push(`${msg.type}:${msg.muted ?? msg.speaking ?? msg.deafened}`);
+      const setMirror = useCallback((type: string, payload: { muted?: boolean; speaking?: boolean; deafened?: boolean }) => {
+        sent.push(`${type}:${payload.muted ?? payload.speaking ?? payload.deafened}`);
       }, []);
 
       return useVoiceGate({
         inputMode: p.inputMode,
         inRoom: p.inRoom,
-        currentRoomId: p.currentRoomId,
         pttReleaseMs: p.pttReleaseMs,
         vadThreshold: 0.25,
         vadReleaseMs: VAD_RELEASE_MS,
@@ -95,8 +92,7 @@ function setup(initial: Partial<Props> = {}) {
         localStream: stream,
         micEnabled,
         setMicEnabled,
-        signalingStatus: 'connected',
-        send: send as never,
+        setMirror: setMirror as never,
       });
     },
     { initialProps: props },
@@ -322,17 +318,14 @@ describe('the mirrors', () => {
     expect(takenSent()).toEqual(['mic-state:true']);
   });
 
-  it('announces deafen on the toggle and again on a room change', () => {
-    const { gate, rerender, takenSent, settle } = setup();
+  it('announces deafen once per toggle', () => {
+    const { gate, takenSent, settle } = setup();
     settle();
 
     act(() => gate().toggleDeafen());
     expect(gate().deafened).toBe(true);
     expect(takenSent()).toEqual(['deafen-state:true']);
     expect(env.cues.at(-1)).toBe('deafen');
-
-    rerender({ currentRoomId: 'other' });
-    expect(takenSent()).toEqual(['deafen-state:true']);
 
     act(() => gate().toggleDeafen());
     expect(takenSent()).toEqual(['deafen-state:false']);

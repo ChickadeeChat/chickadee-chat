@@ -205,9 +205,9 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
       micEnabledRef.current = on;
       for (const track of stream.getAudioTracks()) track.enabled = on;
       setMicEnabled(on);
-      // NOTE: mic-state (mute intent) is broadcast from App.tsx, not here — the
-      // VAD/PTT transmit gate calls this on every edge, which would spam the room
-      // and flicker remote mute icons. The transmit gate only toggles track.enabled.
+      // mic-state carries the mute INTENT and useVoiceGate sets it, not this:
+      // the transmit gate calls this on every edge, and announcing those would
+      // spam the room and flicker remote mute icons.
     },
     [],
   );

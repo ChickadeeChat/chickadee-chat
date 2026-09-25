@@ -275,10 +275,6 @@ export function App(): React.JSX.Element {
   const [inputMode, applyInputMode] = useSetting('inputMode');
   const [vadThreshold, applyVadThreshold] = useSetting('vadThreshold');
   const [vadReleaseMs, applyVadReleaseMs] = useSetting('vadReleaseMs');
-  // Persistent mute intent — a single master switch that survives input-mode
-  // switches (open/voice/PTT). The mic gate (mesh.micEnabled) is forced off while
-  // muted, regardless of mode; modes only manage the gate when unmuted.
-  // Seeded once from the preference; a live useSetting binding would fight every toggle.
   const [pushToTalkKey, applyPushToTalkKey] = useSetting('pushToTalkKey');
   const [pttMode, applyPttMode] = useSetting('pttMode');
   const [pttReleaseMs] = useSetting('pttReleaseMs');
@@ -588,7 +584,6 @@ export function App(): React.JSX.Element {
   const voice = useVoiceGate({
     inputMode,
     inRoom,
-    currentRoomId,
     pttReleaseMs,
     vadThreshold,
     vadReleaseMs,
@@ -596,8 +591,7 @@ export function App(): React.JSX.Element {
     localStream: mesh.localStream,
     micEnabled: mesh.micEnabled,
     setMicEnabled: mesh.setMicEnabled,
-    signalingStatus: signaling.status,
-    send: signaling.send,
+    setMirror: signaling.setMirror,
   });
   const deafened = voice.deafened;
   // Both modes (PTT / voice activation) gate the mic, so a live mic means we're
@@ -1241,13 +1235,10 @@ export function App(): React.JSX.Element {
 
   // Tell the room our video opt-in state: which peers we've joined (subscriptions)
   // and whether we're rendering video (false while docked, so senders pause our
-  // subscribed video but keep its audio). Re-announces on (re)connect — keyed on
-  // signaling.status — since the server resets us to default.
+  // subscribed video but keep its audio).
   useEffect(() => {
-    if (signaling.status === 'connected') {
-      signaling.send({ type: 'sink-state', subscriptions: videoSubscriptions, wantsVideo: !compactMode });
-    }
-  }, [videoSubscriptions, compactMode, signaling.status, signaling.send]);
+    signaling.setMirror('sink-state', { subscriptions: videoSubscriptions, wantsVideo: !compactMode });
+  }, [videoSubscriptions, compactMode, signaling.setMirror]);
 
   // Subscriptions are room-scoped: starting in a new room means re-opting-in.
   useEffect(() => {

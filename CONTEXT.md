@@ -56,8 +56,10 @@ Every mirror is described once, in `packages/shared/src/peerMirrors.ts`:
   and a server test checks every mirror a row says rides the join lands on the
   Peer it builds.
 
-Adding a mirror means adding a row plus its two protocol union members. It does
-*not* mean writing a handler, a dispatch arm, or a reducer case.
+Adding a mirror means adding a row plus its two protocol union members, and
+setting it on the Local Peer from whatever owns the value. It does *not* mean
+writing a handler, a dispatch arm, a reducer case, or anything that re-sends it
+after a reconnect.
 
 ## Mirror scope
 
@@ -76,12 +78,12 @@ How far a peer mirror travels:
 
 ## Local Peer
 
-This client's own Peer as the server should hold it: the latest value of each
-peer mirror set on it, in one record (`lib/localPeer.ts`, held by
+This client's own Peer as the server should hold it: the latest value of every
+peer mirror this client owns, in one record (`lib/localPeer.ts`, held by
 `useSignaling`). A mirror reaches the current socket when it differs from what
-that socket has been told, and every join is built from the same record, so a
-reconnect carries the values as they are now rather than as they were at an
-earlier join.
+that socket has been told. Every join is built from the same record and
+followed by the mirrors it does not carry, so a new socket learns our state as
+it is now; nothing else re-tells it.
 
 ## Stage / spotlight
 
