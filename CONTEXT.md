@@ -51,13 +51,13 @@ Every mirror is described once, in `packages/shared/src/peerMirrors.ts`:
 - **`patch`** maps that payload onto `Peer` fields. Both the signaling server
   and the renderer's presence reducer use it, so the two cannot drift.
 - **`scope`** is how far it fans out (see below).
+- **`join`**, on the mirrors a fresh socket's Peer is built with, names the join
+  fields that carry it. Client-only: `handleJoin` still reads the join itself,
+  and a server test checks every mirror a row says rides the join lands on the
+  Peer it builds.
 
 Adding a mirror means adding a row plus its two protocol union members. It does
 *not* mean writing a handler, a dispatch arm, or a reducer case.
-
-Join-time defaults are deliberately not in the table: `handleJoin` reads them off
-a differently-shaped join payload, and driving it from the table would mean
-inventing a second field mapping to keep in step with the first.
 
 ## Mirror scope
 
@@ -73,6 +73,15 @@ How far a peer mirror travels:
   re-sent on every library edit, so a full fan-out would re-send that member's
   avatar across the Space for either. A delta row carries its own message
   builder in `PEER_MIRRORS`, so the scope and the wire shape cannot drift apart.
+
+## Local Peer
+
+This client's own Peer as the server should hold it: the latest value of each
+peer mirror set on it, in one record (`lib/localPeer.ts`, held by
+`useSignaling`). A mirror reaches the current socket when it differs from what
+that socket has been told, and every join is built from the same record, so a
+reconnect carries the values as they are now rather than as they were at an
+earlier join.
 
 ## Stage / spotlight
 

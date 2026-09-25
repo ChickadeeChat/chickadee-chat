@@ -2,14 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
+import { createLocalPeer } from '../lib/localPeer';
 import { useSoundboardManifest } from './useSoundboardManifest';
 
 /**
- * Pins the NEGATIVE invariant the broadcast debounce exists for. A manifest send
- * fans out to every member of the Space and re-plans sync on each of them, and
- * toggling clips one at a time is a burst by nature. Everything LOCAL still
- * lands on the click, which is what makes the delay safe, so the join-payload
- * ref is asserted to be immediate in the same breath.
+ * Pins the NEGATIVE invariant the broadcast debounce exists for, through the
+ * Local Peer that holds it. A manifest send fans out to every member of the Space
+ * and re-plans sync on each of them, and toggling clips one at a time is a burst
+ * by nature. Everything LOCAL still lands on the click, which is what makes the
+ * delay safe, so the join is asserted to carry a change at once in the same breath.
  */
 
 type Library = { clips: SoundboardLibraryClip[]; groups: SoundboardGroup[] };
@@ -49,10 +50,10 @@ afterEach(() => {
 
 async function setup(positionColors: readonly string[] | null = null) {
   const send = vi.fn();
-  const setSoundboardClips = vi.fn();
+  const peer = createLocalPeer(send);
   const { rerender } = renderHook(
     (colors: readonly string[] | null) =>
-      useSoundboardManifest({ send, setSoundboardClips, enabled: true, customEnabled: true, positionColors: colors }),
+      useSoundboardManifest({ setMirror: peer.set, enabled: true, customEnabled: true, positionColors: colors }),
     { initialProps: positionColors },
   );
   // The mirror is module-level, so each test starts from an empty library.
@@ -62,8 +63,7 @@ async function setup(positionColors: readonly string[] | null = null) {
     await vi.advanceTimersByTimeAsync(1000);
   });
   send.mockClear();
-  setSoundboardClips.mockClear();
-  return { send, setSoundboardClips, rerender };
+  return { send, peer, rerender };
 }
 
 /** One library mutation, as main's manifest-changed push delivers it. */
@@ -99,14 +99,13 @@ describe('useSoundboardManifest', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  // The ref feeds the next join(); deferring it would let a reconnect landing
-  // inside the window advertise a manifest the user has already changed.
-  it('updates the join-payload ref immediately, without waiting for the debounce', async () => {
-    const { send, setSoundboardClips } = await setup();
+  // Deferring the join too would let a reconnect landing inside the window
+  // advertise a manifest the user has already changed.
+  it('carries a change in the next join at once, without waiting for the debounce', async () => {
+    const { send, peer } = await setup();
 
     change([clip('a', true)]);
-    expect(setSoundboardClips).toHaveBeenCalledTimes(1);
-    expect(setSoundboardClips.mock.calls[0][0].map((c: { hash: string }) => c.hash)).toEqual(['a']);
+    expect(peer.open().soundboardClips?.map((c) => c.hash)).toEqual(['a']);
     expect(send).not.toHaveBeenCalled();
   });
 

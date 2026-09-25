@@ -17,7 +17,6 @@ import {
   type PresenceStatus,
   type Room,
   type ServerMessage,
-  type SoundboardClipMeta,
   type SpacePresence,
 } from '@chickadee/shared';
 import {
@@ -29,6 +28,7 @@ import {
   reconnectExhausted,
 } from '../lib/reconnectPolicy';
 import { verifySpace, type SpaceVerifyResult } from '../lib/verifySpace';
+import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 
 /** A listener invoked for every inbound server message (used by the WebRTC layer). */
 export type MessageListener = (message: ServerMessage) => void;
@@ -148,15 +148,8 @@ export interface Signaling extends SignalingState {
   /** Claim the room's stage for a screen/camera; `force` takes it over from the current holder. */
   claimSpotlight: (kind: 'screen' | 'camera', force?: boolean) => void;
   releaseSpotlight: () => void;
-  /**
-   * Keep the join-payload ref fresh so a future reconnect's `join` message
-   * carries the current custom-clip library (mirrors how avatar/accent stay
-   * current — no separate reannounce path needed since the manifest already
-   * rides `join` directly, unlike media state).
-   */
-  setSoundboardClips: (clips: SoundboardClipMeta[]) => void;
-  /** Everyone-mode sharing: sent when it changes, and carried by every join so a reconnect keeps it. */
-  setSharedFolder: (shared: boolean) => void;
+  /** Sets one of this client's own mirrors on its Local Peer (lib/localPeer.ts), which carries it to every socket. */
+  setMirror: SetMirror;
 }
 
 
@@ -182,13 +175,6 @@ export function useSignaling(): Signaling {
   const avatarDataUrlRef = useRef<string | null>(null);
   const bannerDataUrlRef = useRef<string | null>(null);
   const uiAccentColorRef = useRef<string | null>(null);
-  // Written ONLY by setSoundboardClips — deliberately not reset by join(),
-  // unlike every other ref here. useSoundboardManifest's broadcast fires on a
-  // manifest CHANGE, which a reconnect isn't, so a reset would advertise an
-  // empty library that nothing ever corrects.
-  const soundboardClipsRef = useRef<SoundboardClipMeta[]>([]);
-  // Not reset by join() either: the Space it describes is App's to re-derive.
-  const sharedFolderRef = useRef(false);
   const voicePreferenceRef = useRef<string>('');
   const accentColorRef = useRef<string>('');
   const joinSecretRef = useRef<string>('');
@@ -208,6 +194,15 @@ export function useSignaling(): Signaling {
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastPongRef = useRef(0);
   const connectRef = useRef<() => void>(() => {});
+
+  const send = useCallback((message: ClientMessage) => {
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify(message));
+    }
+  }, []);
+
+  const [localPeer] = useState(() => createLocalPeer(send));
 
   const subscribe = useCallback((listener: MessageListener) => {
     listenersRef.current.add(listener);
@@ -289,6 +284,7 @@ export function useSignaling(): Signaling {
     socketRef.current = socket;
 
     socket.onopen = () => {
+      const mirrors = localPeer.open();
       socket.send(
         JSON.stringify({
           type: 'join',
@@ -308,8 +304,7 @@ export function useSignaling(): Signaling {
           ownerId: ownerIdRef.current,
           bannerDataUrl: bannerDataUrlRef.current,
           uiAccentColor: uiAccentColorRef.current,
-          soundboardClips: soundboardClipsRef.current,
-          sharedFolder: sharedFolderRef.current,
+          ...mirrors,
         }),
       );
       // Heartbeat: ping periodically; if pongs stop, force-close → reconnect.
@@ -373,7 +368,7 @@ export function useSignaling(): Signaling {
         );
       }
     };
-  }, [scheduleReconnect, clearTimers, closeSocket]);
+  }, [scheduleReconnect, clearTimers, closeSocket, localPeer]);
 
   // Keep the ref pointing at the latest connect for scheduleReconnect to call.
   useEffect(() => {
@@ -411,13 +406,6 @@ export function useSignaling(): Signaling {
     [closeSocket, clearTimers, connect],
   );
 
-  const send = useCallback((message: ClientMessage) => {
-    const socket = socketRef.current;
-    if (socket && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(message));
-    }
-  }, []);
-
   const joinRoom = useCallback(
     (room: string | null) => {
       roomRef.current = room;
@@ -436,19 +424,6 @@ export function useSignaling(): Signaling {
   const releaseSpotlight = useCallback(() => {
     send({ type: 'release-spotlight' });
   }, [send]);
-
-  const setSoundboardClips = useCallback((clips: SoundboardClipMeta[]) => {
-    soundboardClipsRef.current = clips;
-  }, []);
-
-  const setSharedFolder = useCallback(
-    (shared: boolean) => {
-      if (sharedFolderRef.current === shared) return;
-      sharedFolderRef.current = shared;
-      send({ type: 'shared-folder-state', shared });
-    },
-    [send],
-  );
 
   const leave = useCallback(() => {
     shouldReconnectRef.current = false;
@@ -517,7 +492,6 @@ export function useSignaling(): Signaling {
     verifySpace,
     claimSpotlight,
     releaseSpotlight,
-    setSoundboardClips,
-    setSharedFolder,
+    setMirror: localPeer.set,
   };
 }

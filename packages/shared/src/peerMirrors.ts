@@ -34,7 +34,10 @@ export type PeerMirrorType =
   | 'sink-state';
 
 /** What travels: the message minus its discriminant, which the relay re-stamps. */
-type MirrorPayload<T extends PeerMirrorType> = Omit<Extract<ClientMessage, { type: T }>, 'type'>;
+export type MirrorPayload<T extends PeerMirrorType> = Omit<Extract<ClientMessage, { type: T }>, 'type'>;
+
+/** Fields of the join message, which a row's `join` fills in for its mirror. */
+export type JoinMirrorFields = Partial<Omit<Extract<ClientMessage, { type: 'join' }>, 'type'>>;
 
 interface PeerMirror<P> {
   readonly scope: MirrorScope;
@@ -54,6 +57,13 @@ interface PeerMirror<P> {
    * broadcast the FIRST one's fields, typechecked, and passed every test.
    */
   readonly delta?: (userId: string, peer: Peer) => ServerMessage;
+  /**
+   * Client-only: the join fields that carry this mirror, so the Peer a fresh
+   * socket's join builds already holds it. The client's Local Peer builds the
+   * join from this; room.test.ts checks every mirror declared here lands on the
+   * Peer `handleJoin` builds.
+   */
+  readonly join?: (payload: P) => JoinMirrorFields;
 }
 
 type PeerMirrorTable = { [T in PeerMirrorType]: PeerMirror<MirrorPayload<T>> };
@@ -67,9 +77,9 @@ type PeerMirrorTable = { [T in PeerMirrorType]: PeerMirror<MirrorPayload<T>> };
  * Typed against `ClientMessage`: the server union differs only by the `from`
  * stamp, and is structurally assignable, so one entry serves both directions.
  *
- * Join-time defaults are deliberately NOT here — `handleJoin` reads them off a
- * differently-shaped join payload, so driving it from this table would mean
- * inventing a second field mapping to keep in step with the first.
+ * `handleJoin` still reads the join itself rather than being driven from here:
+ * the `join` column is the client's statement of which mirrors ride the join,
+ * and a server test holds the two in step.
  */
 export const PEER_MIRRORS: PeerMirrorTable = {
   'mic-state': {
@@ -130,6 +140,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     wire: (m) => ({ clips: sanitizeSoundboardClips(m.clips) }),
     patch: (p) => ({ soundboardClips: p.clips }),
     delta: (userId, peer) => ({ type: 'space-peer-soundboard', userId, clips: peer.soundboardClips }),
+    join: (p) => ({ soundboardClips: p.clips }),
   },
   'shared-folder-state': {
     // A delta for the same reason: an audience change must not re-fan the avatar.
@@ -137,6 +148,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     wire: (m) => ({ shared: Boolean(m.shared) }),
     patch: (p) => ({ sharedFolder: p.shared }),
     delta: (userId, peer) => ({ type: 'space-peer-shared-folder', userId, shared: peer.sharedFolder }),
+    join: (p) => ({ sharedFolder: p.shared }),
   },
   'sink-state': {
     scope: 'room',

@@ -175,17 +175,17 @@ describe('useSignaling join payload', () => {
 
   it('carries the soundboard manifest and the shared-folder flag as they are when the socket opens', () => {
     const signaling = connected();
-    act(() => signaling.current.setSoundboardClips([CLIP]));
-    act(() => signaling.current.setSharedFolder(true));
+    act(() => signaling.current.setMirror('soundboard-manifest-state', { clips: [CLIP] }));
+    act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));
 
     expect(reconnect().sent[0]).toMatchObject({ type: 'join', soundboardClips: [CLIP], sharedFolder: true });
   });
 
   it('sends the shared-folder flag once per change', () => {
     const signaling = connected();
-    act(() => signaling.current.setSharedFolder(true));
-    act(() => signaling.current.setSharedFolder(true));
-    act(() => signaling.current.setSharedFolder(false));
+    act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));
+    act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));
+    act(() => signaling.current.setMirror('shared-folder-state', { shared: false }));
 
     expect(ofType(latest(), 'shared-folder-state')).toEqual([
       { type: 'shared-folder-state', shared: true },

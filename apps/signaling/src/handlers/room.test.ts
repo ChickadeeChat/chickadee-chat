@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
-import type { ClientMessage, ServerMessage } from '@chickadee/shared';
+import { PEER_MIRRORS, type ClientMessage, type MirrorPayload, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
 import { resetState, spaceBans, spaceLocks, spaceOwners, spaceConnections, spacePresence, spaceSharedFoldersOff, spaces, rooms, roomLocks } from '../state';
 import { MAX_IDENTITIES_PER_SPACE } from '../config';
 import { handleDisconnect, handleJoin, handleJoinRoom } from './room';
@@ -56,6 +56,39 @@ const join = (s: FakeSocket, over?: Partial<Extract<ClientMessage, { type: 'join
   handleJoin(asWs(s), joinMsg(over));
 
 afterEach(() => resetState());
+
+/** A value per mirror, already in the form the server keeps, so none is clamped on the way in. */
+const SAMPLES: { [T in PeerMirrorType]: MirrorPayload<T> } = {
+  'mic-state': { muted: true },
+  'speaking-state': { speaking: true },
+  'cam-state': { on: true },
+  'screen-state': { streamId: 'stream-1' },
+  'deafen-state': { deafened: true },
+  'status-state': { status: 'idle', customStatus: { emoji: '\u{1F3AE}', text: 'In a match' } },
+  'avatar-state': { avatarDataUrl: 'data:image/webp;base64,AAAA' },
+  'voice-state': { voicePreference: 'uk-female' },
+  'accent-state': { accentColor: '#00ff00' },
+  'soundboard-manifest-state': {
+    clips: [{ hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' }],
+  },
+  'shared-folder-state': { shared: true },
+  'sink-state': { subscriptions: ['user-b'], wantsVideo: false },
+};
+
+// The client's Local Peer sends a mirror the join carries only when it changes,
+// never after a reconnect, so one the server stopped reading from the join would
+// be lost on every reconnect.
+describe('handleJoin: the mirrors the join carries', () => {
+  it('builds the Peer from every mirror the table says rides the join', () => {
+    const carried = (Object.keys(PEER_MIRRORS) as PeerMirrorType[]).filter((type) => PEER_MIRRORS[type].join);
+    expect(carried.length).toBeGreaterThan(0);
+    carried.forEach((type, i) => {
+      const spec = PEER_MIRRORS[type] as unknown as { join: (p: unknown) => object; patch: (p: unknown) => object };
+      const conn = join(socket(), { userId: `user-${i}`, ...spec.join(SAMPLES[type]) });
+      expect(conn?.peer, type).toMatchObject(spec.patch(SAMPLES[type]));
+    });
+  });
+});
 
 describe('handleJoin — shared folders', () => {
   it("takes the joiner's shared-folder flag, and nothing but true turns it on", () => {

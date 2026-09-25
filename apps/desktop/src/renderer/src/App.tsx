@@ -983,8 +983,8 @@ export function App(): React.JSX.Element {
   const shareAudience = sharingLive && !sharedFoldersOff ? audienceFor(sharedFolderSpaces, currentSpaceId) : undefined;
   // Presence carries Everyone mode only; Trusted Folder Viewers get directed notices.
   useEffect(() => {
-    signaling.setSharedFolder(shareAudience === 'everyone');
-  }, [shareAudience, signaling.setSharedFolder]);
+    signaling.setMirror('shared-folder-state', { shared: shareAudience === 'everyone' });
+  }, [shareAudience, signaling.setMirror]);
   const trustedViewers = useMemo(() => trustedViewerIds(trustedFolderViewers), [trustedFolderViewers]);
   const sharingLabel =
     shareAudience === 'everyone'
@@ -1035,8 +1035,7 @@ export function App(): React.JSX.Element {
   const appUpdate = useAppUpdate();
 
   useSoundboardManifest({
-    send: signaling.send,
-    setSoundboardClips: signaling.setSoundboardClips,
+    setMirror: signaling.setMirror,
     enabled: soundboardEnabled,
     customEnabled: soundboardCustomEnabled,
     positionColors: activePositionColors,
