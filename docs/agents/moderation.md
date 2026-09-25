@@ -23,7 +23,7 @@ Space Owner and Room Moderator authority, identity binding, sticky Space state a
 ## Ownership
 
 - **Every join carries the joiner's saved `ownerId`, adopted only when the server has no record**, so a restart restores the owner everyone recorded. A Space is unowned only when nobody who connects knew one, and a `null` welcome never erases the saved owner.
-- **`useSignaling` follows the owner off `welcome`/`owner-state` for the reconnect payload**, rather than fixing it at join: replaying a pre-transfer owner into a restarted server would hand the Space back.
+- **Every join reads the owner from the Space record as its socket opens** (`JoinParams.spaceFields`), never from what `join()` was given, and the record follows `welcome`/`owner-state`: replaying a pre-transfer owner into a restarted server would hand the Space back. The banner, UI accent and room list ride the join the same way, so a reconnect cannot seed a restarted server with values from before a change either.
 - **An unowned Space is strict until claimed**: nobody passes the owner checks (members can still create their one room). `claim-ownership` is the manual claim, offered only while connected to that Space, since `handleClaimOwnership` cannot act for any other.
 - Accepted: a member offline across both a transfer and a restart who reconnects first restores the previous owner.
 

@@ -21,12 +21,14 @@ const ROOMS: Room[] = [
 let useSpaceSync: typeof import('./useSpaceSync').useSpaceSync;
 let readSetting: typeof import('../lib/settings').readSetting;
 let writeSetting: typeof import('../lib/settings').writeSetting;
+let spaceJoinFields: typeof import('../lib/spaceRecord').spaceJoinFields;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: ME }, saveSettings } as unknown as typeof window.chickadee;
   ({ useSpaceSync } = await import('./useSpaceSync'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
+  ({ spaceJoinFields } = await import('../lib/spaceRecord'));
 });
 
 const listeners = new Set<(msg: ServerMessage) => void>();
@@ -197,6 +199,18 @@ describe('the Space record, as the wire reaches it', () => {
     emit({ type: 'ban-state', spaceId: SPACE, bannedUsers: BANNED });
     emit({ type: 'space-lock-state', spaceId: SPACE, locked: true });
     expect(stored()).toMatchObject({ bannedUsers: BANNED, locked: true });
+  });
+
+  // A reconnect's join seeds a restarted server from these, so an owner handed
+  // on, a banner changed or a room list edited must be in them by then.
+  it('is what the next join carries, as soon as each message lands', () => {
+    mount({ ownerId: 'them' });
+
+    emit({ type: 'owner-state', spaceId: SPACE, ownerId: ME });
+    emit({ type: 'banner-state', spaceId: SPACE, bannerDataUrl: BANNER, updatedBy: ME });
+    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: ROOMS });
+
+    expect(spaceJoinFields(SPACE)).toEqual({ rooms: ROOMS, ownerId: ME, bannerDataUrl: BANNER, uiAccentColor: null });
   });
 
   it('returns to the lobby with a notice on a room kick', () => {

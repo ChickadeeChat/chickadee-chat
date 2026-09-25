@@ -92,7 +92,8 @@ This client's copy of every Space it knows (`SpaceInfo`), which is the `spaces`
 setting itself (`lib/spaceRecord.ts`). There is no second copy: `useSpaces`
 reads it, and every change, local or from the wire, goes through one write,
 `patchSpace`, which reads the record at call time and writes nothing when
-nothing changes.
+nothing changes. Every join reads the record as its socket opens, since a
+restarted server seeds itself from the first join after it.
 
 A local edit is an intent (`editSpace`, `editRooms`), and the record decides
 how it reaches the server: sent while live (connected to that Space). Made

@@ -14,7 +14,6 @@ import {
   type NonMirrorMessage,
   type Peer,
   type PeerId,
-  type Room,
   type ServerMessage,
   type SpacePresence,
 } from '@chickadee/shared';
@@ -28,6 +27,7 @@ import {
 } from '../lib/reconnectPolicy';
 import { verifySpace, type SpaceVerifyResult } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
+import type { SpaceJoinFields } from '../lib/spaceRecord';
 
 /** A listener invoked for every inbound server message (used by the WebRTC layer). */
 export type MessageListener = (message: ServerMessage) => void;
@@ -94,7 +94,6 @@ export interface JoinParams {
   room: string | null;
   displayName: string;
   userId: string;
-  rooms: Room[];
   joinSecret?: string;
   /**
    * Per-space secret proving this client owns `userId` (see the protocol's
@@ -109,10 +108,14 @@ export interface JoinParams {
    * can't accidentally strand the connection.
    */
   signalingUrls?: string[];
-  /** The persisted owner, which restores the server's record after a restart. */
-  ownerId?: string | null;
-  bannerDataUrl?: string | null;
-  uiAccentColor?: string | null;
+  /**
+   * The Space record's rooms, owner, banner and UI accent, read as each socket
+   * opens rather than at join(): a restarted server seeds itself from the
+   * first join after it, and the record has followed the wire since, so a
+   * reconnect never replays an owner who has handed the Space on, a banner
+   * since changed, or a room list since edited.
+   */
+  spaceFields: () => SpaceJoinFields;
 }
 
 export interface Signaling extends SignalingState {
@@ -163,17 +166,11 @@ export function useSignaling(): Signaling {
   const roomRef = useRef<string | null>(null);
   const nameRef = useRef('');
   const userIdRef = useRef('');
-  const roomsRef = useRef<Room[]>([]);
-  const bannerDataUrlRef = useRef<string | null>(null);
-  const uiAccentColorRef = useRef<string | null>(null);
   const joinSecretRef = useRef<string>('');
   // Replayed on every socket open below, so an auto-reconnect re-proves this
   // client's claim to userId without any extra plumbing. '' = not yet minted.
   const identityTokenRef = useRef<string>('');
-  // Followed from the wire rather than fixed at join like the banner: a
-  // reconnect replaying a pre-transfer owner into a restarted server would hand
-  // the Space back to whoever gave it away.
-  const ownerIdRef = useRef<string | null>(null);
+  const spaceFieldsRef = useRef<JoinParams['spaceFields']>(() => ({ rooms: [] }));
   /** Ordered endpoints to walk; index of the one the next connect() will use. */
   const endpointsRef = useRef<string[]>(['ws://localhost:8080']);
   const endpointIndexRef = useRef(0);
@@ -280,13 +277,10 @@ export function useSignaling(): Signaling {
           room: roomRef.current,
           displayName: nameRef.current,
           userId: userIdRef.current,
-          rooms: roomsRef.current,
           // Use space-specific secret if provided, else fallback to global.
           secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
           identityToken: identityTokenRef.current,
-          ownerId: ownerIdRef.current,
-          bannerDataUrl: bannerDataUrlRef.current,
-          uiAccentColor: uiAccentColorRef.current,
+          ...spaceFieldsRef.current(),
           ...joinFields,
         }),
       );
@@ -319,7 +313,6 @@ export function useSignaling(): Signaling {
 
       // 3. Side effect: reset attempt counter on successful (re)connect.
       if (msg.type === 'welcome') attemptsRef.current = 0;
-      if ((msg.type === 'welcome' || msg.type === 'owner-state') && msg.ownerId) ownerIdRef.current = msg.ownerId;
 
       // 4. Apply the presence state update.
       setState((prev) => applyPresenceUpdate(prev, msg));
@@ -369,16 +362,13 @@ export function useSignaling(): Signaling {
       roomRef.current = params.room;
       nameRef.current = params.displayName;
       userIdRef.current = params.userId;
-      roomsRef.current = params.rooms;
       joinSecretRef.current = params.joinSecret ?? '';
       identityTokenRef.current = params.identityToken;
+      spaceFieldsRef.current = params.spaceFields;
       if (params.signalingUrls?.length) {
         endpointsRef.current = params.signalingUrls;
         endpointIndexRef.current = 0;
       }
-      ownerIdRef.current = params.ownerId ?? null;
-      bannerDataUrlRef.current = params.bannerDataUrl ?? null;
-      uiAccentColorRef.current = params.uiAccentColor ?? null;
       setState({ ...INITIAL, status: 'connecting' });
       connect();
     },

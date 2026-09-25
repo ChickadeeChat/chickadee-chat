@@ -65,7 +65,7 @@ function driveToExhaustion(): void {
 describe('useSignaling reconnect-exhaustion recovery', () => {
   it('never gives up permanently — retries at COOLDOWN_RECONNECT_MS after the fast burst is exhausted', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], identityToken: 'token-user1-00000000' }));
+    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     expect(MockWebSocket.instances.length).toBe(1);
 
     driveToExhaustion();
@@ -103,7 +103,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() no-ops after leave()', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], identityToken: 'token-user1-00000000' }));
+    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     act(() => result.current.leave());
     const countAfterLeave = MockWebSocket.instances.length;
     act(() => result.current.reconnect());
@@ -112,7 +112,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() skips the cooldown wait and retries immediately', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], identityToken: 'token-user1-00000000' }));
+    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     driveToExhaustion();
     expect(result.current.status).toBe('error');
     const countAtExhaustion = MockWebSocket.instances.length;
@@ -130,14 +130,15 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
   });
 });
 
+const SPACE_FIELDS = { rooms: [], ownerId: 'owner1', bannerDataUrl: null, uiAccentColor: null };
+
 const JOIN: JoinParams = {
   spaceId: 'space1',
   room: 'general',
   displayName: 'Name',
   userId: 'user1',
-  rooms: [],
   identityToken: 'token-user1-00000000',
-  ownerId: 'owner1',
+  spaceFields: () => SPACE_FIELDS,
 };
 
 const CLIP = { hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' };
@@ -167,10 +168,26 @@ const ofType = (socket: MockWebSocket, type: string) => socket.sent.filter((m) =
 describe('useSignaling join payload', () => {
   it('opens every socket with a join carrying the connection it was given', () => {
     connected();
-    expect(latest().sent[0]).toMatchObject({ type: 'join', ...JOIN });
+    const { spaceFields: _fields, ...connection } = JOIN;
+    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS });
 
     const next = reconnect();
     expect(next.sent[0]).toMatchObject({ type: 'join', spaceId: 'space1', room: 'general', userId: 'user1', identityToken: JOIN.identityToken });
+  });
+
+  // A server with no record of the Space seeds itself from the first join after
+  // a restart, so a value from the last join() call would revert what changed
+  // since, for everyone: a room list, a banner, an owner handed on.
+  it("carries the Space's rooms, owner, banner and accent as they are when the socket opens, not as they were at join()", () => {
+    let fields = SPACE_FIELDS as ReturnType<JoinParams['spaceFields']>;
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, spaceFields: () => fields }));
+    act(() => latest().open());
+
+    const rooms = [{ id: 'general', label: 'General', icon: 'hash' }];
+    fields = { rooms, ownerId: 'owner2', bannerDataUrl: AVATAR, uiAccentColor: '#00ff00' };
+
+    expect(reconnect().sent[0]).toMatchObject({ type: 'join', rooms, ownerId: 'owner2', bannerDataUrl: AVATAR, uiAccentColor: '#00ff00' });
   });
 
   it('carries the soundboard manifest and the shared-folder flag as they are when the socket opens', () => {

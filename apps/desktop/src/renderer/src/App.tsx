@@ -69,7 +69,7 @@ import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
 import { onSettingChange, readSetting, store, writeSetting } from './lib/settings';
-import { ensureSpaceIdentityToken } from './lib/spaceRecord';
+import { ensureSpaceIdentityToken, spaceJoinFields } from './lib/spaceRecord';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
 import type { RoomRefusal } from './components/sidebar/RoomRow';
@@ -711,15 +711,12 @@ export function App(): React.JSX.Element {
         room: currentRoomId,
         displayName,
         userId,
-        rooms,
         joinSecret: activeSpaceJoinSecret,
         // Minted here on first join to this Space and persisted, so it's
         // available before the socket opens and on every later reconnect.
         identityToken: ensureSpaceIdentityToken(currentSpaceId),
         signalingUrls: signalingEndpoints,
-        ownerId: activeSpace?.ownerId ?? null,
-        bannerDataUrl: activeSpace?.bannerDataUrl ?? null,
-        uiAccentColor: activeSpace?.uiAccentColor ?? null,
+        spaceFields: () => spaceJoinFields(currentSpaceId),
       });
     } else {
       signaling.leave();

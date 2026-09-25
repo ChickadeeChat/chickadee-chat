@@ -1,4 +1,4 @@
-import { mergeImportedSpaces, type SpaceInfo } from '@chickadee/shared';
+import { mergeImportedSpaces, type ClientMessage, type SpaceInfo } from '@chickadee/shared';
 import { readSetting, writeSetting } from './settings';
 
 /**
@@ -32,6 +32,19 @@ export function patchSpace(spaceId: string, patch: SpacePatch): boolean {
   for (const [key, value] of Object.entries(patch)) if (value === undefined) Reflect.deleteProperty(next, key);
   writeSetting('spaces', spaces.map((s) => (s === current ? next : s)));
   return true;
+}
+
+/** The Space fields a join carries; a server holding no record of the Space seeds itself from them. */
+export type SpaceJoinFields = Pick<Extract<ClientMessage, { type: 'join' }>, 'rooms' | 'ownerId' | 'bannerDataUrl' | 'uiAccentColor'>;
+
+export function spaceJoinFields(spaceId: string): SpaceJoinFields {
+  const space = readSpace(spaceId);
+  return {
+    rooms: space?.rooms ?? [],
+    ownerId: space?.ownerId ?? null,
+    bannerDataUrl: space?.bannerDataUrl ?? null,
+    uiAccentColor: space?.uiAccentColor ?? null,
+  };
 }
 
 /**
