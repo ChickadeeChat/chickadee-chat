@@ -1,5 +1,5 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
-import type { NonMirrorMessage, Room } from '@chickadee/shared';
+import { canManageRoom, canModerate, type ModAction, type NonMirrorMessage, type Room } from '@chickadee/shared';
 import { useAutoClearError } from './useAutoClearError';
 import type { UserMenuTarget } from '../components/UserContextMenu';
 
@@ -38,6 +38,11 @@ export interface ModerationActions {
   setSpaceSharedFoldersOff: (off: boolean) => void;
   transferOwnership: (toUserId: string) => void;
   saveSpaceFallbacks: (urls: string[]) => void;
+  /**
+   * The matrix the server enforces, asked with what this client sees:
+   * `inMyRoom` means the target, or the room a lock names, is the room we are in.
+   */
+  can: (action: ModAction, subject: { userId?: string; inMyRoom: boolean }) => boolean;
   canManageRoom: (room: Room) => boolean;
 }
 
@@ -112,11 +117,19 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     [send],
   );
 
-  // Room governance: the owner manages every room; a standard member manages
-  // only the one room they created (Room.createdBy). Unstamped/default rooms have
-  // no stamp → owner-managed only. Mirrors the server's evaluateRoomsUpdate.
-  const canManageRoom = useCallback(
-    (room: Room): boolean => amOwner || (!!room.createdBy && room.createdBy === userId),
+  const can = useCallback(
+    (action: ModAction, subject: { userId?: string; inMyRoom: boolean }): boolean =>
+      canModerate(action, {
+        isOwner: amOwner,
+        isModerator: amModerator,
+        inActorRoom: subject.inMyRoom,
+        targetIsOwner: subject.userId === ownerUserId,
+        targetIsSelf: subject.userId === userId,
+      }),
+    [amOwner, amModerator, ownerUserId, userId],
+  );
+  const canManage = useCallback(
+    (room: Room): boolean => canManageRoom(room, { isOwner: amOwner, userId }),
     [amOwner, userId],
   );
 
@@ -140,6 +153,7 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     setSpaceSharedFoldersOff,
     transferOwnership,
     saveSpaceFallbacks,
-    canManageRoom,
+    can,
+    canManageRoom: canManage,
   };
 }

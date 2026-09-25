@@ -675,6 +675,7 @@ export function App(): React.JSX.Element {
     setSpaceSharedFoldersOff,
     transferOwnership,
     saveSpaceFallbacks,
+    can,
     canManageRoom,
   } = useModerationActions({
     spaceOwnerId: activeSpace?.ownerId ?? null,
@@ -685,14 +686,12 @@ export function App(): React.JSX.Element {
     send: signaling.send,
   });
 
-  // The owner may lock any OCCUPIED room (the server no-ops an empty one, since
-  // nothing would ever clear its lock); a moderator only their own. One rule for
-  // the menu and Room Settings.
+  // Only an OCCUPIED room: the server no-ops an empty one, since nothing would
+  // ever clear its lock. One rule for the menu and Room Settings.
   const canLockRoom = (roomId: string): boolean =>
     signaling.status === 'connected' &&
-    (amOwner
-      ? roomId === currentRoomId || users.some((u) => u.roomId === roomId)
-      : amModerator && roomId === currentRoomId);
+    can('lock-room', { inMyRoom: roomId === currentRoomId }) &&
+    (roomId === currentRoomId || users.some((u) => u.roomId === roomId));
 
   /**
    * '' = back to the app default. A purely LOCAL write, so it is the one
@@ -2031,25 +2030,23 @@ export function App(): React.JSX.Element {
       )}
 
       {userMenu && signaling.status === 'connected' && (() => {
-        // Mirror the server's canModerate matrix so unauthorized users never
-        // see the menu (the server would silently no-op anyway).
         const targetIsSelf = userMenu.userId === userId;
-        const targetIsOwner = ownerUserId != null && userMenu.userId === ownerUserId;
         const targetPresence = signaling.spacePresence.find((p) => p.peer.userId === userMenu.userId);
         const targetOnline = targetPresence != null && targetPresence.leftAt === undefined;
         const targetInARoom = targetOnline && targetPresence.roomId != null;
         const targetPeer = inRoom ? signaling.peers.find((p) => p.userId === userMenu.userId) : undefined;
         const targetInMyRoom = targetPeer != null;
-        const showKickRoom =
-          !targetIsSelf && !targetIsOwner && (amOwner ? targetInARoom : amModerator && targetInMyRoom);
-        const showKickSpace = amOwner && !targetIsSelf && targetOnline;
-        const showBan = amOwner && !targetIsSelf;
+        const target = { userId: userMenu.userId, inMyRoom: targetInMyRoom };
+        // Beyond the matrix, the server refuses a kick of someone offline or in no room.
+        const showKickRoom = can('kick-room', target) && targetInARoom;
+        const showKickSpace = can('kick-space', target) && targetOnline;
+        const showBan = can('ban', target);
         // Local mute is not moderation: anyone may silence anyone else's
         // soundboard for themselves, so this is the one item the matrix above
         // does not gate — only self is excluded, having nothing to mute.
         const showLocalMute = !targetIsSelf;
-        const showModMute =
-          !targetIsSelf && !targetIsOwner && targetInMyRoom && (amOwner || amModerator);
+        // Our own room only, even for the owner: mute state reaches us for our room alone.
+        const showModMute = can('mute-soundboard', target) && targetInMyRoom;
         if (!showKickRoom && !showKickSpace && !showBan && !showLocalMute && !showModMute) return null;
         return (
           <UserContextMenu
@@ -2196,7 +2193,7 @@ export function App(): React.JSX.Element {
               room={room}
               occupancy={users.filter((u) => u.roomId === room.id).length + (inThisRoom ? 1 : 0)}
               canManage={canManageRoom(room)}
-              canModerate={amOwner || (amModerator && inThisRoom)}
+              canModerate={can('lock-room', { inMyRoom: inThisRoom })}
               canLock={canLockRoom(room.id)}
               isLive={signaling.status === 'connected'}
               locked={signaling.lockedRooms.includes(room.id)}

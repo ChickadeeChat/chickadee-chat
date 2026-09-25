@@ -27,8 +27,9 @@ const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
 const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-space', 'ban', 'mute-soundboard']);
 
 /**
- * The single authority matrix every moderation handler opens with. Owner:
- * everything, but never against themselves. Moderator: kick-room, lock-room and
+ * The single authority matrix every moderation handler opens with, and the one
+ * the client's menus ask before offering a command. Owner: everything, but
+ * never against themselves. Moderator: kick-room, lock-room and
  * mute-soundboard, confined to their own room, never against the owner or
  * themselves. `unban`/`transfer`/locks are untargeted; handlers enforce operand
  * validity separately.

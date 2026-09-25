@@ -52,10 +52,10 @@ interface UserContextMenuProps {
  * parent computes which items apply and renders this only when at least one
  * does — nobody ever sees an empty shell.
  *
- * Mostly moderation, mirroring the server's canModerate matrix, but the volume
- * slider, the two local mutes (voice and soundboard) and the file group are
- * personal preferences shown to everyone, which is why this menu opens for a
- * plain member at all.
+ * Mostly moderation, gated by the canModerate matrix the server enforces, but
+ * the volume slider, the two local mutes (voice and soundboard) and the file
+ * group are personal preferences shown to everyone, which is why this menu
+ * opens for a plain member at all.
  * They duplicate the tile's own controls on purpose: a right-click is where
  * people look for them, and a small tile has no room to show them at all.
  *

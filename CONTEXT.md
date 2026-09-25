@@ -150,7 +150,9 @@ The Space Owner (gold crown) is claimed by the Space's creator, transferable,
 and restored after a server restart from the copy every member saves; it holds
 every moderation power. The Room Moderator (silver crown) is *derived, never
 stored*: the longest-present member of a room, read off the room Map's insertion
-order. The owner outranks the moderator rather than displacing the slot.
+order. The owner outranks the moderator rather than displacing the slot. Who
+may do what is one matrix, `canModerate` in the shared package: the server
+enforces it, and the client's menus ask it before offering a command.
 
 ## Cue
 
