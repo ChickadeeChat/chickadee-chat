@@ -1,4 +1,4 @@
-import type { NonMirrorMessage, ServerMessage, SpaceInfo } from '@chickadee/shared';
+import type { NonMirrorMessage, ServerMessage, SpaceInfo, SpaceOwnerField } from '@chickadee/shared';
 import type { SfxType } from './sfx';
 import type { SpacePatch } from './spaceRecord';
 
@@ -57,6 +57,23 @@ function seedIfOwner(ctx: SpaceSyncContext, confirmedOwnerId: string | null): bo
 /** State the server keeps per connection is ours to record only for the Space we are connected to. */
 function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): SpaceSyncResult {
   return spaceId === ctx.currentSpaceId ? { record: { spaceId, patch } } : EMPTY;
+}
+
+/** How each owner field reaches the server: sent at once while live, otherwise pushed on the next fresh join. */
+const OWNER_SEND: Record<SpaceOwnerField, (space: SpaceInfo) => NonMirrorMessage> = {
+  name: (s) => ({ type: 'rename-space', spaceId: s.id, newSpaceName: s.name }),
+  bannerDataUrl: (s) => ({ type: 'set-banner', bannerDataUrl: s.bannerDataUrl ?? null }),
+  uiAccentColor: (s) => ({ type: 'set-space-ui-accent', uiAccentColor: s.uiAccentColor ?? null }),
+};
+const OWNER_FIELDS = Object.keys(OWNER_SEND) as SpaceOwnerField[];
+
+/**
+ * An owner field as the server compares it. The name is case-SENSITIVE, like
+ * the server's record and the welcome re-sync: folding case dropped the send
+ * for a capitalisation-only rename, which the re-sync then reverted.
+ */
+function ownerValue(space: SpaceInfo, field: SpaceOwnerField): string | null {
+  return field === 'name' ? space.name.trim() : space[field] ?? null;
 }
 
 export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): SpaceSyncResult {
@@ -135,30 +152,31 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
         patch.ownerId = msg.ownerId;
         if (seedIfOwner(ctx, msg.ownerId)) out.seed = true;
       }
+      // The owner's fields, re-synced: the only path by which a change we were
+      // offline for reaches us, since the broadcast went to the sockets open at
+      // the time. Omit-means-keep, so a field the server holds no record of
+      // keeps ours.
+      if (msg.spaceName !== undefined) patch.name = msg.spaceName;
       if (msg.bannerDataUrl !== undefined) patch.bannerDataUrl = msg.bannerDataUrl;
       if (msg.uiAccentColor !== undefined) patch.uiAccentColor = msg.uiAccentColor;
-      // Two directions over one field, decided together so neither can race the
-      // other. Ours is newer when a rename never reached the server (made while
-      // this Space was not the live one), so it PUSHES and the re-sync below is
-      // skipped — emitting both would revert the rename we are about to send.
-      // Otherwise the re-sync runs: it is the only path by which a rename we
-      // were offline for reaches us, since the broadcast went to the sockets
-      // open at the time. Same omit-means-keep rule, so a Space the server has
-      // no name record for keeps ours.
+      // Unless ours is newer: an edit made while this Space was not the live one
+      // never reached the server, so it PUSHES and that field's re-sync is
+      // dropped — emitting both would revert the edit we are about to send.
       const known = ctx.findSpace(spaceId);
       // `msg.ownerId === undefined` is the fresh-join gate above: a room-switch
-      // welcome carries no Space fields, and must not spend the marker.
-      const pending = msg.ownerId === undefined ? undefined : known?.pendingName;
+      // welcome carries no Space fields, and must not spend the markers.
+      const pending: SpaceOwnerField[] = (msg.ownerId !== undefined && known?.pending) || [];
+      // Spent even when dropped: left standing they would suppress every future
+      // change by whoever owns the Space now.
+      if (pending.length > 0) patch.pending = undefined;
       // The server's own answer this connection, not our possibly-stale copy —
-      // a rename it would refuse leaves us on a name nobody else has.
-      const stillOurs = msg.ownerId === ctx.userId;
-      // Spent even when dropped: left standing it would suppress every future
-      // rename by whoever owns the Space now.
-      if (pending !== undefined) patch.pendingName = undefined;
-      if (pending !== undefined && stillOurs) {
-        out.send = [{ type: 'rename-space', spaceId, newSpaceName: pending }];
-      } else if (msg.spaceName !== undefined && known && known.name !== msg.spaceName) {
-        patch.name = msg.spaceName;
+      // an edit it would refuse leaves us on a value nobody else has.
+      if (known && msg.ownerId === ctx.userId) {
+        for (const field of pending) {
+          // Not what the server already holds, as it does after our join seeded it.
+          if ((patch[field] ?? null) !== ownerValue(known, field)) (out.send ??= []).push(OWNER_SEND[field](known));
+          delete patch[field];
+        }
       }
 
       if (msg.bannedUsers !== undefined) patch.bannedUsers = msg.bannedUsers;
@@ -184,21 +202,12 @@ export type SpaceEdit = Partial<Pick<SpaceInfo, 'name' | 'bannerDataUrl' | 'uiAc
  * server applies an owner command to the Space of the connection that sent it.
  */
 export function decideSpaceEdit(space: SpaceInfo, edit: SpaceEdit, live: boolean): { patch: SpacePatch; send: NonMirrorMessage[] } {
-  const patch: SpacePatch = { ...edit };
-  const send: NonMirrorMessage[] = [];
-  if (edit.name !== undefined) {
-    const name = edit.name.trim();
-    patch.name = name;
-    // Case-SENSITIVE, like the server's record and the welcome re-sync that
-    // compares against it: folding case dropped the send for a
-    // capitalisation-only rename, which the re-sync then reverted.
-    if (name !== space.name.trim()) {
-      if (live) send.push({ type: 'rename-space', spaceId: space.id, newSpaceName: name });
-      // Never marked on the live path too: that would re-push on every later reconnect.
-      else patch.pendingName = name;
-    }
-  }
-  if (live && edit.bannerDataUrl !== undefined) send.push({ type: 'set-banner', bannerDataUrl: edit.bannerDataUrl });
-  if (live && edit.uiAccentColor !== undefined) send.push({ type: 'set-space-ui-accent', uiAccentColor: edit.uiAccentColor });
-  return { patch, send };
+  const patch: SpacePatch = edit.name === undefined ? { ...edit } : { ...edit, name: edit.name.trim() };
+  const next = { ...space, ...patch };
+  const changed = OWNER_FIELDS.filter((f) => edit[f] !== undefined && ownerValue(next, f) !== ownerValue(space, f));
+  if (live) return { patch, send: changed.map((f) => OWNER_SEND[f](next)) };
+  // Held for the next fresh join. Never on the live path too: that would
+  // re-push on every later reconnect.
+  if (changed.length > 0) patch.pending = [...new Set([...(space.pending ?? []), ...changed])];
+  return { patch, send: [] };
 }

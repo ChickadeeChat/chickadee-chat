@@ -65,18 +65,18 @@ describe('patchSpace', () => {
     saveSettings.mockClear();
     const before = readSetting('spaces');
 
-    patchSpace('space-1', { bannerDataUrl: BANNER, rooms: ROOMS.map((r) => ({ ...r })), pendingName: undefined });
+    patchSpace('space-1', { bannerDataUrl: BANNER, rooms: ROOMS.map((r) => ({ ...r })), pending: undefined });
 
     expect(saveSettings).not.toHaveBeenCalled();
     expect(readSetting('spaces')).toBe(before);
   });
 
   it('removes a field patched to undefined rather than storing undefined', () => {
-    patchSpace('space-1', { pendingName: 'Attic' });
-    expect(stored().pendingName).toBe('Attic');
+    patchSpace('space-1', { pending: ['name'] });
+    expect(stored().pending).toEqual(['name']);
 
-    patchSpace('space-1', { pendingName: undefined });
-    expect(stored()).not.toHaveProperty('pendingName');
+    patchSpace('space-1', { pending: undefined });
+    expect(stored()).not.toHaveProperty('pending');
   });
 
   it('writes nothing for a Space the record does not hold', () => {

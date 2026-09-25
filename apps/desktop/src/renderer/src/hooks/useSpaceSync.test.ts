@@ -119,6 +119,7 @@ describe('the Space record, as the wire reaches it', () => {
     emit(
       welcome({
         ownerId: 'them',
+        spaceName: 'Lounge',
         bannerDataUrl: BANNER,
         uiAccentColor: null,
         spaceLocked: false,
@@ -208,8 +209,8 @@ describe('the Space record, as the wire reaches it', () => {
   });
 });
 
-describe('a rename made away from the Space', () => {
-  const PENDING = { name: 'Attic', pendingName: 'Attic', ownerId: ME };
+describe('an owner edit made away from the Space', () => {
+  const PENDING: Partial<SpaceInfo> = { name: 'Attic', pending: ['name'], ownerId: ME };
 
   it('is pushed on a fresh welcome that names us owner, and the marker spent', () => {
     mount(PENDING);
@@ -218,7 +219,7 @@ describe('a rename made away from the Space', () => {
 
     expect(sent('rename-space')).toEqual([{ type: 'rename-space', spaceId: SPACE, newSpaceName: 'Attic' }]);
     expect(stored().name).toBe('Attic');
-    expect(stored()).not.toHaveProperty('pendingName');
+    expect(stored()).not.toHaveProperty('pending');
   });
 
   it('is dropped unsent when the welcome names somebody else, taking their name', () => {
@@ -228,7 +229,7 @@ describe('a rename made away from the Space', () => {
 
     expect(sent('rename-space')).toEqual([]);
     expect(stored().name).toBe('Basement');
-    expect(stored()).not.toHaveProperty('pendingName');
+    expect(stored()).not.toHaveProperty('pending');
   });
 
   it('waits out a room switch for the next fresh welcome', () => {
@@ -237,7 +238,17 @@ describe('a rename made away from the Space', () => {
     emit(welcome());
 
     expect(send).not.toHaveBeenCalled();
-    expect(stored().pendingName).toBe('Attic');
+    expect(stored().pending).toEqual(['name']);
+  });
+
+  it('pushes a banner on the next fresh welcome, and keeps it', () => {
+    mount({ ownerId: ME, bannerDataUrl: BANNER, pending: ['bannerDataUrl'] });
+
+    emit(welcome({ ownerId: ME, bannerDataUrl: 'data:image/webp;base64,OLD' }));
+
+    expect(sent('set-banner')).toEqual([{ type: 'set-banner', bannerDataUrl: BANNER }]);
+    expect(stored().bannerDataUrl).toBe(BANNER);
+    expect(stored()).not.toHaveProperty('pending');
   });
 });
 

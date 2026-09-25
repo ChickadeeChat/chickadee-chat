@@ -111,12 +111,12 @@ describe('useSpaces.editSpace — the record decides what is sent', () => {
 
     act(() => result.current.editSpace('space-1', { name: 'Den' }));
     expect(send).toHaveBeenCalledWith({ type: 'rename-space', spaceId: 'space-1', newSpaceName: 'Den' });
-    expect(stored()).not.toHaveProperty('pendingName');
+    expect(stored()).not.toHaveProperty('pending');
 
     send.mockClear();
     act(() => result.current.editSpace(OTHER.id, { name: 'Cellar' }));
     expect(send).not.toHaveBeenCalled();
-    expect(stored(OTHER.id)).toMatchObject({ name: 'Cellar', pendingName: 'Cellar' });
+    expect(stored(OTHER.id)).toMatchObject({ name: 'Cellar', pending: ['name'] });
   });
 
   it('holds a rename made while not connected', () => {
@@ -124,7 +124,15 @@ describe('useSpaces.editSpace — the record decides what is sent', () => {
     act(() => result.current.editSpace('space-1', { name: 'Den' }));
 
     expect(send).not.toHaveBeenCalled();
-    expect(stored()).toMatchObject({ name: 'Den', pendingName: 'Den' });
+    expect(stored()).toMatchObject({ name: 'Den', pending: ['name'] });
+  });
+
+  it('holds a banner set for a Space it is not connected to', () => {
+    const { result } = mount();
+    act(() => result.current.editSpace(OTHER.id, { bannerDataUrl: BANNER }));
+
+    expect(send).not.toHaveBeenCalled();
+    expect(stored(OTHER.id)).toMatchObject({ bannerDataUrl: BANNER, pending: ['bannerDataUrl'] });
   });
 
   it('saves this machine\'s connection settings without sending anything', () => {

@@ -3,6 +3,9 @@ import type { CustomStatus, PresenceStatus } from './sanitize';
 import type { SharedFolderAudience } from './sharedFolder';
 import type { EndpointPreference } from './signalingEndpoints';
 
+/** The Space fields only its owner may change. */
+export type SpaceOwnerField = 'name' | 'bannerDataUrl' | 'uiAccentColor';
+
 export interface SpaceInfo {
   id: string;
   name: string;
@@ -17,13 +20,14 @@ export interface SpaceInfo {
    */
   identityToken?: string;
   /**
-   * A rename made while this Space was not the live one, so it never reached the
-   * server. The next fresh-join `welcome` pushes it and clears this — or drops it
-   * and takes the server's name, if the server no longer says we own the Space.
-   * Persisted because renaming a Space you are not in and then quitting is the
-   * ordinary sequence; in memory it would lose the rename on the next launch.
+   * Owner fields edited while this Space was not the live one, so they never
+   * reached the server; the values are in their own fields. The next fresh-join
+   * `welcome` pushes them and clears this — or drops them and takes the
+   * server's values, if the server no longer says we own the Space. Persisted
+   * because editing a Space you are not in and then quitting is the ordinary
+   * sequence; in memory the edit would revert on the next launch.
    */
-  pendingName?: string;
+  pending?: SpaceOwnerField[];
   /** null/undefined = unclaimed: nobody has claimed it, or its server-side record was lost across a restart. */
   ownerId?: string | null;
   /** WebP/JPEG, authored for the sidebar's widest resizable state. */
@@ -1006,11 +1010,11 @@ export interface SettingsBackup {
 /**
  * Both fields are obligations this machine owes one server, worthless anywhere
  * else: a token re-minted against an existing binding locks the user out of
- * their own Space, and a restored `pendingName` would push a months-old rename
- * to everyone on the next join.
+ * their own Space, and a restored `pending` would push a months-old edit to
+ * everyone on the next join.
  */
 function stripIdentity(spaces: SpaceInfo[]): SpaceInfo[] {
-  return spaces.map(({ identityToken: _token, pendingName: _pending, ...rest }) => rest);
+  return spaces.map(({ identityToken: _token, pending: _pending, ...rest }) => rest);
 }
 
 /** The exportable subset of `s`, tokens stripped from every Space. */

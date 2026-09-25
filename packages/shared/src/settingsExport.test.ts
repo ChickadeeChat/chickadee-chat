@@ -68,11 +68,11 @@ describe('exportableSettings', () => {
     for (const sp of out.spaces ?? []) expect(sp).not.toHaveProperty('identityToken');
   });
 
-  it('strips an unsent rename too — restoring a backup must not push a stale name', () => {
+  it('strips unsent owner edits too — restoring a backup must not push stale ones', () => {
     const s = sample();
-    s.spaces = [{ ...space('a', 'tok-a'), pendingName: 'Attic' }];
+    s.spaces = [{ ...space('a', 'tok-a'), pending: ['name', 'bannerDataUrl'] }];
     const out = exportableSettings(s);
-    expect(out.spaces?.[0]).not.toHaveProperty('pendingName');
+    expect(out.spaces?.[0]).not.toHaveProperty('pending');
     expect(out.spaces?.[0].name).toBe('Space a');
   });
 });

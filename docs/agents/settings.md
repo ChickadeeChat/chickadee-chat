@@ -31,7 +31,7 @@ Five places; the first four are type-enforced, so a missing one fails the build 
 ## Reset and export policy
 
 - **`preserve` means "a reset must not destroy this"**: identity (`userId`, name, avatar, accent), the user's Spaces, authored content (custom emojis, recent statuses), per-person data (peer volumes, the auto-accept trust list), and window geometry, which Settings → App resets with its own "Reset layout & sizes" control.
-- **`spaces` exports with every `identityToken` (and `pendingName`) stripped, and an import merges by id with the LOCAL record winning**: replacing it would re-mint a token against the server's existing binding and deny the user their own Space until that server restarts.
+- **`spaces` exports with every `identityToken` (and `pending`) stripped, and an import merges by id with the LOCAL record winning**: replacing it would re-mint a token against the server's existing binding and deny the user their own Space until that server restarts.
 
 ## Migrations
 
