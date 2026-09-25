@@ -14,12 +14,14 @@ interface UseSpaceSyncOpts {
   userId: string;
   leaveRoom: () => void;
   setModNotice: (notice: string) => void;
+  removeSpace: (spaceId: string) => void;
 }
 
 /**
  * Keeps the local Space record in step with the server: renames, ownership,
  * banner, UI accent, the room list and the moderation mirror every member
- * persists, one record write per message.
+ * persists, one record write per message. A Space kick or ban removes the
+ * record instead.
  *
  * Every decision is in the pure `lib/spaceSync.ts`; this owns only the
  * subscription, the seed's once-per-connection ref, and the calls out.
@@ -65,6 +67,10 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
       if (r.roomKickNotice) {
         opts.leaveRoom();
         opts.setModNotice(r.roomKickNotice);
+      }
+      if (r.removal) {
+        opts.removeSpace(r.removal.spaceId);
+        opts.setModNotice(r.removal.notice);
       }
     });
   }, [o.subscribe]);

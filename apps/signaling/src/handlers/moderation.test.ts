@@ -154,7 +154,7 @@ describe('owner commands take effect', () => {
 
     const other = join('c', 'user-c');
     handleKickUser(owner, 'user-c', 'space');
-    expect(other.fake.first('kicked')?.scope).toBe('space');
+    expect(other.fake.first('kicked')).toEqual({ type: 'kicked', scope: 'space', spaceId: SPACE, reason: 'kicked' });
     expect(other.fake.closedWith).toBe(4000);
   });
 

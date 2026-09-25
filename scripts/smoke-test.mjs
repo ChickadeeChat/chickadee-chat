@@ -1261,8 +1261,8 @@ check('room broadcasts peer-left for the kicked member',
 // (4) Ban: target is closed out, evicted from the roster, and denied on rejoin.
 modOwner.ws.send(JSON.stringify({ type: 'ban-user', userId: 'uid-m3' }));
 await wait(250);
-check('ban target receives kicked scope:space reason:banned',
-  m3.events.some((ev) => ev.type === 'kicked' && ev.scope === 'space' && ev.reason === 'banned'));
+check('ban target receives kicked scope:space reason:banned, naming the Space',
+  m3.events.some((ev) => ev.type === 'kicked' && ev.scope === 'space' && ev.spaceId === MOD_SPACE && ev.reason === 'banned'));
 check('ban target socket is closed by the server', m3.ws.readyState === WebSocket.CLOSED || m3.ws.readyState === WebSocket.CLOSING);
 check('bystanders receive ban-state listing the banned user',
   m2.events.some((ev) => ev.type === 'ban-state' && ev.bannedUsers?.some((b) => b.userId === 'uid-m3' && b.displayName === 'ModThree')));

@@ -41,6 +41,7 @@ const subscribe = (fn: (msg: ServerMessage) => void) => {
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
 const leaveRoom = vi.fn();
 const setModNotice = vi.fn();
+const removeSpace = vi.fn();
 
 beforeEach(() => {
   listeners.clear();
@@ -66,6 +67,7 @@ function mount(space: Partial<SpaceInfo> = {}) {
         userId: ME,
         leaveRoom,
         setModNotice,
+        removeSpace,
       }),
     { initialProps: { connected: true } },
   );
@@ -220,6 +222,15 @@ describe('the Space record, as the wire reaches it', () => {
 
     expect(leaveRoom).toHaveBeenCalled();
     expect(setModNotice).toHaveBeenCalledWith('You were removed from the room.');
+  });
+
+  it('removes the Space on a Space ban, with a notice', () => {
+    mount();
+
+    emit({ type: 'kicked', scope: 'space', spaceId: SPACE, reason: 'banned' });
+
+    expect(removeSpace).toHaveBeenCalledWith(SPACE);
+    expect(setModNotice).toHaveBeenCalledWith('You were banned from Lounge.');
   });
 });
 

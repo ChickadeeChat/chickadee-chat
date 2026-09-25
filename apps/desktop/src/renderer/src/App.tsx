@@ -746,6 +746,11 @@ export function App(): React.JSX.Element {
     userId,
     leaveRoom,
     setModNotice,
+    removeSpace: (spaceId) => {
+      deleteSpace(spaceId);
+      // A settings target left pointing at a removed Space would still count as an open overlay.
+      setSpaceSettingsTarget((open) => (open === spaceId ? null : open));
+    },
   });
 
   // Both halves of this client's presence (the enum + the custom status line)
@@ -1507,7 +1512,7 @@ export function App(): React.JSX.Element {
 
   const errors = [mesh.micError, mesh.cameraError, mesh.screenError, chatImageError, modNotice].filter(Boolean);
   const showReconnecting = signaling.status === 'reconnecting';
-  const showConnError = signaling.status === 'error' && !!signaling.error;
+  const showConnError = (signaling.status === 'error' || signaling.status === 'kicked') && !!signaling.error;
 
   // Live name/color/avatar per userId, so a rename applies to old messages
   // rather than them keeping a receive-time snapshot forever.
@@ -1999,9 +2004,11 @@ export function App(): React.JSX.Element {
             {showConnError && (
               <div className="toast toast--conn">
                 <span>{signaling.error}</span>
-                <button type="button" className="btn btn--primary toast__action" onClick={signaling.reconnect}>
-                  Reconnect
-                </button>
+                {signaling.status === 'error' && (
+                  <button type="button" className="btn btn--primary toast__action" onClick={signaling.reconnect}>
+                    Reconnect
+                  </button>
+                )}
               </div>
             )}
             {showReconnecting && <div className="toast toast--info">Reconnecting…</div>}

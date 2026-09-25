@@ -42,6 +42,8 @@ export interface SpaceSyncResult {
   seed?: boolean;
   /** Return to the lobby with this notice; the space connection survives. */
   roomKickNotice?: string;
+  /** Put out of the Space: remove it from the list, with this notice. */
+  removal?: { spaceId: string; notice: string };
 }
 
 const EMPTY: SpaceSyncResult = {};
@@ -57,6 +59,16 @@ function seedIfOwner(ctx: SpaceSyncContext, confirmedOwnerId: string | null): bo
 /** State the server keeps per connection is ours to record only for the Space we are connected to. */
 function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): SpaceSyncResult {
   return spaceId === ctx.currentSpaceId ? { record: { spaceId, patch } } : EMPTY;
+}
+
+/**
+ * A Space kick or ban removes the Space, since what is left behind is an empty
+ * copy that no longer connects. Coming back takes an invite code, and the
+ * removal keeps the identity token, so a ban still holds on the re-add.
+ */
+function removedFrom(ctx: SpaceSyncContext, spaceId: string, notice: string): SpaceSyncResult {
+  const space = spaceId === ctx.currentSpaceId ? ctx.findSpace(spaceId) : undefined;
+  return space ? { removal: { spaceId, notice: `${notice} ${space.name}.` } } : EMPTY;
 }
 
 /** How each owner field reaches the server: sent at once while live, otherwise pushed on the next fresh join. */
@@ -102,16 +114,24 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       return forCurrent(ctx, msg.spaceId, { rooms: msg.rooms });
 
     case 'kicked':
-      // Space scope is terminal and handled by the presence reducer; room scope
-      // only returns us to the lobby. A refused entry is not something done TO
-      // us, so it gets its notice without the moderation cue.
-      if (msg.scope === 'space') return { cue: 'kicked' };
+      // Room scope only returns us to the lobby. A refused entry is not
+      // something done TO us, so it gets its notice without the moderation cue.
+      if (msg.scope === 'space') {
+        return {
+          cue: 'kicked',
+          ...removedFrom(ctx, msg.spaceId, msg.reason === 'banned' ? 'You were banned from' : 'You were removed from'),
+        };
+      }
       if (msg.reason === 'room-full') return { roomKickNotice: 'That room is full.' };
       if (msg.reason === 'room-locked') return { roomKickNotice: 'That room is locked.' };
       return {
         cue: 'kicked',
         roomKickNotice: msg.reason === 'room-deleted' ? 'This room was deleted.' : 'You were removed from the room.',
       };
+
+    case 'join-denied':
+      // A lock, a full Space or an identity clash can pass; a ban holds until lifted.
+      return msg.reason === 'banned' ? removedFrom(ctx, msg.spaceId, 'You are banned from') : EMPTY;
 
     case 'ban-state':
       return forCurrent(ctx, msg.spaceId, { bannedUsers: msg.bannedUsers });

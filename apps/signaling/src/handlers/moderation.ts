@@ -97,7 +97,7 @@ function evictPresence(spaceId: string, userId: string): void {
 
 /** A NORMAL close (no listener stripping, unlike ghost cleanup), so 'close' runs handleDisconnect's full cleanup. */
 function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
-  send(target.socket, { type: 'kicked', scope: 'space', reason });
+  send(target.socket, { type: 'kicked', scope: 'space', spaceId: target.space, reason });
   target.socket.close(4000, reason);
 }
 

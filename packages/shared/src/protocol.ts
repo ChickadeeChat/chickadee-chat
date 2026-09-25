@@ -358,8 +358,10 @@ export type ServerMessage =
   // scope 'room' = returned to the lobby, connection survives: a kick, the room
   // being deleted, or a refused entry, which is why a full or locked room never
   // ends the Space session. scope 'space' = the socket closes right after
-  // (terminal client-side, no auto-reconnect).
-  | { type: 'kicked'; scope: 'room' | 'space'; room?: RoomId; reason: 'kicked' | 'banned' | 'room-deleted' | 'room-full' | 'room-locked' }
+  // (terminal client-side, no auto-reconnect), and the client removes the Space
+  // it names from its list.
+  | { type: 'kicked'; scope: 'room'; room?: RoomId; reason: 'kicked' | 'room-deleted' | 'room-full' | 'room-locked' }
+  | { type: 'kicked'; scope: 'space'; spaceId: string; reason: 'kicked' | 'banned' }
   // Terminal client-side: every reason here refuses the Space itself.
   | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' }
   // `userId` is SERVER-stamped from the identity-bound connection, never taken
