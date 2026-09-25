@@ -1,23 +1,33 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useSignaling } from './useSignaling';
+import { useSignaling, type JoinParams } from './useSignaling';
 import { COOLDOWN_RECONNECT_MS, MAX_RECONNECT_MS } from '../lib/reconnectPolicy';
 
 /** Minimal controllable WebSocket stand-in — enough for connect()'s handler wiring. */
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
+  // useSignaling compares readyState against the global's constant, which the stub replaces.
+  static readonly OPEN = 1;
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string }) => void) | null = null;
   onerror: (() => void) | null = null;
   onclose: (() => void) | null = null;
   readyState = 0;
+  sent: Record<string, unknown>[] = [];
 
   constructor(_url: string) {
     MockWebSocket.instances.push(this);
   }
 
-  send(_data: string): void {}
+  send(data: string): void {
+    this.sent.push(JSON.parse(data) as Record<string, unknown>);
+  }
+
+  open(): void {
+    this.readyState = 1;
+    this.onopen?.();
+  }
 
   close(): void {
     this.readyState = 3;
@@ -117,5 +127,69 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
       vi.advanceTimersByTime(COOLDOWN_RECONNECT_MS);
     });
     expect(MockWebSocket.instances.length).toBe(countAtExhaustion + 1);
+  });
+});
+
+const JOIN: JoinParams = {
+  spaceId: 'space1',
+  room: 'general',
+  displayName: 'Name',
+  userId: 'user1',
+  rooms: [],
+  status: 'online',
+  identityToken: 'token-user1-00000000',
+  ownerId: 'owner1',
+};
+
+const CLIP = { hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' };
+
+const latest = (): MockWebSocket => MockWebSocket.instances[MockWebSocket.instances.length - 1];
+
+function connected() {
+  const view = renderHook(() => useSignaling());
+  act(() => view.result.current.join({ ...JOIN }));
+  act(() => latest().open());
+  return view.result;
+}
+
+/** The socket drops, the backoff runs out and the next socket opens. */
+function reconnect(): MockWebSocket {
+  act(() => latest().close());
+  act(() => {
+    vi.advanceTimersByTime(MAX_RECONNECT_MS);
+  });
+  act(() => latest().open());
+  return latest();
+}
+
+const ofType = (socket: MockWebSocket, type: string) => socket.sent.filter((m) => m.type === type);
+
+describe('useSignaling join payload', () => {
+  it('opens every socket with a join carrying the connection it was given', () => {
+    connected();
+    expect(latest().sent[0]).toMatchObject({ type: 'join', ...JOIN });
+
+    const next = reconnect();
+    expect(next.sent[0]).toMatchObject({ type: 'join', spaceId: 'space1', room: 'general', userId: 'user1', identityToken: JOIN.identityToken });
+  });
+
+  it('carries the soundboard manifest and the shared-folder flag as they are when the socket opens', () => {
+    const signaling = connected();
+    act(() => signaling.current.setSoundboardClips([CLIP]));
+    act(() => signaling.current.setSharedFolder(true));
+
+    expect(reconnect().sent[0]).toMatchObject({ type: 'join', soundboardClips: [CLIP], sharedFolder: true });
+  });
+
+  it('sends the shared-folder flag once per change', () => {
+    const signaling = connected();
+    act(() => signaling.current.setSharedFolder(true));
+    act(() => signaling.current.setSharedFolder(true));
+    act(() => signaling.current.setSharedFolder(false));
+
+    expect(ofType(latest(), 'shared-folder-state')).toEqual([
+      { type: 'shared-folder-state', shared: true },
+      { type: 'shared-folder-state', shared: false },
+    ]);
   });
 });

@@ -74,6 +74,38 @@ const settle = async (): Promise<void> => {
   });
 };
 
+/** A capture stream of one track, with what the mesh calls on either kind. */
+function fakeStream(kind: 'audio' | 'video'): MediaStream {
+  const tracks = [{ kind, stop: vi.fn(), enabled: true, onended: null, contentHint: '' }];
+  return {
+    id: `${kind}-stream`,
+    getTracks: () => tracks,
+    getAudioTracks: () => tracks.filter((t) => t.kind === 'audio'),
+    getVideoTracks: () => tracks.filter((t) => t.kind === 'video'),
+    addTrack: vi.fn(),
+    removeTrack: vi.fn(),
+  } as unknown as MediaStream;
+}
+
+/** A mic and a camera, so the camera has a stream to join. */
+function withCamera(): void {
+  Object.defineProperty(globalThis.navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      getUserMedia: (c: MediaStreamConstraints) => Promise.resolve(fakeStream(c.video ? 'video' : 'audio')),
+      enumerateDevices: () => Promise.resolve([]),
+    },
+  });
+  // jsdom has no AudioContext: the shared one logs, and the raw mic stream is used.
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+}
+
+const flush = async (): Promise<void> => {
+  await act(async () => {
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+  });
+};
+
 let restore: () => void;
 
 beforeEach(() => {
@@ -89,6 +121,7 @@ beforeEach(() => {
 afterEach(() => {
   restore();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('link lifecycle', () => {
@@ -184,6 +217,22 @@ describe('link lifecycle', () => {
       await vi.advanceTimersByTimeAsync(MESH_CONNECT_TIMEOUT_MS * 2);
     });
     expect(FakePeerConnection.instances.length).toBeGreaterThan(1);
+  });
+});
+
+describe('our own mirrors', () => {
+  it('announces the camera as it starts and as it stops', async () => {
+    withCamera();
+    const { view, sent } = setup();
+    const camera = (): boolean[] => sent.flatMap((m) => (m.type === 'cam-state' ? [m.on] : []));
+
+    act(() => view.result.current.toggleCamera());
+    await flush();
+    expect(view.result.current.cameraEnabled).toBe(true);
+    expect(camera()).toEqual([true]);
+
+    act(() => view.result.current.toggleCamera());
+    expect(camera()).toEqual([true, false]);
   });
 });
 
