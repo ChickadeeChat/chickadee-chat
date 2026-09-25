@@ -21,7 +21,6 @@ export const INITIAL: SignalingState = {
   selfId: null,
   peers: [],
   error: null,
-  rooms: [],
   spacePresence: [],
   spotlightHolderId: null,
   spotlightKind: null,
@@ -89,7 +88,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         error: null,
         selfId: msg.selfId,
         peers: msg.peers,
-        rooms: msg.rooms || state.rooms,
         spotlightHolderId: msg.spotlightHolderId ?? null,
         spotlightKind: msg.spotlightKind ?? null,
         // Room-scoped like the spotlight: absent (lobby welcome) = no moderator.
@@ -129,8 +127,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         ...state,
         spacePresence: state.spacePresence.filter((p) => p.peer.userId !== msg.userId),
       };
-    case 'rooms-updated':
-      return { ...state, rooms: msg.rooms };
     case 'peer-joined':
       return state.peers.some((p) => p.id === msg.peer.id)
         ? state
@@ -180,7 +176,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
               msg.reason === 'banned'
                 ? 'You were banned from this Space.'
                 : 'You were removed from this Space.',
-            rooms: state.rooms,
           }
         : state;
     case 'join-denied':
@@ -188,7 +183,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         ...INITIAL,
         status: 'kicked',
         error: joinDeniedMessage(msg.reason),
-        rooms: state.rooms,
       };
     default:
       return state;

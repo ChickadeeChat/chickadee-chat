@@ -1,4 +1,3 @@
-import { useCallback } from 'react';
 import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
 import { readSetting, writeSetting } from '../lib/settings';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
@@ -17,7 +16,7 @@ export interface UseSpacesResult {
   /** Consolidated create/join handler for the space modals. `bannerDataUrl` is create-only. */
   addSpace: (val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string) => Promise<AddSpaceResult>;
   deleteSpace: (spaceId: string) => void;
-  /** Replaces the active Space's room list in its record. Used by createRoom/updateRoom/deleteRoom/signaling sync. */
+  /** Replaces the active Space's room list in its record. Used by createRoom/updateRoom/deleteRoom. */
   updateRooms: (rooms: Room[]) => void;
 }
 
@@ -123,10 +122,9 @@ export function useSpaces(
     if (spaceId === currentSpaceId) switchSpace(null);
   }
 
-  const updateRooms = useCallback((nextRooms: Room[]): void => {
-    const active = readSetting('activeSpaceId');
-    if (active) patchSpace(active, { rooms: nextRooms });
-  }, []);
+  function updateRooms(nextRooms: Room[]): void {
+    if (currentSpaceId) patchSpace(currentSpaceId, { rooms: nextRooms });
+  }
 
   return {
     spaces,

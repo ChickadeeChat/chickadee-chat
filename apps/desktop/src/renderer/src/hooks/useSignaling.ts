@@ -49,7 +49,6 @@ export interface SignalingState {
   selfId: PeerId | null;
   peers: Peer[];
   error: string | null;
-  rooms: Room[];
   spacePresence: SpacePresence[];
   /** The peer id currently holding the room's single "stage" slot, or null if free. */
   spotlightHolderId: PeerId | null;
@@ -236,17 +235,16 @@ export function useSignaling(): Signaling {
       // than giving up permanently (shouldReconnectRef stays true, so every
       // later onclose re-enters this same branch for an indefinite loop).
       const trying = endpointsRef.current[endpointIndexRef.current] ?? '';
-      setState((prev) => ({
+      setState({
         ...INITIAL,
         status: 'error',
         error:
           endpointsRef.current.length > 1
             ? `No signaling server reachable. Retrying ${endpointLabel(trying)}…`
             : 'Lost connection to the signaling server. Retrying…',
-        rooms: prev.rooms,
         endpoint: trying,
         usingFallback: endpointIndexRef.current > 0,
-      }));
+      });
       reconnectTimerRef.current = setTimeout(() => connectRef.current(), COOLDOWN_RECONNECT_MS);
       return;
     }
@@ -381,7 +379,7 @@ export function useSignaling(): Signaling {
       ownerIdRef.current = params.ownerId ?? null;
       bannerDataUrlRef.current = params.bannerDataUrl ?? null;
       uiAccentColorRef.current = params.uiAccentColor ?? null;
-      setState({ ...INITIAL, status: 'connecting', rooms: params.rooms });
+      setState({ ...INITIAL, status: 'connecting' });
       connect();
     },
     [closeSocket, clearTimers, connect],

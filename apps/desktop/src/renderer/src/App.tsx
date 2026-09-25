@@ -596,7 +596,7 @@ export function App(): React.JSX.Element {
   const micButtonOn = !voice.muted;
   const currentRoomCap = MAX_PEERS_HYBRID;
   const totalInRoom = inRoom ? signaling.peers.length + 1 : 0;
-  const rawUsers = useSpacePresence(signaling, signaling.rooms);
+  const rawUsers = useSpacePresence(signaling, rooms);
 
   // The USERS list shows only OTHER users — self has its own section at the
   // bottom of the sidebar, so listing self here would be redundant.
@@ -1249,13 +1249,6 @@ export function App(): React.JSX.Element {
       return next.length === prev.length ? prev : next;
     });
   }, [signaling.peers]);
-
-  // Keep local rooms in sync with the signaling server's room list for this Space.
-  useEffect(() => {
-    if (signaling.status === 'connected' && signaling.rooms) {
-      updateRooms(signaling.rooms);
-    }
-  }, [signaling.rooms, signaling.status, updateRooms]);
 
   // Reset selected room if connection hits a terminal state (closed, kicked, or error)
   useEffect(() => {

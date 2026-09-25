@@ -1,5 +1,6 @@
-import type { BannedUser, ServerMessage, SpaceInfo } from '@chickadee/shared';
+import type { NonMirrorMessage, ServerMessage, SpaceInfo } from '@chickadee/shared';
 import type { SfxType } from './sfx';
+import type { SpacePatch } from './spaceRecord';
 
 /**
  * Reduces the Space-scoped server messages into what the local Space record
@@ -29,30 +30,15 @@ export interface SpaceSyncContext {
   seeded: boolean;
 }
 
-export interface SpaceModerationPatch {
-  bannedUsers?: BannedUser[];
-  locked?: boolean;
-  sharedFoldersOff?: boolean;
-  fallbackSignalingUrls?: string[];
-}
-
 /** Everything one message can ask for. Every field is optional and independent. */
 export interface SpaceSyncResult {
-  /** Rename: the record's other connection fields are preserved by the caller. */
-  rename?: { spaceId: string; name: string };
-  ownerId?: { spaceId: string; ownerId: string | null };
-  banner?: { spaceId: string; bannerDataUrl: string | null };
-  uiAccent?: { spaceId: string; uiAccentColor: string | null };
-  moderation?: { spaceId: string; patch: SpaceModerationPatch };
+  /** What one Space's record becomes: a message never names two Spaces, so it is one write. */
+  record?: { spaceId: string; patch: SpacePatch };
+  /** Edits made away from the Space, pushed because the server's copy would revert them. */
+  send?: NonMirrorMessage[];
   cue?: SfxType;
   /** Send the one-shot moderation seed — this connection has confirmed us owner. */
   seed?: boolean;
-  /**
-   * The offline-rename marker is spent. `push` carries it to the server; a bare
-   * `spaceId` means it was dropped unsent, because the server no longer agrees
-   * we own this Space and `rename` carries the server's name instead.
-   */
-  pendingRename?: { spaceId: string; push?: string };
   /** Return to the lobby with this notice; the space connection survives. */
   roomKickNotice?: string;
 }
@@ -67,15 +53,20 @@ function seedIfOwner(ctx: SpaceSyncContext, confirmedOwnerId: string | null): bo
   return Boolean(ctx.currentSpaceId) && !ctx.seeded && Boolean(ctx.userId) && confirmedOwnerId === ctx.userId;
 }
 
+/** State the server keeps per connection is ours to record only for the Space we are connected to. */
+function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): SpaceSyncResult {
+  return spaceId === ctx.currentSpaceId ? { record: { spaceId, patch } } : EMPTY;
+}
+
 export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): SpaceSyncResult {
   switch (msg.type) {
     case 'space-renamed':
       return ctx.findSpace(msg.spaceId)
-        ? { rename: { spaceId: msg.spaceId, name: msg.newSpaceName } }
+        ? { record: { spaceId: msg.spaceId, patch: { name: msg.newSpaceName } } }
         : EMPTY;
 
     case 'owner-state': {
-      const out: SpaceSyncResult = { ownerId: { spaceId: msg.spaceId, ownerId: msg.ownerId } };
+      const out: SpaceSyncResult = { record: { spaceId: msg.spaceId, patch: { ownerId: msg.ownerId } } };
       // A real transfer-in, not our own creation or claim confirming: the
       // locally-known owner was somebody else.
       if (msg.ownerId === ctx.userId && ctx.findSpace(msg.spaceId)?.ownerId !== ctx.userId) out.cue = 'ownership';
@@ -84,10 +75,13 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
     }
 
     case 'banner-state':
-      return { banner: { spaceId: msg.spaceId, bannerDataUrl: msg.bannerDataUrl } };
+      return { record: { spaceId: msg.spaceId, patch: { bannerDataUrl: msg.bannerDataUrl } } };
 
     case 'space-ui-accent-state':
-      return { uiAccent: { spaceId: msg.spaceId, uiAccentColor: msg.uiAccentColor } };
+      return { record: { spaceId: msg.spaceId, patch: { uiAccentColor: msg.uiAccentColor } } };
+
+    case 'rooms-updated':
+      return forCurrent(ctx, msg.spaceId, { rooms: msg.rooms });
 
     case 'kicked':
       // Space scope is terminal and handled by the presence reducer; room scope
@@ -102,9 +96,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       };
 
     case 'ban-state':
-      return msg.spaceId === ctx.currentSpaceId
-        ? { moderation: { spaceId: msg.spaceId, patch: { bannedUsers: msg.bannedUsers } } }
-        : EMPTY;
+      return forCurrent(ctx, msg.spaceId, { bannedUsers: msg.bannedUsers });
 
     case 'room-lock-state':
       return msg.spaceId === ctx.currentSpaceId && msg.room === ctx.currentRoomId
@@ -115,27 +107,22 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // Persisted by EVERY member, not just the owner: the list has to be on
       // disk before the outage it exists for, since it cannot be fetched from
       // the server it replaces.
-      return msg.spaceId === ctx.currentSpaceId
-        ? { moderation: { spaceId: msg.spaceId, patch: { fallbackSignalingUrls: msg.urls } } }
-        : EMPTY;
+      return forCurrent(ctx, msg.spaceId, { fallbackSignalingUrls: msg.urls });
 
     case 'space-shared-folders-state':
-      return msg.spaceId === ctx.currentSpaceId
-        ? { moderation: { spaceId: msg.spaceId, patch: { sharedFoldersOff: msg.off } } }
-        : EMPTY;
+      return forCurrent(ctx, msg.spaceId, { sharedFoldersOff: msg.off });
 
     case 'space-lock-state':
       return msg.spaceId === ctx.currentSpaceId
-        ? {
-            moderation: { spaceId: msg.spaceId, patch: { locked: msg.locked } },
-            cue: msg.locked ? 'locked' : 'unlocked',
-          }
+        ? { record: { spaceId: msg.spaceId, patch: { locked: msg.locked } }, cue: msg.locked ? 'locked' : 'unlocked' }
         : EMPTY;
 
     case 'welcome': {
       const spaceId = ctx.currentSpaceId;
       if (!spaceId) return EMPTY;
       const out: SpaceSyncResult = {};
+      // Both welcomes carry the room list; only a fresh Space join carries the rest.
+      const patch: SpacePatch = msg.rooms ? { rooms: msg.rooms } : {};
 
       // Fresh space-join only: a same-space room-switch welcome omits these
       // fields entirely, so `!== undefined` (not `?? null`) is what keeps an
@@ -144,11 +131,11 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // means nobody connected knew one, and erasing ours there is what offered
       // a restarted Space to whoever clicked Claim first.
       if (msg.ownerId) {
-        out.ownerId = { spaceId, ownerId: msg.ownerId };
+        patch.ownerId = msg.ownerId;
         if (seedIfOwner(ctx, msg.ownerId)) out.seed = true;
       }
-      if (msg.bannerDataUrl !== undefined) out.banner = { spaceId, bannerDataUrl: msg.bannerDataUrl };
-      if (msg.uiAccentColor !== undefined) out.uiAccent = { spaceId, uiAccentColor: msg.uiAccentColor };
+      if (msg.bannerDataUrl !== undefined) patch.bannerDataUrl = msg.bannerDataUrl;
+      if (msg.uiAccentColor !== undefined) patch.uiAccentColor = msg.uiAccentColor;
       // Two directions over one field, decided together so neither can race the
       // other. Ours is newer when a rename never reached the server (made while
       // this Space was not the live one), so it PUSHES and the re-sync below is
@@ -164,23 +151,20 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // The server's own answer this connection, not our possibly-stale copy —
       // a rename it would refuse leaves us on a name nobody else has.
       const stillOurs = msg.ownerId === ctx.userId;
+      // Spent even when dropped: left standing it would suppress every future
+      // rename by whoever owns the Space now.
+      if (pending !== undefined) patch.pendingName = undefined;
       if (pending !== undefined && stillOurs) {
-        out.pendingRename = { spaceId, push: pending };
-      } else {
-        // Spent even when dropped: left standing it would suppress every future
-        // rename by whoever owns the Space now.
-        if (pending !== undefined) out.pendingRename = { spaceId };
-        if (msg.spaceName !== undefined && known && known.name !== msg.spaceName) {
-          out.rename = { spaceId, name: msg.spaceName };
-        }
+        out.send = [{ type: 'rename-space', spaceId, newSpaceName: pending }];
+      } else if (msg.spaceName !== undefined && known && known.name !== msg.spaceName) {
+        patch.name = msg.spaceName;
       }
 
-      const patch: SpaceModerationPatch = {};
       if (msg.bannedUsers !== undefined) patch.bannedUsers = msg.bannedUsers;
       if (msg.spaceLocked !== undefined) patch.locked = msg.spaceLocked;
       if (msg.sharedFoldersOff !== undefined) patch.sharedFoldersOff = msg.sharedFoldersOff;
       if (msg.fallbackSignalingUrls !== undefined) patch.fallbackSignalingUrls = msg.fallbackSignalingUrls;
-      if (Object.keys(patch).length > 0) out.moderation = { spaceId, patch };
+      if (Object.keys(patch).length > 0) out.record = { spaceId, patch };
 
       return out;
     }

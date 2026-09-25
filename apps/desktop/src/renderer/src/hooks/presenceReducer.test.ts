@@ -8,7 +8,6 @@ const BASE_STATE: SignalingState = {
   selfId: null,
   peers: [],
   error: null,
-  rooms: [],
   spacePresence: [],
   spotlightHolderId: null,
   spotlightKind: null,
@@ -46,7 +45,7 @@ function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
 }
 
 describe('applyPresenceUpdate', () => {
-  it('welcome sets connected status, selfId, peers, and rooms', () => {
+  it('welcome sets connected status, selfId and peers', () => {
     const peers = [makePeer({ id: 'a' })];
     const rooms = [{ id: 'gaming', label: 'Gaming', icon: 'sofa' }];
     const next = applyPresenceUpdate(BASE_STATE, {
@@ -58,7 +57,6 @@ describe('applyPresenceUpdate', () => {
     expect(next.status).toBe('connected');
     expect(next.selfId).toBe('me');
     expect(next.peers).toEqual(peers);
-    expect(next.rooms).toEqual(rooms);
     expect(next.error).toBeNull();
   });
 
@@ -381,13 +379,11 @@ describe('applyPresenceUpdate', () => {
       status: 'connected',
       selfId: 'me',
       peers: [makePeer({ id: 'a' })],
-      rooms: [{ id: 'gaming', label: 'Gaming', icon: 'sofa' }],
     };
     const kicked = applyPresenceUpdate(start, { type: 'kicked', scope: 'space', reason: 'kicked' } as ServerMessage);
     expect(kicked.status).toBe('kicked');
     expect(kicked.selfId).toBeNull();
     expect(kicked.peers).toEqual([]);
-    expect(kicked.rooms).toEqual(start.rooms);
     expect(kicked.error).toContain('removed');
 
     const banned = applyPresenceUpdate(start, { type: 'kicked', scope: 'space', reason: 'banned' } as ServerMessage);
@@ -405,11 +401,10 @@ describe('applyPresenceUpdate', () => {
   });
 
   it('join-denied is terminal with a per-reason message', () => {
-    const start: SignalingState = { ...BASE_STATE, rooms: [{ id: 'g', label: 'G', icon: 'i' }] };
+    const start: SignalingState = BASE_STATE;
     const banned = applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'banned' } as ServerMessage);
     expect(banned.status).toBe('kicked');
     expect(banned.error).toContain('banned');
-    expect(banned.rooms).toEqual(start.rooms);
 
     expect(applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'space-locked' } as ServerMessage).error).toContain('Space is locked');
     expect(applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'space-full' } as ServerMessage).error).toContain('Space is full');

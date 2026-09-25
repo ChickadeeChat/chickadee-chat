@@ -73,15 +73,7 @@ describe('useSpaces.updateRooms — the active Space\'s room list, in its record
     expect(stored().rooms).toEqual([]);
   });
 
-  /** Identity is stable so effects keyed on it (the rooms-updated sync) don't re-run. */
-  it('keeps a stable identity across re-renders', () => {
-    const { result, rerender } = mount();
-    const first = result.current.updateRooms;
-    rerender();
-    expect(result.current.updateRooms).toBe(first);
-  });
-
-  it('writes into the Space that is active now, not the one it was created under', () => {
+  it('writes into the Space that is active now', () => {
     writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: [] }, OTHER]);
     const { result } = mount();
     act(() => result.current.switchSpace(OTHER.id));

@@ -18,7 +18,8 @@ interface UseSpaceSyncOpts {
 
 /**
  * Keeps the local Space record in step with the server: renames, ownership,
- * banner, UI accent and the moderation mirror every member persists.
+ * banner, UI accent, the room list and the moderation mirror every member
+ * persists, one record write per message.
  *
  * Every decision is in the pure `lib/spaceSync.ts`; this owns only the
  * subscription, the seed's once-per-connection ref, and the calls out.
@@ -47,18 +48,8 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
       });
 
       if (r.cue) playCue(r.cue);
-      if (r.rename) patchSpace(r.rename.spaceId, { name: r.rename.name });
-      if (r.ownerId) patchSpace(r.ownerId.spaceId, { ownerId: r.ownerId.ownerId });
-      if (r.banner) patchSpace(r.banner.spaceId, { bannerDataUrl: r.banner.bannerDataUrl });
-      if (r.uiAccent) patchSpace(r.uiAccent.spaceId, { uiAccentColor: r.uiAccent.uiAccentColor });
-      if (r.moderation) patchSpace(r.moderation.spaceId, r.moderation.patch);
-      if (r.pendingRename) {
-        const { spaceId, push } = r.pendingRename;
-        if (push !== undefined) {
-          opts.send({ type: 'rename-space', spaceId, newSpaceName: push });
-        }
-        patchSpace(spaceId, { pendingName: undefined });
-      }
+      if (r.record) patchSpace(r.record.spaceId, r.record.patch);
+      for (const message of r.send ?? []) opts.send(message);
       if (r.seed) {
         const known = readSpace(opts.currentSpaceId);
         opts.send({

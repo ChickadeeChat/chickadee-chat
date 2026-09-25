@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BannedUser, NonMirrorMessage, ServerMessage, SpaceInfo } from '@chickadee/shared';
+import type { BannedUser, NonMirrorMessage, Room, ServerMessage, SpaceInfo } from '@chickadee/shared';
 
 const playCue = vi.fn((..._a: unknown[]) => true);
 vi.mock('../lib/sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
@@ -11,15 +11,20 @@ const SPACE = 'space-1';
 const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
 const BANNER = 'data:image/webp;base64,AAAA';
 const BANNED: BannedUser[] = [{ userId: 'u-x', displayName: 'X' }];
+const ROOMS: Room[] = [
+  { id: 'general', label: 'General', icon: 'hash' },
+  { id: 'gaming', label: 'Gaming', icon: 'gamepad' },
+];
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
 let useSpaceSync: typeof import('./useSpaceSync').useSpaceSync;
 let readSetting: typeof import('../lib/settings').readSetting;
 let writeSetting: typeof import('../lib/settings').writeSetting;
+const saveSettings = vi.fn();
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: ME }, saveSettings } as unknown as typeof window.chickadee;
   ({ useSpaceSync } = await import('./useSpaceSync'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
 });
@@ -47,6 +52,7 @@ beforeEach(() => {
  */
 function mount(space: Partial<SpaceInfo> = {}) {
   writeSetting('spaces', [{ id: SPACE, name: 'Lounge', rooms: [], ...space }, OTHER]);
+  saveSettings.mockClear();
   return renderHook(
     ({ connected }: { connected: boolean }) =>
       useSpaceSync({
@@ -99,6 +105,49 @@ describe('the Space record, as the wire reaches it', () => {
       bannedUsers: BANNED,
       fallbackSignalingUrls: ['wss://b'],
     });
+  });
+
+  // Each save sends every Space's banner to main, which rewrites the file.
+  it('saves a welcome that changes several fields once', () => {
+    mount();
+    emit(welcome({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: '#00ff00', spaceLocked: true, rooms: ROOMS }));
+    expect(saveSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves nothing for a rejoin that repeats what the record holds', () => {
+    mount({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: null, locked: false, bannedUsers: [], fallbackSignalingUrls: [], rooms: ROOMS });
+    emit(
+      welcome({
+        ownerId: 'them',
+        bannerDataUrl: BANNER,
+        uiAccentColor: null,
+        spaceLocked: false,
+        bannedUsers: [],
+        fallbackSignalingUrls: [],
+        rooms: ROOMS.map((r) => ({ ...r })),
+      }),
+    );
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('takes the room list the server holds, from either welcome and from rooms-updated', () => {
+    mount();
+
+    emit(welcome({ ownerId: 'them', rooms: [ROOMS[0]] }));
+    expect(stored().rooms).toEqual([ROOMS[0]]);
+
+    emit(welcome({ rooms: ROOMS }));
+    expect(stored().rooms).toEqual(ROOMS);
+
+    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: [ROOMS[1]] });
+    expect(stored().rooms).toEqual([ROOMS[1]]);
+  });
+
+  it('leaves another Space\'s room list alone', () => {
+    mount();
+    emit({ type: 'rooms-updated', spaceId: OTHER.id, rooms: ROOMS });
+    expect(stored(OTHER.id)).toEqual(OTHER);
+    expect(stored().rooms).toEqual([]);
   });
 
   it('leaves the Space fields alone on a room switch', () => {

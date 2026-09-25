@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { ServerMessage, SpaceInfo } from '@chickadee/shared';
+import type { Room, ServerMessage, SpaceInfo } from '@chickadee/shared';
 import { decideSpaceSync, type SpaceSyncContext } from './spaceSync';
 
 const ME = 'user-me';
 const SPACE = 'space-1';
+const ROOMS: Room[] = [{ id: 'general', label: 'General', icon: 'hash' }];
 
 const space = (over: Partial<SpaceInfo> = {}): SpaceInfo => ({
   id: SPACE,
@@ -27,12 +28,12 @@ const welcome = (fields: Record<string, unknown>): ServerMessage =>
 describe('space-renamed', () => {
   it('renames a Space we know about', () => {
     const r = decideSpaceSync({ type: 'space-renamed', spaceId: SPACE, newSpaceName: 'Den' }, ctx());
-    expect(r.rename).toEqual({ spaceId: SPACE, name: 'Den' });
+    expect(r.record).toEqual({ spaceId: SPACE, patch: { name: 'Den' } });
   });
 
   it('ignores a rename for a Space this client has no record of', () => {
     const r = decideSpaceSync({ type: 'space-renamed', spaceId: 'other', newSpaceName: 'Den' }, ctx());
-    expect(r.rename).toBeUndefined();
+    expect(r.record).toBeUndefined();
   });
 });
 
@@ -42,14 +43,14 @@ describe('owner-state', () => {
 
   it('records the owner and cues a real transfer-in', () => {
     const r = decideSpaceSync(ownerState(ME), ctx({ findSpace: () => space({ ownerId: 'someone-else' }) }));
-    expect(r.ownerId).toEqual({ spaceId: SPACE, ownerId: ME });
+    expect(r.record).toEqual({ spaceId: SPACE, patch: { ownerId: ME } });
     expect(r.cue).toBe('ownership');
   });
 
   it('stays silent when our own claim is merely confirming', () => {
     const r = decideSpaceSync(ownerState(ME), ctx({ findSpace: () => space({ ownerId: ME }) }));
     expect(r.cue).toBeUndefined();
-    expect(r.ownerId).toEqual({ spaceId: SPACE, ownerId: ME });
+    expect(r.record).toEqual({ spaceId: SPACE, patch: { ownerId: ME } });
   });
 
   it('stays silent when somebody else becomes owner', () => {
@@ -68,7 +69,7 @@ describe('owner-state', () => {
   it('does not seed for a Space we are not connected to', () => {
     const r = decideSpaceSync(ownerState(ME, 'other'), ctx());
     expect(r.seed).toBeUndefined();
-    expect(r.ownerId).toEqual({ spaceId: 'other', ownerId: ME });
+    expect(r.record).toEqual({ spaceId: 'other', patch: { ownerId: ME } });
   });
 });
 
@@ -101,18 +102,19 @@ describe('kicked', () => {
 });
 
 describe('scoping', () => {
-  it('ignores moderation state for another Space', () => {
+  it('ignores moderation state and room lists for another Space', () => {
     const other = ctx({ currentSpaceId: 'other' });
-    expect(decideSpaceSync({ type: 'ban-state', spaceId: SPACE, bannedUsers: [] }, other).moderation).toBeUndefined();
+    expect(decideSpaceSync({ type: 'ban-state', spaceId: SPACE, bannedUsers: [] }, other).record).toBeUndefined();
     expect(
-      decideSpaceSync({ type: 'space-lock-state', spaceId: SPACE, locked: true }, other).moderation,
+      decideSpaceSync({ type: 'space-lock-state', spaceId: SPACE, locked: true }, other).record,
     ).toBeUndefined();
     expect(
-      decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://a'] }, other).moderation,
+      decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://a'] }, other).record,
     ).toBeUndefined();
     expect(
-      decideSpaceSync({ type: 'space-shared-folders-state', spaceId: SPACE, off: true }, other).moderation,
+      decideSpaceSync({ type: 'space-shared-folders-state', spaceId: SPACE, off: true }, other).record,
     ).toBeUndefined();
+    expect(decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: ROOMS }, other).record).toBeUndefined();
   });
 
   it('cues a room lock only for the room we are actually in', () => {
@@ -123,65 +125,74 @@ describe('scoping', () => {
 
   it("persists the owner's shared-folder switch, with no cue", () => {
     const r = decideSpaceSync({ type: 'space-shared-folders-state', spaceId: SPACE, off: true }, ctx());
-    expect(r).toEqual({ moderation: { spaceId: SPACE, patch: { sharedFoldersOff: true } } });
+    expect(r).toEqual({ record: { spaceId: SPACE, patch: { sharedFoldersOff: true } } });
   });
 
   it('persists the fallback list every member carries', () => {
     const r = decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://b'] }, ctx());
-    expect(r.moderation).toEqual({ spaceId: SPACE, patch: { fallbackSignalingUrls: ['wss://b'] } });
+    expect(r.record).toEqual({ spaceId: SPACE, patch: { fallbackSignalingUrls: ['wss://b'] } });
+  });
+
+  it('takes the room list the server holds for the Space we are connected to', () => {
+    const r = decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: ROOMS }, ctx());
+    expect(r).toEqual({ record: { spaceId: SPACE, patch: { rooms: ROOMS } } });
   });
 });
 
 describe('welcome', () => {
-  it('changes nothing on an ordinary room switch, which omits every field', () => {
-    expect(decideSpaceSync(welcome({}), ctx())).toEqual({});
+  it('changes only the room list on an ordinary room switch, which omits every Space field', () => {
+    expect(decideSpaceSync(welcome({ rooms: ROOMS }), ctx())).toStrictEqual({
+      record: { spaceId: SPACE, patch: { rooms: ROOMS } },
+    });
   });
 
   it('keeps the recorded owner when the server has none, since erasing it offers the Space to anyone', () => {
     const r = decideSpaceSync(welcome({ ownerId: null }), ctx({ findSpace: () => space({ ownerId: 'them' }) }));
-    expect(r.ownerId).toBeUndefined();
+    expect(r.record?.patch).not.toHaveProperty('ownerId');
   });
 
   it('records the owner the server holds', () => {
     const r = decideSpaceSync(welcome({ ownerId: 'them' }), ctx());
-    expect(r.ownerId).toEqual({ spaceId: SPACE, ownerId: 'them' });
+    expect(r.record?.patch.ownerId).toBe('them');
     expect(r.seed).toBeUndefined();
   });
 
   it('picks up a rename we were offline for', () => {
     const r = decideSpaceSync(welcome({ spaceName: 'Den' }), ctx());
-    expect(r.rename).toEqual({ spaceId: SPACE, name: 'Den' });
+    expect(r.record?.patch.name).toBe('Den');
   });
 
   it('keeps our name when the server has no record of one', () => {
-    expect(decideSpaceSync(welcome({}), ctx()).rename).toBeUndefined();
+    expect(decideSpaceSync(welcome({}), ctx()).record?.patch).not.toHaveProperty('name');
   });
 
   it('does not churn when the name already matches', () => {
-    expect(decideSpaceSync(welcome({ spaceName: 'Lounge' }), ctx()).rename).toBeUndefined();
+    expect(decideSpaceSync(welcome({ spaceName: 'Lounge' }), ctx()).record?.patch).not.toHaveProperty('name');
   });
 
   it('patches only the moderation fields the welcome actually carried', () => {
     const r = decideSpaceSync(welcome({ spaceLocked: true }), ctx());
-    expect(r.moderation).toEqual({ spaceId: SPACE, patch: { locked: true } });
+    expect(r.record?.patch).toStrictEqual({ rooms: [], locked: true });
   });
 
   it('patches the shared-folder switch only when the welcome carries a record of it', () => {
-    expect(decideSpaceSync(welcome({ sharedFoldersOff: false }), ctx()).moderation).toEqual({
-      spaceId: SPACE,
-      patch: { sharedFoldersOff: false },
+    expect(decideSpaceSync(welcome({ sharedFoldersOff: false }), ctx()).record?.patch).toStrictEqual({
+      rooms: [],
+      sharedFoldersOff: false,
     });
-    expect(decideSpaceSync(welcome({ spaceLocked: false }), ctx()).moderation?.patch).not.toHaveProperty('sharedFoldersOff');
+    expect(decideSpaceSync(welcome({ spaceLocked: false }), ctx()).record?.patch).not.toHaveProperty('sharedFoldersOff');
   });
 
-  it('omits the moderation patch entirely when none of its fields are present', () => {
-    expect(decideSpaceSync(welcome({ bannerDataUrl: null }), ctx()).moderation).toBeUndefined();
+  it('patches no moderation field when the welcome carries none', () => {
+    expect(decideSpaceSync(welcome({ bannerDataUrl: null }), ctx()).record?.patch).toStrictEqual({
+      rooms: [],
+      bannerDataUrl: null,
+    });
   });
 
   it('carries banner and accent through, including an explicit clear', () => {
     const r = decideSpaceSync(welcome({ bannerDataUrl: null, uiAccentColor: '#ff6700' }), ctx());
-    expect(r.banner).toEqual({ spaceId: SPACE, bannerDataUrl: null });
-    expect(r.uiAccent).toEqual({ spaceId: SPACE, uiAccentColor: '#ff6700' });
+    expect(r.record?.patch).toMatchObject({ bannerDataUrl: null, uiAccentColor: '#ff6700' });
   });
 
   it('seeds moderation when the welcome confirms us as owner', () => {
@@ -197,28 +208,29 @@ describe('welcome — a rename made while away', () => {
   const pending = (over: Partial<SpaceInfo> = {}): SpaceSyncContext =>
     ctx({ findSpace: () => space({ name: 'Attic', pendingName: 'Attic', ownerId: ME, ...over }) });
 
-  it('pushes it instead of taking the server name', () => {
+  it('pushes it instead of taking the server name, and spends the marker', () => {
     const r = decideSpaceSync(welcome({ ownerId: ME, spaceName: 'Lounge' }), pending());
-    expect(r.pendingRename).toEqual({ spaceId: SPACE, push: 'Attic' });
-    // The whole bug: emitting both would revert the rename we are sending.
-    expect(r.rename).toBeUndefined();
+    expect(r.send).toEqual([{ type: 'rename-space', spaceId: SPACE, newSpaceName: 'Attic' }]);
+    // The whole bug: taking the server name too would revert the rename we are sending.
+    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pendingName: undefined });
   });
 
   it('drops it unsent when the server says somebody else owns the Space now', () => {
     const r = decideSpaceSync(welcome({ ownerId: 'them', spaceName: 'Basement' }), pending());
-    expect(r.pendingRename).toEqual({ spaceId: SPACE });
-    expect(r.rename).toEqual({ spaceId: SPACE, name: 'Basement' });
+    expect(r.send).toBeUndefined();
+    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: 'them', pendingName: undefined, name: 'Basement' });
   });
 
   it('leaves it alone on an ordinary room switch', () => {
     // A room-switch welcome omits ownerId, so the marker must survive to the
     // next fresh join rather than being spent with nothing sent.
-    expect(decideSpaceSync(welcome({}), pending())).toEqual({});
+    expect(decideSpaceSync(welcome({}), pending())).toStrictEqual({ record: { spaceId: SPACE, patch: { rooms: [] } } });
   });
 
   it('still takes the server name for a Space with nothing pending', () => {
     const r = decideSpaceSync(welcome({ ownerId: ME, spaceName: 'Den' }), ctx());
-    expect(r.rename).toEqual({ spaceId: SPACE, name: 'Den' });
-    expect(r.pendingRename).toBeUndefined();
+    expect(r.record?.patch.name).toBe('Den');
+    expect(r.record?.patch).not.toHaveProperty('pendingName');
+    expect(r.send).toBeUndefined();
   });
 });
