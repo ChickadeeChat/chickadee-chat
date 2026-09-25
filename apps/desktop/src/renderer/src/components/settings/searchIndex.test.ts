@@ -29,6 +29,31 @@ describe('getSearchResults', () => {
   });
 });
 
+// Asserts where a query lands, never what the result is called: labels may
+// change, but a search must keep sending people to the same place.
+describe('search landings', () => {
+  it.each([
+    ['pfp', 'profile', 'section-identity'],
+    ['afk', 'profile', 'section-status'],
+    ['ptt', 'audio', 'section-input-mode'],
+    ['deafened', 'audio', 'section-default-states'],
+    ['test speakers', 'audio', 'section-devices'],
+    ['tray', 'app', 'section-app-window'],
+    ['windows boots', 'app', 'section-app-window'],
+    ['export', 'app', 'section-app-backup'],
+    ['reset layout', 'app', 'section-app-reset'],
+    ['sounds manager', 'soundboard', 'section-soundboard-catalog'],
+    ['f1', 'keybindings', 'section-kb-soundboard'],
+    ['mute key', 'keybindings', 'section-kb-voice'],
+    ['midi', 'keybindings', 'section-kb-midi'],
+    ['firewall', 'connection', 'section-connection-host'],
+    ['custom emojis', 'chat', 'section-chat-emojis'],
+    ['test camera', 'video', 'section-camera'],
+  ])('"%s" lands on %s / %s', (query, tab, sectionId) => {
+    expect(getSearchResults(query).some((r) => r.tab === tab && r.sectionId === sectionId)).toBe(true);
+  });
+});
+
 describe('search index integrity', () => {
   it('every entry with a sectionId points at a real sidebar subsection', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
