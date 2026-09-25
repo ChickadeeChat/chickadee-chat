@@ -14,18 +14,12 @@ const BANNED: BannedUser[] = [{ userId: 'u-x', displayName: 'X' }];
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
-let useSpaces: typeof import('./useSpaces').useSpaces;
 let useSpaceSync: typeof import('./useSpaceSync').useSpaceSync;
 let readSetting: typeof import('../lib/settings').readSetting;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 
 beforeAll(async () => {
-  window.chickadee = {
-    settings: { userId: ME, signalingUrl: 'ws://localhost:8080' },
-    saveSettings: vi.fn(),
-    signalingUrl: 'ws://localhost:8080',
-  } as unknown as typeof window.chickadee;
-  ({ useSpaces } = await import('./useSpaces'));
+  window.chickadee = { settings: { userId: ME }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
   ({ useSpaceSync } = await import('./useSpaceSync'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
 });
@@ -40,8 +34,6 @@ const subscribe = (fn: (msg: ServerMessage) => void) => {
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
 const leaveRoom = vi.fn();
 const setModNotice = vi.fn();
-const clearRoom = vi.fn();
-const verifySpace = vi.fn(async () => 'exists' as const);
 
 beforeEach(() => {
   listeners.clear();
@@ -49,35 +41,24 @@ beforeEach(() => {
 });
 
 /**
- * The Space record's inbound path as the app runs it: the Space hook and the
- * sync hook together over the real settings store. Asserts on the persisted
- * record and on what goes out, since those are what the rest of the app reads.
+ * The Space record's inbound path as the app runs it, over the real settings
+ * store. Asserts on the persisted record and on what goes out, since those are
+ * what the rest of the app reads.
  */
 function mount(space: Partial<SpaceInfo> = {}) {
   writeSetting('spaces', [{ id: SPACE, name: 'Lounge', rooms: [], ...space }, OTHER]);
-  writeSetting('activeSpaceId', SPACE);
   return renderHook(
-    ({ connected }: { connected: boolean }) => {
-      const s = useSpaces(clearRoom, verifySpace, ME);
+    ({ connected }: { connected: boolean }) =>
       useSpaceSync({
         subscribe,
         send,
-        currentSpaceId: s.currentSpaceId,
+        currentSpaceId: SPACE,
         currentRoomId: 'general',
         connected,
         userId: ME,
-        spaces: s.spaces,
-        updateSpaceSettings: s.updateSpaceSettings,
-        updateSpaceOwnerId: s.updateSpaceOwnerId,
-        updateSpaceBanner: s.updateSpaceBanner,
-        updateSpaceUiAccent: s.updateSpaceUiAccent,
-        updateSpaceModeration: s.updateSpaceModeration,
-        setPendingSpaceName: s.setPendingSpaceName,
         leaveRoom,
         setModNotice,
-      });
-      return s;
-    },
+      }),
     { initialProps: { connected: true } },
   );
 }

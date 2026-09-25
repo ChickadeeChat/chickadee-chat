@@ -139,15 +139,10 @@ function setter<K extends keyof PersistedSettings>(key: K): (value: PersistedSet
   return (value) => persist({ [key]: value } as Partial<PersistedSettings>);
 }
 
-// Plain key-mirroring accessors come from the getter/setter factory; anything
-// with derivation (rooms-from-active-space, keyed-map writes) stays hand-written
-// below it.
+// Plain key-mirroring accessors come from the getter/setter factory; keyed-map
+// writes stay hand-written below it.
 export const store = {
   getUserId: (): string => cache.userId,
-  getSpaces: getter('spaces'),
-  setSpaces: setter('spaces'),
-  getActiveSpaceId: getter('activeSpaceId'),
-  setActiveSpaceId: setter('activeSpaceId'),
   getLastGoodSignalingUrl: (spaceId: string): EndpointPreference | undefined =>
     (cache.lastGoodSignalingUrl ?? {})[spaceId],
   setLastGoodSignalingUrl: (spaceId: string, url: string): void =>
@@ -157,16 +152,6 @@ export const store = {
         [spaceId]: { url, at: Date.now() },
       },
     }),
-  getRooms: (): Room[] => {
-    const active = cache.spaces.find((s) => s.id === cache.activeSpaceId);
-    return active ? active.rooms : [];
-  },
-  setRooms: (rooms: Room[]): void => {
-    const nextSpaces = cache.spaces.map((s) =>
-      s.id === cache.activeSpaceId ? { ...s, rooms } : s
-    );
-    persist({ spaces: nextSpaces });
-  },
   getPeerVolumes: getter('peerVolumes'),
   setPeerVolume: (userId: string, volume: number): void =>
     persist({ peerVolumes: { ...(cache.peerVolumes ?? {}), [userId]: volume } }),

@@ -36,7 +36,7 @@ describe('settings store (bridge path)', () => {
     expect(readSetting('soundboardKeybindDisplay')).toBe('off');
     expect(readSetting('chatSpellCheck')).toBe(false);
     // Same fallback, reached through the older store surface.
-    expect(store.getActiveSpaceId()).toBeNull();
+    expect(store.getPeerVolumes()).toEqual({});
   });
 
   it('reads the persisted userId', () => {
@@ -50,9 +50,9 @@ describe('settings store (bridge path)', () => {
   });
 
   it('roundtrips writes through the factory accessors and saves over IPC', () => {
-    store.setActiveSpaceId('s-x');
-    expect(store.getActiveSpaceId()).toBe('s-x');
-    expect(saveSettings).toHaveBeenCalledWith({ activeSpaceId: 's-x' });
+    store.setChatPanelWidth(420);
+    expect(readSetting('chatPanelWidth')).toBe(420);
+    expect(saveSettings).toHaveBeenCalledWith({ chatPanelWidth: 420 });
 
     store.setPeerVolume('u1', 1.5);
     expect(store.getPeerVolumes()).toEqual({ u1: 1.5 });
@@ -73,16 +73,6 @@ describe('settings store (bridge path)', () => {
     expect(pref?.url).toBe('ws://backup:2');
     expect(typeof pref?.at).toBe('number');
     expect(store.getLastGoodSignalingUrl('unknown-space')).toBeUndefined();
-  });
-
-  it('derives rooms from the active space', () => {
-    store.setSpaces([
-      { id: 's1', name: 'S', rooms: [{ id: 'r', label: 'R', icon: 'i' }] },
-    ]);
-    store.setActiveSpaceId('s1');
-    expect(store.getRooms()).toEqual([{ id: 'r', label: 'R', icon: 'i' }]);
-    store.setActiveSpaceId(null);
-    expect(store.getRooms()).toEqual([]);
   });
 });
 

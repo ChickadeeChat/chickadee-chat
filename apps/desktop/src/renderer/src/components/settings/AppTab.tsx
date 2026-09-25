@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS, readSetting, writeSettings } from '../../lib/settings';
+import { importSpaces } from '../../lib/spaceRecord';
 import { buildSettingsBackup, readSettingsBackup, type PersistedSettings } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
@@ -13,7 +14,7 @@ import type { SettingsModalProps } from './types';
 type AppTabProps = Pick<
   SettingsModalProps,
   | 'onResetLayout'
-  | 'onResetPeerVolumes' | 'onImportSpaces'
+  | 'onResetPeerVolumes'
 > & {
   onResetSettings: () => void;
 };
@@ -21,7 +22,6 @@ type AppTabProps = Pick<
 export function AppTab({
   onResetLayout,
   onResetPeerVolumes,
-  onImportSpaces,
   onResetSettings,
 }: AppTabProps): React.JSX.Element {
   const [launchOnStartup, onChangeLaunchOnStartup] = useSetting('launchOnStartup');
@@ -73,7 +73,7 @@ export function AppTab({
       const { spaces, ...rest } = restored;
       // Through the store, like Reset, so subscribers update live and setting effects run.
       writeSettings(rest);
-      if (spaces) onImportSpaces(spaces);
+      if (spaces) importSpaces(spaces);
       showNotice(`Imported ${Object.keys(restored).length} settings.`);
     });
   };

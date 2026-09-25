@@ -1,4 +1,4 @@
-import type { SpaceInfo, SpacePresence } from '@chickadee/shared';
+import type { SpacePresence } from '@chickadee/shared';
 import type { CustomSfxSlot, CustomStatus } from '@chickadee/shared';
 import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 
@@ -29,8 +29,6 @@ export interface SettingsModalProps {
   onResetPeerVolumes: () => void;
   /** Everyone this Space knows, for the accent colors of the names the File Sharing lists show. */
   spacePresence: SpacePresence[];
-  /** Restores Spaces from a backup through useSpaces, the single writer, so the live list updates too. */
-  onImportSpaces: (spaces: SpaceInfo[]) => void;
   midiAvailable: boolean;
   midiDeviceCount: number;
   /** Which binding id is capturing the next pad press, or null. One target for every family. */

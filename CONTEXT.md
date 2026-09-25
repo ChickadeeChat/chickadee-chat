@@ -86,6 +86,14 @@ followed by the mirrors it does not carry, so a new socket learns our state as
 it is now; nothing else re-tells it, and the ordinary sender's type leaves the
 mirrors out, so nothing else can send one.
 
+## Space record
+
+This client's copy of every Space it knows (`SpaceInfo`), which is the `spaces`
+setting itself (`lib/spaceRecord.ts`). There is no second copy: `useSpaces`
+reads it, and every change, local or from the wire, goes through one write,
+`patchSpace`, which reads the record at call time and writes nothing when
+nothing changes.
+
 ## Stage / spotlight
 
 At most one high-quality stream per room — a spotlighted screen or camera.

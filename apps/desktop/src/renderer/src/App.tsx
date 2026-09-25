@@ -69,6 +69,7 @@ import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
 import { onSettingChange, readSetting, store, writeSetting } from './lib/settings';
+import { ensureSpaceIdentityToken, patchSpace } from './lib/spaceRecord';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
 import type { RoomRefusal } from './components/sidebar/RoomRow';
@@ -240,14 +241,6 @@ export function App(): React.JSX.Element {
     addSpace,
     deleteSpace,
     updateRooms,
-    updateSpaceSettings,
-    updateSpaceBanner,
-    updateSpaceUiAccent,
-    updateSpaceOwnerId,
-    updateSpaceModeration,
-    setPendingSpaceName,
-    ensureSpaceIdentityToken,
-    importSpaces,
   } = useSpaces(leaveRoom, signaling.verifySpace, userId);
   // Which half `SpaceSetupModal` opens on, or null for closed. Onboarding mounts
   // the same dialog off `onboardingNeeded` instead.
@@ -627,22 +620,22 @@ export function App(): React.JSX.Element {
   // the current connection, so a sync while viewing another space would be a no-op anyway).
   const handleSaveBanner = useCallback(
     (spaceId: string, bannerDataUrl: string | null) => {
-      updateSpaceBanner(spaceId, bannerDataUrl);
+      patchSpace(spaceId, { bannerDataUrl });
       if (spaceId === currentSpaceId && signaling.status === 'connected') {
         signaling.send({ type: 'set-banner', bannerDataUrl });
       }
     },
-    [currentSpaceId, signaling.status, signaling.send, updateSpaceBanner],
+    [currentSpaceId, signaling.status, signaling.send],
   );
 
   const handleSaveSpaceUiAccent = useCallback(
     (spaceId: string, spaceUiAccent: string | null) => {
-      updateSpaceUiAccent(spaceId, spaceUiAccent);
+      patchSpace(spaceId, { uiAccentColor: spaceUiAccent });
       if (spaceId === currentSpaceId && signaling.status === 'connected') {
         signaling.send({ type: 'set-space-ui-accent', uiAccentColor: spaceUiAccent });
       }
     },
-    [currentSpaceId, signaling.status, signaling.send, updateSpaceUiAccent],
+    [currentSpaceId, signaling.status, signaling.send],
   );
 
   const handleClaimOwnership = useCallback(
@@ -737,10 +730,9 @@ export function App(): React.JSX.Element {
    */
   const setActiveSpaceSignalingUrl = useCallback(
     (url: string) => {
-      if (!activeSpace) return;
-      updateSpaceSettings(activeSpace.id, activeSpace.name, url.trim(), activeSpace.joinSecret ?? '');
+      if (currentSpaceId) patchSpace(currentSpaceId, { customSignalingUrl: url.trim() });
     },
-    [activeSpace, updateSpaceSettings],
+    [currentSpaceId],
   );
 
   // Maintain a continuous space-level WebSocket connection to the signaling server
@@ -788,13 +780,6 @@ export function App(): React.JSX.Element {
     currentRoomId,
     connected: signaling.status === 'connected',
     userId,
-    spaces,
-    updateSpaceSettings,
-    updateSpaceOwnerId,
-    updateSpaceBanner,
-    updateSpaceUiAccent,
-    updateSpaceModeration,
-    setPendingSpaceName,
     leaveRoom,
     setModNotice,
   });
@@ -2311,7 +2296,6 @@ export function App(): React.JSX.Element {
           onChooseCustomSfx={chooseCustomSfxFile}
           onResetCustomSfx={resetCustomSfxSlot}
           onPreviewCustomSfx={previewCustomSfxSlot}
-          onImportSpaces={importSpaces}
           spacePresence={signaling.spacePresence}
           onResetPeerVolumes={() => {
             resetPeerVolumes();
@@ -2378,14 +2362,14 @@ export function App(): React.JSX.Element {
               const isRename = space.name.trim() !== trimmed;
               const live = signaling.status === 'connected' && oldSpaceId === currentSpaceId;
 
-              updateSpaceSettings(oldSpaceId, name, url, secret);
+              patchSpace(oldSpaceId, { name: trimmed, customSignalingUrl: url, joinSecret: secret });
               if (!isRename) return;
               if (live) {
                 signaling.send({ type: 'rename-space', spaceId: oldSpaceId, newSpaceName: trimmed });
               } else {
                 // Nowhere to send it yet. Deliberately NOT marked on the live
                 // path too: that would re-push on every later reconnect.
-                setPendingSpaceName(oldSpaceId, trimmed);
+                patchSpace(oldSpaceId, { pendingName: trimmed });
               }
             }}
             onClose={() => setSpaceSettingsTarget(null)}

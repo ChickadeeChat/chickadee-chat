@@ -5,8 +5,8 @@ The settings store, adding a setting, and the reset, export and migration rules.
 ## The store
 
 - **One subscribable store, keyed by `PersistedSettings` key** (`lib/settings.ts`): `readSetting`/`writeSetting`/`subscribeSetting`, `writeSettings` for a batch in one save (Reset, Import), and `onSettingChange` for setting effects. Missing or invalid keys fall back to `defaultSettings()`. Every write funnels through `persist()`.
-- **Components read `useSetting('key')`** (`[value, set]`), so a write re-renders only the components reading that key; code outside a component calls `readSetting`. `store` is an older surface over the same cache: its keyed-map and rooms-from-active-space accessors do real work, the plain mirrors are kept only for their remaining callers, and new code adds no mirror.
-- **A value App shows is read from the store, never seeded into `useState`**, because a seeded copy is exactly what Reset and Import write past. The deliberate exceptions: the launch preferences Start muted / Start deafened, and `useSpaces`, the single writer of what it holds.
+- **Components read `useSetting('key')`** (`[value, set]`), so a write re-renders only the components reading that key; code outside a component calls `readSetting`. `store` is an older surface over the same cache: its keyed-map accessors do real work, the plain mirrors are kept only for their remaining callers, and new code adds no mirror.
+- **A value App shows is read from the store, never seeded into `useState`**, because a seeded copy is exactly what Reset and Import write past. The deliberate exception: the launch preferences Start muted / Start deafened.
 - **A value edited before it commits keeps local state that syncs FROM the store** (the dragged `sidebarWidthScale`, the name typed in Settings), so a drag doesn't persist per pointer frame and a rename made elsewhere isn't written back over on the next blur.
 - **A value derived from settings that App and a tab both show lives in a hook both call** (`useSoundboardTileSlots`, `useSoundboardBindings`), never in an App prop.
 
