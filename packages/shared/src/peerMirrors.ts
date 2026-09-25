@@ -39,6 +39,9 @@ export type MirrorPayload<T extends PeerMirrorType> = Omit<Extract<ClientMessage
 /** Fields of the join message, which a row's `join` fills in for its mirror. */
 export type JoinMirrorFields = Partial<Omit<Extract<ClientMessage, { type: 'join' }>, 'type'>>;
 
+/** Every client message but a peer mirror: a client's own mirrors go through its Local Peer alone. */
+export type NonMirrorMessage = Exclude<ClientMessage, { type: PeerMirrorType }>;
+
 interface PeerMirror<P> {
   readonly scope: MirrorScope;
   /**

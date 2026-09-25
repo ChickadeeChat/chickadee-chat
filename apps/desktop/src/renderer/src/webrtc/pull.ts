@@ -1,4 +1,4 @@
-import type { ClientMessage, PeerId, ServerMessage } from '@chickadee/shared';
+import type { ClientMessage, NonMirrorMessage, PeerId, ServerMessage } from '@chickadee/shared';
 import {
   createReceiveLink,
   createSendLink,
@@ -100,7 +100,7 @@ export interface ServeView<M = unknown> {
 
 export interface PullOptions<F extends PullFamily, M = unknown> {
   family: F;
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
   iceServers: () => RTCIceServer[];
   idleTimeoutMs: number;
   /** Distinct peers asked at once. Omitted, every request goes out at once. */
@@ -184,7 +184,7 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
   const serves = new Map<string, Serve<M>>();
   let draining = false;
 
-  const wire = (message: Record<string, unknown>): void => opts.send(message as unknown as ClientMessage);
+  const wire = (message: Record<string, unknown>): void => opts.send(message as unknown as NonMirrorMessage);
   const sendCancel = (to: PeerId, requestId: string, reason: string): void =>
     wire({ type: types.cancel, to, requestId, reason });
   const signalTo =

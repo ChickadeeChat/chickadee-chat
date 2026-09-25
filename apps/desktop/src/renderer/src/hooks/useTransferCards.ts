@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import type { ClientMessage, PeerId } from '@chickadee/shared';
+import type { NonMirrorMessage, PeerId } from '@chickadee/shared';
 import type { FileLink } from '../webrtc/fileTransferLink';
 import {
   dismissDelayMs,
@@ -59,7 +59,7 @@ export interface TransferHooks {
 }
 
 /** The push family's wire cancel. */
-export function fileCancel(send: (message: ClientMessage) => void, to: PeerId, transferId: string): TransferHooks['cancel'] {
+export function fileCancel(send: (message: NonMirrorMessage) => void, to: PeerId, transferId: string): TransferHooks['cancel'] {
   return (reason) => send({ type: 'file-cancel', to, transferId, ...(reason ? { reason } : {}) });
 }
 

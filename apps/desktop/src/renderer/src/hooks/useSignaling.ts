@@ -11,6 +11,7 @@ import {
   parseServerMessage,
   type BannedUser,
   type ClientMessage,
+  type NonMirrorMessage,
   type Peer,
   type PeerId,
   type Room,
@@ -126,7 +127,8 @@ export interface Signaling extends SignalingState {
    * skip the wait, not re-arm the fast exponential burst.
    */
   reconnect: () => void;
-  send: (message: ClientMessage) => void;
+  /** Everything but this client's own mirrors, which only `setMirror` sends. */
+  send: (message: NonMirrorMessage) => void;
   /**
    * Non-mutating existence probe over a throwaway socket (independent of the
    * persistent connection) — see lib/verifySpace.ts.

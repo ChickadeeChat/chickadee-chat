@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { createPull, serveFromCache } from '../webrtc/pull';
 import {
   SOUNDBOARD_FETCH_CONCURRENCY,
@@ -20,7 +20,7 @@ export interface SoundboardSync {
 
 export interface SoundboardSyncArgs {
   peers: Peer[];
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
   iceServers: RTCIceServer[];
   enabled: boolean;

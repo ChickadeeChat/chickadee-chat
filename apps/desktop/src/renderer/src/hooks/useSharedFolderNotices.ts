@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ClientMessage, PeerId, ServerMessage } from '@chickadee/shared';
+import type { NonMirrorMessage, PeerId, ServerMessage } from '@chickadee/shared';
 
 export interface SharedFolderNoticesArgs {
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
   /** Session ids that should hold a notice right now. */
   targets: string[];
   /** Their signature: the effect keys on it, never on the array. */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
 import {
   canPlayTrigger,
   isSenderMuted,
@@ -24,7 +24,7 @@ import type { FloatParticles } from './useFloatParticles';
 
 export interface SoundboardPlaybackArgs {
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
   enabled: boolean;
   volume: number;
   /** Stable userIds whose triggers this client drops (soundboardMutedUsers). Audio only — their clips still sync. */

@@ -167,7 +167,7 @@ Room-wide broadcasts are **table-driven** from `PEER_MIRRORS` (`packages/shared/
 
 1. add a field to `Peer` + a `*-state` message to both unions (`packages/shared/src/protocol.ts`)
 2. add a row to `PEER_MIRRORS` (`wire` / `patch` / `scope`) + init the field in `handlers/room.ts handleJoin`
-3. set it on the Local Peer from the module that owns the value: `signaling.setMirror(type, payload)` in an effect keyed on that value, never beside one control, so every path that changes it (a toggle, `onended`, a teardown, Reset, Import) reaches the record; give its row a `join` if the join should carry it (every space-scoped row must)
+3. set it on the Local Peer from the module that owns the value: `signaling.setMirror(type, payload)` in an effect keyed on that value, never beside one control, so every path that changes it (a toggle, `onended`, a teardown, Reset, Import) reaches the record; give its row a `join` if the join should carry it (every space-scoped row must). `signaling.send` cannot carry a mirror at all: it takes a `NonMirrorMessage`, so nothing can go around the record the next socket is told from
 4. react to it in the mesh `subscribe` handler if it affects media
 
 There is deliberately **no** step for a server handler, a dispatch arm, or a reducer case: `applyPeerMirror` (`apps/signaling/src/handlers/mirrors.ts`) and `applyPresenceUpdate` (`useSignaling.ts`) both read the table, so a mirror cannot arrive on one side and silently not the other. Both consume it through a cast — the table is keyed by message type, and TypeScript can't correlate a narrowed `msg` with the entry it selects.

@@ -1,6 +1,6 @@
 import {
   DEFAULT_ICE_SERVERS,
-  type ClientMessage,
+  type NonMirrorMessage,
   type PeerId,
   type ServerMessage,
 } from '@chickadee/shared';
@@ -30,7 +30,7 @@ export interface PeerLinkOptions {
   /** ICE servers (STUN + TURN) for this connection. */
   iceServers: RTCIceServer[];
   /** Send a directed signaling message up to the server. */
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
   /** Called whenever the remote stream arrives or changes. */
   onRemoteStream: (stream: MediaStream) => void;
   /** Called on every RTCPeerConnection connection-state transition. */

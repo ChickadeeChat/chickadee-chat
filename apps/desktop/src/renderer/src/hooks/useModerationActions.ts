@@ -1,5 +1,5 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
-import type { ClientMessage, Room } from '@chickadee/shared';
+import type { NonMirrorMessage, Room } from '@chickadee/shared';
 import { useAutoClearError } from './useAutoClearError';
 import type { UserMenuTarget } from '../components/UserContextMenu';
 
@@ -14,7 +14,7 @@ export interface ModerationActionsArgs {
   selfId: string | null;
   moderatorId: string | null;
   peers: readonly ModerationPeer[];
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
 }
 
 export interface ModerationActions {

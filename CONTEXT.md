@@ -83,7 +83,8 @@ peer mirror this client owns, in one record (`lib/localPeer.ts`, held by
 `useSignaling`). A mirror reaches the current socket when it differs from what
 that socket has been told. Every join is built from the same record and
 followed by the mirrors it does not carry, so a new socket learns our state as
-it is now; nothing else re-tells it.
+it is now; nothing else re-tells it, and the ordinary sender's type leaves the
+mirrors out, so nothing else can send one.
 
 ## Stage / spotlight
 

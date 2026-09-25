@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { ChatImageMeta, ChatImageMime, ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { ChatImageMeta, ChatImageMime, NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { createPull, serveFromCache, type ServeStart } from '../webrtc/pull';
 import {
   CHAT_IMAGE_FETCH_CONCURRENCY,
@@ -11,7 +11,7 @@ import { createChatImageFetch, type ChatImageMode, type ChatImageState } from '.
 
 export interface ChatImagesArgs {
   peers: Peer[];
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
   iceServers: RTCIceServer[];
   /** The master chat switch. Off stops serving as well as fetching. */

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { MAX_BATCH_FILES, sanitizeFileOfferMeta, type ClientMessage, type SpacePresence } from '@chickadee/shared';
+import { MAX_BATCH_FILES, sanitizeFileOfferMeta, type NonMirrorMessage, type SpacePresence } from '@chickadee/shared';
 import type { RefObject } from 'react';
 import { createSendLink } from '../webrtc/fileTransferLink';
 import { OFFER_TIMEOUT_MS } from '../webrtc/fileTransferPolicy';
@@ -8,7 +8,7 @@ import { fileCancel, type TransferCard, type TransferCardStore } from './useTran
 
 export interface FileSendArgs {
   store: TransferCardStore;
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
   iceServers: RTCIceServer[];
   spacePresenceRef: RefObject<SpacePresence[]>;
 }

@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
-import type { ClientMessage, ServerMessage, SpaceInfo } from '@chickadee/shared';
+import type { NonMirrorMessage, ServerMessage, SpaceInfo } from '@chickadee/shared';
 import { playCue } from '../lib/sfx';
 import { decideSpaceSync, type SpaceModerationPatch } from '../lib/spaceSync';
 
 interface UseSpaceSyncOpts {
   subscribe: (fn: (msg: ServerMessage) => void) => () => void;
-  send: (msg: ClientMessage) => void;
+  send: (msg: NonMirrorMessage) => void;
   currentSpaceId: string | null;
   currentRoomId: string | null;
   /** The seed is once per CONNECTION, so a reconnect re-arms it. */

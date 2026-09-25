@@ -3,7 +3,7 @@ import {
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
   sanitizeSaveFileName,
-  type ClientMessage,
+  type NonMirrorMessage,
   type PeerId,
   type SpacePresence,
 } from '@chickadee/shared';
@@ -47,7 +47,7 @@ export interface IncomingOffer {
 
 export interface FileTransfersArgs {
   spacePresence: SpacePresence[];
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
   subscribe: (listener: MessageListener) => () => void;
   iceServers: RTCIceServer[];
   /** Gates the incoming-offer notification (only fired while unfocused). */

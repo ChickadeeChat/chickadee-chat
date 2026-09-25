@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import type { ClientMessage } from '@chickadee/shared';
+import type { NonMirrorMessage } from '@chickadee/shared';
 import { createReceiveLink } from '../webrtc/fileTransferLink';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { batchFileIo, openSaveIo } from '../lib/saveIo';
@@ -12,7 +12,7 @@ import type { IncomingOffer } from './useFileTransfers';
 
 export interface FileReceiveArgs {
   store: TransferCardStore;
-  send: (message: ClientMessage) => void;
+  send: (message: NonMirrorMessage) => void;
   iceServers: RTCIceServer[];
   windowFocusedRef: RefObject<boolean>;
 }
