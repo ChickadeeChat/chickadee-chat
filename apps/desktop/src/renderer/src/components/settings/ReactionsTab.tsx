@@ -2,6 +2,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { EmojiListManager } from './EmojiListManager';
 import { SettingsRow } from './SettingsRow';
 import { ToggleRow } from './ToggleRow';
+import { ROWS } from './settingsRows';
 
 export function ReactionsTab(): React.JSX.Element {
   const [reactionsButtonEnabled, onChangeReactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
@@ -12,35 +13,28 @@ export function ReactionsTab(): React.JSX.Element {
   return (
     <>
       <ToggleRow
-        label="Enable reactions"
-        hint="See floating emoji reactions from others and send your own."
+        row={ROWS.reactionsEnabled}
         value={reactionsEnabled}
         onChange={onChangeReactionsEnabled}
       />
 
       <ToggleRow
-        label="Show React button"
-        hint="Show the React button in the control bar."
+        row={ROWS.reactionsButtonEnabled}
         value={reactionsButtonEnabled}
         onChange={onChangeReactionsButtonEnabled}
         disabled={!reactionsEnabled}
       />
 
       <ToggleRow
-        label="Use Chat Favorites"
-        hint="Use Chat Favorite Emojis for quick reactions."
+        row={ROWS.reactionsUseFavorites}
         value={reactionsUseFavorites}
         onChange={setReactionsUseFavorites}
         disabled={!reactionsEnabled}
       />
 
       <SettingsRow
-        label="Quick Reactions"
-        hint={
-          reactionsUseFavorites
-            ? 'Currently syncing with Chat Favorites (configured in Settings → Chat).'
-            : 'Up to 24 emojis shown in the quick reaction popover.'
-        }
+        row={ROWS.quickReactions}
+        hint={reactionsUseFavorites ? 'Currently syncing with Chat Favorites (configured in Settings → Chat).' : undefined}
         disabled={!reactionsEnabled || reactionsUseFavorites}
       >
         <EmojiListManager

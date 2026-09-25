@@ -212,3 +212,16 @@ chat history is turned off. It is registered on the key with `onSettingChange`,
 or applied by main's save handler when main has to do it (the window, the login
 item). Either way it runs for every writer (a tab, the control bar, Reset or
 Import) and is never wired to the one control that happens to write the key.
+
+## Settings row
+
+One control in a Settings tab, declared once (`components/settings/settingsRows.ts`):
+its label, its hint, and the tab and section it sits in. The tab draws the
+declaration, so its text has no second copy; a row shown in two tabs is still one
+declaration, homed in one of them. A row is named after the setting it changes, or
+after what it does when it changes none.
+
+Its section is one of the tab's declared sections, which the tab's headings and
+the Settings sidebar both read, in page order. Rows that list items (positions,
+groups, Spaces) or show a passing state keep their own text and are not Settings
+rows.

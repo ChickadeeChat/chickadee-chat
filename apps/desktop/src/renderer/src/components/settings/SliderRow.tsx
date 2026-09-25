@@ -1,6 +1,7 @@
 import { SettingsSlider } from '../SettingsSlider';
 import { MicLevelMeter } from './MicMeter';
 import { SettingsRow } from './SettingsRow';
+import type { SettingsRowDef } from './settingsRows';
 
 /**
  * A settings row whose control is a `SettingsSlider`. Three layouts:
@@ -9,6 +10,7 @@ import { SettingsRow } from './SettingsRow';
  *  - default: a bare full-width slider.
  */
 export function SliderRow({
+  row,
   label,
   hint,
   slider,
@@ -16,7 +18,8 @@ export function SliderRow({
   constrained = true,
   disabled,
 }: {
-  label: React.ReactNode;
+  row?: SettingsRowDef;
+  label?: React.ReactNode;
   hint?: React.ReactNode;
   slider: React.ComponentProps<typeof SettingsSlider>;
   meter?: React.ComponentProps<typeof MicLevelMeter>;
@@ -42,7 +45,7 @@ export function SliderRow({
   }
 
   return (
-    <SettingsRow label={label} hint={hint} disabled={disabled}>
+    <SettingsRow row={row} label={label} hint={hint} disabled={disabled}>
       {control}
     </SettingsRow>
   );

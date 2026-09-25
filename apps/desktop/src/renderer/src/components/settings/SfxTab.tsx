@@ -4,6 +4,7 @@ import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SfxCueRow } from './SfxCueRow';
 import type { SettingsModalProps } from './types';
+import { ROWS } from './settingsRows';
 
 type SfxTabProps = Pick<
   SettingsModalProps,
@@ -41,15 +42,13 @@ export function SfxTab({
   return (
     <>
       <ToggleRow
-        label="Sound effects"
-        hint="Enable or disable all audio cues."
+        row={ROWS.sfxEnabled}
         value={sfxEnabled}
         onChange={onChangeSfxEnabled}
       />
 
       <SliderRow
-        label="SFX volume"
-        hint="Sound effects volume."
+        row={ROWS.sfxVolume}
         disabled={!sfxEnabled}
         slider={{
           min: 0,
@@ -72,8 +71,7 @@ export function SfxTab({
       {customSfxError && <p className="field-error">{customSfxError}</p>}
 
       <SfxCueRow
-        label="Someone joins"
-        hint="Plays when you or anyone else arrives in your room."
+        row={ROWS.sfxJoinLeaveEnabled}
         value={sfxJoinLeaveEnabled}
         onChange={onChangeSfxJoinLeaveEnabled}
         disabled={!sfxEnabled}
@@ -85,8 +83,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Someone leaves"
-        hint="Plays when you or anyone else leaves your room."
+        row={ROWS.sfxLeaveEnabled}
         value={sfxLeaveEnabled}
         onChange={onChangeSfxLeaveEnabled}
         disabled={!sfxEnabled}
@@ -98,8 +95,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Join Space"
-        hint="Plays when you connect to or switch Spaces."
+        row={ROWS.sfxSpaceJoinEnabled}
         value={sfxSpaceJoinEnabled}
         onChange={onChangeSfxSpaceJoinEnabled}
         disabled={!sfxEnabled}
@@ -111,8 +107,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Leave Space"
-        hint="Plays when you leave a Space."
+        row={ROWS.sfxSpaceLeaveEnabled}
         value={sfxSpaceLeaveEnabled}
         onChange={onChangeSfxSpaceLeaveEnabled}
         disabled={!sfxEnabled}
@@ -124,8 +119,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Mic mute / unmute"
-        hint="Plays when toggling mic mute, or pressing Push-to-Talk while muted."
+        row={ROWS.sfxMuteEnabled}
         value={sfxMuteEnabled}
         onChange={onChangeSfxMuteEnabled}
         disabled={!sfxEnabled}
@@ -137,8 +131,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Mute / unmute others"
-        hint="Plays when silencing/unsilencing others."
+        row={ROWS.sfxMuteOtherEnabled}
         value={sfxMuteOtherEnabled}
         onChange={onChangeSfxMuteOtherEnabled}
         disabled={!sfxEnabled}
@@ -150,8 +143,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Transmission start / stop"
-        hint="Plays when mic opens or closes."
+        row={ROWS.sfxTransmitEnabled}
         value={sfxTransmitEnabled}
         onChange={onChangeSfxTransmitEnabled}
         disabled={!sfxEnabled}
@@ -163,8 +155,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Chat messages"
-        hint="Plays on incoming chat messages."
+        row={ROWS.sfxChatEnabled}
         value={sfxChatEnabled}
         onChange={onChangeSfxChatEnabled}
         disabled={!sfxEnabled}
@@ -176,8 +167,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Deafen / undeafen"
-        hint="Plays when toggling deafen."
+        row={ROWS.sfxDeafenEnabled}
         value={sfxDeafenEnabled}
         onChange={onChangeSfxDeafenEnabled}
         disabled={!sfxEnabled}
@@ -189,8 +179,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Moderation & Space events"
-        hint="Plays on kicks, bans, locks, or ownership transfers."
+        row={ROWS.sfxModerationEnabled}
         value={sfxModerationEnabled}
         onChange={onChangeSfxModerationEnabled}
         disabled={!sfxEnabled}
@@ -202,8 +191,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Stage spotlight"
-        hint="Plays when someone claims or loses the camera stage spotlight."
+        row={ROWS.sfxSpotlightEnabled}
         value={sfxSpotlightEnabled}
         onChange={onChangeSfxSpotlightEnabled}
         disabled={!sfxEnabled}
@@ -215,8 +203,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Screen sharing"
-        hint="Plays when a screen share starts or stops."
+        row={ROWS.sfxScreenShareEnabled}
         value={sfxScreenShareEnabled}
         onChange={onChangeSfxScreenShareEnabled}
         disabled={!sfxEnabled}
@@ -228,8 +215,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="File transfers"
-        hint="Plays when a file transfer finishes or fails."
+        row={ROWS.sfxTransferEnabled}
         value={sfxTransferEnabled}
         onChange={onChangeSfxTransferEnabled}
         disabled={!sfxEnabled}
@@ -241,8 +227,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Shared folder downloads"
-        hint="Plays when someone starts downloading from your shared folder."
+        row={ROWS.sfxSharedFolderEnabled}
         value={sfxSharedFolderEnabled}
         onChange={onChangeSfxSharedFolderEnabled}
         disabled={!sfxEnabled}
@@ -254,8 +239,7 @@ export function SfxTab({
         onPreview={onPreviewCustomSfx}
       />
       <SfxCueRow
-        label="Connection health"
-        hint="Plays when a peer's connection degrades, fails, or recovers."
+        row={ROWS.sfxConnectionEnabled}
         value={sfxConnectionEnabled}
         onChange={onChangeSfxConnectionEnabled}
         disabled={!sfxEnabled}

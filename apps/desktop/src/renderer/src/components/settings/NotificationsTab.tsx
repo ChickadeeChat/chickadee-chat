@@ -2,6 +2,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
+import { ROWS } from './settingsRows';
 
 export function NotificationsTab(): React.JSX.Element {
   const [notifyMentions, onChangeNotifyMentions] = useSetting('notifyMentions');
@@ -18,61 +19,55 @@ export function NotificationsTab(): React.JSX.Element {
   return (
     <>
       <SettingsRow
-        label={dnd ? 'Do Not Disturb is on' : 'Do Not Disturb'}
+        row={ROWS.doNotDisturb}
+        label={dnd ? 'Do Not Disturb is on' : undefined}
         hint={
           dnd
             ? 'Active. Silences desktop notifications and incoming sounds until turned off in your avatar menu. Mic cues and system alerts still play.'
-            : 'Managed from your avatar menu. Silences desktop notifications and incoming sounds while active. Mic cues and system alerts still play.'
+            : undefined
         }
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-notify-desktop" title="Desktop notifications" />
+      <SettingsSection id="section-notify-desktop" />
       <span className="hint">Only shown while Chickadee is not focused.</span>
 
       <ToggleRow
-        label="Mentions"
-        hint="When someone names you in chat."
+        row={ROWS.notifyMentions}
         value={notifyMentions}
         onChange={onChangeNotifyMentions}
       />
       <ToggleRow
-        label="File transfers"
-        hint="An incoming offer, or a Trusted File Sender's transfer starting."
+        row={ROWS.notifyTransfers}
         value={notifyTransfers}
         onChange={onChangeNotifyTransfers}
       />
       <ToggleRow
-        label="Shared folder downloads"
-        hint="Someone starting a download from your shared folder."
+        row={ROWS.notifySharedFolder}
         value={notifySharedFolder}
         onChange={onChangeNotifySharedFolder}
       />
       <ToggleRow
-        label="Someone arrives"
-        hint="Notify when someone joins your room."
+        row={ROWS.presenceNotifyEnabled}
         value={presenceNotifyEnabled}
         onChange={onChangePresenceNotifyEnabled}
       />
       <ToggleRow
-        label="Taskbar unread badge"
-        hint="Unread count on the taskbar icon."
+        row={ROWS.badgeNotificationsEnabled}
         value={badgeNotificationsEnabled}
         onChange={onChangeBadgeNotificationsEnabled}
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-notify-arrivals" title="Arrivals, in the app" />
+      <SettingsSection id="section-notify-arrivals" />
 
       <ToggleRow
-        label="Highlight arrivals"
-        hint="Briefly highlights the new arrival's row and tile."
+        row={ROWS.presencePulseEnabled}
         value={presencePulseEnabled}
         onChange={onChangePresencePulseEnabled}
       />
       <ToggleRow
-        label="Read arrivals aloud"
-        hint="Announce member arrivals using text-to-speech."
+        row={ROWS.presenceTtsEnabled}
         value={presenceTtsEnabled}
         onChange={onChangePresenceTtsEnabled}
       />

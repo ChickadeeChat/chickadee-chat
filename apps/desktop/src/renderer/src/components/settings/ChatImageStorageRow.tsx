@@ -4,6 +4,7 @@ import type { ChatImageStorageStats } from '../../../../ipc/channels';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SettingsRow } from './SettingsRow';
+import { ROWS } from './settingsRows';
 
 interface ChatImageStorageRowProps {
   disabled?: boolean;
@@ -61,7 +62,7 @@ export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): Rea
   );
 
   return (
-    <SettingsRow label="Image storage" hint={hint} disabled={disabled}>
+    <SettingsRow row={ROWS.imageStorage} hint={hint} disabled={disabled}>
       <button
         className={`seg-btn${armed ? ' seg-btn--armed-danger' : ''}`}
         disabled={disabled || !stats || stats.count === 0 || clearing}

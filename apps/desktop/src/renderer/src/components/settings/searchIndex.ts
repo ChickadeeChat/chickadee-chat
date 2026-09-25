@@ -1,6 +1,6 @@
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from '@chickadee/shared';
 import type { PersistedSettings } from '@chickadee/shared';
-import type { TabId, SearchEntry } from './types';
+import type { SearchEntry } from './types';
 
 export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Display Name', description: 'Change your name shown to others', tab: 'profile', sectionId: 'section-identity', keywords: ['name', 'username', 'handle'] },
@@ -127,83 +127,6 @@ export const SETTINGS_SEARCH_INDEX: SearchEntry[] = [
   { label: 'Host a Signaling Server', description: 'Run a signaling server on this PC as a backup for your group', tab: 'connection', sectionId: 'section-connection-host', keywords: ['host', 'hosting', 'self host', 'local', 'server', 'lan', 'own server', 'signaling', 'backup', 'offline', 'port', 'firewall'] },
   { label: 'Use a Different Signaling Server', description: 'Point this Space at an alternate signaling server during outages', tab: 'connection', sectionId: 'section-connection-override', keywords: ['server', 'signaling', 'change', 'switch', 'override', 'custom', 'url', 'down', 'outage', 'offline', 'broken', 'cant connect', 'unreachable', 'temporary', 'emergency', 'recover'] },
 ];
-
-export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]>> = {
-  profile: [
-    { label: 'Identity', id: 'section-identity' },
-    { label: 'Status & Presence', id: 'section-status' },
-  ],
-  audio: [
-    { label: 'Devices', id: 'section-devices' },
-    { label: 'Input Mode', id: 'section-input-mode' },
-    { label: 'Processing', id: 'section-processing' },
-    { label: 'Voice Quality', id: 'section-voice-quality' },
-    { label: 'Default States', id: 'section-default-states' },
-    { label: 'Keybindings', id: 'section-audio-keybindings' },
-  ],
-  video: [
-    { label: 'Video Upload Bandwidth', id: 'section-video-quality' },
-    { label: 'Screen Share', id: 'section-screen-share' },
-    { label: 'Camera', id: 'section-camera' },
-    { label: 'Keybindings', id: 'section-video-keybindings' },
-  ],
-  notifications: [
-    { label: 'Desktop notifications', id: 'section-notify-desktop' },
-    { label: 'Arrivals, in the app', id: 'section-notify-arrivals' },
-  ],
-  chat: [
-    { label: 'Chat', id: 'section-chat-settings' },
-    { label: 'Images', id: 'section-chat-images' },
-    { label: 'Emojis', id: 'section-chat-emojis' },
-    { label: 'History', id: 'section-chat-history' },
-    { label: 'Text-to-Speech', id: 'section-chat-tts' },
-    { label: 'Keybindings', id: 'section-chat-keybindings' },
-  ],
-  keybindings: [
-    { label: 'MIDI', id: 'section-kb-midi' },
-    { label: 'Voice & Audio', id: 'section-kb-voice' },
-    { label: 'Video', id: 'section-kb-video' },
-    { label: 'Chat', id: 'section-kb-chat' },
-    { label: 'Window', id: 'section-kb-window' },
-    { label: 'Soundboard', id: 'section-kb-soundboard' },
-    { label: 'Sound Groups', id: 'section-kb-soundboard-groups' },
-    { label: 'Built-in Shortcuts', id: 'section-kb-builtin' },
-  ],
-  soundboard: [
-    { label: 'General', id: 'section-soundboard-general' },
-    { label: 'Tile Appearance', id: 'section-soundboard-appearance' },
-    { label: 'Sound Catalog', id: 'section-soundboard-catalog' },
-    { label: 'Storage', id: 'section-soundboard-storage' },
-    { label: 'Keybindings', id: 'section-soundboard-keybindings' },
-  ],
-  ui: [
-    { label: 'Appearance', id: 'section-ui-appearance' },
-    { label: 'Display & Motion', id: 'section-ui-display' },
-    { label: 'Side Panels', id: 'section-ui-panels' },
-  ],
-  connection: [
-    { label: 'Status', id: 'section-connection-status' },
-    { label: 'Use a different signaling server', id: 'section-connection-override' },
-    { label: 'Host a signaling server', id: 'section-connection-host' },
-  ],
-  files: [
-    { label: 'Receiving Files', id: 'section-files-receiving' },
-    { label: 'Shared Folder', id: 'section-files-shared' },
-    { label: 'Speed Limits', id: 'section-files-limits' },
-  ],
-  app: [
-    { label: 'Startup & Window', id: 'section-app-window' },
-    { label: 'Backup & Restore', id: 'section-app-backup' },
-    { label: 'Reset', id: 'section-app-reset' },
-  ],
-};
-
-export const TAB_LABELS: Record<TabId, string> = {
-  profile: 'My Profile', audio: 'Voice & Audio', video: 'Video',
-  sfx: 'Sound Effects', chat: 'Chat', reactions: 'Reactions', ui: 'User Interface',
-  app: 'App Settings', keybindings: 'Keybindings', soundboard: 'Soundboard',
-  connection: 'Connection', notifications: 'Notifications', files: 'File Sharing',
-};
 
 export function getSearchResults(query: string): SearchEntry[] {
   const q = query.trim().toLowerCase();

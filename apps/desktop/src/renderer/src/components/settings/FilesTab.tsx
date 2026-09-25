@@ -23,6 +23,7 @@ import { SelectRow } from './SelectRow';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
+import { ROWS } from './settingsRows';
 
 const INCOMING_HINTS: Record<IncomingFilesPolicy, string> = {
   everyone: 'Anyone in the Space can offer you a file, and you decide on each one.',
@@ -162,10 +163,10 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
 
   return (
     <>
-      <SettingsSection id="section-files-receiving" title="Receiving Files" />
+      <SettingsSection id="section-files-receiving" />
 
       <SegmentedRow
-        label="Who can send you files"
+        row={ROWS.incomingFiles}
         hint={INCOMING_HINTS[incomingFiles] ?? INCOMING_HINTS.everyone}
         value={incomingFiles}
         onChange={setIncomingFiles}
@@ -177,22 +178,19 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
       />
 
       <ToggleRow
-        label="Auto-accept files from Trusted File Senders"
-        hint="Their files skip the prompt and save straight to the folder below."
+        row={ROWS.autoAcceptEnabled}
         value={autoAcceptEnabled}
         onChange={setAutoAcceptEnabled}
         disabled={incomingFiles === 'nobody'}
       />
 
       <SettingsRow
-        label="Save received files to"
+        row={ROWS.downloadDirectory}
         hint={
           downloadProblem ? (
             'That folder overlaps your shared folder, so files you receive would be shared as they arrive.'
-          ) : downloadDirectory ? (
-            <><strong>{downloadDirectory}</strong>. Location for received files and default folder for save dialogs.</>
           ) : (
-            'Your Downloads folder. Location for received files and default folder for save dialogs.'
+            <>{downloadDirectory ? <strong>{downloadDirectory}</strong> : 'Your Downloads folder'}. {ROWS.downloadDirectory.hint}</>
           )
         }
       >
@@ -215,17 +213,16 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
       </SettingsRow>
 
       <ToggleRow
-        label="Always ask where to save"
-        hint="Downloads from someone's shared folder ask for a folder each time instead of saving to the one above."
+        row={ROWS.askWhereToSave}
         value={askWhereToSave}
         onChange={setAskWhereToSave}
       />
 
       <SettingsRow
-        label="Trusted File Senders"
+        row={ROWS.autoAcceptUsers}
         hint={
           autoAcceptUsers.length > 0
-            ? 'Files from these people are accepted automatically while auto-accept is on.'
+            ? undefined
             : 'Tick "Always accept" on an incoming-file prompt, or right-click someone and switch on Trusted File Sender.'
         }
       >
@@ -246,16 +243,15 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-files-shared" title="Shared Folder" />
+      <SettingsSection id="section-files-shared" />
 
       <ToggleRow
-        label="Share a folder"
-        hint="People you allow can browse it and download from it, straight from this computer, while you are online. Nothing is uploaded anywhere else."
+        row={ROWS.sharedFolderEnabled}
         value={sharedFolderEnabled}
         onChange={setSharedFolderEnabled}
       />
 
-      <SettingsRow label="Folder" hint={folderHint}>
+      <SettingsRow row={ROWS.sharedFolderPath} hint={folderHint}>
         <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
           {sharedFolderEnabled && status?.state === 'ready' && (
             <button className="seg-btn" onClick={() => setPreviewOpen(true)}>
@@ -269,16 +265,15 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
       </SettingsRow>
 
       <ToggleRow
-        label="Include hidden files"
-        hint="Files and folders whose names start with a dot, like .git or .env, are left out unless this is on."
+        row={ROWS.sharedFolderIncludeHidden}
         value={includeHidden}
         onChange={setIncludeHidden}
         disabled={!sharedFolderEnabled}
       />
 
       <SettingsRow
-        label="Who can browse it"
-        hint={spaces.length > 0 ? 'Set for each Space. At most two people download at once.' : 'Join a Space to share your folder there.'}
+        row={ROWS.sharedFolderSpaces}
+        hint={spaces.length > 0 ? undefined : 'Join a Space to share your folder there.'}
         disabled={!sharedFolderEnabled}
       />
       {spaces.map((space) => {
@@ -297,12 +292,8 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
       })}
 
       <SettingsRow
-        label="Trusted Folder Viewers"
-        hint={
-          viewers.length > 0
-            ? 'In Spaces set to Trusted Folder Viewers, only these people can browse your folder.'
-            : 'Right-click someone and switch on Trusted Folder Viewer to add them.'
-        }
+        row={ROWS.trustedFolderViewers}
+        hint={viewers.length > 0 ? undefined : 'Right-click someone and switch on Trusted Folder Viewer to add them.'}
       >
         {viewers.length > 0 ? (
           <div className="mod-banlist">
@@ -324,7 +315,7 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
       </SettingsRow>
 
       <SettingsRow
-        label="Recent downloads"
+        row={ROWS.recentDownloads}
         hint={activity.length > 0 ? 'Since Chickadee started.' : 'Nobody has downloaded from your folder since Chickadee started.'}
       >
         {activity.length > 0 ? (
@@ -348,27 +339,24 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-files-limits" title="Speed Limits" />
+      <SettingsSection id="section-files-limits" />
 
       <SelectRow
-        label="Upload speed limit"
-        hint="One budget shared by everything you upload, downloads from your shared folder included."
+        row={ROWS.uploadLimitMbps}
         value={String(uploadLimit)}
         onChange={(value) => setUploadLimitMbps(Number(value))}
         options={UPLOAD_OPTIONS}
       />
 
       <SelectRow
-        label="Download speed limit"
-        hint="Files sent to you and downloads from shared folders arrive no faster than this. The sender does the slowing down."
+        row={ROWS.downloadLimitMbps}
         value={String(downloadLimit)}
         onChange={(value) => setDownloadLimitMbps(Number(value))}
         options={DOWNLOAD_OPTIONS}
       />
 
       <SegmentedRow
-        label="Apply the limits"
-        hint="While in a room keeps transfers from crowding your call, and lets them run at full speed otherwise."
+        row={ROWS.transferLimitScope}
         value={transferLimitScope}
         onChange={setTransferLimitScope}
         options={[

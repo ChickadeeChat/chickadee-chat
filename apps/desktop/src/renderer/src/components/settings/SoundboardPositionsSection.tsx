@@ -8,6 +8,7 @@ import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { groupId, positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
+import { ROWS } from './settingsRows';
 
 interface SoundboardPositionsSectionProps {
   soundboardPanelKey: string;
@@ -70,9 +71,9 @@ export function SoundboardPositionsSection({
 
   return (
     <>
-      <SettingsSection id="section-kb-soundboard" title="Soundboard" />
+      <SettingsSection id="section-kb-soundboard" />
 
-      <SettingsRow label="Soundboard Panel Key" hint="Toggle the soundboard panel visibility." disabled={!soundboardEnabled}>
+      <SettingsRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled}>
         <div className="kb-position-row">
           <KeybindRow
             value={soundboardPanelKey}
@@ -127,7 +128,7 @@ export function SoundboardPositionsSection({
       })}
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-kb-soundboard-groups" title="Sound Groups" />
+      <SettingsSection id="section-kb-soundboard-groups" />
 
       {groups.length === 0 ? (
         <SettingsRow label="Groups" hint="No groups yet. Add groups in Settings > Soundboard.">

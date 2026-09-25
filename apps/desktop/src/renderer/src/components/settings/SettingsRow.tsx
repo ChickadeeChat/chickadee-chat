@@ -1,10 +1,14 @@
+import type { SettingsRowDef } from './settingsRows';
+
 /**
  * Layout shell for a settings row: a label + optional hint on the left, a control
  * (passed as children) on the right. Replaces the `settings-row` / `settings-row__label`
  * markup repeated across every tab. `disabled` dims + disables the row via `.is-disabled`.
+ * A declared `row` supplies the label and hint; `label` and `hint` replace them.
  */
 export function SettingsRow({
   id,
+  row,
   label,
   hint,
   disabled = false,
@@ -13,7 +17,8 @@ export function SettingsRow({
   children,
 }: {
   id?: string;
-  label: React.ReactNode;
+  row?: SettingsRowDef;
+  label?: React.ReactNode;
   hint?: React.ReactNode;
   disabled?: boolean;
   nested?: boolean;
@@ -21,6 +26,7 @@ export function SettingsRow({
   leading?: React.ReactNode;
   children?: React.ReactNode;
 }): React.JSX.Element {
+  const shownHint = hint ?? row?.hint;
   return (
     <div
       id={id}
@@ -28,8 +34,8 @@ export function SettingsRow({
     >
       {leading && <div className="settings-row__leading">{leading}</div>}
       <div className="settings-row__label">
-        <span>{label}</span>
-        {hint && <span className="hint">{hint}</span>}
+        <span>{label ?? row?.label}</span>
+        {shownHint && <span className="hint">{shownHint}</span>}
       </div>
       {children}
     </div>

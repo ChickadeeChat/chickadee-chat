@@ -1,7 +1,9 @@
 import { Toggle } from './Toggle';
 import { SettingsRow } from './SettingsRow';
+import type { SettingsRowDef } from './settingsRows';
 
 export function ToggleRow({
+  row,
   label,
   hint,
   value,
@@ -9,7 +11,8 @@ export function ToggleRow({
   disabled,
   nested,
 }: {
-  label: React.ReactNode;
+  row?: SettingsRowDef;
+  label?: React.ReactNode;
   hint?: React.ReactNode;
   value: boolean;
   onChange: (value: boolean) => void;
@@ -17,7 +20,7 @@ export function ToggleRow({
   nested?: boolean;
 }): React.JSX.Element {
   return (
-    <SettingsRow label={label} hint={hint} disabled={disabled} nested={nested}>
+    <SettingsRow row={row} label={label} hint={hint} disabled={disabled} nested={nested}>
       <Toggle on={value} onClick={() => onChange(!value)} />
     </SettingsRow>
   );

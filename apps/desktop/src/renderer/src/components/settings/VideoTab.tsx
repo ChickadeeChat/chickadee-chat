@@ -22,6 +22,7 @@ import {
   formatBitrate,
   resolutionLabel,
 } from '../../webrtc/encodingParams';
+import { ROWS, sectionTitle } from './settingsRows';
 
 type VideoTabProps = Pick<
   SettingsModalProps,
@@ -113,11 +114,10 @@ export function VideoTab({
 
   return (
     <>
-      <SettingsSection id="section-video-quality" title="Video Upload Bandwidth" />
+      <SettingsSection id="section-video-quality" />
 
       <SelectRow
-        label="Upload bandwidth"
-        hint="Sets your per-stream bitrate and total upload limit across viewers."
+        row={ROWS.uploadBandwidth}
         value={presetId}
         onChange={(id) => {
           const preset = presetById(id);
@@ -139,8 +139,7 @@ export function VideoTab({
         openSectionId={openSectionId}
       >
         <SelectRow
-          label="Per-stream bitrate"
-          hint="Maximum bitrate for a single stage stream."
+          row={ROWS.videoQuality}
           value={videoQuality}
           onChange={(v) => onChangeVideoQuality(v as VideoQuality)}
           options={[
@@ -152,8 +151,7 @@ export function VideoTab({
         />
 
         <SelectRow
-          label="Total upload limit"
-          hint="Maximum total upload bandwidth for your stage stream."
+          row={ROWS.uploadBudgetMbps}
           value={String(uploadBudgetMbps)}
           onChange={(v) => onChangeUploadBudgetMbps(Number(v))}
           options={[
@@ -180,10 +178,10 @@ export function VideoTab({
       </SettingsDisclosure>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-screen-share" title="Screen Share" />
+      <SettingsSection id="section-screen-share" />
 
       <SelectRow
-        label="Max resolution"
+        row={ROWS.screenResolution}
         value={screenResolution}
         onChange={onChangeScreenResolution}
         options={[
@@ -195,7 +193,7 @@ export function VideoTab({
       />
 
       <SelectRow
-        label="Max framerate"
+        row={ROWS.screenFramerate}
         value={screenFramerate}
         onChange={onChangeScreenFramerate}
         options={[
@@ -206,8 +204,7 @@ export function VideoTab({
       />
 
       <ToggleRow
-        label="Share system / game audio"
-        hint="Default picker selection. Full screens capture all system audio; windows capture only their own sound."
+        row={ROWS.screenShareAudio}
         value={screenShareAudio}
         onChange={onChangeScreenShareAudio}
       />
@@ -219,7 +216,7 @@ export function VideoTab({
       <hr className="settings-divider" />
 
       <div id="section-camera" className="settings-subdivision" style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-2)' }}>
-        <span>Camera</span>
+        <span>{sectionTitle('section-camera')}</span>
         {!hasCamera && (
           <span style={{ color: 'var(--red)', fontSize: 'var(--fs-1)', fontWeight: 'var(--fw-2)', textTransform: 'initial' }}>
             (No camera detected)
@@ -227,7 +224,7 @@ export function VideoTab({
         )}
       </div>
 
-      <SettingsRow label="Camera" hint="Which camera to send. System Default is whatever Windows picks." disabled={!cameraControlsEnabled}>
+      <SettingsRow row={ROWS.cameraDeviceId} disabled={!cameraControlsEnabled}>
         <CustomSelect
           value={cameraDeviceId}
           onChange={onChangeCameraDeviceId}
@@ -240,12 +237,8 @@ export function VideoTab({
       </SettingsRow>
 
       <SettingsRow
-        label="Preview"
-        hint={
-          cameraOn
-            ? 'Your camera is active and visible to the room.'
-            : preview.error ?? 'Preview your camera locally to check framing before sharing.'
-        }
+        row={ROWS.cameraPreview}
+        hint={cameraOn ? 'Your camera is active and visible to the room.' : preview.error}
         disabled={!cameraControlsEnabled}
       >
         <div className="camera-preview">
@@ -271,7 +264,7 @@ export function VideoTab({
       </SettingsRow>
 
       <SelectRow
-        label="Resolution"
+        row={ROWS.cameraResolution}
         value={cameraResolution}
         onChange={onChangeCameraResolution}
         disabled={!cameraControlsEnabled}
@@ -285,7 +278,7 @@ export function VideoTab({
       />
 
       <SelectRow
-        label="Framerate"
+        row={ROWS.cameraFramerate}
         value={cameraFramerate}
         onChange={onChangeCameraFramerate}
         disabled={!cameraControlsEnabled}
@@ -309,9 +302,9 @@ export function VideoTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-video-keybindings" title="Keybindings" />
+      <SettingsSection id="section-video-keybindings" />
 
-      <SettingsRow label="Camera Toggle Key" hint="System-wide hotkey to toggle camera.">
+      <SettingsRow row={ROWS.cameraKey}>
         <div className="kb-position-row">
           <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
           <MidiLearnControl
@@ -324,7 +317,7 @@ export function VideoTab({
           />
         </div>
       </SettingsRow>
-      <SettingsRow label="Screen Share Toggle Key" hint="System-wide hotkey to toggle screen share.">
+      <SettingsRow row={ROWS.screenShareKey}>
         <div className="kb-position-row">
           <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
           <MidiLearnControl

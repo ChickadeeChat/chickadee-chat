@@ -8,6 +8,7 @@ import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
 import { CustomStatusEditor } from '../CustomStatusEditor';
 import type { SettingsModalProps } from './types';
+import { ROWS } from './settingsRows';
 
 type ProfileTabProps = Pick<
   SettingsModalProps,
@@ -42,10 +43,10 @@ export function ProfileTab({
 
   return (
     <>
-      <SettingsSection id="section-identity" title="Identity" />
+      <SettingsSection id="section-identity" />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
-        <label className="settings-row__label">Display Name</label>
+        <label className="settings-row__label">{ROWS.displayName.label}</label>
         <input
           className="input"
           aria-label="Display name"
@@ -59,7 +60,7 @@ export function ProfileTab({
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
-        <span className="settings-row__label">Avatar</span>
+        <span className="settings-row__label">{ROWS.avatarDataUrl.label}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-3)' }}>
           <div
             className="avatar-settings-preview"
@@ -94,14 +95,14 @@ export function ProfileTab({
 
       <div>
         <div className="settings-row__label">
-          <span>User Accent Color</span>
-          <span className="hint">Avatar ring and speaking glow color.</span>
+          <span>{ROWS.accentColor.label}</span>
+          <span className="hint">{ROWS.accentColor.hint}</span>
         </div>
         <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
       </div>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-status" title="Status & Presence" />
+      <SettingsSection id="section-status" />
 
       <CustomStatusEditor
         status={customStatus}
@@ -112,15 +113,13 @@ export function ProfileTab({
       />
 
       <ToggleRow
-        label="Remember recent statuses"
-        hint="Offer previously used statuses as quick one-tap choices."
+        row={ROWS.rememberRecentStatuses}
         value={rememberRecentStatuses}
         onChange={onChangeRememberRecentStatuses}
       />
 
       <SelectRow
-        label="Go idle automatically"
-        hint="Automatically sets status to Idle after inactivity. Manual status and Do Not Disturb are preserved."
+        row={ROWS.autoIdleMinutes}
         value={String(autoIdleMinutes)}
         onChange={(v) => onChangeAutoIdleMinutes(Number(v))}
         options={[

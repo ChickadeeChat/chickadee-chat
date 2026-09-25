@@ -2,6 +2,7 @@ import { FolderOpen, Play, RotateCcw } from 'lucide-react';
 import type { CustomSfxSlot } from '@chickadee/shared';
 import { Toggle } from './Toggle';
 import { SettingsRow } from './SettingsRow';
+import type { SettingsRowDef } from './settingsRows';
 
 /**
  * A ToggleRow for one of the 11 customizable SFX cue groups, with "Choose
@@ -9,8 +10,7 @@ import { SettingsRow } from './SettingsRow';
  * gutter — Preview/Reset only appear once a custom sound is set for this slot.
  */
 export function SfxCueRow({
-  label,
-  hint,
+  row,
   value,
   onChange,
   disabled,
@@ -21,8 +21,7 @@ export function SfxCueRow({
   onReset,
   onPreview,
 }: {
-  label: React.ReactNode;
-  hint?: React.ReactNode;
+  row: SettingsRowDef;
   value: boolean;
   onChange: (value: boolean) => void;
   disabled?: boolean;
@@ -33,10 +32,10 @@ export function SfxCueRow({
   onReset: (slot: CustomSfxSlot) => void;
   onPreview: (slot: CustomSfxSlot) => void;
 }): React.JSX.Element {
+  const { label } = row;
   return (
     <SettingsRow
-      label={label}
-      hint={hint}
+      row={row}
       disabled={disabled}
       nested
       leading={

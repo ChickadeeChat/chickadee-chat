@@ -6,6 +6,7 @@ import { SettingsSection } from './SettingsSection';
 import { SELF_COLOR } from '../../lib/userColors';
 import { DEFAULTS } from '../../lib/settings';
 import { ColorPicker } from '../ColorPicker';
+import { ROWS } from './settingsRows';
 
 export function UiTab(): React.JSX.Element {
   const [uiAccentColor, onChangeUiAccentColor] = useSetting('uiAccentColor');
@@ -23,11 +24,10 @@ export function UiTab(): React.JSX.Element {
   const sameSide = chatPosition === soundboardPosition;
   return (
     <>
-      <SettingsSection id="section-ui-appearance" title="Appearance" />
+      <SettingsSection id="section-ui-appearance" />
 
       <SegmentedRow
-        label="Theme"
-        hint="Application color theme."
+        row={ROWS.theme}
         value={theme}
         onChange={onChangeTheme}
         options={[
@@ -37,16 +37,15 @@ export function UiTab(): React.JSX.Element {
       />
 
       <ToggleRow
-        label="Use Space’s UI Accent Color"
-        hint="Use the active Space's accent in the main window. Settings keeps your personal color."
+        row={ROWS.useSpaceUiAccentColor}
         value={useSpaceUiAccentColor}
         onChange={onChangeUseSpaceUiAccentColor}
       />
 
       <div>
         <div className="settings-row__label">
-          <span>UI Accent Color</span>
-          <span className="hint">Your personal accent color, always applied in Settings.</span>
+          <span>{ROWS.uiAccentColor.label}</span>
+          <span className="hint">{ROWS.uiAccentColor.hint}</span>
         </div>
         <ColorPicker
           value={uiAccentColor || SELF_COLOR}
@@ -58,11 +57,10 @@ export function UiTab(): React.JSX.Element {
       </div>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-ui-display" title="Display & Motion" />
+      <SettingsSection id="section-ui-display" />
 
       <SliderRow
-        label="UI Scale"
-        hint="Adjust overall application size."
+        row={ROWS.uiScale}
         constrained
         slider={{
           min: 0.8,
@@ -84,8 +82,7 @@ export function UiTab(): React.JSX.Element {
       />
 
       <SegmentedRow
-        label="Motion"
-        hint="Reduced minimizes motion effects. System follows Windows animation settings."
+        row={ROWS.motionPreference}
         value={motionPreference}
         onChange={onChangeMotionPreference}
         options={[
@@ -96,25 +93,22 @@ export function UiTab(): React.JSX.Element {
       />
 
       <ToggleRow
-        label="Hide space banner image"
-        hint="Show a compact, text-only space header, and drop the banner thumbnails from the space switcher."
+        row={ROWS.hideSpaceBanner}
         value={hideSpaceBanner}
         onChange={onChangeHideSpaceBanner}
       />
 
       <ToggleRow
-        label="Always show shared folder buttons"
-        hint="People sharing a folder with you keep a folder button on their row in USERS. Off shows it only on hover."
+        row={ROWS.alwaysShowSharedFolderButton}
         value={alwaysShowSharedFolderButton}
         onChange={onChangeAlwaysShowSharedFolderButton}
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-ui-panels" title="Side Panels" />
+      <SettingsSection id="section-ui-panels" />
 
       <SegmentedRow
-        label="Chat panel position"
-        hint="Dock the room chat panel to the left or right of the room."
+        row={ROWS.chatPosition}
         value={chatPosition}
         onChange={onChangeChatPosition}
         options={[
@@ -124,8 +118,7 @@ export function UiTab(): React.JSX.Element {
       />
 
       <SegmentedRow
-        label="Soundboard panel position"
-        hint="Dock the soundboard panel to the left or right of the room."
+        row={ROWS.soundboardPosition}
         value={soundboardPosition}
         onChange={onChangeSoundboardPosition}
         options={[
@@ -135,12 +128,8 @@ export function UiTab(): React.JSX.Element {
       />
 
       <ToggleRow
-        label="Swap Chat and Soundboard panels"
-        hint={
-          sameSide
-            ? 'Swap position of panels.'
-            : 'Only applies when both panels are docked on the same side.'
-        }
+        row={ROWS.swapSidePanels}
+        hint={sameSide ? undefined : 'Only applies when both panels are docked on the same side.'}
         value={swapSidePanels}
         onChange={onChangeSwapSidePanels}
         disabled={!sameSide}

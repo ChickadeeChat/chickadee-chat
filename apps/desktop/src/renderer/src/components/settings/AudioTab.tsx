@@ -20,6 +20,7 @@ import { ToggleRow } from './ToggleRow';
 import { MicLevelMeter } from './MicMeter';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
 import type { SettingsModalProps } from './types';
+import { ROWS } from './settingsRows';
 
 const HOLD_TOGGLE = [
   { value: 'hold' as const, label: 'Hold' },
@@ -94,9 +95,9 @@ export function AudioTab({
 
   return (
     <>
-      <SettingsSection id="section-devices" title="Devices" />
+      <SettingsSection id="section-devices" />
 
-      <SettingsRow label="Input device (microphone)" hint="Select your active microphone.">
+      <SettingsRow row={ROWS.inputDeviceId}>
         <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
           <button
             className={`seg-btn${micTestActive ? ' seg-btn--active' : ''}`}
@@ -130,8 +131,7 @@ export function AudioTab({
       )}
 
       <SliderRow
-        label="Mic volume"
-        hint="Input level for your microphone. Values above 100% boost gain."
+        row={ROWS.micVolume}
         slider={{
           min: 0,
           max: 2,
@@ -150,7 +150,7 @@ export function AudioTab({
         }}
       />
 
-      <SettingsRow label="Output device (speakers)" hint="Select your speakers or headphones.">
+      <SettingsRow row={ROWS.outputDeviceId}>
         <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
           {/* playSfx, not playCue, and a fixed volume: a speaker test has to
               work with every cue toggle off and the SFX volume at zero. It hits
@@ -172,8 +172,7 @@ export function AudioTab({
       </SettingsRow>
 
       <SliderRow
-        label="Output volume"
-        hint="Master volume for incoming audio. Values above 100% may distort."
+        row={ROWS.outputVolume}
         slider={{
           min: 0,
           max: 2,
@@ -193,11 +192,10 @@ export function AudioTab({
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-input-mode" title="Input Mode" />
+      <SettingsSection id="section-input-mode" />
 
       <SegmentedRow
-        label="How your mic transmits"
-        hint="Voice: opens when speaking. Push-to-Talk: key press required."
+        row={ROWS.inputMode}
         value={inputMode}
         onChange={onChangeInputMode}
         options={[
@@ -208,10 +206,7 @@ export function AudioTab({
 
       {inputMode === 'voice' && (
         <>
-          <SettingsRow
-            label="Voice threshold"
-            hint="Minimum microphone volume required to transmit."
-          >
+          <SettingsRow row={ROWS.vadThreshold}>
             <UnifiedSensitivitySlider
               value={thresholdToPct(vadThreshold)}
               onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
@@ -220,8 +215,8 @@ export function AudioTab({
           </SettingsRow>
 
           <SliderRow
-            label="Voice hold time"
-            hint={<>Duration mic stays open after speaking ends. <strong>Currently {vadReleaseMs} ms.</strong></>}
+            row={ROWS.vadReleaseMs}
+            hint={<>{ROWS.vadReleaseMs.hint} <strong>Currently {vadReleaseMs} ms.</strong></>}
             slider={{
               value: vadReleaseMs,
               onChange: onChangeVadReleaseMs,
@@ -240,14 +235,13 @@ export function AudioTab({
       {inputMode === 'ptt' && (
         <>
           <SegmentedRow
-            label="Push-to-talk mode"
-            hint="Hold: live while pressed. Toggle: press to mute/unmute."
+            row={ROWS.pttMode}
             value={pttMode}
             onChange={onChangePttMode}
             options={HOLD_TOGGLE}
           />
 
-          <SettingsRow label="Push-to-talk key" hint="System-wide hotkey. Pick an unused key.">
+          <SettingsRow row={ROWS.pushToTalkKey}>
             <div className="kb-position-row">
               <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
               <MidiLearnControl
@@ -262,8 +256,8 @@ export function AudioTab({
           </SettingsRow>
 
           <SliderRow
-            label="Release delay"
-            hint={<>Keeps the mic open briefly after releasing the key. <strong>Currently {pttReleaseMs} ms.</strong></>}
+            row={ROWS.pttReleaseMs}
+            hint={<>{ROWS.pttReleaseMs.hint} <strong>Currently {pttReleaseMs} ms.</strong></>}
             slider={{
               value: pttReleaseMs,
               onChange: onChangePttReleaseMs,
@@ -280,39 +274,34 @@ export function AudioTab({
       )}
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-processing" title="Processing" />
+      <SettingsSection id="section-processing" />
 
       <ToggleRow
-        label="Noise suppression"
-        hint="Removes steady background noise while speaking."
+        row={ROWS.noiseSuppression}
         value={noiseSuppression}
         onChange={onChangeNoiseSuppression}
       />
       <ToggleRow
-        label="Echo cancellation"
-        hint="Prevents mic from picking up speaker audio. Disable if using headphones."
+        row={ROWS.echoCancellation}
         value={echoCancellation}
         onChange={onChangeEchoCancellation}
       />
       <ToggleRow
-        label="Automatic gain control"
-        hint="Automatically adjusts mic volume to a consistent level."
+        row={ROWS.autoGainControl}
         value={autoGainControl}
         onChange={onChangeAutoGainControl}
       />
       <ToggleRow
-        label="Normalize voices"
-        hint="Auto-levels incoming audio. Boosts quiet users, tames loud ones."
+        row={ROWS.normalizeVoices}
         value={normalizeVoices}
         onChange={onChangeNormalizeVoices}
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-voice-quality" title="Voice Quality" />
+      <SettingsSection id="section-voice-quality" />
 
       <SelectRow
-        label="Quality"
-        hint="Caps voice bitrate for sent and received audio."
+        row={ROWS.audioQuality}
         value={audioQuality}
         onChange={(v) => onChangeAudioQuality(v as AudioQuality)}
         options={[
@@ -335,47 +324,42 @@ export function AudioTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-default-states" title="Default States" />
+      <SettingsSection id="section-default-states" />
 
       <ToggleRow
-        label="Start muted"
-        hint="Mute your microphone on startup."
+        row={ROWS.startMuted}
         value={startMuted}
         onChange={onChangeStartMuted}
       />
       <ToggleRow
-        label="Start deafened"
-        hint="Deafen incoming audio on startup."
+        row={ROWS.startDeafened}
         value={startDeafened}
         onChange={onChangeStartDeafened}
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-audio-keybindings" title="Keybindings" />
+      <SettingsSection id="section-audio-keybindings" />
 
       <SegmentedRow
-        label="Mute mode"
-        hint="Hold: muted while pressed. Toggle: press to mute/unmute."
+        row={ROWS.muteMode}
         value={muteMode}
         onChange={onChangeMuteMode}
         options={HOLD_TOGGLE}
       />
       <SegmentedRow
-        label="Deafen mode"
-        hint="Hold: deafened while pressed. Toggle: press to deafen/undeafen."
+        row={ROWS.deafenMode}
         value={deafenMode}
         onChange={onChangeDeafenMode}
         options={HOLD_TOGGLE}
       />
       <SegmentedRow
-        label="Push-to-talk mode"
-        hint="Hold: live while pressed. Toggle: press to mute/unmute."
+        row={ROWS.pttMode}
         value={pttMode}
         onChange={onChangePttMode}
         options={HOLD_TOGGLE}
       />
 
-      <SettingsRow label="Mute key">
+      <SettingsRow row={ROWS.muteKey}>
         <div className="kb-position-row">
           <KeybindRow value={muteKey} onChange={onChangeMuteKey} clearLabel="Mute keybind" conflict={conflictFor('muteKey')} />
           <MidiLearnControl
@@ -388,7 +372,7 @@ export function AudioTab({
           />
         </div>
       </SettingsRow>
-      <SettingsRow label="Deafen key">
+      <SettingsRow row={ROWS.deafenKey}>
         <div className="kb-position-row">
           <KeybindRow value={deafenKey} onChange={onChangeDeafenKey} clearLabel="Deafen keybind" conflict={conflictFor('deafenKey')} />
           <MidiLearnControl
@@ -401,7 +385,7 @@ export function AudioTab({
           />
         </div>
       </SettingsRow>
-      <SettingsRow label="Push-to-talk key" hint="System-wide hotkey. Pick an unused key.">
+      <SettingsRow row={ROWS.pushToTalkKey}>
         <div className="kb-position-row">
           <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
           <MidiLearnControl
@@ -414,7 +398,7 @@ export function AudioTab({
           />
         </div>
       </SettingsRow>
-      <SettingsRow label="Leave Room Key" hint="System-wide hotkey to disconnect from the active room.">
+      <SettingsRow row={ROWS.leaveRoomKey}>
         <div className="kb-position-row">
           <KeybindRow value={leaveRoomKey} onChange={onChangeLeaveRoomKey} clearLabel="Leave room keybind" conflict={conflictFor('leaveRoomKey')} />
           <MidiLearnControl

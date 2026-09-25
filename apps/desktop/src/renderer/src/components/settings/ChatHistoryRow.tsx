@@ -3,6 +3,7 @@ import { AlertTriangle, Trash2 } from 'lucide-react';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { SettingsRow } from './SettingsRow';
+import { ROWS } from './settingsRows';
 
 /**
  * "X across N rooms" + an arm-then-confirm clear.
@@ -53,7 +54,7 @@ export function ChatHistoryRow({
 
   return (
     <SettingsRow
-      label="Saved messages"
+      row={ROWS.savedMessages}
       hint={
         empty
           ? 'Nothing saved yet.'

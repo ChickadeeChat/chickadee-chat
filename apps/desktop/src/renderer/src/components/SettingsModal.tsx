@@ -7,7 +7,8 @@ import { DEFAULT_UI_ACCENT } from '../lib/userColors';
 import { writeSettings } from '../lib/settings';
 import { SettingsShell } from './settings/SettingsShell';
 import type { SettingsModalProps, TabId } from './settings/types';
-import { SUBSECTIONS, TAB_LABELS, getSearchResults } from './settings/searchIndex';
+import { getSearchResults } from './settings/searchIndex';
+import { SECTIONS, TAB_LABELS, sectionTitle } from './settings/settingsRows';
 
 // Sidebar nav structure: two titled groups of tabs. Labels come from TAB_LABELS
 // (also used by the search breadcrumbs) so the two can't drift apart.
@@ -185,9 +186,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
                   <span className="settings-sidebar__search-result-label">{entry.label}</span>
                   <span className="settings-sidebar__search-result-breadcrumb">
                     {TAB_LABELS[entry.tab]}
-                    {entry.sectionId
-                      ? ` › ${SUBSECTIONS[entry.tab]?.find((s) => s.id === entry.sectionId)?.label ?? ''}`
-                      : ''}
+                    {entry.sectionId ? ` › ${sectionTitle(entry.sectionId) ?? ''}` : ''}
                   </span>
                 </button>
               ))
@@ -209,10 +208,10 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
                   <Icon size={15} />
                   <span>{TAB_LABELS[id]}</span>
                 </button>
-                {activeTab === id && SUBSECTIONS[id] && (
+                {activeTab === id && SECTIONS[id].length > 0 && (
                   <div className="settings-sidebar__sub-items">
-                    {SUBSECTIONS[id]!.map((s) => (
-                      <button key={s.id} className="settings-sidebar__sub-item" onClick={() => scrollToSection(s.id)}>{s.label}</button>
+                    {SECTIONS[id].map((s) => (
+                      <button key={s.id} className="settings-sidebar__sub-item" onClick={() => scrollToSection(s.id)}>{s.title}</button>
                     ))}
                   </div>
                 )}

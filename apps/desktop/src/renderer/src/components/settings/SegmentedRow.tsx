@@ -1,7 +1,9 @@
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SettingsRow } from './SettingsRow';
+import type { SettingsRowDef } from './settingsRows';
 
 export function SegmentedRow<T extends string>({
+  row,
   label,
   hint,
   value,
@@ -9,7 +11,8 @@ export function SegmentedRow<T extends string>({
   options,
   disabled,
 }: {
-  label: React.ReactNode;
+  row?: SettingsRowDef;
+  label?: React.ReactNode;
   hint?: React.ReactNode;
   value: T;
   onChange: (value: T) => void;
@@ -17,7 +20,7 @@ export function SegmentedRow<T extends string>({
   disabled?: boolean;
 }): React.JSX.Element {
   return (
-    <SettingsRow label={label} hint={hint} disabled={disabled}>
+    <SettingsRow row={row} label={label} hint={hint} disabled={disabled}>
       <SegmentedGroup value={value} onChange={onChange} options={options} />
     </SettingsRow>
   );

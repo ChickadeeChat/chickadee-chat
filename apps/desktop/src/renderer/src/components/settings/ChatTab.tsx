@@ -17,6 +17,7 @@ import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
 import type { SettingsModalProps } from './types';
+import { ROWS } from './settingsRows';
 
 type ChatTabProps = Pick<
   SettingsModalProps,
@@ -50,18 +51,17 @@ export function ChatTab({
 
   return (
     <>
-      <SettingsSection id="section-chat-settings" title="Chat" />
+      <SettingsSection id="section-chat-settings" />
 
       <ToggleRow
-        label="Enable Chat"
-        hint="Enable room text chat. Disabling hides the chat panel and stops incoming message processing."
+        row={ROWS.chatEnabled}
         value={chatEnabled}
         onChange={onChangeChatEnabled}
       />
 
       <SliderRow
-        label="Chat Font Size"
-        hint={<>Text size for chat messages and the input field. <strong>Currently {chatFontSize}px.</strong></>}
+        row={ROWS.chatFontSize}
+        hint={<>{ROWS.chatFontSize.hint} <strong>Currently {chatFontSize}px.</strong></>}
         disabled={!chatEnabled}
         slider={{
           value: chatFontSize,
@@ -79,27 +79,24 @@ export function ChatTab({
       />
 
       <ToggleRow
-        label="Show avatars"
-        hint="Show avatars beside message groups."
+        row={ROWS.chatShowAvatars}
         value={chatShowAvatars}
         onChange={onChangeChatShowAvatars}
         disabled={!chatEnabled}
       />
 
       <ToggleRow
-        label="Spell check"
-        hint="Highlight misspelled words in the chat input using your system language dictionary."
+        row={ROWS.chatSpellCheck}
         value={chatSpellCheck}
         onChange={onChangeChatSpellCheck}
         disabled={!chatEnabled}
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-chat-images" title="Images" />
+      <SettingsSection id="section-chat-images" />
 
       <SegmentedRow
-        label="Download images"
-        hint="Images come straight from whoever posted them, so they have to still be in the room."
+        row={ROWS.chatImageDownload}
         value={chatImageDownload}
         onChange={onChangeChatImageDownload}
         disabled={!chatEnabled}
@@ -113,9 +110,9 @@ export function ChatTab({
       <ChatImageStorageRow disabled={!chatEnabled} />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-chat-emojis" title="Emojis" />
+      <SettingsSection id="section-chat-emojis" />
 
-      <SettingsRow label="Favorite Emojis" hint="Custom emojis pinned to the top of your emoji picker.">
+      <SettingsRow row={ROWS.customEmojis}>
         <EmojiListManager
           emojis={customEmojis}
           onChange={setCustomEmojis}
@@ -125,11 +122,10 @@ export function ChatTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-chat-history" title="History" />
+      <SettingsSection id="section-chat-history" />
 
       <ToggleRow
-        label="Keep chat history"
-        hint="Save messages across room switches and restarts."
+        row={ROWS.chatHistoryPersist}
         value={chatHistoryPersist}
         onChange={onChangeChatHistoryPersist}
         disabled={!chatEnabled}
@@ -138,11 +134,10 @@ export function ChatTab({
       <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-chat-tts" title="Text-to-Speech" />
+      <SettingsSection id="section-chat-tts" />
 
       <ToggleRow
-        label="Read messages aloud (Text-to-Speech)"
-        hint="Speaks new chat messages aloud."
+        row={ROWS.chatTtsEnabled}
         value={chatTtsEnabled}
         onChange={onChangeChatTtsEnabled}
         disabled={!chatEnabled}
@@ -151,30 +146,24 @@ export function ChatTab({
       {chatEnabled && chatTtsEnabled && (
         <>
           <ToggleRow
-            label="Speak own messages"
-            hint="Also reads messages you send."
+            row={ROWS.chatTtsSpeakOwnMessages}
             value={chatTtsSpeakOwnMessages}
             onChange={onChangeChatTtsSpeakOwnMessages}
           />
 
           <ToggleRow
-            label="Speak while focused"
-            hint="Otherwise only reads while unfocused."
+            row={ROWS.chatTtsSpeakWhenFocused}
             value={chatTtsSpeakWhenFocused}
             onChange={onChangeChatTtsSpeakWhenFocused}
           />
 
           <ToggleRow
-            label="Speak sender's name"
-            hint={<>Reads &quot;[name] says&quot; before messages.</>}
+            row={ROWS.chatTtsSpeakName}
             value={chatTtsSpeakName}
             onChange={onChangeChatTtsSpeakName}
           />
 
-          <SettingsRow
-            label="My chat voice"
-            hint="Voice heard by other users when reading your messages aloud."
-          >
+          <SettingsRow row={ROWS.voicePreference}>
             <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
               <CustomSelect
                 value={voicePreference}
@@ -194,9 +183,9 @@ export function ChatTab({
       )}
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-chat-keybindings" title="Keybindings" />
+      <SettingsSection id="section-chat-keybindings" />
 
-      <SettingsRow label="Chat Panel Key" hint="Toggle the chat panel visibility." disabled={!chatEnabled}>
+      <SettingsRow row={ROWS.chatPanelKey} disabled={!chatEnabled}>
         <div className="kb-position-row">
           <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} conflict={conflictFor('chatPanelKey')} />
           <MidiLearnControl
@@ -210,7 +199,7 @@ export function ChatTab({
           />
         </div>
       </SettingsRow>
-      <SettingsRow label="TTS Toggle Key" hint={'Toggle the "Read messages aloud" setting.'} disabled={!chatEnabled}>
+      <SettingsRow row={ROWS.ttsToggleKey} disabled={!chatEnabled}>
         <div className="kb-position-row">
           <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
           <MidiLearnControl
@@ -224,7 +213,7 @@ export function ChatTab({
           />
         </div>
       </SettingsRow>
-      <SettingsRow label="TTS Stop Key" hint="Immediately stop reading the current message." disabled={!chatEnabled}>
+      <SettingsRow row={ROWS.ttsStopKey} disabled={!chatEnabled}>
         <div className="kb-position-row">
           <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} conflict={conflictFor('ttsStopKey')} />
           <MidiLearnControl

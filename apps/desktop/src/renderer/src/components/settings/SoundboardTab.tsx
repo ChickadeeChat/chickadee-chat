@@ -18,6 +18,7 @@ import { SoundboardStorageRow } from './SoundboardStorageRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
 import { MidiLearnControl } from './MidiLearnControl';
 import type { SettingsModalProps } from './types';
+import { ROWS } from './settingsRows';
 
 type SoundboardTabProps = Pick<
   SettingsModalProps,
@@ -98,26 +99,23 @@ export function SoundboardTab({
 
   return (
     <>
-      <SettingsSection id="section-soundboard-general" title="General" />
+      <SettingsSection id="section-soundboard-general" />
 
       <ToggleRow
-        label="Enable Soundboard"
-        hint="Hear and play soundboard clips, and enable background sync."
+        row={ROWS.soundboardEnabled}
         value={soundboardEnabled}
         onChange={onChangeSoundboardEnabled}
       />
 
       <ToggleRow
-        label="Show Soundboard button"
-        hint="Show the Soundboard button in the title bar."
+        row={ROWS.soundboardButtonEnabled}
         value={soundboardButtonEnabled}
         onChange={onChangeSoundboardButtonEnabled}
         disabled={!soundboardEnabled}
       />
 
       <SliderRow
-        label="Soundboard volume"
-        hint="Playback volume for triggered clips."
+        row={ROWS.soundboardVolume}
         disabled={!soundboardEnabled}
         slider={{
           min: 0,
@@ -138,38 +136,35 @@ export function SoundboardTab({
       />
 
       <ToggleRow
-        label="Preset sounds"
-        hint="Show the bundled preset clips."
+        row={ROWS.soundboardPresetsEnabled}
         value={soundboardPresetsEnabled}
         onChange={onChangeSoundboardPresetsEnabled}
         disabled={!soundboardEnabled}
       />
 
       <ToggleRow
-        label="Custom sounds"
-        hint="Play and share custom sound clips. Turning off restricts playback to presets."
+        row={ROWS.soundboardCustomEnabled}
         value={soundboardCustomEnabled}
         onChange={onChangeSoundboardCustomEnabled}
         disabled={!soundboardEnabled}
       />
 
       <ToggleRow
-        label="Other users' sounds"
-        hint="Show clips shared by other users in the panel. Sounds remain audible."
+        row={ROWS.soundboardShowPeerSounds}
         value={soundboardShowPeerSounds}
         onChange={onChangeSoundboardShowPeerSounds}
         disabled={!soundboardEnabled}
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-soundboard-appearance" title="Tile Appearance" />
+      <SettingsSection id="section-soundboard-appearance" />
 
       <ToggleRow
-        label="Tile icons"
+        row={ROWS.soundboardIconsEnabled}
         hint={
           tileSlots.iconsForced
             ? 'Locked on while trigger keys replace icons. Set "Show trigger keys" to Off to change.'
-            : 'Show an icon on every soundboard tile.'
+            : undefined
         }
         value={tileSlots.icons}
         onChange={tileSlots.setIconsEnabled}
@@ -177,11 +172,11 @@ export function SoundboardTab({
       />
 
       <ToggleRow
-        label="Tile labels"
+        row={ROWS.soundboardLabelsEnabled}
         hint={
           tileSlots.labelsForced
             ? 'Locked on while trigger keys replace labels. Set "Show trigger keys" to Off to change.'
-            : 'Show the sound name on every soundboard tile.'
+            : undefined
         }
         value={tileSlots.labels}
         onChange={tileSlots.setLabelsEnabled}
@@ -189,8 +184,7 @@ export function SoundboardTab({
       />
 
       <SegmentedRow
-        label="Tile colors"
-        hint="Set tile color per clip, or per position."
+        row={ROWS.soundboardColorSource}
         value={soundboardColorSource}
         onChange={onChangeSoundboardColorSource}
         options={[
@@ -201,8 +195,7 @@ export function SoundboardTab({
       />
 
       <SegmentedRow
-        label="Show trigger keys"
-        hint="Show keybinds on tiles in place of the icon or name."
+        row={ROWS.soundboardKeybindDisplay}
         value={soundboardKeybindDisplay}
         onChange={onChangeSoundboardKeybindDisplay}
         options={[
@@ -214,24 +207,21 @@ export function SoundboardTab({
       />
 
       <ToggleRow
-        label="Other users' tile icons"
-        hint="Show icons on clips shared by other users."
+        row={ROWS.soundboardShowPeerIcons}
         value={soundboardShowPeerIcons}
         onChange={onChangeSoundboardShowPeerIcons}
         disabled={!soundboardEnabled}
       />
 
       <ToggleRow
-        label="Other users' tile labels"
-        hint="Show sound names on clips shared by other users."
+        row={ROWS.soundboardShowPeerLabels}
         value={soundboardShowPeerLabels}
         onChange={onChangeSoundboardShowPeerLabels}
         disabled={!soundboardEnabled}
       />
 
       <ToggleRow
-        label="Other users' tile colors"
-        hint="Show colors chosen by other users on their clips."
+        row={ROWS.soundboardShowPeerColors}
         value={soundboardShowPeerColors}
         onChange={onChangeSoundboardShowPeerColors}
         disabled={!soundboardEnabled}
@@ -263,14 +253,14 @@ export function SoundboardTab({
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-soundboard-storage" title="Storage" />
+      <SettingsSection id="section-soundboard-storage" />
 
       <SoundboardStorageRow />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-soundboard-keybindings" title="Keybindings" />
+      <SettingsSection id="section-soundboard-keybindings" />
 
-      <SettingsRow label="Soundboard Panel Key" hint="Toggle the soundboard panel visibility." disabled={!soundboardEnabled}>
+      <SettingsRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled}>
         <div className="kb-position-row">
           <KeybindRow
             value={soundboardPanelKey}

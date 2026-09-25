@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { defaultSettings, type PersistedSettings } from '@chickadee/shared';
-import { SETTINGS_SEARCH_COVERAGE, SETTINGS_SEARCH_INDEX, SUBSECTIONS, getSearchResults } from './searchIndex';
+import { SETTINGS_SEARCH_COVERAGE, SETTINGS_SEARCH_INDEX, getSearchResults } from './searchIndex';
+import { SECTIONS } from './settingsRows';
 
 describe('getSearchResults', () => {
   it('returns nothing for empty/whitespace queries', () => {
@@ -58,7 +59,7 @@ describe('search index integrity', () => {
   it('every entry with a sectionId points at a real sidebar subsection', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
       if (!entry.sectionId) continue;
-      const sections = SUBSECTIONS[entry.tab] ?? [];
+      const sections: readonly { id: string }[] = SECTIONS[entry.tab];
       expect(
         sections.some((s) => s.id === entry.sectionId),
         `${entry.label} → ${entry.tab}/${entry.sectionId}`,

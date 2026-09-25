@@ -10,6 +10,7 @@ import { SoundboardTrimEditor } from './SoundboardTrimEditor';
 import { GroupGroup } from './SoundboardGroupRow';
 import { SoundboardHotkeyProfile } from './SoundboardHotkeyProfile';
 import { resolveDropTarget, type DragStart, type DragTarget } from './soundboardDragTargets';
+import { sectionTitle } from './settingsRows';
 import { stopClipPreview } from '../../lib/soundboardPlayer';
 
 interface SoundboardManagerProps {
@@ -235,7 +236,7 @@ export function SoundboardManager({
       <div className="soundboard-manager__columns" id="section-soundboard-catalog">
         <section className="soundboard-manager__column">
           <div className="soundboard-manager__column-header">
-            <h4 className="soundboard-manager__column-title">Sound Catalog</h4>
+            <h4 className="soundboard-manager__column-title">{sectionTitle('section-soundboard-catalog')}</h4>
             {notice ? (
               <span
                 className="soundboard-manager__notice"

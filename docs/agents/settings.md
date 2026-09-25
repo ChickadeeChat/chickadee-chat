@@ -18,7 +18,7 @@ Five places; the first four are type-enforced, so a missing one fails the build 
 2. A `SETTING_RESET_POLICY` entry, `reset` or `preserve`, in the same file. It is a total `Record<keyof PersistedSettings, …>` and `resetSettingsPatch()` derives Reset-to-defaults from it, so a hand-maintained reset list cannot silently skip keys.
 3. A `SETTINGS_SEARCH_COVERAGE` entry in `components/settings/searchIndex.ts`: the label of the search entry that surfaces it, or `null` for deliberately unsearchable (view state, per-peer data, window geometry, anything edited outside Settings). Also total; every label is checked against the index AND against the tab it names, which must be able to change that key.
 4. A `SETTING_EXPORT_POLICY` entry, `export` or `skip`, in the shared file. A third map because export answers a different question than reset (`peerVolumes` is preserved and exports; `userId` is preserved and never travels). `skip` covers identity, anything bound to this machine (device ids, window geometry, the download folder), transient view state and connection hints.
-5. The control itself, in its tab, reading `useSetting('key')`.
+5. The control itself, in its tab, reading `useSetting('key')` and drawing its declared Settings row (below).
 
 **App.tsx needs no step**: tabs read the store, so a new setting needs no value prop, `onChange` prop or mirror in App.
 
@@ -27,6 +27,13 @@ Five places; the first four are type-enforced, so a missing one fails the build 
 - module scope when no hook is involved (`lib/settings.ts` erases stored chat logs, saved geometry or recent statuses when their switch turns off; `lib/tts.ts` stops speech when read-aloud turns off);
 - App or a hook when it needs a hook's object (the four mic settings go to the mesh's setters; chat history off also empties the live buffer);
 - main's save handler when main applies it (`uiScale`, `launchOnStartup`, `alwaysOnTop`), with no invoke channel of its own.
+
+## Settings rows
+
+- **Every row a Settings tab draws is declared once in `components/settings/settingsRows.ts`** (`ROWS`: label, hint, tab, section) and drawn with `row={ROWS.id}`; section headings and the sidebar read the same `SECTIONS`, listed in page order. A second copy of a row's text drifts from the first, so there is none: a row shown in two tabs (the keybinds, their modes, the global trigger toggle) shares one declaration, homed in the tab search lands on.
+- **A row's id is the setting it changes**, or names what it does when it changes none (`resetSettings`, `doNotDisturb`).
+- **`hint` is the row's own description.** A tab passes `hint` (rarely `label`) only where state replaces it or adds a live value ("Currently 14px"). Rows that list items (positions, groups, Spaces) or show only in a passing state keep their text inline.
+- **`settingsRows.test.ts` fails** a declaration its tab no longer draws, a section a tab no longer draws or draws out of order, and a row whose section belongs to another tab.
 
 ## Reset and export policy
 

@@ -5,6 +5,7 @@ import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SettingsRow } from './SettingsRow';
+import { ROWS } from './settingsRows';
 
 /**
  * The clip cache's on-disk footprint, split into "yours" and "synced from
@@ -77,7 +78,7 @@ export function SoundboardStorageRow(): React.JSX.Element {
   );
 
   return (
-    <SettingsRow label="Sound storage" hint={hint}>
+    <SettingsRow row={ROWS.soundStorage} hint={hint}>
       <button
         className={`seg-btn${armed ? ' seg-btn--armed-danger' : ''}`}
         disabled={!stats || stats.syncedCount === 0 || clearing}

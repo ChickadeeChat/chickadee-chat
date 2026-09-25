@@ -11,6 +11,7 @@ import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
 import { SoundboardPositionsSection } from './SoundboardPositionsSection';
 import type { SettingsModalProps } from './types';
+import { ROWS } from './settingsRows';
 
 type KeybindingsTabProps = Pick<
   SettingsModalProps,
@@ -64,61 +65,58 @@ export function KeybindingsTab({
   );
 
   const midiHint = !midiEnabled
-    ? 'Use a MIDI controller for keybinds across the app.'
+    ? undefined
     : midiAvailable
       ? `${midiDeviceCount} device${midiDeviceCount === 1 ? '' : 's'} connected.`
       : 'MIDI is unavailable in this environment.';
 
   return (
     <>
-      <SettingsSection id="section-kb-midi" title="MIDI" />
+      <SettingsSection id="section-kb-midi" />
 
-      <ToggleRow label="MIDI input" hint={midiHint} value={midiEnabled} onChange={onChangeMidiEnabled} />
+      <ToggleRow row={ROWS.midiEnabled} hint={midiHint} value={midiEnabled} onChange={onChangeMidiEnabled} />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-kb-voice" title="Voice & Audio" />
+      <SettingsSection id="section-kb-voice" />
 
       <SegmentedRow
-        label="Mute mode"
-        hint="Hold: muted while pressed. Toggle: press to mute/unmute."
+        row={ROWS.muteMode}
         value={muteMode}
         onChange={onChangeMuteMode}
         options={HOLD_TOGGLE}
       />
       <SegmentedRow
-        label="Deafen mode"
-        hint="Hold: deafened while pressed. Toggle: press to deafen/undeafen."
+        row={ROWS.deafenMode}
         value={deafenMode}
         onChange={onChangeDeafenMode}
         options={HOLD_TOGGLE}
       />
       <SegmentedRow
-        label="Push-to-talk mode"
-        hint="Hold: live while pressed. Toggle: press to mute/unmute."
+        row={ROWS.pttMode}
         value={pttMode}
         onChange={onChangePttMode}
         options={HOLD_TOGGLE}
       />
 
-      <SettingsRow label="Mute key">
+      <SettingsRow row={ROWS.muteKey}>
         <div className="kb-position-row">
           <KeybindRow value={muteKey} onChange={onChangeMuteKey} clearLabel="Mute keybind" conflict={conflictFor('muteKey')} />
           {midiFor('muteKey', 'mute')}
         </div>
       </SettingsRow>
-      <SettingsRow label="Deafen key">
+      <SettingsRow row={ROWS.deafenKey}>
         <div className="kb-position-row">
           <KeybindRow value={deafenKey} onChange={onChangeDeafenKey} clearLabel="Deafen keybind" conflict={conflictFor('deafenKey')} />
           {midiFor('deafenKey', 'deafen')}
         </div>
       </SettingsRow>
-      <SettingsRow label="Push-to-talk key" hint="System-wide hotkey. Pick an unused key.">
+      <SettingsRow row={ROWS.pushToTalkKey}>
         <div className="kb-position-row">
           <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
           {midiFor('pushToTalkKey', 'push-to-talk')}
         </div>
       </SettingsRow>
-      <SettingsRow label="Leave Room Key" hint="System-wide hotkey to disconnect from the active room.">
+      <SettingsRow row={ROWS.leaveRoomKey}>
         <div className="kb-position-row">
           <KeybindRow value={leaveRoomKey} onChange={onChangeLeaveRoomKey} clearLabel="Leave room keybind" conflict={conflictFor('leaveRoomKey')} />
           {midiFor('leaveRoomKey', 'leave room')}
@@ -126,15 +124,15 @@ export function KeybindingsTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-kb-video" title="Video" />
+      <SettingsSection id="section-kb-video" />
 
-      <SettingsRow label="Camera Toggle Key" hint="System-wide hotkey to toggle camera.">
+      <SettingsRow row={ROWS.cameraKey}>
         <div className="kb-position-row">
           <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
           {midiFor('cameraKey', 'the camera')}
         </div>
       </SettingsRow>
-      <SettingsRow label="Screen Share Toggle Key" hint="System-wide hotkey to toggle screen share.">
+      <SettingsRow row={ROWS.screenShareKey}>
         <div className="kb-position-row">
           <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
           {midiFor('screenShareKey', 'screen share')}
@@ -142,21 +140,21 @@ export function KeybindingsTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-kb-chat" title="Chat" />
+      <SettingsSection id="section-kb-chat" />
 
-      <SettingsRow label="Chat Panel Key" hint="Toggle the chat panel visibility." disabled={!chatEnabled}>
+      <SettingsRow row={ROWS.chatPanelKey} disabled={!chatEnabled}>
         <div className="kb-position-row">
           <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} conflict={conflictFor('chatPanelKey')} />
           {midiFor('chatPanelKey', 'the chat panel', !chatEnabled)}
         </div>
       </SettingsRow>
-      <SettingsRow label="TTS Toggle Key" hint={'Toggle the "Read messages aloud" setting.'} disabled={!chatEnabled}>
+      <SettingsRow row={ROWS.ttsToggleKey} disabled={!chatEnabled}>
         <div className="kb-position-row">
           <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
           {midiFor('ttsToggleKey', 'TTS', !chatEnabled)}
         </div>
       </SettingsRow>
-      <SettingsRow label="TTS Stop Key" hint="Immediately stop reading the current message." disabled={!chatEnabled}>
+      <SettingsRow row={ROWS.ttsStopKey} disabled={!chatEnabled}>
         <div className="kb-position-row">
           <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} conflict={conflictFor('ttsStopKey')} />
           {midiFor('ttsStopKey', 'stopping TTS', !chatEnabled)}
@@ -164,9 +162,9 @@ export function KeybindingsTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-kb-window" title="Window" />
+      <SettingsSection id="section-kb-window" />
 
-      <SettingsRow label="Compact Mode Key" hint="System-wide hotkey to toggle compact dock mode.">
+      <SettingsRow row={ROWS.compactModeKey}>
         <div className="kb-position-row">
           <KeybindRow value={compactModeKey} onChange={onChangeCompactModeKey} clearLabel="Compact mode keybind" conflict={conflictFor('compactModeKey')} />
           {midiFor('compactModeKey', 'compact mode')}
@@ -194,44 +192,44 @@ export function KeybindingsTab({
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-kb-builtin" title="Built-in Shortcuts" />
+      <SettingsSection id="section-kb-builtin" />
 
-      <SettingsRow label="Chat search" hint="Toggle search in the chat panel.">
+      <SettingsRow row={ROWS.shortcutChatSearch}>
         <div className="keybind-row">
           <span className="rebind rebind--readonly">Ctrl+F</span>
         </div>
       </SettingsRow>
-      <SettingsRow label="Close or cancel" hint="Close an open modal, menu, or lightbox, or exit fill-screen.">
+      <SettingsRow row={ROWS.shortcutClose}>
         <div className="keybind-row">
           <span className="rebind rebind--readonly">Escape</span>
         </div>
       </SettingsRow>
-      <SettingsRow label="Send chat message" hint="Send the typed message in chat.">
+      <SettingsRow row={ROWS.shortcutSendMessage}>
         <div className="keybind-row">
           <span className="rebind rebind--readonly">Enter</span>
         </div>
       </SettingsRow>
-      <SettingsRow label="New line in chat" hint="Insert a line break without sending.">
+      <SettingsRow row={ROWS.shortcutNewLine}>
         <div className="keybind-row">
           <span className="rebind rebind--readonly">Shift+Enter</span>
         </div>
       </SettingsRow>
-      <SettingsRow label="Mention autocomplete" hint="Navigate and select user mentions in chat.">
+      <SettingsRow row={ROWS.shortcutMention}>
         <div className="keybind-row">
           <span className="rebind rebind--readonly">Tab / Enter</span>
         </div>
       </SettingsRow>
-      <SettingsRow label="Focus chat input" hint="Focus the chat composer and open chat panel.">
+      <SettingsRow row={ROWS.shortcutFocusChat}>
         <div className="keybind-row">
           <span className="rebind rebind--readonly">/</span>
         </div>
       </SettingsRow>
-      <SettingsRow label="Open or close Settings" hint="Open or close the settings modal.">
+      <SettingsRow row={ROWS.shortcutSettings}>
         <div className="keybind-row">
           <span className="rebind rebind--readonly">Ctrl+,</span>
         </div>
       </SettingsRow>
-      <SettingsRow label="Toggle fill-screen" hint="Toggle fill-screen when watching a stream.">
+      <SettingsRow row={ROWS.shortcutFillScreen}>
         <div className="keybind-row">
           <span className="rebind rebind--readonly">F / F11</span>
         </div>

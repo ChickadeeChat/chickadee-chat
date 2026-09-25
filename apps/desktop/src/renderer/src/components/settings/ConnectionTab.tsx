@@ -5,6 +5,7 @@ import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
 import type { SettingsModalProps } from './types';
+import { ROWS } from './settingsRows';
 
 interface HostStatus {
   running: boolean;
@@ -130,16 +131,16 @@ export function ConnectionTab({
       {/* Read-only state first, then the controls that change it. The current
           signaling server and its backups are one picture, so they sit together
           under Status rather than being separated by the actions. */}
-      <SettingsSection id="section-connection-status" title="Status" />
+      <SettingsSection id="section-connection-status" />
 
       <SettingsRow
-        label="Signaling server"
+        row={ROWS.signalingServer}
         hint={
           signalingUsingFallback
             ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
             : activeSpaceSignalingUrl
               ? 'Using a custom signaling server for this Space. Calls, video, and files stream directly between peers.'
-              : 'Used for connection setup. Media and files stream directly between peers.'
+              : undefined
         }
       >
         <span className="hint" style={signalingUsingFallback ? { color: 'var(--accent-ink)' } : undefined}>
@@ -148,12 +149,8 @@ export function ConnectionTab({
       </SettingsRow>
 
       <SettingsRow
-        label="Backup signaling servers"
-        hint={
-          spaceFallbackCount > 0
-            ? "Tried automatically if the primary server is unreachable. Configured in Space Settings."
-            : "None configured. Space owners can configure backup servers in Space Settings."
-        }
+        row={ROWS.backupSignalingServers}
+        hint={spaceFallbackCount > 0 ? undefined : 'None configured. Space owners can configure backup servers in Space Settings.'}
       >
         <span className="hint">
           {spaceFallbackCount > 0 ? `${spaceFallbackCount} configured` : 'None configured'}
@@ -170,15 +167,10 @@ export function ConnectionTab({
         sectionIds={ADVANCED_SECTIONS}
         openSectionId={openSectionId}
       >
-        <SettingsSection id="section-connection-override" title="Use a different signaling server" />
+        <SettingsSection id="section-connection-override" />
 
         <SettingsRow
-          // Deliberately NOT "Signaling server for {name}": this is a per-Space
-          // setting, so the Space has to be identified, but a bare name in the
-          // label reads as an acronym rather than as the Space's name. The label
-          // stays stable and the name goes into the hint, where a sentence gives
-          // it context.
-          label="Signaling server for this Space"
+          row={ROWS.spaceSignalingServer}
           hint={
             overrideError ??
             (!activeSpaceName
@@ -220,11 +212,10 @@ export function ConnectionTab({
 
         <hr className="settings-divider" />
 
-        <SettingsSection id="section-connection-host" title="Host a signaling server" />
+        <SettingsSection id="section-connection-host" />
 
         <ToggleRow
-          label="Host a signaling server on this PC"
-          hint="Run a local signaling server on this PC for your group during outages."
+          row={ROWS.hostSignaling}
           value={host.running}
           onChange={(on) => void toggleHost(on)}
           disabled={hostBusy}

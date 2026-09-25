@@ -10,6 +10,7 @@ import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
 import { SegmentedRow } from './SegmentedRow';
 import type { SettingsModalProps } from './types';
+import { ROWS } from './settingsRows';
 
 type AppTabProps = Pick<
   SettingsModalProps,
@@ -108,26 +109,23 @@ export function AppTab({
   };
   return (
     <>
-      <SettingsSection id="section-app-window" title="Startup & Window" />
+      <SettingsSection id="section-app-window" />
 
       <ToggleRow
-        label="Launch on startup"
-        hint="Start app when Windows boots."
+        row={ROWS.launchOnStartup}
         value={launchOnStartup}
         onChange={onChangeLaunchOnStartup}
       />
 
       <ToggleRow
-        label="Start minimized"
-        hint="Opens minimized to the taskbar on launch without taking focus."
+        row={ROWS.startMinimized}
         value={startMinimized}
         onChange={onChangeStartMinimized}
         nested
       />
 
       <SegmentedRow
-        label="When closing the window"
-        hint="Minimize to tray keeps voice connected."
+        row={ROWS.closeBehavior}
         value={closeBehavior}
         onChange={onChangeCloseBehavior}
         options={[
@@ -137,29 +135,21 @@ export function AppTab({
       />
 
       <ToggleRow
-        label="Always on top"
-        hint="Pin window above other apps."
+        row={ROWS.alwaysOnTop}
         value={alwaysOnTop}
         onChange={onChangeAlwaysOnTop}
       />
 
       <ToggleRow
-        label="Remember window size & position"
-        hint="Reopen the app where you left it."
+        row={ROWS.rememberWindowBounds}
         value={rememberWindowBounds}
         onChange={onChangeRememberWindowBounds}
       />
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-app-backup" title="Backup & Restore" />
+      <SettingsSection id="section-app-backup" />
 
-      <SettingsRow
-        label="Back up settings"
-        hint={
-          backupNotice ??
-          'Export preferences, keybinds, profile, and Spaces to a file. Device and local machine settings are not included.'
-        }
-      >
+      <SettingsRow row={ROWS.backupSettings} hint={backupNotice}>
         <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
           <button className="seg-btn" onClick={exportSettings}>
             Export…
@@ -175,16 +165,16 @@ export function AppTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="section-app-reset" title="Reset" />
+      <SettingsSection id="section-app-reset" />
 
-      <SettingsRow label="Reset layout & sizes" hint="Recenter the window and restore the sidebar and panels to default sizes.">
+      <SettingsRow row={ROWS.resetLayout}>
         <button className="seg-btn" onClick={onResetLayout}>
           Reset layout
         </button>
       </SettingsRow>
 
       <SettingsRow
-        label="Per-person volumes"
+        row={ROWS.peerVolumes}
         hint={
           savedVolumeCount === 0
             ? 'No custom volume or silence levels saved.'
@@ -201,8 +191,8 @@ export function AppTab({
       </SettingsRow>
 
       <SettingsRow
-        label={<span style={{ color: 'var(--red)', fontWeight: 'var(--fw-2)' }}>Reset Application Settings</span>}
-        hint="Restore settings to defaults. Profiles and Spaces are preserved."
+        row={ROWS.resetSettings}
+        label={<span style={{ color: 'var(--red)', fontWeight: 'var(--fw-2)' }}>{ROWS.resetSettings.label}</span>}
       >
         <button className="btn btn--danger" onClick={onResetSettingsClick}>
           {resetSettingsArmed ? 'Confirm reset' : 'Reset Settings'}
