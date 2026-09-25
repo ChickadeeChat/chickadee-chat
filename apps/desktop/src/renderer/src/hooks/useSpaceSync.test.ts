@@ -1,0 +1,238 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BannedUser, NonMirrorMessage, ServerMessage, SpaceInfo } from '@chickadee/shared';
+
+const playCue = vi.fn((..._a: unknown[]) => true);
+vi.mock('../lib/sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
+
+const ME = 'user-me';
+const SPACE = 'space-1';
+const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
+const BANNER = 'data:image/webp;base64,AAAA';
+const BANNED: BannedUser[] = [{ userId: 'u-x', displayName: 'X' }];
+
+// The settings store reads window.chickadee at module load, so the bridge is
+// stubbed before the dynamic imports.
+let useSpaces: typeof import('./useSpaces').useSpaces;
+let useSpaceSync: typeof import('./useSpaceSync').useSpaceSync;
+let readSetting: typeof import('../lib/settings').readSetting;
+let writeSetting: typeof import('../lib/settings').writeSetting;
+
+beforeAll(async () => {
+  window.chickadee = {
+    settings: { userId: ME, signalingUrl: 'ws://localhost:8080' },
+    saveSettings: vi.fn(),
+    signalingUrl: 'ws://localhost:8080',
+  } as unknown as typeof window.chickadee;
+  ({ useSpaces } = await import('./useSpaces'));
+  ({ useSpaceSync } = await import('./useSpaceSync'));
+  ({ readSetting, writeSetting } = await import('../lib/settings'));
+});
+
+const listeners = new Set<(msg: ServerMessage) => void>();
+const subscribe = (fn: (msg: ServerMessage) => void) => {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+};
+const send = vi.fn<(msg: NonMirrorMessage) => void>();
+const leaveRoom = vi.fn();
+const setModNotice = vi.fn();
+const clearRoom = vi.fn();
+const verifySpace = vi.fn(async () => 'exists' as const);
+
+beforeEach(() => {
+  listeners.clear();
+  vi.clearAllMocks();
+});
+
+/**
+ * The Space record's inbound path as the app runs it: the Space hook and the
+ * sync hook together over the real settings store. Asserts on the persisted
+ * record and on what goes out, since those are what the rest of the app reads.
+ */
+function mount(space: Partial<SpaceInfo> = {}) {
+  writeSetting('spaces', [{ id: SPACE, name: 'Lounge', rooms: [], ...space }, OTHER]);
+  writeSetting('activeSpaceId', SPACE);
+  return renderHook(
+    ({ connected }: { connected: boolean }) => {
+      const s = useSpaces(clearRoom, verifySpace, ME);
+      useSpaceSync({
+        subscribe,
+        send,
+        currentSpaceId: s.currentSpaceId,
+        currentRoomId: 'general',
+        connected,
+        userId: ME,
+        spaces: s.spaces,
+        updateSpaceSettings: s.updateSpaceSettings,
+        updateSpaceOwnerId: s.updateSpaceOwnerId,
+        updateSpaceBanner: s.updateSpaceBanner,
+        updateSpaceUiAccent: s.updateSpaceUiAccent,
+        updateSpaceModeration: s.updateSpaceModeration,
+        setPendingSpaceName: s.setPendingSpaceName,
+        leaveRoom,
+        setModNotice,
+      });
+      return s;
+    },
+    { initialProps: { connected: true } },
+  );
+}
+
+const emit = (msg: ServerMessage): void =>
+  act(() => {
+    for (const fn of listeners) fn(msg);
+  });
+
+const stored = (id = SPACE): SpaceInfo => readSetting('spaces').find((s) => s.id === id)!;
+const sent = (type: string) => send.mock.calls.map(([m]) => m).filter((m) => m.type === type);
+
+/** A fresh Space join carries the Space fields; a room switch omits every one of them. */
+const welcome = (fields: Record<string, unknown> = {}): ServerMessage =>
+  ({ type: 'welcome', selfId: 's1', peers: [], rooms: [], ...fields }) as unknown as ServerMessage;
+
+describe('the Space record, as the wire reaches it', () => {
+  it('takes every Space field a fresh welcome carries, together', () => {
+    mount();
+    emit(
+      welcome({
+        ownerId: 'them',
+        bannerDataUrl: BANNER,
+        uiAccentColor: '#00ff00',
+        spaceName: 'Den',
+        spaceLocked: true,
+        bannedUsers: BANNED,
+        fallbackSignalingUrls: ['wss://b'],
+      }),
+    );
+
+    expect(stored()).toMatchObject({
+      name: 'Den',
+      ownerId: 'them',
+      bannerDataUrl: BANNER,
+      uiAccentColor: '#00ff00',
+      locked: true,
+      bannedUsers: BANNED,
+      fallbackSignalingUrls: ['wss://b'],
+    });
+  });
+
+  it('leaves the Space fields alone on a room switch', () => {
+    mount({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: '#00ff00', locked: true });
+    const before = stored();
+
+    emit(welcome());
+
+    expect(stored()).toEqual(before);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('renames only the name, keeping the connection this machine set', () => {
+    mount({ customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
+
+    emit({ type: 'space-renamed', spaceId: SPACE, newSpaceName: 'Den' });
+
+    expect(stored()).toMatchObject({ name: 'Den', customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
+  });
+
+  it('ignores a rename for a Space this client has no record of', () => {
+    mount();
+    const before = readSetting('spaces');
+
+    emit({ type: 'space-renamed', spaceId: 'nowhere', newSpaceName: 'Den' });
+
+    expect(readSetting('spaces')).toEqual(before);
+  });
+
+  it('records an owner-state, and cues a transfer to us', () => {
+    mount({ ownerId: 'them' });
+
+    emit({ type: 'owner-state', spaceId: SPACE, ownerId: ME });
+
+    expect(stored().ownerId).toBe(ME);
+    expect(playCue).toHaveBeenCalledWith('ownership');
+  });
+
+  it('keeps ban and lock state for the Space it is connected to only', () => {
+    mount();
+
+    emit({ type: 'ban-state', spaceId: OTHER.id, bannedUsers: BANNED });
+    emit({ type: 'space-lock-state', spaceId: OTHER.id, locked: true });
+    expect(stored(OTHER.id)).toEqual(OTHER);
+
+    emit({ type: 'ban-state', spaceId: SPACE, bannedUsers: BANNED });
+    emit({ type: 'space-lock-state', spaceId: SPACE, locked: true });
+    expect(stored()).toMatchObject({ bannedUsers: BANNED, locked: true });
+  });
+
+  it('returns to the lobby with a notice on a room kick', () => {
+    mount();
+
+    emit({ type: 'kicked', scope: 'room', reason: 'kicked' });
+
+    expect(leaveRoom).toHaveBeenCalled();
+    expect(setModNotice).toHaveBeenCalledWith('You were removed from the room.');
+  });
+});
+
+describe('a rename made away from the Space', () => {
+  const PENDING = { name: 'Attic', pendingName: 'Attic', ownerId: ME };
+
+  it('is pushed on a fresh welcome that names us owner, and the marker spent', () => {
+    mount(PENDING);
+
+    emit(welcome({ ownerId: ME, spaceName: 'Lounge' }));
+
+    expect(sent('rename-space')).toEqual([{ type: 'rename-space', spaceId: SPACE, newSpaceName: 'Attic' }]);
+    expect(stored().name).toBe('Attic');
+    expect(stored()).not.toHaveProperty('pendingName');
+  });
+
+  it('is dropped unsent when the welcome names somebody else, taking their name', () => {
+    mount(PENDING);
+
+    emit(welcome({ ownerId: 'them', spaceName: 'Basement' }));
+
+    expect(sent('rename-space')).toEqual([]);
+    expect(stored().name).toBe('Basement');
+    expect(stored()).not.toHaveProperty('pendingName');
+  });
+
+  it('waits out a room switch for the next fresh welcome', () => {
+    mount(PENDING);
+
+    emit(welcome());
+
+    expect(send).not.toHaveBeenCalled();
+    expect(stored().pendingName).toBe('Attic');
+  });
+});
+
+describe('the moderation seed', () => {
+  it('goes out once per connection, from the record, and again after a reconnect', () => {
+    const view = mount({ ownerId: ME, bannedUsers: BANNED, locked: true, fallbackSignalingUrls: ['wss://b'] });
+
+    emit(welcome({ ownerId: ME }));
+    emit({ type: 'owner-state', spaceId: SPACE, ownerId: ME });
+
+    expect(sent('seed-moderation')).toEqual([
+      {
+        type: 'seed-moderation',
+        bannedUsers: BANNED,
+        locked: true,
+        fallbackUrls: ['wss://b'],
+        sharedFoldersOff: false,
+        spaceName: 'Lounge',
+      },
+    ]);
+
+    view.rerender({ connected: false });
+    view.rerender({ connected: true });
+    emit(welcome({ ownerId: ME }));
+
+    expect(sent('seed-moderation')).toHaveLength(2);
+  });
+});
