@@ -4,7 +4,7 @@ Lightweight peer-to-peer desktop **voice / video / screen-share** app — a "Dis
 
 Electron + React + TypeScript, with a minimal Bun WebSocket signaling server that only brokers the handshake.
 
-> Architecture, conventions, and detailed project status live in [CLAUDE.md](CLAUDE.md).
+> Architecture and conventions live in [.agents/AGENTS.md](.agents/AGENTS.md), with each area in [docs/agents/](docs/agents/).
 
 ## Features
 

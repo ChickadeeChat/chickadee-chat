@@ -5,7 +5,7 @@
  * Answers, against the Chromium we actually ship on, questions the unit tests
  * structurally cannot: what bitrate the encoder really produces, whether a track
  * survives as stereo, and which side's SDP governs our encoder. Everything it
- * checks is stated in CLAUDE.md; a failing line means that claim has gone stale.
+ * checks is stated in docs/agents/media.md; a failing line means that claim has gone stale.
  *
  *   node scripts/webrtc-probe/run.mjs          # ~2.5 minutes
  *   node scripts/webrtc-probe/run.mjs --quick  # coarser, ~1 minute

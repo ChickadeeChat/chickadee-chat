@@ -146,7 +146,7 @@
   /* Glow — the one restrained halo for "live" moments (stage spotlight),
      resolved from --orange so it follows the active theme. NOT used inside
      .tile* — `--accent`/`--accent-glow` there are runtime per-peer vars
-     injected by ParticipantTile (see CLAUDE.md); reusing those names would be
+     injected by ParticipantTile (see docs/agents/ui.md); reusing those names would be
      shadowed by that inline style. */
   --glow: color-mix(in srgb, var(--orange) 38%, transparent);
 

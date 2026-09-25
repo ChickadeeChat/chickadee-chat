@@ -92,7 +92,7 @@ describe('contrastInk', () => {
   });
 
   it('picks near-black ink for blaze orange (the documented 2.9:1-vs-6.7:1 case)', () => {
-    // Matches the ratios already called out in CLAUDE.md: white-on-#FF6700 is 2.9:1
+    // Matches the ratios already called out in docs/agents/ui.md: white-on-#FF6700 is 2.9:1
     // (too low), near-black wins by a wide margin.
     expect(contrastInk('#ff6700')).toBe('var(--on-accent)');
   });

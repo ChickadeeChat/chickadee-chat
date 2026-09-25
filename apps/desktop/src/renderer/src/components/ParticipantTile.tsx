@@ -266,7 +266,7 @@ function ParticipantTileImpl({
             this inline emoji and shows the full line below, `.filmstrip` does
             the reverse. Doing it in CSS rather than with a prop is what keeps
             App's single shared `tiles` fragment reconciling across the Theater
-            transition (see CLAUDE.md) — and costs zero re-renders. */}
+            transition (see docs/agents/spaces.md) — and costs zero re-renders. */}
         {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
         <span className="tile__badge-name">{displayName}</span>
         {role && <RoleStar role={role} />}

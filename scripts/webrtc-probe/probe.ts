@@ -8,7 +8,7 @@
  * which esbuild erases — so no workspace resolution is needed here.)
  *
  * Every check states the answer it expects. A run that prints only PASS means
- * the encoding assumptions in CLAUDE.md still hold on this Chromium.
+ * the encoding assumptions in docs/agents/media.md still hold on this Chromium.
  */
 
 import { tuneOpusSdp } from '../../apps/desktop/src/renderer/src/webrtc/sdp';
