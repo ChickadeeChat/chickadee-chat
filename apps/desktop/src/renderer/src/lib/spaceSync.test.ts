@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Room, ServerMessage, SpaceInfo } from '@chickadee/shared';
-import { decideSpaceSync, type SpaceSyncContext } from './spaceSync';
+import { decideSpaceEdit, decideSpaceSync, type SpaceSyncContext } from './spaceSync';
 
 const ME = 'user-me';
 const SPACE = 'space-1';
@@ -232,5 +232,53 @@ describe('welcome — a rename made while away', () => {
     expect(r.record?.patch.name).toBe('Den');
     expect(r.record?.patch).not.toHaveProperty('pendingName');
     expect(r.send).toBeUndefined();
+  });
+});
+
+describe('decideSpaceEdit', () => {
+  const lounge = space({ ownerId: ME });
+  const BANNER = 'data:image/webp;base64,AAAA';
+
+  it('sends a rename made while live, and leaves nothing pending', () => {
+    expect(decideSpaceEdit(lounge, { name: 'Den' }, true)).toEqual({
+      patch: { name: 'Den' },
+      send: [{ type: 'rename-space', spaceId: SPACE, newSpaceName: 'Den' }],
+    });
+  });
+
+  it('holds a rename made away from the Space for the next join, sending nothing', () => {
+    expect(decideSpaceEdit(lounge, { name: 'Den' }, false)).toEqual({
+      patch: { name: 'Den', pendingName: 'Den' },
+      send: [],
+    });
+  });
+
+  it('trims the name and compares it case-sensitively, so a capitalisation-only change is a rename', () => {
+    expect(decideSpaceEdit(lounge, { name: '  lounge ' }, true).send).toEqual([
+      { type: 'rename-space', spaceId: SPACE, newSpaceName: 'lounge' },
+    ]);
+  });
+
+  it('neither sends nor holds a name that did not change', () => {
+    expect(decideSpaceEdit(lounge, { name: ' Lounge ' }, false)).toEqual({ patch: { name: 'Lounge' }, send: [] });
+    expect(decideSpaceEdit(lounge, { name: 'Lounge' }, true)).toEqual({ patch: { name: 'Lounge' }, send: [] });
+  });
+
+  it('saves this machine\'s connection settings and never sends them', () => {
+    expect(decideSpaceEdit(lounge, { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' }, true)).toEqual({
+      patch: { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' },
+      send: [],
+    });
+  });
+
+  it('sends a banner and accent set while live, a clear included', () => {
+    expect(decideSpaceEdit(lounge, { bannerDataUrl: null, uiAccentColor: '#00ff00' }, true).send).toEqual([
+      { type: 'set-banner', bannerDataUrl: null },
+      { type: 'set-space-ui-accent', uiAccentColor: '#00ff00' },
+    ]);
+  });
+
+  it('keeps a banner set away from the Space, sending nothing', () => {
+    expect(decideSpaceEdit(lounge, { bannerDataUrl: BANNER }, false)).toEqual({ patch: { bannerDataUrl: BANNER }, send: [] });
   });
 });

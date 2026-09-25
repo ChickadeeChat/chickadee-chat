@@ -1,8 +1,10 @@
 import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
 import { readSetting, writeSetting } from '../lib/settings';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
+import { decideSpaceEdit, type SpaceEdit } from '../lib/spaceSync';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 import { useSetting } from './useSetting';
+import type { Signaling } from './useSignaling';
 
 /** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
 export type AddSpaceResult = { ok: true } | { ok: false; reason: 'not-found' | 'unreachable' };
@@ -12,23 +14,28 @@ export interface UseSpacesResult {
   currentSpaceId: string | null;
   /** The active Space's rooms, read from its record. */
   rooms: Room[];
+  /** Connected, and to this Space: an owner command acts on the Space of the connection that sends it. */
+  isLive: (spaceId: string) => boolean;
   switchSpace: (spaceId: string) => void;
   /** Consolidated create/join handler for the space modals. `bannerDataUrl` is create-only. */
   addSpace: (val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string) => Promise<AddSpaceResult>;
   deleteSpace: (spaceId: string) => void;
-  /** Replaces the active Space's room list in its record. Used by createRoom/updateRoom/deleteRoom. */
-  updateRooms: (rooms: Room[]) => void;
+  /** Saves an edit to a Space's record; `decideSpaceEdit` says what reaches the server, and when. */
+  editSpace: (spaceId: string, edit: SpaceEdit) => void;
+  /**
+   * Changes the active Space's room list: saved, and sent while live. Offline
+   * it is only saved, and the server's list wins on the next join; it is never
+   * held for later, since a whole list pushed then would undo other members' edits.
+   */
+  editRooms: (change: (rooms: Room[]) => Room[]) => void;
+  claimOwnership: (spaceId: string) => void;
 }
 
 const NO_ROOMS: Room[] = [];
 
 export function useSpaces(
+  signaling: Pick<Signaling, 'verifySpace' | 'send' | 'status'>,
   clearRoom: () => void,
-  verifySpace: (
-    spaceId: string,
-    signalingUrls: readonly string[],
-    secret?: string,
-  ) => Promise<'exists' | 'not-found' | 'unreachable'>,
   userId: string,
 ): UseSpacesResult {
   /**
@@ -81,7 +88,7 @@ export function useSpaces(
       }
       // Brand-new id: confirm someone is actually in this space before joining,
       // so a typo'd code doesn't silently spin up a new empty space.
-      const result = await verifySpace(spaceId, resolveVerifyEndpoints(customSignalingUrl), joinSecret);
+      const result = await signaling.verifySpace(spaceId, resolveVerifyEndpoints(customSignalingUrl), joinSecret);
       if (result !== 'exists') return { ok: false, reason: result };
       spaceName = parseSpaceName(spaceId);
     }
@@ -122,17 +129,39 @@ export function useSpaces(
     if (spaceId === currentSpaceId) switchSpace(null);
   }
 
-  function updateRooms(nextRooms: Room[]): void {
-    if (currentSpaceId) patchSpace(currentSpaceId, { rooms: nextRooms });
+  const isLive = (spaceId: string): boolean => signaling.status === 'connected' && spaceId === currentSpaceId;
+
+  function editSpace(spaceId: string, edit: SpaceEdit): void {
+    const space = readSpace(spaceId);
+    if (!space) return;
+    const { patch, send } = decideSpaceEdit(space, edit, isLive(spaceId));
+    patchSpace(spaceId, patch);
+    for (const message of send) signaling.send(message);
+  }
+
+  function editRooms(change: (rooms: Room[]) => Room[]): void {
+    const space = readSpace(currentSpaceId);
+    if (!space) return;
+    const next = change(space.rooms);
+    if (patchSpace(space.id, { rooms: next }) && isLive(space.id)) {
+      signaling.send({ type: 'update-rooms', spaceId: space.id, rooms: next });
+    }
+  }
+
+  function claimOwnership(spaceId: string): void {
+    if (isLive(spaceId)) signaling.send({ type: 'claim-ownership' });
   }
 
   return {
     spaces,
     currentSpaceId,
     rooms,
+    isLive,
     switchSpace,
     addSpace,
     deleteSpace,
-    updateRooms,
+    editSpace,
+    editRooms,
+    claimOwnership,
   };
 }

@@ -5,6 +5,7 @@ import type { SpacePatch } from './spaceRecord';
 /**
  * Reduces the Space-scoped server messages into what the local Space record
  * should become, plus the handful of things that must happen alongside it.
+ * `decideSpaceEdit`, at the bottom, is the same record's other direction.
  *
  * This is the Space half of what `applyPresenceUpdate` does for the Peer half:
  * both read the same wire, and both must stay pure so the cases that only
@@ -172,4 +173,32 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
     default:
       return EMPTY;
   }
+}
+
+/** What a local edit may change: the owner's fields, and this machine's connection to the Space. */
+export type SpaceEdit = Partial<Pick<SpaceInfo, 'name' | 'bannerDataUrl' | 'uiAccentColor' | 'customSignalingUrl' | 'joinSecret'>>;
+
+/**
+ * The other direction: what a local edit makes of the record, and what must
+ * reach the server for it. `live` means connected to THIS Space, since the
+ * server applies an owner command to the Space of the connection that sent it.
+ */
+export function decideSpaceEdit(space: SpaceInfo, edit: SpaceEdit, live: boolean): { patch: SpacePatch; send: NonMirrorMessage[] } {
+  const patch: SpacePatch = { ...edit };
+  const send: NonMirrorMessage[] = [];
+  if (edit.name !== undefined) {
+    const name = edit.name.trim();
+    patch.name = name;
+    // Case-SENSITIVE, like the server's record and the welcome re-sync that
+    // compares against it: folding case dropped the send for a
+    // capitalisation-only rename, which the re-sync then reverted.
+    if (name !== space.name.trim()) {
+      if (live) send.push({ type: 'rename-space', spaceId: space.id, newSpaceName: name });
+      // Never marked on the live path too: that would re-push on every later reconnect.
+      else patch.pendingName = name;
+    }
+  }
+  if (live && edit.bannerDataUrl !== undefined) send.push({ type: 'set-banner', bannerDataUrl: edit.bannerDataUrl });
+  if (live && edit.uiAccentColor !== undefined) send.push({ type: 'set-space-ui-accent', uiAccentColor: edit.uiAccentColor });
+  return { patch, send };
 }

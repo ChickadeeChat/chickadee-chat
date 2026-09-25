@@ -22,14 +22,16 @@ const same = (a: unknown, b: unknown): boolean =>
  * back or across an await compose. Writes nothing when every field already
  * holds its value: each write sends every Space's banner to main to be
  * rewritten to disk, and a rejoin repeats what the record already holds.
+ * Returns whether it wrote.
  */
-export function patchSpace(spaceId: string, patch: SpacePatch): void {
+export function patchSpace(spaceId: string, patch: SpacePatch): boolean {
   const spaces = readSetting('spaces');
   const current = spaces.find((s) => s.id === spaceId);
-  if (!current || Object.entries(patch).every(([key, value]) => same(current[key as keyof SpacePatch], value))) return;
+  if (!current || Object.entries(patch).every(([key, value]) => same(current[key as keyof SpacePatch], value))) return false;
   const next: SpaceInfo = { ...current, ...patch };
   for (const [key, value] of Object.entries(patch)) if (value === undefined) Reflect.deleteProperty(next, key);
   writeSetting('spaces', spaces.map((s) => (s === current ? next : s)));
+  return true;
 }
 
 /**

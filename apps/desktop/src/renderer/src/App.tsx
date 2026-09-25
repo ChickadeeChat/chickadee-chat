@@ -69,7 +69,7 @@ import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
 import { onSettingChange, readSetting, store, writeSetting } from './lib/settings';
-import { ensureSpaceIdentityToken, patchSpace } from './lib/spaceRecord';
+import { ensureSpaceIdentityToken } from './lib/spaceRecord';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
 import type { RoomRefusal } from './components/sidebar/RoomRow';
@@ -240,8 +240,11 @@ export function App(): React.JSX.Element {
     switchSpace,
     addSpace,
     deleteSpace,
-    updateRooms,
-  } = useSpaces(leaveRoom, signaling.verifySpace, userId);
+    isLive,
+    editSpace,
+    editRooms,
+    claimOwnership,
+  } = useSpaces(signaling, leaveRoom, userId);
   // Which half `SpaceSetupModal` opens on, or null for closed. Onboarding mounts
   // the same dialog off `onboardingNeeded` instead.
   const [spaceSetup, setSpaceSetup] = useState<'create' | 'join' | null>(null);
@@ -615,38 +618,6 @@ export function App(): React.JSX.Element {
     if (roomSettingsTarget && !roomSettingsRoom) setRoomSettingsTarget(null);
   }, [roomSettingsTarget, roomSettingsRoom]);
 
-  // Space Owner sets/clears the banner: persist locally immediately, and live-sync
-  // only while connected to that same space (the server's owner check keys off
-  // the current connection, so a sync while viewing another space would be a no-op anyway).
-  const handleSaveBanner = useCallback(
-    (spaceId: string, bannerDataUrl: string | null) => {
-      patchSpace(spaceId, { bannerDataUrl });
-      if (spaceId === currentSpaceId && signaling.status === 'connected') {
-        signaling.send({ type: 'set-banner', bannerDataUrl });
-      }
-    },
-    [currentSpaceId, signaling.status, signaling.send],
-  );
-
-  const handleSaveSpaceUiAccent = useCallback(
-    (spaceId: string, spaceUiAccent: string | null) => {
-      patchSpace(spaceId, { uiAccentColor: spaceUiAccent });
-      if (spaceId === currentSpaceId && signaling.status === 'connected') {
-        signaling.send({ type: 'set-space-ui-accent', uiAccentColor: spaceUiAccent });
-      }
-    },
-    [currentSpaceId, signaling.status, signaling.send],
-  );
-
-  const handleClaimOwnership = useCallback(
-    (spaceId: string) => {
-      if (spaceId === currentSpaceId && signaling.status === 'connected') {
-        signaling.send({ type: 'claim-ownership' });
-      }
-    },
-    [currentSpaceId, signaling.status, signaling.send],
-  );
-
   // Connection params for the active space — depend on these (not the whole
   // `spaces` array) so editing/deleting OTHER spaces doesn't tear down + reconnect
   // the active call (signaling.join always closes the socket and rebuilds the mesh).
@@ -728,12 +699,9 @@ export function App(): React.JSX.Element {
    * connection control that still works during a total outage — exactly when it
    * is needed. It feeds signalingEndpointsKey, so the reconnect is immediate.
    */
-  const setActiveSpaceSignalingUrl = useCallback(
-    (url: string) => {
-      if (currentSpaceId) patchSpace(currentSpaceId, { customSignalingUrl: url.trim() });
-    },
-    [currentSpaceId],
-  );
+  const setActiveSpaceSignalingUrl = (url: string): void => {
+    if (currentSpaceId) editSpace(currentSpaceId, { customSignalingUrl: url.trim() });
+  };
 
   // Maintain a continuous space-level WebSocket connection to the signaling server
   useEffect(() => {
@@ -835,24 +803,18 @@ export function App(): React.JSX.Element {
       return;
     }
     const id = slugify(label);
-    const next = rooms.some((r) => r.id === id)
-      ? rooms
-      : [...rooms, { id, label, icon, ...(userId ? { createdBy: userId } : {}) }];
-    updateRooms(next);
+    editRooms((current) =>
+      current.some((r) => r.id === id)
+        ? current
+        : [...current, { id, label, icon, ...(userId ? { createdBy: userId } : {}) }],
+    );
     setCreateOpen(false);
-    if (signaling.status === 'connected' && currentSpaceId) {
-      signaling.send({ type: 'update-rooms', spaceId: currentSpaceId, rooms: next });
-    }
     joinRoom(id);
   }
 
   // Edits never move anyone: the room `id` is the signaling room, and it stays put.
   function updateRoom(id: string, patch: Partial<Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>>): void {
-    const next = rooms.map((r) => (r.id === id ? { ...r, ...patch } : r));
-    updateRooms(next);
-    if (signaling.status === 'connected' && currentSpaceId) {
-      signaling.send({ type: 'update-rooms', spaceId: currentSpaceId, rooms: next });
-    }
+    editRooms((current) => current.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }
 
   function setRoomFeature(id: string, feature: RoomFeature, enabled: boolean): void {
@@ -862,11 +824,7 @@ export function App(): React.JSX.Element {
   }
 
   function deleteRoom(id: string): void {
-    const next = rooms.filter((r) => r.id !== id);
-    updateRooms(next);
-    if (signaling.status === 'connected' && currentSpaceId) {
-      signaling.send({ type: 'update-rooms', spaceId: currentSpaceId, rooms: next });
-    }
+    editRooms((current) => current.filter((r) => r.id !== id));
     if (id === currentRoomId) leaveRoom();
   }
 
@@ -2315,9 +2273,9 @@ export function App(): React.JSX.Element {
         const space = spaces.find((s) => s.id === spaceSettingsTarget);
         if (!space) return null;
         // Moderation actions ride the live socket, so they're only actionable for
-        // the space we're currently connected to (same live-only rule as set-banner).
-        const isLive = spaceSettingsTarget === currentSpaceId && signaling.status === 'connected';
-        const onlineMembers = isLive
+        // the space we're currently connected to.
+        const live = isLive(space.id);
+        const onlineMembers = live
           ? signaling.spacePresence
               .filter((p) => p.leftAt === undefined && p.peer.userId !== userId)
               .map((p) => ({ userId: p.peer.userId, name: p.peer.displayName }))
@@ -2327,13 +2285,12 @@ export function App(): React.JSX.Element {
           <SpaceSettingsModal
             space={space}
             myUserId={userId}
-            onSaveBanner={handleSaveBanner}
-            onSaveUiAccent={handleSaveSpaceUiAccent}
-            onClaimOwnership={handleClaimOwnership}
-            isLive={isLive}
-            spaceLocked={isLive ? signaling.spaceLocked : space.locked ?? false}
+            onEdit={(edit) => editSpace(space.id, edit)}
+            onClaimOwnership={claimOwnership}
+            isLive={live}
+            spaceLocked={live ? signaling.spaceLocked : space.locked ?? false}
             onToggleSpaceLock={toggleSpaceLock}
-            sharedFoldersOff={isLive ? signaling.sharedFoldersOff : space.sharedFoldersOff ?? false}
+            sharedFoldersOff={live ? signaling.sharedFoldersOff : space.sharedFoldersOff ?? false}
             onToggleSharedFoldersOff={setSpaceSharedFoldersOff}
             onlineMembers={onlineMembers}
             onTransferOwnership={transferOwnership}
@@ -2342,29 +2299,9 @@ export function App(): React.JSX.Element {
               // Prefer the live socket's copy while connected (it reflects an
               // edit the instant the server echoes it); fall back to the
               // persisted mirror for a Space we aren't currently connected to.
-              isLive ? signaling.spaceFallbackUrls : space.fallbackSignalingUrls ?? []
+              live ? signaling.spaceFallbackUrls : space.fallbackSignalingUrls ?? []
             }
             onSaveFallbacks={saveSpaceFallbacks}
-            onSave={(name, url, secret) => {
-              const oldSpaceId = spaceSettingsTarget;
-              const trimmed = name.trim();
-              // Case-SENSITIVE, like the server's record and like the `welcome`
-              // re-sync that compares against it: folding case here dropped the
-              // send for a capitalisation-only rename, which the re-sync then
-              // reverted on the next join.
-              const isRename = space.name.trim() !== trimmed;
-              const live = signaling.status === 'connected' && oldSpaceId === currentSpaceId;
-
-              patchSpace(oldSpaceId, { name: trimmed, customSignalingUrl: url, joinSecret: secret });
-              if (!isRename) return;
-              if (live) {
-                signaling.send({ type: 'rename-space', spaceId: oldSpaceId, newSpaceName: trimmed });
-              } else {
-                // Nowhere to send it yet. Deliberately NOT marked on the live
-                // path too: that would re-push on every later reconnect.
-                patchSpace(oldSpaceId, { pendingName: trimmed });
-              }
-            }}
             onClose={() => setSpaceSettingsTarget(null)}
             onDeleteSpace={(id) => {
               deleteSpace(id);

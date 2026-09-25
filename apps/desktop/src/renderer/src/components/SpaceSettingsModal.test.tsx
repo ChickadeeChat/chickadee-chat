@@ -16,9 +16,7 @@ const space: SpaceInfo = {
 const baseProps = {
   space,
   myUserId: 'user-1',
-  onSave: vi.fn(),
-  onSaveBanner: vi.fn(),
-  onSaveUiAccent: vi.fn(),
+  onEdit: vi.fn(),
   onClaimOwnership: vi.fn(),
   onClose: vi.fn(),
   isLive: false,

@@ -11,6 +11,7 @@ import { ColorPicker } from '../ColorPicker';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsSection } from '../settings/SettingsSection';
 import { SELF_COLOR, resolveAccentColor } from '../../lib/userColors';
+import type { SpaceEdit } from '../../lib/spaceSync';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../../lib/spaceHeader';
 
 interface SpaceGeneralTabProps {
@@ -21,8 +22,7 @@ interface SpaceGeneralTabProps {
   setName: (name: string) => void;
   /** Commits the name draft (blur / Enter), like Settings → Profile's display name. */
   commitName: () => void;
-  onSaveBanner: (spaceId: string, bannerDataUrl: string | null) => void;
-  onSaveUiAccent: (spaceId: string, uiAccentColor: string | null) => void;
+  onEdit: (edit: SpaceEdit) => void;
   onClaimOwnership: (spaceId: string) => void;
 }
 
@@ -34,15 +34,13 @@ export function SpaceGeneralTab({
   name,
   setName,
   commitName,
-  onSaveBanner,
-  onSaveUiAccent,
+  onEdit,
   onClaimOwnership,
 }: SpaceGeneralTabProps): React.JSX.Element {
   const [bannerCropOpen, setBannerCropOpen] = useState(false);
 
-  // Both live-send AND write the Space record, so `space` is the ground truth
-  // one render later — a local mirror would only be a second thing to keep
-  // in step with it.
+  // Both write the Space record, so `space` is the ground truth one render
+  // later — a local mirror would only be a second thing to keep in step with it.
   const bannerDataUrl = sanitizeBannerDataUrl(space.bannerDataUrl);
   const uiAccentColor = sanitizeUiAccentColor(space.uiAccentColor);
 
@@ -112,7 +110,7 @@ export function SpaceGeneralTab({
             {bannerDataUrl && (
               <button
                 className="seg-btn avatar-settings-remove"
-                onClick={() => onSaveBanner(space.id, null)}
+                onClick={() => onEdit({ bannerDataUrl: null })}
               >
                 Remove
               </button>
@@ -136,8 +134,8 @@ export function SpaceGeneralTab({
             </div>
             <ColorPicker
               value={uiAccentColor || SELF_COLOR}
-              onPick={(c) => onSaveUiAccent(space.id, c)}
-              onReset={() => onSaveUiAccent(space.id, null)}
+              onPick={(c) => onEdit({ uiAccentColor: c })}
+              onReset={() => onEdit({ uiAccentColor: null })}
               fallback={SELF_COLOR}
               label="Space UI accent color"
             />
@@ -153,7 +151,7 @@ export function SpaceGeneralTab({
           saveLabel="Save Banner"
           maxDataUrlLen={MAX_BANNER_DATA_URL_LEN}
           onSave={(dataUrl) => {
-            onSaveBanner(space.id, dataUrl);
+            onEdit({ bannerDataUrl: dataUrl });
             setBannerCropOpen(false);
           }}
           onCancel={() => setBannerCropOpen(false)}

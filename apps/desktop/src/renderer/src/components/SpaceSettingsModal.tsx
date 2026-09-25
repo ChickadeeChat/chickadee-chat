@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { normalizeEndpoint, type SpaceInfo } from '@chickadee/shared';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import type { SpaceEdit } from '../lib/spaceSync';
 import { SettingsShell } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
 import { SpaceModerationTab } from './spaceSettings/SpaceModerationTab';
@@ -20,12 +21,12 @@ interface SpaceSettingsModalProps {
   space: SpaceInfo;
   /** Stable userId of the current user, to check against `space.ownerId`. */
   myUserId: string;
-  /** Commits the three batched text fields. Called per field on blur/Enter, so it must not close the modal. */
-  onSave: (name: string, customSignalingUrl: string, joinSecret: string) => void;
-  /** Owner-only: set/change/clear the Space banner. Live-sends immediately. */
-  onSaveBanner: (spaceId: string, bannerDataUrl: string | null) => void;
-  /** Owner-only: set/change/clear the Space UI accent color. Live-sends immediately. */
-  onSaveUiAccent: (spaceId: string, uiAccentColor: string | null) => void;
+  /**
+   * Commits an edit to this Space's record, which decides what reaches the
+   * server and when. The text fields commit per field on blur/Enter, so it must
+   * not close the modal.
+   */
+  onEdit: (edit: SpaceEdit) => void;
   /** First-claim-wins ownership claim, offered while connected to a Space with no recorded owner. */
   onClaimOwnership: (spaceId: string) => void;
   onClose: () => void;
@@ -55,9 +56,7 @@ interface SpaceSettingsModalProps {
 export function SpaceSettingsModal({
   space,
   myUserId,
-  onSave,
-  onSaveBanner,
-  onSaveUiAccent,
+  onEdit,
   onClaimOwnership,
   onClose,
   isLive,
@@ -94,10 +93,9 @@ export function SpaceSettingsModal({
     }
   }
 
-  // The three text fields commit together — `onSave` replaces all of them at
-  // once — so they live here rather than in their tabs, and a draft survives a
-  // tab switch. The drafts stay in place either way; a commit is what a blur
-  // or Enter buys.
+  // The three text fields commit together, as one edit, so they live here
+  // rather than in their tabs, and a draft survives a tab switch. The drafts
+  // stay in place either way; a commit is what a blur or Enter buys.
   function commit(): void {
     const trimmedName = name.trim() || space.name;
     const url = customSignalingUrl.trim();
@@ -121,7 +119,7 @@ export function SpaceSettingsModal({
     ) {
       return;
     }
-    onSave(trimmedName, nextUrl, secret);
+    onEdit({ name: trimmedName, customSignalingUrl: nextUrl, joinSecret: secret });
   }
 
   const tabs: { id: SpaceTabId; icon: typeof Sliders }[] = [
@@ -182,8 +180,7 @@ export function SpaceSettingsModal({
           name={name}
           setName={setName}
           commitName={commit}
-          onSaveBanner={onSaveBanner}
-          onSaveUiAccent={onSaveUiAccent}
+          onEdit={onEdit}
           onClaimOwnership={onClaimOwnership}
         />
       )}

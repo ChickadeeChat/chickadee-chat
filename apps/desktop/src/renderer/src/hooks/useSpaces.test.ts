@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Room, SpaceInfo } from '@chickadee/shared';
+import type { NonMirrorMessage, Room, SpaceInfo } from '@chickadee/shared';
+import type { ConnectionStatus } from './useSignaling';
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
@@ -30,8 +31,15 @@ const ROOMS: Room[] = [
 const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
 const BANNER = 'data:image/webp;base64,AAA';
 
-const mount = () =>
-  renderHook(() => useSpaces(vi.fn(), vi.fn().mockResolvedValue('exists'), 'u-test'));
+const send = vi.fn<(msg: NonMirrorMessage) => void>();
+const signaling = (status: ConnectionStatus = 'connected', verifySpace = vi.fn().mockResolvedValue('exists')) => ({
+  status,
+  send,
+  verifySpace,
+});
+
+const mount = (status: ConnectionStatus = 'connected') =>
+  renderHook(() => useSpaces(signaling(status), vi.fn(), 'u-test'));
 
 const stored = (id = 'space-1'): SpaceInfo => readSetting('spaces').find((s) => s.id === id)!;
 
@@ -40,47 +48,101 @@ const stored = (id = 'space-1'): SpaceInfo => readSetting('spaces').find((s) => 
  * activates one is writing into nothing.
  */
 beforeEach(() => {
-  writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: [] }]);
+  writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: [] }, OTHER]);
   writeSetting('activeSpaceId', 'space-1');
   saveSettings.mockClear();
+  send.mockClear();
 });
 
-describe('useSpaces.updateRooms — the active Space\'s room list, in its record', () => {
-  it('writes the record, and the hook reads it back', () => {
+describe('useSpaces.editRooms — the active Space\'s room list', () => {
+  it('saves the change and sends it while live', () => {
     const { result } = mount();
-    act(() => result.current.updateRooms(ROOMS));
+    act(() => result.current.editRooms(() => ROOMS));
 
     expect(result.current.rooms).toEqual(ROOMS);
     expect(stored().rooms).toEqual(ROOMS);
-    expect(saveSettings).toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith({ type: 'update-rooms', spaceId: 'space-1', rooms: ROOMS });
   });
 
-  it('a later write fully replaces the list rather than merging', () => {
-    const { result } = mount();
-    act(() => result.current.updateRooms(ROOMS));
-    act(() => result.current.updateRooms([ROOMS[0]]));
+  it('only saves a change made while not connected: the server\'s list wins on the next join', () => {
+    const { result } = mount('reconnecting');
+    act(() => result.current.editRooms(() => ROOMS));
 
-    expect(result.current.rooms).toEqual([ROOMS[0]]);
-    expect(stored().rooms).toEqual([ROOMS[0]]);
+    expect(stored().rooms).toEqual(ROOMS);
+    expect(send).not.toHaveBeenCalled();
   });
 
-  it('an empty list is a real value, not a no-op', () => {
+  it('saves and sends nothing for a change that leaves the list as it was', () => {
+    writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS }]);
     const { result } = mount();
-    act(() => result.current.updateRooms(ROOMS));
-    act(() => result.current.updateRooms([]));
+    saveSettings.mockClear();
 
-    expect(result.current.rooms).toEqual([]);
-    expect(stored().rooms).toEqual([]);
+    act(() => result.current.editRooms((rooms) => rooms));
+    act(() => result.current.editRooms((rooms) => rooms.map((r) => ({ ...r }))));
+
+    expect(saveSettings).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('builds each change on the last, even within one render', () => {
+    const { result } = mount();
+    act(() => {
+      result.current.editRooms((rooms) => [...rooms, ROOMS[0]]);
+      result.current.editRooms((rooms) => [...rooms, ROOMS[1]]);
+    });
+
+    expect(stored().rooms).toEqual(ROOMS);
+    expect(send).toHaveBeenLastCalledWith({ type: 'update-rooms', spaceId: 'space-1', rooms: ROOMS });
   });
 
   it('writes into the Space that is active now', () => {
-    writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: [] }, OTHER]);
     const { result } = mount();
     act(() => result.current.switchSpace(OTHER.id));
-    act(() => result.current.updateRooms(ROOMS));
+    act(() => result.current.editRooms(() => ROOMS));
 
     expect(stored(OTHER.id).rooms).toEqual(ROOMS);
     expect(stored().rooms).toEqual([]);
+  });
+});
+
+describe('useSpaces.editSpace — the record decides what is sent', () => {
+  it('sends a rename to the Space it is connected to, and holds one for any other', () => {
+    const { result } = mount();
+
+    act(() => result.current.editSpace('space-1', { name: 'Den' }));
+    expect(send).toHaveBeenCalledWith({ type: 'rename-space', spaceId: 'space-1', newSpaceName: 'Den' });
+    expect(stored()).not.toHaveProperty('pendingName');
+
+    send.mockClear();
+    act(() => result.current.editSpace(OTHER.id, { name: 'Cellar' }));
+    expect(send).not.toHaveBeenCalled();
+    expect(stored(OTHER.id)).toMatchObject({ name: 'Cellar', pendingName: 'Cellar' });
+  });
+
+  it('holds a rename made while not connected', () => {
+    const { result } = mount('reconnecting');
+    act(() => result.current.editSpace('space-1', { name: 'Den' }));
+
+    expect(send).not.toHaveBeenCalled();
+    expect(stored()).toMatchObject({ name: 'Den', pendingName: 'Den' });
+  });
+
+  it('saves this machine\'s connection settings without sending anything', () => {
+    const { result } = mount();
+    act(() => result.current.editSpace('space-1', { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' }));
+
+    expect(stored()).toMatchObject({ customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('claims ownership only of the Space it is connected to', () => {
+    const { result } = mount();
+
+    act(() => result.current.claimOwnership(OTHER.id));
+    expect(send).not.toHaveBeenCalled();
+
+    act(() => result.current.claimOwnership('space-1'));
+    expect(send).toHaveBeenCalledWith({ type: 'claim-ownership' });
   });
 });
 
@@ -104,16 +166,15 @@ describe('useSpaces — the record has one copy', () => {
 
   it('keeps a room edit through a later Space patch, on disk', () => {
     const { result } = mount();
-    act(() => result.current.updateRooms(ROOMS));
+    act(() => result.current.editRooms(() => ROOMS));
     act(() => patchSpace('space-1', { bannerDataUrl: BANNER }));
 
     expect(stored()).toMatchObject({ rooms: ROOMS, bannerDataUrl: BANNER });
   });
 
   it('keeps this Space\'s room edit when another Space is deleted', () => {
-    writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: [] }, OTHER]);
     const { result } = mount();
-    act(() => result.current.updateRooms(ROOMS));
+    act(() => result.current.editRooms(() => ROOMS));
     act(() => result.current.deleteSpace(OTHER.id));
 
     expect(readSetting('spaces')).toEqual([{ id: 'space-1', name: 'Space One', rooms: ROOMS }]);
@@ -122,7 +183,7 @@ describe('useSpaces — the record has one copy', () => {
   it('keeps a change made while addSpace awaits verifySpace', async () => {
     let resolve!: (r: 'exists') => void;
     const verify = vi.fn(() => new Promise<'exists'>((r) => { resolve = r; }));
-    const { result } = renderHook(() => useSpaces(vi.fn(), verify, 'u-test'));
+    const { result } = renderHook(() => useSpaces(signaling('connected', verify), vi.fn(), 'u-test'));
 
     let adding!: Promise<unknown>;
     act(() => {
@@ -147,14 +208,11 @@ describe('useSpaces — the record has one copy', () => {
 describe('useSpaces.deleteSpace', () => {
   beforeEach(() => {
     writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS }, OTHER]);
-    writeSetting('activeSpaceId', 'space-1');
   });
 
   it('leaves the active Space without joining the survivor', () => {
     const clearRoom = vi.fn();
-    const { result } = renderHook(() =>
-      useSpaces(clearRoom, vi.fn().mockResolvedValue('exists'), 'u-test'),
-    );
+    const { result } = renderHook(() => useSpaces(signaling(), clearRoom, 'u-test'));
 
     act(() => result.current.deleteSpace('space-1'));
 

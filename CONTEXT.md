@@ -94,6 +94,11 @@ reads it, and every change, local or from the wire, goes through one write,
 `patchSpace`, which reads the record at call time and writes nothing when
 nothing changes.
 
+A local edit is an intent (`editSpace`, `editRooms`), and the record decides
+how it reaches the server: sent while live (connected to that Space). Made
+otherwise, a rename is held for the next join, a room edit is only saved, and
+connection settings never leave this machine.
+
 ## Stage / spotlight
 
 At most one high-quality stream per room — a spotlighted screen or camera.
