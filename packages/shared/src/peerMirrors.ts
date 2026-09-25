@@ -114,6 +114,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     // one message precisely so they can never be applied out of order.
     patch: (p) => ({ status: p.status, customStatus: p.customStatus ?? null }),
     delta: (userId, peer) => ({ type: 'space-peer-status', userId, status: peer.status, customStatus: peer.customStatus }),
+    join: (p) => ({ status: p.status, customStatus: p.customStatus }),
   },
   'avatar-state': {
     scope: 'space-full',
@@ -121,16 +122,19 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     // the primary amplification-DoS guard.
     wire: (m) => ({ avatarDataUrl: sanitizeAvatarDataUrl(m.avatarDataUrl) }),
     patch: (p) => ({ avatarDataUrl: p.avatarDataUrl }),
+    join: (p) => ({ avatarDataUrl: p.avatarDataUrl }),
   },
   'voice-state': {
     scope: 'room',
     wire: (m) => ({ voicePreference: clampString(m.voicePreference, MAX_VOICE_PREF_LEN) }),
     patch: (p) => ({ voicePreference: p.voicePreference }),
+    join: (p) => ({ voicePreference: p.voicePreference }),
   },
   'accent-state': {
     scope: 'space-full',
     wire: (m) => ({ accentColor: sanitizeAccentColor(m.accentColor) }),
     patch: (p) => ({ accentColor: p.accentColor }),
+    join: (p) => ({ accentColor: p.accentColor }),
   },
   'soundboard-manifest-state': {
     // A delta like status, and for the same reason: this fires on every library

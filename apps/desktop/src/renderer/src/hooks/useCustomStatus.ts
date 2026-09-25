@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import type { CustomStatus, PresenceStatus } from '@chickadee/shared';
 import { writeSetting, writeSettings } from '../lib/settings';
+import type { SetMirror } from '../lib/localPeer';
 import {
   isStatusExpired,
   pushRecentStatus,
@@ -29,26 +30,21 @@ export interface CustomStatusState {
  * apart (see protocol.ts). Keeping them in one hook is what makes that
  * structural rather than a convention App.tsx has to remember.
  *
- * Every half is read from the settings store and announced from it, so whoever
- * writes it reaches the room: the pickers, auto-idle, the expiry below, Reset
- * and Import.
+ * Every half is read from the settings store and set on the Local Peer from it,
+ * so whoever writes it reaches the room: the pickers, auto-idle, the expiry
+ * below, Reset and Import.
  *
- * `send` is the raw signaling sender; the hook no-ops it when disconnected via
- * `connected`, matching how the other announce paths behave. `windowFocused` is
- * an input purely so the expiry check can re-run on focus gain — see below.
+ * `windowFocused` is an input purely so the expiry check can re-run on focus
+ * gain; see below.
  */
-export function useCustomStatus(
-  send: (message: { type: 'status-state'; status: PresenceStatus; customStatus: CustomStatus | null }) => void,
-  connected: boolean,
-  windowFocused: boolean,
-): CustomStatusState {
+export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): CustomStatusState {
   const [selfStatus, applyStatus] = useSetting('status');
   const [emoji] = useSetting('customStatusEmoji');
   const [text] = useSetting('customStatusText');
   const [customStatusExpiresAt] = useSetting('customStatusExpiresAt');
   const [rememberRecents] = useSetting('rememberRecentStatuses');
   const [storedRecents] = useSetting('recentCustomStatuses');
-  // Memoised on its halves: the announce below keys on its identity, and App
+  // Memoised on its halves: the effect below keys on its identity, and App
   // re-renders on every speaking edge.
   const customStatus = useMemo(() => resolveCustomStatus({ emoji, text }), [emoji, text]);
   const recentStatuses = useMemo(
@@ -57,13 +53,13 @@ export function useCustomStatus(
   );
 
   /**
-   * The ONE place `status-state` is sent. Keyed on the stored values rather than
-   * sent by each writer, so a change goes out once however it was made, and a
-   * reconnect re-announces.
+   * The ONE place `status-state` is set. Keyed on the stored values rather than
+   * set by each writer, so a change goes out once however it was made, and
+   * every join carries it as it is then.
    */
   useEffect(() => {
-    if (connected) send({ type: 'status-state', status: selfStatus, customStatus });
-  }, [connected, send, selfStatus, customStatus]);
+    setMirror('status-state', { status: selfStatus, customStatus });
+  }, [setMirror, selfStatus, customStatus]);
 
   const applyCustomStatus = useCallback(
     (next: CustomStatus | null, expiresAt: number | null) => {

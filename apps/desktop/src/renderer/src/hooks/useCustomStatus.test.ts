@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND, type CustomStatus } from '@chickadee/shared';
+import type { SetMirror } from '../lib/localPeer';
 
 // The settings store reads window.chickadee at module load, so the bridge has to
 // be stubbed BEFORE the dynamic import (jsdom's localStorage is unusable here).
@@ -42,13 +43,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Render the hook with a fresh spy sender; `connected` defaults to true. */
-function setup(connected = true, focused = true) {
+/** Render the hook with a spy that records each mirror set as the message it goes out as. */
+function setup(focused = true) {
   const send = vi.fn();
-  const { result, rerender } = renderHook(
-    ({ c, f }: { c: boolean; f: boolean }) => useCustomStatus(send, c, f),
-    { initialProps: { c: connected, f: focused } },
-  );
+  const setMirror = ((type: string, payload: object) => send({ type, ...payload })) as SetMirror;
+  const { result, rerender } = renderHook(({ f }: { f: boolean }) => useCustomStatus(setMirror, f), {
+    initialProps: { f: focused },
+  });
   return { send, result, rerender };
 }
 
@@ -77,13 +78,6 @@ describe('useCustomStatus — sending both halves together', () => {
     });
   });
 
-  it('does not send while disconnected, but still updates local state', () => {
-    const { send, result } = setup(false);
-    act(() => result.current.applyCustomStatus(STATUS, null));
-    expect(send).not.toHaveBeenCalled();
-    expect(result.current.customStatus).toEqual(STATUS);
-  });
-
   it('announces a change once, and nothing for a render that changed nothing', () => {
     const { send, result, rerender } = setup();
     act(() => result.current.applyCustomStatus(STATUS, null));
@@ -92,7 +86,7 @@ describe('useCustomStatus — sending both halves together', () => {
     act(() => result.current.applyStatus('dnd'));
     expect(send).toHaveBeenCalledTimes(1);
     // App re-renders on every speaking edge; each must not re-send presence.
-    rerender({ c: true, f: true });
+    rerender({ f: true });
     expect(send).toHaveBeenCalledTimes(1);
   });
 });
@@ -170,7 +164,7 @@ describe('useCustomStatus — expiry auto-clear', () => {
   });
 
   it('catches a deadline missed while the timer was not running (OS sleep) on focus gain', () => {
-    const { result, rerender } = setup(true, false);
+    const { result, rerender } = setup(false);
     act(() => result.current.applyCustomStatus(STATUS, Date.now() + 60_000));
     expect(result.current.customStatus).toEqual(STATUS);
 
@@ -178,7 +172,7 @@ describe('useCustomStatus — expiry auto-clear', () => {
     vi.setSystemTime(Date.now() + 120_000);
     expect(result.current.customStatus).toEqual(STATUS);
 
-    act(() => rerender({ c: true, f: true }));
+    act(() => rerender({ f: true }));
     expect(result.current.customStatus).toBeNull();
   });
 });

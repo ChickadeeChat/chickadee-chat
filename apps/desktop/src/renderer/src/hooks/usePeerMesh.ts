@@ -71,21 +71,13 @@ export interface PeerMesh {
 
 const TERMINAL_STATUSES = new Set(['idle', 'closed', 'error']);
 
-/** This client's own profile fields, mirrored to peers on join and on reconnect. */
-export interface LocalIdentity {
-  /** Stable across reconnects; decides whether a viewer's subscription set includes us. */
-  userId: string;
-  avatarDataUrl: string | null;
-  voicePreference: string;
-  accentColor: string;
-}
-
 /** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
 export interface PeerMeshOptions {
   iceServers: RTCIceServer[];
   /** Capture + encoding settings; may be a fresh object each render (see mediaSettingsSignature). */
   media: MediaSettings;
-  identity: LocalIdentity;
+  /** Stable across reconnects; decides whether a viewer's subscription set includes us. */
+  userId: string;
   onHealthChange?: (peerId: PeerId, health: HealthUi) => void;
   /**
    * Notified when a previously-selected input device turned out to be gone
@@ -101,7 +93,7 @@ export interface PeerMeshOptions {
 export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): PeerMesh {
   const { subscribe, send, status, peers } = signaling;
 
-  const { iceServers, media, identity, onHealthChange, onInputDeviceStale, onCameraDeviceStale } = options;
+  const { iceServers, media, userId, onHealthChange, onInputDeviceStale, onCameraDeviceStale } = options;
 
   const onHealthChangeRef = useRef(onHealthChange);
   onHealthChangeRef.current = onHealthChange;
@@ -137,10 +129,9 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
   // mic-volume change must not renegotiate encoding on every link.
   const encodingKey = encodingSignature(media);
 
-  // Our stable userId plus the profile fields peers mirror. In a ref so the
-  // stable message handler/ensureLink always read the latest values.
-  const identityRef = useRef(identity);
-  identityRef.current = identity;
+  // In a ref so the stable message handler reads the latest.
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
 
   const [cameraEnabled, setCameraEnabled] = useState(false);
   const [cameraError, setCameraError] = useAutoClearError();
@@ -291,7 +282,7 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
   // subscribed AND rendering (not docked). Camera + screen video move together.
   const computeWants = useCallback(
     (subscriptions: string[] | undefined, wantsVideo: boolean): { video: boolean; screenAudio: boolean } =>
-      deriveWants(subscriptions, wantsVideo, identityRef.current.userId),
+      deriveWants(subscriptions, wantsVideo, userIdRef.current),
     [],
   );
 
@@ -544,12 +535,6 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
     if (sharingScreenRef.current && screenWireStreamRef.current) {
       send({ type: 'screen-state', streamId: screenWireStreamRef.current.id });
     }
-    // Re-broadcast avatar so the server's fresh peer record reflects the current avatar.
-    send({ type: 'avatar-state', avatarDataUrl: identityRef.current.avatarDataUrl });
-    // Re-broadcast voice preference so peers read our chat aloud in the right voice after reconnect.
-    send({ type: 'voice-state', voicePreference: identityRef.current.voicePreference });
-    // Re-broadcast accent color so the server's fresh peer record reflects the chosen color.
-    send({ type: 'accent-state', accentColor: identityRef.current.accentColor });
   }, [send]);
 
   // React to signaling messages: set up / tear down links and route negotiation.

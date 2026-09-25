@@ -171,9 +171,8 @@ export function App(): React.JSX.Element {
   const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const {
     localAvatarUrl,
-    localVoicePreference,
     localAccentColor,
-  } = useProfileSync({ status: signaling.status, send: signaling.send });
+  } = useProfileSync({ setMirror: signaling.setMirror });
   const userId = useMemo(() => store.getUserId(), []);
   // Our effective accent color: the chosen one, else a deterministic hash of our userId —
   // the same rule every peer applies to us, so self and remote views always agree.
@@ -210,12 +209,7 @@ export function App(): React.JSX.Element {
       videoQuality, audioQuality,
       stageKind: myStageKind, stageWatcherCount: selfWatcherCount, uploadBudgetBps,
     },
-    identity: {
-      userId,
-      avatarDataUrl: localAvatarUrl,
-      voicePreference: localVoicePreference,
-      accentColor: localAccentColor,
-    },
+    userId,
     onHealthChange: onLinkHealthChange,
     onInputDeviceStale: () => {
       // The selected input device vanished (unplugged, OS default-device swap)
@@ -755,10 +749,6 @@ export function App(): React.JSX.Element {
     [activeSpace, updateSpaceSettings],
   );
 
-  // One seed per connection: once this connection confirms us as owner, restore
-  // the server's (possibly restart-emptied) ban list + space lock from our
-  // persisted copy. Idempotent server-side (apply-if-absent), so a duplicate or
-  // late send is a harmless no-op.
   // Maintain a continuous space-level WebSocket connection to the signaling server
   useEffect(() => {
     if (currentSpaceId && displayName && userId) {
@@ -768,11 +758,6 @@ export function App(): React.JSX.Element {
         displayName,
         userId,
         rooms,
-        status: selfStatus,
-        customStatus,
-        avatarDataUrl: localAvatarUrl,
-        voicePreference: localVoicePreference,
-        accentColor: localAccentColor,
         joinSecret: activeSpaceJoinSecret,
         // Minted here on first join to this Space and persisted, so it's
         // available before the socket opens and on every later reconnect.
@@ -831,7 +816,7 @@ export function App(): React.JSX.Element {
     recentStatuses,
     applyCustomStatus,
     removeRecentStatus,
-  } = useCustomStatus(signaling.send, signaling.status === 'connected', windowFocused);
+  } = useCustomStatus(signaling.setMirror, windowFocused);
   useAutoIdle(selfStatus, applyStatus);
 
   function joinRoom(id: string): RoomRefusal | undefined {

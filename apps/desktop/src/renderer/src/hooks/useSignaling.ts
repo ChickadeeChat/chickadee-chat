@@ -11,10 +11,8 @@ import {
   parseServerMessage,
   type BannedUser,
   type ClientMessage,
-  type CustomStatus,
   type Peer,
   type PeerId,
-  type PresenceStatus,
   type Room,
   type ServerMessage,
   type SpacePresence,
@@ -97,11 +95,6 @@ export interface JoinParams {
   displayName: string;
   userId: string;
   rooms: Room[];
-  status: PresenceStatus;
-  customStatus?: CustomStatus | null;
-  avatarDataUrl?: string | null;
-  voicePreference?: string;
-  accentColor?: string;
   joinSecret?: string;
   /**
    * Per-space secret proving this client owns `userId` (see the protocol's
@@ -170,13 +163,8 @@ export function useSignaling(): Signaling {
   const nameRef = useRef('');
   const userIdRef = useRef('');
   const roomsRef = useRef<Room[]>([]);
-  const statusRef = useRef<PresenceStatus>('online');
-  const customStatusRef = useRef<CustomStatus | null>(null);
-  const avatarDataUrlRef = useRef<string | null>(null);
   const bannerDataUrlRef = useRef<string | null>(null);
   const uiAccentColorRef = useRef<string | null>(null);
-  const voicePreferenceRef = useRef<string>('');
-  const accentColorRef = useRef<string>('');
   const joinSecretRef = useRef<string>('');
   // Replayed on every socket open below, so an auto-reconnect re-proves this
   // client's claim to userId without any extra plumbing. '' = not yet minted.
@@ -293,11 +281,6 @@ export function useSignaling(): Signaling {
           displayName: nameRef.current,
           userId: userIdRef.current,
           rooms: roomsRef.current,
-          status: statusRef.current,
-          customStatus: customStatusRef.current,
-          avatarDataUrl: avatarDataUrlRef.current,
-          voicePreference: voicePreferenceRef.current,
-          accentColor: accentColorRef.current,
           // Use space-specific secret if provided, else fallback to global.
           secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
           identityToken: identityTokenRef.current,
@@ -386,11 +369,6 @@ export function useSignaling(): Signaling {
       nameRef.current = params.displayName;
       userIdRef.current = params.userId;
       roomsRef.current = params.rooms;
-      statusRef.current = params.status;
-      customStatusRef.current = params.customStatus ?? null;
-      avatarDataUrlRef.current = params.avatarDataUrl ?? null;
-      voicePreferenceRef.current = params.voicePreference ?? '';
-      accentColorRef.current = params.accentColor ?? '';
       joinSecretRef.current = params.joinSecret ?? '';
       identityTokenRef.current = params.identityToken;
       if (params.signalingUrls?.length) {

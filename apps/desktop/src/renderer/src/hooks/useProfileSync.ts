@@ -1,41 +1,31 @@
 import { useEffect } from 'react';
-import type { ClientMessage } from '@chickadee/shared';
-import { onSettingChange } from '../lib/settings';
+import type { SetMirror } from '../lib/localPeer';
 import { useSetting } from './useSetting';
-import type { ConnectionStatus } from './useSignaling';
 
 export interface ProfileSyncArgs {
-  status: ConnectionStatus;
-  send: (message: ClientMessage) => void;
+  setMirror: SetMirror;
 }
 
 export interface ProfileSync {
   localAvatarUrl: string | null;
-  localVoicePreference: string;
   localAccentColor: string;
 }
 
 /**
- * This client's own profile attributes, each announced on its own space-wide
- * `*-state` message as it is written, whoever writes it: the Profile and Chat
- * tabs, Reset and Import. On the write rather than on the value, so connecting
- * never re-fans an avatar the join payload already carries; a change made while
- * disconnected rides the next join, or the mesh's re-announce after a reconnect.
+ * This client's own profile attributes, each set on the Local Peer from its
+ * stored value, so every writer reaches the Space: the Profile and Chat tabs,
+ * Reset and Import. Keyed on the value, which is safe only because the Local
+ * Peer never sends again what a join carried: avatar and accent re-fan the whole
+ * Peer across the Space.
  */
-export function useProfileSync({ status, send }: ProfileSyncArgs): ProfileSync {
+export function useProfileSync({ setMirror }: ProfileSyncArgs): ProfileSync {
   const [localAvatarUrl] = useSetting('avatarDataUrl');
   const [localVoicePreference] = useSetting('voicePreference');
   const [localAccentColor] = useSetting('accentColor');
 
-  useEffect(() => {
-    if (status !== 'connected') return;
-    const offs = [
-      onSettingChange('avatarDataUrl', (avatarDataUrl) => send({ type: 'avatar-state', avatarDataUrl })),
-      onSettingChange('voicePreference', (voicePreference) => send({ type: 'voice-state', voicePreference })),
-      onSettingChange('accentColor', (accentColor) => send({ type: 'accent-state', accentColor })),
-    ];
-    return () => offs.forEach((off) => off());
-  }, [status, send]);
+  useEffect(() => setMirror('avatar-state', { avatarDataUrl: localAvatarUrl }), [localAvatarUrl, setMirror]);
+  useEffect(() => setMirror('voice-state', { voicePreference: localVoicePreference }), [localVoicePreference, setMirror]);
+  useEffect(() => setMirror('accent-state', { accentColor: localAccentColor }), [localAccentColor, setMirror]);
 
-  return { localAvatarUrl, localVoicePreference, localAccentColor };
+  return { localAvatarUrl, localAccentColor };
 }

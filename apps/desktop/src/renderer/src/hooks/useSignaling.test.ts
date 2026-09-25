@@ -65,7 +65,7 @@ function driveToExhaustion(): void {
 describe('useSignaling reconnect-exhaustion recovery', () => {
   it('never gives up permanently — retries at COOLDOWN_RECONNECT_MS after the fast burst is exhausted', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], status: 'online', identityToken: 'token-user1-00000000' }));
+    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], identityToken: 'token-user1-00000000' }));
     expect(MockWebSocket.instances.length).toBe(1);
 
     driveToExhaustion();
@@ -103,7 +103,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() no-ops after leave()', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], status: 'online', identityToken: 'token-user1-00000000' }));
+    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], identityToken: 'token-user1-00000000' }));
     act(() => result.current.leave());
     const countAfterLeave = MockWebSocket.instances.length;
     act(() => result.current.reconnect());
@@ -112,7 +112,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() skips the cooldown wait and retries immediately', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], status: 'online', identityToken: 'token-user1-00000000' }));
+    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', rooms: [], identityToken: 'token-user1-00000000' }));
     driveToExhaustion();
     expect(result.current.status).toBe('error');
     const countAtExhaustion = MockWebSocket.instances.length;
@@ -136,12 +136,12 @@ const JOIN: JoinParams = {
   displayName: 'Name',
   userId: 'user1',
   rooms: [],
-  status: 'online',
   identityToken: 'token-user1-00000000',
   ownerId: 'owner1',
 };
 
 const CLIP = { hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' };
+const AVATAR = 'data:image/webp;base64,AAAA';
 
 const latest = (): MockWebSocket => MockWebSocket.instances[MockWebSocket.instances.length - 1];
 
@@ -179,6 +179,25 @@ describe('useSignaling join payload', () => {
     act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));
 
     expect(reconnect().sent[0]).toMatchObject({ type: 'join', soundboardClips: [CLIP], sharedFolder: true });
+  });
+
+  // The join used to carry what the last join() call was given, so a profile
+  // changed since reached a reconnected socket stale, and was fanned out stale.
+  it('carries the profile and status as they are when the socket opens, not as they were at join()', () => {
+    const signaling = connected();
+    act(() => signaling.current.setMirror('avatar-state', { avatarDataUrl: AVATAR }));
+    act(() => signaling.current.setMirror('accent-state', { accentColor: '#00ff00' }));
+    act(() => signaling.current.setMirror('voice-state', { voicePreference: 'uk-male' }));
+    act(() => signaling.current.setMirror('status-state', { status: 'dnd', customStatus: { emoji: '', text: 'Heads down' } }));
+
+    expect(reconnect().sent[0]).toMatchObject({
+      type: 'join',
+      avatarDataUrl: AVATAR,
+      accentColor: '#00ff00',
+      voicePreference: 'uk-male',
+      status: 'dnd',
+      customStatus: { emoji: '', text: 'Heads down' },
+    });
   });
 
   it('sends the shared-folder flag once per change', () => {

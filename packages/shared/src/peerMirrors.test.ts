@@ -87,6 +87,14 @@ describe('PEER_MIRRORS', () => {
     expect(PEER_MIRRORS['mic-state'].scope).toBe('room');
   });
 
+  // Sent after each join instead, such a mirror would fan out across the Space
+  // again on every reconnect, and avatar and accent re-fan the whole Peer.
+  it('the join carries every mirror that reaches the whole Space', () => {
+    for (const type of ALL_TYPES) {
+      if (PEER_MIRRORS[type].scope !== 'room') expect(PEER_MIRRORS[type].join, type).toBeDefined();
+    }
+  });
+
   /**
    * The anti-drift guard for the hazard that made this table worth generalizing:
    * the server held ONE hardcoded delta message, so a second row switched to

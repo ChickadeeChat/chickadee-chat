@@ -41,7 +41,7 @@ function setup(status: Signaling['status'] = 'connected') {
       usePeerMesh({ ...base, peers } as unknown as Signaling, {
         iceServers: [],
         media: {} as never,
-        identity: { displayName: 'me', userId: 'u-me' } as never,
+        userId: 'u-me',
       }),
     { initialProps: { peers: [] as Peer[] } },
   );
@@ -158,10 +158,9 @@ describe('link lifecycle', () => {
     expect(FakePeerConnection.instances).toHaveLength(4);
   });
 
-  // The server answers every room join, switch and leave with a welcome that
-  // keeps our id, and keeps our Peer across it; the new room already learned
-  // it from peer-joined. Only a new socket, a new id, starts from a fresh Peer.
-  it('tells the room our profile again after a reconnect, never after a room change', async () => {
+  // A room change keeps our id and the Peer behind it, which the new room learns
+  // from peer-joined; a reconnect's join carries the profile as it is now.
+  it('never tells the room our profile, after a room change or a reconnect', async () => {
     const { deliver, setPeers, sent } = setup();
     const told = (): string[] =>
       sent.map((m) => m.type).filter((t) => ['avatar-state', 'voice-state', 'accent-state'].includes(t));
@@ -180,7 +179,7 @@ describe('link lifecycle', () => {
 
     deliver(welcome([peer('b')], 'self-2'));
     await settle();
-    expect(told()).toEqual(['avatar-state', 'voice-state', 'accent-state']);
+    expect(told()).toEqual([]);
   });
 
   it('drops only its own half on an inbound relink, and waits for the offer', async () => {
