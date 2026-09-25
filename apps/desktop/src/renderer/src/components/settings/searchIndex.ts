@@ -143,18 +143,18 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
   ],
   video: [
     { label: 'Video Upload Bandwidth', id: 'section-video-quality' },
-    { label: 'Camera', id: 'section-camera' },
     { label: 'Screen Share', id: 'section-screen-share' },
+    { label: 'Camera', id: 'section-camera' },
     { label: 'Keybindings', id: 'section-video-keybindings' },
   ],
   notifications: [
-    { label: 'Desktop', id: 'section-notify-desktop' },
-    { label: 'Arrivals', id: 'section-notify-arrivals' },
+    { label: 'Desktop notifications', id: 'section-notify-desktop' },
+    { label: 'Arrivals, in the app', id: 'section-notify-arrivals' },
   ],
   chat: [
     { label: 'Chat', id: 'section-chat-settings' },
-    { label: 'Emojis', id: 'section-chat-emojis' },
     { label: 'Images', id: 'section-chat-images' },
+    { label: 'Emojis', id: 'section-chat-emojis' },
     { label: 'History', id: 'section-chat-history' },
     { label: 'Text-to-Speech', id: 'section-chat-tts' },
     { label: 'Keybindings', id: 'section-chat-keybindings' },
@@ -183,8 +183,8 @@ export const SUBSECTIONS: Partial<Record<string, { label: string; id: string }[]
   ],
   connection: [
     { label: 'Status', id: 'section-connection-status' },
-    { label: 'Use a Different Signaling Server', id: 'section-connection-override' },
-    { label: 'Host a Signaling Server', id: 'section-connection-host' },
+    { label: 'Use a different signaling server', id: 'section-connection-override' },
+    { label: 'Host a signaling server', id: 'section-connection-host' },
   ],
   files: [
     { label: 'Receiving Files', id: 'section-files-receiving' },
