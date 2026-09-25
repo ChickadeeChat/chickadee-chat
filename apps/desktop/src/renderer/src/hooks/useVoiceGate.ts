@@ -164,17 +164,21 @@ export function useVoiceGate({
     apply();
   }, [apply, inputMode, localStream]);
 
+  // Needs a stream as well: `micEnabled` is true before one exists and again
+  // after a teardown, which read as speaking with no mic at all.
+  const transmitting = micEnabled && localStream !== null;
+
   useEffect(() => setMirror('mic-state', { muted }), [muted, setMirror]);
 
   // The transmit gate, not the intent: peers render the same speaking cue we do.
-  useEffect(() => setMirror('speaking-state', { speaking: micEnabled }), [micEnabled, setMirror]);
+  useEffect(() => setMirror('speaking-state', { speaking: transmitting }), [transmitting, setMirror]);
 
   useEffect(() => setMirror('deafen-state', { deafened }), [deafened, setMirror]);
 
   return {
     muted,
     deafened,
-    transmitting: micEnabled,
+    transmitting,
     toggleMute,
     toggleDeafen,
     actions: {

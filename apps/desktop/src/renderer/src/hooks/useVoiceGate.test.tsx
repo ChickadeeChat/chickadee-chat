@@ -318,6 +318,14 @@ describe('the mirrors', () => {
     expect(takenSent()).toEqual(['mic-state:true']);
   });
 
+  // `micEnabled` is true before any stream exists and again after a teardown,
+  // which read as speaking in the lobby and carried into the next room joined.
+  it('is not transmitting, and says so, while there is no mic stream', () => {
+    const { gate, sent } = setup({ hasStream: false, inRoom: false });
+    expect(gate().transmitting).toBe(false);
+    expect(sent.filter((s) => s.startsWith('speaking-state'))).toEqual(['speaking-state:false']);
+  });
+
   it('announces deafen once per toggle', () => {
     const { gate, takenSent, settle } = setup();
     settle();
