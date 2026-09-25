@@ -72,7 +72,7 @@ export function SoundboardPositionsSection({
     <>
       <SettingsSection id="section-kb-soundboard" title="Soundboard" />
 
-      <SettingsRow label="Soundboard Panel Key" disabled={!soundboardEnabled}>
+      <SettingsRow label="Soundboard Panel Key" hint="Toggle the soundboard panel visibility." disabled={!soundboardEnabled}>
         <div className="kb-position-row">
           <KeybindRow
             value={soundboardPanelKey}

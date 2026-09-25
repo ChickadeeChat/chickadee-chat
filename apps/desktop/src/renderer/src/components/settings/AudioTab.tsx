@@ -401,7 +401,7 @@ export function AudioTab({
           />
         </div>
       </SettingsRow>
-      <SettingsRow label="Push-to-talk key">
+      <SettingsRow label="Push-to-talk key" hint="System-wide hotkey. Pick an unused key.">
         <div className="kb-position-row">
           <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
           <MidiLearnControl

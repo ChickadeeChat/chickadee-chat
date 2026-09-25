@@ -112,7 +112,7 @@ export function KeybindingsTab({
           {midiFor('deafenKey', 'deafen')}
         </div>
       </SettingsRow>
-      <SettingsRow label="Push-to-talk key">
+      <SettingsRow label="Push-to-talk key" hint="System-wide hotkey. Pick an unused key.">
         <div className="kb-position-row">
           <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
           {midiFor('pushToTalkKey', 'push-to-talk')}
@@ -128,13 +128,13 @@ export function KeybindingsTab({
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-video" title="Video" />
 
-      <SettingsRow label="Camera Toggle Key">
+      <SettingsRow label="Camera Toggle Key" hint="System-wide hotkey to toggle camera.">
         <div className="kb-position-row">
           <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
           {midiFor('cameraKey', 'the camera')}
         </div>
       </SettingsRow>
-      <SettingsRow label="Screen Share Toggle Key">
+      <SettingsRow label="Screen Share Toggle Key" hint="System-wide hotkey to toggle screen share.">
         <div className="kb-position-row">
           <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
           {midiFor('screenShareKey', 'screen share')}
@@ -150,7 +150,7 @@ export function KeybindingsTab({
           {midiFor('chatPanelKey', 'the chat panel', !chatEnabled)}
         </div>
       </SettingsRow>
-      <SettingsRow label="TTS Toggle Key" hint="Toggle reading messages aloud." disabled={!chatEnabled}>
+      <SettingsRow label="TTS Toggle Key" hint={'Toggle the "Read messages aloud" setting.'} disabled={!chatEnabled}>
         <div className="kb-position-row">
           <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
           {midiFor('ttsToggleKey', 'TTS', !chatEnabled)}
