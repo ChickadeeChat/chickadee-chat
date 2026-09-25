@@ -120,6 +120,15 @@ describe('authority is enforced at the call sites, not just in canModerate', () 
     expect(elsewhere.fake.has('kicked')).toBe(false);
   });
 
+  it('a room moderator locks their own room, never another', () => {
+    const mod = join('a', 'user-a');
+    join('b', 'user-b', 'space-1:other');
+    handleSetRoomLock(mod, 'other', true);
+    expect(roomLocks.has('space-1:other')).toBe(false);
+    handleSetRoomLock(mod, 'general', true);
+    expect(roomLocks.has(ROOM)).toBe(true);
+  });
+
   it('space-scoped actions are owner-only, not moderator-grade', () => {
     const mod = join('a', 'user-a'); // moderator of ROOM
     const victim = join('b', 'user-b');
@@ -182,6 +191,15 @@ describe('owner commands take effect', () => {
 
     handleSetSpaceLock(owner, true);
     expect(spaceLocks.get(SPACE)).toBe(true);
+  });
+
+  it('locks any occupied room, never an empty one', () => {
+    const owner = asOwner();
+    join('b', 'user-b', 'space-1:other');
+    handleSetRoomLock(owner, 'other', true);
+    expect(roomLocks.has('space-1:other')).toBe(true);
+    handleSetRoomLock(owner, 'empty', true);
+    expect(roomLocks.has('space-1:empty')).toBe(false);
   });
 
   it('a room lock remembers who was inside, and a repeated lock does not re-snapshot', () => {
