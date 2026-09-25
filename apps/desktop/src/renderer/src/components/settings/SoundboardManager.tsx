@@ -110,8 +110,8 @@ export function SoundboardManager({
   onToggleCollapseGroup,
 }: SoundboardManagerProps): React.JSX.Element {
   const { clips, groups, active } = useSoundboardLibrary();
-  // Transient feedback for the last action, rendered in the totals row, which is
-  // always one line, so it can never shift the list.
+  // Transient feedback for the last action, shown in place of the catalog header's
+  // clip counts; the header is always one line, so it can never shift the list.
   const { notice } = useSoundboardLibraryStatus();
   const [newGroupName, setNewGroupName] = useState('');
   /** Hash of the clip whose icon picker is open, or null for closed. */

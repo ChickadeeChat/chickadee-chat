@@ -131,11 +131,10 @@ export function ClipRow({
       >
         {previewing ? <Square size={14} /> : <Play size={14} />}
       </button>
-      {/* The trigger key that used to sit here now lives in the hotkey-profile
-          column, where the whole position -> clip mapping is readable at once.
-          A blocked activation keeps its reason on the title, since the row has
-          no space for an inline message and the cap is explained in the totals
-          line above either way. */}
+      {/* No trigger key here: keys live in the hotkey-profile column, where the
+          whole position -> clip mapping is readable at once. A blocked activation
+          keeps its reason on the title, since the row has no space for an inline
+          message and the catalog header shows the active count either way. */}
       <button
         className={`seg-btn soundboard-manager__state-btn ${clip.shared ? 'seg-btn--soundboard-active' : 'seg-btn--soundboard-inactive'}`}
         disabled={disabled || (!clip.shared && blockedReason !== null)}
