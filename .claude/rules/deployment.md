@@ -1,0 +1,16 @@
+---
+paths:
+  - "apps/signaling/**"
+  - "packages/shared/src/signalingEndpoints.ts"
+  - "packages/shared/src/sanitize.ts"
+  - "packages/shared/src/ice.ts"
+  - "apps/desktop/src/main/localSignaling.ts"
+  - "apps/desktop/src/main/localSignalingLogic.ts"
+  - "apps/desktop/src/main/config.ts"
+  - "apps/desktop/src/renderer/src/hooks/useSignaling.ts"
+  - "apps/desktop/src/renderer/src/lib/verifySpace.ts"
+  - "apps/desktop/src/renderer/src/components/settings/ConnectionTab.tsx"
+  - "docs/self-hosting-signaling-server.md"
+---
+
+Before editing here, read [docs/agents/deployment.md](../../docs/agents/deployment.md): it holds this area's invariants and the reasons behind them.
