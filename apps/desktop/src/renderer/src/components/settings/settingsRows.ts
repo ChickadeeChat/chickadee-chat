@@ -1,7 +1,8 @@
+import type { PersistedSettings } from '@chickadee/shared';
 import type { TabId } from './types';
 
-// Every Settings section and row, declared once: the tabs render this text and
-// the sidebar lists these sections, so neither can drift from the other.
+// Every Settings section and row, declared once: the tabs render this text, the
+// sidebar lists these sections, and search reads both, so none can drift.
 
 export const TAB_LABELS: Record<TabId, string> = {
   profile: 'My Profile', audio: 'Voice & Audio', video: 'Video',
@@ -10,16 +11,27 @@ export const TAB_LABELS: Record<TabId, string> = {
   connection: 'Connection', notifications: 'Notifications', files: 'File Sharing',
 };
 
+type SettingKey = keyof PersistedSettings;
+
 interface SectionDef {
   id: string;
   title: string;
+  /** Makes the section a search result, for a composite control no row covers. */
+  keywords?: readonly string[];
+  /** The settings that composite control changes. */
+  keys?: readonly SettingKey[];
 }
 
 /** Each tab's sections in the order the tab draws them. */
 export const SECTIONS = {
   profile: [
     { id: 'section-identity', title: 'Identity' },
-    { id: 'section-status', title: 'Status & Presence' },
+    {
+      id: 'section-status',
+      title: 'Status & Presence',
+      keywords: ['custom status', 'status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'],
+      keys: ['customStatusEmoji', 'customStatusText', 'customStatusExpiresAt'],
+    },
   ],
   audio: [
     { id: 'section-devices', title: 'Devices' },
@@ -39,7 +51,11 @@ export const SECTIONS = {
   soundboard: [
     { id: 'section-soundboard-general', title: 'General' },
     { id: 'section-soundboard-appearance', title: 'Tile Appearance' },
-    { id: 'section-soundboard-catalog', title: 'Sound Catalog' },
+    {
+      id: 'section-soundboard-catalog',
+      title: 'Sound Catalog',
+      keywords: ['sounds manager', 'add custom sounds', 'add sound', 'share sounds', 'share', 'unshare', 'active', 'inactive', 'groups', 'organize', 'manager', 'clips', 'custom'],
+    },
     { id: 'section-soundboard-storage', title: 'Storage' },
     { id: 'section-soundboard-keybindings', title: 'Keybindings' },
   ],
@@ -67,9 +83,19 @@ export const SECTIONS = {
     { id: 'section-kb-video', title: 'Video' },
     { id: 'section-kb-chat', title: 'Chat' },
     { id: 'section-kb-window', title: 'Window' },
-    { id: 'section-kb-soundboard', title: 'Soundboard' },
-    { id: 'section-kb-soundboard-groups', title: 'Sound Groups' },
-    { id: 'section-kb-builtin', title: 'Built-in Shortcuts' },
+    {
+      id: 'section-kb-soundboard',
+      title: 'Soundboard',
+      keywords: ['soundboard trigger keys', 'trigger keys', 'position', 'slot', 'clip', 'keybind', 'hotkey', 'bind', 'trigger', 'f1', 'launchpad'],
+      keys: ['soundboardHotkeys', 'soundboardMidiNotes'],
+    },
+    {
+      id: 'section-kb-soundboard-groups',
+      title: 'Sound Groups',
+      keywords: ['group', 'bank', 'keybind', 'hotkey', 'midi', 'trigger', 'activate'],
+      keys: ['soundboardGroupHotkeys', 'soundboardGroupMidiNotes'],
+    },
+    { id: 'section-kb-builtin', title: 'Built-in Shortcuts', keywords: ['keyboard shortcuts', 'hotkeys'] },
   ],
   ui: [
     { id: 'section-ui-appearance', title: 'Appearance' },
@@ -103,6 +129,10 @@ export interface SettingsRowDef {
   label: string;
   /** What the row shows in its usual state; a tab passes its own hint only where state replaces or adds to it. */
   hint?: string;
+  /** Search-only words: a name the row used to go by, slang, the parts of a composite control. */
+  keywords?: readonly string[];
+  /** Settings the row changes besides the one its id names. */
+  keys?: readonly SettingKey[];
 }
 
 /**
@@ -112,45 +142,45 @@ export interface SettingsRowDef {
  * addresses) and rows shown only in a passing state keep their text inline.
  */
 export const ROWS = {
-  displayName: { tab: 'profile', section: 'section-identity', label: 'Display Name' },
-  avatarDataUrl: { tab: 'profile', section: 'section-identity', label: 'Avatar' },
-  accentColor: { tab: 'profile', section: 'section-identity', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.' },
-  rememberRecentStatuses: { tab: 'profile', section: 'section-status', label: 'Remember recent statuses', hint: 'Offer previously used statuses as quick one-tap choices.' },
-  autoIdleMinutes: { tab: 'profile', section: 'section-status', label: 'Go idle automatically', hint: 'Automatically sets status to Idle after inactivity. Manual status and Do Not Disturb are preserved.' },
+  displayName: { tab: 'profile', section: 'section-identity', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
+  avatarDataUrl: { tab: 'profile', section: 'section-identity', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
+  accentColor: { tab: 'profile', section: 'section-identity', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'], keys: ['customColors'] },
+  rememberRecentStatuses: { tab: 'profile', section: 'section-status', label: 'Remember recent statuses', hint: 'Offer previously used statuses as quick one-tap choices.', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'], keys: ['recentCustomStatuses'] },
+  autoIdleMinutes: { tab: 'profile', section: 'section-status', label: 'Go idle automatically', hint: 'Automatically sets status to Idle after inactivity. Manual status and Do Not Disturb are preserved.', keywords: ['auto idle', 'idle', 'away', 'afk', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
 
-  inputDeviceId: { tab: 'audio', section: 'section-devices', label: 'Input device (microphone)', hint: 'Select your active microphone.' },
-  micVolume: { tab: 'audio', section: 'section-devices', label: 'Mic volume', hint: 'Input level for your microphone. Values above 100% boost gain.' },
-  outputDeviceId: { tab: 'audio', section: 'section-devices', label: 'Output device (speakers)', hint: 'Select your speakers or headphones.' },
-  outputVolume: { tab: 'audio', section: 'section-devices', label: 'Output volume', hint: 'Master volume for incoming audio. Values above 100% may distort.' },
-  inputMode: { tab: 'audio', section: 'section-input-mode', label: 'How your mic transmits', hint: 'Voice: opens when speaking. Push-to-Talk: key press required.' },
-  vadThreshold: { tab: 'audio', section: 'section-input-mode', label: 'Voice threshold', hint: 'Minimum microphone volume required to transmit.' },
-  vadReleaseMs: { tab: 'audio', section: 'section-input-mode', label: 'Voice hold time', hint: 'Duration mic stays open after speaking ends.' },
-  pttReleaseMs: { tab: 'audio', section: 'section-input-mode', label: 'Release delay', hint: 'Keeps the mic open briefly after releasing the key.' },
-  noiseSuppression: { tab: 'audio', section: 'section-processing', label: 'Noise suppression', hint: 'Removes steady background noise while speaking.' },
-  echoCancellation: { tab: 'audio', section: 'section-processing', label: 'Echo cancellation', hint: 'Prevents mic from picking up speaker audio. Disable if using headphones.' },
-  autoGainControl: { tab: 'audio', section: 'section-processing', label: 'Automatic gain control', hint: 'Automatically adjusts mic volume to a consistent level.' },
-  normalizeVoices: { tab: 'audio', section: 'section-processing', label: 'Normalize voices', hint: 'Auto-levels incoming audio. Boosts quiet users, tames loud ones.' },
-  audioQuality: { tab: 'audio', section: 'section-voice-quality', label: 'Quality', hint: 'Caps voice bitrate for sent and received audio.' },
-  startMuted: { tab: 'audio', section: 'section-default-states', label: 'Start muted', hint: 'Mute your microphone on startup.' },
-  startDeafened: { tab: 'audio', section: 'section-default-states', label: 'Start deafened', hint: 'Deafen incoming audio on startup.' },
+  inputDeviceId: { tab: 'audio', section: 'section-devices', label: 'Input device (microphone)', hint: 'Select your active microphone.', keywords: ['microphone', 'mic', 'input', 'device', 'test microphone', 'test', 'check', 'hear myself', 'loopback', 'audio test'] },
+  micVolume: { tab: 'audio', section: 'section-devices', label: 'Mic volume', hint: 'Input level for your microphone. Values above 100% boost gain.', keywords: ['gain', 'volume', 'boost', 'mic level'] },
+  outputDeviceId: { tab: 'audio', section: 'section-devices', label: 'Output device (speakers)', hint: 'Select your speakers or headphones.', keywords: ['speaker', 'headphones', 'output', 'device', 'playback', 'test speakers', 'test', 'check', 'hear', 'sound', 'preview', 'audio test'] },
+  outputVolume: { tab: 'audio', section: 'section-devices', label: 'Output volume', hint: 'Master volume for incoming audio. Values above 100% may distort.', keywords: ['output', 'volume', 'speaker', 'playback', 'loudness', 'master'] },
+  inputMode: { tab: 'audio', section: 'section-input-mode', label: 'How your mic transmits', hint: 'Voice: opens when speaking. Push-to-Talk: key press required.', keywords: ['input mode', 'ptt', 'push to talk', 'voice activation', 'vad', 'transmit'] },
+  vadThreshold: { tab: 'audio', section: 'section-input-mode', label: 'Voice threshold', hint: 'Minimum microphone volume required to transmit.', keywords: ['sensitivity', 'vad', 'voice activation', 'gate'] },
+  vadReleaseMs: { tab: 'audio', section: 'section-input-mode', label: 'Voice hold time', hint: 'Duration mic stays open after speaking ends.', keywords: ['vad', 'release', 'tail', 'linger'] },
+  pttReleaseMs: { tab: 'audio', section: 'section-input-mode', label: 'Release delay', hint: 'Keeps the mic open briefly after releasing the key.', keywords: ['push-to-talk release delay', 'ptt', 'push to talk', 'tail', 'cut off', 'clipped', 'hold', 'linger'] },
+  noiseSuppression: { tab: 'audio', section: 'section-processing', label: 'Noise suppression', hint: 'Removes steady background noise while speaking.', keywords: ['noise', 'background', 'suppress', 'filter', 'processing'] },
+  echoCancellation: { tab: 'audio', section: 'section-processing', label: 'Echo cancellation', hint: 'Prevents mic from picking up speaker audio. Disable if using headphones.', keywords: ['echo', 'feedback', 'cancellation', 'processing'] },
+  autoGainControl: { tab: 'audio', section: 'section-processing', label: 'Automatic gain control', hint: 'Automatically adjusts mic volume to a consistent level.', keywords: ['auto gain control', 'agc', 'auto gain', 'automatic', 'level', 'processing'] },
+  normalizeVoices: { tab: 'audio', section: 'section-processing', label: 'Normalize voices', hint: 'Auto-levels incoming audio. Boosts quiet users, tames loud ones.', keywords: ['normalize', 'normalise', 'level', 'loudness', 'compressor', 'auto level', 'quiet', 'loud', 'processing'] },
+  audioQuality: { tab: 'audio', section: 'section-voice-quality', label: 'Quality', hint: 'Caps voice bitrate for sent and received audio.', keywords: ['audio quality', 'voice quality', 'bitrate', 'bandwidth', 'mono', 'stereo', 'high', 'medium', 'low'] },
+  startMuted: { tab: 'audio', section: 'section-default-states', label: 'Start muted', hint: 'Mute your microphone on startup.', keywords: ['launch', 'startup', 'mute', 'default', 'boot'] },
+  startDeafened: { tab: 'audio', section: 'section-default-states', label: 'Start deafened', hint: 'Deafen incoming audio on startup.', keywords: ['launch', 'startup', 'deafen', 'default', 'boot'] },
 
-  uploadBandwidth: { tab: 'video', section: 'section-video-quality', label: 'Upload bandwidth', hint: 'Sets your per-stream bitrate and total upload limit across viewers.' },
-  videoQuality: { tab: 'video', section: 'section-video-quality', label: 'Per-stream bitrate', hint: 'Maximum bitrate for a single stage stream.' },
-  uploadBudgetMbps: { tab: 'video', section: 'section-video-quality', label: 'Total upload limit', hint: 'Maximum total upload bandwidth for your stage stream.' },
-  screenResolution: { tab: 'video', section: 'section-screen-share', label: 'Max resolution' },
-  screenFramerate: { tab: 'video', section: 'section-screen-share', label: 'Max framerate' },
-  screenShareAudio: { tab: 'video', section: 'section-screen-share', label: 'Share system / game audio', hint: 'Default picker selection. Full screens capture all system audio; windows capture only their own sound.' },
-  cameraDeviceId: { tab: 'video', section: 'section-camera', label: 'Camera', hint: 'Which camera to send. System Default is whatever Windows picks.' },
-  cameraPreview: { tab: 'video', section: 'section-camera', label: 'Preview', hint: 'Preview your camera locally to check framing before sharing.' },
-  cameraResolution: { tab: 'video', section: 'section-camera', label: 'Resolution' },
-  cameraFramerate: { tab: 'video', section: 'section-camera', label: 'Framerate' },
+  uploadBandwidth: { tab: 'video', section: 'section-video-quality', label: 'Upload bandwidth', hint: 'Sets your per-stream bitrate and total upload limit across viewers.', keywords: ['video upload bandwidth', 'quality', 'bitrate', 'data saver', 'cpu', 'performance', 'video', 'streaming', 'preset', 'upload'], keys: ['videoQuality', 'uploadBudgetMbps'] },
+  videoQuality: { tab: 'video', section: 'section-video-quality', label: 'Per-stream bitrate', hint: 'Maximum bitrate for a single stage stream.', keywords: ['video quality', 'quality', 'custom'] },
+  uploadBudgetMbps: { tab: 'video', section: 'section-video-quality', label: 'Total upload limit', hint: 'Maximum total upload bandwidth for your stage stream.', keywords: ['upload', 'bandwidth', 'budget', 'limit', 'mbps', 'bitrate', 'stage', 'spotlight', 'uplink', 'internet speed', 'custom', 'unlimited'] },
+  screenResolution: { tab: 'video', section: 'section-screen-share', label: 'Max resolution', keywords: ['screen share quality', 'screen share', 'screen capture', 'quality'] },
+  screenFramerate: { tab: 'video', section: 'section-screen-share', label: 'Max framerate', keywords: ['screen share', 'screen capture', 'fps'] },
+  screenShareAudio: { tab: 'video', section: 'section-screen-share', label: 'Share system / game audio', hint: 'Default picker selection. Full screens capture all system audio; windows capture only their own sound.', keywords: ['screen share audio', 'screen share', 'audio', 'sound', 'system audio', 'game audio', 'loopback', 'echo', 'default'] },
+  cameraDeviceId: { tab: 'video', section: 'section-camera', label: 'Camera', hint: 'Which camera to send. System Default is whatever Windows picks.', keywords: ['camera device', 'webcam', 'device', 'capture card', 'select', 'choose', 'which camera', 'input'] },
+  cameraPreview: { tab: 'video', section: 'section-camera', label: 'Preview', hint: 'Preview your camera locally to check framing before sharing.', keywords: ['test camera', 'camera', 'webcam', 'test', 'check', 'framing', 'see myself', 'mirror'] },
+  cameraResolution: { tab: 'video', section: 'section-camera', label: 'Resolution', keywords: ['camera resolution', 'camera', '720p', '1080p', '4k', 'quality'] },
+  cameraFramerate: { tab: 'video', section: 'section-camera', label: 'Framerate', keywords: ['camera', 'fps'] },
 
-  sfxEnabled: { tab: 'sfx', label: 'Sound effects', hint: 'Enable or disable all audio cues.' },
-  sfxVolume: { tab: 'sfx', label: 'SFX volume', hint: 'Sound effects volume.' },
-  sfxJoinLeaveEnabled: { tab: 'sfx', label: 'Someone joins', hint: 'Plays when you or anyone else arrives in your room.' },
-  sfxLeaveEnabled: { tab: 'sfx', label: 'Someone leaves', hint: 'Plays when you or anyone else leaves your room.' },
-  sfxSpaceJoinEnabled: { tab: 'sfx', label: 'Join Space', hint: 'Plays when you connect to or switch Spaces.' },
-  sfxSpaceLeaveEnabled: { tab: 'sfx', label: 'Leave Space', hint: 'Plays when you leave a Space.' },
+  sfxEnabled: { tab: 'sfx', label: 'Sound effects', hint: 'Enable or disable all audio cues.', keywords: ['sfx', 'sounds', 'audio cues', 'beep', 'chime', 'notification'] },
+  sfxVolume: { tab: 'sfx', label: 'SFX volume', hint: 'Sound effects volume.', keywords: ['sfx volume', 'sound effects volume', 'sounds'] },
+  sfxJoinLeaveEnabled: { tab: 'sfx', label: 'Someone joins', hint: 'Plays when you or anyone else arrives in your room.', keywords: ['join & leave sounds', 'join', 'arrive', 'arrival', 'entered', 'chime', 'presence', 'someone joined'] },
+  sfxLeaveEnabled: { tab: 'sfx', label: 'Someone leaves', hint: 'Plays when you or anyone else leaves your room.', keywords: ['join & leave sounds', 'leave', 'left', 'chime', 'presence'] },
+  sfxSpaceJoinEnabled: { tab: 'sfx', label: 'Join Space', hint: 'Plays when you connect to or switch Spaces.', keywords: ['space join & leave sounds', 'switch', 'connect', 'chime'] },
+  sfxSpaceLeaveEnabled: { tab: 'sfx', label: 'Leave Space', hint: 'Plays when you leave a Space.', keywords: ['space join & leave sounds', 'disconnect', 'chime'] },
   sfxMuteEnabled: { tab: 'sfx', label: 'Mic mute / unmute', hint: 'Plays when toggling mic mute, or pressing Push-to-Talk while muted.' },
   sfxMuteOtherEnabled: { tab: 'sfx', label: 'Mute / unmute others', hint: 'Plays when silencing/unsilencing others.' },
   sfxTransmitEnabled: { tab: 'sfx', label: 'Transmission start / stop', hint: 'Plays when mic opens or closes.' },
@@ -163,115 +193,187 @@ export const ROWS = {
   sfxSharedFolderEnabled: { tab: 'sfx', label: 'Shared folder downloads', hint: 'Plays when someone starts downloading from your shared folder.' },
   sfxConnectionEnabled: { tab: 'sfx', label: 'Connection health', hint: "Plays when a peer's connection degrades, fails, or recovers." },
 
-  soundboardEnabled: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Enable Soundboard', hint: 'Hear and play soundboard clips, and enable background sync.' },
-  soundboardButtonEnabled: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Show Soundboard button', hint: 'Show the Soundboard button in the title bar.' },
-  soundboardVolume: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Soundboard volume', hint: 'Playback volume for triggered clips.' },
-  soundboardPresetsEnabled: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Preset sounds', hint: 'Show the bundled preset clips.' },
-  soundboardCustomEnabled: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Custom sounds', hint: 'Play and share custom sound clips. Turning off restricts playback to presets.' },
-  soundboardShowPeerSounds: { tab: 'soundboard', section: 'section-soundboard-general', label: "Other users' sounds", hint: 'Show clips shared by other users in the panel. Sounds remain audible.' },
-  soundboardIconsEnabled: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile icons', hint: 'Show an icon on every soundboard tile.' },
-  soundboardLabelsEnabled: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile labels', hint: 'Show the sound name on every soundboard tile.' },
-  soundboardColorSource: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile colors', hint: 'Set tile color per clip, or per position.' },
-  soundboardKeybindDisplay: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Show trigger keys', hint: 'Show keybinds on tiles in place of the icon or name.' },
-  soundboardShowPeerIcons: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile icons", hint: 'Show icons on clips shared by other users.' },
-  soundboardShowPeerLabels: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile labels", hint: 'Show sound names on clips shared by other users.' },
-  soundboardShowPeerColors: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile colors", hint: 'Show colors chosen by other users on their clips.' },
-  soundStorage: { tab: 'soundboard', section: 'section-soundboard-storage', label: 'Sound storage' },
+  soundboardEnabled: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Enable Soundboard', hint: 'Hear and play soundboard clips, and enable background sync.', keywords: ['soundboard', 'sounds', 'clips', 'enable', 'disable'] },
+  soundboardButtonEnabled: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Show Soundboard button', hint: 'Show the Soundboard button in the title bar.', keywords: ['soundboard', 'button', 'toggle', 'panel', 'show', 'hide', 'title bar'] },
+  soundboardVolume: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Soundboard volume', hint: 'Playback volume for triggered clips.', keywords: ['soundboard volume', 'clip volume', 'sounds'] },
+  soundboardPresetsEnabled: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Preset sounds', hint: 'Show the bundled preset clips.', keywords: ['soundboard', 'presets', 'default sounds', 'custom only'] },
+  soundboardCustomEnabled: { tab: 'soundboard', section: 'section-soundboard-general', label: 'Custom sounds', hint: 'Play and share custom sound clips. Turning off restricts playback to presets.', keywords: ['soundboard', 'custom', 'enable', 'disable', 'sync'] },
+  soundboardShowPeerSounds: { tab: 'soundboard', section: 'section-soundboard-general', label: "Other users' sounds", hint: 'Show clips shared by other users in the panel. Sounds remain audible.', keywords: ['peer', 'others', 'hide', 'show', 'soundboard', 'clips', 'panel', 'other users'] },
+  soundboardIconsEnabled: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile icons', hint: 'Show an icon on every soundboard tile.', keywords: ['icon', 'icons', 'symbol', 'glyph', 'picture', 'tile', 'grid', 'launchpad', 'label'] },
+  soundboardLabelsEnabled: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile labels', hint: 'Show the sound name on every soundboard tile.', keywords: ['label', 'labels', 'name', 'text', 'soundboard', 'tile', 'hide', 'show'] },
+  soundboardColorSource: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile colors', hint: 'Set tile color per clip, or per position.', keywords: ['color', 'colour', 'tile', 'position', 'slot', 'pad', 'launchpad', 'board', 'per clip', 'per sound', 'per position', 'soundboard'], keys: ['soundboardPositionColors'] },
+  soundboardKeybindDisplay: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Show trigger keys', hint: 'Show keybinds on tiles in place of the icon or name.', keywords: ['keybind', 'key', 'keys', 'hotkey', 'shortcut', 'trigger', 'binding', 'soundboard', 'tile', 'show', 'icon', 'label'] },
+  soundboardShowPeerIcons: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile icons", hint: 'Show icons on clips shared by other users.', keywords: ['peer', 'others', 'icon', 'icons', 'glyph', 'symbol', 'tile', 'button', 'soundboard', 'hide', 'show', 'other users'] },
+  soundboardShowPeerLabels: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile labels", hint: 'Show sound names on clips shared by other users.', keywords: ['peer', 'others', 'label', 'labels', 'name', 'text', 'tile', 'button', 'soundboard', 'hide', 'show', 'other users'] },
+  soundboardShowPeerColors: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile colors", hint: 'Show colors chosen by other users on their clips.', keywords: ['peer', 'others', 'color', 'colour', 'tile', 'button', 'soundboard', 'hide', 'show', 'other users'] },
+  soundStorage: { tab: 'soundboard', section: 'section-soundboard-storage', label: 'Sound storage', keywords: ['storage', 'disk', 'space', 'cache', 'clear', 'size', 'cleanup', 'delete', 'synced', 'bloat', 'mb'] },
 
-  chatEnabled: { tab: 'chat', section: 'section-chat-settings', label: 'Enable Chat', hint: 'Enable room text chat. Disabling hides the chat panel and stops incoming message processing.' },
-  chatFontSize: { tab: 'chat', section: 'section-chat-settings', label: 'Chat Font Size', hint: 'Text size for chat messages and the input field.' },
-  chatShowAvatars: { tab: 'chat', section: 'section-chat-settings', label: 'Show avatars', hint: 'Show avatars beside message groups.' },
-  chatSpellCheck: { tab: 'chat', section: 'section-chat-settings', label: 'Spell check', hint: 'Highlight misspelled words in the chat input using your system language dictionary.' },
-  chatImageDownload: { tab: 'chat', section: 'section-chat-images', label: 'Download images', hint: 'Images come straight from whoever posted them, so they have to still be in the room.' },
-  imageStorage: { tab: 'chat', section: 'section-chat-images', label: 'Image storage' },
-  customEmojis: { tab: 'chat', section: 'section-chat-emojis', label: 'Favorite Emojis', hint: 'Custom emojis pinned to the top of your emoji picker.' },
-  chatHistoryPersist: { tab: 'chat', section: 'section-chat-history', label: 'Keep chat history', hint: 'Save messages across room switches and restarts.' },
-  savedMessages: { tab: 'chat', section: 'section-chat-history', label: 'Saved messages' },
-  chatTtsEnabled: { tab: 'chat', section: 'section-chat-tts', label: 'Read messages aloud (Text-to-Speech)', hint: 'Speaks new chat messages aloud.' },
-  chatTtsSpeakOwnMessages: { tab: 'chat', section: 'section-chat-tts', label: 'Speak own messages', hint: 'Also reads messages you send.' },
-  chatTtsSpeakWhenFocused: { tab: 'chat', section: 'section-chat-tts', label: 'Speak while focused', hint: 'Otherwise only reads while unfocused.' },
-  chatTtsSpeakName: { tab: 'chat', section: 'section-chat-tts', label: "Speak sender's name", hint: 'Reads "[name] says" before messages.' },
-  voicePreference: { tab: 'chat', section: 'section-chat-tts', label: 'My chat voice', hint: 'Voice heard by other users when reading your messages aloud.' },
+  chatEnabled: { tab: 'chat', section: 'section-chat-settings', label: 'Enable Chat', hint: 'Enable room text chat. Disabling hides the chat panel and stops incoming message processing.', keywords: ['chat', 'enable', 'disable', 'off', 'text', 'messages', 'panel', 'hide', 'opt out'] },
+  chatFontSize: { tab: 'chat', section: 'section-chat-settings', label: 'Chat Font Size', hint: 'Text size for chat messages and the input field.', keywords: ['font', 'size', 'scale', 'text', 'chat', 'zoom'] },
+  chatShowAvatars: { tab: 'chat', section: 'section-chat-settings', label: 'Show avatars', hint: 'Show avatars beside message groups.', keywords: ['avatar', 'picture', 'compact', 'density', 'chat', 'grouping'] },
+  chatSpellCheck: { tab: 'chat', section: 'section-chat-settings', label: 'Spell check', hint: 'Highlight misspelled words in the chat input using your system language dictionary.', keywords: ['spell', 'spelling', 'check', 'dictionary', 'language', 'typo', 'grammar', 'squiggles'] },
+  chatImageDownload: { tab: 'chat', section: 'section-chat-images', label: 'Download images', hint: 'Images come straight from whoever posted them, so they have to still be in the room.', keywords: ['chat images', 'image', 'images', 'photo', 'picture', 'screenshot', 'download', 'auto', 'manual', 'bandwidth', 'data', 'attachment', 'paste', 'gif'] },
+  imageStorage: { tab: 'chat', section: 'section-chat-images', label: 'Image storage', keywords: ['image', 'images', 'clear', 'delete', 'cache', 'storage', 'disk', 'space', 'purge', 'privacy'] },
+  customEmojis: { tab: 'chat', section: 'section-chat-emojis', label: 'Favorite Emojis', hint: 'Custom emojis pinned to the top of your emoji picker.', keywords: ['custom emojis', 'emoji', 'emojis', 'custom', 'add', 'remove', 'reactions', 'sticker'] },
+  chatHistoryPersist: { tab: 'chat', section: 'section-chat-history', label: 'Keep chat history', hint: 'Save messages across room switches and restarts.', keywords: ['history', 'persist', 'save', 'scrollback', 'log', 'restart', 'remember', 'privacy'] },
+  savedMessages: { tab: 'chat', section: 'section-chat-history', label: 'Saved messages', keywords: ['clear chat history', 'clear', 'delete', 'history', 'wipe', 'purge', 'privacy', 'log', 'storage', 'disk'] },
+  chatTtsEnabled: { tab: 'chat', section: 'section-chat-tts', label: 'Read messages aloud (Text-to-Speech)', hint: 'Speaks new chat messages aloud.', keywords: ['tts', 'text to speech', 'read aloud', 'voice', 'speak', 'speech'] },
+  chatTtsSpeakOwnMessages: { tab: 'chat', section: 'section-chat-tts', label: 'Speak own messages', hint: 'Also reads messages you send.', keywords: ['tts', 'own', 'self', 'sent', 'my messages'] },
+  chatTtsSpeakWhenFocused: { tab: 'chat', section: 'section-chat-tts', label: 'Speak while focused', hint: 'Otherwise only reads while unfocused.', keywords: ['tts', 'focus', 'focused', 'unfocused', 'background'] },
+  chatTtsSpeakName: { tab: 'chat', section: 'section-chat-tts', label: "Speak sender's name", hint: 'Reads "[name] says" before messages.', keywords: ['speak sender name', 'tts', 'name', 'sender', 'speak', 'announce'] },
+  voicePreference: { tab: 'chat', section: 'section-chat-tts', label: 'My chat voice', hint: 'Voice heard by other users when reading your messages aloud.', keywords: ['tts', 'voice', 'text to speech', 'preference', 'uk', 'female', 'male'] },
 
-  reactionsEnabled: { tab: 'reactions', label: 'Enable reactions', hint: 'See floating emoji reactions from others and send your own.' },
-  reactionsButtonEnabled: { tab: 'reactions', label: 'Show React button', hint: 'Show the React button in the control bar.' },
-  reactionsUseFavorites: { tab: 'reactions', label: 'Use Chat Favorites', hint: 'Use Chat Favorite Emojis for quick reactions.' },
-  quickReactions: { tab: 'reactions', label: 'Quick Reactions', hint: 'Up to 24 emojis shown in the quick reaction popover.' },
+  reactionsEnabled: { tab: 'reactions', label: 'Enable reactions', hint: 'See floating emoji reactions from others and send your own.', keywords: ['reactions', 'react', 'emoji', 'floating', 'disable', 'hide'] },
+  reactionsButtonEnabled: { tab: 'reactions', label: 'Show React button', hint: 'Show the React button in the control bar.', keywords: ['reactions', 'react', 'button', 'show', 'hide', 'control bar'] },
+  reactionsUseFavorites: { tab: 'reactions', label: 'Use Chat Favorites', hint: 'Use Chat Favorite Emojis for quick reactions.', keywords: ['favorites', 'favourites', 'sync', 'quick reactions'] },
+  quickReactions: { tab: 'reactions', label: 'Quick Reactions', hint: 'Up to 24 emojis shown in the quick reaction popover.', keywords: ['quick', 'reactions', 'favourites', 'favorites', 'emoji', 'popover', 'picker'] },
 
-  incomingFiles: { tab: 'files', section: 'section-files-receiving', label: 'Who can send you files' },
-  autoAcceptEnabled: { tab: 'files', section: 'section-files-receiving', label: 'Auto-accept files from Trusted File Senders', hint: 'Their files skip the prompt and save straight to the folder below.' },
-  downloadDirectory: { tab: 'files', section: 'section-files-receiving', label: 'Save received files to', hint: 'Location for received files and default folder for save dialogs.' },
-  askWhereToSave: { tab: 'files', section: 'section-files-receiving', label: 'Always ask where to save', hint: "Downloads from someone's shared folder ask for a folder each time instead of saving to the one above." },
-  autoAcceptUsers: { tab: 'files', section: 'section-files-receiving', label: 'Trusted File Senders', hint: 'Files from these people are accepted automatically while auto-accept is on.' },
-  sharedFolderEnabled: { tab: 'files', section: 'section-files-shared', label: 'Share a folder', hint: 'People you allow can browse it and download from it, straight from this computer, while you are online. Nothing is uploaded anywhere else.' },
-  sharedFolderPath: { tab: 'files', section: 'section-files-shared', label: 'Folder' },
-  sharedFolderIncludeHidden: { tab: 'files', section: 'section-files-shared', label: 'Include hidden files', hint: 'Files and folders whose names start with a dot, like .git or .env, are left out unless this is on.' },
-  sharedFolderSpaces: { tab: 'files', section: 'section-files-shared', label: 'Who can browse it', hint: 'Set for each Space. At most two people download at once.' },
-  trustedFolderViewers: { tab: 'files', section: 'section-files-shared', label: 'Trusted Folder Viewers', hint: 'In Spaces set to Trusted Folder Viewers, only these people can browse your folder.' },
-  recentDownloads: { tab: 'files', section: 'section-files-shared', label: 'Recent downloads' },
-  uploadLimitMbps: { tab: 'files', section: 'section-files-limits', label: 'Upload speed limit', hint: 'One budget shared by everything you upload, downloads from your shared folder included.' },
-  downloadLimitMbps: { tab: 'files', section: 'section-files-limits', label: 'Download speed limit', hint: 'Files sent to you and downloads from shared folders arrive no faster than this. The sender does the slowing down.' },
-  transferLimitScope: { tab: 'files', section: 'section-files-limits', label: 'Apply the limits', hint: 'While in a room keeps transfers from crowding your call, and lets them run at full speed otherwise.' },
+  incomingFiles: { tab: 'files', section: 'section-files-receiving', label: 'Who can send you files', keywords: ['who can send me files', 'file', 'files', 'transfer', 'receive', 'incoming', 'offer', 'block', 'decline', 'nobody', 'trusted', 'spam', 'privacy'] },
+  autoAcceptEnabled: { tab: 'files', section: 'section-files-receiving', label: 'Auto-accept files from Trusted File Senders', hint: 'Their files skip the prompt and save straight to the folder below.', keywords: ['file', 'files', 'transfer', 'auto', 'accept', 'trust', 'download', 'sharing', 'send'] },
+  downloadDirectory: { tab: 'files', section: 'section-files-receiving', label: 'Save received files to', hint: 'Location for received files and default folder for save dialogs.', keywords: ['download folder', 'download', 'downloads', 'folder', 'directory', 'save', 'location', 'path', 'where', 'files', 'transfer', 'auto accept'] },
+  askWhereToSave: { tab: 'files', section: 'section-files-receiving', label: 'Always ask where to save', hint: "Downloads from someone's shared folder ask for a folder each time instead of saving to the one above.", keywords: ['ask', 'save', 'where', 'folder', 'location', 'download', 'dialog', 'shared folder', 'choose'] },
+  autoAcceptUsers: { tab: 'files', section: 'section-files-receiving', label: 'Trusted File Senders', hint: 'Files from these people are accepted automatically while auto-accept is on.', keywords: ['file', 'transfer', 'trust', 'trusted', 'sender', 'users', 'allow', 'list', 'auto accept', 'remove'] },
+  sharedFolderEnabled: { tab: 'files', section: 'section-files-shared', label: 'Share a folder', hint: 'People you allow can browse it and download from it, straight from this computer, while you are online. Nothing is uploaded anywhere else.', keywords: ['shared folder', 'share', 'shared', 'folder', 'browse', 'library', 'host', 'download', 'files', 'directory'] },
+  sharedFolderPath: { tab: 'files', section: 'section-files-shared', label: 'Folder', keywords: ['shared folder', 'path', 'choose', 'preview'] },
+  sharedFolderIncludeHidden: { tab: 'files', section: 'section-files-shared', label: 'Include hidden files', hint: 'Files and folders whose names start with a dot, like .git or .env, are left out unless this is on.', keywords: ['hidden', 'dot', 'dotfiles', 'git', 'env', 'shared folder', 'include', 'skip'] },
+  sharedFolderSpaces: { tab: 'files', section: 'section-files-shared', label: 'Who can browse it', hint: 'Set for each Space. At most two people download at once.', keywords: ['shared folder access', 'who', 'access', 'permission', 'space', 'everyone', 'trusted', 'viewers', 'private', 'shared folder', 'browse', 'off'] },
+  trustedFolderViewers: { tab: 'files', section: 'section-files-shared', label: 'Trusted Folder Viewers', hint: 'In Spaces set to Trusted Folder Viewers, only these people can browse your folder.', keywords: ['trusted', 'viewers', 'people', 'allow', 'list', 'friends', 'access', 'shared folder', 'remove'] },
+  recentDownloads: { tab: 'files', section: 'section-files-shared', label: 'Recent downloads', keywords: ['activity', 'log', 'who downloaded', 'shared folder'] },
+  uploadLimitMbps: { tab: 'files', section: 'section-files-limits', label: 'Upload speed limit', hint: 'One budget shared by everything you upload, downloads from your shared folder included.', keywords: ['upload', 'speed', 'limit', 'bandwidth', 'throttle', 'cap', 'mbps', 'file', 'transfer', 'send', 'call'] },
+  downloadLimitMbps: { tab: 'files', section: 'section-files-limits', label: 'Download speed limit', hint: 'Files sent to you and downloads from shared folders arrive no faster than this. The sender does the slowing down.', keywords: ['download', 'speed', 'limit', 'bandwidth', 'throttle', 'cap', 'mbps', 'file', 'transfer', 'receive', 'shared folder', 'call', 'lag'] },
+  transferLimitScope: { tab: 'files', section: 'section-files-limits', label: 'Apply the limits', hint: 'While in a room keeps transfers from crowding your call, and lets them run at full speed otherwise.', keywords: ['speed limit', 'limit', 'in a room', 'always', 'call'] },
 
-  doNotDisturb: { tab: 'notifications', label: 'Do Not Disturb', hint: 'Managed from your avatar menu. Silences desktop notifications and incoming sounds while active. Mic cues and system alerts still play.' },
-  notifyMentions: { tab: 'notifications', section: 'section-notify-desktop', label: 'Mentions', hint: 'When someone names you in chat.' },
-  notifyTransfers: { tab: 'notifications', section: 'section-notify-desktop', label: 'File transfers', hint: "An incoming offer, or a Trusted File Sender's transfer starting." },
-  notifySharedFolder: { tab: 'notifications', section: 'section-notify-desktop', label: 'Shared folder downloads', hint: 'Someone starting a download from your shared folder.' },
-  presenceNotifyEnabled: { tab: 'notifications', section: 'section-notify-desktop', label: 'Someone arrives', hint: 'Notify when someone joins your room.' },
-  badgeNotificationsEnabled: { tab: 'notifications', section: 'section-notify-desktop', label: 'Taskbar unread badge', hint: 'Unread count on the taskbar icon.' },
-  presencePulseEnabled: { tab: 'notifications', section: 'section-notify-arrivals', label: 'Highlight arrivals', hint: "Briefly highlights the new arrival's row and tile." },
-  presenceTtsEnabled: { tab: 'notifications', section: 'section-notify-arrivals', label: 'Read arrivals aloud', hint: 'Announce member arrivals using text-to-speech.' },
+  doNotDisturb: { tab: 'notifications', label: 'Do Not Disturb', hint: 'Managed from your avatar menu. Silences desktop notifications and incoming sounds while active. Mic cues and system alerts still play.', keywords: ['dnd', 'do not disturb', 'busy', 'silence', 'quiet', 'status'] },
+  notifyMentions: { tab: 'notifications', section: 'section-notify-desktop', label: 'Mentions', hint: 'When someone names you in chat.', keywords: ['mention notifications', 'mention', 'mentions', 'ping', 'notification', 'desktop', 'toast', 'named', 'at', 'chat', 'alert'] },
+  notifyTransfers: { tab: 'notifications', section: 'section-notify-desktop', label: 'File transfers', hint: "An incoming offer, or a Trusted File Sender's transfer starting.", keywords: ['file transfer notifications', 'file', 'files', 'transfer', 'notification', 'desktop', 'toast', 'incoming', 'offer', 'download', 'alert'] },
+  notifySharedFolder: { tab: 'notifications', section: 'section-notify-desktop', label: 'Shared folder downloads', hint: 'Someone starting a download from your shared folder.', keywords: ['shared folder notifications', 'shared folder', 'download', 'notification', 'desktop', 'toast', 'alert', 'files'] },
+  presenceNotifyEnabled: { tab: 'notifications', section: 'section-notify-desktop', label: 'Someone arrives', hint: 'Notify when someone joins your room.', keywords: ['notify when unfocused', 'join', 'arrival', 'notification', 'desktop', 'toast', 'unfocused', 'background', 'game', 'presence', 'alert'] },
+  badgeNotificationsEnabled: { tab: 'notifications', section: 'section-notify-desktop', label: 'Taskbar unread badge', hint: 'Unread count on the taskbar icon.', keywords: ['taskbar badge', 'badge', 'taskbar', 'unread', 'notification', 'count'] },
+  presencePulseEnabled: { tab: 'notifications', section: 'section-notify-arrivals', label: 'Highlight arrivals', hint: "Briefly highlights the new arrival's row and tile.", keywords: ['join', 'arrival', 'highlight', 'pulse', 'flash', 'presence', 'notice', 'visual'] },
+  presenceTtsEnabled: { tab: 'notifications', section: 'section-notify-arrivals', label: 'Read arrivals aloud', hint: 'Announce member arrivals using text-to-speech.', keywords: ['join', 'arrival', 'tts', 'text to speech', 'read aloud', 'speak', 'announce', 'voice', 'presence'] },
 
-  midiEnabled: { tab: 'keybindings', section: 'section-kb-midi', label: 'MIDI input', hint: 'Use a MIDI controller for keybinds across the app.' },
-  muteMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Mute mode', hint: 'Hold: muted while pressed. Toggle: press to mute/unmute.' },
-  deafenMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Deafen mode', hint: 'Hold: deafened while pressed. Toggle: press to deafen/undeafen.' },
-  pttMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Push-to-talk mode', hint: 'Hold: live while pressed. Toggle: press to mute/unmute.' },
-  muteKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Mute key' },
-  deafenKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Deafen key' },
-  pushToTalkKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Push-to-talk key', hint: 'System-wide hotkey. Pick an unused key.' },
-  leaveRoomKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Leave Room Key', hint: 'System-wide hotkey to disconnect from the active room.' },
-  cameraKey: { tab: 'keybindings', section: 'section-kb-video', label: 'Camera Toggle Key', hint: 'System-wide hotkey to toggle camera.' },
-  screenShareKey: { tab: 'keybindings', section: 'section-kb-video', label: 'Screen Share Toggle Key', hint: 'System-wide hotkey to toggle screen share.' },
-  chatPanelKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'Chat Panel Key', hint: 'Toggle the chat panel visibility.' },
-  ttsToggleKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'TTS Toggle Key', hint: 'Toggle the "Read messages aloud" setting.' },
-  ttsStopKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'TTS Stop Key', hint: 'Immediately stop reading the current message.' },
-  compactModeKey: { tab: 'keybindings', section: 'section-kb-window', label: 'Compact Mode Key', hint: 'System-wide hotkey to toggle compact dock mode.' },
-  soundboardPanelKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Soundboard Panel Key', hint: 'Toggle the soundboard panel visibility.' },
-  soundboardHotkeysGlobal: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Trigger while other apps are focused', hint: 'Allow soundboard hotkeys to trigger while other apps are focused.' },
-  shortcutChatSearch: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Chat search', hint: 'Toggle search in the chat panel.' },
-  shortcutClose: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Close or cancel', hint: 'Close an open modal, menu, or lightbox, or exit fill-screen.' },
-  shortcutSendMessage: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Send chat message', hint: 'Send the typed message in chat.' },
-  shortcutNewLine: { tab: 'keybindings', section: 'section-kb-builtin', label: 'New line in chat', hint: 'Insert a line break without sending.' },
-  shortcutMention: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Mention autocomplete', hint: 'Navigate and select user mentions in chat.' },
-  shortcutFocusChat: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Focus chat input', hint: 'Focus the chat composer and open chat panel.' },
-  shortcutSettings: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Open or close Settings', hint: 'Open or close the settings modal.' },
-  shortcutFillScreen: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Toggle fill-screen', hint: 'Toggle fill-screen when watching a stream.' },
+  midiEnabled: { tab: 'keybindings', section: 'section-kb-midi', label: 'MIDI input', hint: 'Use a MIDI controller for keybinds across the app.', keywords: ['midi', 'launchpad', 'novation', 'controller', 'pad', 'note', 'trigger', 'enable', 'midi keybinds', 'learn', 'pedal'], keys: ['keybindMidiNotes'] },
+  muteMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Mute mode', hint: 'Hold: muted while pressed. Toggle: press to mute/unmute.', keywords: ['mute', 'hold', 'toggle'] },
+  deafenMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Deafen mode', hint: 'Hold: deafened while pressed. Toggle: press to deafen/undeafen.', keywords: ['deafen', 'hold', 'toggle'] },
+  pttMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Push-to-talk mode', hint: 'Hold: live while pressed. Toggle: press to mute/unmute.', keywords: ['ptt', 'push to talk', 'hold', 'toggle'] },
+  muteKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Mute key', keywords: ['mute', 'unmute', 'keybind', 'hotkey', 'key', 'bind'] },
+  deafenKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Deafen key', keywords: ['deafen', 'keybind', 'hotkey', 'bind'] },
+  pushToTalkKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Push-to-talk key', hint: 'System-wide hotkey. Pick an unused key.', keywords: ['ptt', 'push to talk', 'keybind', 'hotkey', 'key', 'bind'] },
+  leaveRoomKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Leave Room Key', hint: 'System-wide hotkey to disconnect from the active room.', keywords: ['disconnect', 'leave', 'hang up', 'leave room', 'keybind', 'hotkey', 'bind'] },
+  cameraKey: { tab: 'keybindings', section: 'section-kb-video', label: 'Camera Toggle Key', hint: 'System-wide hotkey to toggle camera.', keywords: ['camera key', 'camera', 'keybind', 'hotkey', 'video', 'bind'] },
+  screenShareKey: { tab: 'keybindings', section: 'section-kb-video', label: 'Screen Share Toggle Key', hint: 'System-wide hotkey to toggle screen share.', keywords: ['screen share key', 'screen share', 'keybind', 'hotkey', 'bind'] },
+  chatPanelKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'Chat Panel Key', hint: 'Toggle the chat panel visibility.', keywords: ['chat', 'keybind', 'hotkey', 'bind'] },
+  ttsToggleKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'TTS Toggle Key', hint: 'Toggle the "Read messages aloud" setting.', keywords: ['tts', 'keybind', 'hotkey', 'bind'] },
+  ttsStopKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'TTS Stop Key', hint: 'Immediately stop reading the current message.', keywords: ['tts', 'stop', 'keybind', 'hotkey', 'bind'] },
+  compactModeKey: { tab: 'keybindings', section: 'section-kb-window', label: 'Compact Mode Key', hint: 'System-wide hotkey to toggle compact dock mode.', keywords: ['compact', 'dock', 'mini', 'window', 'keybind', 'hotkey', 'bind'] },
+  soundboardPanelKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Soundboard Panel Key', hint: 'Toggle the soundboard panel visibility.', keywords: ['soundboard', 'panel', 'keybind', 'hotkey', 'bind'] },
+  soundboardHotkeysGlobal: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Trigger while other apps are focused', hint: 'Allow soundboard hotkeys to trigger while other apps are focused.', keywords: ['global', 'background', 'trigger keys', 'soundboard'] },
+  shortcutChatSearch: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Chat search', hint: 'Toggle search in the chat panel.', keywords: ['ctrl+f', 'find'] },
+  shortcutClose: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Close or cancel', hint: 'Close an open modal, menu, or lightbox, or exit fill-screen.', keywords: ['escape', 'esc'] },
+  shortcutSendMessage: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Send chat message', hint: 'Send the typed message in chat.', keywords: ['enter'] },
+  shortcutNewLine: { tab: 'keybindings', section: 'section-kb-builtin', label: 'New line in chat', hint: 'Insert a line break without sending.', keywords: ['shift+enter'] },
+  shortcutMention: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Mention autocomplete', hint: 'Navigate and select user mentions in chat.', keywords: ['tab', '@'] },
+  shortcutFocusChat: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Focus chat input', hint: 'Focus the chat composer and open chat panel.', keywords: ['/', 'slash'] },
+  shortcutSettings: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Open or close Settings', hint: 'Open or close the settings modal.', keywords: ['ctrl+,'] },
+  shortcutFillScreen: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Toggle fill-screen', hint: 'Toggle fill-screen when watching a stream.', keywords: ['f11', 'fullscreen', 'full screen'] },
 
-  theme: { tab: 'ui', section: 'section-ui-appearance', label: 'Theme', hint: 'Application color theme.' },
-  useSpaceUiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'Use Space’s UI Accent Color', hint: "Use the active Space's accent in the main window. Settings keeps your personal color." },
-  uiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'UI Accent Color', hint: 'Your personal accent color, always applied in Settings.' },
-  uiScale: { tab: 'ui', section: 'section-ui-display', label: 'UI Scale', hint: 'Adjust overall application size.' },
-  motionPreference: { tab: 'ui', section: 'section-ui-display', label: 'Motion', hint: 'Reduced minimizes motion effects. System follows Windows animation settings.' },
-  hideSpaceBanner: { tab: 'ui', section: 'section-ui-display', label: 'Hide space banner image', hint: 'Show a compact, text-only space header, and drop the banner thumbnails from the space switcher.' },
-  alwaysShowSharedFolderButton: { tab: 'ui', section: 'section-ui-display', label: 'Always show shared folder buttons', hint: 'People sharing a folder with you keep a folder button on their row in USERS. Off shows it only on hover.' },
-  chatPosition: { tab: 'ui', section: 'section-ui-panels', label: 'Chat panel position', hint: 'Dock the room chat panel to the left or right of the room.' },
-  soundboardPosition: { tab: 'ui', section: 'section-ui-panels', label: 'Soundboard panel position', hint: 'Dock the soundboard panel to the left or right of the room.' },
-  swapSidePanels: { tab: 'ui', section: 'section-ui-panels', label: 'Swap Chat and Soundboard panels', hint: 'Swap position of panels.' },
+  theme: { tab: 'ui', section: 'section-ui-appearance', label: 'Theme', hint: 'Application color theme.', keywords: ['theme', 'color', 'light', 'dark', 'blaze', 'orange', 'midnight', 'appearance', 'colours'] },
+  useSpaceUiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'Use Space’s UI Accent Color', hint: "Use the active Space's accent in the main window. Settings keeps your personal color.", keywords: ["use space's ui accent color", 'space accent', 'accent', 'color', 'colour', 'space color', 'ui accent', 'theme'] },
+  uiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'UI Accent Color', hint: 'Your personal accent color, always applied in Settings.', keywords: ['ui accent', 'accent', 'color', 'colour', 'orange', 'custom color', 'interface color', 'theme'] },
+  uiScale: { tab: 'ui', section: 'section-ui-display', label: 'UI Scale', hint: 'Adjust overall application size.', keywords: ['scale', 'zoom', 'size', 'ui', 'interface', 'accessibility', 'dpi'] },
+  motionPreference: { tab: 'ui', section: 'section-ui-display', label: 'Motion', hint: 'Reduced minimizes motion effects. System follows Windows animation settings.', keywords: ['motion', 'reduced motion', 'animation', 'animations', 'accessibility', 'a11y', 'vestibular', 'float', 'reactions', 'effects', 'movement'] },
+  hideSpaceBanner: { tab: 'ui', section: 'section-ui-display', label: 'Hide space banner image', hint: 'Show a compact, text-only space header, and drop the banner thumbnails from the space switcher.', keywords: ['banner', 'space', 'header', 'image', 'photo', 'minimal', 'compact'] },
+  alwaysShowSharedFolderButton: { tab: 'ui', section: 'section-ui-display', label: 'Always show shared folder buttons', hint: 'People sharing a folder with you keep a folder button on their row in USERS. Off shows it only on hover.', keywords: ['shared folder', 'folder', 'button', 'users', 'sidebar', 'row', 'hover', 'always', 'show', 'browse', 'sharing'] },
+  chatPosition: { tab: 'ui', section: 'section-ui-panels', label: 'Chat panel position', hint: 'Dock the room chat panel to the left or right of the room.', keywords: ['chat', 'panel', 'position', 'left', 'right', 'layout', 'side', 'dock'] },
+  soundboardPosition: { tab: 'ui', section: 'section-ui-panels', label: 'Soundboard panel position', hint: 'Dock the soundboard panel to the left or right of the room.', keywords: ['soundboard', 'sounds', 'panel', 'position', 'left', 'right', 'layout', 'side', 'dock'] },
+  swapSidePanels: { tab: 'ui', section: 'section-ui-panels', label: 'Swap Chat and Soundboard panels', hint: 'Swap position of panels.', keywords: ['swap', 'order', 'chat', 'soundboard', 'panel', 'side', 'layout', 'reorder'] },
 
-  signalingServer: { tab: 'connection', section: 'section-connection-status', label: 'Signaling server', hint: 'Used for connection setup. Media and files stream directly between peers.' },
-  backupSignalingServers: { tab: 'connection', section: 'section-connection-status', label: 'Backup signaling servers', hint: 'Tried automatically if the primary server is unreachable. Configured in Space Settings.' },
+  signalingServer: { tab: 'connection', section: 'section-connection-status', label: 'Signaling server', hint: 'Used for connection setup. Media and files stream directly between peers.', keywords: ['signaling', 'server', 'connection', 'status', 'connected', 'endpoint', 'host', 'offline', 'down', 'outage'] },
+  backupSignalingServers: { tab: 'connection', section: 'section-connection-status', label: 'Backup signaling servers', hint: 'Tried automatically if the primary server is unreachable. Configured in Space Settings.', keywords: ['backup', 'fallback', 'failover', 'signaling', 'server', 'outage', 'down', 'offline', 'redundancy', 'alternate', 'secondary', 'cant connect', 'unreachable'] },
   // Deliberately NOT "Signaling server for {name}": the setting is per Space, but
   // a bare name in a label reads as an acronym, so the name goes into the hint.
-  spaceSignalingServer: { tab: 'connection', section: 'section-connection-override', label: 'Signaling server for this Space' },
-  hostSignaling: { tab: 'connection', section: 'section-connection-host', label: 'Host a signaling server on this PC', hint: 'Run a local signaling server on this PC for your group during outages.' },
+  spaceSignalingServer: { tab: 'connection', section: 'section-connection-override', label: 'Signaling server for this Space', keywords: ['use a different signaling server', 'server', 'signaling', 'change', 'switch', 'override', 'custom', 'url', 'down', 'outage', 'offline', 'broken', 'cant connect', 'unreachable', 'temporary', 'emergency', 'recover'] },
+  hostSignaling: { tab: 'connection', section: 'section-connection-host', label: 'Host a signaling server on this PC', hint: 'Run a local signaling server on this PC for your group during outages.', keywords: ['host', 'hosting', 'self host', 'local', 'server', 'lan', 'own server', 'signaling', 'backup', 'offline', 'port', 'firewall'] },
 
-  launchOnStartup: { tab: 'app', section: 'section-app-window', label: 'Launch on startup', hint: 'Start app when Windows boots.' },
-  startMinimized: { tab: 'app', section: 'section-app-window', label: 'Start minimized', hint: 'Opens minimized to the taskbar on launch without taking focus.' },
-  closeBehavior: { tab: 'app', section: 'section-app-window', label: 'When closing the window', hint: 'Minimize to tray keeps voice connected.' },
-  alwaysOnTop: { tab: 'app', section: 'section-app-window', label: 'Always on top', hint: 'Pin window above other apps.' },
-  rememberWindowBounds: { tab: 'app', section: 'section-app-window', label: 'Remember window size & position', hint: 'Reopen the app where you left it.' },
-  backupSettings: { tab: 'app', section: 'section-app-backup', label: 'Back up settings', hint: 'Export preferences, keybinds, profile, and Spaces to a file. Device and local machine settings are not included.' },
-  resetLayout: { tab: 'app', section: 'section-app-reset', label: 'Reset layout & sizes', hint: 'Recenter the window and restore the sidebar and panels to default sizes.' },
-  peerVolumes: { tab: 'app', section: 'section-app-reset', label: 'Per-person volumes' },
-  resetSettings: { tab: 'app', section: 'section-app-reset', label: 'Reset Application Settings', hint: 'Restore settings to defaults. Profiles and Spaces are preserved.' },
+  launchOnStartup: { tab: 'app', section: 'section-app-window', label: 'Launch on startup', hint: 'Start app when Windows boots.', keywords: ['startup', 'autostart', 'boot', 'launch', 'windows', 'login'] },
+  startMinimized: { tab: 'app', section: 'section-app-window', label: 'Start minimized', hint: 'Opens minimized to the taskbar on launch without taking focus.', keywords: ['start', 'startup', 'launch', 'minimized', 'minimised', 'taskbar', 'background', 'hidden', 'boot', 'quiet'] },
+  closeBehavior: { tab: 'app', section: 'section-app-window', label: 'When closing the window', hint: 'Minimize to tray keeps voice connected.', keywords: ['minimize to tray', 'tray', 'close', 'minimize', 'background', 'quit', 'system tray'] },
+  alwaysOnTop: { tab: 'app', section: 'section-app-window', label: 'Always on top', hint: 'Pin window above other apps.', keywords: ['always on top', 'pin', 'window', 'focus', 'float'] },
+  rememberWindowBounds: { tab: 'app', section: 'section-app-window', label: 'Remember window size & position', hint: 'Reopen the app where you left it.', keywords: ['window', 'position', 'size', 'remember', 'restore', 'geometry', 'bounds', 'monitor', 'maximized', 'placement'] },
+  backupSettings: { tab: 'app', section: 'section-app-backup', label: 'Back up settings', hint: 'Export preferences, keybinds, profile, and Spaces to a file. Device and local machine settings are not included.', keywords: ['export settings', 'import settings', 'export', 'import', 'backup', 'back up', 'restore', 'load', 'save', 'file', 'copy', 'migrate', 'new pc', 'transfer settings'] },
+  resetLayout: { tab: 'app', section: 'section-app-reset', label: 'Reset layout & sizes', hint: 'Recenter the window and restore the sidebar and panels to default sizes.', keywords: ['reset', 'layout', 'sizes', 'size', 'default', 'window', 'position', 'sidebar', 'panel', 'panels', 'center', 'recenter', 'offscreen', 'off-screen', 'lost', 'missing'] },
+  peerVolumes: { tab: 'app', section: 'section-app-reset', label: 'Per-person volumes', keywords: ['reset volumes', 'volume', 'volumes', 'reset', 'per user', 'per person', 'silenced', 'muted', 'unmute', 'clear', 'forget', 'saved'], keys: ['peerScreenVolumes'] },
+  resetSettings: { tab: 'app', section: 'section-app-reset', label: 'Reset Application Settings', hint: 'Restore settings to defaults. Profiles and Spaces are preserved.', keywords: ['reset settings', 'defaults', 'restore defaults', 'factory reset', 'reset all'] },
 } satisfies Record<string, SettingsRowDef>;
+
+/**
+ * Settings no row or section changes, so search deliberately cannot find them:
+ * identity, view state, per-peer data, window geometry, and anything edited
+ * outside Settings. Every other key must be changed by a declaration.
+ */
+export const UNSEARCHABLE_SETTINGS: readonly SettingKey[] = [
+  'userId',
+  'spaces',
+  'activeSpaceId',
+  'lastGoodSignalingUrl',
+  'removedSpaceIdentityTokens',
+  'chatVisible',
+  // Set from the sidebar avatar popover, not Settings; the Do Not Disturb row
+  // only reads it to say what is being silenced right now.
+  'status',
+  'windowBounds',
+  'windowMaximized',
+  'windowLayouts',
+  // Dragged, not Settings controls: the chat panel width is the divider, the
+  // sidebar width its own drag handle.
+  'chatPanelWidth',
+  'sidebarWidthScale',
+  // Remembered from the control bar's last use, never shown in Settings.
+  'defaultVideoAction',
+  'compactMode',
+  'roomsSectionCollapsed',
+  'soundboardPanelVisible',
+  'soundboardPanelWidth',
+  // Collapsed per section from the panel's own headers, never from Settings.
+  'soundboardHiddenSections',
+  // Per-peer data, muted and unmuted from the panel header and the user menu.
+  'soundboardMutedUsers',
+  'soundboardCollapsedGroups',
+];
+
+export interface SearchEntry {
+  id: string;
+  label: string;
+  tab: TabId;
+  sectionId?: string;
+}
+
+const ROW_LIST: [string, SettingsRowDef][] = Object.entries(ROWS);
+const TAB_SECTIONS = Object.entries(SECTIONS) as [TabId, readonly SectionDef[]][];
+
+const SEARCHABLE = [
+  ...ROW_LIST.map(([id, row]) => ({ id, label: row.label, tab: row.tab, sectionId: row.section, hint: row.hint, keywords: row.keywords })),
+  ...TAB_SECTIONS.flatMap(([tab, sections]) =>
+    sections
+      .filter((s) => s.keywords)
+      .map((s) => ({ id: s.id, label: s.title, tab, sectionId: s.id, hint: undefined, keywords: s.keywords })),
+  ),
+].map(({ hint, keywords, ...entry }) => ({
+  entry,
+  label: entry.label.toLowerCase(),
+  keywords: keywords?.map((k) => k.toLowerCase()) ?? [],
+  hint: hint?.toLowerCase() ?? '',
+}));
+
+/** At most six rows and sections, those whose label matches first, then keyword matches, then hint matches. */
+export function getSearchResults(query: string): SearchEntry[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const rank = (s: (typeof SEARCHABLE)[number]): number =>
+    s.label.includes(q) ? 0 : s.keywords.some((k) => k.includes(q)) ? 1 : s.hint.includes(q) ? 2 : 3;
+  return SEARCHABLE.map((s) => ({ s, rank: rank(s) }))
+    .filter(({ rank }) => rank < 3)
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, 6)
+    .map(({ s }) => s.entry);
+}

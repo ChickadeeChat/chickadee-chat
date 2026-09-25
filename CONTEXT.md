@@ -189,8 +189,8 @@ One persisted user preference. The schema is `PersistedSettings` in
 `packages/shared/src/settings.ts` and is the single source of truth for what
 exists and what its default is.
 
-Three total maps hang off that schema, each typed `Record<keyof PersistedSettings, …>`
-so a new key cannot skip any:
+Two total maps hang off that schema, each typed `Record<keyof PersistedSettings, …>`
+so a new key cannot skip either:
 
 - **Reset policy** (`SETTING_RESET_POLICY`, beside the schema): whether "Reset to
   defaults" touches the key. `preserve` is for what a reset must not destroy:
@@ -198,8 +198,11 @@ so a new key cannot skip any:
 - **Export policy** (`SETTING_EXPORT_POLICY`, beside the schema): whether a settings
   backup carries the key. `skip` is identity and anything bound to this machine,
   such as device ids, window geometry and the download folder.
-- **Search coverage** (`SETTINGS_SEARCH_COVERAGE`, in the renderer): which search
-  entry surfaces the key, or `null` for deliberately unsearchable.
+
+**Search coverage** follows from the Settings rows instead of being a third map:
+a key is findable when a Settings row (or a section standing for a composite
+control) changes it, and a key nothing in Settings changes is listed as
+deliberately unsearchable.
 
 Values are read through `useSetting('key')`, which subscribes per key: a write
 re-renders only what reads that key. A value on screen is read this way, never
@@ -225,3 +228,7 @@ Its section is one of the tab's declared sections, which the tab's headings and
 the Settings sidebar both read, in page order. Rows that list items (positions,
 groups, Spaces) or show a passing state keep their own text and are not Settings
 rows.
+
+Settings search reads the same declarations, so a result is a Settings row under
+the label the page shows, or a section standing for a composite control no single
+row covers (the sound catalog, the trigger positions).

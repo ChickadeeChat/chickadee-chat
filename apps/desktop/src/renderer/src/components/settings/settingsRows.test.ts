@@ -1,16 +1,97 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { ROWS, SECTIONS, TAB_LABELS, type SettingsRowDef } from './settingsRows';
+import { defaultSettings, type PersistedSettings } from '@chickadee/shared';
+import { ROWS, SECTIONS, TAB_LABELS, UNSEARCHABLE_SETTINGS, getSearchResults, type SettingsRowDef } from './settingsRows';
 import type { TabId } from './types';
 
 const ALL_ROWS: [string, SettingsRowDef][] = Object.entries(ROWS);
 const TAB_IDS = Object.keys(TAB_LABELS) as TabId[];
 
+describe('getSearchResults', () => {
+  it('returns nothing for empty/whitespace queries', () => {
+    expect(getSearchResults('')).toEqual([]);
+    expect(getSearchResults('   ')).toEqual([]);
+  });
+
+  it('matches on label, case-insensitively', () => {
+    expect(getSearchResults('AVATAR').some((r) => r.id === 'avatarDataUrl')).toBe(true);
+  });
+
+  it('matches on keywords (e.g. slang not in the label)', () => {
+    expect(getSearchResults('pfp').some((r) => r.id === 'avatarDataUrl')).toBe(true);
+    expect(getSearchResults('ptt').some((r) => r.id === 'inputMode')).toBe(true);
+  });
+
+  it('matches on the hint the row shows', () => {
+    expect(getSearchResults('windows boots').some((r) => r.id === 'launchOnStartup')).toBe(true);
+  });
+
+  it('finds a section that stands for a composite control', () => {
+    expect(getSearchResults('sounds manager')[0]).toMatchObject({ id: 'section-soundboard-catalog', label: 'Sound Catalog' });
+  });
+
+  it('ranks rows whose label names the query above keyword and hint matches', () => {
+    // Voice threshold and Automatic gain control mention volume only in their
+    // hints, and are declared before most of these.
+    expect(getSearchResults('volume').slice(0, 5).map((r) => r.id)).toEqual(
+      ['micVolume', 'outputVolume', 'sfxVolume', 'soundboardVolume', 'peerVolumes'],
+    );
+  });
+
+  it('caps the result list at 6', () => {
+    expect(getSearchResults('e').length).toBeLessThanOrEqual(6);
+  });
+});
+
+// Asserts where a query lands, never what the result is called: labels may
+// change, but a search must keep sending people to the same place.
+describe('search landings', () => {
+  it.each([
+    ['pfp', 'profile', 'section-identity'],
+    ['afk', 'profile', 'section-status'],
+    ['ptt', 'audio', 'section-input-mode'],
+    ['deafened', 'audio', 'section-default-states'],
+    ['test speakers', 'audio', 'section-devices'],
+    ['tray', 'app', 'section-app-window'],
+    ['windows boots', 'app', 'section-app-window'],
+    ['export', 'app', 'section-app-backup'],
+    ['reset layout', 'app', 'section-app-reset'],
+    ['sounds manager', 'soundboard', 'section-soundboard-catalog'],
+    ['f1', 'keybindings', 'section-kb-soundboard'],
+    ['mute key', 'keybindings', 'section-kb-voice'],
+    ['midi', 'keybindings', 'section-kb-midi'],
+    ['firewall', 'connection', 'section-connection-host'],
+    ['custom emojis', 'chat', 'section-chat-emojis'],
+    ['test camera', 'video', 'section-camera'],
+  ])('"%s" lands on %s / %s', (query, tab, sectionId) => {
+    expect(getSearchResults(query).some((r) => r.tab === tab && r.sectionId === sectionId)).toBe(true);
+  });
+});
+
 describe('declarations', () => {
   it("every row's section is one of its tab's", () => {
     const strays = ALL_ROWS.filter(([, row]) => row.section && !SECTIONS[row.tab].some((s) => s.id === row.section));
     expect(strays.map(([id, row]) => `${id} -> ${row.tab} / ${row.section}`)).toEqual([]);
+  });
+});
+
+// A row changes the setting its id names plus any in its keys; a section, those
+// in its keys. What no declaration changes has to be declared unsearchable.
+describe('settings search coverage', () => {
+  const ALL_KEYS = Object.keys(defaultSettings()) as (keyof PersistedSettings)[];
+  const sectionLists: readonly (readonly { id: string; keys?: readonly string[] }[])[] = Object.values(SECTIONS);
+  const claimed = new Set<string>([
+    ...ALL_ROWS.flatMap(([id, row]) => [id, ...(row.keys ?? [])]),
+    ...sectionLists.flat().flatMap((s) => s.keys ?? []),
+  ]);
+
+  it('every setting is changed by a declared row or section, or listed as unsearchable', () => {
+    expect(ALL_KEYS.filter((key) => !claimed.has(key) && !UNSEARCHABLE_SETTINGS.includes(key))).toEqual([]);
+  });
+
+  it('no setting listed as unsearchable is changed by a declaration', () => {
+    expect(UNSEARCHABLE_SETTINGS.filter((key) => claimed.has(key))).toEqual([]);
   });
 });
 

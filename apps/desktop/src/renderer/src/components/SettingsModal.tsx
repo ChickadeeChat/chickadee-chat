@@ -7,8 +7,7 @@ import { DEFAULT_UI_ACCENT } from '../lib/userColors';
 import { writeSettings } from '../lib/settings';
 import { SettingsShell } from './settings/SettingsShell';
 import type { SettingsModalProps, TabId } from './settings/types';
-import { getSearchResults } from './settings/searchIndex';
-import { SECTIONS, TAB_LABELS, sectionTitle } from './settings/settingsRows';
+import { SECTIONS, TAB_LABELS, getSearchResults, sectionTitle } from './settings/settingsRows';
 
 // Sidebar nav structure: two titled groups of tabs. Labels come from TAB_LABELS
 // (also used by the search breadcrumbs) so the two can't drift apart.
@@ -177,7 +176,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
             ) : (
               searchResults.map((entry, i) => (
                 <button
-                  key={`${entry.tab}-${entry.label}`}
+                  key={entry.id}
                   className={`settings-sidebar__search-result${i === highlightedIndex ? ' settings-sidebar__search-result--highlighted' : ''}`}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSearchResultClick(entry)}
@@ -186,7 +185,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
                   <span className="settings-sidebar__search-result-label">{entry.label}</span>
                   <span className="settings-sidebar__search-result-breadcrumb">
                     {TAB_LABELS[entry.tab]}
-                    {entry.sectionId ? ` › ${sectionTitle(entry.sectionId) ?? ''}` : ''}
+                    {entry.sectionId && entry.sectionId !== entry.id ? ` › ${sectionTitle(entry.sectionId)}` : ''}
                   </span>
                 </button>
               ))

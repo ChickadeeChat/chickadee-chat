@@ -4,14 +4,6 @@ import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 
 export type TabId = 'profile' | 'audio' | 'video' | 'sfx' | 'chat' | 'reactions' | 'files' | 'notifications' | 'ui' | 'app' | 'keybindings' | 'soundboard' | 'connection';
 
-export interface SearchEntry {
-  label: string;
-  description?: string;
-  tab: TabId;
-  sectionId?: string;
-  keywords: string[];
-}
-
 export interface SettingsModalProps {
   inputDevices: MediaDeviceOption[];
   outputDevices: MediaDeviceOption[];

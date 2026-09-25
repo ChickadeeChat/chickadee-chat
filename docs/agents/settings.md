@@ -1,6 +1,6 @@
 # Settings
 
-The settings store, adding a setting, and the reset, export and migration rules.
+The settings store, adding a setting, Settings rows and search, and the reset, export and migration rules.
 
 ## The store
 
@@ -12,11 +12,11 @@ The settings store, adding a setting, and the reset, export and migration rules.
 
 ## Adding a setting
 
-Five places; the first four are type-enforced, so a missing one fails the build or the suite:
+Five places; leaving out any of the first four fails the build or the suite:
 
 1. The key and its default in `packages/shared/src/settings.ts`.
 2. A `SETTING_RESET_POLICY` entry, `reset` or `preserve`, in the same file. It is a total `Record<keyof PersistedSettings, …>` and `resetSettingsPatch()` derives Reset-to-defaults from it, so a hand-maintained reset list cannot silently skip keys.
-3. A `SETTINGS_SEARCH_COVERAGE` entry in `components/settings/searchIndex.ts`: the label of the search entry that surfaces it, or `null` for deliberately unsearchable (view state, per-peer data, window geometry, anything edited outside Settings). Also total; every label is checked against the index AND against the tab it names, which must be able to change that key.
+3. Its Settings row in `components/settings/settingsRows.ts` (below), which makes it findable; or, for a key nothing in Settings changes (view state, per-peer data, window geometry, anything edited outside Settings), an `UNSEARCHABLE_SETTINGS` entry beside the rows. The suite fails a key that is neither, and one that is both.
 4. A `SETTING_EXPORT_POLICY` entry, `export` or `skip`, in the shared file. A third map because export answers a different question than reset (`peerVolumes` is preserved and exports; `userId` is preserved and never travels). `skip` covers identity, anything bound to this machine (device ids, window geometry, the download folder), transient view state and connection hints.
 5. The control itself, in its tab, reading `useSetting('key')` and drawing its declared Settings row (below).
 
@@ -31,9 +31,10 @@ Five places; the first four are type-enforced, so a missing one fails the build 
 ## Settings rows
 
 - **Every row a Settings tab draws is declared once in `components/settings/settingsRows.ts`** (`ROWS`: label, hint, tab, section) and drawn with `row={ROWS.id}`; section headings and the sidebar read the same `SECTIONS`, listed in page order. A second copy of a row's text drifts from the first, so there is none: a row shown in two tabs (the keybinds, their modes, the global trigger toggle) shares one declaration, homed in the tab search lands on.
-- **A row's id is the setting it changes**, or names what it does when it changes none (`resetSettings`, `doNotDisturb`).
+- **A row's id is the setting it changes**, or names what it does when it changes none (`resetSettings`, `doNotDisturb`); `keys` lists any further settings it changes. Search coverage follows from these, so a key a row changes needs no other bookkeeping.
 - **`hint` is the row's own description.** A tab passes `hint` (rarely `label`) only where state replaces it or adds a live value ("Currently 14px"). Rows that list items (positions, groups, Spaces) or show only in a passing state keep their text inline.
-- **`settingsRows.test.ts` fails** a declaration its tab no longer draws, a section a tab no longer draws or draws out of order, and a row whose section belongs to another tab.
+- **Settings search reads the declarations**: every row, under the label the page shows, plus each section that declares `keywords`, which is only for a composite control no row covers (the sound catalog, trigger positions, sound groups, custom status, built-in shortcuts); such a section also claims the keys its control changes. It ranks label matches, then `keywords` (search-only words: a name the row used to go by, slang), then hints, and shows six. Because it matches the text on screen, a reworded hint needs no second edit.
+- **`settingsRows.test.ts` fails** a key neither changed by a declaration nor listed as unsearchable, a declaration its tab no longer draws, a section a tab no longer draws or draws out of order, and a row whose section belongs to another tab. Its landing table pins where key searches must keep taking people.
 
 ## Reset and export policy
 
