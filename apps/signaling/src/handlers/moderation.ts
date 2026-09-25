@@ -1,10 +1,12 @@
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
+  canModerate,
   clampString,
   sanitizeBannedUsers,
   sanitizeSignalingEndpoints,
   type BannedUser,
+  type ModAction,
 } from '@chickadee/shared';
 import {
   broadcast,
@@ -25,7 +27,7 @@ import {
   spaceTimeouts,
   type Connection,
 } from '../state';
-import { canModerate, shouldAdoptSeed, type ModAction } from '../logic';
+import { shouldAdoptSeed } from '../logic';
 import { handleJoinRoom } from './room';
 
 /**
@@ -45,23 +47,23 @@ function findConnByUserId(spaceId: string, userId: string): Connection | null {
   return null;
 }
 
-/** The target may be offline. */
-function authorityCtx(conn: Connection, targetUserId: string) {
+/** The target may be offline. A room lock names its room instead of a target. */
+function authorityCtx(conn: Connection, targetUserId: string, room?: string) {
   const target = targetUserId ? findConnByUserId(conn.space, targetUserId) : null;
   return {
     target,
     ctx: {
       isOwner: spaceOwners.get(conn.space) === conn.peer.userId,
       isModerator: conn.room != null && roomModeratorId(conn.room) === conn.peer.id,
-      targetInActorRoom: target != null && target.room != null && target.room === conn.room,
+      inActorRoom: conn.room != null && (room ?? target?.room) === conn.room,
       targetIsOwner: targetUserId !== '' && spaceOwners.get(conn.space) === targetUserId,
       targetIsSelf: targetUserId === conn.peer.userId,
     },
   };
 }
 
-function allowed(conn: Connection, action: ModAction, targetUserId: string): { target: Connection | null } | null {
-  const { target, ctx } = authorityCtx(conn, targetUserId);
+function allowed(conn: Connection, action: ModAction, targetUserId: string, room?: string): { target: Connection | null } | null {
+  const { target, ctx } = authorityCtx(conn, targetUserId, room);
   return canModerate(action, ctx) ? { target } : null;
 }
 
@@ -156,14 +158,10 @@ export function handleUnbanUser(conn: Connection, targetUserId: unknown): void {
 export function handleSetRoomLock(conn: Connection, room: unknown, locked: boolean): void {
   const bare = clampString(room, MAX_ID_LEN);
   if (!bare) return;
-  const grant = allowed(conn, 'lock-room', '');
-  if (!grant) return;
   const fullRoomId = `${conn.space}:${bare}`;
-  const isOwner = spaceOwners.get(conn.space) === conn.peer.userId;
-  // Operand rules beyond the authority matrix: a moderator may lock only their
-  // own room, and only an ACTIVE room session can be locked — locks are cleared
-  // when a room empties, so locking an empty one creates a lock nothing clears.
-  if (!isOwner && fullRoomId !== conn.room) return;
+  if (!allowed(conn, 'lock-room', '', fullRoomId)) return;
+  // Only an ACTIVE room session can be locked: locks are cleared when a room
+  // empties, so locking an empty one creates a lock nothing clears.
   const members = rooms.get(fullRoomId);
   if (!members) return;
 

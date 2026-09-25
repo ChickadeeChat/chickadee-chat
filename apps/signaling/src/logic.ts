@@ -1,6 +1,7 @@
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
+  canManageRoom,
   clampRoomUserLimit,
   clampString,
   sanitizeRoomFeatures,
@@ -137,61 +138,6 @@ export function evaluateRoomEntry(p: {
   return 'ok';
 }
 
-export type ModAction =
-  | 'kick-room'
-  | 'kick-space'
-  | 'ban'
-  | 'unban'
-  | 'lock-room'
-  | 'lock-space'
-  | 'transfer'
-  | 'set-fallbacks'
-  | 'shared-folders'
-  | 'mute-soundboard';
-
-const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
-  'kick-space',
-  'ban',
-  'unban',
-  'lock-space',
-  'transfer',
-  // Owner-only because this list decides which servers every member's client
-  // connects to when the primary is unreachable.
-  'set-fallbacks',
-  'shared-folders',
-]);
-/** Aimed at a specific user, vs. a room/space toggle. */
-const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-space', 'ban', 'mute-soundboard']);
-
-/**
- * The single authority matrix every moderation handler opens with. Owner:
- * everything, but never against themselves. Moderator: kick-room, lock-room and
- * mute-soundboard, confined to their own room, never against the owner or
- * themselves. `unban`/`transfer`/locks are untargeted; handlers enforce operand
- * validity separately.
- */
-export function canModerate(
-  action: ModAction,
-  ctx: {
-    isOwner: boolean;
-    isModerator: boolean;
-    targetInActorRoom: boolean;
-    targetIsOwner: boolean;
-    targetIsSelf: boolean;
-  },
-): boolean {
-  if (!ctx.isOwner && !ctx.isModerator) return false;
-  if (OWNER_ONLY_ACTIONS.has(action) && !ctx.isOwner) return false;
-  if (TARGETED_ACTIONS.has(action)) {
-    if (ctx.targetIsSelf) return false;
-    if (!ctx.isOwner) {
-      // Moderator-grade: room-confined, and the owner is untouchable.
-      if (!ctx.targetInActorRoom || ctx.targetIsOwner) return false;
-    }
-  }
-  return true;
-}
-
 /** An anti-nonsense bound for an 8-person hangout app. */
 export const MAX_ROOMS = 64;
 
@@ -254,11 +200,10 @@ export function evaluateRoomsUpdate(
   });
 
   if (!isOwner) {
-    const ownsRoom = (r: Room | undefined): boolean => !!userId && r?.createdBy === userId;
     for (const cur of current) {
       const next = rooms.find((r) => r.id === cur.id);
       if (!next) {
-        if (!ownsRoom(cur)) return { ok: false };
+        if (!canManageRoom(cur, { isOwner, userId })) return { ok: false };
       } else if (
         next.label !== cur.label ||
         next.icon !== cur.icon ||
@@ -266,7 +211,7 @@ export function evaluateRoomsUpdate(
         // Both sides are sanitized into one canonical order, so the joined form compares.
         String(next.featuresOff) !== String(cur.featuresOff)
       ) {
-        if (!ownsRoom(cur)) return { ok: false };
+        if (!canManageRoom(cur, { isOwner, userId })) return { ok: false };
       }
     }
     if (rooms.some((r) => !currentById.has(r.id))) {

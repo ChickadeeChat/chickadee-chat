@@ -6,7 +6,7 @@ Space Owner and Room Moderator authority, identity binding, sticky Space state a
 
 - **Space Owner** (gold crown): the `spaceOwners` record, transferable. Can kick from a room or the Space, ban/unban by `userId`, lock the Space, lock any active room, rename the Space, manage every room, set the Space's fallback servers and switch shared folders off Space-wide.
 - **Room Moderator** (silver crown): the room's longest-present member. Can kick from the room and lock it while the owner is away. **Derived, never stored**: `roomModeratorId(roomId)` is the first entry of the room's insertion-ordered members Map. A join cannot change it, so only the two leave paths call `syncRoomModerator` (broadcasting `moderator-state` room-wide), and `welcome` carries `moderatorId` at BOTH welcome sites. The owner outranks the moderator (`isOwner || isModerator`) rather than taking the slot. Accepted: a moderator's reconnect blip passes the role on.
-- **Every moderation command is authorized by the pure `canModerate` matrix over `ModAction`** (`logic.ts`, unit-tested; `OWNER_ONLY_ACTIONS` lists the owner-grade ones) and is a **silent no-op on deny**: a deterrent, not a security boundary. Space metadata (`rename-space`, the banner, the UI accent; `handlers/spaceMeta.ts`) is owner-gated the same silent way.
+- **Every moderation command is authorized by the pure `canModerate` matrix over `ModAction`** (`packages/shared/src/moderation.ts`, unit-tested; `OWNER_ONLY_ACTIONS` lists the owner-grade ones) and is a **silent no-op on deny**: a deterrent, not a security boundary. The matrix confines a moderator to their own room, so a command that names a room instead of a target (the room lock) passes that room to `allowed`. Space metadata (`rename-space`, the banner, the UI accent; `handlers/spaceMeta.ts`) is owner-gated the same silent way.
 
 ## Identity binding
 
@@ -57,7 +57,7 @@ The room-lock pattern with one deliberate break.
 
 ## Room governance
 
-- **`update-rooms` is a whole-list replace, diffed server-side by stable room id** (`evaluateRoomsUpdate`, `logic.ts`, pure): the owner may do anything; a member may edit (label, icon, `userLimit`, `featuresOff`) or remove only rooms with `Room.createdBy === userId`, and hold at most one created room after the update (delete-then-recreate in one update is legal).
+- **`update-rooms` is a whole-list replace, diffed server-side by stable room id** (`evaluateRoomsUpdate`, `logic.ts`, pure): the owner may do anything; a member may edit (label, icon, `userLimit`, `featuresOff`) or remove only rooms with `Room.createdBy === userId` (the shared `canManageRoom`), and hold at most one created room after the update (delete-then-recreate in one update is legal).
 - **Surviving rooms keep their CURRENT `createdBy`** (anti-tamper); adds are stamped with the sender server-side; unstamped rooms (incl. `DEFAULT_ROOMS`) are owner-managed and count against nobody's quota. `createdBy` persists in every member's room list and re-seeds on join; `sanitizeRoomList` guards seeds and updates (`MAX_ROOMS` cap).
 - **`handleUpdateRooms` keys on `conn.space` and ignores the wire `spaceId`**, so a client cannot rewrite another Space's rooms. A denied update resyncs ONLY the sender with the authoritative `rooms-updated`, reverting their optimistic write.
 - **Removing a room with a live session empties it**: everyone inside except the sender gets `kicked {scope:'room', reason:'room-deleted'}` plus the lobby return (off `evaluateRoomsUpdate`'s `removed`); the sender's client leaves by itself.

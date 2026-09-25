@@ -2,6 +2,8 @@
 paths:
   - "apps/signaling/src/handlers/moderation.ts"
   - "apps/signaling/src/logic.ts"
+  - "packages/shared/src/moderation.ts"
+  - "apps/desktop/src/renderer/src/hooks/useModerationActions.ts"
   - "apps/desktop/src/renderer/src/components/spaceSettings/**"
   - "apps/desktop/src/renderer/src/components/roomSettings/**"
   - "apps/desktop/src/renderer/src/components/SpaceSettingsModal.tsx"
