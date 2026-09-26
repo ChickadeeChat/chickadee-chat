@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { useCallback, useRef, useState } from 'react';
-import { renderHook, act } from '@testing-library/react';
+import { useCallback, useRef } from 'react';
+import { renderHook, act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { useVoiceGate } from './useVoiceGate';
 
 /**
@@ -9,9 +10,10 @@ import { useVoiceGate } from './useVoiceGate';
  * the master switch, the release hangover must not outlive the intent that
  * ended it, and a mode change re-derives rather than being pushed.
  *
- * The mic stub mirrors `useLocalMedia.setMicEnabled` exactly — it no-ops on an
- * unchanged value and with no stream — because a test that reported those as
- * edges would show gate churn the app never has.
+ * The mic stub mirrors `useLocalMedia` exactly: `setMicEnabled` no-ops on an
+ * unchanged value and with no stream, and a mic acquired later is handed over
+ * as it is, because a test that reported those as edges would show gate churn
+ * the app never has.
  */
 
 const env = vi.hoisted(() => ({
@@ -59,11 +61,15 @@ function setup(initial: Partial<Props> = {}) {
     pttReleaseMs: PTT_RELEASE_MS,
     ...initial,
   };
+  /** `useLocalMedia`'s `micEnabledRef`. */
+  const mic = { enabled: true };
+  let renders = 0;
+  // A mic acquired before mount is handed over as useLocalMedia hands it over.
+  if (props.hasStream) writeTransmitting(mic.enabled);
 
   const view = renderHook(
     (p: Props) => {
-      const [micEnabled, setEnabled] = useState(true);
-      const enabledRef = useRef(true);
+      renders += 1;
       // Stable across renders, as a real MediaStream is: a fresh object each
       // render would re-run the gate's re-derive effect unconditionally and
       // hide whether it is actually keyed on anything.
@@ -73,10 +79,10 @@ function setup(initial: Partial<Props> = {}) {
       streamRef.current = stream;
       const setMicEnabled = useCallback((on: boolean) => {
         if (!streamRef.current) return;
-        if (enabledRef.current === on) return;
-        enabledRef.current = on;
+        if (mic.enabled === on) return;
+        mic.enabled = on;
         micCalls.push(on);
-        setEnabled(on);
+        writeTransmitting(on);
       }, []);
       const setMirror = useCallback((type: string, payload: { muted?: boolean; speaking?: boolean; deafened?: boolean }) => {
         sent.push(`${type}:${payload.muted ?? payload.speaking ?? payload.deafened}`);
@@ -90,7 +96,6 @@ function setup(initial: Partial<Props> = {}) {
         vadReleaseMs: VAD_RELEASE_MS,
         analyserNode,
         localStream: stream,
-        micEnabled,
         setMicEnabled,
         setMirror: setMirror as never,
       });
@@ -99,8 +104,12 @@ function setup(initial: Partial<Props> = {}) {
   );
 
   const rerender = (next: Partial<Props>): void => {
+    const acquired = next.hasStream === true && !props.hasStream;
     Object.assign(props, next);
-    act(() => view.rerender({ ...props }));
+    act(() => {
+      if (acquired) writeTransmitting(mic.enabled);
+      view.rerender({ ...props });
+    });
   };
   const run = (ms: number): void => {
     act(() => {
@@ -127,16 +136,18 @@ function setup(initial: Partial<Props> = {}) {
     env.cues.length = 0;
   };
 
-  return { view, gate, rerender, run, speak, hush, taken, takenSent, settle, micCalls, sent };
+  return { view, gate, rerender, run, speak, hush, taken, takenSent, settle, micCalls, sent, renders: () => renders };
 }
 
 beforeEach(() => {
   env.settings = { startMuted: false, startDeafened: false };
   env.cues.length = 0;
+  resetTransmitting();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'] });
 });
 
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
 });
 
@@ -295,19 +306,20 @@ describe('the stream arriving', () => {
     rerender({ hasStream: true, inRoom: true });
     expect(taken()).toEqual([false]);
   });
+
+  it('lets a mic acquired in a room through open until it closes it', () => {
+    const { rerender, takenSent, settle } = setup({ hasStream: false });
+    settle();
+
+    rerender({ hasStream: true });
+    expect(takenSent()).toEqual(['speaking-state:true', 'speaking-state:false']);
+  });
 });
 
 describe('the mirrors', () => {
   it('sends the mute INTENT, and never on a voice-gate edge', () => {
     const { takenSent, speak, hush, gate } = setup();
-    // Mounting announces all three, and the gate's own first derivation closes
-    // the mic that `useLocalMedia` hands over open.
-    expect(takenSent()).toEqual([
-      'mic-state:false',
-      'speaking-state:true',
-      'deafen-state:false',
-      'speaking-state:false',
-    ]);
+    expect(takenSent()).toEqual(['mic-state:false', 'speaking-state:false', 'deafen-state:false']);
 
     speak();
     expect(takenSent()).toEqual(['speaking-state:true']);
@@ -318,11 +330,9 @@ describe('the mirrors', () => {
     expect(takenSent()).toEqual(['mic-state:true']);
   });
 
-  // `micEnabled` is true before any stream exists and again after a teardown,
-  // which read as speaking in the lobby and carried into the next room joined.
   it('is not transmitting, and says so, while there is no mic stream', () => {
-    const { gate, sent } = setup({ hasStream: false, inRoom: false });
-    expect(gate().transmitting).toBe(false);
+    const { sent } = setup({ hasStream: false, inRoom: false });
+    expect(readTransmitting()).toBe(false);
     expect(sent.filter((s) => s.startsWith('speaking-state'))).toEqual(['speaking-state:false']);
   });
 
@@ -354,4 +364,16 @@ describe('the mirrors', () => {
     expect(gate().deafened).toBe(false);
     expect(takenSent()).toEqual(['deafen-state:false']);
   });
+});
+
+// Its host is App: a voice-gate edge must reach the mic and the mirror without a render.
+it('does not re-render its host on a voice-activation edge', () => {
+  const { speak, hush, renders, taken, settle } = setup();
+  settle();
+  const before = renders();
+
+  speak();
+  hush();
+  expect(taken()).toEqual([true, false]);
+  expect(renders()).toBe(before);
 });

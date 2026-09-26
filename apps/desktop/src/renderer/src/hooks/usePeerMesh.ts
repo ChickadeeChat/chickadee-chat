@@ -45,8 +45,6 @@ export interface RemoteMedia {
 export interface PeerMesh {
   localStream: MediaStream | null;
   localScreenStream: MediaStream | null;
-  /** True when the mic is live (not muted). False in listen-only mode. */
-  micEnabled: boolean;
   /** Set when we couldn't get a mic (listen-only fallback). */
   micError: string | null;
   cameraEnabled: boolean;
@@ -184,7 +182,6 @@ export function usePeerMesh(
 
   const {
     localStream,
-    micEnabled,
     micError,
     analyserNode,
     localStreamRef,
@@ -702,7 +699,6 @@ export function usePeerMesh(
   return {
     localStream,
     localScreenStream,
-    micEnabled,
     micError,
     cameraEnabled,
     cameraError,

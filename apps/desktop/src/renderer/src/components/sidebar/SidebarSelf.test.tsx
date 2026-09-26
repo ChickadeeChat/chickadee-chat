@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, cleanup, act } from '@testing-library/react';
+import { resetTransmitting, writeTransmitting } from '../../lib/transmit';
 import { SidebarSelf } from './SidebarSelf';
 
 describe('SidebarSelf', () => {
+  beforeEach(() => {
+    resetTransmitting();
+  });
+
   afterEach(() => {
     cleanup();
   });
@@ -29,7 +34,6 @@ describe('SidebarSelf', () => {
     onToggleDeafen: vi.fn(),
     inputMode: 'voice' as const,
     onCycleInputMode: vi.fn(),
-    selfSpeaking: false,
     inRoom: false,
     onLeaveRoom: vi.fn(),
   };
@@ -72,5 +76,18 @@ describe('SidebarSelf', () => {
     const { container } = render(<SidebarSelf {...baseProps} selfName="Alice" />);
     const textEl = container.querySelector('.self__name .self__name-text');
     expect(textEl?.textContent).toBe('Alice');
+  });
+
+  it('pulses the input-mode button while we transmit', () => {
+    const { container } = render(<SidebarSelf {...baseProps} />);
+    const transmit = (on: boolean): void => act(() => writeTransmitting(on));
+    const pulsing = (): boolean =>
+      container.querySelector('[aria-label="Cycle input mode"]')?.classList.contains('self__mini-btn--speaking') ?? false;
+    expect(pulsing()).toBe(false);
+
+    transmit(true);
+    expect(pulsing()).toBe(true);
+    transmit(false);
+    expect(pulsing()).toBe(false);
   });
 });

@@ -3,6 +3,7 @@ import { MicOff, Music, HeadphoneOff, Play, EyeOff, Maximize2, WifiOff } from 'l
 import { sanitizeAvatarDataUrl } from '@chickadee/shared';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { useTransmitting } from '../hooks/useTransmitting';
 import { contrastInk, withAlpha } from '../lib/userColors';
 import { formatStatusLine } from '../lib/customStatus';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -12,9 +13,8 @@ import { contextMenuAnchor } from './ContextMenu';
 export interface ParticipantTileProps {
   displayName: string;
   isSelf: boolean;
+  /** Shows the mute icon: a peer's announced mute, or our own mute intent. */
   muted: boolean;
-  /** If provided, controls the mute icon independently of the audio-gate `muted` prop. */
-  intentionallyMuted?: boolean;
   /** Whether this participant's camera is on (show video vs. avatar). */
   cameraOn: boolean;
   /** Camera+mic stream: local (muted preview) for self, remote otherwise. */
@@ -35,7 +35,7 @@ export interface ParticipantTileProps {
    * dead ('recovering' = an automatic restart/relink is in flight).
    */
   health?: 'ok' | 'recovering' | 'failed';
-  /** Synced from the wire, never measured locally for a remote peer. */
+  /** A remote peer's, synced from the wire; the self tile reads whether we transmit instead. */
   speaking?: boolean;
   /** Remote only: output volume 0–2 (default 1, where 2 = 200% boost). */
   volume?: number;
@@ -107,7 +107,6 @@ function ParticipantTileImpl({
   displayName,
   isSelf,
   muted,
-  intentionallyMuted,
   cameraOn,
   cameraStream,
   cameraVideoId,
@@ -157,11 +156,11 @@ function ParticipantTileImpl({
     windowVisible,
   });
 
-  // `speaking` is computed by the owner (App.tsx) and synced over the signaling
-  // relay (Peer.speaking) so every client renders an identical cue. Gate on
+  // A peer's `speaking` comes off the wire and ours from lib/transmit.ts, the
+  // signal peers get, so every client renders an identical cue. Gate on
   // windowVisible so the speaking ring/glow never renders while minimized.
-  const showMuteIcon = intentionallyMuted ?? muted;
-  const showSpeaking = speaking && windowVisible;
+  const transmitting = useTransmitting(isSelf);
+  const showSpeaking = (speaking || transmitting) && windowVisible;
   // Opt-in video: we only render a peer's camera/screen once we've joined them
   // (self always sees its own). Un-joined peers show their avatar + a Watch button.
   const showVideo = cameraOn && (isSelf || subscribed);
@@ -250,9 +249,9 @@ function ParticipantTileImpl({
           {renderAvatar(
             'lg',
             showCenterAvatarRing,
-            (deafened || showMuteIcon) && (
+            (deafened || muted) && (
               <span className="tile__avatar-mute">
-                {showMuteIcon && <MicOff size={14} strokeWidth={2.5} />}
+                {muted && <MicOff size={14} strokeWidth={2.5} />}
                 {deafened && <HeadphoneOff size={14} strokeWidth={2.5} />}
               </span>
             )
@@ -270,7 +269,7 @@ function ParticipantTileImpl({
         {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
         <span className="tile__badge-name">{displayName}</span>
         {role && <RoleStar role={role} />}
-        {showMuteIcon && showVideo && <MicOff size={14} className="tile__badge-mute" />}
+        {muted && showVideo && <MicOff size={14} className="tile__badge-mute" />}
         {deafened && showVideo && <HeadphoneOff size={14} className="tile__badge-mute" />}
       </div>
 

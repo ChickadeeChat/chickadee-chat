@@ -78,8 +78,6 @@ interface SidebarProps {
   onToggleDeafen: () => void;
   inputMode: 'voice' | 'ptt';
   onCycleInputMode: () => void;
-  /** Whether our own voice is currently active (greens the compact input-mode icon). */
-  selfSpeaking: boolean;
   /** Stable userIds of peers who just arrived (drives the transient USERS-row highlight). */
   arrivedUserIds: Set<string>;
   /** Stable userIds of peers we've silenced (drives the compact avatar mute overlay). */
@@ -167,7 +165,6 @@ export function Sidebar({
   onToggleDeafen,
   inputMode,
   onCycleInputMode,
-  selfSpeaking,
   arrivedUserIds,
   mutedUserIds,
   onTogglePeerMute,
@@ -208,7 +205,6 @@ export function Sidebar({
       selfColor={selfColor}
       selfStatus={selfStatus}
       selfAvatarUrl={selfAvatarUrl}
-      selfSpeaking={selfSpeaking}
       mutedUserIds={mutedUserIds}
       onTogglePeerMute={onTogglePeerMute}
       onUserContextMenu={onUserContextMenu}
@@ -320,7 +316,6 @@ export function Sidebar({
         onToggleDeafen={onToggleDeafen}
         inputMode={inputMode}
         onCycleInputMode={onCycleInputMode}
-        selfSpeaking={selfSpeaking}
         inRoom={currentRoomId !== null}
         onLeaveRoom={onLeaveRoom}
         isOwner={amOwner}

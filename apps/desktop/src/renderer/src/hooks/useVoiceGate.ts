@@ -3,6 +3,7 @@ import { micOpen, type VoiceGateState } from '../lib/voiceGate';
 import type { SetMirror } from '../lib/localPeer';
 import { playCue } from '../lib/sfx';
 import { readSetting } from '../lib/settings';
+import { readTransmitting, subscribeTransmitting } from '../lib/transmit';
 import { useVoiceActivation } from './useVoiceActivation';
 import type { KeybindAction } from './useKeybinds';
 
@@ -15,7 +16,6 @@ export interface VoiceGateArgs {
   vadReleaseMs: number;
   analyserNode: AnalyserNode | null;
   localStream: MediaStream | null;
-  micEnabled: boolean;
   setMicEnabled: (on: boolean) => void;
   setMirror: SetMirror;
 }
@@ -23,9 +23,9 @@ export interface VoiceGateArgs {
 export interface VoiceGate {
   /** The mute INTENT, which is what the button and peers' mute icons show. */
   muted: boolean;
+  /** The mute intent as of now, for a listener that runs before a render shows `muted`. */
+  readMuted: () => boolean;
   deafened: boolean;
-  /** Whether the mic is transmitting right now. */
-  transmitting: boolean;
   toggleMute: () => void;
   toggleDeafen: () => void;
   /** The three voice rows of the keybind action table. */
@@ -38,10 +38,10 @@ export interface VoiceGate {
  * `setMicEnabled` left: nothing pushes the mic around and waits for an effect to
  * re-derive what it just did.
  *
- * The gate's own state is a ref rather than React state on purpose. A voice-gate
- * edge already costs one render through `useLocalMedia`'s `micEnabled`, and
- * deriving through state would make it two on a 50 Hz path. `muted` and
- * `deafened` are state because the UI renders them.
+ * The gate's own state is a ref rather than React state on purpose, and whether
+ * we transmit lives in lib/transmit.ts: a voice-gate edge on a 50 Hz path
+ * renders nothing but what shows it. `muted` and `deafened` are state because
+ * the UI renders them.
  */
 export function useVoiceGate({
   inputMode,
@@ -51,7 +51,6 @@ export function useVoiceGate({
   vadReleaseMs,
   analyserNode,
   localStream,
-  micEnabled,
   setMicEnabled,
   setMirror,
 }: VoiceGateArgs): VoiceGate {
@@ -102,6 +101,7 @@ export function useVoiceGate({
   }, [apply]);
 
   const toggleMute = useCallback(() => setMutedTo(!stateRef.current.muted), [setMutedTo]);
+  const readMuted = useCallback(() => stateRef.current.muted, []);
 
   const toggleDeafen = useCallback(() => {
     setDeafened((d) => {
@@ -164,21 +164,21 @@ export function useVoiceGate({
     apply();
   }, [apply, inputMode, localStream]);
 
-  // Needs a stream as well: `micEnabled` is true before one exists and again
-  // after a teardown, which read as speaking with no mic at all.
-  const transmitting = micEnabled && localStream !== null;
-
   useEffect(() => setMirror('mic-state', { muted }), [muted, setMirror]);
 
   // The transmit gate, not the intent: peers render the same speaking cue we do.
-  useEffect(() => setMirror('speaking-state', { speaking: transmitting }), [transmitting, setMirror]);
+  useEffect(() => {
+    const announce = (): void => setMirror('speaking-state', { speaking: readTransmitting() });
+    announce();
+    return subscribeTransmitting(announce);
+  }, [setMirror]);
 
   useEffect(() => setMirror('deafen-state', { deafened }), [deafened, setMirror]);
 
   return {
     muted,
+    readMuted,
     deafened,
-    transmitting,
     toggleMute,
     toggleDeafen,
     actions: {

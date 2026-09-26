@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { PeerId } from '@chickadee/shared';
 import { getSharedAudioContext } from '../lib/audioContext';
+import { writeTransmitting } from '../lib/transmit';
 import { createMicProcessingGraph, isStaleDeviceError } from '../webrtc/mediaConstraints';
 import { deriveMediaProfile, type MediaProfile } from '../webrtc/mediaProfile';
 import { useAutoClearError } from './useAutoClearError';
@@ -22,7 +23,6 @@ export interface LocalMediaArgs {
 
 export interface LocalMedia {
   localStream: MediaStream | null;
-  micEnabled: boolean;
   micError: string | null;
   analyserNode: AnalyserNode | null;
   /** The processed track the mesh adds to every link. */
@@ -44,7 +44,8 @@ export interface LocalMedia {
 
 /**
  * This device's microphone: acquisition, the Web Audio processing graph, the
- * live constraint setters, and device switching.
+ * live constraint setters, and device switching. The only writer of
+ * lib/transmit.ts: wherever the mic goes live, flips or goes away.
  *
  * The processed track is a synthetic MediaStreamDestination output, so it
  * carries none of Chromium's mic DSP — those constraints are applied to the raw
@@ -60,7 +61,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
 
   const [analyserNode, setAnalyserNode] = useState<AnalyserNode | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [micEnabled, setMicEnabled] = useState(true);
   const [micError, setMicError] = useAutoClearError();
 
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -87,6 +87,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     if (analyserNodeRef.current) { analyserNodeRef.current.disconnect(); analyserNodeRef.current = null; }
     setAnalyserNode(null);
     setLocalStream(null);
+    writeTransmitting(false);
     setMicError('Microphone disconnected.');
   }, []);
 
@@ -150,6 +151,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         for (const track of sending.getAudioTracks()) {
           track.enabled = micEnabledRef.current;
         }
+        writeTransmitting(micEnabledRef.current);
         // Links created before the mic was ready take it through PeerLink, one built from
         // a peer's offer included: that offer left a trackless sender, which addTrack reuses.
         for (const link of linksRef.current.values()) {
@@ -163,7 +165,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
       .catch((err) => {
         console.error('getUserMedia failed', err);
         setMicError('No microphone available. You are in listen-only mode.');
-        setMicEnabled(false);
         micEnabledRef.current = false;
         localStreamRef.current = null;
         setAnalyserNode(null);
@@ -196,7 +197,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
       if (micEnabledRef.current === on) return;
       micEnabledRef.current = on;
       for (const track of stream.getAudioTracks()) track.enabled = on;
-      setMicEnabled(on);
+      writeTransmitting(on);
       // mic-state carries the mute INTENT and useVoiceGate sets it, not this:
       // the transmit gate calls this on every edge, and announcing those would
       // spam the room and flicker remote mute icons.
@@ -318,13 +319,12 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     micEnabledRef.current = true;
     setAnalyserNode(null);
     setLocalStream(null);
-    setMicEnabled(true);
+    writeTransmitting(false);
     setMicError(null);
   }, [setMicError]);
 
   return {
     localStream,
-    micEnabled,
     micError,
     analyserNode,
     localStreamRef,

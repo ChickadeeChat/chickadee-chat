@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { ControlBar } from './ControlBar';
 
 describe('ControlBar', () => {
+  beforeEach(() => {
+    resetTransmitting();
+  });
+
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
@@ -30,7 +35,6 @@ describe('ControlBar', () => {
     deafened: false,
     onToggleDeafen: vi.fn(),
     onOutputMenu: vi.fn(),
-    selfSpeaking: false,
     fillScreen: false,
     menuOpen: false,
   };
@@ -105,5 +109,18 @@ describe('ControlBar', () => {
     rerender(<ControlBar {...baseProps} sharingScreen={false} />);
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
+  });
+
+  it('pulses the input-mode button while we transmit', () => {
+    render(<ControlBar {...baseProps} />);
+    const transmit = (on: boolean): void => act(() => writeTransmitting(on));
+    const pulsing = (): boolean =>
+      screen.getByRole('button', { name: 'Voice' }).querySelector('.ctrl-btn__icon--speaking') !== null;
+    expect(pulsing()).toBe(false);
+
+    transmit(true);
+    expect(pulsing()).toBe(true);
+    transmit(false);
+    expect(pulsing()).toBe(false);
   });
 });

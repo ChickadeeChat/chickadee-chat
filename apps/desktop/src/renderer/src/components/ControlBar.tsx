@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { useTransmitting } from '../hooks/useTransmitting';
 
 type ButtonState = 'default' | 'active' | 'leave' | 'fade' | 'danger';
 
@@ -49,6 +50,12 @@ function ControlButton({
   );
 }
 
+/** Pulses while we transmit: the one part of the bar our own speaking edge re-renders. */
+function InputModeButton(props: Omit<Parameters<typeof ControlButton>[0], 'speaking'>): React.JSX.Element {
+  const transmitting = useTransmitting();
+  return <ControlButton {...props} speaking={transmitting} />;
+}
+
 interface ControlBarProps {
   micEnabled: boolean;
   hasMic: boolean;
@@ -75,7 +82,6 @@ interface ControlBarProps {
   onOutputMenu: (rect: DOMRect) => void;
   onMouseEnterReact?: () => void;
   onMouseLeaveReact?: () => void;
-  selfSpeaking: boolean;
   /** Fill screen (toggled from the stage video itself) puts the dock into floating/auto-hide mode. */
   fillScreen: boolean;
   /** A popover anchored to the bar is open. Its backdrop takes the hover that reveals the floating bar. */
@@ -105,7 +111,6 @@ export function ControlBar({
   onOutputMenu,
   onMouseEnterReact,
   onMouseLeaveReact,
-  selfSpeaking,
   fillScreen,
   menuOpen,
 }: ControlBarProps): React.JSX.Element {
@@ -174,13 +179,12 @@ export function ControlBar({
         </div>
 
         <div className="ctrl-group">
-          <ControlButton
+          <InputModeButton
             icon={INPUT_MODE_ICONS[inputMode]}
             label={inputMode === 'ptt' ? 'Push-Talk' : 'Voice'}
             state="default"
             title="Click to cycle: Voice Activation → Push-to-Talk"
             onClick={onCycleInputMode}
-            speaking={selfSpeaking}
           />
           <button
             className="ctrl-btn--chevron"

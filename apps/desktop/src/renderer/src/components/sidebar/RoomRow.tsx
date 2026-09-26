@@ -3,6 +3,7 @@ import { VolumeX, Lock, Settings } from 'lucide-react';
 import { roomCapacity, sanitizeAvatarDataUrl, type Room } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { usePresence } from '../../hooks/usePresence';
+import { useTransmitting } from '../../hooks/useTransmitting';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
 
@@ -18,7 +19,6 @@ interface RoomRowProps {
   selfColor: string;
   selfStatus: 'online' | 'idle' | 'dnd';
   selfAvatarUrl?: string | null;
-  selfSpeaking: boolean;
   mutedUserIds: Set<string>;
   onTogglePeerMute: (userId: string) => void;
   /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
@@ -39,7 +39,6 @@ export function RoomRow({
   selfColor,
   selfStatus,
   selfAvatarUrl,
-  selfSpeaking,
   mutedUserIds,
   onTogglePeerMute,
   onUserContextMenu,
@@ -118,7 +117,6 @@ export function RoomRow({
               key={u.id}
               user={u}
               active={active}
-              selfSpeaking={selfSpeaking}
               muted={mutedUserIds.has(u.id)}
               onTogglePeerMute={onTogglePeerMute}
               onUserContextMenu={onUserContextMenu}
@@ -133,7 +131,6 @@ export function RoomRow({
 interface RoomAvatarProps {
   user: SpaceUser;
   active: boolean;
-  selfSpeaking: boolean;
   muted: boolean;
   onTogglePeerMute: (userId: string) => void;
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
@@ -143,12 +140,12 @@ interface RoomAvatarProps {
 export function RoomAvatar({
   user: u,
   active,
-  selfSpeaking,
   muted,
   onTogglePeerMute,
   onUserContextMenu,
 }: RoomAvatarProps): React.JSX.Element {
   const peerSpeaking = usePresence((s) => s.peers.some((p) => p.userId === u.id && p.speaking));
+  const selfSpeaking = useTransmitting(u.id === 'self');
   const isSpeaking = u.id === 'self' ? selfSpeaking : peerSpeaking;
   const uAvatar = sanitizeAvatarDataUrl(u.avatarUrl);
   // Click another user's avatar to mute/unmute them — active room only, never self.

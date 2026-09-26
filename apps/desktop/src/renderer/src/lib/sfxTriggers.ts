@@ -98,18 +98,18 @@ export interface TransmitCueContext {
 }
 
 /**
- * Transmission-gate cue for a just-flipped micEnabled (VAD open/close, PTT key).
- * In voice mode, suppressed while manually muted (the gate close came from the
- * mute button, which has its own cue).
+ * Cue for a just-flipped transmit gate (VAD open/close, PTT key). In voice mode,
+ * suppressed while manually muted (the gate close came from the mute button,
+ * which has its own cue).
  */
 export function decideTransmitCue(
-  micEnabled: boolean,
+  transmitting: boolean,
   ctx: TransmitCueContext,
 ): 'transmit-open' | 'transmit-close' | null {
   if (!ctx.inRoom) return null;
   if (ctx.inputMode === 'voice' && !ctx.micButtonOn) return null;
   if (ctx.msSinceRoomChange <= POST_ROOM_CHANGE_SUPPRESS_MS) return null;
-  return micEnabled ? 'transmit-open' : 'transmit-close';
+  return transmitting ? 'transmit-open' : 'transmit-close';
 }
 
 export interface ScreenShareCueInput {

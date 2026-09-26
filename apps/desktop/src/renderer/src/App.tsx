@@ -595,15 +595,10 @@ export function App(): React.JSX.Element {
     vadReleaseMs,
     analyserNode: mesh.analyserNode,
     localStream: mesh.localStream,
-    micEnabled: mesh.micEnabled,
     setMicEnabled: mesh.setMicEnabled,
     setMirror: signaling.setMirror,
   });
   const deafened = voice.deafened;
-  // Both modes (PTT / voice activation) gate the mic, so a live mic means we're
-  // transmitting — which is also exactly the local "speaking" signal driving the
-  // self ripple AND the broadcast (so every client renders an identical ripple).
-  const selfSpeaking = voice.transmitting;
   // What the mic button reflects: the persistent mute intent, independent of mode
   // and of the transient transmit gate (so it doesn't flicker with VAD/PTT).
   const micButtonOn = !voice.muted;
@@ -1241,8 +1236,8 @@ export function App(): React.JSX.Element {
   useSfxEvents({
     currentSpaceId,
     currentRoomId,
-    micEnabled: mesh.micEnabled,
     micButtonOn,
+    readMuted: voice.readMuted,
     inputMode,
     inRoom,
     sharingIds: sharingScreenIdsStr,
@@ -1341,13 +1336,11 @@ export function App(): React.JSX.Element {
       <ParticipantTile
         displayName={displayName}
         isSelf
-        muted={!mesh.micEnabled}
-        intentionallyMuted={!micButtonOn}
+        muted={!micButtonOn}
         cameraOn={mesh.cameraEnabled}
         cameraStream={mesh.localStream}
         cameraVideoId={mesh.localStream?.getVideoTracks()[0]?.id ?? null}
         color={selfColor}
-        speaking={selfSpeaking}
         deafened={deafened}
         avatarUrl={localAvatarUrl}
         screenSharing={mesh.sharingScreen}
@@ -1726,7 +1719,6 @@ export function App(): React.JSX.Element {
           onToggleDeafen={voice.toggleDeafen}
           inputMode={inputMode}
           onCycleInputMode={cycleInputMode}
-          selfSpeaking={selfSpeaking}
           arrivedUserIds={arrivedUserIds}
           mutedUserIds={mutedUserIds}
           onTogglePeerMute={togglePeerMuteByUserId}
@@ -1850,7 +1842,6 @@ export function App(): React.JSX.Element {
               onOutputMenu={menus.openOutputMenu}
               onMouseEnterReact={menus.cancelReactionCloseTimeout}
               onMouseLeaveReact={menus.startReactionCloseTimeout}
-              selfSpeaking={selfSpeaking}
               fillScreen={fillScreenState.fillScreen}
               menuOpen={anyMenuOpen}
             />

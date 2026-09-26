@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import { onSettingChange, readSetting, writeSetting, writeSettings } from '../lib/settings';
+import { readTransmitting, resetTransmitting } from '../lib/transmit';
 import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
 import type { PeerLink } from '../webrtc/peerLink';
 import { useLocalMedia, type LocalMediaArgs } from './useLocalMedia';
@@ -65,6 +66,7 @@ beforeEach(() => {
   });
   // jsdom has no AudioContext: the shared one logs and the raw-stream path runs.
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  resetTransmitting();
 });
 
 afterEach(() => {
@@ -91,7 +93,9 @@ async function liveMic(deviceId = '') {
     // What App's onInputDeviceStale does.
     onInputDeviceStaleRef: { current: () => writeSetting('inputDeviceId', '') },
   };
+  let renders = 0;
   const { result } = renderHook(() => {
+    renders += 1;
     const media = useLocalMedia(args);
     useEffect(() => onSettingChange('inputDeviceId', media.setInputDevice), [media.setInputDevice]);
     useEffect(() => onSettingChange('noiseSuppression', media.setNoiseSuppression), [media.setNoiseSuppression]);
@@ -104,7 +108,7 @@ async function liveMic(deviceId = '') {
   const initial = fakeMic('initial');
   requests.shift()!.resolve(initial.stream);
   await flush();
-  return { result, link, initial };
+  return { result, link, initial, renders: () => renders };
 }
 
 describe('input device', () => {
@@ -215,6 +219,34 @@ describe('links that exist before the mic opens', () => {
       expect(link.setLocalAudioTrack).toHaveBeenCalledWith(mic.track, mic.stream);
       expect(link.pc.addTrack).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('whether we transmit', () => {
+  it('follows the mic without re-rendering the host', async () => {
+    const { result, renders } = await liveMic();
+    expect(readTransmitting()).toBe(true);
+    const before = renders();
+
+    act(() => result.current.setMicEnabled(false));
+    expect(readTransmitting()).toBe(false);
+    act(() => result.current.setMicEnabled(true));
+    expect(readTransmitting()).toBe(true);
+    expect(renders()).toBe(before);
+  });
+
+  it('stops when the mic dies or is released', async () => {
+    const { result, initial } = await liveMic();
+    act(() => initial.track.onended?.());
+    expect(readTransmitting()).toBe(false);
+
+    act(() => result.current.prepareMedia());
+    requests.shift()!.resolve(fakeMic('again').stream);
+    await flush();
+    expect(readTransmitting()).toBe(true);
+
+    act(() => result.current.resetLocalMedia());
+    expect(readTransmitting()).toBe(false);
   });
 });
 

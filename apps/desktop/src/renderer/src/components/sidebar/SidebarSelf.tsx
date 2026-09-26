@@ -5,6 +5,7 @@ import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
 import { SelfStatusMenu } from './SelfStatusMenu';
 import { INPUT_MODE_ICONS } from '../../lib/inputModeIcons';
+import { useTransmitting } from '../../hooks/useTransmitting';
 import { formatStatusExpiry, formatStatusLine } from '../../lib/customStatus';
 
 interface SidebarSelfProps {
@@ -32,13 +33,28 @@ interface SidebarSelfProps {
   onToggleDeafen: () => void;
   inputMode: 'voice' | 'ptt';
   onCycleInputMode: () => void;
-  selfSpeaking: boolean;
   inRoom: boolean;
   onLeaveRoom: () => void;
   /** Whether the local user is the Space Owner (renders the gold crown beside their name). */
   isOwner?: boolean;
   /** Who can browse this client's shared folder here; absent while nobody can. */
   sharingLabel?: string;
+}
+
+/** Pulses while we transmit: the one part of the footer our own speaking edge re-renders. */
+function InputModeMiniButton({ inputMode, onCycle }: { inputMode: 'voice' | 'ptt'; onCycle: () => void }): React.JSX.Element {
+  const transmitting = useTransmitting();
+  const Icon = INPUT_MODE_ICONS[inputMode];
+  return (
+    <button
+      className={`self__mini-btn${transmitting ? ' self__mini-btn--speaking' : ''}`}
+      onClick={onCycle}
+      title={inputMode === 'ptt' ? 'Push-Talk' : 'Voice'}
+      aria-label="Cycle input mode"
+    >
+      <Icon size={14} />
+    </button>
+  );
 }
 
 /** Sidebar footer: self avatar + presence dot, name, custom status, settings cog. */
@@ -64,14 +80,12 @@ export function SidebarSelf({
   onToggleDeafen,
   inputMode,
   onCycleInputMode,
-  selfSpeaking,
   inRoom,
   onLeaveRoom,
   isOwner = false,
   sharingLabel,
 }: SidebarSelfProps): React.JSX.Element {
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
-  const InputModeIcon = INPUT_MODE_ICONS[inputMode];
   // The 2x2 grid stands in for the Control Bar wherever there isn't one: the
   // compact dock hides it, and out of a room there is none — where the mic
   // button also can't be gated on `hasMic`, since the mesh is torn down and the
@@ -145,14 +159,7 @@ export function SidebarSelf({
             >
               {deafened ? <HeadphoneOff size={14} /> : <Headphones size={14} />}
             </button>
-            <button
-              className={`self__mini-btn${selfSpeaking ? ' self__mini-btn--speaking' : ''}`}
-              onClick={onCycleInputMode}
-              title={inputMode === 'ptt' ? 'Push-Talk' : 'Voice'}
-              aria-label="Cycle input mode"
-            >
-              <InputModeIcon size={14} />
-            </button>
+            <InputModeMiniButton inputMode={inputMode} onCycle={onCycleInputMode} />
             <button className="self__mini-btn" onClick={onOpenSettings} aria-label="Settings">
               <Settings size={14} />
             </button>

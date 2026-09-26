@@ -6,6 +6,7 @@ import type { Peer, Room, ServerMessage } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { applyPresenceUpdate } from '../../hooks/presenceReducer';
 import { resetPresence, writePresence } from '../../lib/presence';
+import { resetTransmitting, writeTransmitting } from '../../lib/transmit';
 import { RoomAvatar, RoomRow } from './RoomRow';
 
 // jsdom has no AnimationEvent, so React DOM would listen for the prefixed
@@ -26,6 +27,7 @@ const speak = (userId: string): void =>
 
 beforeEach(() => {
   resetPresence();
+  resetTransmitting();
   writePresence((s) => ({ ...s, peers: [member('a'), member('b')] }));
 });
 
@@ -51,7 +53,6 @@ const baseProps = {
   selfInitial: 'M',
   selfColor: '#ff6700',
   selfStatus: 'online' as const,
-  selfSpeaking: false,
   mutedUserIds: new Set<string>(),
   onTogglePeerMute: vi.fn(),
   onSelectRoom: vi.fn(),
@@ -94,17 +95,36 @@ describe('RoomRow refusal flash', () => {
 describe('RoomRow speaking outline', () => {
   it('outlines a speaking member, and ourselves while we transmit, in the room we are in', () => {
     speak('a');
+    act(() => writeTransmitting(true));
     const { container } = render(
-      <RoomRow {...baseProps} currentRoomId="duo" users={[inside('a'), inside('b')]} selfSpeaking />,
+      <RoomRow {...baseProps} currentRoomId="duo" users={[inside('a'), inside('b')]} />,
     );
     const speaking = [...container.querySelectorAll('.room-row__avatar--speaking')].map((el) => el.textContent);
     expect(speaking).toEqual(['M', 'A']);
   });
 
+  it('re-renders only our own avatar on our own edge', () => {
+    const commits: Record<string, number> = { self: 0, a: 0 };
+    const onRender = (id: string): void => void (commits[id] += 1);
+    const props = { active: true, muted: false, onTogglePeerMute: vi.fn() };
+    render(
+      <>
+        <Profiler id="self" onRender={onRender}><RoomAvatar {...props} user={inside('self')} /></Profiler>
+        <Profiler id="a" onRender={onRender}><RoomAvatar {...props} user={inside('a')} /></Profiler>
+      </>,
+    );
+    commits.self = 0;
+    commits.a = 0;
+
+    act(() => writeTransmitting(true));
+
+    expect(commits).toEqual({ self: 1, a: 0 });
+  });
+
   it("re-renders only the avatar of the member whose speaking changed", () => {
     const commits: Record<string, number> = { a: 0, b: 0 };
     const onRender = (id: string): void => void (commits[id] += 1);
-    const props = { active: true, selfSpeaking: false, muted: false, onTogglePeerMute: vi.fn() };
+    const props = { active: true, muted: false, onTogglePeerMute: vi.fn() };
     render(
       <>
         <Profiler id="a" onRender={onRender}><RoomAvatar {...props} user={inside('a')} /></Profiler>

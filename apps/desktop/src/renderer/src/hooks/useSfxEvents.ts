@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { playCue } from '../lib/sfx';
+import { readSetting } from '../lib/settings';
+import { readTransmitting, subscribeTransmitting } from '../lib/transmit';
 import {
   POST_SPACE_CHANGE_SUPPRESS_MS,
   decideLocalRoomCue,
@@ -13,14 +15,13 @@ import {
 interface UseSfxEventsOpts {
   currentSpaceId: string | null;
   currentRoomId: string | null;
-  /** Raw mic-enabled state — drives the transmission SFX (VAD gate / PTT key). */
-  micEnabled: boolean;
   /**
    * User-intent mic state (what the Mute button reflects).
-   * In voice mode this is `!voiceMuted`; in open/PTT it equals micEnabled.
-   * Changes only on deliberate mute actions, not on VAD gate transitions.
+   * Changes only on deliberate mute actions, not on gate edges.
    */
   micButtonOn: boolean;
+  /** The voice gate's `readMuted`: the intent at the moment a gate edge lands. */
+  readMuted: () => boolean;
   inputMode: 'voice' | 'ptt';
   inRoom: boolean;
   /** Comma-joined sorted ids (peers + a self sentinel) currently sharing their screen. */
@@ -37,8 +38,8 @@ interface UseSfxEventsOpts {
 export function useSfxEvents({
   currentSpaceId,
   currentRoomId,
-  micEnabled,
   micButtonOn,
+  readMuted,
   inputMode,
   inRoom,
   sharingIds,
@@ -50,7 +51,8 @@ export function useSfxEvents({
   const lastSpaceChangeRef = useRef<number>(0);
   const prevRoomIdRef = useRef<string | null>(null);
   const prevMicButtonOnRef = useRef<boolean | null>(null);
-  const prevMicEnabledRef = useRef<boolean | null>(null);
+  const inRoomRef = useRef(inRoom);
+  inRoomRef.current = inRoom;
   const prevSharingIdsRef = useRef<string>('');
   const prevSpotlightRef = useRef<{ holderId: string | null; kind: 'screen' | 'camera' | null }>({
     holderId: null,
@@ -102,20 +104,22 @@ export function useSfxEvents({
     if (cue) playCue(cue);
   }, [micButtonOn, inputMode]);
 
-  // Transmission sound — watches micEnabled in gated modes (VAD open/close, PTT key).
-  useEffect(() => {
-    const prev = prevMicEnabledRef.current;
-    prevMicEnabledRef.current = micEnabled;
-    if (prev === null || micEnabled === prev) return;
-
-    const cue = decideTransmitCue(micEnabled, {
-      inRoom,
-      inputMode,
-      micButtonOn,
-      msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
-    });
-    if (cue) playCue(cue);
-  }, [micEnabled, inRoom, inputMode, micButtonOn]);
+  // Transmission sound on each gate edge (VAD open/close, PTT key). A listener,
+  // so our own speaking edge renders nothing, and it reads its inputs at call
+  // time: a mute closes the gate before React renders the new intent.
+  useEffect(
+    () =>
+      subscribeTransmitting(() => {
+        const cue = decideTransmitCue(readTransmitting(), {
+          inRoom: inRoomRef.current,
+          inputMode: readSetting('inputMode'),
+          micButtonOn: !readMuted(),
+          msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
+        });
+        if (cue) playCue(cue);
+      }),
+    [readMuted],
+  );
 
   // Screen-share start/stop — self or any peer in the room.
   useEffect(() => {
