@@ -6,7 +6,7 @@ import { FakePeerConnection, installRtcFakes } from '../webrtc/rtcFakes';
 import { HEALTH_TICK_MS, MESH_CONNECT_TIMEOUT_MS } from '../webrtc/connectionHealthPolicy';
 import { resetPresence, writePresence } from '../lib/presence';
 import { usePeerMesh } from './usePeerMesh';
-import type { Signaling } from './useSignaling';
+import type { ConnectionStatus } from './useSignaling';
 
 /**
  * Hook-level tests for the mesh's link lifecycle.
@@ -17,21 +17,21 @@ import type { Signaling } from './useSignaling';
  * half had no coverage, and it is where the pure ladder's guarantees are either
  * honoured or quietly dropped.
  *
- * usePeerMesh reads four fields off `signaling` and the roster from the presence
- * store, so the transport fake is small; RTCPeerConnection comes from the shared
- * rtcFakes, the same way useSignaling.test.ts stubs WebSocket. A mirror set on
- * the Local Peer is logged as the message it goes out as, beside everything sent
- * directly.
+ * usePeerMesh takes three methods off `signaling` and reads the status and the
+ * roster from the presence store, so the transport fake is small;
+ * RTCPeerConnection comes from the shared rtcFakes, the same way
+ * useSignaling.test.ts stubs WebSocket. A mirror set on the Local Peer is logged
+ * as the message it goes out as, beside everything sent directly.
  */
 
 const peer = (id: string): Peer =>
   ({ id, userId: `u-${id}`, displayName: id, videoSubscriptions: [], wantsVideo: false }) as unknown as Peer;
 
-function setup(status: Signaling['status'] = 'connected') {
+function setup(status: ConnectionStatus = 'connected') {
+  writePresence((s) => ({ ...s, status }));
   const listeners = new Set<(msg: ServerMessage) => void>();
   const sent: ClientMessage[] = [];
   const base = {
-    status,
     send: (msg: ClientMessage) => void sent.push(msg),
     setMirror: (type: string, payload: object) => void sent.push({ type, ...payload } as ClientMessage),
     subscribe: (fn: (msg: ServerMessage) => void) => {
@@ -41,7 +41,7 @@ function setup(status: Signaling['status'] = 'connected') {
   };
 
   const view = renderHook(() =>
-    usePeerMesh(base as unknown as Signaling, {
+    usePeerMesh(base as unknown as Parameters<typeof usePeerMesh>[0], {
       iceServers: [],
       media: {} as never,
       userId: 'u-me',

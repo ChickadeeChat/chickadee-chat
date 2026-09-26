@@ -25,6 +25,7 @@ import { useAutoClearError } from './useAutoClearError';
 import { useScreenCapture } from './useScreenCapture';
 import { useLocalMedia } from './useLocalMedia';
 import { readPresence } from '../lib/presence';
+import { usePresence } from './usePresence';
 
 export interface RemoteMedia {
   cameraStream: MediaStream | null;
@@ -91,8 +92,12 @@ export interface PeerMeshOptions {
 }
 
 /** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
-export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): PeerMesh {
-  const { subscribe, send, status, setMirror } = signaling;
+export function usePeerMesh(
+  signaling: Pick<Signaling, 'subscribe' | 'send' | 'setMirror'>,
+  options: PeerMeshOptions,
+): PeerMesh {
+  const { subscribe, send, setMirror } = signaling;
+  const status = usePresence((s) => s.status);
 
   const { iceServers, media, userId, onHealthChange, onInputDeviceStale, onCameraDeviceStale } = options;
 

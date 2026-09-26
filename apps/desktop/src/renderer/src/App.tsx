@@ -289,7 +289,7 @@ export function App(): React.JSX.Element {
 
   // Per-peer volume + click-to-silence (silence = volume 0, persisted by userId).
   const { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds, resetAll: resetPeerVolumes } =
-    usePeerVolumes(signaling.peers, playMuteOtherCue);
+    usePeerVolumes(playMuteOtherCue);
 
   // Per-peer screen-share audio volume + click-to-silence — fully independent
   // of voice volume above (own persisted store, own live state).
@@ -298,7 +298,7 @@ export function App(): React.JSX.Element {
     handleVolumeChange: handleScreenVolumeChange,
     togglePeerMute: toggleScreenMute,
     resetAll: resetPeerScreenVolumes,
-  } = usePeerScreenVolumes(signaling.peers);
+  } = usePeerScreenVolumes();
 
   // Output device is a single global property of the shared audio context (all
   // playback funnels through it), so set the sink once here — not per-peer tile.
@@ -1003,7 +1003,6 @@ export function App(): React.JSX.Element {
     spawnFloat: floatParticles.spawn,
   });
   const soundboardSync = useSoundboardSync({
-    peers: signaling.peers,
     send: signaling.send,
     subscribe: signaling.subscribe,
     iceServers,

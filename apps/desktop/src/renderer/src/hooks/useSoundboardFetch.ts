@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Peer } from '@chickadee/shared';
+import { useEffect, useRef, useState } from 'react';
 import { lazyIo } from '../lib/saveIo';
+import { readPresence } from '../lib/presence';
+import { usePresence } from './usePresence';
 import { shouldAutoSyncFrom } from '../lib/soundboardTrust';
 import type { Pull } from '../webrtc/pull';
 import type { ReceiverIo } from '../webrtc/transferQueue';
@@ -15,7 +16,6 @@ import {
 
 export interface SoundboardFetchArgs {
   pull: Pull<'soundboard'>;
-  peers: Peer[];
   enabled: boolean;
   customEnabled: boolean;
 }
@@ -45,10 +45,10 @@ const cacheIo = (hash: string): ReceiverIo => {
  * local cache. Every clip of a request settles here once, through the pull's
  * payload or fail callback.
  */
-export function useSoundboardFetch({ pull, peers, enabled, customEnabled }: SoundboardFetchArgs): SoundboardFetch {
+export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardFetchArgs): SoundboardFetch {
   /** Hashes confirmed present in the local cache — own clips and completed fetches alike. */
   const cachedHashesRef = useRef<Set<string>>(new Set());
-  /** Hashes already queued or in-flight this session — avoids re-planning them on every peers[] change. */
+  /** Hashes already queued or in-flight this session, which no re-plan asks for again. */
   const requestedHashesRef = useRef<Set<string>>(new Set());
   /** Bytes pulled from each peer in the current window — the SYNC_BYTE_BUDGET_PER_PEER ledger. */
   const budgetRef = useRef<Map<string, PeerByteBudget>>(new Map());
@@ -60,11 +60,6 @@ export function useSoundboardFetch({ pull, peers, enabled, customEnabled }: Soun
   /** A render-visible copy of requestedHashesRef, republished wherever that set changes. */
   const [pendingHashes, setPendingHashes] = useState<ReadonlySet<string>>(new Set());
   const publishPending = (): void => setPendingHashes(new Set(requestedHashesRef.current));
-
-  // Read by the planning timer instead of closing over `peers`, so the effect
-  // can depend on the manifest signature alone (see advertisedKey below).
-  const peersRef = useRef(peers);
-  peersRef.current = peers;
 
   /**
    * Releasing a hash is not enough to get it fetched again: the planning effect
@@ -82,12 +77,11 @@ export function useSoundboardFetch({ pull, peers, enabled, customEnabled }: Soun
     }, FETCH_RETRY_DELAY_MS);
   };
 
-  // Keyed on a VALUE signature of what peers advertise, NOT on the `peers`
-  // array: applyPresenceUpdate rebuilds that on every presence message
-  // (speaking-state fires on every VAD edge), and since this effect arms a
-  // timer its own cleanup clears, identity-keying starves the planner in
-  // exactly the busy room the feature is for. `peers` is read through a ref.
-  const advertisedKey = useMemo(() => advertisedManifestKey(peers), [peers]);
+  // Keyed on what peers advertise and nothing else: this effect arms a timer its
+  // own cleanup clears, so a key that moved on every speaking edge would starve
+  // the planner in exactly the busy room the feature is for. The timer reads the
+  // latest roster itself.
+  const advertisedKey = usePresence((s) => advertisedManifestKey(s.peers));
 
   useEffect(() => {
     if (!enabled || !customEnabled) return;
@@ -95,7 +89,7 @@ export function useSoundboardFetch({ pull, peers, enabled, customEnabled }: Soun
 
     const timer = setTimeout(() => {
       void (async () => {
-        const currentPeers = peersRef.current;
+        const currentPeers = readPresence().peers;
         const toCheck: string[] = [];
         const seen = new Set<string>();
         for (const peer of currentPeers) {
@@ -126,7 +120,7 @@ export function useSoundboardFetch({ pull, peers, enabled, customEnabled }: Soun
         if (plan.length === 0) return;
 
         // Mark hashes requested as soon as they're QUEUED (not once actually
-        // sent) so a later peers[] change never re-plans the same hash while
+        // sent) so a later re-plan never asks for the same hash while
         // it's still waiting for a free concurrency slot. The byte budget and
         // the attempt count are charged here for the same reason — a queued
         // request has already committed to pulling those bytes.

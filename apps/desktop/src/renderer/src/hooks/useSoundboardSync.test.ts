@@ -4,6 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { ClientMessage, Peer, ServerMessage, SoundboardClipMeta } from '@chickadee/shared';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { FETCH_RETRY_DELAY_MS, SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy';
+import { resetPresence, writePresence } from '../lib/presence';
+import { applyPresenceUpdate } from './presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from './useSoundboardSync';
 
 const soundboard = {
@@ -24,6 +26,7 @@ beforeAll(() => {
 
 let restoreRtc: () => void;
 beforeEach(() => {
+  resetPresence();
   vi.useFakeTimers();
   restoreRtc = installRtcFakes();
   vi.clearAllMocks();
@@ -46,7 +49,9 @@ const peer = (id: string, userId: string, hashes: string[]) =>
   ({ id, userId, soundboardClips: hashes.map(clip) }) as unknown as Peer;
 const MINE = new Set(['mine']);
 
-function mount(initial: Partial<SoundboardSyncArgs> = {}) {
+/** `peers` is the room as presence reports it; the rest are the hook's own arguments. */
+function mount({ peers = [], ...initial }: Partial<SoundboardSyncArgs> & { peers?: Peer[] } = {}) {
+  writePresence((s) => ({ ...s, peers }));
   let listener: ((message: ServerMessage) => void) | null = null;
   const sent: ClientMessage[] = [];
   const send = (m: ClientMessage): void => {
@@ -61,7 +66,6 @@ function mount(initial: Partial<SoundboardSyncArgs> = {}) {
   const hook = renderHook(
     (props: Partial<SoundboardSyncArgs>) =>
       useSoundboardSync({
-        peers: [],
         send,
         subscribe,
         iceServers: [],
@@ -131,11 +135,15 @@ describe('soundboard sync: pulling', () => {
     expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a', 'peer-a']);
   });
 
-  // `peers` is rebuilt on every VAD edge; keyed on it, the wait would restart forever in a busy room.
-  it('keeps waiting through a new peers array that advertises the same clips', async () => {
+  // A speaking edge rebuilds `peers`; keyed on it, the wait would restart forever in a busy room.
+  it('keeps waiting through a speaking edge', async () => {
     const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
     await flush(1000);
-    m.hook.rerender({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    act(() =>
+      writePresence((s) =>
+        applyPresenceUpdate(s, { type: 'speaking-state', from: 'peer-a', speaking: true } as ServerMessage),
+      ),
+    );
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS - 1000);
     expect(m.ofType('soundboard-fetch-request')).toHaveLength(1);
   });

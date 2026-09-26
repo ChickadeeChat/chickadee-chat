@@ -32,3 +32,14 @@ export function writePresence(next: SignalingState | ((prev: SignalingState) => 
 export function resetPresence(): void {
   writePresence(INITIAL);
 }
+
+export interface PresenceMember {
+  id: string;
+  userId: string;
+}
+
+/** Who is in the room, which a speaking edge never changes. Pair it with `sameMembers`. */
+export const selectMembers = (s: SignalingState): PresenceMember[] => s.peers.map(({ id, userId }) => ({ id, userId }));
+
+export const sameMembers = (a: readonly PresenceMember[], b: readonly PresenceMember[]): boolean =>
+  a.length === b.length && a.every((m, i) => m.id === b[i].id && m.userId === b[i].userId);
