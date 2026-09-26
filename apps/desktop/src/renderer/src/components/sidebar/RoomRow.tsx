@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { VolumeX, Lock, Settings } from 'lucide-react';
 import { roomCapacity, sanitizeAvatarDataUrl, type Room } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
+import { usePresence } from '../../hooks/usePresence';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
 
@@ -18,7 +19,6 @@ interface RoomRowProps {
   selfStatus: 'online' | 'idle' | 'dnd';
   selfAvatarUrl?: string | null;
   selfSpeaking: boolean;
-  speakingUserIds: Set<string>;
   mutedUserIds: Set<string>;
   onTogglePeerMute: (userId: string) => void;
   /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
@@ -40,7 +40,6 @@ export function RoomRow({
   selfStatus,
   selfAvatarUrl,
   selfSpeaking,
-  speakingUserIds,
   mutedUserIds,
   onTogglePeerMute,
   onUserContextMenu,
@@ -74,48 +73,6 @@ export function RoomRow({
   const cap = roomCapacity(r);
   const occupancy = roomUsers.length;
   const full = occupancy >= cap;
-
-  const renderAvatar = (u: SpaceUser): React.JSX.Element => {
-    const uAvatar = sanitizeAvatarDataUrl(u.avatarUrl);
-    const isSpeaking = u.id === 'self' ? selfSpeaking : speakingUserIds.has(u.id);
-    // Click another user's avatar to mute/unmute them — active room only, never self.
-    const muteClickable = active && u.id !== 'self';
-    const muted = mutedUserIds.has(u.id);
-    return (
-      <div
-        key={u.id}
-        className={`avatar avatar--sm room-row__avatar${isSpeaking ? ' room-row__avatar--speaking' : ''}${muteClickable ? ' room-row__avatar--mutable' : ''}`}
-        style={{
-          ...(uAvatar ? {} : { background: u.color }),
-          '--avatar-accent': u.color,
-        } as React.CSSProperties}
-        {...(muteClickable
-          ? {
-            role: 'button',
-            title: muted ? `Unmute ${u.name}` : `Mute ${u.name}`,
-            'aria-label': muted ? `Unmute ${u.name}` : `Mute ${u.name}`,
-            onClick: (e: React.MouseEvent) => {
-              e.stopPropagation();
-              onTogglePeerMute(u.id);
-            },
-            onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
-              if (!onUserContextMenu) return;
-              e.preventDefault();
-              const p = contextMenuAnchor(e);
-              onUserContextMenu(u.id, u.name, p.x, p.y);
-            },
-          }
-          : {})}
-      >
-        {uAvatar ? <img src={uAvatar} alt={u.name} /> : u.initial}
-        {muteClickable && muted && (
-          <span className="room-row__avatar-mute">
-            <VolumeX size={11} strokeWidth={2.5} />
-          </span>
-        )}
-      </div>
-    );
-  };
 
   return (
     <div key={r.id} className={`room-row${active ? ' room-row--active' : ''}`}>
@@ -156,8 +113,76 @@ export function RoomRow({
       </button>
       {active && roomUsers.length > 0 && (
         <div className="room-row__avatar-strip">
-          {roomUsers.map(renderAvatar)}
+          {roomUsers.map((u) => (
+            <RoomAvatar
+              key={u.id}
+              user={u}
+              active={active}
+              selfSpeaking={selfSpeaking}
+              muted={mutedUserIds.has(u.id)}
+              onTogglePeerMute={onTogglePeerMute}
+              onUserContextMenu={onUserContextMenu}
+            />
+          ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+interface RoomAvatarProps {
+  user: SpaceUser;
+  active: boolean;
+  selfSpeaking: boolean;
+  muted: boolean;
+  onTogglePeerMute: (userId: string) => void;
+  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
+}
+
+/** One member's avatar. It selects its own speaking flag, so a speaking edge re-renders this avatar alone. */
+export function RoomAvatar({
+  user: u,
+  active,
+  selfSpeaking,
+  muted,
+  onTogglePeerMute,
+  onUserContextMenu,
+}: RoomAvatarProps): React.JSX.Element {
+  const peerSpeaking = usePresence((s) => s.peers.some((p) => p.userId === u.id && p.speaking));
+  const isSpeaking = u.id === 'self' ? selfSpeaking : peerSpeaking;
+  const uAvatar = sanitizeAvatarDataUrl(u.avatarUrl);
+  // Click another user's avatar to mute/unmute them — active room only, never self.
+  const muteClickable = active && u.id !== 'self';
+  return (
+    <div
+      className={`avatar avatar--sm room-row__avatar${isSpeaking ? ' room-row__avatar--speaking' : ''}${muteClickable ? ' room-row__avatar--mutable' : ''}`}
+      style={{
+        ...(uAvatar ? {} : { background: u.color }),
+        '--avatar-accent': u.color,
+      } as React.CSSProperties}
+      {...(muteClickable
+        ? {
+          role: 'button',
+          title: muted ? `Unmute ${u.name}` : `Mute ${u.name}`,
+          'aria-label': muted ? `Unmute ${u.name}` : `Mute ${u.name}`,
+          onClick: (e: React.MouseEvent) => {
+            e.stopPropagation();
+            onTogglePeerMute(u.id);
+          },
+          onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
+            if (!onUserContextMenu) return;
+            e.preventDefault();
+            const p = contextMenuAnchor(e);
+            onUserContextMenu(u.id, u.name, p.x, p.y);
+          },
+        }
+        : {})}
+    >
+      {uAvatar ? <img src={uAvatar} alt={u.name} /> : u.initial}
+      {muteClickable && muted && (
+        <span className="room-row__avatar-mute">
+          <VolumeX size={11} strokeWidth={2.5} />
+        </span>
       )}
     </div>
   );

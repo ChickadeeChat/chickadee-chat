@@ -48,6 +48,8 @@ import { useVoiceGate } from './hooks/useVoiceGate';
 import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
+import { usePresence } from './hooks/usePresence';
+import { readPresence, sameFields, sameMembers, samePresenceList, selectMembers } from './lib/presence';
 import { useCustomSfx } from './hooks/useCustomSfx';
 import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
@@ -65,7 +67,6 @@ import { useFillScreen } from './hooks/useFillScreen';
 import { isTextEntryTarget } from './lib/soundboardPositions';
 import { selectStage } from './lib/stageSelection';
 import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
-import { resolveCustomStatus } from './lib/customStatus';
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
 import { onSettingChange, readSetting, store, writeSetting } from './lib/settings';
@@ -77,6 +78,7 @@ import { SidebarLive } from './components/sidebar/SidebarLive';
 import { TitleBar } from './components/TitleBar';
 import { ControlBar } from './components/ControlBar';
 import { ParticipantTile } from './components/ParticipantTile';
+import { PeerTile } from './components/PeerTile';
 import { ScreenView } from './components/ScreenView';
 import { ChatPanel } from './components/ChatPanel';
 import { SoundboardPanel, type SoundboardBlock } from './components/SoundboardPanel';
@@ -151,6 +153,22 @@ function slugify(label: string): string {
 export function App(): React.JSX.Element {
   const iceServers = useMemo(() => window.chickadee?.iceServers ?? DEFAULT_ICE_SERVERS, []);
   const signaling = useSignaling();
+  // Presence by slice: none of these moves on a speaking edge.
+  const status = usePresence((s) => s.status);
+  const selfId = usePresence((s) => s.selfId);
+  const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
+  const spotlightKind = usePresence((s) => s.spotlightKind);
+  const moderatorId = usePresence((s) => s.moderatorId);
+  const members = usePresence(selectMembers, sameMembers);
+  const spacePresence = usePresence((s) => s.spacePresence);
+  const lockedRooms = usePresence((s) => s.lockedRooms);
+  const mutedSoundboards = usePresence((s) => s.mutedSoundboards);
+  const liveSpaceLocked = usePresence((s) => s.spaceLocked);
+  const liveSharedFoldersOff = usePresence((s) => s.sharedFoldersOff);
+  const liveFallbackUrls = usePresence((s) => s.spaceFallbackUrls);
+  const endpoint = usePresence((s) => s.endpoint);
+  const usingFallback = usePresence((s) => s.usingFallback);
+  const connectionError = usePresence((s) => s.error);
   const [noiseSuppression] = useSetting('noiseSuppression');
   const [echoCancellation] = useSetting('echoCancellation');
   const [autoGainControl] = useSetting('autoGainControl');
@@ -181,17 +199,15 @@ export function App(): React.JSX.Element {
   // Which peers are watching OUR stage stream (their subscriptions include us) —
   // the count drives the adaptive upload budget for the high-quality stage
   // encoding; the names feed the "who's watching" display on the stage itself.
-  const selfWatchers = useMemo(
-    () => signaling.peers.filter((p) => p.videoSubscriptions?.includes(userId)),
-    [signaling.peers, userId],
+  const selfWatcherNames = usePresence(
+    (s) => s.peers.filter((p) => p.videoSubscriptions?.includes(userId)).map((p) => p.displayName),
+    samePresenceList,
   );
-  const selfWatcherCount = selfWatchers.length;
+  const selfWatcherCount = selfWatcherNames.length;
   // Which of our streams (if any) currently holds the room stage, per the
   // server-authoritative spotlight — 'stage' encoding for that kind, thumbnails else.
   const myStageKind: 'screen' | 'camera' | null =
-    signaling.spotlightHolderId != null && signaling.spotlightHolderId === signaling.selfId
-      ? signaling.spotlightKind
-      : null;
+    spotlightHolderId != null && spotlightHolderId === selfId ? spotlightKind : null;
   // The stage upload budget in bits/sec (0 = unlimited), from the user's Mbps setting.
   const uploadBudgetBps = uploadBudgetMbps > 0 ? uploadBudgetMbps * 1_000_000 : 0;
   const { customSfxSlots, customSfxBusySlot, customSfxError, chooseFile: chooseCustomSfxFile, resetSlot: resetCustomSfxSlot, previewSlot: previewCustomSfxSlot } = useCustomSfx();
@@ -563,12 +579,6 @@ export function App(): React.JSX.Element {
     setChatUnreadCount(0);
   }, [chat.hydrate]);
   useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearChatView(); }), [clearChatView]);
-  // Stable userIds of peers currently speaking — drives the compact sidebar's
-  // per-avatar speaking outline (self handled separately via selfSpeaking).
-  const speakingUserIds = useMemo(
-    () => new Set(signaling.peers.filter((p) => p.speaking).map((p) => p.userId)),
-    [signaling.peers],
-  );
 
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
@@ -598,7 +608,7 @@ export function App(): React.JSX.Element {
   // and of the transient transmit gate (so it doesn't flicker with VAD/PTT).
   const micButtonOn = !voice.muted;
   const currentRoomCap = MAX_PEERS_HYBRID;
-  const totalInRoom = inRoom ? signaling.peers.length + 1 : 0;
+  const totalInRoom = inRoom ? members.length + 1 : 0;
   const rawUsers = useSpacePresence(rooms);
 
   // The USERS list shows only OTHER users — self has its own section at the
@@ -686,7 +696,7 @@ export function App(): React.JSX.Element {
   // Only an OCCUPIED room: the server no-ops an empty one, since nothing would
   // ever clear its lock. One rule for the menu and Room Settings.
   const canLockRoom = (roomId: string): boolean =>
-    signaling.status === 'connected' &&
+    status === 'connected' &&
     can('lock-room', { inMyRoom: roomId === currentRoomId }) &&
     (roomId === currentRoomId || users.some((u) => u.roomId === roomId));
 
@@ -729,17 +739,17 @@ export function App(): React.JSX.Element {
   // schema: that field is a connection-effect dep, so writing it here would tear
   // down the mesh on every failover).
   useEffect(() => {
-    if (signaling.status === 'connected' && signaling.endpoint && currentSpaceId) {
-      store.setLastGoodSignalingUrl(currentSpaceId, signaling.endpoint);
+    if (status === 'connected' && endpoint && currentSpaceId) {
+      store.setLastGoodSignalingUrl(currentSpaceId, endpoint);
     }
-  }, [signaling.status, signaling.endpoint, currentSpaceId]);
+  }, [status, endpoint, currentSpaceId]);
 
   useSpaceSync({
     subscribe: signaling.subscribe,
     send: signaling.send,
     currentSpaceId,
     currentRoomId,
-    connected: signaling.status === 'connected',
+    connected: status === 'connected',
     userId,
     leaveRoom,
     setModNotice,
@@ -781,7 +791,7 @@ export function App(): React.JSX.Element {
     // Locked and full rooms are refused here, and the row flashes whatever refused
     // it. The server refuses them too, but only after leaving the current room,
     // so this pre-block is what keeps you where you were.
-    if (signaling.lockedRooms.includes(id) && !amOwner) return 'room-locked';
+    if (lockedRooms.includes(id) && !amOwner) return 'room-locked';
     const target = rooms.find((r) => r.id === id);
     const occupancy = users.filter((u) => u.roomId === id).length;
     if (target && occupancy >= roomCapacity(target)) return 'room-full';
@@ -895,7 +905,7 @@ export function App(): React.JSX.Element {
   const sharedFolderStatus = useSharedFolderStatus(false);
   const sharingLive = sharedFolderEnabled && sharedFolderStatus?.state === 'ready';
   const sharedFoldersOff =
-    signaling.status === 'connected' ? signaling.sharedFoldersOff : (activeSpace?.sharedFoldersOff ?? false);
+    status === 'connected' ? liveSharedFoldersOff : (activeSpace?.sharedFoldersOff ?? false);
   const shareAudience = sharingLive && !sharedFoldersOff ? audienceFor(sharedFolderSpaces, currentSpaceId) : undefined;
   // Presence carries Everyone mode only; Trusted Folder Viewers get directed notices.
   useEffect(() => {
@@ -921,7 +931,7 @@ export function App(): React.JSX.Element {
       else if (status === 'error') playCue('transfer-failed');
     },
     selfUserId: userId,
-    selfSessionId: signaling.status === 'connected' ? (signaling.selfId ?? '') : '',
+    selfSessionId: status === 'connected' ? (selfId ?? '') : '',
     currentSpaceId,
     sharingLive,
     spaceOff: sharedFoldersOff,
@@ -932,12 +942,12 @@ export function App(): React.JSX.Element {
   const browsableUserIds = useMemo(() => {
     const ids = new Set<string>();
     if (sharedFoldersOff) return ids;
-    for (const p of signaling.spacePresence) {
+    for (const p of spacePresence) {
       if (p.leftAt !== undefined || p.peer.userId === userId) continue;
       if (p.peer.sharedFolder || grantedSessions.has(p.peer.id)) ids.add(p.peer.userId);
     }
     return ids;
-  }, [sharedFoldersOff, signaling.spacePresence, grantedSessions, userId]);
+  }, [sharedFoldersOff, spacePresence, grantedSessions, userId]);
   const [browseTarget, setBrowseTarget] = useState<{ userId: string; name: string } | null>(null);
   const openBrowser = useCallback((id: string, name: string) => setBrowseTarget({ userId: id, name }), []);
   useEffect(() => {
@@ -982,7 +992,7 @@ export function App(): React.JSX.Element {
   const roomChatOff = roomFeaturesOff.includes('chat');
   const roomReactionsOff = roomFeaturesOff.includes('reactions');
   const soundboardBlock: SoundboardBlock =
-    roomSoundboardOff ? 'room-off' : signaling.mutedSoundboards.includes(userId) ? 'muted' : null;
+    roomSoundboardOff ? 'room-off' : mutedSoundboards.includes(userId) ? 'muted' : null;
   const soundboardPlayback = useSoundboardPlayback({
     subscribe: signaling.subscribe,
     send: signaling.send,
@@ -1189,22 +1199,23 @@ export function App(): React.JSX.Element {
   // camera off / left), so `subscribed` flips false and the Watch button
   // reappears when they share again. Also re-broadcasts the trimmed sink-state
   // (the effect above keys on videoSubscriptions), releasing the sender's track.
+  const watchableUserIds = usePresence(
+    (s) => s.peers.filter((p) => p.screenStreamId || p.cameraOn).map((p) => p.userId),
+    samePresenceList,
+  );
   useEffect(() => {
     setVideoSubscriptions((prev) => {
-      const watchable = new Set(
-        signaling.peers.filter((p) => p.screenStreamId || p.cameraOn).map((p) => p.userId),
-      );
-      const next = prev.filter((uid) => watchable.has(uid));
+      const next = prev.filter((uid) => watchableUserIds.includes(uid));
       return next.length === prev.length ? prev : next;
     });
-  }, [signaling.peers]);
+  }, [watchableUserIds]);
 
   // Reset selected room if connection hits a terminal state (closed, kicked, or error)
   useEffect(() => {
-    if (signaling.status === 'kicked' || signaling.status === 'error' || signaling.status === 'closed') {
+    if (status === 'kicked' || status === 'error' || status === 'closed') {
       setCurrentRoomId(null);
     }
-  }, [signaling.status]);
+  }, [status]);
 
   const { arrivedUserIds } = usePresenceEvents({
     currentRoomId,
@@ -1217,11 +1228,15 @@ export function App(): React.JSX.Element {
 
   // Comma-joined ids currently sharing their screen (a '_self' sentinel plus
   // any peer with a live screenStreamId), for the screen-share start/stop cue.
+  const sharingPeerIds = usePresence(
+    (s) => s.peers.filter((p) => p.screenStreamId).map((p) => p.id),
+    samePresenceList,
+  );
   const sharingScreenIdsStr = useMemo(() => {
-    const ids = signaling.peers.filter((p) => p.screenStreamId).map((p) => p.id);
+    const ids = [...sharingPeerIds];
     if (mesh.sharingScreen) ids.push('_self');
     return ids.sort().join(',');
-  }, [signaling.peers, mesh.sharingScreen]);
+  }, [sharingPeerIds, mesh.sharingScreen]);
 
   useSfxEvents({
     currentSpaceId,
@@ -1231,8 +1246,8 @@ export function App(): React.JSX.Element {
     inputMode,
     inRoom,
     sharingIds: sharingScreenIdsStr,
-    spotlightHolderId: signaling.spotlightHolderId,
-    spotlightKind: signaling.spotlightKind,
+    spotlightHolderId: spotlightHolderId,
+    spotlightKind: spotlightKind,
   });
 
   // One definition of what each bindable action DOES, so the key path and the
@@ -1343,46 +1358,30 @@ export function App(): React.JSX.Element {
         statusEmoji={customStatus?.emoji ?? ''}
         statusText={customStatus?.text ?? ''}
       />
-      {signaling.peers.map((peer) => {
-        const media = mesh.remote[peer.id];
-        const subscribed = videoSubscriptions.includes(peer.userId);
-        // Re-validated before render for the same reason the accent color is:
-        // a Space may point at ANY signaling URL, so wire data is never trusted.
-        const peerStatus = resolveCustomStatus(peer.customStatus);
+      {members.map(({ id, userId: peerUserId }) => {
+        const media = mesh.remote[id];
         return (
-          <ParticipantTile
-            key={peer.id}
-            displayName={peer.displayName}
-            isSelf={false}
-            muted={peer.muted}
-            speaking={peer.speaking}
-            cameraOn={peer.cameraOn}
+          <PeerTile
+            key={id}
+            peerId={id}
             cameraStream={media?.cameraStream ?? null}
             cameraVideoId={media?.cameraVideoId ?? null}
-            color={resolveAccentColor(peer.accentColor, peer.userId)}
             connectionState={media?.connectionState ?? 'new'}
             health={media?.health ?? 'ok'}
-            avatarUrl={peer.avatarDataUrl ?? null}
-            volume={deafened ? 0 : (volumes[peer.id] ?? 1) * outputVolume}
-            peerVolume={volumes[peer.id] ?? 1}
-            peerId={peer.id}
-            userId={peer.userId}
+            volume={deafened ? 0 : (volumes[id] ?? 1) * outputVolume}
+            peerVolume={volumes[id] ?? 1}
             onVolumeChange={handleVolumeChange}
             onToggleMute={togglePeerMute}
-            soundboardMuted={soundboardMutedUsers.includes(peer.userId)}
+            soundboardMuted={soundboardMutedUsers.includes(peerUserId)}
             onToggleSoundboardMute={toggleSoundboardMuteForUser}
-            deafened={peer.deafened}
             normalize={normalizeVoices}
-            screenSharing={!!peer.screenStreamId}
             windowVisible={mediaVisible}
-            subscribed={subscribed}
+            subscribed={videoSubscriptions.includes(peerUserId)}
             onJoinVideo={joinVideo}
             onLeaveVideo={leaveVideo}
-            role={peer.userId === ownerUserId ? 'owner' : peer.id === signaling.moderatorId ? 'moderator' : null}
-            statusEmoji={peerStatus?.emoji ?? ''}
-            statusText={peerStatus?.text ?? ''}
+            role={peerUserId === ownerUserId ? 'owner' : id === moderatorId ? 'moderator' : null}
             onUserContextMenu={openUserMenu}
-            arrived={arrivedUserIds.has(peer.userId)}
+            arrived={arrivedUserIds.has(peerUserId)}
           />
         );
       })}
@@ -1395,17 +1394,21 @@ export function App(): React.JSX.Element {
   // large "Watch" placeholder.
   const stageSel = selectStage({
     myStageKind,
-    spotlightHolderId: signaling.spotlightHolderId,
-    spotlightKind: signaling.spotlightKind,
-    peers: signaling.peers,
+    spotlightHolderId,
+    spotlightKind,
+    peers: members,
     subscribedUserIds: videoSubscriptions,
   });
   const isSelfStage = stageSel.isSelfStage;
   const theater = stageSel.theater;
-  const stagePeer =
-    stageSel.stagePeerId != null
-      ? signaling.peers.find((p) => p.id === stageSel.stagePeerId) ?? null
+  // Only what the stage shows, field by field: the holder's whole Peer changes
+  // on each of their own speaking edges.
+  const stagePeer = usePresence((s) => {
+    const p = s.peers.find((q) => q.id === stageSel.stagePeerId);
+    return p
+      ? { id: p.id, userId: p.userId, displayName: p.displayName, avatarDataUrl: p.avatarDataUrl ?? null, accentColor: p.accentColor }
       : null;
+  }, sameFields);
   const stagePlaceholderColor = stagePeer ? resolveAccentColor(stagePeer.accentColor, stagePeer.userId) : selfColor;
   const stageStream: MediaStream | null =
     stageSel.stageSource === 'local-screen'
@@ -1490,27 +1493,28 @@ export function App(): React.JSX.Element {
   }, [anyOverlayOpen, chatEnabled, chatOpen, setChatVisible]);
 
   const errors = [mesh.micError, mesh.cameraError, mesh.screenError, chatImageError, modNotice].filter(Boolean);
-  const showReconnecting = signaling.status === 'reconnecting';
-  const showConnError = (signaling.status === 'error' || signaling.status === 'kicked') && !!signaling.error;
+  const showReconnecting = status === 'reconnecting';
+  const showConnError = (status === 'error' || status === 'kicked') && !!connectionError;
 
   // Live name/color/avatar per userId, so a rename applies to old messages
   // rather than them keeping a receive-time snapshot forever.
   //
-  // Keyed on a SIGNATURE, never on `signaling.peers` identity: that array is
-  // rebuilt on every VAD edge, and a new Map identity would bust every memoized
-  // message row several times a second. The avatar contributes only its LENGTH —
-  // joining a 256 KB data URL per render would cost more than the re-renders it
-  // saves, and a collision is cosmetic.
-  const chatIdentityKey =
-    `${ownerUserId ?? ''}|${signaling.moderatorId ?? ''}|` +
-    signaling.peers
-      .map((p) => `${p.userId}|${p.displayName}|${p.accentColor}|${p.avatarDataUrl?.length ?? 0}`)
-      .join('\0');
+  // Keyed on a SIGNATURE of what the rows show, so a speaking edge leaves every
+  // memoized message row alone. The avatar contributes only its LENGTH —
+  // joining a 256 KB data URL on every presence write would cost more than the
+  // re-renders it saves, and a collision is cosmetic.
+  const chatIdentityKey = usePresence(
+    (s) =>
+      `${ownerUserId ?? ''}|${s.moderatorId ?? ''}|` +
+      s.peers
+        .map((p) => `${p.userId}|${p.displayName}|${p.accentColor}|${p.avatarDataUrl?.length ?? 0}`)
+        .join('\0'),
+  );
   const chatIdentities = useMemo(() => {
     const map = new Map<string, ChatIdentity>();
-    for (const p of signaling.peers) {
+    for (const p of readPresence().peers) {
       const role: 'owner' | 'moderator' | null =
-        p.userId === ownerUserId ? 'owner' : p.id === signaling.moderatorId ? 'moderator' : null;
+        p.userId === ownerUserId ? 'owner' : p.id === moderatorId ? 'moderator' : null;
       map.set(p.userId, {
         name: p.displayName,
         color: resolveAccentColor(p.accentColor, p.userId),
@@ -1536,14 +1540,14 @@ export function App(): React.JSX.Element {
     selfColor,
     localAvatarUrl,
     ownerUserId,
-    signaling.moderatorId,
+    moderatorId,
     amOwner,
     amModerator,
   ]);
 
   // Names for @-mention autocomplete. Self is excluded — you can't ping yourself.
   const chatMemberNames = useMemo(
-    () => signaling.peers.map((p) => p.displayName).filter(Boolean),
+    () => readPresence().peers.map((p) => p.displayName).filter(Boolean),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chatIdentityKey],
   );
@@ -1596,7 +1600,6 @@ export function App(): React.JSX.Element {
     soundboardPanelOpen && inRoom ? (
       <SoundboardPanel
         pendingHashes={soundboardSync.pendingHashes}
-        peers={signaling.peers}
         presetsEnabled={soundboardPresetsEnabled}
         customEnabled={soundboardCustomEnabled}
         peerSoundsEnabled={soundboardShowPeerSounds}
@@ -1693,7 +1696,7 @@ export function App(): React.JSX.Element {
           selfName={displayName}
           selfColor={selfColor}
           selfAvatarUrl={localAvatarUrl}
-          online={signaling.status === 'connected'}
+          online={status === 'connected'}
           onOpenSettings={() => setSettingsOpen(true)}
           spaces={spaces}
           activeSpaceId={currentSpaceId}
@@ -1702,7 +1705,7 @@ export function App(): React.JSX.Element {
           onJoinSpace={() => setSpaceSetup('join')}
           onDeleteSpace={deleteSpace}
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
-          spaceLocked={signaling.status === 'connected' ? signaling.spaceLocked : (spaces.find((s) => s.id === currentSpaceId)?.locked ?? false)}
+          spaceLocked={status === 'connected' ? liveSpaceLocked : (spaces.find((s) => s.id === currentSpaceId)?.locked ?? false)}
           onToggleSpaceLock={toggleSpaceLock}
           selfStatus={selfStatus}
           onChangeStatus={applyStatus}
@@ -1724,7 +1727,6 @@ export function App(): React.JSX.Element {
           inputMode={inputMode}
           onCycleInputMode={cycleInputMode}
           selfSpeaking={selfSpeaking}
-          speakingUserIds={speakingUserIds}
           arrivedUserIds={arrivedUserIds}
           mutedUserIds={mutedUserIds}
           onTogglePeerMute={togglePeerMuteByUserId}
@@ -1737,7 +1739,7 @@ export function App(): React.JSX.Element {
           ownerUserId={ownerUserId}
           moderatorUserId={moderatorUserId}
           amOwner={amOwner}
-          lockedRoomIds={signaling.lockedRooms}
+          lockedRoomIds={lockedRooms}
           onToggleRoomLock={toggleRoomLock}
           onToggleRoomFeature={setRoomFeature}
           onUserContextMenu={openUserMenu}
@@ -1769,13 +1771,13 @@ export function App(): React.JSX.Element {
                   <div className="stage" data-count={1}>
                     {stageStream ? (
                       <ScreenView
-                        key={`stage-${signaling.spotlightHolderId}`}
+                        key={`stage-${spotlightHolderId}`}
                         displayName={stageName}
                         isSelf={isSelfStage}
-                        kind={signaling.spotlightKind ?? 'screen'}
+                        kind={spotlightKind ?? 'screen'}
                         stream={stageStream}
                         windowVisible={mediaVisible}
-                        watcherNames={isSelfStage ? selfWatchers.map((p) => p.displayName) : undefined}
+                        watcherNames={isSelfStage ? selfWatcherNames : undefined}
                         screenAudioVolume={isRemoteScreenStage ? stageScreenAudioVolume : undefined}
                         screenAudioLevel={isRemoteScreenStage ? stageScreenAudioLevel : undefined}
                         onScreenAudioVolumeChange={
@@ -1982,8 +1984,8 @@ export function App(): React.JSX.Element {
             <div className="toasts" style={toastStyle}>
             {showConnError && (
               <div className="toast toast--conn">
-                <span>{signaling.error}</span>
-                {signaling.status === 'error' && (
+                <span>{connectionError}</span>
+                {status === 'error' && (
                   <button type="button" className="btn btn--primary toast__action" onClick={signaling.reconnect}>
                     Reconnect
                   </button>
@@ -2015,12 +2017,12 @@ export function App(): React.JSX.Element {
         </Suspense>
       )}
 
-      {userMenu && signaling.status === 'connected' && (() => {
+      {userMenu && status === 'connected' && (() => {
         const targetIsSelf = userMenu.userId === userId;
-        const targetPresence = signaling.spacePresence.find((p) => p.peer.userId === userMenu.userId);
+        const targetPresence = spacePresence.find((p) => p.peer.userId === userMenu.userId);
         const targetOnline = targetPresence != null && targetPresence.leftAt === undefined;
         const targetInARoom = targetOnline && targetPresence.roomId != null;
-        const targetPeer = inRoom ? signaling.peers.find((p) => p.userId === userMenu.userId) : undefined;
+        const targetPeer = inRoom ? members.find((p) => p.userId === userMenu.userId) : undefined;
         const targetInMyRoom = targetPeer != null;
         const target = { userId: userMenu.userId, inMyRoom: targetInMyRoom };
         // Beyond the matrix, the server refuses a kick of someone offline or in no room.
@@ -2051,7 +2053,7 @@ export function App(): React.JSX.Element {
             trustedViewer={trustedViewers.has(userMenu.userId)}
             onToggleTrustedViewer={sharedFolderEnabled && !targetIsSelf ? toggleTrustedViewer : undefined}
             showModMute={showModMute}
-            modMuted={signaling.mutedSoundboards.includes(userMenu.userId)}
+            modMuted={mutedSoundboards.includes(userMenu.userId)}
             onKickFromRoom={kickFromRoom}
             onKickFromSpace={kickFromSpace}
             onBan={banUser}
@@ -2181,8 +2183,8 @@ export function App(): React.JSX.Element {
               canManage={canManageRoom(room)}
               canModerate={can('lock-room', { inMyRoom: inThisRoom })}
               canLock={canLockRoom(room.id)}
-              isLive={signaling.status === 'connected'}
-              locked={signaling.lockedRooms.includes(room.id)}
+              isLive={status === 'connected'}
+              locked={lockedRooms.includes(room.id)}
               onUpdate={(patch) => updateRoom(room.id, patch)}
               onToggleLock={(locked) => toggleRoomLock(room.id, locked)}
               onToggleFeature={(feature, enabled) => setRoomFeature(room.id, feature, enabled)}
@@ -2210,9 +2212,9 @@ export function App(): React.JSX.Element {
           initialSectionId={settingsInitialSectionId}
           hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
-          signalingStatus={signaling.status}
-          signalingEndpoint={signaling.endpoint}
-          signalingUsingFallback={signaling.usingFallback}
+          signalingStatus={status}
+          signalingEndpoint={endpoint}
+          signalingUsingFallback={usingFallback}
           spaceFallbackCount={activeSpaceFallbacks.length}
           activeSpaceName={activeSpace?.name ?? ''}
           activeSpaceSignalingUrl={activeSpaceSignalingUrl}
@@ -2227,7 +2229,7 @@ export function App(): React.JSX.Element {
           onChooseCustomSfx={chooseCustomSfxFile}
           onResetCustomSfx={resetCustomSfxSlot}
           onPreviewCustomSfx={previewCustomSfxSlot}
-          spacePresence={signaling.spacePresence}
+          spacePresence={spacePresence}
           onResetPeerVolumes={() => {
             resetPeerVolumes();
             resetPeerScreenVolumes();
@@ -2256,7 +2258,7 @@ export function App(): React.JSX.Element {
         // the space we're currently connected to.
         const live = isLive(space.id);
         const onlineMembers = live
-          ? signaling.spacePresence
+          ? spacePresence
               .filter((p) => p.leftAt === undefined && p.peer.userId !== userId)
               .map((p) => ({ userId: p.peer.userId, name: p.peer.displayName }))
           : [];
@@ -2268,9 +2270,9 @@ export function App(): React.JSX.Element {
             onEdit={(edit) => editSpace(space.id, edit)}
             onClaimOwnership={claimOwnership}
             isLive={live}
-            spaceLocked={live ? signaling.spaceLocked : space.locked ?? false}
+            spaceLocked={live ? liveSpaceLocked : space.locked ?? false}
             onToggleSpaceLock={toggleSpaceLock}
-            sharedFoldersOff={live ? signaling.sharedFoldersOff : space.sharedFoldersOff ?? false}
+            sharedFoldersOff={live ? liveSharedFoldersOff : space.sharedFoldersOff ?? false}
             onToggleSharedFoldersOff={setSpaceSharedFoldersOff}
             onlineMembers={onlineMembers}
             onTransferOwnership={transferOwnership}
@@ -2279,7 +2281,7 @@ export function App(): React.JSX.Element {
               // Prefer the live socket's copy while connected (it reflects an
               // edit the instant the server echoes it); fall back to the
               // persisted mirror for a Space we aren't currently connected to.
-              live ? signaling.spaceFallbackUrls : space.fallbackSignalingUrls ?? []
+              live ? liveFallbackUrls : space.fallbackSignalingUrls ?? []
             }
             onSaveFallbacks={saveSpaceFallbacks}
             onClose={() => setSpaceSettingsTarget(null)}

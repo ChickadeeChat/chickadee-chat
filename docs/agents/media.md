@@ -9,7 +9,7 @@ The WebRTC media mesh, the stage, video encoding, screen capture, the audio engi
 - **A screen share lives only while it holds the stage**, the one place a screen renders. One that is taken over is stopped and its sharer gets a toast naming who took it (a taken-over camera keeps running as a thumbnail); declining the take-over prompt stops the share it was raised for. Left running, it would keep sending to viewers with nothing on screen.
 - **`useStageSpotlight` is the client side of the slot**: claim/release intent (`desiredStageKindRef`), screen-share auto-claim, the take-over prompt, being taken over, and re-claim after reconnect.
 - **Layout follows the spotlight only**: `theater = spotlightHolderId != null`. The derivation (holder, subscription, stream kind) is the pure `selectStage` (`lib/stageSelection.ts`); App resolves its ids to live `Peer`/`MediaStream` objects. Theater renders `.presentation` (`ScreenView`, screen or camera by its `kind` prop, plus a `.filmstrip` of everyone); otherwise `.grid` serves both Voice Lounge (no video) and Gallery, with `ParticipantTile` choosing avatar or video per tile. Grid CSS handles up to 9 tiles.
-- **Grid and filmstrip share one `tiles` fragment with stable `key={peer.id}`**, so React reconciles across the layout change.
+- **Grid and filmstrip share one `tiles` fragment with stable `key={peer.id}`**, so React reconciles across the layout change. Each remote tile is a `PeerTile` that selects its own peer from presence, so a speaking edge re-renders that tile alone; App passes only what it owns (media, volume, the subscription, the role).
 - **Viewing is opt-in, stage included** (`videoSubscriptions`, "Watch"): a non-subscriber sees a "Watch [name]" placeholder and never pulls the stream.
 
 ## Mesh

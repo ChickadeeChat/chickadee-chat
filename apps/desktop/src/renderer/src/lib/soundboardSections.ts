@@ -101,6 +101,21 @@ export interface PeerGroup {
   clips: PeerClip[];
 }
 
+/** Equal in everything `collectPeerGroups` reads, so a speaking edge leaves the peer groups alone. */
+export const samePeerGroupInputs = (a: readonly Peer[], b: readonly Peer[]): boolean =>
+  a.length === b.length &&
+  a.every((p, i) => {
+    const q = b[i];
+    return (
+      p === q ||
+      (p.id === q.id &&
+        p.userId === q.userId &&
+        p.displayName === q.displayName &&
+        p.accentColor === q.accentColor &&
+        p.soundboardClips === q.soundboardClips)
+    );
+  });
+
 /**
  * One group per peer, holding every clip they advertise in advertised order
  * (which is their own group-then-clip order). Deliberately NOT deduped

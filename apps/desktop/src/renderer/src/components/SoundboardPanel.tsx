@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Music, Search, Settings, X } from 'lucide-react';
-import type { Peer, SoundboardKeybindDisplay } from '@chickadee/shared';
+import type { SoundboardKeybindDisplay } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
 import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
 import { groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
-import { buildSoundboardSections, collectPeerGroups, filterSoundboardSections, sectionDropsIcons } from '../lib/soundboardSections';
+import {
+  buildSoundboardSections,
+  collectPeerGroups,
+  filterSoundboardSections,
+  samePeerGroupInputs,
+  sectionDropsIcons,
+} from '../lib/soundboardSections';
+import { usePresence } from '../hooks/usePresence';
 import { positionKeysByHash } from '../lib/soundboardPositions';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 import { BOARD_REST } from '../hooks/useSoundboardPlayback';
@@ -24,7 +31,6 @@ interface SoundboardPanelProps {
    * arriving, or not coming — one dim tile used to mean both.
    */
   pendingHashes?: ReadonlySet<string>;
-  peers: Peer[];
   presetsEnabled: boolean;
   /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
   customEnabled: boolean;
@@ -94,7 +100,6 @@ interface SoundboardPanelProps {
  */
 export function SoundboardPanel({
   pendingHashes,
-  peers,
   presetsEnabled,
   customEnabled,
   peerSoundsEnabled = true,
@@ -131,6 +136,7 @@ export function SoundboardPanel({
   // Only the ACTIVE clips become tiles, but the bank chips read the whole
   // library: which groups hold anything is something the active set cannot say.
   const { active: ownClips, clips: allOwnClips, groups: ownGroups } = useSoundboardLibrary();
+  const peers = usePresence((s) => s.peers, samePeerGroupInputs);
   const peerGroups = useMemo(() => collectPeerGroups(peers), [peers]);
   // ownClips IS the positional list (the same array the bindings index into),
   // so this is the whole translation from positions to tiles. Empty while the
@@ -140,11 +146,9 @@ export function SoundboardPanel({
     [keybindDisplay, ownClips, hotkeys],
   );
   // Two-step so the availability effect below keys on the hash SET, not on
-  // array identity: `peers` is rebuilt on every presence message (speaking-state
-  // fires on every VAD edge), which would otherwise re-probe the cache on every
-  // toggle. Load-bearing here in a way it never quite was in the popover — the
-  // panel stays mounted for as long as it is open, not for one menu's lifetime.
-  // Hashes are 64-char hex, so they can never contain the separator.
+  // `peerGroups`: a rename or an accent change rebuilds the groups without
+  // changing a hash, and would otherwise re-probe the cache while the panel
+  // stays open. Hashes are 64-char hex, so they can never contain the separator.
   const peerHashKey = useMemo(
     () => [...new Set(peerGroups.flatMap((g) => g.clips.map((c) => c.hash)))].join(','),
     [peerGroups],

@@ -43,3 +43,14 @@ export const selectMembers = (s: SignalingState): PresenceMember[] => s.peers.ma
 
 export const sameMembers = (a: readonly PresenceMember[], b: readonly PresenceMember[]): boolean =>
   a.length === b.length && a.every((m, i) => m.id === b[i].id && m.userId === b[i].userId);
+
+export const samePresenceList = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+
+/** Both null, or flat objects holding the same values under the same keys. */
+export function sameFields<T extends object>(a: T | null, b: T | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a) as (keyof T)[];
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
+}

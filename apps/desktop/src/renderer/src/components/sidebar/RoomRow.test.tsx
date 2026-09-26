@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
-import type { Room } from '@chickadee/shared';
+import { Profiler } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import type { Peer, Room, ServerMessage } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
-import { RoomRow } from './RoomRow';
+import { applyPresenceUpdate } from '../../hooks/presenceReducer';
+import { resetPresence, writePresence } from '../../lib/presence';
+import { RoomAvatar, RoomRow } from './RoomRow';
 
 // jsdom has no AnimationEvent, so React DOM would listen for the prefixed
 // webkitAnimationEnd, which Chromium never fires. It has to exist before react-dom loads.
@@ -12,6 +15,19 @@ vi.hoisted(() => {
 });
 
 afterEach(cleanup);
+
+const member = (userId: string): Peer => ({ id: `sess-${userId}`, userId, speaking: false }) as Peer;
+const speak = (userId: string): void =>
+  act(() =>
+    writePresence((s) =>
+      applyPresenceUpdate(s, { type: 'speaking-state', from: `sess-${userId}`, speaking: true } as ServerMessage),
+    ),
+  );
+
+beforeEach(() => {
+  resetPresence();
+  writePresence((s) => ({ ...s, peers: [member('a'), member('b')] }));
+});
 
 const room: Room = { id: 'duo', label: 'Duo', icon: 'sofa', userLimit: 2 };
 
@@ -36,7 +52,6 @@ const baseProps = {
   selfColor: '#ff6700',
   selfStatus: 'online' as const,
   selfSpeaking: false,
-  speakingUserIds: new Set<string>(),
   mutedUserIds: new Set<string>(),
   onTogglePeerMute: vi.fn(),
   onSelectRoom: vi.fn(),
@@ -73,6 +88,35 @@ describe('RoomRow refusal flash', () => {
 
     fireEvent.click(container.querySelector('.room-row__main')!);
     expect(container.querySelector('.room-row__refused')).toBeNull();
+  });
+});
+
+describe('RoomRow speaking outline', () => {
+  it('outlines a speaking member, and ourselves while we transmit, in the room we are in', () => {
+    speak('a');
+    const { container } = render(
+      <RoomRow {...baseProps} currentRoomId="duo" users={[inside('a'), inside('b')]} selfSpeaking />,
+    );
+    const speaking = [...container.querySelectorAll('.room-row__avatar--speaking')].map((el) => el.textContent);
+    expect(speaking).toEqual(['M', 'A']);
+  });
+
+  it("re-renders only the avatar of the member whose speaking changed", () => {
+    const commits: Record<string, number> = { a: 0, b: 0 };
+    const onRender = (id: string): void => void (commits[id] += 1);
+    const props = { active: true, selfSpeaking: false, muted: false, onTogglePeerMute: vi.fn() };
+    render(
+      <>
+        <Profiler id="a" onRender={onRender}><RoomAvatar {...props} user={inside('a')} /></Profiler>
+        <Profiler id="b" onRender={onRender}><RoomAvatar {...props} user={inside('b')} /></Profiler>
+      </>,
+    );
+    commits.a = 0;
+    commits.b = 0;
+
+    speak('a');
+
+    expect(commits).toEqual({ a: 1, b: 0 });
   });
 });
 

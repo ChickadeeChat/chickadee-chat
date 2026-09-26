@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
+import { Profiler } from 'react';
+import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
-import type { Peer, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
+import type { Peer, ServerMessage, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
 import { subscribeSoundboardLibrary } from '../lib/soundboardLibrary';
+import { resetPresence, writePresence } from '../lib/presence';
+import { applyPresenceUpdate } from '../hooks/presenceReducer';
 import { SoundboardPanel } from './SoundboardPanel';
 
 describe('SoundboardPanel', () => {
@@ -33,6 +36,8 @@ describe('SoundboardPanel', () => {
     subscribeSoundboardLibrary(() => {});
   });
 
+  beforeEach(() => resetPresence());
+
   afterEach(() => {
     cleanup();
     act(() => pushLibrary({ clips: [], groups: [] }));
@@ -48,9 +53,9 @@ describe('SoundboardPanel', () => {
       { hash: 'a'.repeat(64), name: 'Bob Clip', durationMs: 1000, sizeBytes: 1024 },
     ],
   } as unknown as Peer;
+  const bobInTheRoom = (): void => writePresence((s) => ({ ...s, peers: [bob] }));
 
   const baseProps = {
-    peers: [],
     presetsEnabled: true,
     customEnabled: true,
     iconsEnabled: true,
@@ -103,12 +108,8 @@ describe('SoundboardPanel', () => {
   });
 
   it('renders section mute button for peer and toggles muted class on click', () => {
-    const { container } = render(
-      <SoundboardPanel
-        {...baseProps}
-        peers={[bob]}
-      />,
-    );
+    bobInTheRoom();
+    const { container } = render(<SoundboardPanel {...baseProps} />);
 
     const muteBtn = container.querySelector<HTMLButtonElement>('.soundboard-panel__section-mute');
     expect(muteBtn).not.toBeNull();
@@ -128,7 +129,8 @@ describe('SoundboardPanel', () => {
   // the roster nor what the peer advertises.
   it('asks the cache again once the synced sounds are cleared', async () => {
     cached = true;
-    const { container } = render(<SoundboardPanel {...baseProps} peers={[bob]} />);
+    bobInTheRoom();
+    const { container } = render(<SoundboardPanel {...baseProps} />);
     const unavailable = (): boolean =>
       [...container.querySelectorAll('.soundboard-panel__tile')]
         .find((tile) => tile.textContent?.includes('Bob Clip'))!
@@ -167,6 +169,25 @@ describe('SoundboardPanel', () => {
 
     expect(banks[1].classList.contains('seg-btn--soundboard-active')).toBe(true);
     expect(banks[1].classList.contains('seg-btn--soundboard-partial')).toBe(false);
+  });
+
+  it("commits nothing when a peer's speaking changes", () => {
+    bobInTheRoom();
+    let commits = 0;
+    render(
+      <Profiler id="panel" onRender={() => void (commits += 1)}>
+        <SoundboardPanel {...baseProps} />
+      </Profiler>,
+    );
+    commits = 0;
+
+    act(() =>
+      writePresence((s) =>
+        applyPresenceUpdate(s, { type: 'speaking-state', from: 'peer-1', speaking: true } as ServerMessage),
+      ),
+    );
+
+    expect(commits).toBe(0);
   });
 });
 
