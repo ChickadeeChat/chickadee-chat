@@ -86,6 +86,15 @@ followed by the mirrors it does not carry, so a new socket learns our state as
 it is now; nothing else re-tells it, and the ordinary sender's type leaves the
 mirrors out, so nothing else can send one.
 
+## Presence
+
+The Local Peer's counterpart: what this client last heard from the server
+about everyone else, from the room's peers and the Space's members to the
+stage holder, the room moderator, locks and the connection status
+(`lib/presence.ts`). `useSignaling` is its only writer. `usePresence(select)`
+reads a slice and re-renders its reader only when that slice changes;
+`readPresence()` reads the latest from a handler or a timer.
+
 ## Space record
 
 This client's copy of every Space it knows (`SpaceInfo`), which is the `spaces`

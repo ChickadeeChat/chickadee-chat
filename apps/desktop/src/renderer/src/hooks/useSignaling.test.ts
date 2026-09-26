@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useSignaling, type JoinParams } from './useSignaling';
 import { COOLDOWN_RECONNECT_MS, MAX_RECONNECT_MS } from '../lib/reconnectPolicy';
+import { readPresence, resetPresence } from '../lib/presence';
 
 /** Minimal controllable WebSocket stand-in — enough for connect()'s handler wiring. */
 class MockWebSocket {
@@ -41,6 +42,7 @@ beforeEach(() => {
   MockWebSocket.instances = [];
   vi.stubGlobal('WebSocket', MockWebSocket);
   vi.useFakeTimers();
+  resetPresence();
 });
 
 afterEach(() => {
@@ -164,6 +166,38 @@ function reconnect(): MockWebSocket {
 }
 
 const ofType = (socket: MockWebSocket, type: string) => socket.sent.filter((m) => m.type === type);
+
+const deliver = (message: Record<string, unknown>) =>
+  act(() => latest().onmessage?.({ data: JSON.stringify(message) }));
+const PEER_A = { id: 'a', userId: 'user-a', displayName: 'Ada', speaking: false };
+
+describe('useSignaling inbound messages', () => {
+  it('reach every listener and then the presence state', () => {
+    const signaling = connected();
+    const seen: string[] = [];
+    act(() => void signaling.current.subscribe((message) => seen.push(message.type)));
+
+    deliver({ type: 'welcome', selfId: 'me', peers: [PEER_A], rooms: [] });
+    expect(seen).toEqual(['welcome']);
+    expect(signaling.current.status).toBe('connected');
+    expect(signaling.current.peers.map((p) => p.id)).toEqual(['a']);
+
+    deliver({ type: 'speaking-state', from: 'a', speaking: true });
+    expect(signaling.current.peers[0].speaking).toBe(true);
+  });
+
+  // The order the mesh and the health policy's grace window are built around.
+  it('lets a listener see presence as it was before the message it is handed', () => {
+    const signaling = connected();
+    const seen: string[] = [];
+    act(() => void signaling.current.subscribe(() => seen.push(readPresence().status)));
+
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    expect(seen).toEqual(['connecting']);
+    expect(readPresence().status).toBe('connected');
+  });
+});
 
 describe('useSignaling join payload', () => {
   it('opens every socket with a join carrying the connection it was given', () => {

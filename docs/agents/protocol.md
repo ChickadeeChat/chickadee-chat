@@ -6,7 +6,7 @@ The client/server message unions and the relay patterns: per-peer mirrors, the s
 
 - **`ClientMessage` and `ServerMessage` (`packages/shared/src/protocol.ts`) are separate discriminated unions**: the server stamps `from`, clients only set `to`. `@chickadee/shared` is split by domain and flat-re-exported from `src/index.ts`; import from `@chickadee/shared`, never a domain file.
 - **Relayed WebRTC messages are `offer`/`answer`/`ice-candidate` plus `relink`**, the mesh recovery teardown ("close your link to me; my fresh offer follows"). It exists because a recreated `RTCPeerConnection` mints a new DTLS certificate the remote's old pc can never accept, so both sides must rebuild.
-- **`hooks/useSignaling.ts` is the transport**: connection status, `selfId`, the presence list (`peers`), `send()`, `subscribe()`, and `setMirror()`. It is the source of truth for identity and the per-peer flags. `applyPresenceUpdate(state, msg)` is its pure, exported, unit-tested reducer; keep it pure.
+- **`hooks/useSignaling.ts` is the transport**: the socket, `send()`, `subscribe()`, and `setMirror()`. Every inbound message reaches its listeners first, then the presence store (`lib/presence.ts`: connection status, `selfId`, `peers` and the rest of what the server says about everyone), which it alone writes. `applyPresenceUpdate(state, msg)` is that store's pure, exported, unit-tested reducer; keep it pure.
 
 ## Pattern 1: per-peer mirrors
 
@@ -32,7 +32,7 @@ Rules the table depends on:
 
 ## Pattern 2: server-arbitrated single slot (stage spotlight)
 
-The stage is one slot per room, arbitrated by the server, and not a mirror. The server keeps `spotlights` (`RoomId → { holderId, kind }`). `claim-spotlight {kind, force}` is granted if the slot is free, already yours, or `force` is set, then `spotlight-state {holderId, kind}` is broadcast to the whole room, claimant included; a blocked non-`force` claim gets `spotlight-busy {holderId}`, which drives the take-over prompt. `release-spotlight`, disconnect and room-leave clear it. `welcome` carries the holder for mid-joiners. The decision is the pure `evaluateSpotlightClaim` (`apps/signaling/src/logic.ts`); handlers are in `handlers/spotlight.ts`. Client state (`spotlightHolderId`/`spotlightKind`) lives in `useSignaling`; the actions live in `hooks/useStageSpotlight.ts` (see [media.md](media.md)).
+The stage is one slot per room, arbitrated by the server, and not a mirror. The server keeps `spotlights` (`RoomId → { holderId, kind }`). `claim-spotlight {kind, force}` is granted if the slot is free, already yours, or `force` is set, then `spotlight-state {holderId, kind}` is broadcast to the whole room, claimant included; a blocked non-`force` claim gets `spotlight-busy {holderId}`, which drives the take-over prompt. `release-spotlight`, disconnect and room-leave clear it. `welcome` carries the holder for mid-joiners. The decision is the pure `evaluateSpotlightClaim` (`apps/signaling/src/logic.ts`); handlers are in `handlers/spotlight.ts`. Client state (`spotlightHolderId`/`spotlightKind`) lives in the presence store; the actions live in `hooks/useStageSpotlight.ts` (see [media.md](media.md)).
 
 ## Pattern 3: directed Space-scoped relays
 

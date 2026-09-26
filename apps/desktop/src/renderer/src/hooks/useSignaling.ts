@@ -3,8 +3,10 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { INITIAL, applyPresenceUpdate } from './presenceReducer';
+import { readPresence, subscribePresence, writePresence } from '../lib/presence';
 import {
   endpointLabel,
   nextEndpointIndex,
@@ -151,14 +153,16 @@ export interface Signaling extends SignalingState {
 
 
 /**
- * Manages the WebSocket connection to the signaling server and the room's
- * peer list. Auto-reconnects with backoff after an unexpected drop (re-joining
- * the same room), and runs an app-level ping/pong heartbeat to detect dead /
- * half-open connections. On reconnect the server assigns a new selfId, so the
- * WebRTC mesh rebuilds from the fresh `welcome`.
+ * Manages the WebSocket connection to the signaling server and writes what it
+ * says about everyone to the presence store (lib/presence.ts). Auto-reconnects
+ * with backoff after an unexpected drop (re-joining the same room), and runs an
+ * app-level ping/pong heartbeat to detect dead / half-open connections. On
+ * reconnect the server assigns a new selfId, so the WebRTC mesh rebuilds from
+ * the fresh `welcome`.
  */
 export function useSignaling(): Signaling {
-  const [state, setState] = useState<SignalingState>(INITIAL);
+  // Temporary: hands App the whole state until every reader selects its slice.
+  const state = useSyncExternalStore(subscribePresence, readPresence);
   const socketRef = useRef<WebSocket | null>(null);
   const listenersRef = useRef<Set<MessageListener>>(new Set());
 
@@ -232,7 +236,7 @@ export function useSignaling(): Signaling {
       // than giving up permanently (shouldReconnectRef stays true, so every
       // later onclose re-enters this same branch for an indefinite loop).
       const trying = endpointsRef.current[endpointIndexRef.current] ?? '';
-      setState({
+      writePresence({
         ...INITIAL,
         status: 'error',
         error:
@@ -245,7 +249,7 @@ export function useSignaling(): Signaling {
       reconnectTimerRef.current = setTimeout(() => connectRef.current(), COOLDOWN_RECONNECT_MS);
       return;
     }
-    setState((prev) => ({ ...prev, status: 'reconnecting' }));
+    writePresence((prev) => ({ ...prev, status: 'reconnecting' }));
     reconnectTimerRef.current = setTimeout(
       () => connectRef.current(),
       reconnectDelayMs(attemptsRef.current),
@@ -255,7 +259,7 @@ export function useSignaling(): Signaling {
   const connect = useCallback(() => {
     const url = endpointsRef.current[endpointIndexRef.current] ?? endpointsRef.current[0];
     if (!url) {
-      setState((prev) => ({
+      writePresence((prev) => ({
         ...prev,
         status: 'error',
         error: 'No signaling server configured. Set one in Settings → Connection.',
@@ -263,7 +267,7 @@ export function useSignaling(): Signaling {
       return;
     }
     const usingFallback = endpointIndexRef.current > 0;
-    setState((prev) => ({ ...prev, endpoint: url, usingFallback }));
+    writePresence((prev) => ({ ...prev, endpoint: url, usingFallback }));
 
     const socket = new WebSocket(url);
     socketRef.current = socket;
@@ -315,7 +319,7 @@ export function useSignaling(): Signaling {
       if (msg.type === 'welcome') attemptsRef.current = 0;
 
       // 4. Apply the presence state update.
-      setState((prev) => applyPresenceUpdate(prev, msg));
+      writePresence((prev) => applyPresenceUpdate(prev, msg));
 
       // 5. Side effects for terminal cases: a Space join denial and a
       // space-scope kick/ban end the session (no reconnect).
@@ -338,7 +342,7 @@ export function useSignaling(): Signaling {
       if (shouldReconnectRef.current) {
         scheduleReconnect();
       } else {
-        setState((prev) =>
+        writePresence((prev) =>
           prev.status === 'kicked' || prev.status === 'error'
             ? prev
             : { ...INITIAL, status: 'closed' },
@@ -369,7 +373,7 @@ export function useSignaling(): Signaling {
         endpointsRef.current = params.signalingUrls;
         endpointIndexRef.current = 0;
       }
-      setState({ ...INITIAL, status: 'connecting' });
+      writePresence({ ...INITIAL, status: 'connecting' });
       connect();
     },
     [closeSocket, clearTimers, connect],
@@ -398,7 +402,7 @@ export function useSignaling(): Signaling {
     shouldReconnectRef.current = false;
     clearTimers();
     closeSocket();
-    setState(INITIAL);
+    writePresence(INITIAL);
   }, [clearTimers, closeSocket]);
 
   const reconnect = useCallback(() => {
@@ -407,7 +411,7 @@ export function useSignaling(): Signaling {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
-    setState((prev) => ({ ...prev, status: 'reconnecting' }));
+    writePresence((prev) => ({ ...prev, status: 'reconnecting' }));
     connect();
   }, [connect]);
 

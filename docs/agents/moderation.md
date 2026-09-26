@@ -66,7 +66,7 @@ The room-lock pattern with one deliberate break.
 
 ## Client surfaces
 
-- **State lives in `useSignaling`** (`moderatorId`/`lockedRooms`/`spaceLocked`/`bannedUsers`); `welcome` merges Space fields omit-means-keep.
+- **State lives in the presence store** (`lib/presence.ts`: `moderatorId`/`lockedRooms`/`spaceLocked`/`bannedUsers`); `welcome` merges Space fields omit-means-keep.
 - **`RoleStar`** (gold owner, silver moderator; gold suppresses silver) renders in `FriendRow` and `ParticipantTile`.
 - **`UserContextMenu` opens for everyone**, because it carries the LOCAL soundboard mute (a preference, not an authority); every moderation item is gated at its render site by the same `canModerate` (through `useModerationActions`' `can`), plus what the server would still refuse (a kick needs the target online, a room kick in a room). The owner's soundboard mute is offered only for someone in their own room, although the server allows any: `soundboard-mute-state` reaches a client for its own room alone, so the item could not show whether the target is muted.
 - **The room lock appears in `RoomContextMenu` and Room Settings' Moderation tab, both gated by one `canLockRoom` in App** so they cannot disagree.
