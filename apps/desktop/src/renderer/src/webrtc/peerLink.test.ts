@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage } from '@chickadee/shared';
+import { computeMeshEncoding, type MeshEncoding } from './encodingParams';
 import { createPeerLink } from './peerLink';
 import { installRtcFakes, lastPeerConnection, type FakePeerConnection } from './rtcFakes';
 
@@ -8,7 +9,7 @@ let restore: () => void;
 beforeEach(() => { restore = installRtcFakes(); });
 afterEach(() => { restore(); vi.restoreAllMocks(); });
 
-function makeLink(polite: boolean) {
+function makeLink(polite: boolean, getEncoding?: () => MeshEncoding) {
   const send = vi.fn<(message: ClientMessage) => void>();
   const onConnectionState = vi.fn<(state: RTCPeerConnectionState) => void>();
   const link = createPeerLink({
@@ -19,6 +20,7 @@ function makeLink(polite: boolean) {
     send,
     onRemoteStream: vi.fn<(stream: MediaStream) => void>(),
     onConnectionState,
+    getEncoding,
   });
   return { link, send, onConnectionState, pc: lastPeerConnection() as FakePeerConnection };
 }
@@ -113,5 +115,31 @@ describe('peer link lifecycle', () => {
   it('applyEncoding is safe with no senders yet', () => {
     const { link } = makeLink(true);
     expect(() => link.applyEncoding()).not.toThrow();
+  });
+});
+
+describe('the mic sender', () => {
+  const ENCODING = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high');
+  const mic = (): MediaStreamTrack => ({ kind: 'audio' }) as MediaStreamTrack;
+
+  // A peer's offer that landed before our mic opened left a receive-only audio line.
+  it("a mic set after a peer's offer takes that offer's sender and carries the voice cap", async () => {
+    const { link, pc } = makeLink(true, () => ENCODING);
+    await link.handleSignal({ type: 'offer', sdp: OFFER } as never);
+    const track = mic();
+    link.setLocalAudioTrack(track, {} as MediaStream);
+    expect(pc.getSenders()).toHaveLength(1);
+    expect(pc.getSenders()[0].track).toBe(track);
+    expect(pc.getSenders()[0].getParameters().encodings[0].maxBitrate).toBe(ENCODING.mic.maxAverageBitrate);
+  });
+
+  it('a new mic replaces the track on the same sender', async () => {
+    const { link, pc } = makeLink(true, () => ENCODING);
+    link.setLocalAudioTrack(mic(), {} as MediaStream);
+    const next = mic();
+    link.setLocalAudioTrack(next, {} as MediaStream);
+    await Promise.resolve();
+    expect(pc.getSenders()).toHaveLength(1);
+    expect(pc.getSenders()[0].track).toBe(next);
   });
 });

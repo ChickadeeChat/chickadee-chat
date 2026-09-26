@@ -131,42 +131,34 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         // Auto-recover if the device is unplugged/revoked mid-call.
         for (const track of stream.getAudioTracks()) track.onended = handleMicTrackEnded;
 
+        // Without an AudioContext the raw stream is sent as is: no volume control or analysis.
         const ctx = getSharedAudioContext();
-        if (!ctx) {
-          // AudioContext unavailable; fall back to raw stream (no volume control or analysis).
-          localStreamRef.current = stream;
-          setAnalyserNode(null);
-          setLocalStream(stream);
-          return stream;
+        const graph = ctx ? createMicProcessingGraph(ctx, stream, profileRef.current.micVolume) : null;
+        const sending = graph?.processedStream ?? stream;
+        if (graph) {
+          audioContextRef.current = ctx;
+          gainNodeRef.current = graph.gainNode;
+          analyserNodeRef.current = graph.analyserNode;
         }
+        localStreamRef.current = sending;
 
-        const { gainNode, analyserNode: analyserNodeObj, processedStream } =
-          createMicProcessingGraph(ctx, stream, profileRef.current.micVolume);
-
-        audioContextRef.current = ctx;
-        gainNodeRef.current = gainNode;
-        analyserNodeRef.current = analyserNodeObj;
-        localStreamRef.current = processedStream;
-
-        // The processed track is a synthetic Web Audio (MediaStreamDestination) output,
+        // A processed track is a synthetic Web Audio (MediaStreamDestination) output,
         // so it carries none of Chromium's mic DSP (AEC/NS/AGC) — those are applied (or
         // not) on the raw device track per the user's settings. Only the mute state
         // applies here; calling applyConstraints to "disable" that DSP throws
         // OverconstrainedError on a synthetic track and is a no-op regardless.
-        for (const track of processedStream.getAudioTracks()) {
+        for (const track of sending.getAudioTracks()) {
           track.enabled = micEnabledRef.current;
         }
-        // Upgrade links created before the mic was ready (listen-only → sending).
-        // Audio only — video is managed separately via setLocalVideoTrack.
+        // Links created before the mic was ready take it through PeerLink, one built from
+        // a peer's offer included: that offer left a trackless sender, which addTrack reuses.
         for (const link of linksRef.current.values()) {
-          if (link.pc.getSenders().length === 0) {
-            for (const track of processedStream.getAudioTracks()) link.pc.addTrack(track, processedStream);
-          }
+          for (const track of sending.getAudioTracks()) link.setLocalAudioTrack(track, sending);
         }
-        
-        setAnalyserNode(analyserNodeObj);
-        setLocalStream(processedStream);
-        return processedStream;
+
+        setAnalyserNode(graph?.analyserNode ?? null);
+        setLocalStream(sending);
+        return sending;
       })
       .catch((err) => {
         console.error('getUserMedia failed', err);
@@ -288,11 +280,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         for (const track of newRaw.getAudioTracks()) track.onended = handleMicTrackEnded;
 
         for (const link of linksRef.current.values()) {
-          if (link.pc.getSenders().length === 0) {
-            for (const track of nextStream.getAudioTracks()) link.pc.addTrack(track, nextStream);
-          } else {
-            for (const track of nextStream.getAudioTracks()) link.setLocalAudioTrack(track, nextStream);
-          }
+          for (const track of nextStream.getAudioTracks()) link.setLocalAudioTrack(track, nextStream);
         }
 
         // Clear the old track's onended first — stop() shouldn't fire it per

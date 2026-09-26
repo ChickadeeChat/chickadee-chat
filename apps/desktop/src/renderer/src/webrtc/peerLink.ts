@@ -246,6 +246,8 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
 
   function setLocalAudioTrack(track: MediaStreamTrack | null, stream: MediaStream): void {
     audioSender = applyTrack(audioSender, track, stream);
+    const enc = opts.getEncoding?.();
+    if (enc) applyAudioEncoding(audioSender, enc.mic);
   }
 
   function setLocalVideoTrack(track: MediaStreamTrack | null, stream: MediaStream): void {

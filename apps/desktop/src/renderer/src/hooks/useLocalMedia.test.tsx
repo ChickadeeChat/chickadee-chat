@@ -192,6 +192,32 @@ describe('input device', () => {
   });
 });
 
+describe('links that exist before the mic opens', () => {
+  it('get the mic through PeerLink, a listen-only link and one built from a peer offer alike', async () => {
+    const fromOffer = { pc: { getSenders: () => [{}], addTrack: vi.fn() }, setLocalAudioTrack: vi.fn() };
+    const listenOnly = { pc: { getSenders: () => [], addTrack: vi.fn() }, setLocalAudioTrack: vi.fn() };
+    const args: LocalMediaArgs = {
+      linksRef: { current: new Map([['a', fromOffer], ['b', listenOnly]] as unknown as [string, PeerLink][]) },
+      profileRef: { current: deriveMediaProfile(MEDIA) },
+      videoTrackRef: { current: null },
+      micVolume: 1,
+      disposedRef: { current: false },
+      onInputDeviceStaleRef: { current: undefined },
+    };
+    const { result } = renderHook(() => useLocalMedia(args));
+
+    act(() => result.current.prepareMedia());
+    const mic = fakeMic('mic');
+    requests.shift()!.resolve(mic.stream);
+    await flush();
+
+    for (const link of [fromOffer, listenOnly]) {
+      expect(link.setLocalAudioTrack).toHaveBeenCalledWith(mic.track, mic.stream);
+      expect(link.pc.addTrack).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe('processing switches', () => {
   it('apply to the live mic when written, as the Settings toggles do', async () => {
     const { initial } = await liveMic();

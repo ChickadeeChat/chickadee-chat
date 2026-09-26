@@ -56,6 +56,27 @@ export class FakeDataChannel {
   }
 }
 
+export class FakeRtpSender {
+  /** Set once a track was attached: addTrack reuses only a sender that never sent. */
+  used: boolean;
+  parameters: RTCRtpSendParameters = { encodings: [{}] } as RTCRtpSendParameters;
+
+  constructor(public track: MediaStreamTrack | null) {
+    this.used = track !== null;
+  }
+
+  async replaceTrack(track: MediaStreamTrack | null): Promise<void> {
+    this.track = track;
+    if (track) this.used = true;
+  }
+  getParameters(): RTCRtpSendParameters {
+    return this.parameters;
+  }
+  async setParameters(parameters: RTCRtpSendParameters): Promise<void> {
+    this.parameters = parameters;
+  }
+}
+
 export class FakePeerConnection {
   static instances: FakePeerConnection[] = [];
 
@@ -64,6 +85,7 @@ export class FakePeerConnection {
   localDescription: RTCSessionDescriptionInit | null = null;
   remoteDescription: RTCSessionDescriptionInit | null = null;
   readonly channels: FakeDataChannel[] = [];
+  readonly senders: FakeRtpSender[] = [];
   readonly addedCandidates: RTCIceCandidateInit[] = [];
   closed = false;
   restartIceCalls = 0;
@@ -96,15 +118,25 @@ export class FakePeerConnection {
   async setRemoteDescription(desc: RTCSessionDescriptionInit): Promise<void> {
     this.remoteDescription = desc;
     this.signalingState = desc.type === 'offer' ? 'have-remote-offer' : 'stable';
+    // The offer's mic line becomes a receive-only transceiver: a sender with no track.
+    if (desc.type === 'offer' && this.senders.length === 0) this.senders.push(new FakeRtpSender(null));
   }
   async addIceCandidate(c: RTCIceCandidateInit): Promise<void> {
     this.addedCandidates.push(c);
   }
-  addTrack(): unknown {
-    return {};
+  addTrack(track: MediaStreamTrack): FakeRtpSender {
+    const idle = this.senders.find((s) => !s.used);
+    if (idle) {
+      idle.track = track;
+      idle.used = true;
+      return idle;
+    }
+    const sender = new FakeRtpSender(track);
+    this.senders.push(sender);
+    return sender;
   }
-  getSenders(): unknown[] {
-    return [];
+  getSenders(): FakeRtpSender[] {
+    return this.senders;
   }
   restartIce(): void {
     this.restartIceCalls += 1;
