@@ -484,8 +484,9 @@ export function App(): React.JSX.Element {
         speakWhenFocused: store.getChatTtsSpeakWhenFocused(),
       })
     ) {
-      // Own voice preference (not msg.voicePreference, which is only populated for peers).
-      speakChatMessage(msg.senderName, msg.text, store.getVoicePreference(), store.getChatTtsSpeakName());
+      // Own voice preference (not msg.voicePreference, which is only populated for peers),
+      // and own speech, which Do Not Disturb lets through.
+      speakChatMessage(msg.senderName, msg.text, store.getVoicePreference(), store.getChatTtsSpeakName(), true);
     }
   }, []);
 

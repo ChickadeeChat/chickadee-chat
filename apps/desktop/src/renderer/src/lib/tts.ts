@@ -2,7 +2,7 @@
 // `speechSynthesis.speak()` maintains its own FIFO queue, so back-to-back messages are
 // serialized automatically — we don't manage a queue ourselves.
 
-import { onSettingChange } from './settings';
+import { onSettingChange, readSetting } from './settings';
 import { resolveVoice, pitchForGroup } from './voices';
 
 const MAX_LEN = 300; // don't read walls of text aloud
@@ -36,9 +36,11 @@ function speakWith(text: string, voicePreference: string): void {
 /**
  * Speak a chat message using the sender's synced voice preference (group id; '' = system
  * default). With `speakName` (default) it reads "[senderName] says: [text]"; otherwise just the
- * text. No-ops if TTS is unavailable.
+ * text. No-ops if TTS is unavailable, and under Do Not Disturb unless `own`: like the cues,
+ * DND silences what other people cause, here and not at each caller.
  */
-export function speakChatMessage(senderName: string, text: string, voicePreference = '', speakName = true): void {
+export function speakChatMessage(senderName: string, text: string, voicePreference = '', speakName = true, own = false): void {
+  if (!own && readSetting('status') === 'dnd') return;
   const body = text.length > MAX_LEN ? `${text.slice(0, MAX_LEN)}, message truncated` : text;
   speakWith(speakName ? `${senderName} says: ${body}` : body, voicePreference);
 }
@@ -59,4 +61,8 @@ export function cancelSpeech(): void {
 // Turning read-aloud off stops what is already speaking, whoever turned it off.
 onSettingChange('chatTtsEnabled', (on) => {
   if (!on) cancelSpeech();
+});
+// So does going Do Not Disturb.
+onSettingChange('status', (status) => {
+  if (status === 'dnd') cancelSpeech();
 });

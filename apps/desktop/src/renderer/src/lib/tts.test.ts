@@ -2,12 +2,60 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import { writeSetting, writeSettings } from './settings';
-import './tts';
+import { speakChatMessage } from './tts';
 
 const cancel = vi.fn();
+const speak = vi.fn();
+
+// jsdom has no speech API; an utterance only has to carry its text here.
+Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+  configurable: true,
+  value: class {
+    voice = null;
+    pitch = 1;
+    onend = null;
+    onerror = null;
+    constructor(public text: string) {}
+  },
+});
 
 beforeEach(() => {
-  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { cancel } });
+  Object.defineProperty(window, 'speechSynthesis', {
+    configurable: true,
+    value: { cancel, speak, paused: false, resume: vi.fn() },
+  });
+  writeSetting('status', 'online');
+  cancel.mockClear();
+  speak.mockClear();
+});
+
+const spoken = (): string[] => speak.mock.calls.map(([utterance]) => (utterance as { text: string }).text);
+
+describe('Do Not Disturb and read-aloud', () => {
+  it("silences other people's messages and presence announcements", () => {
+    writeSetting('status', 'dnd');
+    speakChatMessage('Ada', 'hello');
+    speakChatMessage('', 'Ada joined the room.', '', false);
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('still reads your own message aloud', () => {
+    writeSetting('status', 'dnd');
+    speakChatMessage('Me', 'hello', '', true, true);
+    expect(spoken()).toEqual(['Me says: hello']);
+  });
+
+  it('reads other people aloud when not in Do Not Disturb', () => {
+    speakChatMessage('Ada', 'hello');
+    expect(spoken()).toEqual(['Ada says: hello']);
+  });
+
+  it('going Do Not Disturb stops what is speaking', () => {
+    writeSetting('status', 'dnd');
+    expect(cancel).toHaveBeenCalledTimes(1);
+    writeSetting('status', 'online');
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('read-aloud setting effect', () => {
