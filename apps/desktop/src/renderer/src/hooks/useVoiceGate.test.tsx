@@ -11,9 +11,9 @@ import { useVoiceGate } from './useVoiceGate';
  * ended it, and a mode change re-derives rather than being pushed.
  *
  * The mic stub mirrors `useLocalMedia` exactly: `setMicEnabled` no-ops on an
- * unchanged value and with no stream, and a mic acquired later is handed over
- * as it is, because a test that reported those as edges would show gate churn
- * the app never has.
+ * unchanged value, only records one made with no stream, and a mic acquired
+ * later starts in what it recorded, because a test that reported those as
+ * edges would show gate churn the app never has.
  */
 
 const env = vi.hoisted(() => ({
@@ -78,9 +78,9 @@ function setup(initial: Partial<Props> = {}) {
       const streamRef = useRef(stream);
       streamRef.current = stream;
       const setMicEnabled = useCallback((on: boolean) => {
-        if (!streamRef.current) return;
         if (mic.enabled === on) return;
         mic.enabled = on;
+        if (!streamRef.current) return;
         micCalls.push(on);
         writeTransmitting(on);
       }, []);
@@ -105,9 +105,11 @@ function setup(initial: Partial<Props> = {}) {
 
   const rerender = (next: Partial<Props>): void => {
     const acquired = next.hasStream === true && !props.hasStream;
+    const released = next.hasStream === false && props.hasStream;
     Object.assign(props, next);
     act(() => {
       if (acquired) writeTransmitting(mic.enabled);
+      if (released) writeTransmitting(false);
       view.rerender({ ...props });
     });
   };
@@ -295,24 +297,38 @@ describe('switching mode', () => {
 });
 
 describe('the stream arriving', () => {
-  // With no stream there is nothing to gate, so a client that started muted has
-  // to be re-derived the moment the mic is acquired at join.
-  it('applies a started-muted intent as soon as there is a mic', () => {
+  // The gate decides before any mic exists, and the mic acquired at join starts
+  // in that decision: nothing goes out before the gate would let it.
+  it('hands a started-muted client its mic closed', () => {
     env.settings = { startMuted: true, startDeafened: false };
     const { gate, rerender, taken } = setup({ hasStream: false, inRoom: false });
-    expect(taken()).toEqual([]);
     expect(gate().muted).toBe(true);
 
     rerender({ hasStream: true, inRoom: true });
-    expect(taken()).toEqual([false]);
+    expect(taken()).toEqual([]);
+    expect(readTransmitting()).toBe(false);
   });
 
-  it('lets a mic acquired in a room through open until it closes it', () => {
+  it('sends no speaking flash when a mic is acquired in a room', () => {
     const { rerender, takenSent, settle } = setup({ hasStream: false });
     settle();
 
     rerender({ hasStream: true });
-    expect(takenSent()).toEqual(['speaking-state:true', 'speaking-state:false']);
+    expect(takenSent()).toEqual([]);
+  });
+
+  // The VAD reports nothing when it stops, so its last state would otherwise
+  // open the next join's mic before the VAD restarts.
+  it('forgets a voice gate left open by leaving the room', () => {
+    const { rerender, speak, taken, takenSent, settle } = setup();
+    settle();
+    speak();
+    expect(taken()).toEqual([true]);
+
+    rerender({ inRoom: false, hasStream: false });
+    takenSent();
+    rerender({ inRoom: true, hasStream: true });
+    expect(takenSent()).toEqual([]);
   });
 });
 

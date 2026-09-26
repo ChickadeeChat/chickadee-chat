@@ -165,7 +165,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
       .catch((err) => {
         console.error('getUserMedia failed', err);
         setMicError('No microphone available. You are in listen-only mode.');
-        micEnabledRef.current = false;
         localStreamRef.current = null;
         setAnalyserNode(null);
         // Don't wedge every future attempt on this one failure — clearing the
@@ -192,10 +191,11 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
 
   const setMicEnabledExt = useCallback(
     (on: boolean) => {
-      const stream = localStreamRef.current;
-      if (!stream) return; // listen-only: nothing to toggle
       if (micEnabledRef.current === on) return;
+      // Kept with no mic too: one acquired at join starts in it, never open for a frame.
       micEnabledRef.current = on;
+      const stream = localStreamRef.current;
+      if (!stream) return;
       for (const track of stream.getAudioTracks()) track.enabled = on;
       writeTransmitting(on);
       // mic-state carries the mute INTENT and useVoiceGate sets it, not this:
@@ -316,7 +316,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     rawStreamRef.current = null;
     localStreamRef.current = null;
     localStreamPromiseRef.current = null;
-    micEnabledRef.current = true;
     setAnalyserNode(null);
     setLocalStream(null);
     writeTransmitting(false);

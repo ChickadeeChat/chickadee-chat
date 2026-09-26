@@ -147,8 +147,9 @@ export function useVoiceGate({
   // The voice gate is an INPUT now, not a second writer of the mic. It restarts
   // closed whenever it goes active, which is what stops a stale open state
   // transmitting the moment the user switches back to voice or unmutes.
+  const vadActive = inputMode === 'voice' && inRoom && !muted;
   useVoiceActivation({
-    active: inputMode === 'voice' && inRoom && !muted,
+    active: vadActive,
     threshold: vadThreshold,
     releaseMs: vadReleaseMs,
     analyserNode,
@@ -158,11 +159,14 @@ export function useVoiceGate({
     }, [apply]),
   });
 
-  // Re-derive rather than gate by hand: a mode change and the mic arriving at
-  // join are both just another reason to ask `micOpen` again.
+  // Re-derive rather than gate by hand: a mode change, the mic arriving at join
+  // and the VAD stopping are all just another reason to ask `micOpen` again. A
+  // stopped VAD reports nothing, so its last state is dropped here: left open by
+  // leaving a room, it would open the next join's mic before the VAD restarts.
   useEffect(() => {
+    if (!vadActive) stateRef.current.vadOpen = false;
     apply();
-  }, [apply, inputMode, localStream]);
+  }, [apply, inputMode, localStream, vadActive]);
 
   useEffect(() => setMirror('mic-state', { muted }), [muted, setMirror]);
 

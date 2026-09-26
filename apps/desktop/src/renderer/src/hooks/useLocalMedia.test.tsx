@@ -248,6 +248,43 @@ describe('whether we transmit', () => {
     act(() => result.current.resetLocalMedia());
     expect(readTransmitting()).toBe(false);
   });
+
+  // The gate decides before any mic exists: at join the mic arrives after it.
+  it('starts a mic acquired later in the state the gate last asked for', async () => {
+    const args: LocalMediaArgs = {
+      linksRef: { current: new Map() },
+      profileRef: { current: deriveMediaProfile(MEDIA) },
+      videoTrackRef: { current: null },
+      micVolume: 1,
+      disposedRef: { current: false },
+      onInputDeviceStaleRef: { current: undefined },
+    };
+    const { result } = renderHook(() => useLocalMedia(args));
+    const acquire = async (): Promise<ReturnType<typeof fakeMic>> => {
+      act(() => result.current.prepareMedia());
+      const mic = fakeMic('mic');
+      requests.shift()!.resolve(mic.stream);
+      await flush();
+      return mic;
+    };
+
+    act(() => result.current.setMicEnabled(false));
+    expect((await acquire()).track.enabled).toBe(false);
+    expect(readTransmitting()).toBe(false);
+
+    // A released mic leaves the decision standing for the next one.
+    act(() => result.current.resetLocalMedia());
+    expect((await acquire()).track.enabled).toBe(false);
+
+    // So does a failed one: the gate opened before the mic, then the first attempt failed.
+    act(() => result.current.resetLocalMedia());
+    act(() => result.current.setMicEnabled(true));
+    act(() => result.current.prepareMedia());
+    requests.shift()!.reject(new Error('no device'));
+    await flush();
+    expect((await acquire()).track.enabled).toBe(true);
+    expect(readTransmitting()).toBe(true);
+  });
 });
 
 describe('processing switches', () => {
