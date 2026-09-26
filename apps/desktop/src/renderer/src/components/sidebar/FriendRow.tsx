@@ -144,9 +144,9 @@ function FriendRowImpl({
 }
 
 /**
- * Memoized so the high-frequency App re-renders (speaking edges, volume drags, chat) don't
- * re-render every USERS-list row. `useSpacePresence` rebuilds fresh `SpaceUser` objects each
- * render, so a default shallow `memo` would never skip — compare the rendered fields by value.
+ * Memoized so App's frequent re-renders (volume drags, chat) don't re-render every USERS-list
+ * row, and compared by value because `useSpacePresence` rebuilds every `SpaceUser` whenever
+ * any one member's presence changes.
  */
 export const FriendRow = memo(FriendRowImpl, (prev, next) => {
   const a = prev.user;

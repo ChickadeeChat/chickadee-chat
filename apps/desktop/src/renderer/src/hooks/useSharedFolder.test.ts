@@ -111,7 +111,7 @@ const flush = (): Promise<void> =>
   });
 
 describe('shared folder hooks', () => {
-  // App re-renders on every speaking change; these must not be rebuilt each time.
+  // App re-renders often; these must not be rebuilt each time.
   it('keep the same functions across renders', () => {
     const { hook } = mount();
     const first = hook.result.current;

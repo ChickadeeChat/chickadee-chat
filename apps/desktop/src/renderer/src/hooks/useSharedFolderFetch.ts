@@ -66,7 +66,7 @@ function catalogFailure(failure: PullFailure, cached: Catalog | undefined): Cata
  */
 export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderFetch {
   // Built once per mount: it holds only the pull and the store's stable
-  // callbacks, and App re-renders on every speaking change.
+  // callbacks, and App re-renders often.
   const [fetch] = useState(() => createSharedFolderFetch(args));
   return fetch;
 }

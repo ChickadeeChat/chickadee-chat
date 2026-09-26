@@ -16,7 +16,6 @@ const BASE_STATE: SignalingState = {
   lockedRooms: [],
   spaceLocked: false,
   sharedFoldersOff: false,
-  bannedUsers: [],
   spaceFallbackUrls: [],
   endpoint: '',
   usingFallback: false,
@@ -295,12 +294,10 @@ describe('applyPresenceUpdate', () => {
       lockedRooms: ['gaming'],
       spaceLocked: true,
       sharedFoldersOff: true,
-      bannedUsers: [{ userId: 'u1', displayName: 'Troll' }],
     } as ServerMessage);
     expect(fresh.lockedRooms).toEqual(['gaming']);
     expect(fresh.spaceLocked).toBe(true);
     expect(fresh.sharedFoldersOff).toBe(true);
-    expect(fresh.bannedUsers).toEqual([{ userId: 'u1', displayName: 'Troll' }]);
 
     // A room-switch welcome omits the space fields — they must survive.
     const switched = applyPresenceUpdate(fresh, {
@@ -313,7 +310,6 @@ describe('applyPresenceUpdate', () => {
     expect(switched.lockedRooms).toEqual(['gaming']);
     expect(switched.spaceLocked).toBe(true);
     expect(switched.sharedFoldersOff).toBe(true);
-    expect(switched.bannedUsers).toEqual([{ userId: 'u1', displayName: 'Troll' }]);
   });
 
   it('moderator-state sets the holder', () => {
@@ -362,15 +358,16 @@ describe('applyPresenceUpdate', () => {
     expect(on.sharedFoldersOff).toBe(false);
   });
 
-  it('space-lock-state and ban-state replace their fields', () => {
+  it('space-lock-state replaces the switch; ban-state is not presence', () => {
     const locked = applyPresenceUpdate(BASE_STATE, { type: 'space-lock-state', spaceId: 's', locked: true } as ServerMessage);
     expect(locked.spaceLocked).toBe(true);
+    // The ban list lives on the saved Space record (lib/spaceSync.ts).
     const banned = applyPresenceUpdate(locked, {
       type: 'ban-state',
       spaceId: 's',
       bannedUsers: [{ userId: 'u1', displayName: 'Troll' }],
     } as ServerMessage);
-    expect(banned.bannedUsers).toEqual([{ userId: 'u1', displayName: 'Troll' }]);
+    expect(banned).toBe(locked);
   });
 
   it('kicked scope:space is terminal, like join-denied, with a reason-specific message', () => {

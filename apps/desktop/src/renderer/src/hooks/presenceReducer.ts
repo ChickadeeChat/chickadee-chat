@@ -10,9 +10,9 @@ import type { SignalingState } from './useSignaling';
  * The pure presence reducer. Type-only import from useSignaling, so the cycle
  * erases at build time and the runtime edge runs one way: the hook imports this.
  *
- * Keep it pure — usePeerMesh, usePresenceEvents and useSoundboardFetch all key
- * effects off values this returns, and several of them documented traps depend
- * on it rebuilding `peers` predictably.
+ * Keep it pure, and keep identity where nothing changed: the presence store
+ * notifies only when this returns a new state, and a peer tile skips another
+ * peer's mirror only because its own `Peer` object survives it.
  */
 
 /** The reset point: every terminal status and a fresh connect return to this. */
@@ -29,7 +29,6 @@ export const INITIAL: SignalingState = {
   lockedRooms: [],
   spaceLocked: false,
   sharedFoldersOff: false,
-  bannedUsers: [],
   spaceFallbackUrls: [],
   endpoint: '',
   usingFallback: false,
@@ -99,7 +98,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         lockedRooms: msg.lockedRooms ?? state.lockedRooms,
         spaceLocked: msg.spaceLocked ?? state.spaceLocked,
         sharedFoldersOff: msg.sharedFoldersOff ?? state.sharedFoldersOff,
-        bannedUsers: msg.bannedUsers ?? state.bannedUsers,
         spaceFallbackUrls: msg.fallbackSignalingUrls ?? state.spaceFallbackUrls,
       };
     case 'space-presence':
@@ -161,8 +159,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       return { ...state, spaceLocked: msg.locked };
     case 'space-shared-folders-state':
       return { ...state, sharedFoldersOff: msg.off };
-    case 'ban-state':
-      return { ...state, bannedUsers: msg.bannedUsers };
     case 'space-fallbacks-state':
       return { ...state, spaceFallbackUrls: msg.urls };
     case 'kicked':

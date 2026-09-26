@@ -85,7 +85,7 @@ describe('useCustomStatus — sending both halves together', () => {
 
     act(() => result.current.applyStatus('dnd'));
     expect(send).toHaveBeenCalledTimes(1);
-    // App re-renders on every speaking edge; each must not re-send presence.
+    // App re-renders often; each must not re-send presence.
     rerender({ f: true });
     expect(send).toHaveBeenCalledTimes(1);
   });

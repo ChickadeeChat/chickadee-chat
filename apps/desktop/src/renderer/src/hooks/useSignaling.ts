@@ -1,17 +1,10 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { INITIAL, applyPresenceUpdate } from './presenceReducer';
-import { readPresence, subscribePresence, writePresence } from '../lib/presence';
+import { writePresence } from '../lib/presence';
 import {
   endpointLabel,
   nextEndpointIndex,
   parseServerMessage,
-  type BannedUser,
   type ClientMessage,
   type NonMirrorMessage,
   type Peer,
@@ -64,8 +57,6 @@ export interface SignalingState {
   spaceLocked: boolean;
   /** The Space's owner switched shared folders off. */
   sharedFoldersOff: boolean;
-  /** The Space's ban list (mirrored to every member; persisted for owner re-seeding). */
-  bannedUsers: BannedUser[];
   /**
    * The Space's backup signaling servers, owner-managed and mirrored to every
    * member. Persisted locally by all of them, because this list can't be
@@ -120,7 +111,7 @@ export interface JoinParams {
   spaceFields: () => SpaceJoinFields;
 }
 
-export interface Signaling extends SignalingState {
+export interface Signaling {
   join: (params: JoinParams) => void;
   leave: () => void;
   joinRoom: (room: string | null) => void;
@@ -161,8 +152,6 @@ export interface Signaling extends SignalingState {
  * the fresh `welcome`.
  */
 export function useSignaling(): Signaling {
-  // Temporary: hands App the whole state until every reader selects its slice.
-  const state = useSyncExternalStore(subscribePresence, readPresence);
   const socketRef = useRef<WebSocket | null>(null);
   const listenersRef = useRef<Set<MessageListener>>(new Set());
 
@@ -455,7 +444,6 @@ export function useSignaling(): Signaling {
   }, [connect]);
 
   return {
-    ...state,
     join,
     leave,
     reconnect,

@@ -72,7 +72,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
     driveToExhaustion();
 
-    expect(result.current.status).toBe('error');
+    expect(readPresence().status).toBe('error');
     const countAtExhaustion = MockWebSocket.instances.length;
 
     // No new attempt until the cooldown elapses.
@@ -89,7 +89,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
     // And it keeps looping: exhaust again, cooldown again.
     driveToExhaustion();
-    expect(result.current.status).toBe('error');
+    expect(readPresence().status).toBe('error');
     const countAtSecondExhaustion = MockWebSocket.instances.length;
     act(() => {
       vi.advanceTimersByTime(COOLDOWN_RECONNECT_MS);
@@ -116,13 +116,13 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
     const { result } = renderHook(() => useSignaling());
     act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     driveToExhaustion();
-    expect(result.current.status).toBe('error');
+    expect(readPresence().status).toBe('error');
     const countAtExhaustion = MockWebSocket.instances.length;
 
     act(() => result.current.reconnect());
 
     expect(MockWebSocket.instances.length).toBe(countAtExhaustion + 1);
-    expect(result.current.status).toBe('reconnecting');
+    expect(readPresence().status).toBe('reconnecting');
 
     // The pending cooldown timer was cancelled, not left to double-fire.
     act(() => {
@@ -179,11 +179,29 @@ describe('useSignaling inbound messages', () => {
 
     deliver({ type: 'welcome', selfId: 'me', peers: [PEER_A], rooms: [] });
     expect(seen).toEqual(['welcome']);
-    expect(signaling.current.status).toBe('connected');
-    expect(signaling.current.peers.map((p) => p.id)).toEqual(['a']);
+    expect(readPresence().status).toBe('connected');
+    expect(readPresence().peers.map((p) => p.id)).toEqual(['a']);
 
     deliver({ type: 'speaking-state', from: 'a', speaking: true });
-    expect(signaling.current.peers[0].speaking).toBe(true);
+    expect(readPresence().peers[0].speaking).toBe(true);
+  });
+
+  // App holds the connection: presence it doesn't select must not re-render it.
+  it('does not re-render the component that holds it when a speaking edge arrives', () => {
+    let renders = 0;
+    const view = renderHook(() => {
+      renders += 1;
+      return useSignaling();
+    });
+    act(() => view.result.current.join({ ...JOIN }));
+    act(() => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [PEER_A], rooms: [] });
+    const before = renders;
+
+    deliver({ type: 'speaking-state', from: 'a', speaking: true });
+
+    expect(renders).toBe(before);
+    expect(readPresence().peers[0].speaking).toBe(true);
   });
 
   // The order the mesh and the health policy's grace window are built around.

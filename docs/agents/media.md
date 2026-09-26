@@ -87,7 +87,7 @@ The WebRTC media mesh, the stage, video encoding, screen capture, the audio engi
 
 - **Input modes**: Voice activation (VAD with a sensitivity threshold, shown as one unified sensitivity bar) and Push-to-Talk. Global PTT / mute / deafen hotkeys (hold or toggle) are captured system-wide ([bindings.md](bindings.md)).
 - **Push-to-talk has its own release hangover `pttReleaseMs`**, the twin of `vadReleaseMs`: releasing on the last syllable would clip it, so the gate holds the mic open on a timer.
-- **Start muted / Start deafened** (Settings → Voice & Audio → Default States) are PREFERENCES seeded once into the gate's `useState`, not a remembered live state: mute is edge-driven from four sources, hold-mode keys included, so persisting it would silently mute the next launch. A started-muted client still announces on join, because the `mic-state` effect is keyed on `signaling.status`.
+- **Start muted / Start deafened** (Settings → Voice & Audio → Default States) are PREFERENCES seeded once into the gate's `useState`, not a remembered live state: mute is edge-driven from four sources, hold-mode keys included, so persisting it would silently mute the next launch. A started-muted client still announces on join, because `mic-state` is a Local Peer mirror, which reaches every new socket.
 - **Other voice settings**: Chromium noise suppression, mic volume + boost, a mic test on the input device row (loopback through the master bus plus a live level check, disconnecting on tab change or modal close), and a speaker test on the output row that uses `playSfx` at a fixed volume, so it works with every cue toggle off and the SFX volume at zero.
 
 ## Voice gate

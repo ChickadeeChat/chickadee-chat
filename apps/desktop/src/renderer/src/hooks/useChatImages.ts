@@ -69,9 +69,9 @@ function createChatImages(argsRef: RefObject<ChatImagesArgs>, changed: () => voi
 /**
  * Chat images are pulled from whoever posted them, on the `chat-image-fetch-*`
  * family; only the planning, the render state and the cache-backed IO are chat's
- * own. Built once per mount, like the shared-folder hooks: App re-renders on
- * every speaking change, and a fresh object per render reached every memoized
- * chat row through ChatPanel's callbacks.
+ * own. Built once per mount, like the shared-folder hooks: App re-renders
+ * often, and a fresh object per render reached every memoized chat row through
+ * ChatPanel's callbacks.
  */
 export function useChatImages(args: ChatImagesArgs): ChatImages {
   const argsRef = useRef(args);

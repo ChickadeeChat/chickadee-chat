@@ -66,7 +66,7 @@ These facts set the scan's rules:
 - **Retry asks only for what did not arrive, into the same folder**: a batch that ends in error keeps its folder authorization until the card is dismissed. Files the host no longer has arrive as `skip` frames, so a job can finish with some skipped; a job that got nothing is a retryable error.
 - **A single file's save opens before its request** (a batch opens each lazily via `lib/saveIo.ts`), so the pull aborts it when the request ends before its link; left open, main would still hold the id and refuse the Retry's save.
 - **A card ends its request in its `settled` hook**, not in `cancel`, since every way a card ends passes through there (a `file-cancel` naming a host's card included).
-- **`useSharedFolderFetch`, `useSharedFolderServe` and the pull they share are each built once per mount** (a factory held in `useState`; the pull lives in `useFileTransfers`, answered by the serving half). App re-renders on every speaking change and their jobs, queues and maps live in those closures.
+- **`useSharedFolderFetch`, `useSharedFolderServe` and the pull they share are each built once per mount** (a factory held in `useState`; the pull lives in `useFileTransfers`, answered by the serving half). App re-renders often and their jobs, queues and maps live in those closures.
 
 ## Pulls (`webrtc/pull.ts`)
 

@@ -45,7 +45,7 @@ export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): C
   const [rememberRecents] = useSetting('rememberRecentStatuses');
   const [storedRecents] = useSetting('recentCustomStatuses');
   // Memoised on its halves: the effect below keys on its identity, and App
-  // re-renders on every speaking edge.
+  // re-renders often.
   const customStatus = useMemo(() => resolveCustomStatus({ emoji, text }), [emoji, text]);
   const recentStatuses = useMemo(
     () => (rememberRecents ? resolveRecentStatuses(storedRecents) : []),

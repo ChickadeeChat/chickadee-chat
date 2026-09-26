@@ -27,9 +27,9 @@ interface UseSpaceSyncOpts {
  * subscription, the seed's once-per-connection ref, and the calls out.
  */
 export function useSpaceSync(o: UseSpaceSyncOpts): void {
-  // Read through a ref so the subscription survives a room switch or a peer's
-  // VAD edge: the current ids change far more often than the handler does, and
-  // re-subscribing would drop messages in the gap.
+  // Read through a ref so the subscription survives a room switch or an App
+  // re-render: the current ids and callbacks change far more often than the
+  // handler does, and re-subscribing would drop messages in the gap.
   const optsRef = useRef(o);
   optsRef.current = o;
 

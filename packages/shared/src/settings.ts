@@ -215,8 +215,8 @@ export interface PersistedSettings {
    * Mic muted at launch. A PREFERENCE, deliberately not a remembered transient:
    * mute is edge-driven from four sources including hold-mode keys, so quitting
    * with the key down would silently mute the next launch with nothing on screen
-   * saying why. Announced for free — the mic-state effect is keyed on
-   * `signaling.status`, so a started-muted client tells the room on join.
+   * saying why. Announced for free: `mic-state` is a Local Peer mirror, which
+   * reaches every new socket, so a started-muted client tells the room on join.
    */
   startMuted: boolean;
   /** Deafened at launch. See `startMuted`. */
