@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Peer, ServerMessage, SpacePresence } from '@chickadee/shared';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
+import { resetPresence, writePresence } from '../lib/presence';
 import type { MessageListener } from './useSignaling';
 
 // The settings store reads window.chickadee at module load, so the bridge is
@@ -58,11 +59,12 @@ const FILES = [
 ];
 
 function mount() {
+  resetPresence();
+  writePresence((s) => ({ ...s, spacePresence: [{ peer: PEER, roomId: null } as SpacePresence] }));
   let listener: MessageListener | null = null;
   const sent: ClientMessage[] = [];
   const hook = renderHook(() =>
     useFileTransfers({
-      spacePresence: [{ peer: PEER, roomId: null } as SpacePresence],
       send: (m) => sent.push(m),
       subscribe: (l) => {
         listener = l;

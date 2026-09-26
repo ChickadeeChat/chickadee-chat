@@ -9,7 +9,7 @@ import { store } from '../lib/settings';
 import { readPresence } from '../lib/presence';
 
 interface UseRoomChatArgs {
-  signaling: Signaling;
+  signaling: Pick<Signaling, 'subscribe' | 'send'>;
   displayName: string;
   /** Local user's stable identity — the key every message is attributed by. */
   userId: string;

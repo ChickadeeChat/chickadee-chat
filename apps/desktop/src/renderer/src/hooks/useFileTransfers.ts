@@ -5,9 +5,10 @@ import {
   sanitizeSaveFileName,
   type NonMirrorMessage,
   type PeerId,
-  type SpacePresence,
 } from '@chickadee/shared';
 import type { MessageListener } from './useSignaling';
+import { readPresence } from '../lib/presence';
+import { usePresence } from './usePresence';
 import type { TransferStatus } from '../webrtc/fileTransferPolicy';
 import { createPull } from '../webrtc/pull';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
@@ -30,6 +31,8 @@ import { useSharedFolderServe, type SharedFolderGrant, type SharedFolderServe } 
 
 export type { TransferCard } from './useTransferCards';
 
+const NO_TARGETS = { sessionIds: [], key: '' };
+
 /** An inbound file-offer awaiting the user's accept/decline (drives the Modal). */
 export interface IncomingOffer {
   transferId: string;
@@ -46,7 +49,6 @@ export interface IncomingOffer {
 }
 
 export interface FileTransfersArgs {
-  spacePresence: SpacePresence[];
   send: (message: NonMirrorMessage) => void;
   subscribe: (listener: MessageListener) => () => void;
   iceServers: RTCIceServer[];
@@ -100,10 +102,8 @@ export interface FileTransfers {
 export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const { send, subscribe, iceServers, onSettled, selfUserId, selfSessionId, currentSpaceId, sharingLive, spaceOff } = args;
 
-  // Mirrored so the once-attached subscribe handler and async flows read fresh
-  // values without re-subscribing (useStageSpotlight's peersRef pattern).
-  const spacePresenceRef = useRef(args.spacePresence);
-  spacePresenceRef.current = args.spacePresence;
+  // Mirrored so the once-attached subscribe handler and async flows read it
+  // fresh without re-subscribing.
   const windowFocusedRef = useRef(args.windowFocused);
   windowFocusedRef.current = args.windowFocused;
 
@@ -114,7 +114,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     store: cards,
     send,
     iceServers,
-    spacePresenceRef,
   });
 
   const {
@@ -152,23 +151,20 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const serve = useSharedFolderServe({
     store: cards,
     pull: folderPull,
-    spacePresenceRef,
     currentSpaceId,
     live: sharingLive,
     spaceOff,
     windowFocusedRef,
   });
   serveRef.current = serve;
-  const pull = useSharedFolderFetch({ store: cards, pull: folderPull, spacePresenceRef });
+  const pull = useSharedFolderFetch({ store: cards, pull: folderPull });
   const [viewers] = useSetting('trustedFolderViewers');
   const [spaces] = useSetting('sharedFolderSpaces');
   const viewersOnly = sharingLive && !spaceOff && audienceFor(spaces, currentSpaceId) === 'trusted';
-  const targets = useMemo(
-    () =>
-      viewersOnly
-        ? noticeTargets(args.spacePresence, selfUserId, trustedViewerIds(viewers))
-        : { sessionIds: [], key: '' },
-    [viewersOnly, args.spacePresence, selfUserId, viewers],
+  const trusted = useMemo(() => trustedViewerIds(viewers), [viewers]);
+  const targets = usePresence(
+    (s) => (viewersOnly ? noticeTargets(s.spacePresence, selfUserId, trusted) : NO_TARGETS),
+    (a, b) => a.key === b.key,
   );
   const notices = useSharedFolderNotices({
     send,
@@ -213,7 +209,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           }
           const id = msg.transferId;
           if (isKnownOffer(id) || transfersRef.current.some((t) => t.id === id)) return;
-          const presence = spacePresenceRef.current.find((p) => p.peer.id === msg.from);
+          const presence = readPresence().spacePresence.find((p) => p.peer.id === msg.from);
           const offer: IncomingOffer = {
             transferId: id,
             fromPeerId: msg.from,

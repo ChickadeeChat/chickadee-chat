@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Peer } from '@chickadee/shared';
 
@@ -13,6 +13,7 @@ vi.mock('../lib/tts', () => ({ speakChatMessage: (...a: unknown[]) => speakChatM
 
 const { usePresenceEvents } = await import('./usePresenceEvents');
 const { PRESENCE_LEAVE_GRACE_MS, PRESENCE_BURST_WINDOW_MS } = await import('../lib/presenceEvents');
+const { resetPresence, writePresence } = await import('../lib/presence');
 
 const peer = (userId: string, id = `sess-${userId}`): Peer =>
   ({ id, userId, displayName: userId }) as Peer;
@@ -20,22 +21,19 @@ const peer = (userId: string, id = `sess-${userId}`): Peer =>
 const OPTS = {
   currentRoomId: 'general',
   currentRoomName: 'General',
-  connected: true,
   windowVisible: true,
   windowFocused: false,
   presenceTtsEnabled: true,
   presencePulseEnabled: true,
 };
 
-const sig = (peers: Peer[]) => peers.map((p) => p.userId).sort().join(',');
+/** The room as presence reports it. */
+const setRoster = (peers: Peer[]): void => act(() => writePresence((s) => ({ ...s, status: 'connected', peers })));
 
 /** Render with a roster, then let the effect settle past the roster-settle guard. */
 function mountWith(peers: Peer[]) {
-  const view = renderHook(
-    (props: { peers: Peer[] }) =>
-      usePresenceEvents({ ...OPTS, peers: props.peers, membersSignature: sig(props.peers) }),
-    { initialProps: { peers } },
-  );
+  setRoster(peers);
+  const view = renderHook(() => usePresenceEvents(OPTS));
   vi.advanceTimersByTime(5_000); // past ROSTER_SETTLE_MS
   playCue.mockClear();
   notify.mockClear();
@@ -43,7 +41,10 @@ function mountWith(peers: Peer[]) {
   return view;
 }
 
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => {
+  resetPresence();
+  vi.useFakeTimers();
+});
 afterEach(() => {
   vi.useRealTimers();
   playCue.mockClear();
@@ -61,12 +62,12 @@ describe('leave grace window', () => {
   it('announces nothing when the same userId returns inside the window', () => {
     const alice = peer('alice');
     const bob = peer('bob');
-    const view = mountWith([alice, bob]);
+    mountWith([alice, bob]);
 
-    view.rerender({ peers: [alice] }); // bob drops
+    setRoster([alice]); // bob drops
     vi.advanceTimersByTime(PRESENCE_LEAVE_GRACE_MS - 50);
     // Same userId, NEW session id — exactly what a reconnect looks like.
-    view.rerender({ peers: [alice, peer('bob', 'sess-bob-2')] });
+    setRoster([alice, peer('bob', 'sess-bob-2')]);
     vi.advanceTimersByTime(PRESENCE_LEAVE_GRACE_MS + PRESENCE_BURST_WINDOW_MS + 100);
 
     expect(playCue).not.toHaveBeenCalled();
@@ -77,9 +78,9 @@ describe('leave grace window', () => {
   it('announces the leave once the window closes with them still gone', () => {
     const alice = peer('alice');
     const bob = peer('bob');
-    const view = mountWith([alice, bob]);
+    mountWith([alice, bob]);
 
-    view.rerender({ peers: [alice] });
+    setRoster([alice]);
     vi.advanceTimersByTime(PRESENCE_LEAVE_GRACE_MS + PRESENCE_BURST_WINDOW_MS + 100);
 
     expect(playCue).toHaveBeenCalled();
@@ -88,9 +89,9 @@ describe('leave grace window', () => {
 
   it('a genuinely new member still announces as a join', () => {
     const alice = peer('alice');
-    const view = mountWith([alice]);
+    mountWith([alice]);
 
-    view.rerender({ peers: [alice, peer('carol')] });
+    setRoster([alice, peer('carol')]);
     vi.advanceTimersByTime(PRESENCE_BURST_WINDOW_MS + 100);
 
     expect(playCue.mock.calls.some(([cue]) => cue === 'join')).toBe(true);
@@ -100,11 +101,12 @@ describe('leave grace window', () => {
     const alice = peer('alice');
     const view = mountWith([alice]);
 
-    view.rerender({ peers: [alice, peer('carol')] });
+    setRoster([alice, peer('carol')]);
     expect(view.result.current.arrivedUserIds.has('carol')).toBe(true);
 
-    vi.advanceTimersByTime(10_000);
-    view.rerender({ peers: [alice, peer('carol')] });
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
     expect(view.result.current.arrivedUserIds.has('carol')).toBe(false);
   });
 });

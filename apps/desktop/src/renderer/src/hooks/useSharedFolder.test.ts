@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Peer, ServerMessage, SpacePresence } from '@chickadee/shared';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
+import { resetPresence, writePresence } from '../lib/presence';
 import type { FileTransfersArgs } from './useFileTransfers';
 import type { MessageListener } from './useSignaling';
 
@@ -65,12 +66,13 @@ const PEERS = Array.from({ length: 11 }, (_, i) => ({ id: `peer-${i}`, userId: `
 const PRESENCE = PEERS.map((peer) => ({ peer, roomId: null }) as SpacePresence);
 
 function mount(initial: Partial<FileTransfersArgs> = {}) {
+  resetPresence();
+  writePresence((s) => ({ ...s, spacePresence: PRESENCE }));
   let listener: MessageListener | null = null;
   const sent: ClientMessage[] = [];
   const hook = renderHook(
     (props: Partial<FileTransfersArgs>) =>
       useFileTransfers({
-        spacePresence: PRESENCE,
         send: (m) => sent.push(m),
         subscribe: (l) => {
           listener = l;

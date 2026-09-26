@@ -4,6 +4,7 @@ import { patchSpace, readSpace } from '../lib/spaceRecord';
 import { decideSpaceEdit, type SpaceEdit } from '../lib/spaceSync';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 import { useSetting } from './useSetting';
+import { usePresence } from './usePresence';
 import type { Signaling } from './useSignaling';
 
 /** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
@@ -34,10 +35,11 @@ export interface UseSpacesResult {
 const NO_ROOMS: Room[] = [];
 
 export function useSpaces(
-  signaling: Pick<Signaling, 'verifySpace' | 'send' | 'status'>,
+  signaling: Pick<Signaling, 'verifySpace' | 'send'>,
   clearRoom: () => void,
   userId: string,
 ): UseSpacesResult {
+  const connected = usePresence((s) => s.status === 'connected');
   /**
    * Endpoints to probe for a not-yet-known Space. Mirrors the live connection's
    * ordering (see shared/resolveEndpoints): a pinned URL replaces the default
@@ -129,7 +131,7 @@ export function useSpaces(
     if (spaceId === currentSpaceId) switchSpace(null);
   }
 
-  const isLive = (spaceId: string): boolean => signaling.status === 'connected' && spaceId === currentSpaceId;
+  const isLive = (spaceId: string): boolean => connected && spaceId === currentSpaceId;
 
   function editSpace(spaceId: string, edit: SpaceEdit): void {
     const space = readSpace(spaceId);

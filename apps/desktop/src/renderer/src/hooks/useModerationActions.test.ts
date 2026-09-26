@@ -1,19 +1,24 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import type { Room } from '@chickadee/shared';
+import type { Peer, Room } from '@chickadee/shared';
+import { resetPresence, writePresence } from '../lib/presence';
 import { useModerationActions, type ModerationActionsArgs } from './useModerationActions';
 
 const base: ModerationActionsArgs = {
   spaceOwnerId: 'owner',
   userId: 'me',
-  selfId: 'my-session',
-  moderatorId: null,
-  peers: [],
   send: vi.fn(),
 };
 
-function actions(args: Partial<ModerationActionsArgs>) {
+beforeEach(() => {
+  resetPresence();
+  writePresence((s) => ({ ...s, selfId: 'my-session', peers: [{ id: 'their-session', userId: 'them' } as Peer] }));
+});
+
+/** `moderatorId` is the room's moderator session as presence reports it. */
+function actions({ moderatorId = null, ...args }: Partial<ModerationActionsArgs> & { moderatorId?: string | null }) {
+  writePresence((s) => ({ ...s, moderatorId }));
   return renderHook(() => useModerationActions({ ...base, ...args })).result.current;
 }
 
@@ -32,6 +37,12 @@ describe('useModerationActions', () => {
     const { can } = actions({ moderatorId: 'my-session' });
     expect(can('lock-room', { inMyRoom: true })).toBe(true);
     expect(can('lock-room', { inMyRoom: false })).toBe(false);
+  });
+
+  it('names the moderator by userId, from the roster or as ourselves', () => {
+    expect(actions({ moderatorId: 'their-session' }).moderatorUserId).toBe('them');
+    expect(actions({ moderatorId: 'my-session' }).moderatorUserId).toBe('me');
+    expect(actions({}).moderatorUserId).toBeNull();
   });
 
   it('lets the owner act across rooms, never on themselves', () => {

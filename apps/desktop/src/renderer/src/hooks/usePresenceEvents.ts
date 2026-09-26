@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Peer } from '@chickadee/shared';
+import { readPresence } from '../lib/presence';
+import { usePresence } from './usePresence';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
 import { speakChatMessage } from '../lib/tts';
@@ -16,19 +17,8 @@ import {
 } from '../lib/presenceEvents';
 
 export interface UsePresenceEventsOpts {
-  /** The current room's peers (self excluded). Read through a ref — see below. */
-  peers: Peer[];
-  /**
-   * Sorted, comma-joined userIds of the room — the effect's ONLY membership
-   * trigger. It must not depend on `peers` identity: applyPresenceUpdate
-   * rebuilds that array on every speaking-state message, so a VAD edge from
-   * anyone would re-run this (the same trap documented for useSoundboardSync's
-   * advertisedManifestKey).
-   */
-  membersSignature: string;
   currentRoomId: string | null;
   currentRoomName: string;
-  connected: boolean;
   /** False while minimized — no point spawning a highlight nobody can see. */
   windowVisible: boolean;
   windowFocused: boolean;
@@ -66,7 +56,10 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
   // three values that actually describe "membership may have changed".
   const optsRef = useRef(opts);
   optsRef.current = opts;
-  const { membersSignature, currentRoomId, connected } = opts;
+  const { currentRoomId } = opts;
+  // The sorted userIds, so a speaking edge or a reconnect's new session id is no change.
+  const membersSignature = usePresence((s) => s.peers.map((p) => p.userId).sort().join(','));
+  const connected = usePresence((s) => s.status === 'connected');
 
   const [arrivedUserIds, setArrivedUserIds] = useState<Set<string>>(EMPTY_IDS);
 
@@ -153,7 +146,7 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
 
   useEffect(() => {
     const members = new Map<string, PresenceMember>();
-    for (const p of optsRef.current.peers) {
+    for (const p of readPresence().peers) {
       members.set(p.userId, {
         userId: p.userId,
         displayName: p.displayName,

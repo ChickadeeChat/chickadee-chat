@@ -2,6 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NonMirrorMessage, Room, SpaceInfo } from '@chickadee/shared';
+import { resetPresence, writePresence } from '../lib/presence';
 import type { ConnectionStatus } from './useSignaling';
 
 // The settings store reads window.chickadee at module load, so the bridge is
@@ -32,14 +33,12 @@ const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
 const BANNER = 'data:image/webp;base64,AAA';
 
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
-const signaling = (status: ConnectionStatus = 'connected', verifySpace = vi.fn().mockResolvedValue('exists')) => ({
-  status,
-  send,
-  verifySpace,
-});
+const signaling = (verifySpace = vi.fn().mockResolvedValue('exists')) => ({ send, verifySpace });
 
-const mount = (status: ConnectionStatus = 'connected') =>
-  renderHook(() => useSpaces(signaling(status), vi.fn(), 'u-test'));
+const mount = (status: ConnectionStatus = 'connected') => {
+  writePresence((s) => ({ ...s, status }));
+  return renderHook(() => useSpaces(signaling(), vi.fn(), 'u-test'));
+};
 
 const stored = (id = 'space-1'): SpaceInfo => readSetting('spaces').find((s) => s.id === id)!;
 
@@ -48,6 +47,8 @@ const stored = (id = 'space-1'): SpaceInfo => readSetting('spaces').find((s) => 
  * activates one is writing into nothing.
  */
 beforeEach(() => {
+  resetPresence();
+  writePresence((s) => ({ ...s, status: 'connected' }));
   writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: [] }, OTHER]);
   writeSetting('activeSpaceId', 'space-1');
   saveSettings.mockClear();
@@ -191,7 +192,7 @@ describe('useSpaces — the record has one copy', () => {
   it('keeps a change made while addSpace awaits verifySpace', async () => {
     let resolve!: (r: 'exists') => void;
     const verify = vi.fn(() => new Promise<'exists'>((r) => { resolve = r; }));
-    const { result } = renderHook(() => useSpaces(signaling('connected', verify), vi.fn(), 'u-test'));
+    const { result } = renderHook(() => useSpaces(signaling(verify), vi.fn(), 'u-test'));
 
     let adding!: Promise<unknown>;
     act(() => {

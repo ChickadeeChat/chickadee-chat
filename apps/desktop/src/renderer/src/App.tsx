@@ -599,7 +599,7 @@ export function App(): React.JSX.Element {
   const micButtonOn = !voice.muted;
   const currentRoomCap = MAX_PEERS_HYBRID;
   const totalInRoom = inRoom ? signaling.peers.length + 1 : 0;
-  const rawUsers = useSpacePresence(signaling, rooms);
+  const rawUsers = useSpacePresence(rooms);
 
   // The USERS list shows only OTHER users — self has its own section at the
   // bottom of the sidebar, so listing self here would be redundant.
@@ -680,9 +680,6 @@ export function App(): React.JSX.Element {
   } = useModerationActions({
     spaceOwnerId: activeSpace?.ownerId ?? null,
     userId,
-    selfId: signaling.selfId,
-    moderatorId: signaling.moderatorId,
-    peers: signaling.peers,
     send: signaling.send,
   });
 
@@ -882,9 +879,6 @@ export function App(): React.JSX.Element {
   // take-over prompt and being taken over, and the reconnect re-claim.
   const { pendingTakeover, cancelTakeover, confirmTakeover, spotlightCamera } =
     useStageSpotlight({
-      status: signaling.status,
-      selfId: signaling.selfId,
-      spotlightHolderId: signaling.spotlightHolderId,
       claimSpotlight: signaling.claimSpotlight,
       releaseSpotlight: signaling.releaseSpotlight,
       subscribe: signaling.subscribe,
@@ -918,7 +912,6 @@ export function App(): React.JSX.Element {
   // P2P file transfers to space members (USERS-row send button + drag-drop +
   // accept modal + the floating transfer tray), and the shared folder's pulls.
   const fileTransfers = useFileTransfers({
-    spacePresence: signaling.spacePresence,
     send: signaling.send,
     subscribe: signaling.subscribe,
     iceServers,
@@ -1213,20 +1206,9 @@ export function App(): React.JSX.Element {
     }
   }, [signaling.status]);
 
-  // Who is in the room, by STABLE userId — the presence hook's only membership
-  // trigger. Deliberately not peer.id: the server reminds session ids on every
-  // socket, so a reconnect would read as the whole room leaving and rejoining.
-  const roomMembersSignature = useMemo(
-    () => signaling.peers.map((p) => p.userId).sort().join(','),
-    [signaling.peers],
-  );
-
   const { arrivedUserIds } = usePresenceEvents({
-    peers: signaling.peers,
-    membersSignature: roomMembersSignature,
     currentRoomId,
     currentRoomName: currentRoom?.label ?? '',
-    connected: signaling.status === 'connected',
     windowVisible,
     windowFocused,
     presenceTtsEnabled,

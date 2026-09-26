@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConnectionStatus, MessageListener } from './useSignaling';
+import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
+import { usePresence } from './usePresence';
 
 export interface StageSpotlightArgs {
-  status: ConnectionStatus;
-  selfId: string | null;
-  spotlightHolderId: string | null;
   claimSpotlight: (kind: 'screen' | 'camera', force?: boolean) => void;
   releaseSpotlight: () => void;
   subscribe: (listener: MessageListener) => () => void;
@@ -29,10 +27,10 @@ export interface StageSpotlight {
 // reconnect re-claim. Only the stage renders a screen, so a share that loses the
 // stage, or never gets it, is stopped rather than left running unseen.
 export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
+  const status = usePresence((s) => s.status);
+  const selfId = usePresence((s) => s.selfId);
+  const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
   const {
-    status,
-    selfId,
-    spotlightHolderId,
     claimSpotlight,
     releaseSpotlight,
     subscribe,

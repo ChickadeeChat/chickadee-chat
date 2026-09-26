@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { ServerMessage, SharedFolderFileRef, SpacePresence } from '@chickadee/shared';
+import type { ServerMessage, SharedFolderFileRef } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
+import { readPresence } from '../lib/presence';
 import type { Pull, ServeDecision, ServeStart } from '../webrtc/pull';
 import { openDiskSource } from '../lib/diskSource';
 import { notify } from '../lib/notify';
@@ -32,7 +33,6 @@ export type SharedFolderPull = Pull<'shared-folder', SharedFolderGrant>;
 export interface SharedFolderServeArgs {
   store: TransferCardStore;
   pull: SharedFolderPull;
-  spacePresenceRef: RefObject<SpacePresence[]>;
   currentSpaceId: string | null;
   /** Sharing is on and main reports the folder ready. */
   live: boolean;
@@ -72,7 +72,7 @@ export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderS
 }
 
 function createSharedFolderServe(
-  { store, pull, spacePresenceRef, windowFocusedRef }: SharedFolderServeArgs,
+  { store, pull, windowFocusedRef }: SharedFolderServeArgs,
   argsRef: RefObject<SharedFolderServeArgs>,
 ): SharedFolderServe & { revalidate: () => void } {
   const { addCard, track, patch, settleCard, handleProgress } = store;
@@ -161,8 +161,8 @@ function createSharedFolderServe(
   };
 
   const decide = (msg: FetchRequest): ServeDecision<SharedFolderGrant> => {
-    const presence = spacePresenceRef.current.find((p) => p.peer.id === msg.from && p.leftAt === undefined);
-    // Their presence may not have rendered yet; a busy answer is one they retry.
+    const presence = readPresence().spacePresence.find((p) => p.peer.id === msg.from && p.leftAt === undefined);
+    // Their presence may not have arrived yet; a busy answer is one they retry.
     if (!presence) return { decline: 'busy' };
     const grant: SharedFolderGrant = { userId: presence.peer.userId, spaceId: argsRef.current.currentSpaceId };
     const verdict = verdictFor(grant);

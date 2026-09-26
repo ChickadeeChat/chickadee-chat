@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
-import { MAX_BATCH_FILES, sanitizeFileOfferMeta, type NonMirrorMessage, type SpacePresence } from '@chickadee/shared';
-import type { RefObject } from 'react';
+import { MAX_BATCH_FILES, sanitizeFileOfferMeta, type NonMirrorMessage } from '@chickadee/shared';
+import { readPresence } from '../lib/presence';
 import { createSendLink } from '../webrtc/fileTransferLink';
 import { OFFER_TIMEOUT_MS } from '../webrtc/fileTransferPolicy';
 import { throttleUpload } from '../lib/transferLimits';
@@ -10,7 +10,6 @@ export interface FileSendArgs {
   store: TransferCardStore;
   send: (message: NonMirrorMessage) => void;
   iceServers: RTCIceServer[];
-  spacePresenceRef: RefObject<SpacePresence[]>;
 }
 
 export interface FileSend {
@@ -25,7 +24,7 @@ export interface FileSend {
  * lock-step, so a batch connects once and the first failure ends the rest.
  */
 export function useFileSend(args: FileSendArgs): FileSend {
-  const { store, send, iceServers, spacePresenceRef } = args;
+  const { store, send, iceServers } = args;
   const {
     addCard,
     patch,
@@ -42,7 +41,7 @@ export function useFileSend(args: FileSendArgs): FileSend {
     (userId: string, files: File[]) => {
       if (files.length === 0) return;
       const transferId = crypto.randomUUID();
-      const presence = spacePresenceRef.current.find(
+      const presence = readPresence().spacePresence.find(
         (p) => p.peer.userId === userId && p.leftAt === undefined,
       );
       const isBatch = files.length > 1;

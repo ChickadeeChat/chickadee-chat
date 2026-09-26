@@ -4,7 +4,7 @@ import { renderHook, act } from '@testing-library/react';
 import type { Peer } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
 import { useStageSpotlight, type StageSpotlightArgs } from './useStageSpotlight';
-import type { MessageListener } from './useSignaling';
+import type { MessageListener, SignalingState } from './useSignaling';
 
 const peers = [
   { id: 'peer-b', displayName: 'Bob' },
@@ -16,7 +16,14 @@ beforeEach(() => {
   writePresence((s) => ({ ...s, peers }));
 });
 
-function setup(initial: Partial<StageSpotlightArgs> = {}) {
+/** Stage fields that arrive as presence rather than as the hook's arguments. */
+const PRESENCE = new Set(['status', 'selfId', 'spotlightHolderId']);
+type Patch = Partial<StageSpotlightArgs> & Partial<Pick<SignalingState, 'status' | 'selfId' | 'spotlightHolderId'>>;
+const pick = (patch: Patch, presence: boolean) =>
+  Object.fromEntries(Object.entries(patch).filter(([key]) => PRESENCE.has(key) === presence));
+
+function setup(initial: Patch = {}) {
+  writePresence((s) => ({ ...s, status: 'connected', selfId: 'self', spotlightHolderId: null, ...pick(initial, true) }));
   let listener: MessageListener | null = null;
   const fns = {
     claimSpotlight: vi.fn(),
@@ -29,20 +36,19 @@ function setup(initial: Partial<StageSpotlightArgs> = {}) {
     }),
   };
   let props: StageSpotlightArgs = {
-    status: 'connected',
-    selfId: 'self',
-    spotlightHolderId: null,
     sharingScreen: false,
     cameraEnabled: false,
     currentRoomId: 'room-1',
     ...fns,
-    ...initial,
+    ...pick(initial, false),
   };
   const hook = renderHook((p: StageSpotlightArgs) => useStageSpotlight(p), { initialProps: props });
-  const update = (patch: Partial<StageSpotlightArgs>) => {
-    props = { ...props, ...patch };
-    hook.rerender(props);
-  };
+  const update = (patch: Patch) =>
+    act(() => {
+      writePresence((s) => ({ ...s, ...pick(patch, true) }));
+      props = { ...props, ...pick(patch, false) };
+      hook.rerender(props);
+    });
   const busy = (holderId: string) => act(() => listener?.({ type: 'spotlight-busy', holderId }));
   return { ...fns, result: hook.result, update, busy };
 }

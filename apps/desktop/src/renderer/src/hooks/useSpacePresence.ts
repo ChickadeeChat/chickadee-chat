@@ -1,5 +1,6 @@
-import type { PresenceStatus, Room } from '@chickadee/shared';
-import type { Signaling } from './useSignaling';
+import { useMemo } from 'react';
+import type { PresenceStatus, Room, SpacePresence } from '@chickadee/shared';
+import { usePresence } from './usePresence';
 import { resolveAccentColor } from '../lib/userColors';
 import { resolveCustomStatus } from '../lib/customStatus';
 
@@ -15,18 +16,23 @@ export interface SpaceUser {
   avatarUrl?: string;
   /**
    * The peer's custom status, FLATTENED into two primitives rather than kept as
-   * a `CustomStatus` object. This hook rebuilds every SpaceUser on every render,
-   * so `FriendRow`'s hand-written memo comparator can only skip on by-value
-   * compares — an object field would differ by identity every time and silently
-   * destroy the memoization that keeps the USERS list off the hot path.
+   * a `CustomStatus` object. This hook rebuilds every SpaceUser whenever Space
+   * presence changes, so `FriendRow`'s hand-written memo comparator can only
+   * skip on by-value compares — an object field would differ by identity every
+   * time and silently destroy the memoization that keeps the USERS list off the
+   * hot path.
    */
   statusEmoji: string;
   statusText: string;
 }
 
-export function useSpacePresence(signaling: Signaling, rooms: Room[]): SpaceUser[] {
-  // Map to UI objects
-  const users = signaling.spacePresence.map((p): SpaceUser => {
+export function useSpacePresence(rooms: Room[]): SpaceUser[] {
+  const spacePresence = usePresence((s) => s.spacePresence);
+  return useMemo(() => spaceUsers(spacePresence, rooms), [spacePresence, rooms]);
+}
+
+function spaceUsers(spacePresence: readonly SpacePresence[], rooms: Room[]): SpaceUser[] {
+  const users = spacePresence.map((p): SpaceUser => {
     const isOffline = p.leftAt !== undefined;
     let where = '';
     if (p.roomId) {

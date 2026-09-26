@@ -1,19 +1,12 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
 import { canManageRoom, canModerate, type ModAction, type NonMirrorMessage, type Room } from '@chickadee/shared';
 import { useAutoClearError } from './useAutoClearError';
+import { usePresence } from './usePresence';
 import type { UserMenuTarget } from '../components/UserContextMenu';
-
-interface ModerationPeer {
-  id: string;
-  userId: string;
-}
 
 export interface ModerationActionsArgs {
   spaceOwnerId: string | null;
   userId: string;
-  selfId: string | null;
-  moderatorId: string | null;
-  peers: readonly ModerationPeer[];
   send: (message: NonMirrorMessage) => void;
 }
 
@@ -50,14 +43,13 @@ export interface ModerationActions {
 // room's longest-present member, known only for the room we're in (the server
 // broadcasts moderator-state room-scoped, like the spotlight).
 export function useModerationActions(args: ModerationActionsArgs): ModerationActions {
-  const { spaceOwnerId, userId, selfId, moderatorId, peers, send } = args;
+  const { spaceOwnerId, userId, send } = args;
 
   const ownerUserId = spaceOwnerId;
   const amOwner = !!userId && ownerUserId === userId;
-  const amModerator = selfId != null && moderatorId === selfId;
-  const moderatorUserId = amModerator
-    ? userId
-    : peers.find((p) => p.id === moderatorId)?.userId ?? null;
+  const amModerator = usePresence((s) => s.selfId != null && s.moderatorId === s.selfId);
+  const moderatorPeerUserId = usePresence((s) => s.peers.find((p) => p.id === s.moderatorId)?.userId ?? null);
+  const moderatorUserId = amModerator ? userId : moderatorPeerUserId;
 
   // Transient moderation notice (a room kick or refusal received, the one-room quota).
   const [modNotice, setModNotice] = useAutoClearError(4000);

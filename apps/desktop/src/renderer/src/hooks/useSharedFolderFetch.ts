@@ -1,6 +1,7 @@
-import { useState, type RefObject } from 'react';
-import { MAX_SHARED_FOLDER_FETCH_FILES, type PeerId, type SpacePresence } from '@chickadee/shared';
+import { useState } from 'react';
+import { MAX_SHARED_FOLDER_FETCH_FILES, type PeerId } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
+import { readPresence } from '../lib/presence';
 import type { PullFailure } from '../webrtc/pull';
 import { batchFileIo, openSaveIo } from '../lib/saveIo';
 import { readSetting } from '../lib/settings';
@@ -17,7 +18,6 @@ export type CatalogResult = { catalog: Catalog } | { error: CatalogError };
 export interface SharedFolderFetchArgs {
   store: TransferCardStore;
   pull: SharedFolderPull;
-  spacePresenceRef: RefObject<SpacePresence[]>;
 }
 
 export interface SharedFolderFetch {
@@ -65,13 +65,13 @@ function catalogFailure(failure: PullFailure, cached: Catalog | undefined): Cata
  * MAX_SHARED_FOLDER_FETCH_FILES files.
  */
 export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderFetch {
-  // Built once per mount: it holds only the pull, a ref and the store's stable
+  // Built once per mount: it holds only the pull and the store's stable
   // callbacks, and App re-renders on every speaking change.
   const [fetch] = useState(() => createSharedFolderFetch(args));
   return fetch;
 }
 
-function createSharedFolderFetch({ store, pull, spacePresenceRef }: SharedFolderFetchArgs): SharedFolderFetch {
+function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): SharedFolderFetch {
   const { addCard, track, patch, revive, settleCard, handleProgress } = store;
   const catalogCache = new Map<string, Catalog>();
   /** Kept so the owner's switch can answer them: the pull calls nothing back for a request it was told to cancel. */
@@ -79,7 +79,7 @@ function createSharedFolderFetch({ store, pull, spacePresenceRef }: SharedFolder
   const pullJobs = new Map<string, PullJob>();
 
   const findHost = (userId: string): PeerId | undefined =>
-    spacePresenceRef.current.find((p) => p.peer.userId === userId && p.leftAt === undefined)?.peer.id;
+    readPresence().spacePresence.find((p) => p.peer.userId === userId && p.leftAt === undefined)?.peer.id;
 
   const loadCatalog = (hostUserId: string): Promise<CatalogResult> =>
     new Promise((resolve) => {
