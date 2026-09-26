@@ -338,7 +338,8 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   return conn;
 }
 
-export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
+export function handleJoinRoom(conn: Connection, requested: unknown): void {
+  const newRoom: RoomId | null = requested == null ? null : clampString(requested, MAX_ID_LEN) || null;
   const oldFullRoomId = conn.room;
   const newFullRoomId = newRoom ? `${conn.space}:${newRoom}` : null;
   if (oldFullRoomId === newFullRoomId) return;

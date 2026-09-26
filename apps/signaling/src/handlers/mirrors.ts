@@ -74,14 +74,15 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
 export function handleChat(
   conn: Connection,
   text: string,
-  reaction: boolean | undefined,
+  reaction: unknown,
   mid: unknown,
   replyTo: unknown,
   image: unknown,
 ): void {
-  if (isRoomFeatureOff(conn, reaction ? 'reactions' : 'chat')) return;
+  const isReaction = reaction === true;
+  if (isRoomFeatureOff(conn, isReaction ? 'reactions' : 'chat')) return;
   const trimmed = clampString(text, CHAT_MAX_LEN);
-  const safeImage = reaction ? null : sanitizeChatImage(image);
+  const safeImage = isReaction ? null : sanitizeChatImage(image);
   // An image-only post has no text, so emptiness alone is no longer a drop.
   if (!trimmed && !safeImage) return;
   broadcast(
@@ -91,12 +92,12 @@ export function handleChat(
       from: conn.peer.id,
       userId: conn.peer.userId,
       text: trimmed,
-      reaction,
+      // Spreads, not a `false` or `?? undefined`: this is the hottest message in
+      // the protocol and `broadcast` serializes once, so a text line's envelope
+      // stays byte-identical to what a pre-image build sent.
+      ...(isReaction ? { reaction: true } : {}),
       mid: sanitizeChatId(mid) ?? randomUUID(),
-      replyTo: reaction ? undefined : sanitizeChatId(replyTo),
-      // Spread, not `?? undefined`: this is the hottest message in the protocol
-      // and `broadcast` serializes once, so a text line's envelope stays
-      // byte-identical to what a pre-image build sent.
+      replyTo: isReaction ? undefined : sanitizeChatId(replyTo),
       ...(safeImage ? { image: safeImage } : {}),
     },
     conn.peer.id,

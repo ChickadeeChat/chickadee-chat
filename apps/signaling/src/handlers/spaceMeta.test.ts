@@ -78,6 +78,31 @@ describe('handleUpdateRooms: deleting a room empties its session', () => {
   });
 });
 
+describe('handleChat: the reaction flag relays as true or not at all', () => {
+  const chatsTo = (c: { fake: FakeSocket }) => c.fake.sent.filter((m) => m.type === 'chat');
+
+  it('relays a reaction as true, never the value sent', () => {
+    spaces.set(SPACE, [GENERAL]);
+    const ada = join('a', 'user-ada', 'general');
+    const bob = join('b', 'user-bob', 'general');
+
+    handleChat(ada, '🎉', { padding: 'x'.repeat(1000) } as never, undefined, undefined, undefined);
+    handleChat(ada, '🎉', true, undefined, undefined, undefined);
+
+    expect(chatsTo(bob).map((m) => m.type === 'chat' && m.reaction)).toEqual([undefined, true]);
+  });
+
+  it('a text line carries no reaction key', () => {
+    spaces.set(SPACE, [GENERAL]);
+    const ada = join('a', 'user-ada', 'general');
+    const bob = join('b', 'user-bob', 'general');
+
+    handleChat(ada, 'hi', undefined, undefined, undefined, undefined);
+
+    expect(chatsTo(bob)[0]).not.toHaveProperty('reaction');
+  });
+});
+
 describe('handleUpdateRooms: saved room features', () => {
   const chats = (c: { fake: FakeSocket }, reaction: boolean) =>
     c.fake.sent.filter((m) => m.type === 'chat' && Boolean(m.reaction) === reaction);

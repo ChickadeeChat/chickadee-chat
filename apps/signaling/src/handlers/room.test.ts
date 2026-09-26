@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
-import { PEER_MIRRORS, type ClientMessage, type MirrorPayload, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
+import { MAX_ID_LEN, PEER_MIRRORS, type ClientMessage, type MirrorPayload, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
 import { resetState, spaceBans, spaceLocks, spaceOwners, spaceConnections, spacePresence, spaceSharedFoldersOff, spaces, rooms, roomLocks } from '../state';
 import { MAX_IDENTITIES_PER_SPACE } from '../config';
 import { handleDisconnect, handleJoin, handleJoinRoom } from './room';
@@ -196,6 +196,36 @@ describe('handleJoin — admission gates', () => {
     const s = socket();
     expect(join(s, { userId: '' })).toBeNull();
     expect(s.sent).toEqual([]);
+  });
+});
+
+describe('join-room: the room is clamped before it is stored or fanned out', () => {
+  it('a room that is not a string lands in no room', () => {
+    const ada = join(socket(), { room: null })!;
+
+    handleJoinRoom(ada, ['general'] as never);
+    expect(ada.room).toBeNull();
+    expect(spacePresence.get('space-1')?.get('user-ada')?.roomId).toBeNull();
+
+    handleJoinRoom(ada, { id: 'general' } as never);
+    expect(ada.room).toBeNull();
+  });
+
+  it("an array-shaped copy of a full room's id gets no second member in", () => {
+    const limited = { rooms: [{ id: 'general', label: 'General', icon: 'i', userLimit: 1 }] };
+    join(socket(), { userId: 'user-ada', ...limited });
+    const bob = join(socket(), { userId: 'user-bob', room: null, ...limited })!;
+
+    handleJoinRoom(bob, ['general'] as never);
+
+    expect(bob.room).toBeNull();
+    expect(rooms.get('space-1:general')?.size).toBe(1);
+  });
+
+  it('an oversized room id is clamped', () => {
+    const ada = join(socket(), { room: null })!;
+    handleJoinRoom(ada, 'r'.repeat(10_000));
+    expect(spacePresence.get('space-1')?.get('user-ada')?.roomId).toBe('r'.repeat(MAX_ID_LEN));
   });
 });
 
