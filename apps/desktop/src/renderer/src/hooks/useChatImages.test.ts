@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta, ChatImageMime, ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
+import { resetPresence, writePresence } from '../lib/presence';
 import { useChatImages, type ChatImagesArgs } from './useChatImages';
 
 const chatImages = {
@@ -24,6 +25,8 @@ beforeAll(() => {
 
 let restoreRtc: () => void;
 beforeEach(() => {
+  resetPresence();
+  writePresence((s) => ({ ...s, peers: PEERS }));
   vi.useFakeTimers();
   restoreRtc = installRtcFakes();
   vi.clearAllMocks();
@@ -65,7 +68,6 @@ function mount(initial: Partial<ChatImagesArgs> = {}) {
   const hook = renderHook(
     (props: Partial<ChatImagesArgs>) =>
       useChatImages({
-        peers: PEERS,
         send,
         subscribe,
         iceServers: [],

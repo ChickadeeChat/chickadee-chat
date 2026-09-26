@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { FakePeerConnection, installRtcFakes } from '../webrtc/rtcFakes';
 import { HEALTH_TICK_MS, MESH_CONNECT_TIMEOUT_MS } from '../webrtc/connectionHealthPolicy';
+import { resetPresence, writePresence } from '../lib/presence';
 import { usePeerMesh } from './usePeerMesh';
 import type { Signaling } from './useSignaling';
 
@@ -16,10 +17,11 @@ import type { Signaling } from './useSignaling';
  * half had no coverage, and it is where the pure ladder's guarantees are either
  * honoured or quietly dropped.
  *
- * usePeerMesh reads only five fields off `signaling`, so the transport fake is
- * small; RTCPeerConnection comes from the shared rtcFakes, the same way
- * useSignaling.test.ts stubs WebSocket. A mirror set on the Local Peer is logged
- * as the message it goes out as, beside everything sent directly.
+ * usePeerMesh reads four fields off `signaling` and the roster from the presence
+ * store, so the transport fake is small; RTCPeerConnection comes from the shared
+ * rtcFakes, the same way useSignaling.test.ts stubs WebSocket. A mirror set on
+ * the Local Peer is logged as the message it goes out as, beside everything sent
+ * directly.
  */
 
 const peer = (id: string): Peer =>
@@ -38,14 +40,12 @@ function setup(status: Signaling['status'] = 'connected') {
     },
   };
 
-  const view = renderHook(
-    ({ peers }: { peers: Peer[] }) =>
-      usePeerMesh({ ...base, peers } as unknown as Signaling, {
-        iceServers: [],
-        media: {} as never,
-        userId: 'u-me',
-      }),
-    { initialProps: { peers: [] as Peer[] } },
+  const view = renderHook(() =>
+    usePeerMesh(base as unknown as Signaling, {
+      iceServers: [],
+      media: {} as never,
+      userId: 'u-me',
+    }),
   );
 
   const deliver = (msg: ServerMessage): void => {
@@ -60,7 +60,7 @@ function setup(status: Signaling['status'] = 'connected') {
    * a welcome without setting this has its links swept ~10s later.
    */
   const setPeers = (peers: Peer[]): void => {
-    act(() => view.rerender({ peers }));
+    act(() => writePresence((s) => ({ ...s, peers })));
   };
   return { view, deliver, sent, setPeers };
 }
@@ -111,6 +111,7 @@ const flush = async (): Promise<void> => {
 let restore: () => void;
 
 beforeEach(() => {
+  resetPresence();
   restore = installRtcFakes();
   // No mic in jsdom: the hook is designed to fall through to listen-only rather
   // than skip link creation, which is exactly the path under test here.

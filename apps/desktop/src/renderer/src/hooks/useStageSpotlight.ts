@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConnectionStatus, MessageListener } from './useSignaling';
-
-interface StagePeer {
-  id: string;
-  displayName: string;
-}
+import { readPresence } from '../lib/presence';
 
 export interface StageSpotlightArgs {
   status: ConnectionStatus;
@@ -17,7 +13,6 @@ export interface StageSpotlightArgs {
   stopScreenShare: () => void;
   cameraEnabled: boolean;
   currentRoomId: string | null;
-  peers: readonly StagePeer[];
   onTakenOver: (holderName: string) => void;
 }
 
@@ -45,7 +40,6 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
     stopScreenShare,
     cameraEnabled,
     currentRoomId,
-    peers,
     onTakenOver,
   } = args;
 
@@ -55,10 +49,8 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
   // the server-side slot). Separate from the authoritative holder state.
   const desiredStageKindRef = useRef<'screen' | 'camera' | null>(null);
 
-  // Peers mirrored into a ref so the subscribe handler below (attached once per
-  // subscribe identity) can resolve the holder's display name without going stale.
-  const peersRef = useRef(peers);
-  peersRef.current = peers;
+  const holderName = (holderId: string): string =>
+    readPresence().peers.find((p) => p.id === holderId)?.displayName ?? 'Someone';
 
   const spotlightCamera = useCallback(() => {
     desiredStageKindRef.current = 'camera';
@@ -128,7 +120,7 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
       desiredStageKindRef.current = null;
       if (wasOurs) {
         if (lostKind === 'screen') stopScreenShare();
-        onTakenOver(peersRef.current.find((p) => p.id === spotlightHolderId)?.displayName ?? 'Someone');
+        onTakenOver(holderName(spotlightHolderId));
       }
     }
     // Holder changes only: a re-run while someone else holds the stage would
@@ -140,10 +132,9 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
   useEffect(() => {
     return subscribe((msg) => {
       if (msg.type === 'spotlight-busy') {
-        const holder = peersRef.current.find((p) => p.id === msg.holderId);
         setPendingTakeover({
           kind: desiredStageKindRef.current ?? 'screen',
-          holderName: holder?.displayName ?? 'Someone',
+          holderName: holderName(msg.holderId),
         });
       }
     });

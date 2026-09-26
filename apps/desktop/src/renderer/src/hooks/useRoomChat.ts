@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { sanitizeChatImage, type ChatImageMeta, type Peer } from '@chickadee/shared';
+import { sanitizeChatImage, type ChatImageMeta } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { playCue } from '../lib/sfx';
 import { store } from '../lib/settings';
+import { readPresence } from '../lib/presence';
 
 interface UseRoomChatArgs {
   signaling: Signaling;
@@ -65,8 +66,6 @@ export function useRoomChat({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   // Latest values for the stable inbound handler.
-  const peersRef = useRef<Peer[]>(signaling.peers);
-  peersRef.current = signaling.peers;
   const nameRef = useRef(displayName);
   nameRef.current = displayName;
   const userIdRef = useRef(userId);
@@ -113,7 +112,8 @@ export function useRoomChat({
       // a re-subscribe mid-room buys nothing.
       if (!enabledRef.current) return;
 
-      const peerNames = peersRef.current.map((p) => p.displayName).filter(Boolean);
+      const { peers } = readPresence();
+      const peerNames = peers.map((p) => p.displayName).filter(Boolean);
       const mentioned = mentionsSelf(msg.text, nameRef.current, peerNames);
 
       playCue(mentioned ? 'chat-mention' : 'chat');
@@ -121,7 +121,7 @@ export function useRoomChat({
       // The server stamps `userId` from the (identity-bound) connection, so
       // attribution survives a sender's reconnect or departure — the peer
       // lookup is only for the name snapshot.
-      const peer = peersRef.current.find((p) => p.id === msg.from);
+      const peer = peers.find((p) => p.id === msg.from);
       // Re-sanitized rather than trusted: a Space may point at ANY signaling
       // server, so "the server validated it" is not an invariant here — and this
       // metadata sizes a layout box and names a cache file.

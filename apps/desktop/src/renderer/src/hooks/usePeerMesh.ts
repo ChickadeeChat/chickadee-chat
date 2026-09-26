@@ -24,6 +24,7 @@ import {
 import { useAutoClearError } from './useAutoClearError';
 import { useScreenCapture } from './useScreenCapture';
 import { useLocalMedia } from './useLocalMedia';
+import { readPresence } from '../lib/presence';
 
 export interface RemoteMedia {
   cameraStream: MediaStream | null;
@@ -91,7 +92,7 @@ export interface PeerMeshOptions {
 
 /** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
 export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): PeerMesh {
-  const { subscribe, send, status, peers, setMirror } = signaling;
+  const { subscribe, send, status, setMirror } = signaling;
 
   const { iceServers, media, userId, onHealthChange, onInputDeviceStale, onCameraDeviceStale } = options;
 
@@ -101,11 +102,6 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
   onInputDeviceStaleRef.current = onInputDeviceStale;
   const onCameraDeviceStaleRef = useRef(onCameraDeviceStale);
   onCameraDeviceStaleRef.current = onCameraDeviceStale;
-
-  // Presence mirror for the health monitor's reconciliation backstop (the
-  // stable tick callback must read the latest roster without re-subscribing).
-  const peersRef = useRef(peers);
-  peersRef.current = peers;
 
   // Kept in a ref so the stable ensureLink callback always sees the latest set.
   const iceServersRef = useRef(iceServers);
@@ -667,16 +663,17 @@ export function usePeerMesh(signaling: Signaling, options: PeerMeshOptions): Pee
         }
         // Reconciliation backstop: a link whose peer is gone (missed peer-left)
         // closes; a peer left linkless (lost relink offer) gets a fresh link.
+        const { peers } = readPresence();
         const { close, create, nextPending } = reconcileMesh(
           [...linksRef.current.keys()],
-          peersRef.current.map((p) => p.id),
+          peers.map((p) => p.id),
           reconcilePendingRef.current,
           now,
         );
         reconcilePendingRef.current = nextPending;
         for (const id of close) closeLink(id);
         for (const id of create) {
-          const peer = peersRef.current.find((p) => p.id === id);
+          const peer = peers.find((p) => p.id === id);
           if (!peer) continue;
           peerMediaWantsRef.current.set(id, computeWants(peer.videoSubscriptions, peer.wantsVideo));
           ensureLink(id);

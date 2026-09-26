@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { store, writeSetting } from '../lib/settings';
+import { readPresence } from '../lib/presence';
 
 interface VolumePeer {
   id: string;
@@ -33,13 +34,8 @@ function usePeerVolumeControl(
 ): PeerVolumes {
   const [volumes, setVolumes] = useState<Record<string, number>>({});
 
-  // Mirror peers + volumes into refs so the callbacks below can stay
-  // identity-stable (deps []). `peers` gets a fresh array reference on every
-  // presence update (including each peer's speaking edge), so a callback
-  // depending on it would change identity ~constantly and defeat
-  // ParticipantTile's React.memo — exactly the churn the memo exists to skip.
-  const peersRef = useRef(peers);
-  peersRef.current = peers;
+  // Read through a ref so the callbacks below stay identity-stable (deps []):
+  // ParticipantTile's React.memo is what a changing callback would defeat.
   const volumesRef = useRef(volumes);
   volumesRef.current = volumes;
 
@@ -47,7 +43,7 @@ function usePeerVolumeControl(
   // stable userId (a new peer.id is re-seeded on join by the hydrate effect below).
   const handleVolumeChange = useCallback((peerId: string, volume: number) => {
     setVolumes((prev) => ({ ...prev, [peerId]: volume }));
-    const uid = peersRef.current.find((p) => p.id === peerId)?.userId;
+    const uid = readPresence().peers.find((p) => p.id === peerId)?.userId;
     if (uid) volumeStore.set(uid, volume);
   }, [volumeStore]);
 

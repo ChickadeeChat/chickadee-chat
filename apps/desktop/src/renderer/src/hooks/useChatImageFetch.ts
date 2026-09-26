@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
-import type { ChatImageMeta, Peer } from '@chickadee/shared';
+import type { ChatImageMeta } from '@chickadee/shared';
 import { lazyIo } from '../lib/saveIo';
+import { readPresence } from '../lib/presence';
 import type { Pull } from '../webrtc/pull';
 import type { ReceiverIo } from '../webrtc/transferQueue';
 import { CHAT_IMAGE_QUEUE_DEBOUNCE_MS, planChatImageFetches, type PendingImage } from '../webrtc/chatImagePolicy';
@@ -11,7 +12,6 @@ export type ChatImageState = 'ready' | 'loading' | 'manual' | 'unavailable' | 'h
 export type ChatImageMode = 'auto' | 'manual' | 'off';
 
 export interface ChatImageFetchInputs {
-  peers: Peer[];
   enabled: boolean;
   mode: ChatImageMode;
 }
@@ -42,9 +42,8 @@ const cacheIo = ({ hash, mime }: PendingImage): ReceiverIo => {
  * The requester side of the chat image pull: ask the SENDER for what is missing,
  * write accepted bytes into the local cache, and report a render state per hash.
  *
- * There is no effect over `peers` at all — the queue is imperative and reads
- * them once per drain — which sidesteps the identity-keying trap
- * (`applyPresenceUpdate` rebuilds `peers` on every VAD edge) by construction.
+ * There is no effect over presence at all: the queue is imperative and reads
+ * the latest roster once per drain.
  */
 export function createChatImageFetch(
   inputs: RefObject<ChatImageFetchInputs>,
@@ -88,7 +87,7 @@ export function createChatImageFetch(
     if (queue.length === 0 || off()) return;
 
     const peerIdByUserId = new Map<string, string>();
-    for (const peer of inputs.current.peers) {
+    for (const peer of readPresence().peers) {
       if (!peerIdByUserId.has(peer.userId)) peerIdByUserId.set(peer.userId, peer.id);
     }
     const { requests, unreachable } = planChatImageFetches(queue, peerIdByUserId, fetchedByPeer);

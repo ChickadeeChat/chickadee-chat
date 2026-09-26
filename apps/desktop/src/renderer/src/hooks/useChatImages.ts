@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { ChatImageMeta, ChatImageMime, NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { ChatImageMeta, ChatImageMime, NonMirrorMessage, ServerMessage } from '@chickadee/shared';
 import { createPull, serveFromCache, type ServeStart } from '../webrtc/pull';
 import {
   CHAT_IMAGE_FETCH_CONCURRENCY,
@@ -10,7 +10,6 @@ import {
 import { createChatImageFetch, type ChatImageMode, type ChatImageState } from './useChatImageFetch';
 
 export interface ChatImagesArgs {
-  peers: Peer[];
   send: (message: NonMirrorMessage) => void;
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
   iceServers: RTCIceServer[];

@@ -534,7 +534,6 @@ export function App(): React.JSX.Element {
   const [chatImageError, setChatImageError] = useAutoClearError();
   const [stageNotice, setStageNotice] = useAutoClearError(4000);
   const chatImages = useChatImages({
-    peers: signaling.peers,
     send: signaling.send,
     subscribe: signaling.subscribe,
     iceServers,
@@ -893,7 +892,6 @@ export function App(): React.JSX.Element {
       stopScreenShare: mesh.stopScreenShare,
       cameraEnabled: mesh.cameraEnabled,
       currentRoomId,
-      peers: signaling.peers,
       onTakenOver: (holderName) => setStageNotice(`${holderName} took over the stage`),
     });
 
@@ -1000,7 +998,6 @@ export function App(): React.JSX.Element {
     mutedUserIds: soundboardMutedUsers,
     blocked: soundboardBlock !== null,
     customEnabled: soundboardCustomEnabled,
-    peers: signaling.peers,
     activeOwnHashes,
     selfColor,
     spawnFloat: floatParticles.spawn,

@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import type { Peer } from '@chickadee/shared';
+import { resetPresence, writePresence } from '../lib/presence';
 import { useStageSpotlight, type StageSpotlightArgs } from './useStageSpotlight';
 import type { MessageListener } from './useSignaling';
 
 const peers = [
   { id: 'peer-b', displayName: 'Bob' },
   { id: 'peer-c', displayName: 'Cara' },
-];
+] as unknown as Peer[];
+
+beforeEach(() => {
+  resetPresence();
+  writePresence((s) => ({ ...s, peers }));
+});
 
 function setup(initial: Partial<StageSpotlightArgs> = {}) {
   let listener: MessageListener | null = null;
@@ -28,7 +35,6 @@ function setup(initial: Partial<StageSpotlightArgs> = {}) {
     sharingScreen: false,
     cameraEnabled: false,
     currentRoomId: 'room-1',
-    peers,
     ...fns,
     ...initial,
   };

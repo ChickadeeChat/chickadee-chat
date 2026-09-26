@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
 import {
   canPlayTrigger,
   isSenderMuted,
@@ -20,6 +20,7 @@ import { clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/s
 import { clipRef } from '../lib/soundboardRefs';
 import { pickNoteGlyph } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
+import { readPresence } from '../lib/presence';
 import type { FloatParticles } from './useFloatParticles';
 
 export interface SoundboardPlaybackArgs {
@@ -33,8 +34,6 @@ export interface SoundboardPlaybackArgs {
   blocked: boolean;
   /** Custom clips specifically — when false, inbound `source: 'custom'` triggers are dropped; presets are unaffected. */
   customEnabled: boolean;
-  /** Room peers — a custom trigger's clipId must appear in SOME live manifest (see isTriggerAdvertised). */
-  peers: Peer[];
   /**
    * This device's own active clips. The room roster excludes self, so without
    * these a peer triggering one of THIS user's clips would be dropped here.
@@ -96,7 +95,6 @@ export function useSoundboardPlayback({
   mutedUserIds,
   blocked,
   customEnabled,
-  peers,
   activeOwnHashes,
   selfColor,
   spawnFloat,
@@ -111,13 +109,11 @@ export function useSoundboardPlayback({
   const volumeRef = useRef(volume);
   const mutedUserIdsRef = useRef(mutedUserIds);
   const customEnabledRef = useRef(customEnabled);
-  const peersRef = useRef(peers);
   const activeOwnHashesRef = useRef(activeOwnHashes);
   enabledRef.current = enabled;
   volumeRef.current = volume;
   mutedUserIdsRef.current = mutedUserIds;
   customEnabledRef.current = customEnabled;
-  peersRef.current = peers;
   activeOwnHashesRef.current = activeOwnHashes;
 
   /**
@@ -153,7 +149,7 @@ export function useSoundboardPlayback({
   /** The note is the sender's identity colour, matching their tile and sidebar row. */
   const spawnNoteFor = useCallback(
     (fromPeerId: string) => {
-      const peer = peersRef.current.find((p) => p.id === fromPeerId);
+      const peer = readPresence().peers.find((p) => p.id === fromPeerId);
       spawnFloat(
         pickNoteGlyph(Math.random()),
         fromPeerId,
@@ -184,17 +180,15 @@ export function useSoundboardPlayback({
     return subscribe((msg) => {
       if (msg.type !== 'soundboard-trigger' || !enabledRef.current) return;
       if (msg.source === 'custom' && !customEnabledRef.current) return;
-      if (
-        msg.source === 'custom' &&
-        !isTriggerAdvertised(msg.clipId, peersRef.current, activeOwnHashesRef.current)
-      ) {
+      const { peers } = readPresence();
+      if (msg.source === 'custom' && !isTriggerAdvertised(msg.clipId, peers, activeOwnHashesRef.current)) {
         return;
       }
       // Keyed on the stable userId, NEVER on `from`: the server remints a
       // session id on every socket, so a session-keyed bucket is refilled at
       // will by reconnecting. Falls back to the session id for a sender not on
       // the roster yet, which is no worse than keying on it throughout.
-      const rateKey = peersRef.current.find((p) => p.id === msg.from)?.userId ?? msg.from;
+      const rateKey = peers.find((p) => p.id === msg.from)?.userId ?? msg.from;
       if (isSenderMuted(rateKey, mutedUserIdsRef.current)) return;
       const now = Date.now();
       // Ahead of the bucket: a repeat that will not sound should not cost the
@@ -238,7 +232,7 @@ export function useSoundboardPlayback({
       const pending = takePendingTrigger(pendingTriggersRef.current, hash, Date.now());
       if (!pending || !enabledRef.current || !customEnabledRef.current) return;
       if (isSenderMuted(pending.fromUserId, mutedUserIdsRef.current)) return;
-      if (!isTriggerAdvertised(hash, peersRef.current, activeOwnHashesRef.current)) return;
+      if (!isTriggerAdvertised(hash, readPresence().peers, activeOwnHashesRef.current)) return;
       if (!canPlayTrigger(activeVoicesRef.current)) return;
       void play('custom', hash);
       spawnNoteFor(pending.fromPeerId);
