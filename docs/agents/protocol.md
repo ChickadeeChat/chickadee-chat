@@ -6,6 +6,7 @@ The client/server message unions and the relay patterns: per-peer mirrors, the s
 
 - **`ClientMessage` and `ServerMessage` (`packages/shared/src/protocol.ts`) are separate discriminated unions**: the server stamps `from`, clients only set `to`. `@chickadee/shared` is split by domain and flat-re-exported from `src/index.ts`; import from `@chickadee/shared`, never a domain file.
 - **Relayed WebRTC messages are `offer`/`answer`/`ice-candidate` plus `relink`**, the mesh recovery teardown ("close your link to me; my fresh offer follows"). It exists because a recreated `RTCPeerConnection` mints a new DTLS certificate the remote's old pc can never accept, so both sides must rebuild.
+- **A wire string looks a table up with `Object.hasOwn`, never `in` or a bare index**, because an inherited key such as `toString` passes `in`, and the sender chooses the string.
 - **`hooks/useSignaling.ts` is the transport**: the socket, `send()`, `subscribe()`, and `setMirror()`. Every inbound message reaches its listeners first, then the presence store (`lib/presence.ts`: connection status, `selfId`, `peers` and the rest of what the server says about everyone), which it alone writes. `applyPresenceUpdate(state, msg)` is that store's pure, exported, unit-tested reducer; keep it pure.
 
 ## Pattern 1: per-peer mirrors

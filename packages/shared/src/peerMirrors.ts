@@ -179,5 +179,6 @@ export const PEER_MIRRORS: PeerMirrorTable = {
 export function isPeerMirror<M extends { type: string }>(
   msg: M,
 ): msg is M & { type: PeerMirrorType } {
-  return msg.type in PEER_MIRRORS;
+  // Never `in`: the type comes off the wire, and an inherited key such as `toString` passes `in`.
+  return Object.hasOwn(PEER_MIRRORS, msg.type);
 }

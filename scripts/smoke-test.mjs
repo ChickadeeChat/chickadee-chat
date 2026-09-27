@@ -77,6 +77,14 @@ a.ws.send(JSON.stringify({ type: 'ping' }));
 await wait(100);
 check('A ping -> pong', a.events.some((ev) => ev.type === 'pong'));
 
+// A type named after an inherited Object key must never reach a handler.
+for (const type of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+  a.ws.send(JSON.stringify({ type }));
+}
+a.ws.send(JSON.stringify({ type: 'ping' }));
+await wait(100);
+check('the server survives message types named after Object keys', a.events.filter((ev) => ev.type === 'pong').length === 2);
+
 const b = client('Bravo');
 const wb = await b.ready;
 check('B joins -> welcome lists A', wb.type === 'welcome' && wb.peers.length === 1 && wb.peers[0].displayName === 'Alpha');

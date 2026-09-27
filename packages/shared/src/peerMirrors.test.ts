@@ -43,6 +43,12 @@ describe('PEER_MIRRORS', () => {
     expect(isPeerMirror({ type: 'space-peer-status' })).toBe(false);
   });
 
+  it('isPeerMirror rejects a type named after an inherited Object key', () => {
+    for (const type of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+      expect(isPeerMirror({ type }), type).toBe(false);
+    }
+  });
+
   it('clamps a voice preference past the length cap', () => {
     const out = wire('voice-state', { voicePreference: 'v'.repeat(MAX_VOICE_PREF_LEN + 50) });
     expect((out.voicePreference as string).length).toBe(MAX_VOICE_PREF_LEN);

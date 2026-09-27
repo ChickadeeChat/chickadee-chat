@@ -81,39 +81,44 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       const msg = parseClientMessage(data.toString());
       if (!msg) return;
 
-      if (msg.type === 'ping') {
-        send(socket, { type: 'pong' });
-        return;
-      }
-
-      // Answerable before/without joining. On a secret mismatch, report `false`
-      // rather than leaking existence to an unauthorized prober.
-      if (msg.type === 'check-space') {
-        const spaceId = clampString(msg.spaceId, MAX_ID_LEN);
-        const authorized = !joinSecret || msg.secret === joinSecret;
-        send(socket, {
-          type: 'space-status',
-          spaceId,
-          exists: authorized && !!spaceId && spaceConnections.has(spaceId),
-        });
-        return;
-      }
-
-      if (msg.type === 'join') {
-        if (conn) return; // already joined; ignore duplicate joins
-        // Silent reject on mismatch — a legitimate client always carries the secret.
-        if (joinSecret && msg.secret !== joinSecret) {
-          console.warn('[join] rejected: missing/incorrect join secret');
-          socket.close(1008, 'unauthorized');
+      // Uncaught, a throw here exits the process, and every Space's in-memory state with it.
+      try {
+        if (msg.type === 'ping') {
+          send(socket, { type: 'pong' });
           return;
         }
-        conn = handleJoin(socket, msg);
-        return;
+
+        // Answerable before/without joining. On a secret mismatch, report `false`
+        // rather than leaking existence to an unauthorized prober.
+        if (msg.type === 'check-space') {
+          const spaceId = clampString(msg.spaceId, MAX_ID_LEN);
+          const authorized = !joinSecret || msg.secret === joinSecret;
+          send(socket, {
+            type: 'space-status',
+            spaceId,
+            exists: authorized && !!spaceId && spaceConnections.has(spaceId),
+          });
+          return;
+        }
+
+        if (msg.type === 'join') {
+          if (conn) return; // already joined; ignore duplicate joins
+          // Silent reject on mismatch — a legitimate client always carries the secret.
+          if (joinSecret && msg.secret !== joinSecret) {
+            console.warn('[join] rejected: missing/incorrect join secret');
+            socket.close(1008, 'unauthorized');
+            return;
+          }
+          conn = handleJoin(socket, msg);
+          return;
+        }
+
+        if (!conn) return; // must join before doing anything else
+
+        dispatchClientMessage(conn, msg);
+      } catch (err) {
+        console.error(`[message] "${clampString(msg.type, MAX_ID_LEN)}" threw and was dropped:`, err);
       }
-
-      if (!conn) return; // must join before doing anything else
-
-      dispatchClientMessage(conn, msg);
     });
 
     socket.on('close', () => {
