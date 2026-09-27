@@ -16,7 +16,7 @@ import {
 import { usePresence } from '../hooks/usePresence';
 import { positionKeysByHash } from '../lib/soundboardPositions';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
-import { BOARD_REST } from '../hooks/useSoundboardPlayback';
+import { BOARD_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { useSetting } from '../hooks/useSetting';
 

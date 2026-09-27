@@ -1,6 +1,8 @@
-// Pure decision logic for inbound soundboard triggers (the style of
-// sfxTriggers.ts) — hooks.useSoundboardPlayback owns the per-peer rate states
-// and calls into these before playing anything; the player counts the voices.
+// Soundboard trigger decisions (the style of sfxTriggers.ts): the pure gates,
+// and createTriggerGate, which holds their state and the one order every press
+// is asked in. hooks/useSoundboardPlayback only wires it to signaling and the
+// player, which counts the voices.
+import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 
 /** Hard cap on simultaneous soundboard voices — spam/abuse guard, not a UX choice. */
 export const MAX_CONCURRENT_SOUNDBOARD_VOICES = 6;
@@ -127,14 +129,11 @@ export const CLIP_REPEAT_LOCAL_MS = 6_000;
 /**
  * `ok` is whether this clip may sound now; `waitMs` is how long until it may,
  * which holds either way so the panel can grey exactly the tile that is resting
- * — the same contract `takeToken` has for the whole board.
- *
- * Mutates on accept (the `prunePendingTriggers` idiom, not `takeToken`'s
- * returned state) because one map is shared by the inbound and local paths:
- * the whole point is that a peer's press and yours consume the same slot.
+ * — the same contract `takeToken` has for the whole board. Reads only: a slot
+ * is stamped once every other gate has passed too.
  */
-export function takeClipSlot(
-  lastPlayed: Map<string, number>,
+export function checkClipSlot(
+  lastPlayed: ReadonlyMap<string, number>,
   ref: string,
   now: number,
   windowMs: number,
@@ -143,6 +142,15 @@ export function takeClipSlot(
   if (last !== undefined && now - last < windowMs) {
     return { ok: false, waitMs: Math.ceil(windowMs - (now - last)) };
   }
+  return { ok: true, waitMs: windowMs };
+}
+
+/**
+ * Mutates (the `prunePendingTriggers` idiom, not `takeToken`'s returned state)
+ * because one map is shared by the inbound and local paths: the whole point is
+ * that a peer's press and yours consume the same slot.
+ */
+export function stampClipSlot(lastPlayed: Map<string, number>, ref: string, now: number): void {
   // Pruned on write, like prunePendingTriggers: nothing else ever revisits the
   // entry of a clip that is never fired again. Keyed off the LONGER window, so
   // the inbound path can't drop an entry the local path still owes a wait on.
@@ -150,7 +158,6 @@ export function takeClipSlot(
     if (now - at >= CLIP_REPEAT_LOCAL_MS) lastPlayed.delete(key);
   }
   lastPlayed.set(ref, now);
-  return { ok: true, waitMs: windowMs };
 }
 
 /**
@@ -266,4 +273,144 @@ export function isTriggerAdvertised(
   ownHashes: ReadonlySet<string>,
 ): boolean {
   return ownHashes.has(clipId) || peers.some((p) => p.soundboardClips.some((c) => c.hash === clipId));
+}
+
+/** The board-wide rest (our own token bucket), keyed apart from any clip's own ref. */
+export const BOARD_REST = 'board';
+
+/** `(key, untilMs)`: `BOARD_REST` for our bucket, a `clipRef` for the repeat gate. */
+export type RestListener = (key: string, untilMs: number) => void;
+
+/** What the gate reads from outside, fresh for every press. */
+export interface TriggerConditions {
+  enabled: boolean;
+  /** Custom clips specifically; presets are unaffected. */
+  customEnabled: boolean;
+  /**
+   * Server-side moderation: this client is muted in its room, or the room's
+   * soundboard is off. Our own presses only, and checked here rather than left
+   * to the relay because our playback is optimistic: dropped only at the
+   * server, this user would hear every clip and the room would hear none.
+   */
+  blocked: boolean;
+  /** Stable userIds whose presses this client drops (soundboardMutedUsers). */
+  mutedUserIds: readonly string[];
+  peers: readonly TriggerSourcePeer[];
+  /** This device's own active clips, which the roster (it excludes self) cannot vouch for. */
+  ownHashes: ReadonlySet<string>;
+  /** The player's `activeVoices()`. */
+  voices: number;
+}
+
+export interface TriggerGate {
+  /** Our own press: a tile, a key or a MIDI pad. */
+  local(source: SoundboardClipSource, clipId: string, conditions: TriggerConditions, now: number): boolean;
+  /** A peer's press, from the sender's stable userId. */
+  inbound(
+    source: SoundboardClipSource,
+    clipId: string,
+    fromUserId: string,
+    conditions: TriggerConditions,
+    now: number,
+  ): boolean;
+  /** An admitted custom press whose bytes this device does not hold yet. See PENDING_TRIGGER_TTL_MS. */
+  hold(clipId: string, fromPeerId: string, fromUserId: string, now: number): void;
+  /** The press held for `hash`, if it is still due and the gate still admits it. Spent either way. */
+  replay(hash: string, conditions: TriggerConditions, now: number): PendingTrigger | null;
+  /** Every rest the gates start. See useSoundboardPlayback's `subscribeRests`. */
+  subscribeRests(listener: RestListener): () => void;
+}
+
+/**
+ * Every soundboard press asks this gate, in one order: switches, retraction,
+ * mute, the voice cap, the repeat gate, the bucket. The bucket's token and the
+ * repeat slot are committed together, and only once every gate has passed, so a
+ * refused press rests nothing and costs the sender nothing.
+ *
+ * Which gate applies to which path is deliberate. The voice cap and the repeat
+ * gate apply to every path: rapid-clicking your own tiles shouldn't stack sound
+ * any more than a spammy peer, and the repeat map is SHARED so a clip a peer
+ * just fired is resting for you too. Retraction and mute are for other people's
+ * presses: a peer this user has muted should be inaudible whoever pressed. A
+ * replay skips the repeat gate and the bucket its press already passed.
+ *
+ * The gates live here rather than in the panel because hotkeys and MIDI pads
+ * have no tile to grey, and without them a held pad would flood the room. The
+ * state lives here rather than in React, which would re-render the whole tree
+ * twice per press.
+ */
+export function createTriggerGate(): TriggerGate {
+  const lastPlayed = new Map<string, number>();
+  let localRate: RateState | undefined;
+  // Keyed on the stable userId, never a session id: the server remints one on
+  // every socket, so a session-keyed bucket is refilled at will by reconnecting.
+  const peerRates: Record<string, RateState> = {};
+  const pending = new Map<string, PendingTrigger>();
+  const listeners = new Set<RestListener>();
+  const emit = (key: string, untilMs: number): void => {
+    for (const listener of listeners) listener(key, untilMs);
+  };
+
+  function admit(
+    path: 'local' | 'inbound' | 'replay',
+    source: SoundboardClipSource,
+    clipId: string,
+    fromUserId: string,
+    c: TriggerConditions,
+    now: number,
+  ): boolean {
+    const local = path === 'local';
+    if (!c.enabled || (local && c.blocked)) return false;
+    if (source === 'custom' && !c.customEnabled) return false;
+    if (!local && source === 'custom' && !isTriggerAdvertised(clipId, c.peers, c.ownHashes)) return false;
+    if (!local && isSenderMuted(fromUserId, c.mutedUserIds)) return false;
+    if (!canPlayTrigger(c.voices)) return false;
+    if (path === 'replay') return true;
+
+    const ref = clipRef(source, clipId);
+    // Ours on the longer window, so a press we accept is one every listener accepts too.
+    const slot = checkClipSlot(lastPlayed, ref, now, local ? CLIP_REPEAT_LOCAL_MS : CLIP_REPEAT_INBOUND_MS);
+    const policy = local ? LOCAL_TRIGGER_POLICY : PEER_TRIGGER_POLICY;
+    const rate = takeToken(local ? localRate : peerRates[fromUserId], now, policy);
+    if (!slot.ok || !rate.ok) {
+      // Ours still reports its rests, so a panel that drifted (a hotkey spent
+      // the token) corrects itself rather than showing a tile that is not pressable.
+      if (local && !slot.ok) emit(ref, now + slot.waitMs);
+      if (local && !rate.ok) emit(BOARD_REST, now + rate.waitMs);
+      return false;
+    }
+
+    stampClipSlot(lastPlayed, ref, now);
+    if (local) {
+      localRate = rate.state;
+      emit(BOARD_REST, now + rate.waitMs);
+    } else {
+      pruneRateStates(peerRates, now, policy);
+      peerRates[fromUserId] = rate.state;
+    }
+    // A peer's press rests the clip for our own press too, on OUR window: the
+    // rest promises when our press is accepted, measured from this same stamp.
+    emit(ref, now + CLIP_REPEAT_LOCAL_MS);
+    return true;
+  }
+
+  return {
+    local: (source, clipId, conditions, now) => admit('local', source, clipId, '', conditions, now),
+    inbound: (source, clipId, fromUserId, conditions, now) =>
+      admit('inbound', source, clipId, fromUserId, conditions, now),
+    hold(clipId, fromPeerId, fromUserId, now) {
+      prunePendingTriggers(pending, now);
+      pending.set(clipId, { fromPeerId, fromUserId, at: now });
+    },
+    replay(hash, conditions, now) {
+      const press = takePendingTrigger(pending, hash, now);
+      return press && admit('replay', 'custom', hash, press.fromUserId, conditions, now) ? press : null;
+    },
+    subscribeRests(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }

@@ -5,7 +5,8 @@ import type { NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
 import { clearDecodedCache, type SoundboardClipSource } from '../lib/soundboardPlayer';
 import { resolveAccentColor } from '../lib/userColors';
-import { BOARD_REST, useSoundboardPlayback, type SoundboardPlaybackArgs } from './useSoundboardPlayback';
+import { BOARD_REST } from '../lib/soundboardTriggers';
+import { useSoundboardPlayback, type SoundboardPlaybackArgs } from './useSoundboardPlayback';
 
 /**
  * The player, faked: a started clip stays a live voice until `endAll`, and a
@@ -295,6 +296,44 @@ describe("a peer's press", () => {
     later(250);
     deliver('peer-ada', 'preset', 'later');
     expect(player.played).toContain('preset:later');
+  });
+});
+
+describe('a refused peer press', () => {
+  const restedKeys = (rests: [string, number][]): string[] => rests.map(([key]) => key);
+
+  it("leaves the clip unrested when the sender's bucket refuses it", () => {
+    const { deliver, press, rests } = mount();
+    deliver('peer-ada', 'preset', 'a');
+    later(100);
+    deliver('peer-ada', 'preset', 'b');
+    expect(player.played).toEqual(['preset:a']);
+    expect(restedKeys(rests)).not.toContain('preset:b');
+    press('preset', 'b');
+    expect(player.played).toEqual(['preset:a', 'preset:b']);
+  });
+
+  it('leaves the clip unrested when our voice cap refuses it', () => {
+    const { deliver, press, rests } = mount({ peers: [...fillers, ada] });
+    fillVoices(deliver);
+    deliver('peer-ada', 'preset', 'x');
+    expect(restedKeys(rests)).not.toContain('preset:x');
+    player.endAll();
+    press('preset', 'x');
+    expect(player.played).toContain('preset:x');
+  });
+
+  it('costs the sender no token when our voice cap refuses it', () => {
+    const { deliver } = mount({ peers: [...fillers, ada] });
+    fillVoices(deliver);
+    deliver('peer-ada', 'preset', 'refused');
+    player.endAll();
+    for (let i = 0; i < 6; i += 1) {
+      later(250);
+      deliver('peer-ada', 'preset', `a-${i}`);
+      player.endAll();
+    }
+    expect(player.played.filter((clip) => clip.startsWith('preset:a-'))).toHaveLength(6);
   });
 });
 

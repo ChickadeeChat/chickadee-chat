@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  BOARD_REST,
   CLIP_REPEAT_INBOUND_MS,
   CLIP_REPEAT_LOCAL_MS,
   LOCAL_TRIGGER_POLICY,
@@ -7,16 +8,19 @@ import {
   PEER_TRIGGER_POLICY,
   PENDING_TRIGGER_TTL_MS,
   canPlayTrigger,
+  checkClipSlot,
+  createTriggerGate,
   isSenderMuted,
   isTriggerAdvertised,
   prunePendingTriggers,
   pruneRateStates,
-  takeClipSlot,
+  stampClipSlot,
   takePendingTrigger,
   takeToken,
   type PendingTrigger,
   type RatePolicy,
   type RateState,
+  type TriggerConditions,
 } from './soundboardTriggers';
 import type { Peer } from '@chickadee/shared';
 import { buildSoundboardSections, collectPeerGroups } from './soundboardSections';
@@ -137,60 +141,59 @@ describe('takeToken', () => {
   });
 });
 
-describe('takeClipSlot', () => {
+describe('checkClipSlot and stampClipSlot', () => {
   const WINDOW = 5_000;
 
-  it('accepts the first press of a clip and reports its whole window', () => {
-    const map = new Map<string, number>();
-    expect(takeClipSlot(map, 'preset:a', 1_000, WINDOW)).toEqual({ ok: true, waitMs: WINDOW });
+  it('accepts a clip never stamped and reports its whole window', () => {
+    expect(checkClipSlot(new Map(), 'preset:a', 1_000, WINDOW)).toEqual({ ok: true, waitMs: WINDOW });
   });
 
   it('refuses a repeat inside the window and reports the remainder', () => {
     const map = new Map<string, number>();
-    takeClipSlot(map, 'preset:a', 1_000, WINDOW);
-    expect(takeClipSlot(map, 'preset:a', 3_000, WINDOW)).toEqual({ ok: false, waitMs: 3_000 });
+    stampClipSlot(map, 'preset:a', 1_000);
+    expect(checkClipSlot(map, 'preset:a', 3_000, WINDOW)).toEqual({ ok: false, waitMs: 3_000 });
   });
 
   // The same contract takeToken has: a wait it reports is a wait it honours,
   // so a greyout derived from it can never be wrong in either direction.
   it('honours its own reported wait exactly', () => {
     const map = new Map<string, number>();
-    takeClipSlot(map, 'preset:a', 1_000, WINDOW);
-    const blocked = takeClipSlot(map, 'preset:a', 2_000, WINDOW);
-    expect(takeClipSlot(map, 'preset:a', 2_000 + blocked.waitMs - 1, WINDOW).ok).toBe(false);
-    expect(takeClipSlot(map, 'preset:a', 2_000 + blocked.waitMs, WINDOW).ok).toBe(true);
+    stampClipSlot(map, 'preset:a', 1_000);
+    const blocked = checkClipSlot(map, 'preset:a', 2_000, WINDOW);
+    expect(checkClipSlot(map, 'preset:a', 2_000 + blocked.waitMs - 1, WINDOW).ok).toBe(false);
+    expect(checkClipSlot(map, 'preset:a', 2_000 + blocked.waitMs, WINDOW).ok).toBe(true);
   });
 
-  it('leaves the stamp untouched when it refuses, so mashing never extends the wait', () => {
+  it('only a stamp starts a rest, so checking never extends one', () => {
     const map = new Map<string, number>();
-    takeClipSlot(map, 'preset:a', 1_000, WINDOW);
-    for (let t = 1_100; t < 6_000; t += 100) takeClipSlot(map, 'preset:a', t, WINDOW);
-    expect(takeClipSlot(map, 'preset:a', 6_000, WINDOW).ok).toBe(true);
+    stampClipSlot(map, 'preset:a', 1_000);
+    for (let t = 1_100; t < 6_000; t += 100) checkClipSlot(map, 'preset:a', t, WINDOW);
+    expect(checkClipSlot(map, 'preset:a', 6_000, WINDOW).ok).toBe(true);
   });
 
   it('gates per clip, not globally', () => {
     const map = new Map<string, number>();
-    takeClipSlot(map, 'preset:a', 1_000, WINDOW);
-    expect(takeClipSlot(map, 'preset:b', 1_000, WINDOW).ok).toBe(true);
+    stampClipSlot(map, 'preset:a', 1_000);
+    expect(checkClipSlot(map, 'preset:b', 1_000, WINDOW).ok).toBe(true);
   });
 
   // A preset id and a custom hash share one key space, so the caller keys on
   // clipRef(); these are the two shapes it produces.
   it('keeps a preset and a custom clip apart', () => {
     const map = new Map<string, number>();
-    takeClipSlot(map, 'preset:air-horn', 1_000, WINDOW);
-    expect(takeClipSlot(map, 'custom:air-horn', 1_000, WINDOW).ok).toBe(true);
+    stampClipSlot(map, 'preset:air-horn', 1_000);
+    expect(checkClipSlot(map, 'custom:air-horn', 1_000, WINDOW).ok).toBe(true);
   });
 
   it('prunes entries past the LONGER window, never one the local path still owes', () => {
     const map = new Map<string, number>();
-    takeClipSlot(map, 'preset:old', 0, CLIP_REPEAT_INBOUND_MS);
+    stampClipSlot(map, 'preset:old', 0);
     // Inside the local window but past the inbound one: pruning on the shorter
     // window would drop it here and let the local path fire a repeat early.
-    takeClipSlot(map, 'preset:trigger', CLIP_REPEAT_INBOUND_MS + 1, CLIP_REPEAT_INBOUND_MS);
+    stampClipSlot(map, 'preset:trigger', CLIP_REPEAT_INBOUND_MS + 1);
     expect(map.has('preset:old')).toBe(true);
 
-    takeClipSlot(map, 'preset:trigger2', CLIP_REPEAT_LOCAL_MS, CLIP_REPEAT_INBOUND_MS);
+    stampClipSlot(map, 'preset:trigger2', CLIP_REPEAT_LOCAL_MS);
     expect(map.has('preset:old')).toBe(false);
   });
 
@@ -205,8 +208,10 @@ describe('takeClipSlot', () => {
     const LATENCY = CLIP_REPEAT_LOCAL_MS - CLIP_REPEAT_INBOUND_MS;
 
     for (let now = 0; now <= 120_000; now += 50) {
-      if (!takeClipSlot(sender, 'preset:a', now, CLIP_REPEAT_LOCAL_MS).ok) continue;
-      expect(takeClipSlot(listener, 'preset:a', now + LATENCY, CLIP_REPEAT_INBOUND_MS).ok).toBe(true);
+      if (!checkClipSlot(sender, 'preset:a', now, CLIP_REPEAT_LOCAL_MS).ok) continue;
+      stampClipSlot(sender, 'preset:a', now);
+      expect(checkClipSlot(listener, 'preset:a', now + LATENCY, CLIP_REPEAT_INBOUND_MS).ok).toBe(true);
+      stampClipSlot(listener, 'preset:a', now + LATENCY);
     }
   });
 });
@@ -418,5 +423,187 @@ describe('pending triggers', () => {
     ]);
     prunePendingTriggers(pending, 50_500);
     expect([...pending.keys()]).toEqual(['recent']);
+  });
+});
+
+describe('createTriggerGate', () => {
+  const T = 1_000_000;
+  const conditions = (over: Partial<TriggerConditions> = {}): TriggerConditions => ({
+    enabled: true,
+    customEnabled: true,
+    blocked: false,
+    mutedUserIds: [],
+    peers: [{ id: 'peer-ada', soundboardClips: [{ hash: 'h1' }] }],
+    ownHashes: new Set(),
+    voices: 0,
+    ...over,
+  });
+  const open = conditions();
+
+  function mount() {
+    const gate = createTriggerGate();
+    const rests: [string, number][] = [];
+    gate.subscribeRests((key, untilMs) => rests.push([key, untilMs]));
+    return { gate, rests };
+  }
+
+  /** Holds a press of h1 from Ada, as if its play found no bytes. */
+  function heldGate() {
+    const mounted = mount();
+    mounted.gate.inbound('custom', 'h1', 'user-ada', open, T);
+    mounted.gate.hold('h1', 'peer-ada', 'user-ada', T);
+    return mounted;
+  }
+
+  describe('the order', () => {
+    it('refuses every path while the soundboard is off', () => {
+      const { gate } = heldGate();
+      const off = conditions({ enabled: false });
+      expect(gate.local('preset', 'a', off, T)).toBe(false);
+      expect(gate.inbound('preset', 'a', 'user-ada', off, T)).toBe(false);
+      expect(gate.replay('h1', off, T)).toBeNull();
+    });
+
+    it('refuses only our own press while a moderator blocks it', () => {
+      const { gate } = mount();
+      expect(gate.local('preset', 'a', conditions({ blocked: true }), T)).toBe(false);
+      expect(gate.inbound('preset', 'b', 'user-ada', conditions({ blocked: true }), T)).toBe(true);
+    });
+
+    it('refuses custom clips on every path while custom clips are off, and never presets', () => {
+      const { gate } = mount();
+      const noCustom = conditions({ customEnabled: false, ownHashes: new Set(['mine']) });
+      expect(gate.local('custom', 'mine', noCustom, T)).toBe(false);
+      expect(gate.inbound('custom', 'h1', 'user-ada', noCustom, T)).toBe(false);
+      expect(gate.local('preset', 'a', noCustom, T)).toBe(true);
+      expect(gate.inbound('preset', 'b', 'user-ada', noCustom, T)).toBe(true);
+    });
+
+    it("refuses a peer's custom clip nobody advertises, but not our own press of one", () => {
+      const { gate } = mount();
+      expect(gate.inbound('custom', 'retracted', 'user-ada', open, T)).toBe(false);
+      expect(gate.local('custom', 'retracted', open, T)).toBe(true);
+    });
+
+    it('refuses a muted sender without spending their token or the slot', () => {
+      const { gate, rests } = mount();
+      expect(gate.inbound('preset', 'a', 'user-ada', conditions({ mutedUserIds: ['user-ada'] }), T)).toBe(false);
+      expect(rests).toEqual([]);
+      expect(gate.inbound('preset', 'a', 'user-ada', open, T)).toBe(true);
+    });
+
+    it('refuses every path at the voice cap', () => {
+      const { gate } = heldGate();
+      const full = conditions({ voices: MAX_CONCURRENT_SOUNDBOARD_VOICES });
+      expect(gate.local('preset', 'a', full, T)).toBe(false);
+      expect(gate.inbound('preset', 'b', 'user-bo', full, T)).toBe(false);
+      expect(gate.replay('h1', full, T)).toBeNull();
+    });
+  });
+
+  describe('committing', () => {
+    it("shares one repeat map between our presses and peers'", () => {
+      const { gate } = mount();
+      expect(gate.inbound('preset', 'a', 'user-ada', open, T)).toBe(true);
+      expect(gate.local('preset', 'a', open, T + 1_000)).toBe(false);
+      expect(gate.local('preset', 'b', open, T + 2_000)).toBe(true);
+      expect(gate.inbound('preset', 'b', 'user-ada', open, T + 3_000)).toBe(false);
+    });
+
+    // Bug 6: the slot used to be stamped before the bucket could refuse.
+    it("leaves a clip unrested when the sender's bucket refuses it", () => {
+      const { gate } = mount();
+      gate.inbound('preset', 'a', 'user-ada', open, T);
+      expect(gate.inbound('preset', 'b', 'user-ada', open, T + 100)).toBe(false);
+      expect(gate.local('preset', 'b', open, T + 100)).toBe(true);
+    });
+
+    it('leaves a clip unrested and the sender a token richer when the voice cap refuses it', () => {
+      const { gate } = mount();
+      const full = conditions({ voices: MAX_CONCURRENT_SOUNDBOARD_VOICES });
+      for (let i = 0; i < 10; i += 1) gate.inbound('preset', `x-${i}`, 'user-ada', full, T);
+      expect(gate.local('preset', 'x-0', open, T)).toBe(true);
+      for (let i = 0; i < PEER_TRIGGER_POLICY.burst; i += 1) {
+        expect(gate.inbound('preset', `a-${i}`, 'user-ada', open, T + i * PEER_TRIGGER_POLICY.floorMs)).toBe(true);
+      }
+    });
+
+    it('charges the sender no token for a refused repeat', () => {
+      const { gate } = mount();
+      const step = PEER_TRIGGER_POLICY.floorMs;
+      gate.inbound('preset', 'a', 'user-ada', open, T);
+      expect(gate.inbound('preset', 'a', 'user-ada', open, T + step)).toBe(false);
+      for (let i = 1; i < PEER_TRIGGER_POLICY.burst; i += 1) {
+        expect(gate.inbound('preset', `b-${i}`, 'user-ada', open, T + (i + 1) * step)).toBe(true);
+      }
+    });
+
+    it("keeps each sender's bucket apart", () => {
+      const { gate } = mount();
+      gate.inbound('preset', 'a', 'user-ada', open, T);
+      expect(gate.inbound('preset', 'b', 'user-ada', open, T + 100)).toBe(false);
+      expect(gate.inbound('preset', 'c', 'user-bo', open, T + 100)).toBe(true);
+    });
+  });
+
+  describe('rests', () => {
+    it('reports the board and the clip for our accepted press', () => {
+      const { gate, rests } = mount();
+      gate.local('preset', 'a', open, T);
+      expect(rests).toEqual([
+        [BOARD_REST, T + LOCAL_TRIGGER_POLICY.floorMs],
+        ['preset:a', T + CLIP_REPEAT_LOCAL_MS],
+      ]);
+    });
+
+    it('reports every rest that refused our press', () => {
+      const { gate, rests } = mount();
+      gate.local('preset', 'a', open, T);
+      gate.local('preset', 'a', open, T + 100);
+      expect(rests.slice(2)).toEqual([
+        ['preset:a', T + CLIP_REPEAT_LOCAL_MS],
+        [BOARD_REST, T + LOCAL_TRIGGER_POLICY.floorMs],
+      ]);
+    });
+
+    it("rests a clip on our window for a peer's accepted press, and reports nothing for a refused one", () => {
+      const { gate, rests } = mount();
+      gate.inbound('preset', 'a', 'user-ada', open, T);
+      gate.inbound('preset', 'b', 'user-ada', open, T + 100);
+      expect(rests).toEqual([['preset:a', T + CLIP_REPEAT_LOCAL_MS]]);
+    });
+
+    it('stops reporting to a listener that unsubscribed', () => {
+      const gate = createTriggerGate();
+      const listener = vi.fn();
+      gate.subscribeRests(listener)();
+      gate.local('preset', 'a', open, T);
+      expect(listener).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('replay', () => {
+    it("returns the held press, skipping the repeat gate and the bucket its press passed", () => {
+      const { gate } = heldGate();
+      expect(gate.replay('h1', open, T + 100)).toEqual({ fromPeerId: 'peer-ada', fromUserId: 'user-ada', at: T });
+    });
+
+    it('re-runs the mute gate', () => {
+      const { gate } = heldGate();
+      expect(gate.replay('h1', conditions({ mutedUserIds: ['user-ada'] }), T + 100)).toBeNull();
+    });
+
+    it('re-runs retraction', () => {
+      const { gate } = heldGate();
+      expect(gate.replay('h1', conditions({ peers: [] }), T + 100)).toBeNull();
+    });
+
+    it('is spent once, and lapses at the TTL', () => {
+      const { gate } = heldGate();
+      expect(gate.replay('h1', open, T + 100)).not.toBeNull();
+      expect(gate.replay('h1', open, T + 200)).toBeNull();
+      gate.hold('h1', 'peer-ada', 'user-ada', T);
+      expect(gate.replay('h1', open, T + PENDING_TRIGGER_TTL_MS)).toBeNull();
+    });
   });
 });
