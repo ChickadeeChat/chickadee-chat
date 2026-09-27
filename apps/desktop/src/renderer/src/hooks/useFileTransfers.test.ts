@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Peer, ServerMessage, SpacePresence } from '@chickadee/shared';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { resetPresence, writePresence } from '../lib/presence';
+import type { FileTransfersArgs } from './useFileTransfers';
 import type { MessageListener } from './useSignaling';
+
+const { notify } = vi.hoisted(() => ({ notify: vi.fn(() => true) }));
+vi.mock('../lib/notify', () => ({ notify }));
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import.
@@ -38,15 +42,24 @@ let restoreRtc: () => void;
 beforeEach(() => {
   vi.useFakeTimers();
   restoreRtc = installRtcFakes();
+  notify.mockClear();
   for (const fn of Object.values(bridge)) fn.mockReset();
+  bridge.beginSave.mockResolvedValue('D:/in/a.txt');
+  bridge.beginAutoSave.mockResolvedValue('D:/Downloads/a.txt');
   bridge.beginBatchSave.mockResolvedValue('D:/in');
+  bridge.authorizeAutoBatch.mockResolvedValue('D:/Downloads');
   bridge.beginBatchFileSave.mockImplementation(async (_batch: string, _file: string, name: string) => name);
   bridge.writeChunk.mockResolvedValue(undefined);
   bridge.endSave.mockResolvedValue('D:/in/file');
+  bridge.abortSave.mockResolvedValue(undefined);
   bridge.releaseBatch.mockResolvedValue(undefined);
   writeSetting('transferLimitScope', 'room');
+  writeSetting('incomingFiles', 'everyone');
+  writeSetting('autoAcceptEnabled', false);
+  writeSetting('autoAcceptUsers', []);
 });
 afterEach(() => {
+  cleanup();
   restoreRtc();
   vi.useRealTimers();
 });
@@ -57,12 +70,42 @@ const FILES = [
   { name: 'b.txt', size: 2 },
   { name: 'c.txt', size: 4 },
 ];
+const file = (name: string, size = 3): File => new File([new Uint8Array(size)], name);
 
-function mount() {
+type Sent = ClientMessage[];
+type Msg = Record<string, unknown>;
+
+/**
+ * The push wire in one place. These say what each side says and hears; the
+ * tests below pin what a push does, so a change of wire rewrites only these.
+ */
+const wire = {
+  /** The receiver's yes, as the sender hears it. */
+  accept: (id: string): Msg => ({ type: 'file-answer', transferId: id, accept: true }),
+  /** The receiver's no, as the sender hears it. */
+  decline: (id: string): Msg => ({ type: 'file-answer', transferId: id, accept: false }),
+  /** The sender taking back an offer nobody has answered yet. */
+  withdraw: (id: string): Msg => ({ type: 'file-cancel', transferId: id }),
+  /** The other side's SDP for this push. */
+  signal: (_sent: Sent, id: string, sdp: RTCSessionDescriptionInit): Msg => ({ type: 'file-signal', transferId: id, sdp }),
+  /** The other side ending this push over signaling once it is under way. */
+  stop: (_sent: Sent, id: string): Msg => ({ type: 'file-cancel', transferId: id }),
+  accepted: (sent: Sent, id: string): boolean =>
+    sent.some((m) => m.type === 'file-answer' && m.transferId === id && m.accept),
+  declined: (sent: Sent, id: string): boolean =>
+    sent.some((m) => m.type === 'file-answer' && m.transferId === id && !m.accept),
+  withdrew: (sent: Sent, id: string): boolean => sent.some((m) => m.type === 'file-cancel' && m.transferId === id),
+  stopped: (sent: Sent, id: string): boolean => sent.some((m) => m.type === 'file-cancel' && m.transferId === id),
+  /** This side's SDP for this push. */
+  signals: (sent: Sent, id: string): ClientMessage[] =>
+    sent.filter((m) => m.type === 'file-signal' && m.transferId === id),
+};
+
+function mount(overrides: Partial<FileTransfersArgs> = {}) {
   resetPresence();
   writePresence((s) => ({ ...s, spacePresence: [{ peer: PEER, roomId: null } as SpacePresence] }));
   let listener: MessageListener | null = null;
-  const sent: ClientMessage[] = [];
+  const sent: Sent = [];
   const hook = renderHook(() =>
     useFileTransfers({
       send: (m) => sent.push(m),
@@ -79,29 +122,52 @@ function mount() {
       currentSpaceId: 'space-1',
       sharingLive: false,
       spaceOff: false,
+      ...overrides,
     }),
   );
-  const deliver = (msg: Record<string, unknown>): void => {
+  const deliver = (msg: Msg): void => {
     act(() => listener?.({ from: PEER.id, ...msg } as unknown as ServerMessage));
   };
   return { hook, sent, deliver };
 }
 
-const flush = (): Promise<void> =>
+type Mounted = ReturnType<typeof mount>;
+
+const advance = (ms: number): Promise<void> =>
   act(async () => {
-    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(ms);
   });
+const flush = (): Promise<void> => advance(1);
+
+/** The sender's offer arrives and is answered, then the channel the sender made opens. */
+async function openReceive({ sent, deliver }: Mounted, id: string): Promise<FakeDataChannel> {
+  deliver(wire.signal(sent, id, { type: 'offer', sdp: 'x' }));
+  await flush();
+  const dc = new FakeDataChannel(id);
+  act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
+  act(() => dc.open());
+  return dc;
+}
+
+/** Offers `files` to Alice and has her accept; the channel is the sender's, not yet open. */
+async function acceptedSend({ hook, sent, deliver }: Mounted, files: File[]) {
+  act(() => hook.result.current.sendFilesTo(PEER.userId, files));
+  const offer = sent.filter((m) => m.type === 'file-offer').at(-1) as Extract<ClientMessage, { type: 'file-offer' }>;
+  deliver(wire.accept(offer.transferId));
+  await flush();
+  return { id: offer.transferId, dc: lastPeerConnection().channels[0] };
+}
 
 describe('useFileTransfers: a batch rides one link', () => {
   it('a sender streams every file of an accepted batch over a single connection', async () => {
     const { hook, sent, deliver } = mount();
-    const files = FILES.map((f) => new File([new Uint8Array(f.size)], f.name));
+    const files = FILES.map((f) => file(f.name, f.size));
     act(() => hook.result.current.sendFilesTo(PEER.userId, files));
     const offer = sent.find((m) => m.type === 'file-offer');
     expect(offer).toMatchObject({ files: FILES, size: 9 });
     const id = (offer as Extract<ClientMessage, { type: 'file-offer' }>).transferId;
 
-    deliver({ type: 'file-answer', transferId: id, accept: true });
+    deliver(wire.accept(id));
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(1);
 
@@ -117,27 +183,24 @@ describe('useFileTransfers: a batch rides one link', () => {
     expect(FakePeerConnection.instances).toHaveLength(1);
     expect(dc.controls().filter((c) => c.t === 'done')).toHaveLength(3);
     expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', bytesDone: 9 });
-    expect(sent.filter((m) => m.type === 'file-signal').every((m) => 'transferId' in m && m.transferId === id)).toBe(true);
+    expect(wire.signals(sent, id)).toContainEqual(expect.objectContaining({ sdp: { type: 'offer', sdp: 'fake-offer' } }));
   });
 
-  it('a receiver opens one link at accept and saves each file into the batch folder', async () => {
-    const { hook, sent, deliver } = mount();
+  it('a receiver saves each file of a batch into one picked folder, over one link', async () => {
+    const mounted = mount();
+    const { hook, sent, deliver } = mounted;
     deliver({ type: 'file-offer', transferId: 'batch-1', name: 'a.txt', size: 9, files: FILES });
     expect(hook.result.current.incomingOffer?.files).toHaveLength(3);
 
     act(() => hook.result.current.acceptIncoming());
     await flush();
-    expect(FakePeerConnection.instances).toHaveLength(1);
-    expect(sent).toContainEqual({ type: 'file-answer', to: PEER.id, transferId: 'batch-1', accept: true });
+    expect(bridge.beginBatchSave).toHaveBeenCalledTimes(1);
+    expect(wire.accepted(sent, 'batch-1')).toBe(true);
 
-    const pc = lastPeerConnection();
-    deliver({ type: 'file-signal', transferId: 'batch-1', sdp: { type: 'offer', sdp: 'x' } });
-    await flush();
-    expect(sent).toContainEqual(expect.objectContaining({ type: 'file-signal', transferId: 'batch-1' }));
-
-    const dc = new FakeDataChannel('batch-1');
-    act(() => pc.ondatachannel?.({ channel: dc }));
-    dc.readyState = 'open';
+    const dc = await openReceive(mounted, 'batch-1');
+    expect(wire.signals(sent, 'batch-1')).toContainEqual(
+      expect.objectContaining({ sdp: { type: 'answer', sdp: 'fake-answer' } }),
+    );
     for (const f of FILES) {
       dc.deliver(new Uint8Array(f.size).buffer);
       dc.deliverControl({ t: 'done' });
@@ -157,13 +220,244 @@ describe('useFileTransfers: a batch rides one link', () => {
 
   it('a receiver asks the sender to keep under its download limit', async () => {
     writeSetting('transferLimitScope', 'always');
+    const mounted = mount();
+    mounted.deliver({ type: 'file-offer', transferId: 'batch-2', name: 'a.txt', size: 9, files: FILES });
+    act(() => mounted.hook.result.current.acceptIncoming());
+    await flush();
+    const dc = await openReceive(mounted, 'batch-2');
+    expect(dc.controls()).toEqual([{ t: 'limit', bytesPerSec: 3_125_000 }]);
+  });
+});
+
+describe('useFileTransfers: receiving a push', () => {
+  it('shows one prompt at a time, and none while a Save As is open', async () => {
+    let choose: (path: string | null) => void = () => {};
+    bridge.beginSave.mockImplementation(
+      () =>
+        new Promise<string | null>((resolve) => {
+          choose = resolve;
+        }),
+    );
     const { hook, deliver } = mount();
-    deliver({ type: 'file-offer', transferId: 'batch-2', name: 'a.txt', size: 9, files: FILES });
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    deliver({ type: 'file-offer', transferId: 't2', name: 'b.txt', size: 3 });
+    expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
+
+    act(() => hook.result.current.acceptIncoming());
+    expect(hook.result.current.incomingOffer).toBeNull();
+    act(() => hook.result.current.acceptIncoming());
+    expect(bridge.beginSave).toHaveBeenCalledTimes(1);
+
+    choose('D:/in/a.txt');
+    await flush();
+    expect(hook.result.current.incomingOffer?.transferId).toBe('t2');
+  });
+
+  it('saves one file under the name it will be saved as, over one link', async () => {
+    const mounted = mount();
+    const { hook, sent, deliver } = mounted;
+    deliver({ type: 'file-offer', transferId: 't1', name: 'photo\u202Egpj.exe', size: 3 });
+    expect(hook.result.current.incomingOffer?.name).toBe('photo_gpj.exe');
+
     act(() => hook.result.current.acceptIncoming());
     await flush();
-    const dc = new FakeDataChannel('batch-2');
-    act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
-    dc.open();
-    expect(dc.controls()).toEqual([{ t: 'limit', bytesPerSec: 3_125_000 }]);
+    expect(bridge.beginSave).toHaveBeenCalledWith('t1', 'photo_gpj.exe');
+    expect(wire.accepted(sent, 't1')).toBe(true);
+
+    const dc = await openReceive(mounted, 't1');
+    dc.deliver(new Uint8Array(3).buffer);
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(bridge.endSave).toHaveBeenCalledWith('t1');
+    expect(dc.controls()).toContainEqual({ t: 'ack-done' });
+    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', canReveal: true });
+  });
+
+  it('tells the sender no, with no card or link, when declined, when the dialog closes, or when nobody may send', async () => {
+    const { hook, sent, deliver } = mount();
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    act(() => hook.result.current.declineIncoming());
+    expect(wire.declined(sent, 't1')).toBe(true);
+
+    bridge.beginSave.mockResolvedValue(null);
+    deliver({ type: 'file-offer', transferId: 't2', name: 'b.txt', size: 3 });
+    act(() => hook.result.current.acceptIncoming());
+    await flush();
+    expect(wire.declined(sent, 't2')).toBe(true);
+
+    writeSetting('incomingFiles', 'nobody');
+    deliver({ type: 'file-offer', transferId: 't3', name: 'c.txt', size: 3 });
+    expect(hook.result.current.incomingOffer).toBeNull();
+    expect(wire.declined(sent, 't3')).toBe(true);
+
+    expect(hook.result.current.transfers).toEqual([]);
+    expect(FakePeerConnection.instances).toHaveLength(0);
+  });
+
+  it('drops an offer its sender takes back, and gives back what an open dialog granted for it', async () => {
+    let choose: (path: string | null) => void = () => {};
+    bridge.beginSave.mockImplementation(
+      () =>
+        new Promise<string | null>((resolve) => {
+          choose = resolve;
+        }),
+    );
+    const { hook, sent, deliver } = mount();
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    deliver({ type: 'file-offer', transferId: 't2', name: 'b.txt', size: 3 });
+    deliver(wire.withdraw('t2'));
+    act(() => hook.result.current.acceptIncoming());
+    deliver(wire.withdraw('t1'));
+    choose('D:/in/a.txt');
+    await flush();
+
+    expect(bridge.abortSave).toHaveBeenCalledWith('t1');
+    expect(wire.accepted(sent, 't1')).toBe(false);
+    expect(hook.result.current.incomingOffer).toBeNull();
+    expect(hook.result.current.transfers).toEqual([]);
+  });
+
+  it('lets a trusted sender skip every dialog, and says so while unfocused', async () => {
+    writeSetting('autoAcceptEnabled', true);
+    writeSetting('autoAcceptUsers', [{ userId: PEER.userId, displayName: PEER.displayName }]);
+    const { hook, sent, deliver } = mount({ windowFocused: false });
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    deliver({ type: 'file-offer', transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
+    await flush();
+
+    expect(bridge.beginAutoSave).toHaveBeenCalledWith('t1', 'a.txt');
+    expect(bridge.authorizeAutoBatch).toHaveBeenCalledWith('b1');
+    expect(bridge.beginSave).not.toHaveBeenCalled();
+    expect(bridge.beginBatchSave).not.toHaveBeenCalled();
+    expect(hook.result.current.incomingOffer).toBeNull();
+    expect(wire.accepted(sent, 't1')).toBe(true);
+    expect(wire.accepted(sent, 'b1')).toBe(true);
+    expect(notify).toHaveBeenCalledWith('transfer', 'Receiving files', expect.stringContaining('Alice'));
+  });
+
+  it("falls back to the prompt when a trusted sender's dialog-less save cannot start, never declining", async () => {
+    writeSetting('autoAcceptEnabled', true);
+    writeSetting('autoAcceptUsers', [{ userId: PEER.userId, displayName: PEER.displayName }]);
+    bridge.beginAutoSave.mockResolvedValue(null);
+    const { hook, sent, deliver } = mount();
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    await flush();
+
+    expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
+    expect(wire.declined(sent, 't1')).toBe(false);
+    expect(hook.result.current.transfers).toEqual([]);
+  });
+
+  it('ends a batch at its first failure, never opening the files after it', async () => {
+    bridge.writeChunk.mockImplementation(async (id: string) => {
+      if (id === 'b1:1') throw new Error('disk full');
+    });
+    const mounted = mount();
+    const { hook, deliver } = mounted;
+    deliver({ type: 'file-offer', transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
+    act(() => hook.result.current.acceptIncoming());
+    await flush();
+    const dc = await openReceive(mounted, 'b1');
+    dc.deliver(new Uint8Array(3).buffer);
+    dc.deliverControl({ t: 'done' });
+    await flush();
+    dc.deliver(new Uint8Array(2).buffer);
+    await flush();
+
+    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'Write failed' });
+    expect(bridge.beginBatchFileSave.mock.calls.map((call) => call[1])).toEqual(['b1:0', 'b1:1']);
+    expect(dc.controls()).toContainEqual({ t: 'error', reason: 'Write failed' });
+  });
+
+  it('cancels a receive mid-file over its link and to its sender, dropping the partial file', async () => {
+    const mounted = mount();
+    const { hook, sent, deliver } = mounted;
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 8 });
+    act(() => hook.result.current.acceptIncoming());
+    await flush();
+    const dc = await openReceive(mounted, 't1');
+    dc.deliver(new Uint8Array(4).buffer);
+    await flush();
+
+    act(() => hook.result.current.cancel('t1'));
+    await flush();
+    expect(dc.controls()).toContainEqual({ t: 'cancel' });
+    expect(wire.stopped(sent, 't1')).toBe(true);
+    expect(bridge.abortSave).toHaveBeenCalledWith('t1');
+    expect(lastPeerConnection().closed).toBe(true);
+    expect(hook.result.current.transfers[0].status).toBe('cancelled');
+  });
+});
+
+describe('useFileTransfers: sending a push', () => {
+  it('gives up after 60 s without an answer, and tells the receiver', async () => {
+    const { hook, sent } = mount();
+    act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
+    const id = hook.result.current.transfers[0].id;
+    await advance(59_000);
+    expect(hook.result.current.transfers[0].status).toBe('awaiting-accept');
+
+    await advance(1_000);
+    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'No response' });
+    expect(wire.withdrew(sent, id)).toBe(true);
+  });
+
+  it('settles declined when the receiver says no, and says nothing back', () => {
+    const { hook, sent, deliver } = mount();
+    act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
+    const id = hook.result.current.transfers[0].id;
+    deliver(wire.decline(id));
+    expect(hook.result.current.transfers[0].status).toBe('declined');
+    expect(wire.withdrew(sent, id)).toBe(false);
+    expect(FakePeerConnection.instances).toHaveLength(0);
+  });
+
+  it("completes only on the receiver's ack-done", async () => {
+    const mounted = mount();
+    const { dc } = await acceptedSend(mounted, [file('a.txt')]);
+    act(() => dc.open());
+    await flush();
+    expect(dc.controls()).toContainEqual({ t: 'done' });
+    expect(mounted.hook.result.current.transfers[0].status).toBe('finishing');
+
+    act(() => dc.deliverControl({ t: 'ack-done' }));
+    await flush();
+    expect(mounted.hook.result.current.transfers[0]).toMatchObject({ status: 'done', bytesDone: 3 });
+  });
+
+  it('cancels over signaling before an answer, and over its link once sending', async () => {
+    const mounted = mount();
+    const { hook, sent } = mounted;
+    act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
+    const waiting = hook.result.current.transfers[0].id;
+    act(() => hook.result.current.cancel(waiting));
+    expect(wire.withdrew(sent, waiting)).toBe(true);
+    expect(hook.result.current.transfers[0].status).toBe('cancelled');
+
+    const { id, dc } = await acceptedSend(mounted, [file('b.txt')]);
+    act(() => dc.open());
+    await flush();
+    act(() => hook.result.current.cancel(id));
+    expect(dc.controls()).toContainEqual({ t: 'cancel' });
+    expect(wire.stopped(sent, id)).toBe(true);
+    expect(lastPeerConnection().closed).toBe(true);
+    expect(hook.result.current.transfers.find((t) => t.id === id)?.status).toBe('cancelled');
+  });
+
+  it('settles cancelled when the receiver cancels, over the link or over signaling', async () => {
+    const mounted = mount();
+    const { hook, sent, deliver } = mounted;
+    const overLink = await acceptedSend(mounted, [file('a.txt')]);
+    act(() => overLink.dc.open());
+    await flush();
+    act(() => overLink.dc.deliverControl({ t: 'cancel' }));
+
+    const overSignaling = await acceptedSend(mounted, [file('b.txt')]);
+    deliver(wire.stop(sent, overSignaling.id));
+
+    const status = (id: string) => hook.result.current.transfers.find((t) => t.id === id)?.status;
+    expect(status(overLink.id)).toBe('cancelled');
+    expect(status(overSignaling.id)).toBe('cancelled');
   });
 });
