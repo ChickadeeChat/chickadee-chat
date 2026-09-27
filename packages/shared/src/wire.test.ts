@@ -677,3 +677,123 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     for (const type of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) expect(parse({ type }), type).toBeNull();
   });
 });
+
+const parseClient = (message: Record<string, unknown>) => parseClientMessage(JSON.stringify(message));
+
+describe('parseClientMessage rebuilds each message field by field', () => {
+  it('never lets a smuggled key through, at the top level or inside a field', () => {
+    for (const [type, samples] of Object.entries(CLIENT_SAMPLES)) {
+      for (const sample of samples) expect(parseClient({ ...sample, evil: 'x' }), type).toStrictEqual(sample);
+    }
+    expect(parseClient({ type: 'offer', to: BOB, sdp: { ...SDP, evil: 'x' } })).toStrictEqual({ type: 'offer', to: BOB, sdp: SDP });
+    expect(parseClient({ type: 'ice-candidate', to: BOB, candidate: { ...CANDIDATE, evil: 'x' } })).toStrictEqual({ type: 'ice-candidate', to: BOB, candidate: CANDIDATE });
+    const polluted = parseClientMessage('{"type":"mic-state","muted":true,"__proto__":{"polluted":true}}');
+    expect(Object.getPrototypeOf(polluted)).toBe(Object.prototype);
+  });
+
+  it('drops a message whose target or id is unusable', () => {
+    expect(parseClient({ type: 'offer', sdp: SDP })).toBeNull();
+    expect(parseClient({ type: 'relink', to: 42 })).toBeNull();
+    expect(parseClient({ type: 'file-cancel', to: BOB })).toBeNull();
+    expect(parseClient({ type: 'soundboard-fetch-signal', to: BOB, sdp: SDP })).toBeNull();
+    expect(parseClient({ type: 'shared-folder-notice', to: '  ', shared: true })).toBeNull();
+    expect(parseClient({ type: 'kick-user', userId: '', scope: 'room' })).toBeNull();
+    expect(parseClient({ type: 'ban-user' })).toBeNull();
+    expect(parseClient({ type: 'set-room-lock', room: ['general'], locked: true })).toBeNull();
+    expect(parseClient({ type: 'set-soundboard-mute', userId: 7, muted: true })).toBeNull();
+    expect(parseClient({ type: 'transfer-ownership', toUserId: null })).toBeNull();
+    expect(parseClient({ type: 'rename-space', spaceId: 'friday', newSpaceName: '   ' })).toBeNull();
+  });
+
+  it('drops a relay its receiver could not use, as the server row would', () => {
+    expect(parseClient({ type: 'offer', to: BOB, sdp: 'v=0' })).toBeNull();
+    expect(parseClient({ type: 'ice-candidate', to: BOB, candidate: { sdpMid: '0' } })).toBeNull();
+    expect(parseClient({ type: 'file-offer', to: BOB, transferId: 'tr-1', name: 'a.mp4', size: -1 })).toBeNull();
+    expect(parseClient({ type: 'file-offer', to: BOB, transferId: 'tr-1', name: 'a.mp4', size: 3, files: [{ name: 'a.mp4', size: 1 }, { name: '', size: 2 }] })).toBeNull();
+    expect(parseClient({ type: 'soundboard-fetch-request', to: BOB, requestId: 'req-1', hashes: ['nope'] })).toBeNull();
+    expect(parseClient({ type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', files: [{ path: '../secret', size: 3 }] })).toBeNull();
+    expect(parseClient({ type: 'soundboard-trigger', source: 'remote', clipId: 'air-horn' })).toBeNull();
+    expect(parseClient({ type: 'chat', text: 42, mid: 'm1' })).toBeNull();
+    expect(parseClient({ type: 'file-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: 'junk' })).toStrictEqual({
+      type: 'file-fetch-signal',
+      to: BOB,
+      requestId: 'req-1',
+      sdp: SDP,
+    });
+  });
+
+  it('clamps each command to the meaning its handler gives it', () => {
+    expect(parseClient({ type: 'kick-user', userId: 'user-bob', scope: 'galaxy' })).toStrictEqual({ type: 'kick-user', userId: 'user-bob', scope: 'room' });
+    expect(parseClient({ type: 'claim-spotlight', kind: 'hologram', force: 'yes' })).toStrictEqual({ type: 'claim-spotlight', kind: 'screen', force: true });
+    expect(parseClient({ type: 'set-room-lock', room: 'general', locked: 'yes' })).toStrictEqual({ type: 'set-room-lock', room: 'general', locked: false });
+    expect(parseClient({ type: 'set-space-shared-folders', off: 1 })).toStrictEqual({ type: 'set-space-shared-folders', off: false });
+    expect(parseClient({ type: 'set-banner', bannerDataUrl: 'https://tracker.example/b.png' })).toStrictEqual({ type: 'set-banner', bannerDataUrl: null });
+    expect(parseClient({ type: 'set-space-ui-accent', uiAccentColor: 'red' })).toStrictEqual({ type: 'set-space-ui-accent', uiAccentColor: null });
+    expect(parseClient({ type: 'set-space-fallbacks', urls: [1, 'wss://ok.example', 'javascript:alert(1)'] })).toStrictEqual({
+      type: 'set-space-fallbacks',
+      urls: ['wss://ok.example'],
+    });
+    expect(parseClient({ type: 'update-rooms', spaceId: 7, rooms: [{ id: 'a', label: ['x'] }, null] })).toStrictEqual({
+      type: 'update-rooms',
+      spaceId: '',
+      rooms: [{ id: 'a', label: 'a', icon: '' }],
+    });
+    expect(parseClient({ type: 'join-room', room: { id: 'general' } })).toStrictEqual({ type: 'join-room', room: null });
+    expect(parseClient({ type: 'check-space', spaceId: { id: 'friday' }, secret: 7 })).toStrictEqual({ type: 'check-space', spaceId: '' });
+    expect(
+      parseClient({ type: 'seed-moderation', bannedUsers: 'everyone', locked: 'yes', fallbackUrls: 42, spaceName: '   ', sharedFoldersOff: 1 }),
+    ).toStrictEqual({ type: 'seed-moderation', bannedUsers: [], locked: false, fallbackUrls: [], sharedFoldersOff: false });
+  });
+
+  it('rebuilds a chat line by the rules the server relays it with, leaving a bad mid for the server to mint', () => {
+    expect(parseClient({ type: 'chat', text: 'x'.repeat(CHAT_MAX_LEN + 50), mid: 42 })).toStrictEqual({ type: 'chat', text: 'x'.repeat(CHAT_MAX_LEN) });
+    expect(parseClient({ type: 'chat', text: '🔥', reaction: true, mid: 'm2', replyTo: 'm1', image: IMAGE })).toStrictEqual({
+      type: 'chat',
+      text: '🔥',
+      reaction: true,
+      mid: 'm2',
+    });
+    expect(parseClient({ type: 'chat', text: 'look', mid: 'm3', reaction: 'yes', image: { ...IMAGE, width: -1 } })).toStrictEqual({
+      type: 'chat',
+      text: 'look',
+      mid: 'm3',
+    });
+  });
+
+  it('keeps a join it can still answer, filling each Peer field by its rule', () => {
+    expect(parseClient({ type: 'join', userId: 'user-ada' })).toBeNull();
+    expect(parseClient({ type: 'join', spaceId: 'friday', userId: '  ' })).toBeNull();
+    expect(parseClient({ type: 'join', spaceId: 'friday', userId: 'user-ada', identityToken: 'short', displayName: 42, secret: 7, room: '', ownerId: 42 })).toStrictEqual({
+      type: 'join',
+      spaceId: 'friday',
+      room: null,
+      displayName: 'Anonymous',
+      userId: 'user-ada',
+      rooms: [],
+      status: 'online',
+      customStatus: null,
+      avatarDataUrl: null,
+      voicePreference: '',
+      accentColor: '',
+      identityToken: null,
+      ownerId: null,
+      soundboardClips: [],
+      sharedFolder: false,
+    });
+  });
+
+  it("carries a join's banner and UI accent only when non-null, a junk one as null", () => {
+    const join = { type: 'join', spaceId: 'friday', userId: 'user-ada', identityToken: '11111111-2222-3333-4444-555555555555' };
+    const none = parseClient({ ...join, bannerDataUrl: null, uiAccentColor: null });
+    expect(none).not.toHaveProperty('bannerDataUrl');
+    expect(none).not.toHaveProperty('uiAccentColor');
+    expect(parseClient({ ...join, bannerDataUrl: 'https://tracker.example/b.png', uiAccentColor: 'red' })).toMatchObject({ bannerDataUrl: null, uiAccentColor: null });
+    expect(parseClient({ ...join, sharedFolder: 'yes' })).toMatchObject({ sharedFolder: false });
+  });
+
+  it('drops a type it has no row for', () => {
+    expect(parseClient({ type: 'teleport' })).toBeNull();
+    expect(parseClient({ type: 'welcome', selfId: 'x', peers: [], rooms: [] })).toBeNull();
+    for (const type of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) expect(parseClient({ type }), type).toBeNull();
+  });
+});

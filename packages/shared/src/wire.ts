@@ -18,6 +18,7 @@ import {
   sanitizeCustomStatus,
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
+  sanitizeIdentityToken,
   sanitizeRoomList,
   sanitizeSignalingEndpoints,
   sanitizeSoundboardClips,
@@ -132,29 +133,71 @@ const reason = (m: Raw): { reason?: string } => {
   return text ? { reason: text } : {};
 };
 
-/** The pull families' shared shape: a request's own id, addressed from its sender. */
-const addressed = (m: Raw) => ({ from: need(id(m.from)), requestId: need(id(m.requestId)) });
+/** A relay's two ends: the server stamps `from`, a client names `to`. */
+const sender = (m: Raw): string => need(id(m.from));
+const target = (m: Raw): string => need(id(m.to));
 
-/** A signal carries an sdp or a candidate; one that fails is left off, as the server relays it verbatim. */
+/** The pull families' shared shape: a request's own id. */
+const requestId = (m: Raw): string => need(id(m.requestId));
+
+/** A signal carries an sdp or a candidate; one that fails is left off, and the signal still goes. */
 function signal(m: Raw) {
   const sdp = attempt(() => description(m.sdp));
   const ice = attempt(() => candidate(m.candidate));
-  return { ...addressed(m), ...(sdp ? { sdp } : {}), ...(ice ? { candidate: ice } : {}) };
+  return { requestId: requestId(m), ...(sdp ? { sdp } : {}), ...(ice ? { candidate: ice } : {}) };
 }
 
-const cancel = (m: Raw) => ({ ...addressed(m), ...reason(m) });
+const cancel = (m: Raw) => ({ requestId: requestId(m), ...reason(m) });
 
 const hashes = (value: unknown, max?: number): string[] => {
   const out = sanitizeContentHashes(value, max);
   return need(out.length ? out : null);
 };
 
+// One bad entry drops the whole offer rather than shrinking it.
+const fileOffer = (m: Raw) => ({
+  transferId: need(id(m.transferId)),
+  ...need(sanitizeFileOfferMeta(m.name, m.size)),
+  ...(m.files === undefined ? {} : { files: need(sanitizeFileOfferFiles(m.files)) }),
+});
+
+const soundboardTrigger = (m: Raw) => ({
+  source: need(sanitizeSoundboardTriggerSource(m.source)),
+  clipId: need(id(m.clipId)),
+});
+
+// `files` asks for a download and `rev` conditions a catalog request, never both.
+function sharedFolderRequest(m: Raw) {
+  if (m.files !== undefined) return { requestId: requestId(m), files: need(sanitizeSharedFolderFiles(m.files)) };
+  const rev = sanitizeSharedFolderRev(m.rev);
+  return { requestId: requestId(m), ...(rev ? { rev } : {}) };
+}
+
+/** handleChat's rules: a reaction carries no reply or image, and a line with neither text nor image is dropped. */
+function chatLine(m: Raw) {
+  const reaction = m.reaction === true;
+  const text = clampString(m.text, CHAT_MAX_LEN);
+  const image = reaction ? null : sanitizeChatImage(m.image);
+  const replyTo = reaction ? undefined : sanitizeChatId(m.replyTo);
+  if (!text && !image) throw UNUSABLE;
+  return { text, ...(reaction ? { reaction } : {}), ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+}
+
+/** Kept only when non-empty, so a blank cannot overwrite a name someone holds. */
+const spaceName = (value: unknown): { spaceName?: string } => {
+  const name = clampString(value, MAX_DISPLAY_NAME_LEN);
+  return name ? { spaceName: name } : {};
+};
+
+const secret = (m: Raw): { secret?: string } => (typeof m.secret === 'string' ? { secret: m.secret } : {});
+
 const MIRRORS = Object.fromEntries(
-  (Object.keys(PEER_MIRRORS) as PeerMirrorType[]).map((type) => [
-    type,
-    (m: Raw) => ({ ...mirrorWire(type, m), type, from: need(id(m.from)) }),
-  ]),
+  (Object.keys(PEER_MIRRORS) as PeerMirrorType[]).map((type) => [type, (m: Raw) => ({ ...mirrorWire(type, m), type, from: sender(m) })]),
 ) as unknown as Wire<Extract<ServerMessage, { type: PeerMirrorType }>>;
+
+const CLIENT_MIRRORS = Object.fromEntries(
+  (Object.keys(PEER_MIRRORS) as PeerMirrorType[]).map((type) => [type, (m: Raw) => ({ ...mirrorWire(type, m), type })]),
+) as unknown as Wire<Extract<ClientMessage, { type: PeerMirrorType }>>;
 
 /**
  * One row per server message type: the message rebuilt as a fresh literal with
@@ -165,78 +208,56 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   'space-peer-status': (m) => ({ type: 'space-peer-status', userId: need(id(m.userId)), ...mirrorWire('status-state', m) }),
   'space-peer-soundboard': (m) => ({ type: 'space-peer-soundboard', userId: need(id(m.userId)), ...mirrorWire('soundboard-manifest-state', m) }),
   'space-peer-shared-folder': (m) => ({ type: 'space-peer-shared-folder', userId: need(id(m.userId)), ...mirrorWire('shared-folder-state', m) }),
-  welcome: (m) => {
-    // Kept only when non-empty, so a server cannot blank the name this client holds.
-    const spaceName = clampString(m.spaceName, MAX_DISPLAY_NAME_LEN);
-    return {
-      type: 'welcome',
-      selfId: need(id(m.selfId)),
-      peers: list(m.peers, peer),
-      rooms: sanitizeRoomList(m.rooms),
-      ...optional(m, 'spotlightHolderId', idOrNull),
-      ...optional(m, 'spotlightKind', (kind) => stageKind(idOrNull(m.spotlightHolderId), kind)),
-      ...optional(m, 'ownerId', idOrNull),
-      ...optional(m, 'bannerDataUrl', sanitizeBannerDataUrl),
-      ...optional(m, 'uiAccentColor', sanitizeUiAccentColor),
-      ...optional(m, 'moderatorId', idOrNull),
-      ...optional(m, 'mutedSoundboards', ids),
-      ...optional(m, 'lockedRooms', ids),
-      ...optional(m, 'spaceLocked', flag),
-      ...optional(m, 'bannedUsers', sanitizeBannedUsers),
-      ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
-      ...(spaceName ? { spaceName } : {}),
-      ...optional(m, 'sharedFoldersOff', flag),
-    };
-  },
+  welcome: (m) => ({
+    type: 'welcome',
+    selfId: need(id(m.selfId)),
+    peers: list(m.peers, peer),
+    rooms: sanitizeRoomList(m.rooms),
+    ...optional(m, 'spotlightHolderId', idOrNull),
+    ...optional(m, 'spotlightKind', (kind) => stageKind(idOrNull(m.spotlightHolderId), kind)),
+    ...optional(m, 'ownerId', idOrNull),
+    ...optional(m, 'bannerDataUrl', sanitizeBannerDataUrl),
+    ...optional(m, 'uiAccentColor', sanitizeUiAccentColor),
+    ...optional(m, 'moderatorId', idOrNull),
+    ...optional(m, 'mutedSoundboards', ids),
+    ...optional(m, 'lockedRooms', ids),
+    ...optional(m, 'spaceLocked', flag),
+    ...optional(m, 'bannedUsers', sanitizeBannedUsers),
+    ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
+    ...spaceName(m.spaceName),
+    ...optional(m, 'sharedFoldersOff', flag),
+  }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
   'peer-left': (m) => ({ type: 'peer-left', peerId: need(id(m.peerId)) }),
   'space-presence': (m) => ({ type: 'space-presence', presence: list(m.presence, spacePresence) }),
   'space-peer-update': (m) => ({ type: 'space-peer-update', presence: spacePresence(m.presence) }),
   'space-peer-remove': (m) => ({ type: 'space-peer-remove', userId: need(id(m.userId)) }),
   'space-status': (m) => ({ type: 'space-status', spaceId: id(m.spaceId), exists: flag(m.exists) }),
-  offer: (m) => ({ type: 'offer', from: need(id(m.from)), sdp: description(m.sdp) }),
-  answer: (m) => ({ type: 'answer', from: need(id(m.from)), sdp: description(m.sdp) }),
-  'ice-candidate': (m) => ({ type: 'ice-candidate', from: need(id(m.from)), candidate: candidate(m.candidate) }),
-  relink: (m) => ({ type: 'relink', from: need(id(m.from)) }),
-  'file-offer': (m) => ({
-    type: 'file-offer',
-    from: need(id(m.from)),
-    transferId: need(id(m.transferId)),
-    ...need(sanitizeFileOfferMeta(m.name, m.size)),
-    // One bad entry drops the whole offer rather than shrinking it, as the server does.
-    ...(m.files === undefined ? {} : { files: need(sanitizeFileOfferFiles(m.files)) }),
-  }),
-  'file-cancel': (m) => ({ type: 'file-cancel', from: need(id(m.from)), transferId: need(id(m.transferId)), ...reason(m) }),
-  'file-fetch-request': (m) => ({ type: 'file-fetch-request', ...addressed(m), transferId: need(id(m.transferId)) }),
-  'file-fetch-signal': (m) => ({ type: 'file-fetch-signal', ...signal(m) }),
-  'file-fetch-cancel': (m) => ({ type: 'file-fetch-cancel', ...cancel(m) }),
-  'soundboard-trigger': (m) => ({
-    type: 'soundboard-trigger',
-    from: need(id(m.from)),
-    source: need(sanitizeSoundboardTriggerSource(m.source)),
-    clipId: need(id(m.clipId)),
-  }),
-  'soundboard-fetch-request': (m) => ({ type: 'soundboard-fetch-request', ...addressed(m), hashes: hashes(m.hashes) }),
-  'soundboard-fetch-signal': (m) => ({ type: 'soundboard-fetch-signal', ...signal(m) }),
-  'soundboard-fetch-cancel': (m) => ({ type: 'soundboard-fetch-cancel', ...cancel(m) }),
+  offer: (m) => ({ type: 'offer', from: sender(m), sdp: description(m.sdp) }),
+  answer: (m) => ({ type: 'answer', from: sender(m), sdp: description(m.sdp) }),
+  'ice-candidate': (m) => ({ type: 'ice-candidate', from: sender(m), candidate: candidate(m.candidate) }),
+  relink: (m) => ({ type: 'relink', from: sender(m) }),
+  'file-offer': (m) => ({ type: 'file-offer', from: sender(m), ...fileOffer(m) }),
+  'file-cancel': (m) => ({ type: 'file-cancel', from: sender(m), transferId: need(id(m.transferId)), ...reason(m) }),
+  'file-fetch-request': (m) => ({ type: 'file-fetch-request', from: sender(m), requestId: requestId(m), transferId: need(id(m.transferId)) }),
+  'file-fetch-signal': (m) => ({ type: 'file-fetch-signal', from: sender(m), ...signal(m) }),
+  'file-fetch-cancel': (m) => ({ type: 'file-fetch-cancel', from: sender(m), ...cancel(m) }),
+  'soundboard-trigger': (m) => ({ type: 'soundboard-trigger', from: sender(m), ...soundboardTrigger(m) }),
+  'soundboard-fetch-request': (m) => ({ type: 'soundboard-fetch-request', from: sender(m), requestId: requestId(m), hashes: hashes(m.hashes) }),
+  'soundboard-fetch-signal': (m) => ({ type: 'soundboard-fetch-signal', from: sender(m), ...signal(m) }),
+  'soundboard-fetch-cancel': (m) => ({ type: 'soundboard-fetch-cancel', from: sender(m), ...cancel(m) }),
   'chat-image-fetch-request': (m) => ({
     type: 'chat-image-fetch-request',
-    ...addressed(m),
+    from: sender(m),
+    requestId: requestId(m),
     hashes: hashes(m.hashes, MAX_CHAT_IMAGE_FETCH_HASHES),
   }),
-  'chat-image-fetch-signal': (m) => ({ type: 'chat-image-fetch-signal', ...signal(m) }),
-  'chat-image-fetch-cancel': (m) => ({ type: 'chat-image-fetch-cancel', ...cancel(m) }),
-  // `files` asks for a download and `rev` conditions a catalog request, never both.
-  'shared-folder-fetch-request': (m) => {
-    if (m.files !== undefined) {
-      return { type: 'shared-folder-fetch-request', ...addressed(m), files: need(sanitizeSharedFolderFiles(m.files)) };
-    }
-    const rev = sanitizeSharedFolderRev(m.rev);
-    return { type: 'shared-folder-fetch-request', ...addressed(m), ...(rev ? { rev } : {}) };
-  },
-  'shared-folder-fetch-signal': (m) => ({ type: 'shared-folder-fetch-signal', ...signal(m) }),
-  'shared-folder-fetch-cancel': (m) => ({ type: 'shared-folder-fetch-cancel', ...cancel(m) }),
-  'shared-folder-notice': (m) => ({ type: 'shared-folder-notice', from: need(id(m.from)), shared: flag(m.shared) }),
+  'chat-image-fetch-signal': (m) => ({ type: 'chat-image-fetch-signal', from: sender(m), ...signal(m) }),
+  'chat-image-fetch-cancel': (m) => ({ type: 'chat-image-fetch-cancel', from: sender(m), ...cancel(m) }),
+  'shared-folder-fetch-request': (m) => ({ type: 'shared-folder-fetch-request', from: sender(m), ...sharedFolderRequest(m) }),
+  'shared-folder-fetch-signal': (m) => ({ type: 'shared-folder-fetch-signal', from: sender(m), ...signal(m) }),
+  'shared-folder-fetch-cancel': (m) => ({ type: 'shared-folder-fetch-cancel', from: sender(m), ...cancel(m) }),
+  'shared-folder-notice': (m) => ({ type: 'shared-folder-notice', from: sender(m), shared: flag(m.shared) }),
   'spotlight-state': (m) => {
     const holderId = idOrNull(m.holderId);
     return { type: 'spotlight-state', holderId, kind: stageKind(holderId, m.kind) };
@@ -288,48 +309,124 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     spaceId: need(id(m.spaceId)),
     reason: need(oneOf(m.reason, ['banned', 'space-locked', 'identity-conflict', 'space-full'] as const)),
   }),
-  // handleChat's rules: a reaction carries no reply or image, and a line with neither text nor image is dropped.
-  chat: (m) => {
-    const reaction = m.reaction === true;
-    const text = clampString(m.text, CHAT_MAX_LEN);
-    const image = reaction ? null : sanitizeChatImage(m.image);
-    const replyTo = reaction ? undefined : sanitizeChatId(m.replyTo);
-    if (!text && !image) throw UNUSABLE;
-    return {
-      type: 'chat',
-      from: need(id(m.from)),
-      userId: need(id(m.userId)),
-      text,
-      ...(reaction ? { reaction } : {}),
-      mid: need(sanitizeChatId(m.mid)),
-      ...(replyTo ? { replyTo } : {}),
-      ...(image ? { image } : {}),
-    };
-  },
+  chat: (m) => ({ type: 'chat', from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)), ...chatLine(m) }),
   pong: () => ({ type: 'pong' }),
 };
 
-function parseTyped(data: string): Raw | null {
-  try {
-    const parsed: unknown = JSON.parse(data);
-    return parsed && typeof parsed === 'object' && typeof (parsed as Raw).type === 'string' ? (parsed as Raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Checks only `type`: each server handler clamps the fields it stores or forwards. */
-export function parseClientMessage(data: string): ClientMessage | null {
-  return parseTyped(data) as ClientMessage | null;
-}
-
 /**
- * Every message rebuilt by its row, because a Space may point at ANY signaling
- * server. Never throws: an unknown type, or a message its row cannot build, is null.
+ * One row per client message type: the message rebuilt as a fresh literal, so a
+ * handler holds only what its type says. A relay is rebuilt by the rule its
+ * server row applies, which the receiving client's parse would apply anyway.
  */
+const CLIENT_WIRE: Wire<ClientMessage> = {
+  ...CLIENT_MIRRORS,
+  // Clamps rather than drops where the server still answers or seeds: an unusable
+  // token is null (denied identity-conflict), and only a non-null banner or UI
+  // accent seeds, so a junk one is null while an absent or null one stays off.
+  join: (m) => ({
+    type: 'join',
+    spaceId: need(id(m.spaceId)),
+    room: idOrNull(m.room),
+    displayName: clampString(m.displayName, MAX_DISPLAY_NAME_LEN) || 'Anonymous',
+    userId: need(id(m.userId)),
+    rooms: sanitizeRoomList(m.rooms),
+    status: sanitizeStatus(m.status),
+    customStatus: sanitizeCustomStatus(m.customStatus),
+    avatarDataUrl: sanitizeAvatarDataUrl(m.avatarDataUrl),
+    voicePreference: clampString(m.voicePreference, MAX_VOICE_PREF_LEN),
+    accentColor: sanitizeAccentColor(m.accentColor),
+    ...secret(m),
+    identityToken: sanitizeIdentityToken(m.identityToken),
+    ...optional(m, 'ownerId', idOrNull),
+    ...(m.bannerDataUrl == null ? {} : { bannerDataUrl: sanitizeBannerDataUrl(m.bannerDataUrl) }),
+    ...(m.uiAccentColor == null ? {} : { uiAccentColor: sanitizeUiAccentColor(m.uiAccentColor) }),
+    soundboardClips: sanitizeSoundboardClips(m.soundboardClips),
+    // Strict, unlike the shared-folder-state mirror's Boolean.
+    sharedFolder: flag(m.sharedFolder),
+  }),
+  'join-room': (m) => ({ type: 'join-room', room: idOrNull(m.room) }),
+  offer: (m) => ({ type: 'offer', to: target(m), sdp: description(m.sdp) }),
+  answer: (m) => ({ type: 'answer', to: target(m), sdp: description(m.sdp) }),
+  'ice-candidate': (m) => ({ type: 'ice-candidate', to: target(m), candidate: candidate(m.candidate) }),
+  relink: (m) => ({ type: 'relink', to: target(m) }),
+  'file-offer': (m) => ({ type: 'file-offer', to: target(m), ...fileOffer(m) }),
+  'file-cancel': (m) => ({ type: 'file-cancel', to: target(m), transferId: need(id(m.transferId)), ...reason(m) }),
+  'file-fetch-request': (m) => ({ type: 'file-fetch-request', to: target(m), requestId: requestId(m), transferId: need(id(m.transferId)) }),
+  'file-fetch-signal': (m) => ({ type: 'file-fetch-signal', to: target(m), ...signal(m) }),
+  'file-fetch-cancel': (m) => ({ type: 'file-fetch-cancel', to: target(m), ...cancel(m) }),
+  'soundboard-trigger': (m) => ({ type: 'soundboard-trigger', ...soundboardTrigger(m) }),
+  'soundboard-fetch-request': (m) => ({ type: 'soundboard-fetch-request', to: target(m), requestId: requestId(m), hashes: hashes(m.hashes) }),
+  'soundboard-fetch-signal': (m) => ({ type: 'soundboard-fetch-signal', to: target(m), ...signal(m) }),
+  'soundboard-fetch-cancel': (m) => ({ type: 'soundboard-fetch-cancel', to: target(m), ...cancel(m) }),
+  'chat-image-fetch-request': (m) => ({
+    type: 'chat-image-fetch-request',
+    to: target(m),
+    requestId: requestId(m),
+    hashes: hashes(m.hashes, MAX_CHAT_IMAGE_FETCH_HASHES),
+  }),
+  'chat-image-fetch-signal': (m) => ({ type: 'chat-image-fetch-signal', to: target(m), ...signal(m) }),
+  'chat-image-fetch-cancel': (m) => ({ type: 'chat-image-fetch-cancel', to: target(m), ...cancel(m) }),
+  'shared-folder-fetch-request': (m) => ({ type: 'shared-folder-fetch-request', to: target(m), ...sharedFolderRequest(m) }),
+  'shared-folder-fetch-signal': (m) => ({ type: 'shared-folder-fetch-signal', to: target(m), ...signal(m) }),
+  'shared-folder-fetch-cancel': (m) => ({ type: 'shared-folder-fetch-cancel', to: target(m), ...cancel(m) }),
+  'shared-folder-notice': (m) => ({ type: 'shared-folder-notice', to: target(m), shared: flag(m.shared) }),
+  // Like the server's slot, anything but a camera is a screen.
+  'claim-spotlight': (m) => ({ type: 'claim-spotlight', kind: m.kind === 'camera' ? 'camera' : 'screen', ...optional(m, 'force', Boolean) }),
+  'release-spotlight': () => ({ type: 'release-spotlight' }),
+  'update-rooms': (m) => ({ type: 'update-rooms', spaceId: id(m.spaceId), rooms: sanitizeRoomList(m.rooms) }),
+  'rename-space': (m) => ({
+    type: 'rename-space',
+    spaceId: id(m.spaceId),
+    newSpaceName: need(clampString(m.newSpaceName, MAX_DISPLAY_NAME_LEN)),
+  }),
+  'claim-ownership': () => ({ type: 'claim-ownership' }),
+  'set-banner': (m) => ({ type: 'set-banner', bannerDataUrl: sanitizeBannerDataUrl(m.bannerDataUrl) }),
+  'set-space-ui-accent': (m) => ({ type: 'set-space-ui-accent', uiAccentColor: sanitizeUiAccentColor(m.uiAccentColor) }),
+  'kick-user': (m) => ({ type: 'kick-user', userId: need(id(m.userId)), scope: m.scope === 'space' ? 'space' : 'room' }),
+  'ban-user': (m) => ({ type: 'ban-user', userId: need(id(m.userId)) }),
+  'unban-user': (m) => ({ type: 'unban-user', userId: need(id(m.userId)) }),
+  'set-room-lock': (m) => ({ type: 'set-room-lock', room: need(id(m.room)), locked: flag(m.locked) }),
+  'set-space-lock': (m) => ({ type: 'set-space-lock', locked: flag(m.locked) }),
+  'set-soundboard-mute': (m) => ({ type: 'set-soundboard-mute', userId: need(id(m.userId)), muted: flag(m.muted) }),
+  'transfer-ownership': (m) => ({ type: 'transfer-ownership', toUserId: need(id(m.toUserId)) }),
+  'set-space-fallbacks': (m) => ({ type: 'set-space-fallbacks', urls: sanitizeSignalingEndpoints(m.urls) }),
+  'set-space-shared-folders': (m) => ({ type: 'set-space-shared-folders', off: flag(m.off) }),
+  'seed-moderation': (m) => ({
+    type: 'seed-moderation',
+    bannedUsers: sanitizeBannedUsers(m.bannedUsers),
+    locked: flag(m.locked),
+    fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
+    ...spaceName(m.spaceName),
+    ...optional(m, 'sharedFoldersOff', flag),
+  }),
+  'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),
+  // `mid` stays absent when unusable: the server mints one.
+  chat: (m) => {
+    const mid = sanitizeChatId(m.mid);
+    return { type: 'chat', ...chatLine(m), ...(mid ? { mid } : {}) };
+  },
+  ping: () => ({ type: 'ping' }),
+};
+
+/** Never throws: malformed JSON, an unknown type, or a message its row cannot build is null. */
+function parseBy<U extends { type: string }>(table: Wire<U>, data: string): U | null {
+  return (
+    attempt(() => {
+      const raw: unknown = JSON.parse(data);
+      if (!raw || typeof raw !== 'object') return null;
+      const type = (raw as Raw).type;
+      if (typeof type !== 'string' || !Object.hasOwn(table, type)) return null;
+      return (table[type as U['type']] as (m: Raw) => U)(raw as Raw);
+    }) ?? null
+  );
+}
+
+/** Every message rebuilt by its row, because a client may send anything. */
+export function parseClientMessage(data: string): ClientMessage | null {
+  return parseBy(CLIENT_WIRE, data);
+}
+
+/** Every message rebuilt by its row, because a Space may point at ANY signaling server. */
 export function parseServerMessage(data: string): ServerMessage | null {
-  const raw = parseTyped(data);
-  if (!raw || !Object.hasOwn(SERVER_WIRE, raw.type as string)) return null;
-  const build = SERVER_WIRE[raw.type as ServerMessage['type']] as (m: Raw) => ServerMessage;
-  return attempt(() => build(raw)) ?? null;
+  return parseBy(SERVER_WIRE, data);
 }

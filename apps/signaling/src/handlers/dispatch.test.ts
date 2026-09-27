@@ -89,6 +89,22 @@ describe('WebRTC relays', () => {
       { type: 'relink', from },
     ]);
   });
+
+  // The receiving client's parse drops these too; the server now never sends them.
+  it('drops a signal it could not hand to a peer connection, and a bad half of a pull signal', () => {
+    const ada = member('ada');
+    const bob = member('bob');
+    const to = bob.peer.id;
+    deliver(ada, { type: 'offer', to, sdp: 'v=0' });
+    deliver(ada, { type: 'answer', to, sdp: { type: 'bogus', sdp: 'v=0' } });
+    deliver(ada, { type: 'ice-candidate', to, candidate: { ...CANDIDATE, candidate: 7 } });
+    deliver(ada, { type: 'offer', to, sdp: { ...SDP, evil: 'x' } });
+    deliver(ada, { type: 'chat-image-fetch-signal', to, requestId: 'req-1', sdp: SDP, candidate: 'junk' });
+    expect(bob.fake.sent).toEqual([
+      { type: 'offer', from: ada.peer.id, sdp: SDP },
+      { type: 'chat-image-fetch-signal', from: ada.peer.id, requestId: 'req-1', sdp: SDP },
+    ]);
+  });
 });
 
 describe('the push and the pulls', () => {

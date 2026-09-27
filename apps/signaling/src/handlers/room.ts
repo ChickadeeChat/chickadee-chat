@@ -195,7 +195,8 @@ function buildPeer(id: PeerId, userId: string, msg: Extract<ClientMessage, { typ
  * the owner re-sends. The owner is seeded too, because every member persists it:
  * left empty after a restart, the record goes to whoever claims first, while
  * seeded, a stock client can only restore the owner everyone recorded. Only a
- * NON-NULL value seeds — a joiner with no cached banner must not lock the map to
+ * NON-NULL value seeds (the join row leaves a null one off, and turns a junk one
+ * into null) — a joiner with no cached banner must not lock the map to
  * "no banner" ahead of the owner's rejoin, wiping a real one it never saw.
  *
  * Runs after the connection is registered in spaceConnections and before
@@ -207,10 +208,10 @@ function buildPeer(id: PeerId, userId: string, msg: Extract<ClientMessage, { typ
 function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { type: 'join' }>, userId: string): void {
   const ownerId = clampString(msg.ownerId, MAX_ID_LEN);
   if (!spaceOwners.has(spaceId) && ownerId) spaceOwners.set(spaceId, ownerId);
-  if (!spaceBanners.has(spaceId) && msg.bannerDataUrl != null) {
+  if (!spaceBanners.has(spaceId) && msg.bannerDataUrl !== undefined) {
     rememberBanner(spaceId, { dataUrl: sanitizeBannerDataUrl(msg.bannerDataUrl), setBy: userId });
   }
-  if (!spaceUiAccents.has(spaceId) && msg.uiAccentColor != null) {
+  if (!spaceUiAccents.has(spaceId) && msg.uiAccentColor !== undefined) {
     rememberUiAccent(spaceId, sanitizeUiAccentColor(msg.uiAccentColor));
   }
   // Demonstrably in use — refresh recency and evict whatever idle Space is now
