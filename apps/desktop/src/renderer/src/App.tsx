@@ -116,6 +116,7 @@ const SharedFolderBrowser = lazy(() =>
   import('./components/SharedFolderBrowser').then((m) => ({ default: m.SharedFolderBrowser })),
 );
 import { AboutModal } from './components/AboutModal';
+import type { TabId } from './components/settings/types';
 import { cancelSpeech } from './lib/tts';
 import { setTransferInRoom } from './lib/transferLimits';
 import { audienceFor, trustedViewerIds } from './lib/sharedFolderPolicy';
@@ -264,7 +265,10 @@ export function App(): React.JSX.Element {
   const [createOpen, setCreateOpen] = useState(false);
   const [roomSettingsTarget, setRoomSettingsTarget] = useState<string | null>(null);
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // The tab (and section) Settings opens on; null while closed.
+  const [settingsTarget, setSettingsTarget] = useState<{ tab: TabId; sectionId?: string } | null>(null);
+  const settingsOpen = settingsTarget != null;
+  const openSettings = (tab: TabId, sectionId?: string): void => setSettingsTarget({ tab, sectionId });
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [inputMode, applyInputMode] = useSetting('inputMode');
@@ -305,8 +309,6 @@ export function App(): React.JSX.Element {
     setOutputSink(outputDeviceId ?? '');
   }, [outputDeviceId]);
 
-  const [settingsInitialTab, setSettingsInitialTab] = useState('profile');
-  const [settingsInitialSectionId, setSettingsInitialSectionId] = useState<string | undefined>(undefined);
   const lastJoinTimeRef = useRef<number>(0);
 
   const [presenceTtsEnabled] = useSetting('presenceTtsEnabled');
@@ -1279,7 +1281,7 @@ export function App(): React.JSX.Element {
     function onKeyDown(e: KeyboardEvent): void {
       if ((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<')) {
         e.preventDefault();
-        setSettingsOpen((prev) => !prev);
+        setSettingsTarget((open) => (open ? null : { tab: 'profile' }));
         return;
       }
       if (
@@ -1434,11 +1436,7 @@ export function App(): React.JSX.Element {
         fillDock={compactMode && dockOutermost === 'soundboard'}
         onDividerStart={snapshotDivider}
         onDividerDrag={dividerFor('soundboard')}
-        onOpenSettings={() => {
-          setSettingsInitialTab('soundboard');
-          setSettingsInitialSectionId('section-soundboard-catalog');
-          setSettingsOpen(true);
-        }}
+        onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
       />
     ) : null;
 
@@ -1508,7 +1506,7 @@ export function App(): React.JSX.Element {
           selfColor={selfColor}
           selfAvatarUrl={localAvatarUrl}
           online={status === 'connected'}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => openSettings('profile')}
           spaces={spaces}
           activeSpaceId={currentSpaceId}
           onSelectSpace={switchSpace}
@@ -1672,7 +1670,7 @@ export function App(): React.JSX.Element {
                 onChangeKeybind={applyMuteKey}
                 keybindMode={muteMode}
                 onChangeKeybindMode={applyMuteMode}
-                onOpenVoiceSettings={() => { menus.close(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
+                onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
                 onClose={menus.close}
                 anchorRect={menus.open.anchor}
               />
@@ -1690,7 +1688,7 @@ export function App(): React.JSX.Element {
                 onChangeKeybind={applyDeafenKey}
                 keybindMode={deafenMode}
                 onChangeKeybindMode={applyDeafenMode}
-                onOpenVoiceSettings={() => { menus.close(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
+                onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
                 onClose={menus.close}
                 anchorRect={menus.open.anchor}
               />
@@ -1707,7 +1705,7 @@ export function App(): React.JSX.Element {
                 onChangeVadThreshold={applyVadThreshold}
                 vadReleaseMs={vadReleaseMs}
                 onChangeVadReleaseMs={applyVadReleaseMs}
-                onOpenVoiceSettings={() => { menus.close(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
+                onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
                 onClose={menus.close}
                 anchorRect={menus.open.anchor}
                 analyserNode={mesh.analyserNode}
@@ -1715,7 +1713,7 @@ export function App(): React.JSX.Element {
             )}
             {menus.open?.menu === 'video' && (
               <VideoMenu
-                onOpenVideoSettings={() => { menus.close(); setSettingsInitialTab('video'); setSettingsOpen(true); }}
+                onOpenVideoSettings={() => { menus.close(); openSettings('video'); }}
                 onClose={menus.close}
                 anchorRect={menus.open.anchor}
                 hasCamera={cameraAvailable}
@@ -2001,14 +1999,14 @@ export function App(): React.JSX.Element {
           updateVersion={appUpdate.version}
           updateError={appUpdate.error}
           onCheckForUpdates={appUpdate.check}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => openSettings('profile')}
         />
       )}
-      {settingsOpen && (
+      {settingsTarget && (
         <Suspense fallback={null}>
         <SettingsModal
-          initialTab={settingsInitialTab}
-          initialSectionId={settingsInitialSectionId}
+          initialTab={settingsTarget.tab}
+          initialSectionId={settingsTarget.sectionId}
           hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
           signalingStatus={status}
@@ -2039,7 +2037,7 @@ export function App(): React.JSX.Element {
           onChangeMidiLearnTarget={setMidiLearnTarget}
           onClearChatHistory={chat.clearView}
           analyserNode={mesh.analyserNode}
-          onClose={() => { setSettingsOpen(false); setSettingsInitialTab('profile'); setSettingsInitialSectionId(undefined); }}
+          onClose={() => setSettingsTarget(null)}
           selfColor={selfColor}
           customStatus={customStatus}
           customStatusExpiresAt={customStatusExpiresAt}
