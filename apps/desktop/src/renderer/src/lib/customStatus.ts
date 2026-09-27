@@ -1,7 +1,7 @@
 /**
- * Custom-status helpers: the client-side revalidation seam plus the pure
- * expiry/recents math. No DOM, no refs — everything here takes plain values so
- * it stays unit-testable (same split as `stageSelection`/`presenceEvents`).
+ * Custom-status helpers: the pure expiry/recents math. No DOM, no refs —
+ * everything here takes plain values so it stays unit-testable (same split as
+ * `stageSelection`/`presenceEvents`).
  */
 import { sanitizeCustomStatus, type CustomStatus } from '@chickadee/shared';
 
@@ -16,18 +16,6 @@ export const EXPIRY_LABELS: Record<ExpiryChoice, string> = {
   today: 'Today',
   never: 'Never',
 };
-
-/**
- * Re-validate a peer-supplied custom status before it reaches the UI.
- *
- * NOT redundant with the server's sanitizing: a Space may point at ANY
- * signaling URL (Advanced connection settings), so the renderer can never
- * assume the server sanitized anything. Exactly the role `resolveAccentColor`
- * plays for accent colors — every consumer goes through this one function.
- */
-export function resolveCustomStatus(raw: unknown): CustomStatus | null {
-  return sanitizeCustomStatus(raw);
-}
 
 /**
  * The stored recents list, re-validated entry by entry: nothing checks a

@@ -2,8 +2,6 @@ import { useState } from 'react';
 import {
   MAX_BANNER_DATA_URL_LEN,
   MAX_DISPLAY_NAME_LEN,
-  sanitizeBannerDataUrl,
-  sanitizeUiAccentColor,
   type SpaceInfo,
 } from '@chickadee/shared';
 import { AvatarCropModal } from '../AvatarCropModal';
@@ -41,8 +39,7 @@ export function SpaceGeneralTab({
 
   // Both write the Space record, so `space` is the ground truth one render
   // later — a local mirror would only be a second thing to keep in step with it.
-  const bannerDataUrl = sanitizeBannerDataUrl(space.bannerDataUrl);
-  const uiAccentColor = sanitizeUiAccentColor(space.uiAccentColor);
+  const { bannerDataUrl, uiAccentColor } = space;
 
   return (
     <>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { AlertTriangle, Lock, LockOpen, MessageSquare, Music, Settings, Smile, Trash2 } from 'lucide-react';
-import { ROOM_FEATURES, sanitizeRoomFeatures, type Room, type RoomFeature } from '@chickadee/shared';
+import { ROOM_FEATURES, type Room, type RoomFeature } from '@chickadee/shared';
 import { ContextMenu, MenuSwitchItem } from '../ContextMenu';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 
@@ -39,7 +39,7 @@ export function RoomContextMenu({
   onToggleLock,
   onToggleFeature,
 }: RoomContextMenuProps): React.JSX.Element {
-  const featuresOff = sanitizeRoomFeatures(menu.room.featuresOff);
+  const featuresOff = menu.room.featuresOff ?? [];
   const [deleteArmed, setDeleteArmed] = useState(false);
   const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
 

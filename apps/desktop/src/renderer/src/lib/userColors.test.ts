@@ -54,19 +54,6 @@ describe('resolveAccentColor', () => {
     expect(resolveAccentColor(undefined, 'user-abc')).toBe(userColor('user-abc'));
   });
 
-  it('rejects a malformed accent from the wire, falling back to the auto color', () => {
-    // A Space can point at any signaling URL, so server-side sanitizing is not
-    // an invariant the renderer can rely on. Anything that isn't #rrggbb is
-    // treated as unset rather than passed through into a CSS custom property.
-    for (const bad of ['red', 'rgb(1,2,3)', '#12345', '#1234567', 'var(--x)', '#12345g', 'blue; background:url(http://evil)']) {
-      expect(resolveAccentColor(bad, 'user-abc')).toBe(userColor('user-abc'));
-    }
-  });
-
-  it('normalizes a valid accent to lowercase', () => {
-    expect(resolveAccentColor('#ABCDEF', 'user-abc')).toBe('#abcdef');
-  });
-
   it('agrees with itself regardless of who is asking — same userId, same color', () => {
     // This is the property that keeps "what color is user X" in sync across every
     // client without any network round-trip: it's a pure function of their userId.

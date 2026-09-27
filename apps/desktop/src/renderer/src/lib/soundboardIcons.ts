@@ -689,22 +689,16 @@ export const SOUNDBOARD_ICONS: Record<SoundboardIconName, LucideIcon> = {
 export const SOUNDBOARD_FALLBACK_ICON: LucideIcon = Music2;
 
 /**
- * Resolve an icon name to a component, ALWAYS returning something renderable.
- *
- * This is load-bearing, not defensive: `useSignaling` writes a peer's advertised
- * `soundboardClips` verbatim into `peers` with no renderer-side re-sanitize, so
- * a peer on a newer build naming an icon this one lacks would otherwise yield
- * `undefined` — which React reports as "Element type is invalid", crashing the
- * entire panel rather than degrading one tile.
+ * Resolve an icon name to a component, ALWAYS returning something renderable:
+ * an `undefined` component is "Element type is invalid", which crashes the whole
+ * panel rather than degrading one tile.
  *
  * The gate is the shared allowlist SET, deliberately not a bare
  * `SOUNDBOARD_ICONS[name] ?? fallback`: the map is an object literal, so a name
  * like `constructor` or `toString` resolves up the prototype chain to a truthy
- * non-component and sails past `??` straight into that same crash. A Space can
- * point at ANY signaling URL, so "the server sanitized it" is not something the
- * renderer may assume (the same rule already applied to avatars and accent
- * colors). Using the set also keeps this in step with `sanitizeSoundboardIcon`
- * by construction.
+ * non-component and sails past `??` straight into that same crash. Parse strips
+ * a peer's unknown icon by the same set (`sanitizeSoundboardIcon`), so the two
+ * agree by construction.
  */
 export function resolveSoundboardIcon(name: string | undefined): LucideIcon {
   if (!name || !SOUNDBOARD_ICON_NAME_SET.has(name)) return SOUNDBOARD_FALLBACK_ICON;

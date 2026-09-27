@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import type { PresenceStatus, Room, SpacePresence } from '@chickadee/shared';
 import { usePresence } from './usePresence';
 import { resolveAccentColor } from '../lib/userColors';
-import { resolveCustomStatus } from '../lib/customStatus';
 
 export interface SpaceUser {
   id: string; // The peer's stable userId
@@ -40,24 +39,17 @@ function spaceUsers(spacePresence: readonly SpacePresence[], rooms: Room[]): Spa
       where = room ? `in ${room.label}` : 'in a room';
     }
 
-    // Re-validated here for the same reason the accent color is: a Space may
-    // point at ANY signaling URL, so peer-supplied wire data is never trusted
-    // just because a server saw it first.
-    const customStatus = resolveCustomStatus(p.peer.customStatus);
-
     return {
       id: p.peer.userId,
       name: p.peer.displayName,
       initial: p.peer.displayName.trim().charAt(0).toUpperCase() || '?',
-      // resolveAccentColor, not the inline `||` fallback it used to duplicate:
-      // that skipped the re-validation the helper now does.
       color: resolveAccentColor(p.peer.accentColor, p.peer.userId),
       status: isOffline ? 'offline' : p.peer.status,
       where,
       roomId: p.roomId ?? undefined,
       avatarUrl: p.peer.avatarDataUrl ?? undefined,
-      statusEmoji: customStatus?.emoji ?? '',
-      statusText: customStatus?.text ?? '',
+      statusEmoji: p.peer.customStatus?.emoji ?? '',
+      statusText: p.peer.customStatus?.text ?? '',
     };
   });
 

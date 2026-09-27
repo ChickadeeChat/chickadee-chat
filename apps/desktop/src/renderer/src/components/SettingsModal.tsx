@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, useRef } from 'react';
 import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi, Bell, FolderOpen } from 'lucide-react';
-import { resetSettingsPatch, sanitizeUiAccentColor } from '@chickadee/shared';
+import { resetSettingsPatch } from '@chickadee/shared';
 
 import { useSetting } from '../hooks/useSetting';
 import { DEFAULT_UI_ACCENT } from '../lib/userColors';
@@ -85,7 +85,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
    * tokens derived from them re-declared by `.accent-scope` (theme.css).
    */
   const [ownUiAccentColor] = useSetting('uiAccentColor');
-  const accent = sanitizeUiAccentColor(ownUiAccentColor) || DEFAULT_UI_ACCENT;
+  const accent = ownUiAccentColor || DEFAULT_UI_ACCENT;
 
   function scrollToSection(id: string): void {
     setPendingSectionId(id);

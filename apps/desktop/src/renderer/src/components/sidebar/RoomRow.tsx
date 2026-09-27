@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { VolumeX, Lock, Settings } from 'lucide-react';
-import { roomCapacity, sanitizeAvatarDataUrl, type Room } from '@chickadee/shared';
+import { roomCapacity, type Room } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { usePresence } from '../../hooks/usePresence';
 import { useTransmitting } from '../../hooks/useTransmitting';
@@ -147,14 +147,13 @@ export function RoomAvatar({
   const peerSpeaking = usePresence((s) => s.peers.some((p) => p.userId === u.id && p.speaking));
   const selfSpeaking = useTransmitting(u.id === 'self');
   const isSpeaking = u.id === 'self' ? selfSpeaking : peerSpeaking;
-  const uAvatar = sanitizeAvatarDataUrl(u.avatarUrl);
   // Click another user's avatar to mute/unmute them — active room only, never self.
   const muteClickable = active && u.id !== 'self';
   return (
     <div
       className={`avatar avatar--sm room-row__avatar${isSpeaking ? ' room-row__avatar--speaking' : ''}${muteClickable ? ' room-row__avatar--mutable' : ''}`}
       style={{
-        ...(uAvatar ? {} : { background: u.color }),
+        ...(u.avatarUrl ? {} : { background: u.color }),
         '--avatar-accent': u.color,
       } as React.CSSProperties}
       {...(muteClickable
@@ -175,7 +174,7 @@ export function RoomAvatar({
         }
         : {})}
     >
-      {uAvatar ? <img src={uAvatar} alt={u.name} /> : u.initial}
+      {u.avatarUrl ? <img src={u.avatarUrl} alt={u.name} /> : u.initial}
       {muteClickable && muted && (
         <span className="room-row__avatar-mute">
           <VolumeX size={11} strokeWidth={2.5} />

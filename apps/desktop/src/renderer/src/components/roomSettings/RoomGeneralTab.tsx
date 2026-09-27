@@ -4,7 +4,6 @@ import {
   MAX_PEERS_HYBRID,
   MIN_ROOM_USER_LIMIT,
   clampRoomUserLimit,
-  sanitizeRoomFeatures,
   type Room,
   type RoomFeature,
 } from '@chickadee/shared';
@@ -47,8 +46,7 @@ export function RoomGeneralTab({
   const [clearArmed, setClearArmed] = useState(false);
   const { arm: armClear, cancel: cancelArmClear } = useDismissTimeout(() => setClearArmed(false));
 
-  const userLimit = clampRoomUserLimit(room.userLimit);
-  const featuresOff = sanitizeRoomFeatures(room.featuresOff);
+  const { userLimit, featuresOff = [] } = room;
   // Values below who is inside are not offered: the room would read 3/2 and remove nobody.
   const limits: number[] = [];
   for (let n = MIN_ROOM_USER_LIMIT; n < MAX_PEERS_HYBRID; n++) {

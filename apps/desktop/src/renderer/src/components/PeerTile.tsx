@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { usePresence } from '../hooks/usePresence';
 import { resolveAccentColor } from '../lib/userColors';
-import { resolveCustomStatus } from '../lib/customStatus';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
 
 /** What App decides for a remote tile; the peer's own fields come from presence. */
@@ -28,8 +27,6 @@ type PeerTileProps = Omit<
 export const PeerTile = memo(function PeerTile(props: PeerTileProps) {
   const peer = usePresence((s) => s.peers.find((p) => p.id === props.peerId));
   if (!peer) return null;
-  // Re-validated before render, like the accent: a Space may point at ANY signaling URL.
-  const status = resolveCustomStatus(peer.customStatus);
   return (
     <ParticipantTile
       {...props}
@@ -43,8 +40,8 @@ export const PeerTile = memo(function PeerTile(props: PeerTileProps) {
       deafened={peer.deafened}
       screenSharing={!!peer.screenStreamId}
       userId={peer.userId}
-      statusEmoji={status?.emoji ?? ''}
-      statusText={status?.text ?? ''}
+      statusEmoji={peer.customStatus?.emoji ?? ''}
+      statusText={peer.customStatus?.text ?? ''}
     />
   );
 });

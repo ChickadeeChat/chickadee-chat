@@ -1,5 +1,4 @@
 import { ScreenShareOff, VideoOff, Play } from 'lucide-react';
-import { sanitizeAvatarDataUrl } from '@chickadee/shared';
 
 interface SidebarLiveProps {
   /** We're screen-sharing right now. */
@@ -39,8 +38,6 @@ export function SidebarLive({
 
   if (!selfLabel && !stageName) return null;
 
-  const stageAvatar = sanitizeAvatarDataUrl(stageAvatarUrl);
-
   return (
     <div className="sidebar__live">
       {selfLabel && (
@@ -77,9 +74,9 @@ export function SidebarLive({
         >
           <span
             className="avatar avatar--sm"
-            style={stageAvatar ? undefined : { background: stageColor }}
+            style={stageAvatarUrl ? undefined : { background: stageColor }}
           >
-            {stageAvatar ? <img src={stageAvatar} alt="" /> : stageName.charAt(0).toUpperCase()}
+            {stageAvatarUrl ? <img src={stageAvatarUrl} alt="" /> : stageName.charAt(0).toUpperCase()}
           </span>
           <span className="live-row__label">{stageName} is streaming</span>
           <Play className="live-row__play" size={13} strokeWidth={2.5} fill="currentColor" />

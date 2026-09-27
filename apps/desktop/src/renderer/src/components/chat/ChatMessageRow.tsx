@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Copy, CornerUpLeft, ImageOff, ImageIcon, Trash2 } from 'lucide-react';
-import { sanitizeAvatarDataUrl, type ChatImageMime } from '@chickadee/shared';
+import type { ChatImageMime } from '@chickadee/shared';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import type { ChatImageState } from '../../hooks/useChatImageFetch';
@@ -105,10 +105,6 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   onJumpToReply,
   flashing,
 }: ChatRowProps): React.JSX.Element {
-  // Re-validate before binding to an <img src>: a Space may point at ANY
-  // signaling server, so "the server sanitized it" is not an invariant here.
-  const safeAvatar = sanitizeAvatarDataUrl(avatarUrl);
-
   const className = [
     'chat-msg',
     startsGroup ? '' : 'chat-msg--follow',
@@ -135,9 +131,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           {showAvatar && (
             <div
               className="avatar avatar--sm chat-msg__avatar"
-              style={safeAvatar ? undefined : { background: color, color: contrastInk(color) }}
+              style={avatarUrl ? undefined : { background: color, color: contrastInk(color) }}
             >
-              {safeAvatar ? <img src={safeAvatar} alt="" /> : name.charAt(0).toUpperCase()}
+              {avatarUrl ? <img src={avatarUrl} alt="" /> : name.charAt(0).toUpperCase()}
             </div>
           )}
           <span className="chat-msg__name" style={{ color }}>

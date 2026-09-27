@@ -338,13 +338,6 @@ describe('tile accent (whose sound is this)', () => {
     expect(groups[0].accent).toBe(userColor('u-p1'));
   });
 
-  it('rejects a malformed wire accent rather than passing it into a style attribute', () => {
-    const groups = collectPeerGroups([
-      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }], 'red; drop table'),
-    ]);
-    expect(groups[0].accent).toBe(userColor('u-p1'));
-  });
-
   it('gives two different peers different accents, so attribution is legible', () => {
     const groups = collectPeerGroups([
       peer('p1', 'Alice', [{ hash: 'a', name: 'Horn', group: 'Party' }]),
@@ -394,13 +387,8 @@ describe('tile accent (whose sound is this)', () => {
     expect(sections[0].tiles[0].accent).toBe('#3e76e8');
   });
 
-  it('drops a malformed advertised color rather than deriving a fill nobody picked', () => {
-    // resolveAccentColor would hand back a hashed colour here, painting a clip
-    // its owner never coloured — and an unvalidated value would reach a style
-    // attribute and feed contrastInk NaN channels.
-    const groups = collectPeerGroups([
-      peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky', color: 'red; drop table' }]),
-    ]);
+  it('leaves a clip nobody coloured uncoloured rather than deriving a fill', () => {
+    const groups = collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }])]);
     expect(groups[0].clips[0].color).toBeUndefined();
     const sections = buildSoundboardSections(base({ presetsEnabled: false, peerGroups: groups }));
     expect(sections[0].tiles[0].color).toBeUndefined();

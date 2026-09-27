@@ -1,6 +1,5 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useState } from 'react';
 import { MicOff, Music, HeadphoneOff, Play, EyeOff, Maximize2, WifiOff } from 'lucide-react';
-import { sanitizeAvatarDataUrl } from '@chickadee/shared';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { useTransmitting } from '../hooks/useTransmitting';
@@ -91,7 +90,6 @@ export interface ParticipantTileProps {
   /**
    * This participant's custom status, as two primitives so the tile's default
    * shallow `memo` keeps working (an object prop would differ every render).
-   * Already re-validated by the caller via `resolveCustomStatus`.
    */
   statusEmoji?: string;
   statusText?: string;
@@ -142,11 +140,6 @@ function ParticipantTileImpl({
   statusText = '',
 }: ParticipantTileProps): React.JSX.Element {
   const statusLine = formatStatusLine(statusEmoji, statusText);
-  // Validate peer-supplied avatar data URLs before rendering (defense in depth;
-  // the server already sanitizes, but never trust an <img src> from the wire).
-  // Memoized so the base64 validation doesn't re-run on unrelated re-renders
-  // (speaking edges, chat messages, volume drags all re-render the tile).
-  const safeAvatarUrl = useMemo(() => sanitizeAvatarDataUrl(avatarUrl), [avatarUrl]);
 
   // Incoming-audio plumbing (remote only): <video> binding, per-peer Web Audio
   // graph, live gain, and the no-AudioContext fallback. See usePeerAudioGraph.
@@ -208,11 +201,11 @@ function ParticipantTileImpl({
          off, badge-sized when it's on), so there's always one anchor per tile. */
       data-reaction-anchor=""
       style={
-        safeAvatarUrl ? undefined : { background: color, color: contrastInk(color) }
+        avatarUrl ? undefined : { background: color, color: contrastInk(color) }
       }
     >
-      {safeAvatarUrl ? (
-        <img src={safeAvatarUrl} alt={displayName} />
+      {avatarUrl ? (
+        <img src={avatarUrl} alt={displayName} />
       ) : (
         initial
       )}

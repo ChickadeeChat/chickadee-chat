@@ -124,6 +124,49 @@ describe('readSettingsBackup', () => {
       avatarDataUrl: null,
     });
   });
+
+  // A backup may come from anyone, and what renders it trusts what Import restores.
+  it('restores a profile only as values the app itself writes', () => {
+    const back = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      settings: { avatarDataUrl: 'https://tracker.example/a.png', accentColor: 'red', uiAccentColor: 'blue; background: url(x)' },
+    });
+    expect(back).toStrictEqual({ avatarDataUrl: null, accentColor: '', uiAccentColor: '' });
+  });
+
+  it("restores a Space's server-held fields only as a server's copy would pass parse", () => {
+    const back = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      settings: {
+        spaces: [
+          {
+            id: 'a',
+            name: 'Space a',
+            rooms: [{ id: 'lounge', label: { html: 'x' } }, 'junk'],
+            bannerDataUrl: 'https://tracker.example/b.png',
+            uiAccentColor: 'red',
+            ownerId: 7,
+            bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }, { userId: 42 }],
+            fallbackSignalingUrls: [1, 'wss://ok.example', 'javascript:alert(1)'],
+            locked: 'yes',
+            customSignalingUrl: 42,
+          },
+        ],
+      },
+    });
+    expect(back?.spaces).toStrictEqual([
+      {
+        id: 'a',
+        name: 'Space a',
+        rooms: [{ id: 'lounge', label: 'lounge', icon: '' }],
+        bannerDataUrl: null,
+        uiAccentColor: null,
+        bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }],
+        fallbackSignalingUrls: ['wss://ok.example'],
+        locked: false,
+      },
+    ]);
+  });
 });
 
 describe('mergeImportedSpaces', () => {

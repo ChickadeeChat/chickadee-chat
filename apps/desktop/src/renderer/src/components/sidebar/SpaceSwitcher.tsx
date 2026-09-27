@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { SpaceManagePanel } from './SpaceManagePanel';
 import { SpaceContextMenu } from './SpaceContextMenu';
-import { sanitizeBannerDataUrl, type SpaceInfo } from '@chickadee/shared';
+import type { SpaceInfo } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { contextMenuAnchor } from '../ContextMenu';
 
@@ -48,12 +48,12 @@ export function SpaceSwitcher({
   const [typedCode, setTypedCode] = useState('');
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
   const otherSpaces = spaces.filter((s) => s.id !== activeSpaceId);
-  const safeBanner = !hideSpaceBanner && activeSpace ? sanitizeBannerDataUrl(activeSpace.bannerDataUrl) : null;
+  const banner = !hideSpaceBanner && activeSpace ? activeSpace.bannerDataUrl ?? null : null;
   const [bannerLoaded, setBannerLoaded] = useState(false);
 
   useEffect(() => {
     setBannerLoaded(false);
-  }, [safeBanner]);
+  }, [banner]);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -134,7 +134,7 @@ export function SpaceSwitcher({
       onMouseEnter={cancelMenuClose}
     >
       <div
-        className={`sidebar__space-header${safeBanner ? ' sidebar__space-header--banner' : ' sidebar__space-header--minimal'}${menuOpen ? ' sidebar__space-header--open' : ''}`}
+        className={`sidebar__space-header${banner ? ' sidebar__space-header--banner' : ' sidebar__space-header--minimal'}${menuOpen ? ' sidebar__space-header--open' : ''}`}
         onContextMenu={(e) => {
           if (!activeSpace) return;
           e.preventDefault();
@@ -142,11 +142,11 @@ export function SpaceSwitcher({
           setCtxMenu(contextMenuAnchor(e));
         }}
       >
-        {safeBanner && (
+        {banner && (
           <img
-            key={safeBanner}
+            key={banner}
             ref={(el) => { if (el?.complete && el.naturalWidth > 0 && !bannerLoaded) setBannerLoaded(true); }}
-            src={safeBanner}
+            src={banner}
             alt=""
             decoding="async"
             className={`sidebar__space-header-banner-img${bannerLoaded ? ' sidebar__space-header-banner-img--loaded' : ''}`}

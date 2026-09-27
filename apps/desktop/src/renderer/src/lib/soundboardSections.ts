@@ -1,4 +1,4 @@
-import { sanitizeAccentColor, type Peer, type SoundboardGroup, type SoundboardIconName, type SoundboardKeybindDisplay, type SoundboardLibraryClip } from '@chickadee/shared';
+import type { Peer, SoundboardGroup, SoundboardIconName, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 import { resolveAccentColor } from './userColors';
 
@@ -135,9 +135,7 @@ export function collectPeerGroups(peers: readonly Peer[]): PeerGroup[] {
           key: peer.id,
           userId: peer.userId,
           peerName: peer.displayName,
-          // Resolved here rather than per clip: it's the same value for every
-          // clip a peer advertises, and resolveAccentColor re-validates the
-          // wire accent (a Space may point at any signaling URL).
+          // Resolved here rather than per clip: it's the same value for every clip a peer advertises.
           accent: resolveAccentColor(peer.accentColor, peer.userId),
           clips: [],
         };
@@ -149,23 +147,12 @@ export function collectPeerGroups(peers: readonly Peer[]): PeerGroup[] {
         name: clip.name,
         icon: clip.icon,
         group: clip.group,
-        color: clipColor(clip.color),
+        // Never resolveAccentColor: its fallback would paint a fill on a clip nobody coloured.
+        color: clip.color,
       });
     }
   }
   return groups;
-}
-
-/**
- * A clip's own colour, or none — deliberately NOT resolveAccentColor, whose
- * fallback would paint a derived fill on a clip nobody coloured. `useSignaling`
- * writes peer clips into `peers` verbatim and a Space may point at ANY signaling
- * URL, so this is the same defense-in-depth the accent/avatar render sites
- * already do: unvalidated, the value reaches a `style` attribute and feeds
- * `contrastInk`'s parseInt NaN channels.
- */
-function clipColor(color: string | undefined): string | undefined {
-  return sanitizeAccentColor(color) || undefined;
 }
 
 export interface BuildSectionsInput {
@@ -238,7 +225,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
           available: true,
           icon: clip.icon,
           accent: selfAccent,
-          color: clipColor(ownPositionColors ? ownPositionColors[position] : clip.color),
+          color: (ownPositionColors ? ownPositionColors[position] : clip.color) || undefined,
           group: groupNameById.get(clip.groupId),
           keybind: ownKeybinds?.[clip.hash],
         })),

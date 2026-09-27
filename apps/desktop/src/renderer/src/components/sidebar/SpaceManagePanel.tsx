@@ -6,7 +6,7 @@ import {
   Plus,
   Settings,
 } from 'lucide-react';
-import { sanitizeBannerDataUrl, type SpaceInfo } from '@chickadee/shared';
+import type { SpaceInfo } from '@chickadee/shared';
 import { useSetting } from '../../hooks/useSetting';
 import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { SpaceContextMenu } from './SpaceContextMenu';
@@ -207,25 +207,22 @@ interface SpaceGridCardProps {
 
 function SpaceGridCard({ space, hideBanner, onClick, onContextMenu }: SpaceGridCardProps): React.JSX.Element {
   const [failedBanner, setFailedBanner] = useState<string | null>(null);
-  const safeBanner = !hideBanner && space.bannerDataUrl && space.bannerDataUrl !== failedBanner
-    ? sanitizeBannerDataUrl(space.bannerDataUrl)
-    : null;
-  // Same rule the Space Settings preview uses, and the re-validation the raw
-  // `space.uiAccentColor` skipped — spaceSync stores whatever the wire sent.
+  const banner = !hideBanner && space.bannerDataUrl && space.bannerDataUrl !== failedBanner ? space.bannerDataUrl : null;
+  // Same rule the Space Settings preview uses.
   const fill = resolveAccentColor(space.uiAccentColor, space.id);
 
   return (
     <button
       type="button"
-      className={`space-manage-grid-card${safeBanner ? ' space-manage-grid-card--banner' : ''}${hideBanner ? ' space-manage-grid-card--compact' : ''}`}
+      className={`space-manage-grid-card${banner ? ' space-manage-grid-card--banner' : ''}${hideBanner ? ' space-manage-grid-card--compact' : ''}`}
       style={{ '--space-fill': fill, color: contrastInk(fill) } as React.CSSProperties}
       onClick={onClick}
       onContextMenu={onContextMenu}
       title={`Switch to ${space.name}`}
     >
-      {safeBanner && (
+      {banner && (
         <img
-          src={safeBanner}
+          src={banner}
           alt=""
           className="space-manage-grid-card__img"
           loading="lazy"

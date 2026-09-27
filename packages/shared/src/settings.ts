@@ -1,5 +1,17 @@
 import type { BannedUser, Room } from './protocol';
-import type { CustomStatus, PresenceStatus } from './sanitize';
+import {
+  MAX_ID_LEN,
+  clampString,
+  sanitizeAccentColor,
+  sanitizeAvatarDataUrl,
+  sanitizeBannedUsers,
+  sanitizeBannerDataUrl,
+  sanitizeRoomList,
+  sanitizeSignalingEndpoints,
+  sanitizeUiAccentColor,
+  type CustomStatus,
+  type PresenceStatus,
+} from './sanitize';
 import type { SharedFolderAudience } from './sharedFolder';
 import type { EndpointPreference } from './signalingEndpoints';
 
@@ -1038,11 +1050,36 @@ function sameShape(value: unknown, reference: unknown): boolean {
 }
 
 /**
+ * A backup may come from anyone and render sites trust the record, so each
+ * field a server also holds passes the rule a server's copy passes at parse.
+ * Built fresh, so no token or unsent edit rides along.
+ */
+function importedSpace(sp: SpaceInfo): SpaceInfo {
+  const ownerId = clampString(sp.ownerId, MAX_ID_LEN);
+  return {
+    id: sp.id,
+    name: sp.name,
+    rooms: sanitizeRoomList(sp.rooms),
+    ...(typeof sp.customSignalingUrl === 'string' ? { customSignalingUrl: sp.customSignalingUrl } : {}),
+    ...(typeof sp.joinSecret === 'string' ? { joinSecret: sp.joinSecret } : {}),
+    ...(ownerId ? { ownerId } : {}),
+    ...(sp.bannerDataUrl !== undefined ? { bannerDataUrl: sanitizeBannerDataUrl(sp.bannerDataUrl) } : {}),
+    ...(sp.uiAccentColor !== undefined ? { uiAccentColor: sanitizeUiAccentColor(sp.uiAccentColor) } : {}),
+    ...(sp.bannedUsers !== undefined ? { bannedUsers: sanitizeBannedUsers(sp.bannedUsers) } : {}),
+    ...(sp.locked !== undefined ? { locked: sp.locked === true } : {}),
+    ...(sp.sharedFoldersOff !== undefined ? { sharedFoldersOff: sp.sharedFoldersOff === true } : {}),
+    ...(sp.fallbackSignalingUrls !== undefined ? { fallbackSignalingUrls: sanitizeSignalingEndpoints(sp.fallbackSignalingUrls) } : {}),
+  };
+}
+
+/**
  * The settings a backup file carries, or null when it is not one. Validated per
  * key against the schema defaults so one bad entry drops alone rather than
  * rejecting the file (the `normalizeManifestEntry` rule), and re-filtered by the
  * export policy so a hand-edited file can't smuggle in a `userId` or a device
  * id. Tokens are stripped again on the way in: a foreign token is never trusted.
+ * The avatar and accents pass the rules the wire's copies pass, since they render
+ * unchecked.
  */
 export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -1058,13 +1095,16 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
     if (!sameShape(value, defaults[key])) continue;
     (out as Record<string, unknown>)[key] = value;
   }
+  if (out.avatarDataUrl !== undefined) out.avatarDataUrl = sanitizeAvatarDataUrl(out.avatarDataUrl);
+  if (out.accentColor !== undefined) out.accentColor = sanitizeAccentColor(out.accentColor);
+  if (out.uiAccentColor !== undefined) out.uiAccentColor = sanitizeAccentColor(out.uiAccentColor);
   if (out.spaces) {
-    out.spaces = stripIdentity(
-      out.spaces.filter(
+    out.spaces = out.spaces
+      .filter(
         (sp): sp is SpaceInfo =>
           typeof sp === 'object' && sp !== null && typeof sp.id === 'string' && typeof sp.name === 'string',
-      ),
-    );
+      )
+      .map(importedSpace);
   }
   return out;
 }

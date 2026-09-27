@@ -504,10 +504,6 @@ export const MAX_CUSTOM_STATUS_LEN = 60;
  * `emoji` is STRIPPED rather than rejected on, the same rule as
  * `sanitizeSoundboardIcon`: a newer peer's unvalidatable glyph should cost them
  * the glyph, not their whole status line.
- *
- * Re-run client-side before rendering, and not redundantly — a Space may point
- * at ANY signaling URL, so "the server sanitized it" is never an invariant the
- * renderer can rely on.
  */
 export function sanitizeCustomStatus(value: unknown): CustomStatus | null {
   if (!value || typeof value !== 'object') return null;

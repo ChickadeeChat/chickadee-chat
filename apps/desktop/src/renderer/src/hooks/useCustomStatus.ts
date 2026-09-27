@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import type { CustomStatus, PresenceStatus } from '@chickadee/shared';
+import { sanitizeCustomStatus, type CustomStatus, type PresenceStatus } from '@chickadee/shared';
 import { writeSetting, writeSettings } from '../lib/settings';
 import type { SetMirror } from '../lib/localPeer';
 import {
   isStatusExpired,
   pushRecentStatus,
   removeRecentStatus as dropRecentStatus,
-  resolveCustomStatus,
   resolveRecentStatuses,
 } from '../lib/customStatus';
 import { useSetting } from './useSetting';
@@ -46,7 +45,7 @@ export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): C
   const [storedRecents] = useSetting('recentCustomStatuses');
   // Memoised on its halves: the effect below keys on its identity, and App
   // re-renders often.
-  const customStatus = useMemo(() => resolveCustomStatus({ emoji, text }), [emoji, text]);
+  const customStatus = useMemo(() => sanitizeCustomStatus({ emoji, text }), [emoji, text]);
   const recentStatuses = useMemo(
     () => (rememberRecents ? resolveRecentStatuses(storedRecents) : []),
     [rememberRecents, storedRecents],

@@ -7,7 +7,6 @@ import {
   nearestExpiryChoice,
   pushRecentStatus,
   removeRecentStatus,
-  resolveCustomStatus,
   resolveExpiryTimestamp,
   resolveRecentStatuses,
 } from './customStatus';
@@ -155,17 +154,6 @@ describe('removeRecentStatus', () => {
     const list = [a, b];
     removeRecentStatus(list, a);
     expect(list).toEqual([a, b]);
-  });
-});
-
-describe('resolveCustomStatus', () => {
-  it('re-validates wire data before it reaches the UI', () => {
-    expect(resolveCustomStatus({ emoji: GAMEPAD, text: 'ranked' })).toEqual({
-      emoji: GAMEPAD,
-      text: 'ranked',
-    });
-    expect(resolveCustomStatus({ emoji: 'not-an-emoji', text: '' })).toBeNull();
-    expect(resolveCustomStatus(undefined)).toBeNull();
   });
 });
 

@@ -15,7 +15,6 @@ import {
   resolveEndpoints,
   roomCapacity,
   sanitizeRoomFeatures,
-  sanitizeUiAccentColor,
   type Room,
   type RoomFeature,
 } from '@chickadee/shared';
@@ -382,12 +381,9 @@ export function App(): React.JSX.Element {
   // independent choices rather than one overwriting the other.
   const effectiveUiAccentColor = useMemo(() => {
     if (useSpaceUiAccentColor && activeSpace?.uiAccentColor) {
-      return sanitizeUiAccentColor(activeSpace.uiAccentColor) || DEFAULT_UI_ACCENT;
+      return activeSpace.uiAccentColor;
     }
-    if (uiAccentColor) {
-      return sanitizeUiAccentColor(uiAccentColor) || DEFAULT_UI_ACCENT;
-    }
-    return DEFAULT_UI_ACCENT;
+    return uiAccentColor || DEFAULT_UI_ACCENT;
   }, [useSpaceUiAccentColor, activeSpace?.uiAccentColor, uiAccentColor]);
 
   // Apply effective UI accent color to root CSS variables
@@ -700,7 +696,7 @@ export function App(): React.JSX.Element {
   }
 
   function setRoomFeature(id: string, feature: RoomFeature, enabled: boolean): void {
-    const off = sanitizeRoomFeatures(rooms.find((r) => r.id === id)?.featuresOff).filter((f) => f !== feature);
+    const off = (rooms.find((r) => r.id === id)?.featuresOff ?? []).filter((f) => f !== feature);
     const next = enabled ? off : sanitizeRoomFeatures([...off, feature]);
     updateRoom(id, { featuresOff: next.length ? next : undefined });
   }
@@ -850,9 +846,7 @@ export function App(): React.JSX.Element {
     },
     [setSoundboardMutedUsers],
   );
-  // Revalidated, since a Space may point at any signaling server and a malformed
-  // value here would throw in render.
-  const roomFeaturesOff = sanitizeRoomFeatures(currentRoom?.featuresOff);
+  const roomFeaturesOff = currentRoom?.featuresOff ?? [];
   const roomSoundboardOff = roomFeaturesOff.includes('soundboard');
   const roomChatOff = roomFeaturesOff.includes('chat');
   const roomReactionsOff = roomFeaturesOff.includes('reactions');
