@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
 import type { MediaProfile } from '../webrtc/mediaProfile';
+import { FakeMediaStream } from '../webrtc/rtcFakes';
 import { useScreenCapture } from './useScreenCapture';
 
 /**
@@ -12,18 +13,6 @@ import { useScreenCapture } from './useScreenCapture';
  * ids against the id announced, and replaceTrack keeps the msid a sender was
  * created with, so a restart must announce the SAME wire stream, not a fresh one.
  */
-
-/** jsdom has no MediaStream; the hook builds its wire stream with `new MediaStream()`. */
-class FakeMediaStream {
-  static made = 0;
-  readonly id = `wire-${(FakeMediaStream.made += 1)}`;
-  private tracks = new Set<MediaStreamTrack>();
-  getTracks = (): MediaStreamTrack[] => [...this.tracks];
-  getVideoTracks = (): MediaStreamTrack[] => this.getTracks().filter((t) => t.kind === 'video');
-  getAudioTracks = (): MediaStreamTrack[] => this.getTracks().filter((t) => t.kind === 'audio');
-  addTrack = (t: MediaStreamTrack): void => void this.tracks.add(t);
-  removeTrack = (t: MediaStreamTrack): void => void this.tracks.delete(t);
-}
 
 function capture(): MediaStream {
   const track = { kind: 'video', stop: vi.fn(), contentHint: '', onended: null } as unknown as MediaStreamTrack;
@@ -71,7 +60,7 @@ describe('useScreenCapture', () => {
     act(() => view.result.current.startScreenShare('screen:1', false));
     await flush();
     const [id] = announced();
-    expect(id).toMatch(/^wire-/);
+    expect(id).toMatch(/^stream-/);
 
     act(() => view.result.current.stopScreenShare());
     act(() => view.result.current.startScreenShare('screen:1', false));

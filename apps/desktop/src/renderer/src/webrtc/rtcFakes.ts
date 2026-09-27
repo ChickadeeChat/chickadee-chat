@@ -61,7 +61,8 @@ export class FakeRtpSender {
   used: boolean;
   parameters: RTCRtpSendParameters = { encodings: [{}] } as RTCRtpSendParameters;
 
-  constructor(public track: MediaStreamTrack | null) {
+  /** `streams` are what addTrack was given: their ids are the msid a receiver groups tracks by. */
+  constructor(public track: MediaStreamTrack | null, public streams: MediaStream[] = []) {
     this.used = track !== null;
   }
 
@@ -124,14 +125,15 @@ export class FakePeerConnection {
   async addIceCandidate(c: RTCIceCandidateInit): Promise<void> {
     this.addedCandidates.push(c);
   }
-  addTrack(track: MediaStreamTrack): FakeRtpSender {
+  addTrack(track: MediaStreamTrack, ...streams: MediaStream[]): FakeRtpSender {
     const idle = this.senders.find((s) => !s.used);
     if (idle) {
       idle.track = track;
+      idle.streams = streams;
       idle.used = true;
       return idle;
     }
-    const sender = new FakeRtpSender(track);
+    const sender = new FakeRtpSender(track, streams);
     this.senders.push(sender);
     return sender;
   }
@@ -162,6 +164,21 @@ export class FakePeerConnection {
     this.connectionState = state;
     this.onconnectionstatechange?.();
   }
+}
+
+/** jsdom has no MediaStream; the mesh builds the screen's wire stream with `new MediaStream()`. */
+export class FakeMediaStream {
+  static made = 0;
+  readonly id = `stream-${(FakeMediaStream.made += 1)}`;
+  private tracks: Set<MediaStreamTrack>;
+  constructor(tracks: MediaStreamTrack[] = []) {
+    this.tracks = new Set(tracks);
+  }
+  getTracks = (): MediaStreamTrack[] => [...this.tracks];
+  getVideoTracks = (): MediaStreamTrack[] => this.getTracks().filter((t) => t.kind === 'video');
+  getAudioTracks = (): MediaStreamTrack[] => this.getTracks().filter((t) => t.kind === 'audio');
+  addTrack = (t: MediaStreamTrack): void => void this.tracks.add(t);
+  removeTrack = (t: MediaStreamTrack): void => void this.tracks.delete(t);
 }
 
 /** Install the fakes as globals; returns a restore function. */
