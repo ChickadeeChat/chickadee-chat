@@ -47,7 +47,8 @@ Every mirror is described once, in `packages/shared/src/peerMirrors.ts`:
 
 - **`wire`** clamps the inbound payload into a fresh literal. Building a new
   object rather than spreading the parsed message is what stops a client
-  smuggling extra properties into a room-wide fan-out.
+  smuggling extra properties into a room-wide fan-out. The server runs it on
+  intake, and the client again when it parses the relay.
 - **`patch`** maps that payload onto `Peer` fields. Both the signaling server
   and the renderer's presence reducer use it, so the two cannot drift.
 - **`scope`** is how far it fans out (see below).

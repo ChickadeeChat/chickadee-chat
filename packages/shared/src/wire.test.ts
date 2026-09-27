@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseClientMessage, parseServerMessage } from './protocol';
+import { parseClientMessage, parseServerMessage } from './wire';
 import type { Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
-import type { ChatImageMeta } from './sanitize';
+import { MAX_VOICE_PREF_LEN, type ChatImageMeta } from './sanitize';
 
 describe('parseClientMessage / parseServerMessage', () => {
   it('parses a well-formed typed message', () => {
@@ -279,4 +279,189 @@ describe('parseServerMessage passes every message the server sends unchanged', (
       for (const sample of samples) expect(parseServerMessage(JSON.stringify(sample))).toStrictEqual(sample);
     });
   }
+});
+
+const parse = (message: Record<string, unknown>) => parseServerMessage(JSON.stringify(message));
+
+const REBUILT: ServerMessage['type'][] = [
+  'mic-state',
+  'speaking-state',
+  'cam-state',
+  'screen-state',
+  'deafen-state',
+  'status-state',
+  'avatar-state',
+  'voice-state',
+  'accent-state',
+  'soundboard-manifest-state',
+  'shared-folder-state',
+  'sink-state',
+  'space-peer-status',
+  'space-peer-soundboard',
+  'space-peer-shared-folder',
+  'welcome',
+  'peer-joined',
+  'peer-left',
+  'space-presence',
+  'space-peer-update',
+  'space-peer-remove',
+  'rooms-updated',
+  'space-renamed',
+  'owner-state',
+  'banner-state',
+  'space-ui-accent-state',
+  'ban-state',
+  'space-fallbacks-state',
+  'space-lock-state',
+  'space-shared-folders-state',
+  'room-lock-state',
+];
+
+describe('parseServerMessage rebuilds presence and Space state', () => {
+  it('never lets a smuggled key through, at the top level or inside a peer', () => {
+    for (const type of REBUILT) {
+      for (const sample of SERVER_SAMPLES[type]) expect(parse({ ...sample, evil: 'x' }), type).toStrictEqual(sample);
+    }
+    expect(parse({ type: 'peer-joined', peer: { ...PEER, evil: 'x' } })).toStrictEqual({ type: 'peer-joined', peer: PEER });
+    expect(parse({ type: 'space-peer-update', presence: { ...OFFLINE, evil: 'x' } })).toStrictEqual({ type: 'space-peer-update', presence: OFFLINE });
+    const polluted = parseServerMessage('{"type":"mic-state","from":"a","muted":true,"__proto__":{"polluted":true}}');
+    expect(Object.getPrototypeOf(polluted)).toBe(Object.prototype);
+  });
+
+  it('rebuilds a peer field by field, each by its mirror rule', () => {
+    const junk = {
+      id: ADA,
+      userId: 'user-ada',
+      displayName: 42,
+      muted: 'yes',
+      speaking: 1,
+      cameraOn: 0,
+      screenStreamId: 7,
+      deafened: null,
+      status: 'away',
+      customStatus: { emoji: 'x', text: 5 },
+      avatarDataUrl: 'https://tracker.example/a.png',
+      voicePreference: 'v'.repeat(99),
+      accentColor: 'red',
+      wantsVideo: 0,
+      videoSubscriptions: 'everyone',
+      soundboardClips: [{ hash: 'nope' }, CLIPS[0]],
+      sharedFolder: 'yes',
+    };
+    expect(parse({ type: 'peer-joined', peer: junk })).toStrictEqual({
+      type: 'peer-joined',
+      peer: {
+        id: ADA,
+        userId: 'user-ada',
+        displayName: 'Anonymous',
+        muted: true,
+        speaking: true,
+        cameraOn: false,
+        screenStreamId: null,
+        deafened: false,
+        status: 'online',
+        customStatus: null,
+        avatarDataUrl: null,
+        voicePreference: 'v'.repeat(MAX_VOICE_PREF_LEN),
+        accentColor: '',
+        wantsVideo: false,
+        videoSubscriptions: [],
+        soundboardClips: [CLIPS[0]],
+        sharedFolder: true,
+      },
+    });
+  });
+
+  it('drops a peer it cannot identify and keeps the rest of the roster', () => {
+    const msg = parse({ type: 'welcome', selfId: 'session-me', peers: [PEER, { id: 'x' }, { userId: 'y' }, null, 'junk'], rooms: [] });
+    expect(msg).toStrictEqual({ type: 'welcome', selfId: 'session-me', peers: [PEER], rooms: [] });
+    const presence = parse({ type: 'space-presence', presence: [ONLINE, { peer: { id: 'x' } }, 7, { ...OFFLINE, leftAt: 'yesterday' }] });
+    expect(presence).toStrictEqual({ type: 'space-presence', presence: [ONLINE, { peer: QUIET_PEER, roomId: null }] });
+  });
+
+  it('drops a message whose id or subject is unusable', () => {
+    expect(parse({ type: 'welcome', peers: [], rooms: [] })).toBeNull();
+    expect(parse({ type: 'peer-joined', peer: null })).toBeNull();
+    expect(parse({ type: 'peer-left', peerId: 42 })).toBeNull();
+    expect(parse({ type: 'space-peer-update', presence: { peer: {} } })).toBeNull();
+    expect(parse({ type: 'space-peer-remove', userId: '' })).toBeNull();
+    expect(parse({ type: 'space-peer-status', status: 'idle', customStatus: null })).toBeNull();
+    expect(parse({ type: 'mic-state', muted: true })).toBeNull();
+    expect(parse({ type: 'space-fallbacks-state', urls: [] })).toBeNull();
+    expect(parse({ type: 'room-lock-state', spaceId: 'friday', locked: true })).toBeNull();
+    expect(parse({ type: 'space-renamed', spaceId: 'friday', newSpaceName: '  ' })).toBeNull();
+    expect(parse({ type: 'space-renamed', spaceId: 'friday', newSpaceName: 42 })).toBeNull();
+  });
+
+  it("clamps a welcome's Space fields and leaves an absent one absent", () => {
+    const msg = parse({
+      type: 'welcome',
+      selfId: 'session-me',
+      peers: 'everyone',
+      rooms: [{ id: 'a', label: {}, icon: 7 }, 'junk'],
+      ownerId: 42,
+      bannerDataUrl: 'https://tracker.example/b.png',
+      uiAccentColor: 'red',
+      mutedSoundboards: 'all',
+      lockedRooms: [1, 'lounge'],
+      spaceLocked: 'yes',
+      bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }, { userId: 7 }],
+      fallbackSignalingUrls: [1, 'wss://ok.example', 'javascript:alert(1)'],
+      spaceName: '',
+      sharedFoldersOff: 1,
+    });
+    expect(msg).toStrictEqual({
+      type: 'welcome',
+      selfId: 'session-me',
+      peers: [],
+      rooms: [{ id: 'a', label: 'a', icon: '' }],
+      ownerId: null,
+      bannerDataUrl: null,
+      uiAccentColor: null,
+      mutedSoundboards: [],
+      lockedRooms: ['lounge'],
+      spaceLocked: false,
+      bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }],
+      fallbackSignalingUrls: ['wss://ok.example'],
+      sharedFoldersOff: false,
+    });
+  });
+
+  it('clamps each mirror by its PEER_MIRRORS rule', () => {
+    expect(parse({ type: 'accent-state', from: ADA, accentColor: 'red' })).toStrictEqual({ type: 'accent-state', from: ADA, accentColor: '' });
+    expect(parse({ type: 'avatar-state', from: ADA, avatarDataUrl: 'javascript:x' })).toStrictEqual({ type: 'avatar-state', from: ADA, avatarDataUrl: null });
+    expect(parse({ type: 'status-state', from: ADA, status: 'away', customStatus: 'brb' })).toStrictEqual({ type: 'status-state', from: ADA, status: 'online', customStatus: null });
+    expect(parse({ type: 'space-peer-status', userId: 'user-ada', status: 'away', customStatus: STATUS })).toStrictEqual({ type: 'space-peer-status', userId: 'user-ada', status: 'online', customStatus: STATUS });
+    expect(parse({ type: 'space-peer-soundboard', userId: 'user-ada', clips: 'all' })).toStrictEqual({ type: 'space-peer-soundboard', userId: 'user-ada', clips: [] });
+  });
+
+  it('clamps the Space state it would otherwise persist', () => {
+    expect(parse({ type: 'space-fallbacks-state', spaceId: 'friday', urls: 42 })).toStrictEqual({ type: 'space-fallbacks-state', spaceId: 'friday', urls: [] });
+    expect(parse({ type: 'space-fallbacks-state', spaceId: 'friday', urls: [1, 'wss://ok.example', 'javascript:alert(1)'] })).toStrictEqual({
+      type: 'space-fallbacks-state',
+      spaceId: 'friday',
+      urls: ['wss://ok.example'],
+    });
+    expect(parse({ type: 'rooms-updated', spaceId: 'friday', rooms: [{ id: 'a', label: ['x'] }, null] })).toStrictEqual({
+      type: 'rooms-updated',
+      spaceId: 'friday',
+      rooms: [{ id: 'a', label: 'a', icon: '' }],
+    });
+    expect(parse({ type: 'space-renamed', spaceId: 'friday', newSpaceName: '  Friday  ' })).toStrictEqual({ type: 'space-renamed', spaceId: 'friday', newSpaceName: 'Friday' });
+    expect(parse({ type: 'owner-state', spaceId: 'friday', ownerId: { id: 'x' } })).toStrictEqual({ type: 'owner-state', spaceId: 'friday', ownerId: null });
+    expect(parse({ type: 'banner-state', spaceId: 'friday', bannerDataUrl: 'https://x.example/b.png', updatedBy: 7 })).toStrictEqual({
+      type: 'banner-state',
+      spaceId: 'friday',
+      bannerDataUrl: null,
+      updatedBy: '',
+    });
+    expect(parse({ type: 'space-ui-accent-state', spaceId: 'friday', uiAccentColor: 'red', updatedBy: 'user-ada' })).toStrictEqual({
+      type: 'space-ui-accent-state',
+      spaceId: 'friday',
+      uiAccentColor: null,
+      updatedBy: 'user-ada',
+    });
+    expect(parse({ type: 'ban-state', spaceId: 'friday', bannedUsers: 'everyone' })).toStrictEqual({ type: 'ban-state', spaceId: 'friday', bannedUsers: [] });
+    expect(parse({ type: 'space-lock-state', spaceId: 'friday', locked: 'yes' })).toStrictEqual({ type: 'space-lock-state', spaceId: 'friday', locked: false });
+  });
 });

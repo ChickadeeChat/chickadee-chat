@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_ROOMS,
   bumpRateWindow,
   evaluateIdentityClaim,
   evaluateJoinGate,
@@ -11,7 +10,6 @@ import {
   planLruEvictions,
   resolveClientIp,
   sanitizeJoinRequest,
-  sanitizeRoomList,
   shouldAdoptSeed,
 } from './logic';
 
@@ -131,56 +129,6 @@ describe('evaluateRoomEntry', () => {
   it("a room's own user limit binds the owner too", () => {
     expect(evaluateRoomEntry({ ...base, cap: 2, memberCount: 1 })).toBe('ok');
     expect(evaluateRoomEntry({ ...base, cap: 2, memberCount: 2, isOwner: true })).toBe('room-full');
-  });
-});
-
-describe('sanitizeRoomList', () => {
-  it('passes a normal list through', () => {
-    expect(sanitizeRoomList([{ id: 'lounge', label: 'Lounge', icon: 'sofa' }])).toEqual([
-      { id: 'lounge', label: 'Lounge', icon: 'sofa' },
-    ]);
-  });
-
-  it('returns [] for non-arrays and drops malformed entries', () => {
-    expect(sanitizeRoomList(undefined)).toEqual([]);
-    expect(sanitizeRoomList('rooms')).toEqual([]);
-    expect(sanitizeRoomList([null, 42, {}, { id: '' }])).toEqual([]);
-  });
-
-  it('falls back label to id, clamps fields, de-dupes by id, keeps createdBy', () => {
-    const [a, b] = sanitizeRoomList([
-      { id: 'a', label: '', icon: 7, createdBy: 'uid-1' },
-      { id: 'x'.repeat(500), label: 'y'.repeat(500), icon: 'sofa' },
-      { id: 'a', label: 'dup' },
-    ]);
-    expect(a).toEqual({ id: 'a', label: 'a', icon: '', createdBy: 'uid-1' });
-    expect(b!.id).toHaveLength(128);
-    expect(b!.label).toHaveLength(32);
-    expect(sanitizeRoomList([{ id: 'a' }, { id: 'a' }])).toHaveLength(1);
-  });
-
-  it('caps the list at MAX_ROOMS', () => {
-    const flood = Array.from({ length: MAX_ROOMS + 10 }, (_, i) => ({ id: `r${i}`, label: 'R', icon: 'i' }));
-    expect(sanitizeRoomList(flood)).toHaveLength(MAX_ROOMS);
-  });
-
-  it('keeps a valid user limit and strips a malformed one without dropping the room', () => {
-    const rooms = sanitizeRoomList([
-      { id: 'duo', label: 'Duo', icon: 'i', userLimit: 2 },
-      { id: 'big', label: 'Big', icon: 'i', userLimit: 99 },
-      { id: 'odd', label: 'Odd', icon: 'i', userLimit: '3' },
-    ]);
-    expect(rooms.map((r) => r.userLimit)).toEqual([2, undefined, undefined]);
-    expect(rooms[1]).not.toHaveProperty('userLimit');
-  });
-
-  it('keeps switched-off features in canonical order, and omits the key when none remain', () => {
-    const [quiet, loud] = sanitizeRoomList([
-      { id: 'quiet', label: 'Quiet', icon: 'i', featuresOff: ['reactions', 'bogus', 'chat'] },
-      { id: 'loud', label: 'Loud', icon: 'i', featuresOff: ['bogus'] },
-    ]);
-    expect(quiet!.featuresOff).toEqual(['chat', 'reactions']);
-    expect(loud).not.toHaveProperty('featuresOff');
   });
 });
 

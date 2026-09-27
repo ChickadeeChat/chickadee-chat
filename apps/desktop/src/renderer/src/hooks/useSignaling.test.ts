@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import type { ServerMessage } from '@chickadee/shared';
 import { useSignaling, type JoinParams } from './useSignaling';
 import { COOLDOWN_RECONNECT_MS, MAX_RECONNECT_MS } from '../lib/reconnectPolicy';
 import { readPresence, resetPresence } from '../lib/presence';
@@ -214,6 +215,28 @@ describe('useSignaling inbound messages', () => {
 
     expect(seen).toEqual(['connecting']);
     expect(readPresence().status).toBe('connected');
+  });
+
+  // Persisted onto the Space record, where App's render threw on anything but a URL list.
+  it('hands on a backup server list only as the URLs it can connect to', () => {
+    const signaling = connected();
+    const seen: ServerMessage[] = [];
+    act(() => void signaling.current.subscribe((message) => seen.push(message)));
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    deliver({ type: 'space-fallbacks-state', spaceId: 'space1', urls: [1, 'wss://ok.example', 'javascript:alert(1)'] });
+
+    expect(seen.at(-1)).toEqual({ type: 'space-fallbacks-state', spaceId: 'space1', urls: ['wss://ok.example'] });
+    expect(readPresence().spaceFallbackUrls).toEqual(['wss://ok.example']);
+  });
+
+  it('stores a peer whose name is not a string as Anonymous', () => {
+    connected();
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    deliver({ type: 'space-peer-update', presence: { peer: { ...PEER_A, displayName: 42 }, roomId: null } });
+
+    expect(readPresence().spacePresence[0]?.peer.displayName).toBe('Anonymous');
   });
 });
 

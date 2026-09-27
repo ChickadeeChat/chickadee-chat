@@ -45,9 +45,10 @@ export type NonMirrorMessage = Exclude<ClientMessage, { type: PeerMirrorType }>;
 interface PeerMirror<P> {
   readonly scope: MirrorScope;
   /**
-   * Server-only: clamps the inbound payload into a FRESH literal. Building a new
-   * object rather than spreading the parsed message is what stops a client
-   * smuggling extra properties into a room-wide (or space-wide) fan-out.
+   * Clamps the inbound payload into a FRESH literal: the server on intake, the
+   * client when it parses the relay. Building a new object rather than spreading
+   * the parsed message is what stops a client smuggling extra properties into a
+   * room-wide (or space-wide) fan-out.
    */
   readonly wire: (msg: P) => P;
   /** Payload → Peer fields. The one statement of the mapping, used by both sides. */

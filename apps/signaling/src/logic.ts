@@ -1,10 +1,8 @@
 import {
-  MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
   canManageRoom,
-  clampRoomUserLimit,
   clampString,
-  sanitizeRoomFeatures,
+  sanitizeRoomList,
   type PeerId,
   type Room,
 } from '@chickadee/shared';
@@ -136,36 +134,6 @@ export function evaluateRoomEntry(p: {
   if (p.locked && !p.isOwner && !p.knownToLock) return 'room-locked';
   if (p.memberCount >= p.cap) return 'room-full';
   return 'ok';
-}
-
-/** An anti-nonsense bound for an 8-person hangout app. */
-export const MAX_ROOMS = 64;
-
-/** `createdBy` is clamped but otherwise passed through — `evaluateRoomsUpdate` decides whether to trust it. */
-export function sanitizeRoomList(value: unknown): Room[] {
-  if (!Array.isArray(value)) return [];
-  const out: Room[] = [];
-  const seen = new Set<string>();
-  for (const entry of value) {
-    if (out.length >= MAX_ROOMS) break;
-    if (!entry || typeof entry !== 'object') continue;
-    const e = entry as Partial<Room>;
-    const id = clampString(e.id, MAX_ID_LEN);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    const createdBy = clampString(e.createdBy, MAX_ID_LEN);
-    const userLimit = clampRoomUserLimit(e.userLimit);
-    const featuresOff = sanitizeRoomFeatures(e.featuresOff);
-    out.push({
-      id,
-      label: clampString(e.label, MAX_DISPLAY_NAME_LEN) || id,
-      icon: clampString(e.icon, MAX_ID_LEN),
-      ...(createdBy ? { createdBy } : {}),
-      ...(userLimit ? { userLimit } : {}),
-      ...(featuresOff.length ? { featuresOff } : {}),
-    });
-  }
-  return out;
 }
 
 /** `removed` names the rooms the update deleted, whose live sessions the caller has to empty. */

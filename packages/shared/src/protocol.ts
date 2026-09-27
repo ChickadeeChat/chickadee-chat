@@ -380,23 +380,3 @@ export type ServerMessage =
   | { type: 'pong' };
 
 export type SignalMessage = ClientMessage | ServerMessage;
-
-function parseTyped<T extends { type: string }>(data: string): T | null {
-  try {
-    const parsed = JSON.parse(data) as T;
-    if (parsed && typeof parsed === 'object' && typeof parsed.type === 'string') {
-      return parsed;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function parseClientMessage(data: string): ClientMessage | null {
-  return parseTyped<ClientMessage>(data);
-}
-
-export function parseServerMessage(data: string): ServerMessage | null {
-  return parseTyped<ServerMessage>(data);
-}

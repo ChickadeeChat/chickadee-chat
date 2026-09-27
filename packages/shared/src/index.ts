@@ -5,6 +5,7 @@ export * from './text';
 export * from './sanitize';
 export * from './protocol';
 export * from './peerMirrors';
+export * from './wire';
 export * from './settings';
 export * from './ice';
 export * from './signalingEndpoints';

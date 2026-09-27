@@ -1,10 +1,11 @@
-/** Input bounds + sanitizers: enforced server-side, reused client-side for defense in depth. All pure. */
+/** Input bounds + sanitizers, run on both sides of the wire: the server on intake, the client at parse (wire.ts). All pure. */
+import { clampRoomUserLimit } from './capacity';
 import { CUSTOM_SFX_SLOTS, type CustomSfxSlot } from './sfxSlots';
 import { normalizeEndpoint } from './signalingEndpoints';
 // protocol.ts imports only TYPES from here, so this cycle has no runtime half.
 // Reusing the real wire type keeps the clip-meta field list in ONE place, so
 // adding a wire field can't silently miss a sanitizer return literal.
-import { ROOM_FEATURES, type RoomFeature, type SoundboardClipMeta } from './protocol';
+import { ROOM_FEATURES, type Room, type RoomFeature, type SoundboardClipMeta } from './protocol';
 import {
   MAX_SOUNDBOARD_ICON_NAME_LEN,
   SOUNDBOARD_ICON_NAME_SET,
@@ -251,6 +252,36 @@ export function sanitizeBannedUsers(value: unknown): { userId: string; displayNa
 /** Always in `ROOM_FEATURES` order, so two lists meaning the same thing compare equal. */
 export function sanitizeRoomFeatures(value: unknown): RoomFeature[] {
   return Array.isArray(value) ? ROOM_FEATURES.filter((f) => value.includes(f)) : [];
+}
+
+/** An anti-nonsense bound for an 8-person hangout app. */
+export const MAX_ROOMS = 64;
+
+/** `createdBy` is clamped but otherwise passed through — `evaluateRoomsUpdate` decides whether to trust it. */
+export function sanitizeRoomList(value: unknown): Room[] {
+  if (!Array.isArray(value)) return [];
+  const out: Room[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (out.length >= MAX_ROOMS) break;
+    if (!entry || typeof entry !== 'object') continue;
+    const e = entry as Partial<Room>;
+    const id = clampString(e.id, MAX_ID_LEN);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const createdBy = clampString(e.createdBy, MAX_ID_LEN);
+    const userLimit = clampRoomUserLimit(e.userLimit);
+    const featuresOff = sanitizeRoomFeatures(e.featuresOff);
+    out.push({
+      id,
+      label: clampString(e.label, MAX_DISPLAY_NAME_LEN) || id,
+      icon: clampString(e.icon, MAX_ID_LEN),
+      ...(createdBy ? { createdBy } : {}),
+      ...(userLimit ? { userLimit } : {}),
+      ...(featuresOff.length ? { featuresOff } : {}),
+    });
+  }
+  return out;
 }
 
 /**
