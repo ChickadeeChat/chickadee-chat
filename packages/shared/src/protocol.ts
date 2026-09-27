@@ -170,13 +170,11 @@ export type ClientMessage =
   // RTCPeerConnection mints a new DTLS certificate that the remote's OLD pc can
   // never accept, so both sides must rebuild.
   | { type: 'relink'; to: PeerId }
-  // Relayed SPACE-wide, unlike the room-scoped offer/answer above, so a transfer
-  // can cross rooms. `files` present = a batch (2..MAX_BATCH_FILES), streamed
-  // over ONE link in that order, so every message names the batch by its id.
+  // Relayed SPACE-wide, unlike the room-scoped offer/answer above, so a push can
+  // cross rooms. `files` present = a batch (2..MAX_BATCH_FILES), pulled over ONE
+  // link in that order, so the batch goes by one id. Either end cancels an offer
+  // nobody has pulled yet: the sender taking it back, or the receiver declining.
   | { type: 'file-offer'; to: PeerId; transferId: string; name: string; size: number; files?: { name: string; size: number }[] }
-  | { type: 'file-answer'; to: PeerId; transferId: string; accept: boolean }
-  // Sender = offerer, fixed roles (no perfect negotiation). Relayed verbatim.
-  | { type: 'file-signal'; to: PeerId; transferId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'file-cancel'; to: PeerId; transferId: string; reason?: string }
   // A push's pull: the receiver accepts an offer by requesting the transferId it
   // names, and the sender serves it from the files it holds. Like the pulls
@@ -301,8 +299,6 @@ export type ServerMessage =
   | { type: 'relink'; from: PeerId }
   // Relayed file-transfer handshake (space-wide, directed), `from` stamped.
   | { type: 'file-offer'; from: PeerId; transferId: string; name: string; size: number; files?: { name: string; size: number }[] }
-  | { type: 'file-answer'; from: PeerId; transferId: string; accept: boolean }
-  | { type: 'file-signal'; from: PeerId; transferId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'file-cancel'; from: PeerId; transferId: string; reason?: string }
   | { type: 'file-fetch-request'; from: PeerId; requestId: string; transferId: string }
   | { type: 'file-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }

@@ -849,22 +849,12 @@ check(
   ),
 );
 
-// Decline round-trip back to the sender.
-ftB.ws.send(JSON.stringify({ type: 'file-answer', to: wFtA.selfId, transferId: 'tr-1', accept: false }));
+// A decline is a file-cancel back to the sender.
+ftB.ws.send(JSON.stringify({ type: 'file-cancel', to: wFtA.selfId, transferId: 'tr-1' }));
 await wait(200);
 check(
-  'file-answer(decline) relayed back to the sender',
-  ftA.events.some((ev) => ev.type === 'file-answer' && ev.from === wFtB.selfId && ev.transferId === 'tr-1' && ev.accept === false),
-);
-
-// file-signal payloads pass through verbatim (like offer/answer/ice-candidate).
-ftA.ws.send(JSON.stringify({ type: 'file-signal', to: wFtB.selfId, transferId: 'tr-1', sdp: { type: 'offer', sdp: 'v=0 fake' } }));
-await wait(200);
-check(
-  'file-signal sdp relayed verbatim',
-  ftB.events.some(
-    (ev) => ev.type === 'file-signal' && ev.from === wFtA.selfId && ev.transferId === 'tr-1' && ev.sdp && ev.sdp.type === 'offer' && ev.sdp.sdp === 'v=0 fake',
-  ),
+  'file-cancel (a decline) relayed back to the sender',
+  ftA.events.some((ev) => ev.type === 'file-cancel' && ev.from === wFtB.selfId && ev.transferId === 'tr-1' && !('reason' in ev)),
 );
 
 // Over-long cancel reason arrives clamped to 120 chars.

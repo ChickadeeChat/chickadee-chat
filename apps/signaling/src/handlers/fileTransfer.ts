@@ -9,20 +9,14 @@ import {
 import { send, type Connection } from '../state';
 import { resolveRelayTarget } from './relayTarget';
 
-type FileRelayMessage = Extract<
-  ClientMessage,
-  { type: 'file-offer' | 'file-answer' | 'file-signal' | 'file-cancel' }
->;
+type FileRelayMessage = Extract<ClientMessage, { type: 'file-offer' | 'file-cancel' }>;
 
 type FileFetchMessage = Extract<
   ClientMessage,
   { type: 'file-fetch-request' | 'file-fetch-signal' | 'file-fetch-cancel' }
 >;
 
-/**
- * Stateless — the server never tracks transfers, it stamps `from` and forwards.
- * `file-signal` payloads are relayed verbatim and never inspected.
- */
+/** Stateless — the server never tracks transfers, it stamps `from` and forwards. */
 export function relayFileMessage(conn: Connection, msg: FileRelayMessage): void {
   const resolved = resolveRelayTarget(conn, msg.to, msg.transferId);
   if (!resolved) return;
@@ -49,23 +43,6 @@ export function relayFileMessage(conn: Connection, msg: FileRelayMessage): void 
       });
       break;
     }
-    case 'file-answer':
-      send(target.socket, {
-        type: 'file-answer',
-        from: conn.peer.id,
-        transferId,
-        accept: Boolean(msg.accept),
-      });
-      break;
-    case 'file-signal':
-      send(target.socket, {
-        type: 'file-signal',
-        from: conn.peer.id,
-        transferId,
-        sdp: msg.sdp,
-        candidate: msg.candidate,
-      });
-      break;
     case 'file-cancel': {
       const reason = clampString(msg.reason, MAX_FILE_REASON_LEN);
       send(target.socket, {

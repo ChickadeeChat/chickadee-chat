@@ -34,12 +34,7 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
 
   if (msg.type === 'offer' || msg.type === 'answer' || msg.type === 'ice-candidate' || msg.type === 'relink') {
     relay(conn, msg);
-  } else if (
-    msg.type === 'file-offer' ||
-    msg.type === 'file-answer' ||
-    msg.type === 'file-signal' ||
-    msg.type === 'file-cancel'
-  ) {
+  } else if (msg.type === 'file-offer' || msg.type === 'file-cancel') {
     relayFileMessage(conn, msg);
   } else if (
     msg.type === 'file-fetch-request' ||
