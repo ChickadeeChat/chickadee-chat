@@ -21,7 +21,12 @@ export function Modal({ title, onClose, children, wide }: ModalProps): React.JSX
 
   return (
     <div className="backdrop backdrop--scrim backdrop--modal" onClick={onClose}>
-      <div className={`modal-panel${wide ? ' modal-panel--wide' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`modal-panel${wide ? ' modal-panel--wide' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-panel__head">
           <h2 className="modal-panel__title">{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">

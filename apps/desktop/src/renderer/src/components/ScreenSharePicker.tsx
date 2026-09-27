@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useSetting } from '../hooks/useSetting';
+import { Modal } from './Modal';
 import type { ScreenSource } from '@chickadee/shared';
 
 export interface ScreenSharePickerProps {
@@ -42,38 +43,27 @@ export function ScreenSharePicker({ onPick, onClose }: ScreenSharePickerProps): 
   const windows = sources?.filter((s) => !s.id.startsWith('screen:')) ?? [];
 
   return (
-    <div className="backdrop backdrop--scrim" style={{ zIndex: 'var(--z-modal)' }} role="dialog" aria-modal="true" onClick={onClose}>
-      <div className="modal-panel modal-panel--wide" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-panel__head">
-          <h2 className="modal-panel__title">Share a screen or window</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
-            ✕
-          </button>
-        </div>
+    <Modal title="Share a screen or window" wide onClose={onClose}>
+      <label className="srcpicker__audio">
+        <input
+          type="checkbox"
+          checked={withAudio}
+          onChange={(e) => setWithAudio(e.target.checked)}
+        />
+        Share system / game audio
+      </label>
 
-        <div className="modal-panel__body">
-          <label className="srcpicker__audio">
-            <input
-              type="checkbox"
-              checked={withAudio}
-              onChange={(e) => setWithAudio(e.target.checked)}
-            />
-            Share system / game audio
-          </label>
+      {error && <p className="error">{error}</p>}
+      {!sources && !error && <p className="hint">Loading sources…</p>}
 
-          {error && <p className="error">{error}</p>}
-          {!sources && !error && <p className="hint">Loading sources…</p>}
-
-          {sources && (
-            <>
-              {renderGroup('Screens', screens, withAudio, onPick, withAudio && screens.length > 0)}
-              {renderGroup('Windows', windows, withAudio, onPick)}
-              {sources.length === 0 && <p className="hint">No shareable sources found.</p>}
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+      {sources && (
+        <>
+          {renderGroup('Screens', screens, withAudio, onPick, withAudio && screens.length > 0)}
+          {renderGroup('Windows', windows, withAudio, onPick)}
+          {sources.length === 0 && <p className="hint">No shareable sources found.</p>}
+        </>
+      )}
+    </Modal>
   );
 }
 
