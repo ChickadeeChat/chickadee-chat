@@ -37,8 +37,10 @@ export interface RoomChat {
   react: (emoji: string) => void;
   /** Drop one message from this device's view only (no protocol message exists). */
   deleteLocal: (id: string) => void;
-  /** Replace the buffer wholesale — used when a persisted log is restored. */
-  hydrate: (messages: ChatMessage[]) => void;
+  /** Merge a room's saved log in, ahead of what arrived while it loaded. */
+  restore: (messages: ChatMessage[]) => void;
+  /** Empty the buffer: the stored log it mirrors was just erased. */
+  clear: () => void;
 }
 
 /**
@@ -93,7 +95,7 @@ export function useRoomChat({
 
   // Swap the log when the room changes, and empty it when chat is switched off —
   // a log left in memory would come back the moment it's switched on again.
-  // Persistence (which restores the room's history via `hydrate`) layers on top.
+  // Persistence (which restores the room's history via `restore`) layers on top.
   useEffect(() => {
     setMessages([]);
   }, [roomId, enabled]);
@@ -179,15 +181,18 @@ export function useRoomChat({
     setMessages((m) => m.filter((msg) => msg.id !== id));
   }, []);
 
-  const hydrate = useCallback((restored: ChatMessage[]) => {
-    // Drop any duplicate id, keeping the first. Ids are unique by construction
-    // now, but a log written before that fix can still hold collisions — and a
-    // duplicate id here means duplicate React keys and a reply resolving to the
-    // wrong message.
-    const seen = new Set<string>();
-    const unique = restored.filter((m) => !seen.has(m.id) && seen.add(m.id) !== undefined);
-    setMessages(unique.slice(-MAX_MESSAGES));
+  const restore = useCallback((saved: ChatMessage[]) => {
+    setMessages((live) => {
+      // Drop any duplicate id, keeping the first. Ids are unique by construction
+      // now, but a log written before that fix can still hold collisions — and a
+      // duplicate id here means duplicate React keys and a reply resolving to the
+      // wrong message.
+      const seen = new Set<string>();
+      return [...saved, ...live].filter((m) => !seen.has(m.id) && seen.add(m.id) !== undefined).slice(-MAX_MESSAGES);
+    });
   }, []);
 
-  return { messages, sendChat, react, deleteLocal, hydrate };
+  const clear = useCallback(() => setMessages([]), []);
+
+  return { messages, sendChat, react, deleteLocal, restore, clear };
 }

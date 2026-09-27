@@ -530,7 +530,7 @@ export function App(): React.JSX.Element {
     roomId: currentRoomId,
     messages: chat.messages,
     enabled: chatHistoryPersist && chatEnabled,
-    hydrate: chat.hydrate,
+    restore: chat.restore,
   });
 
   /**
@@ -575,9 +575,9 @@ export function App(): React.JSX.Element {
   // the one place those messages are still visible, and a badge counting
   // messages that no longer exist is worse than no badge.
   const clearChatView = useCallback(() => {
-    chat.hydrate([]);
+    chat.clear();
     setChatUnreadCount(0);
-  }, [chat.hydrate]);
+  }, [chat.clear]);
   useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearChatView(); }), [clearChatView]);
 
   const onboardingNeeded = !displayName;

@@ -21,7 +21,7 @@ export interface ChatImageFetch {
   queueFromMessage: (image: ChatImageMeta, fromUserId: string) => void;
   /** Explicit user request — the click-to-load path and the retry. Queues regardless of mode. */
   loadImage: (image: ChatImageMeta, fromUserId: string) => void;
-  /** Probe the cache for images already on disk (hydrated history, or a mode change). */
+  /** Probe the cache for images already on disk (restored history, or a mode change). */
   probe: (images: readonly ChatImageMeta[]) => void;
   stateFor: (hash: string) => ChatImageState;
   /** Follows the cache's own pushes; returns the unsubscribe. */

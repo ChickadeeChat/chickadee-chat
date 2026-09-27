@@ -136,6 +136,17 @@ describe('room chat: arrivals', () => {
   });
 });
 
+describe('room chat: history', () => {
+  const saved = (id: string) => ({ id, userId: ADA.userId, senderName: 'Ada', text: id, at: 0, self: false });
+
+  it('restores the saved log ahead of what arrived while it loaded, once per id', () => {
+    const { result } = mount();
+    arrive({ mid: 'm2' });
+    act(() => result.current.restore([saved('h1'), saved('h1')]));
+    expect(result.current.messages.map((m) => m.id)).toEqual(['h1', 'm2']);
+  });
+});
+
 describe('room chat: our own messages', () => {
   it('echoes a message at once and sends it under the same id', () => {
     const { result } = mount();

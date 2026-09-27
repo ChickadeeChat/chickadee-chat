@@ -129,7 +129,7 @@ describe('normalizeStore', () => {
   it('preserves duplicate ids rather than silently dropping a message', () => {
     // Ids are unique by construction, but a log written by an older build can
     // hold collisions. Storage keeps both (dropping one would lose a message);
-    // the renderer's hydrate() is what de-dupes for React keys and replies.
+    // the renderer's restore() is what de-dupes for React keys and replies.
     const store = normalizeStore({
       rooms: { r1: [msg('dup', { text: 'first' }), msg('dup', { text: 'second' })] },
       order: ['r1'],

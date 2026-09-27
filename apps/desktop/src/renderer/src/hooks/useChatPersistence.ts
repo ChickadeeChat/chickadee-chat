@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from '../lib/chatTypes';
 
 /** Coalescing window before a room's buffer is handed to main. */
@@ -9,7 +9,8 @@ interface UseChatPersistenceArgs {
   roomId: string | null;
   messages: ChatMessage[];
   enabled: boolean;
-  hydrate: (messages: ChatMessage[]) => void;
+  /** Merges a room's saved log into the buffer, ahead of what arrived while it loaded. */
+  restore: (messages: ChatMessage[]) => void;
 }
 
 /** The renderer keeps owning the capped buffer; main stores whatever it is handed, keeping the cap and the dedupe in ONE place. */
@@ -18,20 +19,22 @@ export function useChatPersistence({
   roomId,
   messages,
   enabled,
-  hydrate,
+  restore,
 }: UseChatPersistenceArgs): void {
-  const hydrateRef = useRef(hydrate);
-  hydrateRef.current = hydrate;
+  const restoreRef = useRef(restore);
+  restoreRef.current = restore;
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
 
+  const room = enabled && spaceId && roomId ? `${spaceId}\0${roomId}` : null;
   /**
-   * Bumped on every room change. An in-flight load resolving after the user has
-   * already moved on must not dump the old room's history into the new one.
+   * The room whose saved log has reached the buffer. A save REPLACES a room's
+   * log, so writing one before this would erase its history, for good if the
+   * user left before the load came back.
    */
-  const generationRef = useRef(0);
+  const [loaded, setLoaded] = useState<string | null>(null);
   /** The room a pending save belongs to — a room switch has to flush the OLD room. */
   const pendingRef = useRef<{ spaceId: string; roomId: string } | null>(null);
 
@@ -58,22 +61,20 @@ export function useChatPersistence({
 
   // Restore on room entry.
   useEffect(() => {
-    generationRef.current += 1;
-    const generation = generationRef.current;
+    setLoaded(null);
     if (!enabled || !spaceId || !roomId) return;
 
     let cancelled = false;
     void window.chickadee?.chatHistory
       ?.load(spaceId, roomId)
       .then((restored) => {
-        // Two guards, because either can fire alone: `cancelled` covers a normal
-        // unmount, the generation check covers a load that resolves after the
-        // user already switched rooms again.
-        if (cancelled || generation !== generationRef.current) return;
-        if (restored.length > 0) hydrateRef.current(restored);
+        if (cancelled) return;
+        if (restored.length > 0) restoreRef.current(restored);
+        setLoaded(room);
       })
       .catch(() => {
-        // A failed restore just means no scrollback — never block the room.
+        // A failed restore just means no scrollback — never block the room, and
+        // never write over a log that could not be read.
       });
 
     return () => {
@@ -83,7 +84,7 @@ export function useChatPersistence({
 
   // Save on a debounce, and flush immediately when leaving the room.
   useEffect(() => {
-    if (!enabled || !spaceId || !roomId) return;
+    if (!enabled || !spaceId || !roomId || loaded !== room) return;
     pendingRef.current = { spaceId, roomId };
     const timer = setTimeout(flush, SAVE_DEBOUNCE_MS);
     return () => {
@@ -92,5 +93,5 @@ export function useChatPersistence({
       // before its buffer is replaced. `pendingRef` still names the old room here.
       flush();
     };
-  }, [messages, spaceId, roomId, enabled]);
+  }, [messages, spaceId, roomId, enabled, loaded]);
 }
