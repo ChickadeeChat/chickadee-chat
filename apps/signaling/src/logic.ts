@@ -1,11 +1,4 @@
-import {
-  MAX_ID_LEN,
-  canManageRoom,
-  clampString,
-  sanitizeRoomList,
-  type PeerId,
-  type Room,
-} from '@chickadee/shared';
+import { canManageRoom, type PeerId, type Room } from '@chickadee/shared';
 
 // Pure decisions, kept free of sockets and the in-memory maps so they are unit
 // testable — the handlers own the side effects.
@@ -44,34 +37,6 @@ export function bumpRateWindow(
   const window = !r || now > r.resetAt ? { count: 0, resetAt: now + windowMs } : r;
   window.count += 1;
   return { window, limited: window.count > limit };
-}
-
-export interface SanitizedJoin {
-  spaceId: string;
-  userId: string;
-  room: string | null;
-  joinRooms: Room[];
-}
-
-/**
- * Rejected outright (null) without a sane spaceId, which is an in-memory map
- * key, or userId, which every authority check keys on.
- */
-export function sanitizeJoinRequest(msg: {
-  spaceId: string;
-  userId: string;
-  room?: string | null;
-  rooms?: Room[];
-}): SanitizedJoin | null {
-  const spaceId = clampString(msg.spaceId, MAX_ID_LEN);
-  const userId = clampString(msg.userId, MAX_ID_LEN);
-  if (!spaceId || !userId) return null;
-  const room = msg.room == null ? null : clampString(msg.room, MAX_ID_LEN) || null;
-  // The joiner's local list may SEED the space (incl. `createdBy` stamps, which
-  // is how governance survives a server restart), so sanitize it like any other
-  // client field.
-  const joinRooms = sanitizeRoomList(msg.rooms);
-  return { spaceId, userId, room, joinRooms };
 }
 
 export type IdentityDecision =
@@ -153,11 +118,10 @@ export type RoomsUpdateDecision = { ok: true; rooms: Room[]; removed: string[] }
  */
 export function evaluateRoomsUpdate(
   current: readonly Room[],
-  proposedRaw: unknown,
+  proposed: readonly Room[],
   isOwner: boolean,
   userId: string,
 ): RoomsUpdateDecision {
-  const proposed = sanitizeRoomList(proposedRaw);
   const currentById = new Map(current.map((r) => [r.id, r]));
 
   const rooms: Room[] = proposed.map((p) => {

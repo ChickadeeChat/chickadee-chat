@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sanitizeRoomList } from '@chickadee/shared';
 import {
   bumpRateWindow,
   evaluateIdentityClaim,
@@ -9,7 +10,6 @@ import {
   evaluateSpotlightClaim,
   planLruEvictions,
   resolveClientIp,
-  sanitizeJoinRequest,
   shouldAdoptSeed,
 } from './logic';
 
@@ -56,28 +56,6 @@ describe('bumpRateWindow', () => {
     w = bumpRateWindow(w.window, 1_500, 1, 1_000);
     expect(w.limited).toBe(false);
     expect(w.window.resetAt).toBe(2_500);
-  });
-});
-
-describe('sanitizeJoinRequest', () => {
-  it('rejects a join without a usable spaceId or userId', () => {
-    expect(sanitizeJoinRequest({ spaceId: '', userId: 'u' })).toBeNull();
-    expect(sanitizeJoinRequest({ spaceId: 's', userId: '  ' })).toBeNull();
-  });
-
-  it('clamps oversized ids and passes rooms through', () => {
-    const rooms = [{ id: 'lounge', label: 'Lounge', icon: 'sofa' }];
-    const s = sanitizeJoinRequest({ spaceId: 'x'.repeat(500), userId: 'u', room: 'lounge', rooms });
-    expect(s).not.toBeNull();
-    expect(s!.spaceId.length).toBeLessThanOrEqual(128);
-    expect(s!.room).toBe('lounge');
-    expect(s!.joinRooms).toEqual(rooms);
-  });
-
-  it('treats a missing/empty room as no-room and a missing rooms list as empty', () => {
-    const s = sanitizeJoinRequest({ spaceId: 's', userId: 'u' });
-    expect(s).toEqual({ spaceId: 's', userId: 'u', room: null, joinRooms: [] });
-    expect(sanitizeJoinRequest({ spaceId: 's', userId: 'u', room: '' })!.room).toBeNull();
   });
 });
 
@@ -199,7 +177,8 @@ describe('evaluateRoomsUpdate', () => {
     const quiet = { ...theirs, featuresOff: ['chat' as const, 'reactions' as const] };
     expect(evaluateRoomsUpdate([theirs], [{ ...theirs, featuresOff: ['chat'] }], false, 'me').ok).toBe(false);
     expect(evaluateRoomsUpdate([quiet], [theirs], false, 'me').ok).toBe(false);
-    expect(evaluateRoomsUpdate([quiet], [{ ...theirs, featuresOff: ['reactions', 'chat'] }], false, 'me').ok).toBe(true);
+    // Parse hands it the list in canonical order.
+    expect(evaluateRoomsUpdate([quiet], sanitizeRoomList([{ ...theirs, featuresOff: ['reactions', 'chat'] }]), false, 'me').ok).toBe(true);
     expect(evaluateRoomsUpdate([mine], [{ ...mine, featuresOff: ['soundboard'] }], false, 'me').ok).toBe(true);
     expect(evaluateRoomsUpdate([theirs], [{ ...theirs, featuresOff: ['soundboard'] }], true, 'owner').ok).toBe(true);
   });

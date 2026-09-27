@@ -1,4 +1,4 @@
-import { MAX_DISPLAY_NAME_LEN, clampString, sanitizeBannerDataUrl, sanitizeUiAccentColor } from '@chickadee/shared';
+import type { Room } from '@chickadee/shared';
 import { broadcastSpace, rememberBanner, rememberUiAccent, rooms, send, spaceNames, spaceOwners, spaces, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 import { handleJoinRoom } from './room';
@@ -12,7 +12,7 @@ import { handleJoinRoom } from './room';
  * A deleted room's live session is emptied, or whoever is inside stays in a room
  * nobody's list shows. The sender is skipped: its own client leaves by itself.
  */
-export function handleUpdateRooms(conn: Connection, roomsList: unknown): void {
+export function handleUpdateRooms(conn: Connection, roomsList: Room[]): void {
   const spaceId = conn.space;
   const current = spaces.get(spaceId) ?? [];
   const isOwner = spaceOwners.get(spaceId) === conn.peer.userId;
@@ -47,14 +47,9 @@ export function handleUpdateRooms(conn: Connection, roomsList: unknown): void {
 export function handleRenameSpace(conn: Connection, newSpaceName: string): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  const clampedName = clampString(newSpaceName, MAX_DISPLAY_NAME_LEN);
-
-  if (!clampedName) return;
-
-  spaceNames.set(spaceId, clampedName);
-  broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName: clampedName }, conn);
-
-  console.log(`[space-rename] space "${spaceId}" renamed to "${clampedName}"`);
+  spaceNames.set(spaceId, newSpaceName);
+  broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName }, conn);
+  console.log(`[space-rename] space "${spaceId}" renamed to "${newSpaceName}"`);
 }
 
 /**
@@ -72,26 +67,18 @@ export function handleClaimOwnership(conn: Connection): void {
   broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: spaceOwners.get(spaceId)! });
 }
 
-/**
- * Owner-gated, silent no-op on deny — a deterrent, not a security boundary.
- * Sanitizes before storing and broadcasting: this is the primary
- * amplification-DoS guard, since the banner fans out space-wide.
- */
-export function handleSetBanner(conn: Connection, bannerDataUrl: unknown): void {
+/** Owner-gated, silent no-op on deny — a deterrent, not a security boundary. */
+export function handleSetBanner(conn: Connection, bannerDataUrl: string | null): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  const safe = sanitizeBannerDataUrl(bannerDataUrl);
-  rememberBanner(spaceId, { dataUrl: safe, setBy: conn.peer.userId });
-  broadcastSpace(spaceId, { type: 'banner-state', spaceId, bannerDataUrl: safe, updatedBy: conn.peer.userId });
+  rememberBanner(spaceId, { dataUrl: bannerDataUrl, setBy: conn.peer.userId });
+  broadcastSpace(spaceId, { type: 'banner-state', spaceId, bannerDataUrl, updatedBy: conn.peer.userId });
 }
 
-/**
- * Owner-gated, silent no-op on deny. Sanitizes before storing and broadcasting.
- */
-export function handleSetSpaceUiAccent(conn: Connection, uiAccentColor: unknown): void {
+/** Owner-gated, silent no-op on deny. */
+export function handleSetSpaceUiAccent(conn: Connection, uiAccentColor: string | null): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  const safe = sanitizeUiAccentColor(uiAccentColor);
-  rememberUiAccent(spaceId, safe);
-  broadcastSpace(spaceId, { type: 'space-ui-accent-state', spaceId, uiAccentColor: safe, updatedBy: conn.peer.userId });
+  rememberUiAccent(spaceId, uiAccentColor);
+  broadcastSpace(spaceId, { type: 'space-ui-accent-state', spaceId, uiAccentColor, updatedBy: conn.peer.userId });
 }

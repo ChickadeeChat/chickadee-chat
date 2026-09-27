@@ -1,13 +1,6 @@
-import {
-  MAX_FILE_REASON_LEN,
-  MAX_ID_LEN,
-  clampString,
-  sanitizeFileOfferFiles,
-  sanitizeFileOfferMeta,
-  type ClientMessage,
-} from '@chickadee/shared';
+import type { ClientMessage } from '@chickadee/shared';
 import { send, type Connection } from '../state';
-import { resolveRelayTarget } from './relayTarget';
+import { resolveSpaceTarget } from './relayTarget';
 
 type FileRelayMessage = Extract<ClientMessage, { type: 'file-offer' | 'file-cancel' }>;
 
@@ -18,75 +11,46 @@ type FileFetchMessage = Extract<
 
 /** Stateless — the server never tracks transfers, it stamps `from` and forwards. */
 export function relayFileMessage(conn: Connection, msg: FileRelayMessage): void {
-  const resolved = resolveRelayTarget(conn, msg.to, msg.transferId);
-  if (!resolved) return;
-  const { target, id: transferId } = resolved;
+  const target = resolveSpaceTarget(conn, msg.to);
+  if (!target) return;
 
   switch (msg.type) {
-    case 'file-offer': {
-      const meta = sanitizeFileOfferMeta(msg.name, msg.size);
-      if (!meta) return;
-      // One bad entry drops the whole offer rather than shrinking it.
-      let files: { name: string; size: number }[] | undefined;
-      if (msg.files !== undefined) {
-        const sanitized = sanitizeFileOfferFiles(msg.files);
-        if (!sanitized) return;
-        files = sanitized;
-      }
+    case 'file-offer':
       send(target.socket, {
         type: 'file-offer',
         from: conn.peer.id,
-        transferId,
-        name: meta.name,
-        size: meta.size,
-        ...(files ? { files } : {}),
+        transferId: msg.transferId,
+        name: msg.name,
+        size: msg.size,
+        files: msg.files,
       });
       break;
-    }
-    case 'file-cancel': {
-      const reason = clampString(msg.reason, MAX_FILE_REASON_LEN);
-      send(target.socket, {
-        type: 'file-cancel',
-        from: conn.peer.id,
-        transferId,
-        ...(reason ? { reason } : {}),
-      });
+    case 'file-cancel':
+      send(target.socket, { type: 'file-cancel', from: conn.peer.id, transferId: msg.transferId, reason: msg.reason });
       break;
-    }
   }
 }
 
 /** The pull that carries an accepted push: `relayChatImageFetchMessage`'s shape, its request naming the offer. */
 export function relayFileFetchMessage(conn: Connection, msg: FileFetchMessage): void {
-  const resolved = resolveRelayTarget(conn, msg.to, msg.requestId);
-  if (!resolved) return;
-  const { target, id: requestId } = resolved;
+  const target = resolveSpaceTarget(conn, msg.to);
+  if (!target) return;
 
   switch (msg.type) {
-    case 'file-fetch-request': {
-      const transferId = clampString(msg.transferId, MAX_ID_LEN);
-      if (!transferId) return;
-      send(target.socket, { type: 'file-fetch-request', from: conn.peer.id, requestId, transferId });
+    case 'file-fetch-request':
+      send(target.socket, { type: 'file-fetch-request', from: conn.peer.id, requestId: msg.requestId, transferId: msg.transferId });
       break;
-    }
     case 'file-fetch-signal':
       send(target.socket, {
         type: 'file-fetch-signal',
         from: conn.peer.id,
-        requestId,
+        requestId: msg.requestId,
         sdp: msg.sdp,
         candidate: msg.candidate,
       });
       break;
-    case 'file-fetch-cancel': {
-      const reason = clampString(msg.reason, MAX_FILE_REASON_LEN);
-      send(target.socket, {
-        type: 'file-fetch-cancel',
-        from: conn.peer.id,
-        requestId,
-        ...(reason ? { reason } : {}),
-      });
+    case 'file-fetch-cancel':
+      send(target.socket, { type: 'file-fetch-cancel', from: conn.peer.id, requestId: msg.requestId, reason: msg.reason });
       break;
-    }
   }
 }

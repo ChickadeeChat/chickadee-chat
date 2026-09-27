@@ -1,13 +1,4 @@
-import {
-  MAX_DISPLAY_NAME_LEN,
-  MAX_ID_LEN,
-  canModerate,
-  clampString,
-  sanitizeBannedUsers,
-  sanitizeSignalingEndpoints,
-  type BannedUser,
-  type ModAction,
-} from '@chickadee/shared';
+import { canModerate, type BannedUser, type ModAction, type RoomId } from '@chickadee/shared';
 import {
   broadcast,
   broadcastSpace,
@@ -101,9 +92,7 @@ function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
   target.socket.close(4000, reason);
 }
 
-export function handleKickUser(conn: Connection, targetUserId: unknown, scope: 'room' | 'space'): void {
-  const userId = clampString(targetUserId, MAX_ID_LEN);
-  if (!userId) return;
+export function handleKickUser(conn: Connection, userId: string, scope: 'room' | 'space'): void {
   const grant = allowed(conn, scope === 'room' ? 'kick-room' : 'kick-space', userId);
   if (!grant || !grant.target) return;
   const target = grant.target;
@@ -121,9 +110,7 @@ export function handleKickUser(conn: Connection, targetUserId: unknown, scope: '
   }
 }
 
-export function handleBanUser(conn: Connection, targetUserId: unknown): void {
-  const userId = clampString(targetUserId, MAX_ID_LEN);
-  if (!userId) return;
+export function handleBanUser(conn: Connection, userId: string): void {
   const grant = allowed(conn, 'ban', userId);
   if (!grant) return;
   const spaceId = conn.space;
@@ -145,9 +132,7 @@ export function handleBanUser(conn: Connection, targetUserId: unknown): void {
   console.log(`[ban] ${conn.peer.displayName} banned userId ${userId} from space "${spaceId}"`);
 }
 
-export function handleUnbanUser(conn: Connection, targetUserId: unknown): void {
-  const userId = clampString(targetUserId, MAX_ID_LEN);
-  if (!userId) return;
+export function handleUnbanUser(conn: Connection, userId: string): void {
   if (!allowed(conn, 'unban', userId)) return;
   const bans = spaceBans.get(conn.space);
   if (!bans?.delete(userId)) return;
@@ -155,9 +140,7 @@ export function handleUnbanUser(conn: Connection, targetUserId: unknown): void {
   console.log(`[unban] ${conn.peer.displayName} unbanned userId ${userId} in space "${conn.space}"`);
 }
 
-export function handleSetRoomLock(conn: Connection, room: unknown, locked: boolean): void {
-  const bare = clampString(room, MAX_ID_LEN);
-  if (!bare) return;
+export function handleSetRoomLock(conn: Connection, bare: RoomId, locked: boolean): void {
   const fullRoomId = `${conn.space}:${bare}`;
   if (!allowed(conn, 'lock-room', '', fullRoomId)) return;
   // Only an ACTIVE room session can be locked: locks are cleared when a room
@@ -179,9 +162,7 @@ export function handleSetRoomLock(conn: Connection, room: unknown, locked: boole
  * clips optimistically, so a silent drop would leave them hearing themselves and
  * reaching nobody. Broadcast room-only, since nothing outside the room renders it.
  */
-export function handleSetSoundboardMute(conn: Connection, userId: unknown, muted: boolean): void {
-  const targetUserId = clampString(userId, MAX_ID_LEN);
-  if (!targetUserId) return;
+export function handleSetSoundboardMute(conn: Connection, targetUserId: string, muted: boolean): void {
   const grant = allowed(conn, 'mute-soundboard', targetUserId);
   if (!grant) return;
   // Scoped to the TARGET's room, never the actor's. They are the same room for a
@@ -222,9 +203,8 @@ export function handleSetSpaceSharedFolders(conn: Connection, off: boolean): voi
  * the list is already on disk when the primary is unreachable, and it obviously
  * cannot be fetched from that server at that moment.
  */
-export function handleSetSpaceFallbacks(conn: Connection, urls: unknown): void {
+export function handleSetSpaceFallbacks(conn: Connection, next: string[]): void {
   if (!allowed(conn, 'set-fallbacks', '')) return;
-  const next = sanitizeSignalingEndpoints(urls);
   const current = spaceFallbacks.get(conn.space);
   // The owner's client re-sends on reconnect, so an unchanged list must not fan
   // out to the whole Space for nothing.
@@ -234,9 +214,8 @@ export function handleSetSpaceFallbacks(conn: Connection, urls: unknown): void {
   console.log(`[space-fallbacks] ${conn.peer.displayName} set ${next.length} backup server(s) for space "${conn.space}"`);
 }
 
-export function handleTransferOwnership(conn: Connection, toUserId: unknown): void {
-  const userId = clampString(toUserId, MAX_ID_LEN);
-  if (!userId || userId === conn.peer.userId) return;
+export function handleTransferOwnership(conn: Connection, userId: string): void {
+  if (userId === conn.peer.userId) return;
   if (!allowed(conn, 'transfer', '')) return;
   // An absent (or mistyped) userId would strand the Space with an unreachable owner.
   if (!findConnByUserId(conn.space, userId)) return;
@@ -252,11 +231,11 @@ export function handleTransferOwnership(conn: Connection, toUserId: unknown): vo
  */
 export function handleSeedModeration(
   conn: Connection,
-  bannedUsers: unknown,
-  locked: unknown,
-  fallbackUrls: unknown,
-  spaceName: unknown,
-  sharedFoldersOff: unknown,
+  bannedUsers: BannedUser[],
+  locked: boolean,
+  fallbackUrls: string[],
+  spaceName: string | undefined,
+  sharedFoldersOff = false,
 ): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
@@ -268,44 +247,37 @@ export function handleSeedModeration(
     hasSharedFoldersRecord: spaceSharedFoldersOff.has(spaceId),
   });
   if (adoptBans) {
-    const seed = sanitizeBannedUsers(bannedUsers);
-    spaceBans.set(spaceId, new Map(seed.map((b) => [b.userId, b.displayName])));
-    if (seed.length > 0) {
-      broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: seed });
+    spaceBans.set(spaceId, new Map(bannedUsers.map((b) => [b.userId, b.displayName])));
+    if (bannedUsers.length > 0) {
+      broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers });
     }
   }
   if (adoptLock) {
-    const flag = locked === true;
-    spaceLocks.set(spaceId, flag);
-    if (flag) {
-      broadcastSpace(spaceId, { type: 'space-lock-state', spaceId, locked: flag });
+    spaceLocks.set(spaceId, locked);
+    if (locked) {
+      broadcastSpace(spaceId, { type: 'space-lock-state', spaceId, locked });
     }
   }
   if (adoptSharedFolders) {
-    const off = sharedFoldersOff === true;
-    spaceSharedFoldersOff.set(spaceId, off);
-    if (off) {
-      broadcastSpace(spaceId, { type: 'space-shared-folders-state', spaceId, off });
+    spaceSharedFoldersOff.set(spaceId, sharedFoldersOff);
+    if (sharedFoldersOff) {
+      broadcastSpace(spaceId, { type: 'space-shared-folders-state', spaceId, off: sharedFoldersOff });
     }
   }
   if (adoptFallbacks) {
-    const seed = sanitizeSignalingEndpoints(fallbackUrls);
-    spaceFallbacks.set(spaceId, seed);
-    if (seed.length > 0) {
-      broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: seed });
+    spaceFallbacks.set(spaceId, fallbackUrls);
+    if (fallbackUrls.length > 0) {
+      broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: fallbackUrls });
     }
   }
   // Owner-only, unlike the banner's any-joiner reseed: a non-owner's local copy
   // may be a parseSpaceName guess off the invite-code slug, which would outrank
   // a real name the seeder simply never saw.
   let adoptedName = false;
-  if (adoptName) {
-    const seed = clampString(spaceName, MAX_DISPLAY_NAME_LEN);
-    if (seed) {
-      spaceNames.set(spaceId, seed);
-      broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName: seed });
-      adoptedName = true;
-    }
+  if (adoptName && spaceName) {
+    spaceNames.set(spaceId, spaceName);
+    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName: spaceName });
+    adoptedName = true;
   }
   if (adoptBans || adoptLock || adoptSharedFolders || adoptFallbacks || adoptedName) {
     console.log(`[seed-moderation] space "${spaceId}" restored from owner's persisted copy`);

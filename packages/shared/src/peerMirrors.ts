@@ -45,10 +45,10 @@ export type NonMirrorMessage = Exclude<ClientMessage, { type: PeerMirrorType }>;
 interface PeerMirror<P> {
   readonly scope: MirrorScope;
   /**
-   * Clamps the inbound payload into a FRESH literal: the server on intake, the
-   * client when it parses the relay. Building a new object rather than spreading
-   * the parsed message is what stops a client smuggling extra properties into a
-   * room-wide (or space-wide) fan-out.
+   * Clamps the inbound payload into a FRESH literal, in both parses: the
+   * server's of the client's message, the client's of the relay. Building a new
+   * object rather than spreading the raw message is what stops a client
+   * smuggling extra properties into a room-wide (or space-wide) fan-out.
    */
   readonly wire: (msg: P) => P;
   /** Payload → Peer fields. The one statement of the mapping, used by both sides. */
@@ -65,7 +65,7 @@ interface PeerMirror<P> {
    * Client-only: the join fields that carry this mirror, so the Peer a fresh
    * socket's join builds already holds it. Absent, the client's Local Peer sends
    * the mirror right after the join instead. room.test.ts checks every mirror
-   * declared here lands on the Peer `handleJoin` builds.
+   * declared here lands on the Peer the server builds from the join.
    */
   readonly join?: (payload: P) => JoinMirrorFields;
 }
@@ -81,9 +81,9 @@ type PeerMirrorTable = { [T in PeerMirrorType]: PeerMirror<MirrorPayload<T>> };
  * Typed against `ClientMessage`: the server union differs only by the `from`
  * stamp, and is structurally assignable, so one entry serves both directions.
  *
- * `handleJoin` still reads the join itself rather than being driven from here:
- * the `join` column is the client's statement of which mirrors ride the join,
- * and a server test holds the two in step.
+ * The server's `join` row still reads the join itself rather than being driven
+ * from here: the `join` column is the client's statement of which mirrors ride
+ * the join, and a server test holds the two in step.
  */
 export const PEER_MIRRORS: PeerMirrorTable = {
   'mic-state': {

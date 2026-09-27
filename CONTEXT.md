@@ -46,16 +46,16 @@ avatar.
 Every mirror is described once, in `packages/shared/src/peerMirrors.ts`:
 
 - **`wire`** clamps the inbound payload into a fresh literal. Building a new
-  object rather than spreading the parsed message is what stops a client
-  smuggling extra properties into a room-wide fan-out. The server runs it on
-  intake, and the client again when it parses the relay.
+  object rather than spreading the raw message is what stops a client
+  smuggling extra properties into a room-wide fan-out. The server's parse runs
+  it on the client's message, and the client's parse again on the relay.
 - **`patch`** maps that payload onto `Peer` fields. Both the signaling server
   and the renderer's presence reducer use it, so the two cannot drift.
 - **`scope`** is how far it fans out (see below).
 - **`join`**, on the mirrors a fresh socket's Peer is built with, names the join
-  fields that carry it. Client-only: `handleJoin` still reads the join itself,
-  and a server test checks every mirror a row says rides the join lands on the
-  Peer it builds.
+  fields that carry it. Client-only: the server's `join` row still reads the
+  join itself, and a server test checks every mirror a row says rides the join
+  lands on the Peer it builds.
 
 Adding a mirror means adding a row plus its two protocol union members, and
 setting it on the Local Peer from whatever owns the value. It does *not* mean

@@ -1,15 +1,8 @@
-import {
-  MAX_FILE_REASON_LEN,
-  MAX_ID_LEN,
-  clampString,
-  sanitizeContentHashes,
-  sanitizeSoundboardTriggerSource,
-  type ClientMessage,
-} from '@chickadee/shared';
+import type { ClientMessage, SoundboardTriggerSource } from '@chickadee/shared';
 import { SOUNDBOARD_RATE_LIMIT, SOUNDBOARD_RATE_WINDOW_MS } from '../config';
 import { bumpRateWindow } from '../logic';
 import { broadcast, isRoomFeatureOff, send, soundboardMutes, type Connection } from '../state';
-import { resolveRelayTarget } from './relayTarget';
+import { resolveSpaceTarget } from './relayTarget';
 
 /**
  * Gate order is deliberate: the room's switch and the per-user mute are cheap
@@ -17,10 +10,7 @@ import { resolveRelayTarget } from './relayTarget';
  * charges a trigger that would otherwise have been relayed — charged earlier, a
  * muted user could exhaust their own budget against nothing.
  */
-export function handleSoundboardTrigger(conn: Connection, source: unknown, clipId: unknown): void {
-  const safeSource = sanitizeSoundboardTriggerSource(source);
-  const safeClipId = clampString(clipId, MAX_ID_LEN);
-  if (!safeSource || !safeClipId) return;
+export function handleSoundboardTrigger(conn: Connection, source: SoundboardTriggerSource, clipId: string): void {
   if (!conn.room) return;
   if (isRoomFeatureOff(conn, 'soundboard')) return;
   if (soundboardMutes.has(`${conn.room}:${conn.peer.userId}`)) return;
@@ -29,11 +19,7 @@ export function handleSoundboardTrigger(conn: Connection, source: unknown, clipI
   conn.soundboardRate = rate.window;
   if (rate.limited) return;
 
-  broadcast(
-    conn.room,
-    { type: 'soundboard-trigger', from: conn.peer.id, source: safeSource, clipId: safeClipId },
-    conn.peer.id,
-  );
+  broadcast(conn.room, { type: 'soundboard-trigger', from: conn.peer.id, source, clipId }, conn.peer.id);
 }
 
 type SoundboardFetchMessage = Extract<
@@ -41,37 +27,26 @@ type SoundboardFetchMessage = Extract<
   { type: 'soundboard-fetch-request' | 'soundboard-fetch-signal' | 'soundboard-fetch-cancel' }
 >;
 
-/** Same shape as `relayFileMessage`: space-scoped, stateless, `-signal` payloads relayed verbatim. */
+/** Same shape as `relayFileMessage`: space-scoped and stateless. */
 export function relaySoundboardFetchMessage(conn: Connection, msg: SoundboardFetchMessage): void {
-  const resolved = resolveRelayTarget(conn, msg.to, msg.requestId);
-  if (!resolved) return;
-  const { target, id: requestId } = resolved;
+  const target = resolveSpaceTarget(conn, msg.to);
+  if (!target) return;
 
   switch (msg.type) {
-    case 'soundboard-fetch-request': {
-      const hashes = sanitizeContentHashes(msg.hashes);
-      if (hashes.length === 0) return;
-      send(target.socket, { type: 'soundboard-fetch-request', from: conn.peer.id, requestId, hashes });
+    case 'soundboard-fetch-request':
+      send(target.socket, { type: 'soundboard-fetch-request', from: conn.peer.id, requestId: msg.requestId, hashes: msg.hashes });
       break;
-    }
     case 'soundboard-fetch-signal':
       send(target.socket, {
         type: 'soundboard-fetch-signal',
         from: conn.peer.id,
-        requestId,
+        requestId: msg.requestId,
         sdp: msg.sdp,
         candidate: msg.candidate,
       });
       break;
-    case 'soundboard-fetch-cancel': {
-      const reason = clampString(msg.reason, MAX_FILE_REASON_LEN);
-      send(target.socket, {
-        type: 'soundboard-fetch-cancel',
-        from: conn.peer.id,
-        requestId,
-        ...(reason ? { reason } : {}),
-      });
+    case 'soundboard-fetch-cancel':
+      send(target.socket, { type: 'soundboard-fetch-cancel', from: conn.peer.id, requestId: msg.requestId, reason: msg.reason });
       break;
-    }
   }
 }

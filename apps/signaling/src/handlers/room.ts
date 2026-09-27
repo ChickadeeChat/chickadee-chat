@@ -1,20 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
-  MAX_DISPLAY_NAME_LEN,
-  MAX_ID_LEN,
   MAX_PEERS_HYBRID,
-  MAX_VOICE_PREF_LEN,
-  clampString,
   roomCapacity,
-  sanitizeAccentColor,
-  sanitizeAvatarDataUrl,
-  sanitizeBannerDataUrl,
-  sanitizeUiAccentColor,
-  sanitizeCustomStatus,
-  sanitizeIdentityToken,
-  sanitizeSoundboardClips,
-  sanitizeStatus,
   type ClientMessage,
   type Peer,
   type PeerId,
@@ -60,7 +48,6 @@ import {
   evaluateRoomEntry,
   evaluateSpaceCapacity,
   planLruEvictions,
-  sanitizeJoinRequest,
   type RoomEntryDecision,
 } from '../logic';
 import { clearSpotlightIfHeld } from './spotlight';
@@ -100,12 +87,9 @@ function admitSpaceCapacity(socket: WebSocket, spaceId: string, userId: string):
 }
 
 /** Binds userId to its per-space token: adopt-if-absent, enforce-if-present. */
-function claimIdentity(socket: WebSocket, spaceId: string, userId: string, presented: unknown): boolean {
+function claimIdentity(socket: WebSocket, spaceId: string, userId: string, presented: string | null): boolean {
   const identities = spaceIdentities.get(spaceId);
-  const claim = evaluateIdentityClaim({
-    stored: identities?.get(userId),
-    presented: sanitizeIdentityToken(presented),
-  });
+  const claim = evaluateIdentityClaim({ stored: identities?.get(userId), presented });
   if (claim.verdict === 'deny') {
     console.warn(`[join] rejected: identity conflict for userId ${userId} in space "${spaceId}"`);
     send(socket, { type: 'join-denied', spaceId, reason: 'identity-conflict' });
@@ -167,25 +151,25 @@ function roomEntryFor(spaceId: string, room: string, userId: string, spaceRooms:
   });
 }
 
-function buildPeer(id: PeerId, userId: string, msg: Extract<ClientMessage, { type: 'join' }>): Peer {
+function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): Peer {
   return {
     id,
-    userId,
-    displayName: clampString(msg.displayName, MAX_DISPLAY_NAME_LEN) || 'Anonymous',
+    userId: msg.userId,
+    displayName: msg.displayName,
     muted: false,
     speaking: false,
     cameraOn: false,
     screenStreamId: null,
     deafened: false,
-    status: sanitizeStatus(msg.status),
-    customStatus: sanitizeCustomStatus(msg.customStatus),
-    avatarDataUrl: sanitizeAvatarDataUrl(msg.avatarDataUrl),
-    voicePreference: clampString(msg.voicePreference, MAX_VOICE_PREF_LEN),
-    accentColor: sanitizeAccentColor(msg.accentColor),
+    status: msg.status,
+    customStatus: msg.customStatus,
+    avatarDataUrl: msg.avatarDataUrl,
+    voicePreference: msg.voicePreference,
+    accentColor: msg.accentColor,
     wantsVideo: true,
     videoSubscriptions: [],
-    soundboardClips: sanitizeSoundboardClips(msg.soundboardClips),
-    sharedFolder: msg.sharedFolder === true,
+    soundboardClips: msg.soundboardClips,
+    sharedFolder: msg.sharedFolder,
   };
 }
 
@@ -206,13 +190,12 @@ function buildPeer(id: PeerId, userId: string, msg: Extract<ClientMessage, { typ
  * entries are all live would evict the sticky state of the Space being joined.
  */
 function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { type: 'join' }>, userId: string): void {
-  const ownerId = clampString(msg.ownerId, MAX_ID_LEN);
-  if (!spaceOwners.has(spaceId) && ownerId) spaceOwners.set(spaceId, ownerId);
+  if (!spaceOwners.has(spaceId) && msg.ownerId) spaceOwners.set(spaceId, msg.ownerId);
   if (!spaceBanners.has(spaceId) && msg.bannerDataUrl !== undefined) {
-    rememberBanner(spaceId, { dataUrl: sanitizeBannerDataUrl(msg.bannerDataUrl), setBy: userId });
+    rememberBanner(spaceId, { dataUrl: msg.bannerDataUrl, setBy: userId });
   }
   if (!spaceUiAccents.has(spaceId) && msg.uiAccentColor !== undefined) {
-    rememberUiAccent(spaceId, sanitizeUiAccentColor(msg.uiAccentColor));
+    rememberUiAccent(spaceId, msg.uiAccentColor);
   }
   // Demonstrably in use — refresh recency and evict whatever idle Space is now
   // the oldest thing still held.
@@ -261,9 +244,7 @@ function sendWelcome(
 }
 
 export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type: 'join' }>): Connection | null {
-  const sanitized = sanitizeJoinRequest(msg);
-  if (!sanitized) return null;
-  const { spaceId, userId, room, joinRooms } = sanitized;
+  const { spaceId, userId, room, rooms: joinRooms } = msg;
   const isOwner = spaceOwners.get(spaceId) === userId;
 
   // Every gate runs BEFORE evictGhosts, and that order is load-bearing rather
@@ -281,7 +262,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   const fullRoomId = admittedRoom ? `${spaceId}:${admittedRoom}` : null;
   const members = fullRoomId ? (rooms.get(fullRoomId) ?? new Map<PeerId, Connection>()) : null;
 
-  const peer = buildPeer(randomUUID(), userId, msg);
+  const peer = buildPeer(randomUUID(), msg);
   const conn: Connection = { socket, peer, space: spaceId, room: fullRoomId };
 
   if (!spaces.has(spaceId) && joinRooms.length > 0) {
@@ -339,8 +320,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   return conn;
 }
 
-export function handleJoinRoom(conn: Connection, requested: unknown): void {
-  const newRoom: RoomId | null = requested == null ? null : clampString(requested, MAX_ID_LEN) || null;
+export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
   const oldFullRoomId = conn.room;
   const newFullRoomId = newRoom ? `${conn.space}:${newRoom}` : null;
   if (oldFullRoomId === newFullRoomId) return;

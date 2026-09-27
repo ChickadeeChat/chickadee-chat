@@ -90,7 +90,7 @@ describe('WebRTC relays', () => {
     ]);
   });
 
-  // The receiving client's parse drops these too; the server now never sends them.
+  // The receiving client's parse would drop them too.
   it('drops a signal it could not hand to a peer connection, and a bad half of a pull signal', () => {
     const ada = member('ada');
     const bob = member('bob');

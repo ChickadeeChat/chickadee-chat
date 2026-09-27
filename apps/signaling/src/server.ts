@@ -1,5 +1,5 @@
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MAX_ID_LEN, clampString, parseClientMessage } from '@chickadee/shared';
+import { parseClientMessage } from '@chickadee/shared';
 import {
   MAX_CONNECTIONS,
   MAX_CONNECTIONS_PER_IP,
@@ -91,12 +91,11 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         // Answerable before/without joining. On a secret mismatch, report `false`
         // rather than leaking existence to an unauthorized prober.
         if (msg.type === 'check-space') {
-          const spaceId = clampString(msg.spaceId, MAX_ID_LEN);
           const authorized = !joinSecret || msg.secret === joinSecret;
           send(socket, {
             type: 'space-status',
-            spaceId,
-            exists: authorized && !!spaceId && spaceConnections.has(spaceId),
+            spaceId: msg.spaceId,
+            exists: authorized && !!msg.spaceId && spaceConnections.has(msg.spaceId),
           });
           return;
         }
@@ -117,7 +116,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
         dispatchClientMessage(conn, msg);
       } catch (err) {
-        console.error(`[message] "${clampString(msg.type, MAX_ID_LEN)}" threw and was dropped:`, err);
+        console.error(`[message] "${msg.type}" threw and was dropped:`, err);
       }
     });
 

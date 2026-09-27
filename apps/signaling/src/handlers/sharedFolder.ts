@@ -1,14 +1,8 @@
-import {
-  MAX_FILE_REASON_LEN,
-  clampString,
-  sanitizeSharedFolderFiles,
-  sanitizeSharedFolderRev,
-  type ClientMessage,
-} from '@chickadee/shared';
+import type { ClientMessage } from '@chickadee/shared';
 import { SHARED_FOLDER_RATE_LIMIT, SHARED_FOLDER_RATE_WINDOW_MS } from '../config';
 import { bumpRateWindow } from '../logic';
 import { send, spaceSharedFoldersOff, type Connection } from '../state';
-import { resolveRelayTarget, resolveSpaceTarget } from './relayTarget';
+import { resolveSpaceTarget } from './relayTarget';
 
 type SharedFolderMessage = Extract<
   ClientMessage,
@@ -30,46 +24,27 @@ export function relaySharedFolderMessage(conn: Connection, msg: SharedFolderMess
     if (rate.limited) return;
   }
 
-  if (msg.type === 'shared-folder-notice') {
-    const target = resolveSpaceTarget(conn, msg.to);
-    if (target) send(target.socket, { type: 'shared-folder-notice', from: conn.peer.id, shared: msg.shared === true });
-    return;
-  }
-
-  const resolved = resolveRelayTarget(conn, msg.to, msg.requestId);
-  if (!resolved) return;
-  const { target, id: requestId } = resolved;
+  const target = resolveSpaceTarget(conn, msg.to);
+  if (!target) return;
 
   switch (msg.type) {
-    case 'shared-folder-fetch-request': {
-      const rev = sanitizeSharedFolderRev(msg.rev);
-      if (msg.files === undefined) {
-        send(target.socket, { type: 'shared-folder-fetch-request', from: conn.peer.id, requestId, ...(rev ? { rev } : {}) });
-        return;
-      }
-      const files = sanitizeSharedFolderFiles(msg.files);
-      if (!files) return;
-      send(target.socket, { type: 'shared-folder-fetch-request', from: conn.peer.id, requestId, files });
+    case 'shared-folder-notice':
+      send(target.socket, { type: 'shared-folder-notice', from: conn.peer.id, shared: msg.shared });
       break;
-    }
+    case 'shared-folder-fetch-request':
+      send(target.socket, { type: 'shared-folder-fetch-request', from: conn.peer.id, requestId: msg.requestId, rev: msg.rev, files: msg.files });
+      break;
     case 'shared-folder-fetch-signal':
       send(target.socket, {
         type: 'shared-folder-fetch-signal',
         from: conn.peer.id,
-        requestId,
+        requestId: msg.requestId,
         sdp: msg.sdp,
         candidate: msg.candidate,
       });
       break;
-    case 'shared-folder-fetch-cancel': {
-      const reason = clampString(msg.reason, MAX_FILE_REASON_LEN);
-      send(target.socket, {
-        type: 'shared-folder-fetch-cancel',
-        from: conn.peer.id,
-        requestId,
-        ...(reason ? { reason } : {}),
-      });
+    case 'shared-folder-fetch-cancel':
+      send(target.socket, { type: 'shared-folder-fetch-cancel', from: conn.peer.id, requestId: msg.requestId, reason: msg.reason });
       break;
-    }
   }
 }
