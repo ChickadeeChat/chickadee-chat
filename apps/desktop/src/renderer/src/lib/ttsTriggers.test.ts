@@ -3,7 +3,6 @@ import { shouldSpeakChatMessage } from './ttsTriggers';
 
 const base = {
   chatTtsEnabled: true,
-  isReaction: false,
   isSelf: false,
   windowFocused: false,
   speakOwnMessages: true,
@@ -17,10 +16,6 @@ describe('shouldSpeakChatMessage', () => {
 
   it('never speaks when the master toggle is off', () => {
     expect(shouldSpeakChatMessage({ ...base, chatTtsEnabled: false })).toBe(false);
-  });
-
-  it('never speaks reactions', () => {
-    expect(shouldSpeakChatMessage({ ...base, isReaction: true })).toBe(false);
   });
 
   it('suppresses self messages when speakOwnMessages is off', () => {

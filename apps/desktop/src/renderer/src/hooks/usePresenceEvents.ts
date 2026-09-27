@@ -3,7 +3,7 @@ import { readPresence } from '../lib/presence';
 import { usePresence } from './usePresence';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
-import { speakChatMessage } from '../lib/tts';
+import { speakPresence } from '../lib/tts';
 import { ROSTER_SETTLE_MS } from '../lib/sfxTriggers';
 import {
   PRESENCE_BURST_WINDOW_MS,
@@ -22,7 +22,6 @@ export interface UsePresenceEventsOpts {
   /** False while minimized — no point spawning a highlight nobody can see. */
   windowVisible: boolean;
   windowFocused: boolean;
-  presenceTtsEnabled: boolean;
   presencePulseEnabled: boolean;
 }
 
@@ -82,11 +81,7 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
 
     const o = optsRef.current;
     const summary = summarizePresenceBurst(events);
-    if (o.presenceTtsEnabled && summary.speech) {
-      // speakName: false makes the first argument unused — we pass the whole
-      // sentence as the body, read in the arriving peer's own synced voice.
-      speakChatMessage('', summary.speech, summary.voicePreference, false);
-    }
+    if (summary.speech) speakPresence(summary.speech, summary.voicePreference);
     // Only worth interrupting the desktop for someone who showed up, and only
     // when the in-app pulse can't be seen anyway; the setting is notify()'s.
     if (!o.windowFocused && summary.notice) {

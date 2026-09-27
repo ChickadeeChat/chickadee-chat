@@ -5,11 +5,11 @@ import type { Peer } from '@chickadee/shared';
 
 const playCue = vi.fn((..._a: unknown[]) => true);
 const notify = vi.fn();
-const speakChatMessage = vi.fn();
+const speakPresence = vi.fn();
 
 vi.mock('../lib/sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
 vi.mock('../lib/notify', () => ({ notify: (...a: unknown[]) => notify(...a) }));
-vi.mock('../lib/tts', () => ({ speakChatMessage: (...a: unknown[]) => speakChatMessage(...a) }));
+vi.mock('../lib/tts', () => ({ speakPresence: (...a: unknown[]) => speakPresence(...a) }));
 
 const { usePresenceEvents } = await import('./usePresenceEvents');
 const { PRESENCE_LEAVE_GRACE_MS, PRESENCE_BURST_WINDOW_MS } = await import('../lib/presenceEvents');
@@ -23,7 +23,6 @@ const OPTS = {
   currentRoomName: 'General',
   windowVisible: true,
   windowFocused: false,
-  presenceTtsEnabled: true,
   presencePulseEnabled: true,
 };
 
@@ -37,7 +36,7 @@ function mountWith(peers: Peer[]) {
   vi.advanceTimersByTime(5_000); // past ROSTER_SETTLE_MS
   playCue.mockClear();
   notify.mockClear();
-  speakChatMessage.mockClear();
+  speakPresence.mockClear();
   return view;
 }
 
@@ -49,7 +48,7 @@ afterEach(() => {
   vi.useRealTimers();
   playCue.mockClear();
   notify.mockClear();
-  speakChatMessage.mockClear();
+  speakPresence.mockClear();
 });
 
 describe('leave grace window', () => {
@@ -71,7 +70,7 @@ describe('leave grace window', () => {
     vi.advanceTimersByTime(PRESENCE_LEAVE_GRACE_MS + PRESENCE_BURST_WINDOW_MS + 100);
 
     expect(playCue).not.toHaveBeenCalled();
-    expect(speakChatMessage).not.toHaveBeenCalled();
+    expect(speakPresence).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
   });
 

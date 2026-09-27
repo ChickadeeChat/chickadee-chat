@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
+import type { ChatMessage } from './chatTypes';
 import { writeSetting, writeSettings } from './settings';
-import { speakChatMessage } from './tts';
+import { speakChat, speakPresence } from './tts';
 
 const cancel = vi.fn();
 const speak = vi.fn();
@@ -25,29 +26,43 @@ beforeEach(() => {
     value: { cancel, speak, paused: false, resume: vi.fn() },
   });
   writeSetting('status', 'online');
+  writeSettings({
+    chatTtsEnabled: true,
+    chatTtsSpeakName: true,
+    chatTtsSpeakOwnMessages: true,
+    chatTtsSpeakWhenFocused: true,
+    presenceTtsEnabled: true,
+  });
   cancel.mockClear();
   speak.mockClear();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const spoken = (): string[] => speak.mock.calls.map(([utterance]) => (utterance as { text: string }).text);
 
+const theirs: ChatMessage = { id: 'm1', userId: 'user-ada', senderName: 'Ada', text: 'hello', at: 0, self: false };
+const mine: ChatMessage = { ...theirs, id: 'm2', userId: 'user-me', senderName: 'Me', self: true };
+
 describe('Do Not Disturb and read-aloud', () => {
   it("silences other people's messages and presence announcements", () => {
     writeSetting('status', 'dnd');
-    speakChatMessage('Ada', 'hello');
-    speakChatMessage('', 'Ada joined the room.', '', false);
+    speakChat(theirs);
+    speakPresence('Ada joined the room.', '');
     expect(speak).not.toHaveBeenCalled();
   });
 
   it('still reads your own message aloud', () => {
     writeSetting('status', 'dnd');
-    speakChatMessage('Me', 'hello', '', true, true);
+    speakChat(mine);
     expect(spoken()).toEqual(['Me says: hello']);
   });
 
   it('reads other people aloud when not in Do Not Disturb', () => {
-    speakChatMessage('Ada', 'hello');
-    expect(spoken()).toEqual(['Ada says: hello']);
+    speakChat(theirs);
+    speakPresence('Ada joined the room.', '');
+    expect(spoken()).toEqual(['Ada says: hello', 'Ada joined the room.']);
   });
 
   it('going Do Not Disturb stops what is speaking', () => {
@@ -55,6 +70,38 @@ describe('Do Not Disturb and read-aloud', () => {
     expect(cancel).toHaveBeenCalledTimes(1);
     writeSetting('status', 'online');
     expect(cancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('each kind of read-aloud answers to its own switches', () => {
+  it('chat read-aloud off silences messages, not announcements', () => {
+    writeSetting('chatTtsEnabled', false);
+    speakChat(theirs);
+    speakChat(mine);
+    speakPresence('Ada joined the room.', '');
+    expect(spoken()).toEqual(['Ada joined the room.']);
+  });
+
+  it('announcements off silences announcements, not messages', () => {
+    writeSetting('presenceTtsEnabled', false);
+    speakChat(theirs);
+    speakPresence('Ada joined the room.', '');
+    expect(spoken()).toEqual(['Ada says: hello']);
+  });
+
+  it('follows the own-message and focused-window switches', () => {
+    writeSettings({ chatTtsSpeakOwnMessages: false, chatTtsSpeakWhenFocused: false });
+    speakChat(mine);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    speakChat(theirs);
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it('reads the text alone with names off, and never an image-only post', () => {
+    writeSetting('chatTtsSpeakName', false);
+    speakChat(theirs);
+    speakChat({ ...theirs, text: '' });
+    expect(spoken()).toEqual(['hello']);
   });
 });
 

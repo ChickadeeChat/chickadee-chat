@@ -131,11 +131,10 @@ const SharedFolderBrowser = lazy(() =>
   import('./components/SharedFolderBrowser').then((m) => ({ default: m.SharedFolderBrowser })),
 );
 import { AboutModal } from './components/AboutModal';
-import { speakChatMessage, cancelSpeech } from './lib/tts';
+import { cancelSpeech, speakChat } from './lib/tts';
 import { notify } from './lib/notify';
 import { setTransferInRoom } from './lib/transferLimits';
 import { audienceFor, trustedViewerIds } from './lib/sharedFolderPolicy';
-import { shouldSpeakChatMessage } from './lib/ttsTriggers';
 import { initVoices } from './lib/voices';
 
 /** Stable empty list, so a Space with no backups configured doesn't remint an
@@ -457,7 +456,7 @@ export function App(): React.JSX.Element {
   // taking it as a dependency.
   const queueChatImageRef = useRef<(msg: ChatMessage) => void>(() => {});
 
-  // Read flags from the store (not React state) so these empty-deps callbacks stay stable.
+  // Read flags from the store (not React state) so this empty-deps callback stays stable.
   const handleNewMessage = useCallback((msg: ChatMessage) => {
     const focused = document.hasFocus();
     if (!focused) setUnreadCount((c) => c + 1);
@@ -469,41 +468,7 @@ export function App(): React.JSX.Element {
     // that warrants one.
     if (msg.mentioned && !focused) notify('mention', `${msg.senderName} mentioned you`, msg.text);
     if (msg.image) queueChatImageRef.current(msg);
-    if (
-      // An image-only post has no text, so reading it aloud would just announce
-      // the sender's name into silence.
-      msg.text &&
-      shouldSpeakChatMessage({
-        chatTtsEnabled: store.getChatTtsEnabled(),
-        // A reaction is a floating particle and never enters the log, so a
-        // message reaching here is never one.
-        isReaction: false,
-        isSelf: false,
-        windowFocused: focused,
-        speakOwnMessages: store.getChatTtsSpeakOwnMessages(),
-        speakWhenFocused: store.getChatTtsSpeakWhenFocused(),
-      })
-    ) {
-      speakChatMessage(msg.senderName, msg.text, msg.voicePreference, store.getChatTtsSpeakName());
-    }
-  }, []);
-
-  const handleSelfMessage = useCallback((msg: ChatMessage) => {
-    if (
-      msg.text &&
-      shouldSpeakChatMessage({
-        chatTtsEnabled: store.getChatTtsEnabled(),
-        isReaction: false,
-        isSelf: true,
-        windowFocused: document.hasFocus(),
-        speakOwnMessages: store.getChatTtsSpeakOwnMessages(),
-        speakWhenFocused: store.getChatTtsSpeakWhenFocused(),
-      })
-    ) {
-      // Own voice preference (not msg.voicePreference, which is only populated for peers),
-      // and own speech, which Do Not Disturb lets through.
-      speakChatMessage(msg.senderName, msg.text, store.getVoicePreference(), store.getChatTtsSpeakName(), true);
-    }
+    speakChat(msg);
   }, []);
 
   // The shell's floating-particle layer, shared by chat reactions and the
@@ -522,7 +487,7 @@ export function App(): React.JSX.Element {
     enabled: chatEnabled,
     spawnFloat: floatParticles.spawn,
     onNewMessage: handleNewMessage,
-    onSelfMessage: handleSelfMessage,
+    onSelfMessage: speakChat,
   });
 
   useChatPersistence({
@@ -1217,7 +1182,6 @@ export function App(): React.JSX.Element {
     currentRoomName: currentRoom?.label ?? '',
     windowVisible,
     windowFocused,
-    presenceTtsEnabled,
     presencePulseEnabled,
   });
 

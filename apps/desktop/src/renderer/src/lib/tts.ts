@@ -1,8 +1,10 @@
-// Text-to-speech for incoming chat messages via the browser's native Web Speech API.
+// Text-to-speech for chat messages and join/leave announcements via the browser's native Web Speech API.
 // `speechSynthesis.speak()` maintains its own FIFO queue, so back-to-back messages are
 // serialized automatically — we don't manage a queue ourselves.
 
+import type { ChatMessage } from './chatTypes';
 import { onSettingChange, readSetting } from './settings';
+import { shouldSpeakChatMessage } from './ttsTriggers';
 import { resolveVoice, pitchForGroup } from './voices';
 
 const MAX_LEN = 300; // don't read walls of text aloud
@@ -39,10 +41,40 @@ function speakWith(text: string, voicePreference: string): void {
  * text. No-ops if TTS is unavailable, and under Do Not Disturb unless `own`: like the cues,
  * DND silences what other people cause, here and not at each caller.
  */
-export function speakChatMessage(senderName: string, text: string, voicePreference = '', speakName = true, own = false): void {
+function speakChatMessage(senderName: string, text: string, voicePreference: string, speakName: boolean, own: boolean): void {
   if (!own && readSetting('status') === 'dnd') return;
   const body = text.length > MAX_LEN ? `${text.slice(0, MAX_LEN)}, message truncated` : text;
   speakWith(speakName ? `${senderName} says: ${body}` : body, voicePreference);
+}
+
+/**
+ * Read a chat message aloud if this client's settings allow it. Every switch is
+ * resolved here, as `playCue` and `notify` resolve theirs, so no arrival can
+ * speak past one: read-aloud itself, own messages, focus, and Do Not Disturb.
+ */
+export function speakChat(msg: ChatMessage): void {
+  // An image-only post has no text, so reading it aloud would just announce
+  // the sender's name into silence.
+  if (!msg.text) return;
+  if (
+    !shouldSpeakChatMessage({
+      chatTtsEnabled: readSetting('chatTtsEnabled'),
+      isSelf: msg.self,
+      windowFocused: document.hasFocus(),
+      speakOwnMessages: readSetting('chatTtsSpeakOwnMessages'),
+      speakWhenFocused: readSetting('chatTtsSpeakWhenFocused'),
+    })
+  ) {
+    return;
+  }
+  // Our own message reads in our own voice: only peers' messages carry one.
+  const voice = msg.self ? readSetting('voicePreference') : (msg.voicePreference ?? '');
+  speakChatMessage(msg.senderName, msg.text, voice, readSetting('chatTtsSpeakName'), msg.self);
+}
+
+/** Read a join/leave announcement in the arriving peer's own voice, if announcements are on. */
+export function speakPresence(sentence: string, voicePreference: string): void {
+  if (readSetting('presenceTtsEnabled')) speakChatMessage('', sentence, voicePreference, false, false);
 }
 
 /** Preview a voice category locally (for the Settings "Test" button) — fires immediately. */
