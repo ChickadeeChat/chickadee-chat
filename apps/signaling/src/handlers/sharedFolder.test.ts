@@ -3,8 +3,8 @@ import type { WebSocket } from 'ws';
 import type { Peer, PeerId, ServerMessage } from '@chickadee/shared';
 import { SHARED_FOLDER_RATE_LIMIT } from '../config';
 import { resetState, spaceConnections, spaceOwners, spaceSharedFoldersOff, type Connection } from '../state';
+import { deliver } from './deliver';
 import { handleSeedModeration, handleSetSpaceSharedFolders } from './moderation';
-import { relaySharedFolderMessage } from './sharedFolder';
 
 const SPACE = 'space-1';
 const REV = '0123456789abcdef';
@@ -41,26 +41,23 @@ function join(id: string, space = SPACE, room: string | null = null): Connection
   return conn;
 }
 
-type RelayMessage = Parameters<typeof relaySharedFolderMessage>[1];
-const request = (to: string, extra: Record<string, unknown> = {}): RelayMessage =>
-  ({ type: 'shared-folder-fetch-request', to, requestId: 'req-1', ...extra }) as RelayMessage;
-const signal = (to: string): RelayMessage =>
-  ({ type: 'shared-folder-fetch-signal', to, requestId: 'req-1', sdp: { type: 'offer', sdp: 'v=0' } }) as RelayMessage;
+const request = (to: string, extra: Record<string, unknown> = {}) => ({ type: 'shared-folder-fetch-request', to, requestId: 'req-1', ...extra });
+const signal = (to: string) => ({ type: 'shared-folder-fetch-signal', to, requestId: 'req-1', sdp: { type: 'offer', sdp: 'v=0' } });
 
 afterEach(() => resetState());
 
-describe('relaySharedFolderMessage', () => {
+describe('the shared-folder relay', () => {
   it('relays a conditional catalog request across rooms, stamped with the sender', () => {
     const host = join('host', SPACE, 'space-1:general');
     const viewer = join('viewer', SPACE, 'space-1:gaming');
-    relaySharedFolderMessage(viewer, request('host', { rev: REV }));
+    deliver(viewer, request('host', { rev: REV }));
     expect(host.fake.sent).toEqual([{ type: 'shared-folder-fetch-request', from: 'viewer', requestId: 'req-1', rev: REV }]);
   });
 
   it('strips a malformed revision rather than dropping the request', () => {
     const host = join('host');
     const viewer = join('viewer');
-    relaySharedFolderMessage(viewer, request('host', { rev: 'not a digest' }));
+    deliver(viewer, request('host', { rev: 'not a digest' }));
     expect(host.fake.sent).toEqual([{ type: 'shared-folder-fetch-request', from: 'viewer', requestId: 'req-1' }]);
   });
 
@@ -71,7 +68,7 @@ describe('relaySharedFolderMessage', () => {
       { path: 'Mods/textures/grass.png', size: 3 },
       { path: 'readme.txt', size: 0 },
     ];
-    relaySharedFolderMessage(viewer, request('host', { files }));
+    deliver(viewer, request('host', { files }));
     expect(host.fake.of('shared-folder-fetch-request')[0].files).toEqual(files);
   });
 
@@ -86,19 +83,19 @@ describe('relaySharedFolderMessage', () => {
       { path: 'size.txt', size: 1.5 },
       null,
     ]) {
-      relaySharedFolderMessage(viewer, request('host', { files: [ok, bad] }));
+      deliver(viewer, request('host', { files: [ok, bad] }));
     }
-    relaySharedFolderMessage(viewer, request('host', { files: [] }));
-    relaySharedFolderMessage(viewer, request('host', { files: Array.from({ length: 257 }, () => ok) }));
+    deliver(viewer, request('host', { files: [] }));
+    deliver(viewer, request('host', { files: Array.from({ length: 257 }, () => ok) }));
     expect(host.fake.sent).toEqual([]);
   });
 
   it('never relays to itself, to an unknown peer, or into another Space', () => {
     const elsewhere = join('host', 'space-2');
     const viewer = join('viewer');
-    relaySharedFolderMessage(viewer, request('host'));
-    relaySharedFolderMessage(viewer, request('viewer'));
-    relaySharedFolderMessage(viewer, request('ghost'));
+    deliver(viewer, request('host'));
+    deliver(viewer, request('viewer'));
+    deliver(viewer, request('ghost'));
     expect(elsewhere.fake.sent).toEqual([]);
     expect(viewer.fake.sent).toEqual([]);
   });
@@ -106,8 +103,8 @@ describe('relaySharedFolderMessage', () => {
   it('relays a signal verbatim and clamps a cancel reason', () => {
     const host = join('host');
     const viewer = join('viewer');
-    relaySharedFolderMessage(host, signal('viewer'));
-    relaySharedFolderMessage(host, {
+    deliver(host, signal('viewer'));
+    deliver(host, {
       type: 'shared-folder-fetch-cancel',
       to: 'viewer',
       requestId: 'req-1',
@@ -125,8 +122,8 @@ describe('relaySharedFolderMessage', () => {
   it('relays a notice with no request id, as a strict boolean', () => {
     const host = join('host');
     const viewer = join('viewer');
-    relaySharedFolderMessage(host, { type: 'shared-folder-notice', to: 'viewer', shared: true });
-    relaySharedFolderMessage(host, { type: 'shared-folder-notice', to: 'viewer', shared: 'yes' as never });
+    deliver(host, { type: 'shared-folder-notice', to: 'viewer', shared: true });
+    deliver(host, { type: 'shared-folder-notice', to: 'viewer', shared: 'yes' });
     expect(viewer.fake.sent).toEqual([
       { type: 'shared-folder-notice', from: 'host', shared: true },
       { type: 'shared-folder-notice', from: 'host', shared: false },
@@ -137,9 +134,9 @@ describe('relaySharedFolderMessage', () => {
     const host = join('host');
     const viewer = join('viewer');
     spaceSharedFoldersOff.set(SPACE, true);
-    relaySharedFolderMessage(viewer, request('host'));
-    relaySharedFolderMessage(viewer, signal('host'));
-    relaySharedFolderMessage(host, { type: 'shared-folder-notice', to: 'viewer', shared: true });
+    deliver(viewer, request('host'));
+    deliver(viewer, signal('host'));
+    deliver(host, { type: 'shared-folder-notice', to: 'viewer', shared: true });
     expect(host.fake.sent).toEqual([]);
     expect(viewer.fake.sent).toEqual([]);
   });
@@ -147,9 +144,9 @@ describe('relaySharedFolderMessage', () => {
   it('drops requests past the window without closing the socket, and never charges a signal', () => {
     const host = join('host');
     const viewer = join('viewer');
-    for (let i = 0; i < SHARED_FOLDER_RATE_LIMIT + 5; i += 1) relaySharedFolderMessage(viewer, request('host'));
+    for (let i = 0; i < SHARED_FOLDER_RATE_LIMIT + 5; i += 1) deliver(viewer, request('host'));
     expect(host.fake.of('shared-folder-fetch-request')).toHaveLength(SHARED_FOLDER_RATE_LIMIT);
-    relaySharedFolderMessage(viewer, signal('host'));
+    deliver(viewer, signal('host'));
     expect(host.fake.of('shared-folder-fetch-signal')).toHaveLength(1);
     expect(viewer.fake.closed).toBe(false);
   });

@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import type { ServerMessage } from '@chickadee/shared';
+import { MAX_ID_LEN, type ServerMessage } from '@chickadee/shared';
 import { startSignalingServer, type RunningSignalingServer } from './server';
 
 vi.mock('./handlers/dispatch', () => ({
@@ -57,6 +57,26 @@ describe('the socket listener', () => {
     await until(() => inbox.some((m) => m.type === 'pong'));
 
     expect(errors).toHaveBeenCalledWith(expect.stringContaining('release-spotlight'), expect.any(Error));
+    ws.close();
+  });
+
+  it('answers a check-space for a junk or over-long Space id with the id clamped', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await server.ready;
+
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
+    const inbox: ServerMessage[] = [];
+    ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
+    await once(ws, 'open');
+    ws.send(JSON.stringify({ type: 'check-space', spaceId: { id: 'space-1' } }));
+    ws.send(JSON.stringify({ type: 'check-space', spaceId: 'x'.repeat(500) }));
+    await until(() => inbox.length === 2);
+
+    expect(inbox).toEqual([
+      { type: 'space-status', spaceId: '', exists: false },
+      { type: 'space-status', spaceId: 'x'.repeat(MAX_ID_LEN), exists: false },
+    ]);
     ws.close();
   });
 });

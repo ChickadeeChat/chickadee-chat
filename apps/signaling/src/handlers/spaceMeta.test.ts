@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { Peer, PeerId, Room, ServerMessage } from '@chickadee/shared';
 import { resetState, rooms, spaceConnections, spaceOwners, spacePresence, spaces, type Connection } from '../state';
-import { handleChat } from './mirrors';
+import { deliver } from './deliver';
 import { handleUpdateRooms } from './spaceMeta';
 
 const SPACE = 'space-1';
@@ -78,7 +78,7 @@ describe('handleUpdateRooms: deleting a room empties its session', () => {
   });
 });
 
-describe('handleChat: the reaction flag relays as true or not at all', () => {
+describe('chat: the reaction flag relays as true or not at all', () => {
   const chatsTo = (c: { fake: FakeSocket }) => c.fake.sent.filter((m) => m.type === 'chat');
 
   it('relays a reaction as true, never the value sent', () => {
@@ -86,8 +86,8 @@ describe('handleChat: the reaction flag relays as true or not at all', () => {
     const ada = join('a', 'user-ada', 'general');
     const bob = join('b', 'user-bob', 'general');
 
-    handleChat(ada, '🎉', { padding: 'x'.repeat(1000) } as never, undefined, undefined, undefined);
-    handleChat(ada, '🎉', true, undefined, undefined, undefined);
+    deliver(ada, { type: 'chat', text: '🎉', reaction: { padding: 'x'.repeat(1000) } });
+    deliver(ada, { type: 'chat', text: '🎉', reaction: true });
 
     expect(chatsTo(bob).map((m) => m.type === 'chat' && m.reaction)).toEqual([undefined, true]);
   });
@@ -97,7 +97,7 @@ describe('handleChat: the reaction flag relays as true or not at all', () => {
     const ada = join('a', 'user-ada', 'general');
     const bob = join('b', 'user-bob', 'general');
 
-    handleChat(ada, 'hi', undefined, undefined, undefined, undefined);
+    deliver(ada, { type: 'chat', text: 'hi' });
 
     expect(chatsTo(bob)[0]).not.toHaveProperty('reaction');
   });
@@ -106,8 +106,8 @@ describe('handleChat: the reaction flag relays as true or not at all', () => {
 describe('handleUpdateRooms: saved room features', () => {
   const chats = (c: { fake: FakeSocket }, reaction: boolean) =>
     c.fake.sent.filter((m) => m.type === 'chat' && Boolean(m.reaction) === reaction);
-  const say = (c: Connection) => handleChat(c, 'hi', undefined, undefined, undefined, undefined);
-  const react = (c: Connection) => handleChat(c, '🎉', true, undefined, undefined, undefined);
+  const say = (c: Connection) => deliver(c, { type: 'chat', text: 'hi' });
+  const react = (c: Connection) => deliver(c, { type: 'chat', text: '🎉', reaction: true });
 
   it('chat off drops messages and keeps reactions, reactions off the reverse, the owner bound too', () => {
     spaces.set(SPACE, [GENERAL]);

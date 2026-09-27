@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, parseServerMessage } from './wire';
-import type { Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
+import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
 import { CHAT_MAX_LEN, MAX_VOICE_PREF_LEN, type ChatImageMeta } from './sanitize';
 
 describe('parseClientMessage / parseServerMessage', () => {
@@ -277,6 +277,171 @@ describe('parseServerMessage passes every message the server sends unchanged', (
   for (const [type, samples] of Object.entries(SERVER_SAMPLES)) {
     it(type, () => {
       for (const sample of samples) expect(parseServerMessage(JSON.stringify(sample))).toStrictEqual(sample);
+    });
+  }
+});
+
+type ClientOf<T extends ClientMessage['type']> = Extract<ClientMessage, { type: T }>;
+type ClientCorpus = {
+  readonly [T in ClientMessage['type']]: readonly [T extends Exclusive ? ClientOf<T> : Required<ClientOf<T>>, ...ClientOf<T>[]];
+};
+
+const BOB = 'session-bob';
+
+// Modeled on what the app sends: peerLink's localDescription and candidate.toJSON(),
+// useSignaling's join, useRoomChat's line and reaction, useSpaceSync's seed.
+const CLIENT_SAMPLES: ClientCorpus = {
+  join: [
+    {
+      type: 'join',
+      spaceId: 'friday',
+      room: 'general',
+      displayName: 'Ada',
+      userId: 'user-ada',
+      rooms: ROOMS,
+      status: 'dnd',
+      customStatus: STATUS,
+      avatarDataUrl: AVATAR,
+      voicePreference: 'uk-female',
+      accentColor: '#3366ff',
+      secret: '',
+      identityToken: '11111111-2222-3333-4444-555555555555',
+      ownerId: 'user-ada',
+      bannerDataUrl: BANNER,
+      uiAccentColor: '#00ffff',
+      soundboardClips: CLIPS,
+      sharedFolder: true,
+    },
+    {
+      type: 'join',
+      spaceId: 'friday',
+      room: null,
+      displayName: 'Bob',
+      userId: 'user-bob',
+      rooms: [],
+      status: 'online',
+      customStatus: null,
+      avatarDataUrl: null,
+      voicePreference: '',
+      accentColor: '',
+      secret: 'hunter2-join-secret',
+      identityToken: '99999999-8888-7777-6666-555555555555',
+      ownerId: null,
+      soundboardClips: [],
+      sharedFolder: false,
+    },
+  ],
+  'join-room': [{ type: 'join-room', room: 'lounge' }, { type: 'join-room', room: null }],
+  offer: [{ type: 'offer', to: BOB, sdp: SDP }],
+  answer: [{ type: 'answer', to: BOB, sdp: { type: 'answer', sdp: 'v=0\r\ns=-\r\n' } }],
+  'ice-candidate': [{ type: 'ice-candidate', to: BOB, candidate: CANDIDATE }],
+  relink: [{ type: 'relink', to: BOB }],
+  'file-offer': [
+    { type: 'file-offer', to: BOB, transferId: 'batch-1', name: 'a.mp4', size: 30, files: [{ name: 'a.mp4', size: 10 }, { name: 'b.mp4', size: 20 }] },
+    { type: 'file-offer', to: BOB, transferId: 'tr-1', name: 'video.mp4', size: 1048576 },
+  ],
+  'file-cancel': [
+    { type: 'file-cancel', to: BOB, transferId: 'tr-1', reason: 'declined' },
+    { type: 'file-cancel', to: BOB, transferId: 'tr-1' },
+  ],
+  'file-fetch-request': [{ type: 'file-fetch-request', to: BOB, requestId: 'req-1', transferId: 'tr-1' }],
+  'file-fetch-signal': [
+    { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
+    { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP },
+    { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', candidate: CANDIDATE },
+  ],
+  'file-fetch-cancel': [
+    { type: 'file-fetch-cancel', to: BOB, requestId: 'req-1', reason: 'cancelled' },
+    { type: 'file-fetch-cancel', to: BOB, requestId: 'req-1' },
+  ],
+  'mic-state': [{ type: 'mic-state', muted: true }],
+  'speaking-state': [{ type: 'speaking-state', speaking: true }],
+  'cam-state': [{ type: 'cam-state', on: true }],
+  'screen-state': [{ type: 'screen-state', streamId: 'stream-123' }, { type: 'screen-state', streamId: null }],
+  'deafen-state': [{ type: 'deafen-state', deafened: true }],
+  'status-state': [
+    { type: 'status-state', status: 'dnd', customStatus: STATUS },
+    { type: 'status-state', status: 'online', customStatus: null },
+  ],
+  'avatar-state': [{ type: 'avatar-state', avatarDataUrl: AVATAR }, { type: 'avatar-state', avatarDataUrl: null }],
+  'voice-state': [{ type: 'voice-state', voicePreference: 'uk-female' }],
+  'accent-state': [{ type: 'accent-state', accentColor: '#3366ff' }, { type: 'accent-state', accentColor: '' }],
+  'soundboard-manifest-state': [{ type: 'soundboard-manifest-state', clips: CLIPS }],
+  'soundboard-trigger': [
+    { type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' },
+    { type: 'soundboard-trigger', source: 'custom', clipId: 'a'.repeat(64) },
+  ],
+  'soundboard-fetch-request': [{ type: 'soundboard-fetch-request', to: BOB, requestId: 'req-1', hashes: ['a'.repeat(64), 'b'.repeat(64)] }],
+  'soundboard-fetch-signal': [
+    { type: 'soundboard-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
+    { type: 'soundboard-fetch-signal', to: BOB, requestId: 'req-1', candidate: CANDIDATE },
+  ],
+  'soundboard-fetch-cancel': [
+    { type: 'soundboard-fetch-cancel', to: BOB, requestId: 'req-1', reason: 'unavailable' },
+    { type: 'soundboard-fetch-cancel', to: BOB, requestId: 'req-1' },
+  ],
+  'chat-image-fetch-request': [{ type: 'chat-image-fetch-request', to: BOB, requestId: 'req-1', hashes: [IMAGE.hash] }],
+  'chat-image-fetch-signal': [
+    { type: 'chat-image-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
+    { type: 'chat-image-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP },
+  ],
+  'chat-image-fetch-cancel': [
+    { type: 'chat-image-fetch-cancel', to: BOB, requestId: 'req-1', reason: 'busy' },
+    { type: 'chat-image-fetch-cancel', to: BOB, requestId: 'req-1' },
+  ],
+  'shared-folder-fetch-request': [
+    { type: 'shared-folder-fetch-request', to: BOB, requestId: 'cat-1', rev: '0123456789abcdef' },
+    { type: 'shared-folder-fetch-request', to: BOB, requestId: 'cat-2' },
+    { type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', files: [{ path: 'Mods/a.txt', size: 3 }] },
+  ],
+  'shared-folder-fetch-signal': [
+    { type: 'shared-folder-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
+    { type: 'shared-folder-fetch-signal', to: BOB, requestId: 'req-1', candidate: CANDIDATE },
+  ],
+  'shared-folder-fetch-cancel': [
+    { type: 'shared-folder-fetch-cancel', to: BOB, requestId: 'req-1', reason: 'unchanged' },
+    { type: 'shared-folder-fetch-cancel', to: BOB, requestId: 'req-1' },
+  ],
+  'shared-folder-notice': [{ type: 'shared-folder-notice', to: BOB, shared: true }, { type: 'shared-folder-notice', to: BOB, shared: false }],
+  'shared-folder-state': [{ type: 'shared-folder-state', shared: true }],
+  'sink-state': [
+    { type: 'sink-state', subscriptions: ['user-bob'], wantsVideo: true },
+    { type: 'sink-state', subscriptions: [], wantsVideo: false },
+  ],
+  'claim-spotlight': [{ type: 'claim-spotlight', kind: 'camera', force: true }, { type: 'claim-spotlight', kind: 'screen' }],
+  'release-spotlight': [{ type: 'release-spotlight' }],
+  'update-rooms': [{ type: 'update-rooms', spaceId: 'friday', rooms: ROOMS }],
+  'rename-space': [{ type: 'rename-space', spaceId: 'friday', newSpaceName: 'Friday Night' }],
+  'claim-ownership': [{ type: 'claim-ownership' }],
+  'set-banner': [{ type: 'set-banner', bannerDataUrl: BANNER }, { type: 'set-banner', bannerDataUrl: null }],
+  'set-space-ui-accent': [{ type: 'set-space-ui-accent', uiAccentColor: '#00ffff' }, { type: 'set-space-ui-accent', uiAccentColor: null }],
+  'kick-user': [{ type: 'kick-user', userId: 'user-bob', scope: 'room' }, { type: 'kick-user', userId: 'user-bob', scope: 'space' }],
+  'ban-user': [{ type: 'ban-user', userId: 'user-eve' }],
+  'unban-user': [{ type: 'unban-user', userId: 'user-eve' }],
+  'set-room-lock': [{ type: 'set-room-lock', room: 'general', locked: true }],
+  'set-space-lock': [{ type: 'set-space-lock', locked: false }],
+  'set-soundboard-mute': [{ type: 'set-soundboard-mute', userId: 'user-bob', muted: true }],
+  'transfer-ownership': [{ type: 'transfer-ownership', toUserId: 'user-bob' }],
+  'set-space-fallbacks': [{ type: 'set-space-fallbacks', urls: URLS }, { type: 'set-space-fallbacks', urls: [] }],
+  'set-space-shared-folders': [{ type: 'set-space-shared-folders', off: true }],
+  'seed-moderation': [
+    { type: 'seed-moderation', bannedUsers: BANS, locked: true, fallbackUrls: URLS, spaceName: 'Friday Night', sharedFoldersOff: true },
+    { type: 'seed-moderation', bannedUsers: [], locked: false, fallbackUrls: [], sharedFoldersOff: false },
+  ],
+  'check-space': [{ type: 'check-space', spaceId: 'friday', secret: '' }],
+  chat: [
+    { type: 'chat', text: 'look', mid: 'ua:2', replyTo: 'ub:7', image: IMAGE },
+    { type: 'chat', text: '🔥', reaction: true },
+    { type: 'chat', text: 'hello room', mid: 'ua:3' },
+    { type: 'chat', text: '', mid: 'ua:4', image: IMAGE },
+  ],
+  ping: [{ type: 'ping' }],
+};
+
+describe('parseClientMessage passes every message the app sends unchanged', () => {
+  for (const [type, samples] of Object.entries(CLIENT_SAMPLES)) {
+    it(type, () => {
+      for (const sample of samples) expect(parseClientMessage(JSON.stringify(sample))).toStrictEqual(sample);
     });
   }
 });

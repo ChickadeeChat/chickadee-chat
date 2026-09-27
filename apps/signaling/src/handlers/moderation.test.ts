@@ -22,6 +22,7 @@ import {
   handleTransferOwnership,
   handleUnbanUser,
 } from './moderation';
+import { deliver } from './deliver';
 
 const SPACE = 'space-1';
 const ROOM = 'space-1:general';
@@ -217,7 +218,7 @@ describe('owner commands take effect', () => {
 
   it('sanitizes the backup list rather than trusting it', () => {
     const owner = asOwner();
-    handleSetSpaceFallbacks(owner, ['ws://good', 'http://nope', 'not a url']);
+    deliver(owner, { type: 'set-space-fallbacks', urls: ['ws://good', 'http://nope', 'not a url', 42] });
     expect(spaceFallbacks.get(SPACE)).toEqual(['ws://good']);
   });
 
@@ -235,8 +236,10 @@ describe('owner commands take effect', () => {
   it('ignores an empty or absent target id', () => {
     const owner = asOwner();
     const victim = join('b', 'user-b');
-    handleKickUser(owner, '', 'space');
-    handleBanUser(owner, undefined);
+    deliver(owner, { type: 'kick-user', userId: '', scope: 'space' });
+    deliver(owner, { type: 'kick-user', userId: ['user-b'], scope: 'space' });
+    deliver(owner, { type: 'ban-user' });
+    deliver(owner, { type: 'ban-user', userId: '   ' });
     expect(victim.fake.closedWith).toBeNull();
     expect(spaceBans.get(SPACE)?.size ?? 0).toBe(0);
   });

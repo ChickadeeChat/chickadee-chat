@@ -1,9 +1,32 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WebSocket } from 'ws';
-import { MAX_ID_LEN, PEER_MIRRORS, type ClientMessage, type MirrorPayload, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
-import { resetState, spaceBans, spaceLocks, spaceOwners, spaceConnections, spacePresence, spaceSharedFoldersOff, spaces, rooms, roomLocks } from '../state';
+import {
+  MAX_DISPLAY_NAME_LEN,
+  MAX_ID_LEN,
+  MAX_VOICE_PREF_LEN,
+  PEER_MIRRORS,
+  type ClientMessage,
+  type MirrorPayload,
+  type PeerMirrorType,
+  type ServerMessage,
+} from '@chickadee/shared';
+import {
+  resetState,
+  spaceBanners,
+  spaceBans,
+  spaceLocks,
+  spaceOwners,
+  spaceConnections,
+  spacePresence,
+  spaceSharedFoldersOff,
+  spaceUiAccents,
+  spaces,
+  rooms,
+  roomLocks,
+} from '../state';
 import { MAX_IDENTITIES_PER_SPACE } from '../config';
-import { handleDisconnect, handleJoin, handleJoinRoom } from './room';
+import { deliver, deliverJoin } from './deliver';
+import { handleDisconnect, handleJoinRoom } from './room';
 
 /**
  * Minimal stand-in for a ws socket: `send` records, `close` flips readyState so
@@ -53,7 +76,7 @@ function joinMsg(over: Partial<Extract<ClientMessage, { type: 'join' }>> = {}): 
 }
 
 const join = (s: FakeSocket, over?: Partial<Extract<ClientMessage, { type: 'join' }>>) =>
-  handleJoin(asWs(s), joinMsg(over));
+  deliverJoin(asWs(s), joinMsg(over));
 
 afterEach(() => resetState());
 
@@ -195,7 +218,63 @@ describe('handleJoin — admission gates', () => {
   it('ignores a join without a userId, as it does one without a spaceId', () => {
     const s = socket();
     expect(join(s, { userId: '' })).toBeNull();
+    expect(join(s, { userId: '  ' })).toBeNull();
+    expect(join(s, { spaceId: '' })).toBeNull();
+    expect(join(s, { spaceId: 42 as never })).toBeNull();
     expect(s.sent).toEqual([]);
+  });
+});
+
+describe('handleJoin — every field the join carries is clamped', () => {
+  it('clamps an oversized spaceId and takes the room list through sanitizeRoomList', () => {
+    const conn = join(socket(), { spaceId: 'x'.repeat(500), rooms: [{ id: 'general', label: 'General', icon: 'i' }, 'junk' as never] });
+    expect(conn?.space).toBe('x'.repeat(MAX_ID_LEN));
+    expect(spaces.get('x'.repeat(MAX_ID_LEN))).toEqual([{ id: 'general', label: 'General', icon: 'i' }]);
+  });
+
+  it('treats an empty or junk room as no room, and a missing room list as none', () => {
+    expect(join(socket(), { userId: 'user-a', room: '' })?.room).toBeNull();
+    expect(join(socket(), { userId: 'user-b', room: ['general'] as never })?.room).toBeNull();
+    const s = socket();
+    join(s, { userId: 'user-c', spaceId: 'space-2', room: null, rooms: undefined });
+    expect(s.first('welcome')?.rooms).toEqual([]);
+  });
+
+  it('builds the Peer by each field rule', () => {
+    const conn = join(socket(), {
+      displayName: { name: 'Ada' } as never,
+      status: 'away' as never,
+      customStatus: 'brb' as never,
+      avatarDataUrl: 'https://tracker.example/a.png',
+      voicePreference: 'v'.repeat(99),
+      accentColor: 'red',
+      soundboardClips: 'all' as never,
+    });
+    expect(conn?.peer).toMatchObject({
+      displayName: 'Anonymous',
+      status: 'online',
+      customStatus: null,
+      avatarDataUrl: null,
+      voicePreference: 'v'.repeat(MAX_VOICE_PREF_LEN),
+      accentColor: '',
+      soundboardClips: [],
+    });
+    expect(join(socket(), { userId: 'user-b', displayName: `  ${'n'.repeat(99)}` })?.peer.displayName).toBe('n'.repeat(MAX_DISPLAY_NAME_LEN));
+  });
+
+  it('seeds a banner and UI accent only from a non-null value, and a junk one seeds none', () => {
+    join(socket(), { userId: 'user-a', bannerDataUrl: null, uiAccentColor: null });
+    expect(spaceBanners.has('space-1')).toBe(false);
+    expect(spaceUiAccents.has('space-1')).toBe(false);
+
+    join(socket(), { userId: 'user-b', bannerDataUrl: 'https://tracker.example/b.png', uiAccentColor: 'red' });
+    expect(spaceBanners.get('space-1')?.dataUrl).toBeNull();
+    expect(spaceUiAccents.get('space-1')).toBeNull();
+  });
+
+  it('seeds no owner from a junk ownerId', () => {
+    join(socket(), { ownerId: 42 as never });
+    expect(spaceOwners.has('space-1')).toBe(false);
   });
 });
 
@@ -203,11 +282,11 @@ describe('join-room: the room is clamped before it is stored or fanned out', () 
   it('a room that is not a string lands in no room', () => {
     const ada = join(socket(), { room: null })!;
 
-    handleJoinRoom(ada, ['general'] as never);
+    deliver(ada, { type: 'join-room', room: ['general'] });
     expect(ada.room).toBeNull();
     expect(spacePresence.get('space-1')?.get('user-ada')?.roomId).toBeNull();
 
-    handleJoinRoom(ada, { id: 'general' } as never);
+    deliver(ada, { type: 'join-room', room: { id: 'general' } });
     expect(ada.room).toBeNull();
   });
 
@@ -216,7 +295,7 @@ describe('join-room: the room is clamped before it is stored or fanned out', () 
     join(socket(), { userId: 'user-ada', ...limited });
     const bob = join(socket(), { userId: 'user-bob', room: null, ...limited })!;
 
-    handleJoinRoom(bob, ['general'] as never);
+    deliver(bob, { type: 'join-room', room: ['general'] });
 
     expect(bob.room).toBeNull();
     expect(rooms.get('space-1:general')?.size).toBe(1);
@@ -224,7 +303,7 @@ describe('join-room: the room is clamped before it is stored or fanned out', () 
 
   it('an oversized room id is clamped', () => {
     const ada = join(socket(), { room: null })!;
-    handleJoinRoom(ada, 'r'.repeat(10_000));
+    deliver(ada, { type: 'join-room', room: 'r'.repeat(10_000) });
     expect(spacePresence.get('space-1')?.get('user-ada')?.roomId).toBe('r'.repeat(MAX_ID_LEN));
   });
 });
