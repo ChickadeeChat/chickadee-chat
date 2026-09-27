@@ -19,7 +19,7 @@ Room chat, reactions, embedded images, history and text-to-speech. Chat and reac
 
 ## History
 
-- **History persists to `userData/chat-history.json`** (per room, LRU-capped, atomic writes, 2 MB budget) and survives room switches and restarts; toggle and clear it in Settings → Chat. **A room is written only once its saved log is back in the buffer**, because each save replaces the room's whole log: an earlier write erased its history, for good when the user left before the load returned. What arrives during the load joins after the restored log.
+- **History persists to `userData/chat-history.json`** (per room, LRU-capped, atomic writes, 2 MB budget) and survives room switches and restarts; toggle and clear it in Settings → Chat. **A room is written only once its saved log is back in the buffer**, because each save replaces the room's whole log: an earlier write erased its history, for good when the user left before the load returned. What arrives during the load joins after the restored log. The buffer reaches main once per 1.5 s window opened by its first change, and at once when the room is left, since each save costs main a stringify of the whole store.
 - **Erasing stored logs empties the live buffer too** (the Clear button and turning persistence off alike), since the panel is the one place those messages are still on screen.
 
 ## Images

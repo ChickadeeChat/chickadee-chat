@@ -127,7 +127,7 @@ const api = {
   onScreenAudioFrame: payloadSubscription<Uint8Array>('chickadee:screen-audio-frame'),
   /** Fires if native per-process audio capture ends itself mid-share (e.g. the shared window's process crashed) — never for a deliberate stopScreenAudioCapture(). */
   onScreenAudioCaptureEnded: subscription('chickadee:screen-audio-capture-ended'),
-  /** Main owns the file, the caps and the LRU; the renderer hands over the whole room buffer on a debounce. */
+  /** Main owns the file, the caps and the LRU; the renderer hands over the whole room buffer once per window. */
   chatHistory: {
     /** Restore a room's saved log, oldest first. Empty when nothing is stored. */
     load: (spaceId: string, roomId: string): Promise<StoredChatMessage[]> =>

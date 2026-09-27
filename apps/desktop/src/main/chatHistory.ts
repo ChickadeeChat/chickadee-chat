@@ -15,7 +15,7 @@ import {
 } from './chatHistoryLogic';
 
 /**
- * The renderer sends the WHOLE room buffer on a debounce and main replaces that
+ * The renderer sends the WHOLE room buffer once per window and main replaces that
  * room's entry — idempotent and self-healing, unlike per-message appends, which
  * would need reconciliation after any drop.
  */

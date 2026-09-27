@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from '../lib/chatTypes';
 
 /** Coalescing window before a room's buffer is handed to main. */
-const SAVE_DEBOUNCE_MS = 1500;
+const SAVE_WINDOW_MS = 1500;
 
 interface UseChatPersistenceArgs {
   spaceId: string | null;
@@ -37,11 +37,14 @@ export function useChatPersistence({
   const [loaded, setLoaded] = useState<string | null>(null);
   /** The room a pending save belongs to — a room switch has to flush the OLD room. */
   const pendingRef = useRef<{ spaceId: string; roomId: string } | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flush = (): void => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = null;
     const target = pendingRef.current;
-    if (!target || !enabledRef.current) return;
     pendingRef.current = null;
+    if (!target || !enabledRef.current) return;
     window.chickadee?.chatHistory?.save(
       target.spaceId,
       target.roomId,
@@ -82,16 +85,15 @@ export function useChatPersistence({
     };
   }, [spaceId, roomId, enabled]);
 
-  // Save on a debounce, and flush immediately when leaving the room.
+  // The first change opens a window and everything landing in it reaches main as
+  // ONE save, since each save costs main a stringify of the whole store.
   useEffect(() => {
     if (!enabled || !spaceId || !roomId || loaded !== room) return;
     pendingRef.current = { spaceId, roomId };
-    const timer = setTimeout(flush, SAVE_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      // The cleanup runs on a room change too, so the room being LEFT is written
-      // before its buffer is replaced. `pendingRef` still names the old room here.
-      flush();
-    };
+    timerRef.current ??= setTimeout(flush, SAVE_WINDOW_MS);
   }, [messages, spaceId, roomId, enabled, loaded]);
+
+  // Leaving writes the room at once. This cleanup runs before the buffer is
+  // replaced, so the refs still hold the room being left.
+  useEffect(() => () => flush(), [room]);
 }
