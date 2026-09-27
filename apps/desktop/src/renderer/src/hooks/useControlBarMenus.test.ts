@@ -7,33 +7,42 @@ const rect = {} as DOMRect;
 
 describe('useControlBarMenus', () => {
   it('starts with no menu open', () => {
-    const { result } = renderHook(() => useControlBarMenus());
+    const { result } = renderHook(() => useControlBarMenus(true));
     expect(result.current.open).toBeNull();
   });
 
   it('opening a menu records it with its anchor', () => {
-    const { result } = renderHook(() => useControlBarMenus());
+    const { result } = renderHook(() => useControlBarMenus(true));
     act(() => result.current.openMenu('input', rect));
     expect(result.current.open?.menu).toBe('input');
     expect(result.current.open?.anchor).toBe(rect);
   });
 
   it('opening another menu replaces the open one', () => {
-    const { result } = renderHook(() => useControlBarMenus());
+    const { result } = renderHook(() => useControlBarMenus(true));
     act(() => result.current.openMenu('input', rect));
     act(() => result.current.openMenu('output', rect));
     expect(result.current.open?.menu).toBe('output');
   });
 
   it('close closes the open menu', () => {
-    const { result } = renderHook(() => useControlBarMenus());
+    const { result } = renderHook(() => useControlBarMenus(true));
     act(() => result.current.openMenu('input', rect));
     act(() => result.current.close());
     expect(result.current.open).toBeNull();
   });
 
+  it('leaving the room closes the open menu', () => {
+    const { result, rerender } = renderHook(({ inRoom }) => useControlBarMenus(inRoom), {
+      initialProps: { inRoom: true },
+    });
+    act(() => result.current.openMenu('output', rect));
+    rerender({ inRoom: false });
+    expect(result.current.open).toBeNull();
+  });
+
   it('closeMenu leaves a menu opened since', () => {
-    const { result } = renderHook(() => useControlBarMenus());
+    const { result } = renderHook(() => useControlBarMenus(true));
     act(() => result.current.openMenu('reaction', rect));
     act(() => result.current.openMenu('input', rect));
     act(() => result.current.closeMenu('reaction'));
@@ -45,7 +54,7 @@ describe('useControlBarMenus', () => {
 
     it('closes after the 3s default grace', () => {
       vi.useFakeTimers();
-      const { result } = renderHook(() => useControlBarMenus());
+      const { result } = renderHook(() => useControlBarMenus(true));
       act(() => result.current.openMenu('reaction', rect));
       act(() => result.current.startReactionCloseTimeout());
       act(() => vi.advanceTimersByTime(2999));
@@ -56,7 +65,7 @@ describe('useControlBarMenus', () => {
 
     it('cancelReactionCloseTimeout keeps it open', () => {
       vi.useFakeTimers();
-      const { result } = renderHook(() => useControlBarMenus());
+      const { result } = renderHook(() => useControlBarMenus(true));
       act(() => result.current.openMenu('reaction', rect));
       act(() => result.current.startReactionCloseTimeout());
       act(() => result.current.cancelReactionCloseTimeout());
@@ -66,7 +75,7 @@ describe('useControlBarMenus', () => {
 
     it('never closes a menu opened since', () => {
       vi.useFakeTimers();
-      const { result } = renderHook(() => useControlBarMenus());
+      const { result } = renderHook(() => useControlBarMenus(true));
       act(() => result.current.openMenu('reaction', rect));
       act(() => result.current.startReactionCloseTimeout());
       act(() => result.current.openMenu('input', rect));
@@ -76,7 +85,7 @@ describe('useControlBarMenus', () => {
 
     it('hovering the popover shortens the next grace to 1s', () => {
       vi.useFakeTimers();
-      const { result } = renderHook(() => useControlBarMenus());
+      const { result } = renderHook(() => useControlBarMenus(true));
       act(() => result.current.openMenu('reaction', rect));
       act(() => result.current.handleReactionPopoverEnter());
       act(() => result.current.startReactionCloseTimeout());

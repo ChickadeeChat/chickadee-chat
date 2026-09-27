@@ -3,8 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type BarMenu = 'input' | 'output' | 'inputMode' | 'video' | 'reaction';
 
 /** One popover at a time: opening a menu replaces whichever was open. */
-export function useControlBarMenus() {
+export function useControlBarMenus(inRoom: boolean) {
   const [open, setOpen] = useState<{ menu: BarMenu; anchor: DOMRect } | null>(null);
+
+  // The bar exists only in a room; a menu left open across a leave would pop back
+  // up at its old anchor on the next join.
+  useEffect(() => {
+    if (!inRoom) setOpen(null);
+  }, [inRoom]);
 
   const reactionCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reactionHasEnteredPopoverRef = useRef(false);

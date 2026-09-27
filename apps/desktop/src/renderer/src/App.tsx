@@ -305,9 +305,6 @@ export function App(): React.JSX.Element {
     setOutputSink(outputDeviceId ?? '');
   }, [outputDeviceId]);
 
-  // Control-bar chevron popovers + reaction popover (open flags, anchors, timeouts).
-  const menus = useControlBarMenus();
-
   const [settingsInitialTab, setSettingsInitialTab] = useState('profile');
   const [settingsInitialSectionId, setSettingsInitialSectionId] = useState<string | undefined>(undefined);
   const lastJoinTimeRef = useRef<number>(0);
@@ -449,6 +446,9 @@ export function App(): React.JSX.Element {
   const inRoom = currentRoomId !== null;
   useEffect(() => setTransferInRoom(inRoom), [inRoom]);
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
+
+  // Control-bar chevron popovers + reaction popover (the open one, its anchor, timeouts).
+  const menus = useControlBarMenus(inRoom);
 
   // One owner of whether the mic is open. Push-to-talk, mute, the voice gate and
   // the input mode all feed it, and it is the only caller of setMicEnabled left.
@@ -1135,10 +1135,8 @@ export function App(): React.JSX.Element {
     onLearned: handleMidiLearned,
   });
 
-  // Audio/video device lists for Settings and the chevron menus.
-  const devices = useMediaDevices(
-    inRoom || settingsOpen || menus.open?.menu === 'input' || menus.open?.menu === 'output' || menus.open?.menu === 'video',
-  );
+  // Audio/video device lists for Settings and the chevron menus, which exist only in a room.
+  const devices = useMediaDevices(inRoom || settingsOpen);
 
   // Reconciles a selected input device that just vanished back to system
   // default, and retries a previously-failed mic acquisition (a headset
