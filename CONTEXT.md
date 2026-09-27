@@ -135,13 +135,21 @@ is not free.
 ## Pull
 
 One peer asking another for content it holds: a soundboard clip, a chat image,
-a shared folder's catalog or files. The **requester** asks; the **serving side**
-declines or opens one dedicated link that carries every item of the request in
-order. Each kind has its own messages (`*-fetch-request/-signal/-cancel`), and
+a shared folder's catalog or files, the files of a push it accepted. The
+**requester** asks; the **serving side** declines or opens one dedicated link
+that carries every item of the request in order. Each kind has its own
+messages (`*-fetch-request/-signal/-cancel`), and
 all of them run on `webrtc/pull.ts`: it binds every signal and cancel to the
 session the request went to or came from, gives up on a peer gone silent, caps
 the serving side's links and backlog, and tears down. A kind supplies only what
 to ask for, how to serve it, where the bytes land, and its numbers.
+
+## Push
+
+One person sending files to another: an **offer** the receiver consents to (the
+prompt, a Trusted File Sender's auto-accept, or "Who can send me files"), then
+accepts by pulling it. The sender holds the files until then and serves them
+once, only to the session it offered them to. A batch is one offer.
 
 ## Shared folder
 

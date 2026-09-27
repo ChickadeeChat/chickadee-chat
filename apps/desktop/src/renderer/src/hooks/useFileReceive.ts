@@ -1,19 +1,19 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import type { NonMirrorMessage } from '@chickadee/shared';
-import { createReceiveLink } from '../webrtc/fileTransferLink';
+import type { NonMirrorMessage, PeerId } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { batchFileIo, openSaveIo } from '../lib/saveIo';
 import { declinesOffer } from '../lib/filePolicy';
 import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
 import { downloadLimit } from '../lib/transferLimits';
-import { fileCancel, type TransferCardStore } from './useTransferCards';
+import type { TransferCardStore } from './useTransferCards';
 import type { IncomingOffer } from './useFileTransfers';
+import type { PushPull } from './useFileSend';
 
 export interface FileReceiveArgs {
   store: TransferCardStore;
   send: (message: NonMirrorMessage) => void;
-  iceServers: RTCIceServer[];
+  pull: PushPull;
   windowFocusedRef: RefObject<boolean>;
 }
 
@@ -26,20 +26,20 @@ export interface FileReceive {
   receiveOffer: (offer: IncomingOffer) => void;
   /** True when this id is already queued — the dispatch's duplicate guard. */
   isKnownOffer: (id: string) => boolean;
-  /** Consume a sender's cancel for a still-queued offer. False = not ours. */
-  handleSenderCancel: (id: string) => boolean;
+  /** Consume the sender's cancel for a still-queued offer. False = not ours. */
+  handleSenderCancel: (id: string, from: PeerId) => boolean;
 }
 
 /**
  * The receiving half: the one-at-a-time offer prompt, the trusted-sender
- * auto-accept, and the links that write accepted bytes to disk through main.
+ * auto-accept, and accepting by pulling the offer's files to disk through main.
  *
  * A trusted sender skips the prompt; any failure to start the dialog-less save
  * falls back to the normal prompt, NEVER a silent decline.
  */
 export function useFileReceive(args: FileReceiveArgs): FileReceive {
-  const { store: cards, send, iceServers, windowFocusedRef } = args;
-  const { linksRef, batchFoldersRef, addCard, track, patch, linkCallbacks } = cards;
+  const { store: cards, send, pull, windowFocusedRef } = args;
+  const { addCard, track, patch, settleCard, handleProgress } = cards;
 
   const [offerQueue, setOfferQueue] = useState<IncomingOffer[]>([]);
   // True while the head offer is at a native dialog (Save As / folder pick):
@@ -51,38 +51,61 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
   const offerQueueRef = useRef(offerQueue);
   offerQueueRef.current = offerQueue;
 
+  const decline = useCallback(
+    (offer: IncomingOffer) => send({ type: 'file-cancel', to: offer.fromPeerId, transferId: offer.transferId }),
+    [send],
+  );
+
   /**
-   * Created before the answer goes out, so the sender's SDP can't race the
-   * handler registration. Main already holds the destination: the open save
-   * for a single file, the authorized folder for a batch.
+   * Accepts by pulling the offer from the session it came from. Main already
+   * holds the destination: the open save for a single file, the authorized
+   * folder for a batch.
    */
-  const openLink = useCallback(
+  const startReceive = useCallback(
     (offer: IncomingOffer, bridge: Window['chickadee']['fileTransfer']) => {
-      const id = offer.transferId;
-      const { files } = offer;
-      if (files) batchFoldersRef.current.add(id);
-      const cb = linkCallbacks(id, offer.size, { canReveal: true });
-      linksRef.current.set(
+      const { transferId: id, files, size } = offer;
+      addCard({
         id,
-        createReceiveLink({
-          transferId: id,
-          payloads: files
-            ? files.map((f, index) => ({ size: f.size, io: batchFileIo(bridge, id, index, f.name) }))
-            : [{ size: offer.size, io: openSaveIo(bridge, id) }],
-          iceServers,
-          sendSignal: (payload) => send({ type: 'file-signal', to: offer.fromPeerId, transferId: id, ...payload }),
-          rateLimit: downloadLimit,
-          cb: {
-            ...cb,
-            onPayload: (index) => {
-              const next = files?.[index + 1];
-              if (next) patch(id, { fileIndex: index + 1, fileName: next.name });
-            },
+        direction: 'receive',
+        peerName: offer.fromName,
+        fileName: files ? files[0].name : offer.name,
+        size,
+        bytesDone: 0,
+        rateBps: 0,
+        status: 'connecting',
+        ...(files ? { fileIndex: 0, fileCount: files.length } : {}),
+      });
+      const requestId = pull.request({
+        to: offer.fromPeerId,
+        body: { transferId: id },
+        payloads: files
+          ? files.map((f, index) => ({ size: f.size, io: batchFileIo(bridge, id, index, f.name) }))
+          : [{ size, io: openSaveIo(bridge, id) }],
+        rateLimit: downloadLimit,
+        on: {
+          progress: (bytes) => handleProgress(id, size, bytes),
+          payload: (index) => {
+            const next = files?.[index + 1];
+            if (next) patch(id, { fileIndex: index + 1, fileName: next.name });
           },
-        }),
-      );
+          done: () => settleCard(id, 'done', { bytesDone: size, canReveal: true }),
+          fail: (failure) =>
+            failure.kind === 'declined'
+              ? settleCard(id, 'cancelled')
+              : settleCard(id, 'error', {
+                  error: failure.kind === 'timeout' ? `${offer.fromName} did not respond` : failure.reason,
+                }),
+        },
+      });
+      track(id, {
+        // However the card settled, a cancel included, its request ends with it.
+        settled: () => {
+          pull.cancel(requestId);
+          if (files) void bridge.releaseBatch(id).catch(() => undefined);
+        },
+      });
     },
-    [iceServers, send, linkCallbacks, patch],
+    [pull, addCard, track, patch, settleCard, handleProgress],
   );
 
   const removeOffer = useCallback((id: string) => {
@@ -102,29 +125,6 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
       );
     }
   }, []);
-
-  /** Register the accepted receive side of an offer and answer the sender. */
-  const startReceive = useCallback(
-    (offer: IncomingOffer) => {
-      const id = offer.transferId;
-      track(id, { cancel: fileCancel(send, offer.fromPeerId, id) });
-      addCard(
-        {
-          id,
-          direction: 'receive',
-          peerName: offer.fromName,
-          fileName: offer.files ? offer.files[0].name : offer.name,
-          size: offer.size,
-          bytesDone: 0,
-          rateBps: 0,
-          status: 'connecting',
-          ...(offer.files ? { fileIndex: 0, fileCount: offer.files.length } : {}),
-        },
-      );
-      send({ type: 'file-answer', to: offer.fromPeerId, transferId: id, accept: true });
-    },
-    [send, addCard, track],
-  );
 
   /**
    * Trusted-sender path: authorize the dialog-less save, then accept without
@@ -149,8 +149,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         enqueueOffer(offer);
         return;
       }
-      openLink(offer, bridge);
-      startReceive(offer);
+      startReceive(offer, bridge);
       // A background action the user never clicked, so the toast is the only
       // sign it began — but only while the progress card can't be seen.
       if (!windowFocusedRef.current) {
@@ -163,7 +162,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         );
       }
     },
-    [openLink, enqueueOffer, startReceive],
+    [enqueueOffer, startReceive],
   );
 
   const acceptIncoming = useCallback(() => {
@@ -195,44 +194,43 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         }
       } else if (!authorized || !bridge) {
         // Dialog cancelled (or no preload bridge): treat as a decline.
-        send({ type: 'file-answer', to: offer.fromPeerId, transferId: id, accept: false });
+        decline(offer);
         removeOffer(id);
       } else {
-        openLink(offer, bridge);
-        startReceive(offer);
+        startReceive(offer, bridge);
         removeOffer(id);
       }
       decidingRef.current = false;
       setDeciding(false);
     })();
-  }, [send, openLink, removeOffer, startReceive]);
+  }, [decline, removeOffer, startReceive]);
 
   const declineIncoming = useCallback(() => {
     const offer = offerQueueRef.current[0];
     if (!offer || decidingRef.current) return;
-    send({ type: 'file-answer', to: offer.fromPeerId, transferId: offer.transferId, accept: false });
+    decline(offer);
     removeOffer(offer.transferId);
-  }, [send, removeOffer]);
+  }, [decline, removeOffer]);
 
   const receiveOffer = useCallback(
     (offer: IncomingOffer) => {
       const trusted =
         offer.fromUserId !== '' && store.getAutoAcceptUsers().some((u) => u.userId === offer.fromUserId);
       if (declinesOffer(readSetting('incomingFiles'), trusted)) {
-        send({ type: 'file-answer', to: offer.fromPeerId, transferId: offer.transferId, accept: false });
+        decline(offer);
         return;
       }
       if (trusted && store.getAutoAcceptEnabled()) void autoAccept(offer);
       else enqueueOffer(offer);
     },
-    [send, autoAccept, enqueueOffer],
+    [decline, autoAccept, enqueueOffer],
   );
 
   const isKnownOffer = useCallback((id: string) => offerQueueRef.current.some((o) => o.transferId === id), []);
 
   const handleSenderCancel = useCallback(
-    (id: string): boolean => {
-      if (!offerQueueRef.current.some((o) => o.transferId === id)) return false;
+    (id: string, from: PeerId): boolean => {
+      if (offerQueueRef.current.find((o) => o.transferId === id)?.fromPeerId !== from) return false;
       if (decidingRef.current && offerQueueRef.current[0]?.transferId === id) {
         cancelledWhileDecidingRef.current.add(id);
       }

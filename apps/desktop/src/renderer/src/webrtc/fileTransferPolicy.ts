@@ -19,14 +19,16 @@ export const RECV_QUEUE_HIGH = 16 * 1024 * 1024;
 export const RECV_QUEUE_LOW = 4 * 1024 * 1024;
 /** How long the sender waits for an accept/decline before giving up. */
 export const OFFER_TIMEOUT_MS = 60_000;
+/** The receiver's watchdog: a sender this long without signaling or progress ends the push. */
+export const PUSH_IDLE_TIMEOUT_MS = 45_000;
 /** How long either side waits for the DataChannel to open after acceptance. */
 export const CONNECT_TIMEOUT_MS = 30_000;
 /**
  * How long either side waits for the other's next expected frame: the sender
  * after 'done' for the receiver's 'ack-done', and the receiver between payloads
  * for the next one to start. The receiver's half exists only for multi-payload
- * links — the connection stays up while a sender goes quiet mid-sequence, so
- * nothing else would notice.
+ * links, and ends a sender gone quiet between payloads sooner than its pull's
+ * watchdog would.
  */
 export const FINISH_TIMEOUT_MS = 30_000;
 

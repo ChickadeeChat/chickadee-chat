@@ -31,7 +31,7 @@ import {
  * caps and budgets let it cost.
  */
 
-export type PullFamily = 'chat-image' | 'soundboard' | 'shared-folder';
+export type PullFamily = 'chat-image' | 'soundboard' | 'shared-folder' | 'file';
 
 type RequestMessage<F extends PullFamily> = Extract<ServerMessage, { type: `${F}-fetch-request` }>;
 type RequestBody<F extends PullFamily> = Omit<

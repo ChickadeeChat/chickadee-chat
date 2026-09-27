@@ -403,9 +403,18 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     const { hook, deliver } = mount();
     deliver('peer-0', download('r0'));
     await flush();
-    deliver('peer-5', { type: 'file-cancel', transferId: 'r0' });
+    act(() => hook.result.current.cancel('r0'));
     expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('cancelled');
     expect(FakePeerConnection.instances[0].closed).toBe(true);
+  });
+
+  it("never lets a push's cancel end a shared-folder card", async () => {
+    const { hook, deliver } = mount();
+    deliver('peer-0', download('r0'));
+    await flush();
+    deliver('peer-0', { type: 'file-cancel', transferId: 'r0' });
+    expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('connecting');
+    expect(FakePeerConnection.instances[0].closed).toBe(false);
   });
 
   it('pulls more than 256 files over two requests in turn, counting what the host skipped', async () => {
@@ -492,12 +501,12 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     expect(sent).toContainEqual({ type: 'shared-folder-fetch-cancel', to: 'peer-1', requestId: first.requestId, reason: 'cancelled' });
   });
 
-  it("keeps a file-signal away from a shared-folder upload's link", async () => {
+  it("keeps a push's signal away from a shared-folder upload's link", async () => {
     const { deliver } = mount();
     deliver('peer-0', download('r0'));
     await flush();
     const pc = FakePeerConnection.instances[0];
-    deliver('peer-0', { type: 'file-signal', transferId: 'r0', sdp: { type: 'answer', sdp: 'via file-signal' } });
+    deliver('peer-0', { type: 'file-fetch-signal', requestId: 'r0', sdp: { type: 'answer', sdp: 'via file-fetch-signal' } });
     await flush();
     expect(pc.remoteDescription).toBeNull();
   });

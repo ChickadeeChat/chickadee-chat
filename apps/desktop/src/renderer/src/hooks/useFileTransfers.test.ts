@@ -75,30 +75,40 @@ const file = (name: string, size = 3): File => new File([new Uint8Array(size)], 
 type Sent = ClientMessage[];
 type Msg = Record<string, unknown>;
 
+type FetchRequest = Extract<ClientMessage, { type: 'file-fetch-request' }>;
+
+/** A push's pull request: the one this side sent as its receiver, else the one a test delivers to its sender. */
+const requestIdOf = (sent: Sent, id: string): string =>
+  sent.find((m): m is FetchRequest => m.type === 'file-fetch-request' && m.transferId === id)?.requestId ?? `req-${id}`;
+
 /**
  * The push wire in one place. These say what each side says and hears; the
  * tests below pin what a push does, so a change of wire rewrites only these.
  */
 const wire = {
   /** The receiver's yes, as the sender hears it. */
-  accept: (id: string): Msg => ({ type: 'file-answer', transferId: id, accept: true }),
+  accept: (id: string): Msg => ({ type: 'file-fetch-request', requestId: `req-${id}`, transferId: id }),
   /** The receiver's no, as the sender hears it. */
-  decline: (id: string): Msg => ({ type: 'file-answer', transferId: id, accept: false }),
+  decline: (id: string): Msg => ({ type: 'file-cancel', transferId: id }),
   /** The sender taking back an offer nobody has answered yet. */
   withdraw: (id: string): Msg => ({ type: 'file-cancel', transferId: id }),
   /** The other side's SDP for this push. */
-  signal: (_sent: Sent, id: string, sdp: RTCSessionDescriptionInit): Msg => ({ type: 'file-signal', transferId: id, sdp }),
+  signal: (sent: Sent, id: string, sdp: RTCSessionDescriptionInit): Msg => ({
+    type: 'file-fetch-signal',
+    requestId: requestIdOf(sent, id),
+    sdp,
+  }),
   /** The other side ending this push over signaling once it is under way. */
-  stop: (_sent: Sent, id: string): Msg => ({ type: 'file-cancel', transferId: id }),
+  stop: (sent: Sent, id: string): Msg => ({ type: 'file-fetch-cancel', requestId: requestIdOf(sent, id) }),
   accepted: (sent: Sent, id: string): boolean =>
-    sent.some((m) => m.type === 'file-answer' && m.transferId === id && m.accept),
-  declined: (sent: Sent, id: string): boolean =>
-    sent.some((m) => m.type === 'file-answer' && m.transferId === id && !m.accept),
+    sent.some((m) => m.type === 'file-fetch-request' && m.transferId === id),
+  declined: (sent: Sent, id: string): boolean => sent.some((m) => m.type === 'file-cancel' && m.transferId === id),
   withdrew: (sent: Sent, id: string): boolean => sent.some((m) => m.type === 'file-cancel' && m.transferId === id),
-  stopped: (sent: Sent, id: string): boolean => sent.some((m) => m.type === 'file-cancel' && m.transferId === id),
+  stopped: (sent: Sent, id: string): boolean =>
+    sent.some((m) => m.type === 'file-fetch-cancel' && m.requestId === requestIdOf(sent, id)),
   /** This side's SDP for this push. */
   signals: (sent: Sent, id: string): ClientMessage[] =>
-    sent.filter((m) => m.type === 'file-signal' && m.transferId === id),
+    sent.filter((m) => m.type === 'file-fetch-signal' && m.requestId === requestIdOf(sent, id)),
 };
 
 function mount(overrides: Partial<FileTransfersArgs> = {}) {
@@ -459,5 +469,83 @@ describe('useFileTransfers: sending a push', () => {
     const status = (id: string) => hook.result.current.transfers.find((t) => t.id === id)?.status;
     expect(status(overLink.id)).toBe('cancelled');
     expect(status(overSignaling.id)).toBe('cancelled');
+  });
+});
+
+describe('useFileTransfers: a push answers only to its own peer', () => {
+  it('gives up on a sender that goes quiet mid-file, after 45 s without progress', async () => {
+    const mounted = mount();
+    const { hook, sent, deliver } = mounted;
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 8 });
+    act(() => hook.result.current.acceptIncoming());
+    await flush();
+    const dc = await openReceive(mounted, 't1');
+    dc.deliver(new Uint8Array(4).buffer);
+    await flush();
+    await advance(44_000);
+    expect(hook.result.current.transfers[0].status).toBe('transferring');
+
+    await advance(2_000);
+    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'Alice did not respond' });
+    expect(bridge.abortSave).toHaveBeenCalledWith('t1');
+    expect(wire.stopped(sent, 't1')).toBe(true);
+  });
+
+  it("lets only the offer's sender signal its link", async () => {
+    const { hook, sent, deliver } = mount();
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    act(() => hook.result.current.acceptIncoming());
+    await flush();
+    deliver({ ...wire.signal(sent, 't1', { type: 'offer', sdp: 'spoof' }), from: 'peer-x' });
+    await flush();
+    expect(FakePeerConnection.instances.every((pc) => pc.remoteDescription === null)).toBe(true);
+    expect(wire.signals(sent, 't1')).toEqual([]);
+  });
+
+  it('serves an offer only to the one it was offered to', async () => {
+    const { hook, deliver } = mount();
+    act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
+    const id = hook.result.current.transfers[0].id;
+    deliver({ ...wire.accept(id), from: 'peer-x' });
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+    expect(hook.result.current.transfers[0].status).toBe('awaiting-accept');
+  });
+
+  it("ends nothing on a cancel from anyone but the push's own peer", async () => {
+    const mounted = mount();
+    const { hook, sent, deliver } = mounted;
+    const stranger = (msg: Msg): void => deliver({ ...msg, from: 'peer-x' });
+
+    deliver({ type: 'file-offer', transferId: 'queued', name: 'a.txt', size: 3 });
+    stranger(wire.withdraw('queued'));
+    const queued = hook.result.current.incomingOffer?.transferId;
+    act(() => hook.result.current.declineIncoming());
+
+    deliver({ type: 'file-offer', transferId: 'running', name: 'a.txt', size: 8 });
+    act(() => hook.result.current.acceptIncoming());
+    await flush();
+    const dc = await openReceive(mounted, 'running');
+    dc.deliver(new Uint8Array(4).buffer);
+    await flush();
+    stranger(wire.stop(sent, 'running'));
+
+    act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
+    const waiting = hook.result.current.transfers.at(-1)?.id as string;
+    stranger(wire.decline(waiting));
+    stranger(wire.withdraw(waiting));
+
+    const sending = await acceptedSend(mounted, [file('b.txt')]);
+    act(() => sending.dc.open());
+    await flush();
+    stranger(wire.stop(sent, sending.id));
+
+    const status = (id: string) => hook.result.current.transfers.find((t) => t.id === id)?.status;
+    expect({ queued, running: status('running'), waiting: status(waiting), sending: status(sending.id) }).toEqual({
+      queued: 'queued',
+      running: 'transferring',
+      waiting: 'awaiting-accept',
+      sending: 'finishing',
+    });
   });
 });

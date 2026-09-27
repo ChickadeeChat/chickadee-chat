@@ -33,7 +33,7 @@ import { createReceiveQueue, type ReceiverIo } from './transferQueue';
  * three concurrent serve links would hold ~24 MB of SCTP buffer instead of ~1 MB.
  */
 
-/** The payload half of a file-signal message (the hook adds to/transferId). */
+/** The payload half of a pull's `-signal` message (the pull adds to/requestId). */
 export interface FileSignalPayload {
   sdp?: RTCSessionDescriptionInit;
   candidate?: RTCIceCandidateInit;
@@ -58,7 +58,7 @@ export interface FileLinkCallbacks {
 }
 
 export interface FileLink {
-  /** Feed an inbound file-signal payload for this transfer (sdp or candidate). */
+  /** Feed an inbound `-signal` payload for this link (sdp or candidate). */
   handleSignal: (payload: FileSignalPayload) => Promise<void>;
   /** Local cancel: best-effort {t:'cancel'} to the peer, then silent teardown. */
   cancel: () => void;
@@ -548,11 +548,10 @@ export function createReceiveLink(opts: ReceiveLinkOptions): FileLink {
       return;
     }
     queue = makeQueue(index);
-    // Armed ONLY between payloads. The connection stays up while a sender goes
-    // quiet mid-sequence, so nothing else would catch it — but a general
-    // "no frames" watchdog would false-fire the moment WE sent a pause. Between
-    // payloads the queue has just drained to zero and emitted resume, so a live
-    // sender always clears this.
+    // Armed ONLY between payloads, where the queue has just drained to zero and
+    // emitted resume, so a live sender always clears it; a general "no frames"
+    // watchdog would false-fire the moment WE sent a pause. A stall inside a
+    // payload is the pull's watchdog's, which counts disk progress instead.
     gapTimer = core.setTimer(FINISH_TIMEOUT_MS, () => core.fail('Peer stalled'));
   }
 

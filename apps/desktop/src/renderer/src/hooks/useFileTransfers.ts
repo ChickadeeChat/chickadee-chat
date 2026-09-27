@@ -9,7 +9,7 @@ import {
 import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
 import { usePresence } from './usePresence';
-import type { TransferStatus } from '../webrtc/fileTransferPolicy';
+import { PUSH_IDLE_TIMEOUT_MS, type TransferStatus } from '../webrtc/fileTransferPolicy';
 import { createPull } from '../webrtc/pull';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
 import {
@@ -22,7 +22,7 @@ import {
   trustedViewerIds,
 } from '../lib/sharedFolderPolicy';
 import { useTransferCards, type TransferCard } from './useTransferCards';
-import { useFileSend } from './useFileSend';
+import { useFileSend, type FileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
 import { useSetting } from './useSetting';
 import { useSharedFolderFetch, type CatalogResult } from './useSharedFolderFetch';
@@ -87,17 +87,16 @@ export interface FileTransfers {
 /**
  * Composes the card store with every flow (pushes both ways, and the shared
  * folder's pulls, serves and notices) and owns the signaling dispatch, which
- * belongs to none of them: `file-signal` resolves against links from both push
- * halves, `file-cancel` can name a queued offer or a live card, and the shared
- * folder's three pull messages go to its one pull, which serves both directions.
+ * belongs to none of them: `file-cancel` ends an offer nobody has pulled, from
+ * either end, and each family's pull messages go to its one pull, which serves
+ * both directions.
  *
- * One dedicated WebRTC link per TRANSFER, carrying all of its files in
- * lock-step: a batch connects once, keyed by the batch id, and the first
- * failure ends the rest.
- *
- * Handshake messages address the session ids captured at offer time, so a peer
- * reconnecting mid-handshake times out by design (accepted). An already-open
- * DataChannel is unaffected by signaling churn — the point of the dedicated link.
+ * A push is an offer its receiver accepts by pulling: one dedicated WebRTC link
+ * carries all of its files in lock-step, so a batch connects once and the first
+ * failure ends the rest. Every message after the offer is bound to the session
+ * it came from, so a peer reconnecting mid-handshake times out by design
+ * (accepted). An already-open DataChannel is unaffected by signaling churn: the
+ * point of the dedicated link.
  */
 export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const { send, subscribe, iceServers, onSettled, selfUserId, selfSessionId, currentSpaceId, sharingLive, spaceOff } = args;
@@ -108,13 +107,27 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   windowFocusedRef.current = args.windowFocused;
 
   const cards = useTransferCards({ onSettled });
-  const { transfers, transfersRef, linksRef, clearTimer, dismiss, settleCard, sendCancelSignal, destroyAll } = cards;
+  const { transfers, transfersRef, dismiss, settleCard, clearTimers } = cards;
 
-  const { sendFilesTo, startSend } = useFileSend({
-    store: cards,
-    send,
-    iceServers,
-  });
+  // Each pull carries both directions. Its requests are answered by the half
+  // that serves, which needs the pull itself, so it is bound once that half exists.
+  const pullArgsRef = useRef({ send, iceServers });
+  pullArgsRef.current = { send, iceServers };
+  const sendHalfRef = useRef<FileSend | null>(null);
+  const [pushPull] = useState(() =>
+    createPull<'file', string>({
+      family: 'file',
+      send: (message) => pullArgsRef.current.send(message),
+      iceServers: () => pullArgsRef.current.iceServers,
+      idleTimeoutMs: PUSH_IDLE_TIMEOUT_MS,
+      // Every serve is a push this user started, and a queued one would sit silent past the receiver's watchdog.
+      pools: { default: { concurrency: Infinity, maxQueued: 0 } },
+      onRequest: (msg) => (sendHalfRef.current as FileSend).decide(msg),
+    }),
+  );
+  const fileSend = useFileSend({ store: cards, send, pull: pushPull });
+  sendHalfRef.current = fileSend;
+  const { sendFilesTo, handleDecline } = fileSend;
 
   const {
     incomingOffer,
@@ -126,14 +139,10 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   } = useFileReceive({
     store: cards,
     send,
-    iceServers,
+    pull: pushPull,
     windowFocusedRef,
   });
 
-  // One pull carries both directions. Its requests are answered by the serving
-  // half, which needs the pull itself, so it is bound once that half exists.
-  const pullArgsRef = useRef({ send, iceServers });
-  pullArgsRef.current = { send, iceServers };
   const serveRef = useRef<SharedFolderServe | null>(null);
   const [folderPull] = useState(() =>
     createPull<'shared-folder', SharedFolderGrant>({
@@ -179,15 +188,8 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     if (spaceOff) sharedRef.current.pull.cancelAll();
   }, [spaceOff]);
 
-  const cancel = useCallback(
-    (id: string) => {
-      // {t:'cancel'} rides the open channel; the signal covers the phases before it.
-      linksRef.current.get(id)?.cancel();
-      sendCancelSignal(id, 'cancelled');
-      settleCard(id, 'cancelled');
-    },
-    [sendCancelSignal, settleCard],
-  );
+  // Every flow ends its own offer, request or serve in its card's `settled` hook.
+  const cancel = useCallback((id: string) => settleCard(id, 'cancelled'), [settleCard]);
 
   const showInFolder = useCallback((id: string) => {
     void window.chickadee?.fileTransfer?.showInFolder(id).catch(() => undefined);
@@ -224,27 +226,15 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           receiveOffer(offer);
           break;
         }
-        case 'file-answer': {
-          const id = msg.transferId;
-          const card = transfersRef.current.find((t) => t.id === id);
-          if (!card || card.direction !== 'send' || card.status !== 'awaiting-accept') return;
-          if (!msg.accept) {
-            settleCard(id, 'declined');
-            return;
-          }
-          clearTimer(id); // the offer timeout
-          startSend(id);
+        case 'file-cancel':
+          // The sender taking back an offer we hold, or the recipient declining one of ours.
+          if (!handleSenderCancel(msg.transferId, msg.from)) handleDecline(msg.transferId, msg.from);
           break;
-        }
-        case 'file-signal':
-          void linksRef.current.get(msg.transferId)?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
+        case 'file-fetch-request':
+        case 'file-fetch-signal':
+        case 'file-fetch-cancel':
+          pushPull.handle(msg);
           break;
-        case 'file-cancel': {
-          const id = msg.transferId;
-          if (handleSenderCancel(id)) return;
-          if (transfersRef.current.some((t) => t.id === id)) settleCard(id, 'cancelled');
-          break;
-        }
         case 'shared-folder-fetch-request':
         case 'shared-folder-fetch-signal':
         case 'shared-folder-fetch-cancel':
@@ -260,17 +250,17 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           break;
       }
     });
-  }, [subscribe, settleCard, clearTimer, isKnownOffer, receiveOffer, handleSenderCancel, startSend, folderPull]);
+  }, [subscribe, isKnownOffer, receiveOffer, handleSenderCancel, handleDecline, pushPull, folderPull]);
 
-  // Teardown on unmount: close every live link (receivers abort their .part via
-  // the link's own close path) and drop all timers. The shared folder's links
-  // live in its pull, which destroyAll does not reach.
+  // Teardown on unmount: every link lives in a pull, and a receive aborts its
+  // .part as its link closes.
   useEffect(
     () => () => {
-      destroyAll();
+      clearTimers();
+      pushPull.reset();
       folderPull.reset();
     },
-    [destroyAll, folderPull],
+    [clearTimers, pushPull, folderPull],
   );
 
   return {
