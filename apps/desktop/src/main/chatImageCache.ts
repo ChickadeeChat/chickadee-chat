@@ -12,6 +12,7 @@ import {
 } from '@chickadee/shared';
 import { sha256Hex } from './soundboardHash';
 import { cacheFileHash, planImageCacheSweep, planImageEviction } from './chatImageCacheLogic';
+import { markOfTheWeb } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
 import type { CacheFileEntry } from './soundboardLibraryLogic';
 import type { ChatImageStorageStats } from '../ipc/channels';
@@ -112,6 +113,7 @@ export function configureChatImageCache(): Promise<void> {
     });
     if (canceled || !filePath) return;
     await copyFile(source, filePath);
+    await markOfTheWeb(filePath);
   });
 
   // Through main so the renderer needs no clipboard-write permission —

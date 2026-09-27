@@ -78,6 +78,16 @@ function openSave(transferId: string, finalPath: string, reveal?: string): void 
 }
 
 /**
+ * Mark-of-the-Web, as a browser download gets: SmartScreen then vets an
+ * executable before it runs and Office opens documents in Protected View.
+ * FAT, exFAT and some network drives have no alternate streams.
+ */
+export async function markOfTheWeb(path: string): Promise<void> {
+  if (process.platform !== 'win32') return;
+  await writeFile(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n').catch(() => undefined);
+}
+
+/**
  * Where dialog-less saves land and where the dialogs start. The existsSync
  * fallback is load-bearing, not defensive: the chosen folder can be an
  * unplugged drive or a deleted directory, and the alternative is a silently
@@ -239,12 +249,7 @@ export function configureFileTransfer(): void {
     // Node's rename replaces an existing target on Windows — covers the user
     // having picked an existing file to overwrite in the Save dialog.
     await rename(save.partPath, save.finalPath);
-    // Mark-of-the-Web, as a browser download gets: SmartScreen then vets an
-    // executable before it runs and Office opens documents in Protected View.
-    // FAT, exFAT and some network drives have no alternate streams.
-    if (process.platform === 'win32') {
-      await writeFile(`${save.finalPath}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n').catch(() => undefined);
-    }
+    await markOfTheWeb(save.finalPath);
     saves.delete(id);
     completed.set(id, save.finalPath);
     // First finished file of a batch also answers show-in-folder(batchId),

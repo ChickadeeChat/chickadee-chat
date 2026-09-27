@@ -383,6 +383,15 @@ describe('leaving the cache', () => {
     expect(readFileSync(target, 'utf8')).toBe('image');
   });
 
+  it.runIf(process.platform === 'win32')('marks a saved image as from the internet, as a received file is', async () => {
+    await setup(() => place(`${CACHED}.webp`));
+    env.savePath = join(env.userData, 'saved.webp');
+
+    await invoke('chickadee:chat-image-save-as', CACHED, WEBP);
+
+    expect(readFileSync(`${env.savePath}:Zone.Identifier`, 'utf8')).toContain('ZoneId=3');
+  });
+
   it('copies only a PNG data URL to the clipboard', async () => {
     await setup();
 
