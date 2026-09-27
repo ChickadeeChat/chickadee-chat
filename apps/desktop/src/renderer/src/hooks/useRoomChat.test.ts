@@ -2,13 +2,32 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta, NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { ChatMessage } from '../lib/chatTypes';
+import type { ChatImagesArgs } from './useChatImages';
 
 const playCue = vi.fn((..._a: unknown[]) => true);
 vi.mock('../lib/sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
 
+// Images have their own suite; here only what room chat hands them matters.
+const images = vi.hoisted(() => ({
+  args: null as ChatImagesArgs | null,
+  queueFromMessage: vi.fn(),
+  loadImage: vi.fn(),
+  probe: vi.fn(),
+  stateFor: vi.fn(),
+}));
+vi.mock('./useChatImages', () => ({
+  useChatImages: (args: ChatImagesArgs) => {
+    images.args = args;
+    const { queueFromMessage, loadImage, probe, stateFor } = images;
+    return { queueFromMessage, loadImage, probe, stateFor };
+  },
+}));
+
 const ME = 'user-me';
 const ADA = { id: 'peer-ada', userId: 'user-ada', displayName: 'Ada', voicePreference: 'female' } as Peer;
 const IMAGE: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 10, height: 10, sizeBytes: 4 };
+const history = { load: vi.fn(), save: vi.fn(), clear: vi.fn() };
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
@@ -17,7 +36,7 @@ let writeSetting: typeof import('../lib/settings').writeSetting;
 let presence: typeof import('../lib/presence');
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: ME }, saveSettings: vi.fn(), chatHistory: history } as unknown as typeof window.chickadee;
   ({ useRoomChat } = await import('./useRoomChat'));
   ({ writeSetting } = await import('../lib/settings'));
   presence = await import('../lib/presence');
@@ -45,8 +64,10 @@ function mount(props: Partial<Args> = {}) {
     (p: Partial<Args>) =>
       useRoomChat({
         signaling,
+        iceServers: [],
         displayName: 'Me',
         userId: ME,
+        spaceId: 'space-1',
         roomId: 'room-1',
         enabled: true,
         spawnFloat,
@@ -67,6 +88,7 @@ const arrive = (fields: Record<string, unknown> = {}): void =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  history.load.mockResolvedValue([]);
   presence.resetPresence();
   presence.writePresence((s) => ({ ...s, peers: [ADA] }));
   writeSetting('reactionsEnabled', true);
@@ -137,13 +159,47 @@ describe('room chat: arrivals', () => {
 });
 
 describe('room chat: history', () => {
-  const saved = (id: string) => ({ id, userId: ADA.userId, senderName: 'Ada', text: id, at: 0, self: false });
+  const saved = (id: string, fields: Partial<ChatMessage> = {}): ChatMessage => ({
+    id,
+    userId: ADA.userId,
+    senderName: 'Ada',
+    text: id,
+    at: 0,
+    self: false,
+    ...fields,
+  });
 
-  it('restores the saved log ahead of what arrived while it loaded, once per id', () => {
+  it('restores the saved log ahead of what arrived while it loaded, once per id', async () => {
+    let answer!: (log: ChatMessage[]) => void;
+    history.load.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     const { result } = mount();
     arrive({ mid: 'm2' });
-    act(() => result.current.restore([saved('h1'), saved('h1')]));
+    await act(async () => answer([saved('h1'), saved('h1')]));
     expect(result.current.messages.map((m) => m.id)).toEqual(['h1', 'm2']);
+  });
+
+  it('probes the cache for the images in a restored log', async () => {
+    history.load.mockResolvedValueOnce([saved('h1', { image: IMAGE })]);
+    mount();
+    await act(async () => {});
+    expect(images.probe).toHaveBeenLastCalledWith([IMAGE]);
+  });
+});
+
+describe('room chat: images', () => {
+  it('queues an arriving image for download from its sender', () => {
+    mount();
+    arrive({ image: IMAGE });
+    expect(images.queueFromMessage).toHaveBeenCalledWith(IMAGE, ADA.userId);
+  });
+
+  it('serves only images it posted, and only while they are in the log', () => {
+    const { result } = mount();
+    arrive({ image: { ...IMAGE, hash: 'b'.repeat(64) } });
+    act(() => result.current.sendChat('', undefined, IMAGE));
+    expect([...images.args!.ownImages.keys()]).toEqual([IMAGE.hash]);
+    act(() => result.current.deleteLocal(result.current.messages[1].id));
+    expect(images.args!.ownImages.size).toBe(0);
   });
 });
 

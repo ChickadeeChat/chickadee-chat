@@ -16,7 +16,6 @@ import {
   roomCapacity,
   sanitizeRoomFeatures,
   sanitizeUiAccentColor,
-  type ChatImageMime,
   type Room,
   type RoomFeature,
 } from '@chickadee/shared';
@@ -24,8 +23,6 @@ import { useAutoIdle } from './hooks/useAutoIdle';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
-import { useChatPersistence } from './hooks/useChatPersistence';
-import { useChatImages } from './hooks/useChatImages';
 import { useAutoClearError } from './hooks/useAutoClearError';
 import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
@@ -355,7 +352,6 @@ export function App(): React.JSX.Element {
   // widened for it.
   const chatOpen = chatVisible && chatEnabled;
   const [chatShowAvatars] = useSetting('chatShowAvatars');
-  const [chatHistoryPersist] = useSetting('chatHistoryPersist');
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
@@ -451,11 +447,6 @@ export function App(): React.JSX.Element {
     return () => mq.removeEventListener('change', apply);
   }, [motionPreference]);
 
-  // Assigned once useChatImages exists below. handleNewMessage must stay an
-  // empty-deps callback, so it reaches the image queue through a ref rather than
-  // taking it as a dependency.
-  const queueChatImageRef = useRef<(msg: ChatMessage) => void>(() => {});
-
   // Read flags from the store (not React state) so this empty-deps callback stays stable.
   const handleNewMessage = useCallback((msg: ChatMessage) => {
     const focused = document.hasFocus();
@@ -467,7 +458,6 @@ export function App(): React.JSX.Element {
     // being named directly while you're in another window is exactly the case
     // that warrants one.
     if (msg.mentioned && !focused) notify('mention', `${msg.senderName} mentioned you`, msg.text);
-    if (msg.image) queueChatImageRef.current(msg);
     speakChat(msg);
   }, []);
 
@@ -481,8 +471,10 @@ export function App(): React.JSX.Element {
 
   const chat = useRoomChat({
     signaling,
+    iceServers,
     displayName,
     userId,
+    spaceId: currentSpaceId,
     roomId: currentRoomId,
     enabled: chatEnabled,
     spawnFloat: floatParticles.spawn,
@@ -490,51 +482,9 @@ export function App(): React.JSX.Element {
     onSelfMessage: speakChat,
   });
 
-  useChatPersistence({
-    spaceId: currentSpaceId,
-    roomId: currentRoomId,
-    messages: chat.messages,
-    enabled: chatHistoryPersist && chatEnabled,
-    restore: chat.restore,
-  });
-
-  /**
-   * The only images this device will serve: ones IT posted that are still in the
-   * live buffer. Possessing a hash in the cache is not authorization to hand it
-   * out — the cache also holds images pulled from other people, in other rooms
-   * and other Spaces. Retracts for free on "Delete for me", a room or Space
-   * switch, chat being turned off, and the MAX_MESSAGES slice.
-   */
-  const ownChatImages = useMemo(() => {
-    const out = new Map<string, ChatImageMime>();
-    for (const m of chat.messages) if (m.self && m.image) out.set(m.image.hash, m.image.mime);
-    return out;
-  }, [chat.messages]);
-
   const [chatImageDownload] = useSetting('chatImageDownload');
   const [chatImageError, setChatImageError] = useAutoClearError();
   const [stageNotice, setStageNotice] = useAutoClearError(4000);
-  const chatImages = useChatImages({
-    send: signaling.send,
-    subscribe: signaling.subscribe,
-    iceServers,
-    enabled: chatEnabled,
-    mode: chatImageDownload,
-    roomId: currentRoomId,
-    ownImages: ownChatImages,
-  });
-  queueChatImageRef.current = (msg) => {
-    if (msg.image) chatImages.queueFromMessage(msg.image, msg.userId);
-  };
-
-  // One batched cache probe per set of hashes on screen. This is what resolves a
-  // RESTORED message whose bytes are still on disk: restored images are
-  // deliberately never auto-pulled, so nothing else would ever mark them ready.
-  const chatImageKey = chat.messages.map((m) => m.image?.hash ?? '').join(',');
-  useEffect(() => {
-    chatImages.probe(chat.messages.flatMap((m) => (m.image ? [m.image] : [])));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatImageKey]);
 
   // Erasing the stored logs has to take the live buffer with it: the panel is
   // the one place those messages are still visible, and a badge counting
@@ -1531,8 +1481,8 @@ export function App(): React.JSX.Element {
         onSend={chat.sendChat}
         chatOff={roomChatOff}
         onDeleteLocal={chat.deleteLocal}
-        imageStateFor={chatImages.stateFor}
-        onLoadImage={chatImages.loadImage}
+        imageStateFor={chat.imageStateFor}
+        onLoadImage={chat.loadImage}
         imagesEnabled={chatEnabled && chatImageDownload !== 'off' && !roomChatOff}
         onImageError={setChatImageError}
         identities={chatIdentities}

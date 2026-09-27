@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { sanitizeChatImage, type ChatImageMeta } from '@chickadee/shared';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeChatImage, type ChatImageMeta, type ChatImageMime } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
+import { useSetting } from './useSetting';
+import { useChatPersistence } from './useChatPersistence';
+import { useChatImages, type ChatImages } from './useChatImages';
 import { playCue } from '../lib/sfx';
 import { store } from '../lib/settings';
 import { readPresence } from '../lib/presence';
 
 interface UseRoomChatArgs {
   signaling: Pick<Signaling, 'subscribe' | 'send'>;
+  iceServers: RTCIceServer[];
   displayName: string;
   /** Local user's stable identity — the key every message is attributed by. */
   userId: string;
+  spaceId: string | null;
   roomId: string | null;
   /**
    * Master chat switch. Off drops inbound messages here rather than at each
@@ -37,16 +42,17 @@ export interface RoomChat {
   react: (emoji: string) => void;
   /** Drop one message from this device's view only (no protocol message exists). */
   deleteLocal: (id: string) => void;
-  /** Merge a room's saved log in, ahead of what arrived while it loaded. */
-  restore: (messages: ChatMessage[]) => void;
   /** Empty the buffer: the stored log it mirrors was just erased. */
   clear: () => void;
+  imageStateFor: ChatImages['stateFor'];
+  loadImage: ChatImages['loadImage'];
 }
 
 /**
  * Room chat over the signaling relay. Outgoing messages echo optimistically;
  * inbound `chat` events (from `signaling.subscribe`) are appended, and reactions
- * spawn a floating emoji instead of entering the log.
+ * spawn a floating emoji instead of entering the log. The log's saved history
+ * (`useChatPersistence`) and its images (`useChatImages`) live here with it.
  *
  * Identity is deliberately NOT resolved here: a message stores the sender's
  * `userId` plus a name snapshot, and the panel resolves the live name/color/
@@ -55,8 +61,10 @@ export interface RoomChat {
  */
 export function useRoomChat({
   signaling,
+  iceServers,
   displayName,
   userId,
+  spaceId,
   roomId,
   enabled,
   spawnFloat,
@@ -100,6 +108,52 @@ export function useRoomChat({
     setMessages([]);
   }, [roomId, enabled]);
 
+  const restore = useCallback((saved: ChatMessage[]) => {
+    setMessages((live) => {
+      // Drop any duplicate id, keeping the first. Ids are unique by construction
+      // now, but a log written before that fix can still hold collisions — and a
+      // duplicate id here means duplicate React keys and a reply resolving to the
+      // wrong message.
+      const seen = new Set<string>();
+      return [...saved, ...live].filter((m) => !seen.has(m.id) && seen.add(m.id) !== undefined).slice(-MAX_MESSAGES);
+    });
+  }, []);
+
+  const clear = useCallback(() => setMessages([]), []);
+
+  const [persist] = useSetting('chatHistoryPersist');
+  useChatPersistence({ spaceId, roomId, messages, enabled: persist && enabled, restore });
+
+  /**
+   * The only images this device will serve: ones IT posted that are still in the
+   * live buffer. Possessing a hash in the cache is not authorization to hand it
+   * out — the cache also holds images pulled from other people, in other rooms
+   * and other Spaces. Retracts for free on "Delete for me", a room or Space
+   * switch, chat being turned off, and the MAX_MESSAGES slice.
+   */
+  const ownImages = useMemo(() => {
+    const out = new Map<string, ChatImageMime>();
+    for (const m of messages) if (m.self && m.image) out.set(m.image.hash, m.image.mime);
+    return out;
+  }, [messages]);
+  const [imageMode] = useSetting('chatImageDownload');
+  const { queueFromMessage, loadImage, probe, stateFor } = useChatImages({
+    send,
+    subscribe,
+    iceServers,
+    enabled,
+    mode: imageMode,
+    roomId,
+    ownImages,
+  });
+
+  // Probes every image in the log; `probe` skips hashes it has asked about. This
+  // is what resolves a RESTORED message whose bytes are still on disk: restored
+  // images are deliberately never auto-pulled, so nothing else would mark them ready.
+  useEffect(() => {
+    probe(messages.flatMap((m) => (m.image ? [m.image] : [])));
+  }, [messages, probe]);
+
   // Inbound chat / reactions from other peers.
   useEffect(() => {
     const handle: MessageListener = (msg) => {
@@ -142,10 +196,11 @@ export function useRoomChat({
         ...(image ? { image } : {}),
       };
       setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
+      if (image) queueFromMessage(image, message.userId);
       onNewMessageRef.current?.(message);
     };
     return subscribe(handle);
-  }, [subscribe, spawnFloat]);
+  }, [subscribe, spawnFloat, queueFromMessage]);
 
   const sendChat = useCallback(
     (text: string, replyTo?: string, image?: ChatImageMeta) => {
@@ -181,18 +236,5 @@ export function useRoomChat({
     setMessages((m) => m.filter((msg) => msg.id !== id));
   }, []);
 
-  const restore = useCallback((saved: ChatMessage[]) => {
-    setMessages((live) => {
-      // Drop any duplicate id, keeping the first. Ids are unique by construction
-      // now, but a log written before that fix can still hold collisions — and a
-      // duplicate id here means duplicate React keys and a reply resolving to the
-      // wrong message.
-      const seen = new Set<string>();
-      return [...saved, ...live].filter((m) => !seen.has(m.id) && seen.add(m.id) !== undefined).slice(-MAX_MESSAGES);
-    });
-  }, []);
-
-  const clear = useCallback(() => setMessages([]), []);
-
-  return { messages, sendChat, react, deleteLocal, restore, clear };
+  return { messages, sendChat, react, deleteLocal, clear, imageStateFor: stateFor, loadImage };
 }
