@@ -52,20 +52,7 @@ describe('overlayReservesEscape', () => {
     expect(overlayReservesEscape(NONE)).toBe(false);
   });
 
-  it.each([
-    ['settings', true],
-    ['about', true],
-    ['spaceSettings', true],
-    ['roomSettings', true],
-    ['folderBrowser', true],
-    ['createRoom', true],
-    ['spaceSetup', true],
-    ['screenPicker', true],
-    ['incomingOffer', true],
-    ['takeover', true],
-    ['userMenu', false],
-    ['barMenu', true],
-  ] as const)('%s reserves Escape: %s', (id, reserved) => {
-    expect(overlayReservesEscape(only(id))).toBe(reserved);
+  it.each(Object.keys(NONE) as OverlayId[])('%s reserves Escape', (id) => {
+    expect(overlayReservesEscape(only(id))).toBe(true);
   });
 });

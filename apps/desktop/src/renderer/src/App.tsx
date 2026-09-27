@@ -951,12 +951,13 @@ export function App(): React.JSX.Element {
     spaceSettings: spaceSettingsTarget != null,
     roomSettings: roomSettingsRoom != null,
     createRoom: createOpen,
-    spaceSetup: spaceSetup != null,
+    spaceSetup: onboardingNeeded || spaceSetup != null,
     folderBrowser: browseTarget != null,
     screenPicker: pickerOpen,
     incomingOffer: incomingOffer != null,
     takeover: pendingTakeover != null,
-    userMenu: userMenu != null,
+    // Its render condition: a menu a dropped connection hid must not hold the keys.
+    userMenu: userMenu != null && status === 'connected',
     barMenu: anyMenuOpen,
   };
   const escapeReserved = overlayReservesEscape(openOverlays);

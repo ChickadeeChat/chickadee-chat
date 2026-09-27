@@ -84,8 +84,8 @@ interface ContextMenuProps {
  *   `left`/`top`, so a menu opened near the bottom or right edge ran off screen.
  *   That's routine for a chat message (the newest messages sit at the panel's
  *   bottom edge, which is exactly where you right-click).
- * - **Escape to close**, via focus on the menu root — no window-level listener,
- *   so nothing has to be added to the shell's `escapeReserved` set.
+ * - **Escape to close**, via focus on the menu root, where it stops: no
+ *   window-level listener ever sees it.
  */
 export function ContextMenu({ x, y, onClose, children }: ContextMenuProps): React.JSX.Element {
   const menuRef = useRef<HTMLDivElement>(null);

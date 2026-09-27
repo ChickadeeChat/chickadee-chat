@@ -2,6 +2,8 @@
  * Every overlay the shell renders, declared once. App builds one `OpenOverlays`
  * record of what is open, and the compact dock's width and the shell's key
  * reservation derive from it, so a new overlay is one row, not one per list.
+ * Every open overlay reserves the keys: one that let F or `/` through would
+ * toggle fill screen or grab chat focus behind itself.
  */
 
 export type OverlayId =
@@ -31,32 +33,32 @@ const SETTINGS = 960;
 
 // Each overlay's OWN width: one flat number sized for Settings left every 420px
 // dialog centered in half a screen of empty scrim, the dock lurching twice as far.
-const OVERLAYS: Record<OverlayId, { dockWidth: number; reservesEscape: boolean }> = {
-  settings: { dockWidth: SETTINGS, reservesEscape: true },
-  about: { dockWidth: SETTINGS, reservesEscape: true },
-  spaceSettings: { dockWidth: SETTINGS, reservesEscape: true },
-  roomSettings: { dockWidth: SETTINGS, reservesEscape: true },
-  folderBrowser: { dockWidth: WIDE_MODAL, reservesEscape: true },
-  screenPicker: { dockWidth: WIDE_MODAL, reservesEscape: true },
-  createRoom: { dockWidth: MODAL, reservesEscape: true },
-  spaceSetup: { dockWidth: MODAL, reservesEscape: true },
-  incomingOffer: { dockWidth: MODAL, reservesEscape: true },
-  takeover: { dockWidth: MODAL, reservesEscape: true },
+const DOCK_WIDTH: Record<OverlayId, number> = {
+  settings: SETTINGS,
+  about: SETTINGS,
+  spaceSettings: SETTINGS,
+  roomSettings: SETTINGS,
+  folderBrowser: WIDE_MODAL,
+  screenPicker: WIDE_MODAL,
+  createRoom: MODAL,
+  spaceSetup: MODAL,
+  incomingOffer: MODAL,
+  takeover: MODAL,
   // A context menu clamps itself into the dock, and the control bar is hidden while docked.
-  userMenu: { dockWidth: 0, reservesEscape: false },
-  barMenu: { dockWidth: 0, reservesEscape: true },
+  userMenu: 0,
+  barMenu: 0,
 };
 
-const IDS = Object.keys(OVERLAYS) as OverlayId[];
+const IDS = Object.keys(DOCK_WIDTH) as OverlayId[];
 
 /** CSS px the open overlays need from the compact dock: the widest one's, 0 when all fit. */
 export function overlayDockWidth(open: OpenOverlays): number {
   let width = 0;
-  for (const id of IDS) if (open[id]) width = Math.max(width, OVERLAYS[id].dockWidth);
+  for (const id of IDS) if (open[id]) width = Math.max(width, DOCK_WIDTH[id]);
   return width;
 }
 
-/** While true, Escape and the shell's bare keys (F, F11, `/`) belong to an open overlay. */
+/** While true, Escape and the shell's bare keys (F, F11, `/`) belong to the open overlay. */
 export function overlayReservesEscape(open: OpenOverlays): boolean {
-  return IDS.some((id) => open[id] && OVERLAYS[id].reservesEscape);
+  return IDS.some((id) => open[id]);
 }
