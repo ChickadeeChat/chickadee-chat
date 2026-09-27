@@ -86,11 +86,13 @@ const track = (kind: 'audio' | 'video'): MediaStreamTrack =>
 
 /**
  * A mic, a camera and a window to share. Each capture is a fresh stream of fresh
- * tracks, kept in order; with `holdMic`, the mic opens only on `openMic()`.
+ * tracks, kept in order. With `holdMic` the mic opens only on `openMic()`; with
+ * `noMic` there is none until `plugMic()`.
  */
-function withDevices({ holdMic = false } = {}) {
+function withDevices({ holdMic = false, noMic = false } = {}) {
   const captured = { mic: [] as MediaStream[], camera: [] as MediaStream[], screen: [] as MediaStream[] };
   const held: (() => void)[] = [];
+  let missing = noMic;
   const capture = (kind: keyof typeof captured, tracks: MediaStreamTrack[]): MediaStream => {
     const stream = new FakeMediaStream(tracks) as unknown as MediaStream;
     captured[kind].push(stream);
@@ -102,6 +104,7 @@ function withDevices({ holdMic = false } = {}) {
     value: {
       getUserMedia: (c: MediaStreamConstraints) => {
         if (c.video) return Promise.resolve(capture('camera', [track('video')]));
+        if (missing) return Promise.reject(new DOMException('no mic', 'NotFoundError'));
         if (!holdMic) return Promise.resolve(capture('mic', [track('audio')]));
         return new Promise<MediaStream>((resolve) => held.push(() => resolve(capture('mic', [track('audio')]))));
       },
@@ -113,7 +116,13 @@ function withDevices({ holdMic = false } = {}) {
   window.chickadee = { setShareSource: () => Promise.resolve('system') } as unknown as typeof window.chickadee;
   // jsdom has no AudioContext: the shared one logs, and the raw mic stream is sent.
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  return { captured, openMic: () => held.shift()?.() };
+  return {
+    captured,
+    openMic: () => held.shift()?.(),
+    plugMic: () => {
+      missing = false;
+    },
+  };
 }
 
 /** The newest capture's track of `kind`. */
@@ -264,7 +273,7 @@ describe('our own mirrors', () => {
   // Teardown stops the camera without going through its stop, and whatever the
   // Local Peer last recorded is what the next socket is told.
   it('records the camera off when the mesh is torn down', async () => {
-    withDevices();
+    const { captured } = withDevices();
     const { view, sent } = setup();
     const camera = (): boolean[] => sent.flatMap((m) => (m.type === 'cam-state' ? [m.on] : []));
 
@@ -272,6 +281,7 @@ describe('our own mirrors', () => {
     await flush();
     act(() => view.result.current.teardown());
     expect(camera().at(-1)).toBe(false);
+    expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
   });
 
   it('leaves telling a new socket about the camera to the Local Peer', async () => {
@@ -313,8 +323,8 @@ const MEDIA: MediaSettings = {
  */
 describe('what each peer is sent', () => {
   /** In a room with `peers`, the mic open and one connection per peer, in roster order. */
-  async function inRoom(peers: Peer[], media?: MediaSettings) {
-    const devices = withDevices();
+  async function inRoom(peers: Peer[], { media, noMic }: { media?: MediaSettings; noMic?: boolean } = {}) {
+    const devices = withDevices({ noMic });
     const room = setup('connected', media);
     room.setPeers(peers);
     room.deliver(welcome(peers));
@@ -444,8 +454,33 @@ describe('what each peer is sent', () => {
     }
   });
 
+  it('sends a camera without a mic, and shows it in our own view', async () => {
+    const { view, captured, pcs: [a] } = await inRoom([viewer('a')], { noMic: true });
+    await startCamera(view);
+    const camera = latest(captured.camera, 'video');
+
+    expect(view.result.current.cameraEnabled).toBe(true);
+    expect(view.result.current.localCameraStream?.getVideoTracks()).toEqual([camera]);
+    expect(sending(a!)).toEqual([camera]);
+  });
+
+  it("sends a mic that opens after the camera under the camera's stream id", async () => {
+    const { view, deliver, captured, plugMic, pcs: [a, b] } = await inRoom([viewer('a'), peer('b')], { noMic: true });
+    await startCamera(view);
+    plugMic();
+    act(() => view.result.current.prepareMedia());
+    await flush();
+    deliver(sinkState('b', true));
+
+    for (const pc of [a!, b!]) {
+      expect(sending(pc)).toHaveLength(2);
+      expect(sending(pc)).toEqual(expect.arrayContaining([latest(captured.mic, 'audio'), latest(captured.camera, 'video')]));
+      expect(new Set(pc.senders.map((s) => s.streams[0]?.id)).size).toBe(1);
+    }
+  });
+
   it("caps every line at its kind's encoding", async () => {
-    const { view, pcs: [a] } = await inRoom([viewer('a')], MEDIA);
+    const { view, pcs: [a] } = await inRoom([viewer('a')], { media: MEDIA });
     await startCamera(view);
     await startShare(view);
     const { encoding } = deriveMediaProfile(MEDIA);
@@ -458,6 +493,29 @@ describe('what each peer is sent', () => {
 
     expect(caps.every((cap) => typeof cap === 'number')).toBe(true);
     expect(a!.senders.map((s) => s.parameters.encodings[0]!.maxBitrate)).toEqual(caps);
+  });
+});
+
+describe('what we receive', () => {
+  // A peer whose mic opens after their camera sends it under the camera's stream id.
+  it('reports a voice that joins a camera stream already playing, in the same stream', async () => {
+    const { view, deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    const pc = lastPeerConnection();
+    const video = track('video');
+    const theirs = new FakeMediaStream([video]) as unknown as MediaStream;
+
+    act(() => pc.ontrack?.({ streams: [theirs] }));
+    expect(view.result.current.remote.a?.cameraStream).toBe(theirs);
+    expect(view.result.current.remote.a?.cameraAudioId).toBeNull();
+
+    const voice = track('audio');
+    theirs.addTrack(voice);
+    act(() => pc.ontrack?.({ streams: [theirs] }));
+    expect(view.result.current.remote.a?.cameraStream).toBe(theirs);
+    expect(view.result.current.remote.a?.cameraAudioId).toBe(voice.id);
   });
 });
 

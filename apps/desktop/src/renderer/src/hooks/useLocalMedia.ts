@@ -22,8 +22,6 @@ export interface LocalMedia {
   localStream: MediaStream | null;
   micError: string | null;
   analyserNode: AnalyserNode | null;
-  /** The processed mic stream, which the camera joins for our own view. */
-  localStreamRef: RefObject<MediaStream | null>;
   micEnabledRef: RefObject<boolean>;
   ensureLocalStream: () => Promise<MediaStream | null>;
   /** Start acquiring the mic early (called on Join so the prompt shows promptly). */
@@ -232,8 +230,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   }, [applyMicConstraint]);
 
   // Switch the mic input device: acquire a new device stream, rebuild the
-  // processing graph, carry over any camera video track, send the new mic,
-  // then dispose the old device + graph.
+  // processing graph, send the new mic, then dispose the old device + graph.
   const setInputDevice = useCallback((deviceId: string) => {
     profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, inputDeviceId: deviceId });
     const oldRaw = rawStreamRef.current;
@@ -267,7 +264,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
           nextStream = newRaw;
         }
 
-        for (const track of oldProcessed?.getVideoTracks() ?? []) nextStream.addTrack(track);
         for (const track of nextStream.getAudioTracks()) track.enabled = micEnabledRef.current;
         // Auto-recover if this (possibly fallen-back-to-default) device is
         // later unplugged/revoked mid-call.
@@ -317,7 +313,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     localStream,
     micError,
     analyserNode,
-    localStreamRef,
     micEnabledRef,
     ensureLocalStream,
     prepareMedia,

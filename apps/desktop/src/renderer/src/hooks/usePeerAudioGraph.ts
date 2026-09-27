@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useAudioGraph } from './useAudioGraph';
 
 interface PeerAudioGraphOptions {
-  /** Camera+mic stream: local (muted preview) for self, remote otherwise. */
+  /** A peer's camera and voice; for self, our camera alone (a muted preview). */
   cameraStream: MediaStream | null;
   /** Remote only: id of the camera video track on `cameraStream` (forces a re-bind). */
   cameraVideoId?: string | null;
+  /** Remote only: id of the voice track on `cameraStream` (rebuilds the audio graph). */
+  cameraAudioId?: string | null;
   isSelf: boolean;
   /** Remote only: output volume 0–2 (default 1, where 2 = 200% boost). */
   volume?: number;
@@ -19,6 +21,7 @@ interface PeerAudioGraphOptions {
 export function usePeerAudioGraph({
   cameraStream,
   cameraVideoId,
+  cameraAudioId,
   isSelf,
   volume,
   normalize,
@@ -29,12 +32,15 @@ export function usePeerAudioGraph({
 } {
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Audio-only view of the stream, used while hidden (see the srcObject effect).
+  // Audio-only view of the stream: the graph's source, and the binding while hidden.
+  // A voice that opens after the camera joins the same stream object, so it is
+  // keyed on the voice's id; createMediaStreamSource throws on a stream with none.
   const audioOnlyStream = useMemo(() => {
     if (!cameraStream) return null;
     const audio = cameraStream.getAudioTracks();
     return audio.length ? new MediaStream(audio) : null;
-  }, [cameraStream]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cameraAudioId is the rebuild key
+  }, [cameraStream, cameraAudioId]);
 
   // The <video> is always mounted so remote audio plays even with camera off.
   // While the window is minimized/hidden, swap in an audio-only stream (NOT null):
@@ -50,7 +56,7 @@ export function usePeerAudioGraph({
   // `cameraStream` reference doesn't change, and Chromium won't start painting a
   // track added to an already-bound srcObject on its own. We bind a fresh wrapper
   // of the current tracks (a new object) to force the repaint; the audio graph
-  // keeps sourcing from the stable `cameraStream` prop, so it never rebuilds.
+  // keeps sourcing from `audioOnlyStream`, so a new video track never rebuilds it.
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
@@ -58,7 +64,7 @@ export function usePeerAudioGraph({
       windowVisible && cameraStream ? new MediaStream(cameraStream.getTracks()) : audioOnlyStream;
   }, [cameraStream, cameraVideoId, windowVisible, audioOnlyStream]);
 
-  const { audioRouted } = useAudioGraph({ stream: cameraStream, active: !isSelf, volume, normalize });
+  const { audioRouted } = useAudioGraph({ stream: audioOnlyStream, active: !isSelf, volume, normalize });
 
   // Fallback when the Web Audio graph isn't wired (no AudioContext): apply volume +
   // Deafen (volume 0) directly on the <video> so they still work. Near-dead-code in

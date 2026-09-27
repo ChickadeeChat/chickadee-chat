@@ -114,8 +114,8 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   let videoSender: RTCRtpSender | null = null;
   let screenVideoSender: RTCRtpSender | null = null;
   let screenAudioSender: RTCRtpSender | null = null;
-  // A viewer groups our tracks by the stream id a sender went out under, which replaceTrack keeps, and plays
-  // our voice from the camera's stream: a camera under a later mic's stream would reach them with no voice.
+  // A viewer groups our tracks by the stream id a sender went out under, which replaceTrack keeps, and
+  // plays our voice from the camera's stream, so the mic and camera share the first id either went out under.
   let pairStream: MediaStream | null = null;
 
   // Per-viewer media gating (see setMediaActive). Default false = opt-in: we send
@@ -248,13 +248,13 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   }
 
   function sendMic(): void {
-    audioSender = applyTrack(audioSender, out.mic?.getAudioTracks()[0] ?? null, (pairStream ??= out.mic));
+    audioSender = applyTrack(audioSender, out.mic?.getAudioTracks()[0] ?? null, (pairStream ??= out.mic ?? out.camera));
     applyAudioEncoding(audioSender, opts.getEncoding?.()?.mic);
   }
 
   function sendCamera(): void {
     const track = videoActive ? (out.camera?.getVideoTracks()[0] ?? null) : null;
-    videoSender = applyTrack(videoSender, track, (pairStream ??= out.mic));
+    videoSender = applyTrack(videoSender, track, (pairStream ??= out.mic ?? out.camera));
     applyVideoEncoding(videoSender, opts.getEncoding?.()?.camera);
   }
 

@@ -30,12 +30,17 @@ import { usePresence } from './usePresence';
 export interface RemoteMedia {
   cameraStream: MediaStream | null;
   /**
-   * Camera video shares the mic stream's msid, so a gated video track arriving
+   * Camera video shares the voice's msid, so a gated video track arriving
    * after "Watch" lands in the SAME MediaStream object: `cameraStream` keeps a
    * stable reference (the audio graph must not rebuild) while this scalar flips
    * null -> trackId so the tile knows to re-bind its <video>.
    */
   cameraVideoId: string | null;
+  /**
+   * The voice's track id on `cameraStream`. A voice that opens after the camera
+   * joins the same stream object, and this is what rebuilds the audio graph.
+   */
+  cameraAudioId: string | null;
   screenStream: MediaStream | null;
   connectionState: RTCPeerConnectionState;
   /** Stats-derived: connectionState can claim 'connected' while RTP is dead. */
@@ -44,6 +49,8 @@ export interface RemoteMedia {
 
 export interface PeerMesh {
   localStream: MediaStream | null;
+  /** Our camera, for our own view. */
+  localCameraStream: MediaStream | null;
   localScreenStream: MediaStream | null;
   /** Set when we couldn't get a mic (listen-only fallback). */
   micError: string | null;
@@ -132,7 +139,8 @@ export function usePeerMesh(
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
 
-  const [cameraEnabled, setCameraEnabled] = useState(false);
+  const [localCameraStream, setLocalCameraStream] = useState<MediaStream | null>(null);
+  const cameraEnabled = localCameraStream != null;
   const [cameraError, setCameraError] = useAutoClearError();
   const [remote, setRemote] = useState<Record<PeerId, RemoteMedia>>({});
 
@@ -187,7 +195,6 @@ export function usePeerMesh(
     localStream,
     micError,
     analyserNode,
-    localStreamRef,
     ensureLocalStream,
     prepareMedia,
     toggleMic,
@@ -227,6 +234,7 @@ export function usePeerMesh(
       const current = prev[peerId] ?? {
         cameraStream: null,
         cameraVideoId: null,
+        cameraAudioId: null,
         screenStream: null,
         connectionState: 'new' as const,
         health: 'ok' as const,
@@ -259,7 +267,8 @@ export function usePeerMesh(
       const cameraStream = (cameraStreamId && streams?.get(cameraStreamId)) || null;
       const screenStream = (screenStreamId && streams?.get(screenStreamId)) || null;
       const cameraVideoId = cameraStream?.getVideoTracks()[0]?.id ?? null;
-      patchRemote(peerId, { cameraStream, cameraVideoId, screenStream });
+      const cameraAudioId = cameraStream?.getAudioTracks()[0]?.id ?? null;
+      patchRemote(peerId, { cameraStream, cameraVideoId, cameraAudioId, screenStream });
     },
     [patchRemote],
   );
@@ -358,6 +367,7 @@ export function usePeerMesh(
       patchRemote(peerId, {
         cameraStream: null,
         cameraVideoId: null,
+        cameraAudioId: null,
         screenStream: null,
         connectionState: 'new',
       });
@@ -405,6 +415,7 @@ export function usePeerMesh(
     linksRef.current.clear();
     resetLocalMediaRef.current();
     resetScreenStateRef.current();
+    for (const track of outboundRef.current.camera?.getTracks() ?? []) track.stop();
 
     selfIdRef.current = null;
     outboundRef.current = NO_OUTBOUND;
@@ -416,7 +427,7 @@ export function usePeerMesh(
     lastHealthUiRef.current.clear();
     reconcilePendingRef.current = {};
     setRemote({});
-    setCameraEnabled(false);
+    setLocalCameraStream(null);
     setCameraError(null);
   }, []);
 
@@ -449,11 +460,8 @@ export function usePeerMesh(
   const stopCamera = useCallback(() => {
     const camera = outboundRef.current.camera;
     setOutbound({ camera: null });
-    for (const track of camera?.getTracks() ?? []) {
-      track.stop();
-      localStreamRef.current?.removeTrack(track);
-    }
-    setCameraEnabled(false);
+    for (const track of camera?.getTracks() ?? []) track.stop();
+    setLocalCameraStream(null);
   }, [setOutbound]);
 
   const toggleCamera = useCallback(() => {
@@ -470,26 +478,22 @@ export function usePeerMesh(
         // Hint the encoder this is camera motion (favor smooth frame rate /
         // motion compensation over per-frame detail).
         videoTrack.contentHint = 'motion';
-
-        // Need the audio stream to group the track onto; ensure it exists.
-        const base = (await ensureLocalStream()) ?? localStreamRef.current;
-        if (disposedRef.current || !base) {
+        if (disposedRef.current) {
           videoTrack.stop();
           return;
         }
 
-        base.addTrack(videoTrack);
         setOutbound({ camera: camStream });
         // Auto-disable if the camera is unplugged or revoked.
         videoTrack.onended = () => stopCamera();
 
-        setCameraEnabled(true);
+        setLocalCameraStream(camStream);
       } catch (err) {
         console.error('camera getUserMedia failed', err);
         setCameraError('Could not start the camera.');
       }
     })();
-  }, [ensureLocalStream, stopCamera, acquireCameraStream, setOutbound]);
+  }, [stopCamera, acquireCameraStream, setOutbound]);
 
   // Keyed on the state, so every way the camera stops reaches the Local Peer:
   // teardown resets it without going through stopCamera.
@@ -681,6 +685,7 @@ export function usePeerMesh(
 
   return {
     localStream,
+    localCameraStream,
     localScreenStream,
     micError,
     cameraEnabled,

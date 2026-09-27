@@ -17,7 +17,7 @@ export interface ParticipantTileProps {
   muted: boolean;
   /** Whether this participant's camera is on (show video vs. avatar). */
   cameraOn: boolean;
-  /** Camera+mic stream: local (muted preview) for self, remote otherwise. */
+  /** A peer's camera and voice; for self, our camera alone (a muted preview). */
   cameraStream: MediaStream | null;
   /**
    * Remote only: id of the camera video track on `cameraStream` (null when none).
@@ -26,6 +26,8 @@ export interface ParticipantTileProps {
    * `cameraStream`'s reference (keeping the per-peer audio graph stable).
    */
   cameraVideoId?: string | null;
+  /** Remote only: id of the voice track on `cameraStream`; see usePeerAudioGraph. */
+  cameraAudioId?: string | null;
   color: string;
   /** Connection state for remote peers; omitted for self. */
   connectionState?: RTCPeerConnectionState;
@@ -110,6 +112,7 @@ function ParticipantTileImpl({
   cameraOn,
   cameraStream,
   cameraVideoId,
+  cameraAudioId,
   color,
   connectionState,
   health = 'ok',
@@ -150,6 +153,7 @@ function ParticipantTileImpl({
   const { videoRef, audioRouted } = usePeerAudioGraph({
     cameraStream,
     cameraVideoId,
+    cameraAudioId,
     isSelf,
     volume,
     normalize,

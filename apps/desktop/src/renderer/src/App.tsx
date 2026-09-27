@@ -1187,8 +1187,8 @@ export function App(): React.JSX.Element {
         isSelf
         muted={!micButtonOn}
         cameraOn={mesh.cameraEnabled}
-        cameraStream={mesh.localStream}
-        cameraVideoId={mesh.localStream?.getVideoTracks()[0]?.id ?? null}
+        cameraStream={mesh.localCameraStream}
+        cameraVideoId={mesh.localCameraStream?.getVideoTracks()[0]?.id ?? null}
         color={selfColor}
         deafened={deafened}
         avatarUrl={localAvatarUrl}
@@ -1208,6 +1208,7 @@ export function App(): React.JSX.Element {
             peerId={id}
             cameraStream={media?.cameraStream ?? null}
             cameraVideoId={media?.cameraVideoId ?? null}
+            cameraAudioId={media?.cameraAudioId ?? null}
             connectionState={media?.connectionState ?? 'new'}
             health={media?.health ?? 'ok'}
             volume={deafened ? 0 : (volumes[id] ?? 1) * outputVolume}
@@ -1256,7 +1257,7 @@ export function App(): React.JSX.Element {
     stageSel.stageSource === 'local-screen'
       ? mesh.localScreenStream
       : stageSel.stageSource === 'local-camera'
-        ? mesh.localStream
+        ? mesh.localCameraStream
         : stageSel.stageSource === 'remote-screen'
           ? (stagePeer ? mesh.remote[stagePeer.id]?.screenStream ?? null : null)
           : stageSel.stageSource === 'remote-camera'
