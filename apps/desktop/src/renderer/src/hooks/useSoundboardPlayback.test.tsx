@@ -1,0 +1,381 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
+import { resetPresence, writePresence } from '../lib/presence';
+import { clearDecodedCache, type SoundboardClipSource } from '../lib/soundboardPlayer';
+import { resolveAccentColor } from '../lib/userColors';
+import { BOARD_REST, useSoundboardPlayback, type SoundboardPlaybackArgs } from './useSoundboardPlayback';
+
+/**
+ * The player, faked: a started clip stays a live voice until `endAll`, and a
+ * clip in `missing` never starts (the cache miss). The only part of this file
+ * that knows how the hook counts voices.
+ */
+const player = vi.hoisted(() => {
+  const live = new Set<() => void>();
+  return {
+    played: [] as string[],
+    missing: new Set<string>(),
+    live,
+    endAll: (): void => {
+      for (const end of [...live]) end();
+    },
+  };
+});
+
+vi.mock('../lib/soundboardPlayer', () => ({
+  clearDecodedCache: vi.fn(),
+  playClip: vi.fn(async (clipId: string, source: string, _volume: number, onEnded?: () => void) => {
+    if (player.missing.has(clipId)) {
+      onEnded?.();
+      return false;
+    }
+    player.played.push(`${source}:${clipId}`);
+    const end = (): void => {
+      player.live.delete(end);
+      onEnded?.();
+    };
+    player.live.add(end);
+    return true;
+  }),
+}));
+
+let cacheAdded: ((hash: string) => void) | null = null;
+let storageCleared: (() => void) | null = null;
+
+beforeAll(() => {
+  window.chickadee = {
+    soundboard: {
+      cache: {
+        onAdded: (listener: (hash: string) => void) => {
+          cacheAdded = listener;
+          return () => {
+            cacheAdded = null;
+          };
+        },
+      },
+      storage: {
+        onCleared: (listener: () => void) => {
+          storageCleared = listener;
+          return () => {
+            storageCleared = null;
+          };
+        },
+      },
+    },
+  } as unknown as typeof window.chickadee;
+});
+
+const T0 = 1_000_000;
+const SELF_COLOR = '#ff6700';
+
+beforeEach(() => {
+  resetPresence();
+  vi.useFakeTimers();
+  vi.setSystemTime(T0);
+  vi.clearAllMocks();
+  player.played.length = 0;
+  player.missing.clear();
+  player.live.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const peer = (id: string, userId: string, hashes: string[] = [], accentColor = '#3366ff') =>
+  ({
+    id,
+    userId,
+    accentColor,
+    soundboardClips: hashes.map((hash) => ({ hash, name: hash, durationMs: 100, sizeBytes: 4, group: 'g' })),
+  }) as unknown as Peer;
+
+const ada = peer('peer-ada', 'user-ada', ['h1']);
+
+type Props = Partial<SoundboardPlaybackArgs>;
+
+/** `peers` is the room as presence reports it; the rest are the hook's own arguments. */
+function mount({ peers = [ada], ...initial }: Props & { peers?: Peer[] } = {}) {
+  writePresence((s) => ({ ...s, peers }));
+  let listener: ((message: ServerMessage) => void) | null = null;
+  const sent: NonMirrorMessage[] = [];
+  const spawnFloat = vi.fn();
+  const hook = renderHook(
+    (props: Props) =>
+      useSoundboardPlayback({
+        subscribe: (l) => {
+          listener = l;
+          return () => {
+            listener = null;
+          };
+        },
+        send: (m) => {
+          sent.push(m);
+        },
+        enabled: true,
+        volume: 1,
+        mutedUserIds: [],
+        blocked: false,
+        customEnabled: true,
+        activeOwnHashes: new Set<string>(),
+        selfColor: SELF_COLOR,
+        spawnFloat,
+        ...props,
+      }),
+    { initialProps: initial },
+  );
+  const rests: [string, number][] = [];
+  hook.result.current.subscribeRests((key, untilMs) => rests.push([key, untilMs]));
+  const press = (source: SoundboardClipSource, clipId: string): void =>
+    act(() => hook.result.current.triggerClip(source, clipId));
+  const deliver = (from: string, source: SoundboardClipSource, clipId: string): void =>
+    act(() => listener?.({ type: 'soundboard-trigger', from, source, clipId }));
+  return { hook, sent, spawnFloat, rests, press, deliver };
+}
+
+/** Lets a play's promise settle, so a press that found no bytes is held. */
+const settle = (): Promise<void> =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+const later = (ms: number): void => {
+  vi.advanceTimersByTime(ms);
+};
+
+/** One press from each of six other people, filling every voice. */
+function fillVoices(deliver: (from: string, source: SoundboardClipSource, clipId: string) => void): void {
+  for (let i = 0; i < 6; i += 1) deliver(`peer-${i}`, 'preset', `fill-${i}`);
+}
+const fillers = Array.from({ length: 6 }, (_, i) => peer(`peer-${i}`, `user-${i}`));
+
+describe('our own press', () => {
+  it('plays, raises our own note, sends the trigger and reports both rests', () => {
+    const { press, sent, spawnFloat, rests } = mount();
+    press('preset', 'air-horn');
+    expect(player.played).toEqual(['preset:air-horn']);
+    expect(spawnFloat).toHaveBeenCalledWith(expect.any(String), 'self', 'note', SELF_COLOR);
+    expect(sent).toEqual([{ type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' }]);
+    expect(rests).toHaveLength(2);
+    expect(rests).toEqual(expect.arrayContaining([[BOARD_REST, T0 + 800], ['preset:air-horn', T0 + 6_000]]));
+  });
+
+  it('is silent while a moderator has blocked it', () => {
+    const { press, sent, spawnFloat, rests } = mount({ blocked: true });
+    press('preset', 'air-horn');
+    expect(player.played).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(spawnFloat).not.toHaveBeenCalled();
+    expect(rests).toEqual([]);
+  });
+
+  it('is silent while the soundboard is off', () => {
+    const { press, sent, spawnFloat } = mount({ enabled: false });
+    press('preset', 'air-horn');
+    expect(player.played).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(spawnFloat).not.toHaveBeenCalled();
+  });
+
+  it('refuses a second clip inside the floor and reports the board rest', () => {
+    const { press, sent, spawnFloat, rests } = mount();
+    press('preset', 'a');
+    later(100);
+    press('preset', 'b');
+    expect(player.played).toEqual(['preset:a']);
+    expect(sent).toHaveLength(1);
+    expect(spawnFloat).toHaveBeenCalledTimes(1);
+    expect(rests.slice(2)).toEqual([[BOARD_REST, T0 + 800]]);
+  });
+
+  it("refuses a repeat of one clip and reports that clip's rest", () => {
+    const { press, sent, spawnFloat, rests } = mount();
+    press('preset', 'a');
+    later(1_000);
+    press('preset', 'a');
+    expect(player.played).toEqual(['preset:a']);
+    expect(sent).toHaveLength(1);
+    expect(spawnFloat).toHaveBeenCalledTimes(1);
+    expect(rests.slice(2)).toEqual([['preset:a', T0 + 6_000]]);
+  });
+
+  it('refuses a press while six voices are sounding', () => {
+    const { press, deliver, sent } = mount({ peers: fillers });
+    fillVoices(deliver);
+    press('preset', 'air-horn');
+    expect(player.played).not.toContain('preset:air-horn');
+    expect(sent).toEqual([]);
+  });
+});
+
+describe("a peer's press", () => {
+  it('plays with a note off the sender in their accent, and rests the clip for us', () => {
+    const { deliver, sent, spawnFloat, rests } = mount();
+    deliver('peer-ada', 'preset', 'air-horn');
+    expect(player.played).toEqual(['preset:air-horn']);
+    expect(spawnFloat).toHaveBeenCalledWith(expect.any(String), 'peer-ada', 'note', resolveAccentColor('#3366ff', 'user-ada'));
+    expect(sent).toEqual([]);
+    expect(rests).toEqual([['preset:air-horn', T0 + 6_000]]);
+  });
+
+  it('is dropped while the soundboard is off', () => {
+    const { deliver, spawnFloat } = mount({ enabled: false });
+    deliver('peer-ada', 'preset', 'air-horn');
+    expect(player.played).toEqual([]);
+    expect(spawnFloat).not.toHaveBeenCalled();
+  });
+
+  it('drops a custom clip while custom clips are off, and still plays a preset', () => {
+    const { deliver } = mount({ customEnabled: false });
+    deliver('peer-ada', 'custom', 'h1');
+    deliver('peer-ada', 'preset', 'air-horn');
+    expect(player.played).toEqual(['preset:air-horn']);
+  });
+
+  it('drops a custom clip nobody in the room advertises', () => {
+    const { deliver, spawnFloat } = mount();
+    deliver('peer-ada', 'custom', 'unknown');
+    expect(player.played).toEqual([]);
+    expect(spawnFloat).not.toHaveBeenCalled();
+  });
+
+  it('plays a clip of ours that someone else fired, which the roster cannot vouch for', () => {
+    const { deliver } = mount({ activeOwnHashes: new Set(['mine']) });
+    deliver('peer-ada', 'custom', 'mine');
+    expect(player.played).toEqual(['custom:mine']);
+  });
+
+  it('drops a sender whose sounds we muted, leaving the clip unrested', () => {
+    const { deliver, spawnFloat, rests } = mount({ mutedUserIds: ['user-ada'] });
+    deliver('peer-ada', 'preset', 'air-horn');
+    expect(player.played).toEqual([]);
+    expect(spawnFloat).not.toHaveBeenCalled();
+    expect(rests).toEqual([]);
+  });
+
+  it('rests a clip for our own press', () => {
+    const { deliver, press, sent, rests } = mount();
+    deliver('peer-ada', 'preset', 'a');
+    later(1_000);
+    press('preset', 'a');
+    expect(player.played).toEqual(['preset:a']);
+    expect(sent).toEqual([]);
+    expect(rests.at(-1)).toEqual(['preset:a', T0 + 6_000]);
+  });
+
+  it('is dropped inside the rest our own press started', () => {
+    const { deliver, press, spawnFloat } = mount();
+    press('preset', 'a');
+    later(1_000);
+    deliver('peer-ada', 'preset', 'a');
+    expect(player.played).toEqual(['preset:a']);
+    expect(spawnFloat).toHaveBeenCalledTimes(1);
+  });
+
+  it("keys the sender's bucket on their userId, so a new session refills nothing", () => {
+    const { deliver } = mount({ peers: [ada, peer('peer-ada-2', 'user-ada'), peer('peer-bo', 'user-bo')] });
+    for (let i = 0; i < 6; i += 1) {
+      deliver('peer-ada', 'preset', `a-${i}`);
+      player.endAll();
+      later(250);
+    }
+    deliver('peer-ada-2', 'preset', 'a-6');
+    deliver('peer-bo', 'preset', 'b-0');
+    expect(player.played).toHaveLength(7);
+    expect(player.played).not.toContain('preset:a-6');
+    expect(player.played).toContain('preset:b-0');
+  });
+
+  it('is dropped while six voices are sounding, and plays once one ends', () => {
+    const { deliver, spawnFloat } = mount({ peers: [...fillers, ada] });
+    fillVoices(deliver);
+    deliver('peer-ada', 'preset', 'late');
+    expect(player.played).not.toContain('preset:late');
+    expect(spawnFloat).toHaveBeenCalledTimes(6);
+    player.endAll();
+    later(250);
+    deliver('peer-ada', 'preset', 'later');
+    expect(player.played).toContain('preset:later');
+  });
+});
+
+describe('a press that found no bytes', () => {
+  /** Ada fires h1 before this device holds it; returns once the press is held. */
+  async function held(props: Props & { peers?: Peer[] } = {}) {
+    const mounted = mount(props);
+    player.missing.add('h1');
+    mounted.deliver('peer-ada', 'custom', 'h1');
+    await settle();
+    player.missing.delete('h1');
+    return mounted;
+  }
+
+  it('replays when its bytes land, with a fresh note, inside the rest its press started', async () => {
+    const { spawnFloat } = await held();
+    expect(player.played).toEqual([]);
+    later(3_000);
+    act(() => cacheAdded?.('h1'));
+    expect(player.played).toEqual(['custom:h1']);
+    expect(spawnFloat).toHaveBeenCalledTimes(2);
+    expect(spawnFloat).toHaveBeenLastCalledWith(expect.any(String), 'peer-ada', 'note', resolveAccentColor('#3366ff', 'user-ada'));
+  });
+
+  it('replays only once', async () => {
+    await held();
+    act(() => cacheAdded?.('h1'));
+    act(() => cacheAdded?.('h1'));
+    expect(player.played).toEqual(['custom:h1']);
+  });
+
+  it('is dropped once the sender is muted', async () => {
+    const { hook } = await held();
+    hook.rerender({ mutedUserIds: ['user-ada'] });
+    act(() => cacheAdded?.('h1'));
+    expect(player.played).toEqual([]);
+  });
+
+  it('is dropped once nobody advertises the clip', async () => {
+    await held();
+    act(() => writePresence((s) => ({ ...s, peers: [peer('peer-ada', 'user-ada', [])] })));
+    act(() => cacheAdded?.('h1'));
+    expect(player.played).toEqual([]);
+  });
+
+  it('is dropped once custom clips are off', async () => {
+    const { hook } = await held();
+    hook.rerender({ customEnabled: false });
+    act(() => cacheAdded?.('h1'));
+    expect(player.played).toEqual([]);
+  });
+
+  it('is dropped while six voices are sounding', async () => {
+    const { deliver } = await held({ peers: [ada, ...fillers] });
+    fillVoices(deliver);
+    act(() => cacheAdded?.('h1'));
+    expect(player.played).not.toContain('custom:h1');
+  });
+
+  it('is dropped once its bytes take ten seconds or more', async () => {
+    await held();
+    later(10_000);
+    act(() => cacheAdded?.('h1'));
+    expect(player.played).toEqual([]);
+  });
+});
+
+describe('the decoded cache', () => {
+  it('is dropped when the soundboard turns off', () => {
+    const { hook } = mount();
+    expect(clearDecodedCache).not.toHaveBeenCalled();
+    hook.rerender({ enabled: false });
+    expect(clearDecodedCache).toHaveBeenCalledTimes(1);
+  });
+
+  it('is dropped when synced sounds are cleared', () => {
+    mount();
+    act(() => storageCleared?.());
+    expect(clearDecodedCache).toHaveBeenCalledTimes(1);
+  });
+});
