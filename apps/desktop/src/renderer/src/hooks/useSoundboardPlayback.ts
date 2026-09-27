@@ -16,7 +16,7 @@ import {
   type PendingTrigger,
   type RateState,
 } from '../lib/soundboardTriggers';
-import { clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
+import { activeVoices, clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
 import { clipRef } from '../lib/soundboardRefs';
 import { pickNoteGlyph } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
@@ -99,7 +99,6 @@ export function useSoundboardPlayback({
   selfColor,
   spawnFloat,
 }: SoundboardPlaybackArgs): SoundboardPlayback {
-  const activeVoicesRef = useRef(0);
   const localRateRef = useRef<RateState | undefined>(undefined);
   /** Keyed on the stable userId, never msg.from — see the inbound handler. */
   const peerRatesRef = useRef<Record<string, RateState>>({});
@@ -137,12 +136,7 @@ export function useSoundboardPlayback({
   const pendingTriggersRef = useRef<Map<string, PendingTrigger>>(new Map());
 
   const play = useCallback(
-    (source: SoundboardClipSource, clipId: string): Promise<boolean> => {
-      activeVoicesRef.current += 1;
-      return playClip(clipId, source, volumeRef.current, () => {
-        activeVoicesRef.current = Math.max(0, activeVoicesRef.current - 1);
-      });
-    },
+    (source: SoundboardClipSource, clipId: string): Promise<boolean> => playClip(clipId, source, volumeRef.current),
     [],
   );
 
@@ -207,7 +201,7 @@ export function useSoundboardPlayback({
       // from for the lifetime of the app.
       pruneRateStates(peerRatesRef.current, now, PEER_TRIGGER_POLICY);
       peerRatesRef.current[rateKey] = rate.state;
-      if (!canPlayTrigger(activeVoicesRef.current)) return;
+      if (!canPlayTrigger(activeVoices())) return;
       const { source, clipId, from } = msg;
       void play(source, clipId).then((played) => {
         // Sync is a background pull, so a peer can fire a clip before this
@@ -233,7 +227,7 @@ export function useSoundboardPlayback({
       if (!pending || !enabledRef.current || !customEnabledRef.current) return;
       if (isSenderMuted(pending.fromUserId, mutedUserIdsRef.current)) return;
       if (!isTriggerAdvertised(hash, readPresence().peers, activeOwnHashesRef.current)) return;
-      if (!canPlayTrigger(activeVoicesRef.current)) return;
+      if (!canPlayTrigger(activeVoices())) return;
       void play('custom', hash);
       spawnNoteFor(pending.fromPeerId);
     });
@@ -244,7 +238,7 @@ export function useSoundboardPlayback({
       // `blocked` covers both server-side states. Checked locally rather than
       // left to the relay because playback here is optimistic: dropped only at
       // the server, this user would hear every clip and the room would hear none.
-      if (blocked || !enabled || !canPlayTrigger(activeVoicesRef.current)) return;
+      if (blocked || !enabled || !canPlayTrigger(activeVoices())) return;
       const now = Date.now();
       const ref = clipRef(source, clipId);
       // Rate gate lives HERE, not in the panel: hotkeys and MIDI pads are

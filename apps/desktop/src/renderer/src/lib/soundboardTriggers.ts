@@ -1,6 +1,6 @@
 // Pure decision logic for inbound soundboard triggers (the style of
-// sfxTriggers.ts) — hooks.useSoundboardPlayback owns the active-voice count
-// and the per-peer rate states, and calls into these before playing anything.
+// sfxTriggers.ts) — hooks.useSoundboardPlayback owns the per-peer rate states
+// and calls into these before playing anything; the player counts the voices.
 
 /** Hard cap on simultaneous soundboard voices — spam/abuse guard, not a UX choice. */
 export const MAX_CONCURRENT_SOUNDBOARD_VOICES = 6;

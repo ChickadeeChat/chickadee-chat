@@ -156,7 +156,7 @@ export function SoundboardTrimEditor({ clip, soundboardVolume, onClose }: Soundb
     }
     if (!selection) return;
     const range = selection === 'full' ? { startMs: 0, endMs: fullMs } : selection;
-    void playClip(base.hash, 'custom', soundboardVolume, undefined, true, { ...range, ...trimEdgeFades(range, fullMs) });
+    void playClip(base.hash, 'custom', soundboardVolume, true, { ...range, ...trimEdgeFades(range, fullMs) });
   }
 
   async function save(): Promise<void> {

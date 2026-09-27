@@ -126,7 +126,7 @@ export function ClipRow({
         aria-label={previewing ? `Stop preview of ${clip.name}` : `Preview ${clip.name}`}
         disabled={disabled && !previewing}
         onClick={() =>
-          previewing ? stopClipPreview() : void playClip(clip.hash, 'custom', soundboardVolume, undefined, true)
+          previewing ? stopClipPreview() : void playClip(clip.hash, 'custom', soundboardVolume, true)
         }
       >
         {previewing ? <Square size={14} /> : <Play size={14} />}

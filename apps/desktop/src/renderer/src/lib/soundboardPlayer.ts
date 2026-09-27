@@ -26,6 +26,8 @@ const DECODED_CACHE_CAP = 12;
  * clip already sounding finishes (or is stopped) on its own either way.
  */
 const playing = new Map<string, AudioBufferSourceNode>();
+/** Triggered clips decoding or sounding, previews excluded: what the voice cap counts. */
+let voices = 0;
 let activePreview: { src: AudioBufferSourceNode; clipId: string } | null = null;
 const previewListeners = new Set<() => void>();
 // Bumped on every stop, so a preview whose decode resolves after a newer click
@@ -35,6 +37,10 @@ let previewSeq = 0;
 function setActivePreview(next: typeof activePreview): void {
   activePreview = next;
   previewListeners.forEach((listener) => listener());
+}
+
+export function activeVoices(): number {
+  return voices;
 }
 
 export function subscribeClipPreview(listener: () => void): () => void {
@@ -147,43 +153,44 @@ export interface ClipSlice extends SoundboardTrimRange {
  * cleanly with live voice without any new mixing logic. Never touches the
  * mic-capture graph, so it can't be sent as outbound voice.
  *
- * `onEnded`, if given, fires exactly once — on real playback end, or
- * immediately if playback never started (no context, no decodable bytes, or a
- * THROWN failure) — so a caller tracking a concurrency count can always pair
- * one decrement with one call, regardless of which path this took.
+ * A triggered (non-preview) clip holds one of `activeVoices()` from this call
+ * until it ends, or releases it at once if it never starts (no context, no
+ * decodable bytes, or a THROWN failure).
  *
- * Resolves with whether playback actually STARTED, which `onEnded` alone cannot
- * say: the commonest false is a custom clip whose bytes this device has not
- * synced yet, and that is the one case a caller can still act on (see
- * useSoundboardPlayback's pending-trigger replay).
+ * Resolves with whether playback actually STARTED: the commonest false is a
+ * custom clip whose bytes this device has not synced yet, and that is the one
+ * case a caller can still act on (see useSoundboardPlayback's pending-trigger
+ * replay).
  *
  * The throw case is why the whole body is wrapped: `getDecodedClip` returns
  * null for a failed decode but still propagates a rejection from the bytes
- * fetch beneath it (a preset's `fetch`, or the cache-read IPC). Callers invoke
- * this as `void playClip(...)`, so such a rejection would be swallowed with
- * the concurrency count already incremented and no `onended` coming — six of
- * those and MAX_CONCURRENT_SOUNDBOARD_VOICES silently wedges the soundboard
+ * fetch beneath it (a preset's `fetch`, or the cache-read IPC). A voice held
+ * by each of six such rejections would wedge MAX_CONCURRENT_SOUNDBOARD_VOICES
  * shut until the app is reloaded.
  */
 export async function playClip(
   clipId: string,
   source: SoundboardClipSource,
   cueVolume: number,
-  onEnded?: () => void,
   preview = false,
   slice?: ClipSlice,
 ): Promise<boolean> {
   if (preview) stopClipPreview();
   const seq = preview ? previewSeq : 0;
+  // From the call, not the start: a clip still decoding already holds its voice.
+  if (!preview) voices += 1;
+  const release = (): void => {
+    if (!preview) voices -= 1;
+  };
   try {
     const ctx = getSharedAudioContext();
     if (!ctx) {
-      onEnded?.();
+      release();
       return false;
     }
     const buffer = await getDecodedClip(ctx, clipId, source);
     if (!buffer || (preview && seq !== previewSeq)) {
-      onEnded?.();
+      release();
       return false;
     }
 
@@ -208,12 +215,12 @@ export async function playClip(
       // Only if it is still OURS: a restart registers its replacement before
       // this fires, and deleting blindly would drop the live node's entry.
       if (playing.get(cacheKey) === src) playing.delete(cacheKey);
-      onEnded?.();
+      release();
     };
     // Retrigger restarts rather than layering. Stacking four copies of one
     // buffer phases against itself, and it spends the concurrency cap on a
-    // sound already playing. `stop()` fires the old node's `onended`, so the
-    // voice count is decremented for it exactly once, as ever.
+    // sound already playing. `stop()` fires the old node's `onended`, which
+    // releases its voice.
     playing.get(cacheKey)?.stop();
     // `start()` before `set`, never after: a node registered and then failing to
     // start would leave an unstarted node in the map, and `stop()` on one of
@@ -225,7 +232,7 @@ export async function playClip(
     playing.set(cacheKey, src);
     return true;
   } catch {
-    onEnded?.();
+    release();
     return false;
   }
 }

@@ -25,16 +25,13 @@ const player = vi.hoisted(() => {
 });
 
 vi.mock('../lib/soundboardPlayer', () => ({
+  activeVoices: () => player.live.size,
   clearDecodedCache: vi.fn(),
-  playClip: vi.fn(async (clipId: string, source: string, _volume: number, onEnded?: () => void) => {
-    if (player.missing.has(clipId)) {
-      onEnded?.();
-      return false;
-    }
+  playClip: vi.fn(async (clipId: string, source: string) => {
+    if (player.missing.has(clipId)) return false;
     player.played.push(`${source}:${clipId}`);
     const end = (): void => {
       player.live.delete(end);
-      onEnded?.();
     };
     player.live.add(end);
     return true;

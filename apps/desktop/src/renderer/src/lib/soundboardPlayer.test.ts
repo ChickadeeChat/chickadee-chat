@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  activeVoices,
   clearDecodedCache,
   evictOldest,
   playClip,
@@ -70,7 +71,7 @@ describe('evictOldest', () => {
   });
 });
 
-describe('preview playback', () => {
+describe('playClip', () => {
   let createdSources: FakeSourceNode[];
   let createdGains: { gain: { setValueAtTime: ReturnType<typeof vi.fn>; linearRampToValueAtTime: ReturnType<typeof vi.fn> } }[];
 
@@ -111,12 +112,12 @@ describe('preview playback', () => {
   });
 
   it('stops an ongoing preview when a different clip preview starts', async () => {
-    await playClip('clip-1', 'custom', 1, undefined, true);
+    await playClip('clip-1', 'custom', 1, true);
     expect(createdSources).toHaveLength(1);
     expect(createdSources[0].start).toHaveBeenCalledTimes(1);
     expect(createdSources[0].stop).not.toHaveBeenCalled();
 
-    await playClip('clip-2', 'custom', 1, undefined, true);
+    await playClip('clip-2', 'custom', 1, true);
     expect(createdSources).toHaveLength(2);
     expect(createdSources[0].stop).toHaveBeenCalledTimes(1);
     expect(createdSources[1].start).toHaveBeenCalledTimes(1);
@@ -125,7 +126,7 @@ describe('preview playback', () => {
 
   it('never stops a triggered clip when a preview starts', async () => {
     await playClip('clip-1', 'custom', 1);
-    await playClip('clip-2', 'custom', 1, undefined, true);
+    await playClip('clip-2', 'custom', 1, true);
     expect(createdSources).toHaveLength(2);
     expect(createdSources[0].stop).not.toHaveBeenCalled();
 
@@ -135,7 +136,7 @@ describe('preview playback', () => {
   });
 
   it('stops active preview via stopClipPreview', async () => {
-    await playClip('clip-1', 'custom', 1, undefined, true);
+    await playClip('clip-1', 'custom', 1, true);
     expect(createdSources[0].stop).not.toHaveBeenCalled();
 
     stopClipPreview();
@@ -152,8 +153,8 @@ describe('preview playback', () => {
       .mockReturnValueOnce(firstReadPromise)
       .mockResolvedValueOnce(new Uint8Array([4, 5, 6]));
 
-    const firstPlay = playClip('clip-slow', 'custom', 1, undefined, true);
-    const secondPlay = playClip('clip-fast', 'custom', 1, undefined, true);
+    const firstPlay = playClip('clip-slow', 'custom', 1, true);
+    const secondPlay = playClip('clip-fast', 'custom', 1, true);
 
     await secondPlay;
     expect(createdSources).toHaveLength(1);
@@ -173,13 +174,13 @@ describe('preview playback', () => {
     expect(previewingClipId()).toBeNull();
     expect(listener).not.toHaveBeenCalled();
 
-    await playClip('clip-2', 'custom', 1, undefined, true);
+    await playClip('clip-2', 'custom', 1, true);
     expect(previewingClipId()).toBe('clip-2');
 
     stopClipPreview();
     expect(previewingClipId()).toBeNull();
 
-    await playClip('clip-3', 'custom', 1, undefined, true);
+    await playClip('clip-3', 'custom', 1, true);
     createdSources[2].onended?.();
     expect(previewingClipId()).toBeNull();
     expect(listener).toHaveBeenCalledTimes(4);
@@ -188,15 +189,15 @@ describe('preview playback', () => {
   });
 
   it('ignores a replaced preview ending after its successor started', async () => {
-    await playClip('clip-1', 'custom', 1, undefined, true);
-    await playClip('clip-2', 'custom', 1, undefined, true);
+    await playClip('clip-1', 'custom', 1, true);
+    await playClip('clip-2', 'custom', 1, true);
 
     createdSources[0].onended?.();
     expect(previewingClipId()).toBe('clip-2');
   });
 
   it('plays only a slice, fading the edges it was given', async () => {
-    await playClip('clip-1', 'custom', 0.8, undefined, true, { startMs: 1500, endMs: 4000, fadeInMs: 10, fadeOutMs: 10 });
+    await playClip('clip-1', 'custom', 0.8, true, { startMs: 1500, endMs: 4000, fadeInMs: 10, fadeOutMs: 10 });
     expect(createdSources[0].start).toHaveBeenCalledWith(0, 1.5, 2.5);
     const { gain } = createdGains[0];
     expect(gain.setValueAtTime).toHaveBeenCalledWith(0, 0);
@@ -206,7 +207,7 @@ describe('preview playback', () => {
   });
 
   it('leaves an unfaded edge at full volume', async () => {
-    await playClip('clip-1', 'custom', 0.8, undefined, true, { startMs: 0, endMs: 4000, fadeInMs: 0, fadeOutMs: 10 });
+    await playClip('clip-1', 'custom', 0.8, true, { startMs: 0, endMs: 4000, fadeInMs: 0, fadeOutMs: 10 });
     const { gain } = createdGains[0];
     expect(gain.setValueAtTime).toHaveBeenCalledWith(0.8, 0);
     expect(gain.linearRampToValueAtTime).toHaveBeenCalledTimes(1);
@@ -217,5 +218,44 @@ describe('preview playback', () => {
     expect(createdSources[0].start).toHaveBeenCalledWith();
     expect(createdGains[0].gain.setValueAtTime).toHaveBeenCalledWith(0.8, 0);
     expect(createdGains[0].gain.linearRampToValueAtTime).not.toHaveBeenCalled();
+  });
+
+  // The count is module state other tests leave raised, so these read it relative to where they start.
+  it('holds a voice from the call until the clip ends', async () => {
+    const base = activeVoices();
+    const started = playClip('clip-1', 'custom', 1);
+    expect(activeVoices()).toBe(base + 1);
+    expect(await started).toBe(true);
+    expect(activeVoices()).toBe(base + 1);
+    createdSources[0].onended?.();
+    expect(activeVoices()).toBe(base);
+  });
+
+  it('releases the voice at once when the clip cannot start', async () => {
+    const base = activeVoices();
+    vi.mocked(window.chickadee!.soundboard.cache.read)
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(new Error('cache read failed'));
+    expect(await playClip('not-synced', 'custom', 1)).toBe(false);
+    expect(await playClip('unreadable', 'custom', 1)).toBe(false);
+    expect(activeVoices()).toBe(base);
+  });
+
+  it('holds no voice for a preview', async () => {
+    const base = activeVoices();
+    await playClip('clip-1', 'custom', 1, true);
+    expect(activeVoices()).toBe(base);
+  });
+
+  it('restarts a retriggered clip rather than layering it, releasing the voice it stopped', async () => {
+    const base = activeVoices();
+    await playClip('clip-1', 'custom', 1);
+    await playClip('clip-1', 'custom', 1);
+    expect(createdSources[0].stop).toHaveBeenCalledTimes(1);
+    createdSources[0].onended?.();
+    expect(activeVoices()).toBe(base + 1);
+    // The stopped node's end must not unregister its replacement.
+    await playClip('clip-1', 'custom', 1);
+    expect(createdSources[1].stop).toHaveBeenCalledTimes(1);
   });
 });
