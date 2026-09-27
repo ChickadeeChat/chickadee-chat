@@ -54,10 +54,10 @@ function pushToRenderer(channel: string, payload?: unknown): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 }
 
-export function configureChatImageCache(): void {
+export function configureChatImageCache(): Promise<void> {
   mkdirSync(cacheDir(), { recursive: true });
-  // Fire-and-forget: a directory scan must never delay window creation.
-  void sweepCache();
+  // Fire-and-forget (returned only for tests): a directory scan must never delay window creation.
+  const swept = sweepCache();
 
   // Backs every <img src> in chat. Serving the file rather than handing the
   // renderer bytes is what removes the object-URL lifecycle entirely: the src is
@@ -122,6 +122,9 @@ export function configureChatImageCache(): void {
     const image = nativeImage.createFromDataURL(dataUrl);
     if (!image.isEmpty()) clipboard.writeImage(image);
   });
+
+  app.on('will-quit', destroyImageWrites);
+  return swept;
 }
 
 const MAX_CACHE_PROBE_BATCH = 256;

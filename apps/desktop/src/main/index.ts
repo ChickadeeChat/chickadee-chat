@@ -25,7 +25,7 @@ import {
 } from './sharedFolder';
 import { configureSoundboard, setSoundboardMainWindow } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
-import { configureChatImageCache, destroyImageWrites, setChatImageMainWindow } from './chatImageCache';
+import { configureChatImageCache, setChatImageMainWindow } from './chatImageCache';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx, setCustomSfxMainWindow } from './customSfx';
 import { configureAutoUpdate, setAutoUpdateMainWindow } from './autoUpdate';
@@ -377,7 +377,6 @@ app.on('will-quit', () => {
   // Synchronous, so the last messages of a session survive a clean quit rather
   // than dying with the debounce timer.
   flushChatHistory();
-  destroyImageWrites();
   // Fire-and-forget: will-quit can't await, and the OS reclaims the port on
   // exit regardless. This just closes peers cleanly when there's time.
   void stopLocalSignaling();
