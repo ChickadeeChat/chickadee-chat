@@ -26,6 +26,12 @@ P2P file transfer (push to a person) and the shared folder (a host publishes, vi
 - **Auto-chosen names are collision-suffixed Explorer-style** (`suffixedFileName` checks the target, its `.part` and active saves).
 - **Every `.part` write in main goes through one keyed sink (`main/partSink.ts`)**: file saves by transferId (landing is the rename plus Mark-of-the-Web) and the chat image and soundboard caches by hash (landing re-hashes before the rename). The final name appears only when a write lands, so a torn transfer never looks finished, and an end that fails removes its `.part`. A key stays held until its end settles, because a second write of the same hash opening meanwhile would truncate the `.part` being verified and could land a torn file under a verified name; an abort frees its key at once, so a retry right behind it can reopen. `will-quit` destroys open streams and batch state.
 
+## Content caches (main)
+
+- **The chat image and soundboard caches are one module, `main/contentCache.ts`**, each an instance over `userData/<dir>/<sha256><ext>`. The renderer names only a hash; every method taking one validates it (sanitized hash, one of the cache's extensions) before it becomes a path, and `resolve` is the only way a `chickadee-img://` name does.
+- **A file's mtime IS its last-used time**: every read touches it (best effort, un-awaited), instead of a second index that could drift from the bytes.
+- **Retention is planned purely (`main/contentCacheLogic.ts`) over one partition**: the files backing a hash the cache keeps (clips the manifest references; images keep none), the evictable rest, crash debris (`.tmp-*`, `*.part`), and foreign files, which nothing ever deletes. The startup sweep removes debris, evictable files past the TTL, then the coldest past the byte cap, and reports kept hashes with no file. The kept set is read BEFORE the scan, or a file added mid-scan would be reported missing and its record deleted. After each accepted file a debounced, single-flight budget check drops the coldest evictable files past the cap, since a peer flooding fresh hashes grows a cache that age alone cannot bound.
+
 ## Upload and download limits
 
 - **One upload cap (`uploadLimitMbps`) throttles every upload**, the shared folder's included, through one shared token bucket (`lib/transferLimits.ts` over the pure `lib/tokenBucket.ts`), awaited per chunk via `createSendLink`'s `throttle`, because a DataChannel otherwise competes with the call's media for the uplink. By default it binds only while in a room (`transferLimitScope`).

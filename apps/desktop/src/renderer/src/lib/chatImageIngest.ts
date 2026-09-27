@@ -53,7 +53,7 @@ function drawTo(bitmap: ImageBitmap, width: number, height: number): HTMLCanvasE
  * the composer never holds an attachment a peer could ask for and not receive.
  *
  * Hashing happens in main, not here: one SHA-256 implementation, at the point
- * bytes hit disk (see chatImageCache.storeImage).
+ * bytes hit disk (see contentCache's `put`).
  */
 export async function ingestChatImage(file: File | Blob): Promise<IngestResult> {
   const bridge = window.chickadee;

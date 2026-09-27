@@ -109,9 +109,9 @@ export interface InvokeChannels {
   'chickadee:chat-history-clear': (spaceId?: string, roomId?: string) => Promise<void>;
   'chickadee:chat-history-stats': () => Promise<{ bytes: number; rooms: number }>;
 
-  // Content-addressed chat image cache. `store` is the local-ingest path (main
-  // hashes and names the file); the begin/write/end/abort quartet is the P2P
-  // receive path, byte-for-byte the soundboard cache shape.
+  // The chat image cache (main/contentCache.ts, as the soundboard's is).
+  // `store` is the local-ingest path (main hashes and names the file); the
+  // begin/write/end/abort quartet is the P2P receive path.
   'chickadee:chat-image-store': (bytes: Uint8Array, mime: ChatImageMime) => Promise<string | null>;
   'chickadee:chat-image-has-many': (items: { hash: string; mime: ChatImageMime }[]) => Promise<boolean[]>;
   'chickadee:chat-image-read': (hash: string, mime: ChatImageMime) => Promise<Uint8Array | null>;
