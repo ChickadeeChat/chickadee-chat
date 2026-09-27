@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { sanitizeChatImage, type ChatImageMeta, type ChatImageMime } from '@chickadee/shared';
+import type { ChatImageMeta, ChatImageMime } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import type { FloatParticles } from './useFloatParticles';
@@ -207,10 +207,7 @@ export function useRoomChat({
       // attribution survives a sender's reconnect or departure — the peer
       // lookup is only for the name snapshot.
       const peer = peers.find((p) => p.id === msg.from);
-      // Re-sanitized rather than trusted: a Space may point at ANY signaling
-      // server, so "the server validated it" is not an invariant here — and this
-      // metadata sizes a layout box and names a cache file.
-      const image = sanitizeChatImage(msg.image);
+      const { image } = msg;
       const message: ChatMessage = {
         id: msg.mid,
         userId: msg.userId,

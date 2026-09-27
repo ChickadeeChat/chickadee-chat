@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  sanitizeFileOfferFiles,
-  sanitizeFileOfferMeta,
   sanitizeSaveFileName,
   type NonMirrorMessage,
   type PeerId,
@@ -201,14 +199,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     return subscribe((msg) => {
       switch (msg.type) {
         case 'file-offer': {
-          const meta = sanitizeFileOfferMeta(msg.name, msg.size);
-          if (!meta) return;
-          let files: { name: string; size: number }[] | undefined;
-          if (msg.files !== undefined) {
-            const sanitized = sanitizeFileOfferFiles(msg.files);
-            if (!sanitized) return;
-            files = sanitized.map((f) => ({ ...f, name: sanitizeSaveFileName(f.name) }));
-          }
+          const files = msg.files?.map((f) => ({ ...f, name: sanitizeSaveFileName(f.name) }));
           const id = msg.transferId;
           if (isKnownOffer(id) || transfersRef.current.some((t) => t.id === id)) return;
           const presence = readPresence().spacePresence.find((p) => p.peer.id === msg.from);
@@ -219,8 +210,8 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
             fromName: presence?.peer.displayName ?? 'Someone',
             // Shown as it will be saved, so an invisible character can't dress
             // up an .exe as something else in the prompt.
-            name: sanitizeSaveFileName(meta.name),
-            size: files ? files.reduce((sum, f) => sum + f.size, 0) : meta.size,
+            name: sanitizeSaveFileName(msg.name),
+            size: files ? files.reduce((sum, f) => sum + f.size, 0) : msg.size,
             files,
           };
           receiveOffer(offer);

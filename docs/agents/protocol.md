@@ -6,7 +6,7 @@ The client/server message unions and the relay patterns: per-peer mirrors, the s
 
 - **`ClientMessage` and `ServerMessage` (`packages/shared/src/protocol.ts`) are separate discriminated unions**: the server stamps `from`, clients only set `to`. `@chickadee/shared` is split by domain and flat-re-exported from `src/index.ts`; import from `@chickadee/shared`, never a domain file.
 - **Relayed WebRTC messages are `offer`/`answer`/`ice-candidate` plus `relink`**, the mesh recovery teardown ("close your link to me; my fresh offer follows"). It exists because a recreated `RTCPeerConnection` mints a new DTLS certificate the remote's old pc can never accept, so both sides must rebuild.
-- **`parseServerMessage` rebuilds each message through its row in `SERVER_WIRE` (`packages/shared/src/wire.ts`)**: a fresh literal built with the shared sanitizers the server applies to the same fields, so listeners, the presence store and the Space record hold only what their types say, because a Space may point at ANY signaling server. A bad field is clamped, defaulted or stripped by its rule, a list drops a bad entry alone, and the message drops only when an id it needs is unusable. Rows so far cover presence and Space state; other types pass through unchecked. `parseClientMessage` checks only `type`.
+- **`parseServerMessage` rebuilds each message through its row in `SERVER_WIRE` (`packages/shared/src/wire.ts`)**: a fresh literal built with the shared sanitizers the server applies to the same fields, so listeners, the presence store and the Space record hold only what their types say, because a Space may point at ANY signaling server. A bad field is clamped, defaulted or stripped by its rule, a list drops a bad entry alone, and the message drops only when an id it needs is unusable; an unknown type drops too. Every server message type has a row and a sample in `wire.test.ts`, and typecheck fails on a type missing either. `parseClientMessage` checks only `type`.
 - **A wire string looks a table up with `Object.hasOwn`, never `in` or a bare index**, because an inherited key such as `toString` passes `in`, and the sender chooses the string.
 - **`hooks/useSignaling.ts` is the transport**: the socket, `send()`, `subscribe()`, and `setMirror()`. Every inbound message reaches its listeners first, then the presence store (`lib/presence.ts`: connection status, `selfId`, `peers` and the rest of what the server says about everyone), which it alone writes. `applyPresenceUpdate(state, msg)` is that store's pure, exported, unit-tested reducer; keep it pure.
 
@@ -16,7 +16,7 @@ Every per-peer state peers see about each other is a **mirror**, described once 
 
 Adding one:
 
-1. Add a field to `Peer` and a `*-state` message to both unions.
+1. Add a field to `Peer` and a `*-state` message to both unions. `wire.ts` generates the message's row from the table, but its `peer()` builds the field by the mirror's rule, and `wire.test.ts` needs a sample; typecheck insists on both.
 2. Add a `PEER_MIRRORS` row (`wire` / `patch` / `scope`, plus `join` if the join carries it; every space-scoped row must) and init the field in `handlers/room.ts` `handleJoin`.
 3. Set it on the **Local Peer** from the module that owns the value: `signaling.setMirror(type, payload)` in an effect keyed on that value, so every path that changes it (a toggle, `onended`, a teardown, Reset, Import) reaches the record. `signaling.send` takes a `NonMirrorMessage`, so a mirror cannot bypass the record.
 4. React to it in the mesh `subscribe` handler if it affects media.

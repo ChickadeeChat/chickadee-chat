@@ -138,10 +138,10 @@ describe('room chat: arrivals', () => {
     expect(playCue.mock.calls).toEqual([['chat-mention']]);
   });
 
-  it('keeps a valid image and drops a malformed one, since a Space may point at any server', () => {
+  it('keeps the image a message carries', () => {
     const { result } = mount();
     arrive({ mid: 'm1', image: IMAGE });
-    arrive({ mid: 'm2', image: { ...IMAGE, hash: 'not-a-hash' } });
+    arrive({ mid: 'm2' });
     expect(result.current.messages.map((m) => m.image)).toEqual([IMAGE, undefined]);
   });
 

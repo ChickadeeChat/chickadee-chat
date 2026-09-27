@@ -230,6 +230,18 @@ describe('useSignaling inbound messages', () => {
     expect(readPresence().spaceFallbackUrls).toEqual(['wss://ok.example']);
   });
 
+  // Room chat's listener tokenizes the text for mentions, which threw on anything but a string.
+  it('never hands a listener a chat line whose text is not a string', () => {
+    const signaling = connected();
+    const seen: string[] = [];
+    act(() => void signaling.current.subscribe((message) => seen.push(message.type)));
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    deliver({ type: 'chat', from: 'a', userId: 'user-a', text: { html: '<b>hi</b>' }, mid: 'm1' });
+
+    expect(seen).toEqual(['welcome']);
+  });
+
   it('stores a peer whose name is not a string as Anonymous', () => {
     connected();
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });

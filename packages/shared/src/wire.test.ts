@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, parseServerMessage } from './wire';
 import type { Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
-import { MAX_VOICE_PREF_LEN, type ChatImageMeta } from './sanitize';
+import { CHAT_MAX_LEN, MAX_VOICE_PREF_LEN, type ChatImageMeta } from './sanitize';
 
 describe('parseClientMessage / parseServerMessage', () => {
   it('parses a well-formed typed message', () => {
@@ -283,44 +283,10 @@ describe('parseServerMessage passes every message the server sends unchanged', (
 
 const parse = (message: Record<string, unknown>) => parseServerMessage(JSON.stringify(message));
 
-const REBUILT: ServerMessage['type'][] = [
-  'mic-state',
-  'speaking-state',
-  'cam-state',
-  'screen-state',
-  'deafen-state',
-  'status-state',
-  'avatar-state',
-  'voice-state',
-  'accent-state',
-  'soundboard-manifest-state',
-  'shared-folder-state',
-  'sink-state',
-  'space-peer-status',
-  'space-peer-soundboard',
-  'space-peer-shared-folder',
-  'welcome',
-  'peer-joined',
-  'peer-left',
-  'space-presence',
-  'space-peer-update',
-  'space-peer-remove',
-  'rooms-updated',
-  'space-renamed',
-  'owner-state',
-  'banner-state',
-  'space-ui-accent-state',
-  'ban-state',
-  'space-fallbacks-state',
-  'space-lock-state',
-  'space-shared-folders-state',
-  'room-lock-state',
-];
-
-describe('parseServerMessage rebuilds presence and Space state', () => {
+describe('parseServerMessage rebuilds each message field by field', () => {
   it('never lets a smuggled key through, at the top level or inside a peer', () => {
-    for (const type of REBUILT) {
-      for (const sample of SERVER_SAMPLES[type]) expect(parse({ ...sample, evil: 'x' }), type).toStrictEqual(sample);
+    for (const [type, samples] of Object.entries(SERVER_SAMPLES)) {
+      for (const sample of samples) expect(parse({ ...sample, evil: 'x' }), type).toStrictEqual(sample);
     }
     expect(parse({ type: 'peer-joined', peer: { ...PEER, evil: 'x' } })).toStrictEqual({ type: 'peer-joined', peer: PEER });
     expect(parse({ type: 'space-peer-update', presence: { ...OFFLINE, evil: 'x' } })).toStrictEqual({ type: 'space-peer-update', presence: OFFLINE });
@@ -463,5 +429,86 @@ describe('parseServerMessage rebuilds presence and Space state', () => {
     });
     expect(parse({ type: 'ban-state', spaceId: 'friday', bannedUsers: 'everyone' })).toStrictEqual({ type: 'ban-state', spaceId: 'friday', bannedUsers: [] });
     expect(parse({ type: 'space-lock-state', spaceId: 'friday', locked: 'yes' })).toStrictEqual({ type: 'space-lock-state', spaceId: 'friday', locked: false });
+  });
+
+  it('rebuilds a chat line by the rules the server relays it with', () => {
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 42, mid: 'm1' })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'hi' })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'x'.repeat(CHAT_MAX_LEN + 50), mid: 'm1' })).toStrictEqual({
+      type: 'chat',
+      from: ADA,
+      userId: 'user-ada',
+      text: 'x'.repeat(CHAT_MAX_LEN),
+      mid: 'm1',
+    });
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: '🔥', reaction: true, mid: 'm2', replyTo: 'm1', image: IMAGE })).toStrictEqual({
+      type: 'chat',
+      from: ADA,
+      userId: 'user-ada',
+      text: '🔥',
+      reaction: true,
+      mid: 'm2',
+    });
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'look', mid: 'm3', reaction: 'yes', image: { ...IMAGE, width: -1 } })).toStrictEqual({
+      type: 'chat',
+      from: ADA,
+      userId: 'user-ada',
+      text: 'look',
+      mid: 'm3',
+    });
+  });
+
+  it('drops a WebRTC signal it cannot hand to a peer connection, and keeps what it can', () => {
+    expect(parse({ type: 'offer', from: ADA, sdp: 'v=0' })).toBeNull();
+    expect(parse({ type: 'answer', from: ADA, sdp: { type: 'bogus', sdp: 'v=0' } })).toBeNull();
+    expect(parse({ type: 'ice-candidate', from: ADA, candidate: { sdpMid: '0' } })).toBeNull();
+    expect(parse({ type: 'relink' })).toBeNull();
+    expect(parse({ type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: 'junk' })).toStrictEqual({
+      type: 'soundboard-fetch-signal',
+      from: ADA,
+      requestId: 'req-1',
+      sdp: SDP,
+    });
+    expect(parse({ type: 'ice-candidate', from: ADA, candidate: { ...CANDIDATE, evil: 'x', sdpMLineIndex: 'zero' } })).toStrictEqual({
+      type: 'ice-candidate',
+      from: ADA,
+      candidate: { ...CANDIDATE, sdpMLineIndex: null },
+    });
+  });
+
+  it('rebuilds the relays by the rules the server applies to them', () => {
+    const files = [{ name: 'a.mp4', size: 10 }, { name: '', size: 20 }];
+    expect(parse({ type: 'file-offer', from: ADA, transferId: 'batch-1', name: 'a.mp4', size: 30, files })).toBeNull();
+    expect(parse({ type: 'file-offer', from: ADA, transferId: 'tr-1', name: 'a.mp4', size: -1 })).toBeNull();
+    expect(parse({ type: 'file-cancel', from: ADA, transferId: 'tr-1', reason: '   ' })).toStrictEqual({ type: 'file-cancel', from: ADA, transferId: 'tr-1' });
+    expect(parse({ type: 'soundboard-fetch-request', from: ADA, requestId: 'req-1', hashes: ['nope'] })).toBeNull();
+    expect(parse({ type: 'chat-image-fetch-request', from: ADA, requestId: 'req-1', hashes: [IMAGE.hash, 'nope'] })).toStrictEqual({
+      type: 'chat-image-fetch-request',
+      from: ADA,
+      requestId: 'req-1',
+      hashes: [IMAGE.hash],
+    });
+    expect(parse({ type: 'shared-folder-fetch-request', from: ADA, requestId: 'dl-1', files: [{ path: '../secret', size: 3 }] })).toBeNull();
+    expect(parse({ type: 'shared-folder-fetch-request', from: ADA, requestId: 'cat-1', rev: 'not-hex' })).toStrictEqual({
+      type: 'shared-folder-fetch-request',
+      from: ADA,
+      requestId: 'cat-1',
+    });
+    expect(parse({ type: 'soundboard-trigger', from: ADA, source: 'remote', clipId: 'air-horn' })).toBeNull();
+    expect(parse({ type: 'shared-folder-notice', from: ADA, shared: 'yes' })).toStrictEqual({ type: 'shared-folder-notice', from: ADA, shared: false });
+  });
+
+  it('drops a control message whose meaning is unknown', () => {
+    expect(parse({ type: 'kicked', scope: 'room', room: 'general', reason: 'vanished' })).toBeNull();
+    expect(parse({ type: 'kicked', scope: 'galaxy', spaceId: 'friday', reason: 'kicked' })).toBeNull();
+    expect(parse({ type: 'join-denied', spaceId: 'friday', reason: 'vanished' })).toBeNull();
+    expect(parse({ type: 'spotlight-busy', holderId: null })).toBeNull();
+    expect(parse({ type: 'spotlight-state', holderId: ADA, kind: 'hologram' })).toStrictEqual({ type: 'spotlight-state', holderId: ADA, kind: 'screen' });
+    expect(parse({ type: 'spotlight-state', holderId: null, kind: 'camera' })).toStrictEqual({ type: 'spotlight-state', holderId: null, kind: null });
+  });
+
+  it('drops a type it has no row for', () => {
+    expect(parse({ type: 'teleport', to: 'mars' })).toBeNull();
+    for (const type of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) expect(parse({ type }), type).toBeNull();
   });
 });
