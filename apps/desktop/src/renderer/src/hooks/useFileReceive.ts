@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { NonMirrorMessage, PeerId } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
-import { batchFileIo, openSaveIo } from '../lib/saveIo';
+import { batchFileIo, claimDestination, openSaveIo, releaseDestination } from '../lib/saveIo';
 import { declinesOffer } from '../lib/filePolicy';
 import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
@@ -30,6 +30,13 @@ export interface FileReceive {
   handleSenderCancel: (id: string, from: PeerId) => boolean;
 }
 
+type FileTransferBridge = Window['chickadee']['fileTransfer'];
+
+/** Where an offer lands: its one file's save, or its batch's folder. */
+function claimFor(bridge: FileTransferBridge, offer: IncomingOffer, ask: boolean) {
+  return claimDestination(bridge, offer.transferId, { single: !offer.files, ask, name: offer.name, bytes: offer.size });
+}
+
 /**
  * The receiving half: the one-at-a-time offer prompt, the trusted-sender
  * auto-accept, and accepting by pulling the offer's files to disk through main.
@@ -56,25 +63,31 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
     [send],
   );
 
+  const addReceiveCard = useCallback(
+    (offer: IncomingOffer) =>
+      addCard({
+        id: offer.transferId,
+        direction: 'receive',
+        peerName: offer.fromName,
+        fileName: offer.files ? offer.files[0].name : offer.name,
+        size: offer.size,
+        bytesDone: 0,
+        rateBps: 0,
+        status: 'connecting',
+        ...(offer.files ? { fileIndex: 0, fileCount: offer.files.length } : {}),
+      }),
+    [addCard],
+  );
+
   /**
    * Accepts by pulling the offer from the session it came from. Main already
    * holds the destination: the open save for a single file, the authorized
    * folder for a batch.
    */
   const startReceive = useCallback(
-    (offer: IncomingOffer, bridge: Window['chickadee']['fileTransfer']) => {
+    (offer: IncomingOffer, bridge: FileTransferBridge) => {
       const { transferId: id, files, size } = offer;
-      addCard({
-        id,
-        direction: 'receive',
-        peerName: offer.fromName,
-        fileName: files ? files[0].name : offer.name,
-        size,
-        bytesDone: 0,
-        rateBps: 0,
-        status: 'connecting',
-        ...(files ? { fileIndex: 0, fileCount: files.length } : {}),
-      });
+      addReceiveCard(offer);
       const requestId = pull.request({
         to: offer.fromPeerId,
         body: { transferId: id },
@@ -105,7 +118,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         },
       });
     },
-    [pull, addCard, track, patch, settleCard, handleProgress],
+    [pull, addReceiveCard, track, patch, settleCard, handleProgress],
   );
 
   const removeOffer = useCallback((id: string) => {
@@ -127,25 +140,14 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
   }, []);
 
   /**
-   * Trusted-sender path: authorize the dialog-less save, then accept without
+   * Trusted-sender path: claim the dialog-less save, then accept without
    * prompting. Any failure falls back to the manual prompt (never a silent
-   * decline).
+   * decline), a lack of room included: its Save As can pick another drive.
    */
   const autoAccept = useCallback(
     async (offer: IncomingOffer) => {
       const bridge = window.chickadee?.fileTransfer;
-      const id = offer.transferId;
-      let ok = false;
-      if (bridge) {
-        try {
-          ok = offer.files
-            ? (await bridge.authorizeAutoBatch(id)) != null
-            : (await bridge.beginAutoSave(id, offer.name)) != null;
-        } catch {
-          ok = false;
-        }
-      }
-      if (!ok || !bridge) {
+      if (!bridge || (await claimFor(bridge, offer, false)) !== 'ok') {
         enqueueOffer(offer);
         return;
       }
@@ -173,37 +175,29 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
     void (async () => {
       const id = offer.transferId;
       const bridge = window.chickadee?.fileTransfer;
-      // Authorize the destination behind the native dialog: Save As for a
-      // single file, one folder pick for a batch.
-      let authorized = false;
-      if (bridge) {
-        try {
-          authorized = offer.files
-            ? (await bridge.beginBatchSave(id)) != null
-            : (await bridge.beginSave(id, offer.name)) != null;
-        } catch {
-          authorized = false;
-        }
-      }
-      const wasCancelled = cancelledWhileDecidingRef.current.delete(id);
-      if (wasCancelled) {
+      // Behind the native dialog: Save As for a single file, one folder pick for a batch.
+      const claim = bridge ? await claimFor(bridge, offer, true) : 'refused';
+      if (cancelledWhileDecidingRef.current.delete(id)) {
         // Sender gave up while our dialog was open; the offer is already out
         // of the queue — drop whatever authorization we just acquired.
-        if (authorized && bridge) {
-          void (offer.files ? bridge.releaseBatch(id) : bridge.abortSave(id)).catch(() => undefined);
-        }
-      } else if (!authorized || !bridge) {
-        // Dialog cancelled (or no preload bridge): treat as a decline.
-        decline(offer);
-        removeOffer(id);
-      } else {
+        if (bridge && claim === 'ok') releaseDestination(bridge, id, !offer.files);
+      } else if (bridge && claim === 'ok') {
         startReceive(offer, bridge);
         removeOffer(id);
+      } else {
+        // A closed dialog (or no preload bridge) declines, and so does a
+        // destination short of room, on a card that says so.
+        decline(offer);
+        removeOffer(id);
+        if (claim === 'full') {
+          addReceiveCard(offer);
+          settleCard(id, 'error', { error: `Not enough disk space (${formatBytes(offer.size)} needed)` });
+        }
       }
       decidingRef.current = false;
       setDeciding(false);
     })();
-  }, [decline, removeOffer, startReceive]);
+  }, [decline, removeOffer, startReceive, addReceiveCard, settleCard]);
 
   const declineIncoming = useCallback(() => {
     const offer = offerQueueRef.current[0];

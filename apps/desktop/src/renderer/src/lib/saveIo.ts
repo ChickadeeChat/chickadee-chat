@@ -3,6 +3,35 @@ import type { ReceiverIo } from '../webrtc/transferQueue';
 
 type FileTransferBridge = Window['chickadee']['fileTransfer'];
 
+/** Gives back a claimed destination: one file's open save (its `.part` goes too), or a batch's folder. */
+export function releaseDestination(bridge: FileTransferBridge, id: string, single: boolean): void {
+  void (single ? bridge.abortSave(id) : bridge.releaseBatch(id)).catch(() => undefined);
+}
+
+/**
+ * Claims from main where a receive of `bytes` lands under `id`: one file's
+ * save, or a batch's folder, behind a dialog when `ask`. `refused` covers a
+ * closed dialog; a claim short of room is given back before it answers `full`.
+ */
+export async function claimDestination(
+  bridge: FileTransferBridge,
+  id: string,
+  { single, ask, name, bytes }: { single: boolean; ask: boolean; name: string; bytes: number },
+): Promise<'ok' | 'refused' | 'full'> {
+  let granted: string | null = null;
+  try {
+    if (single) granted = await (ask ? bridge.beginSave(id, name) : bridge.beginAutoSave(id, name));
+    else granted = await (ask ? bridge.beginBatchSave(id) : bridge.authorizeAutoBatch(id));
+  } catch {
+    // A failed claim is a refused one.
+  }
+  if (granted == null) return 'refused';
+  const free = await bridge.freeSpace(id).catch(() => null);
+  if (free === null || free >= bytes) return 'ok';
+  releaseDestination(bridge, id, single);
+  return 'full';
+}
+
 /** Writes into a save main already opened under `id` (Save As, or a dialog-less save). */
 export function openSaveIo(bridge: FileTransferBridge, id: string): ReceiverIo {
   return {

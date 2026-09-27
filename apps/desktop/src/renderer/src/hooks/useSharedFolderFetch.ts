@@ -3,7 +3,7 @@ import { MAX_SHARED_FOLDER_FETCH_FILES, type PeerId } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { readPresence } from '../lib/presence';
 import type { PullFailure } from '../webrtc/pull';
-import { batchFileIo, openSaveIo } from '../lib/saveIo';
+import { batchFileIo, claimDestination, openSaveIo, releaseDestination } from '../lib/saveIo';
 import { readSetting } from '../lib/settings';
 import { downloadLimit } from '../lib/transferLimits';
 import { MAX_CATALOG_BYTES, parseCatalog, type Catalog, type DownloadItem } from '../lib/sharedFolderCatalog';
@@ -240,40 +240,29 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
     }
     if (!job.authorized) {
       const ask = readSetting('askWhereToSave') === true;
-      const first = job.items[0];
-      let ok = false;
-      try {
-        if (job.single) {
-          ok = (await (ask ? bridge.beginSave(job.id, first.name) : bridge.beginAutoSave(job.id, first.name))) != null;
-        } else {
-          ok = (await (ask ? bridge.beginBatchSave(job.id) : bridge.authorizeAutoBatch(job.id))) != null;
-        }
-      } catch {
-        ok = false;
-      }
-      const dropSave = (): void => {
-        void (job.single ? bridge.abortSave(job.id) : bridge.releaseBatch(job.id)).catch(() => undefined);
-      };
+      const needed = job.total - job.doneBytes;
+      const claim = await claimDestination(bridge, job.id, {
+        single: job.single,
+        ask,
+        name: job.items[0].name,
+        bytes: needed,
+      });
       // Cancelled while the dialog was open: give back what it just granted.
       if (!isRunning(job)) {
-        if (ok) dropSave();
+        if (claim === 'ok') releaseDestination(bridge, job.id, job.single);
         return;
       }
-      if (!ok) {
+      if (claim === 'full') {
+        fail(job, `Not enough disk space (${formatBytes(needed)} needed)`, false);
+        return;
+      }
+      if (claim === 'refused') {
         if (ask) settleCard(job.id, 'cancelled');
         else fail(job, 'Could not save', false);
         return;
       }
-      const needed = job.total - job.doneBytes;
-      const free = await bridge.freeSpace(job.id).catch(() => null);
-      if (free !== null && free < needed) {
-        dropSave();
-        fail(job, `Not enough disk space (${formatBytes(needed)} needed)`, false);
-        return;
-      }
       job.authorized = !job.single;
     }
-    if (!isRunning(job)) return;
     job.host = host;
     requestChunk(job);
   };

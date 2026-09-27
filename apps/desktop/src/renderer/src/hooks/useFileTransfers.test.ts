@@ -26,6 +26,7 @@ const bridge = {
   abortSave: vi.fn(),
   releaseBatch: vi.fn(),
   showInFolder: vi.fn(),
+  freeSpace: vi.fn(),
 };
 
 beforeAll(async () => {
@@ -53,6 +54,7 @@ beforeEach(() => {
   bridge.endSave.mockResolvedValue('D:/in/file');
   bridge.abortSave.mockResolvedValue(undefined);
   bridge.releaseBatch.mockResolvedValue(undefined);
+  bridge.freeSpace.mockResolvedValue(null);
   writeSetting('transferLimitScope', 'room');
   writeSetting('incomingFiles', 'everyone');
   writeSetting('autoAcceptEnabled', false);
@@ -357,6 +359,33 @@ describe('useFileTransfers: receiving a push', () => {
     expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
     expect(wire.declined(sent, 't1')).toBe(false);
     expect(hook.result.current.transfers).toEqual([]);
+  });
+
+  it('declines a push the picked destination has no room for, on a card that says so', async () => {
+    bridge.freeSpace.mockResolvedValue(2);
+    const { hook, sent, deliver } = mount();
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    act(() => hook.result.current.acceptIncoming());
+    await flush();
+
+    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'Not enough disk space (3 B needed)' });
+    expect(wire.declined(sent, 't1')).toBe(true);
+    expect(wire.accepted(sent, 't1')).toBe(false);
+    expect(bridge.abortSave).toHaveBeenCalledWith('t1');
+  });
+
+  it("falls back to the prompt when there is no room where a trusted sender's push would land", async () => {
+    writeSetting('autoAcceptEnabled', true);
+    writeSetting('autoAcceptUsers', [{ userId: PEER.userId, displayName: PEER.displayName }]);
+    bridge.freeSpace.mockResolvedValue(2);
+    const { hook, sent, deliver } = mount();
+    deliver({ type: 'file-offer', transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
+    await flush();
+
+    expect(hook.result.current.incomingOffer?.transferId).toBe('b1');
+    expect(bridge.releaseBatch).toHaveBeenCalledWith('b1');
+    expect(wire.accepted(sent, 'b1')).toBe(false);
+    expect(wire.declined(sent, 'b1')).toBe(false);
   });
 
   it('ends a batch at its first failure, never opening the files after it', async () => {

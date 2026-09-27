@@ -465,6 +465,36 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     expect(ft().authorizeAutoBatch).toHaveBeenCalledTimes(1);
   });
 
+  it('ends a download the destination has no room for, giving back what it claimed', async () => {
+    ft().freeSpace.mockResolvedValueOnce(2);
+    const { hook, sent } = mount();
+    act(() => hook.result.current.download('user-1', 'P1', [file('a.txt', 3)], 'a.txt'));
+    await flush();
+    const job = hook.result.current.transfers[0];
+    expect(job).toMatchObject({ status: 'error', error: 'Not enough disk space (3 B needed)' });
+    expect(job.canRetry).toBeUndefined();
+    expect(ft().abortSave).toHaveBeenCalledWith(job.id);
+    expect(downloads(sent)).toEqual([]);
+  });
+
+  it('gives back a save granted after its download was cancelled', async () => {
+    let grant: (path: string | null) => void = () => {};
+    ft().beginAutoSave.mockImplementationOnce(
+      () =>
+        new Promise<string | null>((resolve) => {
+          grant = resolve;
+        }),
+    );
+    const { hook, sent } = mount();
+    act(() => hook.result.current.download('user-1', 'P1', [file('a.txt', 3)], 'a.txt'));
+    const id = hook.result.current.transfers[0].id;
+    act(() => hook.result.current.cancel(id));
+    grant('D:/in/a.txt');
+    await flush();
+    expect(ft().abortSave).toHaveBeenCalledWith(id);
+    expect(downloads(sent)).toEqual([]);
+  });
+
   it('lets a single-file download declined before any link be retried', async () => {
     const { hook, deliver, sent } = mount();
     act(() => hook.result.current.download('user-1', 'P1', [file('a.txt', 3)], 'a.txt'));
