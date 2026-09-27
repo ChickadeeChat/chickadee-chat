@@ -90,17 +90,7 @@ import { VideoMenu } from './components/VideoMenu';
 import { Logo } from './components/Logo';
 import { Modal } from './components/Modal';
 import { playCue } from './lib/sfx';
-
-/**
- * What an overlay needs from the compact dock, in CSS px: the panel's own width
- * plus `.backdrop--scrim`'s gutter on both sides. Mirrors styles.css — grep
- * `.modal-panel` / `.settings-panel` if either max-width moves.
- */
-const SCRIM_GUTTER_PX = 24;
-const MODAL_EXPAND_WIDTH = 420 + 2 * SCRIM_GUTTER_PX;
-const WIDE_MODAL_EXPAND_WIDTH = 780 + 2 * SCRIM_GUTTER_PX;
-/** The settings panel is 940px and goes full-bleed below a 900px viewport; this clears both. */
-const SETTINGS_EXPAND_WIDTH = 960;
+import { overlayDockWidth, overlayReservesEscape, type OpenOverlays } from './lib/overlays';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
 // cold start — each chunk loads the first time the modal opens. Named exports are
@@ -949,24 +939,33 @@ export function App(): React.JSX.Element {
     acceptIncoming: fileTransfers.acceptIncoming,
   });
 
-  // Sidebar actions open a real modal (Settings, Create Room, Room Settings, Space Settings,
-  // Add a Space) that needs more width than the compact dock strip. Rather than
-  // leave compact mode (which would re-show the room + re-decode video behind the
-  // modal, and persist the exit), temporarily widen the OS window while any of them is
+  const anyMenuOpen =
+    menus.inputMenuOpen ||
+    menus.outputMenuOpen ||
+    menus.inputModeMenuOpen ||
+    menus.videoMenuOpen ||
+    menus.reactionMenuOpen;
+  const openOverlays: OpenOverlays = {
+    settings: settingsOpen,
+    about: aboutOpen,
+    spaceSettings: spaceSettingsTarget != null,
+    roomSettings: roomSettingsRoom != null,
+    createRoom: createOpen,
+    spaceSetup: spaceSetup != null,
+    folderBrowser: browseTarget != null,
+    screenPicker: pickerOpen,
+    incomingOffer: incomingOffer != null,
+    takeover: pendingTakeover != null,
+    userMenu: userMenu != null,
+    barMenu: anyMenuOpen,
+  };
+  const escapeReserved = overlayReservesEscape(openOverlays);
+
+  // An overlay needs more width than the compact dock strip. Rather than leave
+  // compact mode (which would re-show the room + re-decode video behind the
+  // overlay, and persist the exit), temporarily widen the OS window while one is
   // open — the app stays compact and snaps back to the dock on close.
-  //
-  // The width is the open overlay's OWN. One flat number sized for the settings
-  // panel left every 420px dialog centered in a 960px window, i.e. half a screen
-  // of empty scrim, and the dock visibly lurching twice as far as it had to.
-  const overlayExpandWidth = !compactMode
-    ? 0
-    : settingsOpen || spaceSettingsTarget != null || roomSettingsRoom != null || aboutOpen
-      ? SETTINGS_EXPAND_WIDTH
-      : browseTarget != null
-        ? WIDE_MODAL_EXPAND_WIDTH
-        : createOpen || spaceSetup != null
-          ? MODAL_EXPAND_WIDTH
-          : 0;
+  const overlayExpandWidth = compactMode ? overlayDockWidth(openOverlays) : 0;
 
   useEffect(() => {
     // CSS px to window px: at 150% an unscaled 960 would be a 640px layout.
@@ -1276,26 +1275,9 @@ export function App(): React.JSX.Element {
   }, [stageUserId, joinVideo, setCompactMode]);
 
   const fillScreenAvailable = theater && stageStream != null;
-  const anyMenuOpen =
-    menus.inputMenuOpen ||
-    menus.outputMenuOpen ||
-    menus.inputModeMenuOpen ||
-    menus.videoMenuOpen ||
-    menus.reactionMenuOpen;
-  const anyOverlayOpen =
-    anyMenuOpen ||
-    settingsOpen ||
-    createOpen ||
-    roomSettingsRoom != null ||
-    spaceSettingsTarget != null ||
-    spaceSetup != null ||
-    aboutOpen ||
-    pendingTakeover != null ||
-    incomingOffer != null ||
-    browseTarget != null;
   const fillScreenState = useFillScreen({
     active: fillScreenAvailable && !compactMode,
-    escapeReserved: anyOverlayOpen,
+    escapeReserved,
   });
 
   useEffect(() => {
@@ -1310,7 +1292,7 @@ export function App(): React.JSX.Element {
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
-        !anyOverlayOpen &&
+        !escapeReserved &&
         chatEnabled &&
         !isTextEntryTarget(document.activeElement)
       ) {
@@ -1324,7 +1306,7 @@ export function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [anyOverlayOpen, chatEnabled, chatOpen, setChatVisible]);
+  }, [escapeReserved, chatEnabled, chatOpen, setChatVisible]);
 
   const errors = [mesh.micError, mesh.cameraError, mesh.screenError, chatImageError, modNotice].filter(Boolean);
   const showReconnecting = status === 'reconnecting';

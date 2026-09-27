@@ -49,6 +49,18 @@ describe('useFillScreen', () => {
     expect(result.current.fillScreen).toBe(false);
   });
 
+  it('leaves Escape and F to an overlay that reserves them', () => {
+    const { result, rerender } = setup({ active: true });
+    act(() => result.current.toggleFillScreen());
+    rerender({ active: true, escapeReserved: true });
+
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    expect(result.current.fillScreen).toBe(true);
+
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f' })));
+    expect(result.current.fillScreen).toBe(true);
+  });
+
   it('does not toggle fill screen on F when target is text entry', () => {
     const { result } = setup({ active: true });
     const input = document.createElement('input');
