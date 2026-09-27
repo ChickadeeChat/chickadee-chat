@@ -5,19 +5,23 @@ import { pathToFileURL } from 'node:url';
 import { app, clipboard, dialog, nativeImage, net, protocol, type BrowserWindow } from 'electron';
 import { CHAT_IMAGE_EXTS, MAX_CHAT_IMAGE_BYTES, sanitizeContentHash, type ChatImageMime } from '@chickadee/shared';
 import { sha256Hex } from './soundboardHash';
-import { cacheFileHash, planImageCacheSweep, planImageEviction } from './chatImageCacheLogic';
+import { cacheFileHash, planCacheSweep, planEviction, type CacheFileEntry } from './contentCacheLogic';
 import { markOfTheWeb } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
 import { createPartSink } from './partSink';
-import type { CacheFileEntry } from './soundboardLibraryLogic';
 import type { ChatImageStorageStats } from '../ipc/channels';
 
 /**
  * The content-addressed chat image cache on disk, shared by local ingest output
- * and images pulled from peers. One population with one lifetime — unlike the
- * soundboard cache there is no manifest and so no own/synced split, which is why
- * the retention planners are its own (see chatImageCacheLogic).
+ * and images pulled from peers. It keeps nothing: images YOU sent age out too,
+ * as Settings says, since there is no server copy anywhere in this app.
  */
+
+export const CHAT_IMAGE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** 8 peers x MAX_CHAT_IMAGE_FETCHES_PER_PEER x MAX_CHAT_IMAGE_BYTES — the per-peer session budget and this are one bound, stated twice. */
+export const MAX_CHAT_IMAGE_CACHE_BYTES = 512 * 1024 * 1024;
+const POLICY = { ttlMs: CHAT_IMAGE_TTL_MS, maxBytes: MAX_CHAT_IMAGE_CACHE_BYTES };
+const EXTS = Object.values(CHAT_IMAGE_EXTS);
 
 export function cacheDir(): string {
   return join(app.getPath('userData'), 'chat-image-cache');
@@ -37,7 +41,7 @@ export function cachePath(hash: string, mime: ChatImageMime): string {
  * path-traversal guard — nothing else may build a cache path from a URL.
  */
 export function resolveCachedImagePath(name: string): string | null {
-  return cacheFileHash(name) === null ? null : join(cacheDir(), name);
+  return cacheFileHash(name, EXTS) === null ? null : join(cacheDir(), name);
 }
 
 let mainWindow: BrowserWindow | null = null;
@@ -150,11 +154,11 @@ async function unlinkAll(names: readonly string[]): Promise<void> {
 }
 
 async function cachedImages(): Promise<CacheFileEntry[]> {
-  return (await scanCacheDir()).filter((entry) => cacheFileHash(entry.name) !== null);
+  return (await scanCacheDir()).filter((entry) => cacheFileHash(entry.name, EXTS) !== null);
 }
 
 async function sweepCache(): Promise<void> {
-  await unlinkAll(planImageCacheSweep(await scanCacheDir(), Date.now()).unlink);
+  await unlinkAll(planCacheSweep(await scanCacheDir(), EXTS, new Set(), Date.now(), POLICY).unlink);
 }
 
 /**
@@ -170,7 +174,7 @@ async function enforceBudget(): Promise<void> {
   if (budgetRunning) return;
   budgetRunning = true;
   try {
-    await unlinkAll(planImageEviction(await cachedImages()).map((e) => e.name));
+    await unlinkAll(planEviction(await cachedImages(), MAX_CHAT_IMAGE_CACHE_BYTES).map((e) => e.name));
   } catch {
     /* best effort */
   } finally {

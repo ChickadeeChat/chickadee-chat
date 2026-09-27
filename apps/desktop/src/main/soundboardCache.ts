@@ -5,13 +5,8 @@ import { app } from 'electron';
 import { sanitizeContentHash, type SoundboardStorageStats } from '@chickadee/shared';
 import { createPartSink } from './partSink';
 import { sha256Hex } from './soundboardHash';
-import {
-  CACHE_EXT,
-  partitionCache,
-  planCacheSweep,
-  planSyncedEviction,
-  type CacheFileEntry,
-} from './soundboardLibraryLogic';
+import { CACHE_EXT, MAX_SYNCED_CACHE_BYTES, SYNCED_CLIP_TTL_MS } from './soundboardLibraryLogic';
+import { partitionCache, planCacheSweep, planEviction, type CacheFileEntry } from './contentCacheLogic';
 
 /**
  * The content-addressed clip cache on disk, shared by local ingest output and
@@ -21,6 +16,7 @@ import {
  */
 
 let ownHashes: () => Set<string> = () => new Set();
+const EXTS = [CACHE_EXT];
 
 export function cacheDir(): string {
   return join(app.getPath('userData'), 'soundboard-cache');
@@ -76,9 +72,9 @@ export async function sweepCache(): Promise<string[]> {
   // add. Excluded, it is classified as synced and is far inside the TTL.
   const hashes = ownHashes();
   const entries = await scanCacheDir();
-  const plan = planCacheSweep(entries, hashes, Date.now());
+  const plan = planCacheSweep(entries, EXTS, hashes, Date.now(), { ttlMs: SYNCED_CLIP_TTL_MS, maxBytes: MAX_SYNCED_CACHE_BYTES });
   await unlinkAll(plan.unlink);
-  return plan.missingOwnHashes;
+  return plan.missingKept;
 }
 
 /**
@@ -95,8 +91,8 @@ async function enforceSyncedBudget(): Promise<void> {
   if (budgetRunning) return;
   budgetRunning = true;
   try {
-    const { synced } = partitionCache(await scanCacheDir(), ownHashes());
-    await unlinkAll(planSyncedEviction(synced).map((e) => e.name));
+    const { evictable } = partitionCache(await scanCacheDir(), EXTS, ownHashes());
+    await unlinkAll(planEviction(evictable, MAX_SYNCED_CACHE_BYTES).map((e) => e.name));
   } catch {
     /* best effort */
   } finally {
@@ -113,15 +109,15 @@ export function scheduleSyncedBudgetCheck(): void {
 }
 
 export async function storageStats(): Promise<SoundboardStorageStats> {
-  const { own, synced } = partitionCache(await scanCacheDir(), ownHashes());
+  const { kept, evictable } = partitionCache(await scanCacheDir(), EXTS, ownHashes());
   const sum = (entries: CacheFileEntry[]): number => entries.reduce((total, e) => total + e.sizeBytes, 0);
-  return { ownBytes: sum(own), syncedBytes: sum(synced), syncedCount: synced.length };
+  return { ownBytes: sum(kept), syncedBytes: sum(evictable), syncedCount: evictable.length };
 }
 
 /** Deletes every peer-synced clip; own clips are untouched. */
 export async function clearSyncedCache(): Promise<void> {
-  const { synced } = partitionCache(await scanCacheDir(), ownHashes());
-  await unlinkAll(synced.map((e) => e.name));
+  const { evictable } = partitionCache(await scanCacheDir(), EXTS, ownHashes());
+  await unlinkAll(evictable.map((e) => e.name));
 }
 
 export async function removeCachedClip(hash: string): Promise<void> {

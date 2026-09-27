@@ -9,28 +9,22 @@ import {
 } from '@chickadee/shared';
 import {
   MAX_SYNCED_CACHE_BYTES,
-  SYNCED_CLIP_TTL_MS,
   addIngestedClip,
   addManifestClip,
   applyClipTrim,
   applyLibraryEdit,
   applyTrimResult,
-  cacheFileHash,
   clipFileHashes,
   createGroup,
   deleteGroup,
   deriveClipName,
   defaultGroups,
-  isCacheDebris,
   makeRoomForGroup,
   moveClipToGroup,
   normalizeGroupEntry,
   normalizeManifestEntry,
   normalizeManifestFile,
   parseLibraryEdit,
-  partitionCache,
-  planCacheSweep,
-  planSyncedEviction,
   reconcileMissingFiles,
   reconcileOrphanGroups,
   reorderGroup,
@@ -41,7 +35,6 @@ import {
   setClipIcon,
   setClipShared,
   unreferencedHashes,
-  type CacheFileEntry,
 } from './soundboardLibraryLogic';
 
 const clip = (
@@ -655,177 +648,15 @@ describe('setGroupShared', () => {
   });
 });
 
-// --- Cache directory decisions ---
-
-const NOW = 1_700_000_000_000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** A syntactically valid lowercase sha256 digest — filenames are parsed with the real hash validator, not a loose split. */
+/** A syntactically valid lowercase sha256 digest. */
 const hex = (seed: string): string => seed.repeat(64).slice(0, 64);
 
 const OWN = hex('a');
 const SYNCED = hex('b');
 const STALE = hex('c');
 
-const entry = (name: string, ageMs = 0, sizeBytes = 88_000): CacheFileEntry => ({
-  name,
-  mtimeMs: NOW - ageMs,
-  sizeBytes,
-});
-
-describe('cacheFileHash', () => {
-  it('extracts the hash from a well-formed cache filename', () => {
-    expect(cacheFileHash(`${OWN}.mp3`)).toBe(OWN);
-  });
-
-  it('rejects anything that is not a <sha256>.mp3', () => {
-    expect(cacheFileHash(`${OWN}.part`)).toBeNull();
-    expect(cacheFileHash(`${OWN}.mp3.part`)).toBeNull();
-    expect(cacheFileHash('.tmp-9f1c-4b2a.mp3')).toBeNull();
-    expect(cacheFileHash('notes.txt')).toBeNull();
-    expect(cacheFileHash('.mp3')).toBeNull();
-  });
-
-  it('rejects a hash that is the wrong length or not lowercase hex', () => {
-    expect(cacheFileHash('abc123.mp3')).toBeNull();
-    expect(cacheFileHash(`${OWN.toUpperCase()}.mp3`)).toBeNull();
-    expect(cacheFileHash(`${'g'.repeat(64)}.mp3`)).toBeNull();
-  });
-});
-
-describe('isCacheDebris', () => {
-  it('recognizes an ingest temp file and a receive partial', () => {
-    expect(isCacheDebris('.tmp-9f1c-4b2a.mp3')).toBe(true);
-    expect(isCacheDebris(`${SYNCED}.mp3.part`)).toBe(true);
-  });
-
-  it('does not treat a real cached clip or a foreign file as debris', () => {
-    expect(isCacheDebris(`${OWN}.mp3`)).toBe(false);
-    expect(isCacheDebris('notes.txt')).toBe(false);
-  });
-});
-
-describe('partitionCache', () => {
-  it('splits files by whether the manifest claims their hash', () => {
-    const entries = [entry(`${OWN}.mp3`), entry(`${SYNCED}.mp3`), entry('.tmp-abc.mp3')];
-    const result = partitionCache(entries, new Set([OWN]));
-    expect(result.own.map((e) => e.name)).toEqual([`${OWN}.mp3`]);
-    expect(result.synced.map((e) => e.name)).toEqual([`${SYNCED}.mp3`]);
-    expect(result.debris.map((e) => e.name)).toEqual(['.tmp-abc.mp3']);
-    expect(result.missingOwnHashes).toEqual([]);
-  });
-
-  it('reports manifest hashes with no backing file', () => {
-    const result = partitionCache([entry(`${OWN}.mp3`)], new Set([OWN, STALE]));
-    expect(result.missingOwnHashes).toEqual([STALE]);
-  });
-
-  it('leaves an unrecognized foreign file out of every bucket, so the sweep never deletes it', () => {
-    const result = partitionCache([entry('user-notes.txt'), entry('cover.png')], new Set());
-    expect(result.own).toEqual([]);
-    expect(result.synced).toEqual([]);
-    expect(result.debris).toEqual([]);
-  });
-});
-
-describe('planCacheSweep', () => {
-  it('always unlinks crash debris, regardless of age', () => {
-    const entries = [entry('.tmp-abc.mp3'), entry(`${SYNCED}.mp3.part`)];
-    const plan = planCacheSweep(entries, new Set(), NOW);
-    expect(plan.unlink.sort()).toEqual(['.tmp-abc.mp3', `${SYNCED}.mp3.part`].sort());
-  });
-
-  it('evicts a synced clip past the TTL but keeps one inside it', () => {
-    const entries = [entry(`${STALE}.mp3`, SYNCED_CLIP_TTL_MS + DAY_MS), entry(`${SYNCED}.mp3`, DAY_MS)];
-    const plan = planCacheSweep(entries, new Set(), NOW);
-    expect(plan.unlink).toEqual([`${STALE}.mp3`]);
-  });
-
-  it('never evicts the user\'s own clips, however old', () => {
-    const entries = [entry(`${OWN}.mp3`, SYNCED_CLIP_TTL_MS * 100)];
-    const plan = planCacheSweep(entries, new Set([OWN]), NOW);
-    expect(plan.unlink).toEqual([]);
-  });
-
-  it('reports manifest entries whose cache file has vanished', () => {
-    const plan = planCacheSweep([entry(`${OWN}.mp3`)], new Set([OWN, STALE]), NOW);
-    expect(plan.missingOwnHashes).toEqual([STALE]);
-    expect(plan.unlink).toEqual([]);
-  });
-
-  it('is a no-op on an empty directory', () => {
-    expect(planCacheSweep([], new Set(), NOW)).toEqual({ unlink: [], missingOwnHashes: [] });
-  });
-
-  it('reports every manifest hash when the cache directory is empty (e.g. deleted by hand)', () => {
-    const plan = planCacheSweep([], new Set([OWN, STALE]), NOW);
-    expect(plan.missingOwnHashes.sort()).toEqual([OWN, STALE].sort());
-  });
-
-  it('size-caps fresh synced clips the TTL would never touch', () => {
-    // The flood case: every clip is brand new, so age collects none of them.
-    const entries = Array.from({ length: 40 }, (_, i) =>
-      entry(`${i.toString(16).padStart(64, '0')}.mp3`, i * 1000, 10),
-    );
-    const plan = planCacheSweep(entries, new Set(), NOW, SYNCED_CLIP_TTL_MS, 100);
-    // 40 x 10 bytes = 400; capped at 100 means 30 evicted, coldest first.
-    expect(plan.unlink).toHaveLength(30);
-  });
-
-  it('never size-evicts the user\'s own clips, however far over the cap', () => {
-    const entries = [entry(`${OWN}.mp3`, 0, 10_000)];
-    const plan = planCacheSweep(entries, new Set([OWN]), NOW, SYNCED_CLIP_TTL_MS, 1);
-    expect(plan.unlink).toEqual([]);
-  });
-
-  it('does not double-count a clip evicted by the TTL against the size cap', () => {
-    const stale = entry(`${STALE}.mp3`, SYNCED_CLIP_TTL_MS + DAY_MS, 100);
-    const fresh = entry(`${SYNCED}.mp3`, DAY_MS, 100);
-    // The TTL removes 100 bytes, leaving 100 — exactly at the cap, so the
-    // survivor stays and the name appears once, not twice.
-    const plan = planCacheSweep([stale, fresh], new Set(), NOW, SYNCED_CLIP_TTL_MS, 100);
-    expect(plan.unlink).toEqual([`${STALE}.mp3`]);
-  });
-
-  it('leaves everything alone when the synced bucket is under the real cap', () => {
-    const entries = [entry(`${SYNCED}.mp3`, DAY_MS, 88_000)];
-    expect(planCacheSweep(entries, new Set(), NOW).unlink).toEqual([]);
-  });
-});
-
-describe('planSyncedEviction', () => {
-  it('evicts nothing when already under the cap', () => {
-    expect(planSyncedEviction([entry('a.mp3', 0, 10)], 100)).toEqual([]);
-  });
-
-  it('evicts nothing when exactly at the cap', () => {
-    expect(planSyncedEviction([entry('a.mp3', 0, 100)], 100)).toEqual([]);
-  });
-
-  it('evicts coldest-first (mtime is the last-used timestamp) until it fits', () => {
-    const hot = entry('hot.mp3', 0, 60);
-    const warm = entry('warm.mp3', DAY_MS, 60);
-    const cold = entry('cold.mp3', DAY_MS * 10, 60);
-    const evicted = planSyncedEviction([hot, warm, cold], 120);
-    // 180 total, cap 120 -> drop the single coldest.
-    expect(evicted.map((e) => e.name)).toEqual(['cold.mp3']);
-  });
-
-  it('keeps evicting until it actually fits, not just one entry', () => {
-    // ageMs is how far in the PAST the mtime sits, so a.mp3 is the coldest.
-    const entries = [entry('a.mp3', 30, 50), entry('b.mp3', 20, 50), entry('c.mp3', 10, 50)];
-    const evicted = planSyncedEviction(entries, 50);
-    expect(evicted.map((e) => e.name)).toEqual(['a.mp3', 'b.mp3']);
-  });
-
-  it('does not mutate the caller\'s array', () => {
-    const entries = [entry('a.mp3', 0, 60), entry('b.mp3', DAY_MS, 60)];
-    const snapshot = entries.map((e) => e.name);
-    planSyncedEviction(entries, 10);
-    expect(entries.map((e) => e.name)).toEqual(snapshot);
-  });
-
-  it('uses a real-world default far above honest usage', () => {
+describe('MAX_SYNCED_CACHE_BYTES', () => {
+  it('sits far above honest usage', () => {
     // ~88KB/clip: a normal library never approaches this.
     expect(MAX_SYNCED_CACHE_BYTES / 88_000).toBeGreaterThan(2000);
   });

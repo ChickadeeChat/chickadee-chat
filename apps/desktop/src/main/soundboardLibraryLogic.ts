@@ -37,10 +37,6 @@ export const SUPPORTED_AUDIO_EXTENSIONS = new Set([
 /** Extension every cached clip is stored under — see soundboardTranscode.ts for why it's MP3, not Ogg. */
 export const CACHE_EXT = '.mp3';
 
-const TEMP_PREFIX = '.tmp-';
-
-const PART_SUFFIX = '.part';
-
 /**
  * Peer clips are the only unbounded population in the cache: an own library is
  * capped at MAX_LOCAL_SOUNDBOARD_CLIPS, but every distinct clip anyone ever
@@ -679,122 +675,6 @@ export function applyLibraryEdit(
       return changed(library, kept, groups, DONE, unreferencedHashes(kept, clipFileHashes([removed])));
     }
   }
-}
-
-
-// The cache holds two populations with very different lifetimes: the user's own
-// clips (manifest-backed, capped, user-managed) and clips pulled from peers (no
-// manifest entry, no UI, no deletion path of their own). Everything below keeps
-// the second bounded WITHOUT a second index file to keep in sync — a file's
-// mtime IS its last-used timestamp, touched on every cache read.
-
-export interface CacheFileEntry {
-  name: string;
-  mtimeMs: number;
-  sizeBytes: number;
-}
-
-/** The content hash a cache filename encodes, or null if it isn't a well-formed `<sha256>.mp3`. */
-export function cacheFileHash(name: string): string | null {
-  if (!name.endsWith(CACHE_EXT)) return null;
-  return sanitizeContentHash(name.slice(0, -CACHE_EXT.length));
-}
-
-/** Both the happy path and `will-quit` clean up their own, so anything still here at startup is crash/kill debris. */
-export function isCacheDebris(name: string): boolean {
-  return name.startsWith(TEMP_PREFIX) || name.endsWith(PART_SUFFIX);
-}
-
-export interface CachePartition {
-  /** Files backing a manifest clip — the user's own sounds, never evicted by age. */
-  own: CacheFileEntry[];
-  /** Manifest-owned hashes with NO backing file (a vanished/never-written clip), for `reconcileMissingFiles`. */
-  missingOwnHashes: string[];
-  /** Files not backing any manifest clip — pulled from peers. */
-  synced: CacheFileEntry[];
-  /** Crash-orphaned temp/partial files. */
-  debris: CacheFileEntry[];
-}
-
-/**
- * The single place a cache filename is interpreted, shared by the startup sweep,
- * the storage readout and "clear synced" so the three can't disagree about what
- * counts as the user's own. Anything unrecognizable that ISN'T our own debris is
- * left strictly alone: a stray file in the user's userData is not ours to delete.
- */
-export function partitionCache(entries: readonly CacheFileEntry[], manifestHashes: ReadonlySet<string>): CachePartition {
-  const own: CacheFileEntry[] = [];
-  const synced: CacheFileEntry[] = [];
-  const debris: CacheFileEntry[] = [];
-  const seenOwn = new Set<string>();
-
-  for (const entry of entries) {
-    const hash = cacheFileHash(entry.name);
-    if (hash === null) {
-      if (isCacheDebris(entry.name)) debris.push(entry);
-      continue;
-    }
-    if (manifestHashes.has(hash)) {
-      own.push(entry);
-      seenOwn.add(hash);
-    } else {
-      synced.push(entry);
-    }
-  }
-
-  return { own, missingOwnHashes: [...manifestHashes].filter((h) => !seenOwn.has(h)), synced, debris };
-}
-
-export interface CacheSweepPlan {
-  /** Filenames to unlink: crash debris plus peer clips past the TTL. */
-  unlink: string[];
-  /** Manifest-owned hashes whose file is gone, for `reconcileMissingFiles`. Left alone, those entries would silently fail to play forever. */
-  missingOwnHashes: string[];
-}
-
-/** mtime is the last-used timestamp, so the coldest go first and anything in active rotation survives. Own clips are never passed in. */
-export function planSyncedEviction(
-  synced: readonly CacheFileEntry[],
-  maxBytes: number = MAX_SYNCED_CACHE_BYTES,
-): CacheFileEntry[] {
-  let total = synced.reduce((sum, entry) => sum + entry.sizeBytes, 0);
-  if (total <= maxBytes) return [];
-  // Coldest first; a copy, since callers pass their own arrays.
-  const byAge = [...synced].sort((a, b) => a.mtimeMs - b.mtimeMs);
-  const evict: CacheFileEntry[] = [];
-  for (const entry of byAge) {
-    if (total <= maxBytes) break;
-    evict.push(entry);
-    total -= entry.sizeBytes;
-  }
-  return evict;
-}
-
-/**
- * Debris, then synced clips past the TTL, then — if the bucket is STILL over
- * MAX_SYNCED_CACHE_BYTES — its coldest entries until it fits. Both passes are
- * needed: they catch a slow tail of stale clips and a fast flood of fresh ones
- * respectively. Own clips are exempt from both, however old or large.
- */
-export function planCacheSweep(
-  entries: readonly CacheFileEntry[],
-  manifestHashes: ReadonlySet<string>,
-  now: number,
-  ttlMs: number = SYNCED_CLIP_TTL_MS,
-  maxSyncedBytes: number = MAX_SYNCED_CACHE_BYTES,
-): CacheSweepPlan {
-  const { missingOwnHashes, synced, debris } = partitionCache(entries, manifestHashes);
-  const stale = synced.filter((entry) => now - entry.mtimeMs > ttlMs);
-  // Size-cap the survivors only, so a clip isn't counted for eviction twice.
-  const staleNames = new Set(stale.map((entry) => entry.name));
-  const overflow = planSyncedEviction(
-    synced.filter((entry) => !staleNames.has(entry.name)),
-    maxSyncedBytes,
-  );
-  return {
-    unlink: [...debris, ...stale, ...overflow].map((entry) => entry.name),
-    missingOwnHashes,
-  };
 }
 
 /**

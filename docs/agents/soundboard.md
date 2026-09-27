@@ -102,13 +102,13 @@ The P2P soundboard: clip identity and ingest, the library and its groups, the so
 
 ## Cache retention
 
-`sweepCache` (`main/soundboardLibrary.ts`), planned by the pure `partitionCache`/`planCacheSweep`, runs once at startup, fire-and-forget.
+`sweepCache` (`main/soundboardCache.ts`), planned by the pure `partitionCache`/`planCacheSweep` (`main/contentCacheLogic.ts`, with the manifest's hashes as the kept set), runs once at startup, fire-and-forget.
 
 - **Own clips are permanent; synced clips age out.** A synced clip has no manifest entry and no UI, so nothing else would ever delete it.
 - **The sweep** (1) unlinks crash-orphaned `.tmp-*`/`*.part` debris, (2) evicts synced clips whose **mtime** is older than `SYNCED_CLIP_TTL_MS` (30 days), and (3) repairs manifest entries whose file is gone (`reconcileMissingFiles`: an untrimmed clip is dropped, a trimmed clip whose cut is gone falls back to its original, one whose original is gone keeps its cut and loses `trim`).
 - **"Own" is every file an entry references**, two per trimmed clip (`clipFileHashes`), and one file can back two entries. So every unlink goes through `unreferencedHashes`, never keyed on the one clip being removed.
 - **mtime IS last-used**: `cache-read` touches it (`utimes`, best effort) on every playback decode and every serve, instead of a second index that could drift.
-- **A hard size cap backs the TTL** (`MAX_SYNCED_CACHE_BYTES`, 256 MB): age cannot bound a hostile peer streaming fresh hashes. `planSyncedEviction` drops the coldest synced entries until the bucket fits, at startup and, debounced and single-flight via `enforceSyncedBudget`, after each accepted clip. Own clips are exempt from both passes.
+- **A hard size cap backs the TTL** (`MAX_SYNCED_CACHE_BYTES`, 256 MB): age cannot bound a hostile peer streaming fresh hashes. `planEviction` drops the coldest synced entries until the bucket fits, at startup and, debounced and single-flight via `enforceSyncedBudget`, after each accepted clip. Own clips are exempt from both passes.
 - **Invariants**: manifest hashes are snapshotted BEFORE the async scan (a clip ingested mid-scan must not be deleted); `clearSynced` unlinks only the `synced` bucket, never `debris` (a receive may be in flight); an unrecognized file that is not our own debris is left alone.
 - **Clear synced sounds pushes `chickadee:soundboard-cache-cleared`**. `useSoundboardSync` must clear `cachedHashesRef`/`requestedHashesRef` and bump its re-plan nonce on it, and the panel re-runs its availability probe, or cleared clips stay wrongly dim or wrongly playable until restart.
 

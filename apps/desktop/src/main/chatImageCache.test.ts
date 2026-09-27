@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_CHAT_IMAGE_BYTES } from '@chickadee/shared';
-import { CHAT_IMAGE_TTL_MS, MAX_CHAT_IMAGE_CACHE_BYTES } from './chatImageCacheLogic';
+import { CHAT_IMAGE_TTL_MS, MAX_CHAT_IMAGE_CACHE_BYTES } from './chatImageCache';
 
 /**
  * The chat image cache's disk IO, end to end: real files in a temp userData,
