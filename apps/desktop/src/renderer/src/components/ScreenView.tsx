@@ -60,14 +60,17 @@ export function ScreenView({
 }: ScreenViewProps): React.JSX.Element {
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // While minimized/hidden, feed the element an audio-only stream so the shared
-  // game/system audio keeps playing (it routes through this element, not a Web
-  // Audio graph) while the video track is dropped and Chromium stops decoding it.
+  // The share's audio alone: the graph's source, and the element's binding while
+  // minimized/hidden, so the game audio keeps playing while Chromium stops decoding
+  // the dropped video. Keyed on the track id, since a share restarted with audio adds
+  // it to the same stream object; a share without audio yields null, and no graph.
+  const audioTrackId = stream?.getAudioTracks()[0]?.id ?? null;
   const audioOnlyStream = useMemo(() => {
     if (!stream) return null;
     const audio = stream.getAudioTracks();
     return audio.length ? new MediaStream(audio) : null;
-  }, [stream]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- audioTrackId is the rebuild key
+  }, [stream, audioTrackId]);
 
   // Screen share usually arrives as a fresh stream object, but if loopback audio
   // lands on it before the screen video track, the video would be a late addition
@@ -87,10 +90,11 @@ export function ScreenView({
   // building a second graph here would double-play their voice. The <video>
   // element below is unconditionally muted for both kinds; audio for a remote
   // screen share plays via this graph, and audio for a remote camera plays via
-  // the filmstrip tile only.
+  // the filmstrip tile only. It sources the audio track alone: createMediaStreamSource
+  // throws on a stream with none, and a share sent without audio has none.
   const routeScreenAudio = !isSelf && kind === 'screen';
-  useAudioGraph({ stream, active: routeScreenAudio, volume: screenAudioVolume });
-  const hasScreenAudio = routeScreenAudio && (stream?.getAudioTracks().length ?? 0) > 0;
+  useAudioGraph({ stream: audioOnlyStream, active: routeScreenAudio, volume: screenAudioVolume });
+  const hasScreenAudio = routeScreenAudio && audioOnlyStream != null;
 
   const label = kind === 'camera'
     ? (isSelf ? 'Your camera' : `${displayName}'s camera`)
