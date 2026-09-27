@@ -932,6 +932,46 @@ check(
   ftB.events.filter((ev) => ev.type === 'file-offer').length === ftBBatchesBefore,
 );
 
+// An accepted push is a pull: the receiver's request names the offer, and
+// every message after it is addressed by the request's own id.
+ftB.ws.send(JSON.stringify({ type: 'file-fetch-request', to: wFtA.selfId, requestId: 'pull-1', transferId: 'tr-1' }));
+await wait(200);
+check(
+  'file-fetch-request relayed cross-room within the space with from stamped, transferId intact',
+  ftA.events.some(
+    (ev) => ev.type === 'file-fetch-request' && ev.from === wFtB.selfId && ev.requestId === 'pull-1' && ev.transferId === 'tr-1',
+  ),
+);
+
+const ftAPullsBefore = ftA.events.filter((ev) => ev.type === 'file-fetch-request').length;
+ftB.ws.send(JSON.stringify({ type: 'file-fetch-request', to: wFtA.selfId, requestId: 'pull-2' }));
+ftB.ws.send(JSON.stringify({ type: 'file-fetch-request', to: wFtA.selfId, requestId: 'pull-3', transferId: '' }));
+await wait(200);
+check(
+  'file-fetch-request naming no offer is dropped',
+  ftA.events.filter((ev) => ev.type === 'file-fetch-request').length === ftAPullsBefore,
+);
+
+ftA.ws.send(JSON.stringify({ type: 'file-fetch-signal', to: wFtB.selfId, requestId: 'pull-1', sdp: { type: 'offer', sdp: 'v=0 fake' } }));
+await wait(200);
+check(
+  'file-fetch-signal relayed verbatim with its request id preserved',
+  ftB.events.some(
+    (ev) => ev.type === 'file-fetch-signal' && ev.from === wFtA.selfId && ev.requestId === 'pull-1' && ev.sdp && ev.sdp.type === 'offer' && ev.sdp.sdp === 'v=0 fake',
+  ),
+);
+
+ftA.ws.send(JSON.stringify({ type: 'file-fetch-cancel', to: wFtB.selfId, requestId: 'pull-1', reason: 'r'.repeat(300) }));
+await wait(200);
+check(
+  'file-fetch-cancel reason clamped to 120',
+  ftB.events.some((ev) => ev.type === 'file-fetch-cancel' && ev.requestId === 'pull-1' && typeof ev.reason === 'string' && ev.reason.length === 120),
+);
+
+ftX.ws.send(JSON.stringify({ type: 'file-fetch-request', to: wFtA.selfId, requestId: 'pull-x', transferId: 'tr-1' }));
+await wait(200);
+check('file-fetch-request NOT relayed across spaces', !ftA.events.some((ev) => ev.type === 'file-fetch-request' && ev.requestId === 'pull-x'));
+
 // Soundboard clip-fetch relay — same directed, SPACE-scoped shape as file
 // transfer (reaches across rooms within a space, never across spaces).
 const SB_HASH_A = 'a'.repeat(64);

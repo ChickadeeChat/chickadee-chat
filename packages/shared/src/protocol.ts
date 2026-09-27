@@ -178,6 +178,12 @@ export type ClientMessage =
   // Sender = offerer, fixed roles (no perfect negotiation). Relayed verbatim.
   | { type: 'file-signal'; to: PeerId; transferId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'file-cancel'; to: PeerId; transferId: string; reason?: string }
+  // A push's pull: the receiver accepts an offer by requesting the transferId it
+  // names, and the sender serves it from the files it holds. Like the pulls
+  // below, there is no answer, and `requestId` names the request itself.
+  | { type: 'file-fetch-request'; to: PeerId; requestId: string; transferId: string }
+  | { type: 'file-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'file-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
   // Broadcast to the whole room (no `to`); server relays with `from` stamped.
   | { type: 'mic-state'; muted: boolean }
   | { type: 'speaking-state'; speaking: boolean }
@@ -298,6 +304,9 @@ export type ServerMessage =
   | { type: 'file-answer'; from: PeerId; transferId: string; accept: boolean }
   | { type: 'file-signal'; from: PeerId; transferId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'file-cancel'; from: PeerId; transferId: string; reason?: string }
+  | { type: 'file-fetch-request'; from: PeerId; requestId: string; transferId: string }
+  | { type: 'file-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'file-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
   | { type: 'mic-state'; from: PeerId; muted: boolean }
   | { type: 'speaking-state'; from: PeerId; speaking: boolean }
   | { type: 'cam-state'; from: PeerId; on: boolean }

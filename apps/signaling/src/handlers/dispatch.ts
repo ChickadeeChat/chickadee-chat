@@ -1,7 +1,7 @@
 import { isPeerMirror, type ClientMessage } from '@chickadee/shared';
 import type { Connection } from '../state';
 import { handleJoinRoom, relay } from './room';
-import { relayFileMessage } from './fileTransfer';
+import { relayFileFetchMessage, relayFileMessage } from './fileTransfer';
 import { applyPeerMirror, handleChat } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
 import { handleSoundboardTrigger, relaySoundboardFetchMessage } from './soundboard';
@@ -41,6 +41,12 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     msg.type === 'file-cancel'
   ) {
     relayFileMessage(conn, msg);
+  } else if (
+    msg.type === 'file-fetch-request' ||
+    msg.type === 'file-fetch-signal' ||
+    msg.type === 'file-fetch-cancel'
+  ) {
+    relayFileFetchMessage(conn, msg);
   } else if (isPeerMirror(msg)) {
     applyPeerMirror(conn, msg);
   } else if (msg.type === 'claim-spotlight') {

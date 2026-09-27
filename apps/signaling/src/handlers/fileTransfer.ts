@@ -1,5 +1,6 @@
 import {
   MAX_FILE_REASON_LEN,
+  MAX_ID_LEN,
   clampString,
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
@@ -11,6 +12,11 @@ import { resolveRelayTarget } from './relayTarget';
 type FileRelayMessage = Extract<
   ClientMessage,
   { type: 'file-offer' | 'file-answer' | 'file-signal' | 'file-cancel' }
+>;
+
+type FileFetchMessage = Extract<
+  ClientMessage,
+  { type: 'file-fetch-request' | 'file-fetch-signal' | 'file-fetch-cancel' }
 >;
 
 /**
@@ -66,6 +72,41 @@ export function relayFileMessage(conn: Connection, msg: FileRelayMessage): void 
         type: 'file-cancel',
         from: conn.peer.id,
         transferId,
+        ...(reason ? { reason } : {}),
+      });
+      break;
+    }
+  }
+}
+
+/** The pull that carries an accepted push: `relayChatImageFetchMessage`'s shape, its request naming the offer. */
+export function relayFileFetchMessage(conn: Connection, msg: FileFetchMessage): void {
+  const resolved = resolveRelayTarget(conn, msg.to, msg.requestId);
+  if (!resolved) return;
+  const { target, id: requestId } = resolved;
+
+  switch (msg.type) {
+    case 'file-fetch-request': {
+      const transferId = clampString(msg.transferId, MAX_ID_LEN);
+      if (!transferId) return;
+      send(target.socket, { type: 'file-fetch-request', from: conn.peer.id, requestId, transferId });
+      break;
+    }
+    case 'file-fetch-signal':
+      send(target.socket, {
+        type: 'file-fetch-signal',
+        from: conn.peer.id,
+        requestId,
+        sdp: msg.sdp,
+        candidate: msg.candidate,
+      });
+      break;
+    case 'file-fetch-cancel': {
+      const reason = clampString(msg.reason, MAX_FILE_REASON_LEN);
+      send(target.socket, {
+        type: 'file-fetch-cancel',
+        from: conn.peer.id,
+        requestId,
         ...(reason ? { reason } : {}),
       });
       break;
