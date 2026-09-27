@@ -17,6 +17,7 @@ import {
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { useTransmitting } from '../hooks/useTransmitting';
+import type { BarMenu } from '../hooks/useControlBarMenus';
 
 type ButtonState = 'default' | 'active' | 'leave' | 'fade' | 'danger';
 
@@ -60,18 +61,15 @@ interface ControlBarProps {
   micEnabled: boolean;
   hasMic: boolean;
   onToggleMic: () => void;
-  onInputMenu: (rect: DOMRect) => void;
+  onMenu: (menu: BarMenu, rect: DOMRect) => void;
   cameraEnabled: boolean;
   onToggleCamera: () => void;
   sharingScreen: boolean;
   onToggleShare: () => void;
-  onVideoMenu: (rect: DOMRect) => void;
   activeVideoMode: 'camera' | 'screen';
   inputMode: 'voice' | 'ptt';
   /** Cycle Voice Activation → Push-to-Talk. */
   onCycleInputMode: () => void;
-  onInputModeMenu: (rect: DOMRect) => void;
-  onReactMenu: (rect: DOMRect) => void;
   /** When false, the React button + its flanking divider are hidden. Caller ANDs the master enable + button-visibility settings into this one flag. */
   reactionsButtonVisible: boolean;
   /** The room's settings switch reactions off: the button stays, disabled, and says why. */
@@ -79,7 +77,6 @@ interface ControlBarProps {
   onLeave: () => void;
   deafened: boolean;
   onToggleDeafen: () => void;
-  onOutputMenu: (rect: DOMRect) => void;
   onMouseEnterReact?: () => void;
   onMouseLeaveReact?: () => void;
   /** Fill screen (toggled from the stage video itself) puts the dock into floating/auto-hide mode. */
@@ -92,23 +89,19 @@ export function ControlBar({
   micEnabled,
   hasMic,
   onToggleMic,
-  onInputMenu,
+  onMenu,
   cameraEnabled,
   onToggleCamera,
   sharingScreen,
   onToggleShare,
-  onVideoMenu,
   activeVideoMode,
   inputMode,
   onCycleInputMode,
-  onInputModeMenu,
-  onReactMenu,
   reactionsButtonVisible,
   reactionsOff,
   onLeave,
   deafened,
   onToggleDeafen,
-  onOutputMenu,
   onMouseEnterReact,
   onMouseLeaveReact,
   fillScreen,
@@ -156,7 +149,7 @@ export function ControlBar({
           <button
             className="ctrl-btn--chevron"
             title="Input settings"
-            onClick={(e) => onInputMenu(e.currentTarget.getBoundingClientRect())}
+            onClick={(e) => onMenu('input', e.currentTarget.getBoundingClientRect())}
           >
             <ChevronUp size={11} />
           </button>
@@ -172,7 +165,7 @@ export function ControlBar({
           <button
             className="ctrl-btn--chevron"
             title="Output settings"
-            onClick={(e) => onOutputMenu(e.currentTarget.getBoundingClientRect())}
+            onClick={(e) => onMenu('output', e.currentTarget.getBoundingClientRect())}
           >
             <ChevronUp size={11} />
           </button>
@@ -189,7 +182,7 @@ export function ControlBar({
           <button
             className="ctrl-btn--chevron"
             title="Input mode settings"
-            onClick={(e) => onInputModeMenu(e.currentTarget.getBoundingClientRect())}
+            onClick={(e) => onMenu('inputMode', e.currentTarget.getBoundingClientRect())}
           >
             <ChevronUp size={11} />
           </button>
@@ -217,7 +210,7 @@ export function ControlBar({
           <button
             className="ctrl-btn--chevron"
             title="Video settings"
-            onClick={(e) => onVideoMenu(e.currentTarget.getBoundingClientRect())}
+            onClick={(e) => onMenu('video', e.currentTarget.getBoundingClientRect())}
           >
             <ChevronUp size={11} />
           </button>
@@ -234,7 +227,7 @@ export function ControlBar({
               label="React"
               disabled={reactionsOff}
               title={reactionsOff ? 'Reactions are off for this room' : ''}
-              onClick={(e) => onReactMenu(e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => onMenu('reaction', e.currentTarget.getBoundingClientRect())}
             />
           </div>
         )}

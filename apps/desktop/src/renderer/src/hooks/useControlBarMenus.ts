@@ -1,50 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/** Opening any one menu closes the others. */
+export type BarMenu = 'input' | 'output' | 'inputMode' | 'video' | 'reaction';
+
+/** One popover at a time: opening a menu replaces whichever was open. */
 export function useControlBarMenus() {
-  const [inputMenuOpen, setInputMenuOpen] = useState(false);
-  const [outputMenuOpen, setOutputMenuOpen] = useState(false);
-  const [inputModeMenuOpen, setInputModeMenuOpen] = useState(false);
-  const [videoMenuOpen, setVideoMenuOpen] = useState(false);
-  const [inputMenuAnchor, setInputMenuAnchor] = useState<DOMRect | null>(null);
-  const [outputMenuAnchor, setOutputMenuAnchor] = useState<DOMRect | null>(null);
-  const [inputModeMenuAnchor, setInputModeMenuAnchor] = useState<DOMRect | null>(null);
-  const [videoMenuAnchor, setVideoMenuAnchor] = useState<DOMRect | null>(null);
-  const [reactionMenuOpen, setReactionMenuOpen] = useState(false);
-  const [reactionMenuAnchor, setReactionMenuAnchor] = useState<DOMRect | null>(null);
+  const [open, setOpen] = useState<{ menu: BarMenu; anchor: DOMRect } | null>(null);
 
   const reactionCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reactionHasEnteredPopoverRef = useRef(false);
 
-  const openInputMenu = useCallback((rect: DOMRect) => {
-    setInputMenuAnchor(rect); setInputMenuOpen(true); setOutputMenuOpen(false); setInputModeMenuOpen(false); setVideoMenuOpen(false); setReactionMenuOpen(false);
-  }, []);
-  const openOutputMenu = useCallback((rect: DOMRect) => {
-    setOutputMenuAnchor(rect); setOutputMenuOpen(true); setInputMenuOpen(false); setInputModeMenuOpen(false); setVideoMenuOpen(false); setReactionMenuOpen(false);
-  }, []);
-  const openInputModeMenu = useCallback((rect: DOMRect) => {
-    setInputModeMenuAnchor(rect); setInputModeMenuOpen(true); setInputMenuOpen(false); setOutputMenuOpen(false); setVideoMenuOpen(false); setReactionMenuOpen(false);
-  }, []);
-  const openVideoMenu = useCallback((rect: DOMRect) => {
-    setVideoMenuAnchor(rect); setVideoMenuOpen(true); setInputMenuOpen(false); setOutputMenuOpen(false); setInputModeMenuOpen(false); setReactionMenuOpen(false);
-  }, []);
-  const openReactionMenu = useCallback((rect: DOMRect) => {
-    setReactionMenuAnchor(rect); setReactionMenuOpen(true); setInputMenuOpen(false); setOutputMenuOpen(false); setInputModeMenuOpen(false); setVideoMenuOpen(false);
-  }, []);
-
-  const closeInputMenu = useCallback(() => setInputMenuOpen(false), []);
-  const closeOutputMenu = useCallback(() => setOutputMenuOpen(false), []);
-  const closeInputModeMenu = useCallback(() => setInputModeMenuOpen(false), []);
-  const closeVideoMenu = useCallback(() => setVideoMenuOpen(false), []);
-  const closeReactionMenu = useCallback(() => setReactionMenuOpen(false), []);
+  const openMenu = useCallback((menu: BarMenu, anchor: DOMRect) => setOpen({ menu, anchor }), []);
+  const close = useCallback(() => setOpen(null), []);
+  /** Closes `menu` only while it is the open one, never a menu opened since. */
+  const closeMenu = useCallback((menu: BarMenu) => setOpen((o) => (o?.menu === menu ? null : o)), []);
 
   const startReactionCloseTimeout = useCallback(() => {
     if (reactionCloseTimeoutRef.current) clearTimeout(reactionCloseTimeoutRef.current);
     const delay = reactionHasEnteredPopoverRef.current ? 1000 : 3000;
     reactionCloseTimeoutRef.current = setTimeout(() => {
-      setReactionMenuOpen(false);
+      closeMenu('reaction');
     }, delay);
-  }, []);
+  }, [closeMenu]);
 
   const cancelReactionCloseTimeout = useCallback(() => {
     if (reactionCloseTimeoutRef.current) {
@@ -59,8 +35,9 @@ export function useControlBarMenus() {
     reactionHasEnteredPopoverRef.current = true;
   }, [cancelReactionCloseTimeout]);
 
+  const reactionOpen = open?.menu === 'reaction';
   useEffect(() => {
-    if (reactionMenuOpen) {
+    if (reactionOpen) {
       reactionHasEnteredPopoverRef.current = false;
     } else {
       if (reactionCloseTimeoutRef.current) {
@@ -68,7 +45,7 @@ export function useControlBarMenus() {
         reactionCloseTimeoutRef.current = null;
       }
     }
-  }, [reactionMenuOpen]);
+  }, [reactionOpen]);
 
   useEffect(() => {
     return () => {
@@ -77,13 +54,12 @@ export function useControlBarMenus() {
   }, []);
 
   return {
-    inputMenuOpen, inputMenuAnchor,
-    outputMenuOpen, outputMenuAnchor,
-    inputModeMenuOpen, inputModeMenuAnchor,
-    videoMenuOpen, videoMenuAnchor,
-    reactionMenuOpen, reactionMenuAnchor,
-    openInputMenu, openOutputMenu, openInputModeMenu, openVideoMenu, openReactionMenu,
-    closeInputMenu, closeOutputMenu, closeInputModeMenu, closeVideoMenu, closeReactionMenu,
-    startReactionCloseTimeout, cancelReactionCloseTimeout, handleReactionPopoverEnter,
+    open,
+    openMenu,
+    close,
+    closeMenu,
+    startReactionCloseTimeout,
+    cancelReactionCloseTimeout,
+    handleReactionPopoverEnter,
   };
 }

@@ -939,12 +939,6 @@ export function App(): React.JSX.Element {
     acceptIncoming: fileTransfers.acceptIncoming,
   });
 
-  const anyMenuOpen =
-    menus.inputMenuOpen ||
-    menus.outputMenuOpen ||
-    menus.inputModeMenuOpen ||
-    menus.videoMenuOpen ||
-    menus.reactionMenuOpen;
   const openOverlays: OpenOverlays = {
     settings: settingsOpen,
     about: aboutOpen,
@@ -958,7 +952,7 @@ export function App(): React.JSX.Element {
     takeover: pendingTakeover != null,
     // Its render condition: a menu a dropped connection hid must not hold the keys.
     userMenu: userMenu != null && status === 'connected',
-    barMenu: anyMenuOpen,
+    barMenu: menus.open != null,
   };
   const escapeReserved = overlayReservesEscape(openOverlays);
 
@@ -983,8 +977,8 @@ export function App(): React.JSX.Element {
   // A popover opened before reactions were switched off would still send them,
   // and each would float locally while reaching nobody.
   useEffect(() => {
-    if (roomReactionsOff) menus.closeReactionMenu();
-  }, [roomReactionsOff, menus.closeReactionMenu]);
+    if (roomReactionsOff) menus.closeMenu('reaction');
+  }, [roomReactionsOff, menus.closeMenu]);
 
   // Turning the soundboard (or just its toggle) off must CLOSE an open panel,
   // not merely hide the button — otherwise the panel is stranded with nothing
@@ -1142,7 +1136,9 @@ export function App(): React.JSX.Element {
   });
 
   // Audio/video device lists for Settings and the chevron menus.
-  const devices = useMediaDevices(inRoom || settingsOpen || menus.inputMenuOpen || menus.outputMenuOpen || menus.videoMenuOpen);
+  const devices = useMediaDevices(
+    inRoom || settingsOpen || menus.open?.menu === 'input' || menus.open?.menu === 'output' || menus.open?.menu === 'video',
+  );
 
   // Reconciles a selected input device that just vanished back to system
   // default, and retries a previously-failed mic acquisition (a headset
@@ -1643,34 +1639,29 @@ export function App(): React.JSX.Element {
               micEnabled={micButtonOn}
               hasMic={!!mesh.localStream}
               onToggleMic={voice.toggleMute}
-              onInputMenu={menus.openInputMenu}
+              onMenu={menus.openMenu}
               cameraEnabled={mesh.cameraEnabled}
               onToggleCamera={mesh.toggleCamera}
               sharingScreen={mesh.sharingScreen}
               onToggleShare={() => {
-                menus.closeVideoMenu();
-                menus.closeReactionMenu();
+                menus.close();
                 mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
               }}
-              onVideoMenu={menus.openVideoMenu}
               activeVideoMode={activeVideoMode}
               inputMode={inputMode}
               onCycleInputMode={cycleInputMode}
-              onInputModeMenu={menus.openInputModeMenu}
-              onReactMenu={menus.openReactionMenu}
               reactionsButtonVisible={reactionsEnabled && reactionsButtonEnabled}
               reactionsOff={roomReactionsOff}
               onLeave={leaveRoom}
               deafened={deafened}
               onToggleDeafen={voice.toggleDeafen}
-              onOutputMenu={menus.openOutputMenu}
               onMouseEnterReact={menus.cancelReactionCloseTimeout}
               onMouseLeaveReact={menus.startReactionCloseTimeout}
               fillScreen={fillScreenState.fillScreen}
-              menuOpen={anyMenuOpen}
+              menuOpen={menus.open != null}
             />
 
-            {menus.inputMenuOpen && menus.inputMenuAnchor && (
+            {menus.open?.menu === 'input' && (
               <AudioDeviceMenu
                 mode="input"
                 devices={devices.inputs}
@@ -1683,12 +1674,12 @@ export function App(): React.JSX.Element {
                 onChangeKeybind={applyMuteKey}
                 keybindMode={muteMode}
                 onChangeKeybindMode={applyMuteMode}
-                onOpenVoiceSettings={() => { menus.closeInputMenu(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
-                onClose={menus.closeInputMenu}
-                anchorRect={menus.inputMenuAnchor}
+                onOpenVoiceSettings={() => { menus.close(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
+                onClose={menus.close}
+                anchorRect={menus.open.anchor}
               />
             )}
-            {menus.outputMenuOpen && menus.outputMenuAnchor && (
+            {menus.open?.menu === 'output' && (
               <AudioDeviceMenu
                 mode="output"
                 devices={devices.outputs}
@@ -1701,12 +1692,12 @@ export function App(): React.JSX.Element {
                 onChangeKeybind={applyDeafenKey}
                 keybindMode={deafenMode}
                 onChangeKeybindMode={applyDeafenMode}
-                onOpenVoiceSettings={() => { menus.closeOutputMenu(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
-                onClose={menus.closeOutputMenu}
-                anchorRect={menus.outputMenuAnchor}
+                onOpenVoiceSettings={() => { menus.close(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
+                onClose={menus.close}
+                anchorRect={menus.open.anchor}
               />
             )}
-            {menus.inputModeMenuOpen && menus.inputModeMenuAnchor && (
+            {menus.open?.menu === 'inputMode' && (
               <InputModeMenu
                 inputMode={inputMode}
                 onSwitchMode={applyInputMode}
@@ -1718,34 +1709,34 @@ export function App(): React.JSX.Element {
                 onChangeVadThreshold={applyVadThreshold}
                 vadReleaseMs={vadReleaseMs}
                 onChangeVadReleaseMs={applyVadReleaseMs}
-                onOpenVoiceSettings={() => { menus.closeInputModeMenu(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
-                onClose={menus.closeInputModeMenu}
-                anchorRect={menus.inputModeMenuAnchor}
+                onOpenVoiceSettings={() => { menus.close(); setSettingsInitialTab('audio'); setSettingsOpen(true); }}
+                onClose={menus.close}
+                anchorRect={menus.open.anchor}
                 analyserNode={mesh.analyserNode}
               />
             )}
-            {menus.videoMenuOpen && menus.videoMenuAnchor && (
+            {menus.open?.menu === 'video' && (
               <VideoMenu
-                onOpenVideoSettings={() => { menus.closeVideoMenu(); setSettingsInitialTab('video'); setSettingsOpen(true); }}
-                onClose={menus.closeVideoMenu}
-                anchorRect={menus.videoMenuAnchor}
+                onOpenVideoSettings={() => { menus.close(); setSettingsInitialTab('video'); setSettingsOpen(true); }}
+                onClose={menus.close}
+                anchorRect={menus.open.anchor}
                 hasCamera={cameraAvailable}
                 activeVideoMode={activeVideoMode}
                 onSelectVideoMode={(mode) => {
                   if (mode === 'camera' && !cameraAvailable) {
                     mesh.setCameraError("No camera detected.");
-                    menus.closeVideoMenu();
+                    menus.close();
                   } else {
                     setActiveVideoMode(mode);
                   }
                 }}
               />
             )}
-            {menus.reactionMenuOpen && menus.reactionMenuAnchor && (
+            {menus.open?.menu === 'reaction' && (
               <ReactionPopover
                 onReact={chat.react}
-                onClose={menus.closeReactionMenu}
-                anchorRect={menus.reactionMenuAnchor}
+                onClose={menus.close}
+                anchorRect={menus.open.anchor}
                 onMouseEnter={menus.handleReactionPopoverEnter}
                 onMouseLeave={menus.startReactionCloseTimeout}
               />
@@ -1784,12 +1775,7 @@ export function App(): React.JSX.Element {
         )}
 
         {(errors.length > 0 || stageNotice || showReconnecting || showConnError) && (() => {
-          const activeToastAnchor =
-            (menus.videoMenuOpen && menus.videoMenuAnchor) ||
-            (menus.inputMenuOpen && menus.inputMenuAnchor) ||
-            (menus.outputMenuOpen && menus.outputMenuAnchor) ||
-            (menus.inputModeMenuOpen && menus.inputModeMenuAnchor) ||
-            (menus.reactionMenuOpen && menus.reactionMenuAnchor) || null;
+          const activeToastAnchor = menus.open?.anchor;
 
           const toastStyle: React.CSSProperties | undefined = activeToastAnchor
             ? { left: `${activeToastAnchor.left + activeToastAnchor.width / 2}px` }
