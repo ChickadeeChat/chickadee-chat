@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { PeerId } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
 import { useAutoClearError } from './useAutoClearError';
-import type { PeerLink } from '../webrtc/peerLink';
+import type { Outbound } from '../webrtc/peerLink';
 import type { MediaProfile } from '../webrtc/mediaProfile';
 
 export interface ScreenCaptureArgs {
-  /** The mesh's live links — a share is pushed to every one of them. */
-  linksRef: RefObject<Map<PeerId, PeerLink>>;
+  /** Sends a change to every link. */
+  setOutbound: (change: Partial<Outbound>) => void;
   profileRef: RefObject<MediaProfile>;
   /** Set once the mesh is torn down, so an in-flight picker result is discarded. */
   disposedRef: RefObject<boolean>;
@@ -18,13 +17,6 @@ export interface ScreenCapture {
   sharingScreen: boolean;
   localScreenStream: MediaStream | null;
   screenError: string | null;
-  /** Read by ensureLink. */
-  sharingScreenRef: RefObject<boolean>;
-  /**
-   * The persistent wire stream whose id peers match against screen-state. Its
-   * tracks are swapped on each share so the msid survives stop/restart.
-   */
-  screenWireStreamRef: RefObject<MediaStream | null>;
   startScreenShare: (sourceId: string, withAudio: boolean) => void;
   stopScreenShare: () => void;
   /** Full reset for mesh teardown — unlike stopScreenShare, drops the wire
@@ -39,7 +31,7 @@ export interface ScreenCapture {
  * the getDisplayMedia stream itself.
  */
 export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
-  const { linksRef, profileRef, disposedRef, setMirror } = args;
+  const { setOutbound, profileRef, disposedRef, setMirror } = args;
 
   const [sharingScreen, setSharingScreen] = useState(false);
   const [localScreenStream, setLocalScreenStream] = useState<MediaStream | null>(null);
@@ -75,7 +67,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
   }, []);
 
   const stopScreenShare = useCallback(() => {
-    for (const link of linksRef.current.values()) link.setLocalScreenStream(null);
+    setOutbound({ screen: null });
     const screen = screenStreamRef.current;
     if (screen) for (const track of screen.getTracks()) track.stop();
     // Empty the wire stream but keep the wrapper so the next share reuses its id
@@ -185,7 +177,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
             wire.addTrack(generator);
           }
 
-          for (const link of linksRef.current.values()) link.setLocalScreenStream(wire);
+          setOutbound({ screen: wire });
           // The OS "Stop sharing" affordance / closing the source ends the track.
           const videoTrack = screen.getVideoTracks()[0];
           if (videoTrack) videoTrack.onended = () => stopScreenShare();
@@ -245,8 +237,6 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
     sharingScreen,
     localScreenStream,
     screenError,
-    sharingScreenRef,
-    screenWireStreamRef,
     startScreenShare,
     stopScreenShare,
     resetScreenState,

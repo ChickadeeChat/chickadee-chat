@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PeerId } from '@chickadee/shared';
-import { createPeerLink, type PeerLink } from '../webrtc/peerLink';
+import { createPeerLink, NO_OUTBOUND, type Outbound, type PeerLink } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
 import {
   deriveMediaProfile,
@@ -138,8 +138,6 @@ export function usePeerMesh(
 
   const linksRef = useRef<Map<PeerId, PeerLink>>(new Map());
   const selfIdRef = useRef<PeerId | null>(null);
-  const videoTrackRef = useRef<MediaStreamTrack | null>(null);
-  const cameraEnabledRef = useRef(false);
   /** peerId -> the MediaStream id that peer is using for its screen share. */
   const screenIdsRef = useRef<Map<PeerId, string>>(new Map());
   /**
@@ -169,16 +167,21 @@ export function usePeerMesh(
   const reconcilePendingRef = useRef<Record<string, number>>({});
   const disposedRef = useRef(false);
 
+  // What every link sends; a new link starts from it.
+  const outboundRef = useRef<Outbound>(NO_OUTBOUND);
+  const setOutbound = useCallback((change: Partial<Outbound>) => {
+    outboundRef.current = { ...outboundRef.current, ...change };
+    for (const link of linksRef.current.values()) link.setOutbound(outboundRef.current);
+  }, []);
+
   const {
     sharingScreen,
     localScreenStream,
     screenError,
-    sharingScreenRef,
-    screenWireStreamRef,
     startScreenShare,
     stopScreenShare,
     resetScreenState,
-  } = useScreenCapture({ linksRef, profileRef, disposedRef, setMirror });
+  } = useScreenCapture({ setOutbound, profileRef, disposedRef, setMirror });
 
   const {
     localStream,
@@ -195,9 +198,8 @@ export function usePeerMesh(
     setInputDevice,
     resetLocalMedia,
   } = useLocalMedia({
-    linksRef,
+    setOutbound,
     profileRef,
-    videoTrackRef,
     micVolume: profile.micVolume,
     disposedRef,
     onInputDeviceStaleRef,
@@ -296,7 +298,7 @@ export function usePeerMesh(
       const link = createPeerLink({
         peerId,
         polite,
-        localStream: localStreamRef.current,
+        outbound: outboundRef.current,
         iceServers: iceServersRef.current,
         send,
         onRemoteStream: (stream) => recordRemoteStream(peerId, stream),
@@ -310,22 +312,10 @@ export function usePeerMesh(
       // entry (and its attempt count) forward so the ladder can't loop forever.
       if (!healthRef.current.has(peerId)) healthRef.current.set(peerId, initialHealth(Date.now()));
 
-      // Apply this peer's current media wants (what they've opted into) before
-      // applying tracks, so a peer already subscribed to us gets the first frame
-      // while everyone else stays held by the opt-in (false) defaults.
+      // What this peer has opted into releases what the link holds, so a peer
+      // already subscribed to us gets our camera and share at once, and nobody else does.
       const wants = peerMediaWantsRef.current.get(peerId);
       if (wants) link.setMediaActive(wants);
-
-      // A peer joining while our camera is already on should receive video.
-      const videoTrack = videoTrackRef.current;
-      const stream = localStreamRef.current;
-      if (cameraEnabledRef.current && videoTrack && stream) {
-        link.setLocalVideoTrack(videoTrack, stream);
-      }
-      // ...and our ongoing screen share, if any (the stable wire stream).
-      if (sharingScreenRef.current && screenWireStreamRef.current) {
-        link.setLocalScreenStream(screenWireStreamRef.current);
-      }
       return link;
     },
     [send, patchRemote, recordRemoteStream],
@@ -417,8 +407,7 @@ export function usePeerMesh(
     resetScreenStateRef.current();
 
     selfIdRef.current = null;
-    videoTrackRef.current = null;
-    cameraEnabledRef.current = false;
+    outboundRef.current = NO_OUTBOUND;
     screenIdsRef.current.clear();
     knownScreenIdsRef.current.clear();
     peerMediaWantsRef.current.clear();
@@ -458,21 +447,17 @@ export function usePeerMesh(
   }, []);
 
   const stopCamera = useCallback(() => {
-    const videoTrack = videoTrackRef.current;
-    for (const link of linksRef.current.values()) {
-      if (localStreamRef.current) link.setLocalVideoTrack(null, localStreamRef.current);
+    const camera = outboundRef.current.camera;
+    setOutbound({ camera: null });
+    for (const track of camera?.getTracks() ?? []) {
+      track.stop();
+      localStreamRef.current?.removeTrack(track);
     }
-    if (videoTrack) {
-      videoTrack.stop();
-      localStreamRef.current?.removeTrack(videoTrack);
-    }
-    videoTrackRef.current = null;
-    cameraEnabledRef.current = false;
     setCameraEnabled(false);
-  }, []);
+  }, [setOutbound]);
 
   const toggleCamera = useCallback(() => {
-    if (cameraEnabledRef.current) {
+    if (outboundRef.current.camera) {
       stopCamera();
       return;
     }
@@ -493,10 +478,8 @@ export function usePeerMesh(
           return;
         }
 
-        videoTrackRef.current = videoTrack;
-        cameraEnabledRef.current = true;
         base.addTrack(videoTrack);
-        for (const link of linksRef.current.values()) link.setLocalVideoTrack(videoTrack, base);
+        setOutbound({ camera: camStream });
         // Auto-disable if the camera is unplugged or revoked.
         videoTrack.onended = () => stopCamera();
 
@@ -506,7 +489,7 @@ export function usePeerMesh(
         setCameraError('Could not start the camera.');
       }
     })();
-  }, [ensureLocalStream, stopCamera, acquireCameraStream]);
+  }, [ensureLocalStream, stopCamera, acquireCameraStream, setOutbound]);
 
   // Keyed on the state, so every way the camera stops reaches the Local Peer:
   // teardown resets it without going through stopCamera.
@@ -519,7 +502,7 @@ export function usePeerMesh(
   // stale-device fallback (which re-derives to '' and then persists '') can't
   // trigger a second, pointless restart on an already-degraded path.
   useEffect(() => {
-    if (!cameraEnabledRef.current) return;
+    if (!outboundRef.current.camera) return;
     if (openedCameraDeviceIdRef.current === profile.cameraDeviceId) return;
     stopCamera();
     toggleCamera();

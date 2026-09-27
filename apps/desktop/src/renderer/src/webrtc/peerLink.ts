@@ -17,6 +17,21 @@ export type PeerSignal = Extract<
   { type: 'offer' | 'answer' | 'ice-candidate' }
 >;
 
+/**
+ * What we send every peer; each link applies it for its own viewer (see
+ * setMediaActive). Streams, not tracks: a stream's id is what a viewer groups
+ * our tracks by.
+ */
+export interface Outbound {
+  /** The processed mic. */
+  mic: MediaStream | null;
+  camera: MediaStream | null;
+  /** The screen's wire stream, video plus optional audio; its id is what screen-state announces. */
+  screen: MediaStream | null;
+}
+
+export const NO_OUTBOUND: Outbound = { mic: null, camera: null, screen: null };
+
 export interface PeerLinkOptions {
   /** The remote peer this link talks to. */
   peerId: PeerId;
@@ -25,8 +40,8 @@ export interface PeerLinkOptions {
    * end of the connection (we derive it deterministically from peer ids).
    */
   polite: boolean;
-  /** Local media to send, or null for a listen-only (receive-only) link. */
-  localStream: MediaStream | null;
+  /** What we send from the start; later changes come through setOutbound. */
+  outbound: Outbound;
   /** ICE servers (STUN + TURN) for this connection. */
   iceServers: RTCIceServer[];
   /** Send a directed signaling message up to the server. */
@@ -48,23 +63,11 @@ export interface PeerLink {
   /** Feed an inbound offer/answer/ice-candidate from the remote peer. */
   handleSignal: (signal: PeerSignal) => Promise<void>;
   /**
-   * Add, swap, or clear the outgoing video track. The first non-null track
-   * creates the sender (one renegotiation); later calls use replaceTrack and
-   * do not renegotiate. Pass null to stop sending video (keeps the m-line).
+   * Send what `outbound` holds. Only a kind that changed touches its sender:
+   * its first track creates it (one renegotiation), a later one replaceTracks,
+   * and null stops sending but keeps the m-line.
    */
-  setLocalVideoTrack: (track: MediaStreamTrack | null, stream: MediaStream) => void;
-  /**
-   * Swap the outgoing mic audio track (used when the user changes input
-   * device). Creates the sender on first use, else replaceTrack — no
-   * renegotiation when swapping.
-   */
-  setLocalAudioTrack: (track: MediaStreamTrack | null, stream: MediaStream) => void;
-  /**
-   * Add, swap, or clear the outgoing screen share (its video + optional system
-   * audio track). First call per kind creates the sender (one renegotiation);
-   * later calls use replaceTrack. Pass null to stop sharing (keeps the m-lines).
-   */
-  setLocalScreenStream: (stream: MediaStream | null) => void;
+  setOutbound: (outbound: Outbound) => void;
   /**
    * Gates media WITHOUT renegotiation (glare-free replaceTrack). Mic/voice audio
    * is never gated. Both default to FALSE — video and screen audio are opt-in.
@@ -97,7 +100,7 @@ export interface PeerLink {
  * addTrack/removeTrack — the pattern handles the rest.
  */
 export function createPeerLink(opts: PeerLinkOptions): PeerLink {
-  const { peerId, polite, localStream, send, onRemoteStream, onConnectionState } = opts;
+  const { peerId, polite, send, onRemoteStream, onConnectionState } = opts;
 
   const pc = new RTCPeerConnection({ iceServers: opts.iceServers ?? DEFAULT_ICE_SERVERS });
 
@@ -106,7 +109,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   let ignoreOffer = false;
   let isSettingRemoteAnswerPending = false;
 
-  // Outgoing senders, created lazily on first use so toggles can replaceTrack.
+  // Outgoing senders, created lazily on first use so later changes can replaceTrack.
   let audioSender: RTCRtpSender | null = null;
   let videoSender: RTCRtpSender | null = null;
   let screenVideoSender: RTCRtpSender | null = null;
@@ -116,15 +119,12 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   let pairStream: MediaStream | null = null;
 
   // Per-viewer media gating (see setMediaActive). Default false = opt-in: we send
-  // this peer no video/screen-audio until they join us. When inactive, tracks are
-  // held (replaceTrack(null)) but remembered here so re-enabling re-applies the
-  // current ones. Mic/voice audio is independent and never gated.
+  // this peer no video/screen-audio until they join us. While inactive, what `out`
+  // holds is held (replaceTrack(null)) and applied again when they join. Mic/voice
+  // audio is independent and never gated.
   let videoActive = false;
   let screenAudioActive = false;
-  let lastVideoTrack: MediaStreamTrack | null = null;
-  let lastVideoStream: MediaStream | null = null;
-  let lastScreenVideoTrack: MediaStreamTrack | null = null;
-  let lastScreenStream: MediaStream | null = null;
+  let out = NO_OUTBOUND;
 
   /**
    * Mutates the existing `getParameters()` object IN PLACE (WebRTC forbids
@@ -132,8 +132,8 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
    * hence the re-apply on `connected`. `setParameters` is fire-and-forget;
    * failures are swallowed and corrected by the next apply.
    */
-  function applyVideoEncoding(sender: RTCRtpSender | null, enc: VideoEncoding): void {
-    if (!sender) return;
+  function applyVideoEncoding(sender: RTCRtpSender | null, enc: VideoEncoding | undefined): void {
+    if (!sender || !enc) return;
     try {
       const params = sender.getParameters();
       if (!params.encodings || params.encodings.length === 0) return; // not tunable yet
@@ -156,8 +156,8 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
    * download and left upload at the codec default. Needs no renegotiation, so a
    * tier change lands live rather than waiting for the next unrelated offer.
    */
-  function applyAudioEncoding(sender: RTCRtpSender | null, enc: AudioEncoding): void {
-    if (!sender) return;
+  function applyAudioEncoding(sender: RTCRtpSender | null, enc: AudioEncoding | undefined): void {
+    if (!sender || !enc) return;
     try {
       const params = sender.getParameters();
       if (!params.encodings || params.encodings.length === 0) return; // not tunable yet
@@ -236,102 +236,67 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     onConnectionState(pc.connectionState);
   };
 
-  // Add only the audio track at creation; video is managed via
-  // setLocalVideoTrack so its sender can be tracked for replaceTrack swaps.
-  // Adding a track triggers onnegotiationneeded → the initial offer.
-  if (localStream) {
-    pairStream = localStream;
-    for (const track of localStream.getAudioTracks()) {
-      audioSender = pc.addTrack(track, localStream);
-    }
-    const enc = opts.getEncoding?.();
-    if (enc) applyAudioEncoding(audioSender, enc.mic);
-  }
-
-  function setLocalAudioTrack(track: MediaStreamTrack | null, stream: MediaStream): void {
-    audioSender = applyTrack(audioSender, track, (pairStream ??= stream));
-    const enc = opts.getEncoding?.();
-    if (enc) applyAudioEncoding(audioSender, enc.mic);
-  }
-
-  function setLocalVideoTrack(track: MediaStreamTrack | null, stream: MediaStream): void {
-    lastVideoTrack = track;
-    lastVideoStream = stream;
-    if (!videoActive) return; // hold; re-applied when the viewer joins
-    if (track) {
-      if (videoSender) {
-        void videoSender.replaceTrack(track); // swap, no renegotiation
-      } else {
-        videoSender = pc.addTrack(track, (pairStream ??= stream)); // first time → renegotiates
-        const enc = opts.getEncoding?.();
-        if (enc) applyVideoEncoding(videoSender, enc.camera);
-      }
-    } else if (videoSender) {
-      void videoSender.replaceTrack(null); // stop sending, keep the m-line
-    }
-  }
-
   /** Apply a track via its sender: create on first use, else replaceTrack. */
   function applyTrack(
     sender: RTCRtpSender | null,
     track: MediaStreamTrack | null,
     stream: MediaStream | null,
   ): RTCRtpSender | null {
-    if (track && stream) {
-      if (sender) void sender.replaceTrack(track);
-      else return pc.addTrack(track, stream);
-    } else if (sender) {
-      void sender.replaceTrack(null);
-    }
+    if (sender) void sender.replaceTrack(track);
+    else if (track && stream) return pc.addTrack(track, stream);
     return sender;
   }
 
-  function setLocalScreenStream(stream: MediaStream | null): void {
-    const videoTrack = stream?.getVideoTracks()[0] ?? null;
-    const audioTrack = stream?.getAudioTracks()[0] ?? null;
-    lastScreenVideoTrack = videoTrack;
-    lastScreenStream = stream;
-    // Both gated per-viewer: screen audio flows only while subscribed; screen
-    // video only while subscribed AND not docked. Held (not applied) otherwise.
-    if (screenAudioActive) {
-      screenAudioSender = applyTrack(screenAudioSender, audioTrack, stream);
-      const audioEnc = opts.getEncoding?.();
-      if (audioEnc) applyAudioEncoding(screenAudioSender, audioEnc.screenAudio);
-    }
-    if (videoActive) {
-      screenVideoSender = applyTrack(screenVideoSender, videoTrack, stream);
-      const enc = opts.getEncoding?.();
-      if (enc) applyVideoEncoding(screenVideoSender, enc.screen);
+  function sendMic(): void {
+    audioSender = applyTrack(audioSender, out.mic?.getAudioTracks()[0] ?? null, (pairStream ??= out.mic));
+    applyAudioEncoding(audioSender, opts.getEncoding?.()?.mic);
+  }
+
+  function sendCamera(): void {
+    const track = videoActive ? (out.camera?.getVideoTracks()[0] ?? null) : null;
+    videoSender = applyTrack(videoSender, track, (pairStream ??= out.mic));
+    applyVideoEncoding(videoSender, opts.getEncoding?.()?.camera);
+  }
+
+  function sendScreenAudio(): void {
+    const track = screenAudioActive ? (out.screen?.getAudioTracks()[0] ?? null) : null;
+    screenAudioSender = applyTrack(screenAudioSender, track, out.screen);
+    applyAudioEncoding(screenAudioSender, opts.getEncoding?.()?.screenAudio);
+  }
+
+  function sendScreenVideo(): void {
+    const track = videoActive ? (out.screen?.getVideoTracks()[0] ?? null) : null;
+    screenVideoSender = applyTrack(screenVideoSender, track, out.screen);
+    applyVideoEncoding(screenVideoSender, opts.getEncoding?.()?.screen);
+  }
+
+  function setOutbound(next: Outbound): void {
+    const prev = out;
+    out = next;
+    if (next.mic !== prev.mic) sendMic();
+    if (next.camera !== prev.camera) sendCamera();
+    if (next.screen !== prev.screen) {
+      sendScreenAudio();
+      sendScreenVideo();
     }
   }
 
   function setMediaActive(active: { video: boolean; screenAudio: boolean }): void {
     if (active.screenAudio !== screenAudioActive) {
       screenAudioActive = active.screenAudio;
-      if (screenAudioActive) {
-        // Re-apply the current screen audio track (if sharing).
-        screenAudioSender = applyTrack(screenAudioSender, lastScreenStream?.getAudioTracks()[0] ?? null, lastScreenStream);
-        const audioEnc = opts.getEncoding?.();
-        if (audioEnc) applyAudioEncoding(screenAudioSender, audioEnc.screenAudio);
-      } else if (screenAudioSender) {
-        void screenAudioSender.replaceTrack(null);
-      }
+      sendScreenAudio();
     }
     if (active.video !== videoActive) {
       videoActive = active.video;
-      if (videoActive) {
-        // Re-apply whatever the current camera + screen video tracks are.
-        setLocalVideoTrack(lastVideoTrack, lastVideoStream ?? new MediaStream());
-        screenVideoSender = applyTrack(screenVideoSender, lastScreenVideoTrack, lastScreenStream);
-        const enc = opts.getEncoding?.();
-        if (enc) applyVideoEncoding(screenVideoSender, enc.screen);
-      } else {
-        // Stop sending video without renegotiation; the m-lines stay.
-        if (videoSender) void videoSender.replaceTrack(null);
-        if (screenVideoSender) void screenVideoSender.replaceTrack(null);
-      }
+      sendCamera();
+      sendScreenVideo();
     }
   }
+
+  // Video and screen are held until the viewer opts in (setMediaActive), so the mic's
+  // sender comes first: it must be the first Opus m-line (see sdp.ts). Adding a
+  // track triggers onnegotiationneeded → the initial offer.
+  setOutbound(opts.outbound);
 
   async function handleSignal(signal: PeerSignal): Promise<void> {
     try {
@@ -378,5 +343,5 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     pc.close();
   }
 
-  return { pc, handleSignal, setLocalAudioTrack, setLocalVideoTrack, setLocalScreenStream, setMediaActive, applyEncoding: reapplyAllEncodings, restartIce: maybeRestartIce, close };
+  return { pc, handleSignal, setOutbound, setMediaActive, applyEncoding: reapplyAllEncodings, restartIce: maybeRestartIce, close };
 }

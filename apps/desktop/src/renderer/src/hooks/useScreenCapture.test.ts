@@ -42,7 +42,7 @@ function setup() {
   const sent: ClientMessage[] = [];
   const view = renderHook(() =>
     useScreenCapture({
-      linksRef: { current: new Map() },
+      setOutbound: vi.fn(),
       profileRef: { current: { screenConstraints: {} } as unknown as MediaProfile },
       disposedRef: { current: false },
       setMirror: ((type: string, payload: object) => void sent.push({ type, ...payload } as ClientMessage)) as SetMirror,

@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage } from '@chickadee/shared';
 import { computeMeshEncoding, type MeshEncoding } from './encodingParams';
-import { createPeerLink } from './peerLink';
-import { installRtcFakes, lastPeerConnection, type FakePeerConnection } from './rtcFakes';
+import { createPeerLink, NO_OUTBOUND } from './peerLink';
+import { FakeMediaStream, installRtcFakes, lastPeerConnection, type FakePeerConnection } from './rtcFakes';
 
 let restore: () => void;
 beforeEach(() => { restore = installRtcFakes(); });
@@ -15,7 +15,7 @@ function makeLink(polite: boolean, getEncoding?: () => MeshEncoding) {
   const link = createPeerLink({
     peerId: 'peer-1',
     polite,
-    localStream: null,
+    outbound: NO_OUTBOUND,
     iceServers: [],
     send,
     onRemoteStream: vi.fn<(stream: MediaStream) => void>(),
@@ -120,26 +120,43 @@ describe('peer link lifecycle', () => {
 
 describe('the mic sender', () => {
   const ENCODING = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high');
-  const mic = (): MediaStreamTrack => ({ kind: 'audio' }) as MediaStreamTrack;
+  const capture = (kind: 'audio' | 'video'): MediaStream =>
+    new FakeMediaStream([{ kind } as MediaStreamTrack]) as unknown as MediaStream;
 
   // A peer's offer that landed before our mic opened left a receive-only audio line.
   it("a mic set after a peer's offer takes that offer's sender and carries the voice cap", async () => {
     const { link, pc } = makeLink(true, () => ENCODING);
     await link.handleSignal({ type: 'offer', sdp: OFFER } as never);
-    const track = mic();
-    link.setLocalAudioTrack(track, {} as MediaStream);
+    const mic = capture('audio');
+    link.setOutbound({ ...NO_OUTBOUND, mic });
     expect(pc.getSenders()).toHaveLength(1);
-    expect(pc.getSenders()[0].track).toBe(track);
+    expect(pc.getSenders()[0].track).toBe(mic.getAudioTracks()[0]);
     expect(pc.getSenders()[0].getParameters().encodings[0].maxBitrate).toBe(ENCODING.mic.maxAverageBitrate);
   });
 
   it('a new mic replaces the track on the same sender', async () => {
     const { link, pc } = makeLink(true, () => ENCODING);
-    link.setLocalAudioTrack(mic(), {} as MediaStream);
-    const next = mic();
-    link.setLocalAudioTrack(next, {} as MediaStream);
+    link.setOutbound({ ...NO_OUTBOUND, mic: capture('audio') });
+    const next = capture('audio');
+    link.setOutbound({ ...NO_OUTBOUND, mic: next });
     await Promise.resolve();
     expect(pc.getSenders()).toHaveLength(1);
-    expect(pc.getSenders()[0].track).toBe(next);
+    expect(pc.getSenders()[0].track).toBe(next.getAudioTracks()[0]);
+  });
+
+  it('is left alone when only the camera changes', () => {
+    const { link, pc } = makeLink(true, () => ENCODING);
+    const mic = capture('audio');
+    link.setOutbound({ ...NO_OUTBOUND, mic });
+    link.setMediaActive({ video: true, screenAudio: false });
+    const [voice] = pc.getSenders();
+    const replaceTrack = vi.spyOn(voice!, 'replaceTrack');
+    const setParameters = vi.spyOn(voice!, 'setParameters');
+
+    const camera = capture('video');
+    link.setOutbound({ ...NO_OUTBOUND, mic, camera });
+    expect(pc.getSenders()[1]!.track).toBe(camera.getVideoTracks()[0]);
+    expect(replaceTrack).not.toHaveBeenCalled();
+    expect(setParameters).not.toHaveBeenCalled();
   });
 });

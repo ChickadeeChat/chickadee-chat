@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { PeerId } from '@chickadee/shared';
 import { getSharedAudioContext } from '../lib/audioContext';
 import { writeTransmitting } from '../lib/transmit';
 import { createMicProcessingGraph, isStaleDeviceError } from '../webrtc/mediaConstraints';
 import { deriveMediaProfile, type MediaProfile } from '../webrtc/mediaProfile';
 import { useAutoClearError } from './useAutoClearError';
-import type { PeerLink } from '../webrtc/peerLink';
+import type { Outbound } from '../webrtc/peerLink';
 
 export interface LocalMediaArgs {
-  /** The mesh's live links — a newly-acquired mic is pushed onto every one. */
-  linksRef: RefObject<Map<PeerId, PeerLink>>;
+  /** Sends a change to every link. */
+  setOutbound: (change: Partial<Outbound>) => void;
   profileRef: RefObject<MediaProfile>;
-  /** The camera track, re-attached to senders after a mic device swap. */
-  videoTrackRef: RefObject<MediaStreamTrack | null>;
   /** The current mic volume, applied live to the gain node. */
   micVolume: number;
   /** Set once the mesh is torn down, so an in-flight permission prompt is discarded. */
@@ -25,7 +22,7 @@ export interface LocalMedia {
   localStream: MediaStream | null;
   micError: string | null;
   analyserNode: AnalyserNode | null;
-  /** The processed track the mesh adds to every link. */
+  /** The processed mic stream, which the camera joins for our own view. */
   localStreamRef: RefObject<MediaStream | null>;
   micEnabledRef: RefObject<boolean>;
   ensureLocalStream: () => Promise<MediaStream | null>;
@@ -52,7 +49,7 @@ export interface LocalMedia {
  * device track instead, which is why both streams are held here.
  */
 export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
-  const { linksRef, profileRef, videoTrackRef, micVolume, disposedRef, onInputDeviceStaleRef } = args;
+  const { setOutbound, profileRef, micVolume, disposedRef, onInputDeviceStaleRef } = args;
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const gainNodeRef = useRef<GainNode | null>(null);
@@ -87,6 +84,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     if (analyserNodeRef.current) { analyserNodeRef.current.disconnect(); analyserNodeRef.current = null; }
     setAnalyserNode(null);
     setLocalStream(null);
+    setOutbound({ mic: null });
     writeTransmitting(false);
     setMicError('Microphone disconnected.');
   }, []);
@@ -152,11 +150,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
           track.enabled = micEnabledRef.current;
         }
         writeTransmitting(micEnabledRef.current);
-        // Links created before the mic was ready take it through PeerLink, one built from
-        // a peer's offer included: that offer left a trackless sender, which addTrack reuses.
-        for (const link of linksRef.current.values()) {
-          for (const track of sending.getAudioTracks()) link.setLocalAudioTrack(track, sending);
-        }
+        setOutbound({ mic: sending });
 
         setAnalyserNode(graph?.analyserNode ?? null);
         setLocalStream(sending);
@@ -238,8 +232,8 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   }, [applyMicConstraint]);
 
   // Switch the mic input device: acquire a new device stream, rebuild the
-  // processing graph, carry over any camera video track, swap the audio track
-  // on every live link, then dispose the old device + graph.
+  // processing graph, carry over any camera video track, send the new mic,
+  // then dispose the old device + graph.
   const setInputDevice = useCallback((deviceId: string) => {
     profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, inputDeviceId: deviceId });
     const oldRaw = rawStreamRef.current;
@@ -254,7 +248,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         }
 
         const ctx = getSharedAudioContext();
-        const videoTrack = videoTrackRef.current;
         const oldProcessed = localStreamRef.current;
 
         let nextStream: MediaStream;
@@ -274,15 +267,13 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
           nextStream = newRaw;
         }
 
-        if (videoTrack) nextStream.addTrack(videoTrack);
+        for (const track of oldProcessed?.getVideoTracks() ?? []) nextStream.addTrack(track);
         for (const track of nextStream.getAudioTracks()) track.enabled = micEnabledRef.current;
         // Auto-recover if this (possibly fallen-back-to-default) device is
         // later unplugged/revoked mid-call.
         for (const track of newRaw.getAudioTracks()) track.onended = handleMicTrackEnded;
 
-        for (const link of linksRef.current.values()) {
-          for (const track of nextStream.getAudioTracks()) link.setLocalAudioTrack(track, nextStream);
-        }
+        setOutbound({ mic: nextStream });
 
         // Clear the old track's onended first — stop() shouldn't fire it per
         // spec, but this swap is intentional either way, not a failure.

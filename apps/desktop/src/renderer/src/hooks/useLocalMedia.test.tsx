@@ -6,7 +6,6 @@ import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@c
 import { onSettingChange, readSetting, writeSetting, writeSettings } from '../lib/settings';
 import { readTransmitting, resetTransmitting } from '../lib/transmit';
 import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
-import type { PeerLink } from '../webrtc/peerLink';
 import { useLocalMedia, type LocalMediaArgs } from './useLocalMedia';
 
 /**
@@ -41,7 +40,7 @@ function fakeMic(id: string) {
     enabled: true,
     onended: null as (() => void) | null,
   };
-  const stream = { id, getTracks: () => [track], getAudioTracks: () => [track], addTrack: vi.fn() };
+  const stream = { id, getTracks: () => [track], getAudioTracks: () => [track], getVideoTracks: () => [], addTrack: vi.fn() };
   return { stream: stream as unknown as MediaStream, track };
 }
 
@@ -83,11 +82,10 @@ const flush = async (): Promise<void> => {
 /** useLocalMedia plus App's binding lines, with the mic already live on `deviceId`. */
 async function liveMic(deviceId = '') {
   writeSettings({ inputDeviceId: deviceId, noiseSuppression: true, echoCancellation: true, autoGainControl: true });
-  const link = { pc: { getSenders: () => [{}] }, setLocalAudioTrack: vi.fn() };
+  const setOutbound = vi.fn();
   const args: LocalMediaArgs = {
-    linksRef: { current: new Map([['peer', link as unknown as PeerLink]]) },
+    setOutbound,
     profileRef: { current: deriveMediaProfile({ ...MEDIA, inputDeviceId: deviceId }) },
-    videoTrackRef: { current: null },
     micVolume: 1,
     disposedRef: { current: false },
     // What App's onInputDeviceStale does.
@@ -108,12 +106,12 @@ async function liveMic(deviceId = '') {
   const initial = fakeMic('initial');
   requests.shift()!.resolve(initial.stream);
   await flush();
-  return { result, link, initial, renders: () => renders };
+  return { result, setOutbound, initial, renders: () => renders };
 }
 
 describe('input device', () => {
   it('switches the live mic when written, as the control bar and Settings do', async () => {
-    const { result, link, initial } = await liveMic();
+    const { result, setOutbound, initial } = await liveMic();
 
     act(() => writeSetting('inputDeviceId', 'usb'));
     expect(requests.map((r) => r.deviceId)).toEqual(['usb']);
@@ -122,7 +120,7 @@ describe('input device', () => {
     await flush();
 
     expect(result.current.localStream).toBe(usb.stream);
-    expect(link.setLocalAudioTrack).toHaveBeenCalledWith(usb.track, usb.stream);
+    expect(setOutbound).toHaveBeenLastCalledWith({ mic: usb.stream });
     expect(initial.track.stop).toHaveBeenCalled();
   });
 
@@ -196,32 +194,6 @@ describe('input device', () => {
   });
 });
 
-describe('links that exist before the mic opens', () => {
-  it('get the mic through PeerLink, a listen-only link and one built from a peer offer alike', async () => {
-    const fromOffer = { pc: { getSenders: () => [{}], addTrack: vi.fn() }, setLocalAudioTrack: vi.fn() };
-    const listenOnly = { pc: { getSenders: () => [], addTrack: vi.fn() }, setLocalAudioTrack: vi.fn() };
-    const args: LocalMediaArgs = {
-      linksRef: { current: new Map([['a', fromOffer], ['b', listenOnly]] as unknown as [string, PeerLink][]) },
-      profileRef: { current: deriveMediaProfile(MEDIA) },
-      videoTrackRef: { current: null },
-      micVolume: 1,
-      disposedRef: { current: false },
-      onInputDeviceStaleRef: { current: undefined },
-    };
-    const { result } = renderHook(() => useLocalMedia(args));
-
-    act(() => result.current.prepareMedia());
-    const mic = fakeMic('mic');
-    requests.shift()!.resolve(mic.stream);
-    await flush();
-
-    for (const link of [fromOffer, listenOnly]) {
-      expect(link.setLocalAudioTrack).toHaveBeenCalledWith(mic.track, mic.stream);
-      expect(link.pc.addTrack).not.toHaveBeenCalled();
-    }
-  });
-});
-
 describe('whether we transmit', () => {
   it('follows the mic without re-rendering the host', async () => {
     const { result, renders } = await liveMic();
@@ -252,9 +224,8 @@ describe('whether we transmit', () => {
   // The gate decides before any mic exists: at join the mic arrives after it.
   it('starts a mic acquired later in the state the gate last asked for', async () => {
     const args: LocalMediaArgs = {
-      linksRef: { current: new Map() },
+      setOutbound: vi.fn(),
       profileRef: { current: deriveMediaProfile(MEDIA) },
-      videoTrackRef: { current: null },
       micVolume: 1,
       disposedRef: { current: false },
       onInputDeviceStaleRef: { current: undefined },
