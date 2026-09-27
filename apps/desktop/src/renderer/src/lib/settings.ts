@@ -169,7 +169,6 @@ export const store = {
     persist({ autoAcceptUsers: (cache.autoAcceptUsers ?? []).filter((u) => u.userId !== userId) }),
   setChatPanelWidth: setter('chatPanelWidth'),
   setSidebarWidthScale: setter('sidebarWidthScale'),
-  getReactionsEnabled: getter('reactionsEnabled'),
   setSoundboardPanelWidth: setter('soundboardPanelWidth'),
 };
 

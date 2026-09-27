@@ -6,7 +6,13 @@ import type { ChatMessage } from '../lib/chatTypes';
 import type { ChatImagesArgs } from './useChatImages';
 
 const playCue = vi.fn((..._a: unknown[]) => true);
+const notify = vi.fn();
+const speakChat = vi.fn();
 vi.mock('../lib/sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
+vi.mock('../lib/notify', () => ({ notify: (...a: unknown[]) => notify(...a) }));
+vi.mock('../lib/tts', () => ({ speakChat: (...a: unknown[]) => speakChat(...a) }));
+// jsdom has no canvas; the badge only has to say which count it drew.
+vi.mock('../lib/trayIcon', () => ({ generateBadgeOverlay: (count: number) => `badge:${count}` }));
 
 // Images have their own suite; here only what room chat hands them matters.
 const images = vi.hoisted(() => ({
@@ -28,17 +34,24 @@ const ME = 'user-me';
 const ADA = { id: 'peer-ada', userId: 'user-ada', displayName: 'Ada', voicePreference: 'female' } as Peer;
 const IMAGE: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 10, height: 10, sizeBytes: 4 };
 const history = { load: vi.fn(), save: vi.fn(), clear: vi.fn() };
+const setBadge = vi.fn();
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
 let useRoomChat: typeof import('./useRoomChat').useRoomChat;
 let writeSetting: typeof import('../lib/settings').writeSetting;
+let writeSettings: typeof import('../lib/settings').writeSettings;
 let presence: typeof import('../lib/presence');
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME }, saveSettings: vi.fn(), chatHistory: history } as unknown as typeof window.chickadee;
+  window.chickadee = {
+    settings: { userId: ME },
+    saveSettings: vi.fn(),
+    chatHistory: history,
+    setBadge,
+  } as unknown as typeof window.chickadee;
   ({ useRoomChat } = await import('./useRoomChat'));
-  ({ writeSetting } = await import('../lib/settings'));
+  ({ writeSetting, writeSettings } = await import('../lib/settings'));
   presence = await import('../lib/presence');
 });
 
@@ -54,8 +67,6 @@ const signaling = {
   send: vi.fn<(msg: NonMirrorMessage) => void>(),
 };
 const spawnFloat = vi.fn();
-const onNewMessage = vi.fn();
-const onSelfMessage = vi.fn();
 
 type Args = Parameters<typeof useRoomChat>[0];
 
@@ -70,9 +81,8 @@ function mount(props: Partial<Args> = {}) {
         spaceId: 'space-1',
         roomId: 'room-1',
         enabled: true,
+        windowFocused: true,
         spawnFloat,
-        onNewMessage,
-        onSelfMessage,
         ...p,
       }),
     { initialProps: props },
@@ -86,14 +96,21 @@ const arrive = (fields: Record<string, unknown> = {}): void =>
     for (const fn of listeners) fn(msg);
   });
 
+/** Whether the window has focus as an arrival lands (read then, not rendered). */
+const setFocused = (focused: boolean): void => void vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
+
 beforeEach(() => {
+  writeSettings({ reactionsEnabled: true, chatVisible: false, chatHistoryPersist: true, badgeNotificationsEnabled: true });
   vi.clearAllMocks();
   history.load.mockResolvedValue([]);
   presence.resetPresence();
   presence.writePresence((s) => ({ ...s, peers: [ADA] }));
-  writeSetting('reactionsEnabled', true);
+  setFocused(true);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('room chat: arrivals', () => {
   it("logs an arrival under the sender's name and voice, and plays the chat cue", () => {
@@ -111,7 +128,7 @@ describe('room chat: arrivals', () => {
       }),
     ]);
     expect(playCue.mock.calls).toEqual([['chat']]);
-    expect(onNewMessage).toHaveBeenCalledWith(result.current.messages[0]);
+    expect(speakChat).toHaveBeenCalledWith(result.current.messages[0]);
   });
 
   it('flags an @-mention of us and plays the mention cue instead', () => {
@@ -128,12 +145,15 @@ describe('room chat: arrivals', () => {
     expect(result.current.messages.map((m) => m.image)).toEqual([IMAGE, undefined]);
   });
 
-  it('drops a message whole while chat is off: no log, no cue, no fan-out', () => {
-    const { result } = mount({ enabled: false });
-    arrive();
-    expect(result.current.messages).toEqual([]);
+  it('drops a message whole while chat is off: no log, cue, badge, toast or speech', () => {
+    setFocused(false);
+    const { result } = mount({ enabled: false, windowFocused: false });
+    arrive({ text: 'look @Me' });
+    expect(result.current).toMatchObject({ messages: [], unread: 0 });
     expect(playCue).not.toHaveBeenCalled();
-    expect(onNewMessage).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    expect(speakChat).not.toHaveBeenCalled();
+    expect(setBadge).not.toHaveBeenCalledWith(1, expect.anything());
   });
 
   it('floats a reaction even with chat off, and never logs it', () => {
@@ -184,6 +204,85 @@ describe('room chat: history', () => {
     await act(async () => {});
     expect(images.probe).toHaveBeenLastCalledWith([IMAGE]);
   });
+
+  it('empties the log and its badge when history is switched off, since that erased it', () => {
+    const { result } = mount();
+    arrive();
+    act(() => writeSetting('chatHistoryPersist', false));
+    expect(result.current).toMatchObject({ messages: [], unread: 0 });
+  });
+
+  it("erases another room's stored log alone, and this room's live log with its own", () => {
+    const { result } = mount();
+    arrive();
+    act(() => result.current.clearRoom('room-2'));
+    expect(history.clear).toHaveBeenLastCalledWith('space-1', 'room-2');
+    expect(result.current.messages).toHaveLength(1);
+
+    act(() => result.current.clearRoom('room-1'));
+    expect(history.clear).toHaveBeenLastCalledWith('space-1', 'room-1');
+    expect(result.current).toMatchObject({ messages: [], unread: 0 });
+  });
+});
+
+describe('room chat: badges and the mention toast', () => {
+  it('counts what arrives while the panel is closed, until any opening of it', () => {
+    const { result } = mount();
+    arrive({ mid: 'm1' });
+    arrive({ mid: 'm2' });
+    expect(result.current.unread).toBe(2);
+    // The button, the keybind and "/" all open the panel through this one write.
+    act(() => writeSetting('chatVisible', true));
+    expect(result.current.unread).toBe(0);
+    arrive({ mid: 'm3' });
+    expect(result.current.unread).toBe(0);
+  });
+
+  it('counts a mention even with the panel open, and toasts it only while unfocused', () => {
+    writeSetting('chatVisible', true);
+    const { result } = mount();
+    arrive({ mid: 'm1', text: 'look @Me' });
+    expect(result.current.unread).toBe(1);
+    expect(notify).not.toHaveBeenCalled();
+
+    setFocused(false);
+    arrive({ mid: 'm2', text: 'again @Me' });
+    expect(notify).toHaveBeenCalledWith('mention', 'Ada mentioned you', 'again @Me');
+  });
+
+  it('resets the title-bar badge on a room change, with chat off, and on clearing the view', () => {
+    const { result, rerender } = mount();
+    arrive({ mid: 'm1' });
+    rerender({ roomId: 'room-2' });
+    expect(result.current.unread).toBe(0);
+
+    arrive({ mid: 'm2' });
+    rerender({ roomId: 'room-2', enabled: false });
+    expect(result.current.unread).toBe(0);
+
+    rerender({ roomId: 'room-2' });
+    arrive({ mid: 'm3' });
+    act(() => result.current.clearView());
+    expect(result.current).toMatchObject({ messages: [], unread: 0 });
+  });
+
+  it('counts unfocused arrivals on the taskbar badge, and clears it on focus', () => {
+    setFocused(false);
+    const { rerender } = mount({ windowFocused: false });
+    arrive({ mid: 'm1' });
+    arrive({ mid: 'm2' });
+    expect(setBadge).toHaveBeenLastCalledWith(2, 'badge:2');
+    rerender({ windowFocused: true });
+    expect(setBadge).toHaveBeenLastCalledWith(0, null);
+  });
+
+  it('shows no taskbar badge while its setting is off', () => {
+    setFocused(false);
+    mount({ windowFocused: false });
+    arrive();
+    act(() => writeSetting('badgeNotificationsEnabled', false));
+    expect(setBadge).toHaveBeenLastCalledWith(0, null);
+  });
 });
 
 describe('room chat: images', () => {
@@ -210,7 +309,7 @@ describe('room chat: our own messages', () => {
     const [echo] = result.current.messages;
     expect(echo).toEqual(expect.objectContaining({ userId: ME, senderName: 'Me', text: 'hello', self: true, replyTo: 'm0' }));
     expect(signaling.send).toHaveBeenCalledWith({ type: 'chat', text: 'hello', mid: echo.id, replyTo: 'm0' });
-    expect(onSelfMessage).toHaveBeenCalledWith(echo);
+    expect(speakChat).toHaveBeenCalledWith(echo);
   });
 
   it('sends an image-only post, and nothing for an empty one', () => {

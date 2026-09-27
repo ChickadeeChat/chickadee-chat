@@ -8,7 +8,10 @@ import { useSetting } from './useSetting';
 import { useChatPersistence } from './useChatPersistence';
 import { useChatImages, type ChatImages } from './useChatImages';
 import { playCue } from '../lib/sfx';
-import { store } from '../lib/settings';
+import { notify } from '../lib/notify';
+import { speakChat } from '../lib/tts';
+import { generateBadgeOverlay } from '../lib/trayIcon';
+import { onSettingChange, readSetting } from '../lib/settings';
 import { readPresence } from '../lib/presence';
 
 interface UseRoomChatArgs {
@@ -26,24 +29,28 @@ interface UseRoomChatArgs {
    * it — they share the wire message but are their own feature.
    */
   enabled: boolean;
+  /** Focus gain clears the taskbar badge, which counts what arrived while the window was elsewhere. */
+  windowFocused: boolean;
   /**
    * Spawns a floating particle off a sender's avatar. Owned by
    * `useFloatParticles` (shared with the soundboard), which also handles the
    * minimized-window skip and the room-change clear.
    */
   spawnFloat: FloatParticles['spawn'];
-  onNewMessage?: (msg: ChatMessage) => void;
-  onSelfMessage?: (msg: ChatMessage) => void;
 }
 
 export interface RoomChat {
   messages: ChatMessage[];
+  /** Missed while the panel was closed, plus every mention: the title-bar badge. */
+  unread: number;
   sendChat: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
   react: (emoji: string) => void;
   /** Drop one message from this device's view only (no protocol message exists). */
   deleteLocal: (id: string) => void;
-  /** Empty the buffer: the stored log it mirrors was just erased. */
-  clear: () => void;
+  /** Empty the log and its badge: the stored logs it mirrors were just erased. */
+  clearView: () => void;
+  /** Erase one room's stored log, and the live one too when it is this room. */
+  clearRoom: (roomId: string) => void;
   imageStateFor: ChatImages['stateFor'];
   loadImage: ChatImages['loadImage'];
 }
@@ -51,8 +58,9 @@ export interface RoomChat {
 /**
  * Room chat over the signaling relay. Outgoing messages echo optimistically;
  * inbound `chat` events (from `signaling.subscribe`) are appended, and reactions
- * spawn a floating emoji instead of entering the log. The log's saved history
- * (`useChatPersistence`) and its images (`useChatImages`) live here with it.
+ * spawn a floating emoji instead of entering the log. Every sink of an arrival
+ * lives here with the log: its saved history (`useChatPersistence`), its images
+ * (`useChatImages`), the cue, both unread badges, the mention toast and read-aloud.
  *
  * Identity is deliberately NOT resolved here: a message stores the sender's
  * `userId` plus a name snapshot, and the panel resolves the live name/color/
@@ -67,23 +75,20 @@ export function useRoomChat({
   spaceId,
   roomId,
   enabled,
+  windowFocused,
   spawnFloat,
-  onNewMessage,
-  onSelfMessage,
 }: UseRoomChatArgs): RoomChat {
   const { subscribe, send } = signaling;
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [taskbarUnread, setTaskbarUnread] = useState(0);
 
   // Latest values for the stable inbound handler.
   const nameRef = useRef(displayName);
   nameRef.current = displayName;
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
-  const onNewMessageRef = useRef(onNewMessage);
-  onNewMessageRef.current = onNewMessage;
-  const onSelfMessageRef = useRef(onSelfMessage);
-  onSelfMessageRef.current = onSelfMessage;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
   /**
@@ -106,6 +111,7 @@ export function useRoomChat({
   // Persistence (which restores the room's history via `restore`) layers on top.
   useEffect(() => {
     setMessages([]);
+    setUnread(0);
   }, [roomId, enabled]);
 
   const restore = useCallback((saved: ChatMessage[]) => {
@@ -119,10 +125,33 @@ export function useRoomChat({
     });
   }, []);
 
-  const clear = useCallback(() => setMessages([]), []);
+  // Erasing the stored logs has to take the live buffer with it: the panel is
+  // the one place those messages are still visible, and a badge counting
+  // messages that no longer exist is worse than no badge.
+  const clearView = useCallback(() => {
+    setMessages([]);
+    setUnread(0);
+  }, []);
 
   const [persist] = useSetting('chatHistoryPersist');
   useChatPersistence({ spaceId, roomId, messages, enabled: persist && enabled, restore });
+  useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearView(); }), [clearView]);
+
+  // Opening the panel reads what the badge was counting, whoever opens it.
+  useEffect(() => onSettingChange('chatVisible', (open) => { if (open) setUnread(0); }), []);
+
+  const [badgeOn] = useSetting('badgeNotificationsEnabled');
+  useEffect(() => {
+    if (windowFocused) setTaskbarUnread(0);
+  }, [windowFocused]);
+  useEffect(() => {
+    if (!window.chickadee?.setBadge) return;
+    if (badgeOn && taskbarUnread > 0) {
+      void window.chickadee.setBadge(taskbarUnread, generateBadgeOverlay(taskbarUnread));
+    } else {
+      void window.chickadee.setBadge(0, null);
+    }
+  }, [taskbarUnread, badgeOn]);
 
   /**
    * The only images this device will serve: ones IT posted that are still in the
@@ -161,7 +190,7 @@ export function useRoomChat({
 
       if (msg.reaction) {
         // Honor the local "disable reactions" setting — drop incoming floats.
-        if (store.getReactionsEnabled()) spawnFloat(msg.text, msg.from, 'reaction');
+        if (readSetting('reactionsEnabled')) spawnFloat(msg.text, msg.from, 'reaction');
         return;
       }
       // Read through a ref rather than resubscribing: the listener is stable and
@@ -196,8 +225,17 @@ export function useRoomChat({
         ...(image ? { image } : {}),
       };
       setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
+      const focused = document.hasFocus();
+      if (!focused) setTaskbarUnread((c) => c + 1);
+      // A mention counts even with the panel open — that's the point of being
+      // pinged. Everything else only counts while chat is hidden.
+      if (mentioned || !readSetting('chatVisible')) setUnread((c) => c + 1);
+      // Chat has no OS notification of its own (it would be far too noisy), but
+      // being named directly while you're in another window is exactly the case
+      // that warrants one.
+      if (mentioned && !focused) notify('mention', `${message.senderName} mentioned you`, message.text);
       if (image) queueFromMessage(image, message.userId);
-      onNewMessageRef.current?.(message);
+      speakChat(message);
     };
     return subscribe(handle);
   }, [subscribe, spawnFloat, queueFromMessage]);
@@ -218,7 +256,7 @@ export function useRoomChat({
         ...(image ? { image } : {}),
       };
       setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
-      onSelfMessageRef.current?.(message);
+      speakChat(message);
       send({ type: 'chat', text: trimmed, mid: message.id, replyTo, ...(image ? { image } : {}) });
     },
     [send],
@@ -236,5 +274,23 @@ export function useRoomChat({
     setMessages((m) => m.filter((msg) => msg.id !== id));
   }, []);
 
-  return { messages, sendChat, react, deleteLocal, clear, imageStateFor: stateFor, loadImage };
+  // The live buffer has to go too when it is this room: it is still on screen,
+  // and its next save would write the erased messages straight back.
+  const clearRoom = (id: string): void => {
+    if (!spaceId) return;
+    if (id === roomId) clearView();
+    void window.chickadee?.chatHistory?.clear(spaceId, id);
+  };
+
+  return {
+    messages,
+    unread,
+    sendChat,
+    react,
+    deleteLocal,
+    clearView,
+    clearRoom,
+    imageStateFor: stateFor,
+    loadImage,
+  };
 }

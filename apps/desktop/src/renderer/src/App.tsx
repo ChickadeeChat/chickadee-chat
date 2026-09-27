@@ -79,7 +79,7 @@ import { PeerTile } from './components/PeerTile';
 import { ScreenView } from './components/ScreenView';
 import { ChatPanel } from './components/ChatPanel';
 import { SoundboardPanel, type SoundboardBlock } from './components/SoundboardPanel';
-import type { ChatIdentity, ChatMessage } from './lib/chatTypes';
+import type { ChatIdentity } from './lib/chatTypes';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
 import { formatBytes } from './webrtc/fileTransferPolicy';
@@ -89,7 +89,6 @@ import { AudioDeviceMenu } from './components/AudioDeviceMenu';
 import { InputModeMenu } from './components/InputModeMenu';
 import { VideoMenu } from './components/VideoMenu';
 import { Logo } from './components/Logo';
-import { generateBadgeOverlay } from './lib/trayIcon';
 import { Modal } from './components/Modal';
 import { playCue } from './lib/sfx';
 
@@ -128,8 +127,7 @@ const SharedFolderBrowser = lazy(() =>
   import('./components/SharedFolderBrowser').then((m) => ({ default: m.SharedFolderBrowser })),
 );
 import { AboutModal } from './components/AboutModal';
-import { cancelSpeech, speakChat } from './lib/tts';
-import { notify } from './lib/notify';
+import { cancelSpeech } from './lib/tts';
 import { setTransferInRoom } from './lib/transferLimits';
 import { audienceFor, trustedViewerIds } from './lib/sharedFolderPolicy';
 import { initVoices } from './lib/voices';
@@ -325,22 +323,12 @@ export function App(): React.JSX.Element {
   const [settingsInitialSectionId, setSettingsInitialSectionId] = useState<string | undefined>(undefined);
   const lastJoinTimeRef = useRef<number>(0);
 
-  const [badgeNotificationsEnabled] = useSetting('badgeNotificationsEnabled');
   const [presenceTtsEnabled] = useSetting('presenceTtsEnabled');
   const [presencePulseEnabled] = useSetting('presencePulseEnabled');
-  const [unreadCount, setUnreadCount] = useState(0);
-  // Messages missed while the chat panel itself is closed (independent of OS
-  // window focus, unlike unreadCount above) — drives the title-bar Chat badge.
-  const [chatUnreadCount, setChatUnreadCount] = useState(0);
 
-
-  // Focus/visibility (gates animations + video decode). On focus gain: clear the
-  // unread badge and stop any queued TTS backlog.
-  const handleWindowFocus = useCallback(() => {
-    setUnreadCount(0);
-    cancelSpeech();
-  }, []);
-  const { windowFocused, windowVisible } = useWindowFocus(handleWindowFocus);
+  // Focus/visibility (gates animations + video decode). On focus gain, stop any
+  // queued read-aloud backlog.
+  const { windowFocused, windowVisible } = useWindowFocus(cancelSpeech);
   const [uiScale] = useSetting('uiScale');
   const [chatFontSize] = useSetting('chatFontSize');
   const [chatPosition] = useSetting('chatPosition');
@@ -447,20 +435,6 @@ export function App(): React.JSX.Element {
     return () => mq.removeEventListener('change', apply);
   }, [motionPreference]);
 
-  // Read flags from the store (not React state) so this empty-deps callback stays stable.
-  const handleNewMessage = useCallback((msg: ChatMessage) => {
-    const focused = document.hasFocus();
-    if (!focused) setUnreadCount((c) => c + 1);
-    // A mention counts even with the panel open — that's the point of being
-    // pinged. Everything else only counts while chat is hidden.
-    if (msg.mentioned || !readSetting('chatVisible')) setChatUnreadCount((c) => c + 1);
-    // Chat has no OS notification of its own (it would be far too noisy), but
-    // being named directly while you're in another window is exactly the case
-    // that warrants one.
-    if (msg.mentioned && !focused) notify('mention', `${msg.senderName} mentioned you`, msg.text);
-    speakChat(msg);
-  }, []);
-
   // The shell's floating-particle layer, shared by chat reactions and the
   // soundboard's "who played that" notes — one list, one MAX_FLOATS budget.
   const floatParticles = useFloatParticles({
@@ -477,23 +451,13 @@ export function App(): React.JSX.Element {
     spaceId: currentSpaceId,
     roomId: currentRoomId,
     enabled: chatEnabled,
+    windowFocused,
     spawnFloat: floatParticles.spawn,
-    onNewMessage: handleNewMessage,
-    onSelfMessage: speakChat,
   });
 
   const [chatImageDownload] = useSetting('chatImageDownload');
   const [chatImageError, setChatImageError] = useAutoClearError();
   const [stageNotice, setStageNotice] = useAutoClearError(4000);
-
-  // Erasing the stored logs has to take the live buffer with it: the panel is
-  // the one place those messages are still visible, and a badge counting
-  // messages that no longer exist is worse than no badge.
-  const clearChatView = useCallback(() => {
-    chat.clear();
-    setChatUnreadCount(0);
-  }, [chat.clear]);
-  useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearChatView(); }), [clearChatView]);
 
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
@@ -746,14 +710,6 @@ export function App(): React.JSX.Element {
     if (id === currentRoomId) leaveRoom();
   }
 
-  // The live buffer has to go too when it is this room: it is still on screen,
-  // and its next save would write the erased messages straight back.
-  function clearRoomChat(id: string): void {
-    if (!currentSpaceId) return;
-    if (id === currentRoomId) clearChatView();
-    void window.chickadee?.chatHistory?.clear(currentSpaceId, id);
-  }
-
   async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
     const result = await addSpace(val, action, customSignalingUrl, joinSecret, bannerDataUrl);
     // Onboarding commits the display name only once the space is confirmed, so a
@@ -764,7 +720,6 @@ export function App(): React.JSX.Element {
 
   function toggleChat(): void {
     setChatVisible(!chatVisible);
-    if (!chatVisible) setChatUnreadCount(0);
   }
 
   function toggleSoundboardPanel(): void {
@@ -1025,11 +980,9 @@ export function App(): React.JSX.Element {
   }, [overlayExpandWidth, uiScale]);
 
   // Same rule as the soundboard below: turning chat off closes an open panel
-  // rather than only hiding its toggle, and drops a badge counting messages the
-  // gate in `useRoomChat` has already stopped delivering.
+  // rather than only hiding its toggle.
   useEffect(() => {
     if (chatEnabled) return;
-    setChatUnreadCount(0);
     if (readSetting('chatVisible')) setChatVisible(false);
   }, [chatEnabled, setChatVisible]);
 
@@ -1064,18 +1017,6 @@ export function App(): React.JSX.Element {
     if (chatTtsEnabled || presenceTtsEnabled) initVoices();
   }, [chatTtsEnabled, presenceTtsEnabled]);
 
-  // Update Electron badge count when unreadCount or badge setting changes.
-  useEffect(() => {
-    if (window.chickadee?.setBadge) {
-      if (badgeNotificationsEnabled && unreadCount > 0) {
-        const dataUrl = generateBadgeOverlay(unreadCount);
-        void window.chickadee.setBadge(unreadCount, dataUrl);
-      } else {
-        void window.chickadee.setBadge(0, null);
-      }
-    }
-  }, [unreadCount, badgeNotificationsEnabled]);
-
   // Acquire mic for test when settings is open, release if not in room when closed.
   useEffect(() => {
     if (settingsOpen) {
@@ -1097,12 +1038,6 @@ export function App(): React.JSX.Element {
   // Subscriptions are room-scoped: starting in a new room means re-opting-in.
   useEffect(() => {
     setVideoSubscriptions([]);
-  }, [currentRoomId]);
-
-  // Chat unread badge is room-scoped too — useRoomChat clears messages on the
-  // same dependency, so a stale count can't outlive the room it was earned in.
-  useEffect(() => {
-    setChatUnreadCount(0);
   }, [currentRoomId]);
 
   // Drop subscriptions to peers with nothing left to watch (stopped sharing /
@@ -1385,10 +1320,7 @@ export function App(): React.JSX.Element {
         !isTextEntryTarget(document.activeElement)
       ) {
         e.preventDefault();
-        if (!chatOpen) {
-          setChatVisible(true);
-          setChatUnreadCount(0);
-        }
+        if (!chatOpen) setChatVisible(true);
         requestAnimationFrame(() => {
           document.querySelector<HTMLTextAreaElement>('.chat-composer textarea')?.focus();
         });
@@ -1546,7 +1478,7 @@ export function App(): React.JSX.Element {
       <TitleBar
         chatToggleVisible={chatEnabled}
         chatOpen={chatOpen}
-        chatUnreadCount={chatUnreadCount}
+        chatUnreadCount={chat.unread}
         onToggleChat={toggleChat}
         soundboardOpen={soundboardPanelOpen}
         onToggleSoundboard={toggleSoundboardPanel}
@@ -2093,7 +2025,7 @@ export function App(): React.JSX.Element {
               onUpdate={(patch) => updateRoom(room.id, patch)}
               onToggleLock={(locked) => toggleRoomLock(room.id, locked)}
               onToggleFeature={(feature, enabled) => setRoomFeature(room.id, feature, enabled)}
-              onClearChat={() => clearRoomChat(room.id)}
+              onClearChat={() => chat.clearRoom(room.id)}
               onDelete={() => deleteRoom(room.id)}
               onClose={() => setRoomSettingsTarget(null)}
             />
@@ -2143,7 +2075,7 @@ export function App(): React.JSX.Element {
           midiDeviceCount={midiStatus.deviceCount}
           midiLearnTarget={midiLearnTarget}
           onChangeMidiLearnTarget={setMidiLearnTarget}
-          onClearChatHistory={clearChatView}
+          onClearChatHistory={chat.clearView}
           analyserNode={mesh.analyserNode}
           onClose={() => { setSettingsOpen(false); setSettingsInitialTab('profile'); setSettingsInitialSectionId(undefined); }}
           selfColor={selfColor}

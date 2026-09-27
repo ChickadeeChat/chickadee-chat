@@ -76,7 +76,7 @@ Renderer components and menus, the Blaze design system, accents and color picker
 ## Performance
 
 - **Nothing animates continuously.** Everything animated is one-shot (`popIn`, `modalIn`, `arrivePulse`, `refusedFlash`, the floats); indicators are static (the speaking cue, `.live-row__dot`). App toggles `.app--unfocused` on the root and no CSS uses it today, by design: it is the gate for a future continuous animation, which must animate `transform`/`opacity` and add its `.app--unfocused` rule in the same change.
-- **`useWindowFocus` tracks `windowFocused` (window focus/blur) and `windowVisible`** (video-decode gating), plus the on-focus unread/TTS reset. Use window focus/blur or main's `isMinimized()`, never `document.hidden`, which does not flip when the Electron window is merely minimized. `windowFocused` also drives the status-expiry re-check, OS notifications, TTS gating and main's mirror.
+- **`useWindowFocus` tracks `windowFocused` (window focus/blur) and `windowVisible`** (video-decode gating), plus the on-focus read-aloud cancel. Use window focus/blur or main's `isMinimized()`, never `document.hidden`, which does not flip when the Electron window is merely minimized. `windowFocused` also drives the status-expiry re-check, OS notifications, clearing the chat taskbar badge and main's mirror.
 
 ## Floating particles
 

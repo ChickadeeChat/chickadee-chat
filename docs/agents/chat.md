@@ -8,7 +8,7 @@ Room chat, reactions, embedded images, history and text-to-speech. Chat and reac
 - **Message text is selectable and copyable**, the one override of the app-wide `user-select: none`. URLs are linkified into `http`/`https`-only anchors. Only `` `code` `` spans and emoji-only jumbo messages render specially: no bold, italic or markdown, by design.
 - **Per-message hover toolbar and right-click menu**: copy text, copy link, reply, and "Delete for me", which is local-only; the protocol has no delete-for-everyone.
 - **A reply chip is resolved from the LOCAL copy of its target**, so a quote cannot be forged.
-- **@-mentions** autocomplete over room members, highlight the message, play the `chat-mention` cue (mapped into the `chat` custom-SFX slot), count toward unread even with the panel open, and raise an OS notification while unfocused (`notifyMentions`, via `notify('mention', …)`; see [ui.md](ui.md)).
+- **@-mentions** autocomplete over room members, highlight the message, play the `chat-mention` cue (mapped into the `chat` custom-SFX slot), count on the title-bar badge even with the panel open, and raise an OS notification while unfocused (`notifyMentions`, via `notify('mention', …)`; see [ui.md](ui.md)). Other arrivals count only while the panel is closed. **Any opening of the panel clears the badge**, because the clear is a `chatVisible` setting effect in `useRoomChat`: the button, the keybind and `/` all open it through that one write.
 - **Ctrl+F** searches the room's buffer (text + sender name) with highlighting.
 - **Scroll sticks to the bottom only when already there**, never mid-selection; otherwise arrivals are counted behind a "jump to latest" pill.
 

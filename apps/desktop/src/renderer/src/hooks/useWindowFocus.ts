@@ -6,8 +6,9 @@ export interface WindowFocusState {
 }
 
 // Window focus + visibility tracking.
-// - `windowFocused`: false while another app has focus — gates OS notifications,
-//   chat TTS and the custom-status expiry re-check. It also toggles
+// - `windowFocused`: false while another app has focus — gates OS notifications
+//   and the custom-status expiry re-check, and its return clears the chat
+//   taskbar badge. It also toggles
 //   `.app--unfocused`, which no CSS rule uses today (see docs/agents/ui.md). Uses window
 //   focus/blur, NOT document.hidden, which doesn't flip when the Electron window
 //   is merely minimized.
