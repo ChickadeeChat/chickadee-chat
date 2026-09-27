@@ -20,6 +20,8 @@ interface PartWrite {
 export interface PartSink {
   /** False when the key or the final path is already held. */
   open: (key: string, finalPath: string) => boolean;
+  /** The final path an open write lands at. */
+  pathOf: (key: unknown) => string | undefined;
   holds: (finalPath: string) => boolean;
   write: (key: unknown, chunk: unknown) => Promise<void>;
   /** Resolves with the final path. On any failure the `.part` is gone and the key free. */
@@ -53,6 +55,8 @@ export function createPartSink(land: (key: string, partPath: string, finalPath: 
       writes.set(key, entry);
       return true;
     },
+
+    pathOf: (key) => writes.get(key)?.finalPath,
 
     holds,
 

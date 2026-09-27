@@ -35,9 +35,11 @@ describe('createPartSink', () => {
     await sink.write('k', bytes('par'));
     await sink.write('k', bytes('tial'));
     expect(list()).toEqual(['a.txt.part']);
+    expect(sink.pathOf('k')).toBe(at('a.txt'));
 
     expect(await sink.end('k')).toBe(at('a.txt'));
 
+    expect(sink.pathOf('k')).toBeUndefined();
     expect(list()).toEqual(['a.txt']);
     expect(readFileSync(at('a.txt'), 'utf8')).toBe('partial');
   });
