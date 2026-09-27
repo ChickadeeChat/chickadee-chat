@@ -24,7 +24,21 @@ const env = vi.hoisted(() => ({
   /** The Save dialog's pick, or null for a cancelled one. */
   savePath: null as string | null,
   clipboard: [] as unknown[],
+  /** Holds every hash until released, so a test can act while a write is being verified. */
+  hashGate: null as Promise<void> | null,
+  hashing: 0,
 }));
+
+vi.mock('./soundboardHash', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./soundboardHash')>();
+  return {
+    sha256Hex: async (data: Uint8Array) => {
+      env.hashing++;
+      if (env.hashGate) await env.hashGate;
+      return actual.sha256Hex(data);
+    },
+  };
+});
 
 vi.mock('electron', () => ({
   app: {
@@ -106,6 +120,8 @@ async function setup(prepare?: () => void): Promise<void> {
   env.protocol = null;
   env.savePath = null;
   env.clipboard = [];
+  env.hashGate = null;
+  env.hashing = 0;
   mkdirSync(cacheDir(), { recursive: true });
   prepare?.();
 
@@ -250,6 +266,26 @@ describe('receiving an image', () => {
     expect(await invoke('chickadee:chat-image-begin-write', RECEIVED, 'image/png')).toBe(false);
     expect(await invoke('chickadee:chat-image-begin-write', RECEIVED, WEBP)).toBe(true);
     expect(await invoke('chickadee:chat-image-begin-write', RECEIVED, WEBP)).toBe(false);
+  });
+
+  // A second write opening then would truncate the .part being verified, and
+  // could land a torn file under a verified name.
+  it('holds a hash until its write has landed', async () => {
+    await setup();
+    let release!: () => void;
+    env.hashGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await invoke('chickadee:chat-image-begin-write', RECEIVED, WEBP);
+    await invoke('chickadee:chat-image-write-chunk', RECEIVED, bytes('image-bytes'));
+    const landing = invoke('chickadee:chat-image-end-write', RECEIVED);
+    await vi.waitFor(() => expect(env.hashing).toBe(1));
+
+    expect(await invoke('chickadee:chat-image-begin-write', RECEIVED, WEBP)).toBe(false);
+
+    release();
+    await landing;
+    expect(readFileSync(cachePath(`${RECEIVED}.webp`), 'utf8')).toBe('image-bytes');
   });
 
   it('an aborted write leaves no .part and frees its hash', async () => {

@@ -1,19 +1,14 @@
-import { createWriteStream, existsSync, mkdirSync, type WriteStream } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { access, copyFile, readdir, readFile, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { app, clipboard, dialog, nativeImage, net, protocol, type BrowserWindow } from 'electron';
-import {
-  CHAT_IMAGE_EXTS,
-  MAX_CHAT_IMAGE_BYTES,
-  clampString,
-  sanitizeContentHash,
-  type ChatImageMime,
-} from '@chickadee/shared';
+import { CHAT_IMAGE_EXTS, MAX_CHAT_IMAGE_BYTES, sanitizeContentHash, type ChatImageMime } from '@chickadee/shared';
 import { sha256Hex } from './soundboardHash';
 import { cacheFileHash, planImageCacheSweep, planImageEviction } from './chatImageCacheLogic';
 import { markOfTheWeb } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
+import { createPartSink } from './partSink';
 import type { CacheFileEntry } from './soundboardLibraryLogic';
 import type { ChatImageStorageStats } from '../ipc/channels';
 
@@ -87,15 +82,13 @@ export function configureChatImageCache(): Promise<void> {
   handleInvoke('chickadee:chat-image-begin-write', (_e, hash: unknown, mime: unknown) =>
     beginImageWrite(hash, mime),
   );
-  handleInvoke('chickadee:chat-image-write-chunk', (_e, hash: unknown, chunk: unknown) =>
-    writeImageChunk(hash, chunk),
-  );
+  handleInvoke('chickadee:chat-image-write-chunk', (_e, hash: unknown, chunk: unknown) => writes.write(hash, chunk));
   handleInvoke('chickadee:chat-image-end-write', async (_e, hash: unknown): Promise<void> => {
     // The panel probes the cache once per message, which a completed fetch
     // doesn't change — without this its placeholder never becomes an image.
     pushToRenderer('chickadee:chat-image-added', await endImageWrite(hash));
   });
-  handleInvoke('chickadee:chat-image-abort-write', (_e, hash: unknown) => abortImageWrite(hash));
+  handleInvoke('chickadee:chat-image-abort-write', (_e, hash: unknown) => writes.abort(hash));
   handleInvoke('chickadee:chat-image-storage-stats', () => imageStorageStats());
   handleInvoke('chickadee:chat-image-clear', async () => {
     const stats = await clearImageCache();
@@ -270,75 +263,26 @@ export async function storeImage(bytes: unknown, mime: unknown): Promise<string 
   return hash;
 }
 
-interface ActiveCacheWrite {
-  stream: WriteStream;
-  partPath: string;
-  finalPath: string;
-  failed: Error | null;
-}
-
-const cacheWrites = new Map<string, ActiveCacheWrite>();
+// Integrity check: the cache filename IS the claimed hash, and that name is
+// what a chickadee-img:// URL resolves, so a corrupted or spoofed transfer
+// must never be accepted under a false name.
+const writes = createPartSink(async (hash, partPath, finalPath) => {
+  if ((await sha256Hex(await readFile(partPath))) !== hash) throw new Error('chat image hash mismatch');
+  await rename(partPath, finalPath);
+});
 
 export function beginImageWrite(hash: unknown, mime: unknown): boolean {
   const h = sanitizeContentHash(hash);
-  if (!h || !isKnownMime(mime) || cacheWrites.has(h)) return false;
+  if (!h || !isKnownMime(mime)) return false;
   const finalPath = cachePath(h, mime);
-  if (existsSync(finalPath)) return false;
-  const partPath = `${finalPath}.part`;
-  const entry: ActiveCacheWrite = { stream: createWriteStream(partPath), partPath, finalPath, failed: null };
-  entry.stream.on('error', (err) => {
-    entry.failed = err;
-  });
-  cacheWrites.set(h, entry);
-  return true;
-}
-
-export async function writeImageChunk(hash: unknown, chunk: unknown): Promise<void> {
-  const entry = cacheWrites.get(clampString(hash, 64));
-  if (!entry) throw new Error('unknown image write');
-  if (entry.failed) throw entry.failed;
-  if (!(chunk instanceof Uint8Array)) throw new Error('invalid chunk');
-  await new Promise<void>((resolve, reject) => {
-    entry.stream.write(chunk, (err) => (err ? reject(err) : resolve()));
-  });
+  return !existsSync(finalPath) && writes.open(h, finalPath);
 }
 
 /** Resolves with the accepted hash, so the caller can notify the renderer. */
 export async function endImageWrite(hash: unknown): Promise<string> {
-  const h = clampString(hash, 64);
-  const entry = cacheWrites.get(h);
-  if (!entry) throw new Error('unknown image write');
-  if (entry.failed) throw entry.failed;
-  await new Promise<void>((resolve, reject) => {
-    entry.stream.once('error', reject);
-    entry.stream.end(() => resolve());
-  });
-  cacheWrites.delete(h);
-  // Integrity check: the cache filename IS the claimed hash, and that name is
-  // what a chickadee-img:// URL resolves, so a corrupted or spoofed transfer
-  // must never be accepted under a false name.
-  const bytes = await readFile(entry.partPath);
-  const actualHash = await sha256Hex(bytes);
-  if (actualHash !== h) {
-    await unlink(entry.partPath).catch(() => {});
-    throw new Error('chat image hash mismatch');
-  }
-  await rename(entry.partPath, entry.finalPath);
+  await writes.end(hash);
   scheduleImageBudgetCheck();
-  return h;
-}
-
-export async function abortImageWrite(hash: unknown): Promise<void> {
-  const h = clampString(hash, 64);
-  const entry = cacheWrites.get(h);
-  if (!entry) return;
-  cacheWrites.delete(h);
-  await new Promise<void>((resolve) => {
-    if (entry.stream.closed) return resolve();
-    entry.stream.once('close', () => resolve());
-    entry.stream.destroy();
-  });
-  await unlink(entry.partPath).catch(() => {});
+  return hash as string;
 }
 
 /** Drops in-flight writes and their .part files; called on will-quit. */
@@ -347,9 +291,5 @@ export function destroyImageWrites(): void {
     clearTimeout(budgetTimer);
     budgetTimer = null;
   }
-  for (const entry of cacheWrites.values()) {
-    entry.stream.destroy();
-    void unlink(entry.partPath).catch(() => {});
-  }
-  cacheWrites.clear();
+  writes.destroy();
 }

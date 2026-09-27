@@ -1,8 +1,9 @@
-import { createWriteStream, existsSync, mkdirSync, type WriteStream } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { access, readdir, readFile, rename, stat, unlink, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app } from 'electron';
-import { clampString, sanitizeContentHash, type SoundboardStorageStats } from '@chickadee/shared';
+import { sanitizeContentHash, type SoundboardStorageStats } from '@chickadee/shared';
+import { createPartSink } from './partSink';
 import { sha256Hex } from './soundboardHash';
 import {
   CACHE_EXT,
@@ -164,75 +165,28 @@ export async function readCachedClip(hash: string): Promise<Uint8Array | null> {
   }
 }
 
-interface ActiveCacheWrite {
-  stream: WriteStream;
-  partPath: string;
-  finalPath: string;
-  failed: Error | null;
-}
-
-const cacheWrites = new Map<string, ActiveCacheWrite>();
+// Integrity check: the cache filename IS the claimed hash, so a corrupted or
+// spoofed P2P transfer must never be accepted under a false name.
+const writes = createPartSink(async (hash, partPath, finalPath) => {
+  if ((await sha256Hex(await readFile(partPath))) !== hash) throw new Error('soundboard clip hash mismatch');
+  await rename(partPath, finalPath);
+});
 
 export function beginCacheWrite(hash: unknown): boolean {
   const h = sanitizeContentHash(hash);
-  if (!h || cacheWrites.has(h) || existsSync(cachePath(h))) return false;
-  const finalPath = cachePath(h);
-  const partPath = `${finalPath}.part`;
-  const entry: ActiveCacheWrite = { stream: createWriteStream(partPath), partPath, finalPath, failed: null };
-  entry.stream.on('error', (err) => {
-    entry.failed = err;
-  });
-  cacheWrites.set(h, entry);
-  return true;
+  return !!h && !existsSync(cachePath(h)) && writes.open(h, cachePath(h));
 }
 
-export async function writeCacheChunk(hash: unknown, chunk: unknown): Promise<void> {
-  const entry = cacheWrites.get(clampString(hash, 64));
-  if (!entry) throw new Error('unknown cache write');
-  if (entry.failed) throw entry.failed;
-  if (!(chunk instanceof Uint8Array)) throw new Error('invalid chunk');
-  await new Promise<void>((resolve, reject) => {
-    entry.stream.write(chunk, (err) => (err ? reject(err) : resolve()));
-  });
-}
+export const writeCacheChunk = writes.write;
+export const abortCacheWrite = writes.abort;
 
 /** Resolves with the accepted hash, so the caller can notify the renderer. */
 export async function endCacheWrite(hash: unknown): Promise<string> {
-  const h = clampString(hash, 64);
-  const entry = cacheWrites.get(h);
-  if (!entry) throw new Error('unknown cache write');
-  if (entry.failed) throw entry.failed;
-  await new Promise<void>((resolve, reject) => {
-    entry.stream.once('error', reject);
-    entry.stream.end(() => resolve());
-  });
-  cacheWrites.delete(h);
-  // Integrity check: the cache filename IS the claimed hash, so a corrupted or
-  // spoofed P2P transfer must never be accepted under a false name.
-  const bytes = await readFile(entry.partPath);
-  const actualHash = await sha256Hex(bytes);
-  if (actualHash !== h) {
-    await unlink(entry.partPath).catch(() => {});
-    throw new Error('soundboard clip hash mismatch');
-  }
-  await rename(entry.partPath, entry.finalPath);
+  await writes.end(hash);
   // A clip was just accepted into the synced bucket — the only path that grows
   // it, so it's the only one that needs to re-check the budget.
   scheduleSyncedBudgetCheck();
-  return h;
-}
-
-export async function abortCacheWrite(hash: unknown): Promise<void> {
-  const h = clampString(hash, 64);
-  const entry = cacheWrites.get(h);
-  if (!entry) return;
-  cacheWrites.delete(h);
-  await new Promise<void>((resolve) => {
-    if (entry.stream.closed) return resolve();
-    entry.stream.once('close', () => resolve());
-    entry.stream.destroy();
-  });
-  await unlink(entry.partPath).catch(() => {});
+  return hash as string;
 }
 
 /** Drops in-flight writes and their .part files; called on will-quit. */
@@ -241,9 +195,5 @@ export function destroyCacheWrites(): void {
     clearTimeout(budgetTimer);
     budgetTimer = null;
   }
-  for (const entry of cacheWrites.values()) {
-    entry.stream.destroy();
-    void unlink(entry.partPath).catch(() => {});
-  }
-  cacheWrites.clear();
+  writes.destroy();
 }
