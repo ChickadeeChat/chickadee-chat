@@ -208,6 +208,22 @@ describe('our own press', () => {
   });
 });
 
+describe('a listener that subscribes late', () => {
+  it('hears every rest still running', () => {
+    const { press, deliver, hook } = mount();
+    press('preset', 'a');
+    deliver('peer-ada', 'preset', 'b');
+    later(500);
+    const late: [string, number][] = [];
+    hook.result.current.subscribeRests((key, untilMs) => late.push([key, untilMs]));
+    expect(late).toEqual([
+      ['preset:a', T0 + 6_000],
+      ['preset:b', T0 + 6_000],
+      [BOARD_REST, T0 + 800],
+    ]);
+  });
+});
+
 describe("a peer's press", () => {
   it('plays with a note off the sender in their accent, and rests the clip for us', () => {
     const { deliver, sent, spawnFloat, rests } = mount();

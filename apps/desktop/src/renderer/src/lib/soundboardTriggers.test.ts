@@ -573,6 +573,22 @@ describe('createTriggerGate', () => {
       expect(rests).toEqual([['preset:a', T + CLIP_REPEAT_LOCAL_MS]]);
     });
 
+    it('tells a new listener every rest still running, and none that lapsed', () => {
+      const { gate } = mount();
+      gate.local('preset', 'a', open, T);
+      gate.inbound('preset', 'b', 'user-ada', open, T + 100);
+      const late: [string, number][] = [];
+      gate.subscribeRests((key, untilMs) => late.push([key, untilMs]), T + 500);
+      expect(late).toEqual([
+        ['preset:a', T + CLIP_REPEAT_LOCAL_MS],
+        ['preset:b', T + 100 + CLIP_REPEAT_LOCAL_MS],
+        [BOARD_REST, T + LOCAL_TRIGGER_POLICY.floorMs],
+      ]);
+      const lapsed = vi.fn();
+      gate.subscribeRests(lapsed, T + 100 + CLIP_REPEAT_LOCAL_MS);
+      expect(lapsed).not.toHaveBeenCalled();
+    });
+
     it('stops reporting to a listener that unsubscribed', () => {
       const gate = createTriggerGate();
       const listener = vi.fn();

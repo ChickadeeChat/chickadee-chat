@@ -317,8 +317,12 @@ export interface TriggerGate {
   hold(clipId: string, fromPeerId: string, fromUserId: string, now: number): void;
   /** The press held for `hash`, if it is still due and the gate still admits it. Spent either way. */
   replay(hash: string, conditions: TriggerConditions, now: number): PendingTrigger | null;
-  /** Every rest the gates start. See useSoundboardPlayback's `subscribeRests`. */
-  subscribeRests(listener: RestListener): () => void;
+  /**
+   * Every rest the gates start, after every rest still running as of `now`, so
+   * a panel opened mid-rest greys the right tiles. See useSoundboardPlayback's
+   * `subscribeRests`.
+   */
+  subscribeRests(listener: RestListener, now?: number): () => void;
 }
 
 /**
@@ -406,8 +410,13 @@ export function createTriggerGate(): TriggerGate {
       const press = takePendingTrigger(pending, hash, now);
       return press && admit('replay', 'custom', hash, press.fromUserId, conditions, now) ? press : null;
     },
-    subscribeRests(listener) {
+    subscribeRests(listener, now = Date.now()) {
       listeners.add(listener);
+      for (const [ref, at] of lastPlayed) {
+        if (at + CLIP_REPEAT_LOCAL_MS > now) listener(ref, at + CLIP_REPEAT_LOCAL_MS);
+      }
+      const board = takeToken(localRate, now, LOCAL_TRIGGER_POLICY);
+      if (!board.ok) listener(BOARD_REST, now + board.waitMs);
       return () => {
         listeners.delete(listener);
       };
