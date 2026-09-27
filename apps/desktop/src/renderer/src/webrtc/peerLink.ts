@@ -111,6 +111,9 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   let videoSender: RTCRtpSender | null = null;
   let screenVideoSender: RTCRtpSender | null = null;
   let screenAudioSender: RTCRtpSender | null = null;
+  // A viewer groups our tracks by the stream id a sender went out under, which replaceTrack keeps, and plays
+  // our voice from the camera's stream: a camera under a later mic's stream would reach them with no voice.
+  let pairStream: MediaStream | null = null;
 
   // Per-viewer media gating (see setMediaActive). Default false = opt-in: we send
   // this peer no video/screen-audio until they join us. When inactive, tracks are
@@ -237,6 +240,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   // setLocalVideoTrack so its sender can be tracked for replaceTrack swaps.
   // Adding a track triggers onnegotiationneeded → the initial offer.
   if (localStream) {
+    pairStream = localStream;
     for (const track of localStream.getAudioTracks()) {
       audioSender = pc.addTrack(track, localStream);
     }
@@ -245,7 +249,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   }
 
   function setLocalAudioTrack(track: MediaStreamTrack | null, stream: MediaStream): void {
-    audioSender = applyTrack(audioSender, track, stream);
+    audioSender = applyTrack(audioSender, track, (pairStream ??= stream));
     const enc = opts.getEncoding?.();
     if (enc) applyAudioEncoding(audioSender, enc.mic);
   }
@@ -258,7 +262,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       if (videoSender) {
         void videoSender.replaceTrack(track); // swap, no renegotiation
       } else {
-        videoSender = pc.addTrack(track, stream); // first time → renegotiates
+        videoSender = pc.addTrack(track, (pairStream ??= stream)); // first time → renegotiates
         const enc = opts.getEncoding?.();
         if (enc) applyVideoEncoding(videoSender, enc.camera);
       }

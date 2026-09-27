@@ -428,6 +428,22 @@ describe('what each peer is sent', () => {
     expect(sending(lastPeerConnection())).toEqual(expect.arrayContaining(everything));
   });
 
+  // A viewer groups tracks by stream id and plays voice from the camera's stream.
+  it('adds a camera started after a mic switch to the stream the voice went out under', async () => {
+    const { view, deliver, captured, pcs: [a, b] } = await inRoom([viewer('a'), peer('b')]);
+    act(() => view.result.current.setInputDevice('usb'));
+    await flush();
+    await startCamera(view);
+    deliver(sinkState('b', true));
+
+    expect(captured.mic).toHaveLength(2);
+    for (const pc of [a!, b!]) {
+      const [voice, camera] = pc.senders;
+      expect(sending(pc)).toEqual([latest(captured.mic, 'audio'), latest(captured.camera, 'video')]);
+      expect(camera!.streams.map((s) => s.id)).toEqual(voice!.streams.map((s) => s.id));
+    }
+  });
+
   it("caps every line at its kind's encoding", async () => {
     const { view, pcs: [a] } = await inRoom([viewer('a')], MEDIA);
     await startCamera(view);
