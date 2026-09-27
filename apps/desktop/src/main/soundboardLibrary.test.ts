@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_SOUNDBOARD_GROUPS_TOTAL, UNGROUPED_GROUP_ID } from '@chickadee/shared';
+import { MAX_SYNCED_CACHE_BYTES, SYNCED_CLIP_TTL_MS } from './soundboardLibraryLogic';
 
 /**
  * The library's glue, end to end: real files in a temp userData, with Electron,
@@ -17,9 +18,12 @@ const env = vi.hoisted(() => ({
   userData: '',
   /** 'persist', 'push', 'unlink:<hash>' and 'transcode', in the order they happened. */
   events: [] as string[],
+  /** Every channel sent to the renderer, with its payload. */
+  sent: [] as [string, unknown][],
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
-  /** What the startup sweep reports as missing from the cache. */
-  missing: [] as string[],
+  quit: [] as (() => void)[],
+  /** Sizes `stat` reports by file name in place of the real ones: the cache budgets are hundreds of MB. */
+  sizes: new Map<string, number>(),
   /** The dialog's pick, or null for a cancelled one. */
   picked: null as string[] | null,
   /** Holds every transcode until released, so a test can edit the library mid-batch. */
@@ -27,7 +31,12 @@ const env = vi.hoisted(() => ({
 }));
 
 vi.mock('electron', () => ({
-  app: { getPath: () => env.userData, on: () => {} },
+  app: {
+    getPath: () => env.userData,
+    on: (event: string, listener: () => void) => {
+      if (event === 'will-quit') env.quit.push(listener);
+    },
+  },
   dialog: {
     showOpenDialog: async () => (env.picked ? { canceled: false, filePaths: env.picked } : { canceled: true, filePaths: [] }),
   },
@@ -66,14 +75,22 @@ vi.mock('./atomicWrite', async (importOriginal) => {
   };
 });
 
-vi.mock('./soundboardCache', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./soundboardCache')>();
+// A cache file's unlink joins the event log, so its order against persist and
+// push shows; temp files are not events.
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  const { basename } = await import('node:path');
   return {
     ...actual,
-    sweepCache: async () => env.missing,
-    removeCachedClip: async (hash: string) => {
-      env.events.push(`unlink:${hash}`);
-      await actual.removeCachedClip(hash);
+    unlink: async (path: string) => {
+      const hash = /([0-9a-f]{64})\.mp3$/.exec(path)?.[1];
+      if (hash) env.events.push(`unlink:${hash}`);
+      return actual.unlink(path);
+    },
+    stat: async (path: string) => {
+      const info = await actual.stat(path);
+      const size = env.sizes.get(basename(path));
+      return size === undefined ? info : Object.assign(Object.create(Object.getPrototypeOf(info) as object), info, { size });
     },
   };
 });
@@ -112,12 +129,16 @@ const pushes: Library[] = [];
 /**
  * A fresh main process per test: a new temp userData holding `seed` (a library,
  * or raw file text) plus a cache file for every hash the seed references, then
- * configureSoundboard() and the startup sweep settled. Events start empty.
+ * `prepare` (to shape the cache further), then configureSoundboard() and its
+ * startup sweep. Events start empty.
  */
-async function setup(seed?: Library | string) {
+async function setup(seed?: Library | string, prepare?: () => void) {
   env.userData = mkdtempSync(join(tmpdir(), 'chickadee-sb-'));
   env.events = [];
+  env.sent = [];
   env.handlers.clear();
+  env.quit = [];
+  env.sizes.clear();
   env.picked = null;
   env.gate = null;
   pushes.length = 0;
@@ -131,6 +152,7 @@ async function setup(seed?: Library | string) {
       }
     }
   }
+  prepare?.();
 
   vi.resetModules();
   const lib = await import('./soundboardLibrary');
@@ -138,23 +160,17 @@ async function setup(seed?: Library | string) {
     isDestroyed: () => false,
     webContents: {
       send: (channel: string, payload: unknown) => {
+        env.sent.push([channel, payload]);
         if (channel !== MANIFEST_CHANGED) return;
         env.events.push('push');
         pushes.push(payload as Library);
       },
     },
   } as never);
-  lib.configureSoundboard();
-  await settle();
+  await lib.configureSoundboard();
   const loadEvents = env.events;
   env.events = [];
   return { loadEvents };
-}
-
-/** Lets the fire-and-forget startup sweep, and anything else queued, run. */
-async function settle(): Promise<void> {
-  await new Promise((resolve) => setImmediate(resolve));
-  await new Promise((resolve) => setImmediate(resolve));
 }
 
 async function invoke<T = unknown>(channel: string, ...args: unknown[]): Promise<T> {
@@ -489,12 +505,196 @@ describe('loading', () => {
   });
 
   it('repairs rows whose cache file vanished, and persists and pushes the repair', async () => {
-    env.missing = [h('a')];
-    const { loadEvents } = await setup({ clips: [clip(h('a'), 'g1'), clip(h('b'), 'g1')], groups: [group('g1')] });
-    env.missing = [];
+    const { loadEvents } = await setup({ clips: [clip(h('a'), 'g1'), clip(h('b'), 'g1')], groups: [group('g1')] }, () =>
+      rmSync(cacheFile(h('a'))),
+    );
 
     expect((await list()).clips.map((c) => c.hash)).toEqual([h('b')]);
     expect(loadEvents).toEqual(['persist', 'push']);
     expect(readManifest().clips.map((c) => c.hash)).toEqual([h('b')]);
+  });
+});
+
+describe('cache', () => {
+  const OWN = h('a');
+  const RECEIVED = sha('clip-bytes');
+  const DAY = 24 * 60 * 60 * 1000;
+  const MB = 1024 * 1024;
+  const own = (): Library => ({ clips: [clip(OWN, 'g1')], groups: [group('g1')] });
+
+  const cachePath = (name: string): string => join(env.userData, 'soundboard-cache', name);
+  const listCache = (): string[] => readdirSync(join(env.userData, 'soundboard-cache')).sort();
+  const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+  const sentOn = (channel: string): unknown[] => env.sent.filter(([c]) => c === channel).map(([, p]) => p);
+
+  function age(name: string, days: number): void {
+    const at = new Date(Date.now() - days * DAY);
+    utimesSync(cachePath(name), at, at);
+  }
+
+  /** A file in the cache, last used `days` ago. */
+  function place(name: string, data = 'audio', days = 0): void {
+    writeFileSync(cachePath(name), data);
+    age(name, days);
+  }
+
+  async function receive(hash: string, text: string): Promise<void> {
+    expect(await invoke('chickadee:soundboard-cache-begin-write', hash)).toBe(true);
+    await invoke('chickadee:soundboard-cache-write-chunk', hash, bytes(text.slice(0, 4)));
+    await invoke('chickadee:soundboard-cache-write-chunk', hash, bytes(text.slice(4)));
+    await invoke('chickadee:soundboard-cache-end-write', hash);
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    for (const listener of env.quit) listener();
+  });
+
+  it('answers a batch of probes index-aligned, junk as absent, at most 256 at once', async () => {
+    await setup(own());
+
+    expect(await invoke('chickadee:soundboard-cache-has-many', [OWN, h('9'), 'junk', 7])).toEqual([true, false, false, false]);
+    expect(await invoke('chickadee:soundboard-cache-has-many', 'junk')).toEqual([]);
+    expect(await invoke<boolean[]>('chickadee:soundboard-cache-has-many', Array(300).fill(OWN))).toHaveLength(256);
+  });
+
+  it('reads a clip and marks it used, since last use is what eviction goes by', async () => {
+    await setup(own(), () => age(`${OWN}.mp3`, 10));
+    const before = statSync(cacheFile(OWN)).mtimeMs;
+
+    const read = await invoke<Uint8Array>('chickadee:soundboard-cache-read', OWN);
+
+    expect(new TextDecoder().decode(read)).toBe('audio');
+    await vi.waitFor(() => expect(statSync(cacheFile(OWN)).mtimeMs).toBeGreaterThan(before));
+    expect(await invoke('chickadee:soundboard-cache-read', h('9'))).toBeNull();
+    expect(await invoke('chickadee:soundboard-cache-read', '../soundboard-manifest.json')).toBeNull();
+  });
+
+  it('lands a received clip under its hash once verified, and tells the renderer', async () => {
+    await setup(own());
+
+    await receive(RECEIVED, 'clip-bytes');
+
+    expect(readFileSync(cacheFile(RECEIVED), 'utf8')).toBe('clip-bytes');
+    expect(listCache()).toEqual([`${OWN}.mp3`, `${RECEIVED}.mp3`].sort());
+    expect(sentOn('chickadee:soundboard-cache-added')).toEqual([RECEIVED]);
+  });
+
+  it('refuses bytes that do not match their hash, leaving nothing behind', async () => {
+    await setup(own());
+    const claimed = h('7');
+    await invoke('chickadee:soundboard-cache-begin-write', claimed);
+    await invoke('chickadee:soundboard-cache-write-chunk', claimed, bytes('clip-bytes'));
+
+    await expect(invoke('chickadee:soundboard-cache-end-write', claimed)).rejects.toThrow();
+
+    expect(listCache()).toEqual([`${OWN}.mp3`]);
+    expect(sentOn('chickadee:soundboard-cache-added')).toEqual([]);
+  });
+
+  it('opens one write per clip, and none for a clip already cached or a junk hash', async () => {
+    await setup(own());
+
+    expect(await invoke('chickadee:soundboard-cache-begin-write', OWN)).toBe(false);
+    expect(await invoke('chickadee:soundboard-cache-begin-write', 'junk')).toBe(false);
+    expect(await invoke('chickadee:soundboard-cache-begin-write', RECEIVED)).toBe(true);
+    expect(await invoke('chickadee:soundboard-cache-begin-write', RECEIVED)).toBe(false);
+  });
+
+  it('an aborted write leaves no .part and frees its hash', async () => {
+    await setup(own());
+    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
+    await invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'));
+
+    await invoke('chickadee:soundboard-cache-abort-write', RECEIVED);
+
+    expect(listCache()).toEqual([`${OWN}.mp3`]);
+    await receive(RECEIVED, 'clip-bytes');
+    expect(existsSync(cacheFile(RECEIVED))).toBe(true);
+  });
+
+  it('refuses a chunk for no open write, and a chunk that is not bytes', async () => {
+    await setup(own());
+
+    await expect(invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'))).rejects.toThrow();
+    await expect(invoke('chickadee:soundboard-cache-end-write', RECEIVED)).rejects.toThrow();
+    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
+    await expect(invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, 'clip')).rejects.toThrow();
+  });
+
+  it('a disk error fails the chunk that meets it and every one after', async () => {
+    await setup(own());
+    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
+    rmSync(join(env.userData, 'soundboard-cache'), { recursive: true });
+
+    await expect(invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'))).rejects.toThrow();
+    await expect(invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'))).rejects.toThrow();
+  });
+
+  it('counts own and synced clips apart, ignoring debris and foreign files', async () => {
+    await setup(own(), () => place(`${h('5')}.mp3`, 'x'.repeat(10)));
+    place(`${RECEIVED}.mp3.part`, 'arriving');
+    place('notes.txt', 'mine');
+
+    expect(await invoke('chickadee:soundboard-storage-stats')).toEqual({ ownBytes: 5, syncedBytes: 10, syncedCount: 1 });
+  });
+
+  it('Clear synced sounds takes peer clips only, and tells the renderer', async () => {
+    await setup(own(), () => place(`${h('5')}.mp3`, 'x'.repeat(10)));
+    place(`${RECEIVED}.mp3.part`, 'arriving');
+    place('notes.txt', 'mine');
+
+    expect(await invoke('chickadee:soundboard-clear-synced')).toEqual({ ownBytes: 5, syncedBytes: 0, syncedCount: 0 });
+
+    expect(listCache()).toEqual([`${OWN}.mp3`, `${RECEIVED}.mp3.part`, 'notes.txt'].sort());
+    expect(sentOn('chickadee:soundboard-cache-cleared')).toHaveLength(1);
+  });
+
+  it('sweeps stale peer clips and crash debris at startup, and keeps own clips however old', async () => {
+    const STALE = h('5');
+    const FRESH = h('6');
+    const ttlDays = SYNCED_CLIP_TTL_MS / DAY;
+
+    await setup(own(), () => {
+      age(`${OWN}.mp3`, 400);
+      place(`${STALE}.mp3`, 'audio', ttlDays + 1);
+      place(`${FRESH}.mp3`, 'audio', ttlDays - 1);
+      place('.tmp-1234.mp3', 'tmp');
+      place(`${h('7')}.mp3.part`, 'torn');
+      place('notes.txt', 'mine', 400);
+    });
+
+    expect(listCache()).toEqual([`${OWN}.mp3`, `${FRESH}.mp3`, 'notes.txt'].sort());
+  });
+
+  it('an accepted clip brings peer clips back under their cap, coldest first, never own ones', async () => {
+    const COLD = h('5');
+    const WARM = h('6');
+    await setup(own(), () => {
+      place(`${COLD}.mp3`, 'audio', 2);
+      place(`${WARM}.mp3`, 'audio', 1);
+      env.sizes.set(`${OWN}.mp3`, MAX_SYNCED_CACHE_BYTES);
+      env.sizes.set(`${COLD}.mp3`, MAX_SYNCED_CACHE_BYTES / 2);
+      env.sizes.set(`${WARM}.mp3`, MAX_SYNCED_CACHE_BYTES / 2 - 2 * MB);
+      env.sizes.set(`${RECEIVED}.mp3`, 4 * MB);
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    await receive(RECEIVED, 'clip-bytes');
+    expect(existsSync(cacheFile(COLD))).toBe(true);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    await vi.waitFor(() => expect(existsSync(cacheFile(COLD))).toBe(false));
+    expect(listCache()).toEqual([`${OWN}.mp3`, `${WARM}.mp3`, `${RECEIVED}.mp3`].sort());
+  });
+
+  it('quitting drops an open write and its .part', async () => {
+    await setup(own());
+    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
+    await invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'));
+
+    for (const listener of env.quit) listener();
+
+    await vi.waitFor(() => expect(listCache()).toEqual([`${OWN}.mp3`]));
   });
 });

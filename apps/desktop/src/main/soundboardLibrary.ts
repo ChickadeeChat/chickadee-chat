@@ -211,16 +211,16 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: unknown): Prom
 // scan + sweep below bounds them, using each file's mtime as its last-used
 // timestamp rather than a second index that could drift from the bytes.
 
-export function configureSoundboard(): void {
+export function configureSoundboard(): Promise<void> {
   loadManifest();
   configureSoundboardCache(() => clipFileHashes(library.clips));
-  // Fire-and-forget: a directory scan must never delay window creation. Repairs
-  // manifest rows whose cache file is gone — they would otherwise stay listed
-  // forever and silently no-op on play. Safe before the window exists: the push
-  // no-ops until it does, and the renderer's listLibrary() on mount reads the
-  // repaired library.
-  void sweepCache().then((missing) => {
-    if (missing.length > 0) void commit({ ...library, clips: reconcileMissingFiles(library.clips, missing) });
+  // Fire-and-forget (returned only for tests): a directory scan must never delay
+  // window creation. Repairs manifest rows whose cache file is gone — they would
+  // otherwise stay listed forever and silently no-op on play. Safe before the
+  // window exists: the push no-ops until it does, and the renderer's
+  // listLibrary() on mount reads the repaired library.
+  const swept = sweepCache().then(async (missing) => {
+    if (missing.length > 0) await commit({ ...library, clips: reconcileMissingFiles(library.clips, missing) });
   });
 
   handleInvoke('chickadee:soundboard-add-files', async (_e, groupId: unknown): Promise<{ errors: string[] }> => {
@@ -340,4 +340,5 @@ export function configureSoundboard(): void {
   handleInvoke('chickadee:soundboard-cache-abort-write', (_e, hash: unknown): Promise<void> => abortCacheWrite(hash));
 
   app.on('will-quit', destroyCacheWrites);
+  return swept;
 }
