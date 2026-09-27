@@ -164,6 +164,17 @@ describe('storing our own image', () => {
     expect(await invoke('chickadee:chat-image-store', data, mime)).toBeNull();
     expect(listCache()).toEqual([]);
   });
+
+  // An Object key would name a file no sweep, budget or Clear recognizes.
+  it.each(['toString', 'constructor', '__proto__'])('treats the mime %s as unknown everywhere', async (mime) => {
+    await setup(() => place(`${CACHED}.webp`));
+
+    expect(await invoke('chickadee:chat-image-store', bytes('pixels'), mime)).toBeNull();
+    expect(await invoke('chickadee:chat-image-has-many', [{ hash: CACHED, mime }])).toEqual([false]);
+    expect(await invoke('chickadee:chat-image-read', CACHED, mime)).toBeNull();
+    expect(await invoke('chickadee:chat-image-begin-write', RECEIVED, mime)).toBe(false);
+    expect(listCache()).toEqual([`${CACHED}.webp`]);
+  });
 });
 
 describe('probing and reading', () => {

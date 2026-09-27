@@ -28,7 +28,7 @@ export function cacheDir(): string {
 }
 
 function isKnownMime(value: unknown): value is ChatImageMime {
-  return typeof value === 'string' && value in CHAT_IMAGE_EXTS;
+  return typeof value === 'string' && Object.hasOwn(CHAT_IMAGE_EXTS, value);
 }
 
 export function cachePath(hash: string, mime: ChatImageMime): string {
