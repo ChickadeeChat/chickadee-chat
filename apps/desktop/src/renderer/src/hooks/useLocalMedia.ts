@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { getSharedAudioContext } from '../lib/audioContext';
+import { onSettingChange, writeSetting } from '../lib/settings';
 import { writeTransmitting } from '../lib/transmit';
 import { createMicProcessingGraph, isStaleDeviceError } from '../webrtc/mediaConstraints';
 import { deriveMediaProfile, type MediaProfile } from '../webrtc/mediaProfile';
@@ -14,8 +15,6 @@ export interface LocalMediaArgs {
   micVolume: number;
   /** Set once the mesh is torn down, so an in-flight permission prompt is discarded. */
   disposedRef: RefObject<boolean>;
-  /** The selected input device turned out to be gone; the caller clears its persisted id. */
-  onInputDeviceStaleRef: RefObject<(() => void) | undefined>;
 }
 
 export interface LocalMedia {
@@ -26,25 +25,21 @@ export interface LocalMedia {
   /** Start acquiring the mic early (called on Join so the prompt shows promptly). */
   prepareMedia: () => void;
   setMicEnabled: (on: boolean) => void;
-  setNoiseSuppression: (on: boolean) => void;
-  setEchoCancellation: (on: boolean) => void;
-  setAutoGainControl: (on: boolean) => void;
-  setInputDevice: (deviceId: string) => void;
   /** Stop the mic and drop every node/ref pointing at it (mesh teardown). */
   resetLocalMedia: () => void;
 }
 
 /**
  * This device's microphone: acquisition, the Web Audio processing graph, the
- * live constraint setters, and device switching. The only writer of
- * lib/transmit.ts: wherever the mic goes live, flips or goes away.
+ * live constraint setters, and device switching, each bound to its setting. The
+ * only writer of lib/transmit.ts: wherever the mic goes live, flips or goes away.
  *
  * The processed track is a synthetic MediaStreamDestination output, so it
  * carries none of Chromium's mic DSP — those constraints are applied to the raw
  * device track instead, which is why both streams are held here.
  */
 export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
-  const { setOutbound, profileRef, micVolume, disposedRef, onInputDeviceStaleRef } = args;
+  const { setOutbound, profileRef, micVolume, disposedRef } = args;
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const gainNodeRef = useRef<GainNode | null>(null);
@@ -88,7 +83,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   // default device if `deviceId` turns out to be stale (OverconstrainedError/
   // NotFoundError — the previously-selected device vanished) rather than
   // failing outright and getting stuck retrying a dead exact-id constraint
-  // forever.
+  // forever. The stale id is cleared from settings so it isn't re-pinned.
   const acquireMicStream = useCallback(async (deviceId: string): Promise<MediaStream> => {
     try {
       return await navigator.mediaDevices.getUserMedia({
@@ -98,7 +93,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     } catch (err) {
       if (deviceId && isStaleDeviceError(err)) {
         profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, inputDeviceId: '' });
-        onInputDeviceStaleRef.current?.();
+        writeSetting('inputDeviceId', '');
         return navigator.mediaDevices.getUserMedia({
           audio: profileRef.current.micConstraintsFor(''),
           video: false,
@@ -283,6 +278,13 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     })();
   }, [acquireMicStream, handleMicTrackEnded]);
 
+  // Bound on the write rather than on one control, so every writer reaches the
+  // live mic: Settings, the control bar, Reset and Import.
+  useEffect(() => onSettingChange('inputDeviceId', setInputDevice), [setInputDevice]);
+  useEffect(() => onSettingChange('noiseSuppression', setNoiseSuppression), [setNoiseSuppression]);
+  useEffect(() => onSettingChange('echoCancellation', setEchoCancellation), [setEchoCancellation]);
+  useEffect(() => onSettingChange('autoGainControl', setAutoGainControl), [setAutoGainControl]);
+
   const resetLocalMedia = useCallback(() => {
     const rawStream = rawStreamRef.current;
     if (rawStream) for (const track of rawStream.getTracks()) track.stop();
@@ -309,10 +311,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     ensureLocalStream,
     prepareMedia,
     setMicEnabled: setMicEnabledExt,
-    setNoiseSuppression,
-    setEchoCancellation,
-    setAutoGainControl,
-    setInputDevice,
     resetLocalMedia,
   };
 }

@@ -25,7 +25,7 @@ Five places; leaving out any of the first four fails the build or the suite:
 **What a write must do beyond persisting is a setting effect**, registered with `onSettingChange` and run by `persist()` after any write that changes the key, so every writer (either of two controls, Reset, Import) gets it. A handler beside one control is skipped by every other writer: that is how a mic picked from the control bar was once saved without the live mic switching. Register the effect where what it needs lives:
 
 - module scope when no hook is involved (`lib/settings.ts` erases stored chat logs, saved geometry or recent statuses when their switch turns off; `lib/tts.ts` stops speech when read-aloud turns off or DND turns on);
-- App or a hook when it needs a hook's object (the four mic settings go to the mesh's setters; `useRoomChat` empties the live buffer when history turns off, and clears the panel's badge when the panel opens);
+- App or a hook when it needs a hook's object (`useLocalMedia` applies the four mic settings to the live mic; `useRoomChat` empties the live buffer when history turns off, and clears the panel's badge when the panel opens);
 - main's save handler when main applies it (`uiScale`, `launchOnStartup`, `alwaysOnTop`), with no invoke channel of its own.
 
 ## Settings rows

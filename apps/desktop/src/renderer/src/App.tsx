@@ -63,7 +63,7 @@ import { selectStage } from './lib/stageSelection';
 import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
-import { onSettingChange, readSetting, store, writeSetting } from './lib/settings';
+import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
 import type { RoomRefusal } from './components/sidebar/RoomRow';
@@ -149,9 +149,6 @@ export function App(): React.JSX.Element {
   const endpoint = usePresence((s) => s.endpoint);
   const usingFallback = usePresence((s) => s.usingFallback);
   const connectionError = usePresence((s) => s.error);
-  const [noiseSuppression] = useSetting('noiseSuppression');
-  const [echoCancellation] = useSetting('echoCancellation');
-  const [autoGainControl] = useSetting('autoGainControl');
   const [normalizeVoices] = useSetting('normalizeVoices');
   const [autoAcceptUsers] = useSetting('autoAcceptUsers');
   const [incomingFiles] = useSetting('incomingFiles');
@@ -161,13 +158,6 @@ export function App(): React.JSX.Element {
   const [micVolume, applyMicVolume] = useSetting('micVolume');
   const [outputVolume, applyOutputVolume] = useSetting('outputVolume');
 
-  const [cameraResolution] = useSetting('cameraResolution');
-  const [cameraFramerate] = useSetting('cameraFramerate');
-  const [screenResolution] = useSetting('screenResolution');
-  const [screenFramerate] = useSetting('screenFramerate');
-  const [videoQuality] = useSetting('videoQuality');
-  const [audioQuality] = useSetting('audioQuality');
-  const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const {
     localAvatarUrl,
     localAccentColor,
@@ -188,8 +178,6 @@ export function App(): React.JSX.Element {
   // server-authoritative spotlight — 'stage' encoding for that kind, thumbnails else.
   const myStageKind: 'screen' | 'camera' | null =
     spotlightHolderId != null && spotlightHolderId === selfId ? spotlightKind : null;
-  // The stage upload budget in bits/sec (0 = unlimited), from the user's Mbps setting.
-  const uploadBudgetBps = uploadBudgetMbps > 0 ? uploadBudgetMbps * 1_000_000 : 0;
   const { customSfxSlots, customSfxBusySlot, customSfxError, chooseFile: chooseCustomSfxFile, resetSlot: resetCustomSfxSlot, previewSlot: previewCustomSfxSlot } = useCustomSfx();
   const onLinkHealthChange = useCallback((_peerId: string, health: 'ok' | 'recovering' | 'failed') => {
     if (health === 'recovering') playCue('connection-warn');
@@ -198,30 +186,11 @@ export function App(): React.JSX.Element {
   }, []);
   const mesh = usePeerMesh(signaling, {
     iceServers,
-    // A fresh object each render is fine: usePeerMesh memoises on a value
-    // signature, so only an actual settings change re-derives the profile.
-    media: {
-      noiseSuppression, echoCancellation, autoGainControl, inputDeviceId, micVolume,
-      cameraDeviceId, cameraResolution, cameraFramerate, screenResolution, screenFramerate,
-      videoQuality, audioQuality,
-      stageKind: myStageKind, stageWatcherCount: selfWatcherCount, uploadBudgetBps,
-    },
+    stageKind: myStageKind,
+    stageWatcherCount: selfWatcherCount,
     userId,
     onHealthChange: onLinkHealthChange,
-    onInputDeviceStale: () => {
-      // The selected input device vanished (unplugged, OS default-device swap)
-      // and the mic fell back to the system default — clear the now-stale
-      // persisted choice so future attempts don't keep re-pinning a dead id.
-      setInputDeviceId('');
-    },
-    onCameraDeviceStale: () => setCameraDeviceId(''),
   });
-  // Bound on the write rather than on one control, so every writer reaches the live
-  // mic: Settings, the control bar, Reset and Import.
-  useEffect(() => onSettingChange('inputDeviceId', mesh.setInputDevice), [mesh.setInputDevice]);
-  useEffect(() => onSettingChange('noiseSuppression', mesh.setNoiseSuppression), [mesh.setNoiseSuppression]);
-  useEffect(() => onSettingChange('echoCancellation', mesh.setEchoCancellation), [mesh.setEchoCancellation]);
-  useEffect(() => onSettingChange('autoGainControl', mesh.setAutoGainControl), [mesh.setAutoGainControl]);
 
   const [displayName, setDisplayName] = useSetting('displayName');
   const [currentRoomId, setCurrentRoomId] = useState<string | null>(null);

@@ -1,18 +1,16 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
-import { onSettingChange, readSetting, writeSetting, writeSettings } from '../lib/settings';
+import { readSetting, writeSetting, writeSettings } from '../lib/settings';
 import { readTransmitting, resetTransmitting } from '../lib/transmit';
 import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
 import { useLocalMedia, type LocalMediaArgs } from './useLocalMedia';
 
 /**
- * The mic settings as App binds them: every writer of the input device and the
- * three processing switches (Settings, the control bar, Reset, Import) reaches
- * the live mic through the store's setting effects rather than through a handler
- * beside one control.
+ * Every writer of the input device and the three processing switches (Settings,
+ * the control bar, Reset, Import) reaches the live mic through the setting
+ * effects this hook registers, rather than through a handler beside one control.
  */
 
 const MEDIA: MediaSettings = {
@@ -79,7 +77,7 @@ const flush = async (): Promise<void> => {
   });
 };
 
-/** useLocalMedia plus App's binding lines, with the mic already live on `deviceId`. */
+/** useLocalMedia with the mic already live on `deviceId`. */
 async function liveMic(deviceId = '') {
   writeSettings({ inputDeviceId: deviceId, noiseSuppression: true, echoCancellation: true, autoGainControl: true });
   const setOutbound = vi.fn();
@@ -88,18 +86,11 @@ async function liveMic(deviceId = '') {
     profileRef: { current: deriveMediaProfile({ ...MEDIA, inputDeviceId: deviceId }) },
     micVolume: 1,
     disposedRef: { current: false },
-    // What App's onInputDeviceStale does.
-    onInputDeviceStaleRef: { current: () => writeSetting('inputDeviceId', '') },
   };
   let renders = 0;
   const { result } = renderHook(() => {
     renders += 1;
-    const media = useLocalMedia(args);
-    useEffect(() => onSettingChange('inputDeviceId', media.setInputDevice), [media.setInputDevice]);
-    useEffect(() => onSettingChange('noiseSuppression', media.setNoiseSuppression), [media.setNoiseSuppression]);
-    useEffect(() => onSettingChange('echoCancellation', media.setEchoCancellation), [media.setEchoCancellation]);
-    useEffect(() => onSettingChange('autoGainControl', media.setAutoGainControl), [media.setAutoGainControl]);
-    return media;
+    return useLocalMedia(args);
   });
 
   act(() => result.current.prepareMedia());
@@ -228,7 +219,6 @@ describe('whether we transmit', () => {
       profileRef: { current: deriveMediaProfile(MEDIA) },
       micVolume: 1,
       disposedRef: { current: false },
-      onInputDeviceStaleRef: { current: undefined },
     };
     const { result } = renderHook(() => useLocalMedia(args));
     const acquire = async (): Promise<ReturnType<typeof fakeMic>> => {

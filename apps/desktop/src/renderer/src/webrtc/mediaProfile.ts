@@ -71,9 +71,9 @@ export function deriveMediaProfile(s: MediaSettings): MediaProfile {
 }
 
 /**
- * A value signature, so the hook can memoise the profile itself and a caller
- * may pass a fresh object literal every render without restarting capture.
- * Deriving on object identity instead would re-acquire the mic on every render.
+ * A value signature, so the hook can memoise the profile on it: the settings it
+ * builds are a fresh object literal every render, and deriving on object
+ * identity instead would re-acquire the mic on every render.
  */
 export function mediaSettingsSignature(s: MediaSettings): string {
   return [

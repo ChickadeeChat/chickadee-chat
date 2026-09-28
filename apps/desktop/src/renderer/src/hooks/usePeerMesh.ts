@@ -25,7 +25,9 @@ import {
 import { useAutoClearError } from './useAutoClearError';
 import { useScreenCapture } from './useScreenCapture';
 import { useLocalMedia } from './useLocalMedia';
+import { useSetting } from './useSetting';
 import { readPresence } from '../lib/presence';
+import { writeSetting } from '../lib/settings';
 import { usePresence } from './usePresence';
 
 export interface RemoteMedia {
@@ -63,11 +65,6 @@ export interface PeerMesh {
   /** Start acquiring the mic early (called on Join so the prompt shows promptly). */
   prepareMedia: () => void;
   setMicEnabled: (on: boolean) => void;
-  setNoiseSuppression: (on: boolean) => void;
-  setEchoCancellation: (on: boolean) => void;
-  setAutoGainControl: (on: boolean) => void;
-  /** Switch the mic input device, re-acquiring the stream and swapping senders. */
-  setInputDevice: (deviceId: string) => void;
   toggleCamera: () => void;
   startScreenShare: (sourceId: string, withAudio: boolean) => void;
   stopScreenShare: () => void;
@@ -78,22 +75,14 @@ export interface PeerMesh {
 
 const TERMINAL_STATUSES = new Set(['idle', 'closed', 'error']);
 
-/** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
+/** The stage inputs come from App; the capture and encoding settings the mesh reads itself. */
 export interface PeerMeshOptions {
   iceServers: RTCIceServer[];
-  /** Capture + encoding settings; may be a fresh object each render (see mediaSettingsSignature). */
-  media: MediaSettings;
+  stageKind: MediaSettings['stageKind'];
+  stageWatcherCount: number;
   /** Stable across reconnects; decides whether a viewer's subscription set includes us. */
   userId: string;
   onHealthChange?: (peerId: PeerId, health: HealthUi) => void;
-  /**
-   * Notified when a previously-selected input device turned out to be gone
-   * (unplugged, OS default-device swap) and the mic fell back to the system
-   * default — lets the caller clear the now-stale persisted deviceId.
-   */
-  onInputDeviceStale?: () => void;
-  /** The camera twin of `onInputDeviceStale`. */
-  onCameraDeviceStale?: () => void;
 }
 
 /** Everything the mesh holds for one remote peer, so forgetting a peer is one delete. */
@@ -156,22 +145,37 @@ export function usePeerMesh(
   const { subscribe, send, setMirror } = signaling;
   const status = usePresence((s) => s.status);
 
-  const { iceServers, media, userId, onHealthChange, onInputDeviceStale, onCameraDeviceStale } = options;
+  const { iceServers, stageKind, stageWatcherCount, userId, onHealthChange } = options;
 
   const onHealthChangeRef = useRef(onHealthChange);
   onHealthChangeRef.current = onHealthChange;
-  const onInputDeviceStaleRef = useRef(onInputDeviceStale);
-  onInputDeviceStaleRef.current = onInputDeviceStale;
-  const onCameraDeviceStaleRef = useRef(onCameraDeviceStale);
-  onCameraDeviceStaleRef.current = onCameraDeviceStale;
 
   // Kept in a ref so the stable ensureLink callback always sees the latest set.
   const iceServersRef = useRef(iceServers);
   iceServersRef.current = iceServers;
 
-  // Memoised HERE rather than by the caller, so passing a fresh object literal
-  // every render is safe: keyed on a value signature, a re-render that changes
-  // nothing cannot re-acquire the mic or renegotiate.
+  const [noiseSuppression] = useSetting('noiseSuppression');
+  const [echoCancellation] = useSetting('echoCancellation');
+  const [autoGainControl] = useSetting('autoGainControl');
+  const [inputDeviceId] = useSetting('inputDeviceId');
+  const [micVolume] = useSetting('micVolume');
+  const [cameraDeviceId] = useSetting('cameraDeviceId');
+  const [cameraResolution] = useSetting('cameraResolution');
+  const [cameraFramerate] = useSetting('cameraFramerate');
+  const [screenResolution] = useSetting('screenResolution');
+  const [screenFramerate] = useSetting('screenFramerate');
+  const [videoQuality] = useSetting('videoQuality');
+  const [audioQuality] = useSetting('audioQuality');
+  const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
+  const media: MediaSettings = {
+    noiseSuppression, echoCancellation, autoGainControl, inputDeviceId, micVolume,
+    cameraDeviceId, cameraResolution, cameraFramerate, screenResolution, screenFramerate,
+    videoQuality, audioQuality, stageKind, stageWatcherCount,
+    uploadBudgetBps: uploadBudgetMbps > 0 ? uploadBudgetMbps * 1_000_000 : 0,
+  };
+
+  // Memoised on a value signature, since `media` is a fresh literal every render:
+  // a re-render that changes nothing cannot re-acquire the mic or renegotiate.
   const mediaSignature = mediaSettingsSignature(media);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the signature IS the dependency
   const profile = useMemo(() => deriveMediaProfile(media), [mediaSignature]);
@@ -225,17 +229,12 @@ export function usePeerMesh(
     ensureLocalStream,
     prepareMedia,
     setMicEnabled,
-    setNoiseSuppression,
-    setEchoCancellation,
-    setAutoGainControl,
-    setInputDevice,
     resetLocalMedia,
   } = useLocalMedia({
     setOutbound,
     profileRef,
     micVolume: profile.micVolume,
     disposedRef,
-    onInputDeviceStaleRef,
   });
   // teardown is a stable [] callback, so it reaches the current reset through a ref.
   const resetLocalMediaRef = useRef(resetLocalMedia);
@@ -440,8 +439,8 @@ export function usePeerMesh(
   const openedCameraDeviceIdRef = useRef('');
 
   // Mirrors useLocalMedia's acquireMicStream: one retry against the default
-  // device when the pinned one turns out to be gone, telling the caller so the
-  // persisted id is cleared rather than re-pinned on every attempt.
+  // device when the pinned one turns out to be gone, clearing the persisted id
+  // so it isn't re-pinned on every attempt.
   const acquireCameraStream = useCallback(async (deviceId: string): Promise<MediaStream> => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -452,7 +451,7 @@ export function usePeerMesh(
     } catch (err) {
       if (!deviceId || !isStaleDeviceError(err)) throw err;
       profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, cameraDeviceId: '' });
-      onCameraDeviceStaleRef.current?.();
+      writeSetting('cameraDeviceId', '');
       const stream = await navigator.mediaDevices.getUserMedia({
         video: profileRef.current.cameraConstraintsFor(''),
       });
@@ -677,10 +676,6 @@ export function usePeerMesh(
     remote,
     prepareMedia,
     setMicEnabled,
-    setNoiseSuppression,
-    setEchoCancellation,
-    setAutoGainControl,
-    setInputDevice,
     toggleCamera,
     startScreenShare,
     stopScreenShare,
