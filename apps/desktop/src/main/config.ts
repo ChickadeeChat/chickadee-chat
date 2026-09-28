@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { app } from 'electron';
 import { STUN_SERVERS, parseEndpointList } from '@chickadee/shared';
+import type { AppConfig } from '../ipc/channels';
 
 /** Never overwrites an existing var. Lets a packaged build be configured by dropping a `.env` beside the `.exe`. */
 export function loadDotEnv(): void {
@@ -34,20 +35,6 @@ export function loadDotEnv(): void {
       dir = parent;
     }
   }
-}
-
-export interface AppConfig {
-  signalingUrl: string;
-  /**
-   * CHICKADEE_SIGNALING_URLS, comma-separated. Env-configurable specifically so a
-   * `.env` beside the exe can add a backup MID-OUTAGE without shipping a build;
-   * the Space's own list is merged on top of this in the renderer.
-   */
-  fallbackSignalingUrls: string[];
-  iceServers: RTCIceServer[];
-  appVersion: string;
-  /** Optional shared join secret for private signaling deployments ('' = none). */
-  joinSecret: string;
 }
 
 export function buildConfig(): AppConfig {

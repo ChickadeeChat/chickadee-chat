@@ -3,7 +3,7 @@ import type { InvokeArgs, InvokeChannel, InvokeResult, SendArgs, SendChannel } f
 
 /**
  * Register the main-side half of one invoke channel. The counterpart to
- * preload's `invoke()`: both read InvokeChannels, so the two halves cannot drift
+ * preload's `invoker()`: both read InvokeChannels, so the two halves cannot drift
  * apart silently the way independently-asserted string literals could.
  */
 export function handleInvoke<C extends InvokeChannel>(

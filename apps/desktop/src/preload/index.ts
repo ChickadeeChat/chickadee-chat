@@ -1,56 +1,26 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import type {
-  ChatImageStorageStats,
-  DownloadFolderChoice,
+  AppConfig,
   EventArgs,
   EventChannel,
   EventChannels,
   InvokeArgs,
   InvokeChannel,
   InvokeResult,
-  KeyBinding,
-  LocalSignalingStatus,
   SendArgs,
   SendChannel,
   SendChannels,
-  SharedFolderCatalog,
-  SharedFolderChoice,
-  SharedFolderStatus,
 } from '../ipc/channels';
-import {
-  DEFAULT_ICE_SERVERS,
-  defaultSettings,
-  type ChatImageMime,
-  type CustomSfxSlot,
-  type PersistedSettings,
-  type ScreenSource,
-  type SoundboardEditResult,
-  type SoundboardLibrary,
-  type SoundboardLibraryEdit,
-  type SoundboardStorageStats,
-  type SoundboardTrimRange,
-  type StoredChatMessage,
-} from '@chickadee/shared';
-
-interface AppConfig {
-  signalingUrl: string;
-  fallbackSignalingUrls: string[];
-  iceServers: RTCIceServer[];
-  appVersion: string;
-  joinSecret: string;
-}
+import { DEFAULT_ICE_SERVERS, defaultSettings } from '@chickadee/shared';
 
 /**
- * Typed from InvokeChannels, as `subscription` and `sender` are from their
- * tables, so a channel name, an argument or a return value that main disagrees
- * with fails to compile rather than rejecting at runtime with "No handler
- * registered".
+ * A bridge member typed from its InvokeChannels row, as `subscription` and
+ * `sender` are from theirs, so no member restates its signature and a channel
+ * name, an argument or a return value that main disagrees with fails to compile
+ * rather than rejecting at runtime with "No handler registered".
  */
-function invoke<C extends InvokeChannel>(
-  channel: C,
-  ...args: InvokeArgs<C>
-): Promise<InvokeResult<C>> {
-  return ipcRenderer.invoke(channel, ...args) as Promise<InvokeResult<C>>;
+function invoker<C extends InvokeChannel>(channel: C): (...args: InvokeArgs<C>) => Promise<InvokeResult<C>> {
+  return (...args) => ipcRenderer.invoke(channel, ...args) as Promise<InvokeResult<C>>;
 }
 
 function readConfig(): AppConfig {
@@ -105,26 +75,21 @@ const api = {
     (ipcRenderer.sendSync('chickadee:get-settings') as ReturnType<SendChannels['chickadee:get-settings']> | null) ??
     defaultSettings(),
   appVersion: config.appVersion,
-  saveSettings: (partial: Partial<PersistedSettings>): Promise<void> =>
-    invoke('chickadee:save-settings', partial),
-  writeClipboard: (text: string): Promise<void> =>
-    invoke('chickadee:write-clipboard', text),
-  readClipboard: (): Promise<string> =>
-    invoke('chickadee:read-clipboard'),
+  saveSettings: invoker('chickadee:save-settings'),
+  writeClipboard: invoker('chickadee:write-clipboard'),
+  readClipboard: invoker('chickadee:read-clipboard'),
   platform: process.platform,
   /** Sandbox-safe replacement for the deprecated File.path — resolves the real filesystem path backing an OS-dragged File (e.g. dropped from Explorer). '' for a File with no backing path. */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
-  getScreenSources: (): Promise<ScreenSource[]> =>
-    invoke('chickadee:get-screen-sources'),
+  getScreenSources: invoker('chickadee:get-screen-sources'),
   /**
    * Resolves with which audio path will actually be used: 'process' (frames
    * arrive separately via onScreenAudioFrame and the renderer builds its own
    * track), 'system' (getDisplayMedia's own whole-system loopback track), or
    * 'none'.
    */
-  setShareSource: (sourceId: string, audio: boolean): Promise<'process' | 'system' | 'none'> =>
-    invoke('chickadee:set-share-source', sourceId, audio),
-  stopScreenAudioCapture: (): Promise<void> => invoke('chickadee:stop-screen-audio-capture'),
+  setShareSource: invoker('chickadee:set-share-source'),
+  stopScreenAudioCapture: invoker('chickadee:stop-screen-audio-capture'),
   /** Raw PCM frames (16-bit stereo 48kHz) from native per-process audio capture. */
   onScreenAudioFrame: subscription('chickadee:screen-audio-frame'),
   /** Fires if native per-process audio capture ends itself mid-share (e.g. the shared window's process crashed) — never for a deliberate stopScreenAudioCapture(). */
@@ -132,15 +97,12 @@ const api = {
   /** Main owns the file, the caps and the LRU; the renderer hands over the whole room buffer once per window. */
   chatHistory: {
     /** Restore a room's saved log, oldest first. Empty when nothing is stored. */
-    load: (spaceId: string, roomId: string): Promise<StoredChatMessage[]> =>
-      invoke('chickadee:chat-history-load', spaceId, roomId),
+    load: invoker('chickadee:chat-history-load'),
     /** Replace a room's saved log. Fire-and-forget: the next save corrects a dropped one. */
     save: sender('chickadee:chat-history-save'),
     /** Erase one room's log, or every room when called with no arguments. */
-    clear: (spaceId?: string, roomId?: string): Promise<void> =>
-      invoke('chickadee:chat-history-clear', spaceId, roomId),
-    stats: (): Promise<{ bytes: number; rooms: number }> =>
-      invoke('chickadee:chat-history-stats'),
+    clear: invoker('chickadee:chat-history-clear'),
+    stats: invoker('chickadee:chat-history-stats'),
   },
   /**
    * Content-addressed image store behind chat images. The renderer never sees a
@@ -149,39 +111,33 @@ const api = {
    */
   chatImages: {
     /** Store locally-encoded bytes. Main hashes them, so the renderer can never name the file it writes. Null = unusable. */
-    store: (bytes: Uint8Array, mime: ChatImageMime): Promise<string | null> =>
-      invoke('chickadee:chat-image-store', bytes, mime),
+    store: invoker('chickadee:chat-image-store'),
     /** Which of these images are already cached, index-aligned with the input. */
-    hasMany: (items: { hash: string; mime: ChatImageMime }[]): Promise<boolean[]> =>
-      invoke('chickadee:chat-image-has-many', items),
+    hasMany: invoker('chickadee:chat-image-has-many'),
     /** Raw bytes, for serving an image to a peer. Rendering goes through the protocol instead. */
-    read: (hash: string, mime: ChatImageMime): Promise<Uint8Array | null> =>
-      invoke('chickadee:chat-image-read', hash, mime),
+    read: invoker('chickadee:chat-image-read'),
     /** Show "Save As" and copy the cached file there. */
-    saveAs: (hash: string, mime: ChatImageMime): Promise<void> =>
-      invoke('chickadee:chat-image-save-as', hash, mime),
+    saveAs: invoker('chickadee:chat-image-save-as'),
     cache: {
       /** Open a `.part` write stream for an image a P2P pull is about to receive. */
-      beginWrite: (hash: string, mime: ChatImageMime): Promise<boolean> =>
-        invoke('chickadee:chat-image-begin-write', hash, mime),
-      writeChunk: (hash: string, chunk: Uint8Array): Promise<void> =>
-        invoke('chickadee:chat-image-write-chunk', hash, chunk),
+      beginWrite: invoker('chickadee:chat-image-begin-write'),
+      writeChunk: invoker('chickadee:chat-image-write-chunk'),
       /** Finish the stream; re-hashes and verifies against `hash` before renaming .part into the cache. */
-      endWrite: (hash: string): Promise<void> => invoke('chickadee:chat-image-end-write', hash),
-      abortWrite: (hash: string): Promise<void> => invoke('chickadee:chat-image-abort-write', hash),
+      endWrite: invoker('chickadee:chat-image-end-write'),
+      abortWrite: invoker('chickadee:chat-image-abort-write'),
       /** Fired with a hash once its bytes are verified and in the cache, so a waiting placeholder becomes an image. */
       onAdded: subscription('chickadee:chat-image-added'),
     },
     storage: {
-      stats: (): Promise<ChatImageStorageStats> => invoke('chickadee:chat-image-storage-stats'),
+      stats: invoker('chickadee:chat-image-storage-stats'),
       /** Delete every cached image, including ones this device sent. Resolves with the post-clear stats. */
-      clear: (): Promise<ChatImageStorageStats> => invoke('chickadee:chat-image-clear'),
+      clear: invoker('chickadee:chat-image-clear'),
       /** Fired after a clear so the fetch hook can forget its "already cached" set. */
       onCleared: subscription('chickadee:chat-image-cleared'),
     },
   },
   /** Via main so the renderer needs no clipboard-write permission. PNG only — nativeImage cannot decode WebP. */
-  copyImage: (dataUrl: string): Promise<void> => invoke('chickadee:copy-image', dataUrl),
+  copyImage: invoker('chickadee:copy-image'),
   /**
    * Write streams, the Save dialog and all filesystem paths live in main; the
    * renderer only moves opaque transfer ids and chunk bytes. Each writeChunk
@@ -189,97 +145,71 @@ const api = {
    */
   fileTransfer: {
     /** Show "Save As" and open a .part write stream. Resolves the chosen path, or null = declined. */
-    beginSave: (transferId: string, suggestedName: string): Promise<string | null> =>
-      invoke('chickadee:begin-file-save', transferId, suggestedName),
-    writeChunk: (transferId: string, chunk: Uint8Array): Promise<void> =>
-      invoke('chickadee:write-file-chunk', transferId, chunk),
-    endSave: (transferId: string): Promise<string> =>
-      invoke('chickadee:end-file-save', transferId),
-    abortSave: (transferId: string): Promise<void> =>
-      invoke('chickadee:abort-file-save', transferId),
-    showInFolder: (transferId: string): Promise<void> =>
-      invoke('chickadee:show-file-in-folder', transferId),
+    beginSave: invoker('chickadee:begin-file-save'),
+    writeChunk: invoker('chickadee:write-file-chunk'),
+    endSave: invoker('chickadee:end-file-save'),
+    abortSave: invoker('chickadee:abort-file-save'),
+    showInFolder: invoker('chickadee:show-file-in-folder'),
     /** Pick ONE folder for a whole batch; per-file streams open lazily against it. */
-    beginBatchSave: (batchId: string): Promise<string | null> =>
-      invoke('chickadee:begin-batch-save', batchId),
+    beginBatchSave: invoker('chickadee:begin-batch-save'),
     /** Pick the folder auto-accepted files land in; resolves null when dismissed. */
-    chooseDownloadDirectory: (): Promise<DownloadFolderChoice | null> =>
-      invoke('chickadee:choose-download-directory'),
+    chooseDownloadDirectory: invoker('chickadee:choose-download-directory'),
     /** Trusted sender: authorize the download folder as the batch folder, no dialog. */
-    authorizeAutoBatch: (batchId: string): Promise<string | null> =>
-      invoke('chickadee:authorize-auto-batch', batchId),
+    authorizeAutoBatch: invoker('chickadee:authorize-auto-batch'),
     /** Trusted sender, single file: dialog-less save into the download folder (collision-suffixed). */
-    beginAutoSave: (transferId: string, suggestedName: string): Promise<string | null> =>
-      invoke('chickadee:begin-auto-save', transferId, suggestedName),
+    beginAutoSave: invoker('chickadee:begin-auto-save'),
     /**
      * Open one batch file's .part stream inside the authorized folder, under
      * `relDir` for a shared-folder download that keeps its folders; resolves the
      * (suffixed) name.
      */
-    beginBatchFileSave: (
-      batchId: string,
-      fileTransferId: string,
-      suggestedName: string,
-      relDir?: string,
-    ): Promise<string | null> =>
-      invoke('chickadee:begin-batch-file-save', batchId, fileTransferId, suggestedName, relDir),
+    beginBatchFileSave: invoker('chickadee:begin-batch-file-save'),
     /** Batch settled: drop its folder authorization. */
-    releaseBatch: (batchId: string): Promise<void> =>
-      invoke('chickadee:release-batch', batchId),
+    releaseBatch: invoker('chickadee:release-batch'),
     /** Free bytes where a batch or an opened save lands, or null when that cannot be told. */
-    freeSpace: (id: string): Promise<number | null> => invoke('chickadee:save-free-space', id),
+    freeSpace: invoker('chickadee:save-free-space'),
   },
   /** The index lives in main: the renderer names catalog paths and reads through opaque handles. */
   sharedFolder: {
-    choose: (): Promise<SharedFolderChoice | null> => invoke('chickadee:shared-folder-choose'),
+    choose: invoker('chickadee:shared-folder-choose'),
     /** `scan` builds the index first, for counts; without it this only checks the folder. */
-    status: (scan: boolean): Promise<SharedFolderStatus> => invoke('chickadee:shared-folder-status', scan),
-    catalog: (ifRev?: string): Promise<SharedFolderCatalog | null> =>
-      invoke('chickadee:shared-folder-catalog', ifRev),
-    open: (path: string, size: number): Promise<string | null> =>
-      invoke('chickadee:shared-folder-open', path, size),
-    read: (handle: string, offset: number, length: number): Promise<Uint8Array> =>
-      invoke('chickadee:shared-folder-read', handle, offset, length),
-    close: (handle: string): Promise<void> => invoke('chickadee:shared-folder-close', handle),
+    status: invoker('chickadee:shared-folder-status'),
+    catalog: invoker('chickadee:shared-folder-catalog'),
+    open: invoker('chickadee:shared-folder-open'),
+    read: invoker('chickadee:shared-folder-read'),
+    close: invoker('chickadee:shared-folder-close'),
     onChanged: subscription('chickadee:shared-folder-changed'),
   },
   /** Ingest (ffmpeg transcode + hashing) runs entirely in main; the renderer only moves opaque hash-keyed bytes. */
   soundboard: {
     /** Ingests each pick into `groupId` (the first group if it is omitted or gone by the time a clip lands); resolves with any per-file failures, including hitting the local clip cap. */
-    addFiles: (groupId?: string): Promise<{ errors: string[] }> => invoke('chickadee:soundboard-add-files', groupId),
+    addFiles: invoker('chickadee:soundboard-add-files'),
     /** Same ingest pipeline as addFiles, skipping the picker — for files dropped directly onto a group (paths resolved via getPathForFile). */
-    addFilesFromPaths: (paths: string[], groupId?: string): Promise<{ errors: string[] }> =>
-      invoke('chickadee:soundboard-add-files-from-paths', paths, groupId),
-    listLibrary: (): Promise<SoundboardLibrary> => invoke('chickadee:soundboard-list-library'),
+    addFilesFromPaths: invoker('chickadee:soundboard-add-files-from-paths'),
+    listLibrary: invoker('chickadee:soundboard-list-library'),
     /** Any change to the library but an ingest or a trim, applied in main as one step and committed once. */
-    edit: (edit: SoundboardLibraryEdit): Promise<SoundboardEditResult> => invoke('chickadee:soundboard-edit', edit),
+    edit: invoker('chickadee:soundboard-edit'),
     /** Cut one of this user's own clips to `range` of its untrimmed original; the full range restores it. */
-    trimClip: (
-      hash: string,
-      range: SoundboardTrimRange,
-    ): Promise<{ ok: true } | { ok: false; error: 'invalid' | 'duplicate' | 'failed' }> =>
-      invoke('chickadee:soundboard-trim-clip', hash, range),
+    trimClip: invoker('chickadee:soundboard-trim-clip'),
     onLibraryChanged: subscription('chickadee:soundboard-manifest-changed'),
     cache: {
       /** Which of these content hashes are already cached locally, index-aligned with the input. Batched because every caller asks about a whole set at once. */
-      hasMany: (hashes: string[]): Promise<boolean[]> =>
-        invoke('chickadee:soundboard-cache-has-many', hashes),
-      read: (hash: string): Promise<Uint8Array | null> => invoke('chickadee:soundboard-cache-read', hash),
+      hasMany: invoker('chickadee:soundboard-cache-has-many'),
+      read: invoker('chickadee:soundboard-cache-read'),
       /** Open a `.part` write stream for a hash a P2P sync is about to receive. */
-      beginWrite: (hash: string): Promise<boolean> => invoke('chickadee:soundboard-cache-begin-write', hash),
-      writeChunk: (hash: string, chunk: Uint8Array): Promise<void> =>
-        invoke('chickadee:soundboard-cache-write-chunk', hash, chunk),
+      beginWrite: invoker('chickadee:soundboard-cache-begin-write'),
+      writeChunk: invoker('chickadee:soundboard-cache-write-chunk'),
       /** Finish the stream; re-hashes and verifies against `hash` before renaming .part into the cache. */
-      endWrite: (hash: string): Promise<void> => invoke('chickadee:soundboard-cache-end-write', hash),
-      abortWrite: (hash: string): Promise<void> => invoke('chickadee:soundboard-cache-abort-write', hash),
+      endWrite: invoker('chickadee:soundboard-cache-end-write'),
+      abortWrite: invoker('chickadee:soundboard-cache-abort-write'),
       /** Fired with a hash once its bytes are verified and in the cache, so a peer's press that arrived before them can replay. */
       onAdded: subscription('chickadee:soundboard-cache-added'),
     },
     /** Synced clips have no per-clip UI by design, so this is their only user-facing control beyond the startup sweep. */
     storage: {
-      stats: (): Promise<SoundboardStorageStats> => invoke('chickadee:soundboard-storage-stats'),
+      stats: invoker('chickadee:soundboard-storage-stats'),
       /** Delete every peer-synced clip; resolves with the post-clear stats. Clips re-sync automatically when peers next advertise them. */
-      clearSynced: (): Promise<SoundboardStorageStats> => invoke('chickadee:soundboard-clear-synced'),
+      clearSynced: invoker('chickadee:soundboard-clear-synced'),
       /** Fired after a clear so the sync hook can forget its in-memory "already cached" set and re-plan. */
       onCleared: subscription('chickadee:soundboard-cache-cleared'),
     },
@@ -287,12 +217,11 @@ const api = {
   /** Purely local, so unlike `soundboard` there are no push events — every change here is renderer-initiated. */
   customSfx: {
     /** Open a native single-file picker, ffmpeg-process the pick (trim/normalize, same pipeline as Soundboard), and store it for this slot. Null = dialog cancelled. */
-    choose: (slot: CustomSfxSlot): Promise<{ durationMs: number } | { error: string } | null> =>
-      invoke('chickadee:custom-sfx-choose', slot),
+    choose: invoker('chickadee:custom-sfx-choose'),
     /** Delete this slot's custom sound, reverting it to the built-in synthesized cue. */
-    reset: (slot: CustomSfxSlot): Promise<void> => invoke('chickadee:custom-sfx-reset', slot),
-    listSlots: (): Promise<CustomSfxSlot[]> => invoke('chickadee:custom-sfx-list'),
-    read: (slot: CustomSfxSlot): Promise<Uint8Array | null> => invoke('chickadee:custom-sfx-read', slot),
+    reset: invoker('chickadee:custom-sfx-reset'),
+    listSlots: invoker('chickadee:custom-sfx-list'),
+    read: invoker('chickadee:custom-sfx-read'),
   },
   /**
    * One full-replace push of every binding — actions, soundboard positions and
@@ -301,30 +230,29 @@ const api = {
    * which is what lets a MIDI pad enter the same dispatch.
    */
   keybinds: {
-    set: (bindings: KeyBinding[]): Promise<void> => invoke('chickadee:set-keybinds', bindings),
+    set: invoker('chickadee:set-keybinds'),
     onEdge: subscription('chickadee:keybind-edge'),
+  },
+  settingsBackup: {
+    /** Save dialog + write; resolves the path, or null when dismissed. The renderer serialises. */
+    exportJson: invoker('chickadee:export-settings'),
+    /** Open dialog + read; resolves the raw text, or null. Parsing and validation stay in the renderer. */
+    importJson: invoker('chickadee:import-settings'),
+  },
+  idle: {
+    /** 0 disables. Main polls powerMonitor and pushes transitions only; the renderer decides what they mean. */
+    setThreshold: invoker('chickadee:set-idle-threshold'),
+    onSystemIdle: subscription('chickadee:system-idle'),
   },
   /**
    * Host a signaling server from this machine, as a backup for when the hosted
    * one is down. Returns the bound port + shareable LAN URLs so the host can
    * pass one to the people they're calling.
    */
-  settingsBackup: {
-    /** Save dialog + write; resolves the path, or null when dismissed. The renderer serialises. */
-    exportJson: (json: string): Promise<string | null> => invoke('chickadee:export-settings', json),
-    /** Open dialog + read; resolves the raw text, or null. Parsing and validation stay in the renderer. */
-    importJson: (): Promise<string | null> => invoke('chickadee:import-settings'),
-  },
-  idle: {
-    /** 0 disables. Main polls powerMonitor and pushes transitions only; the renderer decides what they mean. */
-    setThreshold: (seconds: number): Promise<void> => invoke('chickadee:set-idle-threshold', seconds),
-    onSystemIdle: subscription('chickadee:system-idle'),
-  },
   localSignaling: {
-    start: (port?: number): Promise<LocalSignalingStatus> =>
-      invoke('chickadee:local-signaling-start', port),
-    stop: (): Promise<LocalSignalingStatus> => invoke('chickadee:local-signaling-stop'),
-    status: (): Promise<LocalSignalingStatus> => invoke('chickadee:local-signaling-status'),
+    start: invoker('chickadee:local-signaling-start'),
+    stop: invoker('chickadee:local-signaling-stop'),
+    status: invoker('chickadee:local-signaling-status'),
   },
   windowControls: {
     minimize: sender('chickadee:window-minimize'),
@@ -349,13 +277,11 @@ const api = {
   /** false when minimized/hidden. Used to pause incoming video decode while invisible. */
   onWindowVisibilityChange: subscription('chickadee:window-visibility'),
   /** Tray: set its icon (data URL), current room label, and mute-from-tray. */
-  setTrayIcon: (dataUrl: string): Promise<void> => invoke('chickadee:set-tray-icon', dataUrl),
-  setTrayRoom: (label: string | null): Promise<void> =>
-    invoke('chickadee:set-tray-room', label),
+  setTrayIcon: invoker('chickadee:set-tray-icon'),
+  setTrayRoom: invoker('chickadee:set-tray-room'),
   onTrayMute: subscription('chickadee:tray-mute'),
   onTrayDeafen: subscription('chickadee:tray-deafen'),
-  setBadge: (count: number, dataUrl: string | null): Promise<void> =>
-    invoke('chickadee:set-badge', count, dataUrl),
+  setBadge: invoker('chickadee:set-badge'),
   /** Adjust the UI zoom factor */
   setZoomFactor: (factor: number): void => webFrame.setZoomFactor(factor),
   /**
@@ -366,10 +292,10 @@ const api = {
    */
   update: {
     /** Manually trigger a check (Settings/About "Check for Updates"). */
-    check: (): Promise<void> => invoke('chickadee:check-for-updates'),
-    download: (): Promise<void> => invoke('chickadee:download-update'),
+    check: invoker('chickadee:check-for-updates'),
+    download: invoker('chickadee:download-update'),
     /** Quits and installs the already-downloaded update. */
-    install: (): Promise<void> => invoke('chickadee:install-update'),
+    install: invoker('chickadee:install-update'),
     /** Manual-check-only feedback: fires right after a manual check() call. */
     onChecking: subscription('chickadee:update-checking'),
     /** Fires for both silent and manual checks whenever a newer version exists. */

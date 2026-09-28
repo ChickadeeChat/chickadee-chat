@@ -24,6 +24,21 @@ export interface LocalSignalingStatus {
   error: string | null;
 }
 
+/** What main hands preload as JSON on `--chickadee-config=` argv. */
+export interface AppConfig {
+  signalingUrl: string;
+  /**
+   * CHICKADEE_SIGNALING_URLS, comma-separated. Env-configurable specifically so a
+   * `.env` beside the exe can add a backup MID-OUTAGE without shipping a build;
+   * the Space's own list is merged on top of this in the renderer.
+   */
+  fallbackSignalingUrls: string[];
+  iceServers: RTCIceServer[];
+  appVersion: string;
+  /** Optional shared join secret for private signaling deployments ('' = none). */
+  joinSecret: string;
+}
+
 export interface ChatImageStorageStats {
   bytes: number;
   count: number;
@@ -84,7 +99,7 @@ export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; rea
  * Every `ipcRenderer.invoke` channel, with its arguments and its resolved value.
  *
  * Both sides of the process seam derive from this and the two tables below:
- * preload calls through `invoke()` and main registers through `handleInvoke()`,
+ * preload calls through `invoker()` and main registers through `handleInvoke()`,
  * so a renamed channel, a changed argument or a changed return is a compile
  * error on both sides at once.
  */
