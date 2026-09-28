@@ -271,7 +271,7 @@ const api = {
       /** Finish the stream; re-hashes and verifies against `hash` before renaming .part into the cache. */
       endWrite: (hash: string): Promise<void> => invoke('chickadee:soundboard-cache-end-write', hash),
       abortWrite: (hash: string): Promise<void> => invoke('chickadee:soundboard-cache-abort-write', hash),
-      /** Fired with a hash once its bytes are verified and in the cache, so an open panel can un-dim that tile without re-probing. */
+      /** Fired with a hash once its bytes are verified and in the cache, so a peer's press that arrived before them can replay. */
       onAdded: payloadSubscription<string>('chickadee:soundboard-cache-added'),
     },
     /** Synced clips have no per-clip UI by design, so this is their only user-facing control beyond the startup sweep. */

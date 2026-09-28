@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Music, Search, Settings, X } from 'lucide-react';
 import type { SoundboardKeybindDisplay } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
 import { useDividerDrag } from '../hooks/useDividerDrag';
 import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
+import type { SoundboardAvailability } from '../hooks/useSoundboardFetch';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
 import { groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
 import {
@@ -25,12 +26,8 @@ import { useSetting } from '../hooks/useSetting';
 export type SoundboardBlock = 'muted' | 'room-off' | null;
 
 interface SoundboardPanelProps {
-  /**
-   * Peer clip hashes currently being pulled (useSoundboardSync). Paired with the
-   * cache probe below, this is what lets an unplayable tile say WHICH it is:
-   * arriving, or not coming — one dim tile used to mean both.
-   */
-  pendingHashes?: ReadonlySet<string>;
+  /** The sync's answer per peer clip, which lets an unplayable tile say WHICH it is: arriving, or not coming. */
+  availability: SoundboardAvailability;
   presetsEnabled: boolean;
   /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
   customEnabled: boolean;
@@ -99,7 +96,7 @@ interface SoundboardPanelProps {
  * `presetsEnabled`.
  */
 export function SoundboardPanel({
-  pendingHashes,
+  availability,
   presetsEnabled,
   customEnabled,
   peerSoundsEnabled = true,
@@ -145,18 +142,7 @@ export function SoundboardPanel({
     () => (keybindDisplay === 'off' ? {} : positionKeysByHash(ownClips, hotkeys)),
     [keybindDisplay, ownClips, hotkeys],
   );
-  // Two-step so the availability effect below keys on the hash SET, not on
-  // `peerGroups`: a rename or an accent change rebuilds the groups without
-  // changing a hash, and would otherwise re-probe the cache while the panel
-  // stays open. Hashes are 64-char hex, so they can never contain the separator.
-  const peerHashKey = useMemo(
-    () => [...new Set(peerGroups.flatMap((g) => g.clips.map((c) => c.hash)))].join(','),
-    [peerGroups],
-  );
-  const uniquePeerHashes = useMemo(() => (peerHashKey === '' ? [] : peerHashKey.split(',')), [peerHashKey]);
-  const [availableHashes, setAvailableHashes] = useState<Set<string>>(new Set());
-  /** Bumped when the cache changes under the probe (a peer clip lands, or the synced sounds are cleared), to re-run it. */
-  const [syncedNonce, setSyncedNonce] = useState(0);
+  const availabilityVersion = useSyncExternalStore(availability.subscribe, availability.version);
   // Read here rather than passed down: collapsing a section persists and does
   // nothing else, so App has no part in it.
   const [hiddenSections, setHiddenSections] = useSetting('soundboardHiddenSections');
@@ -223,35 +209,6 @@ export function SoundboardPanel({
     return () => clearTimeout(id);
   }, [restUntil]);
 
-  useEffect(() => {
-    if (!window.chickadee || uniquePeerHashes.length === 0) {
-      setAvailableHashes(new Set());
-      return;
-    }
-    let cancelled = false;
-    void window.chickadee.soundboard.cache.hasMany(uniquePeerHashes).then((results) => {
-      if (cancelled) return;
-      const next = new Set<string>();
-      uniquePeerHashes.forEach((h, i) => {
-        if (results[i]) next.add(h);
-      });
-      setAvailableHashes(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [uniquePeerHashes, syncedNonce]);
-
-  // A completed sync doesn't move uniquePeerHashes, so without this the probe
-  // above never re-runs for it and a tile that finished downloading while the
-  // panel is open stays dim and disabled at "syncing..." until the roster
-  // changes or the panel remounts. Re-probing rather than patching the set
-  // directly keeps that effect the ONE writer — a patch would be clobbered by
-  // a probe resolving just after it.
-  useEffect(() => window.chickadee?.soundboard.cache.onAdded(() => setSyncedNonce((n) => n + 1)), []);
-  // Nor does Clear synced sounds, which takes the bytes away instead.
-  useEffect(() => window.chickadee?.soundboard.storage.onCleared(() => setSyncedNonce((n) => n + 1)), []);
-
   const allSections = useMemo(
     () =>
       buildSoundboardSections({
@@ -267,9 +224,11 @@ export function SoundboardPanel({
         ownKeybinds,
         ownPositionColors,
         peerGroups,
-        availableHashes,
+        availability: availability.of,
       }),
-    [presetsEnabled, customEnabled, peerSoundsEnabled, peerColorsEnabled, selfName, selfAccent, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups, availableHashes],
+    // `availabilityVersion` is how a change inside the sync shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [presetsEnabled, customEnabled, peerSoundsEnabled, peerColorsEnabled, selfName, selfAccent, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups, availability, availabilityVersion],
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 
@@ -429,10 +388,7 @@ export function SoundboardPanel({
           // animated layers over live video, and the section header is already the
           // per-owner surface. Counts only what is actually in flight, so a peer
           // whose clips this device has declined reads as done, not as stuck.
-          const syncing = section.tiles.reduce(
-            (n, tile) => (!tile.available && pendingHashes?.has(tile.clipId) ? n + 1 : n),
-            0,
-          );
+          const syncing = section.tiles.reduce((n, tile) => (tile.availability === 'syncing' ? n + 1 : n), 0);
           // Peer sections only: hideKey is a stable userId there, and 'presets'
           // and 'own' are not people to mute.
           const muteKey = hideKey !== undefined && hideKey !== 'presets' && hideKey !== 'own' ? hideKey : undefined;
@@ -488,7 +444,6 @@ export function SoundboardPanel({
                     <SoundboardTileButton
                       key={`${section.key}:${tile.ref}`}
                       tile={tile}
-                      pending={pendingHashes?.has(tile.clipId) ?? false}
                       iconsEnabled={!dropIcons && iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
                       labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
                       keybindDisplay={keybindDisplay}

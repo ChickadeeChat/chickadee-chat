@@ -105,7 +105,7 @@ describe('soundboard sync: pulling', () => {
     await flush(20);
     const [req] = m.ofType('soundboard-fetch-request');
     expect(req).toEqual({ type: 'soundboard-fetch-request', to: 'peer-a', requestId: req.requestId, hashes: ['h1', 'h2'] });
-    expect([...m.hook.result.current.pendingHashes]).toEqual(['h1', 'h2']);
+    expect(['h1', 'h2'].map(m.hook.result.current.availability.of)).toEqual(['syncing', 'syncing']);
 
     m.deliver('peer-a', signal(req.requestId, 'offer'));
     await flush();
@@ -119,7 +119,7 @@ describe('soundboard sync: pulling', () => {
     }
     expect(FakePeerConnection.instances).toHaveLength(1);
     expect(soundboard.cache.beginWrite.mock.calls).toEqual([['h1'], ['h2']]);
-    expect(m.hook.result.current.pendingHashes.size).toBe(0);
+    expect(['h1', 'h2'].map(m.hook.result.current.availability.of)).toEqual(['ready', 'ready']);
   });
 
   it('lets the clips of a failed request go, and asks again after the retry delay', async () => {
@@ -127,7 +127,7 @@ describe('soundboard sync: pulling', () => {
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
     const [first] = m.ofType('soundboard-fetch-request');
     m.deliver('peer-a', cancel(first.requestId, 'busy'));
-    expect(m.hook.result.current.pendingHashes.size).toBe(0);
+    expect(m.hook.result.current.availability.of('h1')).toBe('unavailable');
 
     // Two steps: the re-plan is a state change, so its startup wait only begins once React has rendered it.
     await flush(FETCH_RETRY_DELAY_MS);
@@ -156,7 +156,7 @@ describe('soundboard sync: pulling', () => {
     m.deliver('peer-b', cancel(req.requestId));
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(0);
-    expect([...m.hook.result.current.pendingHashes]).toEqual(['h1']);
+    expect(m.hook.result.current.availability.of('h1')).toBe('syncing');
 
     m.deliver('peer-a', signal(req.requestId, 'offer'));
     await flush();

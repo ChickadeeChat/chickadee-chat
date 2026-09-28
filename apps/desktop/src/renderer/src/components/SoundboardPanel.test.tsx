@@ -75,6 +75,7 @@ const baseProps = {
   selfAccent: '#ff6700',
   onTrigger: vi.fn(),
   subscribeRests: () => () => {},
+  availability: { of: () => 'unavailable' as const, subscribe: () => () => {}, version: () => 0 },
 };
 
 const HASH = 'a'.repeat(64);
@@ -150,21 +151,6 @@ describe('SoundboardPanel', () => {
     fireEvent.click(muteBtn!);
     expect(muteBtn?.classList.contains('soundboard-panel__section-mute--on')).toBe(false);
     expect(muteBtn?.getAttribute('aria-pressed')).toBe('false');
-  });
-
-  // Clearing them deletes the bytes behind a peer's tiles, which moves neither
-  // the roster nor what the peer advertises.
-  it('asks the cache again once the synced sounds are cleared', async () => {
-    disk.add(HASH);
-    bobInTheRoom();
-    const { container } = render(<SoundboardPanel {...baseProps} />);
-    const unavailable = (): boolean => bobTile(container).classList.contains('soundboard-panel__tile--unavailable');
-    await act(async () => {});
-    expect(unavailable()).toBe(false);
-
-    await act(async () => clearSynced());
-
-    expect(unavailable()).toBe(true);
   });
 
   it('renders bank pills with active and partial state classes', () => {
@@ -254,7 +240,7 @@ describe('SoundboardPanel over its sync', () => {
     function Host({ open }: { open: boolean }): React.JSX.Element | null {
       hostRenders += 1;
       const sync = useSoundboardSync(args);
-      return open ? <SoundboardPanel {...baseProps} pendingHashes={sync.pendingHashes} /> : null;
+      return open ? <SoundboardPanel {...baseProps} availability={sync.availability} /> : null;
     }
     const view = render(<Host open />);
     const deliver = (msg: Record<string, unknown>): void => {
@@ -337,5 +323,35 @@ describe('SoundboardPanel over its sync', () => {
     await flush();
     expect(m.tile().title).toBe(NOT_AVAILABLE);
     expect(m.count()).toBeNull();
+  });
+
+  it('probes nothing when a clip lands or the panel opens', async () => {
+    const m = mount();
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    const [req] = m.requests();
+    const probes = soundboard.cache.hasMany.mock.calls.length;
+
+    await m.land(req.requestId);
+    m.setOpen(false);
+    m.setOpen(true);
+    await flush();
+
+    expect(soundboard.cache.hasMany.mock.calls.length).toBe(probes);
+    expect(m.tile().disabled).toBe(false);
+  });
+
+  // The sync runs in App, so a render there per clip re-renders the whole shell.
+  it('re-renders the panel on sync progress, never what hosts the sync', async () => {
+    const m = mount();
+    await flush();
+    const renders = m.hostRenders();
+
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    const [req] = m.requests();
+    expect(m.tile().title).toBe(SYNCING);
+    await m.land(req.requestId);
+    expect(m.tile().disabled).toBe(false);
+
+    expect(m.hostRenders()).toBe(renders);
   });
 });

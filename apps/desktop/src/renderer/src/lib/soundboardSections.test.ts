@@ -52,7 +52,7 @@ const base = (over: Partial<BuildSectionsInput> = {}): BuildSectionsInput => ({
   ownClips: [],
   ownGroups: [],
   peerGroups: [],
-  availableHashes: new Set<string>(),
+  availability: () => 'unavailable',
   ...over,
 });
 
@@ -183,24 +183,23 @@ describe('buildSoundboardSections', () => {
         ownClips: [clip('a', 'c1')],
         ownGroups: [group('c1', 'One')],
         peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
-        availableHashes: new Set<string>(),
       }),
     );
     const byKey = Object.fromEntries(sections.map((s) => [s.key, s]));
-    expect(byKey['presets'].tiles[0].available).toBe(true);
-    expect(byKey['own'].tiles[0].available).toBe(true);
-    expect(byKey['p1'].tiles[0].available).toBe(false);
+    expect(byKey['presets'].tiles[0].availability).toBe('ready');
+    expect(byKey['own'].tiles[0].availability).toBe('ready');
+    expect(byKey['p1'].tiles[0].availability).toBe('unavailable');
   });
 
-  it('marks a peer tile available once its hash is cached', () => {
+  it("takes a peer tile's availability from the sync", () => {
     const sections = buildSoundboardSections(
       base({
         presetsEnabled: false,
         peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
-        availableHashes: new Set([hash('b')]),
+        availability: (h) => (h === hash('b') ? 'syncing' : 'unavailable'),
       }),
     );
-    expect(sections[0].tiles[0].available).toBe(true);
+    expect(sections[0].tiles[0].availability).toBe('syncing');
   });
 });
 
@@ -214,7 +213,7 @@ describe('filterSoundboardSections', () => {
         peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }]),
         peer('p2', 'Bob', [{ hash: 'b', name: 'Boo', group: 'Spooky' }]),
       ]),
-      availableHashes: new Set([hash('b')]),
+      availability: () => 'ready',
     }),
   );
 
@@ -446,7 +445,7 @@ describe('tile accent (whose sound is this)', () => {
           },
         ],
         ownKeybinds: { [hash('a')]: 'F1', 'air-horn': 'F2' },
-        availableHashes: new Set([hash('a')]),
+        availability: () => 'ready',
       }),
     );
     expect(sections.flatMap((s) => s.tiles).every((t) => t.keybind === undefined)).toBe(true);
@@ -462,7 +461,7 @@ describe('sectionDropsIcons', () => {
       source: 'custom' as const,
       clipId: String(i),
       name: `Clip ${i}`,
-      available: true,
+      availability: 'ready' as const,
       icon,
     })),
   });

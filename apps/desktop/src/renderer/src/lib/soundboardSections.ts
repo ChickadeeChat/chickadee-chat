@@ -20,14 +20,17 @@ import { resolveAccentColor } from './userColors';
  * 2-group cap was partly a bound on headers per peer.
  */
 
+/** Whether this device holds a peer clip's bytes: on disk, queued or in flight, or neither. */
+export type ClipAvailability = 'ready' | 'syncing' | 'unavailable';
+
 export interface SoundboardTile {
   /** `${source}:${id}` — the stable identity used for React keys and search dedupe. */
   ref: string;
   source: SoundboardClipSource;
   clipId: string;
   name: string;
-  /** False only for a peer clip whose bytes this device hasn't synced yet. */
-  available: boolean;
+  /** Anything but `ready` only for a peer clip whose bytes this device hasn't synced yet. */
+  availability: ClipAvailability;
   /**
    * Tile icon name — fixed for a preset, chosen by the owner for a custom clip
    * (and carried over the wire, so a peer's clips show the icon THEY picked).
@@ -181,7 +184,7 @@ export interface BuildSectionsInput {
    */
   ownPositionColors?: readonly string[] | null;
   peerGroups: readonly PeerGroup[];
-  availableHashes: ReadonlySet<string>;
+  availability: (hash: string) => ClipAvailability;
 }
 
 /**
@@ -190,7 +193,7 @@ export interface BuildSectionsInput {
  * mid-sync.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
-  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, peerColorsEnabled = true, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups, availableHashes } = input;
+  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, peerColorsEnabled = true, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups, availability } = input;
   const sections: SoundboardSection[] = [];
 
   if (presetsEnabled && presets.length > 0) {
@@ -203,7 +206,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
         source: 'preset' as const,
         clipId: p.id,
         name: p.name,
-        available: true,
+        availability: 'ready',
         icon: p.icon,
       })),
     });
@@ -222,7 +225,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
           source: 'custom' as const,
           clipId: clip.hash,
           name: clip.name,
-          available: true,
+          availability: 'ready',
           icon: clip.icon,
           accent: selfAccent,
           color: (ownPositionColors ? ownPositionColors[position] : clip.color) || undefined,
@@ -244,7 +247,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
             source: 'custom' as const,
             clipId: clip.hash,
             name: clip.name,
-            available: availableHashes.has(clip.hash),
+            availability: availability(clip.hash),
             icon: clip.icon,
             accent: group.accent,
             color: peerColorsEnabled ? clip.color : undefined,

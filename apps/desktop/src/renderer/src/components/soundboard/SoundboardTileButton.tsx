@@ -13,8 +13,6 @@ interface SoundboardTileButtonProps {
   keybindDisplay: SoundboardKeybindDisplay;
   /** A gate is currently refusing this clip, so the tile greys until it stops. */
   cooldown: boolean;
-  /** This clip's bytes are actually in flight right now, as opposed to merely absent. */
-  pending?: boolean;
   onTrigger: (source: SoundboardClipSource, clipId: string) => void;
 }
 
@@ -32,10 +30,10 @@ function SoundboardTileButtonImpl({
   labelsEnabled,
   keybindDisplay,
   cooldown,
-  pending = false,
   onTrigger,
 }: SoundboardTileButtonProps): React.JSX.Element {
-  const disabled = !tile.available || cooldown;
+  const available = tile.availability === 'ready';
+  const disabled = !available || cooldown;
   // The key is a SUBSTITUTION for one element, never an addition: it takes the
   // slot the icon or the label would have occupied, so the tile keeps the
   // geometry the panel's --icons/--labels classes size it for.
@@ -50,8 +48,8 @@ function SoundboardTileButtonImpl({
   // "Syncing" only when it actually is. A clip that was declined, skipped, or
   // has simply never been asked for is not on its way, and saying so for minutes
   // is what makes the feature read as broken rather than as busy.
-  const title = !tile.available
-    ? pending
+  const title = !available
+    ? tile.availability === 'syncing'
       ? `${tile.name} — syncing…`
       : `${tile.name} — not available from this peer yet`
     : cooldown
@@ -82,7 +80,7 @@ function SoundboardTileButtonImpl({
 
   return (
     <button
-      className={`soundboard-panel__tile${tile.available ? '' : ' soundboard-panel__tile--unavailable'}${cooldown ? ' soundboard-panel__tile--cooldown' : ''}${tile.color ? ' soundboard-panel__tile--colored' : ''}${solo ? ' soundboard-panel__tile--solo' : ''}`}
+      className={`soundboard-panel__tile${available ? '' : ' soundboard-panel__tile--unavailable'}${cooldown ? ' soundboard-panel__tile--cooldown' : ''}${tile.color ? ' soundboard-panel__tile--colored' : ''}${solo ? ' soundboard-panel__tile--solo' : ''}`}
       // Whose sound this is, as a colour (outline/highlight ring), plus the
       // optional custom surface fill its OWNER picked — synced, so a clip looks
       // the same on every screen.

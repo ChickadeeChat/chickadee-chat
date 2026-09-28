@@ -317,9 +317,7 @@ export function configureSoundboard(): Promise<void> {
 
   handleInvoke('chickadee:soundboard-cache-end-write', async (_e, hash: unknown): Promise<void> => {
     const h = await clips.endWrite(hash);
-    // The panel probes the cache once per advertised hash SET, which a completed
-    // fetch doesn't change — without this its tiles stay dim at "syncing..."
-    // until the peer roster moves or the panel remounts.
+    // A peer's press can beat its clip here; the renderer holds it and replays on this.
     pushToRenderer('chickadee:soundboard-cache-added', h);
   });
 

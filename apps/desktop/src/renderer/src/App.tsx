@@ -1412,7 +1412,7 @@ export function App(): React.JSX.Element {
   const soundboardPanel =
     soundboardPanelOpen && inRoom ? (
       <SoundboardPanel
-        pendingHashes={soundboardSync.pendingHashes}
+        availability={soundboardSync.availability}
         presetsEnabled={soundboardPresetsEnabled}
         customEnabled={soundboardCustomEnabled}
         peerSoundsEnabled={soundboardShowPeerSounds}

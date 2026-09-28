@@ -7,15 +7,11 @@ import {
   SOUNDBOARD_REQUEST_CONCURRENCY,
   SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
 } from '../webrtc/soundboardSyncPolicy';
-import { useSoundboardFetch } from './useSoundboardFetch';
+import { useSoundboardFetch, type SoundboardAvailability } from './useSoundboardFetch';
 
 export interface SoundboardSync {
-  /**
-   * Peer clip hashes this device is currently pulling. The panel pairs it with
-   * what the cache already holds so a dim tile can say which of the two it is —
-   * arriving, or not coming at all.
-   */
-  pendingHashes: ReadonlySet<string>;
+  /** Whether each peer clip is here, arriving, or neither; the panel subscribes. */
+  availability: SoundboardAvailability;
 }
 
 export interface SoundboardSyncArgs {
@@ -101,5 +97,5 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { pendingHashes: fetch.pendingHashes };
+  return { availability: fetch.availability };
 }
