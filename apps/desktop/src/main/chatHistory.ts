@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { app, ipcMain } from 'electron';
-import { handleInvoke } from './ipcHandle';
+import { app } from 'electron';
+import { handleInvoke, handleSend } from './ipcHandle';
 import { atomicWriteFileSync } from './atomicWrite';
 import {
   type ChatLogStore,
@@ -86,7 +86,7 @@ export function configureChatHistory(): void {
 
   // Fire-and-forget: the renderer owns the capped buffer, so a dropped save is
   // corrected by the next one rather than needing an ack.
-  ipcMain.on(
+  handleSend(
     'chickadee:chat-history-save',
     (_e, spaceId: unknown, roomId: unknown, messages: unknown) => {
       if (typeof spaceId !== 'string' || typeof roomId !== 'string') return;

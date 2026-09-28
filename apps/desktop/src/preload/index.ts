@@ -2,12 +2,17 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import type {
   ChatImageStorageStats,
   DownloadFolderChoice,
+  EventArgs,
+  EventChannel,
+  EventChannels,
   InvokeArgs,
   InvokeChannel,
   InvokeResult,
   KeyBinding,
-  KeybindEdge,
   LocalSignalingStatus,
+  SendArgs,
+  SendChannel,
+  SendChannels,
   SharedFolderCatalog,
   SharedFolderChoice,
   SharedFolderStatus,
@@ -36,9 +41,10 @@ interface AppConfig {
 }
 
 /**
- * The one way preload reaches main. Typed from InvokeChannels, so a channel
- * name, an argument or a return value that main disagrees with fails to compile
- * rather than rejecting at runtime with "No handler registered".
+ * Typed from InvokeChannels, as `subscription` and `sender` are from their
+ * tables, so a channel name, an argument or a return value that main disagrees
+ * with fails to compile rather than rejecting at runtime with "No handler
+ * registered".
  */
 function invoke<C extends InvokeChannel>(
   channel: C,
@@ -71,21 +77,17 @@ function readConfig(): AppConfig {
 
 const config = readConfig();
 
-/** Returns an unsubscribe fn. All the hotkey/tray events share this shape. */
-function subscription(channel: string): (cb: () => void) => () => void {
-  return (cb) => {
-    const listener = (): void => cb();
-    ipcRenderer.on(channel, listener);
-    return () => ipcRenderer.removeListener(channel, listener);
+/** Takes the listener the channel's row declares; returns an unsubscribe fn. */
+function subscription<C extends EventChannel>(channel: C): (listener: EventChannels[C]) => () => void {
+  return (listener) => {
+    const relay = (_e: unknown, ...args: EventArgs<C>): void => (listener as (...a: EventArgs<C>) => void)(...args);
+    ipcRenderer.on(channel, relay);
+    return () => ipcRenderer.removeListener(channel, relay);
   };
 }
 
-function payloadSubscription<T>(channel: string): (cb: (payload: T) => void) => () => void {
-  return (cb) => {
-    const listener = (_e: unknown, payload: T): void => cb(payload);
-    ipcRenderer.on(channel, listener);
-    return () => ipcRenderer.removeListener(channel, listener);
-  };
+function sender<C extends SendChannel>(channel: C): (...args: SendArgs<C>) => void {
+  return (...args) => ipcRenderer.send(channel, ...args);
 }
 
 /** The whole API surface exposed to the renderer over the context bridge. */
@@ -100,7 +102,7 @@ const api = {
    * the command-line length limit and silently reset everything to defaults.
    */
   settings:
-    (ipcRenderer.sendSync('chickadee:get-settings') as PersistedSettings | null) ??
+    (ipcRenderer.sendSync('chickadee:get-settings') as ReturnType<SendChannels['chickadee:get-settings']> | null) ??
     defaultSettings(),
   appVersion: config.appVersion,
   saveSettings: (partial: Partial<PersistedSettings>): Promise<void> =>
@@ -124,7 +126,7 @@ const api = {
     invoke('chickadee:set-share-source', sourceId, audio),
   stopScreenAudioCapture: (): Promise<void> => invoke('chickadee:stop-screen-audio-capture'),
   /** Raw PCM frames (16-bit stereo 48kHz) from native per-process audio capture. */
-  onScreenAudioFrame: payloadSubscription<Uint8Array>('chickadee:screen-audio-frame'),
+  onScreenAudioFrame: subscription('chickadee:screen-audio-frame'),
   /** Fires if native per-process audio capture ends itself mid-share (e.g. the shared window's process crashed) — never for a deliberate stopScreenAudioCapture(). */
   onScreenAudioCaptureEnded: subscription('chickadee:screen-audio-capture-ended'),
   /** Main owns the file, the caps and the LRU; the renderer hands over the whole room buffer once per window. */
@@ -133,8 +135,7 @@ const api = {
     load: (spaceId: string, roomId: string): Promise<StoredChatMessage[]> =>
       invoke('chickadee:chat-history-load', spaceId, roomId),
     /** Replace a room's saved log. Fire-and-forget: the next save corrects a dropped one. */
-    save: (spaceId: string, roomId: string, messages: StoredChatMessage[]): void =>
-      ipcRenderer.send('chickadee:chat-history-save', spaceId, roomId, messages),
+    save: sender('chickadee:chat-history-save'),
     /** Erase one room's log, or every room when called with no arguments. */
     clear: (spaceId?: string, roomId?: string): Promise<void> =>
       invoke('chickadee:chat-history-clear', spaceId, roomId),
@@ -169,7 +170,7 @@ const api = {
       endWrite: (hash: string): Promise<void> => invoke('chickadee:chat-image-end-write', hash),
       abortWrite: (hash: string): Promise<void> => invoke('chickadee:chat-image-abort-write', hash),
       /** Fired with a hash once its bytes are verified and in the cache, so a waiting placeholder becomes an image. */
-      onAdded: payloadSubscription<string>('chickadee:chat-image-added'),
+      onAdded: subscription('chickadee:chat-image-added'),
     },
     storage: {
       stats: (): Promise<ChatImageStorageStats> => invoke('chickadee:chat-image-storage-stats'),
@@ -258,7 +259,7 @@ const api = {
       range: SoundboardTrimRange,
     ): Promise<{ ok: true } | { ok: false; error: 'invalid' | 'duplicate' | 'failed' }> =>
       invoke('chickadee:soundboard-trim-clip', hash, range),
-    onLibraryChanged: payloadSubscription<SoundboardLibrary>('chickadee:soundboard-manifest-changed'),
+    onLibraryChanged: subscription('chickadee:soundboard-manifest-changed'),
     cache: {
       /** Which of these content hashes are already cached locally, index-aligned with the input. Batched because every caller asks about a whole set at once. */
       hasMany: (hashes: string[]): Promise<boolean[]> =>
@@ -272,7 +273,7 @@ const api = {
       endWrite: (hash: string): Promise<void> => invoke('chickadee:soundboard-cache-end-write', hash),
       abortWrite: (hash: string): Promise<void> => invoke('chickadee:soundboard-cache-abort-write', hash),
       /** Fired with a hash once its bytes are verified and in the cache, so a peer's press that arrived before them can replay. */
-      onAdded: payloadSubscription<string>('chickadee:soundboard-cache-added'),
+      onAdded: subscription('chickadee:soundboard-cache-added'),
     },
     /** Synced clips have no per-clip UI by design, so this is their only user-facing control beyond the startup sweep. */
     storage: {
@@ -301,7 +302,7 @@ const api = {
    */
   keybinds: {
     set: (bindings: KeyBinding[]): Promise<void> => invoke('chickadee:set-keybinds', bindings),
-    onEdge: payloadSubscription<KeybindEdge>('chickadee:keybind-edge'),
+    onEdge: subscription('chickadee:keybind-edge'),
   },
   /**
    * Host a signaling server from this machine, as a backup for when the hosted
@@ -317,7 +318,7 @@ const api = {
   idle: {
     /** 0 disables. Main polls powerMonitor and pushes transitions only; the renderer decides what they mean. */
     setThreshold: (seconds: number): Promise<void> => invoke('chickadee:set-idle-threshold', seconds),
-    onSystemIdle: payloadSubscription<boolean>('chickadee:system-idle'),
+    onSystemIdle: subscription('chickadee:system-idle'),
   },
   localSignaling: {
     start: (port?: number): Promise<LocalSignalingStatus> =>
@@ -326,35 +327,27 @@ const api = {
     status: (): Promise<LocalSignalingStatus> => invoke('chickadee:local-signaling-status'),
   },
   windowControls: {
-    minimize: (): void => ipcRenderer.send('chickadee:window-minimize'),
-    toggleMaximize: (): void => ipcRenderer.send('chickadee:window-maximize-toggle'),
-    close: (): void => ipcRenderer.send('chickadee:window-close'),
+    minimize: sender('chickadee:window-minimize'),
+    toggleMaximize: sender('chickadee:window-maximize-toggle'),
+    close: sender('chickadee:window-close'),
     /** `dock` is omitted when leaving compact. Its width/min/max are computed by
      *  the renderer because only it knows the individual panel widths — and in
      *  the dock only the OUTERMOST panel is elastic, so the range depends on the
      *  others' actual widths, not on a static per-count budget. */
-    setCompact: (
-      compact: boolean,
-      dock?: { width: number; min: number; max: number; panelCount: number },
-    ): void => ipcRenderer.send('chickadee:window-set-compact', compact, dock),
-    setWindowWidth: (px: number): void => ipcRenderer.send('chickadee:window-set-width', px),
+    setCompact: sender('chickadee:window-set-compact'),
+    setWindowWidth: sender('chickadee:window-set-width'),
     /** Temporarily widen the docked window to host a modal, then restore. The px
      *  is what THAT overlay needs (0 to restore). Stays in compact mode; no-op
      *  when not compact. */
-    setOverlayExpand: (px: number): void =>
-      ipcRenderer.send('chickadee:window-set-overlay-expand', px),
-    resetPosition: (): void => ipcRenderer.send('chickadee:window-reset-position'),
+    setOverlayExpand: sender('chickadee:window-set-overlay-expand'),
+    resetPosition: sender('chickadee:window-reset-position'),
     /** The docked window was resized by dragging its OS edge — payload is the new
      *  dock width in px, so the renderer can persist it exactly like an in-app
      *  sidebar drag. Never fires in compact+chat or while overlay-expanded. */
-    onCompactWidthChanged: payloadSubscription<number>('chickadee:compact-width-changed'),
+    onCompactWidthChanged: subscription('chickadee:compact-width-changed'),
   },
   /** false when minimized/hidden. Used to pause incoming video decode while invisible. */
-  onWindowVisibilityChange: (cb: (visible: boolean) => void): (() => void) => {
-    const listener = (_e: unknown, visible: boolean): void => cb(visible);
-    ipcRenderer.on('chickadee:window-visibility', listener);
-    return () => ipcRenderer.removeListener('chickadee:window-visibility', listener);
-  },
+  onWindowVisibilityChange: subscription('chickadee:window-visibility'),
   /** Tray: set its icon (data URL), current room label, and mute-from-tray. */
   setTrayIcon: (dataUrl: string): Promise<void> => invoke('chickadee:set-tray-icon', dataUrl),
   setTrayRoom: (label: string | null): Promise<void> =>
@@ -380,15 +373,13 @@ const api = {
     /** Manual-check-only feedback: fires right after a manual check() call. */
     onChecking: subscription('chickadee:update-checking'),
     /** Fires for both silent and manual checks whenever a newer version exists. */
-    onAvailable: payloadSubscription<{ version: string; releaseNotes: string | null }>(
-      'chickadee:update-available',
-    ),
+    onAvailable: subscription('chickadee:update-available'),
     /** Manual-check-only: no newer version found. */
     onNotAvailable: subscription('chickadee:update-not-available'),
     /** Manual-check-only: the check or download failed. */
-    onError: payloadSubscription<string>('chickadee:update-error'),
-    onDownloadProgress: payloadSubscription<{ percent: number }>('chickadee:update-download-progress'),
-    onDownloaded: payloadSubscription<{ version: string }>('chickadee:update-downloaded'),
+    onError: subscription('chickadee:update-error'),
+    onDownloadProgress: subscription('chickadee:update-download-progress'),
+    onDownloaded: subscription('chickadee:update-downloaded'),
   },
 };
 

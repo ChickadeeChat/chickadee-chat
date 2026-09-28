@@ -1,4 +1,5 @@
 import type { BrowserWindow } from 'electron';
+import type { EventArgs, EventChannel } from '../ipc/channels';
 
 /**
  * The one reference main keeps to the window. It imports nothing of main's, so
@@ -16,7 +17,7 @@ export function getMainWindow(): BrowserWindow | null {
 }
 
 /** Dropped while no window is alive. */
-export function pushToRenderer(channel: string, ...args: unknown[]): void {
+export function pushToRenderer<C extends EventChannel>(channel: C, ...args: EventArgs<C>): void {
   getMainWindow()?.webContents.send(channel, ...args);
 }
 

@@ -4,7 +4,6 @@ import {
   BrowserWindow,
   clipboard,
   globalShortcut,
-  ipcMain,
   nativeImage,
   protocol,
   session,
@@ -30,8 +29,8 @@ import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling'
 import { configureCustomSfx } from './customSfx';
 import { configureAutoUpdate } from './autoUpdate';
 import { configureIdle } from './idle';
-import { handleInvoke } from './ipcHandle';
-import { getMainWindow, revealMainWindow, setMainWindow } from './mainWindow';
+import { handleInvoke, handleSend } from './ipcHandle';
+import { getMainWindow, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
 import {
   applyUiScale,
   attachWindowGeometry,
@@ -145,6 +144,7 @@ function createWindow(): void {
       additionalArguments: [`--chickadee-config=${JSON.stringify(config)}`],
     },
   });
+  setMainWindow(window);
 
   // Before the window is shown, so there is no unmaximized flash. Skipped in
   // compact mode, which is constructed non-maximizable.
@@ -183,7 +183,7 @@ function createWindow(): void {
   const sendVisibility = (): void => {
     if (window.isDestroyed()) return;
     const visible = !window.isMinimized() && window.isVisible();
-    window.webContents.send('chickadee:window-visibility', visible);
+    pushToRenderer('chickadee:window-visibility', visible);
   };
   window.on('minimize', sendVisibility);
   window.on('restore', sendVisibility);
@@ -248,7 +248,6 @@ function createWindow(): void {
     void window.loadFile(join(__dirname, '../renderer/index.html'));
   }
 
-  setMainWindow(window);
   window.on('closed', () => {
     clearTimeout(readyToShowFallback);
     cancelBoundsSave();
@@ -276,7 +275,7 @@ app.whenReady().then(() => {
   // Synchronous settings handoff to the preload (replaces passing settings via argv,
   // which has a length limit the base64 avatar could overflow). Registered before
   // createWindow() so the preload's sendSync always has a loaded value to return.
-  ipcMain.on('chickadee:get-settings', (e) => {
+  handleSend('chickadee:get-settings', (e) => {
     e.returnValue = getSettings();
   });
   handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) => {

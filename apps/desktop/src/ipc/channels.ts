@@ -83,15 +83,10 @@ export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; rea
 /**
  * Every `ipcRenderer.invoke` channel, with its arguments and its resolved value.
  *
- * Both sides of the process seam derive from this: preload calls through
- * `invoke()` and main registers through `handleInvoke()`, so a renamed channel,
- * a changed argument or a changed return is a compile error on both sides at
- * once. Before this, each side asserted its own half and nothing compared them —
- * establishing that every channel were even reachable took three different
- * greps, because main registers them through three different idioms.
- *
- * Event channels (`ipcRenderer.on`) are deliberately NOT here: they share one
- * `subscription()` helper already and carry no arguments to mistype.
+ * Both sides of the process seam derive from this and the two tables below:
+ * preload calls through `invoke()` and main registers through `handleInvoke()`,
+ * so a renamed channel, a changed argument or a changed return is a compile
+ * error on both sides at once.
  */
 export interface InvokeChannels {
   'chickadee:save-settings': (partial: Partial<PersistedSettings>) => Promise<void>;
@@ -198,3 +193,62 @@ export interface InvokeChannels {
 export type InvokeChannel = keyof InvokeChannels;
 export type InvokeArgs<C extends InvokeChannel> = Parameters<InvokeChannels[C]>;
 export type InvokeResult<C extends InvokeChannel> = Awaited<ReturnType<InvokeChannels[C]>>;
+
+/**
+ * Every event main pushes to the renderer, as the listener the renderer passes:
+ * main pushes through `pushToRenderer()`, preload subscribes through
+ * `subscription()`.
+ */
+export interface EventChannels {
+  'chickadee:window-visibility': (visible: boolean) => void;
+  'chickadee:compact-width-changed': (widthPx: number) => void;
+
+  'chickadee:screen-audio-frame': (pcm: Uint8Array) => void;
+  'chickadee:screen-audio-capture-ended': () => void;
+
+  'chickadee:chat-image-added': (hash: string) => void;
+  'chickadee:chat-image-cleared': () => void;
+  'chickadee:shared-folder-changed': () => void;
+  'chickadee:soundboard-manifest-changed': (library: SoundboardLibrary) => void;
+  'chickadee:soundboard-cache-added': (hash: string) => void;
+  'chickadee:soundboard-cache-cleared': () => void;
+
+  'chickadee:keybind-edge': (edge: KeybindEdge) => void;
+  'chickadee:system-idle': (idle: boolean) => void;
+  'chickadee:tray-mute': () => void;
+  'chickadee:tray-deafen': () => void;
+
+  'chickadee:update-checking': () => void;
+  'chickadee:update-available': (update: { version: string; releaseNotes: string | null }) => void;
+  'chickadee:update-not-available': () => void;
+  'chickadee:update-error': (message: string) => void;
+  'chickadee:update-download-progress': (progress: { percent: number }) => void;
+  'chickadee:update-downloaded': (update: { version: string }) => void;
+}
+
+export type EventChannel = keyof EventChannels;
+export type EventArgs<C extends EventChannel> = Parameters<EventChannels[C]>;
+
+/**
+ * Every renderer → main message that expects no answer: preload sends through
+ * `sender()`, main handles through `handleSend()`. A non-void result is a
+ * `sendSync` reply.
+ */
+export interface SendChannels {
+  'chickadee:get-settings': () => PersistedSettings;
+  'chickadee:chat-history-save': (spaceId: string, roomId: string, messages: StoredChatMessage[]) => void;
+
+  'chickadee:window-minimize': () => void;
+  'chickadee:window-maximize-toggle': () => void;
+  'chickadee:window-close': () => void;
+  'chickadee:window-set-compact': (
+    compact: boolean,
+    dock?: { width: number; min: number; max: number; panelCount: number },
+  ) => void;
+  'chickadee:window-set-width': (widthPx: number) => void;
+  'chickadee:window-set-overlay-expand': (widthPx: number) => void;
+  'chickadee:window-reset-position': () => void;
+}
+
+export type SendChannel = keyof SendChannels;
+export type SendArgs<C extends SendChannel> = Parameters<SendChannels[C]>;

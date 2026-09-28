@@ -295,7 +295,7 @@ export function configureSoundboard(): Promise<void> {
     // The renderer's sync hook caches "already have this hash" in memory, so
     // without this it would never re-request what was just deleted (peer clips
     // would stay dim until an app restart). It clears those sets and re-plans.
-    pushToRenderer('chickadee:soundboard-cache-cleared', null);
+    pushToRenderer('chickadee:soundboard-cache-cleared');
     return storageStats();
   });
 

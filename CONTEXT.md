@@ -190,16 +190,18 @@ no other legitimate caller.
 Deciding WHICH cue an edge implies is separate again, and pure
 (`lib/sfxTriggers.ts`). Those decisions never see the toggles.
 
-## Invoke channel
+## IPC channel
 
-One request/response call from the renderer into main. Declared once in
-`apps/desktop/src/ipc/channels.ts` (`InvokeChannels`) with its name, arguments
-and resolved value; preload calls it through `invoke()` and main registers it
-through `handleInvoke()`, so both sides of the process seam derive from the same
-declaration.
+One named message across the process seam, declared once in
+`apps/desktop/src/ipc/channels.ts` with its payload, so main and preload both
+derive their half from the same row. Three kinds, one table each:
 
-Distinct from an **event channel** (`ipcRenderer.on`), which is one-way,
-carries no arguments worth typing, and stays on the `subscription()` helper.
+- an **invoke channel** (`InvokeChannels`): the renderer asks and main answers;
+- an **event channel** (`EventChannels`): main tells the renderer, which
+  subscribes;
+- a **send channel** (`SendChannels`): the renderer tells main and waits for no
+  answer (`get-settings`, read once at preload load, is the one synchronous
+  reply).
 
 ## Setting
 

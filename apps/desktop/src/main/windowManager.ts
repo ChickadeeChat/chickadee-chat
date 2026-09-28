@@ -1,4 +1,6 @@
-import { BrowserWindow, ipcMain, screen } from 'electron';
+import { BrowserWindow, screen } from 'electron';
+import { handleSend } from './ipcHandle';
+import { pushToRenderer } from './mainWindow';
 import { getSettings, saveSettings } from './settings';
 import {
   COMPACT_MAX_WIDTH,
@@ -131,17 +133,17 @@ function flushBoundsSave(win: BrowserWindow): void {
 }
 
 export function registerWindowControls(): void {
-  ipcMain.on('chickadee:window-minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
-  ipcMain.on('chickadee:window-maximize-toggle', (e) => {
+  handleSend('chickadee:window-minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
+  handleSend('chickadee:window-maximize-toggle', (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win) return;
     if (win.isMaximized()) win.unmaximize();
     else win.maximize();
   });
-  ipcMain.on('chickadee:window-close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
-  ipcMain.on(
+  handleSend('chickadee:window-close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
+  handleSend(
     'chickadee:window-set-compact',
-    (e, compact: boolean, dock?: { width: number; min: number; max: number; panelCount: number }) => {
+    (e, compact, dock) => {
       const win = BrowserWindow.fromWebContents(e.sender);
       if (!win) return;
       const count = compact ? Math.max(0, Math.round(dock?.panelCount ?? 0) || 0) : 0;
@@ -230,7 +232,7 @@ export function registerWindowControls(): void {
     },
   );
   // Live width-only resize while docked (in-app sidebar drag handle + slider).
-  ipcMain.on('chickadee:window-set-width', (e, widthPx: number) => {
+  handleSend('chickadee:window-set-width', (e, widthPx) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win || !isCompact || overlayExpanded) return;
     const bounds = win.getBounds();
@@ -242,7 +244,7 @@ export function registerWindowControls(): void {
   // flash, no video re-decode, no persisted exit.
   // The px is the OPEN overlay's own requirement, not one flat number: the
   // renderer knows which is open, main only clamps and applies it.
-  ipcMain.on('chickadee:window-set-overlay-expand', (e, widthPx: number) => {
+  handleSend('chickadee:window-set-overlay-expand', (e, widthPx) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win) return;
     const wanted = Math.round(Number(widthPx)) || 0;
@@ -279,7 +281,7 @@ export function registerWindowControls(): void {
   });
   // Escape hatch for a window that ended up somewhere unusable. Worth having
   // because the window is frameless: there is no OS title bar to drag it back.
-  ipcMain.on('chickadee:window-reset-position', (e) => {
+  handleSend('chickadee:window-reset-position', (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win) return;
     if (saveBoundsTimer) {
@@ -412,7 +414,7 @@ export function attachWindowGeometry(win: BrowserWindow): void {
     const width = win.getBounds().width;
     if (width === lastPushedCompactWidth) return; // echo of a width we just applied
     lastPushedCompactWidth = width;
-    win.webContents.send('chickadee:compact-width-changed', width);
+    pushToRenderer('chickadee:compact-width-changed', width);
   });
   win.on('move', () => scheduleBoundsSave(win));
   win.on('maximize', () => scheduleBoundsSave(win));

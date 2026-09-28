@@ -22,8 +22,6 @@ interface Binding extends HotkeyModifiers {
   isHeld: boolean;
 }
 
-const EDGE_CHANNEL = 'chickadee:keybind-edge';
-
 /**
  * Replaced whole on every push, so a renderer reload re-registers everything and
  * a binding the user cleared cannot survive here.
@@ -65,7 +63,7 @@ function pressMatching(candidates: Binding[], pressed: HotkeyModifiers): void {
   for (const b of selectMatchingHotkeys(candidates, pressed)) {
     if (b.isHeld) continue;
     b.isHeld = true;
-    pushToRenderer(EDGE_CHANNEL, { id: b.id, edge: 'press' });
+    pushToRenderer('chickadee:keybind-edge', { id: b.id, edge: 'press' });
   }
 }
 
@@ -80,7 +78,7 @@ function releaseMatching(candidates: Binding[]): void {
   for (const b of candidates) {
     if (!b.isHeld) continue;
     b.isHeld = false;
-    pushToRenderer(EDGE_CHANNEL, { id: b.id, edge: 'release' });
+    pushToRenderer('chickadee:keybind-edge', { id: b.id, edge: 'release' });
   }
 }
 

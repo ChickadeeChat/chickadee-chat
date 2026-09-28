@@ -1,5 +1,5 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron';
-import type { InvokeArgs, InvokeChannel, InvokeResult } from '../ipc/channels';
+import { ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import type { InvokeArgs, InvokeChannel, InvokeResult, SendArgs, SendChannel } from '../ipc/channels';
 
 /**
  * Register the main-side half of one invoke channel. The counterpart to
@@ -16,4 +16,12 @@ export function handleInvoke<C extends InvokeChannel>(
   ipcMain.handle(channel, (event, ...args) =>
     handler(event, ...(args as InvokeArgs<C>)),
   );
+}
+
+/** The main-side half of one send channel; a `sendSync` one answers by setting `event.returnValue`. */
+export function handleSend<C extends SendChannel>(
+  channel: C,
+  handler: (event: IpcMainEvent, ...args: SendArgs<C>) => void,
+): void {
+  ipcMain.on(channel, (event, ...args) => handler(event, ...(args as SendArgs<C>)));
 }

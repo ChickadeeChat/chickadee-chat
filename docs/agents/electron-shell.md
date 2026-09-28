@@ -19,9 +19,8 @@ The main process, preload and IPC, the window (frame, size, compact dock, side p
 
 ## IPC
 
-- **Every `invoke` channel is declared once, in `apps/desktop/src/ipc/channels.ts`.** `InvokeChannels` types each channel's name, arguments and result; preload calls through its `invoke()` helper and main registers through `handleInvoke()` (`main/ipcHandle.ts`), so a rename or payload change is a compile error on both sides. The module is type-only and erases completely. `src/ipc/` is in both tsconfigs and is where a type shared across the seam belongs (`LocalSignalingStatus`).
-- **Event channels are not in the table**: they share one `subscription()` helper and carry no arguments to mistype.
-- **`ipc/channels.test.ts` checks the direction types cannot**: a channel declared and invoked but never handled (a runtime "No handler registered"). It also pins both sides to the wrappers, since a raw `ipcMain.handle('…')` takes an unchecked string. It is the thing that counts channels; docs do not.
+- **Every channel is declared once, in `apps/desktop/src/ipc/channels.ts`, in its direction's table**: `InvokeChannels` (arguments and result), `EventChannels` (the listener the renderer passes), `SendChannels` (arguments; `get-settings`' row is its `sendSync` reply). Main registers through `handleInvoke()`/`handleSend()` (`main/ipcHandle.ts`) and pushes through `pushToRenderer()`; preload reaches each through `invoke()`, `sender()` and `subscription()`, so a rename or payload change is a compile error on both sides. The module is type-only and erases completely. `src/ipc/` is in both tsconfigs and is where a type shared across the seam belongs (`LocalSignalingStatus`).
+- **`ipc/channels.test.ts` checks what types cannot**: a channel declared but never handled or pushed (a runtime "No handler registered", or a listener that never fires), a channel named outside the table, and a raw `ipcMain.on('…')`-style call, which takes an unchecked string. It also loads the real preload over a mocked `ipcRenderer` and requires every declared channel to be reached by exactly one bridge member, since a member wired to a same-signature sibling compiles fine. It is node-side, so the web project excludes it. It is the thing that counts channels; docs do not.
 
 ## Window
 

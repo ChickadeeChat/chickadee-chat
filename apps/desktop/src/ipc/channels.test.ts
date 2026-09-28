@@ -54,43 +54,53 @@ function sourcesIn(dir: string): string[] {
     .map((f) => read(join(dir, f)));
 }
 
+const CHANNELS = read('ipc/channels.ts');
+
 /**
- * Parsed from the source rather than imported: channels.ts is type-only, so the
- * channel names do not exist at runtime to assert against.
+ * One table's channel names, parsed from the source rather than imported:
+ * channels.ts is type-only, so they do not exist at runtime to assert against.
  */
-const DECLARED = [...read('ipc/channels.ts').matchAll(/^ {2}'(chickadee:[a-z-]+)':/gm)].map((m) => m[1]);
+function declared(table: string): string[] {
+  const body = CHANNELS.match(new RegExp(`^export interface ${table} \\{$([\\s\\S]*?)^\\}$`, 'm'))?.[1] ?? '';
+  return [...body.matchAll(/^ {2}'(chickadee:[a-z-]+)':/gm)].map((m) => m[1]);
+}
+
+const INVOKE = declared('InvokeChannels');
+const EVENT = declared('EventChannels');
+const SEND = declared('SendChannels');
 
 const MAIN = sourcesIn('main').join('\n');
 const PRELOAD = read('preload/index.ts');
 
-describe('invoke channel table', () => {
-  it('declares every channel exactly once', () => {
-    expect(DECLARED.length).toBeGreaterThan(0);
-    expect(new Set(DECLARED).size).toBe(DECLARED.length);
+describe('the channel table', () => {
+  it('declares every channel exactly once, in one of three tables', () => {
+    for (const table of [INVOKE, EVENT, SEND]) expect(table.length).toBeGreaterThan(0);
+    const all = [...INVOKE, ...EVENT, ...SEND];
+    expect(new Set(all).size).toBe(all.length);
   });
 
-  it('every declared channel is registered somewhere in main', () => {
-    // The type system checks that a registered name EXISTS in the table; only a
-    // source scan catches the other direction — a channel declared and invoked
-    // but never handled, which fails at runtime as "No handler registered".
-    const missing = DECLARED.filter((c) => !MAIN.includes(`'${c}'`));
+  it("reaches main with every channel, through its table's wrapper", () => {
+    // The type system checks that a name passed to a wrapper EXISTS in its table;
+    // only a source scan catches the other direction: a channel declared and used
+    // but never handled ("No handler registered") or never pushed.
+    const wrappers: [string[], string][] = [[INVOKE, 'handleInvoke'], [EVENT, 'pushToRenderer'], [SEND, 'handleSend']];
+    const missing = wrappers.flatMap(([table, wrapper]) =>
+      table.filter((c) => !new RegExp(`${wrapper}\\(\\s*'${c}'`).test(MAIN)).map((c) => `${wrapper} ${c}`),
+    );
     expect(missing).toEqual([]);
   });
 
-  it('every declared channel is actually called by preload', () => {
-    const unused = DECLARED.filter((c) => !PRELOAD.includes(`'${c}'`));
-    expect(unused).toEqual([]);
+  it('names no channel the table does not declare', () => {
+    const all = new Set([...INVOKE, ...EVENT, ...SEND]);
+    const named = [...`${MAIN}\n${PRELOAD}`.matchAll(/'(chickadee:[a-z-]+)'/g)].map((m) => m[1]);
+    expect(named.filter((c) => !all.has(c))).toEqual([]);
   });
 
-  it('main registers invoke handlers only through the typed wrapper', () => {
-    // Matching a LITERAL channel: the wrapper itself calls ipcMain.handle with a
-    // variable, while a raw registration is exactly the unchecked string this
-    // table exists to remove.
-    expect(MAIN.match(/ipcMain\.handle\(\s*'/g) ?? []).toEqual([]);
-  });
-
-  it('preload reaches main only through the typed invoke', () => {
-    expect(PRELOAD.match(/ipcRenderer\.invoke\(\s*'/g) ?? []).toEqual([]);
+  it('leaves main and preload no raw way to a channel', () => {
+    // Matching a LITERAL channel: each wrapper passes a variable, while a raw
+    // call is exactly the unchecked string the table exists to remove.
+    expect(MAIN.match(/(ipcMain\.handle|ipcMain\.on|webContents\.send)\(\s*'/g) ?? []).toEqual([]);
+    expect(PRELOAD.match(/ipcRenderer\.(invoke|send|on)\(\s*'/g) ?? []).toEqual([]);
   });
 });
 
@@ -147,17 +157,10 @@ describe('the preload bridge', () => {
 
   // A member wired to a sibling with the same signature compiles fine; here it
   // shows as one channel reached twice and another never.
-  it('reaches each declared invoke channel from exactly one member', () => {
-    expect(reached('invoke').sort()).toEqual([...DECLARED].sort());
-  });
-
-  it('reaches a distinct channel from every event and send member, each one main names', () => {
-    for (const kind of ['on', 'send']) {
-      const channels = reached(kind);
-      expect(channels.length).toBeGreaterThan(0);
-      expect(new Set(channels).size).toBe(channels.length);
-      expect(channels.filter((c) => !MAIN.includes(`'${c}'`))).toEqual([]);
-    }
+  it('reaches every declared channel from exactly one member, the way its table says', () => {
+    expect(reached('invoke').sort()).toEqual([...INVOKE].sort());
+    expect(reached('on').sort()).toEqual([...EVENT].sort());
+    expect([...reached('send'), ...atLoad.map((call) => call.channel)].sort()).toEqual([...SEND].sort());
   });
 
   it('forwards arguments in order', () => {
