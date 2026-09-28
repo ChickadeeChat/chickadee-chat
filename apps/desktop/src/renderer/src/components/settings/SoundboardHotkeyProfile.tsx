@@ -1,6 +1,7 @@
 import { KeybindRow } from '../KeybindRow';
 import { MidiLearnControl } from './MidiLearnControl';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
+import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { groupId, positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
@@ -48,6 +49,7 @@ export function SoundboardHotkeyProfile({
   // Index N of `active` is what position N plays right now.
   const { active, groups } = useSoundboardLibrary();
   const conflictFor = useKeybindConflicts();
+  const midiConflictFor = useMidiConflicts();
   return (
     <>
       <div className="soundboard-profile__section-header">Positions</div>
@@ -93,6 +95,7 @@ export function SoundboardHotkeyProfile({
               available={midiAvailable}
               disabled={disabled}
               compact
+              conflict={midiConflictFor(positionId(position))}
             />
             {/* `title` carries the full name, since the column ellipsises. */}
             <span className="soundboard-profile__clip" title={clip?.name}>
@@ -130,6 +133,7 @@ export function SoundboardHotkeyProfile({
                 available={midiAvailable}
                 disabled={disabled}
                 compact
+                conflict={midiConflictFor(groupId(group.id))}
               />
               <span className="soundboard-profile__clip" title={group.name}>
                 {group.name}
