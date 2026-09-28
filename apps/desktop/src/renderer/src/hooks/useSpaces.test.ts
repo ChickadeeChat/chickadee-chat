@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NonMirrorMessage, Room, SpaceInfo } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
-import type { ConnectionStatus } from './useSignaling';
+import type { ConnectionStatus, JoinParams } from './useSignaling';
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
@@ -33,11 +33,13 @@ const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
 const BANNER = 'data:image/webp;base64,AAA';
 
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
-const signaling = (verifySpace = vi.fn().mockResolvedValue('exists')) => ({ send, verifySpace });
+const join = vi.fn<(params: JoinParams) => void>();
+const leave = vi.fn();
+const signaling = (verifySpace = vi.fn().mockResolvedValue('exists')) => ({ send, verifySpace, join, leave });
 
 const mount = (status: ConnectionStatus = 'connected') => {
   writePresence((s) => ({ ...s, status }));
-  return renderHook(() => useSpaces(signaling(), vi.fn(), 'u-test'));
+  return renderHook(() => useSpaces(signaling(), vi.fn(), 'u-test', null));
 };
 
 const stored = (id = 'space-1'): SpaceInfo => readSetting('spaces').find((s) => s.id === id)!;
@@ -53,7 +55,10 @@ beforeEach(() => {
   writeSetting('activeSpaceId', 'space-1');
   saveSettings.mockClear();
   send.mockClear();
+  join.mockClear();
+  leave.mockClear();
 });
+afterEach(cleanup);
 
 describe('useSpaces.editRooms — the active Space\'s room list', () => {
   it('saves the change and sends it while live', () => {
@@ -192,7 +197,7 @@ describe('useSpaces — the record has one copy', () => {
   it('keeps a change made while addSpace awaits verifySpace', async () => {
     let resolve!: (r: 'exists') => void;
     const verify = vi.fn(() => new Promise<'exists'>((r) => { resolve = r; }));
-    const { result } = renderHook(() => useSpaces(signaling(verify), vi.fn(), 'u-test'));
+    const { result } = renderHook(() => useSpaces(signaling(verify), vi.fn(), 'u-test', null));
 
     let adding!: Promise<unknown>;
     act(() => {
@@ -221,7 +226,7 @@ describe('useSpaces.deleteSpace', () => {
 
   it('leaves the active Space without joining the survivor', () => {
     const clearRoom = vi.fn();
-    const { result } = renderHook(() => useSpaces(signaling(), clearRoom, 'u-test'));
+    const { result } = renderHook(() => useSpaces(signaling(), clearRoom, 'u-test', null));
 
     act(() => result.current.deleteSpace('space-1'));
 
@@ -272,5 +277,66 @@ describe('useSpaces — identity token across removing a Space', () => {
 
     expect(ensureSpaceIdentityToken('space-1')).toBe(before);
     expect(stored().identityToken).toBe(before);
+  });
+});
+
+/**
+ * `signaling.join` opens a new socket and rebuilds the whole mesh, so the Space
+ * rejoins only when its own connection params change.
+ */
+describe('useSpaces — the active Space stays joined', () => {
+  beforeEach(() => writeSetting('displayName', 'Ada'));
+
+  const joined = (room: string | null = null) =>
+    renderHook(({ room }) => useSpaces(signaling(), vi.fn(), 'u-test', room), { initialProps: { room } });
+
+  it('joins the active Space once it has a name, in the room we are in', () => {
+    joined('general');
+
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(join.mock.calls[0][0]).toMatchObject({
+      spaceId: 'space-1',
+      room: 'general',
+      displayName: 'Ada',
+      userId: 'u-test',
+      joinSecret: '',
+      identityToken: ensureSpaceIdentityToken('space-1'),
+      signalingUrls: ['ws://localhost:8080'],
+    });
+  });
+
+  it('joins nothing for an edit to another Space, a room list, or a room change', () => {
+    const hook = joined();
+
+    act(() => patchSpace(OTHER.id, { name: 'Cellar', customSignalingUrl: 'ws://elsewhere' }));
+    act(() => hook.result.current.editRooms(() => ROOMS));
+    hook.rerender({ room: 'general' });
+
+    expect(join).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejoins when its server, backups or secret change', () => {
+    joined();
+
+    act(() => patchSpace('space-1', { customSignalingUrl: 'ws://own' }));
+    act(() => patchSpace('space-1', { fallbackSignalingUrls: ['ws://backup'] }));
+    act(() => patchSpace('space-1', { joinSecret: 'hunter2' }));
+
+    expect(join.mock.calls.map(([p]) => [p.signalingUrls, p.joinSecret])).toEqual([
+      [['ws://localhost:8080'], ''],
+      [['ws://own'], ''],
+      [['ws://own', 'ws://backup'], ''],
+      [['ws://own', 'ws://backup'], 'hunter2'],
+    ]);
+  });
+
+  it('leaves with no Space, and with no name', () => {
+    joined();
+    act(() => writeSetting('activeSpaceId', null));
+    expect(leave).toHaveBeenCalledTimes(1);
+
+    act(() => writeSetting('activeSpaceId', 'space-1'));
+    act(() => writeSetting('displayName', ''));
+    expect(leave).toHaveBeenCalledTimes(2);
   });
 });

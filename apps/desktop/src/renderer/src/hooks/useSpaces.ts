@@ -1,6 +1,7 @@
-import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
-import { readSetting, writeSetting } from '../lib/settings';
-import { patchSpace, readSpace } from '../lib/spaceRecord';
+import { useEffect, useMemo, useRef } from 'react';
+import { DEFAULT_ROOMS, freshEndpointPreference, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
+import { readSetting, store, writeSetting } from '../lib/settings';
+import { ensureSpaceIdentityToken, patchSpace, readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { decideSpaceEdit, type SpaceEdit } from '../lib/spaceSync';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 import { useSetting } from './useSetting';
@@ -33,13 +34,20 @@ export interface UseSpacesResult {
 }
 
 const NO_ROOMS: Room[] = [];
+const NO_FALLBACKS: string[] = [];
 
+/**
+ * Also keeps the active Space's socket joined. `currentRoomId` is read at join
+ * time only: a room change travels over the socket already open.
+ */
 export function useSpaces(
-  signaling: Pick<Signaling, 'verifySpace' | 'send'>,
+  signaling: Pick<Signaling, 'verifySpace' | 'send' | 'join' | 'leave'>,
   clearRoom: () => void,
   userId: string,
+  currentRoomId: string | null,
 ): UseSpacesResult {
   const connected = usePresence((s) => s.status === 'connected');
+  const liveEndpoint = usePresence((s) => (s.status === 'connected' ? s.endpoint : null));
   /**
    * Endpoints to probe for a not-yet-known Space. Mirrors the live connection's
    * ordering (see shared/resolveEndpoints): a pinned URL replaces the default
@@ -61,7 +69,68 @@ export function useSpaces(
 
   const [spaces] = useSetting('spaces');
   const [currentSpaceId] = useSetting('activeSpaceId');
-  const rooms = spaces.find((s) => s.id === currentSpaceId)?.rooms ?? NO_ROOMS;
+  const [displayName] = useSetting('displayName');
+  const activeSpace = spaces.find((s) => s.id === currentSpaceId);
+  const rooms = activeSpace?.rooms ?? NO_ROOMS;
+  const roomRef = useRef(currentRoomId);
+  roomRef.current = currentRoomId;
+
+  // signaling.join is not idempotent: every call opens a new socket and rebuilds
+  // the whole mesh. So the connection keys on the active Space's connection
+  // params, never on `spaces`, which every write replaces (room edits and other
+  // Spaces' edits included).
+  const spaceUrl = activeSpace?.customSignalingUrl || '';
+  const joinSecret = activeSpace?.joinSecret || '';
+  // The Space's own backup servers, owner-managed and synced to every member, so
+  // the whole group walks the same list. Keyed by signature: the array is new on
+  // every record write.
+  const fallbacks = activeSpace?.fallbackSignalingUrls ?? NO_FALLBACKS;
+  const fallbacksKey = fallbacks.join('|');
+  const endpoints = useMemo(
+    () =>
+      resolveEndpoints({
+        spaceUrl,
+        defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
+        // The Space's synced list first, then the env escape hatch: the latter is
+        // the one that still works with no server reachable at all (a .env beside
+        // the exe), so it belongs last but must never be dropped.
+        fallbackUrls: [...fallbacks, ...(window.chickadee?.fallbackSignalingUrls ?? [])],
+        // Read imperatively, not as a dep: persisting a new last-known-good must
+        // not recompute this list and reconnect the call that just succeeded.
+        preferredUrl: currentSpaceId ? freshEndpointPreference(store.getLastGoodSignalingUrl(currentSpaceId), Date.now()) : '',
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [spaceUrl, fallbacksKey, currentSpaceId],
+  );
+  const endpointsKey = endpoints.join('|');
+
+  useEffect(() => {
+    if (currentSpaceId && displayName && userId) {
+      signaling.join({
+        spaceId: currentSpaceId,
+        room: roomRef.current,
+        displayName,
+        userId,
+        joinSecret,
+        // Minted here on first join to this Space and persisted, so it's
+        // available before the socket opens and on every later reconnect.
+        identityToken: ensureSpaceIdentityToken(currentSpaceId),
+        signalingUrls: endpoints,
+        spaceFields: () => spaceJoinFields(currentSpaceId),
+      });
+    } else {
+      signaling.leave();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentSpaceId, userId, displayName, endpointsKey, joinSecret]);
+
+  // Remember which endpoint actually worked, per Space, so relaunching during an
+  // outage starts from it instead of walking a primary already known to be down.
+  // Never written into customSignalingUrl: that is a connection param, so writing
+  // it here would tear down the mesh on every failover.
+  useEffect(() => {
+    if (liveEndpoint && currentSpaceId) store.setLastGoodSignalingUrl(currentSpaceId, liveEndpoint);
+  }, [liveEndpoint, currentSpaceId]);
 
   // `null` is the no-Space state: connected nowhere, with the space menu open.
   // Not exposed on the result type — the only way in is leaving the active Space.

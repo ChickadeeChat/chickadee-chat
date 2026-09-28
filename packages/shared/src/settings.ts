@@ -117,7 +117,7 @@ export interface PersistedSettings {
    * Per-Space memory of the endpoint that last produced a `welcome`, so
    * relaunching mid-outage doesn't replay the walk from a primary already known
    * to be down. Deliberately NOT written back into
-   * `SpaceInfo.customSignalingUrl`: App's connection effect depends on that
+   * `SpaceInfo.customSignalingUrl`: useSpaces' connection effect depends on that
    * field and `signaling.join` is not idempotent, so mutating it on failover
    * would rebuild the whole WebRTC mesh every time the endpoint changed. An
    * ordering hint, never a configuration change — and time-bounded, so a group

@@ -11,8 +11,6 @@ import { Play } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
-  freshEndpointPreference,
-  resolveEndpoints,
   roomCapacity,
   sanitizeRoomFeatures,
   type Room,
@@ -66,7 +64,6 @@ import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, wi
 import { setOutputSink } from './lib/audioContext';
 import { dividerSideFor } from './lib/sidePanels';
 import { onSettingChange, readSetting, store, writeSetting } from './lib/settings';
-import { ensureSpaceIdentityToken, spaceJoinFields } from './lib/spaceRecord';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
 import type { RoomRefusal } from './components/sidebar/RoomRow';
@@ -124,7 +121,6 @@ import { initVoices } from './lib/voices';
 
 /** Stable empty list, so a Space with no backups configured doesn't remint an
  *  array identity every render and churn the endpoint memo. */
-const EMPTY_FALLBACKS: string[] = [];
 
 // Module scope keeps it identity-stable: it is threaded into per-tile callbacks
 // that must not churn. usePeerScreenVolumes deliberately takes no cue.
@@ -244,7 +240,7 @@ export function App(): React.JSX.Element {
     editSpace,
     editRooms,
     claimOwnership,
-  } = useSpaces(signaling, leaveRoom, userId);
+  } = useSpaces(signaling, leaveRoom, userId, currentRoomId);
   // Which half `SpaceSetupModal` opens on, or null for closed. Onboarding mounts
   // the same dialog off `onboardingNeeded` instead.
   const [spaceSetup, setSpaceSetup] = useState<'create' | 'join' | null>(null);
@@ -490,43 +486,6 @@ export function App(): React.JSX.Element {
     if (roomSettingsTarget && !roomSettingsRoom) setRoomSettingsTarget(null);
   }, [roomSettingsTarget, roomSettingsRoom]);
 
-  // Connection params for the active space — depend on these (not the whole
-  // `spaces` array) so editing/deleting OTHER spaces doesn't tear down + reconnect
-  // the active call (signaling.join always closes the socket and rebuilds the mesh).
-  const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
-  const activeSpaceJoinSecret = activeSpace?.joinSecret || '';
-
-  // The Space's own backup servers — owner-managed and synced to every member,
-  // so the whole group walks the same list. Joined into the memo below by
-  // signature, since the array identity changes on every presence update.
-  const activeSpaceFallbacks = activeSpace?.fallbackSignalingUrls ?? EMPTY_FALLBACKS;
-  const activeSpaceFallbacksKey = activeSpaceFallbacks.join('|');
-
-  // Ordered signaling endpoints for the active Space: its pinned URL (or the app
-  // default), then the Space's backups and any set via env. The connection
-  // effect below depends on the joined SIGNATURE, never this array's identity —
-  // signaling.join is not idempotent and rebuilds the whole WebRTC mesh, so a
-  // new array each render would reconnect the call continuously.
-  const signalingEndpoints = useMemo(
-    () =>
-      resolveEndpoints({
-        spaceUrl: activeSpaceSignalingUrl,
-        defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
-        // The Space's synced list first, then the env escape hatch — the latter
-        // is the one that still works with no server reachable at all (a .env
-        // beside the exe), so it belongs last but must never be dropped.
-        fallbackUrls: [...activeSpaceFallbacks, ...(window.chickadee?.fallbackSignalingUrls ?? [])],
-        // Read imperatively, not as a dep: persisting a new last-known-good must
-        // not recompute this list and reconnect the call that just succeeded.
-        preferredUrl: currentSpaceId
-          ? freshEndpointPreference(store.getLastGoodSignalingUrl(currentSpaceId), Date.now())
-          : '',
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeSpaceSignalingUrl, activeSpaceFallbacksKey, currentSpaceId],
-  );
-  const signalingEndpointsKey = signalingEndpoints.join('|');
-
   const {
     ownerUserId,
     amOwner,
@@ -565,46 +524,11 @@ export function App(): React.JSX.Element {
   /**
    * '' = back to the app default. A purely LOCAL write, so it is the one
    * connection control that still works during a total outage — exactly when it
-   * is needed. It feeds signalingEndpointsKey, so the reconnect is immediate.
+   * is needed. It is a connection param of useSpaces, so the reconnect is immediate.
    */
   const setActiveSpaceSignalingUrl = (url: string): void => {
     if (currentSpaceId) editSpace(currentSpaceId, { customSignalingUrl: url.trim() });
   };
-
-  // Maintain a continuous space-level WebSocket connection to the signaling server
-  useEffect(() => {
-    if (currentSpaceId && displayName && userId) {
-      signaling.join({
-        spaceId: currentSpaceId,
-        room: currentRoomId,
-        displayName,
-        userId,
-        joinSecret: activeSpaceJoinSecret,
-        // Minted here on first join to this Space and persisted, so it's
-        // available before the socket opens and on every later reconnect.
-        identityToken: ensureSpaceIdentityToken(currentSpaceId),
-        signalingUrls: signalingEndpoints,
-        spaceFields: () => spaceJoinFields(currentSpaceId),
-      });
-    } else {
-      signaling.leave();
-    }
-    // We only want to re-establish the connection if the space, user, or name changes,
-    // or the current space's connection params change. Room movement and status updates
-    // are sent dynamically over the active socket.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSpaceId, userId, displayName, signalingEndpointsKey, activeSpaceJoinSecret]);
-
-  // Remember which endpoint actually worked, per Space, so relaunching during an
-  // outage starts from it instead of walking a primary already known to be down.
-  // Persisted (not written into SpaceInfo.customSignalingUrl — see the settings
-  // schema: that field is a connection-effect dep, so writing it here would tear
-  // down the mesh on every failover).
-  useEffect(() => {
-    if (status === 'connected' && endpoint && currentSpaceId) {
-      store.setLastGoodSignalingUrl(currentSpaceId, endpoint);
-    }
-  }, [status, endpoint, currentSpaceId]);
 
   useSpaceSync({
     subscribe: signaling.subscribe,
@@ -2012,9 +1936,9 @@ export function App(): React.JSX.Element {
           signalingStatus={status}
           signalingEndpoint={endpoint}
           signalingUsingFallback={usingFallback}
-          spaceFallbackCount={activeSpaceFallbacks.length}
+          spaceFallbackCount={activeSpace?.fallbackSignalingUrls?.length ?? 0}
           activeSpaceName={activeSpace?.name ?? ''}
-          activeSpaceSignalingUrl={activeSpaceSignalingUrl}
+          activeSpaceSignalingUrl={activeSpace?.customSignalingUrl || ''}
           onChangeActiveSpaceSignalingUrl={setActiveSpaceSignalingUrl}
           inputDevices={devices.inputs}
           videoInputDevices={devices.videoInputs}
