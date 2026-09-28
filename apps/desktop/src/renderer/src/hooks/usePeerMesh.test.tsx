@@ -3,10 +3,17 @@ import { cleanup, renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { FakeMediaStream, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
-import { HEALTH_TICK_MS, MESH_CONNECT_TIMEOUT_MS } from '../webrtc/connectionHealthPolicy';
+import {
+  HEALTH_TICK_MS,
+  MAX_RELINK_ATTEMPTS,
+  MESH_CONNECT_TIMEOUT_MS,
+  PRESENCE_GRACE_MS,
+  RELINK_VERIFY_MS,
+  STALL_AFTER_MS,
+} from '../webrtc/connectionHealthPolicy';
 import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
 import { resetPresence, writePresence } from '../lib/presence';
-import { usePeerMesh } from './usePeerMesh';
+import { usePeerMesh, type PeerMeshOptions } from './usePeerMesh';
 import type { ConnectionStatus } from './useSignaling';
 
 /**
@@ -31,7 +38,10 @@ const peer = (id: string): Peer =>
 /** A peer subscribed to us; a docked one hears our share's audio but renders no video. */
 const viewer = (id: string, docked = false): Peer => ({ ...peer(id), videoSubscriptions: ['u-me'], wantsVideo: !docked });
 
-function setup(status: ConnectionStatus = 'connected', media = {} as MediaSettings) {
+function setup(
+  status: ConnectionStatus = 'connected',
+  { media = {} as MediaSettings, onHealthChange }: { media?: MediaSettings; onHealthChange?: PeerMeshOptions['onHealthChange'] } = {},
+) {
   writePresence((s) => ({ ...s, status }));
   const listeners = new Set<(msg: ServerMessage) => void>();
   const sent: ClientMessage[] = [];
@@ -49,6 +59,7 @@ function setup(status: ConnectionStatus = 'connected', media = {} as MediaSettin
       iceServers: [],
       media,
       userId: 'u-me',
+      onHealthChange,
     }),
   );
 
@@ -321,31 +332,31 @@ const MEDIA: MediaSettings = {
  * What each link sends, asserted on the senders of the connections themselves,
  * so it holds whichever module decides it.
  */
+/** In a room with `peers`, the mic open and one connection per peer, in roster order. */
+async function inRoom(peers: Peer[], { media, noMic }: { media?: MediaSettings; noMic?: boolean } = {}) {
+  const devices = withDevices({ noMic });
+  const room = setup('connected', { media });
+  room.setPeers(peers);
+  room.deliver(welcome(peers));
+  await flush();
+  return { ...room, ...devices, pcs: [...FakePeerConnection.instances] };
+}
+const offer = (from: string): ServerMessage =>
+  ({ type: 'offer', from, sdp: { type: 'offer', sdp: 'v=0\r\n' } }) as unknown as ServerMessage;
+const sinkState = (from: string, wantsVideo: boolean): ServerMessage =>
+  ({ type: 'sink-state', from, subscriptions: ['u-me'], wantsVideo }) as unknown as ServerMessage;
+
+type View = ReturnType<typeof setup>['view'];
+const startCamera = async (view: View): Promise<void> => {
+  act(() => view.result.current.toggleCamera());
+  await flush();
+};
+const startShare = async (view: View): Promise<void> => {
+  act(() => view.result.current.startScreenShare('window:1:0', true));
+  await flush();
+};
+
 describe('what each peer is sent', () => {
-  /** In a room with `peers`, the mic open and one connection per peer, in roster order. */
-  async function inRoom(peers: Peer[], { media, noMic }: { media?: MediaSettings; noMic?: boolean } = {}) {
-    const devices = withDevices({ noMic });
-    const room = setup('connected', media);
-    room.setPeers(peers);
-    room.deliver(welcome(peers));
-    await flush();
-    return { ...room, ...devices, pcs: [...FakePeerConnection.instances] };
-  }
-  const offer = (from: string): ServerMessage =>
-    ({ type: 'offer', from, sdp: { type: 'offer', sdp: 'v=0\r\n' } }) as unknown as ServerMessage;
-  const sinkState = (from: string, wantsVideo: boolean): ServerMessage =>
-    ({ type: 'sink-state', from, subscriptions: ['u-me'], wantsVideo }) as unknown as ServerMessage;
-
-  type View = ReturnType<typeof setup>['view'];
-  const startCamera = async (view: View): Promise<void> => {
-    act(() => view.result.current.toggleCamera());
-    await flush();
-  };
-  const startShare = async (view: View): Promise<void> => {
-    act(() => view.result.current.startScreenShare('window:1:0', true));
-    await flush();
-  };
-
   // Their offer lands while our mic is still opening, leaving a receive-only mic line.
   it("gives a mic that opens after a peer's offer that offer's line", async () => {
     const { captured, openMic } = withDevices({ holdMic: true });
@@ -516,6 +527,153 @@ describe('what we receive', () => {
     act(() => pc.ontrack?.({ streams: [theirs] }));
     expect(view.result.current.remote.a?.cameraStream).toBe(theirs);
     expect(view.result.current.remote.a?.cameraAudioId).toBe(voice.id);
+  });
+});
+
+/**
+ * What the mesh holds per peer (its link, what it sent us, the share id it
+ * announced, what it wants from us, its health), and which events forget it.
+ */
+describe('what the mesh keeps of each peer', () => {
+  /** A stream of theirs, arriving on `pc` as the far end sends it. */
+  const arrive = (pc: FakePeerConnection, stream: MediaStream): void => act(() => pc.ontrack?.({ streams: [stream] }));
+  const theirShare = (): MediaStream => new FakeMediaStream([track('video')]) as unknown as MediaStream;
+  const tick = async (ms: number): Promise<void> => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  };
+
+  // An offer is the one way back that says nothing about what the peer wants.
+  it('forgets a peer who leaves: what it wanted from us and the share it announced', async () => {
+    const share = theirShare();
+    const { view, deliver, captured, pcs: [a] } = await inRoom([{ ...viewer('a'), screenStreamId: share.id }]);
+    await startCamera(view);
+    const camera = latest(captured.camera, 'video');
+    expect(sending(a!)).toContain(camera);
+
+    deliver({ type: 'peer-left', peerId: 'a' } as unknown as ServerMessage);
+    expect(a!.closed).toBe(true);
+    expect(view.result.current.remote.a).toBeUndefined();
+
+    deliver(offer('a'));
+    await flush();
+    const rebuilt = lastPeerConnection();
+    expect(sending(rebuilt)).not.toContain(camera);
+    arrive(rebuilt, share);
+    expect(view.result.current.remote.a?.cameraStream).toBe(share);
+    expect(view.result.current.remote.a?.screenStream).toBeNull();
+  });
+
+  it('closes the link of a peer gone from the roster once the grace runs out', async () => {
+    vi.useFakeTimers();
+    const { view, deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    const a = lastPeerConnection();
+    a.setConnectionState('connected');
+
+    setPeers([]);
+    await tick(PRESENCE_GRACE_MS + HEALTH_TICK_MS * 2);
+    expect(a.closed).toBe(true);
+    expect(view.result.current.remote.a).toBeUndefined();
+  });
+
+  it('forgets every peer on a reconnect welcome, its share id and health pill included', async () => {
+    vi.useFakeTimers();
+    const onHealthChange = vi.fn();
+    const share = theirShare();
+    const { view, deliver, setPeers } = setup('connected', { onHealthChange });
+    setPeers([peer('a')]);
+    deliver(welcome([{ ...peer('a'), screenStreamId: share.id }]));
+    await settle();
+    const first = lastPeerConnection();
+    arrive(first, share);
+    expect(view.result.current.remote.a?.screenStream).toBe(share);
+    // A stall the monitor is recovering from.
+    first.setConnectionState('connected');
+    first.inboundAudioPackets = 10;
+    await tick(HEALTH_TICK_MS + STALL_AFTER_MS + HEALTH_TICK_MS);
+    expect(onHealthChange).toHaveBeenLastCalledWith('a', 'recovering');
+    onHealthChange.mockClear();
+
+    deliver(welcome([peer('a')], 'self-2'));
+    await settle();
+    expect(view.result.current.remote).toEqual({
+      a: expect.objectContaining({ cameraStream: null, screenStream: null, health: 'ok' }),
+    });
+    // The share id went with the room that announced it.
+    arrive(lastPeerConnection(), share);
+    expect(view.result.current.remote.a?.cameraStream).toBe(share);
+    // A fresh link is not a recovery.
+    await tick(HEALTH_TICK_MS * 2);
+    expect(onHealthChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps what a relinking peer told us, and counts its fresh link from zero', async () => {
+    vi.useFakeTimers();
+    const share = theirShare();
+    const { view, deliver, sent, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([{ ...peer('a'), screenStreamId: share.id }]));
+    await settle();
+    const first = lastPeerConnection();
+    arrive(first, share);
+    first.setConnectionState('connected');
+    first.inboundAudioPackets = 500;
+    await tick(HEALTH_TICK_MS);
+
+    deliver({ type: 'relink', from: 'a' } as unknown as ServerMessage);
+    expect(view.result.current.remote.a).toMatchObject({ cameraStream: null, screenStream: null, connectionState: 'new' });
+    deliver(offer('a'));
+    await settle();
+    const rebuilt = lastPeerConnection();
+    expect(rebuilt).not.toBe(first);
+    arrive(rebuilt, share);
+    expect(view.result.current.remote.a?.screenStream).toBe(share);
+
+    // Against the old connection's count, a few packets a tick would read as a stall.
+    rebuilt.setConnectionState('connected');
+    for (let i = 1; i <= 6; i += 1) {
+      rebuilt.inboundAudioPackets = i * 5;
+      await tick(HEALTH_TICK_MS);
+    }
+    expect(rebuilt.restartIceCalls).toBe(0);
+    expect(sent.some((m) => m.type === 'relink')).toBe(false);
+  });
+
+  it('rebuilds a link that never connects with what the peer told us, and gives up after three tries', async () => {
+    vi.useFakeTimers();
+    const share = theirShare();
+    const { view, sent, captured, pcs: [first] } = await inRoom([{ ...viewer('a'), screenStreamId: share.id }]);
+    await startCamera(view);
+    const camera = latest(captured.camera, 'video');
+    const relinks = (): number => sent.filter((m) => m.type === 'relink').length;
+
+    await tick(MESH_CONNECT_TIMEOUT_MS + HEALTH_TICK_MS);
+    expect(relinks()).toBe(1);
+    expect(first!.closed).toBe(true);
+    const rebuilt = lastPeerConnection();
+    expect(sending(rebuilt)).toContain(camera);
+    arrive(rebuilt, share);
+    expect(view.result.current.remote.a?.screenStream).toBe(share);
+
+    // The attempt count outlives each rebuilt connection.
+    await tick(RELINK_VERIFY_MS * MAX_RELINK_ATTEMPTS);
+    expect(relinks()).toBe(MAX_RELINK_ATTEMPTS);
+    expect(view.result.current.remote.a?.health).toBe('failed');
+  });
+
+  it('closes every link and forgets every peer on teardown', async () => {
+    const { view, deliver, setPeers } = setup();
+    setPeers([peer('a'), peer('b')]);
+    deliver(welcome([peer('a'), peer('b')]));
+    await settle();
+
+    act(() => view.result.current.teardown());
+    expect(FakePeerConnection.instances.every((pc) => pc.closed)).toBe(true);
+    expect(view.result.current.remote).toEqual({});
   });
 });
 
