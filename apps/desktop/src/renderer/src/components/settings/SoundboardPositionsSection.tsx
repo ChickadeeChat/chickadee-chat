@@ -109,6 +109,7 @@ export function SoundboardPositionsSection({
                 value={hotkeys[position] ?? ''}
                 onChange={(key) => setKeyAt(position, key)}
                 clearLabel={`Position ${position + 1} keybind`}
+                disabled={disabled}
                 conflict={conflictFor(positionId(position))}
               />
               <MidiLearnControl
