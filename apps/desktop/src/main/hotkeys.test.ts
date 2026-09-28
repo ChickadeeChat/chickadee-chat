@@ -56,12 +56,14 @@ async function setup() {
 
   const sent: string[] = [];
   const win = {
+    isDestroyed: () => false,
     webContents: {
       send: (channel: string, payload: { id: string; edge: string }) =>
         sent.push(`${channel === 'chickadee:keybind-edge' ? '' : `${channel}!`}${payload.id}:${payload.edge}`),
     },
   } as unknown as BrowserWindow;
-  mod.setHotkeyMainWindow(win);
+  const { setMainWindow } = await import('./mainWindow');
+  setMainWindow(win);
   mod.registerHotkeys();
 
   const set = (bindings: KeyBinding[]): void => {
@@ -74,7 +76,7 @@ async function setup() {
     env.listeners.get('keyup')?.({ keycode, ctrlKey: !!m.ctrl, altKey: !!m.alt, shiftKey: !!m.shift });
   /** The focused path, which Electron drives while the window has focus. */
   const input = (code: string, type: 'keyDown' | 'keyUp', m: Mods & { isAutoRepeat?: boolean } = {}): void =>
-    mod.handleBeforeInput(win, {
+    mod.handleBeforeInput({
       type,
       code,
       control: !!m.ctrl,

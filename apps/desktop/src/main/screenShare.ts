@@ -1,9 +1,9 @@
 import { app, desktopCapturer, session } from 'electron';
-import type { BrowserWindow } from 'electron';
 import type { ScreenSource } from '@chickadee/shared';
 import { resolvePidFromHwnd, startCapture, stopCapture } from '@chickadee/process-loopback';
 import { parseHwndFromWindowSourceId } from './screenShareLogic';
 import { handleInvoke } from './ipcHandle';
+import { pushToRenderer } from './mainWindow';
 
 /**
  * - 'process': the shared window's own audio only, via WASAPI process-loopback.
@@ -17,12 +17,7 @@ import { handleInvoke } from './ipcHandle';
 export type ScreenAudioMode = 'process' | 'system' | 'none';
 
 let pendingShare: { sourceId: string; audioMode: ScreenAudioMode } | null = null;
-let mainWindow: BrowserWindow | null = null;
 let processCaptureActive = false;
-
-export function setScreenShareMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
 
 async function stopProcessCapture(): Promise<void> {
   if (!processCaptureActive) return;
@@ -41,7 +36,7 @@ async function stopProcessCapture(): Promise<void> {
 async function handleProcessCaptureStoppedUnexpectedly(): Promise<void> {
   if (!processCaptureActive) return; // an explicit stop already raced this
   await stopProcessCapture();
-  mainWindow?.webContents.send('chickadee:screen-audio-capture-ended');
+  pushToRenderer('chickadee:screen-audio-capture-ended');
 }
 
 export function configureScreenShare(): void {
@@ -81,7 +76,7 @@ export function configureScreenShare(): void {
             pid,
             true,
             (chunk) => {
-              mainWindow?.webContents.send('chickadee:screen-audio-frame', chunk);
+              pushToRenderer('chickadee:screen-audio-frame', chunk);
             },
             () => {
               void handleProcessCaptureStoppedUnexpectedly();

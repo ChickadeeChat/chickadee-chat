@@ -1,21 +1,9 @@
 import { Menu, nativeImage, Tray, app } from 'electron';
-import type { BrowserWindow } from 'electron';
 import { handleInvoke } from './ipcHandle';
+import { pushToRenderer, revealMainWindow } from './mainWindow';
 
 let tray: Tray | null = null;
 let trayRoom: string | null = null;
-let mainWindow: BrowserWindow | null = null;
-
-export function setTrayMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
-
-function showMainWindow(): void {
-  if (!mainWindow) return;
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.show();
-  mainWindow.focus();
-}
 
 function rebuildTrayMenu(): void {
   if (!tray) return;
@@ -24,12 +12,12 @@ function rebuildTrayMenu(): void {
     Menu.buildFromTemplate([
       {
         label: 'Show Chickadee',
-        click: showMainWindow,
+        click: revealMainWindow,
       },
       { label: trayRoom ? `Room: ${trayRoom}` : 'Not in a room', enabled: false },
       { type: 'separator' },
-      { label: 'Toggle mic', click: () => mainWindow?.webContents.send('chickadee:tray-mute') },
-      { label: 'Toggle deafen', click: () => mainWindow?.webContents.send('chickadee:tray-deafen') },
+      { label: 'Toggle mic', click: () => pushToRenderer('chickadee:tray-mute') },
+      { label: 'Toggle deafen', click: () => pushToRenderer('chickadee:tray-deafen') },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ]),
@@ -43,8 +31,8 @@ export function configureTray(): void {
     else {
       tray = new Tray(image);
       rebuildTrayMenu();
-      tray.on('click', showMainWindow);
-      tray.on('double-click', showMainWindow);
+      tray.on('click', revealMainWindow);
+      tray.on('double-click', revealMainWindow);
     }
   });
   handleInvoke('chickadee:set-tray-room', (_e, label: string | null) => {

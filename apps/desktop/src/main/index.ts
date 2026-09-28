@@ -11,26 +11,27 @@ import {
   shell,
 } from 'electron';
 import { type PersistedSettings } from '@chickadee/shared';
-import { loadSettings, saveSettings, getSettings, configureSettingsIo, setSettingsMainWindow } from './settings';
+import { loadSettings, saveSettings, getSettings, configureSettingsIo } from './settings';
 import { loadDotEnv, buildConfig } from './config';
-import { registerHotkeys, handleBeforeInput, setHotkeyMainWindow, stopHotkeys } from './hotkeys';
-import { configureTray, setTrayMainWindow, destroyTray } from './tray';
-import { configureScreenShare, setScreenShareMainWindow } from './screenShare';
-import { configureFileTransfer, setFileTransferMainWindow } from './fileTransfer';
+import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
+import { configureTray, destroyTray } from './tray';
+import { configureScreenShare } from './screenShare';
+import { configureFileTransfer } from './fileTransfer';
 import {
+  closeSharedFolderHandles,
   configureSharedFolder,
   onSharedFolderSettingsChanged,
-  setSharedFolderMainWindow,
   touchesSharedFolder,
 } from './sharedFolder';
-import { configureSoundboard, setSoundboardMainWindow } from './soundboardLibrary';
+import { configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
-import { configureChatImageCache, setChatImageMainWindow } from './chatImageCache';
+import { configureChatImageCache } from './chatImageCache';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
-import { configureCustomSfx, setCustomSfxMainWindow } from './customSfx';
-import { configureAutoUpdate, setAutoUpdateMainWindow } from './autoUpdate';
-import { configureIdle, setIdleMainWindow } from './idle';
+import { configureCustomSfx } from './customSfx';
+import { configureAutoUpdate } from './autoUpdate';
+import { configureIdle } from './idle';
 import { handleInvoke } from './ipcHandle';
+import { getMainWindow, revealMainWindow, setMainWindow } from './mainWindow';
 import {
   applyUiScale,
   attachWindowGeometry,
@@ -106,8 +107,6 @@ function configureMediaPermissions(): void {
   );
 }
 
-
-let mainWindow: BrowserWindow | null = null;
 // Lets the close-to-tray handler distinguish a real quit from an 'X' click.
 let isQuitting = false;
 
@@ -153,13 +152,6 @@ function createWindow(): void {
     window.maximize();
   }
 
-  const revealWindow = (): void => {
-    if (window.isDestroyed()) return;
-    if (window.isMinimized()) window.restore();
-    if (!window.isVisible()) window.show();
-    window.focus();
-  };
-
   // Minimize, never hide: the Tray is created lazily on the renderer's first
   // set-tray-icon, so a window hidden this early would have nothing to come back
   // from — minimizing leaves the taskbar button. Applies to EVERY launch (no
@@ -171,7 +163,7 @@ function createWindow(): void {
       window.minimize();
       return;
     }
-    revealWindow();
+    revealMainWindow();
   };
 
   window.on('ready-to-show', initialReveal);
@@ -214,11 +206,14 @@ function createWindow(): void {
   });
 
   // uiohook-napi's global hook doesn't fire while Chromium is the active window,
-  // so this covers the in-focus case. pttIsHeld/muteIsHeld coordinate the two
-  // sources so only one sends the IPC message per physical press.
+  // so this covers the in-focus case. Each binding's held flag makes the two
+  // sources one edge per physical press.
   window.webContents.on('before-input-event', (_event, input) => {
-    handleBeforeInput(window, input);
+    handleBeforeInput(input);
   });
+
+  // A reloaded renderer has forgotten every shared-folder handle it held.
+  window.webContents.on('did-start-loading', closeSharedFolderHandles);
 
   // Scheme-allowlisted because shell.openExternal hands the URL to the OS, which
   // would otherwise launch anything it knows how to handle (file://, smb://,
@@ -253,47 +248,19 @@ function createWindow(): void {
     void window.loadFile(join(__dirname, '../renderer/index.html'));
   }
 
-  mainWindow = window;
+  setMainWindow(window);
   window.on('closed', () => {
     clearTimeout(readyToShowFallback);
     cancelBoundsSave();
-    if (mainWindow === window) mainWindow = null;
-    setHotkeyMainWindow(null);
-    setTrayMainWindow(null);
-    setFileTransferMainWindow(null);
-    setSharedFolderMainWindow(null);
-    setSoundboardMainWindow(null);
-    setChatImageMainWindow(null);
-    setCustomSfxMainWindow(null);
-    setAutoUpdateMainWindow(null);
-    setScreenShareMainWindow(null);
-    setIdleMainWindow(null);
-    setSettingsMainWindow(null);
+    setMainWindow(null);
   });
-
-  setHotkeyMainWindow(window);
-  setTrayMainWindow(window);
-  setFileTransferMainWindow(window);
-  setSharedFolderMainWindow(window);
-  setSoundboardMainWindow(window);
-  setChatImageMainWindow(window);
-  setCustomSfxMainWindow(window);
-  setAutoUpdateMainWindow(window);
-  setScreenShareMainWindow(window);
-  setIdleMainWindow(window);
-  setSettingsMainWindow(window);
 }
 
 app.on('render-process-gone', (_e, _wc, details) => {
   console.error('render-process-gone', details);
 });
 
-app.on('second-instance', () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  if (!mainWindow.isVisible()) mainWindow.show();
-  mainWindow.focus();
-});
+app.on('second-instance', revealMainWindow);
 
 app.whenReady().then(() => {
   loadSettings();
@@ -314,12 +281,11 @@ app.whenReady().then(() => {
   });
   handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) => {
     saveSettings(partial);
+    const win = getMainWindow();
     // Applied on the save every writer sends, so Reset and Import reach the OS too.
-    if (partial.uiScale !== undefined && mainWindow) applyUiScale(mainWindow);
+    if (partial.uiScale !== undefined && win) applyUiScale(win);
     if (partial.launchOnStartup !== undefined) app.setLoginItemSettings({ openAtLogin: partial.launchOnStartup });
-    if (partial.alwaysOnTop !== undefined && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.setAlwaysOnTop(partial.alwaysOnTop);
-    }
+    if (partial.alwaysOnTop !== undefined && win) win.setAlwaysOnTop(partial.alwaysOnTop);
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
   });
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
@@ -330,14 +296,13 @@ app.whenReady().then(() => {
     if (process.platform === 'darwin') {
       app.setBadgeCount(count);
     }
-    if (process.platform === 'win32') {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        if (count > 0 && dataUrl) {
-          const image = nativeImage.createFromDataURL(dataUrl);
-          mainWindow.setOverlayIcon(image, `${count} unread messages`);
-        } else {
-          mainWindow.setOverlayIcon(null, '');
-        }
+    const win = getMainWindow();
+    if (process.platform === 'win32' && win) {
+      if (count > 0 && dataUrl) {
+        const image = nativeImage.createFromDataURL(dataUrl);
+        win.setOverlayIcon(image, `${count} unread messages`);
+      } else {
+        win.setOverlayIcon(null, '');
       }
     }
   });

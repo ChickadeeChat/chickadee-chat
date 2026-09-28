@@ -1,6 +1,7 @@
 import { handleInvoke } from './ipcHandle';
+import { pushToRenderer } from './mainWindow';
 import type { KeyBinding } from '../ipc/channels';
-import type { BrowserWindow, Input } from 'electron';
+import type { Input } from 'electron';
 import { uIOhook, UiohookKey } from 'uiohook-napi';
 import {
   acceleratorToInputCode,
@@ -29,11 +30,6 @@ const EDGE_CHANNEL = 'chickadee:keybind-edge';
  */
 let bindings: Binding[] = [];
 let uiohookRunning = false;
-let mainWindow: BrowserWindow | null = null;
-
-export function setHotkeyMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
 
 /** `global: false` fills inputCode but leaves keyCode null — the whole implementation of the focused-only setting. */
 function toBinding({ id, key, global }: KeyBinding): Binding {
@@ -65,11 +61,11 @@ function updateUiohookState(): void {
 }
 
 /** Every matching binding fires — two of them may deliberately share a key. */
-function pressMatching(candidates: Binding[], pressed: HotkeyModifiers, window: BrowserWindow | null): void {
+function pressMatching(candidates: Binding[], pressed: HotkeyModifiers): void {
   for (const b of selectMatchingHotkeys(candidates, pressed)) {
     if (b.isHeld) continue;
     b.isHeld = true;
-    window?.webContents.send(EDGE_CHANNEL, { id: b.id, edge: 'press' });
+    pushToRenderer(EDGE_CHANNEL, { id: b.id, edge: 'press' });
   }
 }
 
@@ -80,11 +76,11 @@ function pressMatching(candidates: Binding[], pressed: HotkeyModifiers, window: 
  * hold-mode PTT with the mic open. Firing on the base key alone is safe because
  * a binding that was never held emits nothing.
  */
-function releaseMatching(candidates: Binding[], window: BrowserWindow | null): void {
+function releaseMatching(candidates: Binding[]): void {
   for (const b of candidates) {
     if (!b.isHeld) continue;
     b.isHeld = false;
-    window?.webContents.send(EDGE_CHANNEL, { id: b.id, edge: 'release' });
+    pushToRenderer(EDGE_CHANNEL, { id: b.id, edge: 'release' });
   }
 }
 
@@ -93,9 +89,9 @@ export function registerHotkeys(): void {
 
   // Listeners are registered once.
   uIOhook.on('keydown', (e) => {
-    pressMatching(byKeyCode(e.keycode), { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey }, mainWindow);
+    pressMatching(byKeyCode(e.keycode), { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });
   });
-  uIOhook.on('keyup', (e) => releaseMatching(byKeyCode(e.keycode), mainWindow));
+  uIOhook.on('keyup', (e) => releaseMatching(byKeyCode(e.keycode)));
 
   handleInvoke('chickadee:set-keybinds', (_e, list) => {
     bindings = (list ?? []).map(toBinding);
@@ -103,7 +99,7 @@ export function registerHotkeys(): void {
   });
 }
 
-export function handleBeforeInput(window: BrowserWindow, input: Input): void {
+export function handleBeforeInput(input: Input): void {
   const candidates = bindings.filter((b) => b.inputCode && input.code === b.inputCode);
   if (candidates.length === 0) return;
 
@@ -111,9 +107,9 @@ export function handleBeforeInput(window: BrowserWindow, input: Input): void {
     // Only reachable for a binding re-pushed mid-hold, which clears the flag
     // above that already swallows an ordinary repeat.
     if (input.isAutoRepeat) return;
-    pressMatching(candidates, { ctrl: input.control, alt: input.alt, shift: input.shift }, window);
+    pressMatching(candidates, { ctrl: input.control, alt: input.alt, shift: input.shift });
   } else if (input.type === 'keyUp') {
-    releaseMatching(candidates, window);
+    releaseMatching(candidates);
   }
 }
 

@@ -127,7 +127,8 @@ async function setup(prepare?: () => void): Promise<void> {
 
   vi.resetModules();
   const cache = await import('./chatImageCache');
-  cache.setChatImageMainWindow({
+  const { setMainWindow } = await import('./mainWindow');
+  setMainWindow({
     isDestroyed: () => false,
     webContents: { send: (channel: string, payload: unknown) => env.sent.push([channel, payload]) },
   } as never);

@@ -3,7 +3,7 @@ import { rename, statfs, writeFile } from 'node:fs/promises';
 import { existsSync, mkdirSync } from 'node:fs';
 import { app, dialog, shell } from 'electron';
 import { handleInvoke } from './ipcHandle';
-import type { BrowserWindow } from 'electron';
+import { getMainWindow } from './mainWindow';
 import { MAX_ID_LEN, clampString, sanitizeSaveFileName } from '@chickadee/shared';
 import type { DownloadFolderChoice } from '../ipc/channels';
 import { availableFileName, resolveRelDir } from './fileTransferLogic';
@@ -36,11 +36,6 @@ const batchDirs = new Map<string, string>();
 const fileBatch = new Map<string, { batchId: string; reveal?: string }>();
 /** batchId -> a pulled folder's requested name -> the free name it was given in the batch folder. */
 const topDirs = new Map<string, Map<string, string>>();
-let mainWindow: BrowserWindow | null = null;
-
-export function setFileTransferMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
 
 /** A target is taken if the file, its .part, or an active save already claims it. */
 function isTargetTaken(finalPath: string): boolean {
@@ -75,8 +70,9 @@ export function autoSaveDir(): string {
 
 export function configureFileTransfer(): void {
   handleInvoke('chickadee:choose-download-directory', async (): Promise<DownloadFolderChoice | null> => {
-    if (!mainWindow || mainWindow.isDestroyed()) return null;
-    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    const win = getMainWindow();
+    if (!win) return null;
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Save received files to',
       properties: ['openDirectory', 'createDirectory'],
       defaultPath: autoSaveDir(),
@@ -93,8 +89,9 @@ export function configureFileTransfer(): void {
     'chickadee:begin-file-save',
     async (_e, transferId: unknown, suggestedName: unknown): Promise<string | null> => {
       const id = clampString(transferId, MAX_ID_LEN);
-      if (!id || saves.pathOf(id) || !mainWindow || mainWindow.isDestroyed()) return null;
-      const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      const win = getMainWindow();
+      if (!id || saves.pathOf(id) || !win) return null;
+      const { canceled, filePath } = await dialog.showSaveDialog(win, {
         defaultPath: join(autoSaveDir(), sanitizeSaveFileName(suggestedName)),
       });
       if (canceled || !filePath) return null;
@@ -107,8 +104,9 @@ export function configureFileTransfer(): void {
   // begin-batch-file-save as each file's transfer starts.
   handleInvoke('chickadee:begin-batch-save', async (_e, batchId: unknown): Promise<string | null> => {
     const id = clampString(batchId, MAX_ID_LEN);
-    if (!id || batchDirs.has(id) || !mainWindow || mainWindow.isDestroyed()) return null;
-    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    const win = getMainWindow();
+    if (!id || batchDirs.has(id) || !win) return null;
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Save files to folder',
       properties: ['openDirectory', 'createDirectory'],
       defaultPath: autoSaveDir(),

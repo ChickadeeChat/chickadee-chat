@@ -1,25 +1,20 @@
 import { powerMonitor } from 'electron';
-import type { BrowserWindow } from 'electron';
 import { handleInvoke } from './ipcHandle';
+import { pushToRenderer } from './mainWindow';
 
 /** A minutes-resolution feature: 30s is a 10% error at the 5-minute floor and costs nothing. */
 const POLL_MS = 30_000;
 
-let mainWindow: BrowserWindow | null = null;
 let thresholdS = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 let idle = false;
 let locked = false;
 
-export function setIdleMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
-
 /** Transitions only — the renderer decides what one means for `status`. Main never writes it. */
 function push(next: boolean): void {
   if (next === idle) return;
   idle = next;
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('chickadee:system-idle', idle);
+  pushToRenderer('chickadee:system-idle', idle);
 }
 
 function poll(): void {

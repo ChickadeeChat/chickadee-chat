@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, watch, type FSWatcher } from 'node:fs';
 import { open, readdir, realpath, stat, type FileHandle } from 'node:fs/promises';
 import { join, sep } from 'node:path';
-import { app, dialog, type BrowserWindow } from 'electron';
+import { app, dialog } from 'electron';
 import {
   MAX_ID_LEN,
   clampString,
@@ -14,6 +14,7 @@ import {
 import type { ShareRootRefusal, SharedFolderStatus } from '../ipc/channels';
 import { autoSaveDir } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
+import { getMainWindow, pushToRenderer } from './mainWindow';
 import { getSettings } from './settings';
 import {
   evaluateShareRoot,
@@ -54,7 +55,6 @@ interface ShareIndex {
   scannedAt: number;
 }
 
-let mainWindow: BrowserWindow | null = null;
 let index: ShareIndex | null = null;
 let dirty = true;
 let generation = 0;
@@ -75,12 +75,6 @@ const SCAN_IO: ScanIo = {
   stat: (file) => stat(file),
   join,
 };
-
-export function setSharedFolderMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-  // A reloaded renderer has forgotten every handle it held.
-  w?.webContents.on('did-start-loading', closeAllHandles);
-}
 
 export function touchesSharedFolder(partial: Partial<PersistedSettings>): boolean {
   return SHARE_SETTING_KEYS.some((key) => key in partial);
@@ -228,13 +222,9 @@ async function status(scan: boolean): Promise<SharedFolderStatus> {
   };
 }
 
-function closeAllHandles(): void {
+export function closeSharedFolderHandles(): void {
   for (const handle of handles.values()) void handle.close().catch(() => undefined);
   handles.clear();
-}
-
-function pushChanged(): void {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('chickadee:shared-folder-changed');
 }
 
 /**
@@ -250,16 +240,17 @@ export function onSharedFolderSettingsChanged(): void {
   void (async () => {
     const { sharedFolderEnabled, sharedFolderPath } = getSettings();
     const checked = sharedFolderEnabled && sharedFolderPath ? await checkRoot(sharedFolderPath) : null;
-    if (!checked || 'error' in checked || checked.root !== previousRoot) closeAllHandles();
-    pushChanged();
+    if (!checked || 'error' in checked || checked.root !== previousRoot) closeSharedFolderHandles();
+    pushToRenderer('chickadee:shared-folder-changed');
   })();
 }
 
 export function configureSharedFolder(): void {
   handleInvoke('chickadee:shared-folder-choose', async () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return null;
+    const win = getMainWindow();
+    if (!win) return null;
     const current = getSettings().sharedFolderPath;
-    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Choose a folder to share',
       properties: ['openDirectory', 'createDirectory'],
       defaultPath: current && existsSync(current) ? current : pathOr('documents'),
@@ -336,6 +327,6 @@ export function configureSharedFolder(): void {
 
   app.on('will-quit', () => {
     watcher?.close();
-    closeAllHandles();
+    closeSharedFolderHandles();
   });
 }

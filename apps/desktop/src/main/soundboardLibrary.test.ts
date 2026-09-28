@@ -156,7 +156,8 @@ async function setup(seed?: Library | string, prepare?: () => void) {
 
   vi.resetModules();
   const lib = await import('./soundboardLibrary');
-  lib.setSoundboardMainWindow({
+  const { setMainWindow } = await import('./mainWindow');
+  setMainWindow({
     isDestroyed: () => false,
     webContents: {
       send: (channel: string, payload: unknown) => {

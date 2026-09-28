@@ -2,10 +2,10 @@ import { join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { app, dialog } from 'electron';
-import type { BrowserWindow } from 'electron';
 import { defaultSettings, type PersistedSettings } from '@chickadee/shared';
 import { atomicWriteFileSync } from './atomicWrite';
 import { handleInvoke } from './ipcHandle';
+import { getMainWindow } from './mainWindow';
 
 let currentSettings: PersistedSettings = defaultSettings();
 
@@ -51,12 +51,6 @@ export function saveSettings(partial: Partial<PersistedSettings>): void {
   persistSettings();
 }
 
-let mainWindow: BrowserWindow | null = null;
-
-export function setSettingsMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
-
 /**
  * The dialog + file halves of a settings backup. The RENDERER serialises and
  * parses — it holds the live cache and the export policy — so main is a dumb
@@ -64,8 +58,9 @@ export function setSettingsMainWindow(w: BrowserWindow | null): void {
  */
 export function configureSettingsIo(): void {
   handleInvoke('chickadee:export-settings', async (_e, json: string): Promise<string | null> => {
-    if (!mainWindow || mainWindow.isDestroyed()) return null;
-    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+    const win = getMainWindow();
+    if (!win) return null;
+    const { canceled, filePath } = await dialog.showSaveDialog(win, {
       defaultPath: join(app.getPath('downloads'), 'chickadee-settings.json'),
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });
@@ -74,8 +69,9 @@ export function configureSettingsIo(): void {
     return filePath;
   });
   handleInvoke('chickadee:import-settings', async (): Promise<string | null> => {
-    if (!mainWindow || mainWindow.isDestroyed()) return null;
-    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    const win = getMainWindow();
+    if (!win) return null;
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       properties: ['openFile'],
       filters: [{ name: 'JSON', extensions: ['json'] }],
     });

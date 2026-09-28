@@ -1,11 +1,12 @@
 import { existsSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { app, clipboard, dialog, nativeImage, net, protocol, type BrowserWindow } from 'electron';
+import { app, clipboard, dialog, nativeImage, net, protocol } from 'electron';
 import { CHAT_IMAGE_EXTS, MAX_CHAT_IMAGE_BYTES, sanitizeContentHash, type ChatImageMime } from '@chickadee/shared';
 import { createContentCache } from './contentCache';
 import { markOfTheWeb } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
+import { getMainWindow, pushToRenderer } from './mainWindow';
 import type { ChatImageStorageStats } from '../ipc/channels';
 
 /**
@@ -26,16 +27,6 @@ const images = createContentCache('chat-image-cache', Object.values(CHAT_IMAGE_E
 /** A mime's extension, or null; `Object.hasOwn` because an inherited key like 'toString' must not pass. */
 function extOf(mime: unknown): string | null {
   return typeof mime === 'string' && Object.hasOwn(CHAT_IMAGE_EXTS, mime) ? CHAT_IMAGE_EXTS[mime as ChatImageMime] : null;
-}
-
-let mainWindow: BrowserWindow | null = null;
-
-export function setChatImageMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
-
-function pushToRenderer(channel: string, payload?: unknown): void {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 }
 
 async function imageStats(): Promise<ChatImageStorageStats> {
@@ -95,10 +86,11 @@ export function configureChatImageCache(): Promise<unknown> {
   handleInvoke('chickadee:chat-image-save-as', async (_e, hash: unknown, mime: unknown): Promise<void> => {
     const h = sanitizeContentHash(hash);
     const ext = extOf(mime);
-    if (!h || !ext || !mainWindow) return;
+    const win = getMainWindow();
+    if (!h || !ext || !win) return;
     const source = images.path(h, ext);
     if (!existsSync(source)) return;
-    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, { defaultPath: `chickadee-${h.slice(0, 8)}${ext}` });
+    const { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: `chickadee-${h.slice(0, 8)}${ext}` });
     if (canceled || !filePath) return;
     await copyFile(source, filePath);
     await markOfTheWeb(filePath);

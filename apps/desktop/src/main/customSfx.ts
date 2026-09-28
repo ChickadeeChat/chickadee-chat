@@ -4,7 +4,7 @@ import { readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, dialog } from 'electron';
 import { handleInvoke } from './ipcHandle';
-import type { BrowserWindow } from 'electron';
+import { getMainWindow } from './mainWindow';
 import { CUSTOM_SFX_SLOTS, sanitizeCustomSfxSlot, type CustomSfxSlot } from '@chickadee/shared';
 import { SUPPORTED_AUDIO_EXTENSIONS } from './soundboardLibraryLogic';
 import { transcodeClip } from './soundboardTranscode';
@@ -28,12 +28,6 @@ function slotPath(slot: CustomSfxSlot): string {
   return join(customSfxDir(), `${slot}.mp3`);
 }
 
-let mainWindow: BrowserWindow | null = null;
-
-export function setCustomSfxMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
-
 export function configureCustomSfx(): void {
   mkdirSync(customSfxDir(), { recursive: true });
 
@@ -41,9 +35,10 @@ export function configureCustomSfx(): void {
     'chickadee:custom-sfx-choose',
     async (_e, slotArg: unknown): Promise<{ durationMs: number } | { error: string } | null> => {
       const slot = sanitizeCustomSfxSlot(slotArg);
-      if (!slot || !mainWindow || mainWindow.isDestroyed()) return null;
+      const win = getMainWindow();
+      if (!slot || !win) return null;
 
-      const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      const { canceled, filePaths } = await dialog.showOpenDialog(win, {
         title: 'Choose a sound',
         properties: ['openFile'],
         filters: [{ name: 'Audio', extensions: [...SUPPORTED_AUDIO_EXTENSIONS].map((ext) => ext.slice(1)) }],

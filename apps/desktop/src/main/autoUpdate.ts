@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import { handleInvoke } from './ipcHandle';
 import { autoUpdater } from 'electron-updater';
-import type { BrowserWindow } from 'electron';
+import { pushToRenderer } from './mainWindow';
 
 /** There is no "installed app" for the portable .exe to replace. electron-builder sets this env var for portable launches. */
 function isPortable(): boolean {
@@ -11,7 +11,6 @@ function isPortable(): boolean {
 const STARTUP_CHECK_DELAY_MS = 10_000;
 const RECHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
-let mainWindow: BrowserWindow | null = null;
 // Distinguishes a user-clicked "Check for Updates" (Settings/About) from the
 // silent background checks — only the manual path gets "you're up to date" /
 // error feedback; a silent check that finds nothing stays silent.
@@ -19,14 +18,6 @@ let manualCheckPending = false;
 // Once a check has found something, further background polls are pointless
 // (and would otherwise re-fire 'update-available' while the user is mid-flow).
 let updateFound = false;
-
-export function setAutoUpdateMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
-
-function send(channel: string, ...args: unknown[]): void {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, ...args);
-}
 
 function checkForUpdates(): void {
   if (updateFound) return;
@@ -46,7 +37,7 @@ export function configureAutoUpdate(): void {
   autoUpdater.autoInstallOnAppQuit = true;
 
   autoUpdater.on('checking-for-update', () => {
-    if (manualCheckPending) send('chickadee:update-checking');
+    if (manualCheckPending) pushToRenderer('chickadee:update-checking');
   });
   autoUpdater.on('update-available', (info) => {
     updateFound = true;
@@ -58,26 +49,26 @@ export function configureAutoUpdate(): void {
     // Atom feed instead, whose <content> is rendered HTML and would need a
     // second, tag-stripping parser. Narrowed here so only the format
     // parseChangelog() reads can ever reach the renderer.
-    send('chickadee:update-available', {
+    pushToRenderer('chickadee:update-available', {
       version: info.version,
       releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : null,
     });
     manualCheckPending = false;
   });
   autoUpdater.on('update-not-available', () => {
-    if (manualCheckPending) send('chickadee:update-not-available');
+    if (manualCheckPending) pushToRenderer('chickadee:update-not-available');
     manualCheckPending = false;
   });
   autoUpdater.on('error', (err) => {
     console.error('autoUpdater error', err);
-    if (manualCheckPending) send('chickadee:update-error', err.message);
+    if (manualCheckPending) pushToRenderer('chickadee:update-error', err.message);
     manualCheckPending = false;
   });
   autoUpdater.on('download-progress', (progress) => {
-    send('chickadee:update-download-progress', { percent: progress.percent });
+    pushToRenderer('chickadee:update-download-progress', { percent: progress.percent });
   });
   autoUpdater.on('update-downloaded', (info) => {
-    send('chickadee:update-downloaded', { version: info.version });
+    pushToRenderer('chickadee:update-downloaded', { version: info.version });
   });
 
   handleInvoke('chickadee:check-for-updates', () => {

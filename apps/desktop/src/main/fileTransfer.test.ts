@@ -60,7 +60,8 @@ async function setup(): Promise<void> {
 
   vi.resetModules();
   const transfer = await import('./fileTransfer');
-  transfer.setFileTransferMainWindow({ isDestroyed: () => false } as never);
+  const { setMainWindow } = await import('./mainWindow');
+  setMainWindow({ isDestroyed: () => false } as never);
   transfer.configureFileTransfer();
 }
 

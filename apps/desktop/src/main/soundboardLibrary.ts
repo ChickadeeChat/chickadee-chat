@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, dialog } from 'electron';
-import type { BrowserWindow } from 'electron';
 import {
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   isStoredTrim,
@@ -34,6 +33,7 @@ import {
 import { transcodeClip, type TranscodeProfile } from './soundboardTranscode';
 import { createContentCache } from './contentCache';
 import { handleInvoke } from './ipcHandle';
+import { getMainWindow, pushToRenderer } from './mainWindow';
 
 /**
  * A content-addressed cache shared by local ingest AND P2P-synced clips, plus
@@ -101,18 +101,6 @@ function persistManifest(): void {
     atomicWriteFileSync(manifestPath(), serializeManifest());
   } catch {
     // Best-effort: a failed write only loses this change, not the live list.
-  }
-}
-
-let mainWindow: BrowserWindow | null = null;
-
-export function setSoundboardMainWindow(w: BrowserWindow | null): void {
-  mainWindow = w;
-}
-
-function pushToRenderer(channel: string, payload: unknown): void {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send(channel, payload);
   }
 }
 
@@ -222,8 +210,9 @@ export function configureSoundboard(): Promise<void> {
   });
 
   handleInvoke('chickadee:soundboard-add-files', async (_e, groupId: unknown): Promise<{ errors: string[] }> => {
-    if (!mainWindow || mainWindow.isDestroyed()) return { errors: [] };
-    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    const win = getMainWindow();
+    if (!win) return { errors: [] };
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
       title: 'Add sounds',
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Audio', extensions: [...SUPPORTED_AUDIO_EXTENSIONS].map((ext) => ext.slice(1)) }],
