@@ -4,6 +4,7 @@ import {
   BrowserWindow,
   clipboard,
   globalShortcut,
+  Menu,
   nativeImage,
   protocol,
   session,
@@ -271,6 +272,10 @@ app.whenReady().then(() => {
 
   // Reconcile OS-level prefs with the persisted settings on launch.
   app.setLoginItemSettings({ openAtLogin: getSettings().launchOnStartup });
+
+  // Electron's default menu binds Ctrl+R (a renderer reload drops the call) and
+  // zoom keys that bypass UI Scale. Dev keeps it for reload and DevTools.
+  if (app.isPackaged) Menu.setApplicationMenu(null);
 
   // Synchronous settings handoff to the preload (replaces passing settings via argv,
   // which has a length limit the base64 avatar could overflow). Registered before
