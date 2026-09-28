@@ -22,17 +22,14 @@ export interface LocalMedia {
   localStream: MediaStream | null;
   micError: string | null;
   analyserNode: AnalyserNode | null;
-  micEnabledRef: RefObject<boolean>;
   ensureLocalStream: () => Promise<MediaStream | null>;
   /** Start acquiring the mic early (called on Join so the prompt shows promptly). */
   prepareMedia: () => void;
-  toggleMic: () => void;
   setMicEnabled: (on: boolean) => void;
   setNoiseSuppression: (on: boolean) => void;
   setEchoCancellation: (on: boolean) => void;
   setAutoGainControl: (on: boolean) => void;
   setInputDevice: (deviceId: string) => void;
-  setMicError: (error: string | null) => void;
   /** Stop the mic and drop every node/ref pointing at it (mesh teardown). */
   resetLocalMedia: () => void;
 }
@@ -197,10 +194,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     [],
   );
 
-  const toggleMic = useCallback(() => {
-    setMicEnabledExt(!micEnabledRef.current);
-  }, [setMicEnabledExt]);
-
   // Apply a device-level audio constraint live to the raw mic track (the
   // processed/destination track ignores these); best-effort, fully applies on
   // the next mic acquisition.
@@ -313,16 +306,13 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     localStream,
     micError,
     analyserNode,
-    micEnabledRef,
     ensureLocalStream,
     prepareMedia,
-    toggleMic,
     setMicEnabled: setMicEnabledExt,
     setNoiseSuppression,
     setEchoCancellation,
     setAutoGainControl,
     setInputDevice,
-    setMicError,
     resetLocalMedia,
   };
 }

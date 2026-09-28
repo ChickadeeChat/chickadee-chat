@@ -62,7 +62,6 @@ export interface PeerMesh {
   remote: Record<PeerId, RemoteMedia>;
   /** Start acquiring the mic early (called on Join so the prompt shows promptly). */
   prepareMedia: () => void;
-  toggleMic: () => void;
   setMicEnabled: (on: boolean) => void;
   setNoiseSuppression: (on: boolean) => void;
   setEchoCancellation: (on: boolean) => void;
@@ -225,7 +224,6 @@ export function usePeerMesh(
     analyserNode,
     ensureLocalStream,
     prepareMedia,
-    toggleMic,
     setMicEnabled,
     setNoiseSuppression,
     setEchoCancellation,
@@ -678,7 +676,6 @@ export function usePeerMesh(
     screenError,
     remote,
     prepareMedia,
-    toggleMic,
     setMicEnabled,
     setNoiseSuppression,
     setEchoCancellation,

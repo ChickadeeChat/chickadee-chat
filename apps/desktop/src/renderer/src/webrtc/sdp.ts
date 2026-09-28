@@ -101,12 +101,3 @@ export function tuneOpusSdp(sdp: string, opts: SdpTuning = {}): string {
   }
   return out.join('\r\n');
 }
-
-/**
- * Backward-compatible shorthand: enable Opus DTX only (no bitrate/stereo changes).
- * Kept as a named export for the existing unit tests and any callers that just
- * want DTX. New callers should prefer {@link tuneOpusSdp} with explicit options.
- */
-export function enableOpusDtx(sdp: string): string {
-  return tuneOpusSdp(sdp, {});
-}
