@@ -2,71 +2,98 @@
 import { Profiler } from 'react';
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, act } from '@testing-library/react';
-import type { Peer, ServerMessage, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
+import type { ClientMessage, Peer, ServerMessage, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
 import { subscribeSoundboardLibrary } from '../lib/soundboardLibrary';
 import { resetPresence, writePresence } from '../lib/presence';
 import { applyPresenceUpdate } from '../hooks/presenceReducer';
+import { useSoundboardSync, type SoundboardSyncArgs } from '../hooks/useSoundboardSync';
+import { FakeDataChannel, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
+import { SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy';
 import { SoundboardPanel } from './SoundboardPanel';
 
+// The panel reads the library mirror, which connects once per file: this
+// captures its push so each test can hand it the library it needs.
+let pushLibrary: (library: SoundboardLibrary) => void = () => {};
+
+/** The clip cache as main holds it: what is on disk, and the two pushes it sends. */
+const disk = new Set<string>();
+const added = new Set<(hash: string) => void>();
+const cleared = new Set<() => void>();
+const soundboard = {
+  listLibrary: () => Promise.resolve({ clips: [], groups: [] }),
+  onLibraryChanged: (receive: (library: SoundboardLibrary) => void) => {
+    pushLibrary = receive;
+    return () => {};
+  },
+  cache: {
+    hasMany: vi.fn(async (hashes: string[]) => hashes.map((hash) => disk.has(hash))),
+    beginWrite: vi.fn(async () => true),
+    writeChunk: vi.fn(async () => {}),
+    endWrite: vi.fn(async (hash: string) => {
+      disk.add(hash);
+      for (const listener of added) listener(hash);
+    }),
+    abortWrite: vi.fn(async () => {}),
+    onAdded: (listener: (hash: string) => void) => {
+      added.add(listener);
+      return () => added.delete(listener);
+    },
+  },
+  storage: {
+    onCleared: (listener: () => void) => {
+      cleared.add(listener);
+      return () => cleared.delete(listener);
+    },
+  },
+};
+
+function clearSynced(): void {
+  disk.clear();
+  for (const listener of cleared) listener();
+}
+
+beforeAll(() => {
+  window.chickadee = { soundboard } as unknown as typeof window.chickadee;
+  subscribeSoundboardLibrary(() => {});
+});
+
+beforeEach(() => resetPresence());
+
+afterEach(() => {
+  cleanup();
+  disk.clear();
+});
+
+const baseProps = {
+  presetsEnabled: true,
+  customEnabled: true,
+  iconsEnabled: true,
+  labelsEnabled: true,
+  keybindDisplay: 'off' as const,
+  hotkeys: [],
+  selfName: 'Alice',
+  selfAccent: '#ff6700',
+  onTrigger: vi.fn(),
+  subscribeRests: () => () => {},
+};
+
+const HASH = 'a'.repeat(64);
+const bob = {
+  id: 'peer-1',
+  userId: 'user-bob',
+  displayName: 'Bob',
+  accentColor: '#33ccff',
+  soundboardClips: [{ hash: HASH, name: 'Bob Clip', durationMs: 1000, sizeBytes: 4, group: 'g' }],
+} as unknown as Peer;
+const bobInTheRoom = (): void => writePresence((s) => ({ ...s, peers: [bob] }));
+
+const bobTile = (container: HTMLElement): HTMLButtonElement =>
+  [...container.querySelectorAll<HTMLButtonElement>('.soundboard-panel__tile')].find((tile) =>
+    tile.textContent?.includes('Bob Clip'),
+  )!;
+
 describe('SoundboardPanel', () => {
-  // The panel reads the library mirror, which connects once per file: this
-  // captures its push so each test can hand it the library it needs.
-  let pushLibrary: (library: SoundboardLibrary) => void = () => {};
-  /** What the cache probe answers for every peer clip. */
-  let cached = false;
-  let clearSynced: () => void = () => {};
-
-  beforeAll(() => {
-    window.chickadee = {
-      soundboard: {
-        listLibrary: () => Promise.resolve({ clips: [], groups: [] }),
-        onLibraryChanged: (receive: (library: SoundboardLibrary) => void) => {
-          pushLibrary = receive;
-          return () => {};
-        },
-        cache: { hasMany: (hashes: string[]) => Promise.resolve(hashes.map(() => cached)), onAdded: () => () => {} },
-        storage: {
-          onCleared: (listener: () => void) => {
-            clearSynced = listener;
-            return () => {};
-          },
-        },
-      },
-    } as unknown as typeof window.chickadee;
-    subscribeSoundboardLibrary(() => {});
-  });
-
-  beforeEach(() => resetPresence());
-
-  afterEach(() => {
-    cleanup();
-    act(() => pushLibrary({ clips: [], groups: [] }));
-    cached = false;
-  });
-
-  const bob = {
-    id: 'peer-1',
-    userId: 'user-bob',
-    displayName: 'Bob',
-    accentColor: '#33ccff',
-    soundboardClips: [
-      { hash: 'a'.repeat(64), name: 'Bob Clip', durationMs: 1000, sizeBytes: 1024 },
-    ],
-  } as unknown as Peer;
-  const bobInTheRoom = (): void => writePresence((s) => ({ ...s, peers: [bob] }));
-
-  const baseProps = {
-    presetsEnabled: true,
-    customEnabled: true,
-    iconsEnabled: true,
-    labelsEnabled: true,
-    keybindDisplay: 'off' as const,
-    hotkeys: [],
-    selfName: 'Alice',
-    selfAccent: '#ff6700',
-    onTrigger: vi.fn(),
-    subscribeRests: () => () => {},
-  };
+  afterEach(() => act(() => pushLibrary({ clips: [], groups: [] })));
 
   it('renders settings cog button and calls onOpenSettings on click', () => {
     const onOpenSettings = vi.fn();
@@ -128,17 +155,13 @@ describe('SoundboardPanel', () => {
   // Clearing them deletes the bytes behind a peer's tiles, which moves neither
   // the roster nor what the peer advertises.
   it('asks the cache again once the synced sounds are cleared', async () => {
-    cached = true;
+    disk.add(HASH);
     bobInTheRoom();
     const { container } = render(<SoundboardPanel {...baseProps} />);
-    const unavailable = (): boolean =>
-      [...container.querySelectorAll('.soundboard-panel__tile')]
-        .find((tile) => tile.textContent?.includes('Bob Clip'))!
-        .classList.contains('soundboard-panel__tile--unavailable');
+    const unavailable = (): boolean => bobTile(container).classList.contains('soundboard-panel__tile--unavailable');
     await act(async () => {});
     expect(unavailable()).toBe(false);
 
-    cached = false;
     await act(async () => clearSynced());
 
     expect(unavailable()).toBe(true);
@@ -191,3 +214,128 @@ describe('SoundboardPanel', () => {
   });
 });
 
+// The panel as App mounts it: fed by the real sync hook, over fake RTC and the
+// cache mock above, so what a tile says is pinned end to end.
+describe('SoundboardPanel over its sync', () => {
+  let restoreRtc: () => void;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    restoreRtc = installRtcFakes();
+    vi.clearAllMocks();
+    bobInTheRoom();
+  });
+  afterEach(() => {
+    restoreRtc();
+    vi.useRealTimers();
+  });
+
+  const flush = (ms = 1): Promise<void> =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  function mount() {
+    const sent: ClientMessage[] = [];
+    let listener: ((message: ServerMessage) => void) | null = null;
+    const args: SoundboardSyncArgs = {
+      send: (message) => void sent.push(message as ClientMessage),
+      subscribe: (l) => {
+        listener = l;
+        return () => {
+          listener = null;
+        };
+      },
+      iceServers: [],
+      enabled: true,
+      customEnabled: true,
+      activeOwnHashes: new Set(),
+    };
+    let hostRenders = 0;
+    function Host({ open }: { open: boolean }): React.JSX.Element | null {
+      hostRenders += 1;
+      const sync = useSoundboardSync(args);
+      return open ? <SoundboardPanel {...baseProps} pendingHashes={sync.pendingHashes} /> : null;
+    }
+    const view = render(<Host open />);
+    const deliver = (msg: Record<string, unknown>): void => {
+      act(() => listener?.({ from: 'peer-1', ...msg } as unknown as ServerMessage));
+    };
+    const requests = () =>
+      sent.filter((m) => m.type === 'soundboard-fetch-request') as (ClientMessage & { requestId: string })[];
+    // One clip over one link, the way the pull receives it.
+    const land = async (requestId: string): Promise<void> => {
+      deliver({ type: 'soundboard-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'x' } });
+      await flush();
+      const dc = new FakeDataChannel(requestId);
+      act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
+      dc.readyState = 'open';
+      dc.deliver(new ArrayBuffer(4));
+      dc.deliverControl({ t: 'done' });
+      await flush();
+    };
+    return {
+      tile: () => bobTile(view.container),
+      count: () => view.container.querySelector('.soundboard-panel__section-count')?.textContent ?? null,
+      setOpen: (open: boolean) => view.rerender(<Host open={open} />),
+      hostRenders: () => hostRenders,
+      deliver,
+      requests,
+      land,
+    };
+  }
+
+  const NOT_AVAILABLE = 'Bob Clip — not available from this peer yet';
+  const SYNCING = 'Bob Clip — syncing…';
+
+  it('lights a clip already on disk before any pull starts', async () => {
+    disk.add(HASH);
+    const m = mount();
+    await flush();
+    expect(m.tile().disabled).toBe(false);
+
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.requests()).toEqual([]);
+  });
+
+  it('says a missing clip is not available, then syncing, then plays it once it lands', async () => {
+    const m = mount();
+    await flush();
+    expect(m.tile().disabled).toBe(true);
+    expect(m.tile().title).toBe(NOT_AVAILABLE);
+
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    const [req] = m.requests();
+    expect(m.tile().title).toBe(SYNCING);
+    expect(m.count()).toBe('0/1');
+
+    await m.land(req.requestId);
+    expect(m.tile().disabled).toBe(false);
+    expect(m.tile().title).toBe('Bob Clip');
+    expect(m.count()).toBeNull();
+  });
+
+  it('dims a synced clip on Clear synced sounds, and asks for it again', async () => {
+    disk.add(HASH);
+    const m = mount();
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.tile().disabled).toBe(false);
+
+    await act(async () => clearSynced());
+    await flush();
+    expect(m.tile().title).toBe(NOT_AVAILABLE);
+
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.requests()).toHaveLength(1);
+    expect(m.tile().title).toBe(SYNCING);
+  });
+
+  it('says a declined clip is not available', async () => {
+    const m = mount();
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    const [req] = m.requests();
+    m.deliver({ type: 'soundboard-fetch-cancel', requestId: req.requestId, reason: 'busy' });
+    await flush();
+    expect(m.tile().title).toBe(NOT_AVAILABLE);
+    expect(m.count()).toBeNull();
+  });
+});
