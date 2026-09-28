@@ -69,6 +69,15 @@ export function initialHealth(now: number): LinkHealth {
   };
 }
 
+/**
+ * The entry for a relinked pair, on either end: the fresh pc's counters restart
+ * at zero (against the old baseline, flowing packets would read as a stall), and
+ * its build starts the connect clock anew. The ladder itself carries over.
+ */
+export function rebuiltHealth(h: LinkHealth, now: number): LinkHealth {
+  return { ...h, packets: 0, lastAdvanceAt: now, degradedAt: null, createdAt: now };
+}
+
 /** Minimal shape of the RTCStats entries the extractor cares about. */
 export interface StatsEntry {
   type?: string;
@@ -94,7 +103,7 @@ export function sumInboundAudioPackets(entries: StatsEntry[]): number {
  * dispatch: 'restart-ice' (in-place, cheapest), 'relink' (rebuild the one link,
  * fresh pc both sides), or 'give-up'.
  *
- * A relink resets the packet baseline, since a fresh pc's counters restart at 0.
+ * A relink rebuilds the entry (`rebuiltHealth`), baseline and connect clock.
  * Recovery from ANY phase is packets advancing, whatever the state label — or,
  * for a link that has never received, reaching 'connected' at all.
  */
@@ -121,13 +130,10 @@ export function evaluateHealth(
 
   const relink = (): { next: LinkHealth; action: HealthAction } => ({
     next: {
-      ...tracked,
+      ...rebuiltHealth(tracked, now),
       phase: 'relinking',
       deadline: now + RELINK_VERIFY_MS,
       relinkAttempts: tracked.relinkAttempts + 1,
-      packets: 0,
-      lastAdvanceAt: now,
-      degradedAt: null,
     },
     action: 'relink',
   });

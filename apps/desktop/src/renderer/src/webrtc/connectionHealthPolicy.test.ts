@@ -10,6 +10,7 @@ import {
   deriveHealthUi,
   evaluateHealth,
   initialHealth,
+  rebuiltHealth,
   reconcileMesh,
   sumInboundAudioPackets,
   type LinkHealth,
@@ -108,6 +109,33 @@ describe('evaluateHealth — connect timeout (lost offer/answer)', () => {
     const h = { ...liveHealth(), createdAt: T0 - 60_000 };
     const { action } = evaluateHealth(h, 'connecting', 500, T0 + STALL_AFTER_MS - 1);
     expect(action).toBe('none');
+  });
+
+  // The next timeout measures the rebuilt pair's own build, on both ends.
+  it('restarts the connect clock at a relink', () => {
+    const t = T0 + MESH_CONNECT_TIMEOUT_MS;
+    const { next } = evaluateHealth(initialHealth(T0), 'connecting', 0, t);
+    expect(next.createdAt).toBe(t);
+  });
+});
+
+describe('rebuiltHealth', () => {
+  it('resets the packet baseline and the connect clock, and keeps the ladder', () => {
+    const h: LinkHealth = {
+      ...liveHealth(),
+      phase: 'restarting',
+      deadline: T0 + 5_000,
+      relinkAttempts: 2,
+      degradedAt: T0 - 1_000,
+      createdAt: T0 - 60_000,
+    };
+    expect(rebuiltHealth(h, T0 + 1_000)).toEqual({
+      ...h,
+      packets: 0,
+      lastAdvanceAt: T0 + 1_000,
+      degradedAt: null,
+      createdAt: T0 + 1_000,
+    });
   });
 });
 

@@ -15,6 +15,7 @@ import {
   deriveHealthUi,
   evaluateHealth,
   initialHealth,
+  rebuiltHealth,
   reconcileMesh,
   sumInboundAudioPackets,
   type HealthPhase,
@@ -384,11 +385,8 @@ export function usePeerMesh(
    */
   const relinkPeer = useCallback(
     (peerId: PeerId) => {
-      // No health/baseline reset here: the reducer's relink transition already
-      // returned the reset state (packets 0, fresh lastAdvanceAt) and the tick
-      // stored it in healthRef BEFORE dispatching this action. Only the
-      // RECEIVER's `case 'relink'` handler resets manually — it never runs the
-      // reducer transition.
+      // No health reset here: the tick stored the reducer's relink transition,
+      // which rebuilds the entry, before dispatching this action.
       dropLinkForRebuild(peerId);
       send({ type: 'relink', to: peerId });
       ensureLink(peerId);
@@ -567,23 +565,12 @@ export function usePeerMesh(
         case 'relink': {
           // The peer is rebuilding our pair: drop our side and wait — its fresh
           // offer follows on this socket (FIFO) and the offer case above
-          // recreates the link. Reset the packet baseline: the fresh pc's
-          // counters restart at zero, and against the old baseline the monitor
-          // would misread flowing packets as a stall. If the offer got lost
-          // too, the reconcile backstop recreates the link from our side.
+          // recreates the link. The entry is rebuilt here because this end never
+          // runs the reducer's relink transition. If the offer got lost too, the
+          // reconcile backstop recreates the link from our side.
           dropLinkForRebuild(msg.from);
           const h = healthRef.current.get(msg.from);
-          if (h) {
-            // createdAt resets too: the pair build starts anew, so the
-            // connect-timeout clock must not count the old link's lifetime.
-            healthRef.current.set(msg.from, {
-              ...h,
-              packets: 0,
-              lastAdvanceAt: Date.now(),
-              degradedAt: null,
-              createdAt: Date.now(),
-            });
-          }
+          if (h) healthRef.current.set(msg.from, rebuiltHealth(h, Date.now()));
           break;
         }
         case 'screen-state':
