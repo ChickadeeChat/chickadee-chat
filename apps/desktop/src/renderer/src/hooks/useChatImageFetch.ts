@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import type { ChatImageMeta } from '@chickadee/shared';
-import { lazyIo } from '../lib/saveIo';
+import { cacheWriteIo } from '../lib/saveIo';
 import { readPresence } from '../lib/presence';
 import type { Pull } from '../webrtc/pull';
 import type { ReceiverIo } from '../webrtc/transferQueue';
@@ -30,12 +30,8 @@ export interface ChatImageFetch {
 }
 
 const cacheIo = ({ hash, mime }: PendingImage): ReceiverIo => {
-  const cache = window.chickadee.chatImages.cache;
-  return lazyIo(() => cache.beginWrite(hash, mime), {
-    write: (chunk) => cache.writeChunk(hash, chunk),
-    finish: () => cache.endWrite(hash),
-    abort: () => cache.abortWrite(hash),
-  });
+  const { cache } = window.chickadee.chatImages;
+  return cacheWriteIo(cache, hash, () => cache.beginWrite(hash, mime));
 };
 
 /**

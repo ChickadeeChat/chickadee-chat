@@ -2,6 +2,7 @@ import { makeBatchFileId } from '../webrtc/fileTransferPolicy';
 import type { ReceiverIo } from '../webrtc/transferQueue';
 
 type FileTransferBridge = Window['chickadee']['fileTransfer'];
+type CacheBridge = Window['chickadee']['soundboard']['cache'] | Window['chickadee']['chatImages']['cache'];
 
 /** Gives back a claimed destination: one file's open save (its `.part` goes too), or a batch's folder. */
 export function releaseDestination(bridge: FileTransferBridge, id: string, single: boolean): void {
@@ -66,6 +67,15 @@ export function lazyIo(open: () => Promise<boolean>, io: ReceiverIo): ReceiverIo
     },
     abort: () => (opened ? io.abort() : Promise.resolve()),
   };
+}
+
+/** One hash written into a content cache; `begin` opens its `.part` on the first write. */
+export function cacheWriteIo(cache: CacheBridge, hash: string, begin: () => Promise<boolean>): ReceiverIo {
+  return lazyIo(begin, {
+    write: (chunk) => cache.writeChunk(hash, chunk),
+    finish: () => cache.endWrite(hash),
+    abort: () => cache.abortWrite(hash),
+  });
 }
 
 /** One file of a batch whose folder main authorized under `batchId`. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { lazyIo } from '../lib/saveIo';
+import { cacheWriteIo } from '../lib/saveIo';
 import { readPresence } from '../lib/presence';
 import { usePresence } from './usePresence';
 import type { ClipAvailability } from '../lib/soundboardSections';
@@ -39,12 +39,8 @@ export interface SoundboardFetch {
 }
 
 const cacheIo = (hash: string): ReceiverIo => {
-  const cache = window.chickadee.soundboard.cache;
-  return lazyIo(() => cache.beginWrite(hash), {
-    write: (chunk) => cache.writeChunk(hash, chunk),
-    finish: () => cache.endWrite(hash),
-    abort: () => cache.abortWrite(hash),
-  });
+  const { cache } = window.chickadee.soundboard;
+  return cacheWriteIo(cache, hash, () => cache.beginWrite(hash));
 };
 
 function createClipStore() {
