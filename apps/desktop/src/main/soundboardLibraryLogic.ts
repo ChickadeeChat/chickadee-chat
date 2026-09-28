@@ -107,6 +107,7 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
   if (icon) result = { ...result, icon };
   if (color) result = { ...result, color };
   if (trim) result = { ...result, trim };
+  if (!entry.shared && typeof v.parkedIn === 'string') result = { ...result, parkedIn: v.parkedIn };
   return result;
 }
 
@@ -194,7 +195,7 @@ export function normalizeManifestFile(parsed: unknown): SoundboardLibrary | null
  */
 export function addManifestClip(
   manifest: SoundboardLibraryClip[],
-  clip: { hash: string; name: string; durationMs: number; sizeBytes: number },
+  clip: { hash: string; name: string; durationMs: number; sizeBytes: number; parkedIn?: string },
   maxClips: number = MAX_LOCAL_SOUNDBOARD_CLIPS,
   groupId: string = UNGROUPED_GROUP_ID,
   shared = false,
@@ -231,8 +232,11 @@ export function addIngestedClip(
 ): LibraryStep<'added' | 'duplicate' | 'full'> {
   const groups = library.groups.length > 0 ? library.groups : defaultGroups();
   const target = typeof groupId === 'string' && groups.some((g) => g.id === groupId) ? groupId : groups[0]!.id;
-  const shared = defaultSharedForGroup(library.clips, target) && remainingActiveSlots(library.clips) > 0;
-  const added = addManifestClip(library.clips, clip, MAX_LOCAL_SOUNDBOARD_CLIPS, target, shared);
+  const groupOn = defaultSharedForGroup(library.clips, target);
+  const shared = groupOn && remainingActiveSlots(library.clips) > 0;
+  // Into a group that is off but remembers a set, the clip joins the set, so it returns with the group.
+  const entry = !groupOn && remembers(library.clips, target) ? { ...clip, parkedIn: target } : clip;
+  const added = addManifestClip(library.clips, entry, MAX_LOCAL_SOUNDBOARD_CLIPS, target, shared);
   if (!added.changed) return { library, result: added.error === 'cap' ? 'full' : 'duplicate', unlink: [] };
   return { library: { clips: added.manifest, groups }, result: 'added', unlink: [] };
 }
@@ -469,7 +473,35 @@ export function setClipShared(
   const clip = clips.find((c) => c.hash === hash);
   if (!clip) return { clips };
   if (shared && !clip.shared && remainingActiveSlots(clips) === 0) return { error: 'too-many-active-clips' };
-  return { clips: clips.map((c) => (c.hash === hash ? { ...c, shared } : c)) };
+  return { clips: clips.map((c) => (c.hash !== hash ? c : shared ? activated(c) : { ...c, shared })) };
+}
+
+/**
+ * A group switched off REMEMBERS what was on: its active clips are parked in it,
+ * and switching it back on restores exactly those, so a hand-picked subset
+ * survives the round trip instead of coming back as the top of the list. Clips
+ * parked earlier stay parked, so the memory accumulates until the group is next
+ * switched on. Only an inactive clip is ever parked: every activation unparks.
+ */
+function parkGroups(clips: SoundboardLibraryClip[], ids: ReadonlySet<string>): SoundboardLibraryClip[] {
+  return clips.map((c) => (ids.has(c.groupId) && c.shared ? { ...c, shared: false, parkedIn: c.groupId } : c));
+}
+
+function activated(clip: SoundboardLibraryClip): SoundboardLibraryClip {
+  const next = { ...clip, shared: true };
+  delete next.parkedIn;
+  return next;
+}
+
+/** `parkedIn` names the group that parked the clip, so one moved elsewhere never counts toward its new group. */
+function remembers(clips: readonly SoundboardLibraryClip[], groupId: string): boolean {
+  return clips.some((c) => c.groupId === groupId && c.parkedIn === groupId);
+}
+
+/** What switching `groupId` on activates: the clips it parked, or every inactive one when it parked none. */
+function restoresClip(clips: readonly SoundboardLibraryClip[], groupId: string): (c: SoundboardLibraryClip) => boolean {
+  const remembered = remembers(clips, groupId);
+  return (c) => c.groupId === groupId && !c.shared && (!remembered || c.parkedIn === groupId);
 }
 
 /**
@@ -490,7 +522,8 @@ export function setClipShared(
  *
  * The clicked group is expressed intent and what was already on is not, so this
  * honours the click in full at the smallest cost to prior state. The one case it
- * cannot save is a base group that is the only thing left to take.
+ * cannot save is a base group that is the only thing left to take. An evicted
+ * group is parked, not wiped, so swapping back restores its own subset.
  */
 export function makeRoomForGroup(
   clips: SoundboardLibraryClip[],
@@ -499,7 +532,8 @@ export function makeRoomForGroup(
 ): SoundboardLibraryClip[] {
   const activeIn = (id: string): number =>
     clips.reduce((n, c) => (c.groupId === id && c.shared ? n + 1 : n), 0);
-  const needed = clips.reduce((n, c) => (c.groupId === groupId && !c.shared ? n + 1 : n), 0);
+  const restores = restoresClip(clips, groupId);
+  const needed = clips.reduce((n, c) => (restores(c) ? n + 1 : n), 0);
   let free = remainingActiveSlots(clips);
   if (needed === 0 || free >= needed) return clips;
 
@@ -513,13 +547,13 @@ export function makeRoomForGroup(
     free += active;
   }
   if (evict.size === 0) return clips;
-  return clips.map((c) => (evict.has(c.groupId) && c.shared ? { ...c, shared: false } : c));
+  return parkGroups(clips, evict);
 }
 
 /**
- * The bulk arm of the same switch: one call rewrites every clip in the
- * group, so a "share all of these" click stays ONE persist and ONE
- * space-wide manifest broadcast rather than one per clip.
+ * The bulk arm of the same switch: one call switches the whole group, so a
+ * click stays ONE persist and ONE space-wide manifest broadcast rather than one
+ * per clip. Off parks the group; on restores what it parked (`restoresClip`).
  *
  * **It FILLS rather than refuses.** More clips than free slots activates as
  * many as fit, in list order, and leaves the group Partial — refusing
@@ -532,19 +566,18 @@ export function setGroupShared(
   groupId: string,
   shared: boolean,
 ): { clips: SoundboardLibraryClip[]; skipped: number } {
-  if (!shared) {
-    return { clips: clips.map((c) => (c.groupId === groupId ? { ...c, shared: false } : c)), skipped: 0 };
-  }
+  if (!shared) return { clips: parkGroups(clips, new Set([groupId])), skipped: 0 };
+  const restores = restoresClip(clips, groupId);
   let slots = remainingActiveSlots(clips);
   let skipped = 0;
   const next = clips.map((c) => {
-    if (c.groupId !== groupId || c.shared) return c;
+    if (!restores(c)) return c;
     if (slots === 0) {
       skipped += 1;
       return c;
     }
     slots -= 1;
-    return { ...c, shared: true };
+    return activated(c);
   });
   return { clips: next, skipped };
 }

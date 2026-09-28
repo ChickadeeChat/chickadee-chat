@@ -132,6 +132,8 @@ export interface SoundboardLibraryClip {
    * change the active total — which is what leaves exactly one cap gate.
    */
   shared: boolean;
+  /** Local only, never advertised: the group whose switch-off parked this clip and will restore it. Set only while inactive. */
+  parkedIn?: string;
   /** A bad icon must be STRIPPED, never a reason to reject the entry — that would delete the clip. */
   icon?: SoundboardIconName;
   /** #rrggbb. Advertised to peers like `icon`, so a clip looks the same on every screen. */

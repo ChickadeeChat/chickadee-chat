@@ -201,7 +201,7 @@ export function GroupGroup({
             type="button"
             className={shareClass}
             disabled={disabled}
-            title={`${shareTurnsOn ? 'Share' : 'Retract'} every sound in "${group.name}"`}
+            title={`${shareTurnsOn ? 'Share' : 'Retract'} "${group.name}"`}
             onClick={() => toggleGroup(group.id)}
           >
             <span>{shareLabel}</span>

@@ -92,6 +92,12 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry({ ...base, shared: true })).toEqual({ ...base, shared: true });
   });
 
+  // Load writes back whatever normalizing changed, so dropping it would forget every parked set on restart.
+  it('keeps a parked group on an inactive entry only', () => {
+    expect(normalizeManifestEntry({ ...base, parkedIn: 'cat1' })).toEqual({ ...base, parkedIn: 'cat1' });
+    expect(normalizeManifestEntry({ ...base, shared: true, parkedIn: 'cat1' })).toEqual({ ...base, shared: true });
+    expect(normalizeManifestEntry({ ...base, parkedIn: 7 })).toEqual(base);
+  });
 
   it('rejects entries missing required fields or with wrong types', () => {
     expect(normalizeManifestEntry(null)).toBeNull();
@@ -564,8 +570,8 @@ describe('setGroupShared', () => {
   const filled = (n: number, shared: boolean, groupId = 'a') =>
     Array.from({ length: n }, (_, i) => clip(`${groupId}${i}`, groupId, 'Clip', shared));
 
-  // The bulk arm: ONE call rewrites every clip in the group, which is what
-  // keeps a "share all of these" click at one persist and one broadcast.
+  // The bulk arm: ONE call switches the whole group, which is what keeps a
+  // click at one persist and one broadcast.
   it('activates every clip in the group in one write', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
     expect(setGroupShared(clips, 'a', true)).toEqual({
@@ -577,7 +583,7 @@ describe('setGroupShared', () => {
   it('leaves other groups untouched', () => {
     const clips = [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true)];
     expect(setGroupShared(clips, 'a', false)).toEqual({
-      clips: [clip('h1', 'a'), clip('h2', 'b', 'Clip', true)],
+      clips: [{ ...clip('h1', 'a'), parkedIn: 'a' }, clip('h2', 'b', 'Clip', true)],
       skipped: 0,
     });
   });
@@ -642,9 +648,81 @@ describe('setGroupShared', () => {
   it('deactivating Ungrouped works like any other group', () => {
     const clips = [clip('h1', UNGROUPED_GROUP_ID, 'Clip', true)];
     expect(setGroupShared(clips, UNGROUPED_GROUP_ID, false)).toEqual({
-      clips: [clip('h1')],
+      clips: [{ ...clip('h1'), parkedIn: UNGROUPED_GROUP_ID }],
       skipped: 0,
     });
+  });
+});
+
+describe('group memory', () => {
+  const groups = [group('a'), group('b')];
+  const toggle = (clips: SoundboardLibraryClip[], id: string, shared: boolean) =>
+    applyLibraryEdit({ clips, groups }, { type: 'set-group-shared', id, shared }, () => 'unused').library.clips;
+  const activeHashes = (clips: SoundboardLibraryClip[]) => clips.filter((c) => c.shared).map((c) => c.hash);
+  const bank = (n: number, groupId: string, on: (i: number) => boolean) =>
+    Array.from({ length: n }, (_, i) => clip(`${groupId}${i}`, groupId, 'Clip', on(i)));
+
+  // The reported bug: a hand-picked subset came back as the top of the list.
+  it('restores a hand-picked subset after switching the group off and on', () => {
+    const picked = bank(30, 'a', (i) => i === 3 || i === 17 || i === 29);
+    expect(activeHashes(toggle(toggle(picked, 'a', false), 'a', true))).toEqual(['a3', 'a17', 'a29']);
+  });
+
+  it('adds a clip switched on by hand while the group was off to what it restores', () => {
+    const off = toggle(bank(4, 'a', (i) => i < 2), 'a', false);
+    const handPicked = setClipShared(off, 'a3', true);
+    if ('error' in handPicked) throw new Error('refused');
+    expect(activeHashes(toggle(toggle(handPicked.clips, 'a', false), 'a', true))).toEqual(['a0', 'a1', 'a3']);
+  });
+
+  it('forgets a clip switched off by hand after the group was restored', () => {
+    const restored = toggle(toggle(bank(4, 'a', (i) => i < 2), 'a', false), 'a', true);
+    const dropped = setClipShared(restored, 'a0', false);
+    if ('error' in dropped) throw new Error('refused');
+    expect(activeHashes(toggle(toggle(dropped.clips, 'a', false), 'a', true))).toEqual(['a1']);
+  });
+
+  it('activates every clip once the whole group was switched off by hand', () => {
+    const restored = toggle(toggle(bank(3, 'a', (i) => i === 0), 'a', false), 'a', true);
+    const dropped = setClipShared(restored, 'a0', false);
+    if ('error' in dropped) throw new Error('refused');
+    expect(activeHashes(toggle(dropped.clips, 'a', true))).toEqual(['a0', 'a1', 'a2']);
+  });
+
+  it('unparks on every activation, by group or by hand', () => {
+    const off = toggle(bank(2, 'a', () => true), 'a', false);
+    expect(toggle(off, 'a', true).some((c) => 'parkedIn' in c)).toBe(false);
+    const one = setClipShared(off, 'a0', true);
+    if ('error' in one) throw new Error('refused');
+    expect('parkedIn' in one.clips[0]!).toBe(false);
+  });
+
+  it('ignores a clip parked in another group', () => {
+    const off = toggle(bank(2, 'a', () => true), 'a', false);
+    const moved = moveClipToGroup([...off, ...bank(2, 'b', () => false)], 'a0', 'b', null);
+    expect(activeHashes(toggle(moved, 'b', true))).toEqual(['b0', 'b1', 'a0']);
+  });
+
+  it('keeps a parked clip the cap skipped parked, to retry it next time', () => {
+    const clips = [...bank(MAX_ACTIVE_SOUNDBOARD_CLIPS - 1, 'b', () => true), ...toggle(bank(3, 'a', () => true), 'a', false)];
+    const next = setGroupShared(clips, 'a', true);
+    expect(next.skipped).toBe(2);
+    expect(next.clips.filter((c) => c.parkedIn === 'a').map((c) => c.hash)).toEqual(['a1', 'a2']);
+  });
+
+  it('parks the groups it evicts, so swapping back restores each subset', () => {
+    const base = bank(20, 'a', (i) => i % 2 === 0);
+    const other = bank(20, 'b', () => false);
+    const swapped = toggle([...base, ...other], 'b', true);
+    expect(activeHashes(swapped).every((h) => h.startsWith('b'))).toBe(true);
+    const back = toggle(swapped, 'a', true);
+    expect(activeHashes(back).filter((h) => h.startsWith('a'))).toEqual(base.filter((c) => c.shared).map((c) => c.hash));
+  });
+
+  it('makes room only for what the group restores', () => {
+    const rest = bank(22, 'b', () => true);
+    const small = toggle(bank(30, 'a', (i) => i < 3), 'a', false);
+    expect(makeRoomForGroup([...rest, ...small], groups, 'a')).toEqual([...rest, ...small]);
   });
 });
 
@@ -1015,6 +1093,17 @@ describe('addIngestedClip', () => {
     ]);
     const off = library([clip(B, 'g1')]);
     expect(addIngestedClip(off, ingested(A), 'g1').library.clips.at(-1)!.shared).toBe(false);
+  });
+
+  it('joins the set a switched-off group remembers, so it returns with the group', () => {
+    const remembering = library([{ ...clip(B, 'g1'), parkedIn: 'g1' }]);
+    expect(addIngestedClip(remembering, ingested(A), 'g1').library.clips.at(-1)).toEqual({
+      ...ingested(A),
+      groupId: 'g1',
+      shared: false,
+      parkedIn: 'g1',
+    });
+    expect(addIngestedClip(library([clip(B, 'g1')]), ingested(A), 'g1').library.clips.at(-1)).not.toHaveProperty('parkedIn');
   });
 
   it('lands inactive, rather than being refused, once the active cap is reached', () => {
