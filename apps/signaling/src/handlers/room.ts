@@ -121,15 +121,14 @@ function claimIdentity(socket: WebSocket, spaceId: string, userId: string, prese
 }
 
 /** Closes any live connection already holding this userId — a reconnect on a
- *  half-open socket the server hasn't reaped yet. */
+ *  half-open socket the server hasn't reaped yet. Its listeners stay: the close
+ *  they see later releases its address slot, and finds it already disconnected. */
 function evictGhosts(spaceId: string, userId: string): void {
   const spaceConns = spaceConnections.get(spaceId);
   if (!spaceConns) return;
   const ghosts = [...spaceConns.values()].filter((conn) => conn.peer.userId === userId);
   for (const ghost of ghosts) {
     console.log(`[join-cleanup] closing ghost connection for userId ${userId} (${ghost.peer.id})`);
-    ghost.socket.removeAllListeners('close');
-    ghost.socket.removeAllListeners('error');
     ghost.socket.close();
     handleDisconnect(ghost);
   }
@@ -418,7 +417,9 @@ export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): vo
   }
 }
 
+/** Runs once per connection: a socket can end through both 'error' and 'close', and an evicted ghost's close comes after its eviction. */
 export function handleDisconnect(conn: Connection): void {
+  if (spaceConnections.get(conn.space)?.get(conn.peer.id) !== conn) return;
   if (conn.room) {
     // Free the stage if this peer held it, so the room doesn't stay stuck in theater.
     clearSpotlightIfHeld(conn.room, conn.peer.id);

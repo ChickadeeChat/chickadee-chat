@@ -34,7 +34,6 @@ export class FakeSocket {
     this.closedWith = code;
     this.readyState = 3;
   }
-  removeAllListeners(): void {}
   has(type: ServerMessage['type']): boolean {
     return this.sent.some((m) => m.type === type);
   }
