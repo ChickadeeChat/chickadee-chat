@@ -1,7 +1,6 @@
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
-import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import type { KeybindSettingKey } from '../../lib/keybindConflicts';
 import { KeybindRow } from '../KeybindRow';
 import { MidiLearnControl } from './MidiLearnControl';
@@ -29,7 +28,6 @@ export function KeybindingsTab({
   midiLearnTarget,
   onChangeMidiLearnTarget,
 }: KeybindingsTabProps): React.JSX.Element {
-  const bindings = useSoundboardBindings();
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [chatEnabled] = useSetting('chatEnabled');
@@ -177,14 +175,6 @@ export function KeybindingsTab({
         soundboardPanelKey={soundboardPanelKey}
         onChangeSoundboardPanelKey={onChangeSoundboardPanelKey}
         soundboardEnabled={soundboardEnabled}
-        hotkeys={bindings.hotkeys}
-        onChangeHotkeys={bindings.setHotkeys}
-        midiNotes={bindings.midiNotes}
-        onChangeMidiNotes={bindings.setMidiNotes}
-        groupHotkeys={bindings.groupHotkeys}
-        onChangeGroupHotkeys={bindings.setGroupHotkeys}
-        groupMidiNotes={bindings.groupMidiNotes}
-        onChangeGroupMidiNotes={bindings.setGroupMidiNotes}
         midiAvailable={midiAvailable}
         learnTarget={midiLearnTarget}
         onChangeLearnTarget={onChangeMidiLearnTarget}

@@ -11,6 +11,7 @@ paths:
   - "apps/desktop/src/renderer/src/components/KeybindControl.tsx"
   - "apps/desktop/src/renderer/src/components/KeybindRow.tsx"
   - "apps/desktop/src/renderer/src/components/settings/MidiLearnControl.tsx"
+  - "apps/desktop/src/renderer/src/components/settings/TriggerBinding.tsx"
   - "apps/desktop/src/main/hotkeys.ts"
   - "apps/desktop/src/main/hotkeyLogic.ts"
 ---

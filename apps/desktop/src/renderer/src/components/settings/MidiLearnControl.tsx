@@ -25,8 +25,8 @@ interface MidiLearnControlProps {
  * An ACTION binding reads and writes `keybindMidiNotes` itself rather than
  * taking the value as a prop, which is what lets a tab render one of these
  * without App threading a pair of props per action. The soundboard's positions
- * and groups keep passing theirs, since those live in differently-shaped
- * settings their own editors already own.
+ * and groups pass theirs through TriggerBinding, since those live in
+ * differently-shaped settings.
  */
 export function MidiLearnControl({
   bindingId,

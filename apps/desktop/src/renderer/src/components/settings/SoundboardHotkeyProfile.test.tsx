@@ -25,18 +25,10 @@ describe('SoundboardHotkeyProfile', () => {
 
     const { container } = render(
       <SoundboardHotkeyProfile
-        hotkeys={Array(SOUNDBOARD_POSITION_COUNT).fill('')}
-        onBindPositionKey={vi.fn()}
-        midiNotes={midiNotes}
-        onBindPositionMidiNote={vi.fn()}
         learnTarget={null}
         onChangeLearnTarget={vi.fn()}
         positionColors={null}
         onEditPositionColor={vi.fn()}
-        groupHotkeys={{}}
-        onBindGroupKey={vi.fn()}
-        groupMidiNotes={{ g1: 60 }}
-        onBindGroupMidiNote={vi.fn()}
         midiAvailable
         disabled={false}
       />,

@@ -761,10 +761,10 @@ export function App(): React.JSX.Element {
   const {
     hotkeys: soundboardHotkeys,
     midiNotes: soundboardMidiNotes,
-    setMidiNotes: applySoundboardMidiNotes,
     groupHotkeys: soundboardGroupHotkeys,
     groupMidiNotes: soundboardGroupMidiNotes,
-    setGroupMidiNotes: applySoundboardGroupMidiNotes,
+    setNoteAt,
+    setGroupNote,
   } = useSoundboardBindings();
   const [soundboardHotkeysGlobal] = useSetting('soundboardHotkeysGlobal');
   const [midiEnabled] = useSetting('midiEnabled');
@@ -804,19 +804,11 @@ export function App(): React.JSX.Element {
       setMidiLearnTarget(null);
       const target = parseBindingId(id);
       if (!target) return;
-      if (target.kind === 'position') {
-        applySoundboardMidiNotes(soundboardMidiNotes.map((n, i) => (i === target.position ? note : n)));
-      } else if (target.kind === 'group') {
-        applySoundboardGroupMidiNotes({ ...soundboardGroupMidiNotes, [target.id]: note });
-      } else {
-        applyKeybindMidiNotes({ ...keybindMidiNotes, [target.key]: note });
-      }
+      if (target.kind === 'position') setNoteAt(target.position, note);
+      else if (target.kind === 'group') setGroupNote(target.id, note);
+      else applyKeybindMidiNotes({ ...keybindMidiNotes, [target.key]: note });
     },
-    [
-      applySoundboardMidiNotes, soundboardMidiNotes,
-      applySoundboardGroupMidiNotes, soundboardGroupMidiNotes,
-      applyKeybindMidiNotes, keybindMidiNotes,
-    ],
+    [setNoteAt, setGroupNote, applyKeybindMidiNotes, keybindMidiNotes],
   );
 
   // Send/drop entry points, the window-level drop guard, and the trust list.

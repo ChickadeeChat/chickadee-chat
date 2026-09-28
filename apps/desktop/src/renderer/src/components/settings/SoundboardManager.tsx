@@ -16,12 +16,6 @@ import { stopClipPreview } from '../../lib/soundboardPlayer';
 interface SoundboardManagerProps {
   disabled: boolean;
   soundboardVolume: number;
-  /** Index-aligned accelerators for the trigger positions, already normalized. */
-  hotkeys: string[];
-  /** Bind (or clear, with '') the key for one position — the same value Settings → Keybindings edits. */
-  onBindPositionKey: (position: number, key: string) => void;
-  midiNotes: (number | null)[];
-  onBindPositionMidiNote: (position: number, note: number | null) => void;
   learnTarget: string | null;
   onChangeLearnTarget: (id: string | null) => void;
   selfColor: string;
@@ -29,10 +23,6 @@ interface SoundboardManagerProps {
   positionColors: string[] | null;
   /** Set (or clear, with null) one position's colour. */
   onSetPositionColor: (position: number, color: string | null) => void;
-  groupHotkeys: Record<string, string>;
-  onBindGroupKey: (groupId: string, key: string) => void;
-  groupMidiNotes: Record<string, number | null>;
-  onBindGroupMidiNote: (groupId: string, note: number | null) => void;
   midiAvailable: boolean;
   collapsedGroups: Set<string>;
   onToggleCollapseGroup: (groupId: string, collapsed?: boolean) => void;
@@ -93,19 +83,11 @@ function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
 export function SoundboardManager({
   disabled,
   soundboardVolume,
-  hotkeys,
-  onBindPositionKey,
-  midiNotes,
-  onBindPositionMidiNote,
   learnTarget,
   onChangeLearnTarget,
   selfColor,
   positionColors,
   onSetPositionColor,
-  groupHotkeys,
-  onBindGroupKey,
-  groupMidiNotes,
-  onBindGroupMidiNote,
   midiAvailable,
   collapsedGroups,
   onToggleCollapseGroup,
@@ -314,18 +296,10 @@ export function SoundboardManager({
           </div>
           <div className="soundboard-manager__column-body">
             <SoundboardHotkeyProfile
-              hotkeys={hotkeys}
-              onBindPositionKey={onBindPositionKey}
-              midiNotes={midiNotes}
-              onBindPositionMidiNote={onBindPositionMidiNote}
               learnTarget={learnTarget}
               onChangeLearnTarget={onChangeLearnTarget}
               positionColors={positionColors}
               onEditPositionColor={(position) => setColorEdit({ kind: 'position', position })}
-              groupHotkeys={groupHotkeys}
-              onBindGroupKey={onBindGroupKey}
-              groupMidiNotes={groupMidiNotes}
-              onBindGroupMidiNote={onBindGroupMidiNote}
               midiAvailable={midiAvailable}
               disabled={disabled}
             />

@@ -3,10 +3,11 @@ import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
 import { MidiLearnControl } from './MidiLearnControl';
+import { TriggerBinding } from './TriggerBinding';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
+import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
-import { groupId, positionId } from '../../lib/keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 import { ROWS } from './settingsRows';
 
@@ -14,18 +15,10 @@ interface SoundboardPositionsSectionProps {
   soundboardPanelKey: string;
   onChangeSoundboardPanelKey: (key: string) => void;
   soundboardEnabled: boolean;
-  hotkeys: string[];
-  onChangeHotkeys: (keys: string[]) => void;
-  midiNotes: (number | null)[];
-  onChangeMidiNotes: (notes: (number | null)[]) => void;
   midiAvailable: boolean;
   /** Which binding id is capturing the next pad press, or null. */
   learnTarget: string | null;
   onChangeLearnTarget: (id: string | null) => void;
-  groupHotkeys?: Record<string, string>;
-  onChangeGroupHotkeys?: (keys: Record<string, string>) => void;
-  groupMidiNotes?: Record<string, number | null>;
-  onChangeGroupMidiNotes?: (notes: Record<string, number | null>) => void;
   disabled: boolean;
 }
 
@@ -42,32 +35,17 @@ export function SoundboardPositionsSection({
   soundboardPanelKey,
   onChangeSoundboardPanelKey,
   soundboardEnabled,
-  hotkeys,
-  onChangeHotkeys,
-  midiNotes,
-  onChangeMidiNotes,
   midiAvailable,
   learnTarget,
   onChangeLearnTarget,
-  groupHotkeys,
-  onChangeGroupHotkeys,
-  groupMidiNotes,
-  onChangeGroupMidiNotes,
   disabled,
 }: SoundboardPositionsSectionProps): React.JSX.Element {
   // Index N of `active` is what position N plays right now.
   const { active, groups } = useSoundboardLibrary();
-
-  function setKeyAt(position: number, key: string): void {
-    onChangeHotkeys(hotkeys.map((k, i) => (i === position ? key : k)));
-  }
-
-  function setNoteAt(position: number, note: number | null): void {
-    onChangeMidiNotes(midiNotes.map((n, i) => (i === position ? note : n)));
-  }
-
+  const bindings = useSoundboardBindings();
   const conflictFor = useKeybindConflicts();
   const midiConflictFor = useMidiConflicts();
+  const trigger = { bindings, conflictFor, midiConflictFor, learnTarget, onChangeLearnTarget, midiAvailable, disabled };
 
   return (
     <>
@@ -105,24 +83,7 @@ export function SoundboardPositionsSection({
             hint={clip ? clip.name : 'No active clip in this position'}
           >
             <div className="kb-position-row">
-              <KeybindRow
-                value={hotkeys[position] ?? ''}
-                onChange={(key) => setKeyAt(position, key)}
-                clearLabel={`Position ${position + 1} keybind`}
-                disabled={disabled}
-                conflict={conflictFor(positionId(position))}
-              />
-              <MidiLearnControl
-                bindingId={positionId(position)}
-                label={`position ${position + 1}`}
-                note={midiNotes[position]}
-                onChangeNote={(next) => setNoteAt(position, next)}
-                learnTarget={learnTarget}
-                onChangeLearnTarget={onChangeLearnTarget}
-                available={midiAvailable}
-                disabled={disabled}
-                conflict={midiConflictFor(positionId(position))}
-              />
+              <TriggerBinding target={{ position }} {...trigger} />
             </div>
           </SettingsRow>
         );
@@ -136,32 +97,13 @@ export function SoundboardPositionsSection({
           <span />
         </SettingsRow>
       ) : (
-        groups.map((group) => {
-          return (
-            <SettingsRow key={group.id} label={group.name} hint="Activate or deactivate this group">
-              <div className="kb-position-row">
-                <KeybindRow
-                  value={groupHotkeys?.[group.id] ?? ''}
-                  onChange={(key) => onChangeGroupHotkeys?.({ ...(groupHotkeys ?? {}), [group.id]: key })}
-                  clearLabel={`${group.name} keybind`}
-                  disabled={disabled}
-                  conflict={conflictFor(groupId(group.id))}
-                />
-                <MidiLearnControl
-                  bindingId={groupId(group.id)}
-                  label={`"${group.name}"`}
-                  note={groupMidiNotes?.[group.id]}
-                  onChangeNote={(next) => onChangeGroupMidiNotes?.({ ...(groupMidiNotes ?? {}), [group.id]: next })}
-                  learnTarget={learnTarget}
-                  onChangeLearnTarget={onChangeLearnTarget}
-                  available={midiAvailable}
-                  disabled={disabled}
-                  conflict={midiConflictFor(groupId(group.id))}
-                />
-              </div>
-            </SettingsRow>
-          );
-        })
+        groups.map((group) => (
+          <SettingsRow key={group.id} label={group.name} hint="Activate or deactivate this group">
+            <div className="kb-position-row">
+              <TriggerBinding target={{ group }} {...trigger} />
+            </div>
+          </SettingsRow>
+        ))
       )}
     </>
   );

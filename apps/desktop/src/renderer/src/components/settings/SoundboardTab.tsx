@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
-import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
 import { normalizePositionColors } from '../../lib/soundboardPositions';
@@ -63,30 +62,12 @@ export function SoundboardTab({
   const conflictFor = useKeybindConflicts();
   const midiConflictFor = useMidiConflicts();
 
-  // The same lists Settings → Keybindings writes: one value, two entry points.
-  const bindings = useSoundboardBindings();
-
-  function setPositionKey(position: number, key: string): void {
-    bindings.setHotkeys(bindings.hotkeys.map((k, i) => (i === position ? key : k)));
-  }
-
-  function setPositionMidiNote(position: number, note: number | null): void {
-    bindings.setMidiNotes(bindings.midiNotes.map((n, i) => (i === position ? note : n)));
-  }
-
-  function setGroupKey(groupId: string, key: string): void {
-    bindings.setGroupHotkeys({ ...bindings.groupHotkeys, [groupId]: key });
-  }
-
-  function setGroupMidiNote(groupId: string, note: number | null): void {
-    bindings.setGroupMidiNotes({ ...bindings.groupMidiNotes, [groupId]: note });
-  }
-
   // null when colouring by clip, which is what hides the manager's position swatches
   // and locks its per-clip ones — one value carrying the mode, as in App.
   const positionColors = soundboardColorSource === 'position' ? normalizePositionColors(rawSoundboardPositionColors) : null;
 
-  // setPositionKey's twin, normalized first for the same reason.
+  // Normalized first, as the binding writers are: mapping over a short stored
+  // list would drop a write past its end.
   function setPositionColor(position: number, color: string | null): void {
     onChangeSoundboardPositionColors(
       normalizePositionColors(rawSoundboardPositionColors).map((c, i) => (i === position ? (color ?? '') : c)),
@@ -236,19 +217,11 @@ export function SoundboardTab({
         soundboardVolume={soundboardVolume}
         collapsedGroups={collapsedGroups}
         onToggleCollapseGroup={handleToggleCollapseGroup}
-        hotkeys={bindings.hotkeys}
-        onBindPositionKey={setPositionKey}
-        midiNotes={bindings.midiNotes}
-        onBindPositionMidiNote={setPositionMidiNote}
         learnTarget={midiLearnTarget}
         onChangeLearnTarget={onChangeMidiLearnTarget}
         selfColor={selfColor}
         positionColors={positionColors}
         onSetPositionColor={setPositionColor}
-        groupHotkeys={bindings.groupHotkeys}
-        onBindGroupKey={setGroupKey}
-        groupMidiNotes={bindings.groupMidiNotes}
-        onBindGroupMidiNote={setGroupMidiNote}
         midiAvailable={midiAvailable}
       />
 
