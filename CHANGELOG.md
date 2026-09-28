@@ -8,6 +8,19 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.7.0 — 2026-09-28
+
+- Sending files and chat images now needs this version on both ends, so update together.
+- The camera and screen-share button turns red while you broadcast, and Leave asks you to confirm while you are on camera or sharing your screen.
+- When someone takes over the stage, your screen share stops and a message says who took it.
+- About, Help and Legal are now tabs of one window, opened from the title bar logo.
+- Settings search now finds every setting, including Reset Settings, voice hold time and Do Not Disturb, and Reset Settings asks you to confirm first.
+- Soundboard groups remember which of their sounds were on, so switching a group off and back on, or swapping banks, brings back exactly those sounds.
+- Renaming yourself no longer briefly drops you from the call, and a Space you are kicked or banned from now leaves your list with a message saying so.
+- Fixed the camera doing nothing without a microphone, a microphone picked from the control bar not switching, and Do Not Disturb not silencing read-aloud.
+- Fixed a Space's rooms, banner and accent color reverting after a restart, and banner or accent changes made while offline never reaching the Space.
+- File transfers check for free disk space before they start, and one whose sender stops responding now ends after 45 seconds instead of hanging.
+
 ## 0.6.9 - 2026-09-17
 
 - Added peer-to-peer Shared Folders: share a local folder with members of a Space (everyone or trusted viewers) so they can browse and download files directly.
