@@ -12,6 +12,17 @@ export function useControlBarMenus(inRoom: boolean) {
     if (!inRoom) setOpen(null);
   }, [inRoom]);
 
+  const menuOpen = open !== null;
+  useEffect(() => {
+    if (!menuOpen) return;
+    // Bubble phase: the reaction search box stops its own Escape, which closes only the search.
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setOpen(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   const reactionCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reactionHasEnteredPopoverRef = useRef(false);
 
