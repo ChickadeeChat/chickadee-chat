@@ -1,51 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { WebSocket } from 'ws';
-import type { Peer, PeerId, Room, ServerMessage } from '@chickadee/shared';
-import { resetState, rooms, spaceConnections, spaceOwners, spacePresence, spaces, type Connection } from '../state';
-import { deliver } from './deliver';
+import type { Room } from '@chickadee/shared';
+import { resetState, spaceOwners, spaces, type Connection } from '../state';
+import { TEST_SPACE, deliver, member, type FakeSocket } from './deliver';
 import { handleUpdateRooms } from './spaceMeta';
 
-const SPACE = 'space-1';
+const SPACE = TEST_SPACE;
 const GENERAL: Room = { id: 'general', label: 'General', icon: 'i' };
 const GAMING: Room = { id: 'gaming', label: 'Gaming', icon: 'i' };
-
-class FakeSocket {
-  readonly OPEN = 1;
-  readyState = 1;
-  sent: ServerMessage[] = [];
-  send(payload: string): void { this.sent.push(JSON.parse(payload) as ServerMessage); }
-  close(): void {}
-  removeAllListeners(): void {}
-  has(type: ServerMessage['type']): boolean { return this.sent.some((m) => m.type === type); }
-  first<T extends ServerMessage['type']>(type: T): Extract<ServerMessage, { type: T }> | undefined {
-    return this.sent.find((m) => m.type === type) as Extract<ServerMessage, { type: T }> | undefined;
-  }
-}
-
-/** Register a connection in the room + space maps, as handleJoin would. */
-function join(id: string, userId: string, room: string | null): Connection & { fake: FakeSocket } {
-  const fake = new FakeSocket();
-  const fullRoomId = room ? `${SPACE}:${room}` : null;
-  const conn = {
-    socket: fake as unknown as WebSocket,
-    peer: { id, userId, displayName: userId } as Peer,
-    space: SPACE,
-    room: fullRoomId,
-    fake,
-  };
-  if (fullRoomId) {
-    const members = rooms.get(fullRoomId) ?? new Map<PeerId, Connection>();
-    members.set(id, conn);
-    rooms.set(fullRoomId, members);
-  }
-  const conns = spaceConnections.get(SPACE) ?? new Map<PeerId, Connection>();
-  conns.set(id, conn);
-  spaceConnections.set(SPACE, conns);
-  const presence = spacePresence.get(SPACE) ?? new Map();
-  presence.set(userId, { peer: conn.peer, roomId: room });
-  spacePresence.set(SPACE, presence);
-  return conn;
-}
 
 afterEach(() => resetState());
 
@@ -53,9 +14,9 @@ describe('handleUpdateRooms: deleting a room empties its session', () => {
   it('moves everyone inside out with a room-deleted kick, but not the sender', () => {
     spaces.set(SPACE, [GENERAL, GAMING]);
     spaceOwners.set(SPACE, 'user-owner');
-    const owner = join('o', 'user-owner', 'gaming');
-    const guest = join('g', 'user-guest', 'gaming');
-    const bystander = join('b', 'user-bystander', 'general');
+    const owner = member('owner', 'gaming');
+    const guest = member('guest', 'gaming');
+    const bystander = member('bystander', 'general');
 
     handleUpdateRooms(owner, [GENERAL]);
 
@@ -68,10 +29,10 @@ describe('handleUpdateRooms: deleting a room empties its session', () => {
 
   it('touches no session when the update is refused', () => {
     spaces.set(SPACE, [GAMING]);
-    const member = join('m', 'user-member', null);
-    const guest = join('g', 'user-guest', 'gaming');
+    const plain = member('plain', null);
+    const guest = member('guest', 'gaming');
 
-    handleUpdateRooms(member, []);
+    handleUpdateRooms(plain, []);
 
     expect(guest.fake.has('kicked')).toBe(false);
     expect(guest.room).toBe(`${SPACE}:gaming`);
@@ -83,8 +44,8 @@ describe('chat: the reaction flag relays as true or not at all', () => {
 
   it('relays a reaction as true, never the value sent', () => {
     spaces.set(SPACE, [GENERAL]);
-    const ada = join('a', 'user-ada', 'general');
-    const bob = join('b', 'user-bob', 'general');
+    const ada = member('ada', 'general');
+    const bob = member('bob', 'general');
 
     deliver(ada, { type: 'chat', text: '🎉', reaction: { padding: 'x'.repeat(1000) } });
     deliver(ada, { type: 'chat', text: '🎉', reaction: true });
@@ -94,8 +55,8 @@ describe('chat: the reaction flag relays as true or not at all', () => {
 
   it('a text line carries no reaction key', () => {
     spaces.set(SPACE, [GENERAL]);
-    const ada = join('a', 'user-ada', 'general');
-    const bob = join('b', 'user-bob', 'general');
+    const ada = member('ada', 'general');
+    const bob = member('bob', 'general');
 
     deliver(ada, { type: 'chat', text: 'hi' });
 
@@ -112,8 +73,8 @@ describe('handleUpdateRooms: saved room features', () => {
   it('chat off drops messages and keeps reactions, reactions off the reverse, the owner bound too', () => {
     spaces.set(SPACE, [GENERAL]);
     spaceOwners.set(SPACE, 'user-owner');
-    const owner = join('o', 'user-owner', 'general');
-    const guest = join('g', 'user-guest', 'general');
+    const owner = member('owner', 'general');
+    const guest = member('guest', 'general');
 
     handleUpdateRooms(owner, [{ ...GENERAL, featuresOff: ['chat'] }]);
     say(owner);

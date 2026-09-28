@@ -1,60 +1,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { WebSocket } from 'ws';
-import type { Peer, PeerId, ServerMessage } from '@chickadee/shared';
 import { SOUNDBOARD_RATE_LIMIT } from '../config';
 import {
   resetState,
-  rooms,
   soundboardMutes,
-  spaceConnections,
   spaceOwners,
-  spacePresence,
   spaces,
   type Connection,
 } from '../state';
 import { handleSetSoundboardMute } from './moderation';
 import { handleSoundboardTrigger } from './soundboard';
+import { TEST_SPACE, member } from './deliver';
 
-const SPACE = 'space-1';
+const SPACE = TEST_SPACE;
 const ROOM = 'space-1:general';
 const OTHER_ROOM = 'space-1:gaming';
-
-class FakeSocket {
-  readonly OPEN = 1;
-  readyState = 1;
-  sent: ServerMessage[] = [];
-  send(payload: string): void { this.sent.push(JSON.parse(payload) as ServerMessage); }
-  close(): void {}
-  removeAllListeners(): void {}
-  triggers(): Extract<ServerMessage, { type: 'soundboard-trigger' }>[] {
-    return this.sent.filter((m) => m.type === 'soundboard-trigger') as Extract<ServerMessage, { type: 'soundboard-trigger' }>[];
-  }
-}
-
-/** Register a connection in the room + space maps, as handleJoin would. */
-function join(id: string, userId: string, room: string | null = ROOM): Connection & { fake: FakeSocket } {
-  const fake = new FakeSocket();
-  const conn = {
-    socket: fake as unknown as WebSocket,
-    peer: { id, userId, displayName: userId } as Peer,
-    space: SPACE,
-    room,
-    fake,
-  };
-  if (room) {
-    const members = rooms.get(room) ?? new Map<PeerId, Connection>();
-    members.set(id, conn);
-    rooms.set(room, members);
-  }
-  const conns = spaceConnections.get(SPACE) ?? new Map<PeerId, Connection>();
-  conns.set(id, conn);
-  spaceConnections.set(SPACE, conns);
-
-  const presence = spacePresence.get(SPACE) ?? new Map();
-  presence.set(userId, { peer: conn.peer, roomId: room });
-  spacePresence.set(SPACE, presence);
-  return conn;
-}
 
 const fire = (conn: Connection): void => handleSoundboardTrigger(conn, 'preset', 'clip-1');
 
@@ -62,66 +21,66 @@ afterEach(() => resetState());
 
 describe('handleSoundboardTrigger', () => {
   it('relays to the room but never echoes the sender', () => {
-    const mod = join('mod', 'user-mod');
-    const listener = join('b', 'user-b');
+    const mod = member('mod');
+    const listener = member('b');
 
     fire(mod);
 
-    expect(listener.fake.triggers()).toHaveLength(1);
-    expect(listener.fake.triggers()[0].from).toBe('mod');
-    expect(mod.fake.triggers()).toHaveLength(0);
+    expect(listener.fake.of('soundboard-trigger')).toHaveLength(1);
+    expect(listener.fake.of('soundboard-trigger')[0].from).toBe(mod.peer.id);
+    expect(mod.fake.of('soundboard-trigger')).toHaveLength(0);
   });
 
   it('drops a trigger from a connection with no room', () => {
-    const listener = join('b', 'user-b');
-    const lobby = join('a', 'user-a', null);
+    const listener = member('b');
+    const lobby = member('a', null);
 
     fire(lobby);
 
-    expect(listener.fake.triggers()).toHaveLength(0);
+    expect(listener.fake.of('soundboard-trigger')).toHaveLength(0);
   });
 
   it('drops a muted user, and only that user', () => {
-    const mod = join('mod', 'user-mod');
-    const noisy = join('a', 'user-a');
-    const listener = join('b', 'user-b');
+    const mod = member('mod');
+    const noisy = member('a');
+    const listener = member('b');
     handleSetSoundboardMute(mod, 'user-a', true);
 
     fire(noisy);
-    expect(listener.fake.triggers()).toHaveLength(0);
+    expect(listener.fake.of('soundboard-trigger')).toHaveLength(0);
 
     fire(listener);
-    expect(noisy.fake.triggers()).toHaveLength(1);
+    expect(noisy.fake.of('soundboard-trigger')).toHaveLength(1);
   });
 
   it('unmuting restores the user', () => {
-    const mod = join('mod', 'user-mod');
-    const noisy = join('a', 'user-a');
-    const listener = join('b', 'user-b');
+    const mod = member('mod');
+    const noisy = member('a');
+    const listener = member('b');
 
     handleSetSoundboardMute(mod, 'user-a', true);
     handleSetSoundboardMute(mod, 'user-a', false);
     fire(noisy);
 
-    expect(listener.fake.triggers()).toHaveLength(1);
+    expect(listener.fake.of('soundboard-trigger')).toHaveLength(1);
   });
 
   it("a room's saved soundboard switch drops every trigger, the owner's included", () => {
     spaceOwners.set(SPACE, 'user-owner');
-    const owner = join('owner', 'user-owner');
-    const listener = join('b', 'user-b');
+    const owner = member('owner');
+    const listener = member('b');
     spaces.set(SPACE, [{ id: 'general', label: 'General', icon: 'i', featuresOff: ['soundboard'] }]);
 
     fire(owner);
     fire(listener);
 
-    expect(listener.fake.triggers()).toHaveLength(0);
-    expect(owner.fake.triggers()).toHaveLength(0);
+    expect(listener.fake.of('soundboard-trigger')).toHaveLength(0);
+    expect(owner.fake.of('soundboard-trigger')).toHaveLength(0);
   });
 
   it('reads the switch off the room the sender is in, not any room in the Space', () => {
-    const noisy = join('a', 'user-a');
-    const listener = join('b', 'user-b');
+    const noisy = member('a');
+    const listener = member('b');
     spaces.set(SPACE, [
       { id: 'general', label: 'General', icon: 'i' },
       { id: 'gaming', label: 'Gaming', icon: 'i', featuresOff: ['soundboard'] },
@@ -129,50 +88,50 @@ describe('handleSoundboardTrigger', () => {
 
     fire(noisy);
 
-    expect(listener.fake.triggers()).toHaveLength(1);
+    expect(listener.fake.of('soundboard-trigger')).toHaveLength(1);
   });
 
   it('rate-limits a flood without closing the socket', () => {
-    const noisy = join('mod', 'user-mod');
-    const listener = join('b', 'user-b');
+    const noisy = member('mod');
+    const listener = member('b');
 
     for (let i = 0; i < SOUNDBOARD_RATE_LIMIT + 10; i += 1) fire(noisy);
 
-    expect(listener.fake.triggers()).toHaveLength(SOUNDBOARD_RATE_LIMIT);
+    expect(listener.fake.of('soundboard-trigger')).toHaveLength(SOUNDBOARD_RATE_LIMIT);
     expect(noisy.socket.readyState).toBe(1);
   });
 
   // The window is charged only where a trigger would otherwise have been
   // relayed, so being muted can never eat the budget a later unmute needs.
   it('a muted user spends no rate budget', () => {
-    const mod = join('mod', 'user-mod');
-    const noisy = join('a', 'user-a');
-    const listener = join('b', 'user-b');
+    const mod = member('mod');
+    const noisy = member('a');
+    const listener = member('b');
 
     handleSetSoundboardMute(mod, 'user-a', true);
     for (let i = 0; i < SOUNDBOARD_RATE_LIMIT + 10; i += 1) fire(noisy);
     handleSetSoundboardMute(mod, 'user-a', false);
     fire(noisy);
 
-    expect(listener.fake.triggers()).toHaveLength(1);
+    expect(listener.fake.of('soundboard-trigger')).toHaveLength(1);
   });
 });
 
 describe('soundboard moderation authority', () => {
   it('a plain member cannot mute', () => {
-    join('mod', 'user-mod');
-    const member = join('a', 'user-a');
-    join('b', 'user-b');
+    member('mod');
+    const plain = member('a');
+    member('b');
 
-    handleSetSoundboardMute(member, 'user-b', true);
+    handleSetSoundboardMute(plain, 'user-b', true);
 
     expect(soundboardMutes.size).toBe(0);
-    expect(member.fake.sent).toEqual([]);
+    expect(plain.fake.sent).toEqual([]);
   });
 
   it('a moderator cannot reach outside their own room', () => {
-    const mod = join('mod', 'user-mod');
-    join('outsider', 'user-outsider', OTHER_ROOM);
+    const mod = member('mod');
+    member('outsider', 'gaming');
 
     handleSetSoundboardMute(mod, 'user-outsider', true);
 
@@ -183,24 +142,24 @@ describe('soundboard moderation authority', () => {
   // owner may act across rooms — keying on the actor's would file the mute
   // against a room the target is not in and still report success.
   it('an owner muting across rooms files it against the TARGET room', () => {
-    const owner = join('owner', 'user-owner', OTHER_ROOM);
+    const owner = member('owner', 'gaming');
     spaceOwners.set(SPACE, 'user-owner');
-    join('mod', 'user-mod');
-    const noisy = join('a', 'user-a');
-    const listener = join('b', 'user-b');
+    member('mod');
+    const noisy = member('a');
+    const listener = member('b');
 
     handleSetSoundboardMute(owner, 'user-a', true);
 
     expect(soundboardMutes.has(`${ROOM}:user-a`)).toBe(true);
     expect(soundboardMutes.has(`${OTHER_ROOM}:user-a`)).toBe(false);
     fire(noisy);
-    expect(listener.fake.triggers()).toHaveLength(0);
+    expect(listener.fake.of('soundboard-trigger')).toHaveLength(0);
   });
 
   it('a target with no room has no soundboard to mute', () => {
-    const owner = join('owner', 'user-owner');
+    const owner = member('owner');
     spaceOwners.set(SPACE, 'user-owner');
-    join('lobby', 'user-lobby', null);
+    member('lobby', null);
 
     handleSetSoundboardMute(owner, 'user-lobby', true);
 
@@ -208,8 +167,8 @@ describe('soundboard moderation authority', () => {
   });
 
   it('announces a grant to the room rather than enforcing it silently', () => {
-    const mod = join('mod', 'user-mod');
-    const target = join('a', 'user-a');
+    const mod = member('mod');
+    const target = member('a');
 
     handleSetSoundboardMute(mod, 'user-a', true);
 
@@ -221,8 +180,8 @@ describe('soundboard moderation authority', () => {
   });
 
   it('a no-op repeat announces nothing', () => {
-    const mod = join('mod', 'user-mod');
-    const target = join('a', 'user-a');
+    const mod = member('mod');
+    const target = member('a');
 
     handleSetSoundboardMute(mod, 'user-a', true);
     target.fake.sent.length = 0;

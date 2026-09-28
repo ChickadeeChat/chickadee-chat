@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { WebSocket } from 'ws';
 import {
   MAX_CHAT_ID_LEN,
   MAX_CHAT_IMAGE_FETCH_HASHES,
@@ -20,52 +19,15 @@ import {
   spaceSharedFoldersOff,
   spaces,
   spotlights,
-  type Connection,
 } from '../state';
-import { deliver, deliverJoin } from './deliver';
-
-class FakeSocket {
-  readonly OPEN = 1;
-  readyState = 1;
-  sent: ServerMessage[] = [];
-  send(payload: string): void {
-    this.sent.push(JSON.parse(payload) as ServerMessage);
-  }
-  close(): void {
-    this.readyState = 3;
-  }
-  removeAllListeners(): void {}
-  of<T extends ServerMessage['type']>(type: T): Extract<ServerMessage, { type: T }>[] {
-    return this.sent.filter((m) => m.type === type) as Extract<ServerMessage, { type: T }>[];
-  }
-}
+import { deliver, member, type Member } from './deliver';
 
 const SPACE = 'space-1';
-const ROOMS = [
-  { id: 'general', label: 'General', icon: 'i' },
-  { id: 'lounge', label: 'Lounge', icon: 'i' },
-];
 const SDP = { type: 'offer', sdp: 'v=0\r\ns=-\r\n' };
 const CANDIDATE = { candidate: 'candidate:1 1 udp 1 203.0.113.7 54321 typ srflx', sdpMid: '0', sdpMLineIndex: 0, usernameFragment: 'Wk2x' };
 const IMAGE = { hash: 'e'.repeat(64), mime: 'image/webp', width: 800, height: 600, sizeBytes: 40000 };
 
-/** A real join through parse, its welcome traffic cleared. */
-function member(name: string, room: string | null = 'general'): Connection & { fake: FakeSocket } {
-  const fake = new FakeSocket();
-  const conn = deliverJoin(fake as unknown as WebSocket, {
-    type: 'join',
-    spaceId: SPACE,
-    room,
-    displayName: name,
-    userId: `user-${name}`,
-    rooms: ROOMS,
-    identityToken: `token-of-${name}-0000000000`,
-  })!;
-  fake.sent.length = 0;
-  return Object.assign(conn, { fake });
-}
-
-function owner(): Connection & { fake: FakeSocket } {
+function owner(): Member {
   spaceOwners.set(SPACE, 'user-ada');
   return member('ada');
 }

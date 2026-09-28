@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
-import { parseClientMessage } from '@chickadee/shared';
-import type { Connection } from '../state';
+import { parseClientMessage, type Room, type ServerMessage } from '@chickadee/shared';
+import { spaceConnections, type Connection } from '../state';
 import { dispatchClientMessage } from './dispatch';
 import { handleJoin } from './room';
 
@@ -16,4 +16,63 @@ export function deliver(conn: Connection, raw: object): void {
 export function deliverJoin(socket: WebSocket, raw: object): Connection | null {
   const msg = parseClientMessage(JSON.stringify(raw));
   return msg?.type === 'join' ? handleJoin(socket, msg) : null;
+}
+
+/** A ws stand-in: records what the server sends it and the code it was closed with. */
+export class FakeSocket {
+  readonly OPEN = 1;
+  readyState = 1;
+  sent: ServerMessage[] = [];
+  closedWith: number | null = null;
+  get closed(): boolean {
+    return this.closedWith !== null;
+  }
+  send(payload: string): void {
+    this.sent.push(JSON.parse(payload) as ServerMessage);
+  }
+  close(code = 1000): void {
+    this.closedWith = code;
+    this.readyState = 3;
+  }
+  removeAllListeners(): void {}
+  has(type: ServerMessage['type']): boolean {
+    return this.sent.some((m) => m.type === type);
+  }
+  first<T extends ServerMessage['type']>(type: T): Extract<ServerMessage, { type: T }> | undefined {
+    return this.of(type)[0];
+  }
+  of<T extends ServerMessage['type']>(type: T): Extract<ServerMessage, { type: T }>[] {
+    return this.sent.filter((m) => m.type === type) as Extract<ServerMessage, { type: T }>[];
+  }
+}
+
+export const TEST_SPACE = 'space-1';
+export const TEST_ROOMS: Room[] = [
+  { id: 'general', label: 'General', icon: 'i' },
+  { id: 'lounge', label: 'Lounge', icon: 'i' },
+];
+
+export type Member = Connection & { fake: FakeSocket };
+
+/**
+ * `user-<name>` joined for real, through parse and handleJoin, into a bare room
+ * id. The join's traffic is cleared from every socket in its Space, so a test
+ * sees only what its own actions send.
+ */
+export function member(name: string, room: string | null = 'general', space = TEST_SPACE): Member {
+  const fake = new FakeSocket();
+  const conn = deliverJoin(fake as unknown as WebSocket, {
+    type: 'join',
+    spaceId: space,
+    room,
+    displayName: name,
+    userId: `user-${name}`,
+    rooms: TEST_ROOMS,
+    identityToken: `token-of-${name}-0000000000`,
+  });
+  if (!conn) throw new Error(`member(${name}) was refused`);
+  for (const other of spaceConnections.get(space)?.values() ?? []) {
+    (other.socket as unknown as FakeSocket).sent.length = 0;
+  }
+  return Object.assign(conn, { fake });
 }

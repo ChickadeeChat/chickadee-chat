@@ -23,39 +23,11 @@ import {
   spaces,
   rooms,
   roomLocks,
+  spotlights,
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE } from '../config';
-import { deliver, deliverJoin } from './deliver';
+import { FakeSocket, TEST_ROOMS, deliver, deliverJoin, member, type Member } from './deliver';
 import { handleDisconnect, handleJoinRoom } from './room';
-
-/**
- * Minimal stand-in for a ws socket: `send` records, `close` flips readyState so
- * a closed ghost stops receiving, and removeAllListeners is what the ghost
- * cleanup calls before closing.
- */
-class FakeSocket {
-  readonly OPEN = 1;
-  readyState = 1;
-  sent: ServerMessage[] = [];
-  closed = false;
-
-  send(payload: string): void {
-    this.sent.push(JSON.parse(payload) as ServerMessage);
-  }
-  close(): void {
-    this.closed = true;
-    this.readyState = 3;
-  }
-  removeAllListeners(): void {}
-
-  /** First message of a given type, for asserting on the reason. */
-  first<T extends ServerMessage['type']>(type: T): Extract<ServerMessage, { type: T }> | undefined {
-    return this.sent.find((m) => m.type === type) as Extract<ServerMessage, { type: T }> | undefined;
-  }
-  has(type: ServerMessage['type']): boolean {
-    return this.sent.some((m) => m.type === type);
-  }
-}
 
 const socket = (): FakeSocket => new FakeSocket();
 const asWs = (s: FakeSocket): WebSocket => s as unknown as WebSocket;
@@ -421,5 +393,55 @@ describe('handleJoin — identity binding runs before ghost cleanup', () => {
     }
     // The cap still trims: the oldest throwaway binding is gone.
     expect(join(socket(), { userId: 'user-junk-0', identityToken: OTHER_TOKEN, room: null })).not.toBeNull();
+  });
+});
+
+describe('leaving a room, on purpose or not', () => {
+  const exits: [string, (conn: Member) => void][] = [
+    ['leave-room', (conn) => deliver(conn, { type: 'join-room', room: null })],
+    ['a disconnect', (conn) => handleDisconnect(conn)],
+  ];
+
+  it.each(exits)('%s frees the stage, tells the room once and passes the moderator on', (_, leave) => {
+    const ada = member('ada');
+    const bob = member('bob');
+    member('cy');
+    deliver(ada, { type: 'claim-spotlight', kind: 'screen' });
+    bob.fake.sent.length = 0;
+
+    leave(ada);
+
+    expect(bob.fake.of('peer-left')).toEqual([{ type: 'peer-left', peerId: ada.peer.id }]);
+    expect(bob.fake.of('spotlight-state')).toEqual([{ type: 'spotlight-state', holderId: null, kind: null }]);
+    expect(bob.fake.of('moderator-state')).toEqual([{ type: 'moderator-state', holderId: bob.peer.id }]);
+    expect(spotlights.has('space-1:general')).toBe(false);
+  });
+
+  it.each(exits)('%s by the last member ends the room', (_, leave) => {
+    leave(member('ada'));
+    expect(rooms.has('space-1:general')).toBe(false);
+  });
+});
+
+describe('the two room welcomes', () => {
+  it('a room switch welcomes with the room alone, no Space-scoped field', () => {
+    const ada = member('ada');
+    deliver(ada, { type: 'join-room', room: 'lounge' });
+    expect(ada.fake.first('welcome')).toEqual({
+      type: 'welcome',
+      selfId: ada.peer.id,
+      peers: [],
+      rooms: TEST_ROOMS,
+      spotlightHolderId: null,
+      spotlightKind: null,
+      moderatorId: ada.peer.id,
+      mutedSoundboards: [],
+    });
+  });
+
+  it('leaving to no room welcomes into an empty one', () => {
+    const ada = member('ada');
+    deliver(ada, { type: 'join-room', room: null });
+    expect(ada.fake.first('welcome')).toEqual({ type: 'welcome', selfId: ada.peer.id, peers: [], rooms: TEST_ROOMS });
   });
 });
