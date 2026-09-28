@@ -1,12 +1,10 @@
 import { isPeerMirror, type ClientMessage } from '@chickadee/shared';
 import type { Connection } from '../state';
 import { handleJoinRoom, relay } from './room';
-import { relayFileFetchMessage, relayFileMessage } from './fileTransfer';
 import { applyPeerMirror, handleChat } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
-import { handleSoundboardTrigger, relaySoundboardFetchMessage } from './soundboard';
-import { relayChatImageFetchMessage } from './chatImage';
-import { relaySharedFolderMessage } from './sharedFolder';
+import { handleSoundboardTrigger } from './soundboard';
+import { isSpaceRelay, relaySpaceMessage } from './spaceRelay';
 import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
 import {
   handleBanUser,
@@ -34,14 +32,8 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
 
   if (msg.type === 'offer' || msg.type === 'answer' || msg.type === 'ice-candidate' || msg.type === 'relink') {
     relay(conn, msg);
-  } else if (msg.type === 'file-offer' || msg.type === 'file-cancel') {
-    relayFileMessage(conn, msg);
-  } else if (
-    msg.type === 'file-fetch-request' ||
-    msg.type === 'file-fetch-signal' ||
-    msg.type === 'file-fetch-cancel'
-  ) {
-    relayFileFetchMessage(conn, msg);
+  } else if (isSpaceRelay(msg)) {
+    relaySpaceMessage(conn, msg);
   } else if (isPeerMirror(msg)) {
     applyPeerMirror(conn, msg);
   } else if (msg.type === 'claim-spotlight') {
@@ -50,25 +42,6 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     handleReleaseSpotlight(conn);
   } else if (msg.type === 'soundboard-trigger') {
     handleSoundboardTrigger(conn, msg.source, msg.clipId);
-  } else if (
-    msg.type === 'soundboard-fetch-request' ||
-    msg.type === 'soundboard-fetch-signal' ||
-    msg.type === 'soundboard-fetch-cancel'
-  ) {
-    relaySoundboardFetchMessage(conn, msg);
-  } else if (
-    msg.type === 'chat-image-fetch-request' ||
-    msg.type === 'chat-image-fetch-signal' ||
-    msg.type === 'chat-image-fetch-cancel'
-  ) {
-    relayChatImageFetchMessage(conn, msg);
-  } else if (
-    msg.type === 'shared-folder-fetch-request' ||
-    msg.type === 'shared-folder-fetch-signal' ||
-    msg.type === 'shared-folder-fetch-cancel' ||
-    msg.type === 'shared-folder-notice'
-  ) {
-    relaySharedFolderMessage(conn, msg);
   } else if (msg.type === 'update-rooms') {
     handleUpdateRooms(conn, msg.rooms);
   } else if (msg.type === 'rename-space') {

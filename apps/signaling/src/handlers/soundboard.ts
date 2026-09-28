@@ -1,8 +1,7 @@
-import type { ClientMessage, SoundboardTriggerSource } from '@chickadee/shared';
+import type { SoundboardTriggerSource } from '@chickadee/shared';
 import { SOUNDBOARD_RATE_LIMIT, SOUNDBOARD_RATE_WINDOW_MS } from '../config';
 import { bumpRateWindow } from '../logic';
-import { broadcast, isRoomFeatureOff, send, soundboardMutes, type Connection } from '../state';
-import { resolveSpaceTarget } from './relayTarget';
+import { broadcast, isRoomFeatureOff, soundboardMutes, type Connection } from '../state';
 
 /**
  * Gate order is deliberate: the room's switch and the per-user mute are cheap
@@ -20,33 +19,4 @@ export function handleSoundboardTrigger(conn: Connection, source: SoundboardTrig
   if (rate.limited) return;
 
   broadcast(conn.room, { type: 'soundboard-trigger', from: conn.peer.id, source, clipId }, conn.peer.id);
-}
-
-type SoundboardFetchMessage = Extract<
-  ClientMessage,
-  { type: 'soundboard-fetch-request' | 'soundboard-fetch-signal' | 'soundboard-fetch-cancel' }
->;
-
-/** Same shape as `relayFileMessage`: space-scoped and stateless. */
-export function relaySoundboardFetchMessage(conn: Connection, msg: SoundboardFetchMessage): void {
-  const target = resolveSpaceTarget(conn, msg.to);
-  if (!target) return;
-
-  switch (msg.type) {
-    case 'soundboard-fetch-request':
-      send(target.socket, { type: 'soundboard-fetch-request', from: conn.peer.id, requestId: msg.requestId, hashes: msg.hashes });
-      break;
-    case 'soundboard-fetch-signal':
-      send(target.socket, {
-        type: 'soundboard-fetch-signal',
-        from: conn.peer.id,
-        requestId: msg.requestId,
-        sdp: msg.sdp,
-        candidate: msg.candidate,
-      });
-      break;
-    case 'soundboard-fetch-cancel':
-      send(target.socket, { type: 'soundboard-fetch-cancel', from: conn.peer.id, requestId: msg.requestId, reason: msg.reason });
-      break;
-  }
 }
