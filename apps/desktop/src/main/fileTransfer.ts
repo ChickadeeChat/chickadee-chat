@@ -28,7 +28,7 @@ const saves = createPartSink(async (_id, partPath, finalPath) => {
   await rename(partPath, finalPath);
   await markOfTheWeb(finalPath);
 });
-/** transferId -> final path of a completed save (for show-in-folder; the renderer never handles paths). */
+/** A card's id (a single save's transferId, or a batchId) -> what show-in-folder reveals; the renderer never handles paths. */
 const completed = new Map<string, string>();
 /** batchId -> the directory the receiver authorized for that batch's files. */
 const batchDirs = new Map<string, string>();
@@ -198,11 +198,11 @@ export function configureFileTransfer(): void {
   handleInvoke('chickadee:end-file-save', async (_e, transferId: unknown): Promise<string> => {
     const id = clampString(transferId, MAX_ID_LEN);
     const finalPath = await saves.end(id);
-    completed.set(id, finalPath);
-    // First finished file of a batch also answers show-in-folder(batchId),
-    // so the batch card's "Show in folder" reveals the receive folder.
+    // A batch's files are no card of their own: its first finished file answers
+    // show-in-folder(batchId), revealing the receive folder.
     const file = fileBatch.get(id);
-    if (file) {
+    if (!file) completed.set(id, finalPath);
+    else {
       fileBatch.delete(id);
       if (!completed.has(file.batchId)) completed.set(file.batchId, file.reveal ?? finalPath);
     }

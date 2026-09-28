@@ -235,6 +235,22 @@ describe('a batch', () => {
     expect(env.revealed).toEqual([join(folder, 'Mods')]);
   });
 
+  // Only card ids reach show-in-folder, so a 10,000-file download must not leave 10,000 entries.
+  it('remembers a batch by its own id, not by each file it saved', async () => {
+    await setup();
+    const folder = join(env.root, 'Games');
+    mkdirSync(folder);
+    env.folderPick = folder;
+    await invoke('chickadee:begin-batch-save', 'b1');
+    await invoke('chickadee:begin-batch-file-save', 'b1', 'f1', 'a.txt', '');
+    await write('f1', 'first');
+
+    await invoke('chickadee:show-file-in-folder', 'f1');
+    await invoke('chickadee:show-file-in-folder', 'b1');
+
+    expect(env.revealed).toEqual([join(folder, 'a.txt')]);
+  });
+
   it('suffixes a file name taken in the batch folder', async () => {
     await setup();
     writeFileSync(join(downloads(), 'a.txt'), 'old');
