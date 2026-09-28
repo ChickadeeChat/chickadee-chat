@@ -167,8 +167,6 @@ export function roomModeratorId(roomId: RoomId | null): PeerId | null {
 /**
  * `prevModeratorId` is captured before a leave mutation. Skips emptied rooms —
  * they're deleted, and their next first joiner learns the role from `welcome`.
- * Lives here rather than handlers/ so both room.ts leave paths and moderation.ts
- * can call it without an import cycle.
  */
 export function syncRoomModerator(roomId: RoomId | null, prevModeratorId: PeerId | null): void {
   if (!roomId) return;

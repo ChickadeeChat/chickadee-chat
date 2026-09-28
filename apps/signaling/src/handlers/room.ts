@@ -8,6 +8,7 @@ import {
   type PeerId,
   type Room,
   type RoomId,
+  type ServerMessage,
   type SpacePresence,
 } from '@chickadee/shared';
 import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS } from '../config';
@@ -201,6 +202,26 @@ function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { typ
   touchStickySpace(spaceId);
 }
 
+/**
+ * What a welcome says about the room, for a join and a room switch alike: the
+ * stage, the moderator and the muted soundboards, so a mid-joiner inherits them.
+ * Built after the joiner is in the room map, so a first joiner sees themselves
+ * as moderator.
+ */
+function roomWelcome(conn: Connection, fullRoomId: RoomId | null, existingPeers: Peer[], spaceRooms: Room[]): Extract<ServerMessage, { type: 'welcome' }> {
+  const spotlight = fullRoomId ? spotlights.get(fullRoomId) : undefined;
+  return {
+    type: 'welcome',
+    selfId: conn.peer.id,
+    peers: existingPeers,
+    rooms: spaceRooms,
+    spotlightHolderId: spotlight?.holderId ?? null,
+    spotlightKind: spotlight?.kind ?? null,
+    moderatorId: roomModeratorId(fullRoomId),
+    mutedSoundboards: fullRoomId ? mutedSoundboardsIn(fullRoomId) : [],
+  };
+}
+
 /** The joiner persists the ban list, so a future owner can re-seed it after a
  *  server restart. */
 function sendWelcome(
@@ -210,24 +231,13 @@ function sendWelcome(
   existingPeers: Peer[],
   spaceRooms: Room[],
 ): void {
-  const joinSpotlight = fullRoomId ? spotlights.get(fullRoomId) : undefined;
   const spaceBanList = spaceBans.get(spaceId);
   const spacePrefix = `${spaceId}:`;
   send(conn.socket, {
-    type: 'welcome',
-    selfId: conn.peer.id,
-    peers: existingPeers,
-    rooms: spaceRooms,
-    spotlightHolderId: joinSpotlight?.holderId ?? null,
-    spotlightKind: joinSpotlight?.kind ?? null,
+    ...roomWelcome(conn, fullRoomId, existingPeers, spaceRooms),
     ownerId: spaceOwners.get(spaceId) ?? null,
     bannerDataUrl: spaceBanners.get(spaceId)?.dataUrl ?? null,
     uiAccentColor: spaceUiAccents.get(spaceId) ?? null,
-    // Computed after the joiner is in the room map, so a first joiner sees
-    // themselves as moderator.
-    moderatorId: roomModeratorId(fullRoomId),
-    // Room-scoped like moderatorId, so a mid-joiner inherits both.
-    mutedSoundboards: fullRoomId ? mutedSoundboardsIn(fullRoomId) : [],
     lockedRooms: [...roomLocks.keys()].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
     spaceLocked: spaceLocks.get(spaceId) ?? false,
     bannedUsers: spaceBanList ? [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) : [],
@@ -319,6 +329,23 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   return conn;
 }
 
+/**
+ * Takes `conn` out of a room, however it goes: frees the stage it held (or the
+ * room stays stuck in theater), tells the room, and passes the moderator on
+ * (longest-present) or ends the emptied room.
+ */
+function exitRoom(conn: Connection, fullRoomId: RoomId, tag: string): void {
+  clearSpotlightIfHeld(fullRoomId, conn.peer.id);
+  const members = rooms.get(fullRoomId);
+  if (!members) return;
+  const prevMod = roomModeratorId(fullRoomId);
+  members.delete(conn.peer.id);
+  broadcast(fullRoomId, { type: 'peer-left', peerId: conn.peer.id });
+  console.log(`[${tag}] ${conn.peer.displayName} (${conn.peer.id}) <- room "${fullRoomId}" (${members.size})`);
+  if (members.size === 0) endRoomSession(conn.space, fullRoomId);
+  else syncRoomModerator(fullRoomId, prevMod);
+}
+
 export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
   const oldFullRoomId = conn.room;
   const newFullRoomId = newRoom ? `${conn.space}:${newRoom}` : null;
@@ -327,23 +354,9 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
   const spaceRooms = spaces.get(conn.space) ?? [];
 
   if (oldFullRoomId) {
-    // Free the stage if the leaver held it, before dropping them from the room.
-    clearSpotlightIfHeld(oldFullRoomId, conn.peer.id);
     // A deliberate leave gives up a place in the lock; handleDisconnect keeps it.
     roomLocks.get(oldFullRoomId)?.delete(conn.peer.userId);
-    const members = rooms.get(oldFullRoomId);
-    if (members) {
-      const prevMod = roomModeratorId(oldFullRoomId);
-      members.delete(conn.peer.id);
-      broadcast(oldFullRoomId, { type: 'peer-left', peerId: conn.peer.id });
-      console.log(`[leave-room] ${conn.peer.displayName} (${conn.peer.id}) <- room "${oldFullRoomId}" (${members.size})`);
-      if (members.size === 0) {
-        endRoomSession(conn.space, oldFullRoomId);
-      } else {
-        // Moderator = longest-present; announce if the departure passed it on.
-        syncRoomModerator(oldFullRoomId, prevMod);
-      }
-    }
+    exitRoom(conn, oldFullRoomId, 'leave-room');
   }
 
   // The old room is already left, so a refused switch lands in no room rather
@@ -359,18 +372,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
     members.set(conn.peer.id, conn);
     rooms.set(fullRoomId, members);
 
-    // Computed post-insert, so a first joiner sees themselves as moderator.
-    const roomSpotlight = spotlights.get(fullRoomId);
-    send(conn.socket, {
-      type: 'welcome',
-      selfId: conn.peer.id,
-      peers: existingPeers,
-      rooms: spaceRooms,
-      spotlightHolderId: roomSpotlight?.holderId ?? null,
-      spotlightKind: roomSpotlight?.kind ?? null,
-      moderatorId: roomModeratorId(fullRoomId),
-      mutedSoundboards: mutedSoundboardsIn(fullRoomId),
-    });
+    send(conn.socket, roomWelcome(conn, fullRoomId, existingPeers, spaceRooms));
 
     broadcast(fullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
     console.log(`[join-room] ${conn.peer.displayName} (${conn.peer.id}) -> room "${fullRoomId}" (${members.size}/${MAX_PEERS_HYBRID})`);
@@ -420,23 +422,7 @@ export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): vo
 /** Runs once per connection: a socket can end through both 'error' and 'close', and an evicted ghost's close comes after its eviction. */
 export function handleDisconnect(conn: Connection): void {
   if (spaceConnections.get(conn.space)?.get(conn.peer.id) !== conn) return;
-  if (conn.room) {
-    // Free the stage if this peer held it, so the room doesn't stay stuck in theater.
-    clearSpotlightIfHeld(conn.room, conn.peer.id);
-    const members = rooms.get(conn.room);
-    if (members) {
-      const prevMod = roomModeratorId(conn.room);
-      members.delete(conn.peer.id);
-      broadcast(conn.room, { type: 'peer-left', peerId: conn.peer.id });
-      console.log(`[leave] ${conn.peer.displayName} (${conn.peer.id}) <- room "${conn.room}" (${members.size})`);
-      if (members.size === 0) {
-        endRoomSession(conn.space, conn.room);
-      } else {
-        // Moderator = longest-present; announce if the departure passed it on.
-        syncRoomModerator(conn.room, prevMod);
-      }
-    }
-  }
+  if (conn.room) exitRoom(conn, conn.room, 'leave');
 
   // Keep the (possibly now-empty) map in place; teardown is deferred below so a
   // sole member reconnecting doesn't make the Space report as non-existent.
