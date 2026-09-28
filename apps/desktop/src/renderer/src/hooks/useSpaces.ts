@@ -69,7 +69,8 @@ export function useSpaces(
 
   const [spaces] = useSetting('spaces');
   const [currentSpaceId] = useSetting('activeSpaceId');
-  const [displayName] = useSetting('displayName');
+  // The name reaches the server as a mirror (useProfileSync); a join needs only that there is one.
+  const hasName = useSetting('displayName')[0] !== '';
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
   const rooms = activeSpace?.rooms ?? NO_ROOMS;
   const roomRef = useRef(currentRoomId);
@@ -105,11 +106,10 @@ export function useSpaces(
   const endpointsKey = endpoints.join('|');
 
   useEffect(() => {
-    if (currentSpaceId && displayName && userId) {
+    if (currentSpaceId && hasName && userId) {
       signaling.join({
         spaceId: currentSpaceId,
         room: roomRef.current,
-        displayName,
         userId,
         joinSecret,
         // Minted here on first join to this Space and persisted, so it's
@@ -122,7 +122,7 @@ export function useSpaces(
       signaling.leave();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSpaceId, userId, displayName, endpointsKey, joinSecret]);
+  }, [currentSpaceId, userId, hasName, endpointsKey, joinSecret]);
 
   // Remember which endpoint actually worked, per Space, so relaunching during an
   // outage starts from it instead of walking a primary already known to be down.

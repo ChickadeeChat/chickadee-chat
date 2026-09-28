@@ -78,7 +78,7 @@ function peer(value: unknown): Peer {
   return {
     id: need(id(p.id)),
     userId: need(id(p.userId)),
-    displayName: clampString(p.displayName, MAX_DISPLAY_NAME_LEN) || 'Anonymous',
+    displayName: mirrorWire('name-state', { displayName: p.displayName }).displayName,
     muted: Boolean(p.muted),
     speaking: Boolean(p.speaking),
     cameraOn: Boolean(p.cameraOn),
@@ -327,7 +327,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     type: 'join',
     spaceId: need(id(m.spaceId)),
     room: idOrNull(m.room),
-    displayName: clampString(m.displayName, MAX_DISPLAY_NAME_LEN) || 'Anonymous',
+    displayName: mirrorWire('name-state', { displayName: m.displayName }).displayName,
     userId: need(id(m.userId)),
     rooms: sanitizeRoomList(m.rooms),
     status: sanitizeStatus(m.status),

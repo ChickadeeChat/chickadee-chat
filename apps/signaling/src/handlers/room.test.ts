@@ -63,6 +63,7 @@ const SAMPLES: { [T in PeerMirrorType]: MirrorPayload<T> } = {
   'avatar-state': { avatarDataUrl: 'data:image/webp;base64,AAAA' },
   'voice-state': { voicePreference: 'uk-female' },
   'accent-state': { accentColor: '#00ff00' },
+  'name-state': { displayName: 'Ada Lovelace' },
   'soundboard-manifest-state': {
     clips: [{ hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' }],
   },

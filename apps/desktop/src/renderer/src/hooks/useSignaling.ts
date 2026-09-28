@@ -85,7 +85,6 @@ export interface SignalingState {
 export interface JoinParams {
   spaceId: string;
   room: string | null;
-  displayName: string;
   userId: string;
   joinSecret?: string;
   /**
@@ -157,7 +156,6 @@ export function useSignaling(): Signaling {
 
   const spaceIdRef = useRef('');
   const roomRef = useRef<string | null>(null);
-  const nameRef = useRef('');
   const userIdRef = useRef('');
   const joinSecretRef = useRef<string>('');
   // Replayed on every socket open below, so an auto-reconnect re-proves this
@@ -268,7 +266,6 @@ export function useSignaling(): Signaling {
           type: 'join',
           spaceId: spaceIdRef.current,
           room: roomRef.current,
-          displayName: nameRef.current,
           userId: userIdRef.current,
           // Use space-specific secret if provided, else fallback to global.
           secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
@@ -353,7 +350,6 @@ export function useSignaling(): Signaling {
       attemptsRef.current = 0;
       spaceIdRef.current = params.spaceId;
       roomRef.current = params.room;
-      nameRef.current = params.displayName;
       userIdRef.current = params.userId;
       joinSecretRef.current = params.joinSecret ?? '';
       identityTokenRef.current = params.identityToken;

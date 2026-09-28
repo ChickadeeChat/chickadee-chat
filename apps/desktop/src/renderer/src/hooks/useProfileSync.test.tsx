@@ -19,7 +19,7 @@ beforeAll(async () => {
   ({ writeSetting, writeSettings } = await import('../lib/settings'));
 });
 
-beforeEach(() => writeSettings({ avatarDataUrl: null, accentColor: '', voicePreference: '' }));
+beforeEach(() => writeSettings({ avatarDataUrl: null, accentColor: '', voicePreference: '', displayName: '' }));
 // Unmounted, or a hook left behind would keep setting mirrors from the next test's writes.
 afterEach(() => cleanup());
 
@@ -49,6 +49,7 @@ describe('useProfileSync', () => {
       { type: 'avatar-state', avatarDataUrl: null },
       { type: 'voice-state', voicePreference: '' },
       { type: 'accent-state', accentColor: '' },
+      { type: 'name-state', displayName: '' },
     ]);
   });
 

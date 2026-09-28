@@ -297,7 +297,6 @@ describe('useSpaces — the active Space stays joined', () => {
     expect(join.mock.calls[0][0]).toMatchObject({
       spaceId: 'space-1',
       room: 'general',
-      displayName: 'Ada',
       userId: 'u-test',
       joinSecret: '',
       identityToken: ensureSpaceIdentityToken('space-1'),
@@ -328,6 +327,12 @@ describe('useSpaces — the active Space stays joined', () => {
       [['ws://own', 'ws://backup'], ''],
       [['ws://own', 'ws://backup'], 'hunter2'],
     ]);
+  });
+
+  it('joins nothing for a rename: the name travels as a mirror', () => {
+    joined();
+    act(() => writeSetting('displayName', 'Ada Lovelace'));
+    expect(join).toHaveBeenCalledTimes(1);
   });
 
   it('leaves with no Space, and with no name', () => {

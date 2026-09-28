@@ -195,6 +195,7 @@ export type ClientMessage =
   | { type: 'avatar-state'; avatarDataUrl: string | null }
   | { type: 'voice-state'; voicePreference: string }
   | { type: 'accent-state'; accentColor: string }
+  | { type: 'name-state'; displayName: string }
   // Space-wide (like avatar/accent): a library is identity-level, not room-level.
   | { type: 'soundboard-manifest-state'; clips: SoundboardClipMeta[] }
   // ROOM-only, unlike the manifest — playback should only reach the current room.
@@ -316,6 +317,7 @@ export type ServerMessage =
   | { type: 'voice-state'; from: PeerId; voicePreference: string }
   // Space-wide.
   | { type: 'accent-state'; from: PeerId; accentColor: string }
+  | { type: 'name-state'; from: PeerId; displayName: string }
   // Space-wide.
   | { type: 'soundboard-manifest-state'; from: PeerId; clips: SoundboardClipMeta[] }
   // Room-only.

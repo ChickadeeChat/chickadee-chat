@@ -184,6 +184,7 @@ const SERVER_SAMPLES: Corpus = {
   'avatar-state': [{ type: 'avatar-state', from: ADA, avatarDataUrl: AVATAR }, { type: 'avatar-state', from: ADA, avatarDataUrl: null }],
   'voice-state': [{ type: 'voice-state', from: ADA, voicePreference: 'uk-female' }],
   'accent-state': [{ type: 'accent-state', from: ADA, accentColor: '#3366ff' }, { type: 'accent-state', from: ADA, accentColor: '' }],
+  'name-state': [{ type: 'name-state', from: ADA, displayName: 'Ada Lovelace' }],
   'soundboard-manifest-state': [{ type: 'soundboard-manifest-state', from: ADA, clips: CLIPS }],
   'soundboard-trigger': [
     { type: 'soundboard-trigger', from: ADA, source: 'preset', clipId: 'air-horn' },
@@ -366,6 +367,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'avatar-state': [{ type: 'avatar-state', avatarDataUrl: AVATAR }, { type: 'avatar-state', avatarDataUrl: null }],
   'voice-state': [{ type: 'voice-state', voicePreference: 'uk-female' }],
   'accent-state': [{ type: 'accent-state', accentColor: '#3366ff' }, { type: 'accent-state', accentColor: '' }],
+  'name-state': [{ type: 'name-state', displayName: 'Ada Lovelace' }],
   'soundboard-manifest-state': [{ type: 'soundboard-manifest-state', clips: CLIPS }],
   'soundboard-trigger': [
     { type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' },
@@ -560,6 +562,8 @@ describe('parseServerMessage rebuilds each message field by field', () => {
 
   it('clamps each mirror by its PEER_MIRRORS rule', () => {
     expect(parse({ type: 'accent-state', from: ADA, accentColor: 'red' })).toStrictEqual({ type: 'accent-state', from: ADA, accentColor: '' });
+    expect(parse({ type: 'name-state', from: ADA, displayName: 'x'.repeat(50) })).toStrictEqual({ type: 'name-state', from: ADA, displayName: 'x'.repeat(32) });
+    expect(parse({ type: 'name-state', from: ADA, displayName: { first: 'Ada' } })).toStrictEqual({ type: 'name-state', from: ADA, displayName: 'Anonymous' });
     expect(parse({ type: 'avatar-state', from: ADA, avatarDataUrl: 'javascript:x' })).toStrictEqual({ type: 'avatar-state', from: ADA, avatarDataUrl: null });
     expect(parse({ type: 'status-state', from: ADA, status: 'away', customStatus: 'brb' })).toStrictEqual({ type: 'status-state', from: ADA, status: 'online', customStatus: null });
     expect(parse({ type: 'space-peer-status', userId: 'user-ada', status: 'away', customStatus: STATUS })).toStrictEqual({ type: 'space-peer-status', userId: 'user-ada', status: 'online', customStatus: STATUS });

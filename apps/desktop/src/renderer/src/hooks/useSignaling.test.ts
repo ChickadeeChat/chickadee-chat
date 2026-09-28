@@ -68,7 +68,7 @@ function driveToExhaustion(): void {
 describe('useSignaling reconnect-exhaustion recovery', () => {
   it('never gives up permanently — retries at COOLDOWN_RECONNECT_MS after the fast burst is exhausted', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
+    act(() => result.current.join({ spaceId: 'space1', room: null, userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     expect(MockWebSocket.instances.length).toBe(1);
 
     driveToExhaustion();
@@ -106,7 +106,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() no-ops after leave()', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
+    act(() => result.current.join({ spaceId: 'space1', room: null, userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     act(() => result.current.leave());
     const countAfterLeave = MockWebSocket.instances.length;
     act(() => result.current.reconnect());
@@ -115,7 +115,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() skips the cooldown wait and retries immediately', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, displayName: 'Name', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
+    act(() => result.current.join({ spaceId: 'space1', room: null, userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     driveToExhaustion();
     expect(readPresence().status).toBe('error');
     const countAtExhaustion = MockWebSocket.instances.length;
@@ -138,7 +138,6 @@ const SPACE_FIELDS = { rooms: [], ownerId: 'owner1', bannerDataUrl: null, uiAcce
 const JOIN: JoinParams = {
   spaceId: 'space1',
   room: 'general',
-  displayName: 'Name',
   userId: 'user1',
   identityToken: 'token-user1-00000000',
   spaceFields: () => SPACE_FIELDS,
@@ -292,6 +291,7 @@ describe('useSignaling join payload', () => {
     act(() => signaling.current.setMirror('avatar-state', { avatarDataUrl: AVATAR }));
     act(() => signaling.current.setMirror('accent-state', { accentColor: '#00ff00' }));
     act(() => signaling.current.setMirror('voice-state', { voicePreference: 'uk-male' }));
+    act(() => signaling.current.setMirror('name-state', { displayName: 'Ada Lovelace' }));
     act(() => signaling.current.setMirror('status-state', { status: 'dnd', customStatus: { emoji: '', text: 'Heads down' } }));
 
     expect(reconnect().sent[0]).toMatchObject({
@@ -299,6 +299,7 @@ describe('useSignaling join payload', () => {
       avatarDataUrl: AVATAR,
       accentColor: '#00ff00',
       voicePreference: 'uk-male',
+      displayName: 'Ada Lovelace',
       status: 'dnd',
       customStatus: { emoji: '', text: 'Heads down' },
     });

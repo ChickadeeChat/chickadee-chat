@@ -1,6 +1,7 @@
 import { MAX_SINK_SUBSCRIPTIONS } from './capacity';
 import type { ClientMessage, Peer, ServerMessage } from './protocol';
 import {
+  MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
   MAX_VOICE_PREF_LEN,
   clampString,
@@ -29,6 +30,7 @@ export type PeerMirrorType =
   | 'avatar-state'
   | 'voice-state'
   | 'accent-state'
+  | 'name-state'
   | 'soundboard-manifest-state'
   | 'shared-folder-state'
   | 'sink-state';
@@ -139,6 +141,14 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     wire: (m) => ({ accentColor: sanitizeAccentColor(m.accentColor) }),
     patch: (p) => ({ accentColor: p.accentColor }),
     join: (p) => ({ accentColor: p.accentColor }),
+  },
+  'name-state': {
+    // Space-full like the avatar: a rename is rare and made by hand, and it
+    // reaches every Space member's list without a new socket.
+    scope: 'space-full',
+    wire: (m) => ({ displayName: clampString(m.displayName, MAX_DISPLAY_NAME_LEN) || 'Anonymous' }),
+    patch: (p) => ({ displayName: p.displayName }),
+    join: (p) => ({ displayName: p.displayName }),
   },
   'soundboard-manifest-state': {
     // A delta like status, and for the same reason: this fires on every library

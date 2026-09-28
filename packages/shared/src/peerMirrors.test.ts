@@ -16,7 +16,7 @@ const ALL_TYPES = Object.keys(PEER_MIRRORS) as PeerMirrorType[];
 
 describe('PEER_MIRRORS', () => {
   it('every entry declares a scope, a wire shaper and a patch', () => {
-    expect(ALL_TYPES).toHaveLength(12);
+    expect(ALL_TYPES).toHaveLength(13);
     for (const type of ALL_TYPES) {
       const spec = PEER_MIRRORS[type];
       expect(['room', 'space-full', 'space-delta']).toContain(spec.scope);
@@ -82,7 +82,7 @@ describe('PEER_MIRRORS', () => {
     });
   });
 
-  it('status and the soundboard manifest fan out as deltas, avatar and accent as a full presence update', () => {
+  it('status and the soundboard manifest fan out as deltas, avatar, accent and name as a full presence update', () => {
     // The two deltas are the ones whose trigger is frequent and touches one
     // field: an idle timer, and every library edit.
     expect(PEER_MIRRORS['status-state'].scope).toBe('space-delta');
@@ -90,6 +90,7 @@ describe('PEER_MIRRORS', () => {
     expect(PEER_MIRRORS['shared-folder-state'].scope).toBe('space-delta');
     expect(PEER_MIRRORS['avatar-state'].scope).toBe('space-full');
     expect(PEER_MIRRORS['accent-state'].scope).toBe('space-full');
+    expect(PEER_MIRRORS['name-state'].scope).toBe('space-full');
     expect(PEER_MIRRORS['mic-state'].scope).toBe('room');
   });
 

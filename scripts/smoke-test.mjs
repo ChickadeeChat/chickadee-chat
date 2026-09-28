@@ -465,6 +465,30 @@ check(
   a.events.some((ev) => ev.type === 'accent-state' && ev.from === wc.selfId && ev.accentColor === ''),
 );
 
+// Name mirror: a rename rides the open socket, so the room and the Space see it
+// with no new welcome. C renames, then back, for the checks below.
+a.events.length = 0;
+const cWelcomes = c.events.filter((ev) => ev.type === 'welcome').length;
+c.ws.send(JSON.stringify({ type: 'name-state', displayName: 'Charlotte' }));
+await wait(200);
+check('A receives C name-state', a.events.some((ev) => ev.type === 'name-state' && ev.from === wc.selfId && ev.displayName === 'Charlotte'));
+check(
+  "A sees C's new name in Space presence",
+  a.events.some((ev) => ev.type === 'space-peer-update' && ev.presence.peer.id === wc.selfId && ev.presence.peer.displayName === 'Charlotte'),
+);
+check(
+  'C gets neither its own name-state nor a new welcome',
+  !c.events.some((ev) => ev.type === 'name-state') && c.events.filter((ev) => ev.type === 'welcome').length === cWelcomes,
+);
+c.ws.send(JSON.stringify({ type: 'name-state', displayName: { first: 'x' } }));
+await wait(200);
+check(
+  'a junk name-state is sanitized to "Anonymous"',
+  a.events.some((ev) => ev.type === 'name-state' && ev.from === wc.selfId && ev.displayName === 'Anonymous'),
+);
+c.ws.send(JSON.stringify({ type: 'name-state', displayName: 'Charlie' }));
+await wait(200);
+
 // Soundboard manifest mirror — C advertises a custom-clip library, A/D told
 // (room broadcast, like avatar/accent), C not echoed. One malformed entry
 // (bad hash) and one missing/empty `group` are dropped while the

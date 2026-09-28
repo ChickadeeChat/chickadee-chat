@@ -29,9 +29,9 @@ field at all — `RoomType` and its capacity lookups were deleted outright.
 ## Peer
 
 One connected participant as the room sees them: session id, stable `userId`,
-and the presence fields everyone mirrors (muted, speaking, camera, screen,
-deafened, status, avatar, accent, voice preference, soundboard manifest, video
-subscriptions).
+and the presence fields everyone mirrors (name, muted, speaking, camera,
+screen, deafened, status, avatar, accent, voice preference, soundboard
+manifest, video subscriptions).
 
 `userId` is stable across reconnects and is what every authority decision keys
 on; the session `id` is reminted on every socket. Diff membership on `userId`,
