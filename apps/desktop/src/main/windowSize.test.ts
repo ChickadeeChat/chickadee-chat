@@ -10,7 +10,6 @@ import {
   NORMAL_MIN_WIDTH,
   clampBoundsToWorkArea,
   clampCompactWidth,
-  compactWidthBounds,
   displaySignature,
   fitWindowSize,
   pickWorkArea,
@@ -38,23 +37,7 @@ describe('clampCompactWidth', () => {
   });
 });
 
-describe('compactWidthBounds', () => {
-  it('reproduces the sidebar-only dock bounds at zero panels', () => {
-    expect(compactWidthBounds(0)).toEqual({ min: COMPACT_MIN_WIDTH, max: COMPACT_MAX_WIDTH });
-  });
-
-  // Budgeted from each panel's OWN limits so every panel can independently reach
-  // its minimum. A floor derived from the DEFAULT width bottomed the dock out
-  // while both panels were still above their minimum, at which point shrinking
-  // one could only be paid for by growing the other.
-  it('budgets one panel from its own min/max, not its default width', () => {
-    expect(compactWidthBounds(1)).toEqual({ min: 280 + 120 + 12, max: 560 + 572 + 12 });
-  });
-
-  it('widens by the same per-panel budget for a second panel', () => {
-    expect(compactWidthBounds(2)).toEqual({ min: 280 + 240 + 12, max: 560 + 1144 + 12 });
-  });
-
+describe('PANEL_MIN_WIDTH', () => {
   // PANEL_MIN_WIDTH is the one floor for both modes, so full view must be able to
   // honour it at its smallest: a 760 window, the sidebar locked at 280, the room
   // at its floor and both panels open. Raise any of these and the panels would
@@ -62,51 +45,6 @@ describe('compactWidthBounds', () => {
   it('fits two minimum panels beside the room floor in the smallest full view', () => {
     const panels = 2 * (PANEL_MIN_WIDTH + PANEL_GUTTER_PX);
     expect(NORMAL_MIN_WIDTH - COMPACT_WIDTH - MIN_ROOM_WIDTH - panels).toBeGreaterThanOrEqual(0);
-  });
-
-  // The dock floor must fit the sidebar, every panel at its minimum, AND a
-  // gutter on each of the n+1 seams. Budget only n gutters and the dock lands
-  // 12px short of its own contents, quietly squeezing the panels below their
-  // minimum — which is what made one panel only shrinkable by growing the other.
-  it('leaves room for every panel to sit at its minimum, gutters included', () => {
-    const sidebar = 280;
-    for (const n of [1, 2]) {
-      expect(compactWidthBounds(n).min).toBe(
-        sidebar + n * PANEL_MIN_WIDTH + PANEL_GUTTER_PX * (n + 1),
-      );
-    }
-  });
-
-  it('treats garbage panel counts as zero rather than producing a negative floor', () => {
-    expect(compactWidthBounds(-3)).toEqual(compactWidthBounds(0));
-    expect(compactWidthBounds(Number.NaN)).toEqual(compactWidthBounds(0));
-  });
-});
-
-describe('clampCompactWidth with side panels', () => {
-  it('passes widths inside the one-panel range through (rounded)', () => {
-    expect(clampCompactWidth(600, 1)).toBe(600);
-    expect(clampCompactWidth(600.6, 1)).toBe(601);
-  });
-
-  it('clamps to the one-panel bounds', () => {
-    expect(clampCompactWidth(0, 1)).toBe(compactWidthBounds(1).min);
-    expect(clampCompactWidth(300, 1)).toBe(compactWidthBounds(1).min);
-    expect(clampCompactWidth(10_000, 1)).toBe(compactWidthBounds(1).max);
-  });
-
-  it('clamps to the two-panel bounds', () => {
-    expect(clampCompactWidth(0, 2)).toBe(compactWidthBounds(2).min);
-    expect(clampCompactWidth(10_000, 2)).toBe(compactWidthBounds(2).max);
-  });
-
-  // A width legal for two panels is BELOW the floor for two and above the cap
-  // for none — the count is what decides, never the width alone.
-  it('reads the same width differently depending on the panel count', () => {
-    expect(clampCompactWidth(600, 0)).toBe(COMPACT_MAX_WIDTH); // over the sidebar-only cap
-    expect(clampCompactWidth(600, 1)).toBe(600); // comfortably inside
-    expect(clampCompactWidth(450, 1)).toBe(450);
-    expect(clampCompactWidth(450, 2)).toBe(compactWidthBounds(2).min); // under the two-panel floor
   });
 });
 

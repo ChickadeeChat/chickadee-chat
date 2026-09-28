@@ -13,7 +13,6 @@ import {
   NORMAL_MIN_WIDTH,
   clampBoundsToWorkArea,
   clampCompactWidth,
-  compactWidthBounds,
   displaySignature,
   fitWindowSize,
   rememberLayout,
@@ -169,13 +168,12 @@ export function registerWindowControls(): void {
             savedFullWidth = win.getBounds().width;
           }
           isCompact = true;
-          // The renderer supplies the range, because only it knows the individual
-          // widths: only the OUTERMOST panel is elastic, so the floor depends on
-          // what the inner ones actually are. A static per-count budget let the
-          // edge drag past it and squeeze them.
-          const fallback = compactWidthBounds(count);
-          const minWidth = count > 0 && dock ? Math.round(dock.min) : px(fallback.min);
-          const maxWidth = count > 0 && dock ? Math.round(dock.max) : px(fallback.max);
+          // With a panel docked the renderer supplies the range, because only it
+          // knows the individual widths: only the OUTERMOST panel is elastic, so
+          // the floor depends on what the inner ones actually are. The sidebar
+          // alone keeps its own range.
+          const minWidth = count > 0 && dock ? Math.round(dock.min) : px(COMPACT_MIN_WIDTH);
+          const maxWidth = count > 0 && dock ? Math.round(dock.max) : px(COMPACT_MAX_WIDTH);
           // Arm the echo guard BEFORE the size-constraint calls, not just before
           // setBounds: capping the maximum width below the window's current width
           // can itself resize it, and that intermediate width must not be pushed.

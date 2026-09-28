@@ -1,12 +1,6 @@
 // Shared by createWindow()'s initial-size branch and the compact-mode handlers
 // so they can't drift. No Electron imports, so it stays unit-testable.
-import {
-  PANEL_GUTTER_PX,
-  PANEL_MAX_WIDTH,
-  PANEL_MIN_WIDTH,
-  type WindowLayout,
-  type WindowRect,
-} from '@chickadee/shared';
+import type { WindowLayout, WindowRect } from '@chickadee/shared';
 
 export const NORMAL_MIN_WIDTH = 760;
 export const NORMAL_MIN_HEIGHT = 520;
@@ -54,34 +48,9 @@ export function fitWindowSize(
   };
 }
 
-// Side panels (room chat, soundboard). Opening one in the compact dock WIDENS
-// the window, since the dock has no room to give up the space; in full view the
-// window never moves. Their width bounds are shared with the renderer, which
-// clamps drags against the same numbers this budgets the dock from.
-
-/**
- * n=0 -> {280, 560}   n=1 -> {412, 1144}   n=2 -> {532, 1716}
- *
- * Budgeted from each panel's OWN limits, so every panel can independently reach
- * its minimum. Deriving the floor from their DEFAULT width bottomed the dock out
- * while both were still above their minimum, at which point shrinking one could
- * only be paid for by growing the other — the coupling this layout exists to remove.
- */
-export function compactWidthBounds(panelCount: number): { min: number; max: number } {
-  const n = Math.max(0, Math.round(panelCount) || 0);
-  if (n === 0) return { min: COMPACT_MIN_WIDTH, max: COMPACT_MAX_WIDTH };
-  return {
-    // The trailing gutter is the one the dock owes for its first panel's inner
-    // edge — in full view the room's padding pays it, and the dock has no room.
-    // See dockWidthFor() in lib/sidePanels.ts, which this must agree with.
-    min: COMPACT_MIN_WIDTH + n * (PANEL_MIN_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
-    max: COMPACT_MAX_WIDTH + n * (PANEL_MAX_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
-  };
-}
-
-export function clampCompactWidth(px: number, panelCount = 0): number {
-  const { min, max } = compactWidthBounds(panelCount);
-  return Math.max(min, Math.min(max, Math.round(px)));
+/** The dock with no side panel docked; with one, the renderer sends the range (`computeDockBounds`). */
+export function clampCompactWidth(px: number): number {
+  return Math.max(COMPACT_MIN_WIDTH, Math.min(COMPACT_MAX_WIDTH, Math.round(px)));
 }
 
 // Restoring a persisted rect onto the CURRENT display arrangement. Callers pass

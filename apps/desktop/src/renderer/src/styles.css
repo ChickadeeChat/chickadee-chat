@@ -501,9 +501,9 @@
    an even var(--s-3) on both outer edges AND between two panels, which a margin
    on each panel would have doubled in the middle.
 
-   compactWidthBounds() in main/windowSize.ts budgets exactly this: one gutter
-   per seam, i.e. PANEL_GUTTER_PX * (panelCount + 1). CSS can't be imported
-   there, so the two must be changed together. */
+   dockWidthFor() in lib/sidePanels.ts budgets exactly this: one gutter per
+   seam, i.e. PANEL_GUTTER_PX * (panelCount + 1). CSS can't be imported there,
+   so the two must be changed together. */
 .app--compact-panels .content-area {
   padding: 0 var(--s-3);
   gap: var(--s-3);
