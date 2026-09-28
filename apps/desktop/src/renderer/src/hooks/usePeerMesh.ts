@@ -97,6 +97,58 @@ export interface PeerMeshOptions {
   onCameraDeviceStale?: () => void;
 }
 
+/** Everything the mesh holds for one remote peer, so forgetting a peer is one delete. */
+interface RemotePeer {
+  /** Null until built, and from a relink's teardown until its rebuild. */
+  link: PeerLink | null;
+  /** streamId -> received MediaStream, to (re)classify on demand. */
+  streams: Map<string, MediaStream>;
+  /** The stream id the peer announced for its screen share, while it shares. */
+  screenId: string | undefined;
+  /**
+   * Every stream id the peer has EVER announced as a screen share, kept after it
+   * stops. Stopping only replaceTrack(null)s the sender and never renegotiates,
+   * so the receiver's `ontrack` never refires and the frozen stream sits in
+   * `streams` forever. Without this, classifyPeerStreams falls back to "last
+   * non-screen id wins" and can mistake that stale stream for the peer's mic
+   * stream — cutting off their VOICE until they reshare.
+   */
+  knownScreenIds: Set<string>;
+  /**
+   * What the peer wants from us, derived from its opt-in state (videoSubscriptions
+   * + wantsVideo) against our own userId. Nothing until it joins us (opt-in).
+   */
+  wants: { video: boolean; screenAudio: boolean };
+  /** The monitor's entry, seeded with the first link. It survives relinks, so
+   * the escalation ladder's attempt count can't reset by relinking. */
+  health: LinkHealth | null;
+  /** Last UI signal published, so the 2s tick patches React state only on transitions. */
+  lastUi: HealthUi;
+}
+
+/** `peerId`'s record, created empty on first use. */
+function recordFor(peers: Map<PeerId, RemotePeer>, peerId: PeerId): RemotePeer {
+  let peer = peers.get(peerId);
+  if (!peer) {
+    peer = {
+      link: null,
+      streams: new Map(),
+      screenId: undefined,
+      knownScreenIds: new Set(),
+      wants: { video: false, screenAudio: false },
+      health: null,
+      lastUi: 'ok',
+    };
+    peers.set(peerId, peer);
+  }
+  return peer;
+}
+
+/** The records holding a link, as [peerId, link]. */
+function linksOf(peers: Map<PeerId, RemotePeer>): [PeerId, PeerLink][] {
+  return [...peers].flatMap(([peerId, { link }]): [PeerId, PeerLink][] => (link ? [[peerId, link]] : []));
+}
+
 /** The imperative WebRTC objects live in refs; only render-relevant snapshots reach React state. */
 export function usePeerMesh(
   signaling: Pick<Signaling, 'subscribe' | 'send' | 'setMirror'>,
@@ -145,33 +197,8 @@ export function usePeerMesh(
   const [cameraError, setCameraError] = useAutoClearError();
   const [remote, setRemote] = useState<Record<PeerId, RemoteMedia>>({});
 
-  const linksRef = useRef<Map<PeerId, PeerLink>>(new Map());
+  const remotePeersRef = useRef<Map<PeerId, RemotePeer>>(new Map());
   const selfIdRef = useRef<PeerId | null>(null);
-  /** peerId -> the MediaStream id that peer is using for its screen share. */
-  const screenIdsRef = useRef<Map<PeerId, string>>(new Map());
-  /**
-   * peerId -> every stream id that peer has EVER announced as a screen share,
-   * kept after they stop. Stopping only replaceTrack(null)s the sender and never
-   * renegotiates, so the receiver's `ontrack` never refires and the frozen
-   * stream sits in `remoteStreamsRef` forever. Without this, classifyPeerStreams
-   * falls back to "last non-screen id wins" and can mistake that stale stream for
-   * the peer's mic stream — cutting off their VOICE until they reshare.
-   */
-  const knownScreenIdsRef = useRef<Map<PeerId, Set<string>>>(new Map());
-  /**
-   * peerId -> what media that peer wants from us, derived from their opt-in
-   * state (videoSubscriptions + wantsVideo) against our own userId. Defaults to
-   * nothing until they join us (opt-in). Consulted at link creation + on change.
-   */
-  const peerMediaWantsRef = useRef<Map<PeerId, { video: boolean; screenAudio: boolean }>>(new Map());
-  /** peerId -> (streamId -> received MediaStream), to (re)classify on demand. */
-  const remoteStreamsRef = useRef<Map<PeerId, Map<string, MediaStream>>>(new Map());
-  /** peerId -> health-reducer state for the monitor tick (survives relinks so
-   * the escalation ladder's attempt count can't reset by relinking). */
-  const healthRef = useRef<Map<PeerId, LinkHealth>>(new Map());
-  /** Last UI signal published per peer, so the 2s tick only patches React state
-   * on actual transitions. */
-  const lastHealthUiRef = useRef<Map<PeerId, HealthUi>>(new Map());
   /** Pending link↔presence mismatches for reconcileMesh (first-seen stamps). */
   const reconcilePendingRef = useRef<Record<string, number>>({});
   const disposedRef = useRef(false);
@@ -180,7 +207,7 @@ export function usePeerMesh(
   const outboundRef = useRef<Outbound>(NO_OUTBOUND);
   const setOutbound = useCallback((change: Partial<Outbound>) => {
     outboundRef.current = { ...outboundRef.current, ...change };
-    for (const link of linksRef.current.values()) link.setOutbound(outboundRef.current);
+    for (const peer of remotePeersRef.current.values()) peer.link?.setOutbound(outboundRef.current);
   }, []);
 
   const {
@@ -226,7 +253,7 @@ export function usePeerMesh(
   // thumbnail role, and the adaptive per-viewer budget). encodingRef already holds
   // the fresh config; this pushes it to existing senders without renegotiation.
   useEffect(() => {
-    for (const link of linksRef.current.values()) link.applyEncoding();
+    for (const peer of remotePeersRef.current.values()) peer.link?.applyEncoding();
   }, [encodingKey]);
 
 
@@ -249,24 +276,19 @@ export function usePeerMesh(
   // whenever a stream arrives or the announced screen id changes, so it is
   // robust to either ordering.
   const recomputeRemote = useCallback(
-    (peerId: PeerId) => {
-      const streams = remoteStreamsRef.current.get(peerId);
-      const screenId = screenIdsRef.current.get(peerId);
-      const knownScreenIds = knownScreenIdsRef.current.get(peerId);
+    (peerId: PeerId, { streams, screenId, knownScreenIds }: RemotePeer) => {
       // Exclude any id that was ever this peer's screen share but isn't the
       // CURRENT one — a stopped share's now-silent stream must never be
-      // eligible for the camera/voice slot (see knownScreenIdsRef above).
-      const candidateIds = streams
-        ? [...streams.keys()].filter((id) => id === screenId || !knownScreenIds?.has(id))
-        : [];
+      // eligible for the camera/voice slot (see RemotePeer.knownScreenIds).
+      const candidateIds = [...streams.keys()].filter((id) => id === screenId || !knownScreenIds.has(id));
       // Classify by id (pure, unit-tested), then look the MediaStream objects back
       // up. Keep the raw MediaStream reference stable: the per-peer audio graph
       // (ParticipantTile) sources from cameraStream and must not rebuild when a
       // gated video track is later added to the same object. The video tile re-binds
       // off the cameraVideoId scalar below instead of a new ref.
       const { cameraStreamId, screenStreamId } = classifyPeerStreams(candidateIds, screenId);
-      const cameraStream = (cameraStreamId && streams?.get(cameraStreamId)) || null;
-      const screenStream = (screenStreamId && streams?.get(screenStreamId)) || null;
+      const cameraStream = (cameraStreamId && streams.get(cameraStreamId)) || null;
+      const screenStream = (screenStreamId && streams.get(screenStreamId)) || null;
       const cameraVideoId = cameraStream?.getVideoTracks()[0]?.id ?? null;
       const cameraAudioId = cameraStream?.getAudioTracks()[0]?.id ?? null;
       patchRemote(peerId, { cameraStream, cameraVideoId, cameraAudioId, screenStream });
@@ -276,13 +298,9 @@ export function usePeerMesh(
 
   const recordRemoteStream = useCallback(
     (peerId: PeerId, stream: MediaStream) => {
-      let byId = remoteStreamsRef.current.get(peerId);
-      if (!byId) {
-        byId = new Map();
-        remoteStreamsRef.current.set(peerId, byId);
-      }
-      byId.set(stream.id, stream);
-      recomputeRemote(peerId);
+      const peer = recordFor(remotePeersRef.current, peerId);
+      peer.streams.set(stream.id, stream);
+      recomputeRemote(peerId, peer);
     },
     [recomputeRemote],
   );
@@ -298,8 +316,8 @@ export function usePeerMesh(
 
   const ensureLink = useCallback(
     (peerId: PeerId): PeerLink => {
-      const existing = linksRef.current.get(peerId);
-      if (existing) return existing;
+      const peer = recordFor(remotePeersRef.current, peerId);
+      if (peer.link) return peer.link;
 
       // Deterministic, symmetric-opposite politeness so both ends agree.
       const selfId = selfIdRef.current;
@@ -316,32 +334,23 @@ export function usePeerMesh(
         getEncoding: () => profileRef.current.encoding,
       });
 
-      linksRef.current.set(peerId, link);
+      peer.link = link;
       patchRemote(peerId, { connectionState: link.pc.connectionState });
       // Seed the health entry only when absent: a relink carries the previous
       // entry (and its attempt count) forward so the ladder can't loop forever.
-      if (!healthRef.current.has(peerId)) healthRef.current.set(peerId, initialHealth(Date.now()));
+      if (!peer.health) peer.health = initialHealth(Date.now());
 
       // What this peer has opted into releases what the link holds, so a peer
       // already subscribed to us gets our camera and share at once, and nobody else does.
-      const wants = peerMediaWantsRef.current.get(peerId);
-      if (wants) link.setMediaActive(wants);
+      link.setMediaActive(peer.wants);
       return link;
     },
     [send, patchRemote, recordRemoteStream],
   );
 
   const closeLink = useCallback((peerId: PeerId) => {
-    const link = linksRef.current.get(peerId);
-    if (link) {
-      link.close();
-      linksRef.current.delete(peerId);
-    }
-    remoteStreamsRef.current.delete(peerId);
-    screenIdsRef.current.delete(peerId);
-    knownScreenIdsRef.current.delete(peerId);
-    healthRef.current.delete(peerId);
-    lastHealthUiRef.current.delete(peerId);
+    remotePeersRef.current.get(peerId)?.link?.close();
+    remotePeersRef.current.delete(peerId);
     setRemote((prev) => {
       if (!(peerId in prev)) return prev;
       const next = { ...prev };
@@ -351,20 +360,20 @@ export function usePeerMesh(
   }, []);
 
   /**
-   * Scoped teardown of ONE link for a rebuild, keeping the peer's announced
-   * state (screenIdsRef — their share is still live; peerMediaWantsRef — their
-   * opt-ins still hold; healthRef — the ladder's attempt count must survive).
-   * The old pc's streams are dead, so the remote snapshot resets to let the
-   * fresh pc's ontrack repopulate it.
+   * Scoped teardown of ONE link for a rebuild. The record keeps what the peer
+   * told us (its share is still live, its opt-ins still hold) and its health
+   * entry (the ladder's attempt count must survive). The old pc's streams are
+   * dead, so the remote snapshot resets to let the fresh pc's ontrack
+   * repopulate it.
    */
   const dropLinkForRebuild = useCallback(
     (peerId: PeerId) => {
-      const link = linksRef.current.get(peerId);
-      if (link) {
-        link.close();
-        linksRef.current.delete(peerId);
+      const peer = remotePeersRef.current.get(peerId);
+      if (peer) {
+        peer.link?.close();
+        peer.link = null;
+        peer.streams.clear();
       }
-      remoteStreamsRef.current.delete(peerId);
       patchRemote(peerId, {
         cameraStream: null,
         cameraVideoId: null,
@@ -397,37 +406,36 @@ export function usePeerMesh(
   /** Push a health transition into the remote snapshot (only on change — the
    * monitor ticks every 2s and must not re-render tiles per tick). */
   const publishHealth = useCallback(
-    (peerId: PeerId, phase: HealthPhase) => {
+    (peerId: PeerId, peer: RemotePeer, phase: HealthPhase) => {
       const ui = deriveHealthUi(phase);
-      if ((lastHealthUiRef.current.get(peerId) ?? 'ok') === ui) return;
-      lastHealthUiRef.current.set(peerId, ui);
+      if (peer.lastUi === ui) return;
+      peer.lastUi = ui;
       patchRemote(peerId, { health: ui });
       onHealthChangeRef.current?.(peerId, ui);
     },
     [patchRemote],
   );
 
+  /** Every link closed and every peer forgotten: a welcome's fresh roster, or the call's end. */
+  const forgetPeers = useCallback(() => {
+    for (const peer of remotePeersRef.current.values()) peer.link?.close();
+    remotePeersRef.current.clear();
+    reconcilePendingRef.current = {};
+    setRemote({});
+  }, []);
+
   const teardown = useCallback(() => {
     disposedRef.current = true;
-    for (const link of linksRef.current.values()) link.close();
-    linksRef.current.clear();
+    forgetPeers();
     resetLocalMediaRef.current();
     resetScreenStateRef.current();
     for (const track of outboundRef.current.camera?.getTracks() ?? []) track.stop();
 
     selfIdRef.current = null;
     outboundRef.current = NO_OUTBOUND;
-    screenIdsRef.current.clear();
-    knownScreenIdsRef.current.clear();
-    peerMediaWantsRef.current.clear();
-    remoteStreamsRef.current.clear();
-    healthRef.current.clear();
-    lastHealthUiRef.current.clear();
-    reconcilePendingRef.current = {};
-    setRemote({});
     setLocalCameraStream(null);
     setCameraError(null);
-  }, []);
+  }, [forgetPeers]);
 
 
   /** The id the live camera was ACTUALLY opened with, '' after a stale-device fallback. */
@@ -520,24 +528,16 @@ export function usePeerMesh(
           // new room holds other peers, and after a reconnect peers tore down
           // their links to our old id.
           selfIdRef.current = msg.selfId;
-          for (const link of linksRef.current.values()) link.close();
-          linksRef.current.clear();
-          remoteStreamsRef.current.clear();
-          screenIdsRef.current.clear();
-          knownScreenIdsRef.current.clear();
-          healthRef.current.clear();
-          lastHealthUiRef.current.clear();
-          reconcilePendingRef.current = {};
-          setRemote({});
-          peerMediaWantsRef.current.clear();
+          forgetPeers();
           for (const peer of msg.peers) {
+            const record = recordFor(remotePeersRef.current, peer.id);
             if (peer.screenStreamId) {
-              screenIdsRef.current.set(peer.id, peer.screenStreamId);
-              knownScreenIdsRef.current.set(peer.id, new Set([peer.screenStreamId]));
+              record.screenId = peer.screenStreamId;
+              record.knownScreenIds.add(peer.screenStreamId);
             }
             // Seed before ensureLink so a peer already subscribed to us (e.g. across
             // our own reconnect) receives the first frame, and nobody else does.
-            peerMediaWantsRef.current.set(peer.id, computeWants(peer.videoSubscriptions, peer.wantsVideo));
+            record.wants = computeWants(peer.videoSubscriptions, peer.wantsVideo);
           }
           void (async () => {
             await ensureLocalStream();
@@ -547,14 +547,13 @@ export function usePeerMesh(
         }
         case 'peer-joined':
           // Seed before ensureLink with whatever this peer has already opted into.
-          peerMediaWantsRef.current.set(
-            msg.peer.id,
-            computeWants(msg.peer.videoSubscriptions, msg.peer.wantsVideo),
+          recordFor(remotePeersRef.current, msg.peer.id).wants = computeWants(
+            msg.peer.videoSubscriptions,
+            msg.peer.wantsVideo,
           );
           ensureLink(msg.peer.id);
           break;
         case 'peer-left':
-          peerMediaWantsRef.current.delete(msg.peerId);
           closeLink(msg.peerId);
           break;
         case 'offer':
@@ -569,37 +568,34 @@ export function usePeerMesh(
           // runs the reducer's relink transition. If the offer got lost too, the
           // reconcile backstop recreates the link from our side.
           dropLinkForRebuild(msg.from);
-          const h = healthRef.current.get(msg.from);
-          if (h) healthRef.current.set(msg.from, rebuiltHealth(h, Date.now()));
+          const peer = remotePeersRef.current.get(msg.from);
+          if (peer?.health) peer.health = rebuiltHealth(peer.health, Date.now());
           break;
         }
-        case 'screen-state':
+        case 'screen-state': {
+          const peer = recordFor(remotePeersRef.current, msg.from);
           if (msg.streamId) {
-            screenIdsRef.current.set(msg.from, msg.streamId);
-            let known = knownScreenIdsRef.current.get(msg.from);
-            if (!known) {
-              known = new Set();
-              knownScreenIdsRef.current.set(msg.from, known);
-            }
-            known.add(msg.streamId);
+            peer.screenId = msg.streamId;
+            peer.knownScreenIds.add(msg.streamId);
           } else {
-            screenIdsRef.current.delete(msg.from);
+            peer.screenId = undefined;
           }
-          recomputeRemote(msg.from);
+          recomputeRemote(msg.from, peer);
           break;
+        }
         case 'sink-state': {
           // A peer changed who they've joined and/or their dock state: recompute
           // what they want from us and apply it to just their link. Mic/voice is
           // never affected (separate sender).
-          const wants = computeWants(msg.subscriptions, msg.wantsVideo);
-          peerMediaWantsRef.current.set(msg.from, wants);
-          linksRef.current.get(msg.from)?.setMediaActive(wants);
+          const peer = recordFor(remotePeersRef.current, msg.from);
+          peer.wants = computeWants(msg.subscriptions, msg.wantsVideo);
+          peer.link?.setMediaActive(peer.wants);
           break;
         }
       }
     };
     return subscribe(handle);
-  }, [subscribe, ensureLocalStream, ensureLink, closeLink, dropLinkForRebuild, recomputeRemote, computeWants]);
+  }, [subscribe, ensureLocalStream, ensureLink, closeLink, dropLinkForRebuild, forgetPeers, recomputeRemote, computeWants]);
 
   // Health monitor: the one interval in this hook (setInterval, never rAF — it
   // must keep firing while minimized; backgroundThrottling:false protects it).
@@ -615,25 +611,26 @@ export function usePeerMesh(
     const timer = setInterval(() => {
       void (async () => {
         const sampled = await Promise.all(
-          [...linksRef.current.entries()].map(async ([peerId, link]) => {
+          linksOf(remotePeersRef.current).map(async ([peerId, link]) => {
             try {
               const report = await link.pc.getStats();
               return [peerId, link, sumInboundAudioPackets([...report.values()])] as const;
             } catch {
               // Stats unavailable (pc closing): report the old count = "frozen".
-              return [peerId, link, healthRef.current.get(peerId)?.packets ?? 0] as const;
+              return [peerId, link, remotePeersRef.current.get(peerId)?.health?.packets ?? 0] as const;
             }
           }),
         );
         if (cancelled) return;
         const now = Date.now();
         for (const [peerId, link, packetsNow] of sampled) {
+          const peer = remotePeersRef.current.get(peerId);
           // The link may have been torn down while getStats was in flight.
-          if (linksRef.current.get(peerId) !== link) continue;
-          const h = healthRef.current.get(peerId) ?? initialHealth(now);
+          if (!peer || peer.link !== link) continue;
+          const h = peer.health ?? initialHealth(now);
           const { next, action } = evaluateHealth(h, link.pc.connectionState, packetsNow, now);
-          healthRef.current.set(peerId, next);
-          publishHealth(peerId, next.phase);
+          peer.health = next;
+          publishHealth(peerId, peer, next.phase);
           if (action === 'restart-ice') link.restartIce();
           else if (action === 'relink') relinkPeer(peerId);
         }
@@ -641,7 +638,7 @@ export function usePeerMesh(
         // closes; a peer left linkless (lost relink offer) gets a fresh link.
         const { peers } = readPresence();
         const { close, create, nextPending } = reconcileMesh(
-          [...linksRef.current.keys()],
+          linksOf(remotePeersRef.current).map(([peerId]) => peerId),
           peers.map((p) => p.id),
           reconcilePendingRef.current,
           now,
@@ -651,7 +648,7 @@ export function usePeerMesh(
         for (const id of create) {
           const peer = peers.find((p) => p.id === id);
           if (!peer) continue;
-          peerMediaWantsRef.current.set(id, computeWants(peer.videoSubscriptions, peer.wantsVideo));
+          recordFor(remotePeersRef.current, id).wants = computeWants(peer.videoSubscriptions, peer.wantsVideo);
           ensureLink(id);
         }
       })();

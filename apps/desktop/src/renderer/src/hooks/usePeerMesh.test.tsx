@@ -580,6 +580,20 @@ describe('what the mesh keeps of each peer', () => {
     expect(view.result.current.remote.a).toBeUndefined();
   });
 
+  it('forgets what a peer gone from the roster wanted from us', async () => {
+    vi.useFakeTimers();
+    const { view, deliver, setPeers, captured, pcs: [a] } = await inRoom([viewer('a')]);
+    await startCamera(view);
+    a!.setConnectionState('connected');
+
+    setPeers([]);
+    await tick(PRESENCE_GRACE_MS + HEALTH_TICK_MS * 2);
+    expect(a!.closed).toBe(true);
+    deliver(offer('a'));
+    await flush();
+    expect(sending(lastPeerConnection())).not.toContain(latest(captured.camera, 'video'));
+  });
+
   it('forgets every peer on a reconnect welcome, its share id and health pill included', async () => {
     vi.useFakeTimers();
     const onHealthChange = vi.fn();
@@ -641,6 +655,21 @@ describe('what the mesh keeps of each peer', () => {
     }
     expect(rebuilt.restartIceCalls).toBe(0);
     expect(sent.some((m) => m.type === 'relink')).toBe(false);
+  });
+
+  it("drops a relinking peer's old streams with its link", async () => {
+    const { view, deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    const voice = new FakeMediaStream([track('audio')]) as unknown as MediaStream;
+    arrive(lastPeerConnection(), voice);
+    expect(view.result.current.remote.a?.cameraStream).toBe(voice);
+
+    deliver({ type: 'relink', from: 'a' } as unknown as ServerMessage);
+    // Anything that re-sorts its streams before the rebuilt link delivers any.
+    deliver({ type: 'screen-state', from: 'a', streamId: null } as unknown as ServerMessage);
+    expect(view.result.current.remote.a?.cameraStream).toBeNull();
   });
 
   it('rebuilds a link that never connects with what the peer told us, and gives up after three tries', async () => {
