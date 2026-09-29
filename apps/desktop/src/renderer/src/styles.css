@@ -592,10 +592,12 @@
    .sidebar__self, and border-box padding survives that — measured at 20px of
    --panel stranded between the menu and the footer. A box scrolls away instead.
    Not :first/:last-child margins: those are (0,2,0) and would REPLACE the rows'
-   own, and today's bottom gap is the last row's var(--s-2) PLUS this one. */
+   own, and today's bottom gap is the last row's var(--s-1) PLUS this one. */
 .sidebar__scroll {
   flex: 1;
   overflow-y: auto;
+  /* Rows and headers take --scrollbar-w off their right inset, so a scrollbar never moves the right-hand column. */
+  scrollbar-gutter: stable;
 }
 
 .sidebar__scroll::before,
@@ -624,7 +626,7 @@
   margin-bottom: var(--s-1);
   width: 100%;
   height: 32px;
-  padding: 0 var(--s-3);
+  padding: 0 calc(var(--s-3) - var(--scrollbar-w)) 0 var(--s-3);
   font-family: var(--font-base);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
@@ -690,7 +692,7 @@
 .room-row {
   position: relative;
   overflow: visible;
-  margin: 0 var(--s-3) var(--s-1);
+  margin: 0 calc(var(--s-3) - var(--scrollbar-w)) var(--s-1) var(--s-3);
   color: var(--text);
   display: flex;
   flex-direction: column;
@@ -705,8 +707,8 @@
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  /* Row padding adjusted for more breathing room from pill edges */
-  padding: 0 var(--s-2);
+  /* 12 margin + 12 + half the 24px icon = 36, the mini rail's centre line. */
+  padding: 0 var(--s-3);
   font-size: var(--fs-3);
   text-align: left;
   /* Radius role: list rows are CONTROLS — small radius, like every button. */
@@ -842,7 +844,7 @@
 .room-row__settings {
   position: absolute;
   top: 4px;
-  right: var(--s-2);
+  right: var(--s-3);
   opacity: 0;
   transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
@@ -856,7 +858,7 @@
 /* The lock and count step aside for the cog: a discrete snap, never animated. */
 .room-row__main:hover,
 .room-row:has(.room-row__settings:hover, .room-row__settings:focus-visible) .room-row__main {
-  padding-right: calc(var(--s-2) * 2 + 24px);
+  padding-right: calc(var(--s-3) + var(--s-2) + 24px);
 }
 
 .room-row--active .room-row__settings,
@@ -904,20 +906,21 @@
 }
 
 
+/* Avatars start on the room name's column (x 56); the connector's line centres under the icon (x 36). */
 .room-row__avatar-strip {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--s-1);
-  margin: var(--s-1) var(--s-1) var(--s-2) 40px;
+  margin: var(--s-1) var(--s-1) var(--s-2) 44px;
 }
 
 .room-row__avatar-strip::before {
   content: '';
   position: absolute;
-  left: -20px;
+  left: -21px;
   top: 0;
-  width: 12px;
+  width: 13px;
   height: 12px;
   border-left: 2px solid var(--border);
   border-bottom: 2px solid var(--border);
@@ -1006,13 +1009,14 @@
   filter: brightness(1.08);
 }
 
+/* .room-row's margin plus .room-row__main's padding, so avatars share the room icons' column. */
 .friend-row {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: var(--s-1) var(--s-4) var(--s-1) var(--s-4);
-  margin-bottom: var(--s-2);
-  border-radius: 0;
+  padding: var(--s-1) var(--s-3);
+  margin: 0 calc(var(--s-3) - var(--scrollbar-w)) var(--s-1) var(--s-3);
+  border-radius: var(--r-1);
   transition: background var(--dur-1) var(--ease);
 }
 
@@ -1183,6 +1187,7 @@
   content: '';
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   pointer-events: none;
   background: color-mix(in srgb, var(--orange) 20%, transparent);
   box-shadow: inset 2px 0 0 var(--orange);
@@ -1231,7 +1236,7 @@
   align-items: center;
   gap: var(--s-2);
   height: 32px;
-  padding: 0 var(--s-4);
+  padding: 0 var(--s-6);
   font-size: var(--fs-1);
 }
 
@@ -1254,6 +1259,8 @@
 .live-row__dot {
   width: 6px;
   height: 6px;
+  /* A 24px slot centred on the avatar column, so both live labels start together. */
+  margin-inline: 9px;
   flex-shrink: 0;
   border-radius: 50%;
   background: currentColor;
@@ -1283,7 +1290,8 @@
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: var(--s-3) var(--s-4) var(--s-4);
+  /* Inline only: the avatar centres in the 76px height, level with the control bar's 48px buttons. */
+  padding: 0 var(--s-3);
   height: 76px;
   /* Matches .sidebar__live: the space dropdown can now shrink its own container,
      which makes this a shrink target too — the footer would squash instead. */
@@ -1348,8 +1356,10 @@
   color: var(--dim);
   opacity: 0.55;
   transition: opacity var(--dur-1) var(--ease), color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
-  padding: var(--s-2);
-  border-radius: var(--r-1);
+  /* The grid's footprint, so joining or leaving a room swaps them without moving the right-hand column. */
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1364,14 +1374,16 @@
 
 /* Mute / deafen / input-mode / settings, one quadrant each — shown wherever
    the Control Bar isn't (the compact dock, and full view before a room join) —
-   sized to match the 48px self-avatar so the footer reads as two even blocks.
-   The divider between cells is a real grid `gap` revealing the container's
-   own --border background, not a box-shadow seam between flush, differently-
-   colored (sometimes orange, e.g. muted/deafened) buttons — adjacent opaque
-   layers with a `transform` transition are prone to compositor edge
-   anti-aliasing bleed where they touch. A real gap has no shared edge to
-   bleed across. Each button also rounds only its own outer corner, so no
-   parent clip mask is needed either. */
+   sized and rounded (--r-2) to match the 48px self-avatar so the footer reads
+   as two even blocks. The divider between cells is a real grid `gap`
+   revealing the container's own --border background, not a box-shadow seam
+   between flush, differently-colored (sometimes orange, e.g. muted/deafened)
+   buttons — adjacent opaque layers with a `transform` transition are prone to
+   compositor edge anti-aliasing bleed where they touch. A real gap has no
+   shared edge to bleed across. Each button also rounds only its own outer
+   corner, over the container's matching curve (the translucent buttons show
+   its background, so the container sets the silhouette), so no parent clip
+   mask is needed either. */
 .self__controls {
   display: flex;
   align-items: center;
@@ -1385,7 +1397,7 @@
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  border-radius: var(--r-1);
+  border-radius: var(--r-2);
   background: var(--red);
   color: var(--badge-fg);
   transition: background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
@@ -1399,6 +1411,12 @@
   transform: scale(0.9);
 }
 
+/* The global button:focus-visible rule would drop these to --r-1. */
+.self__leave-btn:focus-visible,
+.self__settings:focus-visible {
+  border-radius: var(--r-2);
+}
+
 .self__mini-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1407,6 +1425,7 @@
   height: 48px;
   flex-shrink: 0;
   gap: 2px;
+  border-radius: var(--r-2);
   background: var(--border);
 }
 
@@ -1420,19 +1439,19 @@
 }
 
 .self__mini-btn:nth-child(1) {
-  border-top-left-radius: var(--r-1);
+  border-top-left-radius: var(--r-2);
 }
 
 .self__mini-btn:nth-child(2) {
-  border-top-right-radius: var(--r-1);
+  border-top-right-radius: var(--r-2);
 }
 
 .self__mini-btn:nth-child(3) {
-  border-bottom-left-radius: var(--r-1);
+  border-bottom-left-radius: var(--r-2);
 }
 
 .self__mini-btn:nth-child(4) {
-  border-bottom-right-radius: var(--r-1);
+  border-bottom-right-radius: var(--r-2);
 }
 
 .self__mini-btn:hover:not(:disabled) {
@@ -2988,15 +3007,19 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: 72px;
   min-width: var(--ctrl-chevron-w);
   container-type: inline-size;
-  /* Radius role: controls share --r-1 (the deck's old --r-2 was the one
-     button family with a rounder shape). */
-  border-radius: var(--r-1);
+  /* --r-2 like the sidebar footer's 48px controls in the same band: an exception to controls' --r-1 (ui.md). */
+  border-radius: var(--r-2);
   border: none;
   background: var(--veil-1);
   color: var(--text-sub);
   transition-property: background, color, border-color, transform, filter, opacity, gap;
   transition-duration: var(--dur-1);
   transition-timing-function: var(--ease);
+}
+
+/* Over the global focus rule's --r-1; it must precede .ctrl-group>.ctrl-btn, which wins for a grouped button. */
+.ctrl-btn:focus-visible {
+  border-radius: var(--r-2);
 }
 
 .ctrl-btn__icon--speaking {
@@ -3095,7 +3118,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .ctrl-group>.ctrl-btn {
-  border-radius: var(--r-1) 0 0 var(--r-1);
+  border-radius: var(--r-2) 0 0 var(--r-2);
   border-right: none;
 }
 
@@ -3117,7 +3140,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   padding: var(--s-1) var(--s-1);
   width: var(--ctrl-chevron-w);
   flex-shrink: 0;
-  border-radius: 0 var(--r-1) var(--r-1) 0;
+  border-radius: 0 var(--r-2) var(--r-2) 0;
   border: none;
   /* Explicitly draw the dividing line on the chevron's left edge — the deck's
      own chrome color, so it reads as a gap. */
@@ -3134,6 +3157,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .ctrl-btn--chevron:active {
   transform: scale(0.9);
+}
+
+/* Its own shape over the global focus rule's --r-1. */
+.ctrl-btn--chevron:focus-visible {
+  border-radius: 0 var(--r-2) var(--r-2) 0;
 }
 
 /* Smoothly fade and collapse label as button shrinks */
@@ -6809,13 +6837,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* ── Mini sidebar ─────────────────────────────────────────── */
 /* The 72px rail (SIDEBAR_MINI_WIDTH, lib/sidePanels.ts) is the full sidebar's
-   left 72px: rows keep their height and x, so snapping moves only the footer,
-   the one part that stacks, and what sits below your room, whose avatar strip
-   the rail leaves out. Text is cut; the room badges, the "+" and the Space
-   chevron share the right column. A class, never a container query:
-   container-type would make the sidebar the containing block of the room and
-   Space menus it renders. It comes after every sidebar rule because several it
-   overrides tie on specificity. */
+   left 72px, whose icons and avatars all centre on x = 36 (spaces.md), so
+   snapping moves nothing sideways: only the footer stacks, and your room's
+   avatar strip is left out. Text is cut; the room badges tuck into the pill's
+   right 12px. A class, never a container query: container-type would make the
+   sidebar the containing block of the room and Space menus it renders. It
+   comes after every sidebar rule because several it overrides tie on
+   specificity. */
 
 .sidebar__space-header--mini.sidebar__space-header--minimal .space-header__title-row {
   background: var(--space-fill);
@@ -6827,11 +6855,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .sidebar__space-header--mini.sidebar__space-header--minimal .space-header__chevron {
   color: inherit;
-}
-
-/* Fixed, so a scrollbar appearing in the list can't squeeze the row. */
-.sidebar--mini .room-row {
-  width: 48px;
 }
 
 .sidebar--mini .room-row__name,
@@ -6848,7 +6871,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .sidebar--mini .room-row__count,
 .sidebar--mini .room-row__lock {
   position: absolute;
-  right: 2px;
+  right: 0;
 }
 
 .sidebar--mini .room-row__count {
@@ -6877,18 +6900,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 0.5;
 }
 
-/* Two stop buttons fit only with the tighter gap. */
+/* Centred once the dot and label are gone; two stop buttons fit only with the tighter gap. */
 .sidebar--mini .live-row--self {
+  justify-content: center;
+  padding: 0;
   gap: var(--s-1);
 }
 
-/* Stacked, since the avatar and its controls can't sit side by side in 72px.
-   The left padding keeps the avatar where the full footer has it; the tighter
-   rest, and the shorter leave button, leave the dock's list some room. */
+/* Stacked, since the avatar and its controls can't sit side by side in 72px,
+   centred on the rail's line; the shorter leave button leaves the dock's list
+   some room. */
 .sidebar--mini .sidebar__self {
   flex-direction: column;
   height: auto;
-  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  padding: var(--s-3);
   gap: var(--s-1);
 }
 
