@@ -22,7 +22,7 @@ interface SpaceSwitcherProps {
   /** Whether the active space is currently locked. */
   spaceLocked?: boolean;
   onToggleSpaceLock?: (locked: boolean) => void;
-  /** The mini rail: the header is a tile, and opening the menu leaves the rail through `onExpand`. */
+  /** The mini rail: the header shows only its chevron, and opening the menu leaves the rail through `onExpand`. */
   mini: boolean;
   onExpand: () => void;
 }
@@ -54,9 +54,9 @@ export function SpaceSwitcher({
   const [typedCode, setTypedCode] = useState('');
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
   const otherSpaces = spaces.filter((s) => s.id !== activeSpaceId);
-  const banner = !hideSpaceBanner && !mini && activeSpace ? activeSpace.bannerDataUrl ?? null : null;
-  // The switcher tiles' rule: a Space with no banner is its UI accent.
-  const tileFill = mini && activeSpace ? resolveAccentColor(activeSpace.uiAccentColor, activeSpace.id) : null;
+  const banner = !hideSpaceBanner && activeSpace ? activeSpace.bannerDataUrl ?? null : null;
+  // The rail's bannerless bar takes the switcher tiles' rule: a Space with no banner is its UI accent.
+  const barFill = mini && !banner && activeSpace ? resolveAccentColor(activeSpace.uiAccentColor, activeSpace.id) : null;
   const [bannerLoaded, setBannerLoaded] = useState(false);
 
   useEffect(() => {
@@ -172,18 +172,17 @@ export function SpaceSwitcher({
           type="button"
           className="space-header__title-row"
           onClick={toggleMenu}
-          title={tileFill ? activeSpace?.name : menuOpen ? 'Close space menu' : 'Open space menu'}
-          aria-label={tileFill ? activeSpace?.name : undefined}
+          title={mini ? activeSpace?.name : menuOpen ? 'Close space menu' : 'Open space menu'}
+          aria-label={mini ? activeSpace?.name : undefined}
           aria-expanded={menuOpen}
-          style={tileFill ? ({ '--space-fill': tileFill, color: contrastInk(tileFill) } as React.CSSProperties) : undefined}
+          style={barFill ? ({ '--space-fill': barFill, color: contrastInk(barFill) } as React.CSSProperties) : undefined}
         >
+          {/* Empty in the rail, but kept: it holds the chevron at the right, over the "+". */}
           <span
             className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}
             title={activeSpace?.name}
           >
-            {tileFill ? (
-              activeSpace?.name.trim().charAt(0).toUpperCase()
-            ) : copied ? (
+            {mini ? null : copied ? (
               <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
             ) : hovered && typedCode ? (
               <span className="space-header__name--code">{typedCode}</span>

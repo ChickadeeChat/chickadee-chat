@@ -6808,67 +6808,51 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Mini sidebar ─────────────────────────────────────────── */
-/* The 72px rail (SIDEBAR_MINI_WIDTH, lib/sidePanels.ts) is 48px tiles with
-   var(--s-3) either side. A class, never a container query: container-type
-   would make the sidebar the containing block of the room and Space menus it
-   renders. It comes after every sidebar rule because several it overrides tie
-   on specificity. */
-.sidebar__space-header--mini,
-.sidebar__space-header--mini:hover {
-  height: 72px;
-  padding: var(--s-3);
-  background: transparent;
-}
+/* The 72px rail (SIDEBAR_MINI_WIDTH, lib/sidePanels.ts) is the full sidebar's
+   left 72px: rows keep their height and x, so snapping moves only the footer,
+   the one part that stacks, and what sits below your room, whose avatar strip
+   the rail leaves out. Text is cut; the room badges, the "+" and the Space
+   chevron share the right column. A class, never a container query:
+   container-type would make the sidebar the containing block of the room and
+   Space menus it renders. It comes after every sidebar rule because several it
+   overrides tie on specificity. */
 
-.sidebar__space-header--mini .space-header__title-row {
-  justify-content: center;
-  padding: 0;
-  border-radius: var(--r-1);
+.sidebar__space-header--mini.sidebar__space-header--minimal .space-header__title-row {
   background: var(--space-fill);
 }
 
-.sidebar__space-header--mini .space-header__title-row:hover {
+.sidebar__space-header--mini.sidebar__space-header--minimal .space-header__title-row:hover {
   filter: brightness(1.08);
 }
 
-.sidebar__space-header--mini .space-header__name {
-  flex: none;
+.sidebar__space-header--mini.sidebar__space-header--minimal .space-header__chevron {
   color: inherit;
-  font-size: var(--fs-4);
 }
 
-.sidebar__space-header--mini .space-header__chevron-wrap {
-  display: none;
-}
-
-/* A fixed width, centred, so a scrollbar appearing in the list can't squeeze the tiles. */
+/* Fixed, so a scrollbar appearing in the list can't squeeze the row. */
 .sidebar--mini .room-row {
   width: 48px;
-  margin: 0 auto var(--s-1);
-}
-
-.sidebar--mini .room-row__main,
-.sidebar--mini .room-row__main:hover {
-  justify-content: center;
-  min-height: 48px;
-  padding: 0;
 }
 
 .sidebar--mini .room-row__name,
 .sidebar--mini .room-row__settings,
 .sidebar--mini .room-row__cap,
-.sidebar--mini .room-row__main .room-row__count--empty {
+.sidebar--mini .room-row__main .room-row__count--empty,
+.sidebar--mini .friend-row__action,
+.sidebar--mini .live-row__label,
+.sidebar--mini .live-row__dot,
+.sidebar--mini .self__meta {
   display: none;
 }
 
 .sidebar--mini .room-row__count,
 .sidebar--mini .room-row__lock {
   position: absolute;
-  right: 3px;
+  right: 2px;
 }
 
 .sidebar--mini .room-row__count {
-  bottom: 3px;
+  bottom: 2px;
   height: 14px;
   min-width: 14px;
   padding: 0 2px;
@@ -6877,42 +6861,34 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .sidebar--mini .room-row__lock {
-  top: 4px;
+  top: 2px;
 }
 
-.sidebar--mini .room-row + .friend-row {
-  margin-top: var(--s-4);
-}
-
-.sidebar--mini .friend-row {
-  justify-content: center;
-  padding: var(--s-1) 0;
-}
-
-.sidebar--mini .friend-row__meta,
-.sidebar--mini .friend-row__action,
-.sidebar--mini .live-row__label,
-.sidebar--mini .live-row__dot,
-.sidebar--mini .self__meta {
-  display: none;
+/* Hidden but still laid out, so a row with a status line keeps its full-view
+   height; clipped, so the hidden text can't scroll the list sideways. */
+.sidebar--mini .friend-row__meta {
+  visibility: hidden;
+  flex: none;
+  width: 0;
+  overflow: hidden;
 }
 
 .sidebar--mini .friend-row:has(.friend-row__name--off) .avatar {
   opacity: 0.5;
 }
 
-.sidebar--mini .live-row {
-  justify-content: center;
-  padding: 0 var(--s-2);
+/* Two stop buttons fit only with the tighter gap. */
+.sidebar--mini .live-row--self {
+  gap: var(--s-1);
 }
 
-/* Stacked, the dock's footer (avatar, grid, leave) plus both live rows still
-   leave the list some room at COMPACT_MIN_HEIGHT, hence the tighter padding and
-   the shorter leave button. */
+/* Stacked, since the avatar and its controls can't sit side by side in 72px.
+   The left padding keeps the avatar where the full footer has it; the tighter
+   rest, and the shorter leave button, leave the dock's list some room. */
 .sidebar--mini .sidebar__self {
   flex-direction: column;
   height: auto;
-  padding: var(--s-2) var(--s-3);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
   gap: var(--s-1);
 }
 

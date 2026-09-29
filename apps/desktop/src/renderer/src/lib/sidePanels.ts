@@ -28,7 +28,7 @@ export const PANEL_DEFAULT_WIDTH = 280;
 export const SIDEBAR_BASE_WIDTH = 280;
 const SIDEBAR_MAX_SCALE = 2;
 
-/** The mini rail: a 48px tile plus var(--s-3) either side, which the rail's CSS is built on. */
+/** The mini rail: a 48px room row plus var(--s-3) either side, which the rail's CSS is built on. */
 export const SIDEBAR_MINI_WIDTH = 72;
 
 export function sidebarWidthFor(scale: number, rail: boolean): number {

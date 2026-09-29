@@ -169,7 +169,8 @@ describe('RoomRow capacity count', () => {
 });
 
 describe('RoomRow in the mini rail', () => {
-  it('names the tile, carries the count and lock in its tooltip, and leaves the avatars to the stage', () => {
+  // 48px cannot show everyone in the room, so the rail leaves the strip out.
+  it('names the tile, carries the count and lock in its tooltip, and has no avatar strip', () => {
     const { container } = render(
       <RoomRow {...baseProps} mini locked currentRoomId="duo" users={[inside('a')]} />,
     );

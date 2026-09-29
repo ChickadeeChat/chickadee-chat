@@ -100,15 +100,32 @@ describe('SpaceSwitcher — the menu out of a Space', () => {
 });
 
 describe('SpaceSwitcher in the mini rail', () => {
-  it('is a tile with the initial, and opening it leaves the rail with the menu open', () => {
+  it('shows only the chevron, names the Space for assistive tech, and opening it leaves the rail with the menu open', () => {
     const onExpand = vi.fn();
     const { container } = render(<SpaceSwitcher {...baseProps} mini onExpand={onExpand} />);
-    expect(container.querySelector('.space-header__name')!.textContent).toBe('L');
+    expect(container.querySelector('.space-header__name')!.textContent).toBe('');
+    expect(container.querySelector('.space-header__chevron')).not.toBeNull();
     expect(titleRow(container).getAttribute('aria-label')).toBe('Lounge');
 
     fireEvent.click(titleRow(container));
     expect(onExpand).toHaveBeenCalledTimes(1);
     expect(isOpen(container)).toBe(true);
+  });
+
+  // The rail keeps the header's full-view height: the banner's slice, or the
+  // 40px bar, which takes the Space's color in place of the image.
+  it('keeps the banner header, and with banners hidden the bar in the Space color', () => {
+    const bannered = { ...lounge, bannerDataUrl: 'data:image/webp;base64,AAAA' };
+    const { container, rerender } = render(<SpaceSwitcher {...baseProps} spaces={[bannered]} mini />);
+    const header = container.querySelector('.sidebar__space-header')!;
+    expect(header.classList.contains('sidebar__space-header--banner')).toBe(true);
+    expect(container.querySelector('.sidebar__space-header-banner-img')?.getAttribute('src')).toBe(bannered.bannerDataUrl);
+    expect(titleRow(container).style.getPropertyValue('--space-fill')).toBe('');
+
+    rerender(<SpaceSwitcher {...baseProps} spaces={[bannered]} mini hideSpaceBanner />);
+    expect(header.classList.contains('sidebar__space-header--minimal')).toBe(true);
+    expect(container.querySelector('.sidebar__space-header-banner-img')).toBeNull();
+    expect(titleRow(container).style.getPropertyValue('--space-fill')).not.toBe('');
   });
 
   it('puts an open menu away on entering the rail', () => {

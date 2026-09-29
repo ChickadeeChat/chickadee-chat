@@ -70,7 +70,7 @@ interface SidebarProps {
   compactPanels: boolean;
   /** Render as the mini rail: icons and avatars, names in tooltips. */
   mini: boolean;
-  /** Switch between the rail and the full sidebar (edge double-click, the rail's Space tile). */
+  /** Switch between the rail and the full sidebar (edge double-click, the rail's Space header). */
   onToggleMini: () => void;
   /** Live sidebar resize from the drag handle; commit=true on pointer release. */
   onResize: (next: SidebarDrag, commit: boolean) => void;
@@ -243,51 +243,46 @@ export function Sidebar({
       <div className="sidebar__scroll">
         {activeSpace && (
           <>
-            {!mini && (
-              <div
-                className="sidebar__section-header"
-                onClick={() => setRoomsCollapsed(!roomsCollapsed)}
-                title={roomsCollapsed ? 'Expand rooms' : 'Collapse rooms'}
-                role="button"
-                tabIndex={0}
+            <div
+              className="sidebar__section-header"
+              onClick={() => setRoomsCollapsed(!roomsCollapsed)}
+              title={roomsCollapsed ? 'Expand rooms' : 'Collapse rooms'}
+              role="button"
+              tabIndex={0}
+            >
+              <ChevronDown
+                size={12}
+                className={`sidebar__section-chevron${roomsCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
+              />
+              {!mini && <span>ROOMS</span>}
+              <div style={{ flex: 1 }} />
+              <button
+                className="sidebar__section-create-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCreateRoom();
+                }}
+                title="Create Room"
               >
-                <ChevronDown
-                  size={12}
-                  className={`sidebar__section-chevron${roomsCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
-                />
-                <span>ROOMS</span>
-                <div style={{ flex: 1 }} />
-                <button
-                  className="sidebar__section-create-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCreateRoom();
-                  }}
-                  title="Create Room"
-                >
-                  <Plus size={14} />
-                </button>
-              </div>
-            )}
-            {/* The rail has no headers to reopen a collapsed list, so it shows both. */}
-            {(mini || !roomsCollapsed) && rooms.map(renderRoomRow)}
+                <Plus size={14} />
+              </button>
+            </div>
+            {!roomsCollapsed && rooms.map(renderRoomRow)}
 
-            {!mini && (
-              <div
-                className="sidebar__section-header sidebar__section-header--spaced"
-                onClick={() => setUsersCollapsed(!usersCollapsed)}
-                title={usersCollapsed ? 'Expand users' : 'Collapse users'}
-                role="button"
-                tabIndex={0}
-              >
-                <ChevronDown
-                  size={12}
-                  className={`sidebar__section-chevron${usersCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
-                />
-                <span>USERS</span>
-              </div>
-            )}
-            {(mini || !usersCollapsed) &&
+            <div
+              className="sidebar__section-header sidebar__section-header--spaced"
+              onClick={() => setUsersCollapsed(!usersCollapsed)}
+              title={usersCollapsed ? 'Expand users' : 'Collapse users'}
+              role="button"
+              tabIndex={0}
+            >
+              <ChevronDown
+                size={12}
+                className={`sidebar__section-chevron${usersCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
+              />
+              {!mini && <span>USERS</span>}
+            </div>
+            {!usersCollapsed &&
               users.map((u) => (
                 <FriendRow
                   key={u.id}
