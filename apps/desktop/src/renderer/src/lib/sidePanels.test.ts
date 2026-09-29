@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   PANEL_DEFAULT_WIDTH,
+  SIDEBAR_BASE_WIDTH,
+  SIDEBAR_MINI_WIDTH,
   arrangePanels,
   orderPanels,
   clampPanelWidth,
@@ -12,6 +14,8 @@ import {
   resolveBalanceDivider,
   resolveDockEdge,
   resolveRoomDivider,
+  resolveSidebarDrag,
+  sidebarWidthFor,
 } from './sidePanels';
 import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 
@@ -24,6 +28,49 @@ const NONE = {
 };
 
 const ONE_PANEL = PANEL_DEFAULT_WIDTH + PANEL_GUTTER_PX;
+
+describe('sidebarWidthFor', () => {
+  it('is the rail whatever the stored scale', () => {
+    expect(sidebarWidthFor(1.5, true)).toBe(SIDEBAR_MINI_WIDTH);
+  });
+
+  it('scales the full sidebar, clamping a scale from outside its range', () => {
+    expect(sidebarWidthFor(1.5, false)).toBe(420);
+    expect(sidebarWidthFor(0.1, false)).toBe(SIDEBAR_BASE_WIDTH);
+    expect(sidebarWidthFor(9, false)).toBe(SIDEBAR_BASE_WIDTH * 2);
+    expect(sidebarWidthFor(Number.NaN, false)).toBe(SIDEBAR_BASE_WIDTH);
+  });
+});
+
+describe('resolveSidebarDrag', () => {
+  const snapAt = (SIDEBAR_MINI_WIDTH + SIDEBAR_BASE_WIDTH) / 2;
+
+  it('snaps to the rail below the midpoint between the rail and the full floor', () => {
+    expect(resolveSidebarDrag(snapAt - 1, Infinity, true)).toEqual({ mini: true });
+    expect(resolveSidebarDrag(0, Infinity, true)).toEqual({ mini: true });
+  });
+
+  // Between the snap point and the floor the full sidebar holds its floor, so
+  // no width between the rail and 280 is ever shown.
+  it('holds the full floor above the snap point', () => {
+    expect(resolveSidebarDrag(snapAt, Infinity, true)).toEqual({ mini: false, scale: 1 });
+    expect(resolveSidebarDrag(250, Infinity, true)).toEqual({ mini: false, scale: 1 });
+  });
+
+  it('follows the pointer up to the 2x cap', () => {
+    expect(resolveSidebarDrag(420, Infinity, true)).toEqual({ mini: false, scale: 1.5 });
+    expect(resolveSidebarDrag(900, Infinity, true)).toEqual({ mini: false, scale: 2 });
+  });
+
+  it('stops at a smaller CSS cap, but never below the floor', () => {
+    expect(resolveSidebarDrag(500, 350, true)).toEqual({ mini: false, scale: 350 / SIDEBAR_BASE_WIDTH });
+    expect(resolveSidebarDrag(500, 200, true)).toEqual({ mini: false, scale: 1 });
+  });
+
+  it('never snaps when the rail is not allowed', () => {
+    expect(resolveSidebarDrag(0, Infinity, false)).toEqual({ mini: false, scale: 1 });
+  });
+});
 
 describe('clampPanelWidth', () => {
   it('passes a width inside the range through', () => {

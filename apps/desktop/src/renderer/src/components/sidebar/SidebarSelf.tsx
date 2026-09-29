@@ -109,6 +109,7 @@ export function SidebarSelf({
           setMenuAnchor((prev) => (prev ? null : rect));
         }}
         aria-label="Change status"
+        title={statusLine ? `${selfName || 'You'}\n${statusLine}` : selfName || 'You'}
       >
         <AvatarBadge
           avatarUrl={selfAvatarUrl}

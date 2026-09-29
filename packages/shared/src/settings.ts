@@ -306,8 +306,10 @@ export interface PersistedSettings {
   chatHistoryPersist: boolean;
   /** Highlight misspelled words using the system language dictionary. Off by default. */
   chatSpellCheck: boolean;
-  /** Relative to normal (1.0–2.0). */
+  /** Relative to normal (1.0–2.0). The full sidebar's width, kept while `sidebarMini` is on. */
   sidebarWidthScale: number;
+  /** The sidebar is the icon rail, in full view and the dock with a panel; the plain dock ignores it. */
+  sidebarMini: boolean;
   /** Web Speech API. */
   chatTtsEnabled: boolean;
   chatTtsSpeakName: boolean;
@@ -566,6 +568,7 @@ export function defaultSettings(): PersistedSettings {
     chatHistoryPersist: true,
     chatSpellCheck: false,
     sidebarWidthScale: 1.0,
+    sidebarMini: false,
     chatTtsEnabled: false,
     chatTtsSpeakName: true,
     chatTtsSpeakOwnMessages: true,
@@ -753,6 +756,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatHistoryPersist: 'reset',
   chatSpellCheck: 'reset',
   sidebarWidthScale: 'reset',
+  sidebarMini: 'reset',
   chatTtsEnabled: 'reset',
   chatTtsSpeakName: 'reset',
   chatTtsSpeakOwnMessages: 'reset',
@@ -940,6 +944,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatHistoryPersist: 'export',
   chatSpellCheck: 'export',
   sidebarWidthScale: 'export',
+  sidebarMini: 'export',
   chatTtsEnabled: 'export',
   chatTtsSpeakName: 'export',
   chatTtsSpeakOwnMessages: 'export',

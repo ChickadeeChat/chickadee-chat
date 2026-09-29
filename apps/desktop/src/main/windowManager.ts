@@ -171,8 +171,9 @@ export function registerWindowControls(): void {
           // With a panel docked the renderer supplies the range, because only it
           // knows the individual widths: only the OUTERMOST panel is elastic, so
           // the floor depends on what the inner ones actually are. The sidebar
-          // alone keeps its own range.
-          const minWidth = count > 0 && dock ? Math.round(dock.min) : px(COMPACT_MIN_WIDTH);
+          // alone keeps its own range. Either way the title bar needs
+          // COMPACT_MIN_WIDTH, which the mini rail's narrower contents can undercut.
+          const minWidth = Math.max(px(COMPACT_MIN_WIDTH), count > 0 && dock ? Math.round(dock.min) : 0);
           const maxWidth = count > 0 && dock ? Math.round(dock.max) : px(COMPACT_MAX_WIDTH);
           // Arm the echo guard BEFORE the size-constraint calls, not just before
           // setBounds: capping the maximum width below the window's current width

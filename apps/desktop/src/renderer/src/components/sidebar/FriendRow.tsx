@@ -48,10 +48,14 @@ function FriendRowImpl({
   // An offline member keeps their last-known status (dimmed by --off): their
   // client is gone, so its expiry can't fire — informative, not wrong.
   const statusLine = formatStatusLine(u.statusEmoji, u.statusText);
+  // Everything the mini rail hides, from inputs the memo comparator already covers.
+  const roleLabel = role === 'owner' ? ' (Space Owner)' : role === 'moderator' ? ' (Room Moderator)' : '';
+  const tooltip = `${u.name}${roleLabel}${u.where ? `, ${u.where}` : ''}${statusLine ? `\n${statusLine}` : ''}`;
 
   return (
     <div
       className={`friend-row${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
+      title={tooltip}
       onContextMenu={
         onContextMenu
           ? (e) => {

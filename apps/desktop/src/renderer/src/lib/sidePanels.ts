@@ -1,5 +1,5 @@
 /**
- * Geometry for the side panels (room chat, soundboard).
+ * Geometry for the sidebar and the side panels (room chat, soundboard).
  *
  *   [ sidebar ][ room ][ chat? ][ soundboard? ]
  *
@@ -23,6 +23,34 @@
 import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 
 export const PANEL_DEFAULT_WIDTH = 280;
+
+/** The full sidebar at scale 1.0; `sidebarWidthScale` multiplies it up to 2.0. */
+export const SIDEBAR_BASE_WIDTH = 280;
+const SIDEBAR_MAX_SCALE = 2;
+
+/** The mini rail: a 48px tile plus var(--s-3) either side, which the rail's CSS is built on. */
+export const SIDEBAR_MINI_WIDTH = 72;
+
+export function sidebarWidthFor(scale: number, rail: boolean): number {
+  if (rail) return SIDEBAR_MINI_WIDTH;
+  // Clamped here because an imported backup may carry any number.
+  const s = Number.isFinite(scale) ? Math.max(1, Math.min(SIDEBAR_MAX_SCALE, scale)) : 1;
+  return SIDEBAR_BASE_WIDTH * s;
+}
+
+export type SidebarDrag = { mini: true } | { mini: false; scale: number };
+
+/**
+ * Where a drag of the sidebar's edge to `width` lands. Below the midpoint
+ * between the rail and the full floor it snaps to the rail, so no width in
+ * between is ever shown; otherwise the full sidebar follows, from its floor up
+ * to its own cap or `maxWidth` (the CSS cap in a small window), whichever is less.
+ */
+export function resolveSidebarDrag(width: number, maxWidth: number, allowMini: boolean): SidebarDrag {
+  if (allowMini && width < (SIDEBAR_MINI_WIDTH + SIDEBAR_BASE_WIDTH) / 2) return { mini: true };
+  const cap = Math.max(SIDEBAR_BASE_WIDTH, Math.min(SIDEBAR_BASE_WIDTH * SIDEBAR_MAX_SCALE, maxWidth));
+  return { mini: false, scale: Math.max(SIDEBAR_BASE_WIDTH, Math.min(cap, width)) / SIDEBAR_BASE_WIDTH };
+}
 
 export function clampPanelWidth(px: number): number {
   // A corrupt or missing value falls back to the DEFAULT, not the floor: an

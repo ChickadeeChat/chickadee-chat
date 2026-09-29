@@ -30,6 +30,8 @@ const baseProps = {
   onSpaceSettings: vi.fn(),
   hideSpaceBanner: false,
   myUserId: 'u-me',
+  mini: false,
+  onExpand: vi.fn(),
 };
 
 const isOpen = (c: HTMLElement): boolean =>
@@ -94,5 +96,27 @@ describe('SpaceSwitcher — the menu out of a Space', () => {
 
     rerender(<SpaceSwitcher {...baseProps} />);
     expect(container.querySelector('.space-header__name')!.textContent).toBe('Lounge');
+  });
+});
+
+describe('SpaceSwitcher in the mini rail', () => {
+  it('is a tile with the initial, and opening it leaves the rail with the menu open', () => {
+    const onExpand = vi.fn();
+    const { container } = render(<SpaceSwitcher {...baseProps} mini onExpand={onExpand} />);
+    expect(container.querySelector('.space-header__name')!.textContent).toBe('L');
+    expect(titleRow(container).getAttribute('aria-label')).toBe('Lounge');
+
+    fireEvent.click(titleRow(container));
+    expect(onExpand).toHaveBeenCalledTimes(1);
+    expect(isOpen(container)).toBe(true);
+  });
+
+  it('puts an open menu away on entering the rail', () => {
+    const { container, rerender } = render(<SpaceSwitcher {...baseProps} />);
+    fireEvent.click(titleRow(container));
+    expect(isOpen(container)).toBe(true);
+
+    rerender(<SpaceSwitcher {...baseProps} mini />);
+    expect(isOpen(container)).toBe(false);
   });
 });

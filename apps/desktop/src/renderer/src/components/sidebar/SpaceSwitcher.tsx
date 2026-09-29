@@ -4,6 +4,7 @@ import { SpaceManagePanel } from './SpaceManagePanel';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import type { SpaceInfo } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { contextMenuAnchor } from '../ContextMenu';
 
 interface SpaceSwitcherProps {
@@ -21,6 +22,9 @@ interface SpaceSwitcherProps {
   /** Whether the active space is currently locked. */
   spaceLocked?: boolean;
   onToggleSpaceLock?: (locked: boolean) => void;
+  /** The mini rail: the header is a tile, and opening the menu leaves the rail through `onExpand`. */
+  mini: boolean;
+  onExpand: () => void;
 }
 
 /**
@@ -40,6 +44,8 @@ export function SpaceSwitcher({
   myUserId,
   spaceLocked,
   onToggleSpaceLock,
+  mini,
+  onExpand,
 }: SpaceSwitcherProps): React.JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
@@ -48,7 +54,9 @@ export function SpaceSwitcher({
   const [typedCode, setTypedCode] = useState('');
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
   const otherSpaces = spaces.filter((s) => s.id !== activeSpaceId);
-  const banner = !hideSpaceBanner && activeSpace ? activeSpace.bannerDataUrl ?? null : null;
+  const banner = !hideSpaceBanner && !mini && activeSpace ? activeSpace.bannerDataUrl ?? null : null;
+  // The switcher tiles' rule: a Space with no banner is its UI accent.
+  const tileFill = mini && activeSpace ? resolveAccentColor(activeSpace.uiAccentColor, activeSpace.id) : null;
   const [bannerLoaded, setBannerLoaded] = useState(false);
 
   useEffect(() => {
@@ -100,6 +108,11 @@ export function SpaceSwitcher({
     setMenuOpen(!activeSpaceId);
   }, [activeSpaceId]);
 
+  // The rail has no room for the menu.
+  useEffect(() => {
+    if (mini) setMenuOpen(false);
+  }, [mini]);
+
   // Typewriter effect for the Copy Space Code hover.
   useEffect(() => {
     if (!hovered || !activeSpace) {
@@ -122,7 +135,8 @@ export function SpaceSwitcher({
 
   function toggleMenu(e: React.MouseEvent): void {
     e.stopPropagation();
-    setMenuOpen((open) => !open);
+    if (mini) onExpand();
+    setMenuOpen((open) => mini || !open);
     cancelMenuClose();
   }
 
@@ -134,7 +148,7 @@ export function SpaceSwitcher({
       onMouseEnter={cancelMenuClose}
     >
       <div
-        className={`sidebar__space-header${banner ? ' sidebar__space-header--banner' : ' sidebar__space-header--minimal'}${menuOpen ? ' sidebar__space-header--open' : ''}`}
+        className={`sidebar__space-header${banner ? ' sidebar__space-header--banner' : ' sidebar__space-header--minimal'}${mini ? ' sidebar__space-header--mini' : ''}${menuOpen ? ' sidebar__space-header--open' : ''}`}
         onContextMenu={(e) => {
           if (!activeSpace) return;
           e.preventDefault();
@@ -158,14 +172,18 @@ export function SpaceSwitcher({
           type="button"
           className="space-header__title-row"
           onClick={toggleMenu}
-          title={menuOpen ? 'Close space menu' : 'Open space menu'}
+          title={tileFill ? activeSpace?.name : menuOpen ? 'Close space menu' : 'Open space menu'}
+          aria-label={tileFill ? activeSpace?.name : undefined}
           aria-expanded={menuOpen}
+          style={tileFill ? ({ '--space-fill': tileFill, color: contrastInk(tileFill) } as React.CSSProperties) : undefined}
         >
           <span
             className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}
             title={activeSpace?.name}
           >
-            {copied ? (
+            {tileFill ? (
+              activeSpace?.name.trim().charAt(0).toUpperCase()
+            ) : copied ? (
               <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
             ) : hovered && typedCode ? (
               <span className="space-header__name--code">{typedCode}</span>

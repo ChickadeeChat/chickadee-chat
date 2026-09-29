@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MIN_ROOM_WIDTH, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 import {
+  SIDEBAR_BASE_WIDTH,
   arrangePanels,
   computeDockBounds,
   computePanelLayout,
@@ -9,11 +10,13 @@ import {
   resolveBalanceDivider,
   resolveDockEdge,
   resolveRoomDivider,
+  sidebarWidthFor,
   type PanelArrangement,
   type PanelId,
   type PanelLayout,
+  type SidebarDrag,
 } from '../lib/sidePanels';
-import { store } from '../lib/settings';
+import { readSetting, store, writeSetting } from '../lib/settings';
 import { useSetting } from './useSetting';
 
 export interface PanelLayoutArgs {
@@ -21,6 +24,8 @@ export interface PanelLayoutArgs {
   chatOpen: boolean;
   soundboardPanelOpen: boolean;
   compactMode: boolean;
+  /** Without an active Space the Space picker is the whole sidebar, so it is never the rail. */
+  hasSpace: boolean;
 }
 
 export interface PanelLayoutState {
@@ -28,7 +33,10 @@ export interface PanelLayoutState {
   showCompactPanels: boolean;
   chatPanelWidth: number;
   soundboardPanelWidth: number;
-  sidebarWidthScale: number;
+  /** CSS px: the rail's width, or the full sidebar's. */
+  sidebarWidth: number;
+  /** The sidebar shows as the mini rail. */
+  sidebarRail: boolean;
   panelOrder: readonly PanelId[];
   arrangement: PanelArrangement;
   /** The panel playing the room's elastic role in the dock, and the one inside it. */
@@ -37,7 +45,8 @@ export interface PanelLayoutState {
   snapshotDivider: () => void;
   handleRoomDivider: (panel: PanelId, deltaPx: number, commit: boolean) => void;
   handleBalanceDivider: (deltaPx: number, commit: boolean) => void;
-  handleSidebarResize: (scale: number, commit: boolean) => void;
+  handleSidebarResize: (next: SidebarDrag, commit: boolean) => void;
+  toggleSidebarMini: () => void;
 }
 
 /**
@@ -48,7 +57,7 @@ export interface PanelLayoutState {
  * every pointer frame.
  */
 export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
-  const { inRoom, chatOpen, soundboardPanelOpen, compactMode } = args;
+  const { inRoom, chatOpen, soundboardPanelOpen, compactMode, hasSpace } = args;
 
   const [uiScale] = useSetting('uiScale');
   const [chatPosition] = useSetting('chatPosition');
@@ -78,6 +87,9 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   const [storedSidebarWidthScale] = useSetting('sidebarWidthScale');
   const [sidebarWidthScale, setSidebarWidthScale] = useState(storedSidebarWidthScale);
   useEffect(() => setSidebarWidthScale(storedSidebarWidthScale), [storedSidebarWidthScale]);
+  const [storedSidebarMini] = useSetting('sidebarMini');
+  const [sidebarMini, setSidebarMini] = useState(storedSidebarMini);
+  useEffect(() => setSidebarMini(storedSidebarMini), [storedSidebarMini]);
 
   // What the open side panels (chat, soundboard) cost in width, and how many are
   // open. Only the compact dock pays it in WINDOW width; in full view the room
@@ -100,6 +112,9 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   // Compact + panels: docked width, but the side panels stay visible (video
   // grid/stage/control-bar hidden).
   const showCompactPanels = compactMode && panelLayout.count > 0;
+  // The plain dock IS the sidebar, so only a column beside something can be the rail.
+  const sidebarRail = sidebarMini && hasSpace && (!compactMode || showCompactPanels);
+  const sidebarWidth = sidebarWidthFor(sidebarWidthScale, sidebarRail);
 
   const toWindowPx = useCallback((cssPx: number) => Math.round(cssPx * (uiScale || 1)), [uiScale]);
 
@@ -118,9 +133,9 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
       soundboard: soundboardPanelWidth,
       // The room is whatever the window has left over. Derived rather than
       // measured: no DOM read, and it cannot disagree with what CSS will do.
-      roomWidth: window.innerWidth - 280 * sidebarWidthScale - panelLayout.totalPx,
+      roomWidth: window.innerWidth - sidebarWidth - panelLayout.totalPx,
     };
-  }, [chatPanelWidth, soundboardPanelWidth, sidebarWidthScale, panelLayout.totalPx]);
+  }, [chatPanelWidth, soundboardPanelWidth, sidebarWidth, panelLayout.totalPx]);
 
   const applyPanelWidth = useCallback((panel: PanelId, px: number, commit: boolean) => {
     if (panel === 'chat') {
@@ -203,22 +218,29 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   balanceRolesRef.current =
     compactMode && dockInner && dockOutermost ? { inner: dockInner, outer: dockOutermost } : null;
 
-  // Unified sidebar width: drives the CSS var everywhere. In full view and
-  // compact+chat it's a pure splitter (the sidebar/chat flex split absorbs the
-  // change, window width untouched); in plain compact — where the sidebar IS
-  // the whole window — it also drives the OS dock width via IPC. Persist on
-  // commit only.
+  // The sidebar's edge: a full width, or a snap to the rail. In full view the
+  // room absorbs it; with a panel docked the dock follows its contents (the
+  // layout effect below); in plain compact, where the sidebar IS the whole
+  // window, it drives the OS width via IPC. Persisted on release only, and a
+  // drag that ends in the rail keeps the stored full width to return to.
   const handleSidebarResize = useCallback(
-    (scale: number, commit: boolean) => {
-      const clamped = Math.max(1.0, Math.min(2.0, scale));
-      setSidebarWidthScale(clamped);
-      if (compactMode && !showCompactPanels) {
-        window.chickadee?.windowControls?.setWindowWidth?.(toWindowPx(280 * clamped));
+    (next: SidebarDrag, commit: boolean) => {
+      setSidebarMini(next.mini);
+      if (!next.mini) {
+        setSidebarWidthScale(next.scale);
+        if (compactMode && !showCompactPanels) {
+          window.chickadee?.windowControls?.setWindowWidth?.(toWindowPx(sidebarWidthFor(next.scale, false)));
+        }
       }
-      if (commit) store.setSidebarWidthScale(clamped);
+      if (!commit) return;
+      writeSetting('sidebarMini', next.mini);
+      if (next.mini) setSidebarWidthScale(readSetting('sidebarWidthScale'));
+      else store.setSidebarWidthScale(next.scale);
     },
     [compactMode, showCompactPanels, toWindowPx],
   );
+
+  const toggleSidebarMini = useCallback(() => writeSetting('sidebarMini', !readSetting('sidebarMini')), []);
 
   // The docked window can also be resized by dragging its OS edge — main pushes
   // the new width here so it lands in the same place an in-app divider drag
@@ -238,7 +260,7 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
     uiScale: number;
   }>({ sidebar: 280, outer: null, innerWidth: 0, uiScale: 1 });
   dockLayoutRef.current = {
-    sidebar: 280 * sidebarWidthScale,
+    sidebar: sidebarWidth,
     // The dock's edge resizes its OUTERMOST panel, so what the push has to
     // invert is "everything inside that one".
     outer: dockOutermost,
@@ -279,7 +301,7 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
         return;
       }
 
-      const clamped = Math.max(1.0, Math.min(2.0, cssWidth / 280));
+      const clamped = Math.max(1.0, Math.min(2.0, cssWidth / SIDEBAR_BASE_WIDTH));
       setSidebarWidthScale(clamped);
       dockWidthCommitRef.current = setTimeout(() => {
         dockWidthCommitRef.current = null;
@@ -300,7 +322,6 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   useLayoutEffect(() => {
     const wc = window.chickadee?.windowControls;
     if (compactMode) {
-      const sidebarWidth = 280 * sidebarWidthScale;
       // The dock is sized from its contents, and only the OUTERMOST panel is
       // elastic — so the range its edge may be dragged through depends on the
       // inner panels' ACTUAL widths, which is why the renderer computes it.
@@ -325,7 +346,7 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   }, [
     compactMode,
     panelLayout.count,
-    sidebarWidthScale,
+    sidebarWidth,
     toWindowPx,
     dockOutermost,
     dockInner,
@@ -337,7 +358,8 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
     showCompactPanels,
     chatPanelWidth,
     soundboardPanelWidth,
-    sidebarWidthScale,
+    sidebarWidth,
+    sidebarRail,
     panelOrder,
     arrangement,
     dockOutermost,
@@ -346,5 +368,6 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
     handleRoomDivider,
     handleBalanceDivider,
     handleSidebarResize,
+    toggleSidebarMini,
   };
 }

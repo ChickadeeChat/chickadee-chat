@@ -28,6 +28,8 @@ interface RoomRowProps {
   onRoomSettings: (roomId: string) => void;
   /** Whether this room is currently locked to new entrants (moderation). */
   locked?: boolean;
+  /** The mini rail: an icon tile, its name and count in the tooltip. */
+  mini?: boolean;
 }
 
 export function RoomRow({
@@ -46,6 +48,7 @@ export function RoomRow({
   onContextMenu,
   onRoomSettings,
   locked = false,
+  mini = false,
 }: RoomRowProps): React.JSX.Element {
   const active = r.id === currentRoomId;
   // Cleared when the flash ends, so a lock icon that mounts later can't replay it.
@@ -77,6 +80,8 @@ export function RoomRow({
     <div key={r.id} className={`room-row${active ? ' room-row--active' : ''}`}>
       <button
         className="room-row__main"
+        title={mini ? `${r.label} (${occupancy}/${cap})${locked ? ', locked' : ''}` : undefined}
+        aria-label={mini ? r.label : undefined}
         onClick={() => setRefused(onSelectRoom(r.id) ?? null)}
         onAnimationEnd={() => setRefused(null)}
         onContextMenu={(e) => {
@@ -98,7 +103,8 @@ export function RoomRow({
           className={`room-row__count${occupancy === 0 ? ' room-row__count--empty' : ''}${full ? ' room-row__count--full' : ''}${refused === 'room-full' ? ' room-row__refused' : ''}`}
           title={`${occupancy}/${cap}`}
         >
-          {occupancy}/{cap}
+          {occupancy}
+          <span className="room-row__cap">/{cap}</span>
         </span>
       </button>
       {/* A sibling, never a child: .room-row__main is itself a button, and a click inside it joins or leaves. */}
@@ -110,7 +116,7 @@ export function RoomRow({
       >
         <Settings size={14} />
       </button>
-      {active && roomUsers.length > 0 && (
+      {active && !mini && roomUsers.length > 0 && (
         <div className="room-row__avatar-strip">
           {roomUsers.map((u) => (
             <RoomAvatar

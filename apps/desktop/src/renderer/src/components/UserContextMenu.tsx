@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Ban, DoorOpen, FileCheck, FolderKey, FolderOpen, Music, UserX, Volume2, VolumeX } from 'lucide-react';
+import { AlertTriangle, Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, Music, UserX, Volume2, VolumeX } from 'lucide-react';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -27,6 +27,8 @@ interface UserContextMenuProps {
   /** Set only for someone in your room, where a level applies right now. */
   volume?: number;
   onVolumeChange?: (volume: number) => void;
+  /** Present for an online member other than yourself. */
+  onSendFile?: (userId: string) => void;
   /** Present when their shared folder is open to this client. */
   onBrowseFolder?: (userId: string, name: string) => void;
   trustedSender: boolean;
@@ -72,6 +74,7 @@ export function UserContextMenu({
   voiceMuted,
   volume,
   onVolumeChange,
+  onSendFile,
   onBrowseFolder,
   trustedSender,
   onToggleTrustedSender,
@@ -90,7 +93,7 @@ export function UserContextMenu({
   const [banArmed, setBanArmed] = useState(false);
   const { arm: armBan, cancel: cancelArmBan } = useDismissTimeout(() => setBanArmed(false));
   const hasGeneral = showLocalMute || showModMute || showKickRoom;
-  const hasFileItems = Boolean(onBrowseFolder || onToggleTrustedSender || onToggleTrustedViewer);
+  const hasFileItems = Boolean(onSendFile || onBrowseFolder || onToggleTrustedSender || onToggleTrustedViewer);
 
   // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button): a
   // first click grows this row into a labeled danger state INSTEAD of
@@ -178,6 +181,18 @@ export function UserContextMenu({
           </button>
         )}
         {hasFileItems && hasGeneral && <hr className="ctx-menu__divider" />}
+        {onSendFile && (
+          <button
+            className="menu-item"
+            onClick={() => {
+              onSendFile(menu.userId);
+              onClose();
+            }}
+          >
+            <FileUp size={14} />
+            Send a file
+          </button>
+        )}
         {onBrowseFolder && (
           <button
             className="menu-item"

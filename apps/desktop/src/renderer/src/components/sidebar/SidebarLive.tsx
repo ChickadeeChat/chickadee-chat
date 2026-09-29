@@ -41,7 +41,7 @@ export function SidebarLive({
   return (
     <div className="sidebar__live">
       {selfLabel && (
-        <div className="live-row live-row--self">
+        <div className="live-row live-row--self" title={selfLabel}>
           <span className="live-row__dot" />
           <span className="live-row__label">{selfLabel}</span>
           {selfScreen && (

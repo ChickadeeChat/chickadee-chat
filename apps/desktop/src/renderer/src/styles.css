@@ -482,7 +482,7 @@
    soundboard panel. Both .app--compact and .app--compact-panels are on the root
    at once, so these overrides win by source order (equal specificity). */
 .app--compact-panels .sidebar {
-  width: calc(280px * var(--sidebar-width-scale, 1));
+  width: var(--sidebar-width, 280px);
 }
 
 .app--compact-panels .main {
@@ -544,17 +544,17 @@
 .sidebar {
   position: relative;
   z-index: 2;
-  width: calc(280px * var(--sidebar-width-scale, 1));
+  width: var(--sidebar-width, 280px);
   flex-shrink: 0;
   background: var(--panel);
   display: flex;
   flex-direction: column;
 }
 
-/* Drag handle on the sidebar's right edge — resizes the panel (full view) or the
-   docked window (compact, via IPC). no-drag so it overrides the header drag region.
-   The element is a wider invisible hit area; the visible highlight is the thin
-   `::after` line at the very edge. */
+/* Drag handle on the sidebar's right edge: resizes the sidebar or snaps it to the
+   mini rail, and the docked window follows. no-drag so it overrides the header
+   drag region. The element is a wider invisible hit area; the visible highlight
+   is the thin `::after` line at the very edge. */
 .sidebar__resize-handle {
   right: 0;
   -webkit-app-region: no-drag;
@@ -569,15 +569,9 @@
    import them, so change the three together) leaves anyway. That makes the minimum
    window the worst case at every size, so a layout that works there works
    everywhere. The stored width is untouched and returns as the window grows; at
-   the minimum there is nothing to drag, so the handle goes. */
+   the minimum the handle stays for the snap to the rail. */
 .app:not(.app--compact) .sidebar {
   max-width: max(280px, calc(100vw - 480px));
-}
-
-@media (max-width: 760px) {
-  .app:not(.app--compact) .sidebar__resize-handle {
-    display: none;
-  }
 }
 
 
@@ -1305,8 +1299,9 @@
    var(--r-2) because it mirrors that corner, not because the footer floats.
    Only when a control bar is actually there to mirror: :has() reads the DOM
    (the empty lounge renders no dock at all) and :not(.app--compact) covers both
-   dock modes, where the bar exists but is hidden. */
-.app:not(.app--compact):has(.control-bar-dock) .sidebar__self {
+   dock modes, where the bar exists but is hidden. The rail's taller footer
+   mirrors nothing. */
+.app:not(.app--compact):has(.control-bar-dock) .sidebar:not(.sidebar--mini) .sidebar__self {
   border-top-right-radius: var(--r-2);
 }
 
@@ -6810,6 +6805,123 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   bottom: auto;
   top: 50%;
   transform: translateY(-50%);
+}
+
+/* ── Mini sidebar ─────────────────────────────────────────── */
+/* The 72px rail (SIDEBAR_MINI_WIDTH, lib/sidePanels.ts) is 48px tiles with
+   var(--s-3) either side. A class, never a container query: container-type
+   would make the sidebar the containing block of the room and Space menus it
+   renders. It comes after every sidebar rule because several it overrides tie
+   on specificity. */
+.sidebar__space-header--mini,
+.sidebar__space-header--mini:hover {
+  height: 72px;
+  padding: var(--s-3);
+  background: transparent;
+}
+
+.sidebar__space-header--mini .space-header__title-row {
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--r-1);
+  background: var(--space-fill);
+}
+
+.sidebar__space-header--mini .space-header__title-row:hover {
+  filter: brightness(1.08);
+}
+
+.sidebar__space-header--mini .space-header__name {
+  flex: none;
+  color: inherit;
+  font-size: var(--fs-4);
+}
+
+.sidebar__space-header--mini .space-header__chevron-wrap {
+  display: none;
+}
+
+/* A fixed width, centred, so a scrollbar appearing in the list can't squeeze the tiles. */
+.sidebar--mini .room-row {
+  width: 48px;
+  margin: 0 auto var(--s-1);
+}
+
+.sidebar--mini .room-row__main,
+.sidebar--mini .room-row__main:hover {
+  justify-content: center;
+  min-height: 48px;
+  padding: 0;
+}
+
+.sidebar--mini .room-row__name,
+.sidebar--mini .room-row__settings,
+.sidebar--mini .room-row__cap,
+.sidebar--mini .room-row__main .room-row__count--empty {
+  display: none;
+}
+
+.sidebar--mini .room-row__count,
+.sidebar--mini .room-row__lock {
+  position: absolute;
+  right: 3px;
+}
+
+.sidebar--mini .room-row__count {
+  bottom: 3px;
+  height: 14px;
+  min-width: 14px;
+  padding: 0 2px;
+  font-size: var(--fs-0);
+  line-height: 1;
+}
+
+.sidebar--mini .room-row__lock {
+  top: 4px;
+}
+
+.sidebar--mini .room-row + .friend-row {
+  margin-top: var(--s-4);
+}
+
+.sidebar--mini .friend-row {
+  justify-content: center;
+  padding: var(--s-1) 0;
+}
+
+.sidebar--mini .friend-row__meta,
+.sidebar--mini .friend-row__action,
+.sidebar--mini .live-row__label,
+.sidebar--mini .live-row__dot,
+.sidebar--mini .self__meta {
+  display: none;
+}
+
+.sidebar--mini .friend-row:has(.friend-row__name--off) .avatar {
+  opacity: 0.5;
+}
+
+.sidebar--mini .live-row {
+  justify-content: center;
+  padding: 0 var(--s-2);
+}
+
+/* Stacked, the dock's footer (avatar, grid, leave) plus both live rows still
+   leave the list some room at COMPACT_MIN_HEIGHT, hence the tighter padding and
+   the shorter leave button. */
+.sidebar--mini .sidebar__self {
+  flex-direction: column;
+  height: auto;
+  padding: var(--s-2) var(--s-3);
+  gap: var(--s-1);
+}
+
+.sidebar--mini .self__controls {
+  flex-direction: column;
+}
+
+.sidebar--mini .self__leave-btn {
+  height: 32px;
 }
 
 .settings-slider {

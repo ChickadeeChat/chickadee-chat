@@ -168,3 +168,15 @@ describe('RoomRow capacity count', () => {
   });
 });
 
+describe('RoomRow in the mini rail', () => {
+  it('names the tile, carries the count and lock in its tooltip, and leaves the avatars to the stage', () => {
+    const { container } = render(
+      <RoomRow {...baseProps} mini locked currentRoomId="duo" users={[inside('a')]} />,
+    );
+    const main = container.querySelector('.room-row__main')!;
+    expect(main.getAttribute('aria-label')).toBe('Duo');
+    expect(main.getAttribute('title')).toBe('Duo (2/2), locked');
+    expect(container.querySelector('.room-row__avatar-strip')).toBeNull();
+  });
+});
+

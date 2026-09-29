@@ -11,6 +11,7 @@ import {
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSetting } from '../hooks/useSetting';
 import { useSidebarResize } from '../hooks/useSidebarResize';
+import type { SidebarDrag } from '../lib/sidePanels';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
 import { RoomRow, type RoomRefusal } from './sidebar/RoomRow';
 import { FriendRow } from './sidebar/FriendRow';
@@ -67,10 +68,12 @@ interface SidebarProps {
   /** Compact + panels sub-mode (dock also showing a side panel): shows the
    *  sidebar/panel splitter handle instead of the (redundant, window-edge-only) plain-compact resize. */
   compactPanels: boolean;
-  /** Current sidebar width scale (1.0–2.0), shared between compact + full view. */
-  widthScale: number;
+  /** Render as the mini rail: icons and avatars, names in tooltips. */
+  mini: boolean;
+  /** Switch between the rail and the full sidebar (edge double-click, the rail's Space tile). */
+  onToggleMini: () => void;
   /** Live sidebar resize from the drag handle; commit=true on pointer release. */
-  onResize: (scale: number, commit: boolean) => void;
+  onResize: (next: SidebarDrag, commit: boolean) => void;
   micEnabled: boolean;
   hasMic: boolean;
   onToggleMic: () => void;
@@ -156,7 +159,8 @@ export function Sidebar({
 
   compact,
   compactPanels,
-  widthScale,
+  mini,
+  onToggleMini,
   onResize,
   micEnabled,
   hasMic,
@@ -190,9 +194,10 @@ export function Sidebar({
   const menuRoom = menu && (rooms.find((r) => r.id === menu.room.id) ?? menu.room);
   const [usersCollapsed, setUsersCollapsed] = useState(false);
 
-  const { navRef, handleResizeStart } = useSidebarResize(widthScale, onResize);
-
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
+
+  // No rail without a Space: the Space picker is the whole sidebar there.
+  const { navRef, handleResizeStart } = useSidebarResize(activeSpace != null, onResize);
 
   const renderRoomRow = (r: Room): React.JSX.Element => (
     <RoomRow
@@ -213,12 +218,15 @@ export function Sidebar({
       onContextMenu={(room, x, y) => setMenu({ room, x, y })}
       onRoomSettings={onRoomSettings}
       locked={lockedRoomIds?.includes(r.id) ?? false}
+      mini={mini}
     />
   );
 
   return (
-    <nav className="sidebar" ref={navRef}>
+    <nav className={`sidebar${mini ? ' sidebar--mini' : ''}`} ref={navRef}>
       <SpaceSwitcher
+        mini={mini}
+        onExpand={onToggleMini}
         spaces={spaces}
         activeSpaceId={activeSpaceId}
         onSelectSpace={onSelectSpace}
@@ -235,46 +243,51 @@ export function Sidebar({
       <div className="sidebar__scroll">
         {activeSpace && (
           <>
-            <div
-              className="sidebar__section-header"
-              onClick={() => setRoomsCollapsed(!roomsCollapsed)}
-              title={roomsCollapsed ? 'Expand rooms' : 'Collapse rooms'}
-              role="button"
-              tabIndex={0}
-            >
-              <ChevronDown
-                size={12}
-                className={`sidebar__section-chevron${roomsCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
-              />
-              <span>ROOMS</span>
-              <div style={{ flex: 1 }} />
-              <button
-                className="sidebar__section-create-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCreateRoom();
-                }}
-                title="Create Room"
+            {!mini && (
+              <div
+                className="sidebar__section-header"
+                onClick={() => setRoomsCollapsed(!roomsCollapsed)}
+                title={roomsCollapsed ? 'Expand rooms' : 'Collapse rooms'}
+                role="button"
+                tabIndex={0}
               >
-                <Plus size={14} />
-              </button>
-            </div>
-            {!roomsCollapsed && rooms.map(renderRoomRow)}
+                <ChevronDown
+                  size={12}
+                  className={`sidebar__section-chevron${roomsCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
+                />
+                <span>ROOMS</span>
+                <div style={{ flex: 1 }} />
+                <button
+                  className="sidebar__section-create-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCreateRoom();
+                  }}
+                  title="Create Room"
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+            )}
+            {/* The rail has no headers to reopen a collapsed list, so it shows both. */}
+            {(mini || !roomsCollapsed) && rooms.map(renderRoomRow)}
 
-            <div
-              className="sidebar__section-header sidebar__section-header--spaced"
-              onClick={() => setUsersCollapsed(!usersCollapsed)}
-              title={usersCollapsed ? 'Expand users' : 'Collapse users'}
-              role="button"
-              tabIndex={0}
-            >
-              <ChevronDown
-                size={12}
-                className={`sidebar__section-chevron${usersCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
-              />
-              <span>USERS</span>
-            </div>
-            {!usersCollapsed &&
+            {!mini && (
+              <div
+                className="sidebar__section-header sidebar__section-header--spaced"
+                onClick={() => setUsersCollapsed(!usersCollapsed)}
+                title={usersCollapsed ? 'Expand users' : 'Collapse users'}
+                role="button"
+                tabIndex={0}
+              >
+                <ChevronDown
+                  size={12}
+                  className={`sidebar__section-chevron${usersCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
+                />
+                <span>USERS</span>
+              </div>
+            )}
+            {(mini || !usersCollapsed) &&
               users.map((u) => (
                 <FriendRow
                   key={u.id}
@@ -340,7 +353,8 @@ export function Sidebar({
         <div
           className="resize-handle sidebar__resize-handle"
           onPointerDown={handleResizeStart}
-          title="Drag to resize sidebar"
+          onDoubleClick={activeSpace ? onToggleMini : undefined}
+          title={activeSpace ? 'Drag to resize, double-click to toggle the mini sidebar' : 'Drag to resize sidebar'}
           role="separator"
           aria-orientation="vertical"
         />

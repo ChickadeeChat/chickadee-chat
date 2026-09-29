@@ -21,8 +21,9 @@ export const SIDEBAR_HEADER_MINIMAL_HEIGHT_PX = 40;
 
 /**
  * Sidebar's widest resizable width (base 280px * max 2.0x scale, see
- * useSidebarResize.ts). Also a literal in `.space-manage-grid-card__img`'s
- * `width`, for the same reason as the height above.
+ * `sidebarWidthFor` in lib/sidePanels.ts). Also a literal in
+ * `.space-manage-grid-card__img`'s `width`, for the same reason as the height
+ * above.
  */
 export const SIDEBAR_MAX_WIDTH_PX = 560;
 

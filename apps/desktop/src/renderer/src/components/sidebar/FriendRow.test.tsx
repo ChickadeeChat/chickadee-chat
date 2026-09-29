@@ -63,4 +63,16 @@ describe('FriendRow actions', () => {
     const textEl = container.querySelector('.friend-row__name .friend-row__name-text');
     expect(textEl?.textContent).toBe('Ada');
   });
+
+  // The mini rail shows only the avatar, so the row's tooltip carries the rest.
+  it('names the user, their role, room and status in the row tooltip', () => {
+    const where = { ...user(), where: 'in Lounge', statusEmoji: '🎮', statusText: 'grinding' };
+    const { container } = render(<FriendRow user={where} role="owner" />);
+    expect(container.querySelector('.friend-row')?.getAttribute('title')).toBe(
+      'Ada (Space Owner), in Lounge\n🎮 grinding',
+    );
+    cleanup();
+    const plain = render(<FriendRow user={user()} />);
+    expect(plain.container.querySelector('.friend-row')?.getAttribute('title')).toBe('Ada');
+  });
 });

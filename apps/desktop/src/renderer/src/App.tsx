@@ -613,7 +613,8 @@ export function App(): React.JSX.Element {
     showCompactPanels,
     chatPanelWidth,
     soundboardPanelWidth,
-    sidebarWidthScale,
+    sidebarWidth,
+    sidebarRail,
     panelOrder,
     arrangement,
     dockOutermost,
@@ -622,7 +623,8 @@ export function App(): React.JSX.Element {
     handleRoomDivider,
     handleBalanceDivider,
     handleSidebarResize,
-  } = usePanelLayout({ inRoom, chatOpen, soundboardPanelOpen, compactMode });
+    toggleSidebarMini,
+  } = usePanelLayout({ inRoom, chatOpen, soundboardPanelOpen, compactMode, hasSpace: activeSpace != null });
 
   const cycleInputMode = useCallback(() => {
     const order = ['voice', 'ptt'] as const;
@@ -878,6 +880,7 @@ export function App(): React.JSX.Element {
 
   function handleResetLayout(): void {
     writeSetting('sidebarWidthScale', 1.0);
+    writeSetting('sidebarMini', false);
     writeSetting('chatPanelWidth', 280);
     writeSetting('soundboardPanelWidth', 280);
     window.chickadee?.windowControls?.resetPosition?.();
@@ -1328,7 +1331,7 @@ export function App(): React.JSX.Element {
   return (
     <div
       className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}`}
-      style={{ '--sidebar-width-scale': sidebarWidthScale } as React.CSSProperties}
+      style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
     >
       <TitleBar
         chatToggleVisible={chatEnabled}
@@ -1411,7 +1414,8 @@ export function App(): React.JSX.Element {
           hideSpaceBanner={hideSpaceBanner}
           compact={compactMode}
           compactPanels={showCompactPanels}
-          widthScale={sidebarWidthScale}
+          mini={sidebarRail}
+          onToggleMini={toggleSidebarMini}
           onResize={handleSidebarResize}
           micEnabled={micButtonOn}
           hasMic={!!mesh.localStream}
@@ -1729,6 +1733,7 @@ export function App(): React.JSX.Element {
             voiceMuted={mutedUserIds.has(userMenu.userId)}
             volume={targetPeer && !targetIsSelf ? (volumes[targetPeer.id] ?? 1) : undefined}
             onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
+            onSendFile={targetOnline && !targetIsSelf ? sendFileTo : undefined}
             onBrowseFolder={browsableUserIds.has(userMenu.userId) ? openBrowser : undefined}
             trustedSender={autoAcceptUsers.some((u) => u.userId === userMenu.userId)}
             onToggleTrustedSender={targetIsSelf || incomingFiles === 'nobody' ? undefined : toggleTrustedSender}

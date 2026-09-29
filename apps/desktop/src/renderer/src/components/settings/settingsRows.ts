@@ -325,9 +325,10 @@ export const UNSEARCHABLE_SETTINGS: readonly SettingKey[] = [
   'windowMaximized',
   'windowLayouts',
   // Dragged, not Settings controls: the chat panel width is the divider, the
-  // sidebar width its own drag handle.
+  // sidebar width and its mini rail its own drag handle.
   'chatPanelWidth',
   'sidebarWidthScale',
+  'sidebarMini',
   // Remembered from the control bar's last use, never shown in Settings.
   'defaultVideoAction',
   'compactMode',

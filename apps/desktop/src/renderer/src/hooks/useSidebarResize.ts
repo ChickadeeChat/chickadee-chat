@@ -1,12 +1,10 @@
 import { useRef } from 'react';
-
-/** Base width in px that maps to scale 1.0. */
-const BASE_WIDTH = 280;
+import { SIDEBAR_BASE_WIDTH, resolveSidebarDrag, type SidebarDrag } from '../lib/sidePanels';
 
 /**
  * Drag-to-resize a docked panel's width. Uses screenX (absolute) deltas so the
- * math is independent of layout reflow during the drag; base 280px maps to the
- * 1.0–2.0 scale.
+ * math is independent of layout reflow during the drag; where a drag lands (a
+ * full width, or a snap to the mini rail) is `resolveSidebarDrag`'s call.
  *
  * `sign` is which way the panel grows: +1 with a rightward drag, −1 leftward.
  *
@@ -14,8 +12,8 @@ const BASE_WIDTH = 280;
  * the drag handle's `onPointerDown`.
  */
 export function useSidebarResize<T extends HTMLElement = HTMLElement>(
-  widthScale: number,
-  onResize: (scale: number, commit: boolean) => void,
+  allowMini: boolean,
+  onResize: (next: SidebarDrag, commit: boolean) => void,
   sign: 1 | -1 = 1,
 ): {
   navRef: React.RefObject<T | null>;
@@ -28,17 +26,17 @@ export function useSidebarResize<T extends HTMLElement = HTMLElement>(
     const handle = e.currentTarget;
     const startX = e.screenX;
     const nav = navRef.current;
-    const startWidth = nav?.getBoundingClientRect().width ?? BASE_WIDTH * widthScale;
+    const startWidth = nav?.getBoundingClientRect().width ?? SIDEBAR_BASE_WIDTH;
     // A CSS max-width caps the sidebar in a small window; stop the drag there too,
     // or the stored width runs ahead of what is on screen. 'none' parses as NaN.
     const maxWidth = nav ? parseFloat(getComputedStyle(nav).maxWidth) : NaN;
-    const maxScale = Number.isFinite(maxWidth) ? Math.min(2.0, maxWidth / BASE_WIDTH) : 2.0;
+    const cap = Number.isFinite(maxWidth) ? maxWidth : Infinity;
     handle.setPointerCapture(e.pointerId);
-    const scaleFor = (ev: PointerEvent): number =>
-      Math.max(1.0, Math.min(maxScale, (startWidth + sign * (ev.screenX - startX)) / BASE_WIDTH));
-    const onMove = (ev: PointerEvent): void => onResize(scaleFor(ev), false);
+    const resolve = (ev: PointerEvent): SidebarDrag =>
+      resolveSidebarDrag(startWidth + sign * (ev.screenX - startX), cap, allowMini);
+    const onMove = (ev: PointerEvent): void => onResize(resolve(ev), false);
     const onUp = (ev: PointerEvent): void => {
-      onResize(scaleFor(ev), true);
+      onResize(resolve(ev), true);
       handle.releasePointerCapture?.(e.pointerId);
       handle.removeEventListener('pointermove', onMove);
       handle.removeEventListener('pointerup', onUp);

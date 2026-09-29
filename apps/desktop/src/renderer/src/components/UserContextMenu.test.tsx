@@ -67,4 +67,18 @@ describe('UserContextMenu file group', () => {
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(document.querySelector('.ctx-menu__divider')).toBeNull();
   });
+
+  // The mini rail has no room for the USERS row's hover button, so the menu carries it.
+  it('leads the file group with Send a file, and closes on it', () => {
+    const onClose = vi.fn();
+    const onSendFile = vi.fn();
+    render(<UserContextMenu {...base} onClose={onClose} onSendFile={onSendFile} onBrowseFolder={vi.fn()} />);
+    const send = screen.getByRole('button', { name: 'Send a file' });
+    expect(send.previousElementSibling?.tagName).toBe('HR');
+    expect(send.nextElementSibling).toBe(screen.getByRole('button', { name: 'Browse shared folder' }));
+
+    fireEvent.click(send);
+    expect(onSendFile).toHaveBeenCalledWith('u1');
+    expect(onClose).toHaveBeenCalled();
+  });
 });
