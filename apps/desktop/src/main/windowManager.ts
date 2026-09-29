@@ -148,10 +148,28 @@ export function registerWindowControls(): void {
       const count = compact ? Math.max(0, Math.round(dock?.panelCount ?? 0) || 0) : 0;
       // Re-apply whenever the DOCK ITSELF changed, not just on a mode flip: while
       // docked, a divider drag resizes a panel and the dock must follow (the dock
-      // has no room to absorb it). The count alone would not catch that.
+      // has no room to absorb it). The count alone would not catch that, and the
+      // width alone misses the balance drag, which keeps it but moves the range.
       const dockWidth = compact ? Math.round(dock?.width ?? px(COMPACT_WIDTH)) : 0;
-      if (compact === isCompact && (!compact || dockWidth === lastDockWidth)) return;
+      // With a panel docked the renderer supplies the range, because only it
+      // knows the individual widths: only the OUTERMOST panel is elastic, so
+      // the floor depends on what the inner ones actually are. The sidebar
+      // alone keeps its own range. Either way the title bar needs
+      // COMPACT_MIN_WIDTH, which the mini rail's narrower contents can undercut.
+      const minWidth = Math.max(px(COMPACT_MIN_WIDTH), count > 0 && dock ? Math.round(dock.min) : 0);
+      const maxWidth = count > 0 && dock ? Math.round(dock.max) : px(COMPACT_MAX_WIDTH);
+      const unchanged = dockWidth === lastDockWidth && minWidth === dockMinWidth && maxWidth === dockMaxWidth;
+      if (compact === isCompact && (!compact || unchanged)) return;
       lastDockWidth = dockWidth;
+      if (compact && isCompact && overlayExpanded) {
+        // Changed under an open overlay (Reset layout, a panel closed from
+        // Settings): applying it now would shrink the window under the overlay,
+        // so the overlay's close restores this dock instead.
+        dockMinWidth = minWidth;
+        dockMaxWidth = maxWidth;
+        savedCompactWidth = clampDockWidth(dockWidth);
+        return;
+      }
       // A real compact enter/exit supersedes any overlay expansion — drop its saved
       // state so it can't strand the width cap or restore a stale dock width.
       overlayExpanded = false;
@@ -168,13 +186,6 @@ export function registerWindowControls(): void {
             savedFullWidth = win.getBounds().width;
           }
           isCompact = true;
-          // With a panel docked the renderer supplies the range, because only it
-          // knows the individual widths: only the OUTERMOST panel is elastic, so
-          // the floor depends on what the inner ones actually are. The sidebar
-          // alone keeps its own range. Either way the title bar needs
-          // COMPACT_MIN_WIDTH, which the mini rail's narrower contents can undercut.
-          const minWidth = Math.max(px(COMPACT_MIN_WIDTH), count > 0 && dock ? Math.round(dock.min) : 0);
-          const maxWidth = count > 0 && dock ? Math.round(dock.max) : px(COMPACT_MAX_WIDTH);
           // Arm the echo guard BEFORE the size-constraint calls, not just before
           // setBounds: capping the maximum width below the window's current width
           // can itself resize it, and that intermediate width must not be pushed.
@@ -290,7 +301,9 @@ export function registerWindowControls(): void {
     // EVERY arrangement, not just the current one: the escape hatch should leave
     // nothing stale to restore next time the setup changes.
     saveSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {}, sidebarWidthScale: 1.0 });
-    savedCompactWidth = null;
+    // What an expand from the dock restores, so a reset made while docked resets full view too.
+    savedFullWidth = null;
+    wasMaximized = false;
     if (win.isMaximized()) win.unmaximize();
     // No setResizable() here either — see the note in window-set-compact above.
     const size = fitToScreen(DEFAULT_FULL_WIDTH, DEFAULT_HEIGHT, win);
