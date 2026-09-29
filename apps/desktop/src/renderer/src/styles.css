@@ -7586,8 +7586,8 @@ button.space-banner-preview:has(img) {
   font-size: var(--fs-0);
 }
 
-/* The shared folder's path, green while it is actually being shared. */
-.share-path--live {
+/* A folder in effect: the download folder always, the shared folder while it is actually being shared. */
+.folder-path--live {
   color: var(--green);
 }
 

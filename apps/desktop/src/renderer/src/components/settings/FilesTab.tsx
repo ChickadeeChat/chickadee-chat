@@ -148,7 +148,7 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
     'No folder chosen yet.'
   ) : (
     <>
-      <strong className={sharing ? 'share-path--live' : undefined}>{sharedFolderPath}</strong>.
+      <strong className={sharing ? 'folder-path--live' : undefined}>{sharedFolderPath}</strong>.
       {status?.state === 'error' && status.error ? ` ${FOLDER_PROBLEMS[status.error]}` : ''}
       {scan
         ? ` ${scan.files.toLocaleString()} files, ${formatBytes(scan.bytes)}.${
@@ -190,7 +190,7 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
           downloadProblem ? (
             'That folder overlaps your shared folder, so files you receive would be shared as they arrive.'
           ) : (
-            <>{downloadDirectory ? <strong>{downloadDirectory}</strong> : 'Your Downloads folder'}. {ROWS.downloadDirectory.hint}</>
+            <><strong className="folder-path--live">{downloadDirectory || 'Downloads'}</strong>. {ROWS.downloadDirectory.hint}</>
           )
         }
       >
@@ -256,6 +256,17 @@ export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }):
           {sharedFolderEnabled && status?.state === 'ready' && (
             <button className="seg-btn" onClick={() => setPreviewOpen(true)}>
               Preview
+            </button>
+          )}
+          {sharedFolderPath && (
+            <button
+              className="seg-btn"
+              onClick={() => {
+                setFolderProblem(null);
+                setSharedFolderPath('');
+              }}
+            >
+              Clear
             </button>
           )}
           <button className="seg-btn" onClick={chooseSharedFolder}>
