@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from 'react';
@@ -62,7 +63,7 @@ import { isTextEntryTarget } from './lib/soundboardPositions';
 import { selectStage } from './lib/stageSelection';
 import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
-import { dividerSideFor } from './lib/sidePanels';
+import { dragSidebar, resetLayout, setOverlayWidth, startPanelLayout, toggleSidebarRail } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -276,8 +277,6 @@ export function App(): React.JSX.Element {
   const { windowFocused, windowVisible } = useWindowFocus(cancelSpeech);
   const [uiScale] = useSetting('uiScale');
   const [chatFontSize] = useSetting('chatFontSize');
-  const [chatPosition] = useSetting('chatPosition');
-  const [soundboardPosition] = useSetting('soundboardPosition');
   const [chatEnabled] = useSetting('chatEnabled');
   const [chatVisible, setChatVisible] = useSetting('chatVisible');
   // Chat off wins over a remembered-open panel in the same render: the effect that
@@ -561,24 +560,12 @@ export function App(): React.JSX.Element {
     setSoundboardPanelOpen(!soundboardPanelOpen);
   }
 
-  // Side-panel + sidebar geometry: the dragged widths, the divider handlers and
-  // the two IPC edges that keep the OS window in step.
-  const {
-    showCompactPanels,
-    chatPanelWidth,
-    soundboardPanelWidth,
-    sidebarWidth,
-    sidebarRail,
-    panelOrder,
-    arrangement,
-    dockOutermost,
-    dockInner,
-    snapshotDivider,
-    handleRoomDivider,
-    handleBalanceDivider,
-    handleSidebarResize,
-    toggleSidebarMini,
-  } = usePanelLayout({ inRoom, chatOpen, soundboardPanelOpen, compactMode, hasSpace: activeSpace != null });
+  // Before paint, so the first frame already has the sidebar's width and the dock's bounds.
+  useLayoutEffect(startPanelLayout, []);
+  const arrangement = usePanelLayout((layout) => layout.arrangement);
+  const showCompactPanels = usePanelLayout((layout) => layout.compactPanels);
+  const sidebarRail = usePanelLayout((layout) => layout.rail);
+  const soundboardFirst = usePanelLayout((layout) => layout.order[0] === 'soundboard');
 
   const cycleInputMode = useCallback(() => {
     const order = ['voice', 'ptt'] as const;
@@ -803,12 +790,8 @@ export function App(): React.JSX.Element {
   // compact mode (which would re-show the room + re-decode video behind the
   // overlay, and persist the exit), temporarily widen the OS window while one is
   // open — the app stays compact and snaps back to the dock on close.
-  const overlayExpandWidth = compactMode ? overlayDockWidth(openOverlays) : 0;
-
-  useEffect(() => {
-    // CSS px to window px: at 150% an unscaled 960 would be a 640px layout.
-    window.chickadee?.windowControls?.setOverlayExpand?.(Math.round(overlayExpandWidth * uiScale));
-  }, [overlayExpandWidth, uiScale]);
+  const overlayWidth = overlayDockWidth(openOverlays);
+  useEffect(() => setOverlayWidth(overlayWidth), [overlayWidth]);
 
   // Same rule as the soundboard below: turning chat off closes an open panel
   // rather than only hiding its toggle.
@@ -831,14 +814,6 @@ export function App(): React.JSX.Element {
     if (soundboardEnabled && soundboardButtonEnabled) return;
     if (readSetting('soundboardPanelVisible')) setSoundboardPanelOpen(false);
   }, [soundboardEnabled, soundboardButtonEnabled, setSoundboardPanelOpen]);
-
-  function handleResetLayout(): void {
-    writeSetting('sidebarWidthScale', 1.0);
-    writeSetting('sidebarMini', false);
-    writeSetting('chatPanelWidth', 280);
-    writeSetting('soundboardPanelWidth', 280);
-    window.chickadee?.windowControls?.resetPosition?.();
-  }
 
   // Warm the TTS voice list only when something reads aloud, so the first spoken
   // message resolves the right voice. When off, skip the getVoices() call +
@@ -1189,19 +1164,6 @@ export function App(): React.JSX.Element {
     [chatIdentityKey],
   );
 
-  /**
-   * Full view: a divider always takes from the ROOM, so resizing one panel never
-   * resizes the other — it just slides. The dock has no room to pay, so its
-   * single divider shifts the two panels' balance instead.
-   */
-  function dividerFor(
-    panel: 'chat' | 'soundboard',
-  ): ((deltaPx: number, commit: boolean) => void) | undefined {
-    if (!compactMode) return (dx, commit) => handleRoomDivider(panel, dx, commit);
-    if (dockInner && dockOutermost === panel) return handleBalanceDivider;
-    return undefined;
-  }
-
   // One element, rendered on whichever side is configured — the two mount sites
   // used to carry duplicate prop lists that had to be kept in sync by hand.
   const chatPanel =
@@ -1222,12 +1184,6 @@ export function App(): React.JSX.Element {
         roomId={currentRoomId}
         ownerUserId={ownerUserId}
         chatFontSize={chatFontSize}
-        side={chatPosition}
-        dividerSide={dividerSideFor({ compact: compactMode, side: chatPosition })}
-        panelWidth={chatPanelWidth}
-        fillDock={compactMode && dockOutermost === 'chat'}
-        onDividerStart={snapshotDivider}
-        onDividerDrag={dividerFor('chat')}
       />
     ) : null;
 
@@ -1254,12 +1210,6 @@ export function App(): React.JSX.Element {
         onTrigger={soundboardPlayback.triggerClip}
         subscribeRests={soundboardPlayback.subscribeRests}
         block={soundboardBlock}
-        side={soundboardPosition}
-        dividerSide={dividerSideFor({ compact: compactMode, side: soundboardPosition })}
-        panelWidth={soundboardPanelWidth}
-        fillDock={compactMode && dockOutermost === 'soundboard'}
-        onDividerStart={snapshotDivider}
-        onDividerDrag={dividerFor('soundboard')}
         onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
       />
     ) : null;
@@ -1267,7 +1217,6 @@ export function App(): React.JSX.Element {
   return (
     <div
       className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}`}
-      style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
     >
       <TitleBar
         chatToggleVisible={chatEnabled}
@@ -1277,7 +1226,7 @@ export function App(): React.JSX.Element {
         soundboardOpen={soundboardPanelOpen}
         onToggleSoundboard={toggleSoundboardPanel}
         soundboardToggleVisible={soundboardEnabled && soundboardButtonEnabled}
-        soundboardFirst={panelOrder[0] === 'soundboard'}
+        soundboardFirst={soundboardFirst}
         inRoom={inRoom}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
@@ -1350,8 +1299,8 @@ export function App(): React.JSX.Element {
           compact={compactMode}
           compactPanels={showCompactPanels}
           mini={sidebarRail}
-          onToggleMini={toggleSidebarMini}
-          onResize={handleSidebarResize}
+          onToggleMini={toggleSidebarRail}
+          onResize={dragSidebar}
           micEnabled={micButtonOn}
           hasMic={!!mesh.localStream}
           onToggleMic={voice.toggleMute}
@@ -1844,7 +1793,7 @@ export function App(): React.JSX.Element {
           inputDevices={devices.inputs}
           videoInputDevices={devices.videoInputs}
           outputDevices={devices.outputs}
-          onResetLayout={handleResetLayout}
+          onResetLayout={resetLayout}
           customSfxSlots={customSfxSlots}
           customSfxBusySlot={customSfxBusySlot}
           customSfxError={customSfxError}

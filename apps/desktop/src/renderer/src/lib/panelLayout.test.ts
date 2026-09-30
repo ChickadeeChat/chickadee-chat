@@ -1,0 +1,220 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PersistedSettings, SpaceInfo } from '@chickadee/shared';
+import { SIDEBAR_MINI_WIDTH, computeDockBounds, panelOuterWidth } from './sidePanels';
+
+/**
+ * The layout module end to end: settings and the current room in, the window
+ * bridge out, with a recording bridge standing in for main.
+ */
+
+const SPACE: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [{ id: 'general', label: 'General', icon: 'hash' }] };
+
+type Bridge = Record<'setCompact' | 'setWindowWidth' | 'setOverlayExpand' | 'resetPosition', ReturnType<typeof vi.fn>> & {
+  /** The docked window's OS edge was dragged to `px`. */
+  push: (px: number) => void;
+};
+
+let layout: typeof import('./panelLayout');
+let settings: typeof import('./settings');
+let bridge: Bridge;
+let saves: Partial<PersistedSettings>[];
+let stop: () => void;
+
+/** A fresh renderer in the one room of a Space, the layout started. */
+async function setup(initial: Partial<PersistedSettings> = {}): Promise<void> {
+  let onWidth: ((px: number) => void) | null = null;
+  saves = [];
+  bridge = {
+    setCompact: vi.fn(),
+    setWindowWidth: vi.fn(),
+    setOverlayExpand: vi.fn(),
+    resetPosition: vi.fn(),
+    push: (px) => onWidth?.(px),
+  };
+  window.chickadee = {
+    settings: { userId: 'me', spaces: [SPACE], activeSpaceId: SPACE.id, ...initial },
+    saveSettings: (partial: Partial<PersistedSettings>) => void saves.push(partial),
+    windowControls: {
+      setCompact: bridge.setCompact,
+      setWindowWidth: bridge.setWindowWidth,
+      setOverlayExpand: bridge.setOverlayExpand,
+      resetPosition: bridge.resetPosition,
+      onCompactWidthChanged: (listener: (px: number) => void) => {
+        onWidth = listener;
+        return () => {
+          onWidth = null;
+        };
+      },
+    },
+  } as unknown as typeof window.chickadee;
+  vi.stubGlobal('innerWidth', 1600);
+  vi.resetModules();
+  settings = await import('./settings');
+  const room = await import('./currentRoom');
+  layout = await import('./panelLayout');
+  room.joinRoom('general');
+  stop = layout.startPanelLayout();
+}
+
+afterEach(() => {
+  stop();
+  vi.unstubAllGlobals();
+});
+
+const lastDock = (): { width: number; min: number; max: number; panelCount: number } =>
+  bridge.setCompact.mock.lastCall![1] as { width: number; min: number; max: number; panelCount: number };
+
+describe('the dock', () => {
+  it('docks the open panels in window px at the UI Scale, and leaves', async () => {
+    await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true, chatPanelWidth: 400, uiScale: 1.2 });
+    const css = computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: panelOuterWidth(400), outermostWidth: 280 });
+    expect(bridge.setCompact).toHaveBeenLastCalledWith(true, {
+      width: Math.round(css.width * 1.2),
+      min: Math.round(css.min * 1.2),
+      max: Math.round(css.max * 1.2),
+      panelCount: 2,
+    });
+
+    settings.writeSetting('compactMode', false);
+
+    expect(bridge.setCompact).toHaveBeenLastCalledWith(false);
+  });
+
+  it('trades width between its two panels, keeping its own, and saves both in one write', async () => {
+    await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true });
+    const docked = lastDock();
+    saves = [];
+
+    layout.beginDividerDrag();
+    layout.dragDivider('soundboard', 50, false);
+
+    expect(lastDock()).toMatchObject({ width: docked.width, min: docked.min - 50, max: docked.max - 50 });
+    expect(layout.readPanelLayout().frames).toMatchObject({ chat: { width: 230 }, soundboard: { width: 330 } });
+    const calls = bridge.setCompact.mock.calls.length;
+
+    layout.dragDivider('soundboard', 50, true);
+
+    expect(saves).toEqual([{ chatPanelWidth: 230, soundboardPanelWidth: 330 }]);
+    expect(bridge.setCompact).toHaveBeenCalledTimes(calls);
+  });
+
+  // Main already has a width the window reported, and at 120% a whole CSS px
+  // cannot land on every window width, so the round trip must be exact.
+  it("saves the width an OS edge drag implies, sends none of it back, and returns to it exactly", async () => {
+    await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true, uiScale: 1.2 });
+    const docked = lastDock();
+    const calls = bridge.setCompact.mock.calls.length;
+
+    for (let px = docked.width + 1; px <= docked.width + 12; px++) bridge.push(px);
+
+    expect(bridge.setCompact).toHaveBeenCalledTimes(calls);
+    expect(saves.at(-1)).toHaveProperty('soundboardPanelWidth');
+    for (let px = docked.width + 1; px <= docked.width + 12; px++) {
+      bridge.push(px);
+      settings.writeSetting('compactMode', false);
+      settings.writeSetting('compactMode', true);
+      expect(lastDock().width).toBe(px);
+    }
+  });
+
+  it('follows a sidebar drag in the plain dock live, saves on release, and takes an edge drag as the sidebar', async () => {
+    await setup({ compactMode: true, uiScale: 1.2 });
+    saves = [];
+
+    layout.dragSidebar({ mini: false, scale: 1.5 }, false);
+
+    expect(bridge.setWindowWidth).toHaveBeenLastCalledWith(Math.round(420 * 1.2));
+    expect(saves).toEqual([]);
+
+    layout.dragSidebar({ mini: false, scale: 1.5 }, true);
+
+    expect(saves).toEqual([{ sidebarMini: false, sidebarWidthScale: 1.5 }]);
+    const calls = bridge.setCompact.mock.calls.length;
+
+    bridge.push(420);
+
+    expect(saves.at(-1)).toEqual({ sidebarWidthScale: 1.25 });
+    expect(bridge.setCompact).toHaveBeenCalledTimes(calls);
+  });
+
+  it('widens for an open overlay at the UI Scale, once, and asks nothing of full view', async () => {
+    await setup({ compactMode: true, uiScale: 1.2 });
+
+    layout.setOverlayWidth(960);
+    layout.setOverlayWidth(960);
+    layout.setOverlayWidth(0);
+    settings.writeSetting('compactMode', false);
+    layout.setOverlayWidth(960);
+
+    expect(bridge.setOverlayExpand.mock.calls).toEqual([[1152], [0]]);
+  });
+});
+
+describe('full view', () => {
+  it('moves only the dragged panel, tells main nothing, and saves once, on release', async () => {
+    await setup({ chatVisible: true, soundboardPanelVisible: true });
+    const before = layout.readPanelLayout();
+    const calls = bridge.setCompact.mock.calls.length;
+    saves = [];
+
+    bridge.push(900);
+    layout.beginDividerDrag();
+    layout.dragDivider('chat', 40, false);
+    layout.dragDivider('chat', 60, false);
+
+    const during = layout.readPanelLayout();
+    expect(during.frames.chat.width).toBe(340);
+    // Kept as they were, so their readers do not re-render mid-drag.
+    expect(during.frames.soundboard).toBe(before.frames.soundboard);
+    expect(during.arrangement).toBe(before.arrangement);
+    expect(saves).toEqual([]);
+
+    layout.dragDivider('chat', 60, true);
+
+    expect(saves).toEqual([{ chatPanelWidth: 340 }]);
+    expect(bridge.setCompact).toHaveBeenCalledTimes(calls);
+  });
+});
+
+describe('the sidebar', () => {
+  it('keeps the full width a drag passed through when it ends in the rail', async () => {
+    await setup({ sidebarWidthScale: 1.5 });
+
+    layout.dragSidebar({ mini: false, scale: 1 }, false);
+    layout.dragSidebar({ mini: true }, false);
+    expect(layout.readPanelLayout()).toMatchObject({ rail: true, sidebarWidth: SIDEBAR_MINI_WIDTH });
+    layout.dragSidebar({ mini: true }, true);
+
+    expect(settings.readSetting('sidebarWidthScale')).toBe(1.5);
+    layout.toggleSidebarRail();
+    expect(layout.readPanelLayout().sidebarWidth).toBe(420);
+  });
+
+  it("publishes the sidebar's width for the CSS, live during a drag", async () => {
+    await setup({ sidebarWidthScale: 1.25 });
+    const published = (): string => document.documentElement.style.getPropertyValue('--sidebar-width');
+    expect(published()).toBe('350px');
+
+    layout.dragSidebar({ mini: false, scale: 1.5 }, false);
+    expect(published()).toBe('420px');
+
+    layout.dragSidebar({ mini: true }, false);
+    expect(published()).toBe('72px');
+  });
+});
+
+describe('Reset layout', () => {
+  it('recentres the window before the dock hears of the default sizes, saved in one write', async () => {
+    await setup({ compactMode: true, chatVisible: true, chatPanelWidth: 400, sidebarWidthScale: 1.5, sidebarMini: true });
+    const heard: string[] = [];
+    bridge.resetPosition.mockImplementation(() => heard.push('reset'));
+    bridge.setCompact.mockImplementation(() => heard.push('dock'));
+    saves = [];
+
+    layout.resetLayout();
+
+    expect(heard).toEqual(['reset', 'dock']);
+    expect(saves).toEqual([{ sidebarWidthScale: 1, sidebarMini: false, chatPanelWidth: 280, soundboardPanelWidth: 280 }]);
+  });
+});

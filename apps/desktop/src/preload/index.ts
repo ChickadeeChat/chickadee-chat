@@ -270,8 +270,8 @@ const api = {
     setOverlayExpand: sender('chickadee:window-set-overlay-expand'),
     resetPosition: sender('chickadee:window-reset-position'),
     /** The docked window was resized by dragging its OS edge — payload is the new
-     *  dock width in px, so the renderer can persist it exactly like an in-app
-     *  sidebar drag. Never fires in compact+chat or while overlay-expanded. */
+     *  dock width in px, which resizes the dock's outermost panel, or the sidebar
+     *  with none. Never fires while overlay-expanded or mid-transition. */
     onCompactWidthChanged: subscription('chickadee:compact-width-changed'),
   },
   /** false when minimized/hidden. Used to pause incoming video decode while invisible. */

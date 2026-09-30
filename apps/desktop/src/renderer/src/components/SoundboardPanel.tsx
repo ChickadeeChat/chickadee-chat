@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { ChevronDown, Music, Search, Settings, X } from 'lucide-react';
 import type { SoundboardKeybindDisplay } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
-import { useDividerDrag } from '../hooks/useDividerDrag';
 import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
 import type { SoundboardAvailability } from '../hooks/useSoundboardFetch';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
@@ -19,6 +18,7 @@ import { positionKeysByHash } from '../lib/soundboardPositions';
 import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 import { BOARD_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
+import { SidePanel } from './SidePanel';
 import { useSetting } from '../hooks/useSetting';
 
 
@@ -60,22 +60,6 @@ interface SoundboardPanelProps {
   subscribeRests: (listener: (key: string, untilMs: number) => void) => () => void;
   /** A moderator has silenced this client's soundboard. Greys the board and says which. */
   block?: SoundboardBlock;
-  /** Which side of the room this panel docks on — drives its margins. */
-  side?: 'left' | 'right';
-  /** Which edge carries the divider. Not derived from `side`: the compact dock
-   *  has no room, so its one divider always sits between the two panels. */
-  dividerSide?: 'left' | 'right';
-  /** Fixed column width in CSS px. */
-  panelWidth?: number;
-  /** Compact dock only: this panel is the outermost one, so it takes the dock's
-   *  elastic role (there is no room to play it). */
-  fillDock?: boolean;
-  /** Snapshot the values this drag is relative to (App owns them). */
-  onDividerStart?: () => void;
-  /** Cumulative pointer delta from the drag start, oriented so positive means
-   *  this panel grew; commit=true on release. What the drag actually moves —
-   *  the room, or the chat panel beside it — is App's call, not this one's. */
-  onDividerDrag?: (deltaPx: number, commit: boolean) => void;
   /** Open the soundboard settings tab in SettingsModal. */
   onOpenSettings?: () => void;
 }
@@ -114,22 +98,8 @@ export function SoundboardPanel({
   onTrigger,
   subscribeRests,
   block = null,
-  side,
-  dividerSide,
-  panelWidth,
-  fillDock,
-  onDividerStart,
-  onDividerDrag,
   onOpenSettings,
 }: SoundboardPanelProps): React.JSX.Element {
-  // A divider on the panel's LEFT edge grows it with a leftward drag; on the
-  // right it is the mirror image.
-  const growSign = dividerSide === 'right' ? 1 : -1;
-  const { handleDragStart } = useDividerDrag({
-    onStart: () => onDividerStart?.(),
-    onDrag: (dx, commit) => onDividerDrag?.(growSign * dx, commit),
-  });
-
   // Only the ACTIVE clips become tiles, but the bank chips read the whole
   // library: which groups hold anything is something the active set cannot say.
   const { active: ownClips, clips: allOwnClips, groups: ownGroups } = useSoundboardLibrary();
@@ -270,21 +240,10 @@ export function SoundboardPanel({
   const boardResting = (restUntil[BOARD_REST] ?? 0) > renderedAt;
 
   return (
-    <div
-      className={`soundboard-panel side-panel${side === 'left' ? ' side-panel--left' : ''}${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}${fillDock ? ' side-panel--fill' : ''}`}
-      style={{ '--panel-width': panelWidth } as React.CSSProperties}
+    <SidePanel
+      panel="soundboard"
+      className={`soundboard-panel${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}`}
     >
-      {onDividerDrag && (
-        <div
-          className={`resize-handle side-panel__divider side-panel__divider--${dividerSide ?? 'left'}`}
-          onPointerDown={handleDragStart}
-          title="Drag to resize soundboard"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize soundboard panel"
-        />
-      )}
-
       {block !== null && (
         <div className="soundboard-panel__notice" role="status">
           {block === 'room-off'
@@ -457,6 +416,6 @@ export function SoundboardPanel({
           );
         })}
       </div>
-    </div>
+    </SidePanel>
   );
 }

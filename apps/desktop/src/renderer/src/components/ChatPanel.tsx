@@ -7,8 +7,8 @@ import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
 import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useChatScroll } from '../hooks/useChatScroll';
-import { useDividerDrag } from '../hooks/useDividerDrag';
 import { userColor } from '../lib/userColors';
+import { SidePanel } from './SidePanel';
 import { ChatMessageRow } from './chat/ChatMessageRow';
 import { ChatComposer } from './chat/ChatComposer';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
@@ -45,22 +45,6 @@ interface ChatPanelProps {
   ownerUserId?: string | null;
   /** Message text size in px; the panel derives its whole type scale from it. */
   chatFontSize?: number;
-  /** Which side of the room this panel docks on — drives its margins. */
-  side?: 'left' | 'right';
-  /** Which edge carries the divider. Not derived from `side`: the compact dock
-   *  has no room, so its one divider always sits between the two panels. */
-  dividerSide?: 'left' | 'right';
-  /** Fixed column width in CSS px. */
-  panelWidth?: number;
-  /** Compact dock only: this panel is the outermost one, so it takes the dock's
-   *  elastic role (there is no room to play it). */
-  fillDock?: boolean;
-  /** Snapshot the values this drag is relative to (App owns them). */
-  onDividerStart?: () => void;
-  /** Cumulative pointer delta from the drag start; commit=true on release.
-   *  Positive always means "this panel grew" — App is handed an orientation-free
-   *  number so it doesn't have to re-derive which side the panel is docked on. */
-  onDividerDrag?: (deltaPx: number, commit: boolean) => void;
 }
 
 export function ChatPanel({
@@ -79,12 +63,6 @@ export function ChatPanel({
   roomId,
   ownerUserId,
   chatFontSize,
-  side,
-  dividerSide,
-  panelWidth,
-  fillDock,
-  onDividerStart,
-  onDividerDrag,
 }: ChatPanelProps): React.JSX.Element {
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
@@ -99,14 +77,6 @@ export function ChatPanel({
 
   // Scopes the Ctrl+F shortcut to focus inside this panel.
   const navRef = useRef<HTMLDivElement>(null);
-  // A divider on the panel's LEFT edge grows it with a leftward drag (negative
-  // screenX delta); on the right it is the mirror image. The sign is folded in
-  // here so App never has to know which edge we're on.
-  const growSign = dividerSide === 'right' ? 1 : -1;
-  const { handleDragStart } = useDividerDrag({
-    onStart: () => onDividerStart?.(),
-    onDrag: (dx, commit) => onDividerDrag?.(growSign * dx, commit),
-  });
 
   const messageIds = useMemo(() => messages.map((m) => m.id), [messages]);
   const newestIsSelf = messages.length > 0 && messages[messages.length - 1]!.self;
@@ -353,18 +323,11 @@ export function ChatPanel({
   const isFileDrag = (e: React.DragEvent): boolean => e.dataTransfer.types.includes('Files');
 
   return (
-    <div
+    <SidePanel
+      panel="chat"
       ref={navRef}
-      className={`chat-panel side-panel${side === 'left' ? ' side-panel--left' : ''}${
-        showAvatars ? '' : ' chat-panel--no-avatars'
-      }${fillDock ? ' side-panel--fill' : ''}${dropActive ? ' chat-panel--drop' : ''}`}
-      style={
-        {
-          '--chat-font-size': chatFontSize,
-          // Shared name with the soundboard panel: one CSS rule sizes both.
-          '--panel-width': panelWidth,
-        } as React.CSSProperties
-      }
+      className={`chat-panel${showAvatars ? '' : ' chat-panel--no-avatars'}${dropActive ? ' chat-panel--drop' : ''}`}
+      style={{ '--chat-font-size': chatFontSize } as React.CSSProperties}
       // The WHOLE panel is the drop target, composer included: that is where a
       // drag instinctively lands, and a target that excluded it silently did
       // nothing at the spot people aim for first.
@@ -398,16 +361,6 @@ export function ChatPanel({
           <ImagePlus size={14} />
           <span className="chat-panel__drop-hint-label">Drop an image to attach</span>
         </div>
-      )}
-      {onDividerDrag && (
-        <div
-          className={`resize-handle side-panel__divider side-panel__divider--${dividerSide ?? 'left'}`}
-          onPointerDown={handleDragStart}
-          title="Drag to resize chat"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize chat panel"
-        />
       )}
 
       {searchOpen && (
@@ -524,6 +477,6 @@ export function ChatPanel({
           onClose={() => setLightbox(null)}
         />
       )}
-    </div>
+    </SidePanel>
   );
 }

@@ -1922,7 +1922,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* The room's floor, which the side panels compress against (see the side-panel
-   sizing rule). MIN_ROOM_WIDTH via usePanelLayout; the literal is the fallback. */
+   sizing rule). MIN_ROOM_WIDTH via the layout module; the literal is the fallback. */
 .content-area>.room,
 .content-area>.presentation {
   min-width: calc(var(--room-min-width, 240) * 1px);
@@ -3345,7 +3345,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-shrink: 1;
   flex-basis: auto;
   width: calc(var(--panel-width, 280) * 1px);
-  /* Published by usePanelLayout from the shared bounds; the literals are the
+  /* Published by the layout module from the shared bounds; the literals are the
      pre-script fallback, not a second copy to keep in step. */
   min-width: calc(var(--panel-min-width, 108) * 1px);
   max-width: calc(var(--panel-max-width, 560) * 1px);
@@ -3371,8 +3371,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* The compact dock has no room to be elastic, so the OUTERMOST panel takes that
-   job and the dock's own edge resizes it. App marks it (it knows which panels
-   are open); a :last-child rule would pick the display:none room instead. The
+   job and the dock's own edge resizes it. Its frame marks it (the layout knows
+   which panels are open); a :last-child rule would pick the display:none room instead. The
    width is written back, exactly like the sidebar's dock-edge drag. */
 .app--compact-panels .side-panel--fill {
   flex-grow: 1;
@@ -3403,9 +3403,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    .soundboard-panel used to cut this line to half its width, which is exactly
    how it ended up visibly thinner than the chat one.
 
-   Which edge carries it is a prop, not a derivation from the panel's side: the
-   compact dock has no room to face, so its one divider always sits between the
-   two panels. */
+   Which edge carries it is the frame's call, not a derivation from the panel's
+   side: the compact dock has no room to face, so its one divider always sits
+   between the two panels. */
 .side-panel__divider {
   width: var(--s-3);
   /* Stop short of the rounded corners instead of running into them. */

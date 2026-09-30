@@ -15,9 +15,10 @@
  *   panel's width, and the OUTERMOST panel is the elastic one that the dock's own
  *   edge resizes.
  *
- * Every function is pure and takes plain numbers — the hook and the CSS own the
- * DOM. All values are CSS pixels; App converts at the IPC boundary, since
- * `uiScale` is a `setZoomFactor` and main works in window pixels.
+ * Every function is pure and takes plain numbers — the layout module
+ * (`panelLayout.ts`) and the CSS own the DOM. All values are CSS pixels; the
+ * layout module converts at the IPC boundary, since `uiScale` is a
+ * `setZoomFactor` and main works in window pixels.
  */
 
 import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
@@ -156,46 +157,99 @@ export function arrangePanels(input: {
   return { left, right, order: [...left, ...right] };
 }
 
-/** Which side of the panel its divider sits on.
- *
- *  In full view a divider always faces the ROOM, since the room is what pays for
- *  the drag. The dock has no room: its single divider is the seam BETWEEN the
- *  two panels, owned by the outermost one, so it is always on the left there
- *  whatever side the panel is set to. */
-export function dividerSideFor(input: {
+export interface LayoutInput {
+  inRoom: boolean;
+  chatOpen: boolean;
+  soundboardOpen: boolean;
   compact: boolean;
+  /** Without an active Space the Space picker is the whole sidebar, so it is never the rail. */
+  hasSpace: boolean;
+  chatSide: PanelSide;
+  soundboardSide: PanelSide;
+  swapped: boolean;
+  chatWidth: number;
+  soundboardWidth: number;
+  sidebarScale: number;
+  sidebarMini: boolean;
+}
+
+/** What a side panel's frame draws. */
+export interface PanelFrame {
   side: PanelSide;
-}): PanelSide {
-  if (input.compact) return 'left';
-  return input.side === 'left' ? 'right' : 'left';
+  width: number;
+  /** The dock's outermost panel, which plays the room's elastic role there. */
+  fill: boolean;
+  /** The edge its divider sits on, or null for none. */
+  divider: PanelSide | null;
 }
 
 export interface PanelLayout {
-  /** Total px the open panels occupy, gutters included. */
-  totalPx: number;
-  /** How many are open. Drives the dock's bounds. */
-  count: number;
+  arrangement: PanelArrangement;
+  /** Both panels left to right, open or not: the title-bar toggles follow it. */
+  order: PanelId[];
+  /** The dock with a side panel beside the sidebar. */
+  compactPanels: boolean;
+  /** The sidebar shows as the mini rail. */
+  rail: boolean;
+  sidebarWidth: number;
+  frames: Record<PanelId, PanelFrame>;
+  /** Null in full view, which tells main nothing about panels. */
+  dock: (DockBounds & { panelCount: number }) | null;
 }
 
-export function computePanelLayout(input: {
-  inRoom: boolean;
-  chatOpen: boolean;
-  chatPanelWidth: number;
-  soundboardOpen: boolean;
-  soundboardPanelWidth: number;
-}): PanelLayout {
-  if (!input.inRoom) return { totalPx: 0, count: 0 };
-  let totalPx = 0;
-  let count = 0;
-  if (input.chatOpen) {
-    totalPx += panelOuterWidth(input.chatPanelWidth);
-    count += 1;
+export function computeLayout(input: LayoutInput): PanelLayout {
+  const arrangement = arrangePanels({
+    chat: { open: input.inRoom && input.chatOpen, side: input.chatSide },
+    soundboard: { open: input.inRoom && input.soundboardOpen, side: input.soundboardSide },
+    swapped: input.swapped,
+  });
+  const count = arrangement.order.length;
+  const outermost = arrangement.order[count - 1];
+  const inner = count > 1 ? arrangement.order[0] : undefined;
+  const compactPanels = input.compact && count > 0;
+  // The plain dock IS the sidebar, so only a column beside something can be the rail.
+  const rail = input.sidebarMini && input.hasSpace && (!input.compact || compactPanels);
+  const sidebarWidth = sidebarWidthFor(input.sidebarScale, rail);
+  const width: Record<PanelId, number> = {
+    chat: clampPanelWidth(input.chatWidth),
+    soundboard: clampPanelWidth(input.soundboardWidth),
+  };
+  // In full view a divider faces the ROOM, which pays for the drag. The dock has
+  // no room: its one divider is the seam between the two panels, owned by the
+  // outermost, so it sits on that panel's left whatever side it is set to.
+  const divider = (id: PanelId, side: PanelSide): PanelSide | null => {
+    if (!arrangement.order.includes(id)) return null;
+    if (!input.compact) return side === 'left' ? 'right' : 'left';
+    return inner && id === outermost ? 'left' : null;
+  };
+  const frame = (id: PanelId, side: PanelSide): PanelFrame => ({
+    side,
+    width: width[id],
+    fill: input.compact && id === outermost,
+    divider: divider(id, side),
+  });
+  let dock: PanelLayout['dock'] = null;
+  if (input.compact) {
+    dock = outermost
+      ? {
+          ...computeDockBounds({
+            sidebarWidth,
+            innerPanelsWidth: inner ? panelOuterWidth(width[inner]) : 0,
+            outermostWidth: width[outermost],
+          }),
+          panelCount: count,
+        }
+      : { width: sidebarWidth, min: sidebarWidth, max: sidebarWidth, panelCount: 0 };
   }
-  if (input.soundboardOpen) {
-    totalPx += panelOuterWidth(input.soundboardPanelWidth);
-    count += 1;
-  }
-  return { totalPx, count };
+  return {
+    arrangement,
+    order: orderPanels({ chatSide: input.chatSide, soundboardSide: input.soundboardSide, swapped: input.swapped }),
+    compactPanels,
+    rail,
+    sidebarWidth,
+    frames: { chat: frame('chat', input.chatSide), soundboard: frame('soundboard', input.soundboardSide) },
+    dock,
+  };
 }
 
 /**

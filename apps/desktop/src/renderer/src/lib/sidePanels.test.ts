@@ -7,8 +7,7 @@ import {
   orderPanels,
   clampPanelWidth,
   computeDockBounds,
-  computePanelLayout,
-  dividerSideFor,
+  computeLayout,
   dockWidthFor,
   panelOuterWidth,
   resolveBalanceDivider,
@@ -16,18 +15,25 @@ import {
   resolveRoomDivider,
   resolveSidebarDrag,
   sidebarWidthFor,
+  type LayoutInput,
 } from './sidePanels';
 import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 
-const NONE = {
+/** In a room, full view, both panels closed on the right, the full sidebar. */
+const BASE: LayoutInput = {
   inRoom: true,
   chatOpen: false,
-  chatPanelWidth: PANEL_DEFAULT_WIDTH,
   soundboardOpen: false,
-  soundboardPanelWidth: PANEL_DEFAULT_WIDTH,
+  compact: false,
+  hasSpace: true,
+  chatSide: 'right',
+  soundboardSide: 'right',
+  swapped: false,
+  chatWidth: PANEL_DEFAULT_WIDTH,
+  soundboardWidth: PANEL_DEFAULT_WIDTH,
+  sidebarScale: 1,
+  sidebarMini: false,
 };
-
-const ONE_PANEL = PANEL_DEFAULT_WIDTH + PANEL_GUTTER_PX;
 
 describe('sidebarWidthFor', () => {
   it('is the rail whatever the stored scale', () => {
@@ -92,31 +98,59 @@ describe('clampPanelWidth', () => {
   });
 });
 
-describe('computePanelLayout', () => {
-  it('reserves nothing with no panels open', () => {
-    expect(computePanelLayout(NONE)).toEqual({ totalPx: 0, count: 0 });
+describe('computeLayout', () => {
+  // Both panels are room-scoped: outside a room neither renders, so docking
+  // width for them would leave a gap where nothing is drawn.
+  it('arranges nothing outside a room, whatever the toggles say', () => {
+    const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true, soundboardOpen: true, compact: true });
+    expect(layout.arrangement.order).toEqual([]);
+    expect(layout.compactPanels).toBe(false);
+    expect(layout.dock).toEqual({ width: 280, min: 280, max: 280, panelCount: 0 });
   });
 
-  it('reserves a panel plus ONE gutter — the seam facing the room is the room’s own padding', () => {
-    expect(computePanelLayout({ ...NONE, chatOpen: true })).toEqual({ totalPx: ONE_PANEL, count: 1 });
-    expect(computePanelLayout({ ...NONE, soundboardOpen: true })).toEqual({
-      totalPx: ONE_PANEL,
-      count: 1,
+  // A divider faces the room, because the room is what pays for the drag.
+  it('gives each open panel in full view a divider facing the room, and tells main nothing', () => {
+    const layout = computeLayout({ ...BASE, chatOpen: true, soundboardOpen: true, soundboardSide: 'left' });
+    expect(layout.frames.chat).toEqual({ side: 'right', width: PANEL_DEFAULT_WIDTH, fill: false, divider: 'left' });
+    expect(layout.frames.soundboard).toEqual({ side: 'left', width: PANEL_DEFAULT_WIDTH, fill: false, divider: 'right' });
+    expect(layout.dock).toBeNull();
+  });
+
+  it('draws no divider for a closed panel', () => {
+    expect(computeLayout({ ...BASE, chatOpen: true }).frames.soundboard.divider).toBeNull();
+  });
+
+  // The dock has no room: its one divider is the seam BETWEEN the panels, owned
+  // by the outermost, so it sits on the left whatever the panel's side says.
+  it("gives the dock one divider, on the outermost panel's left, and lets that panel fill", () => {
+    const layout = computeLayout({ ...BASE, compact: true, chatOpen: true, soundboardOpen: true, chatWidth: 400 });
+    expect(layout.frames.chat).toEqual({ side: 'right', width: 400, fill: false, divider: null });
+    expect(layout.frames.soundboard).toEqual({ side: 'right', width: PANEL_DEFAULT_WIDTH, fill: true, divider: 'left' });
+    expect(layout.dock).toEqual({
+      ...computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: panelOuterWidth(400), outermostWidth: PANEL_DEFAULT_WIDTH }),
+      panelCount: 2,
     });
   });
 
-  it('adds both panels independently, each at its own width', () => {
-    expect(
-      computePanelLayout({ ...NONE, chatOpen: true, chatPanelWidth: 400, soundboardOpen: true }),
-    ).toEqual({ totalPx: 400 + PANEL_GUTTER_PX + ONE_PANEL, count: 2 });
+  it('gives a lone docked panel no divider, since there is no seam', () => {
+    const layout = computeLayout({ ...BASE, compact: true, chatOpen: true });
+    expect(layout.compactPanels).toBe(true);
+    expect(layout.frames.chat).toMatchObject({ fill: true, divider: null });
+    expect(layout.dock).toMatchObject({ panelCount: 1 });
   });
 
-  // Both panels are room-scoped: outside a room neither renders, so reserving
-  // width for them would leave a gap where nothing is drawn.
-  it('reserves nothing outside a room, whatever the toggles say', () => {
-    expect(
-      computePanelLayout({ ...NONE, inRoom: false, chatOpen: true, soundboardOpen: true }),
-    ).toEqual({ totalPx: 0, count: 0 });
+  // The plain dock IS the sidebar, and without a Space the sidebar is the Space picker.
+  it('shows the rail only beside something, and only with a Space', () => {
+    const mini = { ...BASE, sidebarMini: true };
+    expect(computeLayout(mini)).toMatchObject({ rail: true, sidebarWidth: SIDEBAR_MINI_WIDTH });
+    expect(computeLayout({ ...mini, compact: true }).rail).toBe(false);
+    expect(computeLayout({ ...mini, compact: true, chatOpen: true }).rail).toBe(true);
+    expect(computeLayout({ ...mini, hasSpace: false }).rail).toBe(false);
+    expect(computeLayout({ ...BASE, sidebarScale: 1.5 }).sidebarWidth).toBe(SIDEBAR_BASE_WIDTH * 1.5);
+  });
+
+  it('orders the title-bar toggles whether the panels are open or not', () => {
+    expect(computeLayout({ ...BASE, swapped: true }).order).toEqual(['soundboard', 'chat']);
   });
 });
 
@@ -206,21 +240,6 @@ describe('arrangePanels', () => {
         swapped: false,
       }).order,
     ).toEqual(['soundboard', 'chat']);
-  });
-});
-
-describe('dividerSideFor', () => {
-  // A divider faces the room, because the room is what pays for the drag.
-  it('faces the room in full view', () => {
-    expect(dividerSideFor({ compact: false, side: 'right' })).toBe('left');
-    expect(dividerSideFor({ compact: false, side: 'left' })).toBe('right');
-  });
-
-  // The dock has no room: its one divider is the seam BETWEEN the panels, owned
-  // by the outermost, so it sits on the left whatever the panel's side says.
-  it('always sits on the left in the dock', () => {
-    expect(dividerSideFor({ compact: true, side: 'right' })).toBe('left');
-    expect(dividerSideFor({ compact: true, side: 'left' })).toBe('left');
   });
 });
 
