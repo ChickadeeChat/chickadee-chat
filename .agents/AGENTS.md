@@ -54,6 +54,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 - **Every per-peer state peers see is a mirror set on the Local Peer** (`signaling.setMirror`, from the module that owns the value), described once in `PEER_MIRRORS`. Nothing else tells a new socket our state. See `protocol.md`.
 - **`userId` is bound to a per-Space identity token**, and all authority keys on `userId`. See `moderation.md`.
 - **Presence and our own transmit state are read by slice**: `usePresence(select)`/`useTransmitting()` in render, `readPresence()`/`readTransmitting()` in handlers; nothing copies either into React state or a ref, because both change on every VAD edge.
+- **The current room has one copy** (`lib/currentRoom.ts`): `useCurrentRoom()` in render, `readCurrentRoom()` elsewhere, moved only by its `joinRoom`/`leaveRoom`/`clickRoom`/`createRoom`. Every join reads it and the wire and local media follow it, so a second copy is what goes stale.
 - **One shared `AudioContext`, never closed; everything heard locally goes through `getMasterBus()`.** See `media.md`.
 - **Audio-decision loops use `setInterval`, never `requestAnimationFrame`**, which stalls while minimized.
 - **Nothing animates continuously**; animate only `transform`/`opacity`; no `backdrop-filter`. See `ui.md`.

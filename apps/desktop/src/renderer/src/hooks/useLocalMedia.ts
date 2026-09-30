@@ -22,7 +22,7 @@ export interface LocalMedia {
   micError: string | null;
   analyserNode: AnalyserNode | null;
   ensureLocalStream: () => Promise<MediaStream | null>;
-  /** Start acquiring the mic early (called on Join so the prompt shows promptly). */
+  /** Opens the mic unless it is open: on entering a room, for Settings, and to retry a failed one. */
   prepareMedia: () => void;
   setMicEnabled: (on: boolean) => void;
   /** Stop the mic and drop every node/ref pointing at it (mesh teardown). */

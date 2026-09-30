@@ -63,7 +63,7 @@ export interface PeerMesh {
   sharingScreen: boolean;
   screenError: string | null;
   remote: Record<PeerId, RemoteMedia>;
-  /** Start acquiring the mic early (called on Join so the prompt shows promptly). */
+  /** Opens the mic unless it is open; App retries a failed one with it after a device appears. */
   prepareMedia: () => void;
   setMicEnabled: (on: boolean) => void;
   toggleCamera: () => void;
