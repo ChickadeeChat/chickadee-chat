@@ -18,9 +18,14 @@ interface Rect {
 const env = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => void>(),
   settings: {} as Record<string, unknown>,
-  /** Normal bounds, the widths of the size constraints, and the maximize state. */
-  win: { bounds: { x: 0, y: 0, width: 0, height: 0 }, min: 0, max: 0, maximized: false },
+  /** Normal bounds, the widths of the size constraints, the maximize state, and how often main set the bounds. */
+  win: { bounds: { x: 0, y: 0, width: 0, height: 0 }, min: 0, max: 0, maximized: false, setBoundsCalls: 0 },
   workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+  /** The window's own event listeners, as attachWindowGeometry registers them. */
+  listeners: new Map<string, (() => void)[]>(),
+  /** Every width pushed to the renderer. */
+  pushed: [] as unknown[],
+  window: null as unknown,
 }));
 
 vi.mock('electron', () => {
@@ -28,7 +33,13 @@ vi.mock('electron', () => {
     getBounds: () => ({ ...env.win.bounds }),
     setBounds: (b: Rect) => {
       env.win.bounds = { ...b };
+      env.win.setBoundsCalls++;
     },
+    on: (event: string, listener: () => void) => {
+      env.listeners.set(event, [...(env.listeners.get(event) ?? []), listener]);
+    },
+    isDestroyed: () => false,
+    isMinimized: () => false,
     setSize: (width: number, height: number) => {
       env.win.bounds = { ...env.win.bounds, width, height };
     },
@@ -51,6 +62,7 @@ vi.mock('electron', () => {
       env.win.maximized = false;
     },
   };
+  env.window = window;
   return {
     BrowserWindow: { fromWebContents: () => window },
     screen: { getDisplayMatching: () => ({ workArea: env.workArea }) },
@@ -68,6 +80,10 @@ vi.mock('./settings', () => ({
   saveSettings: (partial: Record<string, unknown>) => Object.assign(env.settings, partial),
 }));
 
+vi.mock('./mainWindow', () => ({
+  pushToRenderer: (_channel: string, payload: unknown) => env.pushed.push(payload),
+}));
+
 // Window px at UI Scale 1, as computeDockBounds builds them: the 280 sidebar, an
 // inner panel, the elastic outer one, a 12px gutter each, plus the dock's own.
 /** A 400px inner panel beside a 280px outer one. */
@@ -78,17 +94,26 @@ const RESET_DOCK = { width: 876, min: 704, max: 1156, panelCount: 2 };
 /** A fresh main process with a normal window in full view. */
 async function setup(maximized = false): Promise<void> {
   env.handlers.clear();
-  env.settings = { uiScale: 1 };
-  Object.assign(env.win, { bounds: { x: 200, y: 100, width: 1500, height: 900 }, min: 0, max: 0, maximized });
+  env.listeners.clear();
+  env.pushed = [];
+  env.settings = { uiScale: 1, rememberWindowBounds: false };
+  Object.assign(env.win, { bounds: { x: 200, y: 100, width: 1500, height: 900 }, min: 0, max: 0, maximized, setBoundsCalls: 0 });
   vi.resetModules();
-  const { registerWindowControls } = await import('./windowManager');
+  const { attachWindowGeometry, registerWindowControls } = await import('./windowManager');
   registerWindowControls();
+  attachWindowGeometry(env.window as Parameters<typeof attachWindowGeometry>[0]);
 }
 
 function send(channel: string, ...args: unknown[]): void {
   const handler = env.handlers.get(channel);
   if (!handler) throw new Error(`no handler for ${channel}`);
   handler({ sender: {} }, ...args);
+}
+
+/** The user drags the window's OS edge to `width`. */
+function edgeDrag(width: number): void {
+  env.win.bounds = { ...env.win.bounds, width };
+  for (const listener of env.listeners.get('resize') ?? []) listener();
 }
 
 describe('the compact dock', () => {
@@ -101,6 +126,29 @@ describe('the compact dock', () => {
 
     expect(env.win).toMatchObject({ min: DOCK.min - 100, max: DOCK.max - 100 });
     expect(env.win.bounds.width).toBe(DOCK.width);
+  });
+
+  it('takes an edge-dragged width as its own, so a dock back at the old width still applies', async () => {
+    await setup();
+    send('chickadee:window-set-compact', true, DOCK);
+    edgeDrag(DOCK.width + 40);
+    expect(env.pushed).toEqual([DOCK.width + 40]);
+
+    // Reset layout, say: the renderer asks for the width the dock had before the drag.
+    send('chickadee:window-set-compact', true, DOCK);
+
+    expect(env.win.bounds.width).toBe(DOCK.width);
+  });
+
+  it('re-applies nothing when told the width the window reported', async () => {
+    await setup();
+    send('chickadee:window-set-compact', true, DOCK);
+    edgeDrag(DOCK.width + 40);
+    const calls = env.win.setBoundsCalls;
+
+    send('chickadee:window-set-compact', true, { ...DOCK, width: DOCK.width + 40 });
+
+    expect(env.win.setBoundsCalls).toBe(calls);
   });
 });
 

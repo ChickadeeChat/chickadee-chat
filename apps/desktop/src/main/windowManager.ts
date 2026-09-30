@@ -392,6 +392,8 @@ export function attachWindowGeometry(win: BrowserWindow): void {
     const width = win.getBounds().width;
     if (width === lastPushedCompactWidth) return; // echo of a width we just applied
     lastPushedCompactWidth = width;
+    // The dock is this wide now, so a later setCompact back to its old width is a change, not a repeat.
+    lastDockWidth = width;
     pushToRenderer('chickadee:compact-width-changed', width);
   });
   win.on('move', () => captureBounds(win));
