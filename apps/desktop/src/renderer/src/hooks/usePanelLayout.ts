@@ -246,9 +246,8 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
   // the new width here so it lands in the same place an in-app divider drag
   // does. Deliberately does NOT call setWindowWidth back: the window is already
   // that wide, and pushing bounds mid-drag makes the OS resize loop stutter.
-  // Same live-update/persist-on-settle split as handleSidebarResize's `commit`.
-  // Read through a ref rather than a dep: the subscription is deliberately
-  // mount-once, and re-subscribing would clear the pending commit timer below.
+  // Read through refs, not deps: the dock's layout changes with every push, and
+  // the subscription is mount-once.
   const compactModeRef = useRef(compactMode);
   compactModeRef.current = compactMode;
   // What the dock is currently made of, so the push below can invert it without
@@ -269,50 +268,34 @@ export function usePanelLayout(args: PanelLayoutArgs): PanelLayoutState {
       : 0,
     uiScale: uiScale || 1,
   };
-  const dockWidthCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    const unsubscribe = window.chickadee?.windowControls?.onCompactWidthChanged?.((px) => {
+    return window.chickadee?.windowControls?.onCompactWidthChanged?.((px) => {
       // A width arriving while we're NOT docked isn't a dock width. Independent
       // of main's own guards on purpose: this is the side of the IPC that knows
       // what the width would be used for.
       if (!compactModeRef.current) return;
       const dock = dockLayoutRef.current;
       const cssWidth = px / dock.uiScale; // main speaks window px, CSS speaks CSS px
-      if (dockWidthCommitRef.current) clearTimeout(dockWidthCommitRef.current);
 
       // With a panel docked alongside, the OUTERMOST panel is the elastic one —
       // the dock's edge resizes it, exactly as the window's edge resizes the room
       // in full view. Without one the sidebar IS the dock, so the edge resizes
       // that instead.
       if (dock.outer) {
-        const outer = dock.outer;
         const width = resolveDockEdge({
           dockWidth: cssWidth,
           sidebarWidth: dock.sidebar,
           innerPanelsWidth: dock.innerWidth,
         });
-        if (outer === 'chat') setChatPanelWidth(width);
-        else setSoundboardPanelWidth(width);
-        dockWidthCommitRef.current = setTimeout(() => {
-          dockWidthCommitRef.current = null;
-          if (outer === 'chat') store.setChatPanelWidth(width);
-          else store.setSoundboardPanelWidth(width);
-        }, 400);
+        applyPanelWidth(dock.outer, width, true);
         return;
       }
 
       const clamped = Math.max(1.0, Math.min(2.0, cssWidth / SIDEBAR_BASE_WIDTH));
       setSidebarWidthScale(clamped);
-      dockWidthCommitRef.current = setTimeout(() => {
-        dockWidthCommitRef.current = null;
-        store.setSidebarWidthScale(clamped);
-      }, 400);
+      store.setSidebarWidthScale(clamped);
     });
-    return () => {
-      unsubscribe?.();
-      if (dockWidthCommitRef.current) clearTimeout(dockWidthCommitRef.current);
-    };
-  }, []);
+  }, [applyPanelWidth]);
 
   // useLayoutEffect, not useEffect: firing in the same commit that toggles
   // .app--compact gives the OS resize a head start on the new layout. It narrows

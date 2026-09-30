@@ -3373,8 +3373,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* The compact dock has no room to be elastic, so the OUTERMOST panel takes that
    job and the dock's own edge resizes it. App marks it (it knows which panels
    are open); a :last-child rule would pick the display:none room instead. The
-   width is written back and persisted on settle, exactly like the sidebar's
-   dock-edge drag. */
+   width is written back, exactly like the sidebar's dock-edge drag. */
 .app--compact-panels .side-panel--fill {
   flex-grow: 1;
   max-width: none;
