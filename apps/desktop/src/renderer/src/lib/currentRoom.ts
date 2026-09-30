@@ -1,4 +1,4 @@
-import { evaluateRoomEntry, roomCapacity, type RoomEntryDecision } from '@chickadee/shared';
+import { evaluateRoomEntry, roomCapacity, type Room, type RoomEntryDecision } from '@chickadee/shared';
 import { readPresence } from './presence';
 import { readSetting, store } from './settings';
 import { readSpace } from './spaceRecord';
@@ -36,21 +36,26 @@ function write(next: string | null): void {
   for (const listener of listeners) listener();
 }
 
+function activeSpace() {
+  const space = readSpace(readSetting('activeSpaceId'));
+  const userId = store.getUserId();
+  return { rooms: space?.rooms ?? [], userId, isOwner: !!userId && space?.ownerId === userId };
+}
+
 /**
  * Enters `id` unless its lock or its cap refuses it. The server refuses too, but
  * only after leaving the current room, so this is what keeps you where you were;
  * who a lock remembers is the server's alone, so a lock refuses them here.
  */
 export function joinRoom(id: string): RoomRefusal | undefined {
-  const space = readSpace(readSetting('activeSpaceId'));
-  const userId = store.getUserId();
+  const { rooms, userId, isOwner } = activeSpace();
   const { lockedRooms, spacePresence } = readPresence();
   const entry = evaluateRoomEntry({
     locked: lockedRooms.includes(id),
     knownToLock: false,
-    isOwner: !!userId && space?.ownerId === userId,
+    isOwner,
     memberCount: spacePresence.filter((p) => p.peer.userId !== userId && p.roomId === id).length,
-    cap: roomCapacity(space?.rooms.find((r) => r.id === id)),
+    cap: roomCapacity(rooms.find((r) => r.id === id)),
   });
   if (entry !== 'ok') return entry;
   joinedAt = Date.now();
@@ -60,6 +65,33 @@ export function joinRoom(id: string): RoomRefusal | undefined {
 
 export function leaveRoom(): void {
   write(null);
+}
+
+/** A member manages one room at most, which the server holds them to; the owner any number. */
+export function atRoomQuota(): boolean {
+  const { rooms, userId, isOwner } = activeSpace();
+  return !isOwner && rooms.some((r) => r.createdBy === userId);
+}
+
+function slugify(label: string): string {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
+}
+
+export type RoomCreateRefusal = 'quota' | 'taken';
+
+/** Adds a room named `label` and enters it. Its id is its slug, so a name slugging to a room's id is taken. */
+export function createRoom(
+  label: string,
+  icon: string,
+  editRooms: (change: (rooms: Room[]) => Room[]) => void,
+): RoomCreateRefusal | undefined {
+  if (atRoomQuota()) return 'quota';
+  const { rooms, userId } = activeSpace();
+  const id = slugify(label);
+  if (rooms.some((r) => r.id === id)) return 'taken';
+  editRooms((current) => [...current, { id, label, icon, ...(userId ? { createdBy: userId } : {}) }]);
+  joinRoom(id);
+  return undefined;
 }
 
 export type RoomClick = 'join' | 'leave' | 'ignore';

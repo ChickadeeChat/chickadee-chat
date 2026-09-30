@@ -1,18 +1,19 @@
 // @vitest-environment jsdom
 import { act } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer, SpaceInfo, SpacePresence } from '@chickadee/shared';
+import type { Peer, Room, SpaceInfo, SpacePresence } from '@chickadee/shared';
 import { resetPresence, writePresence } from './presence';
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
 let room: typeof import('./currentRoom');
+let readSetting: typeof import('./settings').readSetting;
 let writeSetting: typeof import('./settings').writeSetting;
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
   room = await import('./currentRoom');
-  ({ writeSetting } = await import('./settings'));
+  ({ readSetting, writeSetting } = await import('./settings'));
 });
 
 const SPACE: SpaceInfo = {
@@ -104,5 +105,37 @@ describe('clickRoom', () => {
   it('reports the refusal for the row to flash', () => {
     act(() => writePresence((s) => ({ ...s, lockedRooms: ['gaming'] })));
     expect(room.clickRoom('gaming')).toBe('room-locked');
+  });
+});
+
+describe('createRoom', () => {
+  /** useSpaces' editRooms, minus the send: builds on the list as the record holds it. */
+  const editRooms = (change: (rooms: Room[]) => Room[]): void =>
+    writeSetting('spaces', readSetting('spaces').map((s) => (s.id === SPACE.id ? { ...s, rooms: change(s.rooms) } : s)));
+
+  it('adds a room named after its label, stamped as ours, and enters it', () => {
+    expect(room.createRoom('Raid Night', 'sword', editRooms)).toBeUndefined();
+
+    expect(readSetting('spaces')[0]!.rooms.at(-1)).toEqual({ id: 'raid-night', label: 'Raid Night', icon: 'sword', createdBy: 'me' });
+    expect(room.readCurrentRoom()).toBe('raid-night');
+  });
+
+  it("refuses a name that is a room's already, so creating the room we are in cannot leave it", () => {
+    room.joinRoom('general');
+    const edit = vi.fn();
+
+    expect(room.createRoom('General!', 'hash', edit)).toBe('taken');
+    expect(edit).not.toHaveBeenCalled();
+    expect(room.readCurrentRoom()).toBe('general');
+  });
+
+  it('refuses a member a second room of their own, as the server would, but never the owner', () => {
+    const mine: Room = { id: 'mine', label: 'Mine', icon: 'hash', createdBy: 'me' };
+    writeSetting('spaces', [{ ...SPACE, rooms: [...SPACE.rooms, mine] }]);
+    expect(room.atRoomQuota()).toBe(true);
+    expect(room.createRoom('Another', 'hash', editRooms)).toBe('quota');
+
+    writeSetting('spaces', [{ ...SPACE, ownerId: 'me', rooms: [...SPACE.rooms, mine] }]);
+    expect(room.atRoomQuota()).toBe(false);
   });
 });

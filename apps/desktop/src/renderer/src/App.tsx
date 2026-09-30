@@ -16,7 +16,7 @@ import {
 } from '@chickadee/shared';
 import { useAutoIdle } from './hooks/useAutoIdle';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
-import { clickRoom, joinRoom, leaveRoom } from './lib/currentRoom';
+import { atRoomQuota, clickRoom, createRoom, leaveRoom } from './lib/currentRoom';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
@@ -125,9 +125,7 @@ import { initVoices } from './lib/voices';
 // that must not churn. usePeerScreenVolumes deliberately takes no cue.
 const playMuteOtherCue = (): void => void playCue('mute-other');
 
-function slugify(label: string): string {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
-}
+const ROOM_QUOTA_NOTICE = 'You already manage a room. Delete it to create another.';
 
 export function App(): React.JSX.Element {
   const iceServers = useMemo(() => window.chickadee?.iceServers ?? DEFAULT_ICE_SERVERS, []);
@@ -522,22 +520,13 @@ export function App(): React.JSX.Element {
   } = useCustomStatus(signaling.setMirror, windowFocused);
   useAutoIdle(selfStatus, applyStatus);
 
-  function createRoom(label: string, icon: string): void {
-    // Belt to the onCreateRoom pre-check's suspenders: one created room per
-    // standard member (the server enforces this too and would resync us back).
-    if (!amOwner && rooms.some((r) => r.createdBy === userId)) {
-      setModNotice('You already manage a room. Delete it to create another.');
-      setCreateOpen(false);
-      return;
-    }
-    const id = slugify(label);
-    editRooms((current) =>
-      current.some((r) => r.id === id)
-        ? current
-        : [...current, { id, label, icon, ...(userId ? { createdBy: userId } : {}) }],
-    );
+  /** Create Room's submit: a taken name keeps the dialog open with the reason. */
+  function submitRoom(label: string, icon: string): string | null {
+    const refusal = createRoom(label, icon, editRooms);
+    if (refusal === 'taken') return 'A room with that name already exists.';
+    if (refusal === 'quota') setModNotice(ROOM_QUOTA_NOTICE);
     setCreateOpen(false);
-    joinRoom(id);
+    return null;
   }
 
   // Edits never move anyone: the room `id` is the signaling room, and it stays put.
@@ -1323,10 +1312,9 @@ export function App(): React.JSX.Element {
           currentRoomId={currentRoomId}
           onSelectRoom={clickRoom}
           onCreateRoom={() => {
-            // One created room per standard member — say so instead of opening
-            // a modal whose submit the server would bounce.
-            if (!amOwner && rooms.some((r) => r.createdBy === userId)) {
-              setModNotice('You already manage a room. Delete it to create another.');
+            // Said before the modal opens rather than on a submit the server would bounce.
+            if (atRoomQuota()) {
+              setModNotice(ROOM_QUOTA_NOTICE);
               return;
             }
             setCreateOpen(true);
@@ -1802,7 +1790,7 @@ export function App(): React.JSX.Element {
 
       {createOpen && (
         <Suspense fallback={null}>
-          <RoomModal onSubmit={createRoom} onClose={() => setCreateOpen(false)} />
+          <RoomModal onSubmit={submitRoom} onClose={() => setCreateOpen(false)} />
         </Suspense>
       )}
 
