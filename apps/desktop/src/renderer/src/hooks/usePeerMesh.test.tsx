@@ -13,6 +13,7 @@ import {
 } from '../webrtc/connectionHealthPolicy';
 import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
 import { resetPresence, writePresence } from '../lib/presence';
+import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { readSetting, writeSetting, writeSettings } from '../lib/settings';
 import { usePeerMesh, type PeerMeshOptions } from './usePeerMesh';
 import type { ConnectionStatus } from './useSignaling';
@@ -61,11 +62,13 @@ const MEDIA: MediaSettings = {
 const storeMedia = ({ stageKind, stageWatcherCount, uploadBudgetBps, ...stored }: MediaSettings): void =>
   writeSettings({ ...stored, uploadBudgetMbps: uploadBudgetBps / 1_000_000 });
 
+/** In a room, the mesh with its transport; `keepMic` is Settings holding the mic, a prop to rerender. */
 function setup(
   status: ConnectionStatus = 'connected',
-  { onHealthChange }: { onHealthChange?: PeerMeshOptions['onHealthChange'] } = {},
+  { onHealthChange, keepMic = false }: { onHealthChange?: PeerMeshOptions['onHealthChange']; keepMic?: boolean } = {},
 ) {
   writePresence((s) => ({ ...s, status }));
+  joinRoom('room-1');
   const listeners = new Set<(msg: ServerMessage) => void>();
   const sent: ClientMessage[] = [];
   const base = {
@@ -77,14 +80,17 @@ function setup(
     },
   };
 
-  const view = renderHook(() =>
-    usePeerMesh(base as unknown as Parameters<typeof usePeerMesh>[0], {
-      iceServers: [],
-      stageKind: MEDIA.stageKind,
-      stageWatcherCount: MEDIA.stageWatcherCount,
-      userId: 'u-me',
-      onHealthChange,
-    }),
+  const view = renderHook(
+    ({ keepMic }: { keepMic: boolean }) =>
+      usePeerMesh(base as unknown as Parameters<typeof usePeerMesh>[0], {
+        iceServers: [],
+        stageKind: MEDIA.stageKind,
+        stageWatcherCount: MEDIA.stageWatcherCount,
+        userId: 'u-me',
+        onHealthChange,
+        keepMic,
+      }),
+    { initialProps: { keepMic } },
   );
 
   const deliver = (msg: ServerMessage): void => {
@@ -180,6 +186,7 @@ let restore: () => void;
 
 beforeEach(() => {
   resetPresence();
+  resetCurrentRoom();
   storeMedia(MEDIA);
   restore = installRtcFakes();
   // No mic in jsdom: the hook is designed to fall through to listen-only rather
@@ -309,16 +316,16 @@ describe('our own mirrors', () => {
     expect(camera()).toEqual([true, false]);
   });
 
-  // Teardown stops the camera without going through its stop, and whatever the
+  // Leaving stops the camera without going through its stop, and whatever the
   // Local Peer last recorded is what the next socket is told.
-  it('records the camera off when the mesh is torn down', async () => {
+  it('records the camera off when we leave the room', async () => {
     const { captured } = withDevices();
     const { view, sent } = setup();
     const camera = (): boolean[] => sent.flatMap((m) => (m.type === 'cam-state' ? [m.on] : []));
 
     act(() => view.result.current.toggleCamera());
     await flush();
-    act(() => view.result.current.teardown());
+    act(() => leaveRoom());
     expect(camera().at(-1)).toBe(false);
     expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
   });
@@ -356,9 +363,9 @@ describe('capture settings', () => {
 });
 
 /** In a room with `peers`, the mic open and one connection per peer, in roster order. */
-async function inRoom(peers: Peer[], { noMic }: { noMic?: boolean } = {}) {
+async function inRoom(peers: Peer[], { noMic, keepMic }: { noMic?: boolean; keepMic?: boolean } = {}) {
   const devices = withDevices({ noMic });
-  const room = setup();
+  const room = setup('connected', { keepMic });
   room.setPeers(peers);
   room.deliver(welcome(peers));
   await flush();
@@ -721,31 +728,79 @@ describe('what the mesh keeps of each peer', () => {
     expect(view.result.current.remote.a?.health).toBe('failed');
   });
 
-  it('closes every link and forgets every peer on teardown', async () => {
+  it('closes every link and forgets every peer when we leave the room', async () => {
     const { view, deliver, setPeers } = setup();
     setPeers([peer('a'), peer('b')]);
     deliver(welcome([peer('a'), peer('b')]));
     await settle();
 
-    act(() => view.result.current.teardown());
+    act(() => leaveRoom());
     expect(FakePeerConnection.instances.every((pc) => pc.closed)).toBe(true);
     expect(view.result.current.remote).toEqual({});
   });
 });
 
-describe('when the call ends', () => {
-  it('releases the mic, camera and screen share and closes every link when the connection ends', async () => {
+describe('when we leave the room', () => {
+  it('releases the mic, camera and screen share and closes every link', async () => {
     const { view, captured, pcs } = await inRoom([peer('a')]);
     await startCamera(view);
     await startShare(view);
 
-    act(() => writePresence((s) => ({ ...s, status: 'error' })));
+    act(() => leaveRoom());
 
     expect(latest(captured.mic, 'audio').stop).toHaveBeenCalled();
     expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
     expect(latest(captured.screen, 'video').stop).toHaveBeenCalled();
     expect(pcs.every((pc) => pc.closed)).toBe(true);
     expect(view.result.current).toMatchObject({ localStream: null, cameraEnabled: false, sharingScreen: false });
+  });
+
+  it('stops the camera and screen share at once, and the mic only once Settings lets it go', async () => {
+    const { view, captured } = await inRoom([peer('a')], { keepMic: true });
+    await startCamera(view);
+    await startShare(view);
+
+    act(() => leaveRoom());
+    expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
+    expect(latest(captured.screen, 'video').stop).toHaveBeenCalled();
+    expect(latest(captured.mic, 'audio').stop).not.toHaveBeenCalled();
+    expect(view.result.current).toMatchObject({ cameraEnabled: false, sharingScreen: false });
+
+    view.rerender({ keepMic: false });
+    expect(latest(captured.mic, 'audio').stop).toHaveBeenCalled();
+    expect(view.result.current.localStream).toBeNull();
+  });
+
+  it('opens the mic for Settings outside a room', async () => {
+    const { view, captured } = await inRoom([]);
+    act(() => leaveRoom());
+
+    view.rerender({ keepMic: true });
+    await flush();
+    expect(captured.mic).toHaveLength(2);
+    expect(view.result.current.localStream?.getAudioTracks()).toEqual([latest(captured.mic, 'audio')]);
+  });
+
+  it("sends a mic Settings kept to the next room's links", async () => {
+    const { deliver, setPeers, captured } = await inRoom([], { keepMic: true });
+    act(() => leaveRoom());
+
+    act(() => void joinRoom('room-2'));
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await flush();
+    expect(captured.mic).toHaveLength(1);
+    expect(sending(lastPeerConnection())).toEqual([latest(captured.mic, 'audio')]);
+  });
+
+  it('switches the device of a mic Settings kept', async () => {
+    const { view, captured } = await inRoom([], { keepMic: true });
+    act(() => leaveRoom());
+
+    act(() => writeSetting('inputDeviceId', 'usb'));
+    await flush();
+    expect(captured.mic).toHaveLength(2);
+    expect(view.result.current.localStream?.getAudioTracks()).toEqual([latest(captured.mic, 'audio')]);
   });
 });
 

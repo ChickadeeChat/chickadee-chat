@@ -183,12 +183,17 @@ export function App(): React.JSX.Element {
     else if (health === 'failed') playCue('connection-lost');
     else playCue('connection-restored');
   }, []);
+  // The tab (and section) Settings opens on; null while closed.
+  const [settingsTarget, setSettingsTarget] = useState<{ tab: TabId; sectionId?: string } | null>(null);
+  const settingsOpen = settingsTarget != null;
+  const openSettings = (tab: TabId, sectionId?: string): void => setSettingsTarget({ tab, sectionId });
   const mesh = usePeerMesh(signaling, {
     iceServers,
     stageKind: myStageKind,
     stageWatcherCount: selfWatcherCount,
     userId,
     onHealthChange: onLinkHealthChange,
+    keepMic: settingsOpen,
   });
 
   const [displayName, setDisplayName] = useSetting('displayName');
@@ -225,10 +230,6 @@ export function App(): React.JSX.Element {
   const [createOpen, setCreateOpen] = useState(false);
   const [roomSettingsTarget, setRoomSettingsTarget] = useState<string | null>(null);
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
-  // The tab (and section) Settings opens on; null while closed.
-  const [settingsTarget, setSettingsTarget] = useState<{ tab: TabId; sectionId?: string } | null>(null);
-  const settingsOpen = settingsTarget != null;
-  const openSettings = (tab: TabId, sectionId?: string): void => setSettingsTarget({ tab, sectionId });
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [inputMode, applyInputMode] = useSetting('inputMode');
@@ -858,22 +859,6 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (chatTtsEnabled || presenceTtsEnabled) initVoices();
   }, [chatTtsEnabled, presenceTtsEnabled]);
-
-  // Acquire mic for test when settings is open, release if not in room when closed.
-  useEffect(() => {
-    if (settingsOpen) {
-      mesh.prepareMedia();
-    } else {
-      if (!inRoom) {
-        mesh.teardown();
-      }
-    }
-  }, [settingsOpen, inRoom, mesh.prepareMedia, mesh.teardown]);
-
-  // Opens the mic as a room is entered, so its permission prompt shows at once.
-  useEffect(() => {
-    if (currentRoomId) mesh.prepareMedia();
-  }, [currentRoomId, mesh.prepareMedia]);
 
   // Tell the room our video opt-in state: which peers we've joined (subscriptions)
   // and whether we're rendering video (false while docked, so senders pause our

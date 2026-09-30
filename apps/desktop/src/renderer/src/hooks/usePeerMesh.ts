@@ -29,6 +29,7 @@ import { useSetting } from './useSetting';
 import { readPresence } from '../lib/presence';
 import { writeSetting } from '../lib/settings';
 import { usePresence } from './usePresence';
+import { useCurrentRoom } from './useCurrentRoom';
 
 export interface RemoteMedia {
   cameraStream: MediaStream | null;
@@ -69,11 +70,8 @@ export interface PeerMesh {
   startScreenShare: (sourceId: string, withAudio: boolean) => void;
   stopScreenShare: () => void;
   analyserNode: AnalyserNode | null;
-  teardown: () => void;
   setCameraError: (error: string | null) => void;
 }
-
-const TERMINAL_STATUSES = new Set(['idle', 'closed', 'error']);
 
 /** The stage inputs come from App; the capture and encoding settings the mesh reads itself. */
 export interface PeerMeshOptions {
@@ -83,6 +81,8 @@ export interface PeerMeshOptions {
   /** Stable across reconnects; decides whether a viewer's subscription set includes us. */
   userId: string;
   onHealthChange?: (peerId: PeerId, health: HealthUi) => void;
+  /** Keep the mic open outside a room, for Settings' mic test. */
+  keepMic?: boolean;
 }
 
 /** Everything the mesh holds for one remote peer, so forgetting a peer is one delete. */
@@ -145,7 +145,8 @@ export function usePeerMesh(
   const { subscribe, send, setMirror } = signaling;
   const status = usePresence((s) => s.status);
 
-  const { iceServers, stageKind, stageWatcherCount, userId, onHealthChange } = options;
+  const { iceServers, stageKind, stageWatcherCount, userId, onHealthChange, keepMic = false } = options;
+  const roomId = useCurrentRoom();
 
   const onHealthChangeRef = useRef(onHealthChange);
   onHealthChangeRef.current = onHealthChange;
@@ -236,10 +237,10 @@ export function usePeerMesh(
     micVolume: profile.micVolume,
     disposedRef,
   });
-  // teardown is a stable [] callback, so it reaches the current reset through a ref.
+  // endCall is a stable callback, so it reaches the current reset through a ref.
   const resetLocalMediaRef = useRef(resetLocalMedia);
   resetLocalMediaRef.current = resetLocalMedia;
-  // teardown is a stable [] callback, so it reaches the current reset through a ref.
+  // endCall is a stable callback, so it reaches the current reset through a ref.
   const resetScreenStateRef = useRef(resetScreenState);
   resetScreenStateRef.current = resetScreenState;
 
@@ -421,18 +422,27 @@ export function usePeerMesh(
     setRemote({});
   }, []);
 
-  const teardown = useCallback(() => {
-    disposedRef.current = true;
+  /** Ends the call: every link, the camera and the share, and the mic unless `keepMic`. */
+  const endCall = useCallback((keepMic: boolean) => {
+    // A held mic stays live, so what guards its late acquisitions and its unplug must not trip.
+    if (!keepMic) disposedRef.current = true;
     forgetPeers();
-    resetLocalMediaRef.current();
+    if (!keepMic) resetLocalMediaRef.current();
     resetScreenStateRef.current();
     for (const track of outboundRef.current.camera?.getTracks() ?? []) track.stop();
 
     selfIdRef.current = null;
-    outboundRef.current = NO_OUTBOUND;
+    outboundRef.current = keepMic ? { ...NO_OUTBOUND, mic: outboundRef.current.mic } : NO_OUTBOUND;
     setLocalCameraStream(null);
     setCameraError(null);
   }, [forgetPeers]);
+
+  // Local media follows the current room: entering one opens the mic, leaving
+  // ends the call, and outside a room only Settings keeps the mic.
+  useEffect(() => {
+    if (!roomId) endCall(keepMic);
+    if (roomId || keepMic) prepareMedia();
+  }, [roomId, keepMic, endCall, prepareMedia]);
 
 
   /** The id the live camera was ACTUALLY opened with, '' after a stale-device fallback. */
@@ -499,7 +509,7 @@ export function usePeerMesh(
   }, [stopCamera, acquireCameraStream, setOutbound]);
 
   // Keyed on the state, so every way the camera stops reaches the Local Peer:
-  // teardown resets it without going through stopCamera.
+  // ending the call resets it without going through stopCamera.
   useEffect(() => setMirror('cam-state', { on: cameraEnabled }), [cameraEnabled, setMirror]);
 
   // A camera pick while the camera is live restarts it — stop + start, not a
@@ -656,13 +666,8 @@ export function usePeerMesh(
     };
   }, [status, publishHealth, relinkPeer, closeLink, ensureLink, computeWants]);
 
-  // Tear everything down when the call ends (leave / disconnect / error).
-  useEffect(() => {
-    if (TERMINAL_STATUSES.has(status)) teardown();
-  }, [status, teardown]);
-
   // Final cleanup on unmount.
-  useEffect(() => teardown, [teardown]);
+  useEffect(() => () => endCall(false), [endCall]);
 
   return {
     localStream,
@@ -680,7 +685,6 @@ export function usePeerMesh(
     startScreenShare,
     stopScreenShare,
     analyserNode,
-    teardown,
     setCameraError,
   };
 }
