@@ -32,14 +32,7 @@ import { configureAutoUpdate } from './autoUpdate';
 import { configureIdle } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { getMainWindow, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
-import {
-  applyUiScale,
-  attachWindowGeometry,
-  cancelBoundsSave,
-  flushBoundsSave,
-  registerWindowControls,
-  resolveInitialWindow,
-} from './windowManager';
+import { applyUiScale, attachWindowGeometry, registerWindowControls, resolveInitialWindow } from './windowManager';
 
 // A fixed dir per "instance slot", so settings persist across restarts while a
 // second instance (CHICKADEE_INSTANCE=1) stays isolated. A per-pid dir would
@@ -193,8 +186,6 @@ function createWindow(): void {
 
   // Hiding rather than closing keeps voice connected in the background.
   window.on('close', (e) => {
-    // Quitting right after a move/resize would otherwise lose it with the debounce still armed.
-    flushBoundsSave(window);
     if (!isQuitting && getSettings().closeBehavior === 'tray') {
       e.preventDefault();
       window.hide();
@@ -251,7 +242,6 @@ function createWindow(): void {
 
   window.on('closed', () => {
     clearTimeout(readyToShowFallback);
-    cancelBoundsSave();
     setMainWindow(null);
   });
 }

@@ -63,11 +63,6 @@ function clampDockWidth(px: number): number {
 // calls: the flag order alone is an easy-to-reintroduce silent dependency.
 let modeTransition = false;
 
-// 'resize'/'move' fire continuously during a drag and saveSettings() is a
-// synchronous writeFileSync, so saves are debounced; captureBounds() stays
-// directly callable to flush on close.
-let saveBoundsTimer: NodeJS.Timeout | null = null;
-
 /** Displays in the shape displaySignature()/resolveStartupBounds() want. Only
  *  usable after app.whenReady(). */
 function currentDisplays(): { workArea: Electron.Rectangle; scaleFactor: number }[] {
@@ -113,22 +108,6 @@ function captureBounds(win: BrowserWindow): void {
       layout,
     ),
   });
-}
-
-function scheduleBoundsSave(win: BrowserWindow): void {
-  if (saveBoundsTimer) clearTimeout(saveBoundsTimer);
-  saveBoundsTimer = setTimeout(() => {
-    saveBoundsTimer = null;
-    captureBounds(win);
-  }, 500);
-}
-
-function flushBoundsSave(win: BrowserWindow): void {
-  if (saveBoundsTimer) {
-    clearTimeout(saveBoundsTimer);
-    saveBoundsTimer = null;
-  }
-  captureBounds(win);
 }
 
 export function registerWindowControls(): void {
@@ -294,10 +273,6 @@ export function registerWindowControls(): void {
   handleSend('chickadee:window-reset-position', (e) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win) return;
-    if (saveBoundsTimer) {
-      clearTimeout(saveBoundsTimer);
-      saveBoundsTimer = null;
-    }
     // EVERY arrangement, not just the current one: the escape hatch should leave
     // nothing stale to restore next time the setup changes.
     saveSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {}, sidebarWidthScale: 1.0 });
@@ -395,14 +370,6 @@ export function resolveInitialWindow(): InitialWindow {
   };
 }
 
-/** Drop a pending debounced save — the window is going away, nothing to record. */
-export function cancelBoundsSave(): void {
-  if (saveBoundsTimer) {
-    clearTimeout(saveBoundsTimer);
-    saveBoundsTimer = null;
-  }
-}
-
 /** Bounds persistence + the dock-edge width push. */
 export function attachWindowGeometry(win: BrowserWindow): void {
   // setMaximumSize covers normal edge drags, but Aero snap and
@@ -415,9 +382,8 @@ export function attachWindowGeometry(win: BrowserWindow): void {
     }
   });
 
-  // Debounced — these fire continuously while dragging.
   win.on('resize', () => {
-    scheduleBoundsSave(win);
+    captureBounds(win);
     // The dock's own win edge is a second way to resize the sidebar, so hand
     // the width to the renderer and let it run through the same committed handler
     // as the in-app divider. Skipped during a compact<->full switch, whose
@@ -428,9 +394,7 @@ export function attachWindowGeometry(win: BrowserWindow): void {
     lastPushedCompactWidth = width;
     pushToRenderer('chickadee:compact-width-changed', width);
   });
-  win.on('move', () => scheduleBoundsSave(win));
-  win.on('maximize', () => scheduleBoundsSave(win));
-  win.on('unmaximize', () => scheduleBoundsSave(win));
+  win.on('move', () => captureBounds(win));
+  win.on('maximize', () => captureBounds(win));
+  win.on('unmaximize', () => captureBounds(win));
 }
-
-export { flushBoundsSave };
