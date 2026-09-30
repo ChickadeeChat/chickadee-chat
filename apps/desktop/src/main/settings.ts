@@ -8,6 +8,12 @@ import { handleInvoke } from './ipcHandle';
 import { getMainWindow } from './mainWindow';
 
 let currentSettings: PersistedSettings = defaultSettings();
+// Armed while memory holds a save the disk has not seen. One write per window,
+// not per save: a slider saves every step, and a write re-serializes the whole
+// file, Space banners included.
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+const FLUSH_WINDOW_MS = 1000;
 
 export function getSettings(): PersistedSettings {
   return currentSettings;
@@ -30,13 +36,14 @@ export function loadSettings(): void {
 
   currentSettings = { ...defaultSettings(), ...(rawStored as Partial<PersistedSettings>) };
 
-  if (!currentSettings.userId) {
-    currentSettings.userId = randomUUID();
-    persistSettings();
-  }
+  if (!currentSettings.userId) saveSettings({ userId: randomUUID() });
 }
 
-export function persistSettings(): void {
+/** Writes what the disk has not seen yet; synchronous, so `will-quit` can call it. */
+export function flushSettings(): void {
+  if (!flushTimer) return;
+  clearTimeout(flushTimer);
+  flushTimer = null;
   try {
     // loadSettings() falls back to defaultSettings() for anything it can't parse,
     // so a torn write here would silently reset EVERY setting.
@@ -48,7 +55,7 @@ export function persistSettings(): void {
 
 export function saveSettings(partial: Partial<PersistedSettings>): void {
   currentSettings = { ...currentSettings, ...partial };
-  persistSettings();
+  flushTimer ??= setTimeout(flushSettings, FLUSH_WINDOW_MS);
 }
 
 /**

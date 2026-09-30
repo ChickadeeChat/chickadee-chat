@@ -11,7 +11,7 @@ import {
   shell,
 } from 'electron';
 import { type PersistedSettings } from '@chickadee/shared';
-import { loadSettings, saveSettings, getSettings, configureSettingsIo } from './settings';
+import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings } from './settings';
 import { loadDotEnv, buildConfig } from './config';
 import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
 import { configureTray, destroyTray } from './tray';
@@ -343,8 +343,9 @@ app.on('will-quit', () => {
   stopHotkeys();
   globalShortcut.unregisterAll();
   destroyTray();
-  // Synchronous, so the last messages of a session survive a clean quit rather
-  // than dying with the debounce timer.
+  // Synchronous, so a session's last settings and messages survive a clean quit
+  // rather than dying with their coalescing timers.
+  flushSettings();
   flushChatHistory();
   // Fire-and-forget: will-quit can't await, and the OS reclaims the port on
   // exit regardless. This just closes peers cleanly when there's time.
