@@ -511,9 +511,9 @@
 
 /* The dock has no room to pin, so the panels simply fill it — which the shared
    flex-grow already does. Only the margins change (the container owns the seams
-   here), so this deliberately no longer re-specifies width/flex: the dock and
-   full view size panels by the exact same rule, which is what makes a divider
-   drag behave identically in both. */
+   here), so this deliberately no longer re-specifies width/flex: every panel but
+   the dock's elastic outermost is sized by the same rule in both modes, which is
+   what makes a divider drag behave identically in both. */
 .app--compact-panels .chat-panel,
 .app--compact-panels .soundboard-panel {
   margin-left: 0;
@@ -3373,9 +3373,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* The compact dock has no room to be elastic, so the OUTERMOST panel takes that
    job and the dock's own edge resizes it. Its frame marks it (the layout knows
    which panels are open); a :last-child rule would pick the display:none room instead. The
-   width is written back, exactly like the sidebar's dock-edge drag. */
+   width is written back, exactly like the sidebar's dock-edge drag.
+   Basis 0, not its stored width: the OS resizes the window before the renderer
+   hears of it, and a stored-width basis overflowed for that frame, so flex-shrink
+   took part of each step from the inner panel, which flickered back after. */
 .app--compact-panels .side-panel--fill {
   flex-grow: 1;
+  flex-basis: 0;
   max-width: none;
 }
 
