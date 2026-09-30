@@ -81,26 +81,6 @@ export function evaluateJoinGate(p: {
   return 'ok';
 }
 
-/** The refusals double as the `kicked` reason the refused peer is sent. */
-export type RoomEntryDecision = 'ok' | 'room-locked' | 'room-full';
-
-/**
- * Lock beats full (the lock is the intended signal). A lock blocks newcomers, not
- * blips: the owner and anyone it remembers get past it. Nobody gets past the cap,
- * whether that is the 8-person mesh bound or the room's own user limit.
- */
-export function evaluateRoomEntry(p: {
-  locked: boolean;
-  knownToLock: boolean;
-  isOwner: boolean;
-  memberCount: number;
-  cap: number;
-}): RoomEntryDecision {
-  if (p.locked && !p.isOwner && !p.knownToLock) return 'room-locked';
-  if (p.memberCount >= p.cap) return 'room-full';
-  return 'ok';
-}
-
 /** `removed` names the rooms the update deleted, whose live sessions the caller has to empty. */
 export type RoomsUpdateDecision = { ok: true; rooms: Room[]; removed: string[] } | { ok: false };
 

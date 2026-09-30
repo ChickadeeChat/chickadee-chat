@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
   MAX_PEERS_HYBRID,
+  evaluateRoomEntry,
   roomCapacity,
   type ClientMessage,
   type Peer,
   type PeerId,
   type Room,
+  type RoomEntryDecision,
   type RoomId,
   type ServerMessage,
   type SpacePresence,
@@ -43,14 +45,7 @@ import {
   touchStickySpace,
   type Connection,
 } from '../state';
-import {
-  evaluateIdentityClaim,
-  evaluateJoinGate,
-  evaluateRoomEntry,
-  evaluateSpaceCapacity,
-  planLruEvictions,
-  type RoomEntryDecision,
-} from '../logic';
+import { evaluateIdentityClaim, evaluateJoinGate, evaluateSpaceCapacity, planLruEvictions } from '../logic';
 import { clearSpotlightIfHeld } from './spotlight';
 
 /**

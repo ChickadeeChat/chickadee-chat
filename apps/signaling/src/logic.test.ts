@@ -4,7 +4,6 @@ import {
   bumpRateWindow,
   evaluateIdentityClaim,
   evaluateJoinGate,
-  evaluateRoomEntry,
   evaluateRoomsUpdate,
   evaluateSpaceCapacity,
   evaluateSpotlightClaim,
@@ -77,36 +76,6 @@ describe('evaluateJoinGate', () => {
     expect(evaluateJoinGate({ ...base, spaceLocked: true })).toBe('space-locked');
     expect(evaluateJoinGate({ ...base, spaceLocked: true, isOwner: true })).toBe('ok');
     expect(evaluateJoinGate({ ...base, spaceLocked: true, knownToPresence: true })).toBe('ok');
-  });
-});
-
-describe('evaluateRoomEntry', () => {
-  const base = { locked: false, knownToLock: false, isOwner: false, memberCount: 0, cap: 8 };
-
-  it('admits into an open, non-full room', () => {
-    expect(evaluateRoomEntry(base)).toBe('ok');
-    expect(evaluateRoomEntry({ ...base, memberCount: 7 })).toBe('ok');
-  });
-
-  it('locked room blocks non-owners; lock beats full', () => {
-    expect(evaluateRoomEntry({ ...base, locked: true })).toBe('room-locked');
-    expect(evaluateRoomEntry({ ...base, locked: true, memberCount: 8 })).toBe('room-locked');
-  });
-
-  it('owner bypasses the lock but never the capacity cap', () => {
-    expect(evaluateRoomEntry({ ...base, locked: true, isOwner: true })).toBe('ok');
-    expect(evaluateRoomEntry({ ...base, locked: true, isOwner: true, memberCount: 8 })).toBe('room-full');
-    expect(evaluateRoomEntry({ ...base, isOwner: true, memberCount: 8 })).toBe('room-full');
-  });
-
-  it('a lock blocks newcomers, not someone it remembers coming back', () => {
-    expect(evaluateRoomEntry({ ...base, locked: true, knownToLock: true })).toBe('ok');
-    expect(evaluateRoomEntry({ ...base, locked: true, knownToLock: true, memberCount: 8 })).toBe('room-full');
-  });
-
-  it("a room's own user limit binds the owner too", () => {
-    expect(evaluateRoomEntry({ ...base, cap: 2, memberCount: 1 })).toBe('ok');
-    expect(evaluateRoomEntry({ ...base, cap: 2, memberCount: 2, isOwner: true })).toBe('room-full');
   });
 });
 

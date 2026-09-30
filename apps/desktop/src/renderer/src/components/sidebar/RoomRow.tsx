@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { VolumeX, Lock, Settings } from 'lucide-react';
-import { roomCapacity, type Room } from '@chickadee/shared';
+import { roomCapacity, type Room, type RoomEntryDecision } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { usePresence } from '../../hooks/usePresence';
 import { useTransmitting } from '../../hooks/useTransmitting';
@@ -8,7 +8,7 @@ import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
 
 /** Why a click on a room row did not join it. */
-export type RoomRefusal = 'room-locked' | 'room-full';
+export type RoomRefusal = Exclude<RoomEntryDecision, 'ok'>;
 
 interface RoomRowProps {
   room: Room;

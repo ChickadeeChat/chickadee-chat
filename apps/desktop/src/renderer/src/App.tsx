@@ -11,6 +11,7 @@ import { Play } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
+  evaluateRoomEntry,
   roomCapacity,
   sanitizeRoomFeatures,
   type Room,
@@ -543,13 +544,17 @@ export function App(): React.JSX.Element {
       return;
     }
 
-    // Locked and full rooms are refused here, and the row flashes whatever refused
-    // it. The server refuses them too, but only after leaving the current room,
-    // so this pre-block is what keeps you where you were.
-    if (lockedRooms.includes(id) && !amOwner) return 'room-locked';
-    const target = rooms.find((r) => r.id === id);
-    const occupancy = users.filter((u) => u.roomId === id).length;
-    if (target && occupancy >= roomCapacity(target)) return 'room-full';
+    // Refused here too, and the row flashes whatever refused it: the server refuses
+    // only after leaving the current room, so this is what keeps you where you were.
+    // Who a lock remembers is the server's alone, so a lock refuses them here.
+    const entry = evaluateRoomEntry({
+      locked: lockedRooms.includes(id),
+      knownToLock: false,
+      isOwner: amOwner,
+      memberCount: users.filter((u) => u.roomId === id).length,
+      cap: roomCapacity(rooms.find((r) => r.id === id)),
+    });
+    if (entry !== 'ok') return entry;
 
     lastJoinTimeRef.current = Date.now();
     setCurrentRoomId(id);

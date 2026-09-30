@@ -56,3 +56,23 @@ export function canModerate(
 export function canManageRoom(room: Room, actor: { isOwner: boolean; userId: string }): boolean {
   return actor.isOwner || (!!actor.userId && room.createdBy === actor.userId);
 }
+
+/** The refusals double as the `kicked` reason the refused peer is sent. */
+export type RoomEntryDecision = 'ok' | 'room-locked' | 'room-full';
+
+/**
+ * Lock beats full (the lock is the intended signal). A lock blocks newcomers, not
+ * blips: the owner and anyone it remembers get past it. Nobody gets past the cap,
+ * whether that is the 8-person mesh bound or the room's own user limit.
+ */
+export function evaluateRoomEntry(p: {
+  locked: boolean;
+  knownToLock: boolean;
+  isOwner: boolean;
+  memberCount: number;
+  cap: number;
+}): RoomEntryDecision {
+  if (p.locked && !p.isOwner && !p.knownToLock) return 'room-locked';
+  if (p.memberCount >= p.cap) return 'room-full';
+  return 'ok';
+}
