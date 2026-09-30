@@ -733,6 +733,22 @@ describe('what the mesh keeps of each peer', () => {
   });
 });
 
+describe('when the call ends', () => {
+  it('releases the mic, camera and screen share and closes every link when the connection ends', async () => {
+    const { view, captured, pcs } = await inRoom([peer('a')]);
+    await startCamera(view);
+    await startShare(view);
+
+    act(() => writePresence((s) => ({ ...s, status: 'error' })));
+
+    expect(latest(captured.mic, 'audio').stop).toHaveBeenCalled();
+    expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
+    expect(latest(captured.screen, 'video').stop).toHaveBeenCalled();
+    expect(pcs.every((pc) => pc.closed)).toBe(true);
+    expect(view.result.current).toMatchObject({ localStream: null, cameraEnabled: false, sharingScreen: false });
+  });
+});
+
 describe('health monitor wiring', () => {
   it('restarts ICE on a link whose packets freeze, then relinks it', async () => {
     vi.useFakeTimers();

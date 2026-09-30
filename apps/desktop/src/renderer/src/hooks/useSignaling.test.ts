@@ -318,6 +318,22 @@ describe('useSignaling join payload', () => {
     expect(next.sent[1]).toEqual({ type: 'mic-state', muted: true });
   });
 
+  it("names a room switched to over the open socket in the next socket's join", () => {
+    const signaling = connected();
+    act(() => signaling.current.joinRoom('lounge'));
+    expect(ofType(latest(), 'join-room')).toEqual([{ type: 'join-room', room: 'lounge' }]);
+
+    expect(reconnect().sent[0]).toMatchObject({ type: 'join', room: 'lounge' });
+  });
+
+  it('names no room in the next join after leaving one', () => {
+    const signaling = connected();
+    act(() => signaling.current.joinRoom(null));
+    expect(ofType(latest(), 'join-room')).toEqual([{ type: 'join-room', room: null }]);
+
+    expect(reconnect().sent[0]).toMatchObject({ type: 'join', room: null });
+  });
+
   it('sends the shared-folder flag once per change', () => {
     const signaling = connected();
     act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));
