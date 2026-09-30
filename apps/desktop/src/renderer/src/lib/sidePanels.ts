@@ -57,7 +57,8 @@ export function clampPanelWidth(px: number): number {
   // unreadable setting means "we don't know", and answering that with the
   // narrowest panel allowed would silently shrink a panel nobody touched.
   if (!Number.isFinite(px)) return PANEL_DEFAULT_WIDTH;
-  return Math.round(Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, px)));
+  // Unrounded: above 100% UI Scale a whole CSS px cannot land on every window width, so a dock edge would round-trip 1px off.
+  return Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, px));
 }
 
 /** What a panel costs the window: its own width plus its gutter. */

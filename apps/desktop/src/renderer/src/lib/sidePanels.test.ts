@@ -73,8 +73,9 @@ describe('resolveSidebarDrag', () => {
 });
 
 describe('clampPanelWidth', () => {
-  it('passes a width inside the range through', () => {
+  it('passes a width inside the range through, fractions included', () => {
     expect(clampPanelWidth(340)).toBe(340);
+    expect(clampPanelWidth(333.5)).toBe(333.5);
   });
 
   it('clamps to the panel limits', () => {
@@ -343,6 +344,21 @@ describe('dockWidthFor / resolveDockEdge', () => {
         innerPanelsWidth: chat,
       }),
     ).toBe(soundboard);
+  });
+
+  // The same invariant where main speaks, in WINDOW px: above 100% UI Scale a
+  // whole-CSS-px panel width cannot land on every window width.
+  it('round-trips every window width at any UI Scale', () => {
+    const toWindowPx = (css: number, scale: number): number => Math.round(css * scale);
+    for (const scale of [1.1, 1.2, 1.3, 1.4, 1.5]) {
+      for (const [sidebarWidth, innerPanelsWidth] of [[280, 0], [280 * 1.37, panelOuterWidth(400)], [72, 0]] as const) {
+        const { min, max } = computeDockBounds({ sidebarWidth, innerPanelsWidth, outermostWidth: PANEL_DEFAULT_WIDTH });
+        for (let px = toWindowPx(min, scale); px <= toWindowPx(max, scale); px++) {
+          const outermostWidth = resolveDockEdge({ dockWidth: px / scale, sidebarWidth, innerPanelsWidth });
+          expect(toWindowPx(computeDockBounds({ sidebarWidth, innerPanelsWidth, outermostWidth }).width, scale)).toBe(px);
+        }
+      }
+    }
   });
 });
 
