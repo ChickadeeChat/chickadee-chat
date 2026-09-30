@@ -11,7 +11,8 @@ import {
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSetting } from '../hooks/useSetting';
 import { useSidebarResize } from '../hooks/useSidebarResize';
-import type { SidebarDrag } from '../lib/sidePanels';
+import { usePanelLayout } from '../hooks/usePanelLayout';
+import { dragSidebar, toggleSidebarRail } from '../lib/panelLayout';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
 import type { RoomRefusal } from '../lib/currentRoom';
 import { RoomRow } from './sidebar/RoomRow';
@@ -66,15 +67,6 @@ interface SidebarProps {
 
   // Compact (sidebar-only dock) mode
   compact: boolean;
-  /** Compact + panels sub-mode (dock also showing a side panel): shows the
-   *  sidebar/panel splitter handle instead of the (redundant, window-edge-only) plain-compact resize. */
-  compactPanels: boolean;
-  /** Render as the mini rail: icons and avatars, names in tooltips. */
-  mini: boolean;
-  /** Switch between the rail and the full sidebar (edge double-click, the rail's Space header). */
-  onToggleMini: () => void;
-  /** Live sidebar resize from the drag handle; commit=true on pointer release. */
-  onResize: (next: SidebarDrag, commit: boolean) => void;
   micEnabled: boolean;
   hasMic: boolean;
   onToggleMic: () => void;
@@ -159,10 +151,6 @@ export function Sidebar({
   hideSpaceBanner,
 
   compact,
-  compactPanels,
-  mini,
-  onToggleMini,
-  onResize,
   micEnabled,
   hasMic,
   onToggleMic,
@@ -196,9 +184,12 @@ export function Sidebar({
   const [usersCollapsed, setUsersCollapsed] = useState(false);
 
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
+  const mini = usePanelLayout((layout) => layout.rail);
+  // The dock with a side panel draws the sidebar/panel splitter; the plain dock resizes by its window edge alone.
+  const compactPanels = usePanelLayout((layout) => layout.compactPanels);
 
   // No rail without a Space: the Space picker is the whole sidebar there.
-  const { navRef, handleResizeStart } = useSidebarResize(activeSpace != null, onResize);
+  const { navRef, handleResizeStart } = useSidebarResize(activeSpace != null, dragSidebar);
 
   const renderRoomRow = (r: Room): React.JSX.Element => (
     <RoomRow
@@ -227,7 +218,7 @@ export function Sidebar({
     <nav className={`sidebar${mini ? ' sidebar--mini' : ''}`} ref={navRef}>
       <SpaceSwitcher
         mini={mini}
-        onExpand={onToggleMini}
+        onExpand={toggleSidebarRail}
         spaces={spaces}
         activeSpaceId={activeSpaceId}
         onSelectSpace={onSelectSpace}
@@ -349,7 +340,7 @@ export function Sidebar({
         <div
           className="resize-handle sidebar__resize-handle"
           onPointerDown={handleResizeStart}
-          onDoubleClick={activeSpace ? onToggleMini : undefined}
+          onDoubleClick={activeSpace ? toggleSidebarRail : undefined}
           title={activeSpace ? 'Drag to resize, double-click to toggle the mini sidebar' : 'Drag to resize sidebar'}
           role="separator"
           aria-orientation="vertical"

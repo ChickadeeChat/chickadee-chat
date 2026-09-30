@@ -1,6 +1,7 @@
 import { MessageSquare, ChevronsLeft } from 'lucide-react';
 import { Logo } from './Logo';
 import { WindowControls } from './WindowControls';
+import { usePanelLayout } from '../hooks/usePanelLayout';
 
 /** A horizontal, non-slanted beamed sixteenth note icon. Avoids diagonal
  *  subpixel aliasing at small sizes (14px) on the title bar. */
@@ -36,8 +37,6 @@ interface TitleBarProps {
   onToggleSoundboard: () => void;
   /** Caller ANDs the soundboard master enable + toggle-visibility settings into this one flag. */
   soundboardToggleVisible: boolean;
-  /** When true, orders Soundboard before Chat to match the dock order. */
-  soundboardFirst?: boolean;
   inRoom: boolean;
   compact: boolean;
   onToggleCompact: () => void;
@@ -52,12 +51,13 @@ export function TitleBar({
   soundboardOpen,
   onToggleSoundboard,
   soundboardToggleVisible,
-  soundboardFirst = false,
   inRoom,
   compact,
   onToggleCompact,
   onOpenAbout,
 }: TitleBarProps): React.JSX.Element {
+  // The toggles follow the panels' order, so Soundboard can come before Chat.
+  const soundboardFirst = usePanelLayout((layout) => layout.order[0] === 'soundboard');
   const chatBadge = chatUnreadCount > 0 && (
     <span className="chat-badge">{chatUnreadCount > 99 ? '99+' : chatUnreadCount}</span>
   );

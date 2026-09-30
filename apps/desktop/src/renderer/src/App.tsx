@@ -63,7 +63,7 @@ import { isTextEntryTarget } from './lib/soundboardPositions';
 import { selectStage } from './lib/stageSelection';
 import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
-import { dragSidebar, resetLayout, setOverlayWidth, startPanelLayout, toggleSidebarRail } from './lib/panelLayout';
+import { resetLayout, setOverlayWidth, startPanelLayout } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -564,8 +564,6 @@ export function App(): React.JSX.Element {
   useLayoutEffect(startPanelLayout, []);
   const arrangement = usePanelLayout((layout) => layout.arrangement);
   const showCompactPanels = usePanelLayout((layout) => layout.compactPanels);
-  const sidebarRail = usePanelLayout((layout) => layout.rail);
-  const soundboardFirst = usePanelLayout((layout) => layout.order[0] === 'soundboard');
 
   const cycleInputMode = useCallback(() => {
     const order = ['voice', 'ptt'] as const;
@@ -1226,7 +1224,6 @@ export function App(): React.JSX.Element {
         soundboardOpen={soundboardPanelOpen}
         onToggleSoundboard={toggleSoundboardPanel}
         soundboardToggleVisible={soundboardEnabled && soundboardButtonEnabled}
-        soundboardFirst={soundboardFirst}
         inRoom={inRoom}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
@@ -1297,10 +1294,6 @@ export function App(): React.JSX.Element {
           onApplyCustomStatus={applyCustomStatus}
           hideSpaceBanner={hideSpaceBanner}
           compact={compactMode}
-          compactPanels={showCompactPanels}
-          mini={sidebarRail}
-          onToggleMini={toggleSidebarRail}
-          onResize={dragSidebar}
           micEnabled={micButtonOn}
           hasMic={!!mesh.localStream}
           onToggleMic={voice.toggleMute}
