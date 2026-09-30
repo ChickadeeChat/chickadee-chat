@@ -96,6 +96,16 @@ stage holder, the room moderator, locks and the connection status
 reads a slice and re-renders its reader only when that slice changes;
 `readPresence()` reads the latest from a handler or a timer.
 
+## Current room
+
+The Room this client is in, as far as it knows: set by a join it asked for,
+cleared by a leave, a room kick or a session that ended, so a reconnect after
+the session ended lands in the Space with no room. There is one copy
+(`lib/currentRoom.ts`); every join reads it as its socket opens, and the wire,
+local media and the view follow it rather than being told. Where the server
+actually placed us arrives in Presence. Not the server's room session, which is
+the live room itself.
+
 ## Space record
 
 This client's copy of every Space it knows (`SpaceInfo`), which is the `spaces`

@@ -12,6 +12,9 @@ let readSetting: typeof import('../lib/settings').readSetting;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let patchSpace: typeof import('../lib/spaceRecord').patchSpace;
 let ensureSpaceIdentityToken: typeof import('../lib/spaceRecord').ensureSpaceIdentityToken;
+let joinRoom: typeof import('../lib/currentRoom').joinRoom;
+let readCurrentRoom: typeof import('../lib/currentRoom').readCurrentRoom;
+let resetCurrentRoom: typeof import('../lib/currentRoom').resetCurrentRoom;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
@@ -23,6 +26,7 @@ beforeAll(async () => {
   ({ useSpaces } = await import('./useSpaces'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
   ({ patchSpace, ensureSpaceIdentityToken } = await import('../lib/spaceRecord'));
+  ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('../lib/currentRoom'));
 });
 
 const ROOMS: Room[] = [
@@ -39,7 +43,7 @@ const signaling = (verifySpace = vi.fn().mockResolvedValue('exists')) => ({ send
 
 const mount = (status: ConnectionStatus = 'connected') => {
   writePresence((s) => ({ ...s, status }));
-  return renderHook(() => useSpaces(signaling(), vi.fn(), 'u-test', null));
+  return renderHook(() => useSpaces(signaling(), 'u-test'));
 };
 
 const stored = (id = 'space-1'): SpaceInfo => readSetting('spaces').find((s) => s.id === id)!;
@@ -57,6 +61,7 @@ beforeEach(() => {
   send.mockClear();
   join.mockClear();
   leave.mockClear();
+  resetCurrentRoom();
 });
 afterEach(cleanup);
 
@@ -197,7 +202,7 @@ describe('useSpaces — the record has one copy', () => {
   it('keeps a change made while addSpace awaits verifySpace', async () => {
     let resolve!: (r: 'exists') => void;
     const verify = vi.fn(() => new Promise<'exists'>((r) => { resolve = r; }));
-    const { result } = renderHook(() => useSpaces(signaling(verify), vi.fn(), 'u-test', null));
+    const { result } = renderHook(() => useSpaces(signaling(verify), 'u-test'));
 
     let adding!: Promise<unknown>;
     act(() => {
@@ -224,16 +229,16 @@ describe('useSpaces.deleteSpace', () => {
     writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS }, OTHER]);
   });
 
-  it('leaves the active Space without joining the survivor', () => {
-    const clearRoom = vi.fn();
-    const { result } = renderHook(() => useSpaces(signaling(), clearRoom, 'u-test', null));
+  it('leaves the active Space, and its room, without joining the survivor', () => {
+    const { result } = mount();
+    act(() => void joinRoom('general'));
 
     act(() => result.current.deleteSpace('space-1'));
 
     expect(result.current.currentSpaceId).toBeNull();
     expect(readSetting('activeSpaceId')).toBeNull();
     expect(result.current.rooms).toEqual([]);
-    expect(clearRoom).toHaveBeenCalled();
+    expect(readCurrentRoom()).toBeNull();
     // Still there to be picked from the space menu — a no-Space state, not an empty one.
     expect(result.current.spaces.map((s) => s.id)).toEqual(['space-2']);
     expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-2']);
@@ -287,16 +292,14 @@ describe('useSpaces — identity token across removing a Space', () => {
 describe('useSpaces — the active Space stays joined', () => {
   beforeEach(() => writeSetting('displayName', 'Ada'));
 
-  const joined = (room: string | null = null) =>
-    renderHook(({ room }) => useSpaces(signaling(), vi.fn(), 'u-test', room), { initialProps: { room } });
+  const joined = () => renderHook(() => useSpaces(signaling(), 'u-test'));
 
-  it('joins the active Space once it has a name, in the room we are in', () => {
-    joined('general');
+  it('joins the active Space once it has a name', () => {
+    joined();
 
     expect(join).toHaveBeenCalledTimes(1);
     expect(join.mock.calls[0][0]).toMatchObject({
       spaceId: 'space-1',
-      room: 'general',
       userId: 'u-test',
       joinSecret: '',
       identityToken: ensureSpaceIdentityToken('space-1'),
@@ -309,7 +312,7 @@ describe('useSpaces — the active Space stays joined', () => {
 
     act(() => patchSpace(OTHER.id, { name: 'Cellar', customSignalingUrl: 'ws://elsewhere' }));
     act(() => hook.result.current.editRooms(() => ROOMS));
-    hook.rerender({ room: 'general' });
+    act(() => void joinRoom('general'));
 
     expect(join).toHaveBeenCalledTimes(1);
   });

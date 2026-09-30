@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { DEFAULT_ROOMS, freshEndpointPreference, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
+import { leaveRoom } from '../lib/currentRoom';
 import { readSetting, store, writeSetting } from '../lib/settings';
 import { ensureSpaceIdentityToken, patchSpace, readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { decideSpaceEdit, type SpaceEdit } from '../lib/spaceSync';
@@ -36,15 +37,10 @@ export interface UseSpacesResult {
 const NO_ROOMS: Room[] = [];
 const NO_FALLBACKS: string[] = [];
 
-/**
- * Also keeps the active Space's socket joined. `currentRoomId` is read at join
- * time only: a room change travels over the socket already open.
- */
+/** Also keeps the active Space's socket joined. */
 export function useSpaces(
   signaling: Pick<Signaling, 'verifySpace' | 'send' | 'join' | 'leave'>,
-  clearRoom: () => void,
   userId: string,
-  currentRoomId: string | null,
 ): UseSpacesResult {
   const connected = usePresence((s) => s.status === 'connected');
   const liveEndpoint = usePresence((s) => (s.status === 'connected' ? s.endpoint : null));
@@ -73,8 +69,6 @@ export function useSpaces(
   const hasName = useSetting('displayName')[0] !== '';
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
   const rooms = activeSpace?.rooms ?? NO_ROOMS;
-  const roomRef = useRef(currentRoomId);
-  roomRef.current = currentRoomId;
 
   // signaling.join is not idempotent: every call opens a new socket and rebuilds
   // the whole mesh. So the connection keys on the active Space's connection
@@ -109,7 +103,6 @@ export function useSpaces(
     if (currentSpaceId && hasName && userId) {
       signaling.join({
         spaceId: currentSpaceId,
-        room: roomRef.current,
         userId,
         joinSecret,
         // Minted here on first join to this Space and persisted, so it's
@@ -135,7 +128,7 @@ export function useSpaces(
   // `null` is the no-Space state: connected nowhere, with the space menu open.
   // Not exposed on the result type — the only way in is leaving the active Space.
   function switchSpace(spaceId: string | null): void {
-    clearRoom();
+    leaveRoom();
     writeSetting('activeSpaceId', spaceId);
   }
 

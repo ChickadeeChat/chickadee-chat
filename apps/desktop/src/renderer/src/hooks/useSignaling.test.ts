@@ -5,6 +5,7 @@ import type { ServerMessage } from '@chickadee/shared';
 import { useSignaling, type JoinParams } from './useSignaling';
 import { COOLDOWN_RECONNECT_MS, MAX_RECONNECT_MS } from '../lib/reconnectPolicy';
 import { readPresence, resetPresence } from '../lib/presence';
+import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
 
 /** Minimal controllable WebSocket stand-in — enough for connect()'s handler wiring. */
 class MockWebSocket {
@@ -44,6 +45,7 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', MockWebSocket);
   vi.useFakeTimers();
   resetPresence();
+  resetCurrentRoom();
 });
 
 afterEach(() => {
@@ -68,7 +70,7 @@ function driveToExhaustion(): void {
 describe('useSignaling reconnect-exhaustion recovery', () => {
   it('never gives up permanently — retries at COOLDOWN_RECONNECT_MS after the fast burst is exhausted', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
+    act(() => result.current.join({ spaceId: 'space1', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     expect(MockWebSocket.instances.length).toBe(1);
 
     driveToExhaustion();
@@ -106,7 +108,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() no-ops after leave()', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
+    act(() => result.current.join({ spaceId: 'space1', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     act(() => result.current.leave());
     const countAfterLeave = MockWebSocket.instances.length;
     act(() => result.current.reconnect());
@@ -115,7 +117,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() skips the cooldown wait and retries immediately', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', room: null, userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
+    act(() => result.current.join({ spaceId: 'space1', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     driveToExhaustion();
     expect(readPresence().status).toBe('error');
     const countAtExhaustion = MockWebSocket.instances.length;
@@ -137,7 +139,6 @@ const SPACE_FIELDS = { rooms: [], ownerId: 'owner1', bannerDataUrl: null, uiAcce
 
 const JOIN: JoinParams = {
   spaceId: 'space1',
-  room: 'general',
   userId: 'user1',
   identityToken: 'token-user1-00000000',
   spaceFields: () => SPACE_FIELDS,
@@ -148,8 +149,10 @@ const AVATAR = 'data:image/webp;base64,AAAA';
 
 const latest = (): MockWebSocket => MockWebSocket.instances[MockWebSocket.instances.length - 1];
 
+/** Joined, in the room 'general', with the socket open. */
 function connected() {
   const view = renderHook(() => useSignaling());
+  act(() => void joinRoom('general'));
   act(() => view.result.current.join({ ...JOIN }));
   act(() => latest().open());
   return view.result;
@@ -252,10 +255,10 @@ describe('useSignaling inbound messages', () => {
 });
 
 describe('useSignaling join payload', () => {
-  it('opens every socket with a join carrying the connection it was given', () => {
+  it('opens every socket with a join carrying the connection it was given, in the current room', () => {
     connected();
     const { spaceFields: _fields, ...connection } = JOIN;
-    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS });
+    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general' });
 
     const next = reconnect();
     expect(next.sent[0]).toMatchObject({ type: 'join', spaceId: 'space1', room: 'general', userId: 'user1', identityToken: JOIN.identityToken });
@@ -319,16 +322,46 @@ describe('useSignaling join payload', () => {
   });
 
   it("names a room switched to over the open socket in the next socket's join", () => {
-    const signaling = connected();
-    act(() => signaling.current.joinRoom('lounge'));
+    connected();
+    act(() => void joinRoom('lounge'));
     expect(ofType(latest(), 'join-room')).toEqual([{ type: 'join-room', room: 'lounge' }]);
 
     expect(reconnect().sent[0]).toMatchObject({ type: 'join', room: 'lounge' });
   });
 
-  it('names no room in the next join after leaving one', () => {
+  // Rejoining it would put us back in the room with no media while we see the lobby.
+  it('names no room in the join after the reconnect burst gave up', () => {
+    connected();
+    expect(latest().sent[0]).toMatchObject({ type: 'join', room: 'general' });
+    driveToExhaustion();
+    expect(readPresence().status).toBe('error');
+
+    act(() => {
+      vi.advanceTimersByTime(COOLDOWN_RECONNECT_MS);
+    });
+    act(() => latest().open());
+    expect(latest().sent[0]).toMatchObject({ type: 'join', room: null });
+  });
+
+  it('leaves the room when the Space refuses us, and when it removes us', () => {
+    connected();
+    deliver({ type: 'join-denied', spaceId: 'space1', reason: 'banned' });
+    expect(readCurrentRoom()).toBeNull();
+
+    connected();
+    deliver({ type: 'kicked', scope: 'space', spaceId: 'space1', reason: 'kicked' });
+    expect(readCurrentRoom()).toBeNull();
+  });
+
+  it('leaves the room with the Space', () => {
     const signaling = connected();
-    act(() => signaling.current.joinRoom(null));
+    act(() => signaling.current.leave());
+    expect(readCurrentRoom()).toBeNull();
+  });
+
+  it('names no room in the next join after leaving one', () => {
+    connected();
+    act(() => leaveRoom());
     expect(ofType(latest(), 'join-room')).toEqual([{ type: 'join-room', room: null }]);
 
     expect(reconnect().sent[0]).toMatchObject({ type: 'join', room: null });

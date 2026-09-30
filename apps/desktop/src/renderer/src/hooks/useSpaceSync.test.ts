@@ -22,6 +22,9 @@ let useSpaceSync: typeof import('./useSpaceSync').useSpaceSync;
 let readSetting: typeof import('../lib/settings').readSetting;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let spaceJoinFields: typeof import('../lib/spaceRecord').spaceJoinFields;
+let joinRoom: typeof import('../lib/currentRoom').joinRoom;
+let readCurrentRoom: typeof import('../lib/currentRoom').readCurrentRoom;
+let resetCurrentRoom: typeof import('../lib/currentRoom').resetCurrentRoom;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
@@ -29,6 +32,7 @@ beforeAll(async () => {
   ({ useSpaceSync } = await import('./useSpaceSync'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
   ({ spaceJoinFields } = await import('../lib/spaceRecord'));
+  ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('../lib/currentRoom'));
 });
 
 const listeners = new Set<(msg: ServerMessage) => void>();
@@ -39,13 +43,13 @@ const subscribe = (fn: (msg: ServerMessage) => void) => {
   };
 };
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
-const leaveRoom = vi.fn();
 const setModNotice = vi.fn();
 const removeSpace = vi.fn();
 
 beforeEach(() => {
   listeners.clear();
   vi.clearAllMocks();
+  resetCurrentRoom();
 });
 
 /**
@@ -65,7 +69,6 @@ function mount(space: Partial<SpaceInfo> = {}) {
         currentRoomId: 'general',
         connected,
         userId: ME,
-        leaveRoom,
         setModNotice,
         removeSpace,
       }),
@@ -217,10 +220,11 @@ describe('the Space record, as the wire reaches it', () => {
 
   it('returns to the lobby with a notice on a room kick', () => {
     mount();
+    act(() => void joinRoom('general'));
 
     emit({ type: 'kicked', scope: 'room', reason: 'kicked' });
 
-    expect(leaveRoom).toHaveBeenCalled();
+    expect(readCurrentRoom()).toBeNull();
     expect(setModNotice).toHaveBeenCalledWith('You were removed from the room.');
   });
 

@@ -162,8 +162,8 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
     case 'space-fallbacks-state':
       return { ...state, spaceFallbackUrls: msg.urls };
     case 'kicked':
-      // Room-scope is handled by App (leaveRoom + notice); only a space-scope
-      // kick/ban ends the session, like join-denied.
+      // Room-scope is handled by useSpaceSync (leaveRoom + notice); only a
+      // space-scope kick/ban ends the session, like join-denied.
       return msg.scope === 'space'
         ? {
             ...INITIAL,

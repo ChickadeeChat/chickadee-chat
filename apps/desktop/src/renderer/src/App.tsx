@@ -4,20 +4,19 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { Play } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
-  evaluateRoomEntry,
-  roomCapacity,
   sanitizeRoomFeatures,
   type Room,
   type RoomFeature,
 } from '@chickadee/shared';
 import { useAutoIdle } from './hooks/useAutoIdle';
+import { useCurrentRoom } from './hooks/useCurrentRoom';
+import { clickRoom, joinRoom, leaveRoom } from './lib/currentRoom';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
@@ -67,7 +66,6 @@ import { dividerSideFor } from './lib/sidePanels';
 import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
-import type { RoomRefusal } from './components/sidebar/RoomRow';
 import { SidebarLive } from './components/sidebar/SidebarLive';
 import { TitleBar } from './components/TitleBar';
 import { ControlBar } from './components/ControlBar';
@@ -194,11 +192,7 @@ export function App(): React.JSX.Element {
   });
 
   const [displayName, setDisplayName] = useSetting('displayName');
-  const [currentRoomId, setCurrentRoomId] = useState<string | null>(null);
-  const leaveRoom = useCallback(() => {
-    signaling.joinRoom(null);
-    setCurrentRoomId(null);
-  }, [signaling.joinRoom]);
+  const currentRoomId = useCurrentRoom();
   const {
     spaces,
     currentSpaceId,
@@ -210,7 +204,7 @@ export function App(): React.JSX.Element {
     editSpace,
     editRooms,
     claimOwnership,
-  } = useSpaces(signaling, leaveRoom, userId, currentRoomId);
+  } = useSpaces(signaling, userId);
   // Which half `SpaceSetupModal` opens on, or null for closed. Onboarding mounts
   // the same dialog off `onboardingNeeded` instead.
   const [spaceSetup, setSpaceSetup] = useState<'create' | 'join' | null>(null);
@@ -274,8 +268,6 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     setOutputSink(outputDeviceId ?? '');
   }, [outputDeviceId]);
-
-  const lastJoinTimeRef = useRef<number>(0);
 
   const [presenceTtsEnabled] = useSetting('presenceTtsEnabled');
   const [presencePulseEnabled] = useSetting('presencePulseEnabled');
@@ -507,7 +499,6 @@ export function App(): React.JSX.Element {
     currentRoomId,
     connected: status === 'connected',
     userId,
-    leaveRoom,
     setModNotice,
     removeSpace: (spaceId) => {
       deleteSpace(spaceId);
@@ -529,38 +520,6 @@ export function App(): React.JSX.Element {
     removeRecentStatus,
   } = useCustomStatus(signaling.setMirror, windowFocused);
   useAutoIdle(selfStatus, applyStatus);
-
-  function joinRoom(id: string): RoomRefusal | undefined {
-    if (!currentSpaceId) return;
-
-    if (id === currentRoomId) {
-      // In compact mode the active row is easy to misclick; never leave on click
-      // there (the dedicated Leave mini-button handles it). Full view unchanged.
-      if (compactMode) return;
-      if (Date.now() - lastJoinTimeRef.current < 600) {
-        return;
-      }
-      leaveRoom();
-      return;
-    }
-
-    // Refused here too, and the row flashes whatever refused it: the server refuses
-    // only after leaving the current room, so this is what keeps you where you were.
-    // Who a lock remembers is the server's alone, so a lock refuses them here.
-    const entry = evaluateRoomEntry({
-      locked: lockedRooms.includes(id),
-      knownToLock: false,
-      isOwner: amOwner,
-      memberCount: users.filter((u) => u.roomId === id).length,
-      cap: roomCapacity(rooms.find((r) => r.id === id)),
-    });
-    if (entry !== 'ok') return entry;
-
-    lastJoinTimeRef.current = Date.now();
-    setCurrentRoomId(id);
-    mesh.prepareMedia();
-    signaling.joinRoom(id);
-  }
 
   function createRoom(label: string, icon: string): void {
     // Belt to the onCreateRoom pre-check's suspenders: one created room per
@@ -911,6 +870,11 @@ export function App(): React.JSX.Element {
     }
   }, [settingsOpen, inRoom, mesh.prepareMedia, mesh.teardown]);
 
+  // Opens the mic as a room is entered, so its permission prompt shows at once.
+  useEffect(() => {
+    if (currentRoomId) mesh.prepareMedia();
+  }, [currentRoomId, mesh.prepareMedia]);
+
   // Tell the room our video opt-in state: which peers we've joined (subscriptions)
   // and whether we're rendering video (false while docked, so senders pause our
   // subscribed video but keep its audio).
@@ -937,13 +901,6 @@ export function App(): React.JSX.Element {
       return next.length === prev.length ? prev : next;
     });
   }, [watchableUserIds]);
-
-  // Reset selected room if connection hits a terminal state (closed, kicked, or error)
-  useEffect(() => {
-    if (status === 'kicked' || status === 'error' || status === 'closed') {
-      setCurrentRoomId(null);
-    }
-  }, [status]);
 
   const { arrivedUserIds } = usePresenceEvents({
     currentRoomId,
@@ -1379,7 +1336,7 @@ export function App(): React.JSX.Element {
         <Sidebar
           rooms={rooms}
           currentRoomId={currentRoomId}
-          onSelectRoom={joinRoom}
+          onSelectRoom={clickRoom}
           onCreateRoom={() => {
             // One created room per standard member — say so instead of opening
             // a modal whose submit the server would bounce.

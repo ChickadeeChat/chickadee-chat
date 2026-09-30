@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
+import { leaveRoom } from '../lib/currentRoom';
 import { playCue } from '../lib/sfx';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
 import { decideSpaceSync } from '../lib/spaceSync';
@@ -12,7 +13,6 @@ interface UseSpaceSyncOpts {
   /** The seed is once per CONNECTION, so a reconnect re-arms it. */
   connected: boolean;
   userId: string;
-  leaveRoom: () => void;
   setModNotice: (notice: string) => void;
   removeSpace: (spaceId: string) => void;
 }
@@ -65,7 +65,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
         seededRef.current = true;
       }
       if (r.roomKickNotice) {
-        opts.leaveRoom();
+        leaveRoom();
         opts.setModNotice(r.roomKickNotice);
       }
       if (r.removal) {

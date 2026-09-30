@@ -22,6 +22,7 @@ import {
 } from '../lib/reconnectPolicy';
 import { verifySpace, type SpaceVerifyResult } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
+import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
 import type { SpaceJoinFields } from '../lib/spaceRecord';
 
 /** A listener invoked for every inbound server message (used by the WebRTC layer). */
@@ -84,7 +85,6 @@ export interface SignalingState {
  */
 export interface JoinParams {
   spaceId: string;
-  room: string | null;
   userId: string;
   joinSecret?: string;
   /**
@@ -113,7 +113,6 @@ export interface JoinParams {
 export interface Signaling {
   join: (params: JoinParams) => void;
   leave: () => void;
-  joinRoom: (room: string | null) => void;
   /**
    * Skip the current backoff/cooldown wait and retry immediately. No-op if
    * there's no session to reconnect (e.g. after `leave()` or `kicked`).
@@ -145,17 +144,17 @@ export interface Signaling {
 /**
  * Manages the WebSocket connection to the signaling server and writes what it
  * says about everyone to the presence store (lib/presence.ts). Auto-reconnects
- * with backoff after an unexpected drop (re-joining the same room), and runs an
- * app-level ping/pong heartbeat to detect dead / half-open connections. On
+ * with backoff after an unexpected drop (re-joining the current room), and runs
+ * an app-level ping/pong heartbeat to detect dead / half-open connections. On
  * reconnect the server assigns a new selfId, so the WebRTC mesh rebuilds from
- * the fresh `welcome`.
+ * the fresh `welcome`. Wherever it ends a session it leaves the current room,
+ * so a later join lands in the Space with no room.
  */
 export function useSignaling(): Signaling {
   const socketRef = useRef<WebSocket | null>(null);
   const listenersRef = useRef<Set<MessageListener>>(new Set());
 
   const spaceIdRef = useRef('');
-  const roomRef = useRef<string | null>(null);
   const userIdRef = useRef('');
   const joinSecretRef = useRef<string>('');
   // Replayed on every socket open below, so an auto-reconnect re-proves this
@@ -222,7 +221,9 @@ export function useSignaling(): Signaling {
       // Fast burst exhausted — keep retrying forever at a slow cadence rather
       // than giving up permanently (shouldReconnectRef stays true, so every
       // later onclose re-enters this same branch for an indefinite loop).
+      // A retry can land hours later, so it lands in the Space with no room.
       const trying = endpointsRef.current[endpointIndexRef.current] ?? '';
+      leaveRoom();
       writePresence({
         ...INITIAL,
         status: 'error',
@@ -265,7 +266,7 @@ export function useSignaling(): Signaling {
         JSON.stringify({
           type: 'join',
           spaceId: spaceIdRef.current,
-          room: roomRef.current,
+          room: readCurrentRoom(),
           userId: userIdRef.current,
           // Use space-specific secret if provided, else fallback to global.
           secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
@@ -313,6 +314,7 @@ export function useSignaling(): Signaling {
         shouldReconnectRef.current = false;
         clearTimers();
         closeSocket();
+        leaveRoom();
       }
     };
 
@@ -349,7 +351,6 @@ export function useSignaling(): Signaling {
       shouldReconnectRef.current = true;
       attemptsRef.current = 0;
       spaceIdRef.current = params.spaceId;
-      roomRef.current = params.room;
       userIdRef.current = params.userId;
       joinSecretRef.current = params.joinSecret ?? '';
       identityTokenRef.current = params.identityToken;
@@ -364,13 +365,8 @@ export function useSignaling(): Signaling {
     [closeSocket, clearTimers, connect],
   );
 
-  const joinRoom = useCallback(
-    (room: string | null) => {
-      roomRef.current = room;
-      send({ type: 'join-room', room });
-    },
-    [send],
-  );
+  // A room change travels over the open socket; `send` drops it on any other, whose join reads the room.
+  useEffect(() => subscribeCurrentRoom(() => send({ type: 'join-room', room: readCurrentRoom() })), [send]);
 
   const claimSpotlight = useCallback(
     (kind: 'screen' | 'camera', force?: boolean) => {
@@ -387,6 +383,7 @@ export function useSignaling(): Signaling {
     shouldReconnectRef.current = false;
     clearTimers();
     closeSocket();
+    leaveRoom();
     writePresence(INITIAL);
   }, [clearTimers, closeSocket]);
 
@@ -443,7 +440,6 @@ export function useSignaling(): Signaling {
     join,
     leave,
     reconnect,
-    joinRoom,
     send,
     subscribe,
     verifySpace,
