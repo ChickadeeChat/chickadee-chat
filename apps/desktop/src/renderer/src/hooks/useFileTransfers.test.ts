@@ -484,6 +484,19 @@ describe('useFileTransfers: sending a push', () => {
     expect(hook.result.current.transfers.find((t) => t.id === id)?.status).toBe('cancelled');
   });
 
+  it('settles once however many ends reach it before a render', async () => {
+    const onSettled = vi.fn();
+    const mounted = mount({ onSettled });
+    const { id, dc } = await acceptedSend(mounted, [file('a.txt')]);
+    act(() => dc.open());
+    await flush();
+    act(() => {
+      mounted.hook.result.current.cancel(id);
+      mounted.hook.result.current.cancel(id);
+    });
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
   it('settles cancelled when the receiver cancels, over the link or over signaling', async () => {
     const mounted = mount();
     const { hook, sent, deliver } = mounted;

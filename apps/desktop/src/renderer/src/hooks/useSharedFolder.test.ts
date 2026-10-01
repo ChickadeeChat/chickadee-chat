@@ -6,6 +6,7 @@ import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnectio
 import { resetPresence, writePresence } from '../lib/presence';
 import type { FileTransfersArgs } from './useFileTransfers';
 import type { MessageListener } from './useSignaling';
+import { useShareActivity } from './useShareActivity';
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
 const { throttleUpload } = vi.hoisted(() => ({ throttleUpload: vi.fn(async () => {}) }));
@@ -406,6 +407,19 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     act(() => hook.result.current.cancel('r0'));
     expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('cancelled');
     expect(FakePeerConnection.instances[0].closed).toBe(true);
+  });
+
+  it('logs an upload once in Recent downloads however many ends reach it before a render', async () => {
+    const log = renderHook(() => useShareActivity());
+    const logged = () => log.result.current.filter((e) => e.id === 'twice').length;
+    const { hook, deliver } = mount();
+    deliver('peer-0', download('twice'));
+    await flush();
+    act(() => {
+      hook.result.current.cancel('twice');
+      hook.result.current.cancel('twice');
+    });
+    expect(logged()).toBe(1);
   });
 
   it("never lets a push's cancel end a shared-folder card", async () => {

@@ -78,17 +78,25 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
   onSettledRef.current = args.onSettled;
 
   const [transfers, setTransfers] = useState<TransferCard[]>([]);
+  // The live list: every change lands here before React renders it, so a second
+  // settle in the same tick sees the first.
   const transfersRef = useRef(transfers);
-  transfersRef.current = transfers;
+  const commit = useCallback((update: (list: TransferCard[]) => TransferCard[]) => {
+    transfersRef.current = update(transfersRef.current);
+    setTransfers(transfersRef.current);
+  }, []);
 
   // Kept until the card is dismissed, not just settled: `dismissed` fires then.
   const hooksRef = useRef(new Map<string, TransferHooks>());
   const ratesRef = useRef(new Map<string, RateSample>());
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
-  const addCard = useCallback((card: TransferCard) => {
-    setTransfers((prev) => [...prev, card]);
-  }, []);
+  const addCard = useCallback(
+    (card: TransferCard) => {
+      commit((prev) => [...prev, card]);
+    },
+    [commit],
+  );
 
   const track = useCallback((id: string, hooks: TransferHooks) => {
     hooksRef.current.set(id, hooks);
@@ -115,33 +123,30 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
   }, []);
 
   /** Single writer for card updates; terminal states win over later patches. */
-  const patch = useCallback((id: string, partial: Partial<TransferCard>) => {
-    setTransfers((prev) =>
-      prev.map((t) => (t.id === id && !isTerminalStatus(t.status) ? { ...t, ...partial } : t)),
-    );
-  }, []);
+  const patch = useCallback(
+    (id: string, partial: Partial<TransferCard>) => {
+      commit((prev) => prev.map((t) => (t.id === id && !isTerminalStatus(t.status) ? { ...t, ...partial } : t)));
+    },
+    [commit],
+  );
 
   const revive = useCallback(
     (id: string, partial: Partial<TransferCard>) => {
       clearTimer(id);
-      const revived = (list: TransferCard[]): TransferCard[] =>
-        list.map((t) => (t.id === id ? { ...t, ...partial } : t));
-      // The ref too, at once: the caller's next step may settle against it before a render.
-      transfersRef.current = revived(transfersRef.current);
-      setTransfers(revived);
+      commit((list) => list.map((t) => (t.id === id ? { ...t, ...partial } : t)));
     },
-    [clearTimer],
+    [clearTimer, commit],
   );
 
   const dismiss = useCallback(
     (id: string) => {
       clearTimer(id);
-      setTransfers((prev) => prev.filter((t) => t.id !== id));
+      commit((prev) => prev.filter((t) => t.id !== id));
       const hooks = hooksRef.current.get(id);
       hooksRef.current.delete(id);
       hooks?.dismissed?.();
     },
-    [clearTimer],
+    [clearTimer, commit],
   );
 
   /** Move a card to a terminal status, clean up, and arm its auto-dismiss. */
