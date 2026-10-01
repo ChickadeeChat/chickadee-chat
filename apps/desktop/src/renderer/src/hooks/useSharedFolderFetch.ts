@@ -18,6 +18,8 @@ export type CatalogResult = { catalog: Catalog } | { error: CatalogError };
 export interface SharedFolderFetchArgs {
   store: TransferCardStore;
   pull: SharedFolderPull;
+  /** A host's session answered `denied` or `off`: whatever granted this client its folder no longer holds. */
+  onRefused: (host: PeerId) => void;
 }
 
 export interface SharedFolderFetch {
@@ -53,6 +55,9 @@ interface PullJob {
 
 const CATALOG_ERRORS: ReadonlySet<string> = new Set(['denied', 'busy', 'off']);
 
+const refused = (failure: PullFailure): boolean =>
+  failure.kind === 'declined' && (failure.reason === 'denied' || failure.reason === 'off');
+
 /** A cancel over the channel is the link failing under us, as it always was; a decline over signaling is the host's answer. */
 function catalogFailure(failure: PullFailure, cached: Catalog | undefined): CatalogResult {
   if (failure.kind !== 'declined' || failure.reason === 'cancelled') return { error: 'failed' };
@@ -72,7 +77,7 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
   return fetch;
 }
 
-function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): SharedFolderFetch {
+function createSharedFolderFetch({ store, pull, onRefused }: SharedFolderFetchArgs): SharedFolderFetch {
   const { open } = store;
   const catalogCache = new Map<string, Catalog>();
   /** Kept so the owner's switch can answer them: the pull calls nothing back for a request it was told to cancel. */
@@ -121,7 +126,10 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
               settle(catalog ? { catalog } : { error: 'failed' });
             });
           },
-          fail: (failure) => settle(catalogFailure(failure, cached)),
+          fail: (failure) => {
+            if (refused(failure)) onRefused(host);
+            settle(catalogFailure(failure, cached));
+          },
         },
       });
       pendingCatalogs.set(requestId, resolve);
@@ -135,6 +143,7 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
   };
 
   const failJob = (job: PullJob, failure: PullFailure): void => {
+    if (refused(failure) && job.host) onRefused(job.host);
     if (failure.kind === 'timeout') fail(job, `${job.hostName} did not respond`, true);
     else if (failure.kind === 'error') fail(job, failure.reason, true);
     else if (failure.reason === 'cancelled') job.card.settle('cancelled');

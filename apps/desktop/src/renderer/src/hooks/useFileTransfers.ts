@@ -150,7 +150,11 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     windowFocusedRef,
   });
   serveRef.current = serve;
-  const pull = useSharedFolderFetch({ store: cards, pull: folderPull });
+  const pull = useSharedFolderFetch({
+    store: cards,
+    pull: folderPull,
+    onRefused: (host) => sharedRef.current.viewer.revoke(host),
+  });
   const { spaceOff } = useSharedFolderHost({ setMirror, send });
   const viewer = useSharedFolderViewer();
   const sharedRef = useRef({ pull, viewer });

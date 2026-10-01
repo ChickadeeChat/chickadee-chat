@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PeerId, ServerMessage } from '@chickadee/shared';
 import { browsableUserIds } from '../lib/sharedFolderPolicy';
 import { store } from '../lib/settings';
@@ -11,6 +11,8 @@ export interface SharedFolderViewer {
   handleNotice: (msg: Extract<ServerMessage, { type: 'shared-folder-notice' }>) => void;
   /** Every welcome passes through; only a new session invalidates what was granted to the old one. */
   handleWelcome: (selfId: PeerId) => void;
+  /** The host's session turned this client away, so its notice withdrawing the grant never arrived. */
+  revoke: (host: PeerId) => void;
 }
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
@@ -46,8 +48,22 @@ export function useSharedFolderViewer(): SharedFolderViewer {
     setGranted(new Set());
   }, []);
 
+  const revoke = useCallback((host: PeerId): void => {
+    setGranted((prev) => {
+      if (!prev.has(host)) return prev;
+      const next = new Set(prev);
+      next.delete(host);
+      return next;
+    });
+  }, []);
+
   const spaceOff = useShareHost((h) => h.spaceOff);
+  // The server drops every notice while the owner's switch is off, a host's
+  // withdrawal included; hosts re-send to whoever is current when it comes back on.
+  useEffect(() => {
+    if (spaceOff) setGranted(new Set());
+  }, [spaceOff]);
   const browsable = usePresence((s) => browsableUserIds(s.spacePresence, store.getUserId(), granted, spaceOff), sameSet);
 
-  return { browsable, handleNotice, handleWelcome };
+  return { browsable, handleNotice, handleWelcome, revoke };
 }

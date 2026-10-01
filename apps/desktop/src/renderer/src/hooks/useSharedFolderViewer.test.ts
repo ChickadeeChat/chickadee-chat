@@ -69,6 +69,16 @@ describe('useSharedFolderViewer', () => {
     expect(browsable()).toEqual([]);
   });
 
+  it('forgets every grant while the owner has shared folders off, since a host cannot revoke one then', () => {
+    const { notice, browsable } = mount();
+    notice('h1', true);
+    const host = (spaceOff: boolean) =>
+      writeShareHost(shareHost({ enabled: false, ready: false, spaceId: 's', spaceName: undefined, spaceOff, spaces: {}, viewers: [] }));
+    act(() => host(true));
+    act(() => host(false));
+    expect(browsable()).toEqual(['host-2']);
+  });
+
   it('keeps the same set while presence changes nothing it shows', () => {
     const { hook } = mount();
     const first = hook.result.current.browsable;

@@ -255,6 +255,26 @@ describe('shared folder requester', () => {
     expect(hook.result.current.browsable.has('user-1')).toBe(false);
   });
 
+  it('stops offering a folder whose host turned this client away', async () => {
+    const { hook, deliver, sent } = mount();
+    for (const from of ['peer-1', 'peer-2', 'peer-3']) deliver(from, { type: 'shared-folder-notice', shared: true });
+    act(() => {
+      void hook.result.current.loadCatalog('user-1');
+      void hook.result.current.loadCatalog('user-3');
+      hook.result.current.download('user-2', 'P2', [{ ref: { path: 'Mods/a.txt', size: 3 }, name: 'a.txt', relDir: 'Mods' }], 'Mods');
+    });
+    await flush();
+    const requestTo = (to: string) =>
+      (sent.find((m) => m.type === 'shared-folder-fetch-request' && m.to === to) as Extract<ClientMessage, { type: 'shared-folder-fetch-request' }>).requestId;
+    deliver('peer-1', { type: 'shared-folder-fetch-cancel', requestId: requestTo('peer-1'), reason: 'denied' });
+    deliver('peer-2', { type: 'shared-folder-fetch-cancel', requestId: requestTo('peer-2'), reason: 'off' });
+    deliver('peer-3', { type: 'shared-folder-fetch-cancel', requestId: requestTo('peer-3'), reason: 'busy' });
+    await flush();
+    expect(hook.result.current.browsable.has('user-1')).toBe(false);
+    expect(hook.result.current.browsable.has('user-2')).toBe(false);
+    expect(hook.result.current.browsable.has('user-3')).toBe(true);
+  });
+
   it('accepts a catalog signal or cancel only from the host it asked', async () => {
     const { deliver, sent, hook } = mount();
     let result: unknown;
