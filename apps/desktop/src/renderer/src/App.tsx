@@ -26,9 +26,6 @@ import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
 import { useCustomStatus } from './hooks/useCustomStatus';
 import { useSetting } from './hooks/useSetting';
-import { normalizePositionColors } from './lib/soundboardPositions';
-import { useSoundboardBindings } from './hooks/useSoundboardBindings';
-import { useSoundboardTileSlots } from './hooks/useSoundboardTileSlots';
 import type { KeybindSettingKey } from './lib/keybindConflicts';
 import { armMidiLearn } from './lib/midiLearn';
 import { useMidiLearn } from './hooks/useMidiLearn';
@@ -263,26 +260,7 @@ export function App(): React.JSX.Element {
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
-  const [soundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
-  const [soundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
-  const [soundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
-  const [soundboardShowPeerIcons] = useSetting('soundboardShowPeerIcons');
-  const [soundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
-  const [soundboardKeybindDisplay] = useSetting('soundboardKeybindDisplay');
-  const soundboardTileSlots = useSoundboardTileSlots();
-  const [soundboardColorSource] = useSetting('soundboardColorSource');
-  const [rawSoundboardPositionColors] = useSetting('soundboardPositionColors');
-  // null IS clip mode, which is why the two settings collapse into ONE value:
-  // it is the sole dependency of the manifest memo in useSoundboardManifest, so a
-  // mode flip and a colour edit both move it. Threaded separately, forgetting
-  // either dep silently stops the re-broadcast. Read up here rather than beside
-  // the other positional settings because that hook is called above them.
-  const activePositionColors = useMemo(
-    () => (soundboardColorSource === 'position' ? normalizePositionColors(rawSoundboardPositionColors) : null),
-    [soundboardColorSource, rawSoundboardPositionColors],
-  );
-
   const [theme] = useSetting('theme');
   const [uiAccentColor] = useSetting('uiAccentColor');
   const [useSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
@@ -611,7 +589,6 @@ export function App(): React.JSX.Element {
     setMirror: signaling.setMirror,
     enabled: soundboardEnabled,
     customEnabled: soundboardCustomEnabled,
-    positionColors: activePositionColors,
   });
   const soundboardLibrary = useSoundboardLibrary();
   // The only clips this device will serve to a peer, and the only ones a peer
@@ -648,7 +625,6 @@ export function App(): React.JSX.Element {
     activeOwnHashes,
   });
 
-  const { hotkeys: soundboardHotkeys, groupHotkeys: soundboardGroupHotkeys } = useSoundboardBindings();
   const soundboardMidiActive = soundboardEnabled && soundboardCustomEnabled;
 
   // Send/drop entry points, the window-level drop guard, and the trust list.
@@ -1063,19 +1039,6 @@ export function App(): React.JSX.Element {
     soundboardPanelOpen && inRoom ? (
       <SoundboardPanel
         availability={soundboardSync.availability}
-        presetsEnabled={soundboardPresetsEnabled}
-        customEnabled={soundboardCustomEnabled}
-        peerSoundsEnabled={soundboardShowPeerSounds}
-        peerColorsEnabled={soundboardShowPeerColors}
-        peerIconsEnabled={soundboardShowPeerIcons}
-        peerLabelsEnabled={soundboardShowPeerLabels}
-        iconsEnabled={soundboardTileSlots.icons}
-        labelsEnabled={soundboardTileSlots.labels}
-        keybindDisplay={soundboardKeybindDisplay}
-        hotkeys={soundboardHotkeys}
-        groupHotkeys={soundboardGroupHotkeys}
-        ownPositionColors={activePositionColors}
-        selfName={displayName}
         selfAccent={selfColor}
         onTrigger={soundboardPlayback.triggerClip}
         subscribeRests={soundboardPlayback.subscribeRests}

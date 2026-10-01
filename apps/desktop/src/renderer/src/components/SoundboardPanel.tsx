@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Music, Search, Settings, X } from 'lucide-react';
-import type { SoundboardKeybindDisplay } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
 import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
+import { useSoundboardBindings } from '../hooks/useSoundboardBindings';
+import { usePositionColors, useSoundboardTileSlots } from '../hooks/useSoundboardTileSlots';
 import type { SoundboardAvailability } from '../hooks/useSoundboardFetch';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
 import { groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
@@ -29,31 +30,6 @@ export type SoundboardBlock = 'muted' | 'room-off' | null;
 interface SoundboardPanelProps {
   /** The sync's answer per peer clip, which lets an unplayable tile say WHICH it is: arriving, or not coming. */
   availability: SoundboardAvailability;
-  presetsEnabled: boolean;
-  /** Custom clips specifically — off hides both "My Sounds" and peers' clips; presets are unaffected. */
-  customEnabled: boolean;
-  /** Peer clips specifically — off hides other users' shared clips; presets and own sounds are unaffected. */
-  peerSoundsEnabled?: boolean;
-  /** Off paints peers' tiles the default surface, ignoring the colour their owner picked. Own tiles keep theirs. */
-  peerColorsEnabled?: boolean;
-  /** Off drops the glyph from peers' tiles only — the panel-wide `iconsEnabled` still decides the grid's geometry. */
-  peerIconsEnabled?: boolean;
-  /** Off drops the name from peers' tiles only — same division of labour as `peerIconsEnabled`. */
-  peerLabelsEnabled?: boolean;
-  /** Show a glyph on each tile. Off centres the label instead and shrinks the tile. */
-  iconsEnabled: boolean;
-  /** Show the sound name on each tile. Off centres the glyph instead (or empty pad if icons are off). */
-  labelsEnabled: boolean;
-  /** Replace a tile's icon or label with its trigger key, where it has one. */
-  keybindDisplay: SoundboardKeybindDisplay;
-  /** Index-aligned accelerators for the trigger positions; position N is ownClips[N]. */
-  hotkeys: string[];
-  /** Group id -> accelerator for bank buttons. */
-  groupHotkeys?: Record<string, string>;
-  /** Index-aligned tile colours for the same positions when colouring by position, else null. */
-  ownPositionColors?: readonly string[] | null;
-  /** The local user's display name — heads their own section, exactly as a peer's name heads theirs. */
-  selfName: string;
   /** The local user's identity colour — tints their section heading and outlines their tiles. Peers' come off their presence entry. */
   selfAccent: string;
   onTrigger: (source: SoundboardClipSource, clipId: string) => void;
@@ -82,25 +58,26 @@ interface SoundboardPanelProps {
  */
 export function SoundboardPanel({
   availability,
-  presetsEnabled,
-  customEnabled,
-  peerSoundsEnabled = true,
-  peerColorsEnabled = true,
-  peerIconsEnabled = true,
-  peerLabelsEnabled = true,
-  iconsEnabled,
-  labelsEnabled,
-  keybindDisplay,
-  hotkeys,
-  groupHotkeys,
-  ownPositionColors,
-  selfName,
   selfAccent,
   onTrigger,
   subscribeRests,
   block = null,
   onOpenSettings,
 }: SoundboardPanelProps): React.JSX.Element {
+  const [presetsEnabled] = useSetting('soundboardPresetsEnabled');
+  // Custom clips specifically: off hides both "My Sounds" and peers' clips; presets are unaffected.
+  const [customEnabled] = useSetting('soundboardCustomEnabled');
+  const [peerSoundsEnabled] = useSetting('soundboardShowPeerSounds');
+  const [peerColorsEnabled] = useSetting('soundboardShowPeerColors');
+  // Peers' tiles only: the panel-wide icon and label slots still decide the grid's geometry.
+  const [peerIconsEnabled] = useSetting('soundboardShowPeerIcons');
+  const [peerLabelsEnabled] = useSetting('soundboardShowPeerLabels');
+  const { icons: iconsEnabled, labels: labelsEnabled } = useSoundboardTileSlots();
+  const [keybindDisplay] = useSetting('soundboardKeybindDisplay');
+  const { hotkeys, groupHotkeys } = useSoundboardBindings();
+  const ownPositionColors = usePositionColors();
+  // Heads your own section, exactly as a peer's name heads theirs.
+  const [selfName] = useSetting('displayName');
   // Only the ACTIVE clips become tiles, but the bank chips read the whole
   // library: which groups hold anything is something the active set cannot say.
   const { active: ownClips, clips: allOwnClips, groups: ownGroups } = useSoundboardLibrary();
@@ -252,7 +229,7 @@ export function SoundboardPanel({
         <div ref={banksRef} className="soundboard-panel__banks" role="group" aria-label="Sound banks">
           {banks.map((bank) => {
             const turnsOn = groupToggleTurnsOn(bank.state);
-            const groupKey = groupHotkeys?.[bank.id];
+            const groupKey = groupHotkeys[bank.id];
             return (
               <button
                 key={bank.id}

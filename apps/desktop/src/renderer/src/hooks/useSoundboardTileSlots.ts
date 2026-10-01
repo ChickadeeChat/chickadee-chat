@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
+import { normalizePositionColors } from '../lib/soundboardPositions';
 import { useSetting } from './useSetting';
 
 /**
- * Whether soundboard tiles show their icon and their label, as App's panel and
+ * Whether soundboard tiles show their icon and their label, as the panel and
  * Settings both read it. A trigger key goes in the icon's slot or the label's, so
  * that slot is forced on for as long as it does.
  *
@@ -25,4 +27,15 @@ export function useSoundboardTileSlots() {
     setIconsEnabled,
     setLabelsEnabled,
   };
+}
+
+/**
+ * Per-POSITION tile colours while the user colours by position, else null: null
+ * IS clip mode, which is why the two settings collapse into ONE value. The
+ * manifest keys its memo on it, so a mode flip and a colour edit both move it.
+ */
+export function usePositionColors(): readonly string[] | null {
+  const [source] = useSetting('soundboardColorSource');
+  const [raw] = useSetting('soundboardPositionColors');
+  return useMemo(() => (source === 'position' ? normalizePositionColors(raw) : null), [source, raw]);
 }

@@ -5,6 +5,7 @@ import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import type { ClientMessage, Peer, ServerMessage, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
 import { subscribeSoundboardLibrary } from '../lib/soundboardLibrary';
 import { resetPresence, writePresence } from '../lib/presence';
+import { writeSettings } from '../lib/settings';
 import { applyPresenceUpdate } from '../hooks/presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from '../hooks/useSoundboardSync';
 import { FakeDataChannel, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
@@ -57,7 +58,19 @@ beforeAll(() => {
   subscribeSoundboardLibrary(() => {});
 });
 
-beforeEach(() => resetPresence());
+beforeEach(() => {
+  resetPresence();
+  writeSettings({
+    displayName: 'Alice',
+    soundboardPresetsEnabled: true,
+    soundboardCustomEnabled: true,
+    soundboardIconsEnabled: true,
+    soundboardLabelsEnabled: true,
+    soundboardKeybindDisplay: 'off',
+    soundboardHotkeys: [],
+    soundboardMutedUsers: [],
+  });
+});
 
 afterEach(() => {
   cleanup();
@@ -65,13 +78,6 @@ afterEach(() => {
 });
 
 const baseProps = {
-  presetsEnabled: true,
-  customEnabled: true,
-  iconsEnabled: true,
-  labelsEnabled: true,
-  keybindDisplay: 'off' as const,
-  hotkeys: [],
-  selfName: 'Alice',
   selfAccent: '#ff6700',
   onTrigger: vi.fn(),
   subscribeRests: () => () => {},

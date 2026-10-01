@@ -3,21 +3,13 @@ import type { SoundboardClipMeta } from '@chickadee/shared';
 import { deriveSharedClipMeta } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
 import { useSoundboardLibrary } from './useSoundboardLibrary';
+import { usePositionColors } from './useSoundboardTileSlots';
 
 export interface SoundboardManifestArgs {
   setMirror: SetMirror;
   enabled: boolean;
   /** Custom clips specifically — off stops syncing them out and stops adding new ones, without deleting what's already local. */
   customEnabled: boolean;
-  /**
-   * Per-POSITION tile colours when the user colours by position, else null. Advertised
-   * in place of each clip's own colour, so peers see the pad layout too.
-   *
-   * It arrives here because the manifest broadcast is the one thing a settings
-   * key cannot reach on its own: this is derived from `library`, which a position
-   * recolour does not touch.
-   */
-  positionColors: readonly string[] | null;
 }
 
 /**
@@ -31,9 +23,10 @@ export function useSoundboardManifest({
   setMirror,
   enabled,
   customEnabled,
-  positionColors,
 }: SoundboardManifestArgs): void {
   const library = useSoundboardLibrary();
+  // Advertised in place of each clip's own colour, so peers see the pad layout too.
+  const positionColors = usePositionColors();
 
   // Disabled (either flag) yields an EMPTY manifest — an explicit retraction to
   // already-connected peers, not just a locally-hidden button. Only

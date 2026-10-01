@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { createLocalPeer } from '../lib/localPeer';
+import { writeSettings } from '../lib/settings';
 import { useSoundboardManifest } from './useSoundboardManifest';
 
 /**
@@ -48,14 +49,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function setup(positionColors: readonly string[] | null = null) {
+async function setup() {
+  writeSettings({ soundboardColorSource: 'clip' });
   const send = vi.fn();
   const peer = createLocalPeer(send);
-  const { rerender } = renderHook(
-    (colors: readonly string[] | null) =>
-      useSoundboardManifest({ setMirror: peer.set, enabled: true, customEnabled: true, positionColors: colors }),
-    { initialProps: positionColors },
-  );
+  renderHook(() => useSoundboardManifest({ setMirror: peer.set, enabled: true, customEnabled: true }));
   // The mirror is module-level, so each test starts from an empty library.
   change([]);
   // Flush the mount's listLibrary() promise and the initial empty broadcast.
@@ -63,7 +61,7 @@ async function setup(positionColors: readonly string[] | null = null) {
     await vi.advanceTimersByTimeAsync(1000);
   });
   send.mockClear();
-  return { send, peer, rerender };
+  return { send, peer };
 }
 
 /** One library mutation, as main's manifest-changed push delivers it. */
@@ -146,7 +144,7 @@ describe('useSoundboardManifest', () => {
   // so this is the one advertised field a library mutation cannot carry. Drop
   // `positionColors` from the meta memo's deps and this is the only test that fails.
   it('re-broadcasts when only the position colours change, with the library untouched', async () => {
-    const { send, rerender } = await setup(null);
+    const { send } = await setup();
 
     change([clip('a', true)]);
     await act(async () => {
@@ -155,7 +153,7 @@ describe('useSoundboardManifest', () => {
     expect(send.mock.calls[0][0].clips[0]).not.toHaveProperty('color');
     send.mockClear();
 
-    rerender(['#8b5cf6']);
+    act(() => writeSettings({ soundboardColorSource: 'position', soundboardPositionColors: ['#8b5cf6'] }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
