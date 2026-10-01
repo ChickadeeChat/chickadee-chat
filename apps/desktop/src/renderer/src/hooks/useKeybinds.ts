@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { parseBindingId, type KeybindSettingKey } from '../lib/keybindConflicts';
-import { collectKeyBindings, keyBindingsSignature, type KeyBindingSources } from '../lib/keyBindings';
+import { KEYBIND_SETTING_KEYS, parseBindingId, type KeybindSettingKey } from '../lib/keybindConflicts';
+import { collectKeyBindings, keyBindingsSignature } from '../lib/keyBindings';
+import { readSetting } from '../lib/settings';
 import { isTextEntryTarget } from '../lib/soundboardPositions';
+import { useSetting } from './useSetting';
+import { useSoundboardBindings } from './useSoundboardBindings';
+import { useSoundboardLibrary } from './useSoundboardLibrary';
 
 /** What a bindable action does; `start`/`stop` only for the actions with a Hold mode. */
 export interface KeybindAction {
@@ -11,10 +15,7 @@ export interface KeybindAction {
 }
 
 export interface KeybindsArgs {
-  sources: KeyBindingSources;
   actions: Record<KeybindSettingKey, KeybindAction>;
-  /** Anything absent is toggle-only; only the three actions with a Hold mode differ. */
-  holdModes: Partial<Record<KeybindSettingKey, 'hold' | 'toggle'>>;
   /** Fire the clip at a trigger position. */
   triggerPosition: (position: number) => void;
   /** Flip a soundboard group between active and inactive. */
@@ -26,6 +27,13 @@ export interface Keybinds {
   dispatch: (id: string, edge: 'press' | 'release', source: 'key' | 'midi') => void;
 }
 
+/** The setting holding each Hold-capable action's mode; every other action is toggle-only. */
+const HOLD_MODE_SETTINGS: Partial<Record<KeybindSettingKey, 'pttMode' | 'muteMode' | 'deafenMode'>> = {
+  pushToTalkKey: 'pttMode',
+  muteKey: 'muteMode',
+  deafenKey: 'deafenMode',
+};
+
 /**
  * One registry: every binding resolved once and pushed to main as one list, and
  * every edge — a key from main, a pad from `useMidiTriggers` — dispatched here.
@@ -34,15 +42,26 @@ export interface Keybinds {
  * is what lets both adapters share this: the hold/toggle rule is applied once,
  * here, the way main's own key handlers used to apply it to keys alone.
  */
-export function useKeybinds({
-  sources,
-  actions,
-  holdModes,
-  triggerPosition,
-  toggleGroup,
-}: KeybindsArgs): Keybinds {
+export function useKeybinds({ actions, triggerPosition, toggleGroup }: KeybindsArgs): Keybinds {
+  // A constant list, so these run in the same order every render.
+  const keys = Object.fromEntries(KEYBIND_SETTING_KEYS.map((key) => [key, useSetting(key)[0]])) as Record<KeybindSettingKey, string>;
+  const [soundboardGlobal] = useSetting('soundboardHotkeysGlobal');
+  const [chatEnabled] = useSetting('chatEnabled');
+  const [soundboardEnabled] = useSetting('soundboardEnabled');
+  const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
+  const { hotkeys, groupHotkeys } = useSoundboardBindings();
+  const { groups } = useSoundboardLibrary();
   // Cheap enough to rebuild per render; the push keys on the signature below.
-  const bindings = collectKeyBindings(sources);
+  const bindings = collectKeyBindings({
+    keys,
+    positionKeys: hotkeys,
+    groupKeys: groupHotkeys,
+    groups,
+    soundboardGlobal,
+    soundboardActive: soundboardEnabled && soundboardCustomEnabled,
+    chatEnabled,
+    soundboardEnabled,
+  });
   const signature = keyBindingsSignature(bindings);
 
   const bindingsRef = useRef(bindings);
@@ -62,7 +81,8 @@ export function useKeybinds({
     }
     const action = actionsRef.current[binding.key];
     if (!action) return;
-    const hold = holdModesRef.current[binding.key] === 'hold';
+    const modeSetting = HOLD_MODE_SETTINGS[binding.key];
+    const hold = modeSetting !== undefined && readSetting(modeSetting) === 'hold';
     if (edge === 'press') (hold && action.start ? action.start : action.toggle)();
     else if (hold && action.stop) action.stop();
   });
@@ -71,8 +91,6 @@ export function useKeybinds({
   // and every callback below changes identity on most renders.
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
-  const holdModesRef = useRef(holdModes);
-  holdModesRef.current = holdModes;
   const triggerPositionRef = useRef(triggerPosition);
   triggerPositionRef.current = triggerPosition;
   const toggleGroupRef = useRef(toggleGroup);

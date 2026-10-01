@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { readSetting } from '../lib/settings';
 
 const ATTACK_MS = 5; // open near-instantly once the level crosses the threshold
 const HYSTERESIS = 0.7; // close at threshold * HYSTERESIS
@@ -11,11 +12,6 @@ const COMPUTE_INTERVAL_MS = 20;
 interface UseVoiceActivationOpts {
   /** Run the gate only when in voice mode, in a room, and not paused/muted. */
   active: boolean;
-  /** RMS open threshold (0..1); the close threshold is threshold * HYSTERESIS. */
-  threshold: number;
-  /** Hangover: how long (ms) to hold the gate open after the level drops, so
-   *  trailing word-ends and short pauses aren't clipped. */
-  releaseMs: number;
   /**
    * Sits on the gain node BEFORE the transmit gate, so it carries the live mic
    * signal even while the gate is closed — reading the gated output stream would
@@ -32,24 +28,16 @@ interface UseVoiceActivationOpts {
  *   - Attack: open once the level has been above the threshold for ATTACK_MS;
  *     the short window rejects single-frame transients like clicks.
  *   - Release: stay open until the level has been below the CLOSE threshold for
- *     `releaseMs` continuously, so brief pauses don't clip speech.
+ *     `vadReleaseMs` continuously, so brief pauses don't clip speech.
  *
  * Hysteresis (close threshold < open threshold) avoids chattering near the line.
  * onVoiceChange fires only on real edges, so the gate can take it raw.
  */
 export function useVoiceActivation({
   active,
-  threshold,
-  releaseMs,
   analyserNode,
   onVoiceChange,
 }: UseVoiceActivationOpts): void {
-  // Keep the latest tunables without restarting the analyser loop each change.
-  const thresholdRef = useRef(threshold);
-  thresholdRef.current = threshold;
-  const releaseMsRef = useRef(releaseMs);
-  releaseMsRef.current = releaseMs;
-
   useEffect(() => {
     if (!active || !analyserNode) return;
 
@@ -70,7 +58,8 @@ export function useVoiceActivation({
         sumSquares += centered * centered;
       }
       const rms = Math.sqrt(sumSquares / samples.length);
-      const onLevel = thresholdRef.current;
+      // Read per tick, so a dragged slider applies without restarting the loop or rendering anything.
+      const onLevel = readSetting('vadThreshold');
       const offLevel = onLevel * HYSTERESIS;
 
       if (!open) {
@@ -86,12 +75,12 @@ export function useVoiceActivation({
           aboveSince = 0;
         }
       } else {
-        // Release/hangover: hold open until below threshold for releaseMs straight.
+        // Release/hangover: hold open until below threshold for `vadReleaseMs` straight.
         if (rms > offLevel) {
           belowSince = 0; // speech resumes → cancel the pending close
         } else {
           if (belowSince === 0) belowSince = now;
-          if (now - belowSince >= releaseMsRef.current) {
+          if (now - belowSince >= readSetting('vadReleaseMs')) {
             open = false;
             aboveSince = 0;
             onVoiceChange(false);

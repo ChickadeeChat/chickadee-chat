@@ -45,7 +45,6 @@ const MEDIA: MediaSettings = {
   echoCancellation: true,
   autoGainControl: true,
   inputDeviceId: '',
-  micVolume: 1,
   cameraDeviceId: '',
   cameraResolution: '720p',
   cameraFramerate: '30',

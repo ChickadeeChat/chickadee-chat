@@ -29,8 +29,9 @@ import { useSetting } from './hooks/useSetting';
 import { normalizePositionColors } from './lib/soundboardPositions';
 import { useSoundboardBindings } from './hooks/useSoundboardBindings';
 import { useSoundboardTileSlots } from './hooks/useSoundboardTileSlots';
-import { gateKeybindNotes, normalizeKeybindMidiNotes, resolveNoteBindings } from './lib/midiBindings';
-import { parseBindingId, type KeybindSettingKey } from './lib/keybindConflicts';
+import type { KeybindSettingKey } from './lib/keybindConflicts';
+import { armMidiLearn } from './lib/midiLearn';
+import { useMidiLearn } from './hooks/useMidiLearn';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
@@ -231,23 +232,6 @@ export function App(): React.JSX.Element {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [inputMode] = useSetting('inputMode');
-  const [vadThreshold] = useSetting('vadThreshold');
-  const [vadReleaseMs] = useSetting('vadReleaseMs');
-  const [pushToTalkKey] = useSetting('pushToTalkKey');
-  const [pttMode] = useSetting('pttMode');
-  const [pttReleaseMs] = useSetting('pttReleaseMs');
-  const [muteKey] = useSetting('muteKey');
-  const [muteMode] = useSetting('muteMode');
-  const [deafenKey] = useSetting('deafenKey');
-  const [deafenMode] = useSetting('deafenMode');
-  const [cameraKey] = useSetting('cameraKey');
-  const [screenShareKey] = useSetting('screenShareKey');
-  const [chatPanelKey] = useSetting('chatPanelKey');
-  const [soundboardPanelKey] = useSetting('soundboardPanelKey');
-  const [ttsToggleKey] = useSetting('ttsToggleKey');
-  const [ttsStopKey] = useSetting('ttsStopKey');
-  const [leaveRoomKey] = useSetting('leaveRoomKey');
-  const [compactModeKey] = useSetting('compactModeKey');
 
   // Per-peer volume + click-to-silence (silence = volume 0, persisted by userId).
   const { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds, resetAll: resetPeerVolumes } =
@@ -269,7 +253,6 @@ export function App(): React.JSX.Element {
   }, [outputDeviceId]);
 
   const [presenceTtsEnabled] = useSetting('presenceTtsEnabled');
-  const [presencePulseEnabled] = useSetting('presencePulseEnabled');
 
   // Focus/visibility (gates animations + video decode). On focus gain, stop any
   // queued read-aloud backlog.
@@ -285,7 +268,6 @@ export function App(): React.JSX.Element {
   const [chatShowAvatars] = useSetting('chatShowAvatars');
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
-  const [soundboardVolume] = useSetting('soundboardVolume');
   const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
   const [soundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
@@ -407,11 +389,7 @@ export function App(): React.JSX.Element {
   // One owner of whether the mic is open. Push-to-talk, mute, the voice gate and
   // the input mode all feed it, and it is the only caller of setMicEnabled left.
   const voice = useVoiceGate({
-    inputMode,
     inRoom,
-    pttReleaseMs,
-    vadThreshold,
-    vadReleaseMs,
     analyserNode: mesh.analyserNode,
     localStream: mesh.localStream,
     setMicEnabled: mesh.setMicEnabled,
@@ -673,8 +651,6 @@ export function App(): React.JSX.Element {
     subscribe: signaling.subscribe,
     send: signaling.send,
     enabled: soundboardEnabled,
-    volume: soundboardVolume,
-    mutedUserIds: soundboardMutedUsers,
     blocked: soundboardBlock !== null,
     customEnabled: soundboardCustomEnabled,
     activeOwnHashes,
@@ -690,58 +666,8 @@ export function App(): React.JSX.Element {
     activeOwnHashes,
   });
 
-  const {
-    hotkeys: soundboardHotkeys,
-    midiNotes: soundboardMidiNotes,
-    groupHotkeys: soundboardGroupHotkeys,
-    groupMidiNotes: soundboardGroupMidiNotes,
-    setNoteAt,
-    setGroupNote,
-  } = useSoundboardBindings();
-  const [soundboardHotkeysGlobal] = useSetting('soundboardHotkeysGlobal');
-  const [midiEnabled] = useSetting('midiEnabled');
-  const [rawKeybindMidiNotes, applyKeybindMidiNotes] = useSetting('keybindMidiNotes');
-  const keybindMidiNotes = useMemo(() => normalizeKeybindMidiNotes(rawKeybindMidiNotes), [rawKeybindMidiNotes]);
-  const [midiLearnTarget, setMidiLearnTarget] = useState<string | null>(null);
-  // Armed on a group that has since been deleted, the learn would swallow the
-  // next pad press into a binding for a group no longer there.
-  useEffect(() => {
-    const armed = midiLearnTarget ? parseBindingId(midiLearnTarget) : null;
-    if (armed?.kind === 'group' && !soundboardLibrary.groups.some((g) => g.id === armed.id)) {
-      setMidiLearnTarget(null);
-    }
-  }, [midiLearnTarget, soundboardLibrary.groups]);
-
-  // Notes are gated exactly as the accelerators below are blanked to '', so a
-  // switched-off feature can't be driven from a pad either. The soundboard's
-  // notes must DROP OUT of the map rather than merely no-op, or an inert
-  // position would still shadow an action bound to the same note.
+  const { hotkeys: soundboardHotkeys, groupHotkeys: soundboardGroupHotkeys } = useSoundboardBindings();
   const soundboardMidiActive = soundboardEnabled && soundboardCustomEnabled;
-  const midiBindings = useMemo(
-    () =>
-      resolveNoteBindings({
-        keybindNotes: gateKeybindNotes(keybindMidiNotes, { chatEnabled, soundboardEnabled }),
-        positionNotes: soundboardMidiActive ? soundboardMidiNotes : [],
-        groupNotes: soundboardMidiActive ? soundboardGroupMidiNotes : {},
-        groups: soundboardLibrary.groups,
-      }),
-    [
-      keybindMidiNotes, chatEnabled, soundboardEnabled, soundboardMidiActive,
-      soundboardMidiNotes, soundboardGroupMidiNotes, soundboardLibrary.groups,
-    ],
-  );
-
-  const handleMidiLearned = useCallback(
-    (id: string, note: number) => {
-      setMidiLearnTarget(null);
-      const target = parseBindingId(id);
-      if (!target) return;
-      if (target.kind === 'position') setNoteAt(target.position, note);
-      else if (target.kind === 'group') setGroupNote(target.id, note);
-      else applyKeybindMidiNotes({ ...keybindMidiNotes, [target.key]: note });
-    },
-    [setNoteAt, setGroupNote, applyKeybindMidiNotes, keybindMidiNotes],
-  );
 
   // Send/drop entry points, the window-level drop guard, and the trust list.
   const {
@@ -845,7 +771,6 @@ export function App(): React.JSX.Element {
     currentRoomName: currentRoom?.label ?? '',
     windowVisible,
     windowFocused,
-    presencePulseEnabled,
   });
 
   // Comma-joined ids currently sharing their screen (a '_self' sentinel plus
@@ -865,7 +790,6 @@ export function App(): React.JSX.Element {
     currentRoomId,
     micButtonOn,
     readMuted: voice.readMuted,
-    inputMode,
     inRoom,
     sharingIds: sharingScreenIdsStr,
     spotlightHolderId: spotlightHolderId,
@@ -890,22 +814,7 @@ export function App(): React.JSX.Element {
   };
 
   const keybinds = useKeybinds({
-    sources: {
-      keys: {
-        pushToTalkKey, muteKey, deafenKey, cameraKey, screenShareKey, chatPanelKey,
-        soundboardPanelKey, ttsToggleKey, ttsStopKey, leaveRoomKey, compactModeKey,
-      },
-      positionKeys: soundboardHotkeys,
-      groupKeys: soundboardGroupHotkeys,
-      groups: soundboardLibrary.groups,
-      soundboardGlobal: soundboardHotkeysGlobal,
-      soundboardActive: soundboardMidiActive,
-      chatEnabled,
-      soundboardEnabled,
-    },
     actions: keybindActions,
-    // Everything else is toggle-only, so an absent entry is the common case.
-    holdModes: { pushToTalkKey: pttMode, muteKey: muteMode, deafenKey: deafenMode },
     triggerPosition: (position) => {
       if (!soundboardMidiActive) return;
       const clip = readSoundboardLibrary().active[position];
@@ -916,14 +825,13 @@ export function App(): React.JSX.Element {
     },
   });
 
-  const midiStatus = useMidiTriggers({
-    enabled: midiEnabled,
-    bindings: midiBindings,
+  useMidiTriggers({
     onPress: (id) => keybinds.dispatch(id, 'press', 'midi'),
     onRelease: (id) => keybinds.dispatch(id, 'release', 'midi'),
-    learnTarget: midiLearnTarget,
-    onLearned: handleMidiLearned,
   });
+  const midiAvailable = useMidiLearn((m) => m.available);
+  const midiDeviceCount = useMidiLearn((m) => m.deviceCount);
+  const midiLearnTarget = useMidiLearn((m) => m.learnTarget);
 
   // Audio/video device lists for Settings and the chevron menus, which exist only in a room.
   const devices = useMediaDevices(inRoom || settingsOpen);
@@ -1752,10 +1660,10 @@ export function App(): React.JSX.Element {
             resetPeerVolumes();
             resetPeerScreenVolumes();
           }}
-          midiAvailable={midiStatus.available}
-          midiDeviceCount={midiStatus.deviceCount}
+          midiAvailable={midiAvailable}
+          midiDeviceCount={midiDeviceCount}
           midiLearnTarget={midiLearnTarget}
-          onChangeMidiLearnTarget={setMidiLearnTarget}
+          onChangeMidiLearnTarget={armMidiLearn}
           onClearChatHistory={chat.clearView}
           analyserNode={mesh.analyserNode}
           onClose={() => setSettingsTarget(null)}

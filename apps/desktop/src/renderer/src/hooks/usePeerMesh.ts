@@ -159,7 +159,6 @@ export function usePeerMesh(
   const [echoCancellation] = useSetting('echoCancellation');
   const [autoGainControl] = useSetting('autoGainControl');
   const [inputDeviceId] = useSetting('inputDeviceId');
-  const [micVolume] = useSetting('micVolume');
   const [cameraDeviceId] = useSetting('cameraDeviceId');
   const [cameraResolution] = useSetting('cameraResolution');
   const [cameraFramerate] = useSetting('cameraFramerate');
@@ -169,7 +168,7 @@ export function usePeerMesh(
   const [audioQuality] = useSetting('audioQuality');
   const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const media: MediaSettings = {
-    noiseSuppression, echoCancellation, autoGainControl, inputDeviceId, micVolume,
+    noiseSuppression, echoCancellation, autoGainControl, inputDeviceId,
     cameraDeviceId, cameraResolution, cameraFramerate, screenResolution, screenFramerate,
     videoQuality, audioQuality, stageKind, stageWatcherCount,
     uploadBudgetBps: uploadBudgetMbps > 0 ? uploadBudgetMbps * 1_000_000 : 0,
@@ -189,7 +188,7 @@ export function usePeerMesh(
   profileRef.current = profile;
 
   // Narrower than the profile: pushing sender parameters is not free, so a
-  // mic-volume change must not renegotiate encoding on every link.
+  // mic or camera change must not renegotiate encoding on every link.
   const encodingKey = encodingSignature(media);
 
   // In a ref so the stable message handler reads the latest.
@@ -234,7 +233,6 @@ export function usePeerMesh(
   } = useLocalMedia({
     setOutbound,
     profileRef,
-    micVolume: profile.micVolume,
     disposedRef,
   });
   // endCall is a stable callback, so it reaches the current reset through a ref.

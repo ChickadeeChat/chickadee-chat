@@ -4,16 +4,12 @@ import type { SetMirror } from '../lib/localPeer';
 import { playCue } from '../lib/sfx';
 import { readSetting, writeSetting } from '../lib/settings';
 import { readTransmitting, subscribeTransmitting } from '../lib/transmit';
+import { useSetting } from './useSetting';
 import { useVoiceActivation } from './useVoiceActivation';
 import type { KeybindAction } from './useKeybinds';
 
 export interface VoiceGateArgs {
-  inputMode: 'voice' | 'ptt';
   inRoom: boolean;
-  /** Hangover after a push-to-talk key comes up; 0 closes at once. */
-  pttReleaseMs: number;
-  vadThreshold: number;
-  vadReleaseMs: number;
   analyserNode: AnalyserNode | null;
   localStream: MediaStream | null;
   setMicEnabled: (on: boolean) => void;
@@ -49,11 +45,7 @@ export interface VoiceGate {
  * the UI renders them.
  */
 export function useVoiceGate({
-  inputMode,
   inRoom,
-  pttReleaseMs,
-  vadThreshold,
-  vadReleaseMs,
   analyserNode,
   localStream,
   setMicEnabled,
@@ -64,6 +56,7 @@ export function useVoiceGate({
   // mute the next launch with nothing on screen saying why.
   const [muted, setMuted] = useState(() => readSetting('startMuted'));
   const [deafened, setDeafened] = useState(() => readSetting('startDeafened'));
+  const [inputMode] = useSetting('inputMode');
 
   const stateRef = useRef<VoiceGateState>({ muted, pttHeld: false, hangover: false, vadOpen: false });
   const modeRef = useRef(inputMode);
@@ -127,6 +120,8 @@ export function useVoiceGate({
 
   const pttStop = useCallback(() => {
     stateRef.current.pttHeld = false;
+    // The hangover after the key comes up; 0 closes at once.
+    const pttReleaseMs = readSetting('pttReleaseMs');
     if (pttReleaseMs <= 0) {
       stateRef.current.hangover = false;
       apply();
@@ -137,7 +132,7 @@ export function useVoiceGate({
     stateRef.current.hangover = true;
     armRelease(pttReleaseMs);
     apply();
-  }, [apply, armRelease, pttReleaseMs]);
+  }, [apply, armRelease]);
 
   const pttToggle = useCallback(() => {
     if (stateRef.current.muted) {
@@ -155,8 +150,6 @@ export function useVoiceGate({
   const vadActive = inputMode === 'voice' && inRoom && !muted;
   useVoiceActivation({
     active: vadActive,
-    threshold: vadThreshold,
-    releaseMs: vadReleaseMs,
     analyserNode,
     onVoiceChange: useCallback((open: boolean) => {
       stateRef.current.vadOpen = open;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { getSharedAudioContext } from '../lib/audioContext';
-import { onSettingChange, writeSetting } from '../lib/settings';
+import { onSettingChange, readSetting, writeSetting } from '../lib/settings';
 import { writeTransmitting } from '../lib/transmit';
 import { createMicProcessingGraph, isStaleDeviceError } from '../webrtc/mediaConstraints';
 import { deriveMediaProfile, type MediaProfile } from '../webrtc/mediaProfile';
@@ -11,8 +11,6 @@ export interface LocalMediaArgs {
   /** Sends a change to every link. */
   setOutbound: (change: Partial<Outbound>) => void;
   profileRef: RefObject<MediaProfile>;
-  /** The current mic volume, applied live to the gain node. */
-  micVolume: number;
   /** Set once the mesh is torn down, so an in-flight permission prompt is discarded. */
   disposedRef: RefObject<boolean>;
 }
@@ -39,7 +37,7 @@ export interface LocalMedia {
  * device track instead, which is why both streams are held here.
  */
 export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
-  const { setOutbound, profileRef, micVolume, disposedRef } = args;
+  const { setOutbound, profileRef, disposedRef } = args;
 
   const audioContextRef = useRef<AudioContext | null>(null);
   const gainNodeRef = useRef<GainNode | null>(null);
@@ -122,7 +120,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
 
         // Without an AudioContext the raw stream is sent as is: no volume control or analysis.
         const ctx = getSharedAudioContext();
-        const graph = ctx ? createMicProcessingGraph(ctx, stream, profileRef.current.micVolume) : null;
+        const graph = ctx ? createMicProcessingGraph(ctx, stream, readSetting('micVolume')) : null;
         const sending = graph?.processedStream ?? stream;
         if (graph) {
           audioContextRef.current = ctx;
@@ -162,12 +160,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     localStreamPromiseRef.current = promise;
     return promise;
   }, [acquireMicStream, handleMicTrackEnded]);
-
-  useEffect(() => {
-    if (gainNodeRef.current) {
-      gainNodeRef.current.gain.value = micVolume;
-    }
-  }, [micVolume]);
 
   const prepareMedia = useCallback(() => {
     void ensureLocalStream();
@@ -238,7 +230,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         let nextStream: MediaStream;
         if (ctx) {
           const { gainNode, analyserNode: newAnalyser, processedStream } =
-            createMicProcessingGraph(ctx, newRaw, profileRef.current.micVolume);
+            createMicProcessingGraph(ctx, newRaw, readSetting('micVolume'));
           if (gainNodeRef.current) gainNodeRef.current.disconnect();
           if (analyserNodeRef.current) analyserNodeRef.current.disconnect();
           gainNodeRef.current = gainNode;
@@ -281,6 +273,10 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   // Bound on the write rather than on one control, so every writer reaches the
   // live mic: Settings, the control bar, Reset and Import.
   useEffect(() => onSettingChange('inputDeviceId', setInputDevice), [setInputDevice]);
+  // An effect, not a subscription: a dragged volume reaches the gain node and renders nothing.
+  useEffect(() => onSettingChange('micVolume', (volume) => {
+    if (gainNodeRef.current) gainNodeRef.current.gain.value = volume;
+  }), []);
   useEffect(() => onSettingChange('noiseSuppression', setNoiseSuppression), [setNoiseSuppression]);
   useEffect(() => onSettingChange('echoCancellation', setEchoCancellation), [setEchoCancellation]);
   useEffect(() => onSettingChange('autoGainControl', setAutoGainControl), [setAutoGainControl]);

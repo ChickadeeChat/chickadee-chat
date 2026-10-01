@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
+import { writeSettings } from '../lib/settings';
 import { clearDecodedCache, type SoundboardClipSource } from '../lib/soundboardPlayer';
 import { resolveAccentColor } from '../lib/userColors';
 import { BOARD_REST } from '../lib/soundboardTriggers';
@@ -70,6 +71,7 @@ const SELF_COLOR = '#ff6700';
 
 beforeEach(() => {
   resetPresence();
+  writeSettings({ soundboardVolume: 1, soundboardMutedUsers: [] });
   vi.useFakeTimers();
   vi.setSystemTime(T0);
   vi.clearAllMocks();
@@ -113,8 +115,6 @@ function mount({ peers = [ada], ...initial }: Props & { peers?: Peer[] } = {}) {
           sent.push(m);
         },
         enabled: true,
-        volume: 1,
-        mutedUserIds: [],
         blocked: false,
         customEnabled: true,
         activeOwnHashes: new Set<string>(),
@@ -262,7 +262,8 @@ describe("a peer's press", () => {
   });
 
   it('drops a sender whose sounds we muted, leaving the clip unrested', () => {
-    const { deliver, spawnFloat, rests } = mount({ mutedUserIds: ['user-ada'] });
+    writeSettings({ soundboardMutedUsers: ['user-ada'] });
+    const { deliver, spawnFloat, rests } = mount();
     deliver('peer-ada', 'preset', 'air-horn');
     expect(player.played).toEqual([]);
     expect(spawnFloat).not.toHaveBeenCalled();
@@ -382,8 +383,8 @@ describe('a press that found no bytes', () => {
   });
 
   it('is dropped once the sender is muted', async () => {
-    const { hook } = await held();
-    hook.rerender({ mutedUserIds: ['user-ada'] });
+    await held();
+    writeSettings({ soundboardMutedUsers: ['user-ada'] });
     act(() => cacheAdded?.('h1'));
     expect(player.played).toEqual([]);
   });

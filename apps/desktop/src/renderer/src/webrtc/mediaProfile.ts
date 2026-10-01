@@ -8,7 +8,6 @@ export interface MediaSettings {
   echoCancellation: boolean;
   autoGainControl: boolean;
   inputDeviceId: string;
-  micVolume: number;
   cameraDeviceId: string;
   cameraResolution: string;
   cameraFramerate: string;
@@ -26,7 +25,6 @@ export interface MediaSettings {
 
 /** Everything the mesh needs to open a track or cap a sender, resolved once. */
 export interface MediaProfile {
-  micVolume: number;
   inputDeviceId: string;
   /**
    * Mic constraints for a given device. Parameterised because the device varies
@@ -47,7 +45,6 @@ export interface MediaProfile {
 
 export function deriveMediaProfile(s: MediaSettings): MediaProfile {
   return {
-    micVolume: s.micVolume,
     inputDeviceId: s.inputDeviceId,
     micConstraintsFor: (deviceId: string) =>
       buildMicAudioConstraints(deviceId, s.echoCancellation, s.autoGainControl, s.noiseSuppression),
@@ -81,7 +78,6 @@ export function mediaSettingsSignature(s: MediaSettings): string {
     s.echoCancellation,
     s.autoGainControl,
     s.inputDeviceId,
-    s.micVolume,
     s.cameraDeviceId,
     s.cameraResolution,
     s.cameraFramerate,
@@ -99,7 +95,7 @@ export function mediaSettingsSignature(s: MediaSettings): string {
  * Signature of only the inputs that change the ENCODING. Narrower than
  * mediaSettingsSignature on purpose: re-applying sender parameters is not free,
  * and keying that off the whole profile would push new encoding to every link
- * on each tick of the mic-volume slider.
+ * for a mic or camera device change, or a processing toggle.
  */
 export function encodingSignature(s: MediaSettings): string {
   return [

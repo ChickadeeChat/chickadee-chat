@@ -23,6 +23,10 @@ const env = vi.hoisted(() => ({
 
 vi.mock('../lib/settings', () => ({
   readSetting: (key: string) => env.settings[key],
+  writeSetting: (key: string, value: unknown) => {
+    env.settings[key] = value;
+  },
+  subscribeSetting: () => () => {},
 }));
 
 vi.mock('../lib/sfx', () => ({
@@ -36,12 +40,17 @@ const TICK = 20;
 const VAD_RELEASE_MS = 40;
 const PTT_RELEASE_MS = 100;
 
+/** inputMode and pttReleaseMs are settings the gate reads; the harness stores them before each render. */
 interface Props {
   inputMode: 'voice' | 'ptt';
   inRoom: boolean;
   hasStream: boolean;
   pttReleaseMs: number;
 }
+
+const store = (p: Props): void => {
+  Object.assign(env.settings, { inputMode: p.inputMode, pttReleaseMs: p.pttReleaseMs, vadThreshold: 0.25, vadReleaseMs: VAD_RELEASE_MS });
+};
 
 function setup(initial: Partial<Props> = {}) {
   /** Every change the gate asked of the mic, in order. */
@@ -66,6 +75,7 @@ function setup(initial: Partial<Props> = {}) {
   let renders = 0;
   // A mic acquired before mount is handed over as useLocalMedia hands it over.
   if (props.hasStream) writeTransmitting(mic.enabled);
+  store(props);
 
   const view = renderHook(
     (p: Props) => {
@@ -89,11 +99,7 @@ function setup(initial: Partial<Props> = {}) {
       }, []);
 
       return useVoiceGate({
-        inputMode: p.inputMode,
         inRoom: p.inRoom,
-        pttReleaseMs: p.pttReleaseMs,
-        vadThreshold: 0.25,
-        vadReleaseMs: VAD_RELEASE_MS,
         analyserNode,
         localStream: stream,
         setMicEnabled,
@@ -107,6 +113,7 @@ function setup(initial: Partial<Props> = {}) {
     const acquired = next.hasStream === true && !props.hasStream;
     const released = next.hasStream === false && props.hasStream;
     Object.assign(props, next);
+    store(props);
     act(() => {
       if (acquired) writeTransmitting(mic.enabled);
       if (released) writeTransmitting(false);

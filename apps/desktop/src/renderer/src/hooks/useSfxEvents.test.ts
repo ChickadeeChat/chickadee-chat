@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { useSfxEvents } from './useSfxEvents';
 
-const env = vi.hoisted(() => ({ cues: [] as string[], inputMode: 'voice' as 'voice' | 'ptt' }));
+const env = vi.hoisted(() => ({ cues: [] as string[], inputMode: 'voice' as 'voice' | 'ptt', listeners: new Set<() => void>() }));
 
 vi.mock('../lib/sfx', () => ({
   playCue: (cue: string) => {
@@ -15,12 +15,17 @@ vi.mock('../lib/sfx', () => ({
 
 vi.mock('../lib/settings', () => ({
   readSetting: (key: string) => (key === 'inputMode' ? env.inputMode : undefined),
+  writeSetting: () => {},
+  subscribeSetting: (_key: string, notify: () => void) => {
+    env.listeners.add(notify);
+    return () => env.listeners.delete(notify);
+  },
 }));
 
 type Props = Parameters<typeof useSfxEvents>[0];
 
 /** Mounted in a room, past the room-change window, with the mount's own cues dropped. */
-function setup(initial: Partial<Props> = {}) {
+function setup({ inputMode = 'voice', ...initial }: Partial<Props> & { inputMode?: 'voice' | 'ptt' } = {}) {
   /** The gate's mute intent, which changes before React renders it. */
   let muted = false;
   const props: Props = {
@@ -28,14 +33,13 @@ function setup(initial: Partial<Props> = {}) {
     currentRoomId: 'room',
     micButtonOn: true,
     readMuted: () => muted,
-    inputMode: 'voice',
     inRoom: true,
     sharingIds: '',
     spotlightHolderId: null,
     spotlightKind: null,
     ...initial,
   };
-  env.inputMode = props.inputMode;
+  env.inputMode = inputMode;
   const view = renderHook((p: Props) => useSfxEvents(p), { initialProps: props });
   const set = (next: Partial<Props>): void => {
     Object.assign(props, next);
@@ -62,7 +66,7 @@ function setup(initial: Partial<Props> = {}) {
   /** A mode change that closes an open voice gate: the gate re-derives after the render that carries the mode. */
   const switchToPtt = (): void => {
     env.inputMode = 'ptt';
-    set({ inputMode: 'ptt' });
+    act(() => env.listeners.forEach((notify) => notify()));
     transmit(false);
   };
 

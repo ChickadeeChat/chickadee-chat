@@ -5,15 +5,13 @@ import { activeVoices, clearDecodedCache, playClip, type SoundboardClipSource } 
 import { pickNoteGlyph } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
 import { readPresence } from '../lib/presence';
+import { readSetting } from '../lib/settings';
 import type { FloatParticles } from './useFloatParticles';
 
 export interface SoundboardPlaybackArgs {
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
   send: (message: NonMirrorMessage) => void;
   enabled: boolean;
-  volume: number;
-  /** Stable userIds whose triggers this client drops (soundboardMutedUsers). Audio only — their clips still sync. */
-  mutedUserIds: readonly string[];
   /** Server-side moderation: this client is muted in its room, or the room's soundboard is off. Blocks the LOCAL path too. */
   blocked: boolean;
   /** Custom clips specifically — when false, inbound `source: 'custom'` triggers are dropped; presets are unaffected. */
@@ -57,7 +55,8 @@ function conditionsOf(args: SoundboardPlaybackArgs): TriggerConditions {
     enabled: args.enabled,
     customEnabled: args.customEnabled,
     blocked: args.blocked,
-    mutedUserIds: args.mutedUserIds,
+    // Audio only: a muted user's clips still sync.
+    mutedUserIds: readSetting('soundboardMutedUsers'),
     peers: readPresence().peers,
     ownHashes: args.activeOwnHashes,
     voices: activeVoices(),
@@ -118,7 +117,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
       // is no worse than keying the sender's bucket on it throughout.
       const fromUserId = readPresence().peers.find((p) => p.id === from)?.userId ?? from;
       if (!gate.inbound(source, clipId, fromUserId, conditionsOf(argsRef.current), Date.now())) return;
-      void playClip(clipId, source, argsRef.current.volume).then((played) => {
+      void playClip(clipId, source, readSetting('soundboardVolume')).then((played) => {
         // Sync is a background pull, so a peer can fire a clip before this
         // device holds it. Hold the press for its bytes rather than dropping
         // it — the note has already spawned, so silence here reads as broken.
@@ -135,7 +134,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     return window.chickadee?.soundboard.cache.onAdded((hash) => {
       const press = gate.replay(hash, conditionsOf(argsRef.current), Date.now());
       if (!press) return;
-      void playClip(hash, 'custom', argsRef.current.volume);
+      void playClip(hash, 'custom', readSetting('soundboardVolume'));
       spawnNoteFor(press.fromPeerId);
     });
   }, [gate, spawnNoteFor]);
@@ -143,7 +142,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
   const triggerClip = useCallback(
     (source: SoundboardClipSource, clipId: string): void => {
       if (!gate.local(source, clipId, conditionsOf(argsRef.current), Date.now())) return;
-      void playClip(clipId, source, argsRef.current.volume);
+      void playClip(clipId, source, readSetting('soundboardVolume'));
       // The server never echoes a trigger back to its sender, so this is the
       // only self path — and the only confirmation a hotkey or MIDI pad gets,
       // neither of which has a panel tile to grey out.

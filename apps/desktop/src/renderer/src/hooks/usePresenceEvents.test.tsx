@@ -14,6 +14,7 @@ vi.mock('../lib/tts', () => ({ speakPresence: (...a: unknown[]) => speakPresence
 const { usePresenceEvents } = await import('./usePresenceEvents');
 const { PRESENCE_LEAVE_GRACE_MS, PRESENCE_BURST_WINDOW_MS } = await import('../lib/presenceEvents');
 const { resetPresence, writePresence } = await import('../lib/presence');
+const { writeSetting } = await import('../lib/settings');
 
 const peer = (userId: string, id = `sess-${userId}`): Peer =>
   ({ id, userId, displayName: userId }) as Peer;
@@ -23,7 +24,6 @@ const OPTS = {
   currentRoomName: 'General',
   windowVisible: true,
   windowFocused: false,
-  presencePulseEnabled: true,
 };
 
 /** The room as presence reports it. */
@@ -42,6 +42,7 @@ function mountWith(peers: Peer[]) {
 
 beforeEach(() => {
   resetPresence();
+  writeSetting('presencePulseEnabled', true);
   vi.useFakeTimers();
 });
 afterEach(() => {
@@ -107,5 +108,14 @@ describe('leave grace window', () => {
       vi.advanceTimersByTime(10_000);
     });
     expect(view.result.current.arrivedUserIds.has('carol')).toBe(false);
+  });
+
+  it('marks nothing with Highlight arrivals off', () => {
+    const alice = peer('alice');
+    const view = mountWith([alice]);
+    writeSetting('presencePulseEnabled', false);
+
+    setRoster([alice, peer('carol')]);
+    expect(view.result.current.arrivedUserIds.size).toBe(0);
   });
 });

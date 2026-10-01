@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyBinding, KeybindEdge } from '../../../ipc/channels';
+import { writeSettings } from '../lib/settings';
 import { useKeybinds, type KeybindAction, type KeybindsArgs } from './useKeybinds';
 
 /**
@@ -36,6 +37,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   document.body.innerHTML = '';
 });
 
@@ -54,7 +56,7 @@ const NO_KEYS = {
 };
 
 /** Every action records what it was asked to do, so one array reads as the whole story. */
-function setup(overrides: Partial<KeybindsArgs> = {}) {
+function setup() {
   const ran: string[] = [];
   const action = (name: string, hold = false): KeybindAction =>
     hold
@@ -69,21 +71,22 @@ function setup(overrides: Partial<KeybindsArgs> = {}) {
     Object.keys(NO_KEYS).map((key) => [key, action(key, key === 'pushToTalkKey' || key === 'muteKey')]),
   ) as KeybindsArgs['actions'];
 
+  writeSettings({
+    ...NO_KEYS,
+    soundboardHotkeys: [],
+    soundboardGroupHotkeys: {},
+    soundboardHotkeysGlobal: true,
+    chatEnabled: true,
+    soundboardEnabled: true,
+    soundboardCustomEnabled: true,
+    pttMode: 'hold',
+    muteMode: 'toggle',
+    deafenMode: 'toggle',
+  });
   const args: KeybindsArgs = {
-    sources: {
-      keys: NO_KEYS,
-      positionKeys: [],
-      groupKeys: {},
-      soundboardGlobal: true,
-      soundboardActive: true,
-      chatEnabled: true,
-      soundboardEnabled: true,
-    },
     actions,
-    holdModes: { pushToTalkKey: 'hold', muteKey: 'toggle' },
     triggerPosition: (position) => ran.push(`position:${position}`),
     toggleGroup: (id) => ran.push(`group:${id}`),
-    ...overrides,
   };
 
   const view = renderHook((props: KeybindsArgs) => useKeybinds(props), { initialProps: args });
@@ -117,10 +120,20 @@ describe('the dispatch', () => {
   });
 
   it('falls back to toggle for a hold binding with no start of its own', () => {
-    const { ran, fromKey } = setup({ holdModes: { cameraKey: 'hold' } });
-    fromKey('cameraKey', 'press');
-    fromKey('cameraKey', 'release');
-    expect(ran).toEqual(['cameraKey:toggle']);
+    const { ran, fromKey } = setup();
+    writeSettings({ deafenMode: 'hold' });
+    fromKey('deafenKey', 'press');
+    fromKey('deafenKey', 'release');
+    expect(ran).toEqual(['deafenKey:toggle']);
+  });
+
+  // Read at dispatch, so switching Hold/Toggle in Settings needs no render.
+  it('reads the hold mode when the edge arrives', () => {
+    const { ran, fromKey } = setup();
+    writeSettings({ muteMode: 'hold' });
+    fromKey('muteKey', 'press');
+    fromKey('muteKey', 'release');
+    expect(ran).toEqual(['muteKey:start', 'muteKey:stop']);
   });
 
   it('fires the clip at a position and toggles a group, on the press only', () => {
@@ -181,19 +194,45 @@ describe('the push', () => {
     const { view, args } = setup();
     expect(bridge.pushed).toEqual([[]]);
 
-    view.rerender({ ...args, sources: { ...args.sources, keys: { ...NO_KEYS, muteKey: 'F5' } } });
+    act(() => writeSettings({ muteKey: 'F5' }));
     expect(bridge.pushed).toEqual([[], [{ id: 'muteKey', key: 'F5', global: true }]]);
 
-    // A fresh object literal carrying the same values is what App hands it on
-    // every render; keying the effect on identity would re-push each time.
-    view.rerender({ ...args, sources: { ...args.sources, keys: { ...NO_KEYS, muteKey: 'F5' } } });
+    // App re-renders it constantly with nothing changed; keying the push on
+    // the list's identity would re-push each time.
+    view.rerender({ ...args });
     expect(bridge.pushed).toHaveLength(2);
   });
 
+  it('pushes what the settings bind, gated by the feature each belongs to', () => {
+    setup();
+    act(() =>
+      writeSettings({
+        muteKey: 'F5',
+        chatPanelKey: 'F6',
+        soundboardPanelKey: 'F7',
+        chatEnabled: false,
+        soundboardHotkeys: ['F1', '', 'F3'],
+        soundboardHotkeysGlobal: false,
+      }),
+    );
+    expect(bridge.pushed.at(-1)).toEqual([
+      { id: 'muteKey', key: 'F5', global: true },
+      { id: 'soundboardPanelKey', key: 'F7', global: true },
+      { id: 'position:0', key: 'F1', global: false },
+      { id: 'position:2', key: 'F3', global: false },
+    ]);
+
+    act(() => writeSettings({ soundboardCustomEnabled: false }));
+    expect(bridge.pushed.at(-1)).toEqual([
+      { id: 'muteKey', key: 'F5', global: true },
+      { id: 'soundboardPanelKey', key: 'F7', global: true },
+    ]);
+  });
+
   it('subscribes to main once, however often the bindings change', () => {
-    const { view, args } = setup();
+    setup();
     const first = bridge.edge;
-    view.rerender({ ...args, sources: { ...args.sources, keys: { ...NO_KEYS, muteKey: 'F5' } } });
+    act(() => writeSettings({ muteKey: 'F5' }));
     expect(bridge.edge).toBe(first);
   });
 });

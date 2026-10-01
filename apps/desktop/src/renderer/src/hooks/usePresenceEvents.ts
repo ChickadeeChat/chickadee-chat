@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readPresence } from '../lib/presence';
+import { readSetting } from '../lib/settings';
 import { usePresence } from './usePresence';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
@@ -22,7 +23,6 @@ export interface UsePresenceEventsOpts {
   /** False while minimized — no point spawning a highlight nobody can see. */
   windowVisible: boolean;
   windowFocused: boolean;
-  presencePulseEnabled: boolean;
 }
 
 export interface PresenceEventsState {
@@ -109,8 +109,7 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
   }, []);
 
   const pulse = useCallback((userId: string): void => {
-    const o = optsRef.current;
-    if (!o.presencePulseEnabled || !o.windowVisible) return;
+    if (!readSetting('presencePulseEnabled') || !optsRef.current.windowVisible) return;
     const existing = pulseTimersRef.current.get(userId);
     if (existing) clearTimeout(existing);
     pulseTimersRef.current.set(

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writeSettings } from '../lib/settings';
 import { useVoiceActivation } from './useVoiceActivation';
 
 /**
@@ -34,17 +35,16 @@ function setup(releaseMs = RELEASE_MS) {
   /** Every edge the gate reports, in order. */
   const edges: boolean[] = [];
   const onChange = (on: boolean): void => void edges.push(on);
+  writeSettings({ vadThreshold: THRESHOLD, vadReleaseMs: releaseMs });
 
   const view = renderHook(
-    (props: { active: boolean; threshold: number }) =>
+    (props: { active: boolean }) =>
       useVoiceActivation({
         active: props.active,
-        threshold: props.threshold,
-        releaseMs,
         analyserNode: node,
         onVoiceChange: onChange,
       }),
-    { initialProps: { active: true, threshold: THRESHOLD } },
+    { initialProps: { active: true } },
   );
 
   const run = (ms: number): void => {
@@ -138,15 +138,15 @@ describe('closing', () => {
 });
 
 describe('the loop', () => {
-  // The tunables are read through refs, so a threshold drag in Settings retunes
+  // The tunables are read every tick, so a threshold drag in Settings retunes
   // the gate in place. Restarting the effect would re-report a closed gate.
   it('takes a new threshold without restarting', () => {
-    const { view, edges, speak, run } = setup();
+    const { edges, speak, run } = setup();
     speak(MID);
     run(TICK * 3);
     expect(edges).toEqual([false]);
 
-    view.rerender({ active: true, threshold: 0.1 });
+    writeSettings({ vadThreshold: 0.1 });
     run(TICK * 3);
     expect(edges).toEqual([false, true]);
   });
@@ -154,7 +154,7 @@ describe('the loop', () => {
   it('stops reporting once it goes inactive', () => {
     const { view, edges, speak, run, open } = setup();
     open();
-    view.rerender({ active: false, threshold: THRESHOLD });
+    view.rerender({ active: false });
     speak(0);
     run(RELEASE_MS * 5);
     expect(edges).toEqual([]);

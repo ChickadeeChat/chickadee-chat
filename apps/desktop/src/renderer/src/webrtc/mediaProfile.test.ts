@@ -6,7 +6,6 @@ const BASE: MediaSettings = {
   echoCancellation: true,
   autoGainControl: true,
   inputDeviceId: 'mic-1',
-  micVolume: 1,
   cameraDeviceId: '',
   cameraResolution: '720p',
   cameraFramerate: '30',
@@ -64,7 +63,7 @@ describe('deriveMediaProfile', () => {
   it('keeps the settings it was derived from, so a fast-path setter can re-derive', () => {
     const p = deriveMediaProfile(BASE);
     expect(p.settings).toEqual(BASE);
-    expect(deriveMediaProfile({ ...p.settings, micVolume: 2 }).micVolume).toBe(2);
+    expect(deriveMediaProfile({ ...p.settings, inputDeviceId: 'mic-2' }).inputDeviceId).toBe('mic-2');
   });
 
   it('carries the stage role into the encoding', () => {
@@ -92,7 +91,6 @@ describe('mediaSettingsSignature', () => {
       { echoCancellation: false },
       { autoGainControl: false },
       { inputDeviceId: 'mic-2' },
-      { micVolume: 1.5 },
       { cameraDeviceId: 'cam-2' },
       { cameraResolution: '1080p' },
       { cameraFramerate: '60' },
@@ -130,10 +128,9 @@ describe('mediaSettingsSignature', () => {
 describe('encodingSignature', () => {
   it('ignores the mic and capture-device fields', () => {
     // Sender parameters get re-applied on every change of this signature, so a
-    // mic-volume drag must not appear in it.
+    // mic or device change must not appear in it.
     const base = encodingSignature(BASE);
     for (const v of [
-      { micVolume: 2 },
       { inputDeviceId: 'mic-9' },
       // A camera pick must not push setParameters to every link either.
       { cameraDeviceId: 'cam-9' },

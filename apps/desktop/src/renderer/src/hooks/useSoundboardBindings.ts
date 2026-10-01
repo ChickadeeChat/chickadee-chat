@@ -11,11 +11,11 @@ import { useSetting } from './useSetting';
 // One binding at a time, over the list as stored when called.
 const setKeyAt = (position: number, key: string): void =>
   writeSetting('soundboardHotkeys', normalizeHotkeys(readSetting('soundboardHotkeys')).map((k, i) => (i === position ? key : k)));
-const setNoteAt = (position: number, note: number | null): void =>
+export const setNoteAt = (position: number, note: number | null): void =>
   writeSetting('soundboardMidiNotes', normalizeMidiNotes(readSetting('soundboardMidiNotes')).map((n, i) => (i === position ? note : n)));
 const setGroupKey = (groupId: string, key: string): void =>
   writeSetting('soundboardGroupHotkeys', { ...normalizeGroupHotkeys(readSetting('soundboardGroupHotkeys')), [groupId]: key });
-const setGroupNote = (groupId: string, note: number | null): void =>
+export const setGroupNote = (groupId: string, note: number | null): void =>
   writeSetting('soundboardGroupMidiNotes', { ...normalizeGroupMidiNotes(readSetting('soundboardGroupMidiNotes')), [groupId]: note });
 
 /**

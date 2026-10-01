@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { renderHook, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { useMidiTriggers, type MidiTriggersArgs } from './useMidiTriggers';
+import { renderHook, act, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { armMidiLearn, readMidiLearn, resetMidiLearn } from '../lib/midiLearn';
+import { readSetting, writeSettings } from '../lib/settings';
+import { useMidiTriggers } from './useMidiTriggers';
 
 interface MockMidiInput {
   onmidimessage: ((event: { data: number[] }) => void) | null;
@@ -9,6 +11,21 @@ interface MockMidiInput {
 
 const NOTE_ON = 0x90;
 const NOTE_OFF = 0x80;
+
+/** The library main pushes; the hook reads its groups. */
+let pushLibrary: (library: unknown) => void = () => {};
+
+beforeAll(() => {
+  window.chickadee = {
+    soundboard: {
+      listLibrary: async () => ({ clips: [], groups: [] }),
+      onLibraryChanged: (listener: (library: unknown) => void) => {
+        pushLibrary = listener;
+        return () => {};
+      },
+    },
+  } as unknown as typeof window.chickadee;
+});
 
 describe('useMidiTriggers', () => {
   let mockInput: MockMidiInput;
@@ -22,42 +39,40 @@ describe('useMidiTriggers', () => {
     (navigator as unknown as { requestMIDIAccess?: () => Promise<unknown> }).requestMIDIAccess = vi
       .fn()
       .mockResolvedValue(mockAccess);
+    resetMidiLearn();
+    writeSettings({
+      midiEnabled: true,
+      keybindMidiNotes: {},
+      soundboardMidiNotes: [],
+      soundboardGroupMidiNotes: {},
+      chatEnabled: true,
+      soundboardEnabled: true,
+      soundboardCustomEnabled: true,
+    });
   });
 
   afterEach(() => {
+    cleanup();
     delete (navigator as unknown as { requestMIDIAccess?: unknown }).requestMIDIAccess;
   });
 
-  function baseArgs(overrides: Partial<MidiTriggersArgs> = {}): MidiTriggersArgs {
-    return {
-      enabled: true,
-      bindings: new Map(),
-      onPress: vi.fn(),
-      onRelease: vi.fn(),
-      learnTarget: null,
-      onLearned: vi.fn(),
-      ...overrides,
-    };
-  }
-
   /** Renders, waits for the async requestMIDIAccess to settle, and returns the send helper. */
-  async function mount(args: MidiTriggersArgs) {
-    const view = renderHook((props: MidiTriggersArgs) => useMidiTriggers(props), { initialProps: args });
+  async function mount() {
+    const onPress = vi.fn();
+    const onRelease = vi.fn();
+    const view = renderHook(() => useMidiTriggers({ onPress, onRelease }));
     await act(async () => {});
     const send = (data: number[]): void => {
       act(() => {
         mockInput.onmidimessage?.({ data });
       });
     };
-    return { ...view, send };
+    return { ...view, send, onPress, onRelease };
   }
 
   it('fires the bound id on press and again on release', async () => {
-    const onPress = vi.fn();
-    const onRelease = vi.fn();
-    const { send } = await mount(
-      baseArgs({ bindings: new Map([[48, 'muteKey']]), onPress, onRelease }),
-    );
+    writeSettings({ keybindMidiNotes: { muteKey: 48 } });
+    const { send, onPress, onRelease } = await mount();
 
     send([NOTE_ON, 48, 100]);
     expect(onPress).toHaveBeenCalledWith('muteKey');
@@ -70,11 +85,8 @@ describe('useMidiTriggers', () => {
   // The hold-mode path a foot pedal depends on: controllers that never send
   // note-off use note-on/velocity-0 as the up edge.
   it('reads note-on with velocity 0 as the release', async () => {
-    const onPress = vi.fn();
-    const onRelease = vi.fn();
-    const { send } = await mount(
-      baseArgs({ bindings: new Map([[60, 'pushToTalkKey']]), onPress, onRelease }),
-    );
+    writeSettings({ keybindMidiNotes: { pushToTalkKey: 60 } });
+    const { send, onPress, onRelease } = await mount();
 
     send([NOTE_ON, 60, 127]);
     send([NOTE_ON, 60, 0]);
@@ -84,75 +96,102 @@ describe('useMidiTriggers', () => {
   });
 
   it('ignores a note bound to nothing', async () => {
-    const onPress = vi.fn();
-    const { send } = await mount(baseArgs({ bindings: new Map([[48, 'muteKey']]), onPress }));
+    writeSettings({ keybindMidiNotes: { muteKey: 48 } });
+    const { send, onPress } = await mount();
 
     send([NOTE_ON, 49, 100]);
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('captures for the learn target instead of firing it', async () => {
-    const onPress = vi.fn();
-    const onLearned = vi.fn();
-    const { send } = await mount(
-      baseArgs({ bindings: new Map([[48, 'muteKey']]), onPress, learnTarget: 'group:g1', onLearned }),
-    );
+  it('drops the notes of a switched-off feature from the map', async () => {
+    writeSettings({ keybindMidiNotes: { chatPanelKey: 50 }, soundboardMidiNotes: [51], chatEnabled: false, soundboardCustomEnabled: false });
+    const { send, onPress } = await mount();
 
+    send([NOTE_ON, 50, 100]);
+    send([NOTE_ON, 51, 100]);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('binds a learned note to an action, a position or a group, then disarms', async () => {
+    writeSettings({ keybindMidiNotes: { muteKey: 48 } });
+    const { send, onPress } = await mount();
+
+    act(() => armMidiLearn('deafenKey'));
+    send([NOTE_ON, 30, 100]);
+    expect(readSetting('keybindMidiNotes')).toEqual({ muteKey: 48, deafenKey: 30 });
+    expect(readMidiLearn().learnTarget).toBeNull();
+
+    act(() => armMidiLearn('position:2'));
+    send([NOTE_ON, 31, 100]);
+    expect((readSetting('soundboardMidiNotes') as (number | null)[])[2]).toBe(31);
+
+    act(() => armMidiLearn('group:g1'));
     send([NOTE_ON, 48, 100]);
-
-    expect(onLearned).toHaveBeenCalledExactlyOnceWith('group:g1', 48);
+    expect(readSetting('soundboardGroupMidiNotes')).toEqual({ g1: 48 });
+    // Captured, so the action bound to the same note did not fire.
     expect(onPress).not.toHaveBeenCalled();
   });
 
   // Lifting off the pad that just bound a note must not rebind whatever is
   // armed next, so only the down edge captures.
   it('ignores a release while learning', async () => {
-    const onLearned = vi.fn();
-    const { send } = await mount(baseArgs({ learnTarget: 'position:2', onLearned }));
+    const { send } = await mount();
+    act(() => armMidiLearn('muteKey'));
 
     send([NOTE_OFF, 40, 0]);
-    expect(onLearned).not.toHaveBeenCalled();
+    expect(readMidiLearn().learnTarget).toBe('muteKey');
 
     send([NOTE_ON, 40, 90]);
-    expect(onLearned).toHaveBeenCalledExactlyOnceWith('position:2', 40);
+    expect(readSetting('keybindMidiNotes')).toEqual({ muteKey: 40 });
   });
 
-  // The ref pattern: changing bindings or the learn target must not re-attach
-  // the handler, or a pad press lands in the gap while Settings is being edited.
-  it('sees new props without re-attaching the message handler', async () => {
-    const onPress = vi.fn();
-    const onLearned = vi.fn();
-    const { rerender, send } = await mount(
-      baseArgs({ bindings: new Map([[40, 'cameraKey']]), onPress, onLearned }),
-    );
+  // Changing bindings or arming a learn must not re-attach the handler, or a
+  // pad press lands in the gap while Settings is being edited.
+  it('sees new bindings and a learn without re-attaching the message handler', async () => {
+    writeSettings({ keybindMidiNotes: { cameraKey: 40 } });
+    const { send, onPress } = await mount();
     const attached = mockInput.onmidimessage;
 
     send([NOTE_ON, 40, 100]);
     expect(onPress).toHaveBeenCalledWith('cameraKey');
 
-    rerender(baseArgs({ bindings: new Map([[40, 'cameraKey']]), onPress, learnTarget: 'muteKey', onLearned }));
+    act(() => writeSettings({ keybindMidiNotes: { cameraKey: 41 } }));
+    act(() => armMidiLearn('muteKey'));
     await act(async () => {});
 
     expect(mockInput.onmidimessage).toBe(attached);
-    send([NOTE_ON, 40, 100]);
-    expect(onLearned).toHaveBeenCalledExactlyOnceWith('muteKey', 40);
+    send([NOTE_ON, 41, 100]);
+    expect(readSetting('keybindMidiNotes')).toEqual({ cameraKey: 41, muteKey: 41 });
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
   it('opens no device and reports unavailable while disabled', async () => {
-    const { result } = await mount(baseArgs({ enabled: false }));
+    writeSettings({ midiEnabled: false });
+    await mount();
 
     expect(navigator.requestMIDIAccess).not.toHaveBeenCalled();
-    expect(result.current).toEqual({ available: false, deviceCount: 0 });
+    expect(readMidiLearn()).toMatchObject({ available: false, deviceCount: 0 });
   });
 
   it('reports the connected device count once access resolves', async () => {
-    const { result } = await mount(baseArgs());
-    expect(result.current).toEqual({ available: true, deviceCount: 1 });
+    await mount();
+    expect(readMidiLearn()).toMatchObject({ available: true, deviceCount: 1 });
+  });
+
+  it('disarms a learn whose group was deleted', async () => {
+    await mount();
+    act(() => pushLibrary({ clips: [], groups: [{ id: 'g1', name: 'Drums' }, { id: 'g2', name: 'Horns' }] }));
+    act(() => armMidiLearn('group:g1'));
+
+    act(() => pushLibrary({ clips: [], groups: [{ id: 'g1', name: 'Drums' }] }));
+    expect(readMidiLearn().learnTarget).toBe('group:g1');
+
+    act(() => pushLibrary({ clips: [], groups: [] }));
+    expect(readMidiLearn().learnTarget).toBeNull();
   });
 
   it('detaches every input on unmount', async () => {
-    const { unmount } = await mount(baseArgs());
+    const { unmount } = await mount();
     expect(mockInput.onmidimessage).not.toBeNull();
 
     unmount();

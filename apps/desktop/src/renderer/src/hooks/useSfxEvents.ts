@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { playCue } from '../lib/sfx';
 import { readSetting } from '../lib/settings';
 import { readTransmitting, subscribeTransmitting } from '../lib/transmit';
+import { useSetting } from './useSetting';
 import {
   POST_SPACE_CHANGE_SUPPRESS_MS,
   decideLocalRoomCue,
@@ -22,7 +23,6 @@ interface UseSfxEventsOpts {
   micButtonOn: boolean;
   /** The voice gate's `readMuted`: the intent at the moment a gate edge lands. */
   readMuted: () => boolean;
-  inputMode: 'voice' | 'ptt';
   inRoom: boolean;
   /** Comma-joined sorted ids (peers + a self sentinel) currently sharing their screen. */
   sharingIds: string;
@@ -40,12 +40,12 @@ export function useSfxEvents({
   currentRoomId,
   micButtonOn,
   readMuted,
-  inputMode,
   inRoom,
   sharingIds,
   spotlightHolderId,
   spotlightKind,
 }: UseSfxEventsOpts): void {
+  const [inputMode] = useSetting('inputMode');
   const prevSpaceIdRef = useRef<string | null>(currentSpaceId);
   const spaceInitializedRef = useRef(false);
   const lastSpaceChangeRef = useRef<number>(0);

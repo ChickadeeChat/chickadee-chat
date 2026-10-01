@@ -7,6 +7,21 @@ import { readTransmitting, resetTransmitting } from '../lib/transmit';
 import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
 import { useLocalMedia, type LocalMediaArgs } from './useLocalMedia';
 
+/** Off, there is no AudioContext and the raw stream is sent, as jsdom has none; on, a fake graph records its volume. */
+const graph = vi.hoisted(() => ({ on: false, built: [] as number[], gainNode: { gain: { value: 0 } } }));
+vi.mock('../lib/audioContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/audioContext')>()),
+  getSharedAudioContext: () => (graph.on ? ({} as AudioContext) : null),
+}));
+vi.mock('../webrtc/mediaConstraints', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../webrtc/mediaConstraints')>()),
+  createMicProcessingGraph: (_ctx: AudioContext, stream: MediaStream, volume: number) => {
+    graph.built.push(volume);
+    graph.gainNode.gain.value = volume;
+    return { gainNode: graph.gainNode, analyserNode: {}, processedStream: stream };
+  },
+}));
+
 /**
  * Every writer of the input device and the three processing switches (Settings,
  * the control bar, Reset, Import) reaches the live mic through the setting
@@ -18,7 +33,6 @@ const MEDIA: MediaSettings = {
   echoCancellation: true,
   autoGainControl: true,
   inputDeviceId: '',
-  micVolume: 1,
   cameraDeviceId: '',
   cameraResolution: '720p',
   cameraFramerate: '30',
@@ -69,6 +83,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  graph.on = false;
+  graph.built.length = 0;
 });
 
 const flush = async (): Promise<void> => {
@@ -84,7 +100,6 @@ async function liveMic(deviceId = '') {
   const args: LocalMediaArgs = {
     setOutbound,
     profileRef: { current: deriveMediaProfile({ ...MEDIA, inputDeviceId: deviceId }) },
-    micVolume: 1,
     disposedRef: { current: false },
   };
   let renders = 0;
@@ -99,6 +114,20 @@ async function liveMic(deviceId = '') {
   await flush();
   return { result, setOutbound, initial, renders: () => renders };
 }
+
+describe('mic volume', () => {
+  it('builds the graph at the stored volume and applies a change to the live gain without a render', async () => {
+    graph.on = true;
+    writeSetting('micVolume', 1.5);
+    const { renders } = await liveMic();
+    expect(graph.built).toEqual([1.5]);
+
+    const before = renders();
+    act(() => writeSetting('micVolume', 0.4));
+    expect(graph.gainNode.gain.value).toBe(0.4);
+    expect(renders()).toBe(before);
+  });
+});
 
 describe('input device', () => {
   it('switches the live mic when written, as the control bar and Settings do', async () => {
@@ -217,7 +246,6 @@ describe('whether we transmit', () => {
     const args: LocalMediaArgs = {
       setOutbound: vi.fn(),
       profileRef: { current: deriveMediaProfile(MEDIA) },
-      micVolume: 1,
       disposedRef: { current: false },
     };
     const { result } = renderHook(() => useLocalMedia(args));
