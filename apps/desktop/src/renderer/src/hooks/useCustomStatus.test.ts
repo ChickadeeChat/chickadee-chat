@@ -7,7 +7,7 @@ import type { SetMirror } from '../lib/localPeer';
 // The settings store reads window.chickadee at module load, so the bridge has to
 // be stubbed BEFORE the dynamic import (jsdom's localStorage is unusable here).
 // Same pattern as lib/settings.test.ts.
-let useCustomStatus: typeof import('./useCustomStatus').useCustomStatus;
+let mod: typeof import('./useCustomStatus');
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let writeSettings: typeof import('../lib/settings').writeSettings;
 const saveSettings = vi.fn();
@@ -17,7 +17,7 @@ beforeAll(async () => {
     settings: { userId: 'u-test' },
     saveSettings,
   } as unknown as typeof window.chickadee;
-  ({ useCustomStatus } = await import('./useCustomStatus'));
+  mod = await import('./useCustomStatus');
   ({ writeSetting, writeSettings } = await import('../lib/settings'));
 });
 
@@ -43,13 +43,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Render the hook with a spy that records each mirror set as the message it goes out as. */
+/**
+ * Render App's hook beside the leaves' reader, with a spy that records each mirror
+ * set as the message it goes out as, and the module writers alongside.
+ */
 function setup(focused = true) {
   const send = vi.fn();
   const setMirror = ((type: string, payload: object) => send({ type, ...payload })) as SetMirror;
-  const { result, rerender } = renderHook(({ f }: { f: boolean }) => useCustomStatus(setMirror, f), {
-    initialProps: { f: focused },
-  });
+  const { result, rerender } = renderHook(
+    ({ f }: { f: boolean }) => ({
+      ...mod.useCustomStatus(setMirror, f),
+      ...mod.useOwnCustomStatus(),
+      applyCustomStatus: mod.applyCustomStatus,
+      removeRecentStatus: mod.removeRecentStatus,
+    }),
+    { initialProps: { f: focused } },
+  );
   return { send, result, rerender };
 }
 

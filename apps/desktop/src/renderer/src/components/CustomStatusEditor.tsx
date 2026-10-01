@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Smile, X } from 'lucide-react';
-import type { CustomStatus } from '@chickadee/shared';
 import { MAX_CUSTOM_STATUS_LEN, graphemes, sanitizeCustomStatus } from '@chickadee/shared';
+import { applyCustomStatus, removeRecentStatus, useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { EmojiPickerPopover } from './EmojiPickerPopover';
 import { SegmentedGroup } from './SegmentedGroup';
 import {
@@ -14,29 +14,14 @@ import {
   type ExpiryChoice,
 } from '../lib/customStatus';
 
-interface CustomStatusEditorProps {
-  status: CustomStatus | null;
-  /** When the current status auto-clears (epoch ms), or null for never. */
-  expiresAt: number | null;
-  /** Previously used statuses, most recent first — rendered as one-tap chips. */
-  recents: CustomStatus[];
-  onRemoveRecent: (status: CustomStatus) => void;
-  /** Apply (or clear, with null) the status. `expiresAt` is local-only, never sent to peers. */
-  onApply: (status: CustomStatus | null, expiresAt: number | null) => void;
-}
-
 /**
  * The one custom-status editor, shared by the sidebar avatar popover and
  * Settings → My Profile. One value, two entry points — the same shape the app
  * already uses for `customSignalingUrl`, and what keeps the two from drifting.
  */
-export function CustomStatusEditor({
-  status,
-  expiresAt,
-  recents,
-  onRemoveRecent,
-  onApply,
-}: CustomStatusEditorProps): React.JSX.Element {
+export function CustomStatusEditor(): React.JSX.Element {
+  // The recents render as one-tap chips, most recent first.
+  const { customStatus: status, customStatusExpiresAt: expiresAt, recentStatuses: recents } = useOwnCustomStatus();
   const [text, setText] = useState(status?.text ?? '');
   const [emoji, setEmoji] = useState(status?.emoji ?? '');
   const [expiry, setExpiry] = useState<ExpiryChoice>(() => nearestExpiryChoice(expiresAt, Date.now()));
@@ -60,13 +45,13 @@ export function CustomStatusEditor({
    */
   function commit(next: { emoji: string; text: string; expiry: ExpiryChoice }): void {
     const safe = sanitizeCustomStatus({ emoji: next.emoji, text: next.text });
-    onApply(safe, safe ? resolveExpiryTimestamp(next.expiry, Date.now()) : null);
+    applyCustomStatus(safe, safe ? resolveExpiryTimestamp(next.expiry, Date.now()) : null);
   }
 
   function clear(): void {
     setText('');
     setEmoji('');
-    onApply(null, null);
+    applyCustomStatus(null, null);
   }
 
   function handleTextChange(val: string): void {
@@ -152,7 +137,7 @@ export function CustomStatusEditor({
                     className="status-editor__chip-remove"
                     title="Forget this status"
                     aria-label={`Forget the recent status ${line}`}
-                    onClick={() => onRemoveRecent(r)}
+                    onClick={() => removeRecentStatus(r)}
                   >
                     <X size={11} />
                   </button>

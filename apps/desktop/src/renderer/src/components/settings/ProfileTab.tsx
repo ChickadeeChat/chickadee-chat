@@ -12,12 +12,7 @@ import { ROWS } from './settingsRows';
 
 type ProfileTabProps = Pick<
   SettingsModalProps,
-  | 'selfColor'
-  | 'customStatus'
-  | 'customStatusExpiresAt'
-  | 'recentStatuses'
-  | 'onRemoveRecentStatus'
-  | 'onApplyCustomStatus'
+  'selfColor'
 > & {
   name: string;
   setName: (name: string) => void;
@@ -29,11 +24,6 @@ export function ProfileTab({
   setName,
   commitName,
   selfColor,
-  customStatus,
-  customStatusExpiresAt,
-  recentStatuses,
-  onRemoveRecentStatus,
-  onApplyCustomStatus,
 }: ProfileTabProps): React.JSX.Element {
   const [cropOpen, setCropOpen] = useState(false);
   const [avatarDataUrl, onChangeAvatar] = useSetting('avatarDataUrl');
@@ -104,13 +94,7 @@ export function ProfileTab({
       <hr className="settings-divider" />
       <SettingsSection id="section-status" />
 
-      <CustomStatusEditor
-        status={customStatus}
-        expiresAt={customStatusExpiresAt}
-        recents={recentStatuses}
-        onRemoveRecent={onRemoveRecentStatus}
-        onApply={onApplyCustomStatus}
-      />
+      <CustomStatusEditor />
 
       <ToggleRow
         row={ROWS.rememberRecentStatuses}

@@ -1,5 +1,5 @@
 import type { SpacePresence } from '@chickadee/shared';
-import type { CustomSfxSlot, CustomStatus } from '@chickadee/shared';
+import type { CustomSfxSlot } from '@chickadee/shared';
 import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 
 export type TabId = 'profile' | 'audio' | 'video' | 'sfx' | 'chat' | 'reactions' | 'files' | 'notifications' | 'ui' | 'app' | 'keybindings' | 'soundboard' | 'connection';
@@ -35,13 +35,6 @@ export interface SettingsModalProps {
   analyserNode: AnalyserNode | null;
   onClose: () => void;
   selfColor: string;
-  /** The applied custom status line, or null when none is set. */
-  customStatus: CustomStatus | null;
-  /** Local-only auto-clear deadline (epoch ms), or null for never. */
-  customStatusExpiresAt: number | null;
-  recentStatuses: CustomStatus[];
-  onRemoveRecentStatus: (status: CustomStatus) => void;
-  onApplyCustomStatus: (status: CustomStatus | null, expiresAt: number | null) => void;
   hasCamera?: boolean;
   /** The mesh camera is live; the Video tab's preview yields to it rather than opening a second handle. */
   cameraOn?: boolean;

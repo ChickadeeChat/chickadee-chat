@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { SpaceInfo } from '@chickadee/shared';
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
 let SpaceSwitcher: typeof import('./SpaceSwitcher').SpaceSwitcher;
+let writeSetting: typeof import('../../lib/settings').writeSetting;
 
 beforeAll(async () => {
   window.chickadee = {
@@ -14,7 +15,10 @@ beforeAll(async () => {
     signalingUrl: 'ws://localhost:8080',
   } as unknown as typeof window.chickadee;
   ({ SpaceSwitcher } = await import('./SpaceSwitcher'));
+  ({ writeSetting } = await import('../../lib/settings'));
 });
+
+beforeEach(() => writeSetting('hideSpaceBanner', false));
 
 afterEach(cleanup);
 
@@ -28,7 +32,6 @@ const baseProps = {
   onJoinSpace: vi.fn(),
   onDeleteSpace: vi.fn(),
   onSpaceSettings: vi.fn(),
-  hideSpaceBanner: false,
   myUserId: 'u-me',
   mini: false,
   onExpand: vi.fn(),
@@ -122,7 +125,8 @@ describe('SpaceSwitcher in the mini rail', () => {
     expect(container.querySelector('.sidebar__space-header-banner-img')?.getAttribute('src')).toBe(bannered.bannerDataUrl);
     expect(titleRow(container).style.getPropertyValue('--space-fill')).toBe('');
 
-    rerender(<SpaceSwitcher {...baseProps} spaces={[bannered]} mini hideSpaceBanner />);
+    act(() => writeSetting('hideSpaceBanner', true));
+    rerender(<SpaceSwitcher {...baseProps} spaces={[bannered]} mini />);
     expect(header.classList.contains('sidebar__space-header--minimal')).toBe(true);
     expect(container.querySelector('.sidebar__space-header-banner-img')).toBeNull();
     expect(titleRow(container).style.getPropertyValue('--space-fill')).not.toBe('');

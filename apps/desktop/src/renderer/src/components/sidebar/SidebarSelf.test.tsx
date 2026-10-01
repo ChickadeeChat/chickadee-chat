@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
+import { readSetting, writeSettings } from '../../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../../lib/transmit';
 import { SidebarSelf } from './SidebarSelf';
 
 describe('SidebarSelf', () => {
   beforeEach(() => {
     resetTransmitting();
+    writeSettings({ displayName: 'Alice', compactMode: false, inputMode: 'voice', status: 'online', customStatusEmoji: '', customStatusText: '' });
   });
 
   afterEach(() => {
@@ -14,26 +16,13 @@ describe('SidebarSelf', () => {
   });
 
   const baseProps = {
-    selfName: 'Alice',
-    selfInitial: 'A',
-    selfColor: '#ff6700',
     online: true,
-    selfStatus: 'online' as const,
-    onChangeStatus: vi.fn(),
-    customStatus: null,
-    customStatusExpiresAt: null,
-    recentStatuses: [],
-    onRemoveRecentStatus: vi.fn(),
-    onApplyCustomStatus: vi.fn(),
     onOpenSettings: vi.fn(),
-    compact: false,
     micEnabled: true,
     hasMic: true,
     onToggleMic: vi.fn(),
     deafened: false,
     onToggleDeafen: vi.fn(),
-    inputMode: 'voice' as const,
-    onCycleInputMode: vi.fn(),
     inRoom: false,
     onLeaveRoom: vi.fn(),
   };
@@ -63,7 +52,7 @@ describe('SidebarSelf', () => {
     expect(container.querySelector('.self__mini-grid')).toBeNull();
     expect(container.querySelector('.self__settings')).not.toBeNull();
 
-    rerender(<SidebarSelf {...baseProps} inRoom={true} compact={true} />);
+    act(() => writeSettings({ compactMode: true }));
     expect(container.querySelector('.self__mini-grid')).not.toBeNull();
   });
 
@@ -73,9 +62,18 @@ describe('SidebarSelf', () => {
   });
 
   it('renders self username correctly inside self__name-text', () => {
-    const { container } = render(<SidebarSelf {...baseProps} selfName="Alice" />);
+    const { container } = render(<SidebarSelf {...baseProps} />);
     const textEl = container.querySelector('.self__name .self__name-text');
     expect(textEl?.textContent).toBe('Alice');
+  });
+
+  it('shows the stored custom status and cycles the stored input mode', () => {
+    writeSettings({ customStatusEmoji: '', customStatusText: 'ranked' });
+    const { container } = render(<SidebarSelf {...baseProps} />);
+    expect(container.querySelector('.self__status')?.textContent).toBe('ranked');
+
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Cycle input mode"]')!.click());
+    expect(readSetting('inputMode')).toBe('ptt');
   });
 
   it('pulses the input-mode button while we transmit', () => {

@@ -4,6 +4,7 @@ import { SpaceManagePanel } from './SpaceManagePanel';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import type { SpaceInfo } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { useSetting } from '../../hooks/useSetting';
 import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { contextMenuAnchor } from '../ContextMenu';
 
@@ -15,8 +16,6 @@ interface SpaceSwitcherProps {
   onJoinSpace: () => void;
   onDeleteSpace: (id: string) => void;
   onSpaceSettings: (id: string) => void;
-  /** Hide the space banner image and show a shorter, text-only header instead. */
-  hideSpaceBanner: boolean;
   /** Local stable userId: active-space owner check for ownership actions. */
   myUserId: string;
   /** Whether the active space is currently locked. */
@@ -40,13 +39,14 @@ export function SpaceSwitcher({
   onJoinSpace,
   onDeleteSpace,
   onSpaceSettings,
-  hideSpaceBanner,
   myUserId,
   spaceLocked,
   onToggleSpaceLock,
   mini,
   onExpand,
 }: SpaceSwitcherProps): React.JSX.Element {
+  // Off shows a shorter, text-only header instead of the banner.
+  const [hideSpaceBanner] = useSetting('hideSpaceBanner');
   const [menuOpen, setMenuOpen] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const [copied, setCopied] = useState(false);

@@ -1,38 +1,24 @@
 import { useState } from 'react';
 import { Settings, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, FolderOpen } from 'lucide-react';
-import type { CustomStatus, PresenceStatus } from '@chickadee/shared';
 import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
 import { SelfStatusMenu } from './SelfStatusMenu';
 import { INPUT_MODE_ICONS } from '../../lib/inputModeIcons';
 import { useTransmitting } from '../../hooks/useTransmitting';
+import { useOwnCustomStatus } from '../../hooks/useCustomStatus';
+import { useSelfColor } from '../../hooks/useProfileSync';
+import { useSetting } from '../../hooks/useSetting';
+import { cycleInputMode } from '../../hooks/useVoiceGate';
 import { formatStatusExpiry, formatStatusLine } from '../../lib/customStatus';
 
 interface SidebarSelfProps {
-  selfName: string;
-  selfInitial: string;
-  selfColor: string;
-  selfAvatarUrl?: string | null;
   online: boolean;
-  selfStatus: PresenceStatus;
-  onChangeStatus: (status: PresenceStatus) => void;
-  /** This client's custom status line, or null when none is set. */
-  customStatus: CustomStatus | null;
-  /** When the custom status auto-clears (epoch ms), or null. Local-only — peers never see it. */
-  customStatusExpiresAt: number | null;
-  recentStatuses: CustomStatus[];
-  onRemoveRecentStatus: (status: CustomStatus) => void;
-  onApplyCustomStatus: (status: CustomStatus | null, expiresAt: number | null) => void;
   onOpenSettings: () => void;
-  /** Compact (sidebar-only dock) mode — the main Control Bar is hidden. */
-  compact: boolean;
   micEnabled: boolean;
   hasMic: boolean;
   onToggleMic: () => void;
   deafened: boolean;
   onToggleDeafen: () => void;
-  inputMode: 'voice' | 'ptt';
-  onCycleInputMode: () => void;
   inRoom: boolean;
   onLeaveRoom: () => void;
   /** Whether the local user is the Space Owner (renders the gold crown beside their name). */
@@ -59,32 +45,27 @@ function InputModeMiniButton({ inputMode, onCycle }: { inputMode: 'voice' | 'ptt
 
 /** Sidebar footer: self avatar + presence dot, name, custom status, settings cog. */
 export function SidebarSelf({
-  selfName,
-  selfInitial,
-  selfColor,
-  selfAvatarUrl,
   online,
-  selfStatus,
-  onChangeStatus,
-  customStatus,
-  customStatusExpiresAt,
-  recentStatuses,
-  onRemoveRecentStatus,
-  onApplyCustomStatus,
   onOpenSettings,
-  compact,
   micEnabled,
   hasMic,
   onToggleMic,
   deafened,
   onToggleDeafen,
-  inputMode,
-  onCycleInputMode,
   inRoom,
   onLeaveRoom,
   isOwner = false,
   sharingLabel,
 }: SidebarSelfProps): React.JSX.Element {
+  const [selfName] = useSetting('displayName');
+  const selfInitial = selfName.trim().charAt(0).toUpperCase() || 'Y';
+  const selfColor = useSelfColor();
+  const [selfAvatarUrl] = useSetting('avatarDataUrl');
+  const [selfStatus] = useSetting('status');
+  const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
+  // The compact dock hides the Control Bar, so these controls stand in for it.
+  const [compact] = useSetting('compactMode');
+  const [inputMode] = useSetting('inputMode');
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
   // The 2x2 grid stands in for the Control Bar wherever there isn't one: the
   // compact dock hides it, and out of a room there is none — where the mic
@@ -160,7 +141,7 @@ export function SidebarSelf({
             >
               {deafened ? <HeadphoneOff size={14} /> : <Headphones size={14} />}
             </button>
-            <InputModeMiniButton inputMode={inputMode} onCycle={onCycleInputMode} />
+            <InputModeMiniButton inputMode={inputMode} onCycle={cycleInputMode} />
             <button className="self__mini-btn" onClick={onOpenSettings} aria-label="Settings">
               <Settings size={14} />
             </button>
@@ -186,13 +167,6 @@ export function SidebarSelf({
         <SelfStatusMenu
           anchorRect={menuAnchor}
           onClose={() => setMenuAnchor(null)}
-          selfStatus={selfStatus}
-          onChangeStatus={onChangeStatus}
-          customStatus={customStatus}
-          customStatusExpiresAt={customStatusExpiresAt}
-          recentStatuses={recentStatuses}
-          onRemoveRecentStatus={onRemoveRecentStatus}
-          onApplyCustomStatus={onApplyCustomStatus}
         />
       )}
     </div>

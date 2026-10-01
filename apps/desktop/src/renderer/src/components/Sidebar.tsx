@@ -1,15 +1,11 @@
 import { useState } from 'react';
 import { Plus, ChevronDown } from 'lucide-react';
-import {
-  type CustomStatus,
-  type PresenceStatus,
-  type Room,
-  type RoomFeature,
-  type SpaceInfo,
-} from '@chickadee/shared';
+import { type Room, type RoomFeature, type SpaceInfo } from '@chickadee/shared';
 
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSetting } from '../hooks/useSetting';
+import { useSelfColor } from '../hooks/useProfileSync';
+import { store } from '../lib/settings';
 import { useSidebarResize } from '../hooks/useSidebarResize';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { dragSidebar, toggleSidebarRail } from '../lib/panelLayout';
@@ -33,22 +29,9 @@ interface SidebarProps {
   canManageRoom: (room: Room) => boolean;
   /** Live lock authority, shared with Room Settings so the two can't disagree. */
   canLockRoom: (roomId: string) => boolean;
-  /** Local stable userId — drives per-space owner checks in the switcher
-   *  ("Leave Space" vs "Delete Space" labels). */
-  myUserId: string;
   users: SpaceUser[];
-  selfName: string;
-  selfColor: string;
-  selfAvatarUrl?: string | null;
   online: boolean;
   onOpenSettings: () => void;
-  selfStatus: PresenceStatus;
-  onChangeStatus: (status: PresenceStatus) => void;
-  customStatus: CustomStatus | null;
-  customStatusExpiresAt: number | null;
-  recentStatuses: CustomStatus[];
-  onRemoveRecentStatus: (status: CustomStatus) => void;
-  onApplyCustomStatus: (status: CustomStatus | null, expiresAt: number | null) => void;
 
   // Space additions
   spaces: SpaceInfo[];
@@ -62,18 +45,11 @@ interface SidebarProps {
   spaceLocked?: boolean;
   onToggleSpaceLock?: (locked: boolean) => void;
 
-  /** Hide the space banner image and show a shorter, text-only header instead. */
-  hideSpaceBanner: boolean;
-
-  // Compact (sidebar-only dock) mode
-  compact: boolean;
   micEnabled: boolean;
   hasMic: boolean;
   onToggleMic: () => void;
   deafened: boolean;
   onToggleDeafen: () => void;
-  inputMode: 'voice' | 'ptt';
-  onCycleInputMode: () => void;
   /** Stable userIds of peers who just arrived (drives the transient USERS-row highlight). */
   arrivedUserIds: Set<string>;
   /** Stable userIds of peers we've silenced (drives the compact avatar mute overlay). */
@@ -123,20 +99,9 @@ export function Sidebar({
   onDeleteRoom,
   canManageRoom,
   canLockRoom,
-  myUserId,
   users,
-  selfName,
-  selfColor,
-  selfAvatarUrl,
   online,
   onOpenSettings,
-  selfStatus,
-  onChangeStatus,
-  customStatus,
-  customStatusExpiresAt,
-  recentStatuses,
-  onRemoveRecentStatus,
-  onApplyCustomStatus,
 
   spaces,
   activeSpaceId,
@@ -148,16 +113,11 @@ export function Sidebar({
   spaceLocked,
   onToggleSpaceLock,
 
-  hideSpaceBanner,
-
-  compact,
   micEnabled,
   hasMic,
   onToggleMic,
   deafened,
   onToggleDeafen,
-  inputMode,
-  onCycleInputMode,
   arrivedUserIds,
   mutedUserIds,
   onTogglePeerMute,
@@ -176,7 +136,13 @@ export function Sidebar({
   onUserContextMenu,
   live,
 }: SidebarProps): React.JSX.Element {
+  // Our own entry in the room we are in.
+  const [selfName] = useSetting('displayName');
   const selfInitial = selfName.trim().charAt(0).toUpperCase() || 'Y';
+  const selfColor = useSelfColor();
+  const [selfAvatarUrl] = useSetting('avatarDataUrl');
+  const [selfStatus] = useSetting('status');
+  const [compact] = useSetting('compactMode');
   const [roomsCollapsed, setRoomsCollapsed] = useSetting('roomsSectionCollapsed');
   const [menu, setMenu] = useState<{ room: Room; x: number; y: number } | null>(null);
   // The live room, not the copy taken at right-click: the menu's switches flip while it stays open.
@@ -226,8 +192,7 @@ export function Sidebar({
         onJoinSpace={onJoinSpace}
         onDeleteSpace={onDeleteSpace}
         onSpaceSettings={onSpaceSettings}
-        hideSpaceBanner={hideSpaceBanner}
-        myUserId={myUserId}
+        myUserId={store.getUserId()}
         spaceLocked={spaceLocked}
         onToggleSpaceLock={onToggleSpaceLock}
       />
@@ -295,27 +260,13 @@ export function Sidebar({
       {live}
 
       <SidebarSelf
-        selfName={selfName}
-        selfInitial={selfInitial}
-        selfColor={selfColor}
-        selfAvatarUrl={selfAvatarUrl}
         online={online}
-        selfStatus={selfStatus}
-        onChangeStatus={onChangeStatus}
-        customStatus={customStatus}
-        customStatusExpiresAt={customStatusExpiresAt}
-        recentStatuses={recentStatuses}
-        onRemoveRecentStatus={onRemoveRecentStatus}
-        onApplyCustomStatus={onApplyCustomStatus}
         onOpenSettings={onOpenSettings}
-        compact={compact}
         micEnabled={micEnabled}
         hasMic={hasMic}
         onToggleMic={onToggleMic}
         deafened={deafened}
         onToggleDeafen={onToggleDeafen}
-        inputMode={inputMode}
-        onCycleInputMode={onCycleInputMode}
         inRoom={currentRoomId !== null}
         onLeaveRoom={onLeaveRoom}
         isOwner={amOwner}

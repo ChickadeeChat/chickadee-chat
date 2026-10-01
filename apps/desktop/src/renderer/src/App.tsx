@@ -37,7 +37,7 @@ import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync } from './hooks/useProfileSync';
 import { useFileTransferGlue } from './hooks/useFileTransferGlue';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
-import { cycleInputMode, useVoiceGate } from './hooks/useVoiceGate';
+import { useVoiceGate } from './hooks/useVoiceGate';
 import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
@@ -224,7 +224,6 @@ export function App(): React.JSX.Element {
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [inputMode] = useSetting('inputMode');
 
   // Per-peer volume + click-to-silence (silence = volume 0, persisted by userId).
   const { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds, resetAll: resetPeerVolumes } =
@@ -265,7 +264,6 @@ export function App(): React.JSX.Element {
   const [uiAccentColor] = useSetting('uiAccentColor');
   const [useSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
   const [motionPreference] = useSetting('motionPreference');
-  const [hideSpaceBanner] = useSetting('hideSpaceBanner');
 
   // Connection params for the active space — defined early so effectiveUiAccentColor can read it.
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
@@ -452,15 +450,7 @@ export function App(): React.JSX.Element {
   // Both halves of this client's presence (the enum + the custom status line)
   // live in one hook because they ride one `status-state` message and must
   // never be sent apart. Also owns the local-only expiry auto-clear.
-  const {
-    selfStatus,
-    applyStatus,
-    customStatus,
-    customStatusExpiresAt,
-    recentStatuses,
-    applyCustomStatus,
-    removeRecentStatus,
-  } = useCustomStatus(signaling.setMirror, windowFocused);
+  const { selfStatus, applyStatus, customStatus } = useCustomStatus(signaling.setMirror, windowFocused);
   useAutoIdle(selfStatus, applyStatus);
 
   /** Create Room's submit: a taken name keeps the dialog open with the reason. */
@@ -1104,11 +1094,7 @@ export function App(): React.JSX.Element {
           onDeleteRoom={deleteRoom}
           canManageRoom={canManageRoom}
           canLockRoom={canLockRoom}
-          myUserId={userId}
           users={users}
-          selfName={displayName}
-          selfColor={selfColor}
-          selfAvatarUrl={localAvatarUrl}
           online={status === 'connected'}
           onOpenSettings={() => openSettings('profile')}
           spaces={spaces}
@@ -1120,22 +1106,11 @@ export function App(): React.JSX.Element {
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
           spaceLocked={status === 'connected' ? liveSpaceLocked : (spaces.find((s) => s.id === currentSpaceId)?.locked ?? false)}
           onToggleSpaceLock={toggleSpaceLock}
-          selfStatus={selfStatus}
-          onChangeStatus={applyStatus}
-          customStatus={customStatus}
-          customStatusExpiresAt={customStatusExpiresAt}
-          recentStatuses={recentStatuses}
-          onRemoveRecentStatus={removeRecentStatus}
-          onApplyCustomStatus={applyCustomStatus}
-          hideSpaceBanner={hideSpaceBanner}
-          compact={compactMode}
           micEnabled={micButtonOn}
           hasMic={!!mesh.localStream}
           onToggleMic={voice.toggleMute}
           deafened={deafened}
           onToggleDeafen={voice.toggleDeafen}
-          inputMode={inputMode}
-          onCycleInputMode={cycleInputMode}
           arrivedUserIds={arrivedUserIds}
           mutedUserIds={mutedUserIds}
           onTogglePeerMute={togglePeerMuteByUserId}
@@ -1597,11 +1572,6 @@ export function App(): React.JSX.Element {
           analyserNode={mesh.analyserNode}
           onClose={() => setSettingsTarget(null)}
           selfColor={selfColor}
-          customStatus={customStatus}
-          customStatusExpiresAt={customStatusExpiresAt}
-          recentStatuses={recentStatuses}
-          onRemoveRecentStatus={removeRecentStatus}
-          onApplyCustomStatus={applyCustomStatus}
         />
         </Suspense>
       )}

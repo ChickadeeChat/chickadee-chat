@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import type { SetMirror } from '../lib/localPeer';
+import { store } from '../lib/settings';
+import { resolveAccentColor } from '../lib/userColors';
 import { useSetting } from './useSetting';
 
 export interface ProfileSyncArgs {
@@ -18,6 +20,15 @@ export interface ProfileSync {
  * Peer never sends again what a join carried: avatar and accent re-fan the whole
  * Peer across the Space.
  */
+/**
+ * Our effective accent color: the chosen one, else a deterministic hash of our
+ * userId, the same rule every peer applies to us, so self and remote views agree.
+ */
+export function useSelfColor(): string {
+  const [accentColor] = useSetting('accentColor');
+  return resolveAccentColor(accentColor, store.getUserId());
+}
+
 export function useProfileSync({ setMirror }: ProfileSyncArgs): ProfileSync {
   const [localAvatarUrl] = useSetting('avatarDataUrl');
   const [localVoicePreference] = useSetting('voicePreference');

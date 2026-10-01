@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { sanitizeCustomStatus, type CustomStatus, type PresenceStatus } from '@chickadee/shared';
-import { writeSetting, writeSettings } from '../lib/settings';
+import { readSetting, writeSetting, writeSettings } from '../lib/settings';
 import type { SetMirror } from '../lib/localPeer';
 import {
   isStatusExpired,
@@ -14,13 +14,44 @@ export interface CustomStatusState {
   selfStatus: PresenceStatus;
   applyStatus: (status: PresenceStatus) => void;
   customStatus: CustomStatus | null;
+}
+
+/** The recents as stored, or none while remembering is off. */
+function storedRecents(): CustomStatus[] {
+  return readSetting('rememberRecentStatuses') ? resolveRecentStatuses(readSetting('recentCustomStatuses')) : [];
+}
+
+/** Set (or clear, with null) the custom status. The deadline is local-only, never sent. */
+export function applyCustomStatus(next: CustomStatus | null, expiresAt: number | null): void {
+  writeSettings({
+    customStatusEmoji: next?.emoji ?? '',
+    customStatusText: next?.text ?? '',
+    customStatusExpiresAt: expiresAt,
+    ...(next && readSetting('rememberRecentStatuses') ? { recentCustomStatuses: pushRecentStatus(storedRecents(), next) } : {}),
+  });
+}
+
+export function removeRecentStatus(status: CustomStatus): void {
+  writeSetting('recentCustomStatuses', dropRecentStatus(storedRecents(), status));
+}
+
+/** This client's custom status, its local deadline and the recents, for render. */
+export function useOwnCustomStatus(): {
+  customStatus: CustomStatus | null;
   /** Local-only auto-clear deadline (epoch ms), or null for never. */
   customStatusExpiresAt: number | null;
   /** Previously used statuses, most recent first. Always empty while remembering is off. */
   recentStatuses: CustomStatus[];
-  /** Set (or clear, with null) the custom status. */
-  applyCustomStatus: (next: CustomStatus | null, expiresAt: number | null) => void;
-  removeRecentStatus: (status: CustomStatus) => void;
+} {
+  const [emoji] = useSetting('customStatusEmoji');
+  const [text] = useSetting('customStatusText');
+  const [customStatusExpiresAt] = useSetting('customStatusExpiresAt');
+  const [rememberRecents] = useSetting('rememberRecentStatuses');
+  const [stored] = useSetting('recentCustomStatuses');
+  // Memoised on its halves: the mirror effect below keys on its identity.
+  const customStatus = useMemo(() => sanitizeCustomStatus({ emoji, text }), [emoji, text]);
+  const recentStatuses = useMemo(() => (rememberRecents ? resolveRecentStatuses(stored) : []), [rememberRecents, stored]);
+  return { customStatus, customStatusExpiresAt, recentStatuses };
 }
 
 /**
@@ -38,18 +69,7 @@ export interface CustomStatusState {
  */
 export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): CustomStatusState {
   const [selfStatus, applyStatus] = useSetting('status');
-  const [emoji] = useSetting('customStatusEmoji');
-  const [text] = useSetting('customStatusText');
-  const [customStatusExpiresAt] = useSetting('customStatusExpiresAt');
-  const [rememberRecents] = useSetting('rememberRecentStatuses');
-  const [storedRecents] = useSetting('recentCustomStatuses');
-  // Memoised on its halves: the effect below keys on its identity, and App
-  // re-renders often.
-  const customStatus = useMemo(() => sanitizeCustomStatus({ emoji, text }), [emoji, text]);
-  const recentStatuses = useMemo(
-    () => (rememberRecents ? resolveRecentStatuses(storedRecents) : []),
-    [rememberRecents, storedRecents],
-  );
+  const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
 
   /**
    * The ONE place `status-state` is set. Keyed on the stored values rather than
@@ -59,23 +79,6 @@ export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): C
   useEffect(() => {
     setMirror('status-state', { status: selfStatus, customStatus });
   }, [setMirror, selfStatus, customStatus]);
-
-  const applyCustomStatus = useCallback(
-    (next: CustomStatus | null, expiresAt: number | null) => {
-      writeSettings({
-        customStatusEmoji: next?.emoji ?? '',
-        customStatusText: next?.text ?? '',
-        customStatusExpiresAt: expiresAt,
-        ...(next && rememberRecents ? { recentCustomStatuses: pushRecentStatus(recentStatuses, next) } : {}),
-      });
-    },
-    [rememberRecents, recentStatuses],
-  );
-
-  const removeRecent = useCallback(
-    (status: CustomStatus) => writeSetting('recentCustomStatuses', dropRecentStatus(recentStatuses, status)),
-    [recentStatuses],
-  );
 
   /**
    * Auto-clear an expired custom status. Purely local — the deadline never goes
@@ -93,15 +96,7 @@ export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): C
     }
     const timer = setTimeout(() => applyCustomStatus(null, null), customStatusExpiresAt - Date.now());
     return () => clearTimeout(timer);
-  }, [customStatusExpiresAt, customStatus, applyCustomStatus, windowFocused]);
+  }, [customStatusExpiresAt, customStatus, windowFocused]);
 
-  return {
-    selfStatus,
-    applyStatus,
-    customStatus,
-    customStatusExpiresAt,
-    recentStatuses,
-    applyCustomStatus,
-    removeRecentStatus: removeRecent,
-  };
+  return { selfStatus, applyStatus, customStatus };
 }

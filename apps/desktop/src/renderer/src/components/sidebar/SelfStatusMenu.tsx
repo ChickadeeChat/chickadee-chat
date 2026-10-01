@@ -1,4 +1,5 @@
-import type { CustomStatus, PresenceStatus } from '@chickadee/shared';
+import type { PresenceStatus } from '@chickadee/shared';
+import { useSetting } from '../../hooks/useSetting';
 import { ChevronMenu } from '../ChevronMenu';
 import { CustomStatusEditor } from '../CustomStatusEditor';
 
@@ -11,13 +12,6 @@ const STATUS_OPTIONS: { value: PresenceStatus; label: string; hint?: string }[] 
 interface SelfStatusMenuProps {
   anchorRect: DOMRect;
   onClose: () => void;
-  selfStatus: PresenceStatus;
-  onChangeStatus: (status: PresenceStatus) => void;
-  customStatus: CustomStatus | null;
-  customStatusExpiresAt: number | null;
-  recentStatuses: CustomStatus[];
-  onRemoveRecentStatus: (status: CustomStatus) => void;
-  onApplyCustomStatus: (status: CustomStatus | null, expiresAt: number | null) => void;
 }
 
 /**
@@ -30,14 +24,8 @@ interface SelfStatusMenuProps {
 export function SelfStatusMenu({
   anchorRect,
   onClose,
-  selfStatus,
-  onChangeStatus,
-  customStatus,
-  customStatusExpiresAt,
-  recentStatuses,
-  onRemoveRecentStatus,
-  onApplyCustomStatus,
 }: SelfStatusMenuProps): React.JSX.Element {
+  const [selfStatus, onChangeStatus] = useSetting('status');
   return (
     <ChevronMenu
       anchorRect={anchorRect}
@@ -64,13 +52,7 @@ export function SelfStatusMenu({
       <hr className="self-status-menu__divider" />
 
       <div className="status-editor__label">Custom Status</div>
-      <CustomStatusEditor
-        status={customStatus}
-        expiresAt={customStatusExpiresAt}
-        recents={recentStatuses}
-        onRemoveRecent={onRemoveRecentStatus}
-        onApply={onApplyCustomStatus}
-      />
+      <CustomStatusEditor />
     </ChevronMenu>
   );
 }
