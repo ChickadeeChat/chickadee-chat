@@ -75,7 +75,6 @@ function createSharedFolderServe(
   { store, pull, windowFocusedRef }: SharedFolderServeArgs,
   argsRef: RefObject<SharedFolderServeArgs>,
 ): SharedFolderServe & { revalidate: () => void } {
-  const { addCard, track, patch, settleCard, handleProgress } = store;
   const ledger = new Map<string, RateWindow>();
 
   const verdictFor = ({ userId, spaceId }: SharedFolderGrant): ServeVerdict => {
@@ -92,36 +91,38 @@ function createSharedFolderServe(
 
   const startJob = (requestId: string, name: string, userId: string, files: SharedFolderFileRef[]): ServeStart => {
     const total = files.reduce((sum, f) => sum + f.size, 0);
-    addCard({
-      id: requestId,
-      direction: 'send',
-      peerName: name,
-      fileName: baseName(files[0].path),
-      size: total,
-      bytesDone: 0,
-      rateBps: 0,
-      status: 'connecting',
-      ...(files.length > 1 ? { fileIndex: 0, fileCount: files.length } : {}),
-    });
     let sentFiles = 0;
     let sentBytes = 0;
     let skipped = 0;
-    track(requestId, {
-      // However the card settled, a cancel or a file-cancel naming it included, its upload ends with it.
-      settled: (status) => {
-        pull.withdraw((serve) => (serve.id === requestId ? 'cancelled' : null));
-        recordShareActivity({
-          id: requestId,
-          at: Date.now(),
-          userId,
-          who: name,
-          what: baseName(files[0].path),
-          files: sentFiles,
-          bytes: sentBytes,
-          outcome: status === 'done' ? 'done' : status === 'cancelled' ? 'cancelled' : 'error',
-        });
+    const card = store.open(
+      {
+        id: requestId,
+        direction: 'send',
+        peerName: name,
+        fileName: baseName(files[0].path),
+        size: total,
+        bytesDone: 0,
+        rateBps: 0,
+        status: 'connecting',
+        ...(files.length > 1 ? { fileIndex: 0, fileCount: files.length } : {}),
       },
-    });
+      {
+        // However the card settled, a cancel or a file-cancel naming it included, its upload ends with it.
+        settled: (status) => {
+          pull.withdraw((serve) => (serve.id === requestId ? 'cancelled' : null));
+          recordShareActivity({
+            id: requestId,
+            at: Date.now(),
+            userId,
+            who: name,
+            what: baseName(files[0].path),
+            files: sentFiles,
+            bytes: sentBytes,
+            outcome: status === 'done' ? 'done' : status === 'cancelled' ? 'cancelled' : 'error',
+          });
+        },
+      },
+    );
     playCue('shared-folder-download');
     if (!windowFocusedRef.current) {
       const what = files.length > 1 ? `${files.length} files` : baseName(files[0].path);
@@ -131,7 +132,7 @@ function createSharedFolderServe(
       payloads: files.map((f) => () => openDiskSource(f.path, f.size)),
       throttle: throttleUpload,
       on: {
-        progress: (bytes) => handleProgress(requestId, total, bytes),
+        progress: card.progress,
         payload: (index, ok) => {
           if (ok) {
             sentFiles += 1;
@@ -140,13 +141,11 @@ function createSharedFolderServe(
             skipped += 1;
           }
           const next = files[index + 1];
-          if (next) patch(requestId, { fileIndex: index + 1, fileName: baseName(next.path) });
+          if (next) card.patch({ fileIndex: index + 1, fileName: baseName(next.path) });
         },
-        done: () => settleCard(requestId, 'done', { bytesDone: sentBytes, ...(skipped ? { skipped } : {}) }),
+        done: () => card.settle('done', { bytesDone: sentBytes, ...(skipped ? { skipped } : {}) }),
         end: (failure) =>
-          failure.kind === 'error'
-            ? settleCard(requestId, 'error', { error: failure.reason })
-            : settleCard(requestId, 'cancelled'),
+          failure.kind === 'error' ? card.settle('error', { error: failure.reason }) : card.settle('cancelled'),
       },
     };
   };
@@ -168,6 +167,8 @@ function createSharedFolderServe(
     const verdict = verdictFor(grant);
     if (verdict !== 'ok') return { decline: verdict };
     const { files } = msg;
+    // The id is the requester's choice, and a card still in the tray holds it.
+    if (files && store.has(msg.requestId)) return { decline: 'busy' };
     if (!files) return { pool: 'catalog', key: grant.userId, meta: grant, start: () => serveCatalog(grant.userId, msg.rev) };
     return {
       key: grant.userId,
@@ -181,7 +182,7 @@ function createSharedFolderServe(
       const verdict = verdictFor(meta);
       return verdict === 'ok' ? null : verdict;
     });
-    for (const serve of ended) if (serve.pool === 'default') settleCard(serve.id, 'cancelled');
+    for (const serve of ended) if (serve.pool === 'default') store.settle(serve.id, 'cancelled');
   };
 
   return { decide, revalidate };

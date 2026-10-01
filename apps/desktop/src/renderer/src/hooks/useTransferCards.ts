@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import {
   dismissDelayMs,
   isTerminalStatus,
@@ -43,20 +43,28 @@ export interface TransferHooks {
   dismissed?: () => void;
 }
 
+/** What a flow holds for the card it opened: every change it makes goes through here. */
+export interface TransferCardHandle {
+  /** Cumulative bytes of the card's size: the rate and the transferring/finishing flip follow. */
+  progress: (bytes: number) => void;
+  /** Changes nothing once the card has settled. */
+  patch: (partial: Partial<TransferCard>) => void;
+  settle: (status: TransferStatus, extra?: Partial<TransferCard>) => void;
+  /** Brings a settled card back to life (Retry), which `patch` refuses to do. */
+  revive: (partial: Partial<TransferCard>) => void;
+  /** One timer per card; a settle clears it. */
+  timer: (ms: number, fn: () => void) => void;
+  clearTimer: () => void;
+}
+
 export interface TransferCardStore {
   transfers: TransferCard[];
-  /** Read inside the once-attached subscribe handler and async flows. */
-  transfersRef: RefObject<TransferCard[]>;
-  addCard: (card: TransferCard) => void;
-  track: (id: string, hooks: TransferHooks) => void;
-  scheduleTimer: (id: string, ms: number, fn: () => void) => void;
-  clearTimer: (id: string) => void;
-  patch: (id: string, partial: Partial<TransferCard>) => void;
-  /** Brings a settled card back to life (Retry), which `patch` refuses to do. */
-  revive: (id: string, partial: Partial<TransferCard>) => void;
+  /** Adds a card under an id no card in the tray holds (check `has` for an id someone else chose). */
+  open: (card: TransferCard, hooks?: TransferHooks) => TransferCardHandle;
+  has: (id: string) => boolean;
+  /** Settles a card by id, for whoever holds no handle: the tray's cancel, a revoked serve. */
+  settle: (id: string, status: TransferStatus, extra?: Partial<TransferCard>) => void;
   dismiss: (id: string) => void;
-  settleCard: (id: string, status: TransferStatus, extra?: Partial<TransferCard>) => void;
-  handleProgress: (id: string, totalSize: number, bytes: number, extra?: Partial<TransferCard>) => void;
   /** Cancels every armed timer (unmount). */
   clearTimers: () => void;
 }
@@ -70,134 +78,99 @@ export interface TransferCardStoreArgs {
  * them: each card's hooks, rate samples and timers. Every flow shares the cards
  * (pushes both ways, shared-folder pulls and serves), since a card is a card
  * whichever way the bytes flow; the links live in each family's pull.
- *
- * Imperative objects stay in refs, mirroring usePeerMesh.
  */
 export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore {
   const onSettledRef = useRef(args.onSettled);
   onSettledRef.current = args.onSettled;
-
   const [transfers, setTransfers] = useState<TransferCard[]>([]);
+  const [store] = useState(() => createTransferCards(setTransfers, onSettledRef));
+  return { ...store, transfers };
+}
+
+function createTransferCards(
+  setTransfers: Dispatch<SetStateAction<TransferCard[]>>,
+  onSettledRef: RefObject<TransferCardStoreArgs['onSettled']>,
+): Omit<TransferCardStore, 'transfers'> {
   // The live list: every change lands here before React renders it, so a second
   // settle in the same tick sees the first.
-  const transfersRef = useRef(transfers);
-  const commit = useCallback((update: (list: TransferCard[]) => TransferCard[]) => {
-    transfersRef.current = update(transfersRef.current);
-    setTransfers(transfersRef.current);
-  }, []);
-
+  let live: TransferCard[] = [];
   // Kept until the card is dismissed, not just settled: `dismissed` fires then.
-  const hooksRef = useRef(new Map<string, TransferHooks>());
-  const ratesRef = useRef(new Map<string, RateSample>());
-  const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const hooks = new Map<string, TransferHooks>();
+  const rates = new Map<string, RateSample>();
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  const addCard = useCallback(
-    (card: TransferCard) => {
-      commit((prev) => [...prev, card]);
-    },
-    [commit],
-  );
+  const commit = (update: (list: TransferCard[]) => TransferCard[]): void => {
+    live = update(live);
+    setTransfers(live);
+  };
 
-  const track = useCallback((id: string, hooks: TransferHooks) => {
-    hooksRef.current.set(id, hooks);
-  }, []);
+  const has = (id: string): boolean => live.some((t) => t.id === id);
 
-  const scheduleTimer = useCallback((id: string, ms: number, fn: () => void) => {
-    const existing = timersRef.current.get(id);
-    if (existing) clearTimeout(existing);
-    timersRef.current.set(
+  const clearTimer = (id: string): void => {
+    clearTimeout(timers.get(id));
+    timers.delete(id);
+  };
+
+  const timer = (id: string, ms: number, fn: () => void): void => {
+    clearTimer(id);
+    timers.set(
       id,
       setTimeout(() => {
-        timersRef.current.delete(id);
+        timers.delete(id);
         fn();
       }, ms),
     );
-  }, []);
+  };
 
-  const clearTimer = useCallback((id: string) => {
-    const timer = timersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      timersRef.current.delete(id);
-    }
-  }, []);
+  const patch = (id: string, partial: Partial<TransferCard>): void =>
+    commit((prev) => prev.map((t) => (t.id === id && !isTerminalStatus(t.status) ? { ...t, ...partial } : t)));
 
-  /** Single writer for card updates; terminal states win over later patches. */
-  const patch = useCallback(
-    (id: string, partial: Partial<TransferCard>) => {
-      commit((prev) => prev.map((t) => (t.id === id && !isTerminalStatus(t.status) ? { ...t, ...partial } : t)));
-    },
-    [commit],
-  );
-
-  const revive = useCallback(
-    (id: string, partial: Partial<TransferCard>) => {
-      clearTimer(id);
-      commit((list) => list.map((t) => (t.id === id ? { ...t, ...partial } : t)));
-    },
-    [clearTimer, commit],
-  );
-
-  const dismiss = useCallback(
-    (id: string) => {
-      clearTimer(id);
-      commit((prev) => prev.filter((t) => t.id !== id));
-      const hooks = hooksRef.current.get(id);
-      hooksRef.current.delete(id);
-      hooks?.dismissed?.();
-    },
-    [clearTimer, commit],
-  );
+  const dismiss = (id: string): void => {
+    clearTimer(id);
+    commit((prev) => prev.filter((t) => t.id !== id));
+    const cardHooks = hooks.get(id);
+    hooks.delete(id);
+    cardHooks?.dismissed?.();
+  };
 
   /** Move a card to a terminal status, clean up, and arm its auto-dismiss. */
-  const settleCard = useCallback(
-    (id: string, status: TransferStatus, extra?: Partial<TransferCard>) => {
-      const card = transfersRef.current.find((t) => t.id === id);
-      if (card && isTerminalStatus(card.status)) return; // already settled
-      ratesRef.current.delete(id);
-      clearTimer(id);
-      patch(id, { ...extra, status });
-      onSettledRef.current?.(status);
-      hooksRef.current.get(id)?.settled?.(status);
-      const delay = extra?.canRetry ? 0 : dismissDelayMs(status, card?.direction ?? 'send');
-      if (delay > 0) scheduleTimer(id, delay, () => dismiss(id));
-    },
-    [clearTimer, patch, scheduleTimer, dismiss],
-  );
-
-  /** Progress callback shared by all transfers: rate EMA + status flip. `bytes` is cumulative. */
-  const handleProgress = useCallback(
-    (id: string, totalSize: number, bytes: number, extra?: Partial<TransferCard>) => {
-      const sample = updateRate(ratesRef.current.get(id) ?? null, bytes, Date.now());
-      ratesRef.current.set(id, sample);
-      patch(id, {
-        ...extra,
-        bytesDone: bytes,
-        rateBps: sample.rateBps,
-        status: bytes >= totalSize ? 'finishing' : 'transferring',
-      });
-    },
-    [patch],
-  );
-
-  const clearTimers = useCallback(() => {
-    // Reads the live map, never a snapshot closed over at mount.
-    for (const timer of timersRef.current.values()) clearTimeout(timer);
-    timersRef.current.clear();
-  }, []);
-
-  return {
-    transfers,
-    transfersRef,
-    addCard,
-    track,
-    scheduleTimer,
-    clearTimer,
-    patch,
-    revive,
-    dismiss,
-    settleCard,
-    handleProgress,
-    clearTimers,
+  const settle = (id: string, status: TransferStatus, extra?: Partial<TransferCard>): void => {
+    const card = live.find((t) => t.id === id);
+    if (!card || isTerminalStatus(card.status)) return;
+    rates.delete(id);
+    clearTimer(id);
+    patch(id, { ...extra, status });
+    onSettledRef.current?.(status);
+    hooks.get(id)?.settled?.(status);
+    const delay = extra?.canRetry ? 0 : dismissDelayMs(status, card.direction);
+    if (delay > 0) timer(id, delay, () => dismiss(id));
   };
+
+  const open = (card: TransferCard, cardHooks?: TransferHooks): TransferCardHandle => {
+    const { id, size } = card;
+    commit((prev) => [...prev, card]);
+    if (cardHooks) hooks.set(id, cardHooks);
+    return {
+      progress: (bytes) => {
+        const sample = updateRate(rates.get(id) ?? null, bytes, Date.now());
+        rates.set(id, sample);
+        patch(id, { bytesDone: bytes, rateBps: sample.rateBps, status: bytes >= size ? 'finishing' : 'transferring' });
+      },
+      patch: (partial) => patch(id, partial),
+      settle: (status, extra) => settle(id, status, extra),
+      revive: (partial) => {
+        clearTimer(id);
+        commit((list) => list.map((t) => (t.id === id ? { ...t, ...partial } : t)));
+      },
+      timer: (ms, fn) => timer(id, ms, fn),
+      clearTimer: () => clearTimer(id),
+    };
+  };
+
+  const clearTimers = (): void => {
+    for (const t of timers.values()) clearTimeout(t);
+    timers.clear();
+  };
+
+  return { open, has, settle, dismiss, clearTimers };
 }

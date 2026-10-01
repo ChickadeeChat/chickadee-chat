@@ -452,6 +452,26 @@ describe('useFileTransfers: sending a push', () => {
     expect(FakePeerConnection.instances).toHaveLength(0);
   });
 
+  it('stops the answer clock once the receiver pulls, however late', async () => {
+    const { hook, deliver } = mount();
+    act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
+    const id = hook.result.current.transfers[0].id;
+    await advance(50_000);
+    deliver(wire.accept(id));
+    await flush();
+    act(() => lastPeerConnection().channels[0].open());
+    await advance(10_000);
+    expect(hook.result.current.transfers[0].status).toBe('finishing');
+  });
+
+  it('ignores an offer naming a card already in the tray', () => {
+    const { hook, deliver } = mount();
+    act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
+    const id = hook.result.current.transfers[0].id;
+    deliver({ type: 'file-offer', transferId: id, name: 'b.txt', size: 1 });
+    expect(hook.result.current.incomingOffer).toBeNull();
+  });
+
   it("completes only on the receiver's ack-done", async () => {
     const mounted = mount();
     const { dc } = await acceptedSend(mounted, [file('a.txt')]);

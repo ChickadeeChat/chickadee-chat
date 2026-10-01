@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MAX_SHARED_FOLDER_FETCH_FILES, type PeerId } from '@chickadee/shared';
-import { formatBytes } from '../webrtc/fileTransferPolicy';
+import { formatBytes, type TransferStatus } from '../webrtc/fileTransferPolicy';
 import { readPresence } from '../lib/presence';
 import type { PullFailure } from '../webrtc/pull';
 import { batchFileIo, claimDestination, openSaveIo, releaseDestination } from '../lib/saveIo';
@@ -8,7 +8,7 @@ import { readSetting } from '../lib/settings';
 import { downloadLimit } from '../lib/transferLimits';
 import { MAX_CATALOG_BYTES, parseCatalog, type Catalog, type DownloadItem } from '../lib/sharedFolderCatalog';
 import type { SharedFolderPull } from './useSharedFolderServe';
-import type { TransferCardStore, TransferHooks } from './useTransferCards';
+import type { TransferCardHandle, TransferCardStore } from './useTransferCards';
 
 const PROGRESS_INTERVAL_MS = 250;
 
@@ -32,6 +32,7 @@ export interface SharedFolderFetch {
 
 interface PullJob {
   id: string;
+  card: TransferCardHandle;
   hostUserId: string;
   hostName: string;
   items: DownloadItem[];
@@ -72,7 +73,7 @@ export function useSharedFolderFetch(args: SharedFolderFetchArgs): SharedFolderF
 }
 
 function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): SharedFolderFetch {
-  const { addCard, track, patch, revive, settleCard, handleProgress } = store;
+  const { open } = store;
   const catalogCache = new Map<string, Catalog>();
   /** Kept so the owner's switch can answer them: the pull calls nothing back for a request it was told to cancel. */
   const pendingCatalogs = new Map<string, (result: CatalogResult) => void>();
@@ -130,13 +131,13 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
 
   const fail = (job: PullJob, reason: string, canRetry: boolean): void => {
     if (!isRunning(job)) return;
-    settleCard(job.id, 'error', { error: reason, ...(canRetry ? { canRetry: true } : {}) });
+    job.card.settle('error', { error: reason, ...(canRetry ? { canRetry: true } : {}) });
   };
 
   const failJob = (job: PullJob, failure: PullFailure): void => {
     if (failure.kind === 'timeout') fail(job, `${job.hostName} did not respond`, true);
     else if (failure.kind === 'error') fail(job, failure.reason, true);
-    else if (failure.reason === 'cancelled') settleCard(job.id, 'cancelled');
+    else if (failure.reason === 'cancelled') job.card.settle('cancelled');
     else if (failure.reason === 'denied' || failure.reason === 'off') fail(job, 'No longer shared with you', false);
     else if (failure.reason === 'busy') fail(job, `${job.hostName}'s folder is busy`, true);
     else fail(job, 'Not available right now', true);
@@ -153,20 +154,19 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
     if (next) void runJob(next);
   };
 
-  const hooksFor = (job: PullJob): TransferHooks => ({
-    settled: (status) => {
-      // However the card settled, a cancel included, its request ends with it.
-      if (job.requestId) pull.cancel(job.requestId);
-      job.state = 'settled';
-      // An error may be retried into the same folder, so it holds on until dismissed.
-      if (status !== 'error') release(job);
-      startNextFor(job.hostUserId);
-    },
-    dismissed: () => {
-      release(job);
-      pullJobs.delete(job.id);
-    },
-  });
+  const jobSettled = (job: PullJob, status: TransferStatus): void => {
+    // However the card settled, a cancel included, its request ends with it.
+    if (job.requestId) pull.cancel(job.requestId);
+    job.state = 'settled';
+    // An error may be retried into the same folder, so it holds on until dismissed.
+    if (status !== 'error') release(job);
+    startNextFor(job.hostUserId);
+  };
+
+  const jobDismissed = (job: PullJob): void => {
+    release(job);
+    pullJobs.delete(job.id);
+  };
 
   const finishJob = (job: PullJob): void => {
     if (job.done.size === 0) {
@@ -174,7 +174,7 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
       return;
     }
     const skipped = job.items.length - job.done.size;
-    settleCard(job.id, 'done', { bytesDone: job.doneBytes, canReveal: true, ...(skipped ? { skipped } : {}) });
+    job.card.settle('done', { bytesDone: job.doneBytes, canReveal: true, ...(skipped ? { skipped } : {}) });
   };
 
   const requestChunk = (job: PullJob): void => {
@@ -207,7 +207,7 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
           const now = Date.now();
           if (now - job.lastProgress < PROGRESS_INTERVAL_MS) return;
           job.lastProgress = now;
-          handleProgress(job.id, job.total, base + bytes);
+          job.card.progress(base + bytes);
         },
         payload: (position, ok) => {
           const index = chunk[position];
@@ -216,7 +216,7 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
             job.doneBytes += job.items[index].ref.size;
           }
           const next = chunk[position + 1];
-          if (next !== undefined) patch(job.id, { fileIndex: next, fileName: job.items[next].name });
+          if (next !== undefined) job.card.patch({ fileIndex: next, fileName: job.items[next].name });
         },
         done: () => requestChunk(job),
         fail: (failure) => failJob(job, failure),
@@ -227,7 +227,7 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
   const runJob = async (job: PullJob): Promise<void> => {
     job.state = 'running';
     job.attempted = new Set();
-    patch(job.id, { status: 'connecting' });
+    job.card.patch({ status: 'connecting' });
     const bridge = window.chickadee?.fileTransfer;
     const host = findHost(job.hostUserId);
     if (!bridge) {
@@ -257,7 +257,7 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
         return;
       }
       if (claim === 'refused') {
-        if (ask) settleCard(job.id, 'cancelled');
+        if (ask) job.card.settle('cancelled');
         else fail(job, 'Could not save', false);
         return;
       }
@@ -269,12 +269,28 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
 
   const download = (hostUserId: string, hostName: string, items: DownloadItem[], label: string): void => {
     if (items.length === 0) return;
+    const id = crypto.randomUUID();
+    const total = items.reduce((sum, item) => sum + item.ref.size, 0);
     const job: PullJob = {
-      id: crypto.randomUUID(),
+      id,
+      card: open(
+        {
+          id,
+          direction: 'receive',
+          peerName: hostName,
+          fileName: label,
+          size: total,
+          bytesDone: 0,
+          rateBps: 0,
+          status: 'queued',
+          ...(items.length > 1 ? { fileIndex: 0, fileCount: items.length } : {}),
+        },
+        { settled: (status) => jobSettled(job, status), dismissed: () => jobDismissed(job) },
+      ),
       hostUserId,
       hostName,
       items,
-      total: items.reduce((sum, item) => sum + item.ref.size, 0),
+      total,
       single: items.length === 1 && !items[0].relDir,
       state: 'queued',
       authorized: false,
@@ -283,26 +299,14 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
       doneBytes: 0,
       lastProgress: 0,
     };
-    pullJobs.set(job.id, job);
-    addCard({
-      id: job.id,
-      direction: 'receive',
-      peerName: hostName,
-      fileName: label,
-      size: job.total,
-      bytesDone: 0,
-      rateBps: 0,
-      status: 'queued',
-      ...(items.length > 1 ? { fileIndex: 0, fileCount: items.length } : {}),
-    });
-    track(job.id, hooksFor(job));
+    pullJobs.set(id, job);
     startNextFor(hostUserId);
   };
 
   const retry = (jobId: string): void => {
     const job = pullJobs.get(jobId);
     if (!job || job.state !== 'settled') return;
-    revive(jobId, { status: 'queued', error: undefined, canRetry: undefined });
+    job.card.revive({ status: 'queued', error: undefined, canRetry: undefined });
     job.state = 'queued';
     startNextFor(job.hostUserId);
   };
@@ -316,7 +320,7 @@ function createSharedFolderFetch({ store, pull }: SharedFolderFetchArgs): Shared
     const live = [...pullJobs.values()].filter((job) => job.state !== 'settled');
     // First, or ending one job would start the next queued one (and maybe its save dialog).
     for (const job of live) if (job.state === 'queued') job.state = 'settled';
-    for (const job of live) settleCard(job.id, 'cancelled');
+    for (const job of live) job.card.settle('cancelled');
   };
 
   return { loadCatalog, download, retry, cancelAll };

@@ -105,7 +105,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   windowFocusedRef.current = args.windowFocused;
 
   const cards = useTransferCards({ onSettled });
-  const { transfers, transfersRef, dismiss, settleCard, clearTimers } = cards;
+  const { transfers, has, dismiss, settle, clearTimers } = cards;
 
   // Each pull carries both directions. Its requests are answered by the half
   // that serves, which needs the pull itself, so it is bound once that half exists.
@@ -187,7 +187,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   }, [spaceOff]);
 
   // Every flow ends its own offer, request or serve in its card's `settled` hook.
-  const cancel = useCallback((id: string) => settleCard(id, 'cancelled'), [settleCard]);
+  const cancel = useCallback((id: string) => settle(id, 'cancelled'), [settle]);
 
   const showInFolder = useCallback((id: string) => {
     void window.chickadee?.fileTransfer?.showInFolder(id).catch(() => undefined);
@@ -201,7 +201,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
         case 'file-offer': {
           const files = msg.files?.map((f) => ({ ...f, name: sanitizeSaveFileName(f.name) }));
           const id = msg.transferId;
-          if (isKnownOffer(id) || transfersRef.current.some((t) => t.id === id)) return;
+          if (isKnownOffer(id) || has(id)) return;
           const presence = readPresence().spacePresence.find((p) => p.peer.id === msg.from);
           const offer: IncomingOffer = {
             transferId: id,

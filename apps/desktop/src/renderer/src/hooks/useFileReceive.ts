@@ -6,7 +6,7 @@ import { declinesOffer } from '../lib/filePolicy';
 import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
 import { downloadLimit } from '../lib/transferLimits';
-import type { TransferCardStore } from './useTransferCards';
+import type { TransferCardStore, TransferHooks } from './useTransferCards';
 import type { IncomingOffer } from './useFileTransfers';
 import type { PushPull } from './useFileSend';
 
@@ -46,7 +46,7 @@ function claimFor(bridge: FileTransferBridge, offer: IncomingOffer, ask: boolean
  */
 export function useFileReceive(args: FileReceiveArgs): FileReceive {
   const { store: cards, send, pull, windowFocusedRef } = args;
-  const { addCard, track, patch, settleCard, handleProgress } = cards;
+  const { open } = cards;
 
   const [offerQueue, setOfferQueue] = useState<IncomingOffer[]>([]);
   // True while the head offer is at a native dialog (Save As / folder pick):
@@ -63,20 +63,23 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
     [send],
   );
 
-  const addReceiveCard = useCallback(
-    (offer: IncomingOffer) =>
-      addCard({
-        id: offer.transferId,
-        direction: 'receive',
-        peerName: offer.fromName,
-        fileName: offer.files ? offer.files[0].name : offer.name,
-        size: offer.size,
-        bytesDone: 0,
-        rateBps: 0,
-        status: 'connecting',
-        ...(offer.files ? { fileIndex: 0, fileCount: offer.files.length } : {}),
-      }),
-    [addCard],
+  const openReceiveCard = useCallback(
+    (offer: IncomingOffer, hooks?: TransferHooks) =>
+      open(
+        {
+          id: offer.transferId,
+          direction: 'receive',
+          peerName: offer.fromName,
+          fileName: offer.files ? offer.files[0].name : offer.name,
+          size: offer.size,
+          bytesDone: 0,
+          rateBps: 0,
+          status: 'connecting',
+          ...(offer.files ? { fileIndex: 0, fileCount: offer.files.length } : {}),
+        },
+        hooks,
+      ),
+    [open],
   );
 
   /**
@@ -87,8 +90,15 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
   const startReceive = useCallback(
     (offer: IncomingOffer, bridge: FileTransferBridge) => {
       const { transferId: id, files, size } = offer;
-      addReceiveCard(offer);
-      const requestId = pull.request({
+      let requestId: string | undefined;
+      const card = openReceiveCard(offer, {
+        // However the card settled, a cancel included, its request ends with it.
+        settled: () => {
+          if (requestId) pull.cancel(requestId);
+          if (files) void bridge.releaseBatch(id).catch(() => undefined);
+        },
+      });
+      requestId = pull.request({
         to: offer.fromPeerId,
         body: { transferId: id },
         payloads: files
@@ -96,29 +106,22 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
           : [{ size, io: openSaveIo(bridge, id) }],
         rateLimit: downloadLimit,
         on: {
-          progress: (bytes) => handleProgress(id, size, bytes),
+          progress: card.progress,
           payload: (index) => {
             const next = files?.[index + 1];
-            if (next) patch(id, { fileIndex: index + 1, fileName: next.name });
+            if (next) card.patch({ fileIndex: index + 1, fileName: next.name });
           },
-          done: () => settleCard(id, 'done', { bytesDone: size, canReveal: true }),
+          done: () => card.settle('done', { bytesDone: size, canReveal: true }),
           fail: (failure) =>
             failure.kind === 'declined'
-              ? settleCard(id, 'cancelled')
-              : settleCard(id, 'error', {
+              ? card.settle('cancelled')
+              : card.settle('error', {
                   error: failure.kind === 'timeout' ? `${offer.fromName} did not respond` : failure.reason,
                 }),
         },
       });
-      track(id, {
-        // However the card settled, a cancel included, its request ends with it.
-        settled: () => {
-          pull.cancel(requestId);
-          if (files) void bridge.releaseBatch(id).catch(() => undefined);
-        },
-      });
     },
-    [pull, addReceiveCard, track, patch, settleCard, handleProgress],
+    [pull, openReceiveCard],
   );
 
   const removeOffer = useCallback((id: string) => {
@@ -190,14 +193,13 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         decline(offer);
         removeOffer(id);
         if (claim === 'full') {
-          addReceiveCard(offer);
-          settleCard(id, 'error', { error: `Not enough disk space (${formatBytes(offer.size)} needed)` });
+          openReceiveCard(offer).settle('error', { error: `Not enough disk space (${formatBytes(offer.size)} needed)` });
         }
       }
       decidingRef.current = false;
       setDeciding(false);
     })();
-  }, [decline, removeOffer, startReceive, addReceiveCard, settleCard]);
+  }, [decline, removeOffer, startReceive, openReceiveCard]);
 
   const declineIncoming = useCallback(() => {
     const offer = offerQueueRef.current[0];

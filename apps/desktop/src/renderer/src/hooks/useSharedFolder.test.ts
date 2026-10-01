@@ -422,6 +422,24 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     expect(logged()).toBe(1);
   });
 
+  it('turns away a request that reuses the id of a card still in the tray', async () => {
+    const { hook, deliver, sent } = mount();
+    deliver('peer-0', download('r1'));
+    await flush();
+    deliver('peer-0', { type: 'shared-folder-fetch-cancel', requestId: 'r1', reason: 'cancelled' });
+    deliver('peer-0', download('r1'));
+    await flush();
+    const busy = sent.filter((m) => m.type === 'shared-folder-fetch-cancel' && m.requestId === 'r1' && m.reason === 'busy');
+    expect(busy).toHaveLength(1);
+    expect(hook.result.current.transfers.filter((t) => t.id === 'r1')).toHaveLength(1);
+    expect(FakePeerConnection.instances).toHaveLength(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_000);
+    });
+    expect(hook.result.current.transfers).toEqual([]);
+  });
+
   it("never lets a push's cancel end a shared-folder card", async () => {
     const { hook, deliver } = mount();
     deliver('peer-0', download('r0'));
