@@ -58,7 +58,7 @@ interface ShareIndex {
 let index: ShareIndex | null = null;
 let dirty = true;
 let generation = 0;
-let scanning: Promise<ShareIndex | null> | null = null;
+let scanning: { gen: number; done: Promise<ShareIndex | null> } | null = null;
 let scanError: SharedFolderStatus['error'];
 let watcher: FSWatcher | null = null;
 let watchedRoot = '';
@@ -151,6 +151,8 @@ function watchRoot(root: string): void {
 
 async function buildIndex(path: string, includeHidden: boolean, gen: number): Promise<ShareIndex | null> {
   const checked = await checkRoot(path);
+  // The share changed during the check: the watcher and knownDirs now belong to the new one.
+  if (gen !== generation) return null;
   if ('error' in checked) {
     scanError = checked.error;
     index = null;
@@ -188,10 +190,18 @@ async function ensureIndex(): Promise<ShareIndex | null> {
     const { sharedFolderEnabled, sharedFolderPath, sharedFolderIncludeHidden } = getSettings();
     if (!sharedFolderEnabled || !sharedFolderPath) return null;
     if (index && !dirty && (watcher || Date.now() - index.scannedAt < SCAN_TTL_MS)) return index;
-    scanning ??= buildIndex(sharedFolderPath, sharedFolderIncludeHidden, gen).finally(() => {
-      scanning = null;
-    });
-    const built = await scanning;
+    // A scan of the share as it was answers nobody now: wait it out, then scan this one.
+    if (scanning && scanning.gen !== gen) {
+      await scanning.done;
+      continue;
+    }
+    scanning ??= {
+      gen,
+      done: buildIndex(sharedFolderPath, sharedFolderIncludeHidden, gen).finally(() => {
+        scanning = null;
+      }),
+    };
+    const built = await scanning.done;
     if (gen === generation) return built;
   }
 }
