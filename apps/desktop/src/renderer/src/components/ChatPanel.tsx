@@ -7,6 +7,7 @@ import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
 import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useChatScroll } from '../hooks/useChatScroll';
+import { useSetting } from '../hooks/useSetting';
 import { userColor } from '../lib/userColors';
 import { SidePanel } from './SidePanel';
 import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
@@ -34,20 +35,15 @@ interface ChatPanelProps {
   imageStateFor: (hash: string) => ChatImageState;
   /** Explicit user request for one image — click-to-load, and the retry. */
   onLoadImage: (image: ChatImageMeta, fromUserId: string) => void;
-  /** Off hides the attach button and refuses paste/drop. */
-  imagesEnabled: boolean;
   onImageError: (message: string) => void;
   /** Live name/color/avatar per userId, including the local user. Memoized upstream. */
   identities: Map<string, ChatIdentity>;
   selfName: string;
   /** Display names in the room, for @-mention autocomplete. Memoized upstream. */
   memberNames: string[];
-  showAvatars: boolean;
   roomId: string | null;
   /** Stable userId of the Space Owner (gold crown), or null. */
   ownerUserId?: string | null;
-  /** Message text size in px; the panel derives its whole type scale from it. */
-  chatFontSize?: number;
 }
 
 export function ChatPanel({
@@ -57,16 +53,19 @@ export function ChatPanel({
   onDeleteLocal,
   imageStateFor,
   onLoadImage,
-  imagesEnabled,
   onImageError,
   identities,
   selfName,
   memberNames,
-  showAvatars,
   roomId,
   ownerUserId,
-  chatFontSize,
 }: ChatPanelProps): React.JSX.Element {
+  // The panel derives its whole type scale from the font size.
+  const [chatFontSize] = useSetting('chatFontSize');
+  const [showAvatars] = useSetting('chatShowAvatars');
+  const [imageDownload] = useSetting('chatImageDownload');
+  // Off hides the attach button and refuses paste/drop.
+  const imagesEnabled = imageDownload !== 'off' && !chatOff;
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);

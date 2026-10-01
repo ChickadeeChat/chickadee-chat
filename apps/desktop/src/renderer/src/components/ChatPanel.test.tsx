@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../lib/chatTypes';
+import { writeSettings } from '../lib/settings';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import type { ChatRowActions } from './chat/ChatMessageRow';
 import { ChatPanel } from './ChatPanel';
@@ -20,8 +21,18 @@ vi.mock('./chat/ChatMessageRow', async () => {
     }),
   };
 });
-vi.mock('./SidePanel', () => ({ SidePanel: ({ children }: { children?: React.ReactNode }) => <div>{children}</div> }));
-vi.mock('./chat/ChatComposer', () => ({ ChatComposer: () => null }));
+vi.mock('./SidePanel', () => ({
+  SidePanel: ({ children, className, style }: { children?: React.ReactNode; className?: string; style?: React.CSSProperties }) => (
+    <div className={className} style={style}>{children}</div>
+  ),
+}));
+const composer = vi.hoisted(() => ({ imagesEnabled: undefined as boolean | undefined }));
+vi.mock('./chat/ChatComposer', () => ({
+  ChatComposer: ({ imagesEnabled }: { imagesEnabled: boolean }) => {
+    composer.imagesEnabled = imagesEnabled;
+    return null;
+  },
+}));
 
 const AT = Date.now() - 60_000;
 const image: ChatImageMeta = { hash: 'ab'.repeat(32), mime: 'image/webp', width: 1600, height: 900, sizeBytes: 5000 };
@@ -45,16 +56,15 @@ const panel = (messages: ChatMessage[], imageStateFor: (hash: string) => ChatIma
     messages={messages}
     chatOff={false}
     imageStateFor={imageStateFor}
-    imagesEnabled
     identities={identities}
     selfName="Me"
     memberNames={memberNames}
-    showAvatars
     roomId="lobby"
   />
 );
 
 beforeEach(() => {
+  writeSettings({ chatFontSize: 14, chatShowAvatars: true, chatImageDownload: 'auto' });
   rows.rendered = [];
   rows.actions = null;
 });
@@ -98,5 +108,35 @@ describe('ChatPanel rows', () => {
     act(() => rows.actions!.openMenu(odd, 10, 10, null));
     fireEvent.click(screen.getByText('Copy image'));
     expect(screen.queryByText('Copy image')).toBeNull();
+  });
+});
+
+describe('ChatPanel settings', () => {
+  it('takes its type scale, avatars and image switch from the settings', () => {
+    writeSettings({ chatFontSize: 17, chatShowAvatars: false, chatImageDownload: 'off' });
+    const { container } = render(panel(log, () => 'ready'));
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toContain('chat-panel--no-avatars');
+    expect(root.style.getPropertyValue('--chat-font-size')).toBe('17');
+    expect(composer.imagesEnabled).toBe(false);
+
+    act(() => writeSettings({ chatImageDownload: 'manual' }));
+    expect(composer.imagesEnabled).toBe(true);
+  });
+
+  it("refuses images while the room's settings switch chat off", () => {
+    render(
+      <ChatPanel
+        {...handlers}
+        messages={log}
+        chatOff
+        imageStateFor={() => 'ready'}
+        identities={identities}
+        selfName="Me"
+        memberNames={memberNames}
+        roomId="lobby"
+      />,
+    );
+    expect(composer.imagesEnabled).toBe(false);
   });
 });

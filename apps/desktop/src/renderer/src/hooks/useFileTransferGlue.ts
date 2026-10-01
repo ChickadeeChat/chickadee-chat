@@ -15,35 +15,30 @@ export interface FileTransferGlue {
   trustSender: boolean;
   setTrustSender: Dispatch<SetStateAction<boolean>>;
   acceptIncomingOffer: () => void;
-  /** The right-click toggle: the one way to trust someone who has never sent you anything. */
-  toggleTrustedSender: (userId: string, displayName: string) => void;
-  /** Adds or removes a Trusted Folder Viewer. */
-  toggleTrustedViewer: (userId: string, displayName: string) => void;
+}
+
+/** The right-click toggle: the one way to trust someone who has never sent you anything. */
+export function toggleTrustedSender(userId: string, displayName: string): void {
+  if (store.getAutoAcceptUsers().some((u) => u.userId === userId)) store.removeAutoAcceptUser(userId);
+  else store.addAutoAcceptUser(userId, displayName);
+}
+
+/** Adds or removes a Trusted Folder Viewer. */
+export function toggleTrustedViewer(userId: string, displayName: string): void {
+  const stored = readSetting('trustedFolderViewers');
+  const viewers = Array.isArray(stored) ? stored : [];
+  writeSetting(
+    'trustedFolderViewers',
+    viewers.some((v) => v.userId === userId) ? viewers.filter((v) => v.userId !== userId) : [...viewers, { userId, displayName }],
+  );
 }
 
 /**
  * App-side glue around useFileTransfers: the two ways a send starts (picker,
- * drop), the window-level drop guard, and the two people lists the right-click
- * menu toggles.
+ * drop), the window-level drop guard, and the incoming prompt's trust box.
  */
 export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlue {
   const { sendFilesTo, incomingOffer, acceptIncoming } = args;
-
-  const toggleTrustedSender = useCallback((userId: string, displayName: string) => {
-    if (store.getAutoAcceptUsers().some((u) => u.userId === userId)) store.removeAutoAcceptUser(userId);
-    else store.addAutoAcceptUser(userId, displayName);
-  }, []);
-
-  const toggleTrustedViewer = useCallback((userId: string, displayName: string) => {
-    const stored = readSetting('trustedFolderViewers');
-    const viewers = Array.isArray(stored) ? stored : [];
-    writeSetting(
-      'trustedFolderViewers',
-      viewers.some((v) => v.userId === userId)
-        ? viewers.filter((v) => v.userId !== userId)
-        : [...viewers, { userId, displayName }],
-    );
-  }, []);
 
   // Transient picker per gesture: input.click() must run synchronously inside
   // the user's click for Chromium to open the dialog; no persistent DOM node.
@@ -96,7 +91,5 @@ export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlu
     trustSender,
     setTrustSender,
     acceptIncomingOffer,
-    toggleTrustedSender,
-    toggleTrustedViewer,
   };
 }

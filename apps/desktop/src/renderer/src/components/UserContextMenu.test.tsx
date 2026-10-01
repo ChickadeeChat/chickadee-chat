@@ -1,9 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { readSetting, store, writeSettings } from '../lib/settings';
 import { UserContextMenu } from './UserContextMenu';
 
 afterEach(cleanup);
+
+beforeEach(() => {
+  writeSettings({
+    incomingFiles: 'nobody',
+    sharedFolderEnabled: false,
+    autoAcceptUsers: [],
+    trustedFolderViewers: [],
+    soundboardMutedUsers: [],
+  });
+});
 
 const base = {
   menu: { userId: 'u1', name: 'Ada', x: 10, y: 10 },
@@ -11,48 +22,48 @@ const base = {
   showKickSpace: false,
   showBan: false,
   showLocalMute: true,
-  locallyMuted: false,
   voiceMuted: false,
-  trustedSender: false,
-  trustedViewer: true,
   showModMute: false,
   modMuted: false,
   onKickFromRoom: vi.fn(),
   onKickFromSpace: vi.fn(),
   onBan: vi.fn(),
-  onToggleLocalMute: vi.fn(),
   onToggleVoiceMute: vi.fn(),
   onToggleModMute: vi.fn(),
 };
 
 describe('UserContextMenu file group', () => {
-  it('shows both trust switches with their state, and stays open when one flips', () => {
+  it('shows both trust switches with their state, saves a flip, and stays open', () => {
+    writeSettings({ incomingFiles: 'everyone', sharedFolderEnabled: true, trustedFolderViewers: [{ userId: 'u1', displayName: 'Ada' }] });
     const onClose = vi.fn();
-    const onToggleTrustedSender = vi.fn();
-    const onToggleTrustedViewer = vi.fn();
-    render(
-      <UserContextMenu
-        {...base}
-        onClose={onClose}
-        onToggleTrustedSender={onToggleTrustedSender}
-        onToggleTrustedViewer={onToggleTrustedViewer}
-      />,
-    );
+    render(<UserContextMenu {...base} onClose={onClose} />);
     const sender = screen.getByRole('menuitemcheckbox', { name: 'Trusted File Sender' });
     const viewer = screen.getByRole('menuitemcheckbox', { name: 'Trusted Folder Viewer' });
     expect(sender.getAttribute('aria-checked')).toBe('false');
     expect(viewer.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(sender);
     fireEvent.click(viewer);
-    expect(onToggleTrustedSender).toHaveBeenCalledWith('u1', 'Ada');
-    expect(onToggleTrustedViewer).toHaveBeenCalledWith('u1', 'Ada');
+    expect(readSetting('autoAcceptUsers')).toEqual([{ userId: 'u1', displayName: 'Ada' }]);
+    expect(readSetting('trustedFolderViewers')).toEqual([]);
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('offers neither trust switch for yourself, while nobody may send, or while not sharing', () => {
+    writeSettings({ incomingFiles: 'everyone', sharedFolderEnabled: true });
+    render(<UserContextMenu {...base} menu={{ ...base.menu, userId: store.getUserId() }} onClose={vi.fn()} />);
+    expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
+    cleanup();
+
+    writeSettings({ incomingFiles: 'nobody', sharedFolderEnabled: false });
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
+  });
+
   it('sets the file group apart from the rest with a divider', () => {
+    writeSettings({ incomingFiles: 'everyone' });
     const onClose = vi.fn();
     const onBrowseFolder = vi.fn();
-    render(<UserContextMenu {...base} onClose={onClose} onBrowseFolder={onBrowseFolder} onToggleTrustedSender={vi.fn()} />);
+    render(<UserContextMenu {...base} onClose={onClose} onBrowseFolder={onBrowseFolder} />);
     const browse = screen.getByRole('button', { name: 'Browse shared folder' });
     const divider = browse.previousElementSibling;
     expect(divider?.tagName).toBe('HR');
@@ -79,6 +90,17 @@ describe('UserContextMenu file group', () => {
 
     fireEvent.click(send);
     expect(onSendFile).toHaveBeenCalledWith('u1');
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('UserContextMenu local soundboard mute', () => {
+  it('says whether their soundboard is muted here and toggles it', () => {
+    writeSettings({ soundboardMutedUsers: ['u1'] });
+    const onClose = vi.fn();
+    render(<UserContextMenu {...base} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute soundboard' }));
+    expect(readSetting('soundboardMutedUsers')).toEqual([]);
     expect(onClose).toHaveBeenCalled();
   });
 });

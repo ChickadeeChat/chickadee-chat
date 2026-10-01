@@ -148,13 +148,9 @@ export function App(): React.JSX.Element {
   const endpoint = usePresence((s) => s.endpoint);
   const usingFallback = usePresence((s) => s.usingFallback);
   const connectionError = usePresence((s) => s.error);
-  const [normalizeVoices] = useSetting('normalizeVoices');
-  const [autoAcceptUsers] = useSetting('autoAcceptUsers');
-  const [incomingFiles] = useSetting('incomingFiles');
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
   const [outputDeviceId] = useSetting('outputDeviceId');
-  const [outputVolume] = useSetting('outputVolume');
 
   const {
     localAvatarUrl,
@@ -258,21 +254,18 @@ export function App(): React.JSX.Element {
   // queued read-aloud backlog.
   const { windowFocused, windowVisible } = useWindowFocus(cancelSpeech);
   const [uiScale] = useSetting('uiScale');
-  const [chatFontSize] = useSetting('chatFontSize');
   const [chatEnabled] = useSetting('chatEnabled');
   const [chatVisible, setChatVisible] = useSetting('chatVisible');
   // Chat off wins over a remembered-open panel in the same render: the effect that
   // closes it runs a frame later, and at launch the window would already have been
   // widened for it.
   const chatOpen = chatVisible && chatEnabled;
-  const [chatShowAvatars] = useSetting('chatShowAvatars');
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
   const [soundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
-  const [soundboardMutedUsers, setSoundboardMutedUsers] = useSetting('soundboardMutedUsers');
   const [soundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
   const [soundboardShowPeerIcons] = useSetting('soundboardShowPeerIcons');
   const [soundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
@@ -374,7 +367,6 @@ export function App(): React.JSX.Element {
     spawnFloat: floatParticles.spawn,
   });
 
-  const [chatImageDownload] = useSetting('chatImageDownload');
   const [chatImageError, setChatImageError] = useAutoClearError();
   const [stageNotice, setStageNotice] = useAutoClearError(4000);
 
@@ -631,16 +623,6 @@ export function App(): React.JSX.Element {
   );
   // Both server-side states, resolved once: a moderator muted this client in
   // the room, or the room's soundboard is off for everyone.
-  // Reads the list through readSetting rather than closing over it, so the
-  // callback identity is stable: ParticipantTile is memoized, and a prop that
-  // changed on every mute would defeat the memo the USERS grid depends on.
-  const toggleSoundboardMuteForUser = useCallback(
-    (uid: string) => {
-      const muted = readSetting('soundboardMutedUsers');
-      setSoundboardMutedUsers(muted.includes(uid) ? muted.filter((id) => id !== uid) : [...muted, uid]);
-    },
-    [setSoundboardMutedUsers],
-  );
   const roomFeaturesOff = currentRoom?.featuresOff ?? [];
   const roomSoundboardOff = roomFeaturesOff.includes('soundboard');
   const roomChatOff = roomFeaturesOff.includes('chat');
@@ -676,8 +658,6 @@ export function App(): React.JSX.Element {
     trustSender,
     setTrustSender,
     acceptIncomingOffer,
-    toggleTrustedSender,
-    toggleTrustedViewer,
   } = useFileTransferGlue({
     sendFilesTo,
     incomingOffer,
@@ -897,13 +877,10 @@ export function App(): React.JSX.Element {
             cameraAudioId={media?.cameraAudioId ?? null}
             connectionState={media?.connectionState ?? 'new'}
             health={media?.health ?? 'ok'}
-            volume={deafened ? 0 : (volumes[id] ?? 1) * outputVolume}
             peerVolume={volumes[id] ?? 1}
             onVolumeChange={handleVolumeChange}
             onToggleMute={togglePeerMute}
-            soundboardMuted={soundboardMutedUsers.includes(peerUserId)}
-            onToggleSoundboardMute={toggleSoundboardMuteForUser}
-            normalize={normalizeVoices}
+            selfDeafened={deafened}
             windowVisible={mediaVisible}
             subscribed={videoSubscriptions.includes(peerUserId)}
             onJoinVideo={joinVideo}
@@ -956,7 +933,6 @@ export function App(): React.JSX.Element {
   // remote peer's screen (a spotlighted camera has no separate audio track).
   const isRemoteScreenStage = !isSelfStage && stageSel.stageSource === 'remote-screen';
   const stageScreenAudioLevel = stagePeer ? screenVolumes[stagePeer.id] ?? 1 : 1;
-  const stageScreenAudioVolume = deafened ? 0 : stageScreenAudioLevel * outputVolume;
 
   // Watch from the compact dock. Leaving compact is not a convenience here: the
   // dock broadcasts wantsVideo:false, so senders pause our video while docked
@@ -1072,15 +1048,12 @@ export function App(): React.JSX.Element {
         onDeleteLocal={chat.deleteLocal}
         imageStateFor={chat.imageStateFor}
         onLoadImage={chat.loadImage}
-        imagesEnabled={chatEnabled && chatImageDownload !== 'off' && !roomChatOff}
         onImageError={setChatImageError}
         identities={chatIdentities}
         selfName={displayName}
         memberNames={chatMemberNames}
-        showAvatars={chatShowAvatars}
         roomId={currentRoomId}
         ownerUserId={ownerUserId}
-        chatFontSize={chatFontSize}
       />
     ) : null;
 
@@ -1251,7 +1224,6 @@ export function App(): React.JSX.Element {
                         stream={stageStream}
                         windowVisible={mediaVisible}
                         watcherNames={isSelfStage ? selfWatcherNames : undefined}
-                        screenAudioVolume={isRemoteScreenStage ? stageScreenAudioVolume : undefined}
                         screenAudioLevel={isRemoteScreenStage ? stageScreenAudioLevel : undefined}
                         onScreenAudioVolumeChange={
                           isRemoteScreenStage && stagePeer
@@ -1468,22 +1440,16 @@ export function App(): React.JSX.Element {
             showKickSpace={showKickSpace}
             showBan={showBan}
             showLocalMute={showLocalMute}
-            locallyMuted={soundboardMutedUsers.includes(userMenu.userId)}
             voiceMuted={mutedUserIds.has(userMenu.userId)}
             volume={targetPeer && !targetIsSelf ? (volumes[targetPeer.id] ?? 1) : undefined}
             onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
             onSendFile={targetOnline && !targetIsSelf ? sendFileTo : undefined}
             onBrowseFolder={browsableUserIds.has(userMenu.userId) ? openBrowser : undefined}
-            trustedSender={autoAcceptUsers.some((u) => u.userId === userMenu.userId)}
-            onToggleTrustedSender={targetIsSelf || incomingFiles === 'nobody' ? undefined : toggleTrustedSender}
-            trustedViewer={trustedViewers.has(userMenu.userId)}
-            onToggleTrustedViewer={sharedFolderEnabled && !targetIsSelf ? toggleTrustedViewer : undefined}
             showModMute={showModMute}
             modMuted={mutedSoundboards.includes(userMenu.userId)}
             onKickFromRoom={kickFromRoom}
             onKickFromSpace={kickFromSpace}
             onBan={banUser}
-            onToggleLocalMute={toggleSoundboardMuteForUser}
             onToggleVoiceMute={togglePeerMuteByUserId}
             onToggleModMute={toggleSoundboardMute}
             onClose={() => setUserMenu(null)}

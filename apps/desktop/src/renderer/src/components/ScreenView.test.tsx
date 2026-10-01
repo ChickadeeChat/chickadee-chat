@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { writeSettings } from '../lib/settings';
 import { FakeMediaStream } from '../webrtc/rtcFakes';
 import { ScreenView } from './ScreenView';
 
-const { createMediaStreamSource } = vi.hoisted(() => ({ createMediaStreamSource: vi.fn() }));
+const { createMediaStreamSource, gains } = vi.hoisted(() => ({
+  createMediaStreamSource: vi.fn(),
+  gains: [] as { gain: { value: number } }[],
+}));
 vi.mock('../lib/audioContext', () => {
-  const node = () => ({ connect: vi.fn(), disconnect: vi.fn(), gain: { value: 1 } });
+  const node = () => {
+    const gain = { connect: vi.fn(), disconnect: vi.fn(), gain: { value: 1 } };
+    gains.push(gain);
+    return gain;
+  };
   return {
     getSharedAudioContext: () => ({ createMediaStreamSource, createGain: node, destination: {} }),
     getMasterBus: () => null,
@@ -44,6 +52,28 @@ const stage = (stream: MediaStream) => (
 );
 
 describe('ScreenView', () => {
+  it("plays a peer's share audio at its level times the output volume, silent while we are deafened", () => {
+    writeSettings({ outputVolume: 2 });
+    const stream = new FakeMediaStream([track('video', 'v'), track('audio', 'a')]) as unknown as MediaStream;
+    const view = (selfDeafened: boolean) => (
+      <ScreenView
+        displayName="Ada"
+        isSelf={false}
+        kind="screen"
+        stream={stream}
+        screenAudioLevel={0.4}
+        fillScreen={false}
+        onToggleFillScreen={() => {}}
+        selfMuted={false}
+        selfDeafened={selfDeafened}
+      />
+    );
+    const { rerender } = render(view(false));
+    expect(gains.at(-1)?.gain.value).toBe(0.8);
+    rerender(view(true));
+    expect(gains.at(-1)?.gain.value).toBe(0);
+  });
+
   // "Share system / game audio" unchecked sends video alone, and createMediaStreamSource
   // throws on a stream with no audio track.
   it('builds no audio graph for a share without audio, and one when its audio arrives', () => {

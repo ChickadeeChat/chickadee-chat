@@ -20,6 +20,7 @@ import { BOARD_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { SidePanel } from './SidePanel';
 import { useSetting } from '../hooks/useSetting';
+import { toggleSoundboardMute } from '../hooks/useSoundboardPlayback';
 
 
 /** What the server is silencing this client for, if anything: a moderator's mute, or the room's saved switch. */
@@ -123,9 +124,8 @@ export function SoundboardPanel({
    */
   const [restUntil, setRestUntil] = useState<Record<string, number>>({});
   const [query, setQuery] = useState('');
-  // Read here rather than passed down, exactly like hiddenSections above: muting
-  // a peer's sounds persists and does nothing else.
-  const [mutedUsers, setMutedUsers] = useSetting('soundboardMutedUsers');
+  // Read here rather than passed down, exactly like hiddenSections above.
+  const [mutedUsers] = useSetting('soundboardMutedUsers');
 
   function toggleSection(hideKey: string): void {
     setHiddenSections(
@@ -153,10 +153,6 @@ export function SoundboardPanel({
       ),
     [subscribeRests],
   );
-
-  function toggleMute(userId: string): void {
-    setMutedUsers(mutedUsers.includes(userId) ? mutedUsers.filter((id) => id !== userId) : [...mutedUsers, userId]);
-  }
 
   // Nothing ticks: this wakes once, at the SOONEST deadline, purely to drop the
   // rest that just lapsed and let its tiles render enabled again.
@@ -382,7 +378,7 @@ export function SoundboardPanel({
                     // without this a mute would collapse what it just muted.
                     onClick={(e) => {
                       e.stopPropagation();
-                      toggleMute(muteKey);
+                      toggleSoundboardMute(muteKey);
                     }}
                     title={muted ? `Unmute ${section.label}'s sounds` : `Mute ${section.label}'s sounds`}
                     aria-pressed={muted}

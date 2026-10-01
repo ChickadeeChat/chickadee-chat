@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { AlertTriangle, Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, Music, UserX, Volume2, VolumeX } from 'lucide-react';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { toggleTrustedSender, toggleTrustedViewer } from '../hooks/useFileTransferGlue';
+import { useSetting } from '../hooks/useSetting';
+import { toggleSoundboardMute } from '../hooks/useSoundboardPlayback';
+import { store } from '../lib/settings';
+import { trustedViewerIds } from '../lib/sharedFolderPolicy';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
 
@@ -21,7 +26,6 @@ interface UserContextMenuProps {
   showBan: boolean;
   /** Anyone may silence anyone else for themselves — neither of these is moderation. */
   showLocalMute: boolean;
-  locallyMuted: boolean;
   /** Their VOICE, the same volume-0 silence the tile's volume icon toggles. */
   voiceMuted: boolean;
   /** Set only for someone in your room, where a level applies right now. */
@@ -31,19 +35,12 @@ interface UserContextMenuProps {
   onSendFile?: (userId: string) => void;
   /** Present when their shared folder is open to this client. */
   onBrowseFolder?: (userId: string, name: string) => void;
-  trustedSender: boolean;
-  /** Absent for yourself. Trusting is a personal preference, like the mutes. */
-  onToggleTrustedSender?: (userId: string, name: string) => void;
-  trustedViewer: boolean;
-  /** Present while this client shares a folder, and never for yourself. */
-  onToggleTrustedViewer?: (userId: string, name: string) => void;
   /** Owner or the room's moderator: silence their soundboard for the WHOLE room. */
   showModMute: boolean;
   modMuted: boolean;
   onKickFromRoom: (userId: string) => void;
   onKickFromSpace: (userId: string) => void;
   onBan: (userId: string) => void;
-  onToggleLocalMute: (userId: string) => void;
   onToggleVoiceMute: (userId: string) => void;
   onToggleModMute: (userId: string, muted: boolean) => void;
   onClose: () => void;
@@ -70,30 +67,34 @@ export function UserContextMenu({
   showKickSpace,
   showBan,
   showLocalMute,
-  locallyMuted,
   voiceMuted,
   volume,
   onVolumeChange,
   onSendFile,
   onBrowseFolder,
-  trustedSender,
-  onToggleTrustedSender,
-  trustedViewer,
-  onToggleTrustedViewer,
   showModMute,
   modMuted,
   onKickFromRoom,
   onKickFromSpace,
   onBan,
-  onToggleLocalMute,
   onToggleVoiceMute,
   onToggleModMute,
   onClose,
 }: UserContextMenuProps): React.JSX.Element {
+  const [mutedUsers] = useSetting('soundboardMutedUsers');
+  const [autoAcceptUsers] = useSetting('autoAcceptUsers');
+  const [incomingFiles] = useSetting('incomingFiles');
+  const [trustedFolderViewers] = useSetting('trustedFolderViewers');
+  const [sharingEnabled] = useSetting('sharedFolderEnabled');
+  // Trust is a personal preference, like the mutes: never offered for yourself,
+  // and only while it could matter.
+  const isSelf = menu.userId === store.getUserId();
+  const showTrustSender = !isSelf && incomingFiles !== 'nobody';
+  const showTrustViewer = !isSelf && sharingEnabled;
   const [banArmed, setBanArmed] = useState(false);
   const { arm: armBan, cancel: cancelArmBan } = useDismissTimeout(() => setBanArmed(false));
   const hasGeneral = showLocalMute || showModMute || showKickRoom;
-  const hasFileItems = Boolean(onSendFile || onBrowseFolder || onToggleTrustedSender || onToggleTrustedViewer);
+  const hasFileItems = Boolean(onSendFile || onBrowseFolder || showTrustSender || showTrustViewer);
 
   // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button): a
   // first click grows this row into a labeled danger state INSTEAD of
@@ -147,12 +148,12 @@ export function UserContextMenu({
             className="menu-item"
             title={`Their soundboard only. ${menu.name}'s voice is unaffected.`}
             onClick={() => {
-              onToggleLocalMute(menu.userId);
+              toggleSoundboardMute(menu.userId);
               onClose();
             }}
           >
             <Music size={14} />
-            {locallyMuted ? 'Unmute soundboard' : 'Mute soundboard'}
+            {mutedUsers.includes(menu.userId) ? 'Unmute soundboard' : 'Mute soundboard'}
           </button>
         )}
         {showModMute && (
@@ -205,22 +206,22 @@ export function UserContextMenu({
             Browse shared folder
           </button>
         )}
-        {onToggleTrustedSender && (
+        {showTrustSender && (
           <MenuSwitchItem
             icon={FileCheck}
             label="Trusted File Sender"
             title={`Files from ${menu.name} skip the prompt and save to your download folder.`}
-            on={trustedSender}
-            onToggle={() => onToggleTrustedSender(menu.userId, menu.name)}
+            on={autoAcceptUsers.some((u) => u.userId === menu.userId)}
+            onToggle={() => toggleTrustedSender(menu.userId, menu.name)}
           />
         )}
-        {onToggleTrustedViewer && (
+        {showTrustViewer && (
           <MenuSwitchItem
             icon={FolderKey}
             label="Trusted Folder Viewer"
             title={`${menu.name} can browse your shared folder in Spaces set to Trusted Folder Viewers.`}
-            on={trustedViewer}
-            onToggle={() => onToggleTrustedViewer(menu.userId, menu.name)}
+            on={trustedViewerIds(trustedFolderViewers).has(menu.userId)}
+            onToggle={() => toggleTrustedViewer(menu.userId, menu.name)}
           />
         )}
         {(showKickSpace || showBan) && (hasGeneral || hasFileItems || volume !== undefined) && (

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff } from 'lucide-react';
 import { useAudioGraph } from '../hooks/useAudioGraph';
+import { useSetting } from '../hooks/useSetting';
 import { TileVolumeControl } from './TileVolumeControl';
 
 export interface ScreenViewProps {
@@ -16,12 +17,10 @@ export interface ScreenViewProps {
   /** Self only: display names of peers currently watching our stream. */
   watcherNames?: string[];
   /**
-   * Remote screen share only: this peer's screen-share audio gain (0–2,
-   * already folded in deafen/master-output-volume) — independent of their
-   * voice volume, which a camera has no separate audio track for anyway.
+   * Remote screen share only: this peer's raw 0–2 screen-audio factor, independent
+   * of their voice volume (a camera has no separate audio track); deafen and the
+   * output volume are folded in here.
    */
-  screenAudioVolume?: number;
-  /** Remote screen share only: the raw 0–2 factor for the volume control's own display/mute detection. */
   screenAudioLevel?: number;
   onScreenAudioVolumeChange?: (v: number) => void;
   onToggleScreenAudioMute?: () => void;
@@ -49,7 +48,6 @@ export function ScreenView({
   windowVisible = true,
   onLeave,
   watcherNames,
-  screenAudioVolume,
   screenAudioLevel,
   onScreenAudioVolumeChange,
   onToggleScreenAudioMute,
@@ -92,6 +90,8 @@ export function ScreenView({
   // screen share plays via this graph, and audio for a remote camera plays via
   // the filmstrip tile only. It sources the audio track alone: createMediaStreamSource
   // throws on a stream with none, and a share sent without audio has none.
+  const [outputVolume] = useSetting('outputVolume');
+  const screenAudioVolume = screenAudioLevel === undefined ? undefined : selfDeafened ? 0 : screenAudioLevel * outputVolume;
   const routeScreenAudio = !isSelf && kind === 'screen';
   useAudioGraph({ stream: audioOnlyStream, active: routeScreenAudio, volume: screenAudioVolume });
   const hasScreenAudio = routeScreenAudio && audioOnlyStream != null;
