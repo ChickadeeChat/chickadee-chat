@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../lib/chatTypes';
@@ -59,7 +59,10 @@ beforeEach(() => {
   rows.actions = null;
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('ChatPanel rows', () => {
   it('renders only the new row when a message arrives', () => {
@@ -84,5 +87,16 @@ describe('ChatPanel rows', () => {
     expect(screen.queryByText('Copy image')).toBeNull();
     rerender(panel(log, () => 'ready'));
     expect(screen.getByText('Copy image')).toBeTruthy();
+  });
+
+  // A peer's message id is only clamped, so it reaches the image lookup's selector raw.
+  it('copies an image and closes the menu whatever its message id holds', () => {
+    // jsdom has no CSS.escape; this one escapes everything but word characters, as Chromium's does here.
+    vi.stubGlobal('CSS', { escape: (s: string) => s.replace(/[^\w-]/g, (c) => `\\${c}`) });
+    const odd = { ...log[2]!, id: 'a"] b' };
+    render(panel([odd], () => 'ready'));
+    act(() => rows.actions!.openMenu(odd, 10, 10, null));
+    fireEvent.click(screen.getByText('Copy image'));
+    expect(screen.queryByText('Copy image')).toBeNull();
   });
 });

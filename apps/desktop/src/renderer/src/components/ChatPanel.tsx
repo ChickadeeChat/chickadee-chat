@@ -265,7 +265,7 @@ export function ChatPanel({
 
   const handleCopyImage = useCallback(
     (msg: ChatMessage) =>
-      copyImageElement(document.querySelector<HTMLImageElement>(`[data-chat-msg="${msg.id}"] .chat-img img`)),
+      copyImageElement(document.querySelector<HTMLImageElement>(`[data-chat-msg="${CSS.escape(msg.id)}"] .chat-img img`)),
     [copyImageElement],
   );
 
