@@ -1,114 +1,74 @@
 import { memo } from 'react';
 import { Copy, CornerUpLeft, ImageOff, ImageIcon, Trash2 } from 'lucide-react';
-import type { ChatImageMime } from '@chickadee/shared';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import type { ChatImageState } from '../../hooks/useChatImageFetch';
+import { REPLY_EXCERPT_LEN, type ChatIdentity, type ChatMessage } from '../../lib/chatTypes';
 import { contrastInk } from '../../lib/userColors';
 import { formatClock, formatFullTimestamp } from '../../lib/chatGrouping';
 import { RoleStar } from '../RoleStar';
 import { ChatMessageText } from './ChatMessageText';
 import { contextMenuAnchor } from '../ContextMenu';
 
+/** Every row's handlers, built once by the panel: each takes the row's message, so none depends on the buffer. */
+export interface ChatRowActions {
+  copy: (msg: ChatMessage) => void;
+  reply: (msg: ChatMessage) => void;
+  delete: (msg: ChatMessage) => void;
+  jumpToReply: (msg: ChatMessage) => void;
+  openMenu: (msg: ChatMessage, x: number, y: number, linkHref: string | null) => void;
+  loadImage: (msg: ChatMessage) => void;
+  openImage: (msg: ChatMessage) => void;
+  /** Re-pins the log after an image paints, so expanding one from a line doesn't scroll the reader off the bottom. */
+  keepPinned: () => void;
+}
+
 export interface ChatRowProps {
-  id: string;
-  text: string;
-  at: number;
-  self: boolean;
-  mentioned: boolean;
+  msg: ChatMessage;
+  /** The local copy of `msg.replyTo`; absent once it has left the buffer. */
+  replyTarget?: ChatMessage;
+  /** A sender's live identity, falling back to the message's own snapshot. */
+  identityFor: (msg: ChatMessage) => ChatIdentity;
   /** Render the avatar + name + clock header (first message of a group). */
   startsGroup: boolean;
   /** Play the entrance animation — live arrivals only, never restored history. */
   fresh: boolean;
-  /** Resolved live identity (falls back to the message's own snapshot). */
-  name: string;
-  color: string;
-  avatarUrl: string | null;
-  /** Authority badge: Space Owner (gold) / Room Moderator (silver) / null. */
-  role?: 'owner' | 'moderator' | null;
+  /** True right after this row was jumped to — one-shot attention flash. */
+  flashing: boolean;
+  imageState?: ChatImageState;
   showAvatar: boolean;
   selfName: string;
   knownNames?: readonly string[];
   highlight: string;
-  /** The message being replied to, already resolved from the local buffer. */
-  replyName?: string;
-  replyText?: string;
-  /** Set when this message replies to something no longer in the buffer. */
-  replyMissing?: boolean;
-  /** True when the replied-to message was a caption-less image, so the chip has no text to quote. */
-  replyIsImage?: boolean;
-  /** An embedded image, flattened to primitives so the shallow memo below still holds. */
-  imageHash?: string;
-  imageMime?: ChatImageMime;
-  imageW?: number;
-  imageH?: number;
-  imageSize?: number;
-  imageState?: ChatImageState;
-  onLoadImage: (id: string) => void;
-  onOpenImage: (id: string) => void;
-  /** Re-pins the log after an image paints, so expanding one from a line doesn't scroll the reader off the bottom. */
-  onImageLoad: () => void;
-  onCopy: (id: string) => void;
-  onReply: (id: string) => void;
-  onDelete: (id: string) => void;
-  onContextMenu: (id: string, x: number, y: number, linkHref: string | null) => void;
-  onJumpToReply: (id: string) => void;
-  /** True right after this row was jumped to — one-shot attention flash. */
-  flashing: boolean;
+  actions: ChatRowActions;
 }
 
 /**
  * One message. `memo`'d with the default shallow comparator, which holds because
- * every prop is a primitive or a stable `useCallback` — the panel deliberately
- * passes no objects, and hover state is CSS-only (a `hoveredId` in React state
- * would re-render the whole list on every pointer move across rows).
- *
- * That rule is why a message carries at most ONE image and why it arrives as
- * five flat primitives rather than a `ChatImageMeta`: an object prop, or an
- * array of them, would differ by identity every render and silently un-memoize
- * the entire log. The aspect-ratio style object below is built INSIDE the
- * render, so it never reaches the comparison.
+ * a message is appended once and never mutated, `actions` is built once, and
+ * hover state is CSS-only (a `hoveredId` in React state would re-render the
+ * whole list on every pointer move across rows).
  */
 export const ChatMessageRow = memo(function ChatMessageRow({
-  id,
-  text,
-  at,
-  self,
-  mentioned,
+  msg,
+  replyTarget,
+  identityFor,
   startsGroup,
   fresh,
-  name,
-  color,
-  avatarUrl,
-  role,
+  flashing,
+  imageState,
   showAvatar,
   selfName,
   knownNames,
   highlight,
-  replyName,
-  replyText,
-  replyMissing,
-  replyIsImage,
-  imageHash,
-  imageMime,
-  imageW,
-  imageH,
-  imageSize,
-  imageState,
-  onLoadImage,
-  onOpenImage,
-  onImageLoad,
-  onCopy,
-  onReply,
-  onDelete,
-  onContextMenu,
-  onJumpToReply,
-  flashing,
+  actions,
 }: ChatRowProps): React.JSX.Element {
+  const { name, color, avatarUrl, role } = identityFor(msg);
+  const { image } = msg;
   const className = [
     'chat-msg',
     startsGroup ? '' : 'chat-msg--follow',
-    mentioned ? 'chat-msg--mention' : '',
+    msg.mentioned ? 'chat-msg--mention' : '',
     fresh ? 'chat-msg--fresh' : '',
     flashing ? 'chat-msg--flash' : '',
   ]
@@ -118,12 +78,12 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   return (
     <div
       className={className}
-      data-chat-msg={id}
+      data-chat-msg={msg.id}
       onContextMenu={(e) => {
         e.preventDefault();
         const link = (e.target as HTMLElement).closest('a[data-chat-link]');
         const p = contextMenuAnchor(e);
-        onContextMenu(id, p.x, p.y, link?.getAttribute('data-chat-link') ?? null);
+        actions.openMenu(msg, p.x, p.y, link?.getAttribute('data-chat-link') ?? null);
       }}
     >
       {startsGroup && (
@@ -140,38 +100,40 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             {name}
           </span>
           {role && <RoleStar role={role} />}
-          <span className="chat-msg__time" title={formatFullTimestamp(at)}>
-            {formatClock(at)}
+          <span className="chat-msg__time" title={formatFullTimestamp(msg.at)}>
+            {formatClock(msg.at)}
           </span>
         </div>
       )}
 
       <div className="chat-msg__body">
-        {(replyText !== undefined || replyMissing) && (
+        {msg.replyTo !== undefined && (
           <button
             type="button"
             className="chat-reply"
-            onClick={() => onJumpToReply(id)}
-            disabled={replyMissing}
-            title={replyMissing ? undefined : 'Jump to the replied-to message'}
+            onClick={() => actions.jumpToReply(msg)}
+            disabled={!replyTarget}
+            title={replyTarget ? 'Jump to the replied-to message' : undefined}
           >
             <CornerUpLeft size={11} />
-            {replyMissing ? (
+            {replyTarget ? (
+              <>
+                <span className="chat-reply__name">{identityFor(replyTarget).name}</span>
+                <span className="chat-reply__excerpt">
+                  {replyTarget.text.slice(0, REPLY_EXCERPT_LEN) || (replyTarget.image ? 'Photo' : '')}
+                </span>
+              </>
+            ) : (
               <span className="chat-reply__excerpt chat-reply__excerpt--missing">
                 Original message unavailable
               </span>
-            ) : (
-              <>
-                <span className="chat-reply__name">{replyName}</span>
-                <span className="chat-reply__excerpt">{replyText || (replyIsImage ? 'Photo' : '')}</span>
-              </>
             )}
           </button>
         )}
 
-        {text && (
+        {msg.text && (
           <ChatMessageText
-            text={text}
+            text={msg.text}
             selfName={selfName}
             knownNames={knownNames}
             highlight={highlight}
@@ -185,17 +147,17 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           a placeholder the size of a photo, for a photo the reader has declined
           or can't have, is the bulk this setting exists to avoid. Going from a
           line to the box is a real shift, but only ever on the reader's own
-          click, and `onImageLoad` re-pins the log if they were at the bottom.
+          click, and `keepPinned` re-pins the log if they were at the bottom.
         */}
-        {imageHash && imageMime && imageState && (
+        {image && imageState && (
           imageState === 'ready' || imageState === 'loading' ? (
             <div
               className={`chat-img chat-img--${imageState}`}
-              style={{ '--img-ar': `${imageW} / ${imageH}` } as React.CSSProperties}
+              style={{ '--img-ar': `${image.width} / ${image.height}` } as React.CSSProperties}
             >
               {imageState === 'ready' ? (
                 <img
-                  src={chatImageUrl(imageHash, imageMime)}
+                  src={chatImageUrl(image.hash, image.mime)}
                   alt=""
                   // lazy is load-bearing, not a nicety: a 1600x900 image is ~5.8 MB
                   // decoded however few bytes it arrived as, and the log holds up
@@ -206,8 +168,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                   // handler's ACAO header. Without all three this still renders
                   // and only "Copy image" throws SecurityError on a tainted canvas.
                   crossOrigin="anonymous"
-                  onLoad={onImageLoad}
-                  onClick={() => onOpenImage(id)}
+                  onLoad={actions.keepPinned}
+                  onClick={() => actions.openImage(msg)}
                 />
               ) : (
                 <span className="chat-img__note">
@@ -224,14 +186,14 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             <button
               type="button"
               className="chat-img-line chat-img-line--action"
-              onClick={() => onLoadImage(id)}
+              onClick={() => actions.loadImage(msg)}
             >
               {imageState === 'manual' ? <ImageIcon size={12} /> : <ImageOff size={12} />}
               {imageState === 'manual' ? 'Load image' : 'Image unavailable. Retry'}
-              {imageState === 'manual' && imageSize ? (
+              {imageState === 'manual' && image.sizeBytes ? (
                 // The size is the whole point of choosing "On click": it is what
                 // makes declining an informed choice rather than a guess.
-                <span className="chat-img-line__size">{formatBytes(imageSize)}</span>
+                <span className="chat-img-line__size">{formatBytes(image.sizeBytes)}</span>
               ) : null}
             </button>
           )
@@ -242,7 +204,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         <button
           type="button"
           className="icon-btn icon-btn--sm"
-          onClick={() => onCopy(id)}
+          onClick={() => actions.copy(msg)}
           aria-label="Copy message"
           title="Copy message"
         >
@@ -251,17 +213,17 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         <button
           type="button"
           className="icon-btn icon-btn--sm"
-          onClick={() => onReply(id)}
+          onClick={() => actions.reply(msg)}
           aria-label="Reply"
           title="Reply"
         >
           <CornerUpLeft size={12} />
         </button>
-        {self && (
+        {msg.self && (
           <button
             type="button"
             className="icon-btn icon-btn--sm icon-btn--danger"
-            onClick={() => onDelete(id)}
+            onClick={() => actions.delete(msg)}
             aria-label="Delete for me"
             title="Delete for me"
           >

@@ -40,8 +40,8 @@ export function configureChatImageCache(): Promise<unknown> {
 
   // Backs every <img src> in chat. Serving the file rather than handing the
   // renderer bytes is what removes the object-URL lifecycle entirely: the src is
-  // a plain string, so a chat row keeps its primitives-only memo, and Chromium's
-  // own image cache plus loading="lazy" decide what stays decoded.
+  // a plain string with nothing to revoke, and Chromium's own image cache plus
+  // loading="lazy" decide what stays decoded.
   //
   // The ACAO header pairs with crossOrigin="anonymous" on the <img>: without
   // BOTH, the image still renders and only "Copy image" fails, because drawing a

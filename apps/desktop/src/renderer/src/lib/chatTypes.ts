@@ -65,6 +65,9 @@ export interface ChatIdentity {
 /** Cap on retained chat history — bounds the JS array and the DOM (rows render 1:1). */
 export const MAX_MESSAGES = 400;
 
+/** Reply chips truncate to this many characters. */
+export const REPLY_EXCERPT_LEN = 80;
+
 /**
  * A run of messages from one sender collapses into a single header when they
  * land within this window. A constant rather than a setting: it's a typography

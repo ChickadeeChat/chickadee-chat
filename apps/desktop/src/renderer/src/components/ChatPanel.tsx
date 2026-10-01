@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ImagePlus } from 'lucide-react';
 import type { ChatImageMeta } from '@chickadee/shared';
-import type { ChatIdentity, ChatMessage } from '../lib/chatTypes';
+import { REPLY_EXCERPT_LEN, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
 import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { userColor } from '../lib/userColors';
 import { SidePanel } from './SidePanel';
-import { ChatMessageRow } from './chat/ChatMessageRow';
+import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
 import { ChatComposer } from './chat/ChatComposer';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
 import { ChatSearchBar } from './chat/ChatSearchBar';
@@ -18,8 +18,11 @@ import type { ChatImageState } from '../hooks/useChatImageFetch';
 
 /** How long a jumped-to message stays highlighted. */
 const FLASH_MS = 1600;
-/** Reply chips truncate to this many characters. */
-const REPLY_EXCERPT_LEN = 80;
+
+function copyText(text: string): void {
+  if (window.chickadee?.writeClipboard) void window.chickadee.writeClipboard(text);
+  else void navigator.clipboard?.writeText(text);
+}
 
 interface ChatPanelProps {
   messages: ChatMessage[];
@@ -137,69 +140,44 @@ export function ChatPanel({
     return messages.map((msg) => {
       const { startsGroup, daySeparator } = decideGrouping(prev, msg);
       prev = msg;
-      const target = msg.replyTo ? byId.get(msg.replyTo) : undefined;
       return {
         msg,
         startsGroup,
         daySeparatorLabel: daySeparator === null ? null : formatDaySeparator(daySeparator, now),
-        replyName: target ? (identities.get(target.userId)?.name ?? target.senderName) : undefined,
-        replyText: target ? target.text.slice(0, REPLY_EXCERPT_LEN) : undefined,
-        replyIsImage: target !== undefined && !target.text && target.image !== undefined,
-        replyMissing: msg.replyTo !== undefined && target === undefined,
+        replyTarget: msg.replyTo ? byId.get(msg.replyTo) : undefined,
       };
     });
-  }, [messages, identities]);
+  }, [messages]);
 
   const [lightbox, setLightbox] = useState<ChatImageMeta | null>(null);
   const [dropActive, setDropActive] = useState(false);
 
   const replyTarget = replyToId ? messages.find((m) => m.id === replyToId) : undefined;
 
-  const handleCopy = useCallback(
-    (id: string) => {
-      const msg = messages.find((m) => m.id === id);
-      if (!msg) return;
-      if (window.chickadee?.writeClipboard) void window.chickadee.writeClipboard(msg.text);
-      else void navigator.clipboard?.writeText(msg.text);
-    },
-    [messages],
-  );
-
-  const handleReply = useCallback((id: string) => setReplyToId(id), []);
   const cancelReply = useCallback(() => setReplyToId(null), []);
 
-  const handleDelete = useCallback(
-    (id: string) => {
-      setReplyToId((cur) => (cur === id ? null : cur));
-      onDeleteLocal(id);
-    },
-    [onDeleteLocal],
-  );
-
-  const handleJumpToReply = useCallback(
-    (id: string) => {
-      const msg = messages.find((m) => m.id === id);
-      if (msg?.replyTo) revealMessage(msg.replyTo);
-    },
-    [messages, revealMessage],
-  );
-
-  const handleContextMenu = useCallback(
-    (id: string, x: number, y: number, linkHref: string | null) => {
-      const msg = messages.find((m) => m.id === id);
-      if (!msg) return;
-      setMenu({
-        id,
-        x,
-        y,
-        linkHref,
-        self: msg.self,
-        // Only offer the image actions once the bytes are actually here.
-        imageHash: msg.image && imageStateFor(msg.image.hash) === 'ready' ? msg.image.hash : null,
-        imageMime: msg.image && imageStateFor(msg.image.hash) === 'ready' ? msg.image.mime : null,
-      });
-    },
-    [messages, imageStateFor],
+  // One object for every row: a dependency here that changes per arrival re-renders all of them.
+  const actions = useMemo<ChatRowActions>(
+    () => ({
+      copy: (msg) => copyText(msg.text),
+      reply: (msg) => setReplyToId(msg.id),
+      delete: (msg) => {
+        setReplyToId((cur) => (cur === msg.id ? null : cur));
+        onDeleteLocal(msg.id);
+      },
+      jumpToReply: (msg) => {
+        if (msg.replyTo) revealMessage(msg.replyTo);
+      },
+      openMenu: (msg, x, y, linkHref) => setMenu({ msg, x, y, linkHref }),
+      loadImage: (msg) => {
+        if (msg.image) onLoadImage(msg.image, msg.userId);
+      },
+      openImage: (msg) => {
+        if (msg.image) setLightbox(msg.image);
+      },
+      keepPinned,
+    }),
+    [onDeleteLocal, revealMessage, onLoadImage, keepPinned],
   );
 
   const matches = useMemo(
@@ -264,27 +242,6 @@ export function ChatPanel({
     // a stale closure would latch the bar open. Cheap — this flips rarely.
   }, [navRef, searchOpen, closeSearch]);
 
-  const handleCopyLink = useCallback((href: string) => {
-    if (window.chickadee?.writeClipboard) void window.chickadee.writeClipboard(href);
-    else void navigator.clipboard?.writeText(href);
-  }, []);
-
-  const handleLoadImage = useCallback(
-    (id: string) => {
-      const msg = messages.find((m) => m.id === id);
-      if (msg?.image) onLoadImage(msg.image, msg.userId);
-    },
-    [messages, onLoadImage],
-  );
-
-  const handleOpenImage = useCallback(
-    (id: string) => {
-      const msg = messages.find((m) => m.id === id);
-      if (msg?.image) setLightbox(msg.image);
-    },
-    [messages],
-  );
-
   /**
    * Draws the ALREADY-DECODED <img> to a canvas rather than re-reading the
    * bytes, then hands main a PNG: nativeImage cannot decode WebP, and going
@@ -307,8 +264,8 @@ export function ChatPanel({
   }, []);
 
   const handleCopyImage = useCallback(
-    (id: string) =>
-      copyImageElement(document.querySelector<HTMLImageElement>(`[data-chat-msg="${id}"] .chat-img img`)),
+    (msg: ChatMessage) =>
+      copyImageElement(document.querySelector<HTMLImageElement>(`[data-chat-msg="${msg.id}"] .chat-img img`)),
     [copyImageElement],
   );
 
@@ -377,54 +334,29 @@ export function ChatPanel({
       <div className="chat-panel__log">
         <div className="chat-panel__scroll" ref={scrollRef} onScroll={onScroll}>
           {messages.length === 0 && <p className="chat-panel__empty">No messages yet</p>}
-          {rows.map(({ msg, startsGroup, daySeparatorLabel, replyName, replyText, replyIsImage, replyMissing }) => {
-            const identity = identityFor(msg);
-            return (
-              <div key={msg.id} className="chat-msg-wrap">
-                {daySeparatorLabel && (
-                  <div className="chat-day-sep">
-                    <span className="chat-day-sep__label">{daySeparatorLabel}</span>
-                  </div>
-                )}
-                <ChatMessageRow
-                  id={msg.id}
-                  text={msg.text}
-                  at={msg.at}
-                  self={msg.self}
-                  mentioned={!!msg.mentioned}
-                  startsGroup={startsGroup}
-                  fresh={msg.at >= mountedAtRef.current}
-                  name={identity.name}
-                  color={identity.color}
-                  avatarUrl={identity.avatarUrl}
-                  role={identity.role}
-                  showAvatar={showAvatars}
-                  selfName={selfName}
-                  knownNames={knownNames}
-                  highlight={query}
-                  replyName={replyName}
-                  replyText={replyText}
-                  replyIsImage={replyIsImage}
-                  replyMissing={replyMissing}
-                  imageHash={msg.image?.hash}
-                  imageMime={msg.image?.mime}
-                  imageW={msg.image?.width}
-                  imageH={msg.image?.height}
-                  imageSize={msg.image?.sizeBytes}
-                  imageState={msg.image ? imageStateFor(msg.image.hash) : undefined}
-                  onLoadImage={handleLoadImage}
-                  onOpenImage={handleOpenImage}
-                  onImageLoad={keepPinned}
-                  onCopy={handleCopy}
-                  onReply={handleReply}
-                  onDelete={handleDelete}
-                  onContextMenu={handleContextMenu}
-                  onJumpToReply={handleJumpToReply}
-                  flashing={flashId === msg.id}
-                />
-              </div>
-            );
-          })}
+          {rows.map(({ msg, startsGroup, daySeparatorLabel, replyTarget }) => (
+            <div key={msg.id} className="chat-msg-wrap">
+              {daySeparatorLabel && (
+                <div className="chat-day-sep">
+                  <span className="chat-day-sep__label">{daySeparatorLabel}</span>
+                </div>
+              )}
+              <ChatMessageRow
+                msg={msg}
+                replyTarget={replyTarget}
+                identityFor={identityFor}
+                startsGroup={startsGroup}
+                fresh={msg.at >= mountedAtRef.current}
+                flashing={flashId === msg.id}
+                imageState={msg.image ? imageStateFor(msg.image.hash) : undefined}
+                showAvatar={showAvatars}
+                selfName={selfName}
+                knownNames={knownNames}
+                highlight={query}
+                actions={actions}
+              />
+            </div>
+          ))}
         </div>
 
         {showJump && (
@@ -457,10 +389,12 @@ export function ChatPanel({
         createPortal(
           <MessageContextMenu
             menu={menu}
-            onCopy={handleCopy}
-            onCopyLink={handleCopyLink}
-            onReply={handleReply}
-            onDelete={handleDelete}
+            // Read at render, so the image actions appear once the bytes land, even with the menu open.
+            imageReady={!!menu.msg.image && imageStateFor(menu.msg.image.hash) === 'ready'}
+            onCopy={actions.copy}
+            onCopyLink={copyText}
+            onReply={actions.reply}
+            onDelete={actions.delete}
             onCopyImage={handleCopyImage}
             onSaveImage={handleSaveImage}
             onClose={() => setMenu(null)}

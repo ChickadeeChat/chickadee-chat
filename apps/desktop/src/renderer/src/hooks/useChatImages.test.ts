@@ -265,7 +265,7 @@ describe('chat images: teardown and identity', () => {
     expect(FakePeerConnection.instances).toHaveLength(1);
   });
 
-  // ChatPanel hands these to every memoized row, so a new one per App render re-rendered the whole log.
+  // ChatPanel builds every row's actions on loadImage, so a new one per App render re-rendered the whole log.
   it('keeps its functions across renders, and changes stateFor only when an image does', () => {
     const m = mount();
     const first = m.hook.result.current;

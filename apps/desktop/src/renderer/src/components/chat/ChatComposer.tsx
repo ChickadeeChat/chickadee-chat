@@ -100,9 +100,8 @@ export function ChatComposer({
     if (attachments.length === 0) {
       onSend(text, replyToId ?? undefined);
     } else {
-      // One image PER MESSAGE, so a chat row's props stay primitives and its
-      // shallow memo survives. Sender-grouping collapses the run into one header,
-      // so a multi-image post still reads as a single post.
+      // One image per message: sender grouping collapses the run into one
+      // header, so a multi-image post still reads as a single post.
       attachments.forEach((image, i) =>
         onSend(i === 0 ? text : '', i === 0 ? (replyToId ?? undefined) : undefined, image),
       );
