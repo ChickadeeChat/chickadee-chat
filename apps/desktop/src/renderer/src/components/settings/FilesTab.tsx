@@ -3,9 +3,9 @@ import {
   MAX_SHARED_FOLDER_FILES,
   type IncomingFilesPolicy,
   type SharedFolderAudience,
-  type SpacePresence,
 } from '@chickadee/shared';
 import type { ShareRootRefusal, SharedFolderSkipCounts } from '../../../../ipc/channels';
+import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
 import { useShareActivity } from '../../hooks/useShareActivity';
 import { useSharedFolderStatus } from '../../hooks/useSharedFolderStatus';
@@ -84,7 +84,8 @@ async function loadOwnCatalog(): Promise<CatalogResult> {
   return catalog ? { catalog } : { error: 'failed' };
 }
 
-export function FilesTab({ spacePresence }: { spacePresence: SpacePresence[] }): React.JSX.Element {
+export function FilesTab(): React.JSX.Element {
+  const spacePresence = usePresence((s) => s.spacePresence);
   const [incomingFiles, setIncomingFiles] = useSetting('incomingFiles');
   const [autoAcceptEnabled, setAutoAcceptEnabled] = useSetting('autoAcceptEnabled');
   const [autoAcceptUsers] = useSetting('autoAcceptUsers');

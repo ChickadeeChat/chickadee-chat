@@ -6,12 +6,9 @@ import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardHotkeyProfileProps {
-  learnTarget: string | null;
-  onChangeLearnTarget: (id: string | null) => void;
   /** Index-aligned tile colours, or null when colouring by clip — which is what hides the swatches. */
   positionColors: string[] | null;
   onEditPositionColor: (position: number) => void;
-  midiAvailable: boolean;
   disabled: boolean;
 }
 
@@ -21,11 +18,8 @@ interface SoundboardHotkeyProfileProps {
  * and MIDI bindings for live hot-swapping.
  */
 export function SoundboardHotkeyProfile({
-  learnTarget,
-  onChangeLearnTarget,
   positionColors,
   onEditPositionColor,
-  midiAvailable,
   disabled,
 }: SoundboardHotkeyProfileProps): React.JSX.Element {
   // Index N of `active` is what position N plays right now.
@@ -33,7 +27,7 @@ export function SoundboardHotkeyProfile({
   const bindings = useSoundboardBindings();
   const conflictFor = useKeybindConflicts();
   const midiConflictFor = useMidiConflicts();
-  const trigger = { bindings, conflictFor, midiConflictFor, learnTarget, onChangeLearnTarget, midiAvailable, disabled, compact: true };
+  const trigger = { bindings, conflictFor, midiConflictFor, disabled, compact: true };
   return (
     <>
       <div className="soundboard-profile__section-header">Positions</div>

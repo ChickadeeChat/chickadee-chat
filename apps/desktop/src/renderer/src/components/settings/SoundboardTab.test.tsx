@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
@@ -37,7 +37,7 @@ afterEach(cleanup);
 
 async function renderTab() {
   const view = render(
-    <SoundboardTab midiAvailable selfColor="#ff6700" midiLearnTarget={null} onChangeMidiLearnTarget={vi.fn()} />,
+    <SoundboardTab />,
   );
   await act(async () => {});
   const rows = [...view.container.querySelectorAll<HTMLElement>('.soundboard-profile__row')];

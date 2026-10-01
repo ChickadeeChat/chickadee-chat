@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
+import { readMidiLearn, resetMidiLearn, setMidiStatus } from '../../lib/midiLearn';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 import { KeybindingsTab } from './KeybindingsTab';
@@ -20,6 +21,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  resetMidiLearn();
+  setMidiStatus(true, 1);
   writeSettings({
     midiEnabled: true,
     soundboardEnabled: true,
@@ -34,9 +37,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 async function renderTab() {
-  const view = render(
-    <KeybindingsTab midiAvailable midiDeviceCount={1} midiLearnTarget={null} onChangeMidiLearnTarget={vi.fn()} />,
-  );
+  const view = render(<KeybindingsTab />);
   await act(async () => {});
   /** The row labelled `label`: a position ("Position 3") or a group ("Drums"). */
   const row = (label: string): HTMLElement =>
@@ -102,5 +103,19 @@ describe('KeybindingsTab trigger rows', () => {
     }
     // The panel's key follows the soundboard switch, not custom sounds.
     expect(button(row('Soundboard Panel Key'), 'Assign a MIDI note to the soundboard panel').disabled).toBe(false);
+  });
+});
+
+describe('KeybindingsTab MIDI', () => {
+  it('says how many controllers are connected, and arms the one Learn that was clicked', async () => {
+    const { getByText, getAllByText } = await renderTab();
+    expect(getByText('1 device connected.')).toBeTruthy();
+
+    act(() => setMidiStatus(true, 2));
+    expect(getByText('2 devices connected.')).toBeTruthy();
+
+    fireEvent.click(getAllByText('Learn')[0]);
+    expect(readMidiLearn().learnTarget).toBe('muteKey');
+    expect(getAllByText('Press a pad…')).toHaveLength(1);
   });
 });

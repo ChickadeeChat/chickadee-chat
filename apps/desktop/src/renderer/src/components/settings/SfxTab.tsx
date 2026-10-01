@@ -3,23 +3,12 @@ import { DEFAULTS } from '../../lib/settings';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SfxCueRow } from './SfxCueRow';
-import type { SettingsModalProps } from './types';
+import { useCustomSfx } from '../../hooks/useCustomSfx';
+import { chooseCustomSfx as onChooseCustomSfx, previewCustomSfx as onPreviewCustomSfx, resetCustomSfx as onResetCustomSfx } from '../../lib/customSfx';
 import { ROWS } from './settingsRows';
 
-type SfxTabProps = Pick<
-  SettingsModalProps,
-  | 'customSfxSlots' | 'customSfxBusySlot' | 'customSfxError'
-  | 'onChooseCustomSfx' | 'onResetCustomSfx' | 'onPreviewCustomSfx'
->;
-
-export function SfxTab({
-  customSfxSlots,
-  customSfxBusySlot,
-  customSfxError,
-  onChooseCustomSfx,
-  onResetCustomSfx,
-  onPreviewCustomSfx,
-}: SfxTabProps): React.JSX.Element {
+export function SfxTab(): React.JSX.Element {
+  const { slots: customSfxSlots, busy: customSfxBusySlot, error: customSfxError } = useCustomSfx();
   const [sfxEnabled, onChangeSfxEnabled] = useSetting('sfxEnabled');
   const [sfxVolume, onChangeSfxVolume] = useSetting('sfxVolume');
   const [sfxJoinLeaveEnabled, onChangeSfxJoinLeaveEnabled] = useSetting('sfxJoinLeaveEnabled');

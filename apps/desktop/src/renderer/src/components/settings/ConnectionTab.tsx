@@ -4,7 +4,9 @@ import { SettingsDisclosure } from './SettingsDisclosure';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
-import type { SettingsModalProps } from './types';
+import { usePresence } from '../../hooks/usePresence';
+import { useSetting } from '../../hooks/useSetting';
+import { patchSpace } from '../../lib/spaceRecord';
 import { ROWS } from './settingsRows';
 
 interface HostStatus {
@@ -16,19 +18,10 @@ interface HostStatus {
 
 const HOST_IDLE: HostStatus = { running: false, port: null, urls: [], error: null };
 
-type ConnectionTabProps = Pick<
-  SettingsModalProps,
-  | 'signalingStatus'
-  | 'signalingEndpoint'
-  | 'signalingUsingFallback'
-  | 'spaceFallbackCount'
-  | 'activeSpaceName'
-  | 'activeSpaceSignalingUrl'
-  | 'onChangeActiveSpaceSignalingUrl'
-> & {
+interface ConnectionTabProps {
   /** Section settings search is jumping to, so a collapsed disclosure can open itself. */
   openSectionId: string | null;
-};
+}
 
 /** Section ids that live inside the Advanced disclosure below. */
 const ADVANCED_SECTIONS = ['section-connection-override', 'section-connection-host'] as const;
@@ -50,16 +43,26 @@ function statusText(status: string, endpoint: string): string {
   }
 }
 
-export function ConnectionTab({
-  signalingStatus,
-  signalingEndpoint,
-  signalingUsingFallback,
-  spaceFallbackCount,
-  activeSpaceName,
-  activeSpaceSignalingUrl,
-  onChangeActiveSpaceSignalingUrl,
-  openSectionId,
-}: ConnectionTabProps): React.JSX.Element {
+export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.Element {
+  const signalingStatus = usePresence((p) => p.status);
+  // '' before the first attempt.
+  const signalingEndpoint = usePresence((p) => p.endpoint);
+  // Connected to something other than the first-choice endpoint.
+  const signalingUsingFallback = usePresence((p) => p.usingFallback);
+  const [spaces] = useSetting('spaces');
+  const [activeSpaceId] = useSetting('activeSpaceId');
+  const activeSpace = spaces.find((space) => space.id === activeSpaceId);
+  const activeSpaceName = activeSpace?.name ?? '';
+  // The backup list is edited in Space Settings (owner-managed and synced, so
+  // the whole group fails over together); this tab only says whether one exists.
+  const spaceFallbackCount = activeSpace?.fallbackSignalingUrls?.length ?? 0;
+  // The same value Space Settings edits, here too because this is the screen
+  // opened when the connection is broken, and a local write needs no server.
+  const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
+  // '' = back to the app default. A connection param, so the reconnect is immediate.
+  const onChangeActiveSpaceSignalingUrl = (url: string): void => {
+    if (activeSpaceId) patchSpace(activeSpaceId, { customSignalingUrl: url.trim() });
+  };
   const [override, setOverride] = useState(activeSpaceSignalingUrl);
   const [overrideError, setOverrideError] = useState<string | null>(null);
   const [host, setHost] = useState<HostStatus>(HOST_IDLE);

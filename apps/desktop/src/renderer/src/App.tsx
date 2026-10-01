@@ -27,8 +27,6 @@ import { useSpacePresence } from './hooks/useSpacePresence';
 import { useCustomStatus } from './hooks/useCustomStatus';
 import { useSetting } from './hooks/useSetting';
 import type { KeybindSettingKey } from './lib/keybindConflicts';
-import { armMidiLearn } from './lib/midiLearn';
-import { useMidiLearn } from './hooks/useMidiLearn';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
@@ -43,7 +41,7 @@ import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { usePresence } from './hooks/usePresence';
 import { readPresence, sameFields, sameMembers, samePresenceList, selectMembers } from './lib/presence';
-import { useCustomSfx } from './hooks/useCustomSfx';
+import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
@@ -61,7 +59,7 @@ import { isTextEntryTarget } from './lib/soundboardPositions';
 import { selectStage } from './lib/stageSelection';
 import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
-import { resetLayout, setOverlayWidth, startPanelLayout } from './lib/panelLayout';
+import { setOverlayWidth, startPanelLayout } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -142,8 +140,6 @@ export function App(): React.JSX.Element {
   const liveSpaceLocked = usePresence((s) => s.spaceLocked);
   const liveSharedFoldersOff = usePresence((s) => s.sharedFoldersOff);
   const liveFallbackUrls = usePresence((s) => s.spaceFallbackUrls);
-  const endpoint = usePresence((s) => s.endpoint);
-  const usingFallback = usePresence((s) => s.usingFallback);
   const connectionError = usePresence((s) => s.error);
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
@@ -169,7 +165,8 @@ export function App(): React.JSX.Element {
   // server-authoritative spotlight — 'stage' encoding for that kind, thumbnails else.
   const myStageKind: 'screen' | 'camera' | null =
     spotlightHolderId != null && spotlightHolderId === selfId ? spotlightKind : null;
-  const { customSfxSlots, customSfxBusySlot, customSfxError, chooseFile: chooseCustomSfxFile, resetSlot: resetCustomSfxSlot, previewSlot: previewCustomSfxSlot } = useCustomSfx();
+  // Custom cue sounds play whether or not Settings ever opens.
+  useEffect(loadCustomSfx, []);
   const onLinkHealthChange = useCallback((_peerId: string, health: 'ok' | 'recovering' | 'failed') => {
     if (health === 'recovering') playCue('connection-warn');
     else if (health === 'failed') playCue('connection-lost');
@@ -422,15 +419,6 @@ export function App(): React.JSX.Element {
     status === 'connected' &&
     can('lock-room', { inMyRoom: roomId === currentRoomId }) &&
     (roomId === currentRoomId || users.some((u) => u.roomId === roomId));
-
-  /**
-   * '' = back to the app default. A purely LOCAL write, so it is the one
-   * connection control that still works during a total outage — exactly when it
-   * is needed. It is a connection param of useSpaces, so the reconnect is immediate.
-   */
-  const setActiveSpaceSignalingUrl = (url: string): void => {
-    if (currentSpaceId) editSpace(currentSpaceId, { customSignalingUrl: url.trim() });
-  };
 
   useSpaceSync({
     subscribe: signaling.subscribe,
@@ -775,9 +763,6 @@ export function App(): React.JSX.Element {
     onPress: (id) => keybinds.dispatch(id, 'press', 'midi'),
     onRelease: (id) => keybinds.dispatch(id, 'release', 'midi'),
   });
-  const midiAvailable = useMidiLearn((m) => m.available);
-  const midiDeviceCount = useMidiLearn((m) => m.deviceCount);
-  const midiLearnTarget = useMidiLearn((m) => m.learnTarget);
 
   // Audio/video device lists for Settings and the chevron menus, which exist only in a room.
   const devices = useMediaDevices(inRoom || settingsOpen);
@@ -1542,36 +1527,16 @@ export function App(): React.JSX.Element {
           initialSectionId={settingsTarget.sectionId}
           hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
-          signalingStatus={status}
-          signalingEndpoint={endpoint}
-          signalingUsingFallback={usingFallback}
-          spaceFallbackCount={activeSpace?.fallbackSignalingUrls?.length ?? 0}
-          activeSpaceName={activeSpace?.name ?? ''}
-          activeSpaceSignalingUrl={activeSpace?.customSignalingUrl || ''}
-          onChangeActiveSpaceSignalingUrl={setActiveSpaceSignalingUrl}
           inputDevices={devices.inputs}
           videoInputDevices={devices.videoInputs}
           outputDevices={devices.outputs}
-          onResetLayout={resetLayout}
-          customSfxSlots={customSfxSlots}
-          customSfxBusySlot={customSfxBusySlot}
-          customSfxError={customSfxError}
-          onChooseCustomSfx={chooseCustomSfxFile}
-          onResetCustomSfx={resetCustomSfxSlot}
-          onPreviewCustomSfx={previewCustomSfxSlot}
-          spacePresence={spacePresence}
           onResetPeerVolumes={() => {
             resetPeerVolumes();
             resetPeerScreenVolumes();
           }}
-          midiAvailable={midiAvailable}
-          midiDeviceCount={midiDeviceCount}
-          midiLearnTarget={midiLearnTarget}
-          onChangeMidiLearnTarget={armMidiLearn}
           onClearChatHistory={chat.clearView}
           analyserNode={mesh.analyserNode}
           onClose={() => setSettingsTarget(null)}
-          selfColor={selfColor}
         />
         </Suspense>
       )}

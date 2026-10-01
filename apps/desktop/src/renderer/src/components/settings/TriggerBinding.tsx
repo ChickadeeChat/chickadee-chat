@@ -11,9 +11,6 @@ interface TriggerBindingProps {
   /** The editor's `useKeybindConflicts` and `useMidiConflicts`, so each runs once per editor, not per row. */
   conflictFor: (id: string) => string | undefined;
   midiConflictFor: (id: string) => string | undefined;
-  learnTarget: string | null;
-  onChangeLearnTarget: (id: string | null) => void;
-  midiAvailable: boolean;
   disabled: boolean;
   /** The sounds manager's narrow column. */
   compact?: boolean;
@@ -28,9 +25,6 @@ export function TriggerBinding({
   bindings,
   conflictFor,
   midiConflictFor,
-  learnTarget,
-  onChangeLearnTarget,
-  midiAvailable,
   disabled,
   compact = false,
 }: TriggerBindingProps): React.JSX.Element {
@@ -71,9 +65,6 @@ export function TriggerBinding({
         label={binding.noteLabel}
         note={binding.note}
         onChangeNote={binding.setNote}
-        learnTarget={learnTarget}
-        onChangeLearnTarget={onChangeLearnTarget}
-        available={midiAvailable}
         disabled={disabled}
         compact={compact}
         conflict={midiConflictFor(binding.id)}

@@ -15,10 +15,6 @@ interface SoundboardPositionsSectionProps {
   soundboardPanelKey: string;
   onChangeSoundboardPanelKey: (key: string) => void;
   soundboardEnabled: boolean;
-  midiAvailable: boolean;
-  /** Which binding id is capturing the next pad press, or null. */
-  learnTarget: string | null;
-  onChangeLearnTarget: (id: string | null) => void;
   disabled: boolean;
 }
 
@@ -35,9 +31,6 @@ export function SoundboardPositionsSection({
   soundboardPanelKey,
   onChangeSoundboardPanelKey,
   soundboardEnabled,
-  midiAvailable,
-  learnTarget,
-  onChangeLearnTarget,
   disabled,
 }: SoundboardPositionsSectionProps): React.JSX.Element {
   // Index N of `active` is what position N plays right now.
@@ -45,7 +38,7 @@ export function SoundboardPositionsSection({
   const bindings = useSoundboardBindings();
   const conflictFor = useKeybindConflicts();
   const midiConflictFor = useMidiConflicts();
-  const trigger = { bindings, conflictFor, midiConflictFor, learnTarget, onChangeLearnTarget, midiAvailable, disabled };
+  const trigger = { bindings, conflictFor, midiConflictFor, disabled };
 
   return (
     <>
@@ -63,9 +56,6 @@ export function SoundboardPositionsSection({
           <MidiLearnControl
             bindingId="soundboardPanelKey"
             label="the soundboard panel"
-            learnTarget={learnTarget}
-            onChangeLearnTarget={onChangeLearnTarget}
-            available={midiAvailable}
             disabled={!soundboardEnabled}
             conflict={midiConflictFor('soundboardPanelKey')}
           />

@@ -30,7 +30,7 @@ const HOLD_TOGGLE = [
 type AudioTabProps = Pick<
   SettingsModalProps,
   | 'inputDevices' | 'outputDevices'
-  | 'midiAvailable' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
+ 
   | 'analyserNode'
 > & {
   micBars: React.MutableRefObject<Set<HTMLDivElement>>;
@@ -41,9 +41,6 @@ export function AudioTab({
   outputDevices,
   analyserNode,
   micBars,
-  midiAvailable,
-  midiLearnTarget,
-  onChangeMidiLearnTarget,
 }: AudioTabProps): React.JSX.Element {
   const [inputDeviceId, onChangeInputDevice] = useSetting('inputDeviceId');
   const [noiseSuppression, onChangeNoiseSuppression] = useSetting('noiseSuppression');
@@ -247,9 +244,6 @@ export function AudioTab({
               <MidiLearnControl
                 bindingId="pushToTalkKey"
                 label="push-to-talk"
-                learnTarget={midiLearnTarget}
-                onChangeLearnTarget={onChangeMidiLearnTarget}
-                available={midiAvailable}
                 conflict={midiConflictFor('pushToTalkKey')}
               />
             </div>
@@ -365,9 +359,6 @@ export function AudioTab({
           <MidiLearnControl
             bindingId="muteKey"
             label="mute"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             conflict={midiConflictFor('muteKey')}
           />
         </div>
@@ -378,9 +369,6 @@ export function AudioTab({
           <MidiLearnControl
             bindingId="deafenKey"
             label="deafen"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             conflict={midiConflictFor('deafenKey')}
           />
         </div>
@@ -391,9 +379,6 @@ export function AudioTab({
           <MidiLearnControl
             bindingId="pushToTalkKey"
             label="push-to-talk"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             conflict={midiConflictFor('pushToTalkKey')}
           />
         </div>
@@ -404,9 +389,6 @@ export function AudioTab({
           <MidiLearnControl
             bindingId="leaveRoomKey"
             label="leave room"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             conflict={midiConflictFor('leaveRoomKey')}
           />
         </div>

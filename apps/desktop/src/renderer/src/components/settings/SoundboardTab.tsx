@@ -16,20 +16,11 @@ import { SoundboardManager } from './SoundboardManager';
 import { SoundboardStorageRow } from './SoundboardStorageRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
 import { MidiLearnControl } from './MidiLearnControl';
-import type { SettingsModalProps } from './types';
+import { useSelfColor } from '../../hooks/useProfileSync';
 import { ROWS } from './settingsRows';
 
-type SoundboardTabProps = Pick<
-  SettingsModalProps,
-  'midiAvailable' | 'selfColor' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
->;
-
-export function SoundboardTab({
-  midiAvailable,
-  selfColor,
-  midiLearnTarget,
-  onChangeMidiLearnTarget,
-}: SoundboardTabProps): React.JSX.Element {
+export function SoundboardTab(): React.JSX.Element {
+  const selfColor = useSelfColor();
   const { addError } = useSoundboardLibraryStatus();
   const [soundboardButtonEnabled, onChangeSoundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
   const [soundboardCustomEnabled, onChangeSoundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
@@ -217,12 +208,9 @@ export function SoundboardTab({
         soundboardVolume={soundboardVolume}
         collapsedGroups={collapsedGroups}
         onToggleCollapseGroup={handleToggleCollapseGroup}
-        learnTarget={midiLearnTarget}
-        onChangeLearnTarget={onChangeMidiLearnTarget}
         selfColor={selfColor}
         positionColors={positionColors}
         onSetPositionColor={setPositionColor}
-        midiAvailable={midiAvailable}
       />
 
       <hr className="settings-divider" />
@@ -245,9 +233,6 @@ export function SoundboardTab({
           <MidiLearnControl
             bindingId="soundboardPanelKey"
             label="the soundboard panel"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             disabled={!soundboardEnabled}
             conflict={midiConflictFor('soundboardPanelKey')}
           />

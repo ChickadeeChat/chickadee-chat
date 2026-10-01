@@ -225,23 +225,21 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   return (
     <SettingsShell title={TAB_LABELS[activeTab]} onClose={onClose} accent={accent} sidebar={sidebar}>
       {activeTab === 'profile' && (
-        <ProfileTab {...props} name={name} setName={setName} commitName={commitName} />
+        <ProfileTab name={name} setName={setName} commitName={commitName} />
       )}
       {activeTab === 'audio' && (
         <AudioTab {...props} micBars={micBars} />
       )}
       {activeTab === 'video' && <VideoTab {...props} openSectionId={pendingSectionId} />}
-      {activeTab === 'sfx' && <SfxTab {...props} />}
-      {activeTab === 'soundboard' && <SoundboardTab {...props} />}
+      {activeTab === 'sfx' && <SfxTab />}
+      {activeTab === 'soundboard' && <SoundboardTab />}
       {activeTab === 'chat' && <ChatTab {...props} />}
       {activeTab === 'reactions' && <ReactionsTab />}
-      {activeTab === 'files' && <FilesTab spacePresence={props.spacePresence} />}
+      {activeTab === 'files' && <FilesTab />}
       {activeTab === 'notifications' && <NotificationsTab />}
       {activeTab === 'ui' && <UiTab />}
-      {activeTab === 'keybindings' && (
-        <KeybindingsTab {...props} />
-      )}
-      {activeTab === 'connection' && <ConnectionTab {...props} openSectionId={pendingSectionId} />}
+      {activeTab === 'keybindings' && <KeybindingsTab />}
+      {activeTab === 'connection' && <ConnectionTab openSectionId={pendingSectionId} />}
       {activeTab === 'app' && <AppTab {...props} onResetSettings={resetAppSettings} />}
     </SettingsShell>
   );

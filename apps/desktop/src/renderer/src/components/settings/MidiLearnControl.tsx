@@ -1,4 +1,6 @@
+import { useMidiLearn } from '../../hooks/useMidiLearn';
 import { useSetting } from '../../hooks/useSetting';
+import { armMidiLearn } from '../../lib/midiLearn';
 import { normalizeKeybindMidiNotes } from '../../lib/midiBindings';
 
 interface MidiLearnControlProps {
@@ -9,9 +11,6 @@ interface MidiLearnControlProps {
   /** Omitted for action bindings, which this component reads and writes itself. */
   note?: number | null;
   onChangeNote?: (note: number | null) => void;
-  learnTarget: string | null;
-  onChangeLearnTarget: (id: string | null) => void;
-  available: boolean;
   disabled?: boolean;
   /** Tighter sizing for the sounds manager's narrow hotkey column. */
   compact?: boolean;
@@ -24,7 +23,8 @@ interface MidiLearnControlProps {
  *
  * An ACTION binding reads and writes `keybindMidiNotes` itself rather than
  * taking the value as a prop, which is what lets a tab render one of these
- * without App threading a pair of props per action. The soundboard's positions
+ * without App threading a pair of props per action; the armed target and the
+ * controller's availability come from lib/midiLearn.ts the same way. The soundboard's positions
  * and groups pass theirs through TriggerBinding, since those live in
  * differently-shaped settings.
  */
@@ -33,15 +33,15 @@ export function MidiLearnControl({
   label,
   note,
   onChangeNote,
-  learnTarget,
-  onChangeLearnTarget,
-  available,
   disabled = false,
   compact = false,
   conflict,
 }: MidiLearnControlProps): React.JSX.Element | null {
   const [midiEnabled] = useSetting('midiEnabled');
   const [rawKeybindNotes, applyKeybindNotes] = useSetting('keybindMidiNotes');
+  // A slice per control, so arming one re-renders only the one it arms and the one it disarms.
+  const learning = useMidiLearn((m) => m.learnTarget === bindingId);
+  const available = useMidiLearn((m) => m.available);
 
   const ownsSetting = onChangeNote === undefined;
   const keybindNotes = normalizeKeybindMidiNotes(rawKeybindNotes);
@@ -53,7 +53,6 @@ export function MidiLearnControl({
 
   if (!midiEnabled) return null;
 
-  const learning = learnTarget === bindingId;
   // Note 0 is falsy, so both checks are load-bearing.
   const bound = value !== null && value !== undefined;
 
@@ -64,7 +63,7 @@ export function MidiLearnControl({
         className={`seg-btn${learning ? ' seg-btn--armed' : ''}${compact ? ' soundboard-profile__midi-btn' : ''}`}
         disabled={disabled || !available}
         title={learning ? 'Press a pad on your controller' : `Assign a MIDI note to ${label}`}
-        onClick={() => onChangeLearnTarget(learning ? null : bindingId)}
+        onClick={() => armMidiLearn(learning ? null : bindingId)}
       >
         {learning ? 'Press a pad…' : bound ? `Note ${value}` : 'Learn'}
       </button>

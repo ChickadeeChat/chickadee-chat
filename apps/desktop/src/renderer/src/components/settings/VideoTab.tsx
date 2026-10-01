@@ -27,7 +27,7 @@ import { ROWS, sectionTitle } from './settingsRows';
 type VideoTabProps = Pick<
   SettingsModalProps,
   | 'hasCamera' | 'videoInputDevices' | 'cameraOn'
-  | 'midiAvailable' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
+ 
 > & { openSectionId?: string | null };
 
 
@@ -36,9 +36,6 @@ export function VideoTab({
   videoInputDevices,
   cameraOn = false,
   openSectionId,
-  midiAvailable,
-  midiLearnTarget,
-  onChangeMidiLearnTarget,
 }: VideoTabProps): React.JSX.Element {
   const [cameraDeviceId, onChangeCameraDeviceId] = useSetting('cameraDeviceId');
   const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
@@ -310,9 +307,6 @@ export function VideoTab({
           <MidiLearnControl
             bindingId="cameraKey"
             label="the camera"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             conflict={midiConflictFor('cameraKey')}
           />
         </div>
@@ -323,9 +317,6 @@ export function VideoTab({
           <MidiLearnControl
             bindingId="screenShareKey"
             label="screen share"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             conflict={midiConflictFor('screenShareKey')}
           />
         </div>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS, readSetting, writeSettings } from '../../lib/settings';
+import { resetLayout } from '../../lib/panelLayout';
 import { importSpaces } from '../../lib/spaceRecord';
 import { buildSettingsBackup, readSettingsBackup, type PersistedSettings } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
@@ -12,16 +13,11 @@ import { SegmentedRow } from './SegmentedRow';
 import type { SettingsModalProps } from './types';
 import { ROWS } from './settingsRows';
 
-type AppTabProps = Pick<
-  SettingsModalProps,
-  | 'onResetLayout'
-  | 'onResetPeerVolumes'
-> & {
+type AppTabProps = Pick<SettingsModalProps, 'onResetPeerVolumes'> & {
   onResetSettings: () => void;
 };
 
 export function AppTab({
-  onResetLayout,
   onResetPeerVolumes,
   onResetSettings,
 }: AppTabProps): React.JSX.Element {
@@ -168,7 +164,7 @@ export function AppTab({
       <SettingsSection id="section-app-reset" />
 
       <SettingsRow row={ROWS.resetLayout}>
-        <button className="seg-btn" onClick={onResetLayout}>
+        <button className="seg-btn" onClick={resetLayout}>
           Reset layout
         </button>
       </SettingsRow>

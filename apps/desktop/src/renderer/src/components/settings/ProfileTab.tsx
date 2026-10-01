@@ -7,24 +7,21 @@ import { SelectRow } from './SelectRow';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
 import { CustomStatusEditor } from '../CustomStatusEditor';
-import type { SettingsModalProps } from './types';
+import { useSelfColor } from '../../hooks/useProfileSync';
 import { ROWS } from './settingsRows';
 
-type ProfileTabProps = Pick<
-  SettingsModalProps,
-  'selfColor'
-> & {
+interface ProfileTabProps {
   name: string;
   setName: (name: string) => void;
   commitName: () => void;
-};
+}
 
 export function ProfileTab({
   name,
   setName,
   commitName,
-  selfColor,
 }: ProfileTabProps): React.JSX.Element {
+  const selfColor = useSelfColor();
   const [cropOpen, setCropOpen] = useState(false);
   const [avatarDataUrl, onChangeAvatar] = useSetting('avatarDataUrl');
   const [accentColor, onChangeAccent] = useSetting('accentColor');

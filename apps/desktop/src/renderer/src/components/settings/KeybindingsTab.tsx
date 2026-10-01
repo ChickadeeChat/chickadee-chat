@@ -1,5 +1,6 @@
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
+import { useMidiLearn } from '../../hooks/useMidiLearn';
 import { useSetting } from '../../hooks/useSetting';
 import type { KeybindSettingKey } from '../../lib/keybindConflicts';
 import { KeybindRow } from '../KeybindRow';
@@ -9,25 +10,16 @@ import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
 import { SoundboardPositionsSection } from './SoundboardPositionsSection';
-import type { SettingsModalProps } from './types';
 import { ROWS } from './settingsRows';
-
-type KeybindingsTabProps = Pick<
-  SettingsModalProps,
-  'midiAvailable' | 'midiDeviceCount' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
->;
 
 const HOLD_TOGGLE = [
   { value: 'hold' as const, label: 'Hold' },
   { value: 'toggle' as const, label: 'Toggle' },
 ];
 
-export function KeybindingsTab({
-  midiAvailable,
-  midiDeviceCount,
-  midiLearnTarget,
-  onChangeMidiLearnTarget,
-}: KeybindingsTabProps): React.JSX.Element {
+export function KeybindingsTab(): React.JSX.Element {
+  const midiAvailable = useMidiLearn((m) => m.available);
+  const midiDeviceCount = useMidiLearn((m) => m.deviceCount);
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [chatEnabled] = useSetting('chatEnabled');
@@ -54,9 +46,6 @@ export function KeybindingsTab({
     <MidiLearnControl
       bindingId={bindingId}
       label={label}
-      learnTarget={midiLearnTarget}
-      onChangeLearnTarget={onChangeMidiLearnTarget}
-      available={midiAvailable}
       disabled={disabled}
       conflict={midiConflictFor(bindingId)}
     />
@@ -175,9 +164,6 @@ export function KeybindingsTab({
         soundboardPanelKey={soundboardPanelKey}
         onChangeSoundboardPanelKey={onChangeSoundboardPanelKey}
         soundboardEnabled={soundboardEnabled}
-        midiAvailable={midiAvailable}
-        learnTarget={midiLearnTarget}
-        onChangeLearnTarget={onChangeMidiLearnTarget}
         disabled={!soundboardEnabled || !soundboardCustomEnabled}
       />
 

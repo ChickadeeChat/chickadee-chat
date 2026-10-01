@@ -260,7 +260,7 @@ const DND_SILENCED_SLOTS = new Set<CustomSfxSlot>([
 
 /**
  * Decoded custom-sound buffers, keyed by slot — populated by
- * hooks/useCustomSfx.ts (which owns the IPC read + decode). At most one
+ * lib/customSfx.ts (which owns the IPC read + decode). At most one
  * entry per slot by construction, so no LRU eviction is needed. A slot with no
  * entry (never set, reset, or still decoding) transparently falls back to
  * the synthesized RECIPES tone below — a cue always plays.

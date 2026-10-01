@@ -25,11 +25,8 @@ describe('SoundboardHotkeyProfile', () => {
 
     const { container } = render(
       <SoundboardHotkeyProfile
-        learnTarget={null}
-        onChangeLearnTarget={vi.fn()}
         positionColors={null}
         onEditPositionColor={vi.fn()}
-        midiAvailable
         disabled={false}
       />,
     );

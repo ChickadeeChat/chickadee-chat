@@ -22,14 +22,11 @@ import { ROWS } from './settingsRows';
 type ChatTabProps = Pick<
   SettingsModalProps,
   | 'onClearChatHistory'
-  | 'midiAvailable' | 'midiLearnTarget' | 'onChangeMidiLearnTarget'
+ 
 >;
 
 export function ChatTab({
   onClearChatHistory,
-  midiAvailable,
-  midiLearnTarget,
-  onChangeMidiLearnTarget,
 }: ChatTabProps): React.JSX.Element {
   const [chatEnabled, onChangeChatEnabled] = useSetting('chatEnabled');
   const [voicePreference, onChangeVoicePreference] = useSetting('voicePreference');
@@ -191,9 +188,6 @@ export function ChatTab({
           <MidiLearnControl
             bindingId="chatPanelKey"
             label="the chat panel"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             disabled={!chatEnabled}
             conflict={midiConflictFor('chatPanelKey')}
           />
@@ -205,9 +199,6 @@ export function ChatTab({
           <MidiLearnControl
             bindingId="ttsToggleKey"
             label="TTS"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             disabled={!chatEnabled}
             conflict={midiConflictFor('ttsToggleKey')}
           />
@@ -219,9 +210,6 @@ export function ChatTab({
           <MidiLearnControl
             bindingId="ttsStopKey"
             label="stopping TTS"
-            learnTarget={midiLearnTarget}
-            onChangeLearnTarget={onChangeMidiLearnTarget}
-            available={midiAvailable}
             disabled={!chatEnabled}
             conflict={midiConflictFor('ttsStopKey')}
           />

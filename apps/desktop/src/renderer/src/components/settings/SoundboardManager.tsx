@@ -16,14 +16,11 @@ import { stopClipPreview } from '../../lib/soundboardPlayer';
 interface SoundboardManagerProps {
   disabled: boolean;
   soundboardVolume: number;
-  learnTarget: string | null;
-  onChangeLearnTarget: (id: string | null) => void;
   selfColor: string;
   /** Index-aligned tile colours for the trigger positions, or null when colouring by clip. */
   positionColors: string[] | null;
   /** Set (or clear, with null) one position's colour. */
   onSetPositionColor: (position: number, color: string | null) => void;
-  midiAvailable: boolean;
   collapsedGroups: Set<string>;
   onToggleCollapseGroup: (groupId: string, collapsed?: boolean) => void;
 }
@@ -83,12 +80,9 @@ function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
 export function SoundboardManager({
   disabled,
   soundboardVolume,
-  learnTarget,
-  onChangeLearnTarget,
   selfColor,
   positionColors,
   onSetPositionColor,
-  midiAvailable,
   collapsedGroups,
   onToggleCollapseGroup,
 }: SoundboardManagerProps): React.JSX.Element {
@@ -296,11 +290,8 @@ export function SoundboardManager({
           </div>
           <div className="soundboard-manager__column-body">
             <SoundboardHotkeyProfile
-              learnTarget={learnTarget}
-              onChangeLearnTarget={onChangeLearnTarget}
               positionColors={positionColors}
               onEditPositionColor={(position) => setColorEdit({ kind: 'position', position })}
-              midiAvailable={midiAvailable}
               disabled={disabled}
             />
           </div>
