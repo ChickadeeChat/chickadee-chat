@@ -223,7 +223,7 @@ export const CUE_TO_SLOT: Record<SfxType, CustomSfxSlot> = Object.fromEntries(
  * The Settings toggle governing each slot. `join` keeps the historic key name
  * from when one toggle covered both directions.
  */
-export const SLOT_TO_SETTING: Record<CustomSfxSlot, keyof PersistedSettings> = {
+export const SLOT_TO_SETTING = {
   join: 'sfxJoinLeaveEnabled',
   leave: 'sfxLeaveEnabled',
   spaceJoin: 'sfxSpaceJoinEnabled',
@@ -239,7 +239,13 @@ export const SLOT_TO_SETTING: Record<CustomSfxSlot, keyof PersistedSettings> = {
   transfer: 'sfxTransferEnabled',
   sharedFolder: 'sfxSharedFolderEnabled',
   connection: 'sfxConnectionEnabled',
-};
+} as const satisfies Record<CustomSfxSlot, keyof PersistedSettings>;
+
+export type CueSettingKey = (typeof SLOT_TO_SETTING)[CustomSfxSlot];
+
+export const SETTING_TO_SLOT = Object.fromEntries(
+  Object.entries(SLOT_TO_SETTING).map(([slot, key]) => [key, slot]),
+) as Record<CueSettingKey, CustomSfxSlot>;
 
 /**
  * Slots Do Not Disturb silences: the ones other people cause. The rest stay

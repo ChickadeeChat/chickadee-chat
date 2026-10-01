@@ -4,29 +4,12 @@ import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SfxCueRow } from './SfxCueRow';
 import { useCustomSfx } from '../../hooks/useCustomSfx';
-import { chooseCustomSfx as onChooseCustomSfx, previewCustomSfx as onPreviewCustomSfx, resetCustomSfx as onResetCustomSfx } from '../../lib/customSfx';
 import { ROWS } from './settingsRows';
 
 export function SfxTab(): React.JSX.Element {
-  const { slots: customSfxSlots, busy: customSfxBusySlot, error: customSfxError } = useCustomSfx();
+  const customSfxError = useCustomSfx().error;
   const [sfxEnabled, onChangeSfxEnabled] = useSetting('sfxEnabled');
   const [sfxVolume, onChangeSfxVolume] = useSetting('sfxVolume');
-  const [sfxJoinLeaveEnabled, onChangeSfxJoinLeaveEnabled] = useSetting('sfxJoinLeaveEnabled');
-  const [sfxLeaveEnabled, onChangeSfxLeaveEnabled] = useSetting('sfxLeaveEnabled');
-  const [sfxSpaceJoinEnabled, onChangeSfxSpaceJoinEnabled] = useSetting('sfxSpaceJoinEnabled');
-  const [sfxSpaceLeaveEnabled, onChangeSfxSpaceLeaveEnabled] = useSetting('sfxSpaceLeaveEnabled');
-  const [sfxMuteEnabled, onChangeSfxMuteEnabled] = useSetting('sfxMuteEnabled');
-  const [sfxMuteOtherEnabled, onChangeSfxMuteOtherEnabled] = useSetting('sfxMuteOtherEnabled');
-  const [sfxTransmitEnabled, onChangeSfxTransmitEnabled] = useSetting('sfxTransmitEnabled');
-  const [sfxChatEnabled, onChangeSfxChatEnabled] = useSetting('sfxChatEnabled');
-  const [sfxDeafenEnabled, onChangeSfxDeafenEnabled] = useSetting('sfxDeafenEnabled');
-  const [sfxModerationEnabled, onChangeSfxModerationEnabled] = useSetting('sfxModerationEnabled');
-  const [sfxSpotlightEnabled, onChangeSfxSpotlightEnabled] = useSetting('sfxSpotlightEnabled');
-  const [sfxScreenShareEnabled, onChangeSfxScreenShareEnabled] = useSetting('sfxScreenShareEnabled');
-  const [sfxTransferEnabled, onChangeSfxTransferEnabled] = useSetting('sfxTransferEnabled');
-  const [sfxSharedFolderEnabled, onChangeSfxSharedFolderEnabled] = useSetting('sfxSharedFolderEnabled');
-  const [sfxConnectionEnabled, onChangeSfxConnectionEnabled] = useSetting('sfxConnectionEnabled');
-  const hasCustom = (slot: (typeof customSfxSlots)[number]): boolean => customSfxSlots.includes(slot);
 
   return (
     <>
@@ -59,186 +42,21 @@ export function SfxTab(): React.JSX.Element {
 
       {customSfxError && <p className="field-error">{customSfxError}</p>}
 
-      <SfxCueRow
-        row={ROWS.sfxJoinLeaveEnabled}
-        value={sfxJoinLeaveEnabled}
-        onChange={onChangeSfxJoinLeaveEnabled}
-        disabled={!sfxEnabled}
-        slot="join"
-        hasCustom={hasCustom('join')}
-        busy={customSfxBusySlot === 'join'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxLeaveEnabled}
-        value={sfxLeaveEnabled}
-        onChange={onChangeSfxLeaveEnabled}
-        disabled={!sfxEnabled}
-        slot="leave"
-        hasCustom={hasCustom('leave')}
-        busy={customSfxBusySlot === 'leave'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxSpaceJoinEnabled}
-        value={sfxSpaceJoinEnabled}
-        onChange={onChangeSfxSpaceJoinEnabled}
-        disabled={!sfxEnabled}
-        slot="spaceJoin"
-        hasCustom={hasCustom('spaceJoin')}
-        busy={customSfxBusySlot === 'spaceJoin'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxSpaceLeaveEnabled}
-        value={sfxSpaceLeaveEnabled}
-        onChange={onChangeSfxSpaceLeaveEnabled}
-        disabled={!sfxEnabled}
-        slot="spaceLeave"
-        hasCustom={hasCustom('spaceLeave')}
-        busy={customSfxBusySlot === 'spaceLeave'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxMuteEnabled}
-        value={sfxMuteEnabled}
-        onChange={onChangeSfxMuteEnabled}
-        disabled={!sfxEnabled}
-        slot="mute"
-        hasCustom={hasCustom('mute')}
-        busy={customSfxBusySlot === 'mute'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxMuteOtherEnabled}
-        value={sfxMuteOtherEnabled}
-        onChange={onChangeSfxMuteOtherEnabled}
-        disabled={!sfxEnabled}
-        slot="muteOther"
-        hasCustom={hasCustom('muteOther')}
-        busy={customSfxBusySlot === 'muteOther'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxTransmitEnabled}
-        value={sfxTransmitEnabled}
-        onChange={onChangeSfxTransmitEnabled}
-        disabled={!sfxEnabled}
-        slot="transmit"
-        hasCustom={hasCustom('transmit')}
-        busy={customSfxBusySlot === 'transmit'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxChatEnabled}
-        value={sfxChatEnabled}
-        onChange={onChangeSfxChatEnabled}
-        disabled={!sfxEnabled}
-        slot="chat"
-        hasCustom={hasCustom('chat')}
-        busy={customSfxBusySlot === 'chat'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxDeafenEnabled}
-        value={sfxDeafenEnabled}
-        onChange={onChangeSfxDeafenEnabled}
-        disabled={!sfxEnabled}
-        slot="deafen"
-        hasCustom={hasCustom('deafen')}
-        busy={customSfxBusySlot === 'deafen'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxModerationEnabled}
-        value={sfxModerationEnabled}
-        onChange={onChangeSfxModerationEnabled}
-        disabled={!sfxEnabled}
-        slot="moderation"
-        hasCustom={hasCustom('moderation')}
-        busy={customSfxBusySlot === 'moderation'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxSpotlightEnabled}
-        value={sfxSpotlightEnabled}
-        onChange={onChangeSfxSpotlightEnabled}
-        disabled={!sfxEnabled}
-        slot="spotlight"
-        hasCustom={hasCustom('spotlight')}
-        busy={customSfxBusySlot === 'spotlight'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxScreenShareEnabled}
-        value={sfxScreenShareEnabled}
-        onChange={onChangeSfxScreenShareEnabled}
-        disabled={!sfxEnabled}
-        slot="screenShare"
-        hasCustom={hasCustom('screenShare')}
-        busy={customSfxBusySlot === 'screenShare'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxTransferEnabled}
-        value={sfxTransferEnabled}
-        onChange={onChangeSfxTransferEnabled}
-        disabled={!sfxEnabled}
-        slot="transfer"
-        hasCustom={hasCustom('transfer')}
-        busy={customSfxBusySlot === 'transfer'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxSharedFolderEnabled}
-        value={sfxSharedFolderEnabled}
-        onChange={onChangeSfxSharedFolderEnabled}
-        disabled={!sfxEnabled}
-        slot="sharedFolder"
-        hasCustom={hasCustom('sharedFolder')}
-        busy={customSfxBusySlot === 'sharedFolder'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
-      <SfxCueRow
-        row={ROWS.sfxConnectionEnabled}
-        value={sfxConnectionEnabled}
-        onChange={onChangeSfxConnectionEnabled}
-        disabled={!sfxEnabled}
-        slot="connection"
-        hasCustom={hasCustom('connection')}
-        busy={customSfxBusySlot === 'connection'}
-        onChoose={onChooseCustomSfx}
-        onReset={onResetCustomSfx}
-        onPreview={onPreviewCustomSfx}
-      />
+      <SfxCueRow row={ROWS.sfxJoinLeaveEnabled} />
+      <SfxCueRow row={ROWS.sfxLeaveEnabled} />
+      <SfxCueRow row={ROWS.sfxSpaceJoinEnabled} />
+      <SfxCueRow row={ROWS.sfxSpaceLeaveEnabled} />
+      <SfxCueRow row={ROWS.sfxMuteEnabled} />
+      <SfxCueRow row={ROWS.sfxMuteOtherEnabled} />
+      <SfxCueRow row={ROWS.sfxTransmitEnabled} />
+      <SfxCueRow row={ROWS.sfxChatEnabled} />
+      <SfxCueRow row={ROWS.sfxDeafenEnabled} />
+      <SfxCueRow row={ROWS.sfxModerationEnabled} />
+      <SfxCueRow row={ROWS.sfxSpotlightEnabled} />
+      <SfxCueRow row={ROWS.sfxScreenShareEnabled} />
+      <SfxCueRow row={ROWS.sfxTransferEnabled} />
+      <SfxCueRow row={ROWS.sfxSharedFolderEnabled} />
+      <SfxCueRow row={ROWS.sfxConnectionEnabled} />
 
     </>
   );
