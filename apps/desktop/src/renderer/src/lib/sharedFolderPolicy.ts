@@ -118,6 +118,25 @@ export function noticeTargets(
   return { sessionIds, key: sessionIds.join(',') };
 }
 
+/**
+ * Whose folders this client may browse: everyone sharing with the whole Space
+ * (presence) plus the hosts whose notice granted it, by their current session.
+ */
+export function browsableUserIds(
+  presence: SpacePresence[],
+  selfUserId: string,
+  granted: ReadonlySet<string>,
+  spaceOff: boolean,
+): Set<string> {
+  const ids = new Set<string>();
+  if (spaceOff) return ids;
+  for (const p of presence) {
+    if (p.leftAt !== undefined || p.peer.userId === selfUserId) continue;
+    if (p.peer.sharedFolder || granted.has(p.peer.id)) ids.add(p.peer.userId);
+  }
+  return ids;
+}
+
 export interface RateWindow {
   count: number;
   resetAt: number;

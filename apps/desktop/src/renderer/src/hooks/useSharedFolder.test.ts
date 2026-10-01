@@ -246,6 +246,15 @@ describe('shared folder host: revocation', () => {
 });
 
 describe('shared folder requester', () => {
+  it('browses a host once its notice arrives, until this client starts a new session', () => {
+    const { hook, deliver } = mount();
+    expect(hook.result.current.browsable.has('user-1')).toBe(false);
+    deliver('peer-1', { type: 'shared-folder-notice', shared: true });
+    expect(hook.result.current.browsable.has('user-1')).toBe(true);
+    deliver('server', { type: 'welcome', selfId: 'self-session-2', peers: [], rooms: [] });
+    expect(hook.result.current.browsable.has('user-1')).toBe(false);
+  });
+
   it('accepts a catalog signal or cancel only from the host it asked', async () => {
     const { deliver, sent, hook } = mount();
     let result: unknown;

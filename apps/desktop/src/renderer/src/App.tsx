@@ -46,7 +46,6 @@ import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
 import { useFileTransfers } from './hooks/useFileTransfers';
-import { useShareHost } from './hooks/useSharedFolderHost';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboardLibrary } from './hooks/useSoundboardLibrary';
 import { readSoundboardLibrary, toggleGroup as toggleSoundboardGroup } from './lib/soundboardLibrary';
@@ -515,19 +514,9 @@ export function App(): React.JSX.Element {
     },
     setMirror: signaling.setMirror,
   });
-  const { sendFilesTo, grantedSessions } = fileTransfers;
+  const { sendFilesTo, browsable: browsableUserIds } = fileTransfers;
   const incomingOffer = fileTransfers.incomingOffer;
 
-  const sharedFoldersOff = useShareHost((h) => h.spaceOff);
-  const browsableUserIds = useMemo(() => {
-    const ids = new Set<string>();
-    if (sharedFoldersOff) return ids;
-    for (const p of spacePresence) {
-      if (p.leftAt !== undefined || p.peer.userId === userId) continue;
-      if (p.peer.sharedFolder || grantedSessions.has(p.peer.id)) ids.add(p.peer.userId);
-    }
-    return ids;
-  }, [sharedFoldersOff, spacePresence, grantedSessions, userId]);
   const [browseTarget, setBrowseTarget] = useState<{ userId: string; name: string } | null>(null);
   const openBrowser = useCallback((id: string, name: string) => setBrowseTarget({ userId: id, name }), []);
   useEffect(() => {

@@ -21,7 +21,7 @@ import { useFileSend, type FileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
 import { useSharedFolderFetch, type CatalogResult } from './useSharedFolderFetch';
 import { useSharedFolderHost } from './useSharedFolderHost';
-import { useSharedFolderNotices } from './useSharedFolderNotices';
+import { useSharedFolderViewer } from './useSharedFolderViewer';
 import { useSharedFolderServe, type SharedFolderGrant, type SharedFolderServe } from './useSharedFolderServe';
 
 export type { TransferCard } from './useTransferCards';
@@ -64,8 +64,8 @@ export interface FileTransfers {
   cancel: (transferId: string) => void;
   dismiss: (transferId: string) => void;
   showInFolder: (transferId: string) => void;
-  /** Sessions of hosts that made this client a Trusted Folder Viewer. */
-  grantedSessions: ReadonlySet<PeerId>;
+  /** Users whose shared folder this client may browse right now. */
+  browsable: ReadonlySet<string>;
   loadCatalog: (hostUserId: string) => Promise<CatalogResult>;
   download: (hostUserId: string, hostName: string, items: DownloadItem[], label: string) => void;
   retry: (transferId: string) => void;
@@ -152,9 +152,9 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   serveRef.current = serve;
   const pull = useSharedFolderFetch({ store: cards, pull: folderPull });
   const { spaceOff } = useSharedFolderHost({ setMirror, send });
-  const notices = useSharedFolderNotices();
-  const sharedRef = useRef({ pull, notices });
-  sharedRef.current = { pull, notices };
+  const viewer = useSharedFolderViewer();
+  const sharedRef = useRef({ pull, viewer });
+  sharedRef.current = { pull, viewer };
 
   useEffect(() => {
     if (spaceOff) sharedRef.current.pull.cancelAll();
@@ -206,10 +206,10 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           folderPull.handle(msg);
           break;
         case 'shared-folder-notice':
-          sharedRef.current.notices.handleNotice(msg);
+          sharedRef.current.viewer.handleNotice(msg);
           break;
         case 'welcome':
-          sharedRef.current.notices.handleWelcome(msg.selfId);
+          sharedRef.current.viewer.handleWelcome(msg.selfId);
           break;
         default:
           break;
@@ -237,7 +237,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     cancel,
     dismiss,
     showInFolder,
-    grantedSessions: notices.grantedSessions,
+    browsable: viewer.browsable,
     loadCatalog: pull.loadCatalog,
     download: pull.download,
     retry: pull.retry,
