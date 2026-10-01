@@ -1,0 +1,10 @@
+#!/bin/sh
+# rev-parse returns the uppercase drive letter; vitest fails every suite from a lowercase g: cwd
+cd "$(git rev-parse --show-toplevel)" || exit 1
+# the gate runs on the working tree, so it only proves the commit when the tree holds nothing else
+if ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
+  echo "pre-commit: stage or stash every change first; the gate checks the working tree, not the index." >&2
+  git status --short >&2
+  exit 1
+fi
+npm run typecheck && npm test

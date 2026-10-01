@@ -16,12 +16,13 @@ Guidance for coding agents in this repository. This file is the always-loaded co
   Keep each to one line where possible; edit narration, restatements, banners and commented-out code belong nowhere. A comment needing a paragraph belongs in a topic doc.
 - **Changing a mechanism includes hunting what still describes the old one**, in comments and docs alike. Grep for the old mechanism's name and for whatever it replaced. The stale descriptions are rarely beside the edit.
 - **Docs record current behavior and its durable reason**: the rule, then "because". History belongs in commit messages. Put each fact in the ONE topic doc for its area, extending the existing bullet rather than appending a new one, and state measured numbers only after measuring them.
+- **Two tiers: the main session architects, the `executor` subagent builds.** The main session (Opus 5.5, medium effort) plans, decides and reviews; decided multi-file implementation, refactors and gate runs go to `executor` (Sonnet 5.5) as a six-field brief, and the architect verifies the diff before telling the user. Read `delegation.md` before the first brief.
 - **Replies to the user are brief**: what changed and what to check. No em-dashes, no summary tables, no restated diff.
 
 ## Commands
 
 ```bash
-npm install            # root; installs all workspaces
+npm install            # root; installs all workspaces, enables .githooks/pre-commit
 npm run dev            # signaling server + desktop app (predev frees :8080)
 npm run dev:signaling  # server only (ws://localhost:8080)
 npm run dev:desktop    # app only
@@ -70,7 +71,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 
 ## Verification
 
-- **The gate is `npm run typecheck` + `npm test`**, plus `node scripts/smoke-test.mjs` against a freshly started server when the signaling protocol changed. Run those, then stop.
+- **The gate is `npm run typecheck` + `npm test`**, plus `node scripts/smoke-test.mjs` against a freshly started server when the signaling protocol changed. Run those, then stop. The pre-commit hook runs the same gate on every commit and refuses a tree with unstaged or untracked changes.
 - **The user drives the app.** Do not launch, screenshot or click through it to verify your own change unless asked: it opens on their real desktop and synthetic input takes over their mouse and keyboard. Hand off instead, in a few specific lines: where to look (the exact setting, room, panel or menu), what should happen, and the one thing that would mean it regressed. A change with no visible surface needs no hand-off.
 - **Exceptions, in order**: the user asked; a headless harness answers the exact question cheaply (a `--dump-dom` computed-style read; `npm run probe:webrtc` for encoding); or a reported bug that reading the code cannot reproduce. Say what you are about to do first. If you drive the app, kill leftover `electron.exe` processes, and revert and clean up dev `userData` (`%TEMP%/chickadee-dev-<slot>/`).
 - **Report only what you ran.** "Typecheck and tests pass; I haven't run the app" is a complete answer.
@@ -95,7 +96,8 @@ Read the matching doc before planning or editing in its area. Claude Code also l
 | components, CSS and tokens, menus, color pickers, motion, particles, cues and toasts | [docs/agents/ui.md](../docs/agents/ui.md) |
 | main process, preload, IPC, window size and side panels, packaging, auto-update, releases | [docs/agents/electron-shell.md](../docs/agents/electron-shell.md) |
 | signaling deployment, failover, the embedded server, ICE, server hardening and bounds | [docs/agents/deployment.md](../docs/agents/deployment.md) |
-| tests, vitest config, the smoke test, CI | [docs/agents/testing.md](../docs/agents/testing.md) |
+| tests, vitest config, the smoke test, CI, the pre-commit hook | [docs/agents/testing.md](../docs/agents/testing.md) |
+| briefing the executor subagent, the architect/executor split, the session model and effort | [docs/agents/delegation.md](../docs/agents/delegation.md) |
 
 ## Agent skills
 
