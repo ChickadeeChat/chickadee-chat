@@ -129,11 +129,7 @@ function mount(overrides: Partial<FileTransfersArgs> = {}) {
       },
       iceServers: [],
       windowFocused: true,
-      selfUserId: 'me',
-      selfSessionId: 'self-session',
-      currentSpaceId: 'space-1',
-      sharingLive: false,
-      spaceOff: false,
+      setMirror: () => {},
       ...overrides,
     }),
   );

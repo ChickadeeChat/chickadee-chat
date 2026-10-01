@@ -46,6 +46,61 @@ export function authorizeRequester(input: {
   return 'ok';
 }
 
+/** Everything this client's share rests on, decided once for every consumer. */
+export interface ShareHost {
+  /** Sharing is on and main reports the folder ready. */
+  live: boolean;
+  /** The Space this client is in, and the only one whose owner switch it knows. */
+  spaceId: string | null;
+  spaceName: string | undefined;
+  spaceOff: boolean;
+  /** `sharedFolderSpaces`, kept for a grant made in another Space. */
+  spaces: unknown;
+  /** Who may browse in this Space right now; undefined = nobody. */
+  audience: SharedFolderAudience | undefined;
+  trusted: ReadonlySet<string>;
+}
+
+export function shareHost(input: {
+  enabled: boolean;
+  ready: boolean;
+  spaceId: string | null;
+  spaceName: string | undefined;
+  spaceOff: boolean;
+  spaces: unknown;
+  viewers: unknown;
+}): ShareHost {
+  const live = input.enabled && input.ready;
+  return {
+    live,
+    spaceId: input.spaceId,
+    spaceName: input.spaceName,
+    spaceOff: input.spaceOff,
+    spaces: input.spaces,
+    audience: live && !input.spaceOff ? audienceFor(input.spaces, input.spaceId) : undefined,
+    trusted: trustedViewerIds(input.viewers),
+  };
+}
+
+export function shareLabel(host: ShareHost): string | undefined {
+  if (host.audience === 'everyone') return `Sharing your folder with everyone in ${host.spaceName ?? 'this Space'}`;
+  if (host.audience !== 'trusted') return undefined;
+  const n = host.trusted.size;
+  return `Sharing your folder with ${n} Trusted Folder Viewer${n === 1 ? '' : 's'}`;
+}
+
+/** A grant names the Space it was made in, which may no longer be this one. */
+export function authorizeGrant(host: ShareHost, grant: { userId: string; spaceId: string | null }): ServeVerdict {
+  return authorizeRequester({
+    live: host.live,
+    // The switch is only known for the Space this client is connected to.
+    spaceOff: host.spaceOff && grant.spaceId === host.spaceId,
+    audience: audienceFor(host.spaces, grant.spaceId),
+    trustedViewers: host.trusted,
+    requesterUserId: grant.userId,
+  });
+}
+
 /**
  * The online Trusted Folder Viewers who should hold a notice, by session id,
  * plus a signature to key an effect on: presence arrays are rebuilt on every

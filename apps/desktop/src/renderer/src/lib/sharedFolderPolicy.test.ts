@@ -3,8 +3,11 @@ import type { Peer, SpacePresence } from '@chickadee/shared';
 import {
   CATALOG_REQUESTS_PER_MINUTE,
   audienceFor,
+  authorizeGrant,
   authorizeRequester,
   noticeTargets,
+  shareHost,
+  shareLabel,
   takeCatalogSlot,
   trustedViewerIds,
   type RateWindow,
@@ -49,6 +52,45 @@ describe('authorizeRequester', () => {
 
 const presence = (id: string, userId: string, leftAt?: number): SpacePresence =>
   ({ peer: { id, userId } as Peer, roomId: null, ...(leftAt === undefined ? {} : { leftAt }) }) as SpacePresence;
+
+describe('shareHost', () => {
+  const host = (over: Partial<Parameters<typeof shareHost>[0]> = {}) =>
+    shareHost({
+      enabled: true,
+      ready: true,
+      spaceId: 's1',
+      spaceName: 'Den',
+      spaceOff: false,
+      spaces: { s1: 'everyone', s2: 'trusted' },
+      viewers: [{ userId: 'u1' }, { userId: 'u2' }],
+      ...over,
+    });
+
+  it("shares with this Space's audience only while live and not switched off", () => {
+    expect(host().audience).toBe('everyone');
+    expect(host({ spaceId: 's2' }).audience).toBe('trusted');
+    for (const over of [{ enabled: false }, { ready: false }, { spaceOff: true }, { spaceId: 's3' }, { spaceId: null }]) {
+      expect(host(over).audience, JSON.stringify(over)).toBeUndefined();
+    }
+  });
+
+  it('says who it shares with', () => {
+    expect(shareLabel(host())).toBe('Sharing your folder with everyone in Den');
+    expect(shareLabel(host({ spaceName: undefined }))).toBe('Sharing your folder with everyone in this Space');
+    expect(shareLabel(host({ spaceId: 's2' }))).toBe('Sharing your folder with 2 Trusted Folder Viewers');
+    expect(shareLabel(host({ spaceId: 's2', viewers: [{ userId: 'u1' }] }))).toBe('Sharing your folder with 1 Trusted Folder Viewer');
+    expect(shareLabel(host({ spaceOff: true }))).toBeUndefined();
+  });
+
+  it("judges a grant by its own Space's audience, and the owner switch only for this Space", () => {
+    expect(authorizeGrant(host(), { userId: 'u9', spaceId: 's1' })).toBe('ok');
+    expect(authorizeGrant(host(), { userId: 'u9', spaceId: 's2' })).toBe('denied');
+    expect(authorizeGrant(host(), { userId: 'u1', spaceId: 's2' })).toBe('ok');
+    expect(authorizeGrant(host({ spaceOff: true }), { userId: 'u9', spaceId: 's1' })).toBe('off');
+    expect(authorizeGrant(host({ spaceOff: true }), { userId: 'u1', spaceId: 's2' })).toBe('ok');
+    expect(authorizeGrant(host({ ready: false }), { userId: 'u1', spaceId: 's2' })).toBe('off');
+  });
+});
 
 describe('noticeTargets', () => {
   it('names the online Trusted Folder Viewers by session, never yourself or anyone offline', () => {

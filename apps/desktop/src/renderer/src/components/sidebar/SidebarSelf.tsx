@@ -8,8 +8,10 @@ import { useTransmitting } from '../../hooks/useTransmitting';
 import { useOwnCustomStatus } from '../../hooks/useCustomStatus';
 import { useSelfColor } from '../../hooks/useProfileSync';
 import { useSetting } from '../../hooks/useSetting';
+import { useShareHost } from '../../hooks/useSharedFolderHost';
 import { cycleInputMode } from '../../hooks/useVoiceGate';
 import { formatStatusExpiry, formatStatusLine } from '../../lib/customStatus';
+import { shareLabel } from '../../lib/sharedFolderPolicy';
 
 interface SidebarSelfProps {
   online: boolean;
@@ -23,8 +25,6 @@ interface SidebarSelfProps {
   onLeaveRoom: () => void;
   /** Whether the local user is the Space Owner (renders the gold crown beside their name). */
   isOwner?: boolean;
-  /** Who can browse this client's shared folder here; absent while nobody can. */
-  sharingLabel?: string;
 }
 
 /** Pulses while we transmit: the one part of the footer our own speaking edge re-renders. */
@@ -55,8 +55,9 @@ export function SidebarSelf({
   inRoom,
   onLeaveRoom,
   isOwner = false,
-  sharingLabel,
 }: SidebarSelfProps): React.JSX.Element {
+  // Who can browse this client's shared folder here; absent while nobody can.
+  const sharingLabel = useShareHost(shareLabel);
   const [selfName] = useSetting('displayName');
   const selfInitial = selfName.trim().charAt(0).toUpperCase() || 'Y';
   const selfColor = useSelfColor();

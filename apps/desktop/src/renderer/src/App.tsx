@@ -46,7 +46,7 @@ import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
 import { useFileTransfers } from './hooks/useFileTransfers';
-import { useSharedFolderStatus } from './hooks/useSharedFolderStatus';
+import { useShareHost } from './hooks/useSharedFolderHost';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboardLibrary } from './hooks/useSoundboardLibrary';
 import { readSoundboardLibrary, toggleGroup as toggleSoundboardGroup } from './lib/soundboardLibrary';
@@ -112,7 +112,6 @@ import { AboutModal } from './components/AboutModal';
 import type { TabId } from './components/settings/types';
 import { cancelSpeech } from './lib/tts';
 import { setTransferInRoom } from './lib/transferLimits';
-import { audienceFor, trustedViewerIds } from './lib/sharedFolderPolicy';
 import { initVoices } from './lib/voices';
 
 /** Stable empty list, so a Space with no backups configured doesn't remint an
@@ -503,26 +502,6 @@ export function App(): React.JSX.Element {
       onTakenOver: (holderName) => setStageNotice(`${holderName} took over the stage`),
     });
 
-  const [sharedFolderEnabled] = useSetting('sharedFolderEnabled');
-  const [sharedFolderSpaces] = useSetting('sharedFolderSpaces');
-  const [trustedFolderViewers] = useSetting('trustedFolderViewers');
-  const sharedFolderStatus = useSharedFolderStatus(false);
-  const sharingLive = sharedFolderEnabled && sharedFolderStatus?.state === 'ready';
-  const sharedFoldersOff =
-    status === 'connected' ? liveSharedFoldersOff : (activeSpace?.sharedFoldersOff ?? false);
-  const shareAudience = sharingLive && !sharedFoldersOff ? audienceFor(sharedFolderSpaces, currentSpaceId) : undefined;
-  // Presence carries Everyone mode only; Trusted Folder Viewers get directed notices.
-  useEffect(() => {
-    signaling.setMirror('shared-folder-state', { shared: shareAudience === 'everyone' });
-  }, [shareAudience, signaling.setMirror]);
-  const trustedViewers = useMemo(() => trustedViewerIds(trustedFolderViewers), [trustedFolderViewers]);
-  const sharingLabel =
-    shareAudience === 'everyone'
-      ? `Sharing your folder with everyone in ${activeSpace?.name ?? 'this Space'}`
-      : shareAudience === 'trusted'
-        ? `Sharing your folder with ${trustedViewers.size} Trusted Folder Viewer${trustedViewers.size === 1 ? '' : 's'}`
-        : undefined;
-
   // P2P file transfers to space members (USERS-row send button + drag-drop +
   // accept modal + the floating transfer tray), and the shared folder's pulls.
   const fileTransfers = useFileTransfers({
@@ -534,15 +513,12 @@ export function App(): React.JSX.Element {
       if (status === 'done') playCue('transfer-done');
       else if (status === 'error') playCue('transfer-failed');
     },
-    selfUserId: userId,
-    selfSessionId: status === 'connected' ? (selfId ?? '') : '',
-    currentSpaceId,
-    sharingLive,
-    spaceOff: sharedFoldersOff,
+    setMirror: signaling.setMirror,
   });
   const { sendFilesTo, grantedSessions } = fileTransfers;
   const incomingOffer = fileTransfers.incomingOffer;
 
+  const sharedFoldersOff = useShareHost((h) => h.spaceOff);
   const browsableUserIds = useMemo(() => {
     const ids = new Set<string>();
     if (sharedFoldersOff) return ids;
@@ -1104,7 +1080,6 @@ export function App(): React.JSX.Element {
           onDropFiles={dropFiles}
           browsableUserIds={browsableUserIds}
           onBrowseFolder={openBrowser}
-          sharingLabel={sharingLabel}
           ownerUserId={ownerUserId}
           moderatorUserId={moderatorUserId}
           amOwner={amOwner}

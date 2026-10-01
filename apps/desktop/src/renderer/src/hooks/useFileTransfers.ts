@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   sanitizeSaveFileName,
   type NonMirrorMessage,
@@ -6,7 +6,6 @@ import {
 } from '@chickadee/shared';
 import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
-import { usePresence } from './usePresence';
 import { PUSH_IDLE_TIMEOUT_MS, type TransferStatus } from '../webrtc/fileTransferPolicy';
 import { createPull } from '../webrtc/pull';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
@@ -15,21 +14,17 @@ import {
   MAX_QUEUED_SERVES,
   REQUEST_IDLE_TIMEOUT_MS,
   SERVE_CONCURRENCY,
-  audienceFor,
-  noticeTargets,
-  trustedViewerIds,
 } from '../lib/sharedFolderPolicy';
+import type { SetMirror } from '../lib/localPeer';
 import { useTransferCards, type TransferCard } from './useTransferCards';
 import { useFileSend, type FileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
-import { useSetting } from './useSetting';
 import { useSharedFolderFetch, type CatalogResult } from './useSharedFolderFetch';
+import { useSharedFolderHost } from './useSharedFolderHost';
 import { useSharedFolderNotices } from './useSharedFolderNotices';
 import { useSharedFolderServe, type SharedFolderGrant, type SharedFolderServe } from './useSharedFolderServe';
 
 export type { TransferCard } from './useTransferCards';
-
-const NO_TARGETS = { sessionIds: [], key: '' };
 
 /** An inbound file-offer awaiting the user's accept/decline (drives the Modal). */
 export interface IncomingOffer {
@@ -54,14 +49,8 @@ export interface FileTransfersArgs {
   windowFocused: boolean;
   /** Fired once per transfer/batch reaching a terminal status (for the done/failed SFX cue). */
   onSettled?: (status: TransferStatus) => void;
-  selfUserId: string;
-  /** This client's session while connected, '' otherwise. */
-  selfSessionId: string;
-  currentSpaceId: string | null;
-  /** Sharing is on and main reports the folder ready. */
-  sharingLive: boolean;
-  /** The current Space's owner switched shared folders off. */
-  spaceOff: boolean;
+  /** Carries an Everyone-mode share (`shared-folder-state`). */
+  setMirror: SetMirror;
 }
 
 export interface FileTransfers {
@@ -97,7 +86,7 @@ export interface FileTransfers {
  * point of the dedicated link.
  */
 export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
-  const { send, subscribe, iceServers, onSettled, selfUserId, selfSessionId, currentSpaceId, sharingLive, spaceOff } = args;
+  const { send, subscribe, iceServers, onSettled, setMirror } = args;
 
   // Mirrored so the once-attached subscribe handler and async flows read it
   // fresh without re-subscribing.
@@ -158,27 +147,12 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const serve = useSharedFolderServe({
     store: cards,
     pull: folderPull,
-    currentSpaceId,
-    live: sharingLive,
-    spaceOff,
     windowFocusedRef,
   });
   serveRef.current = serve;
   const pull = useSharedFolderFetch({ store: cards, pull: folderPull });
-  const [viewers] = useSetting('trustedFolderViewers');
-  const [spaces] = useSetting('sharedFolderSpaces');
-  const viewersOnly = sharingLive && !spaceOff && audienceFor(spaces, currentSpaceId) === 'trusted';
-  const trusted = useMemo(() => trustedViewerIds(viewers), [viewers]);
-  const targets = usePresence(
-    (s) => (viewersOnly ? noticeTargets(s.spacePresence, selfUserId, trusted) : NO_TARGETS),
-    (a, b) => a.key === b.key,
-  );
-  const notices = useSharedFolderNotices({
-    send,
-    targets: targets.sessionIds,
-    targetsKey: targets.key,
-    connectionKey: selfSessionId,
-  });
+  const { spaceOff } = useSharedFolderHost({ setMirror, send });
+  const notices = useSharedFolderNotices();
   const sharedRef = useRef({ pull, notices });
   sharedRef.current = { pull, notices };
 

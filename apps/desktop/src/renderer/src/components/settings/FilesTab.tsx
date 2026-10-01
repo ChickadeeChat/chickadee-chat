@@ -14,6 +14,7 @@ import { LIMIT_CHOICES_MBPS, normalizeLimitMbps, type LimitDirection } from '../
 import { store } from '../../lib/settings';
 import { parseCatalog } from '../../lib/sharedFolderCatalog';
 import { audienceFor } from '../../lib/sharedFolderPolicy';
+import { useShareHost } from '../../hooks/useSharedFolderHost';
 import { resolveAccentColor } from '../../lib/userColors';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SegmentedGroup } from '../SegmentedGroup';
@@ -115,7 +116,8 @@ export function FilesTab(): React.JSX.Element {
   // The USERS list's rule, so someone this Space has not seen gets the color it would give them.
   const nameStyle = (userId: string): React.CSSProperties =>
     ({ '--user-accent': resolveAccentColor(accents.get(userId), userId) }) as React.CSSProperties;
-  const sharing = sharedFolderEnabled && status?.state === 'ready';
+  // Green only while someone in this Space can browse, not merely while the folder is ready.
+  const sharing = useShareHost((h) => h.audience !== undefined);
 
   // Reads the bridge directly rather than threading a prop through SettingsModal:
   // the picker is a picker, not a persistence round-trip (the SoundboardStorageRow precedent).

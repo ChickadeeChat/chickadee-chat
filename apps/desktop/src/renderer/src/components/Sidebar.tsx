@@ -65,8 +65,6 @@ interface SidebarProps {
   /** Stable userIds whose shared folder this client may browse. */
   browsableUserIds?: ReadonlySet<string>;
   onBrowseFolder?: (userId: string, name: string) => void;
-  /** Who can browse this client's shared folder in this Space; absent while nobody can. */
-  sharingLabel?: string;
 
   // Moderation (Space Owner / Room Moderator)
   /** Stable userId of the Space Owner (gold star), or null when unowned. */
@@ -126,7 +124,6 @@ export function Sidebar({
   onDropFiles,
   browsableUserIds,
   onBrowseFolder,
-  sharingLabel,
   ownerUserId,
   moderatorUserId,
   amOwner = false,
@@ -270,7 +267,6 @@ export function Sidebar({
         inRoom={currentRoomId !== null}
         onLeaveRoom={onLeaveRoom}
         isOwner={amOwner}
-        sharingLabel={sharingLabel}
       />
 
       {menu && menuRoom && (

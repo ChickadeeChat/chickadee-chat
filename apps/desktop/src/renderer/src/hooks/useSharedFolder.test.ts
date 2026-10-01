@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Peer, ServerMessage, SpacePresence } from '@chickadee/shared';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
@@ -10,6 +10,8 @@ import { useShareActivity } from './useShareActivity';
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
 const { throttleUpload } = vi.hoisted(() => ({ throttleUpload: vi.fn(async () => {}) }));
+const folder = vi.hoisted(() => ({ status: { state: 'ready' } as { state: string } | null }));
+vi.mock('./useSharedFolderStatus', () => ({ useSharedFolderStatus: () => folder.status }));
 vi.mock('../lib/transferLimits', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/transferLimits')>()),
   throttleUpload,
@@ -53,12 +55,17 @@ beforeEach(() => {
   restoreRtc = installRtcFakes();
   for (const fn of Object.values(sharedFolder)) fn.mockReset();
   sharedFolder.catalog.mockResolvedValue(null);
+  sharedFolder.close.mockResolvedValue(undefined);
+  folder.status = { state: 'ready' };
+  writeSetting('sharedFolderEnabled', true);
+  writeSetting('activeSpaceId', 'space-1');
   writeSetting('sharedFolderSpaces', { 'space-1': 'everyone' });
   writeSetting('trustedFolderViewers', []);
   writeSetting('transferLimitScope', 'room');
   writeSetting('downloadLimitMbps', 25);
 });
 afterEach(() => {
+  cleanup();
   restoreRtc();
   vi.useRealTimers();
 });
@@ -68,7 +75,7 @@ const PRESENCE = PEERS.map((peer) => ({ peer, roomId: null }) as SpacePresence);
 
 function mount(initial: Partial<FileTransfersArgs> = {}) {
   resetPresence();
-  writePresence((s) => ({ ...s, spacePresence: PRESENCE }));
+  writePresence((s) => ({ ...s, status: 'connected', selfId: 'self-session', spacePresence: PRESENCE }));
   let listener: MessageListener | null = null;
   const sent: ClientMessage[] = [];
   const hook = renderHook(
@@ -83,11 +90,7 @@ function mount(initial: Partial<FileTransfersArgs> = {}) {
         },
         iceServers: [],
         windowFocused: true,
-        selfUserId: 'me',
-        selfSessionId: 'self-session',
-        currentSpaceId: 'space-1',
-        sharingLive: true,
-        spaceOff: false,
+        setMirror: () => {},
         ...props,
       }),
     { initialProps: initial },
@@ -147,15 +150,20 @@ describe('shared folder host: who gets served', () => {
   });
 
   it('answers off while sharing is not live, the Space is switched off, or the Space was never set', () => {
-    for (const [props, spaces] of [
-      [{ sharingLive: false }, { 'space-1': 'everyone' }],
-      [{ spaceOff: true }, { 'space-1': 'everyone' }],
-      [{}, { 'space-2': 'everyone' }],
+    for (const [name, setUp] of [
+      ['not live', () => (folder.status = { state: 'error' })],
+      ['switched off', () => writePresence((s) => ({ ...s, sharedFoldersOff: true }))],
+      ['never set', () => writeSetting('sharedFolderSpaces', { 'space-2': 'everyone' })],
     ] as const) {
-      writeSetting('sharedFolderSpaces', spaces);
-      const { deliver, cancels, hook } = mount(props);
+      folder.status = { state: 'ready' };
+      writeSetting('sharedFolderSpaces', { 'space-1': 'everyone' });
+      const { deliver, cancels, hook } = mount();
+      act(() => {
+        setUp();
+      });
+      hook.rerender({});
       deliver('peer-1', download('r1'));
-      expect(cancels('r1')[0], JSON.stringify(props)).toMatchObject({ reason: 'off' });
+      expect(cancels('r1')[0], name).toMatchObject({ reason: 'off' });
       hook.unmount();
     }
     expect(FakePeerConnection.instances).toHaveLength(0);
@@ -229,9 +237,9 @@ describe('shared folder host: revocation', () => {
   });
 
   it("ends everything when the owner switches the Space's shared folders off", () => {
-    const { deliver, cancels, hook } = mount();
+    const { deliver, cancels } = mount();
     deliver('peer-0', download('r0'));
-    hook.rerender({ spaceOff: true });
+    act(() => writePresence((s) => ({ ...s, sharedFoldersOff: true })));
     expect(cancels('r0')[0]).toMatchObject({ reason: 'off' });
     expect(FakePeerConnection.instances[0].closed).toBe(true);
   });
@@ -311,7 +319,7 @@ describe('shared folder requester', () => {
         result = r;
       });
     });
-    hook.rerender({ spaceOff: true });
+    act(() => writePresence((s) => ({ ...s, sharedFoldersOff: true })));
     await flush();
     expect(result).toEqual({ error: 'off' });
   });

@@ -1,22 +1,14 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import type { ServerMessage, SharedFolderFileRef } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { readPresence } from '../lib/presence';
 import type { Pull, ServeDecision, ServeStart } from '../webrtc/pull';
 import { openDiskSource } from '../lib/diskSource';
 import { notify } from '../lib/notify';
-import { readSetting } from '../lib/settings';
+import { readShareHost, subscribeShareHost } from '../lib/sharedFolderHost';
 import { playCue } from '../lib/sfx';
 import { throttleUpload } from '../lib/transferLimits';
-import {
-  audienceFor,
-  authorizeRequester,
-  takeCatalogSlot,
-  trustedViewerIds,
-  type RateWindow,
-  type ServeVerdict,
-} from '../lib/sharedFolderPolicy';
-import { useSetting } from './useSetting';
+import { authorizeGrant, takeCatalogSlot, type RateWindow } from '../lib/sharedFolderPolicy';
 import { recordShareActivity } from './useShareActivity';
 import type { TransferCardStore } from './useTransferCards';
 
@@ -33,11 +25,6 @@ export type SharedFolderPull = Pull<'shared-folder', SharedFolderGrant>;
 export interface SharedFolderServeArgs {
   store: TransferCardStore;
   pull: SharedFolderPull;
-  currentSpaceId: string | null;
-  /** Sharing is on and main reports the folder ready. */
-  live: boolean;
-  /** The current Space's owner switched shared folders off. */
-  spaceOff: boolean;
   windowFocusedRef: RefObject<boolean>;
 }
 
@@ -54,40 +41,19 @@ const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
  * behind a download; this side decides who may pull, and runs the upload cards.
  */
 export function useSharedFolderServe(args: SharedFolderServeArgs): SharedFolderServe {
-  const argsRef = useRef(args);
-  argsRef.current = args;
   // Built once per mount, like useSharedFolderFetch's.
-  const [serve] = useState(() => createSharedFolderServe(args, argsRef));
-
-  // Every input a grant rests on: a change re-asks each one, and ends what no longer holds.
-  const [viewers] = useSetting('trustedFolderViewers');
-  const [spaces] = useSetting('sharedFolderSpaces');
-  useEffect(() => {
-    serve.revalidate();
-    // revalidate reads these through refs and the store; they are listed to re-run it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewers, spaces, args.live, args.spaceOff, args.currentSpaceId]);
-
+  const [serve] = useState(() => createSharedFolderServe(args));
+  // Every input a grant rests on is in the share: a change re-asks each one, and ends what no longer holds.
+  useEffect(() => subscribeShareHost(serve.revalidate), [serve]);
   return serve;
 }
 
-function createSharedFolderServe(
-  { store, pull, windowFocusedRef }: SharedFolderServeArgs,
-  argsRef: RefObject<SharedFolderServeArgs>,
-): SharedFolderServe & { revalidate: () => void } {
+function createSharedFolderServe({
+  store,
+  pull,
+  windowFocusedRef,
+}: SharedFolderServeArgs): SharedFolderServe & { revalidate: () => void } {
   const ledger = new Map<string, RateWindow>();
-
-  const verdictFor = ({ userId, spaceId }: SharedFolderGrant): ServeVerdict => {
-    const { live, spaceOff, currentSpaceId } = argsRef.current;
-    return authorizeRequester({
-      live,
-      // The switch is only known for the Space this client is connected to.
-      spaceOff: spaceOff && spaceId === currentSpaceId,
-      audience: audienceFor(readSetting('sharedFolderSpaces'), spaceId),
-      trustedViewers: trustedViewerIds(readSetting('trustedFolderViewers')),
-      requesterUserId: userId,
-    });
-  };
 
   const startJob = (requestId: string, name: string, userId: string, files: SharedFolderFileRef[]): ServeStart => {
     const total = files.reduce((sum, f) => sum + f.size, 0);
@@ -163,8 +129,8 @@ function createSharedFolderServe(
     const presence = readPresence().spacePresence.find((p) => p.peer.id === msg.from && p.leftAt === undefined);
     // Their presence may not have arrived yet; a busy answer is one they retry.
     if (!presence) return { decline: 'busy' };
-    const grant: SharedFolderGrant = { userId: presence.peer.userId, spaceId: argsRef.current.currentSpaceId };
-    const verdict = verdictFor(grant);
+    const grant: SharedFolderGrant = { userId: presence.peer.userId, spaceId: readShareHost().spaceId };
+    const verdict = authorizeGrant(readShareHost(), grant);
     if (verdict !== 'ok') return { decline: verdict };
     const { files } = msg;
     // The id is the requester's choice, and a card still in the tray holds it.
@@ -179,7 +145,7 @@ function createSharedFolderServe(
 
   const revalidate = (): void => {
     const ended = pull.withdraw(({ meta }) => {
-      const verdict = verdictFor(meta);
+      const verdict = authorizeGrant(readShareHost(), meta);
       return verdict === 'ok' ? null : verdict;
     });
     for (const serve of ended) if (serve.pool === 'default') store.settle(serve.id, 'cancelled');
