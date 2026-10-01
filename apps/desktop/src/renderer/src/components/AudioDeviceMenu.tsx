@@ -4,6 +4,7 @@ import { CustomSelect } from './CustomSelect';
 import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
 import { useSetting } from '../hooks/useSetting';
+import { KEYBIND_LABELS } from '../lib/keybindConflicts';
 import { DEFAULTS } from '../lib/settings';
 import { SettingsSlider } from './SettingsSlider';
 import { ChevronMenu } from './ChevronMenu';
@@ -18,8 +19,8 @@ interface AudioDeviceMenuProps {
 
 /** The settings each side of the menu shows: its device, its volume, and the key that silences it. */
 const SIDES = {
-  input: { device: 'inputDeviceId', volume: 'micVolume', key: 'muteKey', keyMode: 'muteMode', keybindLabel: 'Mute/Unmute key' },
-  output: { device: 'outputDeviceId', volume: 'outputVolume', key: 'deafenKey', keyMode: 'deafenMode', keybindLabel: 'Deafen/Undeafen key' },
+  input: { device: 'inputDeviceId', volume: 'micVolume', key: 'muteKey', keyMode: 'muteMode' },
+  output: { device: 'outputDeviceId', volume: 'outputVolume', key: 'deafenKey', keyMode: 'deafenMode' },
 } as const;
 
 export function AudioDeviceMenu({
@@ -79,7 +80,7 @@ export function AudioDeviceMenu({
           onChangeMode={onChangeKeybindMode}
           value={keybindValue}
           onChange={onChangeKeybind}
-          clearLabel={`${side.keybindLabel} keybind`}
+          clearLabel={`${KEYBIND_LABELS[side.key]} keybind`}
           modeLabel={isInput ? 'Mute Mode' : 'Deafen Mode'}
           conflict={conflictFor(side.key)}
         />

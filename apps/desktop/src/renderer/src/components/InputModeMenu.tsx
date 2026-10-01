@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Settings } from 'lucide-react';
 import { thresholdToPct, pctToThreshold } from '../lib/audioGate';
+import { KEYBIND_LABELS } from '../lib/keybindConflicts';
 import { DEFAULTS } from '../lib/settings';
 import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
@@ -59,7 +60,7 @@ export function InputModeMenu({
             onChangeMode={onChangePttMode}
             value={pushToTalkKey}
             onChange={onChangePushToTalkKey}
-            clearLabel="Push-to-talk keybind"
+            clearLabel={`${KEYBIND_LABELS.pushToTalkKey} keybind`}
             modeLabel="PTT Mode"
             conflict={conflictFor('pushToTalkKey')}
           />

@@ -102,7 +102,7 @@ describe('KeybindingsTab trigger rows', () => {
       expect([...row(label).querySelectorAll('button')].map((b) => b.disabled)).not.toContain(false);
     }
     // The panel's key follows the soundboard switch, not custom sounds.
-    expect(button(row('Soundboard Panel Key'), 'Assign a MIDI note to the soundboard panel').disabled).toBe(false);
+    expect(button(row('Soundboard Panel Key'), 'Assign a MIDI note to Soundboard panel').disabled).toBe(false);
   });
 });
 

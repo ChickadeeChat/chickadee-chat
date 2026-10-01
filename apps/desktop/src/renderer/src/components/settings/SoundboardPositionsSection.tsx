@@ -1,19 +1,16 @@
-import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
-import { MidiLearnControl } from './MidiLearnControl';
 import { TriggerBinding } from './TriggerBinding';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
+import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
 interface SoundboardPositionsSectionProps {
-  soundboardPanelKey: string;
-  onChangeSoundboardPanelKey: (key: string) => void;
   soundboardEnabled: boolean;
   disabled: boolean;
 }
@@ -28,8 +25,6 @@ interface SoundboardPositionsSectionProps {
  * otherwise identical slots comprehensible — treat it as required, not decoration.
  */
 export function SoundboardPositionsSection({
-  soundboardPanelKey,
-  onChangeSoundboardPanelKey,
   soundboardEnabled,
   disabled,
 }: SoundboardPositionsSectionProps): React.JSX.Element {
@@ -44,23 +39,7 @@ export function SoundboardPositionsSection({
     <>
       <SettingsSection id="section-kb-soundboard" />
 
-      <SettingsRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled}>
-        <div className="kb-position-row">
-          <KeybindRow
-            value={soundboardPanelKey}
-            onChange={onChangeSoundboardPanelKey}
-            clearLabel="Soundboard Panel keybind"
-            disabled={!soundboardEnabled}
-            conflict={conflictFor('soundboardPanelKey')}
-          />
-          <MidiLearnControl
-            bindingId="soundboardPanelKey"
-            label="the soundboard panel"
-            disabled={!soundboardEnabled}
-            conflict={midiConflictFor('soundboardPanelKey')}
-          />
-        </div>
-      </SettingsRow>
+      <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
 
       <SoundboardGlobalToggle disabled={disabled} />
 

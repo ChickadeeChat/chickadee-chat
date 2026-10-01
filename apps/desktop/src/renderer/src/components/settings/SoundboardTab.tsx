@@ -1,22 +1,18 @@
 import { useMemo } from 'react';
-import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
-import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
 import { normalizePositionColors } from '../../lib/soundboardPositions';
 import { DEFAULTS } from '../../lib/settings';
-import { KeybindRow } from '../KeybindRow';
 import { SettingsSection } from './SettingsSection';
-import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SoundboardManager } from './SoundboardManager';
 import { SoundboardStorageRow } from './SoundboardStorageRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
-import { MidiLearnControl } from './MidiLearnControl';
 import { useSelfColor } from '../../hooks/useProfileSync';
+import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
 export function SoundboardTab(): React.JSX.Element {
@@ -28,7 +24,6 @@ export function SoundboardTab(): React.JSX.Element {
   const [soundboardKeybindDisplay, onChangeSoundboardKeybindDisplay] = useSetting('soundboardKeybindDisplay');
   const [soundboardColorSource, onChangeSoundboardColorSource] = useSetting('soundboardColorSource');
   const [rawSoundboardPositionColors, onChangeSoundboardPositionColors] = useSetting('soundboardPositionColors');
-  const [soundboardPanelKey, onChangeSoundboardPanelKey] = useSetting('soundboardPanelKey');
   const [soundboardPresetsEnabled, onChangeSoundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
   const [soundboardShowPeerSounds, onChangeSoundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
   const [soundboardShowPeerColors, onChangeSoundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
@@ -50,8 +45,6 @@ export function SoundboardTab(): React.JSX.Element {
   }
 
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
-  const conflictFor = useKeybindConflicts();
-  const midiConflictFor = useMidiConflicts();
 
   // null when colouring by clip, which is what hides the manager's position swatches
   // and locks its per-clip ones — one value carrying the mode, as in App.
@@ -221,23 +214,7 @@ export function SoundboardTab(): React.JSX.Element {
       <hr className="settings-divider" />
       <SettingsSection id="section-soundboard-keybindings" />
 
-      <SettingsRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled}>
-        <div className="kb-position-row">
-          <KeybindRow
-            value={soundboardPanelKey}
-            onChange={onChangeSoundboardPanelKey}
-            clearLabel="Soundboard Panel keybind"
-            disabled={!soundboardEnabled}
-            conflict={conflictFor('soundboardPanelKey')}
-          />
-          <MidiLearnControl
-            bindingId="soundboardPanelKey"
-            label="the soundboard panel"
-            disabled={!soundboardEnabled}
-            conflict={midiConflictFor('soundboardPanelKey')}
-          />
-        </div>
-      </SettingsRow>
+      <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
 
       <SoundboardGlobalToggle disabled={customDisabled} />
     </>

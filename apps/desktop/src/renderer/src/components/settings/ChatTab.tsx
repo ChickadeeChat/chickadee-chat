@@ -1,11 +1,7 @@
 import { CHAT_FONT_SIZES } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
-import { KeybindRow } from '../KeybindRow';
-import { MidiLearnControl } from './MidiLearnControl';
 import { VOICE_GROUPS } from '../../lib/voices';
 import { previewVoice } from '../../lib/tts';
-import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
-import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS } from '../../lib/settings';
 import { EmojiListManager } from './EmojiListManager';
@@ -17,6 +13,7 @@ import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
 import type { SettingsModalProps } from './types';
+import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
 type ChatTabProps = Pick<
@@ -32,7 +29,6 @@ export function ChatTab({
   const [voicePreference, onChangeVoicePreference] = useSetting('voicePreference');
   const [chatFontSize, onChangeChatFontSize] = useSetting('chatFontSize');
   const [chatHistoryPersist, onChangeChatHistoryPersist] = useSetting('chatHistoryPersist');
-  const [chatPanelKey, onChangeChatPanelKey] = useSetting('chatPanelKey');
   const [chatShowAvatars, onChangeChatShowAvatars] = useSetting('chatShowAvatars');
   const [chatSpellCheck, onChangeChatSpellCheck] = useSetting('chatSpellCheck');
   const [chatImageDownload, onChangeChatImageDownload] = useSetting('chatImageDownload');
@@ -40,11 +36,7 @@ export function ChatTab({
   const [chatTtsSpeakName, onChangeChatTtsSpeakName] = useSetting('chatTtsSpeakName');
   const [chatTtsSpeakOwnMessages, onChangeChatTtsSpeakOwnMessages] = useSetting('chatTtsSpeakOwnMessages');
   const [chatTtsSpeakWhenFocused, onChangeChatTtsSpeakWhenFocused] = useSetting('chatTtsSpeakWhenFocused');
-  const [ttsStopKey, onChangeTtsStopKey] = useSetting('ttsStopKey');
-  const [ttsToggleKey, onChangeTtsToggleKey] = useSetting('ttsToggleKey');
   const [customEmojis, setCustomEmojis] = useSetting('customEmojis');
-  const conflictFor = useKeybindConflicts();
-  const midiConflictFor = useMidiConflicts();
 
   return (
     <>
@@ -182,39 +174,9 @@ export function ChatTab({
       <hr className="settings-divider" />
       <SettingsSection id="section-chat-keybindings" />
 
-      <SettingsRow row={ROWS.chatPanelKey} disabled={!chatEnabled}>
-        <div className="kb-position-row">
-          <KeybindRow value={chatPanelKey} onChange={onChangeChatPanelKey} clearLabel="Chat Panel keybind" disabled={!chatEnabled} conflict={conflictFor('chatPanelKey')} />
-          <MidiLearnControl
-            bindingId="chatPanelKey"
-            label="the chat panel"
-            disabled={!chatEnabled}
-            conflict={midiConflictFor('chatPanelKey')}
-          />
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.ttsToggleKey} disabled={!chatEnabled}>
-        <div className="kb-position-row">
-          <KeybindRow value={ttsToggleKey} onChange={onChangeTtsToggleKey} clearLabel="TTS Toggle keybind" disabled={!chatEnabled} conflict={conflictFor('ttsToggleKey')} />
-          <MidiLearnControl
-            bindingId="ttsToggleKey"
-            label="TTS"
-            disabled={!chatEnabled}
-            conflict={midiConflictFor('ttsToggleKey')}
-          />
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.ttsStopKey} disabled={!chatEnabled}>
-        <div className="kb-position-row">
-          <KeybindRow value={ttsStopKey} onChange={onChangeTtsStopKey} clearLabel="TTS Stop keybind" disabled={!chatEnabled} conflict={conflictFor('ttsStopKey')} />
-          <MidiLearnControl
-            bindingId="ttsStopKey"
-            label="stopping TTS"
-            disabled={!chatEnabled}
-            conflict={midiConflictFor('ttsStopKey')}
-          />
-        </div>
-      </SettingsRow>
+      <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
+      <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
+      <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
     </>
   );
 }

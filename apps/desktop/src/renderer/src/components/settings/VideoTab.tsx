@@ -10,10 +10,6 @@ import { SettingsRow } from './SettingsRow';
 import { SelectRow } from './SelectRow';
 import { SettingsDisclosure } from './SettingsDisclosure';
 import { ToggleRow } from './ToggleRow';
-import { KeybindRow } from '../KeybindRow';
-import { MidiLearnControl } from './MidiLearnControl';
-import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
-import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './qualityPresets';
 
 import {
@@ -22,6 +18,7 @@ import {
   formatBitrate,
   resolutionLabel,
 } from '../../webrtc/encodingParams';
+import { BindingRow } from './BindingRow';
 import { ROWS, sectionTitle } from './settingsRows';
 
 type VideoTabProps = Pick<
@@ -39,16 +36,12 @@ export function VideoTab({
 }: VideoTabProps): React.JSX.Element {
   const [cameraDeviceId, onChangeCameraDeviceId] = useSetting('cameraDeviceId');
   const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
-  const [cameraKey, onChangeCameraKey] = useSetting('cameraKey');
   const [cameraResolution, onChangeCameraResolution] = useSetting('cameraResolution');
   const [screenFramerate, onChangeScreenFramerate] = useSetting('screenFramerate');
   const [screenResolution, onChangeScreenResolution] = useSetting('screenResolution');
-  const [screenShareKey, onChangeScreenShareKey] = useSetting('screenShareKey');
   const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
   const [screenShareAudio, onChangeScreenShareAudio] = useSetting('screenShareAudio');
-  const conflictFor = useKeybindConflicts();
-  const midiConflictFor = useMidiConflicts();
   const cameraControlsEnabled = hasCamera;
   // Behind a button, never auto-started: opening Settings must not light the
   // webcam LED. Yields to a live camera rather than opening a second handle.
@@ -301,26 +294,8 @@ export function VideoTab({
       <hr className="settings-divider" />
       <SettingsSection id="section-video-keybindings" />
 
-      <SettingsRow row={ROWS.cameraKey}>
-        <div className="kb-position-row">
-          <KeybindRow value={cameraKey} onChange={onChangeCameraKey} clearLabel="Camera keybind" conflict={conflictFor('cameraKey')} />
-          <MidiLearnControl
-            bindingId="cameraKey"
-            label="the camera"
-            conflict={midiConflictFor('cameraKey')}
-          />
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.screenShareKey}>
-        <div className="kb-position-row">
-          <KeybindRow value={screenShareKey} onChange={onChangeScreenShareKey} clearLabel="Screen Share keybind" conflict={conflictFor('screenShareKey')} />
-          <MidiLearnControl
-            bindingId="screenShareKey"
-            label="screen share"
-            conflict={midiConflictFor('screenShareKey')}
-          />
-        </div>
-      </SettingsRow>
+      <BindingRow row={ROWS.cameraKey} />
+      <BindingRow row={ROWS.screenShareKey} />
     </>
   );
 }

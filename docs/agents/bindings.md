@@ -22,7 +22,7 @@ Shell-claimed combos (`Alt+F4`/`Alt+Tab`/`Alt+Space`, anything with Meta/Win) ar
 
 ## Conflict warnings
 
-- **Every binding editor warns about collisions through one view**, `lib/keybindConflicts.ts` (pure, unit-tested) over all action keys, positions and groups, read by `useKeybindConflicts` and surfaced through one optional `KeybindRow` prop, so every edit site inherits it.
+- **Every binding editor warns about collisions through one view**, `lib/keybindConflicts.ts` (pure, unit-tested) over all action keys, positions and groups, read by `useKeybindConflicts` and surfaced through one optional `KeybindRow` prop, so every edit site inherits it. An action's one name is `KEYBIND_LABELS`: the warning, its clear button (`Clear Mute keybind`) and its MIDI titles all use it, in Settings and the bar popovers alike, so a screen reader and a warning never disagree on what a binding is called.
 - **Two key bindings collide only when their accelerators are IDENTICAL.** `F5` and `Ctrl+F5` coexist by design (rule 3 above), and flagging them would train the user to ignore the warning.
 - **It warns, never blocks**: sharing a key can be deliberate, and blocking would make swapping two bindings impossible without clearing one first.
 - **Position vs position reports `shadowed`, not `both-fire`**: `resolveKeyBindings` dedupes first-wins, so the later one is dead ("Never fires — Soundboard position 1 already uses this key").

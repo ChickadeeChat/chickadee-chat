@@ -1,11 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
-import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import type { AudioQuality } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
-import { KeybindRow } from '../KeybindRow';
-import { MidiLearnControl } from './MidiLearnControl';
 import { getMasterBus } from '../../lib/audioContext';
 import { thresholdToPct, pctToThreshold } from '../../lib/audioGate';
 import { DEFAULTS } from '../../lib/settings';
@@ -20,6 +16,7 @@ import { ToggleRow } from './ToggleRow';
 import { MicLevelMeter } from './MicMeter';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
 import type { SettingsModalProps } from './types';
+import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
 const HOLD_TOGGLE = [
@@ -56,16 +53,10 @@ export function AudioTab({
   const [pttReleaseMs, onChangePttReleaseMs] = useSetting('pttReleaseMs');
   const [startMuted, onChangeStartMuted] = useSetting('startMuted');
   const [startDeafened, onChangeStartDeafened] = useSetting('startDeafened');
-  const [pushToTalkKey, onChangePushToTalkKey] = useSetting('pushToTalkKey');
-  const [deafenKey, onChangeDeafenKey] = useSetting('deafenKey');
   const [deafenMode, onChangeDeafenMode] = useSetting('deafenMode');
-  const [muteKey, onChangeMuteKey] = useSetting('muteKey');
   const [muteMode, onChangeMuteMode] = useSetting('muteMode');
-  const [leaveRoomKey, onChangeLeaveRoomKey] = useSetting('leaveRoomKey');
   const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
   const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
-  const conflictFor = useKeybindConflicts();
-  const midiConflictFor = useMidiConflicts();
 
   const [micTestActive, setMicTestActive] = useState(false);
 
@@ -238,16 +229,7 @@ export function AudioTab({
             options={HOLD_TOGGLE}
           />
 
-          <SettingsRow row={ROWS.pushToTalkKey}>
-            <div className="kb-position-row">
-              <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
-              <MidiLearnControl
-                bindingId="pushToTalkKey"
-                label="push-to-talk"
-                conflict={midiConflictFor('pushToTalkKey')}
-              />
-            </div>
-          </SettingsRow>
+          <BindingRow row={ROWS.pushToTalkKey} />
 
           <SliderRow
             row={ROWS.pttReleaseMs}
@@ -353,46 +335,10 @@ export function AudioTab({
         options={HOLD_TOGGLE}
       />
 
-      <SettingsRow row={ROWS.muteKey}>
-        <div className="kb-position-row">
-          <KeybindRow value={muteKey} onChange={onChangeMuteKey} clearLabel="Mute keybind" conflict={conflictFor('muteKey')} />
-          <MidiLearnControl
-            bindingId="muteKey"
-            label="mute"
-            conflict={midiConflictFor('muteKey')}
-          />
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.deafenKey}>
-        <div className="kb-position-row">
-          <KeybindRow value={deafenKey} onChange={onChangeDeafenKey} clearLabel="Deafen keybind" conflict={conflictFor('deafenKey')} />
-          <MidiLearnControl
-            bindingId="deafenKey"
-            label="deafen"
-            conflict={midiConflictFor('deafenKey')}
-          />
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.pushToTalkKey}>
-        <div className="kb-position-row">
-          <KeybindRow value={pushToTalkKey} onChange={onChangePushToTalkKey} clearLabel="Push-to-talk keybind" conflict={conflictFor('pushToTalkKey')} />
-          <MidiLearnControl
-            bindingId="pushToTalkKey"
-            label="push-to-talk"
-            conflict={midiConflictFor('pushToTalkKey')}
-          />
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.leaveRoomKey}>
-        <div className="kb-position-row">
-          <KeybindRow value={leaveRoomKey} onChange={onChangeLeaveRoomKey} clearLabel="Leave room keybind" conflict={conflictFor('leaveRoomKey')} />
-          <MidiLearnControl
-            bindingId="leaveRoomKey"
-            label="leave room"
-            conflict={midiConflictFor('leaveRoomKey')}
-          />
-        </div>
-      </SettingsRow>
+      <BindingRow row={ROWS.muteKey} />
+      <BindingRow row={ROWS.deafenKey} />
+      <BindingRow row={ROWS.pushToTalkKey} />
+      <BindingRow row={ROWS.leaveRoomKey} />
     </>
   );
 }

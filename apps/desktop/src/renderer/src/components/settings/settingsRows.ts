@@ -124,6 +124,8 @@ export function sectionTitle(id: string): string | undefined {
 }
 
 export interface SettingsRowDef {
+  /** Its key in ROWS: the setting it changes, or what it does. */
+  id: string;
   tab: TabId;
   section?: SectionId;
   label: string;
@@ -135,13 +137,18 @@ export interface SettingsRowDef {
   keys?: readonly SettingKey[];
 }
 
+/** Gives each declaration its key as `id`, typed as that key, so a row can read its own setting. */
+function declareRows<T extends Record<string, Omit<SettingsRowDef, 'id'>>>(rows: T): { [K in keyof T]: T[K] & { id: K } } {
+  return Object.fromEntries(Object.entries(rows).map(([id, row]) => [id, { ...row, id }])) as { [K in keyof T]: T[K] & { id: K } };
+}
+
 /**
  * One entry per row a tab draws, named after the setting it changes, or for what
  * it does when it changes none. A row drawn in two tabs is declared once, homed
  * where search should land. Rows listing items (positions, groups, Spaces,
  * addresses) and rows shown only in a passing state keep their text inline.
  */
-export const ROWS = {
+export const ROWS = declareRows({
   displayName: { tab: 'profile', section: 'section-identity', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
   avatarDataUrl: { tab: 'profile', section: 'section-identity', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
   accentColor: { tab: 'profile', section: 'section-identity', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'], keys: ['customColors'] },
@@ -304,7 +311,7 @@ export const ROWS = {
   resetLayout: { tab: 'app', section: 'section-app-reset', label: 'Reset layout & sizes', hint: 'Recenter the window and restore the sidebar and panels to default sizes.', keywords: ['reset', 'layout', 'sizes', 'size', 'default', 'window', 'position', 'sidebar', 'panel', 'panels', 'center', 'recenter', 'offscreen', 'off-screen', 'lost', 'missing'] },
   peerVolumes: { tab: 'app', section: 'section-app-reset', label: 'Per-person volumes', keywords: ['reset volumes', 'volume', 'volumes', 'reset', 'per user', 'per person', 'silenced', 'muted', 'unmute', 'clear', 'forget', 'saved'], keys: ['peerScreenVolumes'] },
   resetSettings: { tab: 'app', section: 'section-app-reset', label: 'Reset Application Settings', hint: 'Restore settings to defaults. Profiles and Spaces are preserved.', keywords: ['reset settings', 'defaults', 'restore defaults', 'factory reset', 'reset all'] },
-} satisfies Record<string, SettingsRowDef>;
+} satisfies Record<string, Omit<SettingsRowDef, 'id'>>);
 
 /**
  * Settings no row or section changes, so search deliberately cannot find them:
