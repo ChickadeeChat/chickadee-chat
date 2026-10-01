@@ -4,22 +4,13 @@ import { thresholdToPct, pctToThreshold } from '../lib/audioGate';
 import { DEFAULTS } from '../lib/settings';
 import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
+import { useSetting } from '../hooks/useSetting';
 import { ChevronMenu } from './ChevronMenu';
 import { SettingsSlider } from './SettingsSlider';
 import { UnifiedSensitivitySlider } from './settings/UnifiedSensitivitySlider';
 import { useSharedMicMeter } from './settings/MicMeter';
 
 interface InputModeMenuProps {
-  inputMode: 'voice' | 'ptt';
-  onSwitchMode: (mode: 'voice' | 'ptt') => void;
-  pttMode: 'hold' | 'toggle';
-  onChangePttMode: (mode: 'hold' | 'toggle') => void;
-  pushToTalkKey: string;
-  onChangePushToTalkKey: (k: string) => void;
-  vadThreshold: number;
-  onChangeVadThreshold: (v: number) => void;
-  vadReleaseMs: number;
-  onChangeVadReleaseMs: (ms: number) => void;
   onOpenVoiceSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
@@ -32,21 +23,16 @@ const MODE_LABELS: Record<'voice' | 'ptt', string> = {
 };
 
 export function InputModeMenu({
-  inputMode,
-  onSwitchMode,
-  pttMode,
-  onChangePttMode,
-  pushToTalkKey,
-  onChangePushToTalkKey,
-  vadThreshold,
-  onChangeVadThreshold,
-  vadReleaseMs,
-  onChangeVadReleaseMs,
   onOpenVoiceSettings,
   onClose,
   anchorRect,
   analyserNode,
 }: InputModeMenuProps): React.JSX.Element {
+  const [inputMode, onSwitchMode] = useSetting('inputMode');
+  const [pttMode, onChangePttMode] = useSetting('pttMode');
+  const [pushToTalkKey, onChangePushToTalkKey] = useSetting('pushToTalkKey');
+  const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
+  const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
   const conflictFor = useKeybindConflicts();
   const vadPct = thresholdToPct(vadThreshold);
   const micBars = useRef<Set<HTMLDivElement>>(new Set());

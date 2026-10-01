@@ -3,6 +3,7 @@ import type { MediaDeviceOption } from '../hooks/useMediaDevices';
 import { CustomSelect } from './CustomSelect';
 import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
+import { useSetting } from '../hooks/useSetting';
 import { DEFAULTS } from '../lib/settings';
 import { SettingsSlider } from './SettingsSlider';
 import { ChevronMenu } from './ChevronMenu';
@@ -10,37 +11,29 @@ import { ChevronMenu } from './ChevronMenu';
 interface AudioDeviceMenuProps {
   mode: 'input' | 'output';
   devices: MediaDeviceOption[];
-  selectedDeviceId: string;
-  onSelectDevice: (id: string) => void;
-  volume: number;
-  onChangeVolume: (v: number) => void;
-  /** Optional inline keybind capture (Mute key for input, Deafen key for output). */
-  keybindLabel?: string;
-  keybindValue?: string;
-  onChangeKeybind?: (k: string) => void;
-  keybindMode?: 'hold' | 'toggle';
-  onChangeKeybindMode?: (m: 'hold' | 'toggle') => void;
   onOpenVoiceSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
 }
 
+/** The settings each side of the menu shows: its device, its volume, and the key that silences it. */
+const SIDES = {
+  input: { device: 'inputDeviceId', volume: 'micVolume', key: 'muteKey', keyMode: 'muteMode', keybindLabel: 'Mute/Unmute key' },
+  output: { device: 'outputDeviceId', volume: 'outputVolume', key: 'deafenKey', keyMode: 'deafenMode', keybindLabel: 'Deafen/Undeafen key' },
+} as const;
+
 export function AudioDeviceMenu({
   mode,
   devices,
-  selectedDeviceId,
-  onSelectDevice,
-  volume,
-  onChangeVolume,
-  keybindLabel,
-  keybindValue,
-  onChangeKeybind,
-  keybindMode,
-  onChangeKeybindMode,
   onOpenVoiceSettings,
   onClose,
   anchorRect,
 }: AudioDeviceMenuProps): React.JSX.Element {
+  const side = SIDES[mode];
+  const [selectedDeviceId, onSelectDevice] = useSetting(side.device);
+  const [volume, onChangeVolume] = useSetting(side.volume);
+  const [keybindValue, onChangeKeybind] = useSetting(side.key);
+  const [keybindMode, onChangeKeybindMode] = useSetting(side.keyMode);
   const conflictFor = useKeybindConflicts();
   const isInput = mode === 'input';
   const volumeMax = 2;
@@ -81,17 +74,15 @@ export function AudioDeviceMenu({
           defaultValue={isInput ? DEFAULTS.micVolume : DEFAULTS.outputVolume}
         />
 
-        {onChangeKeybind && onChangeKeybindMode && (
-          <KeybindControl
-            mode={keybindMode ?? 'toggle'}
-            onChangeMode={onChangeKeybindMode}
-            value={keybindValue ?? ''}
-            onChange={onChangeKeybind}
-            clearLabel={`${keybindLabel} keybind`}
-            modeLabel={isInput ? 'Mute Mode' : 'Deafen Mode'}
-            conflict={conflictFor(isInput ? 'muteKey' : 'deafenKey')}
-          />
-        )}
+        <KeybindControl
+          mode={keybindMode}
+          onChangeMode={onChangeKeybindMode}
+          value={keybindValue}
+          onChange={onChangeKeybind}
+          clearLabel={`${side.keybindLabel} keybind`}
+          modeLabel={isInput ? 'Mute Mode' : 'Deafen Mode'}
+          conflict={conflictFor(side.key)}
+        />
 
         <hr className="audio-menu__divider" />
 

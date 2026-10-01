@@ -39,7 +39,7 @@ import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync } from './hooks/useProfileSync';
 import { useFileTransferGlue } from './hooks/useFileTransferGlue';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
-import { useVoiceGate } from './hooks/useVoiceGate';
+import { cycleInputMode, useVoiceGate } from './hooks/useVoiceGate';
 import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
@@ -152,9 +152,8 @@ export function App(): React.JSX.Element {
   const [incomingFiles] = useSetting('incomingFiles');
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
-  const [outputDeviceId, setOutputDeviceId] = useSetting('outputDeviceId');
-  const [micVolume, applyMicVolume] = useSetting('micVolume');
-  const [outputVolume, applyOutputVolume] = useSetting('outputVolume');
+  const [outputDeviceId] = useSetting('outputDeviceId');
+  const [outputVolume] = useSetting('outputVolume');
 
   const {
     localAvatarUrl,
@@ -231,16 +230,16 @@ export function App(): React.JSX.Element {
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [inputMode, applyInputMode] = useSetting('inputMode');
-  const [vadThreshold, applyVadThreshold] = useSetting('vadThreshold');
-  const [vadReleaseMs, applyVadReleaseMs] = useSetting('vadReleaseMs');
-  const [pushToTalkKey, applyPushToTalkKey] = useSetting('pushToTalkKey');
-  const [pttMode, applyPttMode] = useSetting('pttMode');
+  const [inputMode] = useSetting('inputMode');
+  const [vadThreshold] = useSetting('vadThreshold');
+  const [vadReleaseMs] = useSetting('vadReleaseMs');
+  const [pushToTalkKey] = useSetting('pushToTalkKey');
+  const [pttMode] = useSetting('pttMode');
   const [pttReleaseMs] = useSetting('pttReleaseMs');
-  const [muteKey, applyMuteKey] = useSetting('muteKey');
-  const [muteMode, applyMuteMode] = useSetting('muteMode');
-  const [deafenKey, applyDeafenKey] = useSetting('deafenKey');
-  const [deafenMode, applyDeafenMode] = useSetting('deafenMode');
+  const [muteKey] = useSetting('muteKey');
+  const [muteMode] = useSetting('muteMode');
+  const [deafenKey] = useSetting('deafenKey');
+  const [deafenMode] = useSetting('deafenMode');
   const [cameraKey] = useSetting('cameraKey');
   const [screenShareKey] = useSetting('screenShareKey');
   const [chatPanelKey] = useSetting('chatPanelKey');
@@ -285,8 +284,6 @@ export function App(): React.JSX.Element {
   const chatOpen = chatVisible && chatEnabled;
   const [chatShowAvatars] = useSetting('chatShowAvatars');
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
-  const [reactionsEnabled] = useSetting('reactionsEnabled');
-  const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [soundboardVolume] = useSetting('soundboardVolume');
   const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
@@ -316,7 +313,6 @@ export function App(): React.JSX.Element {
   const [useSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
   const [motionPreference] = useSetting('motionPreference');
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
-  const [activeVideoMode, setActiveVideoMode] = useSetting('defaultVideoAction');
 
   // Connection params for the active space — defined early so effectiveUiAccentColor can read it.
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
@@ -564,11 +560,6 @@ export function App(): React.JSX.Element {
   useLayoutEffect(startPanelLayout, []);
   const arrangement = usePanelLayout((layout) => layout.arrangement);
   const showCompactPanels = usePanelLayout((layout) => layout.compactPanels);
-
-  const cycleInputMode = useCallback(() => {
-    const order = ['voice', 'ptt'] as const;
-    applyInputMode(order[(order.indexOf(inputMode) + 1) % order.length]);
-  }, [inputMode, applyInputMode]);
 
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
@@ -1409,10 +1400,6 @@ export function App(): React.JSX.Element {
                 menus.close();
                 mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
               }}
-              activeVideoMode={activeVideoMode}
-              inputMode={inputMode}
-              onCycleInputMode={cycleInputMode}
-              reactionsButtonVisible={reactionsEnabled && reactionsButtonEnabled}
               reactionsOff={roomReactionsOff}
               onLeave={leaveRoom}
               deafened={deafened}
@@ -1427,15 +1414,6 @@ export function App(): React.JSX.Element {
               <AudioDeviceMenu
                 mode="input"
                 devices={devices.inputs}
-                selectedDeviceId={inputDeviceId}
-                onSelectDevice={setInputDeviceId}
-                volume={micVolume}
-                onChangeVolume={applyMicVolume}
-                keybindLabel="Mute/Unmute key"
-                keybindValue={muteKey}
-                onChangeKeybind={applyMuteKey}
-                keybindMode={muteMode}
-                onChangeKeybindMode={applyMuteMode}
                 onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
                 onClose={menus.close}
                 anchorRect={menus.open.anchor}
@@ -1445,15 +1423,6 @@ export function App(): React.JSX.Element {
               <AudioDeviceMenu
                 mode="output"
                 devices={devices.outputs}
-                selectedDeviceId={outputDeviceId}
-                onSelectDevice={setOutputDeviceId}
-                volume={outputVolume}
-                onChangeVolume={applyOutputVolume}
-                keybindLabel="Deafen/Undeafen key"
-                keybindValue={deafenKey}
-                onChangeKeybind={applyDeafenKey}
-                keybindMode={deafenMode}
-                onChangeKeybindMode={applyDeafenMode}
                 onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
                 onClose={menus.close}
                 anchorRect={menus.open.anchor}
@@ -1461,16 +1430,6 @@ export function App(): React.JSX.Element {
             )}
             {menus.open?.menu === 'inputMode' && (
               <InputModeMenu
-                inputMode={inputMode}
-                onSwitchMode={applyInputMode}
-                pttMode={pttMode}
-                onChangePttMode={applyPttMode}
-                pushToTalkKey={pushToTalkKey}
-                onChangePushToTalkKey={applyPushToTalkKey}
-                vadThreshold={vadThreshold}
-                onChangeVadThreshold={applyVadThreshold}
-                vadReleaseMs={vadReleaseMs}
-                onChangeVadReleaseMs={applyVadReleaseMs}
                 onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
                 onClose={menus.close}
                 anchorRect={menus.open.anchor}
@@ -1483,14 +1442,9 @@ export function App(): React.JSX.Element {
                 onClose={menus.close}
                 anchorRect={menus.open.anchor}
                 hasCamera={cameraAvailable}
-                activeVideoMode={activeVideoMode}
-                onSelectVideoMode={(mode) => {
-                  if (mode === 'camera' && !cameraAvailable) {
-                    mesh.setCameraError("No camera detected.");
-                    menus.close();
-                  } else {
-                    setActiveVideoMode(mode);
-                  }
+                onNoCamera={() => {
+                  mesh.setCameraError("No camera detected.");
+                  menus.close();
                 }}
               />
             )}

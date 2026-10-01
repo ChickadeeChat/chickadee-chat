@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { micOpen, type VoiceGateState } from '../lib/voiceGate';
 import type { SetMirror } from '../lib/localPeer';
 import { playCue } from '../lib/sfx';
-import { readSetting } from '../lib/settings';
+import { readSetting, writeSetting } from '../lib/settings';
 import { readTransmitting, subscribeTransmitting } from '../lib/transmit';
 import { useVoiceActivation } from './useVoiceActivation';
 import type { KeybindAction } from './useKeybinds';
@@ -18,6 +18,11 @@ export interface VoiceGateArgs {
   localStream: MediaStream | null;
   setMicEnabled: (on: boolean) => void;
   setMirror: SetMirror;
+}
+
+/** Voice ⇄ Push-to-Talk, for every control that shows the mode. */
+export function cycleInputMode(): void {
+  writeSetting('inputMode', readSetting('inputMode') === 'voice' ? 'ptt' : 'voice');
 }
 
 export interface VoiceGate {

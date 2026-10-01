@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { readSetting, writeSettings } from '../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { ControlBar } from './ControlBar';
 
 describe('ControlBar', () => {
   beforeEach(() => {
     resetTransmitting();
+    writeSettings({ inputMode: 'voice', defaultVideoAction: 'screen', reactionsEnabled: true, reactionsButtonEnabled: true });
   });
 
   afterEach(() => {
@@ -23,10 +25,6 @@ describe('ControlBar', () => {
     onToggleCamera: vi.fn(),
     sharingScreen: false,
     onToggleShare: vi.fn(),
-    activeVideoMode: 'screen' as const,
-    inputMode: 'voice' as const,
-    onCycleInputMode: vi.fn(),
-    reactionsButtonVisible: true,
     reactionsOff: false,
     onLeave: vi.fn(),
     deafened: false,
@@ -118,5 +116,17 @@ describe('ControlBar', () => {
     expect(pulsing()).toBe(true);
     transmit(false);
     expect(pulsing()).toBe(false);
+  });
+
+  it('shows and cycles the stored input mode, and hides React when either reactions switch is off', () => {
+    render(<ControlBar {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Voice' }));
+    expect(readSetting('inputMode')).toBe('ptt');
+    expect(screen.getByRole('button', { name: 'Push-Talk' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeDefined();
+
+    act(() => writeSettings({ defaultVideoAction: 'camera', reactionsButtonEnabled: false }));
+    expect(screen.getByRole('button', { name: 'Camera' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'React' })).toBeNull();
   });
 });

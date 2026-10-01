@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, fireEvent, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, fireEvent, cleanup, act } from '@testing-library/react';
+import { readSetting, writeSettings } from '../lib/settings';
 import { InputModeMenu } from './InputModeMenu';
 
 const fakeRect = {
@@ -16,63 +17,51 @@ const fakeRect = {
 } as DOMRect;
 
 describe('InputModeMenu', () => {
+  beforeEach(() => {
+    writeSettings({ inputMode: 'voice', pttMode: 'hold', pushToTalkKey: 'Space', vadThreshold: 0.05, vadReleaseMs: 500 });
+  });
+
   afterEach(() => {
     cleanup();
   });
 
-  const defaultProps = {
-    inputMode: 'voice' as const,
-    onSwitchMode: vi.fn(),
-    pttMode: 'hold' as const,
-    onChangePttMode: vi.fn(),
-    pushToTalkKey: 'Space',
-    onChangePushToTalkKey: vi.fn(),
-    vadThreshold: 0.05,
-    onChangeVadThreshold: vi.fn(),
-    vadReleaseMs: 500,
-    onChangeVadReleaseMs: vi.fn(),
+  const props = {
     onOpenVoiceSettings: vi.fn(),
     onClose: vi.fn(),
     anchorRect: fakeRect,
   };
 
   it('renders voice mode with Threshold and Voice hold time compact displays', () => {
-    const { getByText, queryByText } = render(<InputModeMenu {...defaultProps} />);
+    const { getByText, queryByText } = render(<InputModeMenu {...props} />);
 
     expect(getByText(/Threshold —/)).not.toBeNull();
     expect(getByText('Voice hold time — 500 ms')).not.toBeNull();
     expect(queryByText('Push-to-talk keybind')).toBeNull();
   });
 
-  it('updates compact display when vadReleaseMs changes', () => {
-    const { getByText, rerender } = render(
-      <InputModeMenu {...defaultProps} vadReleaseMs={1500} />
-    );
+  it('follows the stored voice hold time', () => {
+    writeSettings({ vadReleaseMs: 1500 });
+    const { getByText } = render(<InputModeMenu {...props} />);
     expect(getByText('Voice hold time — 1500 ms')).not.toBeNull();
 
-    rerender(<InputModeMenu {...defaultProps} vadReleaseMs={250} />);
+    act(() => writeSettings({ vadReleaseMs: 250 }));
     expect(getByText('Voice hold time — 250 ms')).not.toBeNull();
   });
 
-  it('calls onChangeVadReleaseMs when adjusting voice hold time slider', () => {
-    const onChangeVadReleaseMs = vi.fn();
-    const { baseElement } = render(
-      <InputModeMenu {...defaultProps} onChangeVadReleaseMs={onChangeVadReleaseMs} />
-    );
+  it('saves the voice hold time from its slider', () => {
+    const { baseElement } = render(<InputModeMenu {...props} />);
 
     const sliders = baseElement.querySelectorAll<HTMLInputElement>('input[type="range"]');
     expect(sliders.length).toBe(2);
 
     // The second slider is Voice hold time (discrete detents)
-    const holdSlider = sliders[1];
-    fireEvent.change(holdSlider, { target: { value: '4' } }); // index 4 = 1000ms
-    expect(onChangeVadReleaseMs).toHaveBeenCalledWith(1000);
+    fireEvent.change(sliders[1], { target: { value: '4' } }); // index 4 = 1000ms
+    expect(readSetting('vadReleaseMs')).toBe(1000);
   });
 
   it('renders PTT mode controls and hides voice sliders', () => {
-    const { queryByText, getByText, baseElement } = render(
-      <InputModeMenu {...defaultProps} inputMode="ptt" />
-    );
+    writeSettings({ inputMode: 'ptt' });
+    const { queryByText, getByText, baseElement } = render(<InputModeMenu {...props} />);
 
     expect(queryByText(/Voice hold time/)).toBeNull();
     expect(queryByText(/Threshold —/)).toBeNull();
@@ -80,19 +69,12 @@ describe('InputModeMenu', () => {
     expect(baseElement.querySelector('.kb-control')).not.toBeNull();
   });
 
-  it('invokes onSwitchMode and onOpenVoiceSettings callbacks', () => {
-    const onSwitchMode = vi.fn();
+  it('switches the mode and opens Voice Settings', () => {
     const onOpenVoiceSettings = vi.fn();
-    const { getByText } = render(
-      <InputModeMenu
-        {...defaultProps}
-        onSwitchMode={onSwitchMode}
-        onOpenVoiceSettings={onOpenVoiceSettings}
-      />
-    );
+    const { getByText } = render(<InputModeMenu {...props} onOpenVoiceSettings={onOpenVoiceSettings} />);
 
     fireEvent.click(getByText('Push-Talk'));
-    expect(onSwitchMode).toHaveBeenCalledWith('ptt');
+    expect(readSetting('inputMode')).toBe('ptt');
 
     fireEvent.click(getByText('Voice Settings'));
     expect(onOpenVoiceSettings).toHaveBeenCalledTimes(1);

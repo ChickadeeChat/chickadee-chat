@@ -16,7 +16,9 @@ import {
 } from 'lucide-react';
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { useSetting } from '../hooks/useSetting';
 import { useTransmitting } from '../hooks/useTransmitting';
+import { cycleInputMode } from '../hooks/useVoiceGate';
 import type { BarMenu } from '../hooks/useControlBarMenus';
 
 type ButtonState = 'default' | 'active' | 'leave' | 'fade' | 'danger';
@@ -66,12 +68,6 @@ interface ControlBarProps {
   onToggleCamera: () => void;
   sharingScreen: boolean;
   onToggleShare: () => void;
-  activeVideoMode: 'camera' | 'screen';
-  inputMode: 'voice' | 'ptt';
-  /** Cycle Voice Activation → Push-to-Talk. */
-  onCycleInputMode: () => void;
-  /** When false, the React button + its flanking divider are hidden. Caller ANDs the master enable + button-visibility settings into this one flag. */
-  reactionsButtonVisible: boolean;
   /** The room's settings switch reactions off: the button stays, disabled, and says why. */
   reactionsOff: boolean;
   onLeave: () => void;
@@ -94,10 +90,6 @@ export function ControlBar({
   onToggleCamera,
   sharingScreen,
   onToggleShare,
-  activeVideoMode,
-  inputMode,
-  onCycleInputMode,
-  reactionsButtonVisible,
   reactionsOff,
   onLeave,
   deafened,
@@ -107,6 +99,10 @@ export function ControlBar({
   fillScreen,
   menuOpen,
 }: ControlBarProps): React.JSX.Element {
+  const [activeVideoMode] = useSetting('defaultVideoAction');
+  const [inputMode] = useSetting('inputMode');
+  const [reactionsEnabled] = useSetting('reactionsEnabled');
+  const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
   const isBroadcasting = cameraEnabled || sharingScreen;
   const [leaveArmed, setLeaveArmed] = useState(false);
   const disarmLeave = useDismissTimeout(() => setLeaveArmed(false));
@@ -177,7 +173,7 @@ export function ControlBar({
             label={inputMode === 'ptt' ? 'Push-Talk' : 'Voice'}
             state="default"
             title="Click to cycle: Voice Activation → Push-to-Talk"
-            onClick={onCycleInputMode}
+            onClick={cycleInputMode}
           />
           <button
             className="ctrl-btn--chevron"
@@ -216,7 +212,7 @@ export function ControlBar({
           </button>
         </div>
 
-        {reactionsButtonVisible && (
+        {reactionsEnabled && reactionsButtonEnabled && (
           <div
             onMouseEnter={onMouseEnterReact}
             onMouseLeave={onMouseLeaveReact}

@@ -11,8 +11,8 @@ interface VideoMenuProps {
   onClose: () => void;
   anchorRect: DOMRect;
   hasCamera: boolean;
-  activeVideoMode: 'camera' | 'screen';
-  onSelectVideoMode: (mode: 'camera' | 'screen') => void;
+  /** Camera picked with no camera to pick: the mode stays as it was. */
+  onNoCamera: () => void;
 }
 
 const CAMERA_RESOLUTIONS = [
@@ -36,9 +36,13 @@ export function VideoMenu({
   onClose,
   anchorRect,
   hasCamera,
-  activeVideoMode,
-  onSelectVideoMode,
+  onNoCamera,
 }: VideoMenuProps): React.JSX.Element {
+  const [activeVideoMode, setActiveVideoMode] = useSetting('defaultVideoAction');
+  const onSelectVideoMode = (mode: 'camera' | 'screen'): void => {
+    if (mode === 'camera' && !hasCamera) onNoCamera();
+    else setActiveVideoMode(mode);
+  };
   const [cameraResolution, onChangeCameraResolution] = useSetting('cameraResolution');
   const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
   const [screenResolution, onChangeScreenResolution] = useSetting('screenResolution');
