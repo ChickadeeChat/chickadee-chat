@@ -143,6 +143,7 @@ export interface InvokeChannels {
   'chickadee:show-file-in-folder': (transferId: string) => Promise<void>;
   'chickadee:begin-batch-save': (batchId: string) => Promise<string | null>;
   'chickadee:choose-download-directory': () => Promise<DownloadFolderChoice | null>;
+  'chickadee:download-directory': () => Promise<string>;
   'chickadee:set-idle-threshold': (seconds: number) => Promise<void>;
   'chickadee:export-settings': (json: string) => Promise<string | null>;
   'chickadee:import-settings': () => Promise<string | null>;

@@ -8,7 +8,10 @@ import { FilesTab } from './FilesTab';
 
 vi.mock('../../hooks/useSharedFolderStatus', () => ({ useSharedFolderStatus: () => ({ state: 'ready' }) }));
 
+const bridge = vi.hoisted(() => ({ downloadDirectory: vi.fn(async () => 'C:/Users/me/Downloads') }));
+
 beforeEach(() => {
+  window.chickadee = { fileTransfer: bridge } as unknown as typeof window.chickadee;
   resetShareHost();
   writeSettings({ sharedFolderEnabled: true, sharedFolderPath: 'D:/Share' });
 });
@@ -34,5 +37,22 @@ describe('FilesTab', () => {
     expect(live()).toBe(true);
     act(() => writeShareHost(share(undefined)));
     expect(live()).toBe(false);
+  });
+
+  it('shows where received files actually go when the chosen folder is gone', async () => {
+    writeSettings({ downloadDirectory: 'E:/Gone' });
+    const { findByText, getByText } = render(<FilesTab />);
+    expect((await findByText('C:/Users/me/Downloads')).classList.contains('folder-path--live')).toBe(true);
+    expect(getByText(/E:\/Gone is missing/)).toBeTruthy();
+  });
+
+  it('asks again when another folder is chosen, and shows it while it is there', async () => {
+    writeSettings({ downloadDirectory: 'E:/Gone' });
+    const { findByText, queryByText } = render(<FilesTab />);
+    await findByText(/E:\/Gone is missing/);
+    bridge.downloadDirectory.mockResolvedValueOnce('D:/In');
+    act(() => writeSettings({ downloadDirectory: 'D:/In' }));
+    expect((await findByText('D:/In')).classList.contains('folder-path--live')).toBe(true);
+    expect(queryByText(/is missing/)).toBeNull();
   });
 });

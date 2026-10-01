@@ -154,6 +154,8 @@ const api = {
     beginBatchSave: invoker('chickadee:begin-batch-save'),
     /** Pick the folder auto-accepted files land in; resolves null when dismissed. */
     chooseDownloadDirectory: invoker('chickadee:choose-download-directory'),
+    /** Where received files land now: the chosen folder, or Downloads while it is gone. */
+    downloadDirectory: invoker('chickadee:download-directory'),
     /** Trusted sender: authorize the download folder as the batch folder, no dialog. */
     authorizeAutoBatch: invoker('chickadee:authorize-auto-batch'),
     /** Trusted sender, single file: dialog-less save into the download folder (collision-suffixed). */

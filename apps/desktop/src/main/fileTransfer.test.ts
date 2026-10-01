@@ -121,8 +121,10 @@ describe('a single save', () => {
     env.settings.downloadDirectory = chosen;
 
     expect(await invoke('chickadee:begin-auto-save', 't1', 'a.txt')).toBe(join(chosen, 'a.txt'));
+    expect(await invoke('chickadee:download-directory')).toBe(chosen);
     rmSync(chosen, { recursive: true, force: true });
     expect(await invoke('chickadee:begin-auto-save', 't2', 'a.txt')).toBe(join(downloads(), 'a.txt'));
+    expect(await invoke('chickadee:download-directory')).toBe(downloads());
   });
 
   it('Save As saves where the user picked, replacing a file they chose to overwrite', async () => {

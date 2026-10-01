@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   MAX_SHARED_FOLDER_FILES,
   type IncomingFilesPolicy,
@@ -118,6 +118,19 @@ export function FilesTab(): React.JSX.Element {
     ({ '--user-accent': resolveAccentColor(accents.get(userId), userId) }) as React.CSSProperties;
   // Green only while someone in this Space can browse, not merely while the folder is ready.
   const sharing = useShareHost((h) => h.audience !== undefined);
+  // main saves to Downloads while the chosen folder is gone, so ask where files really land.
+  const [savingTo, setSavingTo] = useState('');
+  useEffect(() => {
+    let live = true;
+    void window.chickadee?.fileTransfer?.downloadDirectory?.()
+      .then((dir) => {
+        if (live) setSavingTo(dir);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [downloadDirectory]);
 
   // Reads the bridge directly rather than threading a prop through SettingsModal:
   // the picker is a picker, not a persistence round-trip (the SoundboardStorageRow precedent).
@@ -192,8 +205,13 @@ export function FilesTab(): React.JSX.Element {
         hint={
           downloadProblem ? (
             'That folder overlaps your shared folder, so files you receive would be shared as they arrive.'
+          ) : downloadDirectory && savingTo && savingTo !== downloadDirectory ? (
+            <>
+              {downloadDirectory} is missing, so received files go to{' '}
+              <strong className="folder-path--live">{savingTo}</strong> until it is back.
+            </>
           ) : (
-            <><strong className="folder-path--live">{downloadDirectory || 'Downloads'}</strong>. {ROWS.downloadDirectory.hint}</>
+            <><strong className="folder-path--live">{downloadDirectory || savingTo || 'Downloads'}</strong>. {ROWS.downloadDirectory.hint}</>
           )
         }
       >

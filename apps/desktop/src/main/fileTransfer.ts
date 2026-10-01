@@ -69,6 +69,8 @@ export function autoSaveDir(): string {
 }
 
 export function configureFileTransfer(): void {
+  handleInvoke('chickadee:download-directory', () => autoSaveDir());
+
   handleInvoke('chickadee:choose-download-directory', async (): Promise<DownloadFolderChoice | null> => {
     const win = getMainWindow();
     if (!win) return null;
