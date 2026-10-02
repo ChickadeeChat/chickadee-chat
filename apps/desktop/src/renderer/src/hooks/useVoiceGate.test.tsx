@@ -2,6 +2,7 @@
 import { useCallback, useRef } from 'react';
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetMicLevel, setMicAnalyser } from '../lib/micLevel';
 import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { useVoiceGate } from './useVoiceGate';
 
@@ -63,6 +64,8 @@ function setup(initial: Partial<Props> = {}) {
     getByteTimeDomainData: (out: Uint8Array) => out.fill(Math.round(128 + level * 128)),
   } as unknown as AnalyserNode;
 
+  setMicAnalyser(analyserNode);
+
   const props: Props = {
     inputMode: 'voice',
     inRoom: true,
@@ -100,7 +103,6 @@ function setup(initial: Partial<Props> = {}) {
 
       return useVoiceGate({
         inRoom: p.inRoom,
-        analyserNode,
         localStream: stream,
         setMicEnabled,
         setMirror: setMirror as never,
@@ -157,6 +159,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetMicLevel();
   vi.useRealTimers();
 });
 

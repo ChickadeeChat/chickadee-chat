@@ -10,7 +10,6 @@ import type { KeybindAction } from './useKeybinds';
 
 export interface VoiceGateArgs {
   inRoom: boolean;
-  analyserNode: AnalyserNode | null;
   localStream: MediaStream | null;
   setMicEnabled: (on: boolean) => void;
   setMirror: SetMirror;
@@ -46,7 +45,6 @@ export interface VoiceGate {
  */
 export function useVoiceGate({
   inRoom,
-  analyserNode,
   localStream,
   setMicEnabled,
   setMirror,
@@ -150,7 +148,6 @@ export function useVoiceGate({
   const vadActive = inputMode === 'voice' && inRoom && !muted;
   useVoiceActivation({
     active: vadActive,
-    analyserNode,
     onVoiceChange: useCallback((open: boolean) => {
       stateRef.current.vadOpen = open;
       apply();

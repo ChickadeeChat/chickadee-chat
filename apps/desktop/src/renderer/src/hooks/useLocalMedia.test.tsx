@@ -2,13 +2,14 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
+import { readMicAnalyser, resetMicLevel } from '../lib/micLevel';
 import { readSetting, writeSetting, writeSettings } from '../lib/settings';
 import { readTransmitting, resetTransmitting } from '../lib/transmit';
 import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
 import { useLocalMedia, type LocalMediaArgs } from './useLocalMedia';
 
 /** Off, there is no AudioContext and the raw stream is sent, as jsdom has none; on, a fake graph records its volume. */
-const graph = vi.hoisted(() => ({ on: false, built: [] as number[], gainNode: { gain: { value: 0 } } }));
+const graph = vi.hoisted(() => ({ on: false, built: [] as number[], gainNode: { gain: { value: 0 }, disconnect: () => {} }, analyserNode: { disconnect: () => {} } as unknown as AnalyserNode }));
 vi.mock('../lib/audioContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/audioContext')>()),
   getSharedAudioContext: () => (graph.on ? ({} as AudioContext) : null),
@@ -18,7 +19,7 @@ vi.mock('../webrtc/mediaConstraints', async (importOriginal) => ({
   createMicProcessingGraph: (_ctx: AudioContext, stream: MediaStream, volume: number) => {
     graph.built.push(volume);
     graph.gainNode.gain.value = volume;
-    return { gainNode: graph.gainNode, analyserNode: {}, processedStream: stream };
+    return { gainNode: graph.gainNode, analyserNode: graph.analyserNode, processedStream: stream };
   },
 }));
 
@@ -78,6 +79,7 @@ beforeEach(() => {
   // jsdom has no AudioContext: the shared one logs and the raw-stream path runs.
   vi.spyOn(console, 'error').mockImplementation(() => {});
   resetTransmitting();
+  resetMicLevel();
 });
 
 afterEach(() => {
@@ -126,6 +128,17 @@ describe('mic volume', () => {
     act(() => writeSetting('micVolume', 0.4));
     expect(graph.gainNode.gain.value).toBe(0.4);
     expect(renders()).toBe(before);
+  });
+});
+
+describe('the mic analyser', () => {
+  it('is published with the mic and withdrawn when the mic is released', async () => {
+    graph.on = true;
+    const { result } = await liveMic();
+    expect(readMicAnalyser()).toBe(graph.analyserNode);
+
+    act(() => result.current.resetLocalMedia());
+    expect(readMicAnalyser()).toBeNull();
   });
 });
 

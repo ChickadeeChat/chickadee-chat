@@ -353,7 +353,6 @@ export function App(): React.JSX.Element {
   // the input mode all feed it, and it is the only caller of setMicEnabled left.
   const voice = useVoiceGate({
     inRoom,
-    analyserNode: mesh.analyserNode,
     localStream: mesh.localStream,
     setMicEnabled: mesh.setMicEnabled,
     setMirror: signaling.setMirror,
@@ -1201,7 +1200,6 @@ export function App(): React.JSX.Element {
                 onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
                 onClose={menus.close}
                 anchorRect={menus.open.anchor}
-                analyserNode={mesh.analyserNode}
               />
             )}
             {menus.open?.menu === 'video' && (
@@ -1500,7 +1498,6 @@ export function App(): React.JSX.Element {
             resetPeerScreenVolumes();
           }}
           onClearChatHistory={chat.clearView}
-          analyserNode={mesh.analyserNode}
           onClose={() => setSettingsTarget(null)}
         />
         </Suspense>

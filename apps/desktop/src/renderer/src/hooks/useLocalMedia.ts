@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { getSharedAudioContext } from '../lib/audioContext';
 import { onSettingChange, readSetting, writeSetting } from '../lib/settings';
+import { setMicAnalyser } from '../lib/micLevel';
 import { writeTransmitting } from '../lib/transmit';
 import { createMicProcessingGraph, isStaleDeviceError } from '../webrtc/mediaConstraints';
 import { deriveMediaProfile, type MediaProfile } from '../webrtc/mediaProfile';
@@ -18,7 +19,6 @@ export interface LocalMediaArgs {
 export interface LocalMedia {
   localStream: MediaStream | null;
   micError: string | null;
-  analyserNode: AnalyserNode | null;
   ensureLocalStream: () => Promise<MediaStream | null>;
   /** Opens the mic unless it is open: on entering a room, for Settings, and to retry a failed one. */
   prepareMedia: () => void;
@@ -44,7 +44,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   const analyserNodeRef = useRef<AnalyserNode | null>(null);
   const rawStreamRef = useRef<MediaStream | null>(null);
 
-  const [analyserNode, setAnalyserNode] = useState<AnalyserNode | null>(null);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [micError, setMicError] = useAutoClearError();
 
@@ -70,7 +69,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     localStreamPromiseRef.current = null;
     if (gainNodeRef.current) { gainNodeRef.current.disconnect(); gainNodeRef.current = null; }
     if (analyserNodeRef.current) { analyserNodeRef.current.disconnect(); analyserNodeRef.current = null; }
-    setAnalyserNode(null);
+    setMicAnalyser(null);
     setLocalStream(null);
     setOutbound({ mic: null });
     writeTransmitting(false);
@@ -140,7 +139,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         writeTransmitting(micEnabledRef.current);
         setOutbound({ mic: sending });
 
-        setAnalyserNode(graph?.analyserNode ?? null);
+        setMicAnalyser(graph?.analyserNode ?? null);
         setLocalStream(sending);
         return sending;
       })
@@ -148,7 +147,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         console.error('getUserMedia failed', err);
         setMicError('No microphone available. You are in listen-only mode.');
         localStreamRef.current = null;
-        setAnalyserNode(null);
+        setMicAnalyser(null);
         // Don't wedge every future attempt on this one failure — clearing the
         // cached promise means the next prepareMedia()/devicechange retry
         // actually calls getUserMedia again instead of replaying this
@@ -235,12 +234,12 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
           if (analyserNodeRef.current) analyserNodeRef.current.disconnect();
           gainNodeRef.current = gainNode;
           analyserNodeRef.current = newAnalyser;
-          setAnalyserNode(newAnalyser);
+          setMicAnalyser(newAnalyser);
           nextStream = processedStream;
           // (Synthetic MediaStreamDestination track — no Chromium mic DSP to disable;
           // mute state is applied to nextStream below.)
         } else {
-          setAnalyserNode(null);
+          setMicAnalyser(null);
           nextStream = newRaw;
         }
 
@@ -294,7 +293,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     rawStreamRef.current = null;
     localStreamRef.current = null;
     localStreamPromiseRef.current = null;
-    setAnalyserNode(null);
+    setMicAnalyser(null);
     setLocalStream(null);
     writeTransmitting(false);
     setMicError(null);
@@ -303,7 +302,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   return {
     localStream,
     micError,
-    analyserNode,
     ensureLocalStream,
     prepareMedia,
     setMicEnabled: setMicEnabledExt,

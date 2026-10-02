@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { DEFAULTS } from '../../lib/settings';
 import { thresholdToPct } from '../../lib/audioGate';
+import { useMicLevelBar } from './MicMeter';
 
 const DEFAULT_PCT = thresholdToPct(DEFAULTS.vadThreshold);
 const MARKERS = [0, 50, 100];
@@ -15,18 +16,15 @@ const tickLeft = (pct: number): string => `calc(${pct}% + ${8 - (pct / 100) * 16
 /**
  * A unified sensitivity slider for voice threshold: the live mic level meter
  * is rendered directly inside the slider track, and the threshold thumb sits
- * directly on top of it. When input crosses the threshold, the fill lights
- * up green; below threshold, it remains subdued amber/dim.
+ * directly on top of it.
  */
 export function UnifiedSensitivitySlider({
   value,
   onChange,
-  bars,
   defaultValue = DEFAULT_PCT,
 }: {
   value: number;
   onChange: (val: number) => void;
-  bars: React.MutableRefObject<Set<HTMLDivElement>>;
   defaultValue?: number;
 }): React.JSX.Element {
   const barRef = useRef<HTMLDivElement>(null);
@@ -43,20 +41,7 @@ export function UnifiedSensitivitySlider({
     };
   }, [dragging]);
 
-  useEffect(() => {
-    const el = barRef.current;
-    if (!el) return;
-    bars.current.add(el);
-    return () => {
-      bars.current.delete(el);
-    };
-  }, [bars]);
-
-  useEffect(() => {
-    if (barRef.current) {
-      barRef.current.dataset.threshold = String(value);
-    }
-  }, [value]);
+  useMicLevelBar(barRef);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     let val = parseFloat(e.target.value);

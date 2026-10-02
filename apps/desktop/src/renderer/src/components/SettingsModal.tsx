@@ -31,7 +31,6 @@ const NAV_SECTIONS: { title: string; tabs: { id: TabId; icon: typeof User }[] }[
     ],
   },
 ];
-import { useSharedMicMeter } from './settings/MicMeter';
 import { ProfileTab } from './settings/ProfileTab';
 import { AudioTab } from './settings/AudioTab';
 import { VideoTab } from './settings/VideoTab';
@@ -49,7 +48,7 @@ import { ConnectionTab } from './settings/ConnectionTab';
 export type { SettingsModalProps } from './settings/types';
 
 export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
-  const { initialTab, initialSectionId, onClose, analyserNode } = props;
+  const { initialTab, initialSectionId, onClose } = props;
 
   const [displayName, saveName] = useSetting('displayName');
   const [name, setName] = useState(displayName);
@@ -124,10 +123,6 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   }
 
 
-
-  // One shared analyser reader feeds every mic-level bar (see useSharedMicMeter).
-  const micBars = useRef<Set<HTMLDivElement>>(new Set());
-  useSharedMicMeter(activeTab === 'audio' ? analyserNode : null, micBars);
 
   function commitName(): void {
     const trimmed = name.trim();
@@ -228,7 +223,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
         <ProfileTab name={name} setName={setName} commitName={commitName} />
       )}
       {activeTab === 'audio' && (
-        <AudioTab {...props} micBars={micBars} />
+        <AudioTab {...props} />
       )}
       {activeTab === 'video' && <VideoTab {...props} openSectionId={pendingSectionId} />}
       {activeTab === 'sfx' && <SfxTab />}

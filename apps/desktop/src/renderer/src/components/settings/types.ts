@@ -12,7 +12,6 @@ export interface SettingsModalProps {
   initialSectionId?: string;
   /** Empty the live chat buffer alongside the stored logs. */
   onClearChatHistory: () => void;
-  analyserNode: AnalyserNode | null;
   onClose: () => void;
   hasCamera?: boolean;
   /** The mesh camera is live; the Video tab's preview yields to it rather than opening a second handle. */

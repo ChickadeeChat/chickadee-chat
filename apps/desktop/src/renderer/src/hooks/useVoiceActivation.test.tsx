@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetMicLevel, setMicAnalyser } from '../lib/micLevel';
 import { writeSettings } from '../lib/settings';
 import { useVoiceActivation } from './useVoiceActivation';
 
@@ -9,7 +10,7 @@ import { useVoiceActivation } from './useVoiceActivation';
  * Everything here is a delta measured inside the ~20 ms loop, so fake timers
  * have to cover `performance` too or every delta reads as zero.
  *
- * ATTACK_MS, HYSTERESIS and COMPUTE_INTERVAL_MS are module-private on purpose;
+ * ATTACK_MS and HYSTERESIS are module-private on purpose;
  * these tests describe what they produce rather than restating their values.
  */
 
@@ -36,12 +37,12 @@ function setup(releaseMs = RELEASE_MS) {
   const edges: boolean[] = [];
   const onChange = (on: boolean): void => void edges.push(on);
   writeSettings({ vadThreshold: THRESHOLD, vadReleaseMs: releaseMs });
+  setMicAnalyser(node);
 
   const view = renderHook(
     (props: { active: boolean }) =>
       useVoiceActivation({
         active: props.active,
-        analyserNode: node,
         onVoiceChange: onChange,
       }),
     { initialProps: { active: true } },
@@ -64,6 +65,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetMicLevel();
   vi.useRealTimers();
 });
 

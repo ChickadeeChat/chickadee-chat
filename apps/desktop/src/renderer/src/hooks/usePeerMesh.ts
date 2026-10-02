@@ -69,7 +69,6 @@ export interface PeerMesh {
   toggleCamera: () => void;
   startScreenShare: (sourceId: string, withAudio: boolean) => void;
   stopScreenShare: () => void;
-  analyserNode: AnalyserNode | null;
   setCameraError: (error: string | null) => void;
 }
 
@@ -224,7 +223,6 @@ export function usePeerMesh(
   const {
     localStream,
     micError,
-    analyserNode,
     ensureLocalStream,
     prepareMedia,
     setMicEnabled,
@@ -681,7 +679,6 @@ export function usePeerMesh(
     toggleCamera,
     startScreenShare,
     stopScreenShare,
-    analyserNode,
     setCameraError,
   };
 }

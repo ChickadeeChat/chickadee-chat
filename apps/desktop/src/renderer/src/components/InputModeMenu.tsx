@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { Settings } from 'lucide-react';
 import { thresholdToPct, pctToThreshold } from '../lib/audioGate';
 import { KEYBIND_LABELS } from '../lib/keybindConflicts';
@@ -9,13 +8,11 @@ import { useSetting } from '../hooks/useSetting';
 import { ChevronMenu } from './ChevronMenu';
 import { SettingsSlider } from './SettingsSlider';
 import { UnifiedSensitivitySlider } from './settings/UnifiedSensitivitySlider';
-import { useSharedMicMeter } from './settings/MicMeter';
 
 interface InputModeMenuProps {
   onOpenVoiceSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
-  analyserNode?: AnalyserNode | null;
 }
 
 const MODE_LABELS: Record<'voice' | 'ptt', string> = {
@@ -27,7 +24,6 @@ export function InputModeMenu({
   onOpenVoiceSettings,
   onClose,
   anchorRect,
-  analyserNode,
 }: InputModeMenuProps): React.JSX.Element {
   const [inputMode, onSwitchMode] = useSetting('inputMode');
   const [pttMode, onChangePttMode] = useSetting('pttMode');
@@ -36,8 +32,6 @@ export function InputModeMenu({
   const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
   const conflictFor = useKeybindConflicts();
   const vadPct = thresholdToPct(vadThreshold);
-  const micBars = useRef<Set<HTMLDivElement>>(new Set());
-  useSharedMicMeter(inputMode === 'voice' ? (analyserNode ?? null) : null, micBars);
 
   return (
     <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={280} className="audio-menu menu-surface" snapToControlBar={true}>
@@ -72,7 +66,6 @@ export function InputModeMenu({
             <UnifiedSensitivitySlider
               value={vadPct}
               onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
-              bars={micBars}
             />
 
             <div className="label" style={{ marginTop: 'var(--s-2)' }}>

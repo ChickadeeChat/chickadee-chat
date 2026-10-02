@@ -1,68 +1,59 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { render, fireEvent, act } from '@testing-library/react';
+import { resetMicLevel, setMicAnalyser } from '../../lib/micLevel';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
 
+afterEach(() => {
+  resetMicLevel();
+  vi.useRealTimers();
+});
+
 describe('UnifiedSensitivitySlider', () => {
-  it('registers and unregisters the bar element in the bars set', () => {
-    const bars = { current: new Set<HTMLDivElement>() };
-    const { container, unmount } = render(
-      <UnifiedSensitivitySlider
-        value={25}
-        onChange={() => {}}
-        bars={bars}
-      />
-    );
+  it('renders the track at the value with a moving needle and three markers', () => {
+    const { container } = render(<UnifiedSensitivitySlider value={25} onChange={() => {}} />);
 
-    const fillBar = container.querySelector('.unified-sensitivity-slider__fill') as HTMLDivElement;
-    expect(fillBar).not.toBeNull();
-    expect(bars.current.has(fillBar)).toBe(true);
-
+    expect(container.querySelector('.unified-sensitivity-slider__fill')).not.toBeNull();
     const track = container.querySelector('.unified-sensitivity-slider__track') as HTMLDivElement;
     expect(track.style.background).toContain('var(--orange) 25%');
 
-    // Moving tick needle is rendered at value position
-    const ticks = container.querySelectorAll('.settings-slider-tick');
     // 1 moving needle + 3 static markers = 4 ticks
-    expect(ticks.length).toBe(4);
+    expect(container.querySelectorAll('.settings-slider-tick').length).toBe(4);
+  });
 
-    unmount();
-    expect(bars.current.has(fillBar)).toBe(false);
+  // The fill is driven by lib/micLevel and keeps its own class through every
+  // analyser change: a writer that replaced className once left it wrong for good.
+  it('keeps its fill class with no analyser, then drives width and clipping once one arrives', () => {
+    vi.useFakeTimers();
+    const { container } = render(<UnifiedSensitivitySlider value={25} onChange={() => {}} />);
+    const fill = container.querySelector('.unified-sensitivity-slider__fill') as HTMLDivElement;
+    expect(fill.style.width).toBe('0%');
+
+    const node = { fftSize: 8, getByteTimeDomainData: (o: Uint8Array) => o.fill(255) } as unknown as AnalyserNode;
+    act(() => setMicAnalyser(node));
+    act(() => { vi.advanceTimersByTime(40); });
+    expect(fill.className).toContain('unified-sensitivity-slider__fill');
+    expect(fill.classList.contains('mic-meter__fill--clipping')).toBe(true);
+    expect(fill.style.width).not.toBe('0%');
+
+    act(() => setMicAnalyser(null));
+    expect(fill.className).toContain('unified-sensitivity-slider__fill');
+    expect(fill.style.width).toBe('0%');
   });
 
   it('updates track gradient and moving needle position when value changes', () => {
-    const bars = { current: new Set<HTMLDivElement>() };
-    const { container, rerender } = render(
-      <UnifiedSensitivitySlider
-        value={30}
-        onChange={() => {}}
-        bars={bars}
-      />
-    );
+    const { container, rerender } = render(<UnifiedSensitivitySlider value={30} onChange={() => {}} />);
 
     const track = container.querySelector('.unified-sensitivity-slider__track') as HTMLDivElement;
     expect(track.style.background).toContain('var(--orange) 30%');
 
-    rerender(
-      <UnifiedSensitivitySlider
-        value={65}
-        onChange={() => {}}
-        bars={bars}
-      />
-    );
+    rerender(<UnifiedSensitivitySlider value={65} onChange={() => {}} />);
     expect(track.style.background).toContain('var(--orange) 65%');
   });
 
   it('calls onChange with new value on user input and snaps near markers', () => {
-    const bars = { current: new Set<HTMLDivElement>() };
     const onChange = vi.fn();
-    const { container } = render(
-      <UnifiedSensitivitySlider
-        value={20}
-        onChange={onChange}
-        bars={bars}
-      />
-    );
+    const { container } = render(<UnifiedSensitivitySlider value={20} onChange={onChange} />);
 
     const input = container.querySelector('input[type="range"]') as HTMLInputElement;
     expect(input).not.toBeNull();

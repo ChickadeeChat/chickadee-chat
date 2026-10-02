@@ -3,6 +3,7 @@ import { useSetting } from '../../hooks/useSetting';
 import type { AudioQuality } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { getMasterBus } from '../../lib/audioContext';
+import { useMicAnalyser } from '../../lib/micLevel';
 import { thresholdToPct, pctToThreshold } from '../../lib/audioGate';
 import { DEFAULTS } from '../../lib/settings';
 import { playSfx } from '../../lib/sfx';
@@ -24,21 +25,10 @@ const HOLD_TOGGLE = [
   { value: 'toggle' as const, label: 'Toggle' },
 ];
 
-type AudioTabProps = Pick<
-  SettingsModalProps,
-  | 'inputDevices' | 'outputDevices'
- 
-  | 'analyserNode'
-> & {
-  micBars: React.MutableRefObject<Set<HTMLDivElement>>;
-};
+type AudioTabProps = Pick<SettingsModalProps, 'inputDevices' | 'outputDevices'>;
 
-export function AudioTab({
-  inputDevices,
-  outputDevices,
-  analyserNode,
-  micBars,
-}: AudioTabProps): React.JSX.Element {
+export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.JSX.Element {
+  const analyserNode = useMicAnalyser();
   const [inputDeviceId, onChangeInputDevice] = useSetting('inputDeviceId');
   const [noiseSuppression, onChangeNoiseSuppression] = useSetting('noiseSuppression');
   const [echoCancellation, onChangeEchoCancellation] = useSetting('echoCancellation');
@@ -113,7 +103,7 @@ export function AudioTab({
           hint="Speak to test your input. Audio is played back through your speakers."
         >
           <div style={{ width: '220px', flexShrink: 0 }}>
-            <MicLevelMeter bars={micBars} online={!!analyserNode} />
+            <MicLevelMeter online={!!analyserNode} />
           </div>
         </SettingsRow>
       )}
@@ -198,7 +188,6 @@ export function AudioTab({
             <UnifiedSensitivitySlider
               value={thresholdToPct(vadThreshold)}
               onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
-              bars={micBars}
             />
           </SettingsRow>
 
