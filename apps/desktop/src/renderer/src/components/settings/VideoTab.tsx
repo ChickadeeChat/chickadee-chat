@@ -55,7 +55,6 @@ export function VideoTab({
   });
 
   const presetId = presetIdFor(videoQuality, uploadBudgetMbps);
-  const budgetBps = uploadBudgetMbps > 0 ? uploadBudgetMbps * 1_000_000 : 0;
 
   const stageAt = (kind: 'camera' | 'screen', watchers: number) =>
     computeStageEncoding(
@@ -64,7 +63,7 @@ export function VideoTab({
       kind === 'camera' ? cameraFramerate : screenFramerate,
       videoQuality,
       watchers,
-      budgetBps,
+      uploadBudgetMbps,
     );
 
   /**

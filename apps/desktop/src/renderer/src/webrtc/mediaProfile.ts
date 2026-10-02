@@ -19,8 +19,8 @@ export interface MediaSettings {
   stageKind: 'screen' | 'camera' | null;
   /** Peers subscribed to our stage stream; the upload budget is divided between them. */
   stageWatcherCount: number;
-  /** Total outbound budget for the stage stream in bits/sec; 0 = unlimited. */
-  uploadBudgetBps: number;
+  /** Total outbound budget for the stage stream in Mbps; 0 = unlimited. */
+  uploadBudgetMbps: number;
 }
 
 /** Everything the mesh needs to open a track or cap a sender, resolved once. */
@@ -61,7 +61,7 @@ export function deriveMediaProfile(s: MediaSettings): MediaProfile {
       s.audioQuality,
       s.stageKind,
       s.stageWatcherCount,
-      s.uploadBudgetBps,
+      s.uploadBudgetMbps,
     ),
     settings: s,
   };
@@ -87,7 +87,7 @@ export function mediaSettingsSignature(s: MediaSettings): string {
     s.audioQuality,
     s.stageKind,
     s.stageWatcherCount,
-    s.uploadBudgetBps,
+    s.uploadBudgetMbps,
   ].join('\x00');
 }
 
@@ -107,6 +107,6 @@ export function encodingSignature(s: MediaSettings): string {
     s.audioQuality,
     s.stageKind,
     s.stageWatcherCount,
-    s.uploadBudgetBps,
+    s.uploadBudgetMbps,
   ].join(' ');
 }

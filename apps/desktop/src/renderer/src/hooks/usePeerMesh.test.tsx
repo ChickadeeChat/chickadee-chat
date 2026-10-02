@@ -54,12 +54,11 @@ const MEDIA: MediaSettings = {
   audioQuality: 'high',
   stageKind: null,
   stageWatcherCount: 0,
-  uploadBudgetBps: 0,
+  uploadBudgetMbps: 0,
 };
 
 /** The mesh reads its capture and encoding settings from the store; this stores `media`'s. */
-const storeMedia = ({ stageKind, stageWatcherCount, uploadBudgetBps, ...stored }: MediaSettings): void =>
-  writeSettings({ ...stored, uploadBudgetMbps: uploadBudgetBps / 1_000_000 });
+const storeMedia = ({ stageKind, stageWatcherCount, ...stored }: MediaSettings): void => writeSettings(stored);
 
 /** In a room, the mesh with its transport; `keepMic` is Settings holding the mic, a prop to rerender. */
 function setup(

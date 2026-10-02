@@ -119,7 +119,7 @@ describe('peer link lifecycle', () => {
 });
 
 describe('the mic sender', () => {
-  const ENCODING = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high');
+  const ENCODING = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', null, 0, 20);
   const capture = (kind: 'audio' | 'video'): MediaStream =>
     new FakeMediaStream([{ kind } as MediaStreamTrack]) as unknown as MediaStream;
 

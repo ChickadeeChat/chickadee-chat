@@ -15,7 +15,7 @@ const BASE: MediaSettings = {
   audioQuality: 'high',
   stageKind: null,
   stageWatcherCount: 0,
-  uploadBudgetBps: 12_000_000,
+  uploadBudgetMbps: 12,
 };
 
 describe('deriveMediaProfile', () => {
@@ -100,7 +100,7 @@ describe('mediaSettingsSignature', () => {
       { audioQuality: 'saver' },
       { stageKind: 'camera' },
       { stageWatcherCount: 3 },
-      { uploadBudgetBps: 0 },
+      { uploadBudgetMbps: 0 },
     ];
     for (const v of variants) {
       expect(mediaSettingsSignature({ ...BASE, ...v }), JSON.stringify(v)).not.toBe(base);
@@ -153,7 +153,7 @@ describe('encodingSignature', () => {
       { audioQuality: 'saver' },
       { stageKind: 'camera' },
       { stageWatcherCount: 3 },
-      { uploadBudgetBps: 0 },
+      { uploadBudgetMbps: 0 },
     ] as Partial<MediaSettings>[]) {
       expect(encodingSignature({ ...BASE, ...v }), JSON.stringify(v)).not.toBe(base);
     }

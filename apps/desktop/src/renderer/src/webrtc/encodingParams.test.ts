@@ -9,7 +9,6 @@ import {
   computeStageEncoding,
   resolutionLabel,
   formatBitrate,
-  STAGE_UPLOAD_BUDGET_BPS,
 } from './encodingParams';
 
 describe('computeVideoEncoding', () => {
@@ -175,7 +174,7 @@ describe('computeStageEncoding', () => {
   it('composes tier cap, budget share and derate in that order', () => {
     const tier = computeVideoEncoding('screen', '4K', '30', 'high');
     const budgeted = applyUploadBudget(tier, 4, 12_000_000);
-    expect(computeStageEncoding('screen', '4K', '30', 'high', 4, 12_000_000)).toEqual(
+    expect(computeStageEncoding('screen', '4K', '30', 'high', 4, 12)).toEqual(
       applyResolutionDerate(budgeted, 'screen', '4K'),
     );
   });
@@ -183,14 +182,14 @@ describe('computeStageEncoding', () => {
   it('stops a higher resolution costing quality once the budget binds', () => {
     // The trap this exists for: at a fixed budget share more pixels meant fewer
     // bits each, so raising the setting made the picture strictly worse.
-    const at1080 = computeStageEncoding('screen', '1080p', '30', 'high', 4, 12_000_000);
-    const at4k = computeStageEncoding('screen', '4K', '30', 'high', 4, 12_000_000);
+    const at1080 = computeStageEncoding('screen', '1080p', '30', 'high', 4, 12);
+    const at4k = computeStageEncoding('screen', '4K', '30', 'high', 4, 12);
     expect(at4k.maxBitrate).toBe(at1080.maxBitrate); // the same share of the budget
     expect(2160 / (at4k.scaleResolutionDownBy ?? 1)).toBeGreaterThan(900);
   });
 
   it('leaves a comfortable stage untouched', () => {
-    const solo = computeStageEncoding('screen', '1080p', '30', 'high', 1, 12_000_000);
+    const solo = computeStageEncoding('screen', '1080p', '30', 'high', 1, 12);
     expect(solo.maxBitrate).toBe(4_500_000);
     expect(solo.scaleResolutionDownBy).toBeUndefined();
   });
@@ -210,7 +209,7 @@ describe('resolutionLabel', () => {
 
 describe('computeMeshEncoding', () => {
   it('makes both camera + screen thumbnails when we hold no stage', () => {
-    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'balanced', 'balanced');
+    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'balanced', 'balanced', null, 0, 20);
     expect(mesh.camera).toEqual(computeVideoEncoding('camera', '720p', '30', 'balanced', 'thumbnail'));
     expect(mesh.screen).toEqual(computeVideoEncoding('screen', '1080p', '60', 'balanced', 'thumbnail'));
     expect(mesh.mic).toEqual(computeAudioEncoding('balanced'));
@@ -218,17 +217,17 @@ describe('computeMeshEncoding', () => {
   });
 
   it('promotes only the spotlighted kind to a budget-clamped stage encoding', () => {
-    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'screen', 3);
+    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'screen', 3, 20);
     // Screen is the stage: the whole pipeline, budget split across 3 watchers.
     expect(mesh.screen).toEqual(
-      computeStageEncoding('screen', '1080p', '60', 'high', 3, STAGE_UPLOAD_BUDGET_BPS),
+      computeStageEncoding('screen', '1080p', '60', 'high', 3, 20),
     );
     // Camera stays a thumbnail.
     expect(mesh.camera).toEqual(computeVideoEncoding('camera', '720p', '30', 'high', 'thumbnail'));
   });
 
   it('promotes the camera when it is the spotlighted kind', () => {
-    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'camera', 1);
+    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'camera', 1, 20);
     expect(mesh.screen).toEqual(computeVideoEncoding('screen', '1080p', '60', 'high', 'thumbnail'));
     expect(mesh.camera.scaleResolutionDownBy).toBeUndefined(); // stage, not thumbnail
   });

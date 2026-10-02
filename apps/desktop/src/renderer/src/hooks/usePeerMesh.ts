@@ -170,8 +170,7 @@ export function usePeerMesh(
   const media: MediaSettings = {
     noiseSuppression, echoCancellation, autoGainControl, inputDeviceId,
     cameraDeviceId, cameraResolution, cameraFramerate, screenResolution, screenFramerate,
-    videoQuality, audioQuality, stageKind, stageWatcherCount,
-    uploadBudgetBps: uploadBudgetMbps > 0 ? uploadBudgetMbps * 1_000_000 : 0,
+    videoQuality, audioQuality, stageKind, stageWatcherCount, uploadBudgetMbps,
   };
 
   // Memoised on a value signature, since `media` is a fresh literal every render:

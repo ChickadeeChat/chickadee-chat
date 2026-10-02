@@ -42,7 +42,7 @@ const MEDIA: MediaSettings = {
   audioQuality: 'high',
   stageKind: null,
   stageWatcherCount: 0,
-  uploadBudgetBps: 0,
+  uploadBudgetMbps: 0,
 };
 
 function fakeMic(id: string) {

@@ -120,15 +120,6 @@ const THUMBNAIL_FPS = 15;
 const THUMBNAIL_SCALE = 3;
 
 /**
- * Total outbound bitrate (bits/sec) the single stage stream may consume across ALL
- * its subscribers combined. In a full mesh, upload = perViewerBitrate × viewers, so
- * setting perViewerBitrate = budget / viewers bounds total stage upload at ~this
- * budget no matter how many watch (quality degrades gracefully as more subscribe).
- * A hard ceiling even for the `'max'` tier — the mesh-safety lever for 8-user rooms.
- */
-export const STAGE_UPLOAD_BUDGET_BPS = 20_000_000;
-
-/**
  * A `'thumbnail'` returns fixed tiny ceilings independent of tier — every
  * non-stage webcam is compressed. A `'stage'` returns the tier ceiling, where
  * `'max'` leaves `maxBitrate` undefined and `applyUploadBudget` still bounds it.
@@ -164,16 +155,13 @@ export function computeVideoEncoding(
 }
 
 /**
- * `min(tierCap, floor(budget / viewers))`, applied even to the `'max'` tier, so
- * total stage upload stays bounded at ~`budget` however many peers subscribe.
- * `viewers` floors at 1; a non-finite or <= 0 budget means unlimited and returns
- * the encoding unchanged.
+ * `min(tierCap, floor(budget / viewers))`, applied even to the `'max'` tier: in a
+ * full mesh upload = perViewerBitrate × viewers, so total stage upload stays
+ * bounded at ~`budget` (bits/sec) however many peers subscribe — the mesh-safety
+ * lever for 8-user rooms. `viewers` floors at 1; a non-finite or <= 0 budget
+ * means unlimited and returns the encoding unchanged.
  */
-export function applyUploadBudget(
-  enc: VideoEncoding,
-  viewers: number,
-  budget: number = STAGE_UPLOAD_BUDGET_BPS,
-): VideoEncoding {
+export function applyUploadBudget(enc: VideoEncoding, viewers: number, budget: number): VideoEncoding {
   if (!Number.isFinite(budget) || budget <= 0) return enc;
   const perViewer = Math.floor(budget / Math.max(1, viewers));
   const capped = enc.maxBitrate == null ? perViewer : Math.min(enc.maxBitrate, perViewer);
@@ -236,6 +224,7 @@ export function applyResolutionDerate(
  * The whole stage pipeline: tier ceiling, clamped by this viewer's share of the
  * upload budget, then derated to a resolution that share can carry. One function
  * because the Settings summary has to quote the same numbers the mesh sends.
+ * `budgetMbps` is the `uploadBudgetMbps` setting as stored; 0 = unlimited.
  */
 export function computeStageEncoding(
   kind: 'camera' | 'screen',
@@ -243,10 +232,10 @@ export function computeStageEncoding(
   framerate: string,
   quality: VideoQuality,
   watchers: number,
-  budget: number = STAGE_UPLOAD_BUDGET_BPS,
+  budgetMbps: number,
 ): VideoEncoding {
   const tier = computeVideoEncoding(kind, resolution, framerate, quality, 'stage');
-  return applyResolutionDerate(applyUploadBudget(tier, watchers, budget), kind, resolution);
+  return applyResolutionDerate(applyUploadBudget(tier, watchers, budgetMbps * 1_000_000), kind, resolution);
 }
 
 /**
@@ -300,17 +289,17 @@ export function computeMeshEncoding(
   screenFramerate: string,
   videoQuality: VideoQuality,
   audioQuality: AudioQuality,
-  stageKind: 'screen' | 'camera' | null = null,
-  watcherCount = 0,
-  budget: number = STAGE_UPLOAD_BUDGET_BPS,
+  stageKind: 'screen' | 'camera' | null,
+  watcherCount: number,
+  budgetMbps: number,
 ): MeshEncoding {
   const camera =
     stageKind === 'camera'
-      ? computeStageEncoding('camera', cameraResolution, cameraFramerate, videoQuality, watcherCount, budget)
+      ? computeStageEncoding('camera', cameraResolution, cameraFramerate, videoQuality, watcherCount, budgetMbps)
       : computeVideoEncoding('camera', cameraResolution, cameraFramerate, videoQuality, 'thumbnail');
   const screen =
     stageKind === 'screen'
-      ? computeStageEncoding('screen', screenResolution, screenFramerate, videoQuality, watcherCount, budget)
+      ? computeStageEncoding('screen', screenResolution, screenFramerate, videoQuality, watcherCount, budgetMbps)
       : computeVideoEncoding('screen', screenResolution, screenFramerate, videoQuality, 'thumbnail');
   return {
     camera,

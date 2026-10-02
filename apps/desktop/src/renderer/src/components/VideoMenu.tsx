@@ -69,7 +69,7 @@ export function VideoMenu({
         framerate,
         quality,
         1,
-        budgetMbps > 0 ? budgetMbps * 1_000_000 : 0,
+        budgetMbps,
       ).scaleResolutionDownBy,
     );
 
