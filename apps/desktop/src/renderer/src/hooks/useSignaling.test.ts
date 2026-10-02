@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, cleanup } from '@testing-library/react';
 import type { ServerMessage } from '@chickadee/shared';
 import { useSignaling, type JoinParams } from './useSignaling';
 import { COOLDOWN_RECONNECT_MS, MAX_RECONNECT_MS } from '../lib/reconnectPolicy';
 import { readPresence, resetPresence } from '../lib/presence';
 import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { joinVideo, keepWatchable } from '../lib/videoSubscriptions';
+import { useVideoOptIn } from './useVideoSubscriptions';
 
 /** Minimal controllable WebSocket stand-in — enough for connect()'s handler wiring. */
 class MockWebSocket {
@@ -376,5 +378,34 @@ describe('useSignaling join payload', () => {
       { type: 'shared-folder-state', shared: true },
       { type: 'shared-folder-state', shared: false },
     ]);
+  });
+});
+
+describe('video subscriptions follow the room', () => {
+  afterEach(() => {
+    cleanup();
+    keepWatchable([]);
+  });
+
+  // The server's peer-joined carries our list as it stands, so a stale one makes the new room's peers send us video.
+  it('announces an empty list before the join-room of the room it follows', () => {
+    const view = renderHook(() => {
+      const signaling = useSignaling();
+      useVideoOptIn(signaling.setMirror);
+      return signaling;
+    });
+    act(() => void joinRoom('general'));
+    act(() => view.result.current.join({ ...JOIN }));
+    act(() => latest().open());
+    act(() => joinVideo('u-x'));
+    expect(ofType(latest(), 'sink-state').at(-1)).toMatchObject({ subscriptions: ['u-x'] });
+
+    act(() => void joinRoom('lounge'));
+
+    const sent = latest().sent;
+    const sinks = sent.filter((m) => m.type === 'sink-state');
+    expect(sinks.map((m) => m.subscriptions)).toEqual([[], ['u-x'], []]);
+    const emptied = sent.lastIndexOf(sinks[2]);
+    expect(emptied).toBeLessThan(sent.findIndex((m) => m.type === 'join-room' && m.room === 'lounge'));
   });
 });

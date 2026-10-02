@@ -54,6 +54,8 @@ import { useSoundboardPlayback } from './hooks/useSoundboardPlayback';
 import { useSoundboardSync } from './hooks/useSoundboardSync';
 import { useWindowFocus } from './hooks/useWindowFocus';
 import { useFillScreen } from './hooks/useFillScreen';
+import { useVideoOptIn, useVideoSubscriptions } from './hooks/useVideoSubscriptions';
+import { joinVideo, leaveVideo } from './lib/videoSubscriptions';
 import { isTextEntryTarget } from './lib/soundboardPositions';
 import { selectStage } from './lib/stageSelection';
 import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
@@ -200,17 +202,8 @@ export function App(): React.JSX.Element {
 
   const [compactMode, setCompactMode] = useSetting('compactMode');
   const [soundboardPanelOpen, setSoundboardPanelOpen] = useSetting('soundboardPanelVisible');
-  // Opt-in video: stable userIds whose video/screen we've joined ("Watch").
-  // Session-only (cleared on room change); broadcast to the room via sink-state.
-  const [videoSubscriptions, setVideoSubscriptions] = useState<string[]>([]);
-  const joinVideo = useCallback(
-    (uid: string) => setVideoSubscriptions((prev) => (prev.includes(uid) ? prev : [...prev, uid])),
-    [],
-  );
-  const leaveVideo = useCallback(
-    (uid: string) => setVideoSubscriptions((prev) => prev.filter((u) => u !== uid)),
-    [],
-  );
+  useVideoOptIn(signaling.setMirror);
+  const videoSubscriptions = useVideoSubscriptions();
   const [createOpen, setCreateOpen] = useState(false);
   const [roomSettingsTarget, setRoomSettingsTarget] = useState<string | null>(null);
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
@@ -638,33 +631,6 @@ export function App(): React.JSX.Element {
     if (chatTtsEnabled || presenceTtsEnabled) initVoices();
   }, [chatTtsEnabled, presenceTtsEnabled]);
 
-  // Tell the room our video opt-in state: which peers we've joined (subscriptions)
-  // and whether we're rendering video (false while docked, so senders pause our
-  // subscribed video but keep its audio).
-  useEffect(() => {
-    signaling.setMirror('sink-state', { subscriptions: videoSubscriptions, wantsVideo: !compactMode });
-  }, [videoSubscriptions, compactMode, signaling.setMirror]);
-
-  // Subscriptions are room-scoped: starting in a new room means re-opting-in.
-  useEffect(() => {
-    setVideoSubscriptions([]);
-  }, [currentRoomId]);
-
-  // Drop subscriptions to peers with nothing left to watch (stopped sharing /
-  // camera off / left), so `subscribed` flips false and the Watch button
-  // reappears when they share again. Also re-broadcasts the trimmed sink-state
-  // (the effect above keys on videoSubscriptions), releasing the sender's track.
-  const watchableUserIds = usePresence(
-    (s) => s.peers.filter((p) => p.screenStreamId || p.cameraOn).map((p) => p.userId),
-    samePresenceList,
-  );
-  useEffect(() => {
-    setVideoSubscriptions((prev) => {
-      const next = prev.filter((uid) => watchableUserIds.includes(uid));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [watchableUserIds]);
-
   const { arrivedUserIds } = usePresenceEvents({
     currentRoomId,
     currentRoomName: currentRoom?.label ?? '',
@@ -852,12 +818,11 @@ export function App(): React.JSX.Element {
 
   // Watch from the compact dock. Leaving compact is not a convenience here: the
   // dock broadcasts wantsVideo:false, so senders pause our video while docked
-  // and there is nothing to render until we're out. Both updates batch, so the
-  // sink-state effect sends the subscription and wantsVideo:true in one message.
+  // and there is nothing to render until we're out.
   const watchStage = useCallback(() => {
     if (stageUserId) joinVideo(stageUserId);
     setCompactMode(false);
-  }, [stageUserId, joinVideo, setCompactMode]);
+  }, [stageUserId, setCompactMode]);
 
   const fillScreenAvailable = theater && stageStream != null;
   const fillScreenState = useFillScreen({
