@@ -7,6 +7,7 @@ import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { contextMenuAnchor } from '../ContextMenu';
+import { copyText } from '../../lib/clipboard';
 
 interface SpaceSwitcherProps {
   spaces: SpaceInfo[];
@@ -223,11 +224,10 @@ export function SpaceSwitcher({
           onToggleLock={onToggleSpaceLock}
           onSpaceSettings={onSpaceSettings}
           onCopyCode={(id) => {
-            const s = spaces.find((sp) => sp.id === id);
-            if (!s) return;
-            navigator.clipboard.writeText(s.id);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+            void copyText(id).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            });
           }}
           onCreateSpace={onCreateSpace}
           onJoinSpace={onJoinSpace}

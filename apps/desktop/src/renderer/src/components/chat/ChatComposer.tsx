@@ -6,6 +6,7 @@ import { chatImageUrl } from '../../lib/chatImageUrl';
 import { EmojiPickerPopover } from '../EmojiPickerPopover';
 import { getRandomEmoji } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { copyText } from '../../lib/clipboard';
 import { applyMention, findMentionQuery, insertIntoDraft, rankMentionCandidates } from '../../lib/chatMentions';
 import { contextMenuAnchor } from '../ContextMenu';
 import { MentionAutocomplete } from './MentionAutocomplete';
@@ -234,11 +235,7 @@ export function ChatComposer({
     const { selectionStart, selectionEnd } = contextMenu;
     if (selectionStart >= selectionEnd) return;
     const selected = el.value.slice(selectionStart, selectionEnd);
-    if (window.chickadee?.writeClipboard) {
-      void window.chickadee.writeClipboard(selected);
-    } else {
-      void navigator.clipboard?.writeText(selected);
-    }
+    void copyText(selected);
     const nextVal = el.value.slice(0, selectionStart) + el.value.slice(selectionEnd);
     setInput(nextVal);
     syncMention(nextVal, selectionStart);
@@ -254,11 +251,7 @@ export function ChatComposer({
     const { selectionStart, selectionEnd } = contextMenu;
     if (selectionStart >= selectionEnd) return;
     const selected = el.value.slice(selectionStart, selectionEnd);
-    if (window.chickadee?.writeClipboard) {
-      void window.chickadee.writeClipboard(selected);
-    } else {
-      void navigator.clipboard?.writeText(selected);
-    }
+    void copyText(selected);
     setTimeout(() => {
       el.focus();
       el.setSelectionRange(selectionStart, selectionEnd);

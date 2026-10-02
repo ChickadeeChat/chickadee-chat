@@ -6,6 +6,7 @@ import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
+import { copyText } from '../../lib/clipboard';
 import { patchSpace } from '../../lib/spaceRecord';
 import { ROWS } from './settingsRows';
 
@@ -123,7 +124,7 @@ export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.
   };
 
   const copyUrl = (url: string): void => {
-    void navigator.clipboard?.writeText(url).then(() => {
+    void copyText(url).then(() => {
       setCopied(url);
       window.setTimeout(() => setCopied((c) => (c === url ? null : c)), 1500);
     });

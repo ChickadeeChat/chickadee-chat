@@ -11,14 +11,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import { contextMenuAnchor } from '../ContextMenu';
-
-function copySpaceCode(spaceId: string): void {
-  if (window.chickadee?.writeClipboard) {
-    void window.chickadee.writeClipboard(spaceId);
-  } else {
-    navigator.clipboard.writeText(spaceId);
-  }
-}
+import { copyText } from '../../lib/clipboard';
 
 interface SpaceManagePanelProps {
   open: boolean;
@@ -87,7 +80,7 @@ export function SpaceManagePanel({
   function handleCopy(e: React.MouseEvent): void {
     e.stopPropagation();
     if (!activeSpace) return;
-    copySpaceCode(activeSpace.id);
+    void copyText(activeSpace.id);
     setCopied(true);
     onCopyCode?.();
     setTimeout(() => setCopied(false), 1500);
@@ -188,7 +181,7 @@ export function SpaceManagePanel({
           onSpaceSettings(id);
           onClose();
         }}
-        onCopyCode={copySpaceCode}
+        onCopyCode={(id) => void copyText(id)}
         onDeleteSpace={onDeleteSpace}
         onClose={() => setCtxMenu(null)}
       />

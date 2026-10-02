@@ -16,14 +16,10 @@ import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContex
 import { ChatSearchBar } from './chat/ChatSearchBar';
 import { ImageLightbox } from './chat/ImageLightbox';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
+import { copyText } from '../lib/clipboard';
 
 /** How long a jumped-to message stays highlighted. */
 const FLASH_MS = 1600;
-
-function copyText(text: string): void {
-  if (window.chickadee?.writeClipboard) void window.chickadee.writeClipboard(text);
-  else void navigator.clipboard?.writeText(text);
-}
 
 interface ChatPanelProps {
   messages: ChatMessage[];
