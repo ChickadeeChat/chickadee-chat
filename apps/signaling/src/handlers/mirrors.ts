@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PEER_MIRRORS, type ClientMessage, type Peer, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
-import { broadcast, broadcastSpace, isRoomFeatureOff, spacePresence, type Connection } from '../state';
+import { broadcast, broadcastSpace, isRoomFeatureOff, presenceOf, type Connection } from '../state';
 
 type MirrorMessage = Extract<ClientMessage, { type: PeerMirrorType }>;
 
@@ -21,14 +21,13 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
 
   if (spec.scope === 'room') return;
 
-  const pMap = spacePresence.get(conn.space);
-  if (!pMap) return;
+  const p = presenceOf(conn.space, conn.peer.userId);
+  if (!p) return;
 
   if (spec.scope === 'space-full') {
     // The room broadcast above only reaches this room; space members elsewhere
     // need the updated Peer too.
-    const p = pMap.get(conn.peer.userId);
-    if (p) broadcastSpace(conn.space, { type: 'space-peer-update', presence: p }, conn);
+    broadcastSpace(conn.space, { type: 'space-peer-update', presence: p }, conn);
     return;
   }
 
@@ -37,7 +36,7 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
   // from the table rather than being written here: with it inlined, a second row
   // switched to 'space-delta' would have fanned out the first one's fields and
   // typechecked cleanly.
-  if (spec.delta && pMap.has(conn.peer.userId)) {
+  if (spec.delta) {
     broadcastSpace(conn.space, spec.delta(conn.peer.userId, conn.peer), conn);
   }
 }

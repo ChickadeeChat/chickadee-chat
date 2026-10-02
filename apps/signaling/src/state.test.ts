@@ -17,7 +17,6 @@ import {
   spaceLocks,
   spaceNames,
   spaceOwners,
-  spacePresence,
   spaceUiAccents,
   spaces,
   syncRoomModerator,
@@ -107,26 +106,23 @@ describe('scheduleSpaceCleanup', () => {
   it('drops an empty Space once the grace window closes', () => {
     vi.useFakeTimers();
     spaceConnections.set('space-1', new Map());
-    spacePresence.set('space-1', new Map());
 
     scheduleSpaceCleanup('space-1');
-    expect(spacePresence.has('space-1')).toBe(true); // still inside the grace window
+    expect(spaceConnections.has('space-1')).toBe(true); // still inside the grace window
 
     vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
     expect(spaceConnections.has('space-1')).toBe(false);
-    expect(spacePresence.has('space-1')).toBe(false);
   });
 
   it('keeps a Space someone rejoined during the grace window', () => {
     vi.useFakeTimers();
     spaceConnections.set('space-1', new Map());
-    spacePresence.set('space-1', new Map());
 
     scheduleSpaceCleanup('space-1');
     spaceConnections.get('space-1')!.set('a', conn('a')); // the rejoin
 
     vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
-    expect(spacePresence.has('space-1')).toBe(true);
+    expect(spaceConnections.has('space-1')).toBe(true);
   });
 
   it('a second call does not re-arm the timer', () => {

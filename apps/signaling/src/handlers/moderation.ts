@@ -2,6 +2,8 @@ import { canModerate, type BannedUser, type ModAction, type RoomId } from '@chic
 import {
   broadcast,
   broadcastSpace,
+  evict,
+  presenceOf,
   roomLocks,
   roomModeratorId,
   rooms,
@@ -13,9 +15,7 @@ import {
   spaceLocks,
   spaceNames,
   spaceOwners,
-  spacePresence,
   spaceSharedFoldersOff,
-  spaceTimeouts,
   type Connection,
 } from '../state';
 import { shouldAdoptSeed } from '../logic';
@@ -69,23 +69,6 @@ function banListOf(spaceId: string): BannedUser[] {
   return [...bans.entries()].map(([userId, displayName]) => ({ userId, displayName }));
 }
 
-/**
- * Used on ban, so the banned user neither lingers in the USERS list nor stays on
- * the locked-space presence allowlist.
- */
-function evictPresence(spaceId: string, userId: string): void {
-  const presenceMap = spacePresence.get(spaceId);
-  if (presenceMap?.delete(userId)) {
-    broadcastSpace(spaceId, { type: 'space-peer-remove', userId });
-  }
-  const timeouts = spaceTimeouts.get(spaceId);
-  const timer = timeouts?.get(userId);
-  if (timer) {
-    clearTimeout(timer);
-    timeouts!.delete(userId);
-  }
-}
-
 /** A normal close: the socket's own 'close' runs handleDisconnect's full cleanup. */
 function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
   send(target.socket, { type: 'kicked', scope: 'space', spaceId: target.space, reason });
@@ -105,6 +88,8 @@ export function handleKickUser(conn: Connection, userId: string, scope: 'room' |
     handleJoinRoom(target, null);
     console.log(`[kick-room] ${conn.peer.displayName} kicked ${target.peer.displayName} from their room`);
   } else {
+    // Off the roster like a ban, so a locked Space treats them as the newcomer it blocks.
+    evict(conn.space, userId);
     closeModerated(target, 'kicked');
     console.log(`[kick-space] ${conn.peer.displayName} kicked ${target.peer.displayName} from space "${conn.space}"`);
   }
@@ -117,15 +102,15 @@ export function handleBanUser(conn: Connection, userId: string): void {
 
   // Capture the best display name we have before the target vanishes.
   const displayName =
-    grant.target?.peer.displayName ?? spacePresence.get(spaceId)?.get(userId)?.peer.displayName ?? '';
+    grant.target?.peer.displayName ?? presenceOf(spaceId, userId)?.peer.displayName ?? '';
 
   const bans = spaceBans.get(spaceId) ?? new Map<string, string>();
   bans.set(userId, displayName);
   spaceBans.set(spaceId, bans);
 
-  // Evict presence BEFORE closing the socket so handleDisconnect (fired by the
-  // close) finds no roster entry and doesn't re-broadcast them as "offline".
-  evictPresence(spaceId, userId);
+  // Evicted BEFORE closing the socket so handleDisconnect (fired by the close)
+  // finds no roster entry and doesn't re-broadcast them as "offline".
+  evict(spaceId, userId);
   if (grant.target) closeModerated(grant.target, 'banned');
 
   broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: banListOf(spaceId) });

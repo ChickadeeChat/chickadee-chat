@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import {
   MAX_DISPLAY_NAME_LEN,
@@ -11,13 +11,14 @@ import {
   type ServerMessage,
 } from '@chickadee/shared';
 import {
+  SPACE_EXISTENCE_GRACE_MS,
   resetState,
   spaceBanners,
   spaceBans,
   spaceLocks,
   spaceOwners,
   spaceConnections,
-  spacePresence,
+  presenceOf,
   spaceSharedFoldersOff,
   spaceUiAccents,
   spaces,
@@ -26,7 +27,7 @@ import {
   spotlights,
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE } from '../config';
-import { FakeSocket, TEST_ROOMS, deliver, deliverJoin, member, type Member } from './deliver';
+import { FakeSocket, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, type Member } from './deliver';
 import { handleDisconnect, handleJoinRoom } from './room';
 
 const socket = (): FakeSocket => new FakeSocket();
@@ -141,7 +142,7 @@ describe('handleJoin — admission gates', () => {
     expect(conn?.room).toBeNull();
     expect(blocked.first('kicked')).toMatchObject({ scope: 'room', room: 'general', reason: 'room-locked' });
     expect(blocked.has('join-denied')).toBe(false);
-    expect(spacePresence.get('space-1')?.get('user-bob')?.roomId).toBeNull();
+    expect(presenceOf('space-1', 'user-bob')?.roomId).toBeNull();
 
     spaceOwners.set('space-1', 'user-owner');
     expect(join(socket(), { userId: 'user-owner' })?.room).toBe('space-1:general');
@@ -257,7 +258,7 @@ describe('join-room: the room is clamped before it is stored or fanned out', () 
 
     deliver(ada, { type: 'join-room', room: ['general'] });
     expect(ada.room).toBeNull();
-    expect(spacePresence.get('space-1')?.get('user-ada')?.roomId).toBeNull();
+    expect(presenceOf('space-1', 'user-ada')?.roomId).toBeNull();
 
     deliver(ada, { type: 'join-room', room: { id: 'general' } });
     expect(ada.room).toBeNull();
@@ -277,7 +278,7 @@ describe('join-room: the room is clamped before it is stored or fanned out', () 
   it('an oversized room id is clamped', () => {
     const ada = join(socket(), { room: null })!;
     deliver(ada, { type: 'join-room', room: 'r'.repeat(10_000) });
-    expect(spacePresence.get('space-1')?.get('user-ada')?.roomId).toBe('r'.repeat(MAX_ID_LEN));
+    expect(presenceOf('space-1', 'user-ada')?.roomId).toBe('r'.repeat(MAX_ID_LEN));
   });
 });
 
@@ -307,7 +308,7 @@ describe('room lock: blocks newcomers, not blips', () => {
     expect(bobSocket.sent.filter((m) => m.type === 'kicked').at(-1)).toMatchObject({ reason: 'room-locked' });
     const welcome = bobSocket.sent.filter((m) => m.type === 'welcome').at(-1);
     expect(welcome?.type === 'welcome' && welcome.peers).toEqual([]);
-    expect(spacePresence.get('space-1')?.get('user-bob')?.roomId).toBeNull();
+    expect(presenceOf('space-1', 'user-bob')?.roomId).toBeNull();
   });
 
   it('announces the lock lifting when the last member leaves', () => {
@@ -444,5 +445,82 @@ describe('the two room welcomes', () => {
     const ada = member('ada');
     deliver(ada, { type: 'join-room', room: null });
     expect(ada.fake.first('welcome')).toEqual({ type: 'welcome', selfId: ada.peer.id, peers: [], rooms: TEST_ROOMS });
+  });
+});
+
+describe('the Space roster', () => {
+  const ROSTER_EXPIRY_MS = 10 * 60 * 1000;
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** member()'s join again, without its throw, so a refusal can be read. */
+  const rejoin = (name: string) => {
+    const fake = new FakeSocket();
+    const conn = deliverJoin(asWs(fake), {
+      type: 'join',
+      spaceId: TEST_SPACE,
+      room: 'general',
+      displayName: name,
+      userId: `user-${name}`,
+      rooms: TEST_ROOMS,
+      identityToken: `token-of-${name}-0000000000`,
+    });
+    return { conn, fake };
+  };
+
+  it('drops an offline member after ten minutes, and tells the Space', () => {
+    const ada = member('ada');
+    handleDisconnect(member('bob'));
+    vi.advanceTimersByTime(ROSTER_EXPIRY_MS - 1);
+    expect(ada.fake.has('space-peer-remove')).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(ada.fake.of('space-peer-remove')).toEqual([{ type: 'space-peer-remove', userId: 'user-bob' }]);
+  });
+
+  it('a rejoin inside the window cancels the removal', () => {
+    const ada = member('ada');
+    handleDisconnect(member('bob'));
+    member('bob');
+    vi.advanceTimersByTime(ROSTER_EXPIRY_MS * 2);
+    expect(ada.fake.has('space-peer-remove')).toBe(false);
+  });
+
+  it('a ghost-evicting rejoin leaves no removal armed', () => {
+    const ada = member('ada');
+    member('bob');
+    expect(rejoin('bob').conn).not.toBeNull();
+    vi.advanceTimersByTime(ROSTER_EXPIRY_MS * 2);
+    expect(ada.fake.has('space-peer-remove')).toBe(false);
+  });
+
+  it('a locked Space readmits a dropped member for ten minutes, then not', () => {
+    member('ada');
+    const bob = member('bob');
+    spaceLocks.set(TEST_SPACE, true);
+    handleDisconnect(bob);
+    vi.advanceTimersByTime(ROSTER_EXPIRY_MS - 1);
+    const back = rejoin('bob');
+    expect(back.conn).not.toBeNull();
+
+    handleDisconnect(back.conn!);
+    vi.advanceTimersByTime(ROSTER_EXPIRY_MS);
+    expect(rejoin('bob').fake.first('join-denied')?.reason).toBe('space-locked');
+  });
+
+  it('outlives an emptied Space, so its last member gets back into a locked one', () => {
+    const ada = member('ada');
+    spaceLocks.set(TEST_SPACE, true);
+    handleDisconnect(ada);
+    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
+    expect(rejoin('ada').conn).not.toBeNull();
+  });
+
+  it('a rejoin into an emptied Space still lists who left recently', () => {
+    const ada = member('ada');
+    handleDisconnect(member('bob'));
+    handleDisconnect(ada);
+    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
+    const ids = rejoin('ada').fake.first('space-presence')?.presence.map((p) => p.peer.userId);
+    expect(ids?.sort()).toEqual(['user-ada', 'user-bob']);
   });
 });

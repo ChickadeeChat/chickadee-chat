@@ -176,11 +176,64 @@ export function syncRoomModerator(roomId: RoomId | null, prevModeratorId: PeerId
   }
 }
 
-/** space id -> userId -> SpacePresence */
-export const spacePresence = new Map<string, Map<string, SpacePresence>>();
+/**
+ * How long an offline member stays on the roster: what the USERS list shows and
+ * what a locked Space readmits, so a blip is not a lockout. Outlives the Space
+ * emptying, or the last member out would be a newcomer to their own locked Space.
+ */
+const ROSTER_EXPIRY_MS = 10 * 60 * 1000;
 
-/** space id -> userId -> Timeout */
-export const spaceTimeouts = new Map<string, Map<string, ReturnType<typeof setTimeout>>>();
+/** space id -> userId -> presence, with the expiry armed while they are offline. */
+const roster = new Map<string, Map<string, { presence: SpacePresence; expiry?: ReturnType<typeof setTimeout> }>>();
+
+export function rosterKnows(spaceId: string, userId: string): boolean {
+  return roster.get(spaceId)?.has(userId) ?? false;
+}
+
+export function presenceOf(spaceId: string, userId: string): SpacePresence | undefined {
+  return roster.get(spaceId)?.get(userId)?.presence;
+}
+
+/** Sends the joiner the whole roster and everyone else their entry. */
+export function arrive(conn: Connection, roomId: RoomId | null): void {
+  const members = roster.get(conn.space) ?? new Map();
+  roster.set(conn.space, members);
+  clearTimeout(members.get(conn.peer.userId)?.expiry);
+  const presence: SpacePresence = { peer: conn.peer, roomId };
+  members.set(conn.peer.userId, { presence });
+  send(conn.socket, { type: 'space-presence', presence: [...members.values()].map((e) => e.presence) });
+  broadcastSpace(conn.space, { type: 'space-peer-update', presence }, conn);
+}
+
+export function move(conn: Connection, roomId: RoomId | null): void {
+  const presence = presenceOf(conn.space, conn.peer.userId);
+  if (!presence) return;
+  presence.roomId = roomId;
+  presence.peer = conn.peer;
+  broadcastSpace(conn.space, { type: 'space-peer-update', presence });
+}
+
+/** Marks them offline and arms the expiry. */
+export function depart(conn: Connection): void {
+  const entry = roster.get(conn.space)?.get(conn.peer.userId);
+  // Only this exact session, or a peer who already rejoined on another socket gets ghosted offline.
+  if (!entry || entry.presence.peer.id !== conn.peer.id) return;
+  entry.presence.roomId = null;
+  entry.presence.leftAt = Date.now();
+  broadcastSpace(conn.space, { type: 'space-peer-update', presence: entry.presence });
+  entry.expiry = setTimeout(() => evict(conn.space, conn.peer.userId), ROSTER_EXPIRY_MS);
+}
+
+/** Off the roster now: the USERS list drops them and a locked Space no longer knows them. */
+export function evict(spaceId: string, userId: string): void {
+  const members = roster.get(spaceId);
+  const entry = members?.get(userId);
+  if (!entry) return;
+  clearTimeout(entry.expiry);
+  members!.delete(userId);
+  if (members!.size === 0) roster.delete(spaceId);
+  broadcastSpace(spaceId, { type: 'space-peer-remove', userId });
+}
 
 /** space id -> (peer id -> connection). Cleared when no users remain in the space. */
 export const spaceConnections = new Map<string, Map<PeerId, Connection>>();
@@ -198,12 +251,6 @@ export function scheduleSpaceCleanup(spaceId: string): void {
     const conns = spaceConnections.get(spaceId);
     if (conns && conns.size === 0) {
       spaceConnections.delete(spaceId);
-      spacePresence.delete(spaceId);
-      const timeouts = spaceTimeouts.get(spaceId);
-      if (timeouts) {
-        for (const t of timeouts.values()) clearTimeout(t);
-        spaceTimeouts.delete(spaceId);
-      }
       console.log(`[space-cleanup] space "${spaceId}" empty after grace; removed from server memory`);
     }
   }, SPACE_EXISTENCE_GRACE_MS);
@@ -290,23 +337,22 @@ function sendRaw(socket: WebSocket, payload: string): void {
 
 /**
  * Only for an EMBEDDED server being stopped — the deployed process just exits.
- * Clearing the maps alone is not enough: `spaceTimeouts` and `spaceGraceTimers`
+ * Clearing the maps alone is not enough: the roster's expiries and `spaceGraceTimers`
  * hold live setTimeout handles, and a handle left armed across a stop/start
  * fires against the NEXT run's state, tearing down a Space that merely shares an
  * id. Cancel first, then clear.
  */
 export function resetState(): void {
   for (const timer of spaceGraceTimers.values()) clearTimeout(timer);
-  for (const timeouts of spaceTimeouts.values()) {
-    for (const timer of timeouts.values()) clearTimeout(timer);
+  for (const members of roster.values()) {
+    for (const entry of members.values()) clearTimeout(entry.expiry);
   }
 
   rooms.clear();
   spotlights.clear();
   roomLocks.clear();
   soundboardMutes.clear();
-  spacePresence.clear();
-  spaceTimeouts.clear();
+  roster.clear();
   spaceConnections.clear();
   spaceGraceTimers.clear();
 

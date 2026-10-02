@@ -11,19 +11,21 @@ import {
   type RoomEntryDecision,
   type RoomId,
   type ServerMessage,
-  type SpacePresence,
 } from '@chickadee/shared';
 import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS } from '../config';
 import {
+  arrive,
   broadcast,
-  broadcastSpace,
+  depart,
   endRoomSession,
+  move,
   mutedSoundboardsIn,
   rememberBanner,
   rememberUiAccent,
   roomLocks,
   roomModeratorId,
   rooms,
+  rosterKnows,
   scheduleSpaceCleanup,
   send,
   spaceBanners,
@@ -37,8 +39,6 @@ import {
   spaceNames,
   spaceSharedFoldersOff,
   spaceOwners,
-  spacePresence,
-  spaceTimeouts,
   spaces,
   spotlights,
   syncRoomModerator,
@@ -57,7 +57,7 @@ function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwne
     isBanned: spaceBans.get(spaceId)?.has(userId) ?? false,
     spaceLocked: spaceLocks.get(spaceId) ?? false,
     isOwner,
-    knownToPresence: spacePresence.get(spaceId)?.has(userId) ?? false,
+    knownToPresence: rosterKnows(spaceId, userId),
   });
   if (gate === 'ok') return true;
   send(socket, { type: 'join-denied', spaceId, reason: gate });
@@ -296,22 +296,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   seedStickySpaceState(spaceId, msg, peer.userId);
   sendWelcome(conn, spaceId, fullRoomId, existingPeers, spaceRooms);
 
-  const presenceMap = spacePresence.get(spaceId) ?? new Map<string, SpacePresence>();
-  const presence: SpacePresence = { peer, roomId: admittedRoom };
-  presenceMap.set(peer.userId, presence);
-  spacePresence.set(spaceId, presenceMap);
-
-  const timeouts = spaceTimeouts.get(spaceId);
-  if (timeouts) {
-    const timer = timeouts.get(peer.userId);
-    if (timer) {
-      clearTimeout(timer);
-      timeouts.delete(peer.userId);
-    }
-  }
-
-  send(socket, { type: 'space-presence', presence: Array.from(presenceMap.values()) });
-  broadcastSpace(spaceId, { type: 'space-peer-update', presence }, conn);
+  arrive(conn, admittedRoom);
 
   if (fullRoomId) {
     broadcast(fullRoomId, { type: 'peer-joined', peer }, peer.id);
@@ -381,15 +366,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
     console.log(`[leave-room-complete] ${conn.peer.displayName} (${conn.peer.id}) -> no room`);
   }
 
-  const presenceMap = spacePresence.get(conn.space);
-  if (presenceMap) {
-    const p = presenceMap.get(conn.peer.userId);
-    if (p) {
-      p.roomId = admittedRoom;
-      p.peer = conn.peer;
-      broadcastSpace(conn.space, { type: 'space-peer-update', presence: p });
-    }
-  }
+  move(conn, admittedRoom);
 }
 
 export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): void {
@@ -426,28 +403,7 @@ export function handleDisconnect(conn: Connection): void {
     spaceConns.delete(conn.peer.id);
   }
 
-  const presenceMap = spacePresence.get(conn.space);
-  if (presenceMap) {
-    const p = presenceMap.get(conn.peer.userId);
-    // Only if this exact connection's peer id matches, or a peer who already
-    // rejoined on another socket gets ghosted offline.
-    if (p && p.peer.id === conn.peer.id) {
-      p.roomId = null;
-      p.leftAt = Date.now();
-      broadcastSpace(conn.space, { type: 'space-peer-update', presence: p });
-
-      const timeouts = spaceTimeouts.get(conn.space) ?? new Map<string, ReturnType<typeof setTimeout>>();
-      spaceTimeouts.set(conn.space, timeouts);
-      const timer = setTimeout(() => {
-        const currentP = presenceMap.get(conn.peer.userId);
-        if (currentP && currentP.leftAt === p.leftAt) {
-          presenceMap.delete(conn.peer.userId);
-          broadcastSpace(conn.space, { type: 'space-peer-remove', userId: conn.peer.userId });
-        }
-      }, 10 * 60 * 1000);
-      timeouts.set(conn.peer.userId, timer);
-    }
-  }
+  depart(conn);
 
   // Deferred rather than immediate — a rejoin within the window cancels it.
   if (spaceConns && spaceConns.size === 0) {

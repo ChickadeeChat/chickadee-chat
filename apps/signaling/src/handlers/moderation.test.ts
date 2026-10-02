@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { WebSocket } from 'ws';
 import {
   resetState,
   roomLocks,
@@ -7,7 +8,7 @@ import {
   spaceFallbacks,
   spaceLocks,
   spaceOwners,
-  spacePresence,
+  rosterKnows,
 } from '../state';
 import {
   handleBanUser,
@@ -18,7 +19,8 @@ import {
   handleTransferOwnership,
   handleUnbanUser,
 } from './moderation';
-import { TEST_SPACE, deliver, member } from './deliver';
+import { FakeSocket, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member } from './deliver';
+import { handleDisconnect } from './room';
 
 const SPACE = TEST_SPACE;
 const ROOM = 'space-1:general';
@@ -123,11 +125,37 @@ describe('owner commands take effect', () => {
 
     expect(spaceBans.get(SPACE)?.get('user-b')).toBe('b');
     // Evicted before the close, so the disconnect can't re-announce them.
-    expect(spacePresence.get(SPACE)?.has('user-b')).toBe(false);
+    expect(rosterKnows(SPACE, 'user-b')).toBe(false);
     expect(victim.fake.closedWith).toBe(4000);
     expect(owner.fake.first('ban-state')?.bannedUsers).toEqual([
       { userId: 'user-b', displayName: 'b' },
     ]);
+  });
+
+  it('kick-space drops the target from the roster, so a locked Space refuses them', () => {
+    const owner = asOwner();
+    const victim = member('b');
+    handleSetSpaceLock(owner, true);
+    handleKickUser(owner, 'user-b', 'space');
+    handleDisconnect(victim); // the close the kick causes
+    expect(owner.fake.of('space-peer-remove')).toEqual([{ type: 'space-peer-remove', userId: 'user-b' }]);
+
+    const back = new FakeSocket();
+    deliverJoin(back as unknown as WebSocket, {
+      type: 'join', spaceId: SPACE, room: 'general', displayName: 'b', userId: 'user-b',
+      rooms: TEST_ROOMS, identityToken: 'token-of-b-0000000000',
+    });
+    expect(back.first('join-denied')?.reason).toBe('space-locked');
+  });
+
+  it("ban cancels an offline target's pending expiry", () => {
+    vi.useFakeTimers();
+    const owner = asOwner();
+    handleDisconnect(member('b'));
+    handleBanUser(owner, 'user-b');
+    vi.advanceTimersByTime(10 * 60 * 1000);
+    expect(owner.fake.of('space-peer-remove')).toHaveLength(1);
+    vi.useRealTimers();
   });
 
   it('unban only broadcasts when it actually removed someone', () => {
