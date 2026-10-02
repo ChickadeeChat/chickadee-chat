@@ -6,7 +6,7 @@ import { chatImageUrl } from '../../lib/chatImageUrl';
 import { EmojiPickerPopover } from '../EmojiPickerPopover';
 import { getRandomEmoji } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
-import { applyMention, findMentionQuery, rankMentionCandidates } from '../../lib/chatMentions';
+import { applyMention, findMentionQuery, insertIntoDraft, rankMentionCandidates } from '../../lib/chatMentions';
 import { contextMenuAnchor } from '../ContextMenu';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { ChatInputContextMenu, type ChatInputMenuTarget } from './ChatInputContextMenu';
@@ -178,18 +178,16 @@ export function ChatComposer({
   function insertEmoji(emoji: string): void {
     const el = textareaRef.current;
     if (!el) {
-      setInput((prev) => prev + emoji);
+      setInput((prev) => insertIntoDraft(prev, prev.length, prev.length, emoji).text);
       return;
     }
-    const start = el.selectionStart ?? el.value.length;
-    const end = el.selectionEnd ?? el.value.length;
-    setInput(el.value.substring(0, start) + emoji + el.value.substring(end));
+    const next = insertIntoDraft(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, emoji);
+    setInput(next.text);
 
     // Put focus back and place the cursor after the inserted emoji.
     setTimeout(() => {
       el.focus();
-      const pos = start + emoji.length;
-      el.setSelectionRange(pos, pos);
+      el.setSelectionRange(next.caret, next.caret);
     }, 0);
   }
 
@@ -282,18 +280,13 @@ export function ChatComposer({
       }
     }
     if (!clipText) return;
-    const before = el.value.slice(0, selectionStart);
-    const after = el.value.slice(selectionEnd);
-    const maxInsert = CHAT_MAX_LEN - before.length - after.length;
-    if (maxInsert <= 0) return;
-    const toInsert = clipText.slice(0, maxInsert);
-    const nextVal = before + toInsert + after;
-    const newPos = selectionStart + toInsert.length;
-    setInput(nextVal);
-    syncMention(nextVal, newPos);
+    const next = insertIntoDraft(el.value, selectionStart, selectionEnd, clipText);
+    if (next.caret === selectionStart) return;
+    setInput(next.text);
+    syncMention(next.text, next.caret);
     setTimeout(() => {
       el.focus();
-      el.setSelectionRange(newPos, newPos);
+      el.setSelectionRange(next.caret, next.caret);
     }, 0);
   }
 

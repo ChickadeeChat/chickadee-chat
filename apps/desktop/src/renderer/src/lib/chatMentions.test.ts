@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyMention, findMentionQuery, rankMentionCandidates } from './chatMentions';
+import { CHAT_MAX_LEN } from '@chickadee/shared';
+import { applyMention, findMentionQuery, insertIntoDraft, rankMentionCandidates } from './chatMentions';
 
 describe('findMentionQuery', () => {
   it('finds a mention at the start of the draft', () => {
@@ -90,5 +91,33 @@ describe('applyMention', () => {
     const draft = 'ping @al';
     const q = findMentionQuery(draft, draft.length)!;
     expect(applyMention(draft, q.start, draft.length, 'Alice').text).toBe('ping @Alice ');
+  });
+});
+
+describe('insertIntoDraft', () => {
+  const full = (n: number): string => 'a'.repeat(n);
+
+  it('splices over the selection and lands the caret after the insert', () => {
+    expect(insertIntoDraft('hello world', 6, 11, 'there')).toEqual({ text: 'hello there', caret: 11 });
+  });
+
+  it('never grows the draft past the limit, cutting the insert', () => {
+    const next = insertIntoDraft(full(CHAT_MAX_LEN - 3), CHAT_MAX_LEN - 3, CHAT_MAX_LEN - 3, 'abcdef');
+    expect(next.text).toHaveLength(CHAT_MAX_LEN);
+    expect(next.caret).toBe(CHAT_MAX_LEN);
+  });
+
+  it('drops an emoji that only half fits rather than splitting its surrogate pair', () => {
+    const next = insertIntoDraft(full(CHAT_MAX_LEN - 1), CHAT_MAX_LEN - 1, CHAT_MAX_LEN - 1, '😀');
+    expect(next).toEqual({ text: full(CHAT_MAX_LEN - 1), caret: CHAT_MAX_LEN - 1 });
+  });
+
+  it('counts the replaced selection as room', () => {
+    const next = insertIntoDraft(full(CHAT_MAX_LEN), 0, 2, '😀');
+    expect(next.text).toBe('😀' + full(CHAT_MAX_LEN - 2));
+  });
+
+  it('keeps a mention within the limit too', () => {
+    expect(applyMention(full(CHAT_MAX_LEN - 4) + '@al', CHAT_MAX_LEN - 4, CHAT_MAX_LEN - 1, 'Alice').text).toHaveLength(CHAT_MAX_LEN);
   });
 });

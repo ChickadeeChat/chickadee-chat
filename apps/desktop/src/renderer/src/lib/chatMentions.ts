@@ -6,6 +6,8 @@
  * this module is only about typing one.
  */
 
+import { CHAT_MAX_LEN } from '@chickadee/shared';
+
 /** Longest name a mention query can be, matching MAX_DISPLAY_NAME_LEN. */
 const MAX_QUERY_LEN = 32;
 
@@ -73,8 +75,22 @@ export function applyMention(
   caret: number,
   name: string,
 ): { text: string; caret: number } {
+  return insertIntoDraft(text, start, caret, `@${name} `);
+}
+
+/**
+ * Splice `insert` over [start, end) and say where the caret lands after it. The
+ * insert is cut, by code point, to keep the draft within CHAT_MAX_LEN: the
+ * textarea's maxLength binds typing only, never a value set from code.
+ */
+export function insertIntoDraft(text: string, start: number, end: number, insert: string): { text: string; caret: number } {
   const head = text.slice(0, start);
-  const tail = text.slice(caret);
-  const inserted = `@${name} `;
-  return { text: head + inserted + tail, caret: start + inserted.length };
+  const tail = text.slice(end);
+  const room = CHAT_MAX_LEN - head.length - tail.length;
+  let fit = '';
+  for (const ch of insert) {
+    if (fit.length + ch.length > room) break;
+    fit += ch;
+  }
+  return { text: head + fit + tail, caret: start + fit.length };
 }
