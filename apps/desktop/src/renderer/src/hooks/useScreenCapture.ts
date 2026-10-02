@@ -44,6 +44,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
   // original msid — so a fresh stream would announce an id never on the wire.
   const screenWireStreamRef = useRef<MediaStream | null>(null);
   const sharingScreenRef = useRef(false);
+  const startingRef = useRef(false);
   // Native per-process screen audio (see startScreenShare): a MediaStreamTrackGenerator
   // fed from main-process PCM frames, plus the writer + IPC unsubscribe needed to tear it down.
   const screenAudioGeneratorRef = useRef<MediaStreamTrackGenerator<AudioData> | null>(null);
@@ -84,7 +85,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
 
   const startScreenShare = useCallback(
     (sourceId: string, withAudio: boolean) => {
-      if (sharingScreenRef.current) return;
+      if (sharingScreenRef.current || startingRef.current) return;
       setScreenError(null);
 
       if (!window.chickadee?.setShareSource) {
@@ -92,6 +93,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
         return;
       }
 
+      startingRef.current = true;
       void (async () => {
         try {
           // Tell main which source the picker chose; for a window share with audio
@@ -126,6 +128,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
 
           if (disposedRef.current) {
             for (const track of screen.getTracks()) track.stop();
+            void window.chickadee?.stopScreenAudioCapture?.();
             return;
           }
 
@@ -187,6 +190,9 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
         } catch (err) {
           console.error('screen share failed', err);
           setScreenError('Could not start screen share.');
+          void window.chickadee?.stopScreenAudioCapture?.();
+        } finally {
+          startingRef.current = false;
         }
       })();
     },

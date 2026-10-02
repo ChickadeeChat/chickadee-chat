@@ -38,13 +38,13 @@ const flush = async (): Promise<void> => {
   });
 };
 
-function setup() {
+function setup(disposedRef: { current: boolean } = { current: false }) {
   const sent: ClientMessage[] = [];
   const view = renderHook(() =>
     useScreenCapture({
       setOutbound: vi.fn(),
       profileRef: { current: { screenConstraints: {} } as unknown as MediaProfile },
-      disposedRef: { current: false },
+      disposedRef,
       setMirror: ((type: string, payload: object) => void sent.push({ type, ...payload } as ClientMessage)) as SetMirror,
     }),
   );
@@ -66,6 +66,38 @@ describe('useScreenCapture', () => {
     act(() => view.result.current.startScreenShare('screen:1', false));
     await flush();
     expect(announced()).toEqual([id, null, id]);
+  });
+
+  describe('a pick that does not become a share', () => {
+    it('stops the native audio capture when the mesh was torn down during the pick', async () => {
+      const stopScreenAudioCapture = vi.fn();
+      Object.assign(window.chickadee, { stopScreenAudioCapture });
+      const { view } = setup({ current: true });
+      act(() => view.result.current.startScreenShare('window:1:0', true));
+      await flush();
+      expect(stopScreenAudioCapture).toHaveBeenCalled();
+    });
+
+    it('stops it when getDisplayMedia fails after a process-audio pick', async () => {
+      const stopScreenAudioCapture = vi.fn();
+      Object.assign(window.chickadee, { stopScreenAudioCapture, setShareSource: vi.fn(() => Promise.resolve('process')) });
+      vi.mocked(navigator.mediaDevices.getDisplayMedia).mockRejectedValueOnce(new Error('denied'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { view } = setup();
+      act(() => view.result.current.startScreenShare('window:1:0', true));
+      await flush();
+      expect(stopScreenAudioCapture).toHaveBeenCalled();
+    });
+
+    it('ignores a second pick while the first is in flight', async () => {
+      const { view } = setup();
+      act(() => {
+        view.result.current.startScreenShare('screen:1', false);
+        view.result.current.startScreenShare('screen:2', false);
+      });
+      await flush();
+      expect(window.chickadee.setShareSource).toHaveBeenCalledTimes(1);
+    });
   });
 
   // A mesh teardown resets the capture without stopping the share, and whatever

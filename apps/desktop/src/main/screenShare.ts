@@ -19,6 +19,15 @@ export type ScreenAudioMode = 'process' | 'system' | 'none';
 let pendingShare: { sourceId: string; audioMode: ScreenAudioMode } | null = null;
 let processCaptureActive = false;
 
+// set-share-source and stop-screen-audio-capture run one at a time: a stop that
+// landed during startCapture would see processCaptureActive false and leak it.
+let captureOps: Promise<unknown> = Promise.resolve();
+function serialize<T>(op: () => Promise<T>): Promise<T> {
+  const run = captureOps.then(op, op);
+  captureOps = run.catch(() => {});
+  return run;
+}
+
 async function stopProcessCapture(): Promise<void> {
   if (!processCaptureActive) return;
   processCaptureActive = false;
@@ -59,45 +68,44 @@ export function configureScreenShare(): void {
   // activation mid-negotiation.
   handleInvoke(
     'chickadee:set-share-source',
-    async (_e, sourceId: string, audio: boolean): Promise<ScreenAudioMode> => {
-      await stopProcessCapture(); // one audio source at a time; always start clean
+    (_e, sourceId: string, audio: boolean): Promise<ScreenAudioMode> =>
+      serialize(async (): Promise<ScreenAudioMode> => {
+        await stopProcessCapture(); // one audio source at a time; always start clean
 
-      if (!audio) {
-        pendingShare = { sourceId, audioMode: 'none' };
-        return 'none';
-      }
-
-      const hwnd = parseHwndFromWindowSourceId(sourceId);
-      const pid = hwnd != null ? resolvePidFromHwnd(hwnd) : null;
-
-      if (pid != null) {
-        try {
-          await startCapture(
-            pid,
-            true,
-            (chunk) => {
-              pushToRenderer('chickadee:screen-audio-frame', chunk);
-            },
-            () => {
-              void handleProcessCaptureStoppedUnexpectedly();
-            },
-          );
-          processCaptureActive = true;
-          pendingShare = { sourceId, audioMode: 'process' };
-          return 'process';
-        } catch (err) {
-          console.warn('process-loopback capture failed, falling back to system loopback', err);
+        if (!audio) {
+          pendingShare = { sourceId, audioMode: 'none' };
+          return 'none';
         }
-      }
 
-      pendingShare = { sourceId, audioMode: 'system' };
-      return 'system';
-    },
+        const hwnd = parseHwndFromWindowSourceId(sourceId);
+        const pid = hwnd != null ? resolvePidFromHwnd(hwnd) : null;
+
+        if (pid != null) {
+          try {
+            await startCapture(
+              pid,
+              true,
+              (chunk) => {
+                pushToRenderer('chickadee:screen-audio-frame', chunk);
+              },
+              () => {
+                void handleProcessCaptureStoppedUnexpectedly();
+              },
+            );
+            processCaptureActive = true;
+            pendingShare = { sourceId, audioMode: 'process' };
+            return 'process';
+          } catch (err) {
+            console.warn('process-loopback capture failed, falling back to system loopback', err);
+          }
+        }
+
+        pendingShare = { sourceId, audioMode: 'system' };
+        return 'system';
+      }),
   );
 
-  handleInvoke('chickadee:stop-screen-audio-capture', async (): Promise<void> => {
-    await stopProcessCapture();
-  });
+  handleInvoke('chickadee:stop-screen-audio-capture', (): Promise<void> => serialize(stopProcessCapture));
 
   // Best-effort: if the app quits mid-share, let the native capture thread
   // wind down cleanly rather than relying solely on process-exit teardown.

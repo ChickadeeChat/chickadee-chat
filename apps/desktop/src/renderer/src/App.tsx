@@ -344,6 +344,9 @@ export function App(): React.JSX.Element {
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
   useEffect(() => setTransferInRoom(inRoom), [inRoom]);
+  useEffect(() => {
+    if (!inRoom) setPickerOpen(false);
+  }, [inRoom]);
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
 
   // Control-bar chevron popovers + reaction popover (the open one, its anchor, timeouts).
