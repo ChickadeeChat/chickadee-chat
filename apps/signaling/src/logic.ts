@@ -91,7 +91,8 @@ export type RoomsUpdateDecision = { ok: true; rooms: Room[]; removed: string[] }
  * - Owner: anything. Non-owner: may edit (name, icon, user limit, features) or remove
  *   only rooms they created (unstamped rooms are owner-managed), and may hold at most ONE created
  *   room afterwards — which permits delete-then-recreate in one update but
- *   blocks a second room.
+ *   blocks a second room. Non-owners cannot reorder: the surviving rooms must keep
+ *   their relative order (appends and removals do).
  *
  * On deny the caller resyncs the SENDER alone, so their optimistic local update
  * reverts.
@@ -125,6 +126,10 @@ export function evaluateRoomsUpdate(
       ) {
         if (!canManageRoom(cur, { isOwner, userId })) return { ok: false };
       }
+    }
+    const order = (list: readonly Room[]): string => JSON.stringify(list.map((r) => r.id));
+    if (order(current.filter((c) => rooms.some((r) => r.id === c.id))) !== order(rooms.filter((r) => currentById.has(r.id)))) {
+      return { ok: false };
     }
     if (rooms.some((r) => !currentById.has(r.id))) {
       if (!userId) return { ok: false };

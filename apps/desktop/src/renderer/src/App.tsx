@@ -22,6 +22,7 @@ import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
 import { showToast } from './lib/toasts';
+import { moveRoom } from './lib/spaceOps';
 import { Toasts } from './components/Toasts';
 import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
@@ -443,6 +444,10 @@ export function App(): React.JSX.Element {
     const off = (rooms.find((r) => r.id === id)?.featuresOff ?? []).filter((f) => f !== feature);
     const next = enabled ? off : sanitizeRoomFeatures([...off, feature]);
     updateRoom(id, { featuresOff: next.length ? next : undefined });
+  }
+
+  function reorderRoom(id: string, beforeId: string | null): void {
+    editRooms((current) => moveRoom(current, id, beforeId));
   }
 
   function deleteRoom(id: string): void {
@@ -1025,6 +1030,8 @@ export function App(): React.JSX.Element {
           ownerUserId={ownerUserId}
           moderatorUserId={moderatorUserId}
           amOwner={amOwner}
+          // An offline edit is only saved; the server's list wins on the next join, so a drag would silently revert.
+          onReorderRooms={amOwner && status === 'connected' ? reorderRoom : undefined}
           lockedRoomIds={lockedRooms}
           onToggleRoomLock={toggleRoomLock}
           onToggleRoomFeature={setRoomFeature}

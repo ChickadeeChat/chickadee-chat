@@ -12,6 +12,7 @@ import { dragSidebar, toggleSidebarRail } from '../lib/panelLayout';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
 import type { RoomRefusal } from '../lib/currentRoom';
 import { RoomRow } from './sidebar/RoomRow';
+import { useRoomDrag } from '../hooks/useRoomDrag';
 import { FriendRow } from './sidebar/FriendRow';
 import { SidebarSelf } from './sidebar/SidebarSelf';
 import { RoomContextMenu } from './sidebar/RoomContextMenu';
@@ -72,6 +73,8 @@ interface SidebarProps {
   moderatorUserId?: string | null;
   /** Whether the local user owns the active Space. */
   amOwner?: boolean;
+  /** Drops room `id` before `beforeId` (null = end). Owner only, while connected. */
+  onReorderRooms?: (id: string, beforeId: string | null) => void;
   /** Bare ids of rooms currently locked to new entrants. */
   lockedRoomIds?: string[];
   /** Lock/unlock a room (owner any active room; moderator their own). */
@@ -124,6 +127,7 @@ export function Sidebar({
   ownerUserId,
   moderatorUserId,
   amOwner = false,
+  onReorderRooms,
   lockedRoomIds,
   onToggleRoomLock,
   onToggleRoomFeature,
@@ -151,6 +155,8 @@ export function Sidebar({
   // No rail without a Space: the Space picker is the whole sidebar there.
   const { navRef, handleResizeStart } = useSidebarResize(activeSpace != null, dragSidebar);
 
+  const { draggingId, over, onPointerDown } = useRoomDrag(onReorderRooms);
+
   const renderRoomRow = (r: Room): React.JSX.Element => (
     <RoomRow
       key={r.id}
@@ -171,6 +177,9 @@ export function Sidebar({
       onRoomSettings={onRoomSettings}
       locked={lockedRoomIds?.includes(r.id) ?? false}
       mini={mini}
+      onDragStart={onPointerDown}
+      dragging={draggingId === r.id}
+      dropEdge={over?.id === r.id ? (over.after ? 'after' : 'before') : null}
     />
   );
 

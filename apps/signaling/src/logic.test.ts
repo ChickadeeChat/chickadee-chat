@@ -125,9 +125,13 @@ describe('evaluateRoomsUpdate', () => {
     if (d2.ok) expect(d2.rooms[0]!.createdBy).toBeUndefined();
   });
 
-  it('a no-change update and pure reordering are always ok', () => {
+  it('room order belongs to the owner: a no-change update is ok, a non-owner reorder is not', () => {
     expect(evaluateRoomsUpdate([unstamped, mine], [unstamped, mine], false, 'me').ok).toBe(true);
-    expect(evaluateRoomsUpdate([unstamped, mine], [mine, unstamped], false, 'me').ok).toBe(true);
+    expect(evaluateRoomsUpdate([unstamped, mine], [mine, unstamped], false, 'me').ok).toBe(false);
+    const d = evaluateRoomsUpdate([unstamped, mine], [mine, unstamped], true, 'owner');
+    expect(d.ok && d.rooms.map((r) => r.id)).toEqual(['my-room', 'general']);
+    const swap = evaluateRoomsUpdate([unstamped, mine], [unstamped, { id: 'second', label: 'S', icon: 'i' }], false, 'me');
+    expect(swap.ok).toBe(true);
   });
 
   it('an anonymous (empty-userId) non-owner can change nothing', () => {

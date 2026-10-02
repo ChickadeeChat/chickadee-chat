@@ -723,6 +723,30 @@
   background: var(--veil-1);
 }
 
+.room-row--dragging {
+  opacity: 0.4;
+}
+
+/* In the 4px gap between rows, not on the pill: the active pill is orange already. */
+.room-row--drop-before::after,
+.room-row--drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--orange);
+  pointer-events: none;
+}
+
+.room-row--drop-before::after {
+  top: -3px;
+}
+
+.room-row--drop-after::after {
+  bottom: -3px;
+}
+
 /* Must match the hover rule's specificity, and come after it, or a hovered
    active row loses its orange to the veil. */
 .room-row--active .room-row__main,
@@ -8174,7 +8198,9 @@ button.space-banner-preview:has(img) {
    sounds-manager drag — fully our own CSS, so (unlike native HTML5 DnD) it
    can never flicker to the browser's default/not-allowed cursor. */
 body.soundboard-manager-dragging,
-body.soundboard-manager-dragging * {
+body.soundboard-manager-dragging *,
+body.room-dragging,
+body.room-dragging * {
   cursor: grabbing !important;
 }
 

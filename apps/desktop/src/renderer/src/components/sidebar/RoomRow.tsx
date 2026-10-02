@@ -28,6 +28,9 @@ interface RoomRowProps {
   locked?: boolean;
   /** The mini rail: an icon tile, its name and count in the tooltip. */
   mini?: boolean;
+  onDragStart?: (id: string, e: React.PointerEvent) => void;
+  dragging?: boolean;
+  dropEdge?: 'before' | 'after' | null;
 }
 
 export function RoomRow({
@@ -47,6 +50,9 @@ export function RoomRow({
   onRoomSettings,
   locked = false,
   mini = false,
+  onDragStart,
+  dragging = false,
+  dropEdge = null,
 }: RoomRowProps): React.JSX.Element {
   const active = r.id === currentRoomId;
   // Cleared when the flash ends, so a lock icon that mounts later can't replay it.
@@ -75,11 +81,16 @@ export function RoomRow({
   const full = occupancy >= cap;
 
   return (
-    <div key={r.id} className={`room-row${active ? ' room-row--active' : ''}`}>
+    <div
+      key={r.id}
+      data-room-id={r.id}
+      className={`room-row${active ? ' room-row--active' : ''}${dragging ? ' room-row--dragging' : ''}${dropEdge ? ` room-row--drop-${dropEdge}` : ''}`}
+    >
       <button
         className="room-row__main"
         title={mini ? `${r.label} (${occupancy}/${cap})${locked ? ', locked' : ''}` : undefined}
         aria-label={mini ? r.label : undefined}
+        onPointerDown={onDragStart && ((e) => onDragStart(r.id, e))}
         onClick={() => setRefused(onSelectRoom(r.id) ?? null)}
         onAnimationEnd={() => setRefused(null)}
         onContextMenu={(e) => {

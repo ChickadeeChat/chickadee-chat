@@ -1,4 +1,6 @@
-// Pure Space/room-list helpers shared by useSpaces and the space-rename flow.
+// Pure Space/room-list helpers shared by useSpaces, the space-rename flow and room reordering.
+
+import type { Room } from '@chickadee/shared';
 
 /** Slugify a Space name + random suffix into a shareable, collision-resistant id. */
 export function generateSpaceId(name: string): string {
@@ -15,4 +17,14 @@ export function parseSpaceName(code: string): string {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
   return parsed || 'Joined Space';
+}
+
+/** Moves room `id` before `beforeId` (null = end); the SAME array when nothing would change. */
+export function moveRoom(rooms: Room[], id: string, beforeId: string | null): Room[] {
+  const moving = rooms.find((r) => r.id === id);
+  if (!moving || beforeId === id) return rooms;
+  const rest = rooms.filter((r) => r.id !== id);
+  const at = beforeId === null ? -1 : rest.findIndex((r) => r.id === beforeId);
+  const next = at < 0 ? [...rest, moving] : [...rest.slice(0, at), moving, ...rest.slice(at)];
+  return next.every((r, i) => r === rooms[i]) ? rooms : next;
 }
