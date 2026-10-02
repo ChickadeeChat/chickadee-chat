@@ -229,7 +229,6 @@ describe('useSignaling inbound messages', () => {
     deliver({ type: 'space-fallbacks-state', spaceId: 'space1', urls: [1, 'wss://ok.example', 'javascript:alert(1)'] });
 
     expect(seen.at(-1)).toEqual({ type: 'space-fallbacks-state', spaceId: 'space1', urls: ['wss://ok.example'] });
-    expect(readPresence().spaceFallbackUrls).toEqual(['wss://ok.example']);
   });
 
   // Room chat's listener tokenizes the text for mentions, which threw on anything but a string.

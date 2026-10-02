@@ -21,7 +21,6 @@ beforeEach(() => {
     ...s,
     status: 'connected',
     selfId: 'self-1',
-    sharedFoldersOff: false,
     spacePresence: [member('s1', 'u1'), member('s2', 'u2'), member('self-1', store.getUserId())],
   }));
   writeSettings({
@@ -50,7 +49,7 @@ describe('useSharedFolderHost', () => {
     expect(readShareHost().audience).toBe('everyone');
     expect(notices()).toEqual([]);
 
-    act(() => writePresence((s) => ({ ...s, sharedFoldersOff: true })));
+    act(() => writeSettings({ spaces: [{ id: 'space-1', name: 'Den', signalingUrl: 'ws://x', sharedFoldersOff: true }] as never }));
     expect(shared()).toEqual({ shared: false });
     expect(readShareHost().audience).toBeUndefined();
   });

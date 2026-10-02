@@ -27,9 +27,6 @@ export const INITIAL: SignalingState = {
   moderatorId: null,
   mutedSoundboards: [],
   lockedRooms: [],
-  spaceLocked: false,
-  sharedFoldersOff: false,
-  spaceFallbackUrls: [],
   endpoint: '',
   usingFallback: false,
 };
@@ -96,9 +93,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         mutedSoundboards: msg.mutedSoundboards ?? [],
         // Space-scoped: omitted on a room-switch welcome, so omit-means-keep.
         lockedRooms: msg.lockedRooms ?? state.lockedRooms,
-        spaceLocked: msg.spaceLocked ?? state.spaceLocked,
-        sharedFoldersOff: msg.sharedFoldersOff ?? state.sharedFoldersOff,
-        spaceFallbackUrls: msg.fallbackSignalingUrls ?? state.spaceFallbackUrls,
       };
     case 'space-presence':
       return { ...state, spacePresence: msg.presence };
@@ -155,12 +149,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       const others = state.mutedSoundboards.filter((id) => id !== msg.userId);
       return { ...state, mutedSoundboards: msg.muted ? [...others, msg.userId] : others };
     }
-    case 'space-lock-state':
-      return { ...state, spaceLocked: msg.locked };
-    case 'space-shared-folders-state':
-      return { ...state, sharedFoldersOff: msg.off };
-    case 'space-fallbacks-state':
-      return { ...state, spaceFallbackUrls: msg.urls };
     case 'kicked':
       // Room-scope is handled by useSpaceSync (leaveRoom + notice); only a
       // space-scope kick/ban ends the session, like join-denied.

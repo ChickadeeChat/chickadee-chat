@@ -14,9 +14,6 @@ const BASE_STATE: SignalingState = {
   moderatorId: null,
   mutedSoundboards: [],
   lockedRooms: [],
-  spaceLocked: false,
-  sharedFoldersOff: false,
-  spaceFallbackUrls: [],
   endpoint: '',
   usingFallback: false,
 };
@@ -292,12 +289,8 @@ describe('applyPresenceUpdate', () => {
       peers: [],
       rooms: [],
       lockedRooms: ['gaming'],
-      spaceLocked: true,
-      sharedFoldersOff: true,
     } as ServerMessage);
     expect(fresh.lockedRooms).toEqual(['gaming']);
-    expect(fresh.spaceLocked).toBe(true);
-    expect(fresh.sharedFoldersOff).toBe(true);
 
     // A room-switch welcome omits the space fields — they must survive.
     const switched = applyPresenceUpdate(fresh, {
@@ -308,8 +301,6 @@ describe('applyPresenceUpdate', () => {
       moderatorId: 'me',
     } as ServerMessage);
     expect(switched.lockedRooms).toEqual(['gaming']);
-    expect(switched.spaceLocked).toBe(true);
-    expect(switched.sharedFoldersOff).toBe(true);
   });
 
   it('moderator-state sets the holder', () => {
@@ -351,23 +342,14 @@ describe('applyPresenceUpdate', () => {
     expect(unlocked.lockedRooms).toEqual([]);
   });
 
-  it('space-shared-folders-state replaces the switch', () => {
-    const off = applyPresenceUpdate(BASE_STATE, { type: 'space-shared-folders-state', spaceId: 's', off: true } as ServerMessage);
-    expect(off.sharedFoldersOff).toBe(true);
-    const on = applyPresenceUpdate(off, { type: 'space-shared-folders-state', spaceId: 's', off: false } as ServerMessage);
-    expect(on.sharedFoldersOff).toBe(false);
-  });
-
-  it('space-lock-state replaces the switch; ban-state is not presence', () => {
-    const locked = applyPresenceUpdate(BASE_STATE, { type: 'space-lock-state', spaceId: 's', locked: true } as ServerMessage);
-    expect(locked.spaceLocked).toBe(true);
+  it('ban-state is not presence', () => {
     // The ban list lives on the saved Space record (lib/spaceSync.ts).
-    const banned = applyPresenceUpdate(locked, {
+    const banned = applyPresenceUpdate(BASE_STATE, {
       type: 'ban-state',
       spaceId: 's',
       bannedUsers: [{ userId: 'u1', displayName: 'Troll' }],
     } as ServerMessage);
-    expect(banned).toBe(locked);
+    expect(banned).toBe(BASE_STATE);
   });
 
   it('kicked scope:space is terminal, like join-denied, with a reason-specific message', () => {

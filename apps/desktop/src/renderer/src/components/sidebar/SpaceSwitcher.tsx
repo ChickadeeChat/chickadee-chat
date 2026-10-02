@@ -19,8 +19,6 @@ interface SpaceSwitcherProps {
   onSpaceSettings: (id: string) => void;
   /** Local stable userId: active-space owner check for ownership actions. */
   myUserId: string;
-  /** Whether the active space is currently locked. */
-  spaceLocked?: boolean;
   onToggleSpaceLock?: (locked: boolean) => void;
   /** The mini rail: the header shows only its chevron, and opening the menu leaves the rail through `onExpand`. */
   mini: boolean;
@@ -41,7 +39,6 @@ export function SpaceSwitcher({
   onDeleteSpace,
   onSpaceSettings,
   myUserId,
-  spaceLocked,
   onToggleSpaceLock,
   mini,
   onExpand,
@@ -220,7 +217,7 @@ export function SpaceSwitcher({
           menu={{ space: activeSpace, x: ctxMenu.x, y: ctxMenu.y }}
           isOwned={!!myUserId && activeSpace.ownerId === myUserId}
           isHeader={true}
-          locked={spaceLocked}
+          locked={activeSpace.locked ?? false}
           onToggleLock={onToggleSpaceLock}
           onSpaceSettings={onSpaceSettings}
           onCopyCode={(id) => {

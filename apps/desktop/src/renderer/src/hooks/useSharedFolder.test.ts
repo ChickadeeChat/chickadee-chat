@@ -59,11 +59,14 @@ beforeEach(() => {
   folder.status = { state: 'ready' };
   writeSetting('sharedFolderEnabled', true);
   writeSetting('activeSpaceId', 'space-1');
+  writeSetting('spaces', [{ id: 'space-1', name: 'Den', signalingUrl: 'ws://x' }] as never);
   writeSetting('sharedFolderSpaces', { 'space-1': 'everyone' });
   writeSetting('trustedFolderViewers', []);
   writeSetting('transferLimitScope', 'room');
   writeSetting('downloadLimitMbps', 25);
 });
+const switchFoldersOff = () =>
+  writeSetting('spaces', [{ id: 'space-1', name: 'Den', signalingUrl: 'ws://x', sharedFoldersOff: true }] as never);
 afterEach(() => {
   cleanup();
   restoreRtc();
@@ -152,7 +155,7 @@ describe('shared folder host: who gets served', () => {
   it('answers off while sharing is not live, the Space is switched off, or the Space was never set', () => {
     for (const [name, setUp] of [
       ['not live', () => (folder.status = { state: 'error' })],
-      ['switched off', () => writePresence((s) => ({ ...s, sharedFoldersOff: true }))],
+      ['switched off', switchFoldersOff],
       ['never set', () => writeSetting('sharedFolderSpaces', { 'space-2': 'everyone' })],
     ] as const) {
       folder.status = { state: 'ready' };
@@ -239,7 +242,7 @@ describe('shared folder host: revocation', () => {
   it("ends everything when the owner switches the Space's shared folders off", () => {
     const { deliver, cancels } = mount();
     deliver('peer-0', download('r0'));
-    act(() => writePresence((s) => ({ ...s, sharedFoldersOff: true })));
+    act(switchFoldersOff);
     expect(cancels('r0')[0]).toMatchObject({ reason: 'off' });
     expect(FakePeerConnection.instances[0].closed).toBe(true);
   });
@@ -348,7 +351,7 @@ describe('shared folder requester', () => {
         result = r;
       });
     });
-    act(() => writePresence((s) => ({ ...s, sharedFoldersOff: true })));
+    act(switchFoldersOff);
     await flush();
     expect(result).toEqual({ error: 'off' });
   });

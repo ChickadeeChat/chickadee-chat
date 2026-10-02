@@ -32,12 +32,8 @@ interface SpaceSettingsModalProps {
   onClose: () => void;
   /** Whether the app is live-connected to THIS space (moderation actions need the live socket). */
   isLive: boolean;
-  /** Whether this Space is currently locked to newcomers (live value when connected, else persisted). */
-  spaceLocked: boolean;
   /** Owner-only: lock/unlock the Space to newcomers. */
   onToggleSpaceLock: (locked: boolean) => void;
-  /** Live value when connected, else persisted, like `spaceLocked`. */
-  sharedFoldersOff: boolean;
   /** Owner-only. */
   onToggleSharedFoldersOff: (off: boolean) => void;
   /** Online space members (≠ self) offered as transfer targets. */
@@ -46,8 +42,6 @@ interface SpaceSettingsModalProps {
   onTransferOwnership: (toUserId: string) => void;
   /** Owner-only: lift a ban. */
   onUnban: (userId: string) => void;
-  /** The Space's synced backup signaling servers (owner-managed). */
-  fallbackSignalingUrls: string[];
   /** Owner-only: live-send a new backup list to every member (not batched into onSave). */
   onSaveFallbacks: (urls: string[]) => void;
   onDeleteSpace: (spaceId: string) => void;
@@ -60,14 +54,11 @@ export function SpaceSettingsModal({
   onClaimOwnership,
   onClose,
   isLive,
-  spaceLocked,
   onToggleSpaceLock,
-  sharedFoldersOff,
   onToggleSharedFoldersOff,
   onlineMembers,
   onTransferOwnership,
   onUnban,
-  fallbackSignalingUrls,
   onSaveFallbacks,
   onDeleteSpace,
 }: SpaceSettingsModalProps): React.JSX.Element {
@@ -187,9 +178,9 @@ export function SpaceSettingsModal({
       {activeTab === 'moderation' && (
         <SpaceModerationTab
           isLive={isLive}
-          spaceLocked={spaceLocked}
+          spaceLocked={space.locked ?? false}
           onToggleSpaceLock={onToggleSpaceLock}
-          sharedFoldersOff={sharedFoldersOff}
+          sharedFoldersOff={space.sharedFoldersOff ?? false}
           onToggleSharedFoldersOff={onToggleSharedFoldersOff}
           onlineMembers={onlineMembers}
           onTransferOwnership={onTransferOwnership}
@@ -207,7 +198,7 @@ export function SpaceSettingsModal({
           urlError={urlError}
           isOwner={isOwner}
           isLive={isLive}
-          fallbackSignalingUrls={fallbackSignalingUrls}
+          fallbackSignalingUrls={space.fallbackSignalingUrls ?? []}
           onSaveFallbacks={onSaveFallbacks}
         />
       )}

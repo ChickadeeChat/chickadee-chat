@@ -41,8 +41,6 @@ interface SidebarProps {
   onJoinSpace: () => void;
   onDeleteSpace: (id: string) => void;
   onSpaceSettings: (id: string) => void;
-  /** Whether the active space is currently locked. */
-  spaceLocked?: boolean;
   onToggleSpaceLock?: (locked: boolean) => void;
 
   micEnabled: boolean;
@@ -108,7 +106,6 @@ export function Sidebar({
   onJoinSpace,
   onDeleteSpace,
   onSpaceSettings,
-  spaceLocked,
   onToggleSpaceLock,
 
   micEnabled,
@@ -190,7 +187,6 @@ export function Sidebar({
         onDeleteSpace={onDeleteSpace}
         onSpaceSettings={onSpaceSettings}
         myUserId={store.getUserId()}
-        spaceLocked={spaceLocked}
         onToggleSpaceLock={onToggleSpaceLock}
       />
 

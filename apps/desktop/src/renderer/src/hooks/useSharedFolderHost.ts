@@ -27,12 +27,10 @@ export function useSharedFolderHost(args: { setMirror: SetMirror; send: (message
   const [viewers] = useSetting('trustedFolderViewers');
   const [spaceId] = useSetting('activeSpaceId');
   const [records] = useSetting('spaces');
-  const connected = usePresence((s) => s.status === 'connected');
-  const liveOff = usePresence((s) => s.sharedFoldersOff);
   const ready = useSharedFolderStatus(false)?.state === 'ready';
   const record = records.find((s) => s.id === spaceId);
   const spaceName = record?.name;
-  const spaceOff = connected ? liveOff : (record?.sharedFoldersOff ?? false);
+  const spaceOff = record?.sharedFoldersOff ?? false;
   const host = useMemo(
     () => shareHost({ enabled, ready, spaceId, spaceName, spaceOff, spaces, viewers }),
     [enabled, ready, spaceId, spaceName, spaceOff, spaces, viewers],

@@ -55,16 +55,6 @@ export interface SignalingState {
   mutedSoundboards: string[];
   /** Bare ids of this Space's rooms currently locked to new entrants. */
   lockedRooms: string[];
-  spaceLocked: boolean;
-  /** The Space's owner switched shared folders off. */
-  sharedFoldersOff: boolean;
-  /**
-   * The Space's backup signaling servers, owner-managed and mirrored to every
-   * member. Persisted locally by all of them, because this list can't be
-   * delivered through the server it exists to replace — it has to be on disk
-   * before the outage.
-   */
-  spaceFallbackUrls: string[];
   /**
    * The endpoint this connection is currently using, '' before the first
    * attempt. Surfaced rather than kept internal because failover is otherwise

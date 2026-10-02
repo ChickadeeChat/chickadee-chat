@@ -135,9 +135,6 @@ export function App(): React.JSX.Element {
   const spacePresence = usePresence((s) => s.spacePresence);
   const lockedRooms = usePresence((s) => s.lockedRooms);
   const mutedSoundboards = usePresence((s) => s.mutedSoundboards);
-  const liveSpaceLocked = usePresence((s) => s.spaceLocked);
-  const liveSharedFoldersOff = usePresence((s) => s.sharedFoldersOff);
-  const liveFallbackUrls = usePresence((s) => s.spaceFallbackUrls);
   const connectionError = usePresence((s) => s.error);
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
@@ -1059,7 +1056,6 @@ export function App(): React.JSX.Element {
           onJoinSpace={() => setSpaceSetup('join')}
           onDeleteSpace={deleteSpace}
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
-          spaceLocked={status === 'connected' ? liveSpaceLocked : (spaces.find((s) => s.id === currentSpaceId)?.locked ?? false)}
           onToggleSpaceLock={toggleSpaceLock}
           micEnabled={micButtonOn}
           hasMic={!!mesh.localStream}
@@ -1529,19 +1525,11 @@ export function App(): React.JSX.Element {
             onEdit={(edit) => editSpace(space.id, edit)}
             onClaimOwnership={claimOwnership}
             isLive={live}
-            spaceLocked={live ? liveSpaceLocked : space.locked ?? false}
             onToggleSpaceLock={toggleSpaceLock}
-            sharedFoldersOff={live ? liveSharedFoldersOff : space.sharedFoldersOff ?? false}
             onToggleSharedFoldersOff={setSpaceSharedFoldersOff}
             onlineMembers={onlineMembers}
             onTransferOwnership={transferOwnership}
             onUnban={unbanUser}
-            fallbackSignalingUrls={
-              // Prefer the live socket's copy while connected (it reflects an
-              // edit the instant the server echoes it); fall back to the
-              // persisted mirror for a Space we aren't currently connected to.
-              live ? liveFallbackUrls : space.fallbackSignalingUrls ?? []
-            }
             onSaveFallbacks={saveSpaceFallbacks}
             onClose={() => setSpaceSettingsTarget(null)}
             onDeleteSpace={(id) => {
