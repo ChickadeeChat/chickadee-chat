@@ -6970,9 +6970,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Mic Volume & Level Meter ──────────────────────────────── */
-/* `.slider-wrap` = a width-capped slider column without a meter (settings sliders
-   that previously borrowed `.mic-control-wrap`). */
-.mic-control-wrap,
+/* `.slider-wrap` = a width-capped slider column. */
 .slider-wrap {
   display: flex;
   flex-direction: column;
