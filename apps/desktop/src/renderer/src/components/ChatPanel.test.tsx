@@ -48,7 +48,7 @@ const identities = new Map<string, ChatIdentity>([
   ['u-me', { name: 'Me', color: '#3366ff', avatarUrl: null, role: 'owner' }],
 ]);
 const memberNames = ['Ada'];
-const handlers = { onSend: vi.fn(), onDeleteLocal: vi.fn(), onLoadImage: vi.fn(), onImageError: vi.fn() };
+const handlers = { onSend: vi.fn(), onDeleteLocal: vi.fn(), onLoadImage: vi.fn() };
 
 const panel = (messages: ChatMessage[], imageStateFor: (hash: string) => ChatImageState) => (
   <ChatPanel

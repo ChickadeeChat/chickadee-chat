@@ -4,6 +4,7 @@ import { leaveRoom } from '../lib/currentRoom';
 import { playCue } from '../lib/sfx';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
 import { decideSpaceSync } from '../lib/spaceSync';
+import { showToast } from '../lib/toasts';
 
 interface UseSpaceSyncOpts {
   subscribe: (fn: (msg: ServerMessage) => void) => () => void;
@@ -13,7 +14,6 @@ interface UseSpaceSyncOpts {
   /** The seed is once per CONNECTION, so a reconnect re-arms it. */
   connected: boolean;
   userId: string;
-  setModNotice: (notice: string) => void;
   removeSpace: (spaceId: string) => void;
 }
 
@@ -66,11 +66,11 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
       }
       if (r.roomKickNotice) {
         leaveRoom();
-        opts.setModNotice(r.roomKickNotice);
+        showToast(r.roomKickNotice, { ms: 4000 });
       }
       if (r.removal) {
         opts.removeSpace(r.removal.spaceId);
-        opts.setModNotice(r.removal.notice);
+        showToast(r.removal.notice, { ms: 4000 });
       }
     });
   }, [o.subscribe]);

@@ -104,7 +104,7 @@ function setStatus(patch: Partial<SoundboardLibraryStatus>): void {
 const NOTICE_MS = 3000;
 const noticeTimers: Partial<Record<'addError' | 'notice', ReturnType<typeof setTimeout>>> = {};
 
-/** A new message restarts its timer, as useAutoClearError does. */
+/** A new message restarts its timer, as showToast does. */
 function flash(key: 'addError' | 'notice', message: string | SoundboardLibraryNotice): void {
   clearTimeout(noticeTimers[key]);
   setStatus({ [key]: message } as Partial<SoundboardLibraryStatus>);

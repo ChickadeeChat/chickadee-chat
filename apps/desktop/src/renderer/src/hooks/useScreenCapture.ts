@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { SetMirror } from '../lib/localPeer';
-import { useAutoClearError } from './useAutoClearError';
+import { showToast } from '../lib/toasts';
 import type { Outbound } from '../webrtc/peerLink';
 import type { MediaProfile } from '../webrtc/mediaProfile';
 
@@ -16,7 +16,6 @@ export interface ScreenCaptureArgs {
 export interface ScreenCapture {
   sharingScreen: boolean;
   localScreenStream: MediaStream | null;
-  screenError: string | null;
   startScreenShare: (sourceId: string, withAudio: boolean) => void;
   stopScreenShare: () => void;
   /** Full reset for mesh teardown — unlike stopScreenShare, drops the wire
@@ -35,7 +34,6 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
 
   const [sharingScreen, setSharingScreen] = useState(false);
   const [localScreenStream, setLocalScreenStream] = useState<MediaStream | null>(null);
-  const [screenError, setScreenError] = useAutoClearError();
 
   const screenStreamRef = useRef<MediaStream | null>(null);
   // Capture tracks are swapped into this ONE MediaStream so its id (the SDP
@@ -86,10 +84,8 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
   const startScreenShare = useCallback(
     (sourceId: string, withAudio: boolean) => {
       if (sharingScreenRef.current || startingRef.current) return;
-      setScreenError(null);
-
       if (!window.chickadee?.setShareSource) {
-        setScreenError('Screen sharing is unavailable (preload bridge not loaded).');
+        showToast('Screen sharing is unavailable (preload bridge not loaded).');
         return;
       }
 
@@ -189,7 +185,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
           setLocalScreenStream(screen);
         } catch (err) {
           console.error('screen share failed', err);
-          setScreenError('Could not start screen share.');
+          showToast('Could not start screen share.');
           void window.chickadee?.stopScreenAudioCapture?.();
         } finally {
           startingRef.current = false;
@@ -216,9 +212,9 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
     return window.chickadee?.onScreenAudioCaptureEnded?.(() => {
       if (!screenAudioGeneratorRef.current) return;
       stopScreenAudioGenerator();
-      setScreenError('Screen audio capture ended unexpectedly (the shared window may have closed).');
+      showToast('Screen audio capture ended unexpectedly (the shared window may have closed).');
     });
-  }, [stopScreenAudioGenerator, setScreenError]);
+  }, [stopScreenAudioGenerator]);
 
   const resetScreenState = useCallback(() => {
     const screen = screenStreamRef.current;
@@ -236,13 +232,11 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
     sharingScreenRef.current = false;
     setSharingScreen(false);
     setLocalScreenStream(null);
-    setScreenError(null);
-  }, [setScreenError]);
+  }, []);
 
   return {
     sharingScreen,
     localScreenStream,
-    screenError,
     startScreenShare,
     stopScreenShare,
     resetScreenState,

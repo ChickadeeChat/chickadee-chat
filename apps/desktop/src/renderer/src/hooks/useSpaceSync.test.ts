@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readToasts, resetToasts } from '../lib/toasts';
 import type { BannedUser, NonMirrorMessage, Room, ServerMessage, SpaceInfo } from '@chickadee/shared';
 
 const playCue = vi.fn((..._a: unknown[]) => true);
@@ -43,13 +44,13 @@ const subscribe = (fn: (msg: ServerMessage) => void) => {
   };
 };
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
-const setModNotice = vi.fn();
 const removeSpace = vi.fn();
 
 beforeEach(() => {
   listeners.clear();
   vi.clearAllMocks();
   resetCurrentRoom();
+  resetToasts();
 });
 
 /**
@@ -69,7 +70,6 @@ function mount(space: Partial<SpaceInfo> = {}) {
         currentRoomId: 'general',
         connected,
         userId: ME,
-        setModNotice,
         removeSpace,
       }),
     { initialProps: { connected: true } },
@@ -225,7 +225,7 @@ describe('the Space record, as the wire reaches it', () => {
     emit({ type: 'kicked', scope: 'room', reason: 'kicked' });
 
     expect(readCurrentRoom()).toBeNull();
-    expect(setModNotice).toHaveBeenCalledWith('You were removed from the room.');
+    expect(readToasts().map((t) => t.text)).toEqual(['You were removed from the room.']);
   });
 
   it('removes the Space on a Space ban, with a notice', () => {
@@ -234,7 +234,7 @@ describe('the Space record, as the wire reaches it', () => {
     emit({ type: 'kicked', scope: 'space', spaceId: SPACE, reason: 'banned' });
 
     expect(removeSpace).toHaveBeenCalledWith(SPACE);
-    expect(setModNotice).toHaveBeenCalledWith('You were banned from Lounge.');
+    expect(readToasts().map((t) => t.text)).toEqual(['You were banned from Lounge.']);
   });
 });
 

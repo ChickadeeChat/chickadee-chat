@@ -31,7 +31,6 @@ interface ChatPanelProps {
   imageStateFor: (hash: string) => ChatImageState;
   /** Explicit user request for one image — click-to-load, and the retry. */
   onLoadImage: (image: ChatImageMeta, fromUserId: string) => void;
-  onImageError: (message: string) => void;
   /** Live name/color/avatar per userId, including the local user. Memoized upstream. */
   identities: Map<string, ChatIdentity>;
   selfName: string;
@@ -49,7 +48,6 @@ export function ChatPanel({
   onDeleteLocal,
   imageStateFor,
   onLoadImage,
-  onImageError,
   identities,
   selfName,
   memberNames,
@@ -367,7 +365,6 @@ export function ChatPanel({
         onSend={onSend}
         disabled={chatOff}
         imagesEnabled={imagesEnabled}
-        onImageError={onImageError}
         attachRef={attachRef}
         memberNames={memberNames}
         replyToId={replyToId}

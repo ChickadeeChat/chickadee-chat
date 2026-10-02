@@ -5,7 +5,7 @@ import { setMicAnalyser } from '../lib/micLevel';
 import { writeTransmitting } from '../lib/transmit';
 import { createMicProcessingGraph, isStaleDeviceError } from '../webrtc/mediaConstraints';
 import { deriveMediaProfile, type MediaProfile } from '../webrtc/mediaProfile';
-import { useAutoClearError } from './useAutoClearError';
+import { showToast } from '../lib/toasts';
 import type { Outbound } from '../webrtc/peerLink';
 
 export interface LocalMediaArgs {
@@ -18,7 +18,6 @@ export interface LocalMediaArgs {
 
 export interface LocalMedia {
   localStream: MediaStream | null;
-  micError: string | null;
   ensureLocalStream: () => Promise<MediaStream | null>;
   /** Opens the mic unless it is open: on entering a room, for Settings, and to retry a failed one. */
   prepareMedia: () => void;
@@ -45,7 +44,6 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   const rawStreamRef = useRef<MediaStream | null>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [micError, setMicError] = useAutoClearError();
 
   const localStreamRef = useRef<MediaStream | null>(null);
   const localStreamPromiseRef = useRef<Promise<MediaStream | null> | null>(null);
@@ -73,7 +71,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     setLocalStream(null);
     setOutbound({ mic: null });
     writeTransmitting(false);
-    setMicError('Microphone disconnected.');
+    showToast('Microphone disconnected.');
   }, []);
 
   // Acquire a mic stream for `deviceId`, falling back once to the system
@@ -145,7 +143,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
       })
       .catch((err) => {
         console.error('getUserMedia failed', err);
-        setMicError('No microphone available. You are in listen-only mode.');
+        showToast('No microphone available. You are in listen-only mode.');
         localStreamRef.current = null;
         setMicAnalyser(null);
         // Don't wedge every future attempt on this one failure — clearing the
@@ -264,7 +262,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
       } catch (err) {
         if (seq !== switchSeqRef.current) return;
         console.error('input device switch failed', err);
-        setMicError('Could not switch microphone. Check the device is still connected.');
+        showToast('Could not switch microphone. Check the device is still connected.');
       }
     })();
   }, [acquireMicStream, handleMicTrackEnded]);
@@ -296,12 +294,10 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     setMicAnalyser(null);
     setLocalStream(null);
     writeTransmitting(false);
-    setMicError(null);
-  }, [setMicError]);
+  }, []);
 
   return {
     localStream,
-    micError,
     ensureLocalStream,
     prepareMedia,
     setMicEnabled: setMicEnabledExt,

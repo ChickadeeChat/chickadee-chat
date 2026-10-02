@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { cleanup, renderHook, act } from '@testing-library/react';
 import type { Peer } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
+import { readToasts, resetToasts } from '../lib/toasts';
 import { useStageSpotlight, type StageSpotlightArgs } from './useStageSpotlight';
 import type { MessageListener, SignalingState } from './useSignaling';
 
@@ -11,7 +12,10 @@ const peers = [
   { id: 'peer-c', displayName: 'Cara' },
 ] as unknown as Peer[];
 
+afterEach(cleanup);
+
 beforeEach(() => {
+  resetToasts();
   resetPresence();
   writePresence((s) => ({ ...s, peers }));
 });
@@ -29,7 +33,6 @@ function setup(initial: Patch = {}) {
     claimSpotlight: vi.fn(),
     releaseSpotlight: vi.fn(),
     stopScreenShare: vi.fn(),
-    onTakenOver: vi.fn(),
     subscribe: vi.fn((l: MessageListener) => {
       listener = l;
       return () => {};
@@ -69,7 +72,7 @@ describe('useStageSpotlight', () => {
     s.update({ spotlightHolderId: 'self' });
     s.update({ spotlightHolderId: 'peer-b' });
     expect(s.stopScreenShare).toHaveBeenCalledTimes(1);
-    expect(s.onTakenOver).toHaveBeenCalledWith('Bob');
+    expect(readToasts()).toEqual([{ text: 'Bob took over the stage', info: true }]);
   });
 
   it('keeps a taken-over camera running', () => {
@@ -77,7 +80,7 @@ describe('useStageSpotlight', () => {
     act(() => s.result.current.spotlightCamera());
     s.update({ spotlightHolderId: 'self' });
     s.update({ spotlightHolderId: 'peer-b' });
-    expect(s.onTakenOver).toHaveBeenCalledWith('Bob');
+    expect(readToasts()).toEqual([{ text: 'Bob took over the stage', info: true }]);
     expect(s.stopScreenShare).not.toHaveBeenCalled();
   });
 
@@ -94,7 +97,7 @@ describe('useStageSpotlight', () => {
     const s = setup({ spotlightHolderId: 'self' });
     s.update({ spotlightHolderId: null });
     s.update({ spotlightHolderId: 'peer-b' });
-    expect(s.onTakenOver).not.toHaveBeenCalled();
+    expect(readToasts()).toEqual([]);
   });
 
   it('treats the next room holder as no take-over after a room switch', () => {
@@ -102,7 +105,7 @@ describe('useStageSpotlight', () => {
     s.update({ spotlightHolderId: 'self' });
     s.update({ currentRoomId: 'room-2' });
     s.update({ spotlightHolderId: 'peer-c' });
-    expect(s.onTakenOver).not.toHaveBeenCalled();
+    expect(readToasts()).toEqual([]);
     expect(s.stopScreenShare).not.toHaveBeenCalled();
   });
 

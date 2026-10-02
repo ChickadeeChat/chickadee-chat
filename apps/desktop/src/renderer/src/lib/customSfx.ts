@@ -68,7 +68,7 @@ export function chooseCustomSfx(slot: CustomSfxSlot): void {
     write({ busy: null });
     if (!result) return; // dialog cancelled
     if ('error' in result) {
-      // A new message restarts the clock, as useAutoClearError does.
+      // A new message restarts the clock, as showToast does.
       clearTimeout(errorTimer);
       write({ error: `Couldn't process that file: ${result.error}` });
       errorTimer = setTimeout(() => write({ error: null }), ERROR_MS);

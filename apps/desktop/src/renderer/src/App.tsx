@@ -21,7 +21,8 @@ import { atRoomQuota, clickRoom, createRoom, leaveRoom } from './lib/currentRoom
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useRoomChat } from './hooks/useRoomChat';
-import { useAutoClearError } from './hooks/useAutoClearError';
+import { showToast } from './lib/toasts';
+import { Toasts } from './components/Toasts';
 import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
 import { useCustomStatus } from './hooks/useCustomStatus';
@@ -137,7 +138,6 @@ export function App(): React.JSX.Element {
   const spacePresence = usePresence((s) => s.spacePresence);
   const lockedRooms = usePresence((s) => s.lockedRooms);
   const mutedSoundboards = usePresence((s) => s.mutedSoundboards);
-  const connectionError = usePresence((s) => s.error);
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
   const [outputDeviceId] = useSetting('outputDeviceId');
@@ -328,9 +328,6 @@ export function App(): React.JSX.Element {
     spawnFloat: floatParticles.spawn,
   });
 
-  const [chatImageError, setChatImageError] = useAutoClearError();
-  const [stageNotice, setStageNotice] = useAutoClearError(4000);
-
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
   useEffect(() => setTransferInRoom(inRoom), [inRoom]);
@@ -380,8 +377,6 @@ export function App(): React.JSX.Element {
     amOwner,
     amModerator,
     moderatorUserId,
-    modNotice,
-    setModNotice,
     userMenu,
     setUserMenu,
     openUserMenu,
@@ -417,7 +412,6 @@ export function App(): React.JSX.Element {
     currentRoomId,
     connected: status === 'connected',
     userId,
-    setModNotice,
     removeSpace: (spaceId) => {
       deleteSpace(spaceId);
       // A settings target left pointing at a removed Space would still count as an open overlay.
@@ -435,7 +429,7 @@ export function App(): React.JSX.Element {
   function submitRoom(label: string, icon: string): string | null {
     const refusal = createRoom(label, icon, editRooms);
     if (refusal === 'taken') return 'A room with that name already exists.';
-    if (refusal === 'quota') setModNotice(ROOM_QUOTA_NOTICE);
+    if (refusal === 'quota') showToast(ROOM_QUOTA_NOTICE, { ms: 4000 });
     setCreateOpen(false);
     return null;
   }
@@ -491,7 +485,6 @@ export function App(): React.JSX.Element {
       stopScreenShare: mesh.stopScreenShare,
       cameraEnabled: mesh.cameraEnabled,
       currentRoomId,
-      onTakenOver: (holderName) => setStageNotice(`${holderName} took over the stage`),
     });
 
   // P2P file transfers to space members (USERS-row send button + drag-drop +
@@ -515,8 +508,8 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (!browseTarget || browsableUserIds.has(browseTarget.userId)) return;
     setBrowseTarget(null);
-    setModNotice(`${browseTarget.name}'s shared folder is no longer available.`);
-  }, [browseTarget, browsableUserIds, setModNotice]);
+    showToast(`${browseTarget.name}'s shared folder is no longer available.`, { ms: 4000 });
+  }, [browseTarget, browsableUserIds]);
 
   // electron-updater bridge (NSIS-installed builds only — no-op on portable/dev).
   const appUpdate = useAppUpdate();
@@ -859,10 +852,6 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [escapeReserved, inRoom, onboardingNeeded, chatEnabled, chatOpen, setChatVisible]);
 
-  const errors = [mesh.micError, mesh.cameraError, mesh.screenError, chatImageError, modNotice].filter(Boolean);
-  const showReconnecting = status === 'reconnecting';
-  const showConnError = (status === 'error' || status === 'kicked') && !!connectionError;
-
   // Live name/color/avatar per userId, so a rename applies to old messages
   // rather than them keeping a receive-time snapshot forever.
   //
@@ -930,7 +919,6 @@ export function App(): React.JSX.Element {
         onDeleteLocal={chat.deleteLocal}
         imageStateFor={chat.imageStateFor}
         onLoadImage={chat.loadImage}
-        onImageError={setChatImageError}
         identities={chatIdentities}
         selfName={displayName}
         memberNames={chatMemberNames}
@@ -1001,7 +989,7 @@ export function App(): React.JSX.Element {
           onCreateRoom={() => {
             // Said before the modal opens rather than on a submit the server would bounce.
             if (atRoomQuota()) {
-              setModNotice(ROOM_QUOTA_NOTICE);
+              showToast(ROOM_QUOTA_NOTICE, { ms: 4000 });
               return;
             }
             setCreateOpen(true);
@@ -1174,7 +1162,7 @@ export function App(): React.JSX.Element {
                 anchorRect={menus.open.anchor}
                 hasCamera={cameraAvailable}
                 onNoCamera={() => {
-                  mesh.setCameraError("No camera detected.");
+                  showToast('No camera detected.');
                   menus.close();
                 }}
               />
@@ -1221,35 +1209,7 @@ export function App(): React.JSX.Element {
           </div>
         )}
 
-        {(errors.length > 0 || stageNotice || showReconnecting || showConnError) && (() => {
-          const activeToastAnchor = menus.open?.anchor;
-
-          const toastStyle: React.CSSProperties | undefined = activeToastAnchor
-            ? { left: `${activeToastAnchor.left + activeToastAnchor.width / 2}px` }
-            : undefined;
-
-          return (
-            <div className="toasts" style={toastStyle}>
-            {showConnError && (
-              <div className="toast toast--conn">
-                <span>{connectionError}</span>
-                {status === 'error' && (
-                  <button type="button" className="btn btn--primary toast__action" onClick={signaling.reconnect}>
-                    Reconnect
-                  </button>
-                )}
-              </div>
-            )}
-            {showReconnecting && <div className="toast toast--info">Reconnecting…</div>}
-            {stageNotice && <div className="toast toast--info">{stageNotice}</div>}
-            {errors.map((e, i) => (
-              <div key={i} className="toast">
-                {e}
-              </div>
-            ))}
-          </div>
-          );
-        })()}
+        <Toasts anchor={menus.open?.anchor} onReconnect={signaling.reconnect} />
       </div>
       </div>
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
+import { showToast } from '../lib/toasts';
 import { usePresence } from './usePresence';
 
 export interface StageSpotlightArgs {
@@ -11,7 +12,6 @@ export interface StageSpotlightArgs {
   stopScreenShare: () => void;
   cameraEnabled: boolean;
   currentRoomId: string | null;
-  onTakenOver: (holderName: string) => void;
 }
 
 export interface StageSpotlight {
@@ -38,7 +38,6 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
     stopScreenShare,
     cameraEnabled,
     currentRoomId,
-    onTakenOver,
   } = args;
 
   // Take-over prompt: set when our (non-force) claim lost to the current holder.
@@ -118,7 +117,7 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
       desiredStageKindRef.current = null;
       if (wasOurs) {
         if (lostKind === 'screen') stopScreenShare();
-        onTakenOver(holderName(spotlightHolderId));
+        showToast(`${holderName(spotlightHolderId)} took over the stage`, { info: true, ms: 4000 });
       }
     }
     // Holder changes only: a re-run while someone else holds the stage would

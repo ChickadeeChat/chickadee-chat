@@ -22,7 +22,7 @@ import {
   type HealthUi,
   type LinkHealth,
 } from '../webrtc/connectionHealthPolicy';
-import { useAutoClearError } from './useAutoClearError';
+import { showToast } from '../lib/toasts';
 import { useScreenCapture } from './useScreenCapture';
 import { useLocalMedia } from './useLocalMedia';
 import { useSetting } from './useSetting';
@@ -56,12 +56,8 @@ export interface PeerMesh {
   /** Our camera, for our own view. */
   localCameraStream: MediaStream | null;
   localScreenStream: MediaStream | null;
-  /** Set when we couldn't get a mic (listen-only fallback). */
-  micError: string | null;
   cameraEnabled: boolean;
-  cameraError: string | null;
   sharingScreen: boolean;
-  screenError: string | null;
   remote: Record<PeerId, RemoteMedia>;
   /** Opens the mic unless it is open; App retries a failed one with it after a device appears. */
   prepareMedia: () => void;
@@ -69,7 +65,6 @@ export interface PeerMesh {
   toggleCamera: () => void;
   startScreenShare: (sourceId: string, withAudio: boolean) => void;
   stopScreenShare: () => void;
-  setCameraError: (error: string | null) => void;
 }
 
 /** The stage inputs come from App; the capture and encoding settings the mesh reads itself. */
@@ -195,7 +190,6 @@ export function usePeerMesh(
 
   const [localCameraStream, setLocalCameraStream] = useState<MediaStream | null>(null);
   const cameraEnabled = localCameraStream != null;
-  const [cameraError, setCameraError] = useAutoClearError();
   const [remote, setRemote] = useState<Record<PeerId, RemoteMedia>>({});
 
   const remotePeersRef = useRef<Map<PeerId, RemotePeer>>(new Map());
@@ -214,7 +208,6 @@ export function usePeerMesh(
   const {
     sharingScreen,
     localScreenStream,
-    screenError,
     startScreenShare,
     stopScreenShare,
     resetScreenState,
@@ -222,7 +215,6 @@ export function usePeerMesh(
 
   const {
     localStream,
-    micError,
     ensureLocalStream,
     prepareMedia,
     setMicEnabled,
@@ -429,7 +421,6 @@ export function usePeerMesh(
     selfIdRef.current = null;
     outboundRef.current = keepMic ? { ...NO_OUTBOUND, mic: outboundRef.current.mic } : NO_OUTBOUND;
     setLocalCameraStream(null);
-    setCameraError(null);
   }, [forgetPeers]);
 
   // Local media follows the current room: entering one opens the mic, leaving
@@ -477,7 +468,6 @@ export function usePeerMesh(
       stopCamera();
       return;
     }
-    setCameraError(null);
     void (async () => {
       try {
         const camStream = await acquireCameraStream(profileRef.current.cameraDeviceId);
@@ -498,7 +488,7 @@ export function usePeerMesh(
         setLocalCameraStream(camStream);
       } catch (err) {
         console.error('camera getUserMedia failed', err);
-        setCameraError('Could not start the camera.');
+        showToast('Could not start the camera.');
       }
     })();
   }, [stopCamera, acquireCameraStream, setOutbound]);
@@ -668,17 +658,13 @@ export function usePeerMesh(
     localStream,
     localCameraStream,
     localScreenStream,
-    micError,
     cameraEnabled,
-    cameraError,
     sharingScreen,
-    screenError,
     remote,
     prepareMedia,
     setMicEnabled,
     toggleCamera,
     startScreenShare,
     stopScreenShare,
-    setCameraError,
   };
 }

@@ -1,6 +1,5 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
 import { canManageRoom, canModerate, type ModAction, type NonMirrorMessage, type Room } from '@chickadee/shared';
-import { useAutoClearError } from './useAutoClearError';
 import { usePresence } from './usePresence';
 import type { UserMenuTarget } from '../components/UserContextMenu';
 
@@ -15,8 +14,6 @@ export interface ModerationActions {
   amOwner: boolean;
   amModerator: boolean;
   moderatorUserId: string | null;
-  modNotice: string | null;
-  setModNotice: (msg: string | null) => void;
   userMenu: UserMenuTarget | null;
   setUserMenu: Dispatch<SetStateAction<UserMenuTarget | null>>;
   openUserMenu: (targetUserId: string, name: string, x: number, y: number) => void;
@@ -51,8 +48,6 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
   const moderatorPeerUserId = usePresence((s) => s.peers.find((p) => p.id === s.moderatorId)?.userId ?? null);
   const moderatorUserId = amModerator ? userId : moderatorPeerUserId;
 
-  // Transient moderation notice (a room kick or refusal received, the one-room quota).
-  const [modNotice, setModNotice] = useAutoClearError(4000);
   // Right-click moderation menu target (from a USERS row or a participant tile).
   // Inert for plain members, so unauthorized right-clicks never set state (the
   // render site re-checks the full per-target authority matrix anyway).
@@ -130,8 +125,6 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     amOwner,
     amModerator,
     moderatorUserId,
-    modNotice,
-    setModNotice,
     userMenu,
     setUserMenu,
     openUserMenu,

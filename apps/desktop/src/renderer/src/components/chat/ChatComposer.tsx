@@ -6,6 +6,7 @@ import { chatImageUrl } from '../../lib/chatImageUrl';
 import { EmojiPickerPopover } from '../EmojiPickerPopover';
 import { getRandomEmoji } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { showToast } from '../../lib/toasts';
 import { copyText } from '../../lib/clipboard';
 import { applyMention, findMentionQuery, insertIntoDraft, rankMentionCandidates } from '../../lib/chatMentions';
 import { contextMenuAnchor } from '../ContextMenu';
@@ -19,7 +20,6 @@ interface ChatComposerProps {
   disabled: boolean;
   /** Off hides the attach button and refuses paste/drop, matching the master chat switch. */
   imagesEnabled: boolean;
-  onImageError: (message: string) => void;
   /** Filled with this composer's file-attach entry point, so the panel's drop zone can reach it without a re-render. */
   attachRef: React.MutableRefObject<((files: File[]) => void) | null>;
   /** Display names of everyone in the room, for @-mention autocomplete. */
@@ -41,7 +41,6 @@ export function ChatComposer({
   onSend,
   disabled,
   imagesEnabled,
-  onImageError,
   attachRef,
   memberNames,
   replyToId,
@@ -121,7 +120,7 @@ export function ChatComposer({
       for (const file of images.slice(0, MAX_CHAT_IMAGE_ATTACHMENTS)) {
         const result = await ingestChatImage(file);
         if ('error' in result) {
-          onImageError(result.error);
+          showToast(result.error);
           continue;
         }
         setAttachments((prev) =>
@@ -131,7 +130,7 @@ export function ChatComposer({
         );
       }
     },
-    [onImageError],
+    [],
   );
 
   attachRef.current = imagesEnabled ? (files) => void attachFiles(files) : null;

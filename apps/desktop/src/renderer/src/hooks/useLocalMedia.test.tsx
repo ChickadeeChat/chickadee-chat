@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import { readMicAnalyser, resetMicLevel } from '../lib/micLevel';
 import { readSetting, writeSetting, writeSettings } from '../lib/settings';
+import { readToasts, resetToasts } from '../lib/toasts';
 import { readTransmitting, resetTransmitting } from '../lib/transmit';
 import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
 import { useLocalMedia, type LocalMediaArgs } from './useLocalMedia';
@@ -65,6 +66,7 @@ const applied = (mic: ReturnType<typeof fakeMic>): MediaTrackConstraints =>
 let requests: { deviceId: string; resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[];
 
 beforeEach(() => {
+  resetToasts();
   requests = [];
   Object.defineProperty(globalThis.navigator, 'mediaDevices', {
     configurable: true,
@@ -189,7 +191,7 @@ describe('input device', () => {
   });
 
   it('reports no failure from a switch that a newer one superseded', async () => {
-    const { result } = await liveMic();
+    await liveMic();
 
     act(() => writeSetting('inputDeviceId', 'busy'));
     act(() => writeSetting('inputDeviceId', 'b'));
@@ -199,7 +201,7 @@ describe('input device', () => {
     older!.reject(new DOMException('in use', 'NotReadableError'));
     await flush();
 
-    expect(result.current.micError).toBeNull();
+    expect(readToasts()).toEqual([]);
   });
 
   it('keeps only the newest mic when the device vanishes mid-switch', async () => {
