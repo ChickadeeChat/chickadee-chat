@@ -168,7 +168,7 @@
   color: var(--danger-fg);
 }
 
-/* Arm-then-confirm (mirrors .space-header__delete-btn--armed): the danger
+/* Arm-then-confirm: the danger
    tint stays on persistently (not just on :hover) while armed, so the row
    reads as "waiting for a second click" rather than a normal hover state. */
 .menu-item--armed-danger,
@@ -8106,7 +8106,7 @@ button.space-banner-preview:has(img) {
   background: var(--danger-bg);
 }
 
-/* Arm-then-confirm delete (mirrors .space-header__delete-btn--armed): one
+/* Arm-then-confirm delete: one
    click grows this into a labeled danger state instead of a native
    window.confirm(); a second click (or the timeout lapsing) resolves it. */
 .seg-btn--armed-danger {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { normalizeEndpoint, type SpaceInfo } from '@chickadee/shared';
-import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import type { SpaceEdit } from '../lib/spaceSync';
 import { SettingsShell } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
@@ -67,21 +67,15 @@ export function SpaceSettingsModal({
   const [customSignalingUrl, setCustomSignalingUrl] = useState(space.customSignalingUrl ?? '');
   const [joinSecret, setJoinSecret] = useState(space.joinSecret ?? '');
   const [urlError, setUrlError] = useState<string | null>(null);
-  const [deleteArmed, setDeleteArmed] = useState(false);
-  const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
+  const del = useArmThenConfirm();
 
   const isOwner = space.ownerId === myUserId;
 
   function handleDeleteClick(): void {
-    if (deleteArmed) {
-      cancelArmDelete();
-      setDeleteArmed(false);
+    del.press(() => {
       onDeleteSpace(space.id);
       onClose();
-    } else {
-      setDeleteArmed(true);
-      armDelete(4000);
-    }
+    });
   }
 
   // The three text fields commit together, as one edit, so they live here
@@ -145,7 +139,7 @@ export function SpaceSettingsModal({
           className="btn btn--danger btn--block"
           onClick={handleDeleteClick}
         >
-          {deleteArmed ? (
+          {del.armed ? (
             <>
               <AlertTriangle size={14} />
               <span>{isOwner ? 'Confirm delete?' : 'Confirm leave?'}</span>

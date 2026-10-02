@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { AlertTriangle, Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, Music, UserX, Volume2, VolumeX } from 'lucide-react';
-import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { toggleTrustedSender, toggleTrustedViewer } from '../hooks/useFileTransferGlue';
 import { useSetting } from '../hooks/useSetting';
 import { toggleSoundboardMute } from '../hooks/useSoundboardPlayback';
@@ -91,8 +90,7 @@ export function UserContextMenu({
   const isSelf = menu.userId === store.getUserId();
   const showTrustSender = !isSelf && incomingFiles !== 'nobody';
   const showTrustViewer = !isSelf && sharingEnabled;
-  const [banArmed, setBanArmed] = useState(false);
-  const { arm: armBan, cancel: cancelArmBan } = useDismissTimeout(() => setBanArmed(false));
+  const ban = useArmThenConfirm();
   const hasGeneral = showLocalMute || showModMute || showKickRoom;
   const hasFileItems = Boolean(onSendFile || onBrowseFolder || showTrustSender || showTrustViewer);
 
@@ -104,14 +102,10 @@ export function UserContextMenu({
   // confirm at all. A second click (or the timeout lapsing) resolves it;
   // clicking away closes the whole menu as normal, discarding the arm.
   function handleBanClick(): void {
-    if (banArmed) {
-      cancelArmBan();
+    ban.press(() => {
       onBan(menu.userId);
       onClose();
-    } else {
-      setBanArmed(true);
-      armBan(4000);
-    }
+    });
   }
 
   return (
@@ -241,11 +235,11 @@ export function UserContextMenu({
         )}
         {showBan && (
           <button
-            className={`menu-item menu-item--danger${banArmed ? ' menu-item--armed-danger' : ''}`}
-            title={banArmed ? undefined : "They won't be able to rejoin until unbanned (Space Settings)."}
+            className={`menu-item menu-item--danger${ban.armed ? ' menu-item--armed-danger' : ''}`}
+            title={ban.armed ? undefined : "They won't be able to rejoin until unbanned (Space Settings)."}
             onClick={handleBanClick}
           >
-            {banArmed ? (
+            {ban.armed ? (
               <>
                 <AlertTriangle size={14} />
                 Confirm ban?

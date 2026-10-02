@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, Shield, Sliders, Trash2 } from 'lucide-react';
 import type { Room, RoomFeature } from '@chickadee/shared';
-import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { SettingsShell } from './settings/SettingsShell';
 import { RoomGeneralTab, type RoomPatch } from './roomSettings/RoomGeneralTab';
 import { RoomModerationTab } from './roomSettings/RoomModerationTab';
@@ -49,19 +49,13 @@ export function RoomSettingsModal({
   onClose,
 }: RoomSettingsModalProps): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<RoomTabId>('general');
-  const [deleteArmed, setDeleteArmed] = useState(false);
-  const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
+  const del = useArmThenConfirm();
 
   function handleDeleteClick(): void {
-    if (deleteArmed) {
-      cancelArmDelete();
-      setDeleteArmed(false);
+    del.press(() => {
       onDelete();
       onClose();
-    } else {
-      setDeleteArmed(true);
-      armDelete(4000);
-    }
+    });
   }
 
   const tabs: { id: RoomTabId; icon: typeof Sliders }[] = [
@@ -91,7 +85,7 @@ export function RoomSettingsModal({
       {canManage && (
         <div className="settings-sidebar__footer">
           <button type="button" className="btn btn--danger btn--block" onClick={handleDeleteClick}>
-            {deleteArmed ? (
+            {del.armed ? (
               <>
                 <AlertTriangle size={14} />
                 <span>Confirm delete?</span>

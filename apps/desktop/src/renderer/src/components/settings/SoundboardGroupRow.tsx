@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, ChevronDown, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
-import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import { addFiles, deleteGroup, groupToggleTurnsOn, renameGroup, toggleGroup } from '../../lib/soundboardLibrary';
 import { ClipDropZone } from './SoundboardClipDropZone';
@@ -55,8 +55,7 @@ export function GroupGroup({
   const { adding } = useSoundboardLibraryStatus();
   const [name, setName] = useState(group.name);
   const [isEditingName, setIsEditingName] = useState(false);
-  const [deleteArmed, setDeleteArmed] = useState(false);
-  const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
+  const del = useArmThenConfirm();
   // Deleting the last group has nowhere to cascade to, so its clips go with
   // it — a different enough outcome to say so on the button itself, not only in
   // the title a hover would reveal.
@@ -86,14 +85,7 @@ export function GroupGroup({
   // window.confirm(); a second click within the window (or the timeout
   // lapsing) resolves it.
   function handleDeleteClick(): void {
-    if (deleteArmed) {
-      cancelArmDelete();
-      setDeleteArmed(false);
-      deleteGroup(group.id);
-    } else {
-      setDeleteArmed(true);
-      armDelete(4000);
-    }
+    del.press(() => deleteGroup(group.id));
   }
 
   // Derived from the clips, never stored: a group is order plus this bulk
@@ -209,10 +201,10 @@ export function GroupGroup({
         )}
         <button
           type="button"
-          className={deleteArmed ? 'seg-btn seg-btn--armed-danger' : 'icon-btn icon-btn--sm soundboard-manager__remove-btn'}
+          className={del.armed ? 'seg-btn seg-btn--armed-danger' : 'icon-btn icon-btn--sm soundboard-manager__remove-btn'}
           disabled={disabled}
           title={
-            deleteArmed
+            del.armed
               ? undefined
               : isLastGroup
                 ? `Delete "${group.name}"? It's your last group, so its ${clips.length} sound${clips.length === 1 ? '' : 's'} are deleted with it.`
@@ -221,7 +213,7 @@ export function GroupGroup({
           aria-label={`Delete group ${group.name}`}
           onClick={handleDeleteClick}
         >
-          {deleteArmed ? (
+          {del.armed ? (
             <>
               <AlertTriangle size={12} />
               <span>{deleteDestroysClips ? 'Delete sounds?' : 'Confirm?'}</span>

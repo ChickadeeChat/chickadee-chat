@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Mic,
@@ -15,7 +15,7 @@ import {
   Smile,
 } from 'lucide-react';
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
-import { useDismissTimeout } from '../hooks/useDismissTimeout';
+import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { useSetting } from '../hooks/useSetting';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { cycleInputMode } from '../hooks/useVoiceGate';
@@ -104,27 +104,15 @@ export function ControlBar({
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
   const isBroadcasting = cameraEnabled || sharingScreen;
-  const [leaveArmed, setLeaveArmed] = useState(false);
-  const disarmLeave = useDismissTimeout(() => setLeaveArmed(false));
+  const leave = useArmThenConfirm(3000);
 
   useEffect(() => {
-    if (!isBroadcasting && leaveArmed) {
-      disarmLeave.cancel();
-      setLeaveArmed(false);
-    }
-  }, [isBroadcasting, leaveArmed, disarmLeave]);
+    if (!isBroadcasting) leave.disarm();
+  }, [isBroadcasting, leave.disarm]);
 
   const handleLeaveClick = (): void => {
-    if (isBroadcasting) {
-      if (!leaveArmed) {
-        setLeaveArmed(true);
-        disarmLeave.arm(3000);
-        return;
-      }
-      disarmLeave.cancel();
-      setLeaveArmed(false);
-    }
-    onLeave();
+    if (isBroadcasting) leave.press(onLeave);
+    else onLeave();
   };
 
   const dockClassName = fillScreen
@@ -229,9 +217,9 @@ export function ControlBar({
         )}
 
         <ControlButton
-          icon={leaveArmed ? AlertTriangle : PhoneOff}
-          label={leaveArmed ? 'Confirm' : 'Leave'}
-          title={leaveArmed ? 'Confirm leave' : 'Leave room'}
+          icon={leave.armed ? AlertTriangle : PhoneOff}
+          label={leave.armed ? 'Confirm' : 'Leave'}
+          title={leave.armed ? 'Confirm leave' : 'Leave room'}
           state="leave"
           onClick={handleLeaveClick}
         />

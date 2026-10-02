@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { ChatImageStorageStats } from '../../../../ipc/channels';
-import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SettingsRow } from './SettingsRow';
 import { ROWS } from './settingsRows';
@@ -23,8 +23,7 @@ interface ChatImageStorageRowProps {
 export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): React.JSX.Element {
   const [stats, setStats] = useState<ChatImageStorageStats | null>(null);
   const [clearing, setClearing] = useState(false);
-  const [armed, setArmed] = useState(false);
-  const { arm, cancel } = useDismissTimeout(() => setArmed(false));
+  const clear = useArmThenConfirm();
 
   useEffect(() => {
     let cancelled = false;
@@ -38,17 +37,12 @@ export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): Rea
 
   // Arm-then-confirm: this deletes images that exist nowhere else.
   function handleClear(): void {
-    if (!armed) {
-      setArmed(true);
-      arm(4000);
-      return;
-    }
-    cancel();
-    setArmed(false);
-    setClearing(true);
-    void window.chickadee?.chatImages.storage.clear().then((next) => {
-      setStats(next);
-      setClearing(false);
+    clear.press(() => {
+      setClearing(true);
+      void window.chickadee?.chatImages.storage.clear().then((next) => {
+        setStats(next);
+        setClearing(false);
+      });
     });
   }
 
@@ -64,12 +58,12 @@ export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): Rea
   return (
     <SettingsRow row={ROWS.imageStorage} hint={hint} disabled={disabled}>
       <button
-        className={`seg-btn${armed ? ' seg-btn--armed-danger' : ''}`}
+        className={`seg-btn${clear.armed ? ' seg-btn--armed-danger' : ''}`}
         disabled={disabled || !stats || stats.count === 0 || clearing}
-        title={armed ? undefined : 'Delete every cached chat image, including ones you sent.'}
+        title={clear.armed ? undefined : 'Delete every cached chat image, including ones you sent.'}
         onClick={handleClear}
       >
-        {armed ? (
+        {clear.armed ? (
           <>
             <AlertTriangle size={12} />
             <span>Confirm clear?</span>

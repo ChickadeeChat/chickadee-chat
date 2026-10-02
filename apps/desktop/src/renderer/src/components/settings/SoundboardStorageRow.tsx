@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { SoundboardStorageStats } from '@chickadee/shared';
-import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SettingsRow } from './SettingsRow';
@@ -29,8 +29,7 @@ export function SoundboardStorageRow(): React.JSX.Element {
   const { clips } = useSoundboardLibrary();
   const [stats, setStats] = useState<SoundboardStorageStats | null>(null);
   const [clearing, setClearing] = useState(false);
-  const [armed, setArmed] = useState(false);
-  const { arm, cancel } = useDismissTimeout(() => setArmed(false));
+  const clear = useArmThenConfirm();
 
   useEffect(() => {
     let cancelled = false;
@@ -46,17 +45,12 @@ export function SoundboardStorageRow(): React.JSX.Element {
   // Low-stakes (cleared clips re-sync automatically) but still a delete, so it
   // shouldn't fire on a single stray click.
   function handleClear(): void {
-    if (!armed) {
-      setArmed(true);
-      arm(4000);
-      return;
-    }
-    cancel();
-    setArmed(false);
-    setClearing(true);
-    void window.chickadee?.soundboard.storage.clearSynced().then((next) => {
-      setStats(next);
-      setClearing(false);
+    clear.press(() => {
+      setClearing(true);
+      void window.chickadee?.soundboard.storage.clearSynced().then((next) => {
+        setStats(next);
+        setClearing(false);
+      });
     });
   }
 
@@ -80,12 +74,12 @@ export function SoundboardStorageRow(): React.JSX.Element {
   return (
     <SettingsRow row={ROWS.soundStorage} hint={hint}>
       <button
-        className={`seg-btn${armed ? ' seg-btn--armed-danger' : ''}`}
+        className={`seg-btn${clear.armed ? ' seg-btn--armed-danger' : ''}`}
         disabled={!stats || stats.syncedCount === 0 || clearing}
-        title={armed ? undefined : "Delete every clip synced from other people. Your own sounds aren't touched."}
+        title={clear.armed ? undefined : "Delete every clip synced from other people. Your own sounds aren't touched."}
         onClick={handleClear}
       >
-        {armed ? (
+        {clear.armed ? (
           <>
             <AlertTriangle size={12} />
             <span>Confirm clear?</span>

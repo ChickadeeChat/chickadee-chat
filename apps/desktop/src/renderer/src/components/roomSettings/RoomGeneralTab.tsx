@@ -7,7 +7,7 @@ import {
   type Room,
   type RoomFeature,
 } from '@chickadee/shared';
-import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { MAX_ROOM_LABEL_LEN } from '../RoomIcon';
 import { RoomIconPicker } from '../RoomIconPicker';
 import { SelectRow } from '../settings/SelectRow';
@@ -43,8 +43,7 @@ export function RoomGeneralTab({
   onClearChat,
 }: RoomGeneralTabProps): React.JSX.Element {
   const [name, setName] = useState(room.label);
-  const [clearArmed, setClearArmed] = useState(false);
-  const { arm: armClear, cancel: cancelArmClear } = useDismissTimeout(() => setClearArmed(false));
+  const clear = useArmThenConfirm();
 
   const { userLimit, featuresOff = [] } = room;
   // Values below who is inside are not offered: the room would read 3/2 and remove nobody.
@@ -61,17 +60,6 @@ export function RoomGeneralTab({
     }
     setName(trimmed);
     onUpdate({ label: trimmed });
-  }
-
-  function handleClear(): void {
-    if (!clearArmed) {
-      setClearArmed(true);
-      armClear(4000);
-      return;
-    }
-    cancelArmClear();
-    setClearArmed(false);
-    onClearChat();
   }
 
   return (
@@ -151,8 +139,8 @@ export function RoomGeneralTab({
         label="Chat history"
         hint="Deletes this room's saved messages on this device. Other members keep their copies."
       >
-        <button className={`seg-btn${clearArmed ? ' seg-btn--armed-danger' : ''}`} onClick={handleClear}>
-          {clearArmed ? (
+        <button className={`seg-btn${clear.armed ? ' seg-btn--armed-danger' : ''}`} onClick={() => clear.press(onClearChat)}>
+          {clear.armed ? (
             <>
               <AlertTriangle size={13} />
               Confirm clear?

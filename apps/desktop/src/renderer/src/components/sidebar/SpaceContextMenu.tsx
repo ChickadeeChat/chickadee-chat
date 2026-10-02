@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, Check, Copy, Lock, LockOpen, LogIn, LogOut, Plus, Settings } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
+import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 
 interface SpaceContextMenuProps {
@@ -40,9 +41,8 @@ export function SpaceContextMenu({
   onJoinSpace,
 }: SpaceContextMenuProps): React.JSX.Element {
   const [copied, setCopied] = useState(false);
-  const [deleteArmed, setDeleteArmed] = useState(false);
   const { arm: armClose } = useDismissTimeout(onClose);
-  const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
+  const del = useArmThenConfirm();
 
   const { space } = menu;
 
@@ -159,19 +159,15 @@ export function SpaceContextMenu({
         {!isOwned && onDeleteSpace && <hr className="ctx-menu__divider" />}
         {!isOwned && onDeleteSpace && (
           <button
-            className={`menu-item menu-item--danger${deleteArmed ? ' menu-item--armed-danger' : ''}`}
-            onClick={() => {
-              if (deleteArmed) {
-                cancelArmDelete();
+            className={`menu-item menu-item--danger${del.armed ? ' menu-item--armed-danger' : ''}`}
+            onClick={() =>
+              del.press(() => {
                 onClose();
                 onDeleteSpace(space.id);
-              } else {
-                setDeleteArmed(true);
-                armDelete(4000);
-              }
-            }}
+              })
+            }
           >
-            {deleteArmed ? (
+            {del.armed ? (
               <>
                 <AlertTriangle size={14} />
                 Confirm leave?

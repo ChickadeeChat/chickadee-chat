@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { AlertTriangle, Lock, LockOpen, MessageSquare, Music, Settings, Smile, Trash2 } from 'lucide-react';
 import { ROOM_FEATURES, type Room, type RoomFeature } from '@chickadee/shared';
 import { ContextMenu, MenuSwitchItem } from '../ContextMenu';
-import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 
 const FEATURE_ITEMS: Record<RoomFeature, { label: string; icon: LucideIcon }> = {
   soundboard: { label: 'Soundboard', icon: Music },
@@ -40,8 +39,7 @@ export function RoomContextMenu({
   onToggleFeature,
 }: RoomContextMenuProps): React.JSX.Element {
   const featuresOff = menu.room.featuresOff ?? [];
-  const [deleteArmed, setDeleteArmed] = useState(false);
-  const { arm: armDelete, cancel: cancelArmDelete } = useDismissTimeout(() => setDeleteArmed(false));
+  const del = useArmThenConfirm();
 
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
@@ -87,19 +85,15 @@ export function RoomContextMenu({
         {canManage && <hr className="ctx-menu__divider" />}
         {canManage && (
           <button
-            className={`menu-item menu-item--danger${deleteArmed ? ' menu-item--armed-danger' : ''}`}
-            onClick={() => {
-              if (deleteArmed) {
-                cancelArmDelete();
+            className={`menu-item menu-item--danger${del.armed ? ' menu-item--armed-danger' : ''}`}
+            onClick={() =>
+              del.press(() => {
                 onClose();
                 onDeleteRoom(menu.room.id);
-              } else {
-                setDeleteArmed(true);
-                armDelete(4000);
-              }
-            }}
+              })
+            }
           >
-            {deleteArmed ? (
+            {del.armed ? (
               <>
                 <AlertTriangle size={14} />
                 Confirm delete?

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS, readSetting, writeSettings } from '../../lib/settings';
@@ -43,16 +44,8 @@ export function AppTab({
       if (path) showNotice('Exported.');
     });
   };
-  const [importArmed, setImportArmed] = useState(false);
-  const disarmImport = useDismissTimeout(() => setImportArmed(false));
-  const importSettings = (): void => {
-    if (!importArmed) {
-      setImportArmed(true);
-      disarmImport.arm(4000);
-      return;
-    }
-    disarmImport.cancel();
-    setImportArmed(false);
+  const importConfirm = useArmThenConfirm();
+  const runImport = (): void => {
     void window.chickadee?.settingsBackup?.importJson?.().then((text) => {
       if (text == null) return;
       let parsed: unknown;
@@ -74,35 +67,14 @@ export function AppTab({
       showNotice(`Imported ${Object.keys(restored).length} settings.`);
     });
   };
+  const importSettings = (): void => importConfirm.press(runImport);
   // A LIST would render raw userIds — unlike the trusted senders, these maps
   // snapshot no display name — so the honest control is a count plus one reset.
   const [peerVolumes] = useSetting('peerVolumes');
   const [peerScreenVolumes] = useSetting('peerScreenVolumes');
   const savedVolumeCount = new Set([...Object.keys(peerVolumes), ...Object.keys(peerScreenVolumes)]).size;
-  const [resetArmed, setResetArmed] = useState(false);
-  const disarmReset = useDismissTimeout(() => setResetArmed(false));
-  const onResetVolumesClick = (): void => {
-    if (!resetArmed) {
-      setResetArmed(true);
-      disarmReset.arm(4000);
-      return;
-    }
-    disarmReset.cancel();
-    setResetArmed(false);
-    onResetPeerVolumes();
-  };
-  const [resetSettingsArmed, setResetSettingsArmed] = useState(false);
-  const disarmResetSettings = useDismissTimeout(() => setResetSettingsArmed(false));
-  const onResetSettingsClick = (): void => {
-    if (!resetSettingsArmed) {
-      setResetSettingsArmed(true);
-      disarmResetSettings.arm(4000);
-      return;
-    }
-    disarmResetSettings.cancel();
-    setResetSettingsArmed(false);
-    onResetSettings();
-  };
+  const resetVolumes = useArmThenConfirm();
+  const resetAll = useArmThenConfirm();
   return (
     <>
       <SettingsSection id="section-app-window" />
@@ -151,11 +123,11 @@ export function AppTab({
             Export…
           </button>
           <button
-            className={`seg-btn${importArmed ? ' seg-btn--armed-danger' : ''}`}
+            className={`seg-btn${importConfirm.armed ? ' seg-btn--armed-danger' : ''}`}
             onClick={importSettings}
-            title={importArmed ? 'Replaces your preferences with the file; Spaces are added, never removed' : undefined}
+            title={importConfirm.armed ? 'Replaces your preferences with the file; Spaces are added, never removed' : undefined}
           >
-            {importArmed ? 'Confirm import' : 'Import…'}
+            {importConfirm.armed ? 'Confirm import' : 'Import…'}
           </button>
         </div>
       </SettingsRow>
@@ -178,11 +150,11 @@ export function AppTab({
         }
       >
         <button
-          className={`seg-btn${resetArmed ? ' seg-btn--armed-danger' : ''}`}
-          onClick={onResetVolumesClick}
+          className={`seg-btn${resetVolumes.armed ? ' seg-btn--armed-danger' : ''}`}
+          onClick={() => resetVolumes.press(onResetPeerVolumes)}
           disabled={savedVolumeCount === 0}
         >
-          {resetArmed ? 'Confirm reset' : 'Reset volume'}
+          {resetVolumes.armed ? 'Confirm reset' : 'Reset volume'}
         </button>
       </SettingsRow>
 
@@ -190,8 +162,8 @@ export function AppTab({
         row={ROWS.resetSettings}
         label={<span style={{ color: 'var(--red)', fontWeight: 'var(--fw-2)' }}>{ROWS.resetSettings.label}</span>}
       >
-        <button className="btn btn--danger" onClick={onResetSettingsClick}>
-          {resetSettingsArmed ? 'Confirm reset' : 'Reset Settings'}
+        <button className="btn btn--danger" onClick={() => resetAll.press(onResetSettings)}>
+          {resetAll.armed ? 'Confirm reset' : 'Reset Settings'}
         </button>
       </SettingsRow>
     </>
