@@ -1,5 +1,5 @@
 import { Settings } from 'lucide-react';
-import type { MediaDeviceOption } from '../hooks/useMediaDevices';
+import { deviceOptions, type MediaDeviceOption } from '../hooks/useMediaDevices';
 import { CustomSelect } from './CustomSelect';
 import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
@@ -40,10 +40,6 @@ export function AudioDeviceMenu({
   const volumeMax = 2;
   const volumePct = Math.round(volume * 100);
 
-  const deviceOptions = [
-    { value: '', label: 'System Default' },
-    ...devices.map((d) => ({ value: d.deviceId, label: d.label })),
-  ];
 
   return (
     <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={280} className="audio-menu menu-surface" snapToControlBar={true}>
@@ -53,7 +49,7 @@ export function AudioDeviceMenu({
         <CustomSelect
           value={selectedDeviceId}
           onChange={onSelectDevice}
-          options={deviceOptions}
+          options={deviceOptions(devices)}
         />
 
         <div className="label" style={{ marginTop: 'var(--s-2)' }}>

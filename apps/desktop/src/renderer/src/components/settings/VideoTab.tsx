@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { useCameraPreview } from '../../hooks/useCameraPreview';
+import { deviceOptions } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
 import type { VideoQuality } from '@chickadee/shared';
 import type { SettingsModalProps } from './types';
@@ -217,10 +218,7 @@ export function VideoTab({
         <CustomSelect
           value={cameraDeviceId}
           onChange={onChangeCameraDeviceId}
-          options={[
-            { value: '', label: 'System Default' },
-            ...videoInputDevices.map((d) => ({ value: d.deviceId, label: d.label })),
-          ]}
+          options={deviceOptions(videoInputDevices)}
           className="settings-device-select"
         />
       </SettingsRow>

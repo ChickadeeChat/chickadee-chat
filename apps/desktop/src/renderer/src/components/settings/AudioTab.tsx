@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { deviceOptions } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
 import type { AudioQuality } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
@@ -87,10 +88,7 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
           <CustomSelect
             value={inputDeviceId}
             onChange={onChangeInputDevice}
-            options={[
-              { value: '', label: 'System Default' },
-              ...inputDevices.map((d) => ({ value: d.deviceId, label: d.label })),
-            ]}
+            options={deviceOptions(inputDevices)}
             className="settings-device-select"
           />
         </div>
@@ -140,10 +138,7 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
           <CustomSelect
             value={outputDeviceId}
             onChange={onChangeOutputDevice}
-            options={[
-              { value: '', label: 'System Default' },
-              ...outputDevices.map((d) => ({ value: d.deviceId, label: d.label })),
-            ]}
+            options={deviceOptions(outputDevices)}
             className="settings-device-select"
           />
         </div>
