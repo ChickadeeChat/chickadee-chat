@@ -475,12 +475,13 @@ export function App(): React.JSX.Element {
     return result;
   }
 
+  // The panels exist only in a room; a key pressed in the lobby would only persist a surprise for the next join.
   function toggleChat(): void {
-    setChatVisible(!chatVisible);
+    if (inRoom) setChatVisible(!chatVisible);
   }
 
   function toggleSoundboardPanel(): void {
-    setSoundboardPanelOpen(!soundboardPanelOpen);
+    if (inRoom) setSoundboardPanelOpen(!soundboardPanelOpen);
   }
 
   // Before paint, so the first frame already has the sidebar's width and the dock's bounds.
@@ -870,7 +871,7 @@ export function App(): React.JSX.Element {
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
-      if ((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<')) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<') && !onboardingNeeded) {
         e.preventDefault();
         setSettingsTarget((open) => (open ? null : { tab: 'profile' }));
         return;
@@ -881,6 +882,7 @@ export function App(): React.JSX.Element {
         !e.metaKey &&
         !e.altKey &&
         !escapeReserved &&
+        inRoom &&
         chatEnabled &&
         !isTextEntryTarget(document.activeElement)
       ) {
@@ -894,7 +896,7 @@ export function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [escapeReserved, chatEnabled, chatOpen, setChatVisible]);
+  }, [escapeReserved, inRoom, onboardingNeeded, chatEnabled, chatOpen, setChatVisible]);
 
   const errors = [mesh.micError, mesh.cameraError, mesh.screenError, chatImageError, modNotice].filter(Boolean);
   const showReconnecting = status === 'reconnecting';
