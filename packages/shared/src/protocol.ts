@@ -262,17 +262,20 @@ export type ClientMessage =
   | { type: 'set-space-fallbacks'; urls: string[] }
   // Owner only: while off, the server relays no shared-folder message in the Space.
   | { type: 'set-space-shared-folders'; off: boolean }
+  // Owner only: while off, the server relays and buffers no Space chat.
+  | { type: 'set-space-chat'; off: boolean }
   // Post-restart restore from the owner's persisted copy. The server adopts each
   // part only if it has no record, so duplicate/late seeds are no-ops. `spaceName`
   // is absent when the seeder has no local record to restore from.
-  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls: string[]; spaceName?: string; sharedFoldersOff?: boolean }
+  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls: string[]; spaceName?: string; sharedFoldersOff?: boolean; spaceChatOff?: boolean }
   // A Space "exists" only while >=1 member is connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
-  // Ephemeral on the SERVER — it relays and forgets; each client persists its own
-  // log. `mid`/`replyTo` are absent on a reaction, which is a floating particle
-  // rather than a log entry. `image` carries metadata only; the bytes are pulled
-  // over chat-image-fetch-*.
-  | { type: 'chat'; text: string; reaction?: boolean; mid?: string; replyTo?: string; image?: ChatImageMeta }
+  // The server keeps only a short catch-up buffer per channel (see ChatReplay);
+  // each client persists its own log. `mid`/`replyTo` are absent on a reaction,
+  // which is a floating particle rather than a log entry. `image` carries
+  // metadata only; the bytes are pulled over chat-image-fetch-*. `scope` absent
+  // is room chat; a reaction is always room-scoped.
+  | { type: 'chat'; text: string; reaction?: boolean; mid?: string; replyTo?: string; image?: ChatImageMeta; scope?: 'space' }
   | { type: 'ping' };
 
 export type ServerMessage =
@@ -289,10 +292,11 @@ export type ServerMessage =
   | { type: 'space-peer-soundboard'; userId: string; clips: SoundboardClipMeta[] }
   | { type: 'space-peer-shared-folder'; userId: string; shared: boolean }
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/spaceLocked/
-  // bannedUsers/fallbackSignalingUrls/spaceName/sharedFoldersOff) are populated only on a fresh Space join:
+  // bannedUsers/fallbackSignalingUrls/spaceName/sharedFoldersOff/spaceChatOff/
+  // recentSpaceChat) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
-  // `moderatorId` and `mutedSoundboards` are room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string; sharedFoldersOff?: boolean }
+  // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; spaceLocked?: boolean; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string; sharedFoldersOff?: boolean; spaceChatOff?: boolean; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[] }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   | { type: 'space-status'; spaceId: string; exists: boolean }
@@ -353,6 +357,7 @@ export type ServerMessage =
   | { type: 'room-lock-state'; spaceId: string; room: RoomId; locked: boolean }
   | { type: 'space-lock-state'; spaceId: string; locked: boolean }
   | { type: 'space-shared-folders-state'; spaceId: string; off: boolean }
+  | { type: 'space-chat-state'; spaceId: string; off: boolean }
   // Room-scoped, unlike room-lock-state: nothing outside the room renders it,
   // and a soundboard only ever reaches the room. Broadcast rather than enforced
   // silently because the target plays its own clips optimistically — dropped at
@@ -381,7 +386,23 @@ export type ServerMessage =
   //
   // `mid` is always present: the server mints one for any message that arrives
   // without a usable id, so every logged message stays repliable.
-  | { type: 'chat'; from: PeerId; userId: string; text: string; reaction?: boolean; mid: string; replyTo?: string; image?: ChatImageMeta }
+  | { type: 'chat'; from: PeerId; userId: string; text: string; reaction?: boolean; mid: string; replyTo?: string; image?: ChatImageMeta; scope?: 'space' }
   | { type: 'pong' };
+
+/**
+ * One buffered chat line, replayed in `welcome` to whoever arrives after it.
+ * `name` is the sender's name when the server relayed it, since the replay lands
+ * before the joiner's presence does. `ago` is ms since the server relayed it
+ * rather than a timestamp, so a receiver's log stays on its own clock.
+ */
+export interface ChatReplay {
+  userId: string;
+  mid: string;
+  name: string;
+  text: string;
+  replyTo?: string;
+  image?: ChatImageMeta;
+  ago: number;
+}
 
 export type SignalMessage = ClientMessage | ServerMessage;

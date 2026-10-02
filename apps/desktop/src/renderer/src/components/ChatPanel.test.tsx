@@ -7,6 +7,7 @@ import { writeSettings } from '../lib/settings';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import type { ChatRowActions } from './chat/ChatMessageRow';
 import { ChatPanel } from './ChatPanel';
+import { ROOM_ICONS } from './RoomIcon';
 
 // The row behind the real one's default shallow memo, so a render here is a row
 // the panel handed a changed prop.
@@ -111,6 +112,45 @@ describe('ChatPanel rows', () => {
   });
 });
 
+describe('ChatPanel channel tabs', () => {
+  const tabs = [
+    { value: 'space' as const, label: 'Space', unread: false },
+    { value: 'room' as const, label: 'general', icon: ROOM_ICONS[0], unread: true },
+  ];
+  const withTabs = (onChannel = vi.fn()) => (
+    <ChatPanel
+      {...handlers}
+      messages={log}
+      chatOff={false}
+      imageStateFor={() => 'ready'}
+      identities={identities}
+      selfName="Me"
+      memberNames={memberNames}
+      roomId="general"
+      tabs={tabs}
+      channel="space"
+      onChannel={onChannel}
+    />
+  );
+
+  it('renders none unless given, as in the lobby', () => {
+    const { container } = render(panel(log, () => 'ready'));
+    expect(container.querySelector('.chat-panel__tabs')).toBeNull();
+  });
+
+  it('marks only the tab with unread, and switches on click', () => {
+    const onChannel = vi.fn();
+    const { container } = render(withTabs(onChannel));
+    expect(container.querySelectorAll('.chat-tab__dot')).toHaveLength(1);
+    const roomTab = screen.getByText('general').closest('button')!;
+    expect(roomTab.querySelector('.chat-tab__dot')).not.toBeNull();
+    expect(roomTab.querySelector('.chat-tab__icon svg')).not.toBeNull();
+    expect(screen.getByText('Space').closest('button')!.textContent).toBe('Space');
+    fireEvent.click(roomTab);
+    expect(onChannel).toHaveBeenCalledWith('room');
+  });
+});
+
 describe('ChatPanel settings', () => {
   it('takes its type scale, avatars and image switch from the settings', () => {
     writeSettings({ chatFontSize: 17, chatShowAvatars: false, chatImageDownload: 'off' });
@@ -129,7 +169,7 @@ describe('ChatPanel settings', () => {
       <ChatPanel
         {...handlers}
         messages={log}
-        chatOff
+        chatOff="room"
         imageStateFor={() => 'ready'}
         identities={identities}
         selfName="Me"

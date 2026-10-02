@@ -22,6 +22,7 @@ const baseProps = {
   isLive: false,
   onToggleSpaceLock: vi.fn(),
   onToggleSharedFoldersOff: vi.fn(),
+  onToggleSpaceChatOff: vi.fn(),
   onlineMembers: [],
   onTransferOwnership: vi.fn(),
   onUnban: vi.fn(),

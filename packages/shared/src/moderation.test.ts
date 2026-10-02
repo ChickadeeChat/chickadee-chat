@@ -3,7 +3,7 @@ import { canManageRoom, canModerate, evaluateRoomEntry, type ModAction } from '.
 import type { Room } from './protocol';
 
 describe('canModerate', () => {
-  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks', 'shared-folders', 'mute-soundboard'];
+  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks', 'shared-folders', 'space-chat', 'mute-soundboard'];
   const nobody = { isOwner: false, isModerator: false, inActorRoom: true, targetIsOwner: false, targetIsSelf: false };
   const owner = { ...nobody, isOwner: true };
   const mod = { ...nobody, isModerator: true };
@@ -26,6 +26,9 @@ describe('canModerate', () => {
     expect(canModerate('shared-folders', owner)).toBe(true);
     expect(canModerate('shared-folders', mod)).toBe(false);
     expect(canModerate('shared-folders', nobody)).toBe(false);
+    expect(canModerate('space-chat', owner)).toBe(true);
+    expect(canModerate('space-chat', mod)).toBe(false);
+    expect(canModerate('space-chat', nobody)).toBe(false);
   });
 
   it('grants the owner everything (targets included), except acting on self', () => {

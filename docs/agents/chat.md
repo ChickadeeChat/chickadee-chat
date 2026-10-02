@@ -1,6 +1,6 @@
 # Chat
 
-Room chat, reactions, embedded images, history and text-to-speech. Chat and reactions ride the signaling relay as one `chat` wire message; a room can switch either off (Room features, [moderation.md](moderation.md)).
+Space and room chat, the catch-up replay, reactions, embedded images, history and text-to-speech. Chat and reactions ride the signaling relay as one `chat` wire message; a room can switch either off (Room features, [moderation.md](moderation.md)), and the Space Owner can switch Space chat off.
 
 ## Messages and rendering
 
@@ -8,15 +8,25 @@ Room chat, reactions, embedded images, history and text-to-speech. Chat and reac
 - **Message text is selectable and copyable**, the one override of the app-wide `user-select: none`. URLs are linkified into `http`/`https`-only anchors. Only `` `code` `` spans and emoji-only jumbo messages render specially: no bold, italic or markdown, by design.
 - **Per-message hover toolbar and right-click menu**: copy text, copy link, reply, and "Delete for me", which is local-only; the protocol has no delete-for-everyone.
 - **A reply chip is resolved from the LOCAL copy of its target**, so a quote cannot be forged.
-- **@-mentions** autocomplete over room members, highlight the message, play the `chat-mention` cue (mapped into the `chat` custom-SFX slot), count on the title-bar badge even with the panel open, and raise an OS notification while unfocused (`notifyMentions`, via `notify('mention', …)`; see [ui.md](ui.md)). Other arrivals count only while the panel is closed. **Any opening of the panel clears the badge**, because the clear is a `chatVisible` setting effect in `useRoomChat`: the button, the keybind and `/` all open it through that one write.
+- **@-mentions** autocomplete over the channel's members (the room's, or everyone online in the Space), highlight the message, play the `chat-mention` cue (mapped into the `chat` custom-SFX slot), count on the title-bar badge even with the panel open, and raise an OS notification while unfocused (`notifyMentions`, via `notify('mention', …)`; see [ui.md](ui.md)). Other arrivals count only while the panel is closed. **Any opening of the panel clears the shown channel's count**, because the clear is a `chatVisible` setting effect in `useChat`: the button, the keybind and `/` all open it through that one write. The title-bar badge is the sum of both channels.
 - **Ctrl+F** searches the room's buffer (text + sender name) with highlighting.
 - **Scroll sticks to the bottom only when already there**, never mid-selection; otherwise arrivals are counted behind a "jump to latest" pill.
 - **An arrival renders one row**: `ChatMessageRow` is `memo`'d and takes the message object itself (appended once, never mutated), its reply target's local copy, its image state as a string, and one actions object the panel builds once, whose handlers take the message. A handler that looked its message up by id would depend on the whole buffer, so every arrival would re-render every row.
 
+## Space chat and the catch-up replay
+
+- **Two channels, one wire message**: `chat` with `scope: 'space'` reaches every member of the Space through `broadcastSpace` (every room and the lobby); without it, the room. A reaction is always room-scoped (the parse strips its scope), so Space chat never spawns a particle. The panel opens wherever a Space is active: in the lounge it shows Space chat alone, in a room `Space` / `<room icon> <room>` tabs with a dot on the one with unread. Entering a room selects its tab.
+- **`useChat` owns one inbound handler and two `useChatLog`s.** Each log holds its own buffer, unread count and persistence; the Space log is stored under `SPACE_CHAT_KEY` (`__space__`, which no room slug can be) and survives room switches. One `useChatImages` serves both, keyed on the Space, since a room switch no longer empties every log; its fetch finds posters in Space presence, so an image is pullable from anyone online in the Space.
+- **Identities and mention names come from Space presence** (`useSpacePresence`'s users), which also covers room members, keyed on a signature of what rows show, so a status flip or a speaking edge leaves the rows alone.
+- **In a call, a Space message makes no sound unless it mentions you**, and is never read aloud; its badge and tab dot still count.
+- **The server keeps a catch-up buffer per channel** (`CHAT_REPLAY_MAX` lines, never reactions, in `handleChat`) and replays it in `welcome`: `recentSpaceChat` on a fresh join, `recentRoomChat` on every room entry. The room buffer ends with the room session (`endRoomSession`). The Space buffer is sticky, so a line posted to an empty Space reaches whoever arrives next, and so carries its own LRU cap (`MAX_STICKY_SPACE_CHATS`), like banners; the owner switching Space chat off drops it.
+- **A replayed line carries the sender's `name` and its `ago`, never a timestamp.** The replay lands before the joiner's presence does, so a presence lookup would name every sender "Someone"; and `at` stays on the receiver's clock, as for a live arrival (`at = now - ago`).
+- **Replay merges silently**: no cue, read-aloud, notification or unread, and no entrance animation (its `at` predates the panel). Its images are queued like live arrivals. Every merge (disk restore and replay alike) goes through `mergeChatMessages`, which dedupes by id (the live copy wins, keeping its arrival time and the object a memoized row holds) and sorts by `at`, because the two overlap and either can land first.
+
 ## The chat switch
 
 - **`chatEnabled` (default on, Settings → Chat) excludes this client from text chat**, mirroring `soundboardEnabled`: it hides the title-bar toggle, unregisters the panel keybind, closes an open panel (closes it, not just its button) and stops persistence.
-- **The gate is ONE line in `useRoomChat`'s inbound handler**: dropping the message there takes the log, unread badges, cue, mention notification and read-aloud with it. It sits AFTER the reaction branch, because reactions share the `chat` wire message but have their own toggle; gating at `subscribe` would silently kill them.
+- **The gate is ONE line in `useChat`'s inbound handler**: dropping the message there takes the log, unread badges, cue, mention notification and read-aloud with it. It sits AFTER the reaction branch, because reactions share the `chat` wire message but have their own toggle; gating at `subscribe` would silently kill them.
 
 ## History
 

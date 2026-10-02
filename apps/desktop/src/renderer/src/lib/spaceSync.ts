@@ -150,6 +150,9 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
     case 'space-shared-folders-state':
       return forCurrent(ctx, msg.spaceId, { sharedFoldersOff: msg.off });
 
+    case 'space-chat-state':
+      return forCurrent(ctx, msg.spaceId, { spaceChatOff: msg.off });
+
     case 'space-lock-state':
       return msg.spaceId === ctx.currentSpaceId
         ? { record: { spaceId: msg.spaceId, patch: { locked: msg.locked } }, cue: msg.locked ? 'locked' : 'unlocked' }
@@ -202,6 +205,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       if (msg.bannedUsers !== undefined) patch.bannedUsers = msg.bannedUsers;
       if (msg.spaceLocked !== undefined) patch.locked = msg.spaceLocked;
       if (msg.sharedFoldersOff !== undefined) patch.sharedFoldersOff = msg.sharedFoldersOff;
+      if (msg.spaceChatOff !== undefined) patch.spaceChatOff = msg.spaceChatOff;
       if (msg.fallbackSignalingUrls !== undefined) patch.fallbackSignalingUrls = msg.fallbackSignalingUrls;
       if (Object.keys(patch).length > 0) out.record = { spaceId, patch };
 

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatImageMeta, ChatImageMime } from '@chickadee/shared';
-import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
+import type { ChatImageMeta, ChatImageMime, Peer } from '@chickadee/shared';
+import type { ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
+import { replayToMessage } from '../lib/chatMerge';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
-import { useChatPersistence } from './useChatPersistence';
+import { SPACE_CHAT_KEY, useChatLog } from './useChatLog';
 import { useChatImages, type ChatImages } from './useChatImages';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
@@ -14,7 +15,7 @@ import { generateBadgeOverlay } from '../lib/trayIcon';
 import { onSettingChange, readSetting } from '../lib/settings';
 import { readPresence } from '../lib/presence';
 
-interface UseRoomChatArgs {
+interface UseChatArgs {
   signaling: Pick<Signaling, 'subscribe' | 'send'>;
   iceServers: RTCIceServer[];
   displayName: string;
@@ -29,6 +30,8 @@ interface UseRoomChatArgs {
    * it — they share the wire message but are their own feature.
    */
   enabled: boolean;
+  /** The owner's Space chat switch: off, a room shows its own channel alone, and Space unread stops counting. */
+  spaceChatOff: boolean;
   /** Focus gain clears the taskbar badge, which counts what arrived while the window was elsewhere. */
   windowFocused: boolean;
   /**
@@ -39,15 +42,28 @@ interface UseRoomChatArgs {
   spawnFloat: FloatParticles['spawn'];
 }
 
-export interface RoomChat {
+export type ChatChannel = 'space' | 'room';
+
+export interface ChannelLog {
   messages: ChatMessage[];
-  /** Missed while the panel was closed, plus every mention: the title-bar badge. */
+  /** Missed while this channel was not on screen, plus every mention. */
   unread: number;
+}
+
+export interface Chat {
+  space: ChannelLog;
+  room: ChannelLog;
+  /** The channel on screen: the Space's whenever there is no room. */
+  channel: ChatChannel;
+  setChannel: (channel: ChatChannel) => void;
+  /** Both channels' unread, for the title-bar badge. */
+  unread: number;
+  /** Sends on the channel on screen. */
   sendChat: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
   react: (emoji: string) => void;
   /** Drop one message from this device's view only (no protocol message exists). */
   deleteLocal: (id: string) => void;
-  /** Empty the log and its badge: the stored logs it mirrors were just erased. */
+  /** Empty both logs and their badges: the stored logs they mirror were just erased. */
   clearView: () => void;
   /** Erase one room's stored log, and the live one too when it is this room. */
   clearRoom: (roomId: string) => void;
@@ -56,10 +72,12 @@ export interface RoomChat {
 }
 
 /**
- * Room chat over the signaling relay. Outgoing messages echo optimistically;
- * inbound `chat` events (from `signaling.subscribe`) are appended, and reactions
- * spawn a floating emoji instead of entering the log. Every sink of an arrival
- * lives here with the log: its saved history (`useChatPersistence`), its images
+ * Chat over the signaling relay: the Space channel (ambient, usable from the
+ * lobby) and the room's. Outgoing messages echo optimistically; inbound `chat`
+ * events (from `signaling.subscribe`) are appended to their channel's log, and
+ * reactions spawn a floating emoji instead of entering one. The server's
+ * catch-up replay in a welcome merges silently into the same logs. Every sink of
+ * an arrival lives here with the logs: saved history (`useChatLog`), images
  * (`useChatImages`), the cue, both unread badges, the mention toast and read-aloud.
  *
  * Identity is deliberately NOT resolved here: a message stores the sender's
@@ -67,7 +85,7 @@ export interface RoomChat {
  * avatar at render. That way a rename or accent change applies to old messages
  * too, and a persisted log doesn't carry a copy of every sender's avatar.
  */
-export function useRoomChat({
+export function useChat({
   signaling,
   iceServers,
   displayName,
@@ -75,14 +93,22 @@ export function useRoomChat({
   spaceId,
   roomId,
   enabled,
+  spaceChatOff,
   windowFocused,
   spawnFloat,
-}: UseRoomChatArgs): RoomChat {
+}: UseChatArgs): Chat {
   const { subscribe, send } = signaling;
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [unread, setUnread] = useState(0);
+  const [persist] = useSetting('chatHistoryPersist');
+  const spaceLog = useChatLog({ spaceId, logKey: spaceId ? SPACE_CHAT_KEY : null, enabled, persist });
+  const roomLog = useChatLog({ spaceId, logKey: roomId, enabled, persist });
   const [taskbarUnread, setTaskbarUnread] = useState(0);
+
+  const [picked, setPicked] = useState<ChatChannel>('room');
+  const channel: ChatChannel = roomId ? (spaceChatOff ? 'room' : picked) : 'space';
+  useEffect(() => {
+    if (roomId) setPicked('room');
+  }, [roomId]);
 
   // Latest values for the stable inbound handler.
   const nameRef = useRef(displayName);
@@ -91,6 +117,10 @@ export function useRoomChat({
   userIdRef.current = userId;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
+  const roomIdRef = useRef(roomId);
+  roomIdRef.current = roomId;
+  const channelRef = useRef(channel);
+  channelRef.current = channel;
   /**
    * Mint an id for one of our own messages, so the optimistic echo and the wire
    * copy agree on it.
@@ -106,39 +136,24 @@ export function useRoomChat({
       ? crypto.randomUUID()
       : `${userIdRef.current}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-  // Swap the log when the room changes, and empty it when chat is switched off —
-  // a log left in memory would come back the moment it's switched on again.
-  // Persistence (which restores the room's history via `restore`) layers on top.
-  useEffect(() => {
-    setMessages([]);
-    setUnread(0);
-  }, [roomId, enabled]);
+  const { append: appendSpace, merge: mergeSpace, deleteLocal: deleteSpace, clearView: clearSpace, setUnread: setSpaceUnread } = spaceLog;
+  const { append: appendRoom, merge: mergeRoom, deleteLocal: deleteRoom, clearView: clearRoomView, setUnread: setRoomUnread } = roomLog;
 
-  const restore = useCallback((saved: ChatMessage[]) => {
-    setMessages((live) => {
-      // Drop any duplicate id, keeping the first. Ids are unique by construction
-      // now, but a log written before that fix can still hold collisions — and a
-      // duplicate id here means duplicate React keys and a reply resolving to the
-      // wrong message.
-      const seen = new Set<string>();
-      return [...saved, ...live].filter((m) => !seen.has(m.id) && seen.add(m.id) !== undefined).slice(-MAX_MESSAGES);
-    });
-  }, []);
-
-  // Erasing the stored logs has to take the live buffer with it: the panel is
-  // the one place those messages are still visible, and a badge counting
-  // messages that no longer exist is worse than no badge.
   const clearView = useCallback(() => {
-    setMessages([]);
-    setUnread(0);
-  }, []);
-
-  const [persist] = useSetting('chatHistoryPersist');
-  useChatPersistence({ spaceId, roomId, messages, enabled: persist && enabled, restore });
+    clearSpace();
+    clearRoomView();
+  }, [clearSpace, clearRoomView]);
   useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearView(); }), [clearView]);
 
-  // Opening the panel reads what the badge was counting, whoever opens it.
-  useEffect(() => onSettingChange('chatVisible', (open) => { if (open) setUnread(0); }), []);
+  // Opening the panel reads what the badge was counting, whoever opens it. So
+  // does moving to a channel while it is open.
+  useEffect(
+    () => onSettingChange('chatVisible', (open) => { if (open) (channelRef.current === 'space' ? setSpaceUnread : setRoomUnread)(0); }),
+    [setSpaceUnread, setRoomUnread],
+  );
+  useEffect(() => {
+    if (readSetting('chatVisible')) (channel === 'space' ? setSpaceUnread : setRoomUnread)(0);
+  }, [channel, setSpaceUnread, setRoomUnread]);
 
   const [badgeOn] = useSetting('badgeNotificationsEnabled');
   useEffect(() => {
@@ -154,17 +169,19 @@ export function useRoomChat({
   }, [taskbarUnread, badgeOn]);
 
   /**
-   * The only images this device will serve: ones IT posted that are still in the
+   * The only images this device will serve: ones IT posted that are still in a
    * live buffer. Possessing a hash in the cache is not authorization to hand it
    * out — the cache also holds images pulled from other people, in other rooms
-   * and other Spaces. Retracts for free on "Delete for me", a room or Space
-   * switch, chat being turned off, and the MAX_MESSAGES slice.
+   * and other Spaces. Retracts for free on "Delete for me", a Space switch, chat
+   * being turned off, and the MAX_MESSAGES slice.
    */
   const ownImages = useMemo(() => {
     const out = new Map<string, ChatImageMime>();
-    for (const m of messages) if (m.self && m.image) out.set(m.image.hash, m.image.mime);
+    for (const log of [spaceLog.messages, roomLog.messages]) {
+      for (const m of log) if (m.self && m.image) out.set(m.image.hash, m.image.mime);
+    }
     return out;
-  }, [messages]);
+  }, [spaceLog.messages, roomLog.messages]);
   const [imageMode] = useSetting('chatImageDownload');
   const { queueFromMessage, loadImage, probe, stateFor } = useChatImages({
     send,
@@ -172,20 +189,42 @@ export function useRoomChat({
     iceServers,
     enabled,
     mode: imageMode,
-    roomId,
+    spaceId,
     ownImages,
   });
 
-  // Probes every image in the log; `probe` skips hashes it has asked about. This
+  // Probes every image in the logs; `probe` skips hashes it has asked about. This
   // is what resolves a RESTORED message whose bytes are still on disk: restored
   // images are deliberately never auto-pulled, so nothing else would mark them ready.
   useEffect(() => {
-    probe(messages.flatMap((m) => (m.image ? [m.image] : [])));
-  }, [messages, probe]);
+    probe([...spaceLog.messages, ...roomLog.messages].flatMap((m) => (m.image ? [m.image] : [])));
+  }, [spaceLog.messages, roomLog.messages, probe]);
 
-  // Inbound chat / reactions from other peers.
+  // Inbound chat / reactions from other peers, and the catch-up replay in a welcome.
   useEffect(() => {
+    // Who can be named in a channel: the room's peers, or everyone live in the Space.
+    const peersOf = (space: boolean): Peer[] => {
+      const { peers, spacePresence } = readPresence();
+      return space ? spacePresence.filter((p) => p.leftAt === undefined).map((p) => p.peer) : peers;
+    };
+
     const handle: MessageListener = (msg) => {
+      if (msg.type === 'welcome') {
+        if (!enabledRef.current) return;
+        // Silent: no cue, speech, toast or badge, since none of it is new.
+        const now = Date.now();
+        for (const [replay, space] of [[msg.recentSpaceChat, true], [msg.recentRoomChat, false]] as const) {
+          if (!replay) continue;
+          const names = peersOf(space).map((p) => p.displayName).filter(Boolean);
+          const replayed = replay.map((r): ChatMessage => {
+            const m = replayToMessage(r, userIdRef.current, now);
+            return !m.self && mentionsSelf(m.text, nameRef.current, names) ? { ...m, mentioned: true } : m;
+          });
+          (space ? mergeSpace : mergeRoom)(replayed);
+          for (const m of replayed) if (m.image && !m.self) queueFromMessage(m.image, m.userId);
+        }
+        return;
+      }
       if (msg.type !== 'chat') return;
 
       if (msg.reaction) {
@@ -197,11 +236,14 @@ export function useRoomChat({
       // a re-subscribe mid-room buys nothing.
       if (!enabledRef.current) return;
 
-      const { peers } = readPresence();
+      const space = msg.scope === 'space';
+      const peers = peersOf(space);
       const peerNames = peers.map((p) => p.displayName).filter(Boolean);
       const mentioned = mentionsSelf(msg.text, nameRef.current, peerNames);
+      const inRoom = roomIdRef.current !== null;
 
-      playCue(mentioned ? 'chat-mention' : 'chat');
+      // In a call a Space message must not talk over it, unless it names you.
+      if (!(space && inRoom && !mentioned)) playCue(mentioned ? 'chat-mention' : 'chat');
 
       // The server stamps `userId` from the (identity-bound) connection, so
       // attribution survives a sender's reconnect or departure — the peer
@@ -221,27 +263,29 @@ export function useRoomChat({
         voicePreference: peer?.voicePreference ?? '',
         ...(image ? { image } : {}),
       };
-      setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
+      (space ? appendSpace : appendRoom)(message);
       const focused = document.hasFocus();
       if (!focused) setTaskbarUnread((c) => c + 1);
-      // A mention counts even with the panel open — that's the point of being
-      // pinged. Everything else only counts while chat is hidden.
-      if (mentioned || !readSetting('chatVisible')) setUnread((c) => c + 1);
+      // A mention counts even with its channel on screen — that's the point of
+      // being pinged. Everything else only counts while the channel is hidden.
+      const shown = readSetting('chatVisible') && channelRef.current === (space ? 'space' : 'room');
+      if (mentioned || !shown) (space ? setSpaceUnread : setRoomUnread)((c) => c + 1);
       // Chat has no OS notification of its own (it would be far too noisy), but
       // being named directly while you're in another window is exactly the case
       // that warrants one.
       if (mentioned && !focused) notify('mention', `${message.senderName} mentioned you`, message.text);
       if (image) queueFromMessage(image, message.userId);
-      speakChat(message);
+      if (!(space && inRoom)) speakChat(message);
     };
     return subscribe(handle);
-  }, [subscribe, spawnFloat, queueFromMessage]);
+  }, [subscribe, spawnFloat, queueFromMessage, appendSpace, appendRoom, mergeSpace, mergeRoom, setSpaceUnread, setRoomUnread]);
 
   const sendChat = useCallback(
     (text: string, replyTo?: string, image?: ChatImageMeta) => {
       const trimmed = text.trim();
       // An image-only post has no text, so emptiness alone is no longer a drop.
       if (!trimmed && !image) return;
+      const space = channelRef.current === 'space';
       const message: ChatMessage = {
         id: nextSelfId(),
         userId: userIdRef.current,
@@ -252,11 +296,18 @@ export function useRoomChat({
         replyTo,
         ...(image ? { image } : {}),
       };
-      setMessages((m) => [...m, message].slice(-MAX_MESSAGES));
+      (space ? appendSpace : appendRoom)(message);
       speakChat(message);
-      send({ type: 'chat', text: trimmed, mid: message.id, replyTo, ...(image ? { image } : {}) });
+      send({
+        type: 'chat',
+        text: trimmed,
+        mid: message.id,
+        replyTo,
+        ...(image ? { image } : {}),
+        ...(space ? { scope: 'space' as const } : {}),
+      });
     },
-    [send],
+    [send, appendSpace, appendRoom],
   );
 
   const react = useCallback(
@@ -267,21 +318,25 @@ export function useRoomChat({
     [send, spawnFloat],
   );
 
-  const deleteLocal = useCallback((id: string) => {
-    setMessages((m) => m.filter((msg) => msg.id !== id));
-  }, []);
+  const deleteLocal = useCallback(
+    (id: string) => (channelRef.current === 'space' ? deleteSpace : deleteRoom)(id),
+    [deleteSpace, deleteRoom],
+  );
 
   // The live buffer has to go too when it is this room: it is still on screen,
   // and its next save would write the erased messages straight back.
   const clearRoom = (id: string): void => {
     if (!spaceId) return;
-    if (id === roomId) clearView();
+    if (id === roomId) clearRoomView();
     void window.chickadee?.chatHistory?.clear(spaceId, id);
   };
 
   return {
-    messages,
-    unread,
+    space: { messages: spaceLog.messages, unread: spaceLog.unread },
+    room: { messages: roomLog.messages, unread: roomLog.unread },
+    channel,
+    setChannel: setPicked,
+    unread: (spaceChatOff ? 0 : spaceLog.unread) + roomLog.unread,
     sendChat,
     react,
     deleteLocal,

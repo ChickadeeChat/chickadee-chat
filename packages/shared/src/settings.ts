@@ -56,6 +56,8 @@ export interface SpaceInfo {
   locked?: boolean;
   /** The owner's shared-folder switch, mirrored and re-seeded like `locked`. */
   sharedFoldersOff?: boolean;
+  /** The owner's Space chat switch, mirrored and re-seeded like `locked`. */
+  spaceChatOff?: boolean;
   /**
    * Mirrored and re-seeded like `bannedUsers`, plus a reason of its own: this
    * list cannot be delivered through the server it exists to replace, so it has
@@ -1073,6 +1075,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
     ...(sp.bannedUsers !== undefined ? { bannedUsers: sanitizeBannedUsers(sp.bannedUsers) } : {}),
     ...(sp.locked !== undefined ? { locked: sp.locked === true } : {}),
     ...(sp.sharedFoldersOff !== undefined ? { sharedFoldersOff: sp.sharedFoldersOff === true } : {}),
+    ...(sp.spaceChatOff !== undefined ? { spaceChatOff: sp.spaceChatOff === true } : {}),
     ...(sp.fallbackSignalingUrls !== undefined ? { fallbackSignalingUrls: sanitizeSignalingEndpoints(sp.fallbackSignalingUrls) } : {}),
   };
 }

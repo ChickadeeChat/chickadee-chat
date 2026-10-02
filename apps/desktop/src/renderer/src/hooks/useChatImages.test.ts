@@ -26,7 +26,7 @@ beforeAll(() => {
 let restoreRtc: () => void;
 beforeEach(() => {
   resetPresence();
-  writePresence((s) => ({ ...s, peers: PEERS }));
+  writePresence((s) => ({ ...s, peers: PEERS, spacePresence: PEERS.map((peer) => ({ peer, roomId: 'room-1' })) }));
   vi.useFakeTimers();
   restoreRtc = installRtcFakes();
   vi.clearAllMocks();
@@ -73,7 +73,7 @@ function mount(initial: Partial<ChatImagesArgs> = {}) {
         iceServers: [],
         enabled: true,
         mode: 'auto',
-        roomId: 'room-1',
+        spaceId: 'space-1',
         ownImages: new Map(),
         ...props,
       }),
@@ -235,7 +235,7 @@ describe('chat images: serving', () => {
 });
 
 describe('chat images: teardown and identity', () => {
-  it('ends every pull and every serve on a room change, and tells both peers', async () => {
+  it('ends every pull and every serve on a Space change, and tells both peers', async () => {
     const m = mount({ ownImages: MINE });
     m.deliver('peer-a', request('r1'));
     await flush();
@@ -243,7 +243,7 @@ describe('chat images: teardown and identity', () => {
     await connect(m, 'peer-b', requestId);
     expect(FakePeerConnection.instances).toHaveLength(2);
 
-    m.hook.rerender({ roomId: 'room-2' });
+    m.hook.rerender({ spaceId: 'space-2' });
     expect(FakePeerConnection.instances.every((pc) => pc.closed)).toBe(true);
     expect(m.ofType('chat-image-fetch-cancel')).toEqual([
       { type: 'chat-image-fetch-cancel', to: 'peer-b', requestId, reason: 'cancelled' },

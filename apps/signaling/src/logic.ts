@@ -151,12 +151,14 @@ export function shouldAdoptSeed(p: {
   hasFallbackRecord: boolean;
   hasNameRecord: boolean;
   hasSharedFoldersRecord: boolean;
+  hasSpaceChatRecord: boolean;
 }): {
   adoptBans: boolean;
   adoptLock: boolean;
   adoptFallbacks: boolean;
   adoptName: boolean;
   adoptSharedFolders: boolean;
+  adoptSpaceChat: boolean;
 } {
   return {
     adoptBans: !p.hasBanRecord,
@@ -164,6 +166,7 @@ export function shouldAdoptSeed(p: {
     adoptFallbacks: !p.hasFallbackRecord,
     adoptName: !p.hasNameRecord,
     adoptSharedFolders: !p.hasSharedFoldersRecord,
+    adoptSpaceChat: !p.hasSpaceChatRecord,
   };
 }
 

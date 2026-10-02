@@ -15,6 +15,8 @@ import { clampGraphemes, isSingleEmoji } from './text';
 
 export const CHAT_MAX_LEN = 500;
 export const MAX_CHAT_ID_LEN = 64;
+/** Lines each server catch-up buffer keeps (one per room session, one per Space) and a welcome replays. */
+export const CHAT_REPLAY_MAX = 50;
 export const MAX_DISPLAY_NAME_LEN = 32;
 export const MAX_VOICE_PREF_LEN = 32;
 /** userId / spaceId / roomId. */

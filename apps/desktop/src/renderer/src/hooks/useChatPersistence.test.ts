@@ -85,7 +85,7 @@ describe('chat history: a room is written only once its saved log is back', () =
 
     await load.answer([msg('h1')]);
     expect(restore).toHaveBeenCalledWith([msg('h1')]);
-    // What useRoomChat makes of it: the saved log, then what arrived while it loaded.
+    // What useChat makes of it: the saved log, then what arrived while it loaded.
     rerender({ roomId: 'room-b', messages: [msg('h1'), msg('m1')] });
     await flush(1500);
     expect(history.save).toHaveBeenLastCalledWith(SPACE, 'room-b', [msg('h1'), msg('m1')]);

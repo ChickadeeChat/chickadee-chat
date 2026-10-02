@@ -26,6 +26,7 @@ export interface ModerationActions {
   toggleSoundboardMute: (targetUserId: string, muted: boolean) => void;
   toggleSpaceLock: (locked: boolean) => void;
   setSpaceSharedFoldersOff: (off: boolean) => void;
+  setSpaceChatOff: (off: boolean) => void;
   transferOwnership: (toUserId: string) => void;
   saveSpaceFallbacks: (urls: string[]) => void;
   /**
@@ -95,6 +96,10 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     (off: boolean) => send({ type: 'set-space-shared-folders', off }),
     [send],
   );
+  const setSpaceChatOff = useCallback(
+    (off: boolean) => send({ type: 'set-space-chat', off }),
+    [send],
+  );
   const transferOwnership = useCallback(
     (toUserId: string) => send({ type: 'transfer-ownership', toUserId }),
     [send],
@@ -136,6 +141,7 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     toggleRoomLock,
     toggleSpaceLock,
     setSpaceSharedFoldersOff,
+    setSpaceChatOff,
     transferOwnership,
     saveSpaceFallbacks,
     can,

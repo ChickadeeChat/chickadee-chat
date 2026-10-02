@@ -24,7 +24,7 @@ const NOTIFY_SETTING: Record<NotifyKind, keyof PersistedSettings> = {
  * Every switch is resolved HERE — Do Not Disturb, then the kind's own setting —
  * rather than at the four call sites, so a new toast can't be added that
  * quietly ignores either: the same reason playCue owns the cue toggles and
- * useRoomChat owns the chatEnabled gate. Focus is deliberately NOT resolved
+ * useChat owns the chatEnabled gate. Focus is deliberately NOT resolved
  * here; it stays with the caller, which knows whether its in-app cue is
  * visible. Returns whether it showed, mirroring playCue.
  */

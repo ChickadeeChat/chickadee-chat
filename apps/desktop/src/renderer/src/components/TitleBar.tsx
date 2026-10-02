@@ -38,6 +38,8 @@ interface TitleBarProps {
   /** Caller ANDs the soundboard master enable + toggle-visibility settings into this one flag. */
   soundboardToggleVisible: boolean;
   inRoom: boolean;
+  /** Chat opens in the lobby too, so its toggle follows the Space. */
+  hasSpace: boolean;
   compact: boolean;
   onToggleCompact: () => void;
   onOpenAbout: () => void;
@@ -52,6 +54,7 @@ export function TitleBar({
   onToggleSoundboard,
   soundboardToggleVisible,
   inRoom,
+  hasSpace,
   compact,
   onToggleCompact,
   onOpenAbout,
@@ -103,7 +106,7 @@ export function TitleBar({
   );
 
   const chatToggle =
-    inRoom &&
+    hasSpace &&
     chatToggleVisible &&
     panelToggle('chat', MessageSquare, 'Chat', chatOpen, onToggleChat, chatBadge);
   const soundboardToggle =

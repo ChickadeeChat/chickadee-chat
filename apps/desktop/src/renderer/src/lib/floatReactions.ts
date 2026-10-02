@@ -3,7 +3,7 @@
  *
  * Kept free of the DOM (plain rects in, plain numbers out — the same split as
  * `main/windowSize.ts`) so the clamping and fallback rules are unit-testable;
- * `useRoomChat` does the one `getBoundingClientRect` read per spawn and hands
+ * `useChat` does the one `getBoundingClientRect` read per spawn and hands
  * the results here. Randomness is injected rather than drawn internally, so a
  * test can pin an exact particle.
  */

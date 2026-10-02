@@ -1,7 +1,8 @@
 import { PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
-import type { ClientMessage, Peer, ServerMessage, SpacePresence } from './protocol';
+import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpacePresence } from './protocol';
 import {
   CHAT_MAX_LEN,
+  CHAT_REPLAY_MAX,
   MAX_CHAT_IMAGE_FETCH_HASHES,
   MAX_DISPLAY_NAME_LEN,
   MAX_FILE_REASON_LEN,
@@ -173,15 +174,37 @@ function sharedFolderRequest(m: Raw) {
   return { requestId: requestId(m), ...(rev ? { rev } : {}) };
 }
 
-/** handleChat's rules: a reaction carries no reply or image, and a line with neither text nor image is dropped. */
+/** handleChat's rules: a reaction carries no reply, image or Space scope, and a line with neither text nor image is dropped. */
 function chatLine(m: Raw) {
   const reaction = m.reaction === true;
   const text = clampString(m.text, CHAT_MAX_LEN);
   const image = reaction ? null : sanitizeChatImage(m.image);
   const replyTo = reaction ? undefined : sanitizeChatId(m.replyTo);
   if (!text && !image) throw UNUSABLE;
-  return { text, ...(reaction ? { reaction } : {}), ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+  return {
+    text,
+    ...(reaction ? { reaction } : {}),
+    ...(replyTo ? { replyTo } : {}),
+    ...(image ? { image } : {}),
+    ...(!reaction && m.scope === 'space' ? { scope: 'space' as const } : {}),
+  };
 }
+
+function chatReplay(value: unknown): ChatReplay {
+  const r = record(value);
+  const { text, replyTo, image } = chatLine({ ...r, reaction: false });
+  return {
+    userId: need(id(r.userId)),
+    mid: need(sanitizeChatId(r.mid)),
+    name: clampString(r.name, MAX_DISPLAY_NAME_LEN),
+    text,
+    ...(replyTo ? { replyTo } : {}),
+    ...(image ? { image } : {}),
+    ago: Number.isSafeInteger(r.ago) && (r.ago as number) > 0 ? (r.ago as number) : 0,
+  };
+}
+
+const chatReplays = (value: unknown): ChatReplay[] => list(value, chatReplay).slice(-CHAT_REPLAY_MAX);
 
 /** Kept only when non-empty, so a blank cannot overwrite a name someone holds. */
 const spaceName = (value: unknown): { spaceName?: string } => {
@@ -226,6 +249,9 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
     ...spaceName(m.spaceName),
     ...optional(m, 'sharedFoldersOff', flag),
+    ...optional(m, 'spaceChatOff', flag),
+    ...optional(m, 'recentSpaceChat', chatReplays),
+    ...optional(m, 'recentRoomChat', chatReplays),
   }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
   'peer-left': (m) => ({ type: 'peer-left', peerId: need(id(m.peerId)) }),
@@ -286,6 +312,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   'room-lock-state': (m) => ({ type: 'room-lock-state', spaceId: need(id(m.spaceId)), room: need(id(m.room)), locked: flag(m.locked) }),
   'space-lock-state': (m) => ({ type: 'space-lock-state', spaceId: need(id(m.spaceId)), locked: flag(m.locked) }),
   'space-shared-folders-state': (m) => ({ type: 'space-shared-folders-state', spaceId: need(id(m.spaceId)), off: flag(m.off) }),
+  'space-chat-state': (m) => ({ type: 'space-chat-state', spaceId: need(id(m.spaceId)), off: flag(m.off) }),
   'soundboard-mute-state': (m) => ({
     type: 'soundboard-mute-state',
     room: need(id(m.room)),
@@ -391,6 +418,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'transfer-ownership': (m) => ({ type: 'transfer-ownership', toUserId: need(id(m.toUserId)) }),
   'set-space-fallbacks': (m) => ({ type: 'set-space-fallbacks', urls: sanitizeSignalingEndpoints(m.urls) }),
   'set-space-shared-folders': (m) => ({ type: 'set-space-shared-folders', off: flag(m.off) }),
+  'set-space-chat': (m) => ({ type: 'set-space-chat', off: flag(m.off) }),
   'seed-moderation': (m) => ({
     type: 'seed-moderation',
     bannedUsers: sanitizeBannedUsers(m.bannedUsers),
@@ -398,6 +426,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
     ...spaceName(m.spaceName),
     ...optional(m, 'sharedFoldersOff', flag),
+    ...optional(m, 'spaceChatOff', flag),
   }),
   'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),
   // `mid` stays absent when unusable: the server mints one.

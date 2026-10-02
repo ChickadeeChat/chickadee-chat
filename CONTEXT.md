@@ -26,6 +26,15 @@ owner included. Every room is audio plus optional
 video; there is no voice/video distinction any more, and a room carries no type
 field at all — `RoomType` and its capacity lookups were deleted outright.
 
+## Space chat / room chat
+
+The two chat channels. **Space chat** reaches everyone in the Space, in any room
+or none, and is what the chat panel shows in the lounge; **room chat** reaches
+the room. Reactions belong to the room alone. The signaling server keeps a short
+**catch-up** of each channel (never reactions) and replays it to whoever arrives
+next: the room's until its session ends, the Space's past an empty Space. Each
+client still keeps its own history.
+
 ## Peer
 
 One connected participant as the room sees them: session id, stable `userId`,

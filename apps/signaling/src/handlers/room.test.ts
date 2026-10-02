@@ -106,6 +106,38 @@ describe('handleJoin — shared folders', () => {
   });
 });
 
+describe('chat catch-up', () => {
+  it('replays the Space chat on a fresh join and the room chat at both welcome sites', () => {
+    const ada = member('ada');
+    const cy = member('cy', null);
+    deliver(cy, { type: 'chat', text: 'lobby line', mid: 'uc:1', scope: 'space' });
+    deliver(ada, { type: 'chat', text: 'room line', mid: 'ua:1' });
+
+    const fresh = socket();
+    join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
+    const w = fresh.first('welcome');
+    expect(w?.recentSpaceChat?.map((l) => [l.mid, l.name])).toEqual([['uc:1', 'cy']]);
+    expect(w?.recentRoomChat?.map((l) => [l.mid, l.name, l.text])).toEqual([['ua:1', 'ada', 'room line']]);
+    expect(w?.recentRoomChat?.[0]?.ago).toBeGreaterThanOrEqual(0);
+
+    handleJoinRoom(cy, 'general');
+    const switched = cy.fake.of('welcome').at(-1);
+    expect(switched?.recentRoomChat?.map((l) => l.mid)).toEqual(['ua:1']);
+    expect(switched).not.toHaveProperty('recentSpaceChat');
+  });
+
+  it("forgets the room's chat when its session ends, but not the Space's", () => {
+    const ada = member('ada');
+    deliver(ada, { type: 'chat', text: 'room line', mid: 'ua:1' });
+    deliver(ada, { type: 'chat', text: 'space line', mid: 'ua:2', scope: 'space' });
+    handleJoinRoom(ada, null);
+    const fresh = socket();
+    join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
+    expect(fresh.first('welcome')?.recentRoomChat).toEqual([]);
+    expect(fresh.first('welcome')?.recentSpaceChat?.map((l) => l.mid)).toEqual(['ua:2']);
+  });
+});
+
 describe('handleJoin — admission gates', () => {
   it('admits a fresh joiner and welcomes them', () => {
     const s = socket();
@@ -438,6 +470,7 @@ describe('the two room welcomes', () => {
       spotlightKind: null,
       moderatorId: ada.peer.id,
       mutedSoundboards: [],
+      recentRoomChat: [],
     });
   });
 

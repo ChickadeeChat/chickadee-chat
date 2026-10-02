@@ -199,7 +199,7 @@ export interface PanelLayout {
 
 export function computeLayout(input: LayoutInput): PanelLayout {
   const arrangement = arrangePanels({
-    chat: { open: input.inRoom && input.chatOpen, side: input.chatSide },
+    chat: { open: input.hasSpace && input.chatOpen, side: input.chatSide },
     soundboard: { open: input.inRoom && input.soundboardOpen, side: input.soundboardSide },
     swapped: input.swapped,
   });
@@ -217,15 +217,16 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   // In full view a divider faces the ROOM, which pays for the drag. The dock has
   // no room: its one divider is the seam between the two panels, owned by the
   // outermost, so it sits on that panel's left whatever side it is set to.
+  // Outside a room only chat can be open, and it fills the view, so it has none.
   const divider = (id: PanelId, side: PanelSide): PanelSide | null => {
     if (!arrangement.order.includes(id)) return null;
-    if (!input.compact) return side === 'left' ? 'right' : 'left';
+    if (!input.compact) return input.inRoom ? (side === 'left' ? 'right' : 'left') : null;
     return inner && id === outermost ? 'left' : null;
   };
   const frame = (id: PanelId, side: PanelSide): PanelFrame => ({
     side,
     width: width[id],
-    fill: input.compact && id === outermost,
+    fill: input.compact ? id === outermost : !input.inRoom,
     divider: divider(id, side),
   });
   let dock: PanelLayout['dock'] = null;

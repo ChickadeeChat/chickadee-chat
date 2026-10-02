@@ -36,6 +36,8 @@ interface SpaceSettingsModalProps {
   onToggleSpaceLock: (locked: boolean) => void;
   /** Owner-only. */
   onToggleSharedFoldersOff: (off: boolean) => void;
+  /** Owner-only. */
+  onToggleSpaceChatOff: (off: boolean) => void;
   /** Online space members (≠ self) offered as transfer targets. */
   onlineMembers: TransferCandidate[];
   /** Owner-only: hand ownership to an online member. */
@@ -56,6 +58,7 @@ export function SpaceSettingsModal({
   isLive,
   onToggleSpaceLock,
   onToggleSharedFoldersOff,
+  onToggleSpaceChatOff,
   onlineMembers,
   onTransferOwnership,
   onUnban,
@@ -176,6 +179,8 @@ export function SpaceSettingsModal({
           onToggleSpaceLock={onToggleSpaceLock}
           sharedFoldersOff={space.sharedFoldersOff ?? false}
           onToggleSharedFoldersOff={onToggleSharedFoldersOff}
+          spaceChatOff={space.spaceChatOff ?? false}
+          onToggleSpaceChatOff={onToggleSpaceChatOff}
           onlineMembers={onlineMembers}
           onTransferOwnership={onTransferOwnership}
           bannedUsers={space.bannedUsers ?? []}

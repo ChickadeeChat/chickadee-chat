@@ -3400,11 +3400,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    width is written back, exactly like the sidebar's dock-edge drag.
    Basis 0, not its stored width: the OS resizes the window before the renderer
    hears of it, and a stored-width basis overflowed for that frame, so flex-shrink
-   took part of each step from the inner panel, which flickered back after. */
-.app--compact-panels .side-panel--fill {
+   took part of each step from the inner panel, which flickered back after.
+   Outside a room, lounge chat fills full view the same way, uncapped. */
+.side-panel--fill {
   flex-grow: 1;
   flex-basis: 0;
   max-width: none;
+}
+
+/* No sibling owns the inner gutter in the lounge, so the panel takes both; the
+   dock's container already owns its seams. */
+.app:not(.app--compact-panels) .side-panel--fill {
+  margin: var(--s-3);
 }
 
 /* ── Chat panel ───────────────────────────────────────────── */
@@ -3487,6 +3494,50 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
      an element above the fold whenever a row's height settles, which reads as
      jitter while messages arrive. useChatScroll owns this instead. */
   overflow-anchor: none;
+}
+
+.chat-panel__tabs {
+  padding: var(--s-2) var(--s-3) 0;
+}
+
+.chat-panel__tabs .seg-group {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
+.chat-panel__tabs .seg-btn {
+  flex: 1;
+  min-width: 0;
+  /* Flex, not inline: vertical-align centres the icon on the x-height, a pixel low. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-tab__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-tab__icon {
+  flex: none;
+  margin-right: var(--s-1);
+}
+
+/* Static: unread is state, not an event. */
+.chat-tab__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: var(--s-1);
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+.seg-btn--active .chat-tab__dot {
+  background: var(--on-accent);
 }
 
 .chat-panel__empty {

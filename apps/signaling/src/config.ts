@@ -89,6 +89,13 @@ export const MAX_STICKY_SPACES = envCount('CHICKADEE_MAX_STICKY_SPACES', 2_000);
 export const MAX_STICKY_BANNERS = envCount('CHICKADEE_MAX_STICKY_BANNERS', 128);
 
 /**
+ * Space chat catch-up buffers outlive the Space emptying, like banners, and are
+ * the next-largest sticky entry (up to CHAT_REPLAY_MAX lines, ~50 KB at worst).
+ * Eviction costs only the replay: every member who was there keeps their own log.
+ */
+export const MAX_STICKY_SPACE_CHATS = envCount('CHICKADEE_MAX_STICKY_SPACE_CHATS', 256);
+
+/**
  * Bans are already capped (MAX_BANNED_USERS) and rooms by MAX_ROOMS, but
  * identities grow with every distinct userId that has ever joined, so one Space
  * could otherwise be inflated indefinitely by a client cycling userIds.

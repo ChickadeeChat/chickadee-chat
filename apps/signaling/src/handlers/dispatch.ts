@@ -14,6 +14,7 @@ import {
   handleSetSoundboardMute,
   handleSetSpaceFallbacks,
   handleSetSpaceLock,
+  handleSetSpaceChat,
   handleSetSpaceSharedFolders,
   handleTransferOwnership,
   handleUnbanUser,
@@ -64,6 +65,8 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     handleSetSpaceLock(conn, msg.locked);
   } else if (msg.type === 'set-space-shared-folders') {
     handleSetSpaceSharedFolders(conn, msg.off);
+  } else if (msg.type === 'set-space-chat') {
+    handleSetSpaceChat(conn, msg.off);
   } else if (msg.type === 'set-soundboard-mute') {
     handleSetSoundboardMute(conn, msg.userId, msg.muted);
   } else if (msg.type === 'set-space-fallbacks') {
@@ -71,7 +74,7 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
   } else if (msg.type === 'transfer-ownership') {
     handleTransferOwnership(conn, msg.toUserId);
   } else if (msg.type === 'seed-moderation') {
-    handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls, msg.spaceName, msg.sharedFoldersOff);
+    handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls, msg.spaceName, msg.sharedFoldersOff, msg.spaceChatOff);
   } else if (msg.type === 'chat') {
     handleChat(conn, msg);
   }

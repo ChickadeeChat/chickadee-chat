@@ -22,6 +22,8 @@ import {
   mutedSoundboardsIn,
   rememberBanner,
   rememberUiAccent,
+  replayOf,
+  roomChat,
   roomLocks,
   roomModeratorId,
   rooms,
@@ -29,6 +31,8 @@ import {
   scheduleSpaceCleanup,
   send,
   spaceBanners,
+  spaceChat,
+  spaceChatOff,
   spaceUiAccents,
   spaceBans,
   spaceConnections,
@@ -199,7 +203,8 @@ function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { typ
 
 /**
  * What a welcome says about the room, for a join and a room switch alike: the
- * stage, the moderator and the muted soundboards, so a mid-joiner inherits them.
+ * stage, the moderator, the muted soundboards and the room chat's catch-up, so a
+ * mid-joiner inherits them.
  * Built after the joiner is in the room map, so a first joiner sees themselves
  * as moderator.
  */
@@ -214,6 +219,7 @@ function roomWelcome(conn: Connection, fullRoomId: RoomId | null, existingPeers:
     spotlightKind: spotlight?.kind ?? null,
     moderatorId: roomModeratorId(fullRoomId),
     mutedSoundboards: fullRoomId ? mutedSoundboardsIn(fullRoomId) : [],
+    recentRoomChat: fullRoomId ? replayOf(roomChat.get(fullRoomId)) : [],
   };
 }
 
@@ -244,6 +250,8 @@ function sendWelcome(
     ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
     // Same omission, so the owner's post-restart seed can restore it.
     ...(spaceSharedFoldersOff.has(spaceId) ? { sharedFoldersOff: spaceSharedFoldersOff.get(spaceId)! } : {}),
+    ...(spaceChatOff.has(spaceId) ? { spaceChatOff: spaceChatOff.get(spaceId)! } : {}),
+    recentSpaceChat: replayOf(spaceChat.get(spaceId)),
   });
 }
 

@@ -20,7 +20,8 @@ import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { atRoomQuota, clickRoom, createRoom, leaveRoom } from './lib/currentRoom';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
-import { useRoomChat } from './hooks/useRoomChat';
+import { useChat } from './hooks/useChat';
+import { SPACE_CHAT_KEY } from './hooks/useChatLog';
 import { showToast } from './lib/toasts';
 import { moveRoom } from './lib/spaceOps';
 import { Toasts } from './components/Toasts';
@@ -42,7 +43,7 @@ import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { usePresence } from './hooks/usePresence';
-import { readPresence, sameFields, sameMembers, samePresenceList, selectMembers } from './lib/presence';
+import { sameFields, sameMembers, samePresenceList, selectMembers } from './lib/presence';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
@@ -317,7 +318,7 @@ export function App(): React.JSX.Element {
     isVisible: windowVisible,
   });
 
-  const chat = useRoomChat({
+  const chat = useChat({
     signaling,
     iceServers,
     displayName,
@@ -325,6 +326,7 @@ export function App(): React.JSX.Element {
     spaceId: currentSpaceId,
     roomId: currentRoomId,
     enabled: chatEnabled,
+    spaceChatOff: activeSpace?.spaceChatOff ?? false,
     windowFocused,
     spawnFloat: floatParticles.spawn,
   });
@@ -389,6 +391,7 @@ export function App(): React.JSX.Element {
     toggleSoundboardMute,
     toggleSpaceLock,
     setSpaceSharedFoldersOff,
+    setSpaceChatOff,
     transferOwnership,
     saveSpaceFallbacks,
     can,
@@ -463,9 +466,9 @@ export function App(): React.JSX.Element {
     return result;
   }
 
-  // The panels exist only in a room; a key pressed in the lobby would only persist a surprise for the next join.
+  // Chat needs a Space, the soundboard a room; a key pressed without one would only persist a surprise for the next join.
   function toggleChat(): void {
-    if (inRoom) setChatVisible(!chatVisible);
+    if (currentSpaceId !== null) setChatVisible(!chatVisible);
   }
 
   function toggleSoundboardPanel(): void {
@@ -841,7 +844,7 @@ export function App(): React.JSX.Element {
         !e.metaKey &&
         !e.altKey &&
         !escapeReserved &&
-        inRoom &&
+        currentSpaceId !== null &&
         chatEnabled &&
         !isTextEntryTarget(document.activeElement)
       ) {
@@ -855,33 +858,26 @@ export function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [escapeReserved, inRoom, onboardingNeeded, chatEnabled, chatOpen, setChatVisible]);
+  }, [escapeReserved, currentSpaceId, onboardingNeeded, chatEnabled, chatOpen, setChatVisible]);
 
   // Live name/color/avatar per userId, so a rename applies to old messages
   // rather than them keeping a receive-time snapshot forever.
   //
-  // Keyed on a SIGNATURE of what the rows show, so a speaking edge leaves every
-  // memoized message row alone. The avatar contributes only its LENGTH —
-  // joining a 256 KB data URL on every presence write would cost more than the
-  // re-renders it saves, and a collision is cosmetic.
-  const chatIdentityKey = usePresence(
-    (s) =>
-      `${ownerUserId ?? ''}|${s.moderatorId ?? ''}|` +
-      s.peers
-        .map((p) => `${p.userId}|${p.displayName}|${p.accentColor}|${p.avatarDataUrl?.length ?? 0}`)
-        .join('\0'),
+  // Over every Space member (a Space message can come from the lobby or another
+  // room), keyed on a SIGNATURE of what the rows show, so a speaking edge or a
+  // status flip leaves every memoized message row alone. The avatar contributes
+  // only its LENGTH — joining a 256 KB data URL on every presence write would
+  // cost more than the re-renders it saves, and a collision is cosmetic.
+  const chatIdentityKey = useMemo(
+    () => rawUsers.map((u) => `${u.id}|${u.name}|${u.color}|${u.avatarUrl?.length ?? 0}`).join('\0'),
+    [rawUsers],
   );
   const chatIdentities = useMemo(() => {
     const map = new Map<string, ChatIdentity>();
-    for (const p of readPresence().peers) {
+    for (const u of rawUsers) {
       const role: 'owner' | 'moderator' | null =
-        p.userId === ownerUserId ? 'owner' : p.id === moderatorId ? 'moderator' : null;
-      map.set(p.userId, {
-        name: p.displayName,
-        color: resolveAccentColor(p.accentColor, p.userId),
-        avatarUrl: p.avatarDataUrl ?? null,
-        role,
-      });
+        u.id === ownerUserId ? 'owner' : u.id === moderatorUserId ? 'moderator' : null;
+      map.set(u.id, { name: u.name, color: u.color, avatarUrl: u.avatarUrl ?? null, role });
     }
     // Self is never in `peers`, but owns messages in the log.
     const selfRole: 'owner' | 'moderator' | null =
@@ -901,34 +897,52 @@ export function App(): React.JSX.Element {
     selfColor,
     localAvatarUrl,
     ownerUserId,
-    moderatorId,
+    moderatorUserId,
     amOwner,
     amModerator,
   ]);
 
-  // Names for @-mention autocomplete. Self is excluded — you can't ping yourself.
-  const chatMemberNames = useMemo(
-    () => readPresence().peers.map((p) => p.displayName).filter(Boolean),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chatIdentityKey],
+  // Names for @-mention autocomplete: who is online on the channel shown. Self is
+  // excluded — you can't ping yourself. A string key, so the array keeps its
+  // identity until the names change.
+  const chatMemberNamesKey = useMemo(
+    () =>
+      rawUsers
+        .filter((u) => u.status !== 'offline' && u.id !== userId && u.name && (chat.channel === 'space' || u.roomId === currentRoomId))
+        .map((u) => u.name)
+        .join('\0'),
+    [rawUsers, userId, chat.channel, currentRoomId],
   );
+  const chatMemberNames = useMemo(() => (chatMemberNamesKey ? chatMemberNamesKey.split('\0') : []), [chatMemberNamesKey]);
 
   // One element, rendered on whichever side is configured — the two mount sites
   // used to carry duplicate prop lists that had to be kept in sync by hand.
   const chatPanel =
-    chatOpen && inRoom ? (
+    chatOpen && currentSpaceId ? (
       <ChatPanel
-        messages={chat.messages}
+        key={chat.channel}
+        messages={chat[chat.channel].messages}
         onSend={chat.sendChat}
-        chatOff={roomChatOff}
+        chatOff={chat.channel === 'space' ? (activeSpace?.spaceChatOff ? 'space' : false) : roomChatOff && 'room'}
         onDeleteLocal={chat.deleteLocal}
         imageStateFor={chat.imageStateFor}
         onLoadImage={chat.loadImage}
         identities={chatIdentities}
         selfName={displayName}
         memberNames={chatMemberNames}
-        roomId={currentRoomId}
+        roomId={chat.channel === 'space' ? SPACE_CHAT_KEY : currentRoomId}
         ownerUserId={ownerUserId}
+        tabs={
+          // With the Space's chat off the room's is the only channel, so no switch.
+          currentRoom && !activeSpace?.spaceChatOff
+            ? [
+                { value: 'space', label: 'Space', unread: chat.space.unread > 0 },
+                { value: 'room', label: currentRoom.label, icon: currentRoom.icon, unread: chat.room.unread > 0 },
+              ]
+            : undefined
+        }
+        channel={chat.channel}
+        onChannel={chat.setChannel}
       />
     ) : null;
 
@@ -959,6 +973,7 @@ export function App(): React.JSX.Element {
         onToggleSoundboard={toggleSoundboardPanel}
         soundboardToggleVisible={soundboardEnabled && soundboardButtonEnabled}
         inRoom={inRoom}
+        hasSpace={currentSpaceId !== null}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onOpenAbout={() => setAboutOpen(true)}
@@ -1185,34 +1200,39 @@ export function App(): React.JSX.Element {
             )}
           </>
         ) : (
-          <div className="empty-lounge">
-            <div className="empty-lounge__card">
-              <Logo size={72} className="empty-lounge__bird" />
-              {currentSpaceId ? (
-                <>
-                  <h2>Pick a room to start</h2>
-                  <p>Choose a room from the sidebar, or create your own.</p>
-                </>
-              ) : spaces.length > 0 ? (
-                <>
-                  <h2>Pick a space to continue</h2>
-                  <p>Choose one from the space menu in the sidebar.</p>
-                </>
-              ) : (
-                <>
-                  <h2>Chirp...? Aren't you forgetting something?</h2>
-                  <p>Create or join a space to get started.</p>
-                  <div className="empty-lounge__actions">
-                    <button className="btn btn--primary" onClick={() => setSpaceSetup('create')}>
-                      Create Space
-                    </button>
-                    <button className="btn btn--ghost" onClick={() => setSpaceSetup('join')}>
-                      Join Space
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+          <div className="content-area">
+            {/* Lounge chat fills the view; the card shows only while it is closed. */}
+            {chatPanel ?? (
+              <div className="empty-lounge">
+                <div className="empty-lounge__card">
+                  <Logo size={72} className="empty-lounge__bird" />
+                  {currentSpaceId ? (
+                    <>
+                      <h2>Pick a room to start</h2>
+                      <p>Choose a room from the sidebar, or create your own.</p>
+                    </>
+                  ) : spaces.length > 0 ? (
+                    <>
+                      <h2>Pick a space to continue</h2>
+                      <p>Choose one from the space menu in the sidebar.</p>
+                    </>
+                  ) : (
+                    <>
+                      <h2>Chirp...? Aren't you forgetting something?</h2>
+                      <p>Create or join a space to get started.</p>
+                      <div className="empty-lounge__actions">
+                        <button className="btn btn--primary" onClick={() => setSpaceSetup('create')}>
+                          Create Space
+                        </button>
+                        <button className="btn btn--ghost" onClick={() => setSpaceSetup('join')}>
+                          Join Space
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1456,6 +1476,7 @@ export function App(): React.JSX.Element {
             isLive={live}
             onToggleSpaceLock={toggleSpaceLock}
             onToggleSharedFoldersOff={setSpaceSharedFoldersOff}
+            onToggleSpaceChatOff={setSpaceChatOff}
             onlineMembers={onlineMembers}
             onTransferOwnership={transferOwnership}
             onUnban={unbanUser}

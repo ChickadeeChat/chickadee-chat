@@ -16,6 +16,8 @@ import {
   spaceNames,
   spaceOwners,
   spaceSharedFoldersOff,
+  spaceChat,
+  spaceChatOff,
   type Connection,
 } from '../state';
 import { shouldAdoptSeed } from '../logic';
@@ -183,6 +185,16 @@ export function handleSetSpaceSharedFolders(conn: Connection, off: boolean): voi
   console.log(`[shared-folders] ${conn.peer.displayName} turned shared folders ${off ? 'off' : 'on'} in space "${conn.space}"`);
 }
 
+/** Saved like the shared-folder switch. Off also drops the catch-up, so switching back on cannot replay it. */
+export function handleSetSpaceChat(conn: Connection, off: boolean): void {
+  if (!allowed(conn, 'space-chat', '')) return;
+  if (spaceChatOff.get(conn.space) === off) return;
+  spaceChatOff.set(conn.space, off);
+  if (off) spaceChat.delete(conn.space);
+  broadcastSpace(conn.space, { type: 'space-chat-state', spaceId: conn.space, off });
+  console.log(`[space-chat] ${conn.peer.displayName} turned Space chat ${off ? 'off' : 'on'} in space "${conn.space}"`);
+}
+
 /**
  * Broadcast space-wide so every member persists a local copy: the point is that
  * the list is already on disk when the primary is unreachable, and it obviously
@@ -221,15 +233,17 @@ export function handleSeedModeration(
   fallbackUrls: string[],
   spaceName: string | undefined,
   sharedFoldersOff = false,
+  chatOff = false,
 ): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  const { adoptBans, adoptLock, adoptFallbacks, adoptName, adoptSharedFolders } = shouldAdoptSeed({
+  const { adoptBans, adoptLock, adoptFallbacks, adoptName, adoptSharedFolders, adoptSpaceChat } = shouldAdoptSeed({
     hasBanRecord: spaceBans.has(spaceId),
     hasLockRecord: spaceLocks.has(spaceId),
     hasFallbackRecord: spaceFallbacks.has(spaceId),
     hasNameRecord: spaceNames.has(spaceId),
     hasSharedFoldersRecord: spaceSharedFoldersOff.has(spaceId),
+    hasSpaceChatRecord: spaceChatOff.has(spaceId),
   });
   if (adoptBans) {
     spaceBans.set(spaceId, new Map(bannedUsers.map((b) => [b.userId, b.displayName])));
@@ -247,6 +261,13 @@ export function handleSeedModeration(
     spaceSharedFoldersOff.set(spaceId, sharedFoldersOff);
     if (sharedFoldersOff) {
       broadcastSpace(spaceId, { type: 'space-shared-folders-state', spaceId, off: sharedFoldersOff });
+    }
+  }
+  if (adoptSpaceChat) {
+    spaceChatOff.set(spaceId, chatOff);
+    if (chatOff) {
+      spaceChat.delete(spaceId);
+      broadcastSpace(spaceId, { type: 'space-chat-state', spaceId, off: chatOff });
     }
   }
   if (adoptFallbacks) {

@@ -1,11 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { Peer, PeerId } from '@chickadee/shared';
-import { MAX_STICKY_SPACES } from './config';
+import { CHAT_REPLAY_MAX } from '@chickadee/shared';
+import { MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
 import {
   SPACE_EXISTENCE_GRACE_MS,
+  endRoomSession,
   resetState,
   rememberBanner,
+  rememberRoomChat,
+  rememberSpaceChat,
+  replayOf,
+  roomChat,
+  spaceChat,
+  spaceChatOff,
   roomModeratorId,
   rooms,
   scheduleSpaceCleanup,
@@ -35,6 +43,8 @@ const conn = (id: string): Connection => ({
   space: 'space-1',
   room: 'space-1:general',
 });
+
+const line = (mid: string, at = 0) => ({ userId: 'user-a', mid, name: 'A', text: 'hi', at });
 
 /** Put `ids` in a room in insertion order — the order moderator derivation reads. */
 function seedRoom(roomId: string, ids: string[]): void {
@@ -165,6 +175,8 @@ describe('touchStickySpace', () => {
     spaceNames.set('old', 'Old Space');
     spaces.set('old', [{ id: 'general', label: 'General', icon: 'i' }]);
     rememberBanner('old', { dataUrl: 'data:image/webp;base64,AA', setBy: 'user-a' });
+    spaceChatOff.set('old', true);
+    rememberSpaceChat('old', line('m1'));
     touchStickySpace('old');
 
     for (let i = 0; i < MAX_STICKY_SPACES; i++) touchStickySpace(`new-${i}`);
@@ -178,6 +190,8 @@ describe('touchStickySpace', () => {
       ['uiAccents', spaceUiAccents.has('old')],
       ['names', spaceNames.has('old')],
       ['rooms', spaces.has('old')],
+      ['chat switch', spaceChatOff.has('old')],
+      ['chat', spaceChat.has('old')],
     ] as const) {
       expect(present, `${label} should have been evicted`).toBe(false);
     }
@@ -207,6 +221,30 @@ describe('touchStickySpace', () => {
   });
 });
 
+describe('chat catch-up buffers', () => {
+  it('keeps the newest CHAT_REPLAY_MAX lines, oldest first, with their age', () => {
+    for (let i = 0; i < CHAT_REPLAY_MAX + 3; i++) rememberRoomChat('space-1:general', line(`m${i}`, 1000 + i));
+    const replay = replayOf(roomChat.get('space-1:general'), 2000);
+    expect(replay).toHaveLength(CHAT_REPLAY_MAX);
+    expect(replay[0]).toEqual({ userId: 'user-a', mid: 'm3', name: 'A', text: 'hi', ago: 997 });
+    expect(replay.at(-1)?.mid).toBe(`m${CHAT_REPLAY_MAX + 2}`);
+  });
+
+  it("ends a room's buffer with its session, and a Space's only past its own cap", () => {
+    rememberRoomChat('space-1:general', line('m1'));
+    rememberSpaceChat('space-1', line('m2'));
+    endRoomSession('space-1', 'space-1:general');
+    expect(roomChat.has('space-1:general')).toBe(false);
+    expect(spaceChat.has('space-1')).toBe(true);
+
+    spaceConnections.set('live', new Map([['a', conn('a')]]));
+    rememberSpaceChat('live', line('m3'));
+    for (let i = 0; i < MAX_STICKY_SPACE_CHATS; i++) rememberSpaceChat(`new-${i}`, line('m'));
+    expect(spaceChat.has('space-1')).toBe(false);
+    expect(spaceChat.has('live')).toBe(true);
+  });
+});
+
 describe('resetState', () => {
   it('clears sticky state, which scheduleSpaceCleanup deliberately does not', () => {
     spaceOwners.set('space-1', 'user-a');
@@ -218,8 +256,13 @@ describe('resetState', () => {
     spaceUiAccents.set('space-1', '#ff6700');
     spaces.set('space-1', []);
     rememberBanner('space-1', { dataUrl: null, setBy: 'user-a' });
+    rememberSpaceChat('space-1', line('m1'));
+    rememberRoomChat('space-1:general', line('m2'));
 
     resetState();
+
+    expect(spaceChat.size).toBe(0);
+    expect(roomChat.size).toBe(0);
 
     expect(spaceOwners.size).toBe(0);
     expect(spaceIdentities.size).toBe(0);

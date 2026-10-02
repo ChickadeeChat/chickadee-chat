@@ -16,8 +16,8 @@ export interface ChatImagesArgs {
   /** The master chat switch. Off stops serving as well as fetching. */
   enabled: boolean;
   mode: ChatImageMode;
-  /** Clearing the live buffer retracts every authorization with it, so an outbound send for the room just left must go too. */
-  roomId: string | null;
+  /** A Space change empties the live buffers and retracts every authorization with them, so an outbound send for the Space just left must go too. A room change leaves the Space log standing. */
+  spaceId: string | null;
   /** Hash -> mime for images THIS device posted that are still in the live buffer. */
   ownImages: ReadonlyMap<string, ChatImageMime>;
 }
@@ -78,7 +78,7 @@ export function useChatImages(args: ChatImagesArgs): ChatImages {
   argsRef.current = args;
   const [version, setVersion] = useState(0);
   const [images] = useState(() => createChatImages(argsRef, () => setVersion((n) => n + 1)));
-  const { subscribe, enabled, mode, roomId } = args;
+  const { subscribe, enabled, mode, spaceId } = args;
 
   useEffect(
     () =>
@@ -96,9 +96,9 @@ export function useChatImages(args: ChatImagesArgs): ChatImages {
     images.reset();
   }, [enabled, mode, images]);
 
-  // A room change empties the live buffer, which retracts every authorization at
-  // once — so an outbound send for the room just left must go with it.
-  useEffect(() => images.reset, [roomId, images]);
+  // A Space change empties the live buffers, which retracts every authorization
+  // at once — so an outbound send for the Space just left must go with it.
+  useEffect(() => images.reset, [spaceId, images]);
 
   useEffect(() => images.fetch.watchCache(), [images]);
 

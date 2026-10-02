@@ -99,13 +99,24 @@ describe('clampPanelWidth', () => {
 });
 
 describe('computeLayout', () => {
-  // Both panels are room-scoped: outside a room neither renders, so docking
-  // width for them would leave a gap where nothing is drawn.
-  it('arranges nothing outside a room, whatever the toggles say', () => {
-    const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true, soundboardOpen: true, compact: true });
+  // Docking width for a panel that renders nothing would leave a gap.
+  it('arranges nothing without a Space, whatever the toggles say', () => {
+    const layout = computeLayout({ ...BASE, inRoom: false, hasSpace: false, chatOpen: true, soundboardOpen: true, compact: true });
     expect(layout.arrangement.order).toEqual([]);
     expect(layout.compactPanels).toBe(false);
     expect(layout.dock).toEqual({ width: 280, min: 280, max: 280, panelCount: 0 });
+  });
+
+  it('opens chat in a Space with no room, while the soundboard stays room-only', () => {
+    const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true, soundboardOpen: true });
+    expect(layout.arrangement.order).toEqual(['chat']);
+  });
+
+  // With no room to face, lounge chat is the elastic column itself.
+  it('fills the full view with lounge chat, with no divider to drag', () => {
+    const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true });
+    expect(layout.frames.chat).toMatchObject({ fill: true, divider: null });
+    expect(layout.dock).toBeNull();
   });
 
   // A divider faces the room, because the room is what pays for the drag.

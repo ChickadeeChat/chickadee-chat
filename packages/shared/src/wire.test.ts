@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, parseServerMessage } from './wire';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
-import { CHAT_MAX_LEN, MAX_VOICE_PREF_LEN, type ChatImageMeta } from './sanitize';
+import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, MAX_VOICE_PREF_LEN, type ChatImageMeta } from './sanitize';
 
 describe('parseClientMessage / parseServerMessage', () => {
   it('parses a well-formed typed message', () => {
@@ -124,6 +124,12 @@ const SERVER_SAMPLES: Corpus = {
       fallbackSignalingUrls: URLS,
       spaceName: 'Friday Night',
       sharedFoldersOff: true,
+      spaceChatOff: true,
+      recentSpaceChat: [
+        { userId: 'user-ada', mid: 'ua:1', name: 'Ada', text: 'look', replyTo: 'ub:7', image: IMAGE, ago: 120_000 },
+        { userId: 'user-bob', mid: 'ub:8', name: 'Bob', text: 'nice', ago: 0 },
+      ],
+      recentRoomChat: [{ userId: 'user-bob', mid: 'ub:9', name: 'Bob', text: 'hi room', ago: 5_000 }],
     },
     {
       type: 'welcome',
@@ -251,6 +257,7 @@ const SERVER_SAMPLES: Corpus = {
   'room-lock-state': [{ type: 'room-lock-state', spaceId: 'friday', room: 'lounge', locked: true }],
   'space-lock-state': [{ type: 'space-lock-state', spaceId: 'friday', locked: true }],
   'space-shared-folders-state': [{ type: 'space-shared-folders-state', spaceId: 'friday', off: true }],
+  'space-chat-state': [{ type: 'space-chat-state', spaceId: 'friday', off: true }],
   'soundboard-mute-state': [{ type: 'soundboard-mute-state', room: 'general', userId: 'user-bob', muted: true }],
   'ban-state': [{ type: 'ban-state', spaceId: 'friday', bannedUsers: BANS }],
   'space-fallbacks-state': [{ type: 'space-fallbacks-state', spaceId: 'friday', urls: URLS }],
@@ -268,6 +275,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'chat', from: ADA, userId: 'user-ada', text: '🔥', reaction: true, mid: 'f4db15cc-bb94-442b-9f11-3851dcc39fb3' },
     { type: 'chat', from: ADA, userId: 'user-ada', text: 'hello room', mid: 'a2708735-a23b-4ed9-8842-6624a1d79725' },
     { type: 'chat', from: ADA, userId: 'user-ada', text: '', mid: 'ua:3', image: IMAGE },
+    { type: 'chat', from: ADA, userId: 'user-ada', text: 'lounge', mid: 'ua:4', scope: 'space' },
   ],
   pong: [{ type: 'pong' }],
 };
@@ -426,8 +434,9 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'transfer-ownership': [{ type: 'transfer-ownership', toUserId: 'user-bob' }],
   'set-space-fallbacks': [{ type: 'set-space-fallbacks', urls: URLS }, { type: 'set-space-fallbacks', urls: [] }],
   'set-space-shared-folders': [{ type: 'set-space-shared-folders', off: true }],
+  'set-space-chat': [{ type: 'set-space-chat', off: true }],
   'seed-moderation': [
-    { type: 'seed-moderation', bannedUsers: BANS, locked: true, fallbackUrls: URLS, spaceName: 'Friday Night', sharedFoldersOff: true },
+    { type: 'seed-moderation', bannedUsers: BANS, locked: true, fallbackUrls: URLS, spaceName: 'Friday Night', sharedFoldersOff: true, spaceChatOff: true },
     { type: 'seed-moderation', bannedUsers: [], locked: false, fallbackUrls: [], sharedFoldersOff: false },
   ],
   'check-space': [{ type: 'check-space', spaceId: 'friday', secret: '' }],
@@ -436,6 +445,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'chat', text: '🔥', reaction: true },
     { type: 'chat', text: 'hello room', mid: 'ua:3' },
     { type: 'chat', text: '', mid: 'ua:4', image: IMAGE },
+    { type: 'chat', text: 'lounge', mid: 'ua:5', scope: 'space' },
   ],
   ping: [{ type: 'ping' }],
 };
@@ -542,6 +552,12 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       fallbackSignalingUrls: [1, 'wss://ok.example', 'javascript:alert(1)'],
       spaceName: '',
       sharedFoldersOff: 1,
+      recentSpaceChat: [
+        { userId: 'user-ada', mid: 'm1', name: 'x'.repeat(50), text: 'ok', ago: -5, reaction: true, scope: 'space', from: ADA },
+        { userId: 'user-ada', text: 'no mid', ago: 1 },
+        { userId: 'user-ada', mid: 'm2', name: 'Ada', text: '', ago: 1.5 },
+      ],
+      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX + 5 }, (_, i) => ({ userId: 'user-bob', mid: `m${i}`, name: 'Bob', text: 'hi', ago: i })),
     });
     expect(msg).toStrictEqual({
       type: 'welcome',
@@ -557,6 +573,8 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }],
       fallbackSignalingUrls: ['wss://ok.example'],
       sharedFoldersOff: false,
+      recentSpaceChat: [{ userId: 'user-ada', mid: 'm1', name: 'x'.repeat(32), text: 'ok', ago: 0 }],
+      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX }, (_, i) => ({ userId: 'user-bob', mid: `m${i + 5}`, name: 'Bob', text: 'hi', ago: i + 5 })),
     });
   });
 
@@ -624,6 +642,22 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       userId: 'user-ada',
       text: 'look',
       mid: 'm3',
+    });
+    // A reaction is room-only, and an unknown scope is room chat.
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: '🔥', reaction: true, mid: 'm4', scope: 'space' })).toStrictEqual({
+      type: 'chat',
+      from: ADA,
+      userId: 'user-ada',
+      text: '🔥',
+      reaction: true,
+      mid: 'm4',
+    });
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'hi', mid: 'm5', scope: 'everyone' })).toStrictEqual({
+      type: 'chat',
+      from: ADA,
+      userId: 'user-ada',
+      text: 'hi',
+      mid: 'm5',
     });
   });
 

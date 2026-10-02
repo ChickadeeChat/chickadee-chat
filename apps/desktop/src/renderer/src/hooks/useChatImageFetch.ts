@@ -83,8 +83,10 @@ export function createChatImageFetch(
     if (queue.length === 0 || off()) return;
 
     const peerIdByUserId = new Map<string, string>();
-    for (const peer of readPresence().peers) {
-      if (!peerIdByUserId.has(peer.userId)) peerIdByUserId.set(peer.userId, peer.id);
+    // The whole Space, not the room: a poster in another room or the lobby is
+    // still reachable, since the fetch relay is Space-wide.
+    for (const { peer, leftAt } of readPresence().spacePresence) {
+      if (leftAt === undefined && !peerIdByUserId.has(peer.userId)) peerIdByUserId.set(peer.userId, peer.id);
     }
     const { requests, unreachable } = planChatImageFetches(queue, peerIdByUserId, fetchedByPeer);
     for (const hash of unreachable) missed(hash);

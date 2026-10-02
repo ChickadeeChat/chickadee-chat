@@ -38,7 +38,7 @@ const setBadge = vi.fn();
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
-let useRoomChat: typeof import('./useRoomChat').useRoomChat;
+let useChat: typeof import('./useChat').useChat;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let writeSettings: typeof import('../lib/settings').writeSettings;
 let presence: typeof import('../lib/presence');
@@ -50,7 +50,7 @@ beforeAll(async () => {
     chatHistory: history,
     setBadge,
   } as unknown as typeof window.chickadee;
-  ({ useRoomChat } = await import('./useRoomChat'));
+  ({ useChat } = await import('./useChat'));
   ({ writeSetting, writeSettings } = await import('../lib/settings'));
   presence = await import('../lib/presence');
 });
@@ -68,12 +68,12 @@ const signaling = {
 };
 const spawnFloat = vi.fn();
 
-type Args = Parameters<typeof useRoomChat>[0];
+type Args = Parameters<typeof useChat>[0];
 
 function mount(props: Partial<Args> = {}) {
   return renderHook(
     (p: Partial<Args>) =>
-      useRoomChat({
+      useChat({
         signaling,
         iceServers: [],
         displayName: 'Me',
@@ -81,6 +81,7 @@ function mount(props: Partial<Args> = {}) {
         spaceId: 'space-1',
         roomId: 'room-1',
         enabled: true,
+        spaceChatOff: false,
         windowFocused: true,
         spawnFloat,
         ...p,
@@ -112,11 +113,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('room chat: arrivals', () => {
+describe('chat: arrivals', () => {
   it("logs an arrival under the sender's name and voice, and plays the chat cue", () => {
     const { result } = mount();
     arrive();
-    expect(result.current.messages).toEqual([
+    expect(result.current.room.messages).toEqual([
       expect.objectContaining({
         id: 'm1',
         userId: ADA.userId,
@@ -128,13 +129,13 @@ describe('room chat: arrivals', () => {
       }),
     ]);
     expect(playCue.mock.calls).toEqual([['chat']]);
-    expect(speakChat).toHaveBeenCalledWith(result.current.messages[0]);
+    expect(speakChat).toHaveBeenCalledWith(result.current.room.messages[0]);
   });
 
   it('flags an @-mention of us and plays the mention cue instead', () => {
     const { result } = mount();
     arrive({ text: 'look @Me' });
-    expect(result.current.messages[0].mentioned).toBe(true);
+    expect(result.current.room.messages[0].mentioned).toBe(true);
     expect(playCue.mock.calls).toEqual([['chat-mention']]);
   });
 
@@ -142,14 +143,14 @@ describe('room chat: arrivals', () => {
     const { result } = mount();
     arrive({ mid: 'm1', image: IMAGE });
     arrive({ mid: 'm2' });
-    expect(result.current.messages.map((m) => m.image)).toEqual([IMAGE, undefined]);
+    expect(result.current.room.messages.map((m) => m.image)).toEqual([IMAGE, undefined]);
   });
 
   it('drops a message whole while chat is off: no log, cue, badge, toast or speech', () => {
     setFocused(false);
     const { result } = mount({ enabled: false, windowFocused: false });
     arrive({ text: 'look @Me' });
-    expect(result.current).toMatchObject({ messages: [], unread: 0 });
+    expect(result.current).toMatchObject({ room: { messages: [], unread: 0 }, unread: 0 });
     expect(playCue).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
     expect(speakChat).not.toHaveBeenCalled();
@@ -160,7 +161,7 @@ describe('room chat: arrivals', () => {
     const { result } = mount({ enabled: false });
     arrive({ text: '🎉', reaction: true });
     expect(spawnFloat).toHaveBeenCalledWith('🎉', ADA.id, 'reaction');
-    expect(result.current.messages).toEqual([]);
+    expect(result.current.room.messages).toEqual([]);
   });
 
   it('drops a reaction while reactions are switched off here', () => {
@@ -170,15 +171,15 @@ describe('room chat: arrivals', () => {
     expect(spawnFloat).not.toHaveBeenCalled();
   });
 
-  it('empties the log on a room change', () => {
+  it('empties the room log on a room change', () => {
     const { result, rerender } = mount();
     arrive();
     rerender({ roomId: 'room-2' });
-    expect(result.current.messages).toEqual([]);
+    expect(result.current.room.messages).toEqual([]);
   });
 });
 
-describe('room chat: history', () => {
+describe('chat: history', () => {
   const saved = (id: string, fields: Partial<ChatMessage> = {}): ChatMessage => ({
     id,
     userId: ADA.userId,
@@ -191,15 +192,17 @@ describe('room chat: history', () => {
 
   it('restores the saved log ahead of what arrived while it loaded, once per id', async () => {
     let answer!: (log: ChatMessage[]) => void;
-    history.load.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    history.load.mockImplementation((_space: string, key: string) =>
+      key === 'room-1' ? new Promise((resolve) => (answer = resolve)) : Promise.resolve([]),
+    );
     const { result } = mount();
     arrive({ mid: 'm2' });
     await act(async () => answer([saved('h1'), saved('h1')]));
-    expect(result.current.messages.map((m) => m.id)).toEqual(['h1', 'm2']);
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['h1', 'm2']);
   });
 
   it('probes the cache for the images in a restored log', async () => {
-    history.load.mockResolvedValueOnce([saved('h1', { image: IMAGE })]);
+    history.load.mockImplementation(async (_space: string, key: string) => (key === 'room-1' ? [saved('h1', { image: IMAGE })] : []));
     mount();
     await act(async () => {});
     expect(images.probe).toHaveBeenLastCalledWith([IMAGE]);
@@ -209,7 +212,7 @@ describe('room chat: history', () => {
     const { result } = mount();
     arrive();
     act(() => writeSetting('chatHistoryPersist', false));
-    expect(result.current).toMatchObject({ messages: [], unread: 0 });
+    expect(result.current).toMatchObject({ room: { messages: [], unread: 0 }, unread: 0 });
   });
 
   it("erases another room's stored log alone, and this room's live log with its own", () => {
@@ -217,15 +220,15 @@ describe('room chat: history', () => {
     arrive();
     act(() => result.current.clearRoom('room-2'));
     expect(history.clear).toHaveBeenLastCalledWith('space-1', 'room-2');
-    expect(result.current.messages).toHaveLength(1);
+    expect(result.current.room.messages).toHaveLength(1);
 
     act(() => result.current.clearRoom('room-1'));
     expect(history.clear).toHaveBeenLastCalledWith('space-1', 'room-1');
-    expect(result.current).toMatchObject({ messages: [], unread: 0 });
+    expect(result.current).toMatchObject({ room: { messages: [], unread: 0 }, unread: 0 });
   });
 });
 
-describe('room chat: badges and the mention toast', () => {
+describe('chat: badges and the mention toast', () => {
   it('counts what arrives while the panel is closed, until any opening of it', () => {
     const { result } = mount();
     arrive({ mid: 'm1' });
@@ -263,7 +266,7 @@ describe('room chat: badges and the mention toast', () => {
     rerender({ roomId: 'room-2' });
     arrive({ mid: 'm3' });
     act(() => result.current.clearView());
-    expect(result.current).toMatchObject({ messages: [], unread: 0 });
+    expect(result.current).toMatchObject({ room: { messages: [], unread: 0 }, unread: 0 });
   });
 
   it('counts unfocused arrivals on the taskbar badge, and clears it on focus', () => {
@@ -285,7 +288,7 @@ describe('room chat: badges and the mention toast', () => {
   });
 });
 
-describe('room chat: images', () => {
+describe('chat: images', () => {
   it('queues an arriving image for download from its sender', () => {
     mount();
     arrive({ image: IMAGE });
@@ -297,16 +300,16 @@ describe('room chat: images', () => {
     arrive({ image: { ...IMAGE, hash: 'b'.repeat(64) } });
     act(() => result.current.sendChat('', undefined, IMAGE));
     expect([...images.args!.ownImages.keys()]).toEqual([IMAGE.hash]);
-    act(() => result.current.deleteLocal(result.current.messages[1].id));
+    act(() => result.current.deleteLocal(result.current.room.messages[1].id));
     expect(images.args!.ownImages.size).toBe(0);
   });
 });
 
-describe('room chat: our own messages', () => {
+describe('chat: our own messages', () => {
   it('echoes a message at once and sends it under the same id', () => {
     const { result } = mount();
     act(() => result.current.sendChat('  hello  ', 'm0'));
-    const [echo] = result.current.messages;
+    const [echo] = result.current.room.messages;
     expect(echo).toEqual(expect.objectContaining({ userId: ME, senderName: 'Me', text: 'hello', self: true, replyTo: 'm0' }));
     expect(signaling.send).toHaveBeenCalledWith({ type: 'chat', text: 'hello', mid: echo.id, replyTo: 'm0' });
     expect(speakChat).toHaveBeenCalledWith(echo);
@@ -316,7 +319,7 @@ describe('room chat: our own messages', () => {
     const { result } = mount();
     act(() => result.current.sendChat('   '));
     act(() => result.current.sendChat('', undefined, IMAGE));
-    expect(result.current.messages).toEqual([expect.objectContaining({ text: '', image: IMAGE })]);
+    expect(result.current.room.messages).toEqual([expect.objectContaining({ text: '', image: IMAGE })]);
     expect(signaling.send).toHaveBeenCalledTimes(1);
   });
 
@@ -325,7 +328,7 @@ describe('room chat: our own messages', () => {
     act(() => result.current.react('🎉'));
     expect(spawnFloat).toHaveBeenCalledWith('🎉', 'self', 'reaction');
     expect(signaling.send).toHaveBeenCalledWith({ type: 'chat', text: '🎉', reaction: true });
-    expect(result.current.messages).toEqual([]);
+    expect(result.current.room.messages).toEqual([]);
   });
 
   it('deletes a message from this view only', () => {
@@ -333,7 +336,156 @@ describe('room chat: our own messages', () => {
     arrive({ mid: 'm1' });
     arrive({ mid: 'm2' });
     act(() => result.current.deleteLocal('m1'));
-    expect(result.current.messages.map((m) => m.id)).toEqual(['m2']);
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['m2']);
     expect(signaling.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('chat: the Space channel', () => {
+  const inSpace = (...peers: Peer[]): void =>
+    presence.writePresence((s) => ({ ...s, spacePresence: peers.map((peer) => ({ peer, roomId: 'room-2' })) }));
+  const emit = (msg: Record<string, unknown>): void =>
+    act(() => {
+      for (const fn of listeners) fn(msg as ServerMessage);
+    });
+  const replay = (mid: string, fields: Record<string, unknown> = {}) => ({
+    userId: ADA.userId,
+    mid,
+    name: 'Ada',
+    text: mid,
+    ago: 10_000,
+    ...fields,
+  });
+
+  beforeEach(() => inSpace(ADA));
+
+  it('routes an arrival to the log of its scope, naming the sender from the Space', () => {
+    presence.writePresence((s) => ({ ...s, peers: [] }));
+    const { result } = mount();
+    arrive({ mid: 'r1' });
+    arrive({ mid: 's1', scope: 'space' });
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['r1']);
+    expect(result.current.space.messages.map((m) => [m.id, m.senderName])).toEqual([['s1', 'Ada']]);
+  });
+
+  it('keeps a Space message quiet in a call, unless it names you, and never reads it aloud there', () => {
+    mount();
+    arrive({ mid: 's1', scope: 'space' });
+    expect(playCue).not.toHaveBeenCalled();
+    arrive({ mid: 's2', scope: 'space', text: 'look @Me' });
+    expect(playCue.mock.calls).toEqual([['chat-mention']]);
+    expect(speakChat).not.toHaveBeenCalled();
+  });
+
+  it('plays the cue and reads a Space message aloud from the lobby', () => {
+    const { result } = mount({ roomId: null });
+    arrive({ mid: 's1', scope: 'space' });
+    expect(playCue.mock.calls).toEqual([['chat']]);
+    expect(speakChat).toHaveBeenCalledWith(result.current.space.messages[0]);
+    expect(result.current.channel).toBe('space');
+  });
+
+  it('counts unread per channel, and a channel on screen counts only mentions', () => {
+    writeSetting('chatVisible', true);
+    const { result } = mount();
+    arrive({ mid: 'r1' });
+    arrive({ mid: 's1', scope: 'space' });
+    expect(result.current.room.unread).toBe(0);
+    expect(result.current.space.unread).toBe(1);
+    arrive({ mid: 'r2', text: 'hey @Me' });
+    expect(result.current.room.unread).toBe(1);
+    expect(result.current.unread).toBe(2);
+
+    act(() => result.current.setChannel('space'));
+    expect(result.current).toMatchObject({ channel: 'space', space: { unread: 0 }, room: { unread: 1 }, unread: 1 });
+  });
+
+  it("holds a room on its own channel while the Space's chat is off, and stops counting Space unread", () => {
+    const { result, rerender } = mount();
+    act(() => result.current.setChannel('space'));
+    arrive({ mid: 's1', scope: 'space' });
+    rerender({ spaceChatOff: true });
+    expect(result.current).toMatchObject({ channel: 'room', unread: 0 });
+    act(() => result.current.sendChat('hello'));
+    expect(signaling.send).toHaveBeenCalledWith(expect.not.objectContaining({ scope: 'space' }));
+    rerender({ spaceChatOff: false });
+    expect(result.current.channel).toBe('space');
+  });
+
+  it('opens the panel on the channel on screen, clearing only its badge', () => {
+    const { result } = mount({ roomId: null });
+    arrive({ mid: 's1', scope: 'space' });
+    expect(result.current.unread).toBe(1);
+    act(() => writeSetting('chatVisible', true));
+    expect(result.current.unread).toBe(0);
+  });
+
+  it('sends and echoes on the channel on screen', () => {
+    const { result } = mount();
+    act(() => result.current.setChannel('space'));
+    act(() => result.current.sendChat('hello'));
+    expect(result.current.space.messages).toHaveLength(1);
+    expect(result.current.room.messages).toEqual([]);
+    expect(signaling.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'chat', text: 'hello', scope: 'space' }));
+
+    act(() => result.current.deleteLocal(result.current.space.messages[0]!.id));
+    expect(result.current.space.messages).toEqual([]);
+  });
+
+  it('empties the Space log on a Space change, but not on a room change', () => {
+    const { result, rerender } = mount();
+    arrive({ mid: 's1', scope: 'space' });
+    rerender({ roomId: 'room-2' });
+    expect(result.current.space.messages).toHaveLength(1);
+    rerender({ roomId: 'room-2', spaceId: 'space-2' });
+    expect(result.current.space.messages).toEqual([]);
+  });
+
+  it('merges a welcome replay into both logs without a cue, speech, badge or toast', () => {
+    setFocused(false);
+    const { result } = mount({ windowFocused: false });
+    emit({
+      type: 'welcome',
+      recentSpaceChat: [replay('s1', { text: 'ping @Me' })],
+      recentRoomChat: [replay('r1'), replay('r2', { userId: ME, name: 'Me', image: IMAGE })],
+    });
+    expect(result.current.space.messages).toEqual([expect.objectContaining({ id: 's1', senderName: 'Ada', self: false, mentioned: true })]);
+    expect(result.current.room.messages.map((m) => [m.id, m.self])).toEqual([['r1', false], ['r2', true]]);
+    expect(result.current.unread).toBe(0);
+    expect(playCue).not.toHaveBeenCalled();
+    expect(speakChat).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    expect(setBadge).not.toHaveBeenLastCalledWith(1, expect.anything());
+    expect(images.queueFromMessage).not.toHaveBeenCalled();
+  });
+
+  it("queues a replayed image from someone else's post, and keeps one copy of an id it already has", () => {
+    const { result } = mount();
+    arrive({ mid: 'r1' });
+    const live = result.current.room.messages[0];
+    emit({ type: 'welcome', recentRoomChat: [replay('r1', { ago: 60_000 }), replay('r2', { image: IMAGE, ago: 30_000 })] });
+    // The live copy wins the duplicate, keeping its own arrival time.
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['r2', 'r1']);
+    expect(result.current.room.messages[1]).toBe(live);
+    expect(images.queueFromMessage).toHaveBeenCalledWith(IMAGE, ADA.userId);
+  });
+
+  it('ignores a replay while chat is off', () => {
+    const { result } = mount({ enabled: false });
+    emit({ type: 'welcome', recentSpaceChat: [replay('s1')], recentRoomChat: [replay('r1')] });
+    expect(result.current).toMatchObject({ space: { messages: [] }, room: { messages: [] } });
+  });
+
+  it('keeps time order when the saved log resolves after a replay', async () => {
+    const now = Date.now();
+    const saved = (id: string, at: number): ChatMessage => ({ id, userId: ADA.userId, senderName: 'Ada', text: id, at, self: false });
+    let answer!: (log: ChatMessage[]) => void;
+    history.load.mockImplementation((_space: string, key: string) =>
+      key === '__space__' ? new Promise((resolve) => (answer = resolve)) : Promise.resolve([]),
+    );
+    const { result } = mount();
+    emit({ type: 'welcome', recentSpaceChat: [replay('r1', { ago: 10_000 })] });
+    await act(async () => answer([saved('h-new', now - 1000), saved('h-old', now - 60_000)]));
+    expect(result.current.space.messages.map((m) => m.id)).toEqual(['h-old', 'r1', 'h-new']);
   });
 });

@@ -153,6 +153,11 @@ describe('scoping', () => {
     expect(r).toEqual({ record: { spaceId: SPACE, patch: { sharedFoldersOff: true } } });
   });
 
+  it("persists the owner's Space chat switch, with no cue", () => {
+    const r = decideSpaceSync({ type: 'space-chat-state', spaceId: SPACE, off: true }, ctx());
+    expect(r).toEqual({ record: { spaceId: SPACE, patch: { spaceChatOff: true } } });
+  });
+
   it('persists the fallback list every member carries', () => {
     const r = decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://b'] }, ctx());
     expect(r.record).toEqual({ spaceId: SPACE, patch: { fallbackSignalingUrls: ['wss://b'] } });
@@ -202,6 +207,14 @@ describe('welcome', () => {
       sharedFoldersOff: false,
     });
     expect(decideSpaceSync(welcome({ spaceLocked: false }), ctx()).record?.patch).not.toHaveProperty('sharedFoldersOff');
+  });
+
+  it('patches the Space chat switch only when the welcome carries a record of it', () => {
+    expect(decideSpaceSync(welcome({ spaceChatOff: true }), ctx()).record?.patch).toStrictEqual({
+      rooms: [],
+      spaceChatOff: true,
+    });
+    expect(decideSpaceSync(welcome({ spaceLocked: false }), ctx()).record?.patch).not.toHaveProperty('spaceChatOff');
   });
 
   it('patches no moderation field when the welcome carries none', () => {

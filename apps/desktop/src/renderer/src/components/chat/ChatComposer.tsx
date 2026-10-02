@@ -16,8 +16,8 @@ import { useSetting } from '../../hooks/useSetting';
 
 interface ChatComposerProps {
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
-  /** The room's settings switch chat off: the draft stays, but nothing sends. */
-  disabled: boolean;
+  /** Which switch has chat off, the room's or the Space's: the draft stays, but nothing sends. */
+  disabled: false | 'room' | 'space';
   /** Off hides the attach button and refuses paste/drop, matching the master chat switch. */
   imagesEnabled: boolean;
   /** Filled with this composer's file-attach entry point, so the panel's drop zone can reach it without a re-render. */
@@ -340,7 +340,7 @@ export function ChatComposer({
         )}
         <button
           className="emoji-trigger-btn"
-          disabled={disabled}
+          disabled={!!disabled}
           onClick={(e) => {
             setPickerAnchor(e.currentTarget.getBoundingClientRect());
             setPickerOpen((prev) => !prev);
@@ -395,15 +395,15 @@ export function ChatComposer({
             e.preventDefault();
             void attachFiles(files);
           }}
-          placeholder={disabled ? 'Chat is off for this room' : 'Message…'}
-          disabled={disabled}
+          placeholder={disabled ? `Chat is off for this ${disabled}` : 'Message…'}
+          disabled={!!disabled}
           maxLength={CHAT_MAX_LEN}
         />
         <button
           className="send-btn"
           onClick={submit}
           aria-label="Send"
-          disabled={disabled || (!input.trim() && attachments.length === 0)}
+          disabled={!!disabled || (!input.trim() && attachments.length === 0)}
         >
           <SendHorizontal size={14} />
         </button>

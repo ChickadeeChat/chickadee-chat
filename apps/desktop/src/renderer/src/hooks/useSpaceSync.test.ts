@@ -295,6 +295,7 @@ describe('the moderation seed', () => {
         locked: true,
         fallbackUrls: ['wss://b'],
         sharedFoldersOff: false,
+        spaceChatOff: false,
         spaceName: 'Lounge',
       },
     ]);

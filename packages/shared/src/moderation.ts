@@ -10,6 +10,7 @@ export type ModAction =
   | 'transfer'
   | 'set-fallbacks'
   | 'shared-folders'
+  | 'space-chat'
   | 'mute-soundboard';
 
 const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
@@ -22,6 +23,7 @@ const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   // connects to when the primary is unreachable.
   'set-fallbacks',
   'shared-folders',
+  'space-chat',
 ]);
 /** Aimed at a specific user, vs. a room/space toggle. */
 const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-space', 'ban', 'mute-soundboard']);

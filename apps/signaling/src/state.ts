@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
-import type { Peer, PeerId, Room, RoomFeature, RoomId, ServerMessage, SpacePresence } from '@chickadee/shared';
-import { MAX_STICKY_BANNERS, MAX_STICKY_SPACES } from './config';
+import { CHAT_REPLAY_MAX, type ChatReplay, type Peer, type PeerId, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence } from '@chickadee/shared';
+import { MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 
 export interface Connection {
@@ -82,6 +82,19 @@ export const spaceLocks = new Map<string, boolean>();
 /** space id -> shared folders switched off by the owner. A Map for spaceLocks' reason. */
 export const spaceSharedFoldersOff = new Map<string, boolean>();
 
+/** space id -> Space chat switched off by the owner. A Map for spaceLocks' reason. */
+export const spaceChatOff = new Map<string, boolean>();
+
+/** A relayed chat line as a catch-up buffer holds it; `at` is this server's clock. */
+export type ChatEntry = Omit<ChatReplay, 'ago'> & { at: number };
+
+/**
+ * space id -> the Space chat's last CHAT_REPLAY_MAX lines. Write through
+ * `rememberSpaceChat`: sticky so a line posted to an empty Space still reaches
+ * whoever arrives next, which is why it carries its own LRU cap like banners.
+ */
+export const spaceChat = new Map<string, ChatEntry[]>();
+
 /**
  * space id -> backup signaling URLs. Mirrored to every member rather than held
  * only here: the list cannot be delivered through the server it exists to
@@ -110,6 +123,8 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceBans,
   spaceLocks,
   spaceSharedFoldersOff,
+  spaceChatOff,
+  spaceChat,
   spaceFallbacks,
   spaces,
 ];
@@ -124,6 +139,31 @@ export const roomLocks = new Map<RoomId, Set<string>>();
 
 /** `${roomId}:${userId}`, ephemeral like roomLocks. */
 export const soundboardMutes = new Set<string>();
+
+/** composite room id -> the room chat's last CHAT_REPLAY_MAX lines, ephemeral like roomLocks. */
+export const roomChat = new Map<RoomId, ChatEntry[]>();
+
+/** Appends as the newest line and the most recently used key. */
+function pushRecent<K>(map: Map<K, ChatEntry[]>, key: K, entry: ChatEntry): void {
+  const lines = map.get(key) ?? [];
+  lines.push(entry);
+  if (lines.length > CHAT_REPLAY_MAX) lines.shift();
+  map.delete(key);
+  map.set(key, lines);
+}
+
+export function rememberRoomChat(roomId: RoomId, entry: ChatEntry): void {
+  pushRecent(roomChat, roomId, entry);
+}
+
+export function rememberSpaceChat(spaceId: string, entry: ChatEntry): void {
+  pushRecent(spaceChat, spaceId, entry);
+  trimSpaceChats();
+}
+
+export function replayOf(lines: readonly ChatEntry[] | undefined, now = Date.now()): ChatReplay[] {
+  return (lines ?? []).map(({ at, ...line }) => ({ ...line, ago: Math.max(0, now - at) }));
+}
 
 export function isRoomFeatureOff(conn: Connection, feature: RoomFeature): boolean {
   if (!conn.room) return false;
@@ -145,6 +185,7 @@ export function mutedSoundboardsIn(roomId: RoomId): string[] {
 export function endRoomSession(spaceId: string, roomId: RoomId): void {
   rooms.delete(roomId);
   spotlights.delete(roomId);
+  roomChat.delete(roomId);
   for (const userId of mutedSoundboardsIn(roomId)) soundboardMutes.delete(`${roomId}:${userId}`);
   if (roomLocks.delete(roomId)) {
     broadcastSpace(spaceId, { type: 'room-lock-state', spaceId, room: roomId.slice(spaceId.length + 1), locked: false });
@@ -292,6 +333,11 @@ export function touchStickySpace(spaceId: string): void {
     spaceBanners.delete(spaceId);
     spaceBanners.set(spaceId, banner);
   }
+  const chat = spaceChat.get(spaceId);
+  if (chat) {
+    spaceChat.delete(spaceId);
+    spaceChat.set(spaceId, chat);
+  }
 
   for (const evicted of planLruEvictions(stickyRecency.keys(), stickyRecency.size, MAX_STICKY_SPACES, isSpaceIdle)) {
     stickyRecency.delete(evicted);
@@ -299,6 +345,7 @@ export function touchStickySpace(spaceId: string): void {
     console.log(`[sticky-evict] space "${evicted}" idle + least-recently-used; sticky state dropped`);
   }
   trimBanners();
+  trimSpaceChats();
 }
 
 export function rememberUiAccent(spaceId: string, color: string | null): void {
@@ -309,6 +356,12 @@ export function rememberBanner(spaceId: string, entry: { dataUrl: string | null;
   spaceBanners.delete(spaceId);
   spaceBanners.set(spaceId, entry);
   trimBanners();
+}
+
+function trimSpaceChats(): void {
+  for (const evicted of planLruEvictions(spaceChat.keys(), spaceChat.size, MAX_STICKY_SPACE_CHATS, isSpaceIdle)) {
+    spaceChat.delete(evicted);
+  }
 }
 
 /** Safe to be aggressive: handleJoin re-seeds a missing banner from the next joiner's own cached copy, so eviction costs a round trip, never the picture. */
@@ -352,6 +405,7 @@ export function resetState(): void {
   spotlights.clear();
   roomLocks.clear();
   soundboardMutes.clear();
+  roomChat.clear();
   roster.clear();
   spaceConnections.clear();
   spaceGraceTimers.clear();

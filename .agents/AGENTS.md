@@ -2,7 +2,7 @@
 
 Guidance for coding agents in this repository. This file is the always-loaded core. Each area's detail lives in ONE topic doc under `docs/agents/`; the table below says which to read before touching what.
 
-**Chickadee Chat** is a lightweight P2P desktop voice / video / screen-share app ("Discord Lite") for small groups: up to 8 people per room, built to call friends and share a game screen. Windows-first. Rooms are grouped into Spaces shared by invite code. Media is a full WebRTC mesh; a small Bun signaling server only relays handshakes and presence. One high-quality "stage" stream per room plus compressed thumbnails keeps an 8-way video mesh safe. Around the call: room chat, P2P file transfer, a shared folder, a P2P soundboard, and Space Owner / Room Moderator moderation. The UI is the high-contrast "Blaze" design (Almost Black `#070D0D` + Blaze Orange `#FF6700`).
+**Chickadee Chat** is a lightweight P2P desktop voice / video / screen-share app ("Discord Lite") for small groups: up to 8 people per room, built to call friends and share a game screen. Windows-first. Rooms are grouped into Spaces shared by invite code. Media is a full WebRTC mesh; a small Bun signaling server only relays handshakes and presence. One high-quality "stage" stream per room plus compressed thumbnails keeps an 8-way video mesh safe. Around the call: Space and room chat, P2P file transfer, a shared folder, a P2P soundboard, and Space Owner / Room Moderator moderation. The UI is the high-contrast "Blaze" design (Almost Black `#070D0D` + Blaze Orange `#FF6700`).
 
 ## How to work here
 
@@ -45,7 +45,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 ## Architecture
 
 - **Main process** owns windows, IPC, disk IO (settings, file saves, the soundboard library and cache, the shared folder), hotkey capture, screen-capture sources and auto-update.
-- **Renderer layers**: `hooks/useSignaling.ts` (WebSocket transport, presence, the Local Peer) → `webrtc/peerLink.ts` (one `RTCPeerConnection`, perfect negotiation) → `hooks/usePeerMesh.ts` (local streams plus one link per peer) → `App.tsx`, which orchestrates the shell and delegates to focused hooks (`useSpaces`, `useSpaceSync`, `useStageSpotlight`, `usePeerVolumes`, `useCustomStatus`, `useVoiceGate`, `useKeybinds`, `useRoomChat`, `useSoundboardSync`, …).
+- **Renderer layers**: `hooks/useSignaling.ts` (WebSocket transport, presence, the Local Peer) → `webrtc/peerLink.ts` (one `RTCPeerConnection`, perfect negotiation) → `hooks/usePeerMesh.ts` (local streams plus one link per peer) → `App.tsx`, which orchestrates the shell and delegates to focused hooks (`useSpaces`, `useSpaceSync`, `useStageSpotlight`, `usePeerVolumes`, `useCustomStatus`, `useVoiceGate`, `useKeybinds`, `useChat`, `useSoundboardSync`, …).
 - **Decisions are pure, unit-tested functions** (`lib/*.ts`, `webrtc/*Policy.ts`, `apps/signaling/src/logic.ts`, `main/*Logic.ts`); hooks and handlers own only state, refs, timers and IO.
 - **Settings**: one per-key store (`lib/settings.ts`), read with `useSetting('key')` in components and `readSetting` elsewhere; persisted by main to `userData`.
 

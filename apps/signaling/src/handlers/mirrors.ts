@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { PEER_MIRRORS, type ClientMessage, type Peer, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
-import { broadcast, broadcastSpace, isRoomFeatureOff, presenceOf, type Connection } from '../state';
+import {
+  broadcast,
+  broadcastSpace,
+  isRoomFeatureOff,
+  presenceOf,
+  rememberRoomChat,
+  rememberSpaceChat,
+  spaceChatOff,
+  type Connection,
+} from '../state';
 
 type MirrorMessage = Extract<ClientMessage, { type: PeerMirrorType }>;
 
@@ -53,22 +62,40 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
  * chat-image-fetch-*, so an image post stays as cheap to relay as a text line.
  *
  * Chat and reactions share this message but are separate room features, so a
- * room can have either switched off without the other.
+ * room can have either switched off without the other. Space chat is neither:
+ * only the owner's Space switch stops it, and it reaches every room and the lobby.
+ *
+ * Every line (never a reaction) also lands in its channel's catch-up buffer,
+ * which the next joiner's `welcome` replays.
  */
 export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type: 'chat' }>): void {
-  if (isRoomFeatureOff(conn, msg.reaction ? 'reactions' : 'chat')) return;
-  broadcast(
-    conn.room,
-    {
-      type: 'chat',
-      from: conn.peer.id,
-      userId: conn.peer.userId,
-      text: msg.text,
-      reaction: msg.reaction,
-      mid: msg.mid ?? randomUUID(),
-      replyTo: msg.replyTo,
-      image: msg.image,
-    },
-    conn.peer.id,
-  );
+  const space = msg.scope === 'space';
+  if (space ? spaceChatOff.get(conn.space) : isRoomFeatureOff(conn, msg.reaction ? 'reactions' : 'chat')) return;
+  const out: Extract<ServerMessage, { type: 'chat' }> = {
+    type: 'chat',
+    from: conn.peer.id,
+    userId: conn.peer.userId,
+    text: msg.text,
+    reaction: msg.reaction,
+    mid: msg.mid ?? randomUUID(),
+    replyTo: msg.replyTo,
+    image: msg.image,
+    ...(space ? { scope: 'space' as const } : {}),
+  };
+  const line = !msg.reaction && {
+    userId: out.userId,
+    mid: out.mid,
+    name: conn.peer.displayName,
+    text: out.text,
+    ...(out.replyTo ? { replyTo: out.replyTo } : {}),
+    ...(out.image ? { image: out.image } : {}),
+    at: Date.now(),
+  };
+  if (space) {
+    if (line) rememberSpaceChat(conn.space, line);
+    broadcastSpace(conn.space, out, conn);
+    return;
+  }
+  if (line && conn.room) rememberRoomChat(conn.room, line);
+  broadcast(conn.room, out, conn.peer.id);
 }

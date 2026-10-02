@@ -9,7 +9,9 @@ import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { useSetting } from '../hooks/useSetting';
 import { userColor } from '../lib/userColors';
+import { RoomIcon } from './RoomIcon';
 import { SidePanel } from './SidePanel';
+import { SegmentedGroup } from './SegmentedGroup';
 import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
 import { ChatComposer } from './chat/ChatComposer';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
@@ -24,8 +26,8 @@ const FLASH_MS = 1600;
 interface ChatPanelProps {
   messages: ChatMessage[];
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
-  /** The room's settings switch chat off. The log stays readable. */
-  chatOff: boolean;
+  /** Which switch has the channel's chat off, the room's feature or the Space's. The log stays readable. */
+  chatOff: false | 'room' | 'space';
   onDeleteLocal: (id: string) => void;
   /** How a given image hash currently renders. A function, not a map, so what reaches a row is a string. */
   imageStateFor: (hash: string) => ChatImageState;
@@ -39,6 +41,11 @@ interface ChatPanelProps {
   roomId: string | null;
   /** Stable userId of the Space Owner (gold crown), or null. */
   ownerUserId?: string | null;
+  /** Given only in a room, where the Space channel sits beside the room's. */
+  /** `icon` is a room icon name, drawn before the label. */
+  tabs?: { value: 'space' | 'room'; label: string; icon?: string; unread: boolean }[];
+  channel?: 'space' | 'room';
+  onChannel?: (channel: 'space' | 'room') => void;
 }
 
 export function ChatPanel({
@@ -53,6 +60,9 @@ export function ChatPanel({
   memberNames,
   roomId,
   ownerUserId,
+  tabs,
+  channel,
+  onChannel,
 }: ChatPanelProps): React.JSX.Element {
   // The panel derives its whole type scale from the font size.
   const [chatFontSize] = useSetting('chatFontSize');
@@ -310,6 +320,25 @@ export function ChatPanel({
         <div className="chat-panel__drop-hint">
           <ImagePlus size={14} />
           <span className="chat-panel__drop-hint-label">Drop an image to attach</span>
+        </div>
+      )}
+
+      {tabs && channel && onChannel && (
+        <div className="chat-panel__tabs">
+          <SegmentedGroup
+            value={channel}
+            onChange={onChannel}
+            options={tabs.map((t) => ({
+              value: t.value,
+              label: (
+                <>
+                  {t.icon && <RoomIcon name={t.icon} size={12} className="chat-tab__icon" />}
+                  <span className="chat-tab__label">{t.label}</span>
+                  {t.unread && <span className="chat-tab__dot" aria-label="unread" />}
+                </>
+              ),
+            }))}
+          />
         </div>
       )}
 

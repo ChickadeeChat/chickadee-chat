@@ -60,6 +60,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
           locked: known?.locked ?? false,
           fallbackUrls: known?.fallbackSignalingUrls ?? [],
           sharedFoldersOff: known?.sharedFoldersOff ?? false,
+          spaceChatOff: known?.spaceChatOff ?? false,
           spaceName: known?.name,
         });
         seededRef.current = true;

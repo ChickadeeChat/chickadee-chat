@@ -9,9 +9,12 @@ import {
 } from '@chickadee/shared';
 import {
   resetState,
+  roomChat,
   roomLocks,
   soundboardMutes,
   spaceBans,
+  spaceChat,
+  spaceChatOff,
   spaceFallbacks,
   spaceLocks,
   spaceNames,
@@ -190,6 +193,45 @@ describe('chat', () => {
     expect(reaction).not.toHaveProperty('replyTo');
     expect(reaction).not.toHaveProperty('image');
     expect(line).not.toHaveProperty('image');
+  });
+
+  it('fans a Space line out to every room and the lobby, and a room line only to its room', () => {
+    const ada = member('ada');
+    const bob = member('bob', 'lounge');
+    const cy = member('cy', null);
+    deliver(cy, { type: 'chat', text: 'anyone up?', mid: 'uc:1', scope: 'space' });
+    deliver(ada, { type: 'chat', text: 'just us', mid: 'ua:1' });
+    const spaceLine = { type: 'chat', from: cy.peer.id, userId: 'user-cy', text: 'anyone up?', mid: 'uc:1', scope: 'space' };
+    expect(ada.fake.of('chat')).toEqual([spaceLine]);
+    expect(bob.fake.of('chat')).toEqual([spaceLine]);
+    expect(cy.fake.of('chat')).toEqual([]);
+    expect(spaceChat.get(SPACE)?.map((l) => l.mid)).toEqual(['uc:1']);
+    expect(roomChat.get(`${SPACE}:general`)?.map((l) => l.mid)).toEqual(['ua:1']);
+  });
+
+  it('buffers lines, never reactions, under the name the server knew', () => {
+    const ada = member('ada');
+    member('bob');
+    deliver(ada, { type: 'chat', text: '🔥', reaction: true });
+    deliver(ada, { type: 'chat', text: 'look', mid: 'ua:2', replyTo: 'ub:7', image: IMAGE });
+    expect(roomChat.get(`${SPACE}:general`)).toEqual([
+      { userId: 'user-ada', mid: 'ua:2', name: 'ada', text: 'look', replyTo: 'ub:7', image: IMAGE, at: expect.any(Number) },
+    ]);
+  });
+
+  it("drops Space chat while the owner's switch is off, and switching it off drops the catch-up", () => {
+    const ada = owner();
+    const bob = member('bob');
+    deliver(bob, { type: 'chat', text: 'before', mid: 'ub:1', scope: 'space' });
+    deliver(bob, { type: 'set-space-chat', off: true });
+    expect(spaceChatOff.has(SPACE)).toBe(false);
+    deliver(ada, { type: 'set-space-chat', off: true });
+    expect(spaceChat.has(SPACE)).toBe(false);
+    expect(bob.fake.of('space-chat-state')).toEqual([{ type: 'space-chat-state', spaceId: SPACE, off: true }]);
+    deliver(bob, { type: 'chat', text: 'after', mid: 'ub:2', scope: 'space' });
+    deliver(bob, { type: 'chat', text: 'room still works', mid: 'ub:3' });
+    expect(ada.fake.of('chat').map((m) => m.mid)).toEqual(['ub:1', 'ub:3']);
+    expect(spaceChat.has(SPACE)).toBe(false);
   });
 });
 

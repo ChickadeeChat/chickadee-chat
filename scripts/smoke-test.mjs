@@ -1908,6 +1908,38 @@ check('a mid-joiner learns the switch from welcome', wFolderMid.sharedFoldersOff
 for (const cl of [folderHost, folderViewer, folderOutsider, folderLate, folderMid]) cl.ws.close();
 await wait(100);
 
+// Space chat and the catch-up buffers: a Space line reaches every room and the
+// lobby, a room line only its room, and a later joiner's welcome replays both
+// (lines only, never reactions).
+const CHAT_SPACE = 'chat-space';
+const chatIn = client('ChatIn', { room: 'chat-a', spaceId: CHAT_SPACE, userId: 'uid-chat-in' });
+await chatIn.ready;
+const chatOther = client('ChatOther', { room: 'chat-b', spaceId: CHAT_SPACE, userId: 'uid-chat-other' });
+await chatOther.ready;
+const chatLobby = client('ChatLobby', { room: null, spaceId: CHAT_SPACE, userId: 'uid-chat-lobby' });
+await chatLobby.ready;
+chatLobby.ws.send(JSON.stringify({ type: 'chat', text: 'from the lobby', mid: 'cl:1', scope: 'space' }));
+chatIn.ws.send(JSON.stringify({ type: 'chat', text: 'room only', mid: 'ci:1' }));
+chatIn.ws.send(JSON.stringify({ type: 'chat', text: '🎉', reaction: true }));
+await wait(200);
+const sawSpaceLine = (cl) => cl.events.some((ev) => ev.type === 'chat' && ev.mid === 'cl:1' && ev.scope === 'space');
+check('a Space line from the lobby reaches members in every room', sawSpaceLine(chatIn) && sawSpaceLine(chatOther));
+check('a room line stays in its room', !chatOther.events.some((ev) => ev.type === 'chat' && ev.mid === 'ci:1') &&
+  !chatLobby.events.some((ev) => ev.type === 'chat' && ev.mid === 'ci:1'));
+const chatLate = client('ChatLate', { room: 'chat-a', spaceId: CHAT_SPACE, userId: 'uid-chat-late' });
+const wChatLate = await chatLate.ready;
+check('a late joiner is replayed the Space chat', wChatLate.recentSpaceChat?.map((l) => l.mid).join() === 'cl:1' &&
+  wChatLate.recentSpaceChat[0].name === 'ChatLobby');
+check('a late joiner is replayed its room chat, without reactions', wChatLate.recentRoomChat?.map((l) => l.mid).join() === 'ci:1');
+chatOther.ws.send(JSON.stringify({ type: 'join-room', room: 'chat-a' }));
+await wait(200);
+const switchWelcome = chatOther.events.filter((ev) => ev.type === 'welcome').at(-1);
+check('a room switch replays the new room chat only', switchWelcome?.recentRoomChat?.map((l) => l.mid).join() === 'ci:1' &&
+  switchWelcome.recentSpaceChat === undefined);
+
+for (const cl of [chatIn, chatOther, chatLobby, chatLate]) cl.ws.close();
+await wait(100);
+
 for (const cl of [a, c, d, e]) cl.ws.close();
 await wait(100);
 
