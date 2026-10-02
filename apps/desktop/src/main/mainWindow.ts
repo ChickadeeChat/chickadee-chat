@@ -28,3 +28,14 @@ export function revealMainWindow(): void {
   if (!win.isVisible()) win.show();
   win.focus();
 }
+
+let dialogs: Promise<unknown> = Promise.resolve();
+/**
+ * Native dialogs open one after another: a shared-folder download opens its save
+ * dialog unprompted, which could otherwise land beside one the user has open.
+ */
+export function oneDialogAtATime<T>(open: () => Promise<T>): Promise<T> {
+  const shown = dialogs.then(open, open);
+  dialogs = shown.catch(() => {});
+  return shown;
+}

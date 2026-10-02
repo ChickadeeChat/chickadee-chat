@@ -5,7 +5,7 @@ import { app, dialog } from 'electron';
 import { defaultSettings, type PersistedSettings } from '@chickadee/shared';
 import { atomicWriteFileSync } from './atomicWrite';
 import { handleInvoke } from './ipcHandle';
-import { getMainWindow } from './mainWindow';
+import { getMainWindow, oneDialogAtATime } from './mainWindow';
 
 let currentSettings: PersistedSettings = defaultSettings();
 // Armed while memory holds a save the disk has not seen. One write per window,
@@ -67,10 +67,10 @@ export function configureSettingsIo(): void {
   handleInvoke('chickadee:export-settings', async (_e, json: string): Promise<string | null> => {
     const win = getMainWindow();
     if (!win) return null;
-    const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    const { canceled, filePath } = await oneDialogAtATime(() => dialog.showSaveDialog(win, {
       defaultPath: join(app.getPath('downloads'), 'chickadee-settings.json'),
       filters: [{ name: 'JSON', extensions: ['json'] }],
-    });
+    }));
     if (canceled || !filePath) return null;
     atomicWriteFileSync(filePath, json);
     return filePath;
@@ -78,10 +78,10 @@ export function configureSettingsIo(): void {
   handleInvoke('chickadee:import-settings', async (): Promise<string | null> => {
     const win = getMainWindow();
     if (!win) return null;
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    const { canceled, filePaths } = await oneDialogAtATime(() => dialog.showOpenDialog(win, {
       properties: ['openFile'],
       filters: [{ name: 'JSON', extensions: ['json'] }],
-    });
+    }));
     if (canceled || !filePaths[0]) return null;
     return readFileSync(filePaths[0], 'utf8');
   });

@@ -282,6 +282,23 @@ describe('useFileTransfers: receiving a push', () => {
     expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', canReveal: true });
   });
 
+  it('reports the accepted offer only once its receive starts, never for a cancelled Save As', async () => {
+    const { hook, deliver } = mount();
+    const receiving = vi.fn();
+    bridge.beginSave.mockResolvedValue(null);
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    act(() => hook.result.current.acceptIncoming(receiving));
+    await flush();
+    expect(receiving).not.toHaveBeenCalled();
+
+    bridge.beginSave.mockResolvedValue('D:/in/b.txt');
+    deliver({ type: 'file-offer', transferId: 't2', name: 'b.txt', size: 3 });
+    act(() => hook.result.current.acceptIncoming(receiving));
+    await flush();
+    expect(receiving).toHaveBeenCalledTimes(1);
+    expect(receiving.mock.calls[0][0]).toMatchObject({ transferId: 't2' });
+  });
+
   it('tells the sender no, with no card or link, when declined, when the dialog closes, or when nobody may send', async () => {
     const { hook, sent, deliver } = mount();
     deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });

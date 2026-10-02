@@ -14,7 +14,7 @@ import {
 import type { ShareRootRefusal, SharedFolderStatus } from '../ipc/channels';
 import { autoSaveDir } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
-import { getMainWindow, pushToRenderer } from './mainWindow';
+import { getMainWindow, oneDialogAtATime, pushToRenderer } from './mainWindow';
 import { getSettings } from './settings';
 import {
   evaluateShareRoot,
@@ -260,11 +260,11 @@ export function configureSharedFolder(): void {
     const win = getMainWindow();
     if (!win) return null;
     const current = getSettings().sharedFolderPath;
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    const { canceled, filePaths } = await oneDialogAtATime(() => dialog.showOpenDialog(win, {
       title: 'Choose a folder to share',
       properties: ['openDirectory', 'createDirectory'],
       defaultPath: current && existsSync(current) ? current : pathOr('documents'),
-    });
+    }));
     const picked = canceled ? undefined : filePaths[0];
     if (!picked) return null;
     const checked = await checkRoot(picked);

@@ -196,6 +196,7 @@ function createSharedFolderFetch({ store, pull, onRefused }: SharedFolderFetchAr
       return;
     }
     for (const index of chunk) job.attempted.add(index);
+    job.card.patch({ fileIndex: chunk[0], fileName: job.items[chunk[0]].name });
     const bridge = window.chickadee.fileTransfer;
     const base = job.doneBytes;
     job.requestId = pull.request({

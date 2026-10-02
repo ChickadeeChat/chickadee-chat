@@ -19,7 +19,18 @@ const env = vi.hoisted(() => ({
   /** The folder dialog's pick, or null for a cancelled one. */
   folderPick: null as string | null,
   revealed: [] as string[],
+  /** Dialogs open right now, and the most ever open at once. */
+  open: 0,
+  maxOpen: 0,
 }));
+
+/** A dialog that stays open for a moment, so two shown together would overlap. */
+async function shown<T>(result: T): Promise<T> {
+  env.maxOpen = Math.max(env.maxOpen, ++env.open);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  env.open--;
+  return result;
+}
 
 vi.mock('electron', () => ({
   app: {
@@ -29,8 +40,8 @@ vi.mock('electron', () => ({
     },
   },
   dialog: {
-    showSaveDialog: async () => (env.savePick ? { canceled: false, filePath: env.savePick } : { canceled: true, filePath: '' }),
-    showOpenDialog: async () => (env.folderPick ? { canceled: false, filePaths: [env.folderPick] } : { canceled: true, filePaths: [] }),
+    showSaveDialog: () => shown(env.savePick ? { canceled: false, filePath: env.savePick } : { canceled: true, filePath: '' }),
+    showOpenDialog: () => shown(env.folderPick ? { canceled: false, filePaths: [env.folderPick] } : { canceled: true, filePaths: [] }),
   },
   shell: { showItemInFolder: (path: string) => env.revealed.push(path) },
 }));
@@ -57,6 +68,7 @@ async function setup(): Promise<void> {
   env.savePick = null;
   env.folderPick = null;
   env.revealed = [];
+  env.maxOpen = 0;
 
   vi.resetModules();
   const transfer = await import('./fileTransfer');
@@ -309,5 +321,21 @@ describe('the download folder picker', () => {
     expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: true, path: downloads() });
     env.folderPick = null;
     expect(await invoke('chickadee:choose-download-directory')).toBeNull();
+  });
+});
+
+describe('native dialogs', () => {
+  it('open one after another, so an unprompted save never lands beside an open one', async () => {
+    await setup();
+    env.savePick = join(downloads(), 'a.txt');
+    env.folderPick = downloads();
+
+    await Promise.all([
+      invoke('chickadee:begin-file-save', 's1', 'a.txt'),
+      invoke('chickadee:begin-batch-save', 'b1'),
+      invoke('chickadee:choose-download-directory'),
+    ]);
+
+    expect(env.maxOpen).toBe(1);
   });
 });

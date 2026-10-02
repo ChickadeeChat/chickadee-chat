@@ -5,7 +5,7 @@ import type { IncomingOffer } from './useFileTransfers';
 export interface FileTransferGlueArgs {
   sendFilesTo: (userId: string, files: File[]) => void;
   incomingOffer: IncomingOffer | null;
-  acceptIncoming: () => void;
+  acceptIncoming: (onReceiving?: (offer: IncomingOffer) => void) => void;
 }
 
 export interface FileTransferGlue {
@@ -78,12 +78,16 @@ export function useFileTransferGlue(args: FileTransferGlueArgs): FileTransferGlu
   const incomingOfferId = incomingOffer?.transferId ?? null;
   useEffect(() => setTrustSender(false), [incomingOfferId]);
 
+  // Trust lands only with a receive: a cancelled Save As declines the offer, and must not trust its sender.
   const acceptIncomingOffer = useCallback(() => {
-    if (incomingOffer && trustSender && incomingOffer.fromUserId) {
-      store.addAutoAcceptUser(incomingOffer.fromUserId, incomingOffer.fromName);
-    }
-    acceptIncoming();
-  }, [incomingOffer, trustSender, acceptIncoming]);
+    acceptIncoming(
+      trustSender
+        ? (offer) => {
+            if (offer.fromUserId) store.addAutoAcceptUser(offer.fromUserId, offer.fromName);
+          }
+        : undefined,
+    );
+  }, [trustSender, acceptIncoming]);
 
   return {
     sendFileTo,

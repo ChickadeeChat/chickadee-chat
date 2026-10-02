@@ -6,7 +6,7 @@ import { CHAT_IMAGE_EXTS, MAX_CHAT_IMAGE_BYTES, sanitizeContentHash, type ChatIm
 import { createContentCache } from './contentCache';
 import { markOfTheWeb } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
-import { getMainWindow, pushToRenderer } from './mainWindow';
+import { getMainWindow, oneDialogAtATime, pushToRenderer } from './mainWindow';
 import type { ChatImageStorageStats } from '../ipc/channels';
 
 /**
@@ -90,7 +90,7 @@ export function configureChatImageCache(): Promise<unknown> {
     if (!h || !ext || !win) return;
     const source = images.path(h, ext);
     if (!existsSync(source)) return;
-    const { canceled, filePath } = await dialog.showSaveDialog(win, { defaultPath: `chickadee-${h.slice(0, 8)}${ext}` });
+    const { canceled, filePath } = await oneDialogAtATime(() => dialog.showSaveDialog(win, { defaultPath: `chickadee-${h.slice(0, 8)}${ext}` }));
     if (canceled || !filePath) return;
     await copyFile(source, filePath);
     await markOfTheWeb(filePath);

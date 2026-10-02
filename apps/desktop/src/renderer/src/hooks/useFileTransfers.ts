@@ -59,7 +59,7 @@ export interface FileTransfers {
   incomingOffer: IncomingOffer | null;
   /** Send file(s) to a space member; more than one file becomes a batch. */
   sendFilesTo: (userId: string, files: File[]) => void;
-  acceptIncoming: () => void;
+  acceptIncoming: (onReceiving?: (offer: IncomingOffer) => void) => void;
   declineIncoming: () => void;
   cancel: (transferId: string) => void;
   dismiss: (transferId: string) => void;

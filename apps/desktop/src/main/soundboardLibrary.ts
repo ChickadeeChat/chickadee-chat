@@ -33,7 +33,7 @@ import {
 import { transcodeClip, type TranscodeProfile } from './soundboardTranscode';
 import { createContentCache } from './contentCache';
 import { handleInvoke } from './ipcHandle';
-import { getMainWindow, pushToRenderer } from './mainWindow';
+import { getMainWindow, oneDialogAtATime, pushToRenderer } from './mainWindow';
 
 /**
  * A content-addressed cache shared by local ingest AND P2P-synced clips, plus
@@ -212,11 +212,11 @@ export function configureSoundboard(): Promise<void> {
   handleInvoke('chickadee:soundboard-add-files', async (_e, groupId: unknown): Promise<{ errors: string[] }> => {
     const win = getMainWindow();
     if (!win) return { errors: [] };
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    const { canceled, filePaths } = await oneDialogAtATime(() => dialog.showOpenDialog(win, {
       title: 'Add sounds',
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Audio', extensions: [...SUPPORTED_AUDIO_EXTENSIONS].map((ext) => ext.slice(1)) }],
-    });
+    }));
     if (canceled) return { errors: [] };
     return ingestFilesIntoGroup(filePaths, groupId);
   });

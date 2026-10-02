@@ -20,7 +20,8 @@ export interface FileReceiveArgs {
 export interface FileReceive {
   /** Head of the offer queue, or null while a native dialog is open. */
   incomingOffer: IncomingOffer | null;
-  acceptIncoming: () => void;
+  /** `onReceiving` runs only once the destination is claimed and the receive starts. */
+  acceptIncoming: (onReceiving?: (offer: IncomingOffer) => void) => void;
   declineIncoming: () => void;
   /** Route a fresh offer: declined if "Who can send me files" refuses it, else trusted senders skip the prompt. */
   receiveOffer: (offer: IncomingOffer) => void;
@@ -170,7 +171,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
     [enqueueOffer, startReceive],
   );
 
-  const acceptIncoming = useCallback(() => {
+  const acceptIncoming = useCallback((onReceiving?: (offer: IncomingOffer) => void) => {
     const offer = offerQueueRef.current[0];
     if (!offer || decidingRef.current) return;
     decidingRef.current = true;
@@ -187,6 +188,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
       } else if (bridge && claim === 'ok') {
         startReceive(offer, bridge);
         removeOffer(id);
+        onReceiving?.(offer);
       } else {
         // A closed dialog (or no preload bridge) declines, and so does a
         // destination short of room, on a card that says so.

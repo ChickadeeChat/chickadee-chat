@@ -4,7 +4,7 @@ import { readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, dialog } from 'electron';
 import { handleInvoke } from './ipcHandle';
-import { getMainWindow } from './mainWindow';
+import { getMainWindow, oneDialogAtATime } from './mainWindow';
 import { CUSTOM_SFX_SLOTS, sanitizeCustomSfxSlot, type CustomSfxSlot } from '@chickadee/shared';
 import { SUPPORTED_AUDIO_EXTENSIONS } from './soundboardLibraryLogic';
 import { transcodeClip } from './soundboardTranscode';
@@ -38,11 +38,11 @@ export function configureCustomSfx(): void {
       const win = getMainWindow();
       if (!slot || !win) return null;
 
-      const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      const { canceled, filePaths } = await oneDialogAtATime(() => dialog.showOpenDialog(win, {
         title: 'Choose a sound',
         properties: ['openFile'],
         filters: [{ name: 'Audio', extensions: [...SUPPORTED_AUDIO_EXTENSIONS].map((ext) => ext.slice(1)) }],
-      });
+      }));
       if (canceled || !filePaths[0]) return null;
 
       const tempPath = join(customSfxDir(), `.tmp-${randomUUID()}.mp3`);

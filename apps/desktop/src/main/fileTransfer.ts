@@ -3,7 +3,7 @@ import { rename, statfs, writeFile } from 'node:fs/promises';
 import { existsSync, mkdirSync } from 'node:fs';
 import { app, dialog, shell } from 'electron';
 import { handleInvoke } from './ipcHandle';
-import { getMainWindow } from './mainWindow';
+import { getMainWindow, oneDialogAtATime } from './mainWindow';
 import { MAX_ID_LEN, clampString, sanitizeSaveFileName } from '@chickadee/shared';
 import type { DownloadFolderChoice } from '../ipc/channels';
 import { availableFileName, resolveRelDir } from './fileTransferLogic';
@@ -74,11 +74,11 @@ export function configureFileTransfer(): void {
   handleInvoke('chickadee:choose-download-directory', async (): Promise<DownloadFolderChoice | null> => {
     const win = getMainWindow();
     if (!win) return null;
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    const { canceled, filePaths } = await oneDialogAtATime(() => dialog.showOpenDialog(win, {
       title: 'Save received files to',
       properties: ['openDirectory', 'createDirectory'],
       defaultPath: autoSaveDir(),
-    });
+    }));
     const dir = canceled ? undefined : filePaths[0];
     if (!dir) return null;
     // Received files landing inside the shared folder would be published the moment they arrive.
@@ -93,9 +93,9 @@ export function configureFileTransfer(): void {
       const id = clampString(transferId, MAX_ID_LEN);
       const win = getMainWindow();
       if (!id || saves.pathOf(id) || !win) return null;
-      const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      const { canceled, filePath } = await oneDialogAtATime(() => dialog.showSaveDialog(win, {
         defaultPath: join(autoSaveDir(), sanitizeSaveFileName(suggestedName)),
-      });
+      }));
       if (canceled || !filePath) return null;
       // The dialog is async: open refuses the id or a path another save took meanwhile.
       return saves.open(id, filePath) ? filePath : null;
@@ -108,11 +108,11 @@ export function configureFileTransfer(): void {
     const id = clampString(batchId, MAX_ID_LEN);
     const win = getMainWindow();
     if (!id || batchDirs.has(id) || !win) return null;
-    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    const { canceled, filePaths } = await oneDialogAtATime(() => dialog.showOpenDialog(win, {
       title: 'Save files to folder',
       properties: ['openDirectory', 'createDirectory'],
       defaultPath: autoSaveDir(),
-    });
+    }));
     const dir = canceled ? undefined : filePaths[0];
     if (!dir || batchDirs.has(id)) return null;
     batchDirs.set(id, dir);
