@@ -12,7 +12,8 @@ WORKDIR /app
 COPY package.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/signaling/package.json apps/signaling/
-RUN bun install
+# the root prepare script runs git, which the image lacks
+RUN bun install --ignore-scripts
 
 # Runtime source: shared provides protocol + runtime constants; signaling is the server.
 COPY packages/shared ./packages/shared

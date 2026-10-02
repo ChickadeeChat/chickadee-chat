@@ -4,7 +4,7 @@ The signaling server's deployment, failover endpoints, the embeddable local serv
 
 ## Production
 
-- **Signaling runs on Bun**: the `oven/bun` image runs `apps/signaling/src/index.ts` directly (no build; Bun resolves shared's `.ts` entry). `apps/signaling/Dockerfile` builds from the **repo root** context.
+- **Signaling runs on Bun**: the `oven/bun` image runs `apps/signaling/src/index.ts` directly (no build; Bun resolves shared's `.ts` entry). `apps/signaling/Dockerfile` builds from the **repo root** context and runs `bun install --ignore-scripts`, because the root `prepare` script calls git, which the image lacks.
 - **Render auto-deploys from `main` on every push: merging to `main` IS a production deploy of the signaling server.** The server ships before clients that depend on it. Branches: `main` and `dev`.
 - **The packaged app defaults to `wss://chickadee-signaling.onrender.com`** (chosen via `app.isPackaged` in `buildConfig`), overridable by env or a `.env` beside the exe.
 
