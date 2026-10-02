@@ -7,25 +7,16 @@ const svgModules = import.meta.glob('../assets/room-icons/*.svg', {
   eager: true,
 }) as Record<string, string>;
 
-// Extract and sort the list of available room icon names alphabetically
-export const ROOM_ICONS = Object.keys(svgModules)
-  .map((path) => {
-    const parts = path.split('/');
-    const filename = parts[parts.length - 1];
-    return filename.replace('.svg', '');
-  })
-  .sort((a, b) => a.localeCompare(b));
+// One `{__html}` object per icon, made once: React 19 rewrites innerHTML whenever
+// that object's identity changes, which replaced the SVG under a press mid-click and lost the click.
+const ICON_HTML = new Map(
+  Object.entries(svgModules).map(([path, raw]) => [path.slice(path.lastIndexOf('/') + 1).replace('.svg', ''), { __html: raw }]),
+);
+
+export const ROOM_ICONS = [...ICON_HTML.keys()].sort((a, b) => a.localeCompare(b));
 
 /** Shorter than the server's display-name clamp, so a name fits a sidebar row beside its count. */
 export const MAX_ROOM_LABEL_LEN = 24;
-
-/**
- * Retrieve raw SVG string for a given icon name.
- */
-export function getSvgContent(name: string): string | undefined {
-  const targetKey = Object.keys(svgModules).find((key) => key.endsWith(`/${name}.svg`));
-  return targetKey ? svgModules[targetKey] : undefined;
-}
 
 interface RoomIconProps {
   name: string;
@@ -37,14 +28,14 @@ interface RoomIconProps {
  * Renders a custom room icon from the SVG files in assets/room-icons/.
  */
 export function RoomIcon({ name, size = 24, className }: RoomIconProps): React.JSX.Element {
-  const raw = getSvgContent(name);
+  const html = ICON_HTML.get(name);
 
-  if (raw) {
+  if (html) {
     return (
       <span
         className={`room-icon-svg ${className || ''}`}
         style={{ width: size, height: size, display: 'inline-flex' }}
-        dangerouslySetInnerHTML={{ __html: raw }}
+        dangerouslySetInnerHTML={html}
       />
     );
   }
