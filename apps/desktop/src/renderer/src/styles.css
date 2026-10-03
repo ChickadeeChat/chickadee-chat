@@ -7160,19 +7160,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Settings Panel Layout (Discord-inspired) ──────────────── */
-/* 940, not the old 858: the sounds manager is a two-column surface now (catalog
-   + hotkey profile), and at 858 the catalog's name field was down to ~11
-   characters. Every other tab just gains breathing room. Still clears the 92vw
-   cap at the app's own DEFAULT_FULL_WIDTH (1112), and narrower windows fall back
-   to the fullscreen rules below. */
+/* The 940 floor is the two-column sounds manager's (below it the catalog's name
+   field shrinks to ~11 characters) and what overlays.ts's 960 dock width clears.
+   84px = the scrim's 36px title-bar offset + its --s-6 padding on both sides. */
 .settings-panel {
+  --settings-h: min(100vh - 84px, 900px);
   position: relative;
   z-index: 100;
   display: flex;
-  width: 940px;
-  height: 594px;
+  width: clamp(940px, 70vw, 1120px);
+  height: var(--settings-h);
   max-width: 92vw;
-  max-height: 85vh;
   background: var(--float);
   border-radius: var(--r-2);
   overflow: hidden;
@@ -7418,10 +7416,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 
   .settings-panel {
+    --settings-h: calc(100vh - 36px);
     width: 100vw;
-    height: 100%;
     max-width: 100vw;
-    max-height: 100%;
     border-radius: 0;
     border: none;
   }
@@ -7802,7 +7799,7 @@ button.space-banner-preview:has(img) {
    offset is measured against an UNBOUND row, the narrower key control, so a
    bound key eats into its own name rather than the profile ever showing more of
    a name than the catalog does. Re-measure this (headless harness pinning
-   .settings-panel to its real 940px, then reading getBoundingClientRect() on a
+   .settings-panel to its 940px minimum, then reading getBoundingClientRect() on a
    name long enough to actually clamp in both columns — the mismatch is invisible
    until a name is long enough to hit the ellipsis) if a catalog row's fixed
    chrome changes width, as it did when the clip counter went from a bare digit
@@ -7822,7 +7819,7 @@ button.space-banner-preview:has(img) {
      grow past the bounded track anyway. */
   grid-template-rows: minmax(0, 1fr);
   gap: var(--s-3);
-  height: 554px;
+  height: calc(var(--settings-h) - 40px);
   margin-top: var(--s-2);
 }
 
