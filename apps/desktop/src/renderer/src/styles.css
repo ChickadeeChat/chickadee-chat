@@ -1246,13 +1246,14 @@
 
 
 /* Compact dock only: what's live right now, since .app--compact hides the stage
-   and the Control Bar. Sits directly on top of the footer and shares its veil so
-   the two read as one block; full-bleed is also what tells the orange self row
-   apart from the inset, likewise-orange active room row above it. */
+   and the Control Bar. Inset with matching horizontal margins, floating above
+   the self card with var(--r-2) corners. */
 .sidebar__live {
   display: flex;
   flex-direction: column;
+  gap: var(--s-1);
   flex-shrink: 0;
+  margin: 0 var(--s-3);
 }
 
 .live-row {
@@ -1260,8 +1261,10 @@
   align-items: center;
   gap: var(--s-2);
   height: 32px;
-  padding: 0 var(--s-6);
+  /* 12 margin + 12 padding + 9 dot margin = 33, half of 6px dot = 36, the rail's centre line. */
+  padding: 0 var(--s-3);
   font-size: var(--fs-1);
+  border-radius: var(--r-2);
 }
 
 .live-row__label {
@@ -1310,31 +1313,18 @@
   color: var(--accent-ink);
 }
 
+/* Floating card: 12px outer spacing all around, uniform 8px inner padding
+   framing the 48px avatar and right-hand controls evenly on all sides. */
 .sidebar__self {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  /* Inline only: the avatar centres in the 76px height, level with the control bar's 48px buttons. */
-  padding: 0 var(--s-3);
-  height: 76px;
-  /* Matches .sidebar__live: the space dropdown can now shrink its own container,
-     which makes this a shrink target too — the footer would squash instead. */
+  height: 64px;
+  padding: var(--s-2);
+  margin: var(--s-3);
   flex-shrink: 0;
-  /* A flat in-chrome zone (a veil over the sidebar's --panel), not its own
-     ladder level — the footer reads as part of the frame. */
-  background: var(--veil-1);
-}
-
-/* The footer is exactly as tall as the control bar dock, so its top edge meets
-   the stage's bottom-left concave corner head-on. Rounding this one corner puts
-   the two curves face to face instead of aiming a sharp point at the fillet —
-   var(--r-2) because it mirrors that corner, not because the footer floats.
-   Only when a control bar is actually there to mirror: :has() reads the DOM
-   (the empty lounge renders no dock at all) and :not(.app--compact) covers both
-   dock modes, where the bar exists but is hidden. The rail's taller footer
-   mirrors nothing. */
-.app:not(.app--compact):has(.control-bar-dock) .sidebar:not(.sidebar--mini) .sidebar__self {
-  border-top-right-radius: var(--r-2);
+  background: var(--card);
+  border-radius: var(--r-2);
 }
 
 
@@ -1353,9 +1343,8 @@
   line-height: var(--lh-1);
 }
 
-/* Second line under the self name. .sidebar__self keeps its hard 76px height:
-   two lines (~33px) still fit inside the 48px avatar band, and ChevronMenu's
-   snapToControlBar + the toast/transfer trays are all pinned to that 76. */
+/* Second line under the self name: two lines (~33px) fit cleanly inside the
+   48px avatar band of the 64px floating card. */
 .self__status {
   display: flex;
   align-items: baseline;
@@ -1411,7 +1400,7 @@
 .self__controls {
   display: flex;
   align-items: center;
-  gap: var(--s-1);
+  gap: var(--s-2);
 }
 
 .self__leave-btn {
@@ -6978,6 +6967,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 0.5;
 }
 
+.sidebar--mini .sidebar__live {
+  margin: 0 var(--s-2);
+}
+
 /* Centred once the dot and label are gone; two stop buttons fit only with the tighter gap. */
 .sidebar--mini .live-row--self {
   justify-content: center;
@@ -6985,18 +6978,19 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-1);
 }
 
-/* Stacked, since the avatar and its controls can't sit side by side in 72px,
-   centred on the rail's line; the shorter leave button leaves the dock's list
-   some room. */
+/* Stacked floating card in the 72px rail: 8px outer margin leaves a 56px card,
+   uniform 4px padding centres the 48px avatar and controls on x = 36. */
 .sidebar--mini .sidebar__self {
   flex-direction: column;
   height: auto;
-  padding: var(--s-3);
+  margin: var(--s-2);
+  padding: var(--s-1);
   gap: var(--s-1);
 }
 
 .sidebar--mini .self__controls {
   flex-direction: column;
+  gap: var(--s-1);
 }
 
 .sidebar--mini .self__leave-btn {
