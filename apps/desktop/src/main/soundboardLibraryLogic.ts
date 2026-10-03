@@ -329,12 +329,13 @@ export function renameGroup(groups: SoundboardGroup[], id: string, name: unknown
 }
 
 /**
- * Two shapes, decided by whether anything would survive.
+ * Three shapes, decided by whether anything would survive and by `withClips`.
  *
- * With other groups present, this is the ordinary case: the row goes and its
- * clips cascade to the FIRST surviving group, so deleting a group never
- * destroys sounds. Any group can be deleted this way, the reserved one
- * included — once a second exists it is just another group.
+ * With other groups present, the row goes and its clips cascade to the FIRST
+ * surviving group, so deleting a group never destroys sounds. Any group can be
+ * deleted this way, the reserved one included — once a second exists it is just
+ * another group. With `withClips` its clips are dropped instead, and `removed`
+ * skips any cache file another surviving clip still references.
  *
  * Deleting the LAST one has nowhere to cascade to, so its clips go with it and
  * the library is left with no groups at all — a legal state the user leaves
@@ -347,12 +348,18 @@ export function deleteGroup(
   clips: SoundboardLibraryClip[],
   groups: SoundboardGroup[],
   id: string,
+  withClips = false,
 ): { clips: SoundboardLibraryClip[]; groups: SoundboardGroup[]; removed: string[] } {
   if (!groups.some((c) => c.id === id)) return { clips, groups, removed: [] };
 
   const survivors = groups.filter((c) => c.id !== id);
   if (survivors.length === 0) {
     return { clips: [], groups: [], removed: [...clipFileHashes(clips)] };
+  }
+  if (withClips) {
+    const dropped = clips.filter((c) => c.groupId === id);
+    const kept = clips.filter((c) => c.groupId !== id);
+    return { clips: kept, groups: survivors, removed: unreferencedHashes(kept, clipFileHashes(dropped)) };
   }
   const fallback = survivors[0]!.id;
   return {
@@ -604,7 +611,8 @@ export function parseLibraryEdit(value: unknown): SoundboardLibraryEdit | null {
     case 'rename-group':
       return text(v.id) && text(v.name) ? { type: 'rename-group', id: v.id, name: v.name } : null;
     case 'delete-group':
-      return text(v.id) ? { type: 'delete-group', id: v.id } : null;
+      if (!text(v.id) || (v.withClips !== undefined && typeof v.withClips !== 'boolean')) return null;
+      return v.withClips ? { type: 'delete-group', id: v.id, withClips: true } : { type: 'delete-group', id: v.id };
     case 'reorder-group': {
       const beforeId = before(v.beforeId);
       return text(v.id) && beforeId !== undefined ? { type: 'reorder-group', id: v.id, beforeId } : null;
@@ -671,7 +679,7 @@ export function applyLibraryEdit(
       return renamed ? changed(library, clips, renamed) : refused(library, 'invalid');
     }
     case 'delete-group': {
-      const deleted = deleteGroup(clips, groups, edit.id);
+      const deleted = deleteGroup(clips, groups, edit.id, edit.withClips);
       return changed(library, deleted.clips, deleted.groups, DONE, deleted.removed);
     }
     case 'reorder-group':

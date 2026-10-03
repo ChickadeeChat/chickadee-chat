@@ -87,11 +87,11 @@ export interface ScreenSource {
 /**
  * Organization and ORDER only — sharing is per-clip. Group position decides
  * which block of trigger positions its clips occupy (see `activeClips`), and the
- * sounds manager's Active/Inactive button is a bulk write over those clips, not
+ * sounds manager's group switch is a bulk write over those clips, not
  * a gate above them. UNGROUPED_GROUP_ID is reserved as the landing spot
  * for a clip with no group of its own, but it is deletable like any other
  * row: `deleteGroup` cascades a deleted group's clips onto the first
- * survivor, and deleting the last one drops the clips with it. Zero groups
+ * survivor (or drops them when asked to), and deleting the last one drops the clips with it. Zero groups
  * is a legal state, which the user leaves by adding one.
  */
 export interface SoundboardGroup {

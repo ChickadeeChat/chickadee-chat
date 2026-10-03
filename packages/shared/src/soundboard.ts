@@ -71,7 +71,7 @@ export interface SoundboardLibrary {
 export type SoundboardLibraryEdit =
   | { type: 'create-group'; name: string }
   | { type: 'rename-group'; id: string; name: string }
-  | { type: 'delete-group'; id: string }
+  | { type: 'delete-group'; id: string; withClips?: boolean }
   | { type: 'reorder-group'; id: string; beforeId: string | null }
   | { type: 'set-group-shared'; id: string; shared: boolean }
   | { type: 'set-clip-shared'; hash: string; shared: boolean }

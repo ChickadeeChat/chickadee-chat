@@ -135,7 +135,8 @@ export const createGroup = (name: string): void =>
 export const renameGroup = (id: string, name: string): void =>
   edit({ type: 'rename-group', id, name }, (r) => (r.ok ? null : 'Enter a group name.'));
 
-export const deleteGroup = (id: string): void => edit({ type: 'delete-group', id });
+export const deleteGroup = (id: string, withClips = false): void =>
+  edit({ type: 'delete-group', id, ...(withClips ? { withClips } : {}) });
 
 export const setClipShared = (hash: string, shared: boolean): void =>
   edit({ type: 'set-clip-shared', hash, shared }, (r) => (r.error === 'too-many-active-clips' ? CAP_NOTICE : null));

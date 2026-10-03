@@ -69,7 +69,7 @@ describe('deriveClipName', () => {
   });
 
   // A filename is the one name source the user never typed, so it is the one
-  // that routinely overruns the cap the manager's two columns are sized for.
+  // that routinely overruns the cap.
   it('clamps a long filename to the clip-name cap', () => {
     const derived = deriveClipName(`${'a'.repeat(200)}.mp3`);
     expect(derived).toHaveLength(MAX_SOUNDBOARD_CLIP_NAME_LEN);
@@ -363,6 +363,28 @@ describe('deleteGroup', () => {
   it('reports trim originals too, since nothing references them once their clips go', () => {
     const cut = { ...clip('h1', 'party'), trim: { startMs: 0, endMs: 500, original: { hash: 'o1', durationMs: 1000, sizeBytes: 1 } } };
     expect(deleteGroup([cut, clip('h2', 'party')], [group('party')], 'party').removed).toEqual(['h1', 'o1', 'h2']);
+  });
+
+  it('withClips drops only the group clips and keeps the others', () => {
+    const clips = [clip('h1', 'a'), clip('h2', 'b'), clip('h3', 'a')];
+    const result = deleteGroup(clips, [group('a'), group('b')], 'a', true);
+    expect(result.groups).toEqual([group('b')]);
+    expect(result.clips).toEqual([clip('h2', 'b')]);
+    expect(result.removed).toEqual(['h1', 'h3']);
+  });
+
+  it('withClips never unlinks a file a clip in another group still references, and does unlink trim originals', () => {
+    const cut = { ...clip('h1', 'a'), trim: { startMs: 0, endMs: 500, original: { hash: 'o1', durationMs: 1000, sizeBytes: 1 } } };
+    const other = { ...clip('h2', 'b'), trim: { startMs: 0, endMs: 500, original: { hash: 'h1', durationMs: 1000, sizeBytes: 1 } } };
+    const result = deleteGroup([cut, other, clip('h3', 'a')], [group('a'), group('b')], 'a', true);
+    expect(result.removed).toEqual(['o1', 'h3']);
+  });
+
+  it('withClips on the last group behaves as before', () => {
+    const result = deleteGroup([clip('h1', 'a')], [group('a')], 'a', true);
+    expect(result.clips).toEqual([]);
+    expect(result.groups).toEqual([]);
+    expect(result.removed).toEqual(['h1']);
   });
 
   it('empties an already-clipless last group with nothing to unlink', () => {
@@ -1189,8 +1211,15 @@ describe('parseLibraryEdit', () => {
     expect(parseLibraryEdit({ type: 'delete-group', id: 'g1', extra: 'x' })).toStrictEqual({ type: 'delete-group', id: 'g1' });
   });
 
+  it('accepts withClips as true, false or absent', () => {
+    expect(parseLibraryEdit({ type: 'delete-group', id: 'g1', withClips: true })).toStrictEqual({ type: 'delete-group', id: 'g1', withClips: true });
+    expect(parseLibraryEdit({ type: 'delete-group', id: 'g1', withClips: false })).toStrictEqual({ type: 'delete-group', id: 'g1' });
+    expect(parseLibraryEdit({ type: 'delete-group', id: 'g1' })).toStrictEqual({ type: 'delete-group', id: 'g1' });
+  });
+
   it.each([
     ['nothing', null],
+    ['a non-boolean withClips', { type: 'delete-group', id: 'g1', withClips: 'yes' }],
     ['a bare string', 'remove-clip'],
     ['an unknown edit', { type: 'explode' }],
     ['a malformed hash', { type: 'remove-clip', hash: 'not-a-hash' }],
