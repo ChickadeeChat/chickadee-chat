@@ -7175,16 +7175,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Settings Panel Layout (Discord-inspired) ──────────────── */
-/* The 940 floor is the two-column sounds manager's (below it the catalog's name
-   field shrinks to ~11 characters) and what overlays.ts's 960 dock width clears.
+/* overlays.ts's 960 dock width clears the 940 floor.
    84px = the scrim's 36px title-bar offset + its --s-6 padding on both sides. */
 .settings-panel {
-  --settings-h: min(100vh - 84px, 900px);
   position: relative;
   z-index: 100;
   display: flex;
   width: clamp(940px, 70vw, 1120px);
-  height: var(--settings-h);
+  height: calc(100vh - 84px);
   max-width: 92vw;
   background: var(--float);
   border-radius: var(--r-2);
@@ -7431,8 +7429,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 
   .settings-panel {
-    --settings-h: calc(100vh - 36px);
     width: 100vw;
+    height: 100%;
     max-width: 100vw;
     border-radius: 0;
     border: none;
