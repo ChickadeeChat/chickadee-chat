@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { addFilesFromPaths } from '../../lib/soundboardLibrary';
 import { ClipRow } from './SoundboardClipRow';
-import type { DragContext } from './SoundboardGroupRow';
+import type { RowContext } from './SoundboardGroupRow';
 
 /** OS drops carry File objects; the ingest path needs real filesystem paths. */
 function resolveDroppedPaths(files: FileList): string[] {
@@ -14,18 +14,14 @@ function resolveDroppedPaths(files: FileList): string[] {
   return paths;
 }
 
-interface ClipDropZoneProps extends DragContext {
+interface ClipDropZoneProps extends RowContext {
   /** Identifies this zone — a group id — both for dragOverKey highlighting and as the data-soundboard-group hit-test attribute. */
   dropKey: string;
   clips: SoundboardLibraryClip[];
   disabled: boolean;
   soundboardVolume: number;
-  onEditIcon: (hash: string) => void;
-  onEditColor: (hash: string) => void;
-  onEditTrim: (hash: string) => void;
   /** Why activating anything here is blocked (the active-clip cap), or null. */
   blockedReason: string | null;
-  showColor: boolean;
 }
 
 /** One group's clip list — always rendered, even empty, so it's always a valid drop target (both for the internal pointer-based clip drag, and for OS files dragged in from Explorer). */
@@ -34,14 +30,19 @@ export function ClipDropZone({
   clips,
   disabled,
   soundboardVolume,
-  onEditIcon,
-  onEditColor,
-  onEditTrim,
   blockedReason,
-  showColor,
   draggingHash,
   dragOverKey,
   onGripPointerDown,
+  onEditAppearance,
+  onEditTrim,
+  onClipMenu,
+  renamingHash,
+  onRenameClip,
+  positionOf,
+  positionColors,
+  hotkeys,
+  onShowPositions,
 }: ClipDropZoneProps): React.JSX.Element {
   const [osDragOver, setOsDragOver] = useState(false);
   // dragenter/dragleave fire per child element; a depth counter turns them
@@ -51,7 +52,7 @@ export function ClipDropZone({
 
   return (
     <div
-      className={`mod-banlist soundboard-manager__clips${dragOverKey === dropKey || osDragOver ? ' soundboard-manager__clips--drop' : ''}`}
+      className={`soundboard-manager__clips${dragOverKey === dropKey || osDragOver ? ' soundboard-manager__clips--drop' : ''}`}
       data-soundboard-group={dropKey}
       onDragEnter={
         disabled
@@ -101,14 +102,19 @@ export function ClipDropZone({
             clip={clip}
             disabled={disabled}
             soundboardVolume={soundboardVolume}
-            onEditIcon={onEditIcon}
-            onEditColor={onEditColor}
-            onEditTrim={onEditTrim}
             blockedReason={blockedReason}
-            showColor={showColor}
             isDragging={draggingHash === clip.hash}
             isDragOver={dragOverKey === clip.hash}
             onGripPointerDown={onGripPointerDown}
+            onEditAppearance={onEditAppearance}
+            onEditTrim={onEditTrim}
+            onMenu={onClipMenu}
+            renaming={renamingHash === clip.hash}
+            onRenaming={(on) => onRenameClip(on ? clip.hash : null)}
+            position={positionOf.get(clip.hash)}
+            positionColors={positionColors}
+            hotkey={hotkeys[positionOf.get(clip.hash) ?? -1] ?? ''}
+            onShowPositions={onShowPositions}
           />
         ))
       )}

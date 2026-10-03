@@ -56,6 +56,12 @@ export const SECTIONS = {
       title: 'Sound Catalog',
       keywords: ['sounds manager', 'add custom sounds', 'add sound', 'share sounds', 'share', 'unshare', 'active', 'inactive', 'groups', 'organize', 'manager', 'clips', 'custom'],
     },
+    {
+      id: 'section-soundboard-positions',
+      title: 'Trigger Positions',
+      keywords: ['soundboard trigger keys', 'trigger keys', 'position', 'slot', 'clip', 'keybind', 'hotkey', 'bind', 'trigger', 'f1', 'launchpad', 'group', 'bank', 'midi', 'activate'],
+      keys: ['soundboardHotkeys', 'soundboardMidiNotes', 'soundboardGroupHotkeys', 'soundboardGroupMidiNotes'],
+    },
     { id: 'section-soundboard-storage', title: 'Storage' },
     { id: 'section-soundboard-keybindings', title: 'Keybindings' },
   ],
@@ -86,14 +92,7 @@ export const SECTIONS = {
     {
       id: 'section-kb-soundboard',
       title: 'Soundboard',
-      keywords: ['soundboard trigger keys', 'trigger keys', 'position', 'slot', 'clip', 'keybind', 'hotkey', 'bind', 'trigger', 'f1', 'launchpad'],
-      keys: ['soundboardHotkeys', 'soundboardMidiNotes'],
-    },
-    {
-      id: 'section-kb-soundboard-groups',
-      title: 'Sound Groups',
-      keywords: ['group', 'bank', 'keybind', 'hotkey', 'midi', 'trigger', 'activate'],
-      keys: ['soundboardGroupHotkeys', 'soundboardGroupMidiNotes'],
+      keywords: ['soundboard panel', 'panel', 'keybind', 'hotkey', 'bind', 'global', 'background'],
     },
     { id: 'section-kb-builtin', title: 'Built-in Shortcuts', keywords: ['keyboard shortcuts', 'hotkeys'] },
   ],

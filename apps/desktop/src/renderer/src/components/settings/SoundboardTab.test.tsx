@@ -6,7 +6,7 @@ import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 import { SoundboardTab } from './SoundboardTab';
 
 /**
- * The sounds manager's trigger rows (its Hotkey Profile column): what each row
+ * The sounds manager's trigger rows (its Positions view): what each row
  * writes and shows, driven through the tab so every level that threads a binding
  * counts.
  */
@@ -37,12 +37,16 @@ afterEach(cleanup);
 
 async function renderTab() {
   const view = render(
-    <SoundboardTab />,
+    <SoundboardTab openSectionId="section-soundboard-positions" />,
   );
   await act(async () => {});
-  const rows = [...view.container.querySelectorAll<HTMLElement>('.soundboard-profile__row')];
-  expect(rows).toHaveLength(SOUNDBOARD_POSITION_COUNT + 1);
-  return { ...view, position: (n: number): HTMLElement => rows[n - 1]!, group: rows[SOUNDBOARD_POSITION_COUNT]! };
+  const rows = [...view.container.querySelectorAll<HTMLElement>('[data-position]')];
+  expect(rows).toHaveLength(SOUNDBOARD_POSITION_COUNT);
+  return {
+    ...view,
+    position: (n: number): HTMLElement => rows[n - 1]!,
+    group: view.container.querySelector<HTMLElement>('.soundboard-positions__group')!,
+  };
 }
 
 /** The row's button titled or labelled `name`. */

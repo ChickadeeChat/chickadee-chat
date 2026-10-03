@@ -8,7 +8,7 @@ interface SoundboardGlobalToggleProps {
 
 /**
  * Whether a trigger position's KEY fires while another app is focused — hosted
- * by BOTH Settings → Keybindings (beside the positions it governs) and Settings
+ * by BOTH Settings → Keybindings (beside the soundboard panel key) and Settings
  * → Soundboard (where someone setting the feature up looks first). One value,
  * two entry points, one row declaration.
  *

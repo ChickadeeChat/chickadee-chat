@@ -58,7 +58,7 @@ describe('search landings', () => {
     ['export', 'app', 'section-app-backup'],
     ['reset layout', 'app', 'section-app-reset'],
     ['sounds manager', 'soundboard', 'section-soundboard-catalog'],
-    ['f1', 'keybindings', 'section-kb-soundboard'],
+    ['f1', 'soundboard', 'section-soundboard-positions'],
     ['mute key', 'keybindings', 'section-kb-voice'],
     ['midi', 'keybindings', 'section-kb-midi'],
     ['firewall', 'connection', 'section-connection-host'],

@@ -4,16 +4,22 @@ import { ToggleRow } from './ToggleRow';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
-import { SoundboardPositionsSection } from './SoundboardPositionsSection';
+import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
+import type { TabId } from './types';
 
 const HOLD_TOGGLE = [
   { value: 'hold' as const, label: 'Hold' },
   { value: 'toggle' as const, label: 'Toggle' },
 ];
 
-export function KeybindingsTab(): React.JSX.Element {
+export function KeybindingsTab({
+  onJump,
+}: {
+  /** Switch to another settings tab and scroll to one of its sections. */
+  onJump: (tab: TabId, sectionId: string) => void;
+}): React.JSX.Element {
   const midiAvailable = useMidiLearn((m) => m.available);
   const midiDeviceCount = useMidiLearn((m) => m.deviceCount);
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
@@ -83,10 +89,25 @@ export function KeybindingsTab(): React.JSX.Element {
 
       <hr className="settings-divider" />
 
-      <SoundboardPositionsSection
-        soundboardEnabled={soundboardEnabled}
+      <SettingsSection id="section-kb-soundboard" />
+
+      <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
+
+      <SoundboardGlobalToggle disabled={!soundboardEnabled || !soundboardCustomEnabled} />
+
+      <SettingsRow
+        label="Trigger positions and groups"
+        hint="Keys and MIDI notes for soundboard positions and groups."
         disabled={!soundboardEnabled || !soundboardCustomEnabled}
-      />
+      >
+        <button
+          type="button"
+          className="seg-btn"
+          onClick={() => onJump('soundboard', 'section-soundboard-positions')}
+        >
+          Edit in Soundboard
+        </button>
+      </SettingsRow>
 
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-builtin" />

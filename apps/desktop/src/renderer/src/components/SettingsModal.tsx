@@ -93,6 +93,8 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
     // for the tab switch. Scrolling synchronously here would find no element.
     setTimeout(() => {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // Cleared once consumed, so a repeat jump to the same section is a change tabs react to.
+      setPendingSectionId(null);
     }, 0);
   }
 
@@ -227,13 +229,15 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       )}
       {activeTab === 'video' && <VideoTab {...props} openSectionId={pendingSectionId} />}
       {activeTab === 'sfx' && <SfxTab />}
-      {activeTab === 'soundboard' && <SoundboardTab />}
+      {activeTab === 'soundboard' && <SoundboardTab openSectionId={pendingSectionId} />}
       {activeTab === 'chat' && <ChatTab {...props} />}
       {activeTab === 'reactions' && <ReactionsTab />}
       {activeTab === 'files' && <FilesTab />}
       {activeTab === 'notifications' && <NotificationsTab />}
       {activeTab === 'ui' && <UiTab />}
-      {activeTab === 'keybindings' && <KeybindingsTab />}
+      {activeTab === 'keybindings' && (
+        <KeybindingsTab onJump={(tab, sectionId) => handleSearchResultClick({ tab, sectionId })} />
+      )}
       {activeTab === 'connection' && <ConnectionTab openSectionId={pendingSectionId} />}
       {activeTab === 'app' && <AppTab {...props} onResetSettings={resetAppSettings} />}
     </SettingsShell>

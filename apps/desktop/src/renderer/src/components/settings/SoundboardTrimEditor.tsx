@@ -76,7 +76,7 @@ function TrimField({
 
 /**
  * Trims one of the user's own clips: a nested overlay over Settings, rendered as
- * a sibling of the group list for the reasons documented on SoundboardIconPicker.
+ * a sibling of the group list for the reasons documented on SoundboardAppearancePicker.
  *
  * Every selection is relative to the clip's untrimmed ORIGINAL, which main keeps,
  * so reopening shows the saved cut and a clip can be lengthened again. The

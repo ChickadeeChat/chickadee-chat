@@ -1,34 +1,42 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ChevronDown, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
-import { addFiles, deleteGroup, groupToggleTurnsOn, renameGroup, toggleGroup } from '../../lib/soundboardLibrary';
+import { addFiles, renameGroup, toggleGroup } from '../../lib/soundboardLibrary';
+import { contextMenuAnchor } from '../ContextMenu';
 import { ClipDropZone } from './SoundboardClipDropZone';
+import { Toggle } from './Toggle';
 
-export interface DragContext {
+/** What every clip row needs from the manager, which owns the overlays, menus and drag. */
+export interface RowContext {
   draggingHash: string | null;
   dragOverKey: string | null;
   onGripPointerDown: (hash: string, e: React.PointerEvent) => void;
+  onEditAppearance: (hash: string) => void;
+  onEditTrim: (hash: string) => void;
+  onClipMenu: (hash: string, x: number, y: number) => void;
+  renamingHash: string | null;
+  onRenameClip: (hash: string | null) => void;
+  /** Hash -> 0-based trigger position, for the clips that are active. */
+  positionOf: Map<string, number>;
+  /** Index-aligned tile colours for the positions, or null when colouring by clip. */
+  positionColors: string[] | null;
+  hotkeys: string[];
+  onShowPositions: () => void;
 }
 
-interface GroupGroupProps extends DragContext {
+interface GroupGroupProps extends RowContext {
   group: SoundboardGroup;
   clips: SoundboardLibraryClip[];
   disabled: boolean;
   soundboardVolume: number;
   /** Why activating ONE more clip is blocked, or null. Library-wide, so it's the same string for every row. */
   clipBlockedReason: string | null;
-  showColor: boolean;
-  /** Open the icon picker for this clip. Owned by SoundboardManager so the picker renders outside every drop-target subtree. */
-  onEditIcon: (hash: string) => void;
-  /** Open the color picker for this clip. Owned by SoundboardManager so the picker renders outside every drop-target subtree. */
-  onEditColor: (hash: string) => void;
-  /** Open the trim editor for this clip, owned by SoundboardManager for the same reason. */
-  onEditTrim: (hash: string) => void;
-  /** The last group can't cascade its clips anywhere, so deleting it takes them with it. */
-  isLastGroup: boolean;
+  groupHotkey: string;
+  onGroupMenu: (id: string, x: number, y: number) => void;
+  renaming: boolean;
+  onRenameGroup: (renaming: boolean) => void;
   onGroupGripPointerDown: (id: string, e: React.PointerEvent) => void;
   isGroupDragging: boolean;
   isCollapsed: boolean;
@@ -43,27 +51,18 @@ export function GroupGroup({
   disabled,
   soundboardVolume,
   clipBlockedReason,
-  showColor,
-  onEditIcon,
-  onEditColor,
-  onEditTrim,
-  isLastGroup,
+  groupHotkey,
+  onGroupMenu,
+  renaming,
+  onRenameGroup,
   isCollapsed,
   onToggleCollapse,
-  ...dragContext
+  ...rowContext
 }: GroupGroupProps): React.JSX.Element {
   const { adding } = useSoundboardLibraryStatus();
   const [name, setName] = useState(group.name);
-  const [isEditingName, setIsEditingName] = useState(false);
-  const del = useArmThenConfirm();
-  // Deleting the last group has nowhere to cascade to, so its clips go with
-  // it — a different enough outcome to say so on the button itself, not only in
-  // the title a hover would reveal.
-  const deleteDestroysClips = isLastGroup && clips.length > 0;
 
-  // Keep the local edit buffer in sync with confirmed renames (incl. this
-  // device's own, once the main-process round trip lands) or another source
-  // (there is none today, but this keeps the field from ever drifting stale).
+  // Follows confirmed renames, incl. this device's own once the main-process round trip lands.
   useEffect(() => {
     setName(group.name);
   }, [group.name]);
@@ -72,34 +71,24 @@ export function GroupGroup({
     const trimmed = name.trim();
     if (trimmed && trimmed !== group.name) renameGroup(group.id, trimmed);
     else setName(group.name);
-    setIsEditingName(false);
+    onRenameGroup(false);
   }
 
   function cancelRename(): void {
     setName(group.name);
-    setIsEditingName(false);
+    onRenameGroup(false);
   }
 
-  // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button):
-  // one click grows this into a labeled danger state instead of a native
-  // window.confirm(); a second click within the window (or the timeout
-  // lapsing) resolves it.
-  function handleDeleteClick(): void {
-    del.press(() => deleteGroup(group.id));
-  }
-
-  // Derived from the clips, never stored: a group is order plus this bulk
-  // switch, so "Active" has to mean "all of these are", not a flag that can
-  // disagree with them. It is never disabled by the cap: main fills as many as
-  // fit and reports the rest, so a group too big for the free slots still
-  // activates as far as it can (landing on Partial, from which one more click
-  // clears it).
+  // Derived from the clips, never stored, so the switch cannot disagree with them.
+  // Never disabled by the cap: main fills as many as fit and reports the rest.
   const shareState = groupShareState(clips, group.id);
-  const shareTurnsOn = groupToggleTurnsOn(shareState);
-  const shareLabel = shareState === 'all' ? 'Active' : shareState === 'partial' ? 'Partial' : 'Inactive';
-  const shareClass = `seg-btn soundboard-manager__state-btn seg-btn--soundboard-${shareLabel.toLowerCase()}`;
+  const activeCount = clips.filter((c) => c.shared).length;
+  const count =
+    shareState === 'partial'
+      ? `${activeCount} of ${clips.length} active`
+      : `${clips.length} sound${clips.length === 1 ? '' : 's'}`;
 
-  const isGroupDropTarget = dragContext.dragOverKey === group.id && isCollapsed;
+  const isGroupDropTarget = rowContext.dragOverKey === group.id && isCollapsed;
 
   return (
     <div
@@ -107,7 +96,15 @@ export function GroupGroup({
       data-soundboard-group-row={group.id}
       data-soundboard-group={group.id}
     >
-      <div className="mod-row">
+      <div
+        className="soundboard-manager__group-row"
+        onContextMenu={(e) => {
+          if (disabled) return;
+          e.preventDefault();
+          const { x, y } = contextMenuAnchor(e);
+          onGroupMenu(group.id, x, y);
+        }}
+      >
         <button
           type="button"
           className="soundboard-manager__collapse-btn"
@@ -130,7 +127,7 @@ export function GroupGroup({
         >
           <GripVertical size={14} />
         </span>
-        {isEditingName ? (
+        {renaming ? (
           <input
             className="input mod-row__select"
             value={name}
@@ -145,36 +142,15 @@ export function GroupGroup({
             }}
           />
         ) : (
-          <span className="soundboard-manager__group-title">
-            <span
-              className="soundboard-manager__group-name"
-              title={group.name}
-              onClick={() => onToggleCollapse()}
-            >
-              {group.name}
-            </span>
-            <button
-              type="button"
-              className="icon-btn icon-btn--sm soundboard-manager__rename-btn"
-              disabled={disabled}
-              title={`Rename group "${group.name}"`}
-              aria-label={`Rename group ${group.name}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsEditingName(true);
-              }}
-            >
-              <Pencil size={13} />
-            </button>
+          <span className="soundboard-manager__group-name" title={group.name} onClick={() => onToggleCollapse()}>
+            {group.name}
           </span>
         )}
-        <span className="hint soundboard-manager__count">
-          {clips.length} clip{clips.length === 1 ? '' : 's'}
+        <span className="hint soundboard-manager__group-count">{count}</span>
+        <span className="soundboard-manager__spacer" />
+        <span className="soundboard-manager__key-slot">
+          {groupHotkey && <kbd className="soundboard-manager__kbd">{groupHotkey}</kbd>}
         </span>
-        {/* Add and Delete are icon-only: the catalog is one of two columns now, and
-            "Add Sound" + "Delete" as text left almost nothing for the group
-            name. Both keep their titles, and Delete still expands to a labelled
-            danger state when armed — a bare icon is no place to confirm. */}
         <button
           type="button"
           className="icon-btn icon-btn--sm"
@@ -188,39 +164,31 @@ export function GroupGroup({
         >
           <Plus size={14} strokeWidth={2.5} />
         </button>
-        {shareState !== 'empty' && (
-          <button
-            type="button"
-            className={shareClass}
-            disabled={disabled}
-            title={`${shareTurnsOn ? 'Share' : 'Retract'} "${group.name}"`}
-            onClick={() => toggleGroup(group.id)}
-          >
-            <span>{shareLabel}</span>
-          </button>
-        )}
+        {/* Hidden, not removed, when empty: the slot keeps the switches in one column. */}
+        <span className="soundboard-manager__switch-slot">
+          {shareState !== 'empty' && (
+            <Toggle
+              on={shareState === 'all'}
+              mixed={shareState === 'partial'}
+              disabled={disabled}
+              label={`Share ${group.name}`}
+              title={shareState === 'all' ? `Retract "${group.name}"` : `Share "${group.name}"`}
+              onClick={() => toggleGroup(group.id)}
+            />
+          )}
+        </span>
         <button
           type="button"
-          className={del.armed ? 'seg-btn seg-btn--armed-danger' : 'icon-btn icon-btn--sm soundboard-manager__remove-btn'}
+          className="icon-btn icon-btn--sm"
           disabled={disabled}
-          title={
-            del.armed
-              ? undefined
-              : isLastGroup
-                ? `Delete "${group.name}"? It's your last group, so its ${clips.length} sound${clips.length === 1 ? '' : 's'} are deleted with it.`
-                : `Delete group "${group.name}"? Its clips move to the first group.`
-          }
-          aria-label={`Delete group ${group.name}`}
-          onClick={handleDeleteClick}
+          title="More"
+          aria-label={`More actions for ${group.name}`}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            onGroupMenu(group.id, r.left, r.bottom);
+          }}
         >
-          {del.armed ? (
-            <>
-              <AlertTriangle size={12} />
-              <span>{deleteDestroysClips ? 'Delete sounds?' : 'Confirm?'}</span>
-            </>
-          ) : (
-            <Trash2 size={14} />
-          )}
+          <MoreHorizontal size={14} />
         </button>
       </div>
 
@@ -230,15 +198,10 @@ export function GroupGroup({
           clips={clips}
           disabled={disabled}
           soundboardVolume={soundboardVolume}
-          onEditIcon={onEditIcon}
-          onEditColor={onEditColor}
-          onEditTrim={onEditTrim}
           blockedReason={clipBlockedReason}
-          showColor={showColor}
-          {...dragContext}
+          {...rowContext}
         />
       )}
     </div>
   );
 }
-

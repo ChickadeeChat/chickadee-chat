@@ -1,38 +1,64 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { GripVertical, Play, Scissors, Shapes, Square, X } from 'lucide-react';
+import { GripVertical, MoreHorizontal, Play, Scissors, Shapes, Square } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_SOUNDBOARD_CLIP_NAME_LEN } from '@chickadee/shared';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
-import { removeClip, renameClip, setClipShared } from '../../lib/soundboardLibrary';
+import { renameClip, setClipShared } from '../../lib/soundboardLibrary';
 import { playClip, previewingClipId, stopClipPreview, subscribeClipPreview } from '../../lib/soundboardPlayer';
+import { contextMenuAnchor } from '../ContextMenu';
+import { Toggle } from './Toggle';
+
+/** The tile colour a clip shows: its own, or in per-position mode its position's. */
+export function tileColorOf(
+  clip: SoundboardLibraryClip,
+  position: number | undefined,
+  positionColors: string[] | null,
+): string | null {
+  if (!positionColors) return clip.color ?? null;
+  return (position !== undefined && positionColors[position]) || null;
+}
+
+const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
 interface ClipRowProps {
   clip: SoundboardLibraryClip;
   disabled: boolean;
   soundboardVolume: number;
-  onEditIcon: (hash: string) => void;
-  onEditColor: (hash: string) => void;
-  onEditTrim: (hash: string) => void;
   /** Why activating is currently blocked (the active-clip cap), or null. Never blocks DEactivating. */
   blockedReason: string | null;
-  showColor: boolean;
   isDragging: boolean;
   isDragOver: boolean;
   onGripPointerDown: (hash: string, e: React.PointerEvent) => void;
+  onEditAppearance: (hash: string) => void;
+  onEditTrim: (hash: string) => void;
+  onMenu: (hash: string, x: number, y: number) => void;
+  renaming: boolean;
+  onRenaming: (renaming: boolean) => void;
+  /** 0-based trigger position, or undefined while the clip is inactive. */
+  position: number | undefined;
+  positionColors: string[] | null;
+  /** The key bound to `position`, or ''. */
+  hotkey: string;
+  onShowPositions: () => void;
 }
 
 export function ClipRow({
   clip,
   disabled,
   soundboardVolume,
-  onEditIcon,
-  onEditColor,
-  onEditTrim,
   blockedReason,
-  showColor,
   isDragging,
   isDragOver,
   onGripPointerDown,
+  onEditAppearance,
+  onEditTrim,
+  onMenu,
+  renaming,
+  onRenaming,
+  position,
+  positionColors,
+  hotkey,
+  onShowPositions,
 }: ClipRowProps): React.JSX.Element {
   const [name, setName] = useState(clip.name);
   // Exact lookup, NOT resolveSoundboardIcon: here "no icon" must stay visually
@@ -41,6 +67,7 @@ export function ClipRow({
   const ClipIcon = clip.icon ? SOUNDBOARD_ICONS[clip.icon] : null;
   // A boolean snapshot, so a preview starting or ending re-renders only the rows it touches.
   const previewing = useSyncExternalStore(subscribeClipPreview, () => previewingClipId() === clip.hash);
+  const tileColor = tileColorOf(clip, position, positionColors);
 
   useEffect(() => {
     setName(clip.name);
@@ -50,76 +77,100 @@ export function ClipRow({
     const trimmed = name.trim();
     if (trimmed && trimmed !== clip.name) renameClip(clip.hash, trimmed);
     else setName(clip.name);
+    onRenaming(false);
   }
 
   return (
     <div
-      className={`mod-row soundboard-manager__clip-row${isDragging ? ' soundboard-manager__clip-row--dragging' : ''}${isDragOver ? ' soundboard-manager__clip-row--drop' : ''}`}
+      className={`soundboard-manager__clip-row${clip.shared ? '' : ' soundboard-manager__clip-row--off'}${isDragging ? ' soundboard-manager__clip-row--dragging' : ''}${isDragOver ? ' soundboard-manager__clip-row--drop' : ''}`}
       data-soundboard-hash={clip.hash}
+      onContextMenu={(e) => {
+        if (disabled) return;
+        e.preventDefault();
+        const { x, y } = contextMenuAnchor(e);
+        onMenu(clip.hash, x, y);
+      }}
     >
       <span
-        className={`soundboard-manager__grip${disabled ? ' soundboard-manager__grip--disabled' : ''}`}
+        className={`soundboard-manager__grip soundboard-manager__clip-grip${disabled ? ' soundboard-manager__grip--disabled' : ''}`}
         title="Drag to reorder or move to another group"
         aria-label={`Drag ${clip.name}`}
         onPointerDown={(e) => onGripPointerDown(clip.hash, e)}
       >
         <GripVertical size={14} />
       </span>
-      {/* Left of the name, so the Preview/Remove cluster on the right stays put.
-          A plain <button>: the grip's onPointerDown is on the grip alone and
-          React events bubble UP, so clicking this can't start a drag. Clicking
-          it also blurs the rename input below, firing its onBlur — an in-flight
-          edit is committed, not lost. */}
       <button
-        className={`icon-btn icon-btn--sm${ClipIcon ? '' : ' soundboard-manager__icon-btn--empty'}`}
-        title={clip.icon ? `Icon: ${clip.icon.replace(/-/g, ' ')} (click to change)` : 'Choose an icon'}
-        aria-label={`Choose an icon for ${clip.name}`}
+        type="button"
+        className={`soundboard-manager__tile${tileColor ? ' soundboard-manager__tile--colored' : ''}${clip.icon ? '' : ' soundboard-manager__tile--unset'}`}
+        style={tileColor ? { background: tileColor } : undefined}
+        title="Icon and color"
+        aria-label={`Change the appearance of ${clip.name}`}
         disabled={disabled}
-        onClick={() => onEditIcon(clip.hash)}
+        onClick={() => onEditAppearance(clip.hash)}
       >
         {ClipIcon ? <ClipIcon size={14} /> : <Shapes size={14} />}
       </button>
-      {showColor && (
-        <button
-          type="button"
-          className={`soundboard-manager__color-swatch${clip.color ? '' : ' soundboard-manager__color-swatch--empty'}`}
-          style={clip.color ? { background: clip.color } : undefined}
-          title={clip.color ? `Color: ${clip.color} (click to change)` : 'Choose a color'}
-          aria-label={`Choose a color for ${clip.name}`}
+      {renaming ? (
+        <input
+          className="input mod-row__select"
+          value={name}
           disabled={disabled}
-          onClick={() => onEditColor(clip.hash)}
+          autoFocus
+          maxLength={MAX_SOUNDBOARD_CLIP_NAME_LEN}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={commitRename}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            else if (e.key === 'Escape') {
+              setName(clip.name);
+              onRenaming(false);
+            }
+          }}
+        />
+      ) : (
+        <span
+          className="soundboard-manager__clip-name"
+          title={clip.name}
+          onDoubleClick={() => !disabled && onRenaming(true)}
         >
-          {!clip.color && '+'}
-        </button>
+          {clip.name}
+        </span>
       )}
-      {/* Dimmed while untrimmed, the same unset-vs-set cue as the icon button. */}
       <button
-        className={`icon-btn icon-btn--sm${clip.trim ? '' : ' soundboard-manager__icon-btn--empty'}`}
+        type="button"
+        className="soundboard-manager__duration"
         title={
           clip.trim
-            ? `Trimmed to ${(clip.durationMs / 1000).toFixed(1)} s of ${(clip.trim.original.durationMs / 1000).toFixed(1)} s (click to change)`
-            : `Trim (${(clip.durationMs / 1000).toFixed(1)} s)`
+            ? `Trimmed to ${seconds(clip.durationMs)} of ${seconds(clip.trim.original.durationMs)} (click to change)`
+            : `Trim (${seconds(clip.durationMs)})`
         }
         aria-label={`Trim ${clip.name}`}
         disabled={disabled}
         onClick={() => onEditTrim(clip.hash)}
       >
-        <Scissors size={14} />
+        {clip.trim && <Scissors size={10} />}
+        {seconds(clip.durationMs)}
       </button>
-      {/* An <input> scrolls rather than ellipsising, so the title is the only
-          way to read a name longer than this column at rest. */}
-      <input
-        className="input mod-row__label"
-        value={name}
-        title={clip.name}
-        disabled={disabled}
-        maxLength={MAX_SOUNDBOARD_CLIP_NAME_LEN}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={commitRename}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-        }}
-      />
+      <span className="soundboard-manager__spacer" />
+      <span className="soundboard-manager__key-slot">
+        {position !== undefined && (
+          <button
+            type="button"
+            className="soundboard-manager__pos-btn"
+            title={`Position ${position + 1} · edit in Positions`}
+            aria-label={`Position ${position + 1} of ${clip.name}, edit in Positions`}
+            onClick={onShowPositions}
+          >
+            <span className="soundboard-manager__pos">{position + 1}</span>
+            {hotkey ? (
+              <kbd className="soundboard-manager__kbd">{hotkey}</kbd>
+            ) : (
+              <span className="soundboard-manager__kbd soundboard-manager__kbd--unset">Set key</span>
+            )}
+          </button>
+        )}
+      </span>
       <button
         className="icon-btn icon-btn--sm"
         title={previewing ? 'Stop preview' : 'Preview'}
@@ -131,28 +182,30 @@ export function ClipRow({
       >
         {previewing ? <Square size={14} /> : <Play size={14} />}
       </button>
-      {/* No trigger key here: keys live in the hotkey-profile column, where the
-          whole position -> clip mapping is readable at once. A blocked activation
-          keeps its reason on the title, since the row has no space for an inline
-          message and the catalog header shows the active count either way. */}
+      {/* A blocked activation keeps its reason on the title: the row has no room
+          for an inline message, and the header shows the active count either way. */}
+      <span className="soundboard-manager__switch-slot">
+        <Toggle
+          on={clip.shared}
+          disabled={disabled || (!clip.shared && blockedReason !== null)}
+          label={`Share ${clip.name}`}
+          title={!clip.shared && blockedReason ? blockedReason : `${clip.shared ? 'Retract' : 'Share'} "${clip.name}"`}
+          onClick={() => setClipShared(clip.hash, !clip.shared)}
+        />
+      </span>
       <button
-        className={`seg-btn soundboard-manager__state-btn ${clip.shared ? 'seg-btn--soundboard-active' : 'seg-btn--soundboard-inactive'}`}
-        disabled={disabled || (!clip.shared && blockedReason !== null)}
-        title={!clip.shared && blockedReason ? blockedReason : `${clip.shared ? 'Retract' : 'Share'} "${clip.name}"`}
-        onClick={() => setClipShared(clip.hash, !clip.shared)}
-      >
-        <span>{clip.shared ? 'Active' : 'Inactive'}</span>
-      </button>
-      <button
-        className="icon-btn icon-btn--sm soundboard-manager__remove-btn"
+        type="button"
+        className="icon-btn icon-btn--sm"
         disabled={disabled}
-        title={`Remove "${clip.name}" from your library`}
-        aria-label={`Remove ${clip.name}`}
-        onClick={() => removeClip(clip.hash)}
+        title="More"
+        aria-label={`More actions for ${clip.name}`}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          onMenu(clip.hash, r.left, r.bottom);
+        }}
       >
-        <X size={14} />
+        <MoreHorizontal size={14} />
       </button>
     </div>
   );
 }
-

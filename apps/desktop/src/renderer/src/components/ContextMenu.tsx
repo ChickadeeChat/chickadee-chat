@@ -69,6 +69,8 @@ interface ContextMenuProps {
   x: number;
   y: number;
   onClose: () => void;
+  /** Layer above a modal (`--z-nested`) instead of at `--z-dropdown`, which sits under Settings. */
+  nested?: boolean;
   children: React.ReactNode;
 }
 
@@ -87,7 +89,7 @@ interface ContextMenuProps {
  * - **Escape to close**, via focus on the menu root, where it stops: no
  *   window-level listener ever sees it.
  */
-export function ContextMenu({ x, y, onClose, children }: ContextMenuProps): React.JSX.Element {
+export function ContextMenu({ x, y, onClose, nested = false, children }: ContextMenuProps): React.JSX.Element {
   const menuRef = useRef<HTMLDivElement>(null);
   // Hidden for the first frame so the menu can be measured before it's placed —
   // its height depends on how many items the caller rendered.
@@ -103,7 +105,7 @@ export function ContextMenu({ x, y, onClose, children }: ContextMenuProps): Reac
 
   return (
     <div
-      className="backdrop backdrop--dropdown"
+      className={`backdrop ${nested ? 'backdrop--nested' : 'backdrop--dropdown'}`}
       onClick={onClose}
       onContextMenu={(e) => {
         e.preventDefault();

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import { SoundboardColorPicker } from './SoundboardColorPicker';
+import { SoundboardAppearancePicker } from './SoundboardAppearancePicker';
 import { writeSetting } from '../../lib/settings';
 
 /**
@@ -14,27 +14,35 @@ const setup = (current: string | null = null) => {
   const onPick = vi.fn();
   const onClose = vi.fn();
   const view = render(
-    <SoundboardColorPicker heading="Color for Rimshot" current={current} selfColor="#ff6700" onPick={onPick} onClose={onClose} />,
+    <SoundboardAppearancePicker
+      heading="Color for Rimshot"
+      color={{ current, selfColor: '#ff6700', onPick }}
+      onClose={onClose}
+    />,
   );
   const colorInput = view.container.querySelector('input[type="color"]')!;
   const backdrop = view.container.querySelector('.backdrop')!;
-  const panel = view.container.querySelector('.soundboard-color-picker')!;
+  const panel = view.container.querySelector('.soundboard-appearance-picker')!;
   return { onPick, onClose, colorInput, backdrop, panel };
 };
 
-/** By label, not position — the actions row holds two buttons now. */
+/** By label, not position — the panel holds several buttons. */
 const buttonByText = (panel: Element, text: string): Element =>
   [...panel.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
 const doneButton = (panel: Element): Element => buttonByText(panel, 'Done');
 
-describe('SoundboardColorPicker', () => {
+describe('SoundboardAppearancePicker color', () => {
   // ColorPicker's remembered palette is a module-level store, so a draft left
   // by one case would otherwise show up as a swatch in the next.
   beforeEach(() => writeSetting('customColors', []));
 
-  it('commits a swatch click immediately — one click is one intent', () => {
-    const { onPick } = setup();
+  it('a swatch click is a draft: the picker stays open, and Done commits it once', () => {
+    const { onPick, onClose, panel } = setup();
     fireEvent.click(document.querySelector('[aria-label="Use color #14a38f"]')!);
+    expect(onPick).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(doneButton(panel));
+    expect(onPick).toHaveBeenCalledTimes(1);
     expect(onPick).toHaveBeenCalledWith('#14a38f');
   });
 
@@ -111,5 +119,33 @@ describe('SoundboardColorPicker', () => {
     fireEvent.click(buttonByText(panel, 'Reset to default'));
     expect(onPick).toHaveBeenCalledTimes(1);
     expect(onPick).toHaveBeenCalledWith(null);
+  });
+
+  it('renders no icon grid when color-only', () => {
+    const { panel } = setup();
+    expect(panel.querySelector('.icon-grid')).toBeNull();
+  });
+});
+
+describe('SoundboardAppearancePicker icon', () => {
+  it('picks an icon immediately without closing', () => {
+    const onPick = vi.fn();
+    const onClose = vi.fn();
+    const { container } = render(
+      <SoundboardAppearancePicker heading="Appearance" icon={{ current: null, onPick }} onClose={onClose} />,
+    );
+    fireEvent.click(container.querySelector('[aria-label="No icon"]')!);
+    expect(onPick).toHaveBeenCalledWith(null);
+    fireEvent.click(container.querySelectorAll('.icon-grid__item')[1]!);
+    expect(onPick).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('icon-only renders no ColorPicker and shows the per-position hint', () => {
+    const { container } = render(
+      <SoundboardAppearancePicker heading="Appearance" icon={{ current: null, onPick: vi.fn() }} onClose={vi.fn()} />,
+    );
+    expect(container.querySelector('input[type="color"]')).toBeNull();
+    expect(container.textContent).toContain('Tile colors are set per position.');
   });
 });

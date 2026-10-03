@@ -4349,10 +4349,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
-/* Active and Partial carry the sounds manager's own colours, so one vocabulary
-   covers both surfaces. Inactive deliberately does NOT take that surface's red:
-   there it is a single button you are inspecting, here it is the resting state
-   of most chips at once, and a row of red reads as broken rather than as off. */
+/* Active and Partial take the share colours (green, amber). Off deliberately
+   gets no red: it is the resting state of most chips at once, and a row of red
+   reads as broken rather than as off. */
 .soundboard-panel__bank:hover:not(.seg-btn--soundboard-active):not(.seg-btn--soundboard-partial) {
   border-color: var(--accent-ink);
 }
@@ -6046,6 +6045,21 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--knob);
 }
 
+.switch--mixed {
+  border-color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 22%, transparent);
+}
+
+.switch--mixed .switch__knob {
+  transform: translateX(8px);
+  background: var(--orange);
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 
 .rebind {
   flex-shrink: 0;
@@ -7730,7 +7744,25 @@ button.space-banner-preview:has(img) {
 }
 
 /* ─── Settings → Soundboard sounds manager ───────────────────────────────── */
-/* The X/Y counters in the column header: bolded so they're legible at a glance. */
+/* One list on the settings surface: no recessed wells, no inner scrollbars. */
+.soundboard-manager__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin: var(--s-1) 0 var(--s-2);
+}
+
+.soundboard-manager__title {
+  margin: 0;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* The X/Y counters: bolded so they're legible at a glance. */
 .soundboard-manager__stat {
   font-weight: var(--fw-2);
   color: var(--text);
@@ -7741,37 +7773,24 @@ button.space-banner-preview:has(img) {
   color: var(--danger-fg);
 }
 
-.soundboard-manager__column-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-2);
-  margin: 0 0 var(--s-1);
-  padding: 0 var(--s-1);
-  flex: none;
-  min-width: 0;
-}
-
-.soundboard-manager__column-header .soundboard-manager__column-title {
-  margin: 0;
-  padding: 0;
-}
-
+/* Basis 0 so a long notice ellipsises in place instead of wrapping the header to a second line. */
 .soundboard-manager__counts {
+  flex: 1 1 0;
+  min-width: 0;
   font-size: var(--fs-1);
   color: var(--dim);
-  text-transform: none;
-  letter-spacing: normal;
-  font-weight: normal;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-left: auto;
+  text-align: right;
 }
 
 .soundboard-manager__notice {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--s-1);
   font-size: var(--fs-1);
   color: var(--danger-fg);
@@ -7779,181 +7798,74 @@ button.space-banner-preview:has(img) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-left: auto;
 }
 
 .soundboard-manager__notice > svg {
   flex: none;
 }
 
-/* Two columns, two scrollbars. A fixed height is what gives each column its own
-   scrollbar inside the tab's own scroll container; the tab scrolls past the
-   whole block, and the columns chain their wheel to it once they hit an end
-   (so no overscroll-behavior here — containing it would trap the wheel).
-
-   The right track is sized so both clip-name fields end up the SAME width, and
-   that takes a fixed offset, not a ratio: every other control in either row is
-   fixed-size, so a catalog row carries ~133px more chrome than a profile row.
-   Halving that out of the right track and letting 1fr take the rest holds the
-   two names equal at every panel width — an fr ratio only matches at one. The
-   offset is measured against an UNBOUND row, the narrower key control, so a
-   bound key eats into its own name rather than the profile ever showing more of
-   a name than the catalog does. Re-measure this (headless harness pinning
-   .settings-panel to its 940px minimum, then reading getBoundingClientRect() on a
-   name long enough to actually clamp in both columns — the mismatch is invisible
-   until a name is long enough to hit the ellipsis) if a catalog row's fixed
-   chrome changes width, as it did when the clip counter went from a bare digit
-   to "N clips" (114 → 105) and when the trim button joined the row (105 → 133).
-   A headless read catches .settings-panel mid-modalIn at scale 0.98, so divide
-   what it reports by that. */
-.soundboard-manager__columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, calc((100% - var(--s-3) - 133px) / 2));
-  /* `height` bounds the CONTAINER, not the track. An implicit row is
-     `grid-auto-rows: auto` = max-content, so the columns sized to their full
-     content (760px against the bounded box), overflowed it, and painted straight
-     over the Sound storage and Keybindings rows below — their bodies never
-     scrolled, because nothing had constrained them. `minmax(0, 1fr)` is what
-     ties the row to the container's height; the `min-height: 0` below is the
-     other half, since a grid item's automatic minimum would otherwise let it
-     grow past the bounded track anyway. */
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--s-3);
-  height: calc(var(--settings-h) - 40px);
-  margin-top: var(--s-2);
-}
-
-.soundboard-manager__column {
-  display: flex;
-  flex-direction: column;
+.soundboard-manager__spacer {
+  flex: 1 1 0;
   min-width: 0;
-  min-height: 0;
-  /* Recessed well, matching an input's ground: the columns are content areas
-     inside the settings float, not floating surfaces of their own. */
-  background: var(--bg);
-  border-radius: var(--r-2);
-  padding: var(--s-2);
 }
 
-.soundboard-manager__column-title {
-  margin: 0 0 var(--s-1);
-  padding: 0 var(--s-1);
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  color: var(--dim);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+/* Fixed widths put every row's key and switch in one column: a group's bound
+   key sits over the clips' position badges, its `+` over their Preview button. */
+.soundboard-manager__key-slot {
   flex: none;
-}
-
-/* Scrollbar rides the column's inner edge, the shape .chat-panel__scroll uses:
-   the negative margin pulls the container out to the padding box and the
-   padding hands that space back to the content, so the gutter can't shift rows. */
-.soundboard-manager__column-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  margin-right: calc(-1 * var(--s-2));
-  padding-right: calc(var(--s-2) - var(--scrollbar-w));
-  scrollbar-gutter: stable;
-}
-
-/* One trigger position: its number, its key, and whatever clip is in it now. */
-.soundboard-profile__row {
+  width: 104px;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-1);
-  margin-top: var(--s-1);
+  justify-content: flex-end;
 }
 
-/* Tabular so 1 and 25 occupy the same box and the keys below stay in a column. */
-.soundboard-profile__slot {
+.soundboard-manager__switch-slot {
   flex: none;
-  width: 20px;
-  text-align: right;
-  font-size: var(--fs-1);
-  font-variant-numeric: tabular-nums;
-  color: var(--dim);
+  width: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.soundboard-profile__clip {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-1);
+.soundboard-manager__kbd {
+  max-width: 80px;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--r-1);
+  background: var(--card);
   color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-0);
+  font-weight: var(--fw-2);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* An empty slot is still a real row — it is where a key can be parked ahead of
-   the clip that will fill it — so it dims rather than disappearing. */
-.soundboard-profile__row--empty .soundboard-profile__clip {
+.soundboard-manager__kbd--unset {
+  border-style: dashed;
+  border-bottom-width: 1px;
+  background: transparent;
   color: var(--dim);
-  font-style: italic;
-}
-
-.soundboard-profile__section-header {
-  margin-top: var(--s-3);
-  margin-bottom: var(--s-1);
-  padding: var(--s-1) var(--s-1);
-  font-size: var(--fs-0);
-  font-weight: var(--fw-2);
-  color: var(--dim);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  border-bottom: 1px solid var(--border);
-}
-
-.soundboard-profile__section-header:first-child {
-  margin-top: 0;
-}
-
-.soundboard-profile__empty {
-  padding: var(--s-2) var(--s-1);
-  font-size: var(--fs-1);
-  color: var(--dim);
-  font-style: italic;
-}
-
-.soundboard-profile__swatch-spacer {
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-}
-
-.soundboard-profile__midi-btn,
-.soundboard-profile__midi-clear {
-  flex-shrink: 0;
-  font-size: var(--fs-0);
-  padding: 2px var(--s-1);
-  height: 24px;
-}
-
-/* Spelled-out ("7 clips", not "7") so it needs no title to explain itself.
-   Fixed-size like every other control in the row — the two-column width split
-   below depends on that. */
-.soundboard-manager__count {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-weight: var(--fw-2);
-}
-
-/* Destructive icon buttons (remove a clip, delete a group): neutral until
-   hovered, so a column of them doesn't read as a wall of warnings. */
-.soundboard-manager__remove-btn:hover:not(:disabled) {
-  color: var(--danger-fg);
-  background: var(--danger-bg);
 }
 
 /* One group section (header row + its nested clip rows). */
 .soundboard-manager__group {
   margin-top: var(--s-3);
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--border);
   transition: background var(--dur-1) var(--ease);
+}
+
+.soundboard-manager__group-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 32px;
+}
+
+.soundboard-manager__group-count {
+  flex: none;
+  white-space: nowrap;
 }
 
 .soundboard-manager__collapse-btn {
@@ -7989,33 +7901,7 @@ button.space-banner-preview:has(img) {
   transform: rotate(-90deg);
 }
 
-/* The rename affordance belongs ON the name, not at the row's right edge: the
-   pencil trails the last letter and only surfaces on hover, so a column of
-   groups reads as names rather than a row of buttons. `margin-right: auto`
-   — not `flex: 1` — absorbs the free space, which keeps the hover target the
-   width of the name itself while the trailing controls stay right-aligned. */
-.soundboard-manager__group-title {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  min-width: 0;
-  margin-right: auto;
-}
-
-.soundboard-manager__rename-btn {
-  flex-shrink: 0;
-  opacity: 0;
-  transition: opacity var(--dur-1) var(--ease);
-}
-
-.soundboard-manager__group-title:hover .soundboard-manager__rename-btn,
-.soundboard-manager__rename-btn:focus-visible {
-  opacity: 1;
-}
-
-/* Group name at rest: reads as a header label, not an open text field —
-   the rename <input> only mounts once the pencil button is clicked, so the
-   name doesn't perpetually look like an unsaved edit-in-progress. */
+/* Group name at rest: a header label; clicking it folds the group. */
 .soundboard-manager__group-name {
   min-width: 0;
   font-size: var(--fs-2);
@@ -8029,13 +7915,9 @@ button.space-banner-preview:has(img) {
 }
 
 /* Nested clip rows indent under their group header — offset matches
-   the collapse chevron (20px) + row gap (var(--s-1)) so clip grips
-   vertically align with the group grip. */
+   the collapse chevron (20px) + row gap, so clip grips align with the group grip. */
 .soundboard-manager__clips {
-  margin-left: calc(20px + var(--s-1));
-  margin-top: var(--s-1);
-  padding-top: 0;
-  border-top: none;
+  margin-left: calc(20px + var(--s-2));
   border-radius: var(--r-1);
   transition: background var(--dur-1) var(--ease);
 }
@@ -8055,19 +7937,18 @@ button.space-banner-preview:has(img) {
   font-style: italic;
 }
 
-/* Tighter than .mod-row's --s-2: these rows carry six controls beside a name
-   field in half a settings panel, and the gaps were costing the name ~24px.
-   Scoped to the manager so the moderation lists that share .mod-row keep theirs. */
-.soundboard-manager__group > .mod-row,
 .soundboard-manager__clip-row {
-  gap: var(--s-1);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  border-top: 2px solid transparent;
+  border-radius: var(--r-1);
+  transition: opacity var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 
-.soundboard-manager__clip-row {
-  margin-top: var(--s-1);
-  align-items: center;
-  border-top: 2px solid transparent;
-  transition: opacity var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+.soundboard-manager__clip-row:hover {
+  background: var(--veil-1);
 }
 
 /* The row being dragged fades so its origin position reads clearly among the others. */
@@ -8087,47 +7968,106 @@ button.space-banner-preview:has(img) {
   opacity: 0.4;
 }
 
-/* The state button must not RESIZE when its state changes: "Inactive" is wider
-   than "Active", so a plain label swap nudged the name field beside it and
-   everything after it on every toggle. The label and a hidden copy of the
-   LONGEST state share one grid cell, so the button is always that wide whatever
-   it currently reads — exact and self-maintaining, where a px min-width would
-   drift the moment the font or a label changed. The reserved string lives here
-   and nowhere else; keep it equal to the longest state label. */
-.soundboard-manager__state-btn {
+.soundboard-manager__clip-name {
+  min-width: 0;
+  font-size: var(--fs-1);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.soundboard-manager__clip-row--off .soundboard-manager__clip-name {
+  color: var(--dim);
+}
+
+/* The tile as the soundboard panel will draw it: its colour behind its icon. */
+.soundboard-manager__tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-1);
+  background: var(--veil-1);
+  color: var(--text-sub);
+  cursor: pointer;
+}
+
+.soundboard-manager__tile--colored {
+  border-color: transparent;
+  color: var(--on-accent);
+}
+
+/* No icon yet: dimmed so "unset" reads differently from a chosen glyph. */
+.soundboard-manager__tile--unset > svg {
+  opacity: 0.45;
+}
+
+.soundboard-manager__clip-row--off .soundboard-manager__tile {
+  opacity: 0.45;
+}
+
+.soundboard-manager__tile--mini {
+  width: 20px;
+  height: 20px;
+  border: none;
+  cursor: default;
+}
+
+.soundboard-manager__duration {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 var(--s-1);
+  border: none;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--dim);
+  font-size: var(--fs-0);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.soundboard-manager__duration:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--veil-2);
+}
+
+.soundboard-manager__pos-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  max-width: 100%;
+  padding: 2px var(--s-1);
+  border: none;
+  border-radius: var(--r-1);
+  background: transparent;
+  cursor: pointer;
+}
+
+.soundboard-manager__pos-btn:hover {
+  background: var(--veil-2);
+}
+
+.soundboard-manager__pos {
+  flex: none;
   display: inline-grid;
   place-items: center;
-}
-
-.soundboard-manager__state-btn::before {
-  content: 'Inactive';
-  visibility: hidden;
-}
-
-.soundboard-manager__state-btn::before,
-.soundboard-manager__state-btn > span {
-  grid-area: 1 / 1;
-}
-
-/* Active/Inactive state, on a clip row and on the group row's bulk switch —
-   colored so the state reads at a glance instead of relying on the label text
-   alone. `partial` is group-only (a clip is never half-shared). */
-.seg-btn--soundboard-active {
-  border-color: var(--green);
-  color: var(--green);
-  background: color-mix(in srgb, var(--green) 14%, transparent);
-}
-
-.seg-btn--soundboard-partial {
-  border-color: var(--partial);
-  color: var(--partial);
-  background: color-mix(in srgb, var(--partial) 14%, transparent);
-}
-
-.seg-btn--soundboard-inactive {
-  border-color: var(--red);
-  color: var(--danger-fg);
-  background: var(--danger-bg);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 2px;
+  border-radius: var(--r-1);
+  background: var(--veil-1);
+  color: var(--text-sub);
+  font-size: var(--fs-0);
+  font-weight: var(--fw-2);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Arm-then-confirm delete: one
@@ -8154,6 +8094,19 @@ button.space-banner-preview:has(img) {
   color: var(--on-accent);
 }
 
+/* Share state on the soundboard panel's bank chips (Partial is the switch's mixed state in the manager). */
+.seg-btn--soundboard-active {
+  border-color: var(--green);
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+
+.seg-btn--soundboard-partial {
+  border-color: var(--partial);
+  color: var(--partial);
+  background: color-mix(in srgb, var(--partial) 14%, transparent);
+}
+
 .soundboard-manager__grip {
   display: grid;
   place-items: center;
@@ -8172,6 +8125,17 @@ button.space-banner-preview:has(img) {
 .soundboard-manager__grip--disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+/* Clip grips appear with the row's hover or focus; the slot stays, so nothing shifts. */
+.soundboard-manager__clip-grip {
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.soundboard-manager__clip-row:hover .soundboard-manager__clip-grip,
+.soundboard-manager__clip-row:focus-within .soundboard-manager__clip-grip {
+  opacity: 1;
 }
 
 /* Custom drag ghost (pointer-events drag, not native HTML5 DnD — see
@@ -8204,13 +8168,7 @@ body.room-dragging * {
   cursor: grabbing !important;
 }
 
-/* A clip with no icon yet — dimmed so "unset" reads differently from a chosen
-   glyph at a glance down the list. */
-.soundboard-manager__icon-btn--empty {
-  opacity: 0.45;
-}
-
-/* Color swatch in soundboard manager row — 24x24px rounded square (matching .accent-swatch). */
+/* Color swatch on a Positions row — 24x24px rounded square (matching .accent-swatch). */
 .soundboard-manager__color-swatch {
   position: relative;
   width: 24px;
@@ -8247,10 +8205,108 @@ body.room-dragging * {
   border-color: var(--text);
 }
 
-/* Per-clip icon picker. A nested overlay rather than an anchored popover: the
+/* The Positions view: groups, then the 25 positions in two columns that fill top to bottom. */
+.soundboard-positions__hint {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
+.soundboard-positions__label {
+  margin: var(--s-3) 0 var(--s-1);
+  font-size: var(--fs-0);
+  font-weight: var(--fw-2);
+  color: var(--dim);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.soundboard-positions__empty {
+  padding: var(--s-1) 0;
+  font-size: var(--fs-1);
+  color: var(--dim);
+  font-style: italic;
+}
+
+.soundboard-positions__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  min-height: 32px;
+}
+
+.soundboard-positions__group-name {
+  min-width: 0;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soundboard-positions__fills {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.soundboard-positions__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(13, auto);
+  grid-auto-flow: column;
+  column-gap: var(--s-6);
+}
+
+.soundboard-positions__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  min-width: 0;
+  min-height: 32px;
+}
+
+/* Tabular so 1 and 25 occupy the same box and the keys beside them stay in a column. */
+.soundboard-positions__num {
+  flex: none;
+  width: 20px;
+  text-align: right;
+  font-size: var(--fs-1);
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+
+.soundboard-positions__clip {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-1);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An empty position is still a real row — it is where a key can be parked ahead
+   of the clip that will fill it — so it dims rather than disappearing. */
+.soundboard-positions__clip--empty {
+  color: var(--dim);
+  font-style: italic;
+}
+
+.soundboard-profile__midi-btn,
+.soundboard-profile__midi-clear {
+  flex-shrink: 0;
+  font-size: var(--fs-0);
+  padding: 2px var(--s-1);
+  height: 24px;
+}
+
+/* Per-clip appearance picker (icon + color). A nested overlay rather than an anchored popover: the
    settings body scrolls, and a position:fixed menu would detach from its row.
    Sits at --z-nested (above --z-modal) via .backdrop--nested. */
-.soundboard-icon-picker,
+.soundboard-appearance-picker,
 .soundboard-trim {
   width: 420px;
   max-width: calc(100vw - var(--s-6));
@@ -8265,20 +8321,26 @@ body.room-dragging * {
   animation: modalIn var(--dur-2) var(--ease);
 }
 
-.soundboard-icon-picker__title,
+.soundboard-appearance-picker__title,
 .soundboard-trim__title {
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
   color: var(--text);
 }
 
-/* Only the grid scrolls — the title and search field stay pinned. */
-.soundboard-icon-picker__scroll {
+.soundboard-appearance-picker__positions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+/* Only the grid scrolls — the title, color and search field stay pinned. */
+.soundboard-appearance-picker__scroll {
   overflow-y: auto;
   min-height: 0;
 }
 
-.soundboard-icon-picker__empty {
+.soundboard-appearance-picker__empty {
   grid-column: 1 / -1;
   margin: 0;
   padding: var(--s-4) 0;
@@ -8287,27 +8349,7 @@ body.room-dragging * {
   font-size: var(--fs-1);
 }
 
-/* Per-clip color picker: nested overlay dialog matching .soundboard-icon-picker */
-.soundboard-color-picker {
-  width: 360px;
-  max-width: calc(100vw - var(--s-6));
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  padding: var(--s-4);
-  background: var(--float);
-  border-radius: var(--r-2);
-  box-shadow: var(--sh-2);
-  animation: modalIn var(--dur-2) var(--ease);
-}
-
-.soundboard-color-picker__title {
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
-  color: var(--text);
-}
-
-.soundboard-color-picker__actions,
+.soundboard-appearance-picker__actions,
 .soundboard-trim__actions {
   display: flex;
   gap: var(--s-3);
@@ -8745,15 +8787,12 @@ body.room-dragging * {
   align-items: center;
 }
 
-/* The key control in the hotkey-profile column — the same KeybindRow primitive
-   the Keybindings tab uses, so the two menus are one control in two places
-   rather than a badge here and an editor there.
+/* The key control on a Positions row (KeybindRow, via TriggerBinding).
 
-   Only the width is residual: a profile row carries a slot number, this, and the
-   clip name in half a settings panel, so the 84px `.rebind` sized for a
-   full-width Keybindings row would squeeze the name. The key itself is short —
-   accelerators are `F1`-shaped — and the button grows past this whenever a long
-   combo needs it. */
+   Only the width is residual: a row carries a number, this, and the clip name in
+   half a settings panel, so the 84px `.rebind` sized for a full-width row would
+   squeeze the name. The key itself is short — accelerators are `F1`-shaped — and
+   the button grows past this whenever a long combo needs it. */
 .soundboard-manager__keybind {
   flex-shrink: 0;
 }
