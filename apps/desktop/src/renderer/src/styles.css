@@ -1253,7 +1253,7 @@
   flex-direction: column;
   gap: var(--s-1);
   flex-shrink: 0;
-  margin: 0 var(--s-3);
+  margin: 0 var(--s-2);
 }
 
 .live-row {
@@ -1313,15 +1313,16 @@
   color: var(--accent-ink);
 }
 
-/* Floating card: 12px outer spacing all around, uniform 8px inner padding
-   framing the 48px avatar and right-hand controls evenly on all sides. */
+/* Floating card: 8px outer spacing all around (matching mini sidebar), uniform
+   6px inner padding framing the 48px avatar and right-hand controls at the
+   exact 14px baseline of the room control bar buttons (8px margin + 6px padding). */
 .sidebar__self {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  height: 64px;
-  padding: var(--s-2);
-  margin: var(--s-3);
+  height: 60px;
+  padding: 6px;
+  margin: var(--s-2);
   flex-shrink: 0;
   background: var(--card);
   border-radius: var(--r-2);
@@ -1344,7 +1345,7 @@
 }
 
 /* Second line under the self name: two lines (~33px) fit cleanly inside the
-   48px avatar band of the 64px floating card. */
+   48px avatar band of the 60px floating card. */
 .self__status {
   display: flex;
   align-items: baseline;
