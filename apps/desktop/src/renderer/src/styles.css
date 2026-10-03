@@ -3317,7 +3317,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   /* Published by the layout module from the shared bounds; the literals are the
      pre-script fallback, not a second copy to keep in step. */
   min-width: calc(var(--panel-min-width, 112) * 1px);
-  max-width: calc(var(--panel-max-width, 560) * 1px);
+  max-width: calc(var(--panel-max-width, 960) * 1px);
   /* A fully floating tile, same as .tile: all four corners rounded and the same
      var(--s-2) gap on every side (.content-area has no padding of its own, and
      align-items: stretch turns a plain margin into that gap on all four edges).

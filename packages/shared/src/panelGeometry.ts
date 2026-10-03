@@ -31,4 +31,5 @@ export const MIN_ROOM_WIDTH = 240;
  */
 export const PANEL_MIN_WIDTH = 112;
 
-export const PANEL_MAX_WIDTH = 560;
+// A sanity bound, not a layout need: in full view the room's floor stops a drag first.
+export const PANEL_MAX_WIDTH = 960;

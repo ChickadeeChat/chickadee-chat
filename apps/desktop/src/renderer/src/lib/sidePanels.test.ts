@@ -263,7 +263,7 @@ describe('resolveRoomDivider', () => {
   });
 
   it('stops at the panel limits', () => {
-    expect(resolveRoomDivider({ ...BASE, deltaPx: 5000 })).toBe(PANEL_MAX_WIDTH);
+    expect(resolveRoomDivider({ ...BASE, roomWidth: 5000, deltaPx: 5000 })).toBe(PANEL_MAX_WIDTH);
     expect(resolveRoomDivider({ ...BASE, deltaPx: -5000 })).toBe(PANEL_MIN_WIDTH);
   });
 
@@ -305,9 +305,10 @@ describe('resolveBalanceDivider', () => {
   // still: if one side clamped and the other did not, the pair would change size
   // and the room would jump.
   it('conserves the total when the left panel maxes out', () => {
-    const r = resolveBalanceDivider({ startLeftWidth: 530, startRightWidth: 530, deltaPx: 500 });
+    const start = PANEL_MAX_WIDTH - 30;
+    const r = resolveBalanceDivider({ startLeftWidth: start, startRightWidth: start, deltaPx: 500 });
     expect(r.leftWidth).toBe(PANEL_MAX_WIDTH);
-    expect(total(r)).toBe(1060);
+    expect(total(r)).toBe(2 * start);
   });
 
   it('conserves the total when the right panel bottoms out', () => {
