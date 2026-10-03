@@ -14,6 +14,15 @@ interface SidebarLiveProps {
   onWatch: () => void;
 }
 
+function StopRow({ label, Icon, onClick }: { label: string; Icon: typeof VideoOff; onClick: () => void }): React.JSX.Element {
+  return (
+    <button className="live-row live-row--stop" onClick={onClick} title={label}>
+      <span className="live-row__label">{label}</span>
+      <Icon className="live-row__icon" size={14} />
+    </button>
+  );
+}
+
 /** Compact-dock strip: what's live right now, and the controls for it. The dock
  *  hides the stage and the Control Bar, so without this a docked user can't see
  *  that they're broadcasting, can't stop it, and can't discover a peer's share.
@@ -28,44 +37,12 @@ export function SidebarLive({
   stageColor,
   onWatch,
 }: SidebarLiveProps): React.JSX.Element | null {
-  const selfLabel = selfScreen
-    ? selfCamera
-      ? 'Screen + camera'
-      : 'Sharing screen'
-    : selfCamera
-      ? 'Camera on'
-      : '';
-
-  if (!selfLabel && !stageName) return null;
+  if (!selfScreen && !selfCamera && !stageName) return null;
 
   return (
     <div className="sidebar__live">
-      {selfLabel && (
-        <div className="live-row live-row--self" title={selfLabel}>
-          <span className="live-row__dot" />
-          <span className="live-row__label">{selfLabel}</span>
-          {selfScreen && (
-            <button
-              className="room-row__mini-btn room-row__mini-btn--danger"
-              onClick={onStopScreen}
-              title="Stop sharing"
-              aria-label="Stop sharing"
-            >
-              <ScreenShareOff size={14} />
-            </button>
-          )}
-          {selfCamera && (
-            <button
-              className="room-row__mini-btn room-row__mini-btn--danger"
-              onClick={onStopCamera}
-              title="Turn camera off"
-              aria-label="Turn camera off"
-            >
-              <VideoOff size={14} />
-            </button>
-          )}
-        </div>
-      )}
+      {selfScreen && <StopRow label="Stop sharing screen" Icon={ScreenShareOff} onClick={onStopScreen} />}
+      {selfCamera && <StopRow label="Stop sharing camera" Icon={VideoOff} onClick={onStopCamera} />}
       {stageName && (
         <button
           className="live-row live-row--watch"
@@ -79,7 +56,7 @@ export function SidebarLive({
             {stageAvatarUrl ? <img src={stageAvatarUrl} alt="" /> : stageName.charAt(0).toUpperCase()}
           </span>
           <span className="live-row__label">{stageName} is streaming</span>
-          <Play className="live-row__play" size={13} strokeWidth={2.5} fill="currentColor" />
+          <Play className="live-row__icon" size={13} strokeWidth={2.5} fill="currentColor" />
         </button>
       )}
     </div>

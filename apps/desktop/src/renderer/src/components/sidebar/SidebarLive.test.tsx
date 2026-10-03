@@ -24,41 +24,25 @@ describe('SidebarLive', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('names each combination of our own outbound video', () => {
-    const { container, rerender } = render(<SidebarLive {...baseProps} selfScreen={true} />);
-    expect(container.querySelector('.live-row--self')?.textContent).toBe('Sharing screen');
-
-    rerender(<SidebarLive {...baseProps} selfCamera={true} />);
-    expect(container.querySelector('.live-row--self')?.textContent).toBe('Camera on');
-
-    rerender(<SidebarLive {...baseProps} selfScreen={true} selfCamera={true} />);
-    expect(container.querySelector('.live-row--self')?.textContent).toBe('Screen + camera');
-  });
-
-  it('offers one stop button per thing we are actually sending', () => {
+  it('offers one stop card per thing we are actually sending', () => {
     const onStopScreen = vi.fn();
     const onStopCamera = vi.fn();
-    const { container, rerender } = render(
-      <SidebarLive {...baseProps} selfScreen={true} onStopScreen={onStopScreen} onStopCamera={onStopCamera} />,
-    );
-    expect(container.querySelectorAll('.room-row__mini-btn')).toHaveLength(1);
+    const props = { ...baseProps, onStopScreen, onStopCamera };
+    const labels = (): (string | null)[] =>
+      [...container.querySelectorAll('.live-row--stop')].map((row) => row.textContent);
 
-    rerender(
-      <SidebarLive
-        {...baseProps}
-        selfScreen={true}
-        selfCamera={true}
-        onStopScreen={onStopScreen}
-        onStopCamera={onStopCamera}
-      />,
-    );
-    const buttons = container.querySelectorAll<HTMLButtonElement>('.room-row__mini-btn');
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0].classList.contains('room-row__mini-btn--danger')).toBe(true);
-    expect(buttons[1].classList.contains('room-row__mini-btn--danger')).toBe(true);
+    const { container, rerender } = render(<SidebarLive {...props} selfScreen={true} />);
+    expect(labels()).toEqual(['Stop sharing screen']);
 
-    buttons[0].click();
-    buttons[1].click();
+    rerender(<SidebarLive {...props} selfCamera={true} />);
+    expect(labels()).toEqual(['Stop sharing camera']);
+
+    rerender(<SidebarLive {...props} selfScreen={true} selfCamera={true} />);
+    expect(labels()).toEqual(['Stop sharing screen', 'Stop sharing camera']);
+
+    const [screen, camera] = container.querySelectorAll<HTMLButtonElement>('.live-row--stop');
+    screen.click();
+    camera.click();
     expect(onStopScreen).toHaveBeenCalledTimes(1);
     expect(onStopCamera).toHaveBeenCalledTimes(1);
   });
@@ -70,7 +54,7 @@ describe('SidebarLive', () => {
     );
     const row = container.querySelector<HTMLButtonElement>('.live-row--watch');
     expect(row?.textContent).toContain('Alice is streaming');
-    expect(container.querySelector('.live-row--self')).toBeNull();
+    expect(container.querySelector('.live-row--stop')).toBeNull();
 
     row?.click();
     expect(onWatch).toHaveBeenCalledTimes(1);
@@ -80,7 +64,7 @@ describe('SidebarLive', () => {
     const { container } = render(
       <SidebarLive {...baseProps} selfScreen={true} stageName="Alice" />,
     );
-    expect(container.querySelector('.live-row--self')).not.toBeNull();
+    expect(container.querySelector('.live-row--stop')).not.toBeNull();
     expect(container.querySelector('.live-row--watch')).not.toBeNull();
   });
 });

@@ -16,7 +16,7 @@
  * A panel's outer margin, counted ONCE per panel: the seam facing the room is
  * already paid for by .grid/.presentation's own padding.
  */
-export const PANEL_GUTTER_PX = 12;
+export const PANEL_GUTTER_PX = 8;
 
 /** The room's floor, for both the divider drag and the flex layout. */
 export const MIN_ROOM_WIDTH = 240;
@@ -29,6 +29,6 @@ export const MIN_ROOM_WIDTH = 240;
  * below it. A drag minimum above what full view can honour is how the dock and
  * full view ended up with two different floors.
  */
-export const PANEL_MIN_WIDTH = 108;
+export const PANEL_MIN_WIDTH = 112;
 
 export const PANEL_MAX_WIDTH = 560;

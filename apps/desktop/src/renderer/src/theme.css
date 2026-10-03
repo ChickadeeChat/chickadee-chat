@@ -143,13 +143,6 @@
      deepens it toward ink, dark roses it toward white. */
   --danger-fg: color-mix(in srgb, var(--red) 85%, black);
 
-  /* Glow — the one restrained halo for "live" moments (stage spotlight),
-     resolved from --orange so it follows the active theme. NOT used inside
-     .tile* — `--accent`/`--accent-glow` there are runtime per-peer vars
-     injected by ParticipantTile (see docs/agents/ui.md); reusing those names would be
-     shadowed by that inline style. */
-  --glow: color-mix(in srgb, var(--orange) 38%, transparent);
-
   /* Motion */
   --dur-1: 0.12s;
   --dur-2: 0.24s;
@@ -183,8 +176,7 @@
    property's var() is substituted where the property is DECLARED, so anything
    :root derives from the accent computed against the SHELL's value and is
    inherited already-resolved — it has to be re-derived here or an accented
-   Settings keeps the Space's active-row fill. --glow needs no companion: it
-   only reaches `.screen`, which Settings never renders. */
+   Settings keeps the Space's active-row fill. */
 .accent-scope {
   --active-bg: var(--orange);
   --active-text: var(--on-accent);

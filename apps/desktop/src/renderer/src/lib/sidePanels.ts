@@ -71,7 +71,7 @@ export function panelOuterWidth(px: number): number {
  * `panelsTotalPx` carries ONE gutter per panel, right in full view because a
  * panel's inner gap is paid for by whatever sits there — the room's padding, for
  * the first panel. The dock has no room, so it owes that extra gutter itself.
- * Forget it and the dock lands 12px short and squeezes the panels.
+ * Forget it and the dock lands 8px short and squeezes the panels.
  */
 export function dockWidthFor(sidebarWidth: number, panelsTotalPx: number): number {
   return sidebarWidth + panelsTotalPx + PANEL_GUTTER_PX;

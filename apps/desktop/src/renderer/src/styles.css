@@ -427,8 +427,8 @@
   height: 100vh;
   overflow: hidden;
   /* The stage canvas: the ladder's deepest level, flat by design — the shell
-     chrome (title bar / sidebar / control bar, all --panel) reads as one
-     continuous frame around it, separated by shade alone. */
+     chrome (title bar / sidebar, both --panel) frames it by shade alone, and
+     the control bar floats on it down to the window's bottom edge. */
   background: var(--bg);
 }
 
@@ -448,27 +448,6 @@
   overflow: hidden;
   min-width: 0;
 }
-
-/* Concave corner where the --panel frame turns from the sidebar's edge into the
-   control bar dock, matching the var(--r-2) tiles inside the stage. The top corner
-   (sidebar into title bar) was removed when the Space banner became edge-to-edge. */
-.control-bar-dock::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  width: var(--r-2);
-  height: var(--r-2);
-  pointer-events: none;
-  bottom: 100%;
-  background: radial-gradient(circle at 100% 0%, transparent calc(var(--r-2) - 0.5px), var(--panel) calc(var(--r-2) + 0.5px));
-}
-
-/* Fill screen hides the sidebar and floats the bar as a detached pill, so
-   there's no frame corner left to round. */
-.control-bar-dock--overlay::before {
-  display: none;
-}
-
 
 .app--compact .main {
   display: none;
@@ -498,15 +477,15 @@
 
 /* .room/.presentation are hidden above, so a panel is no longer facing a sibling
    that reserves its own inner-edge gap. The container owns every seam instead —
-   an even var(--s-3) on both outer edges AND between two panels, which a margin
+   an even var(--s-2) on both outer edges AND between two panels, which a margin
    on each panel would have doubled in the middle.
 
    dockWidthFor() in lib/sidePanels.ts budgets exactly this: one gutter per
    seam, i.e. PANEL_GUTTER_PX * (panelCount + 1). CSS can't be imported there,
    so the two must be changed together. */
 .app--compact-panels .content-area {
-  padding: 0 var(--s-3);
-  gap: var(--s-3);
+  padding: 0 var(--s-2);
+  gap: var(--s-2);
 }
 
 /* The dock has no room to pin, so the panels simply fill it — which the shared
@@ -644,8 +623,7 @@
 }
 
 .sidebar__section-header:focus-visible,
-.space-header__title-row:focus-visible,
-.live-row--watch:focus-visible {
+.space-header__title-row:focus-visible {
   border-radius: 0;
 }
 
@@ -1260,10 +1238,21 @@
   display: flex;
   align-items: center;
   gap: var(--s-2);
+  width: 100%;
   height: 32px;
-  /* 12 margin + 12 padding + 9 dot margin = 33, half of 6px dot = 36, the rail's centre line. */
-  padding: 0 var(--s-3);
+  /* 8 strip margin + 16 = 24: the avatar centres on x = 36 and the icon slot on the line 36px in from the right. */
+  padding: 0 var(--s-4);
   font-size: var(--fs-1);
+  text-align: left;
+  border-radius: var(--r-2);
+  /* A step above the self card, so the strip reads as its own thing; hover
+     leaves the neutral ladder for a wash that names what a click does. */
+  background: var(--veil-2);
+  transition: background var(--dur-1) var(--ease);
+}
+
+/* Over the global focus rule's --r-1. */
+.live-row:focus-visible {
   border-radius: var(--r-2);
 }
 
@@ -1275,42 +1264,23 @@
   text-overflow: ellipsis;
 }
 
-.live-row--self {
-  background: var(--active-bg);
-  color: var(--active-text);
-  font-weight: var(--fw-2);
-}
-
-/* Static, never a pulse: a docked window is unfocused precisely when this matters
-   most, and the animation budget forbids a standing compositor layer for it. */
-.live-row__dot {
-  width: 6px;
-  height: 6px;
-  /* A 24px slot centred on the avatar column, so both live labels start together. */
-  margin-inline: 9px;
+/* A 24px slot like the avatar's; the glyph keeps its own size, centred by the viewBox. */
+.live-row__icon {
+  width: 24px;
   flex-shrink: 0;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-/* Rests a step ABOVE the footer's --veil-1 rather than matching it: at the same
-   veil the two bands read as one surface, and the watch row looked like part of
-   the self area instead of its own thing. Hover then has to leave the neutral
-   ladder entirely — an accent wash, which also says the row is the live one. */
-.live-row--watch {
-  width: 100%;
-  background: var(--veil-2);
-  text-align: left;
-  transition: background var(--dur-1) var(--ease);
+  color: var(--accent-ink);
 }
 
 .live-row--watch:hover {
   background: color-mix(in srgb, var(--orange) 16%, transparent);
 }
 
-.live-row__play {
-  flex-shrink: 0;
-  color: var(--accent-ink);
+.live-row--stop .live-row__icon {
+  color: var(--red);
+}
+
+.live-row--stop:hover {
+  background: var(--danger-bg);
 }
 
 /* Floating card: 8px outer spacing all around (matching mini sidebar), uniform
@@ -1956,8 +1926,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-height: 0;
   list-style: none;
   display: grid;
-  gap: var(--s-3);
-  padding: var(--s-3);
+  gap: var(--s-2);
+  padding: var(--s-2);
 }
 
 .grid[data-count='1'] {
@@ -1998,8 +1968,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    tile query (under 144px wide, below). Dropping a column widens every tile at
    once, so a switch that lands between "small" and "large" makes avatars shrink
    and then grow back as the room narrows. Two people therefore stack at 336px,
-   while their side-by-side tiles (150px there) are still large; five or more
-   drop to 2 columns only at 308px, where 2-column tiles (136px) are already
+   while their side-by-side tiles (156px there) are still large; five or more
+   drop to 2 columns only at 308px, where 2-column tiles (142px) are already
    small. One shared point could satisfy both only inside half a pixel. */
 @container room (max-width: 336px) {
   .grid[data-count='2'] {
@@ -2036,7 +2006,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: border var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
 }
 
-/* Grid tiles only: the filmstrip's fixed 124px tiles have their own layout. */
+/* Grid tiles only: the filmstrip's fixed 121px tiles have their own layout. */
 .grid>.tile {
   container: tile / size;
 }
@@ -2231,7 +2201,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Grid vs filmstrip is decided HERE, in CSS, not by a prop: App builds ONE
    shared `tiles` fragment for both layouts so React reconciles across the
    Theater transition, and a layout prop would fight that. Filmstrip tiles are
-   only 124px tall, so the text line is dropped and the emoji rides inline in
+   only 121px tall, so the text line is dropped and the emoji rides inline in
    the badge instead; the full text stays in the sidebar USERS list. */
 .tile__status-emoji {
   display: none;
@@ -2614,8 +2584,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
-  padding: var(--s-3);
+  gap: var(--s-2);
+  padding: var(--s-2);
 }
 
 .stage {
@@ -2639,11 +2609,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   grid-template-rows: 1fr 1fr;
 }
 
-/* The stage tile is the room's one "live" moment — a restrained blaze ambient
-   glow (soft, outward only; no hard ring across the video content) marks it as
-   such, whether it's an active ScreenView or the unwatched placeholder below.
-   Perf-audited: the shadow is static (never transitioned), so it paints once —
-   the playing video inside repaints independently of it. */
 .screen {
   position: relative;
   min-height: 0;
@@ -2651,7 +2616,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--media);
   border: none;
   border-radius: var(--r-2);
-  box-shadow: 0 0 24px var(--glow), var(--sh-1);
+  box-shadow: var(--sh-1);
   container: stage / inline-size;
 }
 
@@ -2911,11 +2876,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .filmstrip .tile {
   flex: 0 0 auto;
-  height: 100%;
+  /* Not 100%: the lane under the tiles is always the scrollbar's, so one appearing never shrinks them. */
+  height: calc(124px - var(--scrollbar-w));
   aspect-ratio: 16 / 9;
 }
 
-/* Filmstrip compacts (124px-tall tiles): tighter padding for the smaller
+/* Filmstrip compacts (121px-tall tiles): tighter padding for the smaller
    top-left name pill (matches the non-video filmstrip badge's compactness
    below). No clearance rule needed for the centered .tile__watch button or
    the volume pill — neither shares the badge's corner anymore. */
@@ -2927,7 +2893,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    center, so the name becomes a compact scrim pill instead of free-floating
    text — moved to the top-left corner (matching .tile--video's treatment)
    rather than the bottom, which used to sit right on top of the bottom-left
-   volume pill in these short (124px) tiles. */
+   volume pill in these short (121px) tiles. */
 .filmstrip .tile:not(.tile--video) .tile__badge {
   top: var(--s-1);
   left: var(--s-1);
@@ -2948,11 +2914,16 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* The dock spans the full available width and is the @container reference
    (so the shrink query below measures available space, not the bar's own
    already-shrunk-to-content width); the bar itself is a plain flex item that
-   hugs its content and floats, detached, above the window's bottom edge. */
+   hugs its content and floats, detached, above the window's bottom edge.
+   68 = the 60px pill + 8 below, with no top padding so the room's own 8px
+   inset is the whole gap above the pill. The buttons share the sidebar self
+   card's 14px baseline; ChevronMenu's snapToControlBar (bottom: 76) opens
+   popovers 8px above the pill. */
 .control-bar-dock {
   position: relative;
   flex-shrink: 0;
-  height: 76px;
+  height: 68px;
+  padding: 0 var(--s-2) var(--s-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2960,13 +2931,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   container-name: control-bar-dock;
 }
 
-/* Fill screen's floating bar: the outer dock keeps its box byte-identical
-   (full-width, 76px, flush to .main's bottom edge) so ChevronMenu's
-   snapToControlBar (bottom: 76, hardcoded) still anchors every control-bar
-   popover correctly — only the inner .control-bar pill gets the floating
-   treatment + the reveal/hide transition. The pill's own box must stay inside
-   that 76px (48px buttons + 2x --s-2 + --s-3 margin), or it grows up under the
-   popovers the snap puts at exactly 76. */
+/* Fill screen: the same dock box overlaid on the stage, so the popover snap
+   still holds; only the pill's reveal/hide is added. */
 .control-bar-dock--overlay {
   position: absolute;
   inset: auto 0 0 0;
@@ -2974,26 +2940,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .control-bar-dock--overlay .control-bar {
-  width: auto;
-  height: auto;
-  align-self: flex-end;
-  margin: 0 auto var(--s-3);
-  /* Even on all four sides — the docked bar's 0 var(--s-3) is sized by the
-     76px deck, which this pill hugs instead. */
-  padding: var(--s-2);
-  border-radius: var(--r-2);
-  box-shadow: var(--sh-1);
   opacity: 0;
-  transform: translateY(12px);
   pointer-events: none;
-  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
 }
 
 /* Pinned while a bar popover is open, since its backdrop takes the hover. */
 .main:has(.screen:hover, .control-bar:hover) .control-bar-dock--overlay .control-bar,
 .control-bar-dock--overlay.control-bar-dock--pinned .control-bar {
   opacity: 1;
-  transform: translateY(0);
   pointer-events: auto;
 }
 
@@ -3002,10 +2956,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   justify-content: center;
   gap: var(--s-2);
-  width: 100%;
-  height: 100%;
-  padding: 0 var(--s-3);
-  /* Shell chrome — one frame with the title bar + sidebar. */
+  /* Its auto min-width would hold it at the buttons' full 72px widths; 0 lets them shrink. */
+  min-width: 0;
+  /* 6px like .sidebar__self, so the two bottom cards frame their 48px controls alike. */
+  padding: 6px;
+  border-radius: var(--r-2);
   background: var(--panel);
   --ctrl-chevron-w: 28px;
 }
@@ -3361,23 +3316,23 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: calc(var(--panel-width, 280) * 1px);
   /* Published by the layout module from the shared bounds; the literals are the
      pre-script fallback, not a second copy to keep in step. */
-  min-width: calc(var(--panel-min-width, 108) * 1px);
+  min-width: calc(var(--panel-min-width, 112) * 1px);
   max-width: calc(var(--panel-max-width, 560) * 1px);
   /* A fully floating tile, same as .tile: all four corners rounded and the same
-     var(--s-3) gap on every side (.content-area has no padding of its own, and
+     var(--s-2) gap on every side (.content-area has no padding of its own, and
      align-items: stretch turns a plain margin into that gap on all four edges).
      The INNER edge is the exception: the sibling there already reserves its own
-     var(--s-3) — the stage's padding, or the other panel's margin — so a margin
+     var(--s-2) — the stage's padding, or the other panel's margin — so a margin
      on this side too would double the gap versus the tile-to-tile one.
 
      Set HERE and not in each panel's own block, which is the bug this replaces:
      .side-panel--left below has the same specificity, so a later block setting
      `margin` simply outran it. Chat only ever looked right because its block
      happens to sit earlier in the file than the soundboard's. */
-  margin: var(--s-3);
+  margin: var(--s-2);
   margin-left: 0;
   /* No box-shadow, unlike .tile: a full-height docked column doesn't read as
-     floating, and --sh-1's 28px blur crossed the 12px gutter to wash ~20px of
+     floating, and --sh-1's 28px blur crossed the gutter to wash ~20px of
      the stage's live video at 11% black (and doubled to ~37% where two panels
      face each other). It was also the only thing putting a panel's visual rect
      over the video's compositor layer — the border boxes never touch. --card on
@@ -3401,7 +3356,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* No sibling owns the inner gutter in the lounge, so the panel takes both; the
    dock's container already owns its seams. */
 .app:not(.app--compact-panels) .side-panel--fill {
-  margin: var(--s-3);
+  margin: var(--s-2);
 }
 
 /* ── Chat panel ───────────────────────────────────────────── */
@@ -3417,13 +3372,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Docked left: the outer margin flips to the other edge. Shared by both panels,
    so two stacked on the same side still gutter evenly. */
 .side-panel--left {
-  margin-left: var(--s-3);
+  margin-left: var(--s-2);
   margin-right: 0;
 }
 
 /* A panel divider sits CENTRED IN THE GUTTER between two surfaces, not on the
    owning panel's border edge — it moves both sides, so it should not look like
-   it belongs to one of them. The hit area is the whole var(--s-3) gutter, which
+   it belongs to one of them. The hit area is the whole var(--s-2) gutter, which
    is also why it must NOT be clipped by the panel: `overflow: hidden` on
    .soundboard-panel used to cut this line to half its width, which is exactly
    how it ended up visibly thinner than the chat one.
@@ -3432,18 +3387,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    side: the compact dock has no room to face, so its one divider always sits
    between the two panels. */
 .side-panel__divider {
-  width: var(--s-3);
+  width: var(--s-2);
   /* Stop short of the rounded corners instead of running into them. */
   top: var(--r-2);
   bottom: var(--r-2);
 }
 
 .side-panel__divider--left {
-  left: calc(-1 * var(--s-3));
+  left: calc(-1 * var(--s-2));
 }
 
 .side-panel__divider--right {
-  right: calc(-1 * var(--s-3));
+  right: calc(-1 * var(--s-2));
 }
 
 /* Centre the 2px line in that gutter. Symmetric, so it needs no per-edge
@@ -3452,7 +3407,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    ends, so the inherited top:0/bottom:0 already matches that extent — repeating
    var(--r-2) here would inset a second time. */
 .side-panel__divider::after {
-  left: calc((var(--s-3) - 2px) / 2);
+  left: calc((var(--s-2) - 2px) / 2);
 }
 
 /* The log needs its own positioning context for the jump-to-latest pill, and
@@ -6931,7 +6886,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .sidebar--mini .room-row__main .room-row__count--empty,
 .sidebar--mini .friend-row__action,
 .sidebar--mini .live-row__label,
-.sidebar--mini .live-row__dot,
 .sidebar--mini .self__meta {
   display: none;
 }
@@ -6972,11 +6926,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin: 0 var(--s-2);
 }
 
-/* Centred once the dot and label are gone; two stop buttons fit only with the tighter gap. */
-.sidebar--mini .live-row--self {
+/* One item per card in the rail, on x = 36: the stop icon, or the holder's avatar, since play has no room beside it. */
+.sidebar--mini .live-row--stop {
   justify-content: center;
   padding: 0;
-  gap: var(--s-1);
+}
+
+.sidebar--mini .live-row--watch .live-row__icon {
+  display: none;
 }
 
 /* Stacked floating card in the 72px rail: 8px outer margin leaves a 56px card,
@@ -7206,7 +7163,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* 940, not the old 858: the sounds manager is a two-column surface now (catalog
    + hotkey profile), and at 858 the catalog's name field was down to ~11
    characters. Every other tab just gains breathing room. Still clears the 92vw
-   cap at the app's own DEFAULT_FULL_WIDTH (1100), and narrower windows fall back
+   cap at the app's own DEFAULT_FULL_WIDTH (1112), and narrower windows fall back
    to the fullscreen rules below. */
 .settings-panel {
   position: relative;

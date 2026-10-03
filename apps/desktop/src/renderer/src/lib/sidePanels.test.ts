@@ -331,16 +331,16 @@ describe('dockWidthFor / resolveDockEdge', () => {
   // inner gap is paid for by whatever sits there, and for the first panel that
   // is the room's padding. The dock has no room.
   it('adds the gutter the dock owes for its first panel', () => {
-    expect(dockWidthFor(280, panelOuterWidth(280))).toBe(280 + 292 + 12);
-    expect(dockWidthFor(280, panelOuterWidth(280) * 2)).toBe(280 + 584 + 12);
+    expect(dockWidthFor(280, panelOuterWidth(280))).toBe(280 + 288 + 8);
+    expect(dockWidthFor(280, panelOuterWidth(280) * 2)).toBe(280 + 576 + 8);
   });
 
   it('gives the whole change to the outermost panel', () => {
-    expect(resolveDockEdge({ dockWidth: 892, sidebarWidth: 280, innerPanelsWidth: 292 })).toBe(296);
+    expect(resolveDockEdge({ dockWidth: 880, sidebarWidth: 280, innerPanelsWidth: 288 })).toBe(296);
   });
 
   it('handles the single-panel dock', () => {
-    expect(resolveDockEdge({ dockWidth: 600, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(296);
+    expect(resolveDockEdge({ dockWidth: 592, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(296);
   });
 
   it('clamps to the panel limits rather than following the dock past them', () => {
@@ -395,19 +395,19 @@ describe('dockWidthFor / resolveDockEdge', () => {
 describe('computeDockBounds', () => {
   it('sizes the dock from its panels, the inner one fixed at every width', () => {
     expect(computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: 0, outermostWidth: 300 })).toEqual({
-      width: 280 + 312 + 12,
-      min: 280 + (PANEL_MIN_WIDTH + 12) + 12,
-      max: 280 + (PANEL_MAX_WIDTH + 12) + 12,
+      width: 280 + 308 + 8,
+      min: 280 + (PANEL_MIN_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
+      max: 280 + (PANEL_MAX_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
     });
     const inner = panelOuterWidth(330);
     expect(computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: inner, outermostWidth: 250 })).toEqual({
-      width: 280 + inner + 262 + 12,
-      min: 280 + inner + (PANEL_MIN_WIDTH + 12) + 12,
-      max: 280 + inner + (PANEL_MAX_WIDTH + 12) + 12,
+      width: 280 + inner + 258 + 8,
+      min: 280 + inner + (PANEL_MIN_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
+      max: 280 + inner + (PANEL_MAX_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
     });
   });
 
-  // Budget one gutter fewer and the dock lands 12px short of its own contents,
+  // Budget one gutter fewer and the dock lands 8px short of its own contents,
   // squeezing the panels below the minimum the divider drag enforces.
   it('fits every panel at its minimum, with a gutter on each of the n+1 seams', () => {
     for (const n of [1, 2]) {

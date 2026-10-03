@@ -85,11 +85,11 @@ vi.mock('./mainWindow', () => ({
 }));
 
 // Window px at UI Scale 1, as computeDockBounds builds them: the 280 sidebar, an
-// inner panel, the elastic outer one, a 12px gutter each, plus the dock's own.
+// inner panel, the elastic outer one, an 8px gutter each, plus the dock's own.
 /** A 400px inner panel beside a 280px outer one. */
-const DOCK = { width: 996, min: 824, max: 1276, panelCount: 2 };
+const DOCK = { width: 984, min: 816, max: 1264, panelCount: 2 };
 /** What Reset layout leaves: both panels at 280. */
-const RESET_DOCK = { width: 876, min: 704, max: 1156, panelCount: 2 };
+const RESET_DOCK = { width: 864, min: 696, max: 1144, panelCount: 2 };
 
 /** A fresh main process with a normal window in full view. */
 async function setup(maximized = false): Promise<void> {

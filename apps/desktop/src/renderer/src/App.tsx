@@ -1117,7 +1117,7 @@ export function App(): React.JSX.Element {
                       </div>
                     )}
                   </div>
-                  <ul className="filmstrip">{tiles}</ul>
+                  <ul className="filmstrip" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>{tiles}</ul>
                 </div>
               ) : (
                 <div className="room">
