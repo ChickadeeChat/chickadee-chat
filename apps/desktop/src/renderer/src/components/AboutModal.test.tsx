@@ -23,7 +23,7 @@ describe('AboutModal', () => {
     expect(screen.getByText('CHICKADEE CHAT')).toBeDefined();
     expect(screen.getByText('Chickadee Chat')).toBeDefined();
     expect(screen.getByText('Check for Updates')).toBeDefined();
-    expect(screen.getByText('A lightweight peer-to-peer voice, video and file-sharing app.')).toBeDefined();
+    expect(screen.getByText('A lightweight peer-to-peer chat app for friends.')).toBeDefined();
     expect(screen.getByText("You're up to date.")).toBeDefined();
     expect(screen.getByRole('button', { name: 'Close settings' })).toBeDefined();
   });
@@ -35,7 +35,8 @@ describe('AboutModal', () => {
     fireEvent.click(helpTab);
 
     expect(screen.getByRole('heading', { level: 2, name: 'Help' })).toBeDefined();
-    expect(screen.getByText(/Push-to-talk and mute\/deafen hotkeys/)).toBeDefined();
+    expect(screen.getByRole('heading', { level: 3, name: 'Getting started' })).toBeDefined();
+    expect(screen.getByText('Ctrl+F')).toBeDefined();
   });
 
   it('switches to Legal Information tab on click', () => {

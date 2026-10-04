@@ -148,7 +148,7 @@ export function GroupGroup({
         <span className="hint soundboard-manager__group-count">{count}</span>
         <span className="soundboard-manager__spacer" />
         <span className="soundboard-manager__key-slot">
-          {groupHotkey && <kbd className="soundboard-manager__kbd">{groupHotkey}</kbd>}
+          {groupHotkey && <kbd className="kbd soundboard-manager__kbd">{groupHotkey}</kbd>}
         </span>
         <button
           type="button"

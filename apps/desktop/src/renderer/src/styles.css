@@ -352,6 +352,20 @@
   margin-bottom: var(--s-2);
 }
 
+/* ── Keycap primitive (.kbd) ───────────────────────────────── */
+.kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--r-1);
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-0);
+  font-weight: var(--fw-2);
+  white-space: nowrap;
+}
+
 /* ── Backdrop primitive (.backdrop) ────────────────────────── */
 .backdrop {
   position: fixed;
@@ -5882,17 +5896,80 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: var(--fs-0);
 }
 
-/* ── Help modal ───────────────────────────────────────────── */
-.help-modal__list {
-  list-style: disc;
-  padding-left: var(--s-5);
-  margin: 0;
+/* ── Help tab ─────────────────────────────────────────────── */
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--s-3);
+}
+
+.help-card {
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  color: var(--text-sub);
+  padding: var(--s-4);
+  border-radius: var(--r-2);
+  background: var(--veil-1);
+}
+
+.help-card--wide {
+  grid-column: 1 / -1;
+}
+
+.help-card__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+}
+
+.help-card__title svg {
+  color: var(--accent-ink);
+}
+
+.help-card__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
   font-size: var(--fs-1);
   line-height: var(--lh-2);
+}
+
+.help-card__items dt {
+  color: var(--text);
+  font-weight: var(--fw-2);
+}
+
+.help-card__items dd {
+  margin: 0;
+  color: var(--text-sub);
+}
+
+.help-card__shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--s-2) var(--s-4);
+  margin: 0;
+  font-size: var(--fs-1);
+}
+
+.help-card__shortcuts > div {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.help-card__shortcuts dt {
+  flex-shrink: 0;
+}
+
+.help-card__shortcuts dd {
+  margin: 0;
+  color: var(--text-sub);
 }
 
 .field {
@@ -7827,16 +7904,6 @@ button.space-banner-preview:has(img) {
 
 .soundboard-manager__kbd {
   max-width: 80px;
-  padding: 1px 5px;
-  border: 1px solid var(--border);
-  border-bottom-width: 2px;
-  border-radius: var(--r-1);
-  background: var(--card);
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--fs-0);
-  font-weight: var(--fw-2);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }

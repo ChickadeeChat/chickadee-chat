@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Info, CircleHelp, Scale, Settings } from 'lucide-react';
 import { Logo } from './Logo';
+import { HelpTab } from './HelpTab';
 import { SettingsShell } from './settings/SettingsShell';
 import { getAppVersion } from '../lib/appInfo';
 import { parseChangelog } from '../lib/changelog';
@@ -11,17 +12,6 @@ import type { UpdateStatus } from '../hooks/useAppUpdate';
 import CHANGELOG from '../../../../../../CHANGELOG.md?raw';
 
 const RELEASES = parseChangelog(CHANGELOG);
-
-const TIPS: string[] = [
-  'Push-to-talk and mute/deafen hotkeys work system-wide. Set them in Settings → Keybindings, and pick a key you’re not using in-game.',
-  'Share a Space with friends using its invite code (Space banner → copy code). No signup needed.',
-  'Only one screen or camera can be the spotlighted "stage" at a time; screen shares claim it automatically, or spotlight your own camera from its tile.',
-  'Watching the stage or someone’s camera is opt-in. Click Watch to start receiving that video.',
-  'Drag and drop a file onto someone’s name in the USERS list to send it directly, peer-to-peer.',
-  'The Soundboard lets everyone in the room hear a clip instantly. Enable it in Settings → Soundboard.',
-  'Right-click a name to adjust their volume, silence them, or (for Space Owners/Moderators) moderate them.',
-  'Your Space Owner (gold crown) can lock the Space or rooms, ban, and transfer ownership; each room also has a temporary Moderator (silver crown).',
-];
 
 export type AboutTabId = 'about' | 'help' | 'legal';
 
@@ -123,7 +113,7 @@ export function AboutModal({
           <div className="about-modal__name">Chickadee Chat</div>
           <div className="about-modal__version">Version {getAppVersion()}</div>
           <p className="about-modal__tagline">
-            A lightweight peer-to-peer voice, video and file-sharing app.
+            A lightweight peer-to-peer chat app for friends.
           </p>
           <button
             className="btn btn--secondary btn--pill about-modal__check-btn"
@@ -154,13 +144,7 @@ export function AboutModal({
         </div>
       )}
 
-      {activeTab === 'help' && (
-        <ul className="help-modal__list">
-          {TIPS.map((tip) => (
-            <li key={tip}>{tip}</li>
-          ))}
-        </ul>
-      )}
+      {activeTab === 'help' && <HelpTab />}
 
       {activeTab === 'legal' && (
         <>
