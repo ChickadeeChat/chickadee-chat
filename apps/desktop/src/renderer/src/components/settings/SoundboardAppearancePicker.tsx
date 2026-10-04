@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Ban, Search, X } from 'lucide-react';
 import { SOUNDBOARD_ICON_NAMES, type SoundboardIconName } from '@chickadee/shared';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
 import { iconMatchesQuery } from '../../lib/soundboardIconSearch';
 import { ColorPicker } from '../ColorPicker';
+import { IconGridPicker } from '../IconGridPicker';
 
 interface SoundboardAppearancePickerProps {
   /** The finished header line, so a clip and a position can each name themselves. */
@@ -47,12 +47,8 @@ export function SoundboardAppearancePicker({
   onShowPositions,
   onClose,
 }: SoundboardAppearancePickerProps): React.JSX.Element {
-  const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? color?.current ?? null;
-
-  const q = query.trim().toLowerCase();
-  const matches = q ? SOUNDBOARD_ICON_NAMES.filter((name) => iconMatchesQuery(name, q)) : SOUNDBOARD_ICON_NAMES;
 
   function close(): void {
     if (color && draft && draft !== color.current) color.onPick(draft);
@@ -104,61 +100,18 @@ export function SoundboardAppearancePicker({
         )}
 
         {icon && (
-          <>
-            <div className="search-field__wrap">
-              <Search size={12} className="search-field__icon" />
-              <input
-                type="text"
-                className="search-field__input"
-                placeholder="Search icons…"
-                value={query}
-                autoFocus
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {query && (
-                <button
-                  className="search-field__clear"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setQuery('')}
-                  aria-label="Clear search"
-                >
-                  <X size={10} />
-                </button>
-              )}
-            </div>
-
-            <div className="soundboard-appearance-picker__scroll">
-              <div className="icon-grid">
-                {/* Outside the filter deliberately: clearing an icon stays one
-                    click away no matter what's been typed. */}
-                <button
-                  className={`icon-grid__item${icon.current === null ? ' icon-grid__item--active' : ''}`}
-                  title="No icon"
-                  aria-label="No icon"
-                  onClick={() => icon.onPick(null)}
-                >
-                  <Ban size={20} />
-                </button>
-                {matches.map((name) => {
-                  const Icon = SOUNDBOARD_ICONS[name];
-                  return (
-                    <button
-                      key={name}
-                      className={`icon-grid__item${icon.current === name ? ' icon-grid__item--active' : ''}`}
-                      title={name.replace(/-/g, ' ')}
-                      aria-label={name.replace(/-/g, ' ')}
-                      onClick={() => icon.onPick(name)}
-                    >
-                      <Icon size={20} />
-                    </button>
-                  );
-                })}
-                {matches.length === 0 && (
-                  <p className="soundboard-appearance-picker__empty">No icons match that search.</p>
-                )}
-              </div>
-            </div>
-          </>
+          <IconGridPicker
+            names={SOUNDBOARD_ICON_NAMES}
+            value={icon.current}
+            onPick={icon.onPick}
+            onClear={() => icon.onPick(null)}
+            matches={iconMatchesQuery}
+            renderIcon={(name) => {
+              const Icon = SOUNDBOARD_ICONS[name];
+              return <Icon size={20} />;
+            }}
+            autoFocus
+          />
         )}
 
         <div className="soundboard-appearance-picker__actions">

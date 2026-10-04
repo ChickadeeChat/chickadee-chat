@@ -256,8 +256,7 @@
 
 /* ── Input primitive (.input) ──────────────────────────────── */
 .input,
-.welcome__input,
-.room-modal__search-input {
+.welcome__input {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--r-1);
@@ -276,8 +275,7 @@
 }
 
 .input:focus,
-.welcome__input:focus,
-.room-modal__search-input:focus {
+.welcome__input:focus {
   border-color: var(--accent-ink);
   outline: none;
 }
@@ -6039,7 +6037,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .icon-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(min(48px, 100%), 1fr));
   gap: var(--s-2);
 }
 
@@ -8502,12 +8500,11 @@ body.room-dragging * {
 }
 
 /* Only the grid scrolls — the title, color and search field stay pinned. */
-.soundboard-appearance-picker__scroll {
-  overflow-y: auto;
-  min-height: 0;
+.soundboard-appearance-picker .icon-picker__scroll {
+  max-height: none;
 }
 
-.soundboard-appearance-picker__empty {
+.icon-picker__empty {
   grid-column: 1 / -1;
   margin: 0;
   padding: var(--s-4) 0;
@@ -8899,39 +8896,55 @@ body.room-dragging * {
   fill: currentColor !important;
 }
 
-/* ── Room Modal Icon Picker Search & Container ────────────── */
-.room-modal__search-input {
-  width: 100%;
-  margin-bottom: var(--s-2);
-  transition: border-color var(--dur-1) var(--ease);
+/* ── Icon picker (IconGridPicker) ── */
+.icon-picker__search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  font-size: var(--fs-1);
+  color: var(--dim);
 }
 
-.room-modal__icon-container {
-  max-height: 200px;
+/* Stated here, not inherited from .settings-content__body, so a picker outside Settings (Create Room) gets the same bar. */
+.icon-picker__scroll {
+  max-height: 240px;
   overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--r-1);
-  padding: var(--s-3);
-  background: var(--veil-1);
-  margin-bottom: var(--s-4);
+  min-height: 0;
+  scrollbar-color: var(--veil-1) transparent;
 }
 
-
-.room-modal__icon-container::-webkit-scrollbar {
-  width: 6px;
+.modal-panel--room {
+  max-width: 560px;
 }
 
-.room-modal__icon-container::-webkit-scrollbar-track {
-  background: transparent;
+.room-modal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  /* The 1fr row absorbs the taller options column, so name and search stay stacked tight. */
+  grid-template-rows: auto auto 1fr;
+  gap: var(--s-3) var(--s-5);
 }
 
-.room-modal__icon-container::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: var(--r-1);
+.room-modal > .field,
+.room-modal > .icon-picker__search {
+  grid-column: 1;
 }
 
-.room-modal__icon-container::-webkit-scrollbar-thumb:hover {
-  background: var(--dim);
+.room-modal__options {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.room-modal > .icon-picker__scroll,
+.room-modal > .btn {
+  grid-column: 1 / -1;
+}
+
+.room-modal .settings-select {
+  width: 120px;
 }
 
 /* ════════════ ⑥ UTILITIES / TRUMPS ════════════ */

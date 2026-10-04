@@ -114,17 +114,24 @@ describe('createRoom', () => {
     writeSetting('spaces', readSetting('spaces').map((s) => (s.id === SPACE.id ? { ...s, rooms: change(s.rooms) } : s)));
 
   it('adds a room named after its label, stamped as ours, and enters it', () => {
-    expect(room.createRoom('Raid Night', 'sword', editRooms)).toBeUndefined();
+    expect(room.createRoom({ label: 'Raid Night', icon: 'sword' }, editRooms)).toBeUndefined();
 
+    expect(Object.keys(readSetting('spaces')[0]!.rooms.at(-1)!)).toEqual(['id', 'label', 'icon', 'createdBy']);
     expect(readSetting('spaces')[0]!.rooms.at(-1)).toEqual({ id: 'raid-night', label: 'Raid Night', icon: 'sword', createdBy: 'me' });
     expect(room.readCurrentRoom()).toBe('raid-night');
+  });
+
+  it('keeps a chosen limit and switched-off features on the room', () => {
+    room.createRoom({ label: 'Quiet', icon: 'hash', userLimit: 4, featuresOff: ['chat'] }, editRooms);
+
+    expect(readSetting('spaces')[0]!.rooms.at(-1)).toEqual({ id: 'quiet', label: 'Quiet', icon: 'hash', userLimit: 4, featuresOff: ['chat'], createdBy: 'me' });
   });
 
   it("refuses a name that is a room's already, so creating the room we are in cannot leave it", () => {
     room.joinRoom('general');
     const edit = vi.fn();
 
-    expect(room.createRoom('General!', 'hash', edit)).toBe('taken');
+    expect(room.createRoom({ label: 'General!', icon: 'hash' }, edit)).toBe('taken');
     expect(edit).not.toHaveBeenCalled();
     expect(room.readCurrentRoom()).toBe('general');
   });
@@ -133,7 +140,7 @@ describe('createRoom', () => {
     const mine: Room = { id: 'mine', label: 'Mine', icon: 'hash', createdBy: 'me' };
     writeSetting('spaces', [{ ...SPACE, rooms: [...SPACE.rooms, mine] }]);
     expect(room.atRoomQuota()).toBe(true);
-    expect(room.createRoom('Another', 'hash', editRooms)).toBe('quota');
+    expect(room.createRoom({ label: 'Another', icon: 'hash' }, editRooms)).toBe('quota');
 
     writeSetting('spaces', [{ ...SPACE, ownerId: 'me', rooms: [...SPACE.rooms, mine] }]);
     expect(room.atRoomQuota()).toBe(false);

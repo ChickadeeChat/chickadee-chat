@@ -17,11 +17,20 @@ import { ToggleRow } from '../settings/ToggleRow';
 
 export type RoomPatch = Partial<Pick<Room, 'label' | 'icon' | 'userLimit'>>;
 
-const FEATURE_ROWS: { feature: RoomFeature; label: string; on: string; off: string }[] = [
+export const FEATURE_ROWS: { feature: RoomFeature; label: string; on: string; off: string }[] = [
   { feature: 'soundboard', label: 'Soundboard', on: 'Everyone inside can play sounds.', off: 'Nobody inside can play sounds, the Space Owner included.' },
   { feature: 'chat', label: 'Chat', on: 'Everyone inside can send messages.', off: 'Nobody inside can send messages, the Space Owner included.' },
   { feature: 'reactions', label: 'Reactions', on: 'Everyone inside can send reactions.', off: 'Nobody inside can send reactions, the Space Owner included.' },
 ];
+
+/** Values below who is inside are not offered: the room would read 3/2 and remove nobody. */
+export function userLimitOptions(occupancy: number, userLimit: number | undefined): { value: string; label: string }[] {
+  const options = [{ value: '0', label: 'No limit' }];
+  for (let n = MIN_ROOM_USER_LIMIT; n < MAX_PEERS_HYBRID; n++) {
+    if (n >= occupancy || n === userLimit) options.push({ value: String(n), label: `${n} people` });
+  }
+  return options;
+}
 
 interface RoomGeneralTabProps {
   room: Room;
@@ -46,11 +55,6 @@ export function RoomGeneralTab({
   const clear = useArmThenConfirm();
 
   const { userLimit, featuresOff = [] } = room;
-  // Values below who is inside are not offered: the room would read 3/2 and remove nobody.
-  const limits: number[] = [];
-  for (let n = MIN_ROOM_USER_LIMIT; n < MAX_PEERS_HYBRID; n++) {
-    if (n >= occupancy || n === userLimit) limits.push(n);
-  }
 
   function commitName(): void {
     const trimmed = name.trim();
@@ -92,7 +96,7 @@ export function RoomGeneralTab({
       </div>
 
       {canManage && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)', maxWidth: '420px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
           <span className="settings-row__label">
             <span>Room Icon</span>
           </span>
@@ -108,10 +112,7 @@ export function RoomGeneralTab({
         hint="The most people who can be in this room at once, the Space Owner included."
         value={String(userLimit ?? 0)}
         onChange={(value) => onUpdate({ userLimit: clampRoomUserLimit(Number(value)) })}
-        options={[
-          { value: '0', label: 'No limit' },
-          ...limits.map((n) => ({ value: String(n), label: `${n} people` })),
-        ]}
+        options={userLimitOptions(occupancy, userLimit)}
         disabled={!canManage}
       />
 

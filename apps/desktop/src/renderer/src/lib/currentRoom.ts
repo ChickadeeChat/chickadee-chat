@@ -79,17 +79,27 @@ function slugify(label: string): string {
 
 export type RoomCreateRefusal = 'quota' | 'taken';
 
-/** Adds a room named `label` and enters it. Its id is its slug, so a name slugging to a room's id is taken. */
+/** Adds a room from `draft` and enters it. Its id is its slug, so a name slugging to a room's id is taken. */
 export function createRoom(
-  label: string,
-  icon: string,
+  draft: Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>,
   editRooms: (change: (rooms: Room[]) => Room[]) => void,
 ): RoomCreateRefusal | undefined {
   if (atRoomQuota()) return 'quota';
   const { rooms, userId } = activeSpace();
+  const { label, icon, userLimit, featuresOff } = draft;
   const id = slugify(label);
   if (rooms.some((r) => r.id === id)) return 'taken';
-  editRooms((current) => [...current, { id, label, icon, ...(userId ? { createdBy: userId } : {}) }]);
+  editRooms((current) => [
+    ...current,
+    {
+      id,
+      label,
+      icon,
+      ...(userLimit !== undefined ? { userLimit } : {}),
+      ...(featuresOff ? { featuresOff } : {}),
+      ...(userId ? { createdBy: userId } : {}),
+    },
+  ]);
   joinRoom(id);
   return undefined;
 }

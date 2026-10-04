@@ -430,8 +430,8 @@ export function App(): React.JSX.Element {
   useAutoIdle(selfStatus, applyStatus);
 
   /** Create Room's submit: a taken name keeps the dialog open with the reason. */
-  function submitRoom(label: string, icon: string): string | null {
-    const refusal = createRoom(label, icon, editRooms);
+  function submitRoom(draft: Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>): string | null {
+    const refusal = createRoom(draft, editRooms);
     if (refusal === 'taken') return 'A room with that name already exists.';
     if (refusal === 'quota') showToast(ROOM_QUOTA_NOTICE, { ms: 4000 });
     setCreateOpen(false);

@@ -32,7 +32,7 @@ Renderer components and menus, the Blaze design system, accents and color picker
 - **A disabled control keeps the arrow cursor, never `not-allowed`**: the reason goes in its tooltip, and a refused room click flashes whatever refused it.
 - **`--accent`/`--accent-glow` inside `.tile*` are runtime vars injected by `ParticipantTile`**, not theme tokens. The 8-color identity palette (blaze first, `SELF_COLOR`) lives in `lib/userColors.ts`, and `userColor()` hashes over it.
 - **Boost sliders restyle the native range** (`-webkit-` only): `SettingsSlider` paints a two-tone track (orange to the boost threshold, red beyond) with `--fill`/`--boost`, replacing `accent-color`. The room menu and per-tile sliders use a whole-bar `accentColor` that turns orange above 100%.
-- **Room icons** are SVGs in `assets/room-icons/`, loaded by `import.meta.glob` (`query: '?raw'`) in `RoomIcon.tsx`, inlined with `dangerouslySetInnerHTML` (the one use) and styled `fill: currentColor !important`; `RoomIconPicker.tsx` lists them with a search filter.
+- **Room icons** are SVGs in `assets/room-icons/`, loaded by `import.meta.glob` (`query: '?raw'`) in `RoomIcon.tsx`, inlined with `dangerouslySetInnerHTML` (the one use) and styled `fill: currentColor !important`; `RoomIconPicker.tsx` lists them at the room rows' 24px. **Every icon picker is `IconGridPicker`** (room icons, soundboard clip icons): one search field, one frameless responsive `.icon-grid` (48px tile floor), one look; a caller supplies only the icon set, how an icon renders, its search matcher and an optional "No icon" tile.
 - **The logo** (`assets/chickadee-logo.svg`) renders through `Logo.tsx` and is rasterized for the tray by `lib/trayIcon.ts`.
 
 ## UI accent
