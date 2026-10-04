@@ -1,17 +1,18 @@
 // @vitest-environment jsdom
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetShareHost, writeShareHost } from '../../lib/sharedFolderHost';
 import { shareHost } from '../../lib/sharedFolderPolicy';
-import { writeSettings } from '../../lib/settings';
+import { readSetting, writeSettings } from '../../lib/settings';
 import { FilesTab } from './FilesTab';
 
 vi.mock('../../hooks/useSharedFolderStatus', () => ({ useSharedFolderStatus: () => ({ state: 'ready' }) }));
 
 const bridge = vi.hoisted(() => ({ downloadDirectory: vi.fn(async () => 'C:/Users/me/Downloads') }));
+const choose = vi.hoisted(() => vi.fn());
 
 beforeEach(() => {
-  window.chickadee = { fileTransfer: bridge } as unknown as typeof window.chickadee;
+  window.chickadee = { fileTransfer: bridge, sharedFolder: { choose } } as unknown as typeof window.chickadee;
   resetShareHost();
   writeSettings({ sharedFolderEnabled: true, sharedFolderPath: 'D:/Share' });
 });
@@ -54,5 +55,36 @@ describe('FilesTab', () => {
     act(() => writeSettings({ downloadDirectory: 'D:/In' }));
     expect((await findByText('D:/In')).classList.contains('folder-path--live')).toBe(true);
     expect(queryByText(/is missing/)).toBeNull();
+  });
+
+  describe('choosing a shared folder', () => {
+    const pick = () => {
+      const files = [['notes.txt', 5, 1_700_000_000_000]];
+      choose.mockResolvedValue({
+        ok: true,
+        path: 'D:/New',
+        catalog: new TextEncoder().encode(JSON.stringify({ v: 1, rev: '0123456789abcdef', truncated: false, files })),
+      });
+      const view = render(<FilesTab />);
+      fireEvent.click(view.getAllByText(/^Change/).at(-1) as HTMLElement);
+      return view;
+    };
+
+    it('lists the pick and saves it only on "Share this folder"', async () => {
+      const { findByText, getByText, queryByRole } = pick();
+      await findByText('notes.txt');
+      expect(readSetting('sharedFolderPath')).toBe('D:/Share');
+      fireEvent.click(getByText('Share this folder'));
+      expect(readSetting('sharedFolderPath')).toBe('D:/New');
+      expect(queryByRole('dialog')).toBeNull();
+    });
+
+    it('keeps the previous folder when the dialog is closed', async () => {
+      const { findByText, getByLabelText, queryByRole } = pick();
+      await findByText('notes.txt');
+      fireEvent.click(getByLabelText('Close'));
+      expect(readSetting('sharedFolderPath')).toBe('D:/Share');
+      expect(queryByRole('dialog')).toBeNull();
+    });
   });
 });

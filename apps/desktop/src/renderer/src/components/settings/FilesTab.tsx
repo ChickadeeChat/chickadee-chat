@@ -12,7 +12,7 @@ import { useSharedFolderStatus } from '../../hooks/useSharedFolderStatus';
 import type { CatalogResult } from '../../hooks/useSharedFolderFetch';
 import { LIMIT_CHOICES_MBPS, normalizeLimitMbps, type LimitDirection } from '../../lib/filePolicy';
 import { store } from '../../lib/settings';
-import { parseCatalog } from '../../lib/sharedFolderCatalog';
+import { parseCatalog, type Catalog } from '../../lib/sharedFolderCatalog';
 import { audienceFor } from '../../lib/sharedFolderPolicy';
 import { useShareHost } from '../../hooks/useSharedFolderHost';
 import { resolveAccentColor } from '../../lib/userColors';
@@ -106,7 +106,8 @@ export function FilesTab(): React.JSX.Element {
   const status = useSharedFolderStatus(true);
   const activity = useShareActivity();
   const [downloadProblem, setDownloadProblem] = useState(false);
-  const [folderProblem, setFolderProblem] = useState<ShareRootRefusal | null>(null);
+  const [folderProblem, setFolderProblem] = useState<ShareRootRefusal | 'unreadable' | null>(null);
+  const [candidate, setCandidate] = useState<{ path: string; catalog: Catalog } | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const viewers = Array.isArray(trustedFolderViewers) ? trustedFolderViewers : [];
   const accents = useMemo(
@@ -145,8 +146,17 @@ export function FilesTab(): React.JSX.Element {
   const chooseSharedFolder = (): void => {
     void window.chickadee?.sharedFolder.choose().then((choice) => {
       if (!choice) return;
-      setFolderProblem(choice.ok ? null : choice.reason);
-      if (choice.ok) setSharedFolderPath(choice.path);
+      if (!choice.ok) {
+        setFolderProblem(choice.reason);
+        return;
+      }
+      const catalog = parseCatalog(new TextDecoder().decode(choice.catalog));
+      if (!catalog) {
+        setFolderProblem('unreadable');
+        return;
+      }
+      setFolderProblem(null);
+      setCandidate({ path: choice.path, catalog });
     });
   };
 
@@ -164,10 +174,11 @@ export function FilesTab(): React.JSX.Element {
     'No folder chosen yet.'
   ) : (
     <>
-      <strong className={sharing ? 'folder-path--live' : undefined}>{sharedFolderPath}</strong>.
-      {status?.state === 'error' && status.error ? ` ${FOLDER_PROBLEMS[status.error]}` : ''}
+      <strong className={sharing ? 'folder-path--live' : undefined}>{sharedFolderPath}</strong>
+      <br />
+      {status?.state === 'error' && status.error ? `${FOLDER_PROBLEMS[status.error]} ` : ''}
       {scan
-        ? ` ${scan.files.toLocaleString()} files, ${formatBytes(scan.bytes)}.${
+        ? `${scan.files.toLocaleString()} files, ${formatBytes(scan.bytes)}.${
             scan.truncated ? ` Only the first ${MAX_SHARED_FOLDER_FILES.toLocaleString()} are listed.` : ''
           }${skippedNote(scan.skipped)}`
         : ''}
@@ -397,6 +408,21 @@ export function FilesTab(): React.JSX.Element {
         ]}
         disabled={uploadLimit === 0 && downloadLimit === 0}
       />
+
+      {candidate && (
+        <SharedFolderBrowser
+          nested
+          title="Share this folder?"
+          load={async () => ({ catalog: candidate.catalog })}
+          poll={false}
+          onShare={() => {
+            setFolderProblem(null);
+            setSharedFolderPath(candidate.path);
+            setCandidate(null);
+          }}
+          onClose={() => setCandidate(null)}
+        />
+      )}
 
       {previewOpen && (
         <SharedFolderBrowser

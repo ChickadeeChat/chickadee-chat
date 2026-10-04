@@ -37,6 +37,8 @@ interface SharedFolderBrowserProps {
   poll: boolean;
   /** Opened over Settings rather than the shell. */
   nested?: boolean;
+  /** Set when the folder is a candidate: closing declines it, this accepts it. */
+  onShare?: () => void;
   onClose: () => void;
 }
 
@@ -65,6 +67,7 @@ export function SharedFolderBrowser({
   onDownload,
   poll,
   nested,
+  onShare,
   onClose,
 }: SharedFolderBrowserProps): React.JSX.Element {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -332,6 +335,11 @@ export function SharedFolderBrowser({
             {onDownload && dir && !query.trim() && (
               <button className="btn" onClick={() => download([dir], [], crumbs[crumbs.length - 1])}>
                 Download this folder
+              </button>
+            )}
+            {onShare && (
+              <button className="btn btn--primary" onClick={onShare}>
+                Share this folder
               </button>
             )}
             {onDownload && (

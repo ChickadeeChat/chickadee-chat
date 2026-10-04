@@ -269,7 +269,17 @@ export function configureSharedFolder(): void {
     if (!picked) return null;
     const checked = await checkRoot(picked);
     if ('error' in checked) return checked.error === 'missing' ? null : { ok: false, reason: checked.error };
-    return { ok: true, path: picked, ...(checked.warning ? { warning: checked.warning } : {}) };
+    try {
+      const scan = await scanShare(checked.root, getSettings().sharedFolderIncludeHidden, SCAN_IO);
+      return {
+        ok: true,
+        path: picked,
+        ...(checked.warning ? { warning: checked.warning } : {}),
+        catalog: serializeCatalog(scan).bytes,
+      };
+    } catch {
+      return { ok: false, reason: 'unreadable' };
+    }
   });
 
   handleInvoke('chickadee:shared-folder-status', (_e, scan: unknown) => status(scan === true));

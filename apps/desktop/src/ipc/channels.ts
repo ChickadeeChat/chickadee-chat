@@ -88,7 +88,9 @@ export interface SharedFolderStatus {
   scan?: { files: number; bytes: number; truncated: boolean; skipped: SharedFolderSkipCounts; scannedAt: number };
 }
 
-export type SharedFolderChoice = { ok: true; path: string; warning?: 'broad' } | { ok: false; reason: ShareRootRefusal };
+export type SharedFolderChoice =
+  | { ok: true; path: string; warning?: 'broad'; catalog: Uint8Array }
+  | { ok: false; reason: ShareRootRefusal | 'unreadable' };
 
 /** `unchanged`: the caller already holds this revision, so nothing needs to travel. */
 export type SharedFolderCatalog = { rev: string; bytes: Uint8Array } | { rev: string; unchanged: true };
