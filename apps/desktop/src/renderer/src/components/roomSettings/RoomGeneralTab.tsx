@@ -25,9 +25,9 @@ export const FEATURE_ROWS: { feature: RoomFeature; label: string; on: string; of
 
 /** Values below who is inside are not offered: the room would read 3/2 and remove nobody. */
 export function userLimitOptions(occupancy: number, userLimit: number | undefined): { value: string; label: string }[] {
-  const options = [{ value: '0', label: 'No limit' }];
-  for (let n = MIN_ROOM_USER_LIMIT; n < MAX_PEERS_HYBRID; n++) {
-    if (n >= occupancy || n === userLimit) options.push({ value: String(n), label: `${n} people` });
+  const options = [{ value: '0', label: `${MAX_PEERS_HYBRID} users (max)` }];
+  for (let n = MAX_PEERS_HYBRID - 1; n >= MIN_ROOM_USER_LIMIT; n--) {
+    if (n >= occupancy || n === userLimit) options.push({ value: String(n), label: `${n} users` });
   }
   return options;
 }

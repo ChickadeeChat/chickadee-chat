@@ -66,7 +66,7 @@ describe('RoomSettingsModal', () => {
     const { container } = render(<RoomSettingsModal {...baseProps} occupancy={4} />);
     fireEvent.click(container.querySelector('.custom-select__trigger')!);
     const options = Array.from(container.querySelectorAll('.custom-select__menu .menu-item')).map((o) => o.textContent);
-    expect(options).toEqual(['No limit', '4 people', '5 people', '6 people', '7 people']);
+    expect(options).toEqual(['8 users (max)', '7 users', '6 users', '5 users', '4 users']);
   });
 
   it('arms Clear history before clearing', () => {
