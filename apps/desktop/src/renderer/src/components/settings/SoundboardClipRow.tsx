@@ -158,8 +158,8 @@ export function ClipRow({
           <button
             type="button"
             className="soundboard-manager__pos-btn"
-            title={`Position ${position + 1} · edit in Positions`}
-            aria-label={`Position ${position + 1} of ${clip.name}, edit in Positions`}
+            title={`Position ${position + 1} · ${hotkey || 'no key'} · edit in Positions`}
+            aria-label={`Position ${position + 1} of ${clip.name}, ${hotkey || 'no key'}, edit in Positions`}
             onClick={onShowPositions}
           >
             <span className="soundboard-manager__pos">{position + 1}</span>

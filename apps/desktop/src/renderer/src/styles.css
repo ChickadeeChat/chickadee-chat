@@ -7851,6 +7851,9 @@ button.space-banner-preview:has(img) {
 
 /* One group section (header row + its nested clip rows). */
 .soundboard-manager__group {
+  /* On the group, never the manager: a container is the containing block for the
+     manager's fixed drag ghost and menus. */
+  container: sound-group / inline-size;
   margin-top: var(--s-3);
   transition: background var(--dur-1) var(--ease);
 }
@@ -8202,6 +8205,39 @@ body.room-dragging * {
 
 .soundboard-manager__color-swatch--empty:hover:not(:disabled) {
   border-color: var(--text);
+}
+
+/* Two columns, filled down then across, once a group is wide enough (the default
+   window is). The row compacts: the key moves to the badge's tooltip and the name
+   takes the spacer's slack. Equal gaps keep the header's `+`/switch/`⋯` over the
+   right column's Preview/switch/`⋯`. */
+@container sound-group (min-width: 640px) {
+  .soundboard-manager__clips {
+    columns: 2;
+    column-gap: var(--s-6);
+  }
+
+  .soundboard-manager__clip-row {
+    break-inside: avoid;
+  }
+
+  .soundboard-manager__clip-row,
+  .soundboard-manager__group-row {
+    gap: var(--s-1);
+  }
+
+  .soundboard-manager__clip-row .soundboard-manager__spacer,
+  .soundboard-manager__pos-btn .soundboard-manager__kbd {
+    display: none;
+  }
+
+  .soundboard-manager__clip-name {
+    flex: 1 1 0;
+  }
+
+  .soundboard-manager__clip-row .soundboard-manager__key-slot {
+    width: 28px;
+  }
 }
 
 /* The Positions view: groups, then the 25 positions in two columns that fill top to bottom. */
