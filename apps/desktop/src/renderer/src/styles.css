@@ -1072,7 +1072,8 @@
 
 .friend-row__name {
   display: flex;
-  align-items: center;
+  /* The smaller __where text shares the name's baseline; centering their boxes drops it. */
+  align-items: baseline;
   min-width: 0;
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
@@ -1120,6 +1121,10 @@
   margin-left: var(--s-2);
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+.friend-row__name .role-star {
+  align-self: center;
 }
 
 /* Authority badge (gold = Space Owner, silver = room moderator).
@@ -5059,7 +5064,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border: 1px solid var(--border);
   border-radius: var(--r-1);
   padding: var(--s-1) var(--s-2);
-  color: var(--text);
+  color: var(--text-sub);
   font-size: var(--chat-text);
   font-family: inherit;
   line-height: 1.4;
