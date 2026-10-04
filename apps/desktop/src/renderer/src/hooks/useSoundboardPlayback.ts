@@ -6,12 +6,14 @@ import { pickNoteGlyph } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
 import { readPresence } from '../lib/presence';
 import { readSetting, writeSetting } from '../lib/settings';
+import { playCue } from '../lib/sfx';
 import type { FloatParticles } from './useFloatParticles';
 
 /** Silences or unsilences one user's soundboard for this client alone; their clips still sync. */
 export function toggleSoundboardMute(userId: string): void {
   const muted = readSetting('soundboardMutedUsers');
   writeSetting('soundboardMutedUsers', muted.includes(userId) ? muted.filter((id) => id !== userId) : [...muted, userId]);
+  playCue('mute-other');
 }
 
 export interface SoundboardPlaybackArgs {

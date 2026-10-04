@@ -80,7 +80,7 @@ The WebRTC media mesh, the stage, video encoding, screen capture, the audio engi
 
 ## Per-peer volume
 
-- **Per-peer volume is 0-200%**, live by `peer.id` and persisted by `userId` (`usePeerVolumes`, which also exposes `mutedUserIds` and the userId → session-id bridge for the sidebar). "Normalize voices" is a listener-side auto-level.
+- **Per-peer volume is 0-200%**, live by `peer.id` and persisted by `userId` (`usePeerVolumes`, which also exposes `mutedUserIds` and the userId → session-id bridge for the sidebar). Muting someone outside your room writes their persisted level to 0 by userId, so `mutedUserIds` is derived from the persisted map rather than the live one; the hydrate effect drops live entries for peers who left, because session ids survive room moves and a stale live level would stop a returning peer from picking up the saved one. "Normalize voices" is a listener-side auto-level.
 - **Silence IS volume 0**: there is no per-peer mute flag (`pvMuted` is `volume <= 0`). The tile's volume icon sets 0 and restores the previous level from a session `lastNonZeroVolumeRef`, through `handleVolumeChange`, so silence persists by `userId`.
 - **Screen-share audio has its own per-peer volume** (`usePeerScreenVolumes`, persisted as `peerScreenVolumes`), on the same generic `usePeerVolumeControl`, so a peer's game audio can be muted or boosted without touching their mic.
 - **Reset volume** (Settings → App, arm-then-confirm) clears both maps, live and persisted. It is one button, not a list, because `peerVolumes` stores no display names.

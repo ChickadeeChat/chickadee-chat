@@ -90,17 +90,18 @@ export function UserContextMenu({
   const isSelf = menu.userId === store.getUserId();
   const showTrustSender = !isSelf && incomingFiles !== 'nobody';
   const showTrustViewer = !isSelf && sharingEnabled;
+  const sbMuted = mutedUsers.includes(menu.userId);
   const ban = useArmThenConfirm();
   const hasGeneral = showLocalMute || showModMute || showKickRoom;
   const hasFileItems = Boolean(onSendFile || onBrowseFolder || showTrustSender || showTrustViewer);
 
   // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button): a
   // first click grows this row into a labeled danger state INSTEAD of
-  // closing the menu (unlike every other item here, which acts + closes
-  // immediately) — a native window.confirm() would have blocked the app,
-  // but a menu that vanished on the first click would give no chance to
-  // confirm at all. A second click (or the timeout lapsing) resolves it;
-  // clicking away closes the whole menu as normal, discarding the arm.
+  // closing the menu (unlike the action items here, which close on click):
+  // a native window.confirm() would have blocked the app, but a menu that
+  // vanished on the first click would give no chance to confirm at all. A
+  // second click (or the timeout lapsing) resolves it; clicking away closes
+  // the whole menu as normal, discarding the arm.
   function handleBanClick(): void {
     ban.press(() => {
       onBan(menu.userId);
@@ -126,38 +127,32 @@ export function UserContextMenu({
         )}
         {showLocalMute && (
           <button
-            className="menu-item"
+            className={`menu-item${voiceMuted ? ' menu-item--muted' : ''}`}
+            aria-pressed={voiceMuted}
             title={`Their voice only. ${menu.name}'s soundboard is unaffected.`}
-            onClick={() => {
-              onToggleVoiceMute(menu.userId);
-              onClose();
-            }}
+            onClick={() => onToggleVoiceMute(menu.userId)}
           >
-            {voiceMuted ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            {voiceMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
             {voiceMuted ? 'Unmute voice' : 'Mute voice'}
           </button>
         )}
         {showLocalMute && (
           <button
-            className="menu-item"
+            className={`menu-item${sbMuted ? ' menu-item--muted' : ''}`}
+            aria-pressed={sbMuted}
             title={`Their soundboard only. ${menu.name}'s voice is unaffected.`}
-            onClick={() => {
-              toggleSoundboardMute(menu.userId);
-              onClose();
-            }}
+            onClick={() => toggleSoundboardMute(menu.userId)}
           >
             <Music size={14} />
-            {mutedUsers.includes(menu.userId) ? 'Unmute soundboard' : 'Mute soundboard'}
+            {sbMuted ? 'Unmute soundboard' : 'Mute soundboard'}
           </button>
         )}
         {showModMute && (
           <button
-            className="menu-item"
+            className={`menu-item${modMuted ? ' menu-item--muted' : ''}`}
+            aria-pressed={modMuted}
             title={`Silences ${menu.name}'s soundboard for everyone in this room until it empties.`}
-            onClick={() => {
-              onToggleModMute(menu.userId, !modMuted);
-              onClose();
-            }}
+            onClick={() => onToggleModMute(menu.userId, !modMuted)}
           >
             <Music size={14} />
             {modMuted ? 'Unmute soundboard for room' : 'Mute soundboard for room'}
@@ -165,7 +160,7 @@ export function UserContextMenu({
         )}
         {showKickRoom && (
           <button
-            className="menu-item"
+            className="menu-item menu-item--danger"
             onClick={() => {
               onKickFromRoom(menu.userId);
               onClose();

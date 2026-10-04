@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readSetting, store, writeSettings } from '../lib/settings';
 import { UserContextMenu } from './UserContextMenu';
 
+vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
+
 afterEach(cleanup);
 
 beforeEach(() => {
@@ -101,6 +103,34 @@ describe('UserContextMenu local soundboard mute', () => {
     render(<UserContextMenu {...base} onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Unmute soundboard' }));
     expect(readSetting('soundboardMutedUsers')).toEqual([]);
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('UserContextMenu mute rows', () => {
+  it('marks a muted row and leaves an unmuted one plain', () => {
+    const { rerender } = render(<UserContextMenu {...base} showModMute onClose={vi.fn()} />);
+    for (const name of ['Mute voice', 'Mute soundboard', 'Mute soundboard for room']) {
+      expect(screen.getByRole('button', { name }).classList.contains('menu-item--muted')).toBe(false);
+    }
+    writeSettings({ soundboardMutedUsers: ['u1'] });
+    rerender(<UserContextMenu {...base} showModMute voiceMuted modMuted onClose={vi.fn()} />);
+    for (const name of ['Unmute voice', 'Unmute soundboard', 'Unmute soundboard for room']) {
+      expect(screen.getByRole('button', { name }).classList.contains('menu-item--muted')).toBe(true);
+    }
+  });
+
+  it('toggles voice mute and stays open', () => {
+    const onClose = vi.fn();
+    const onToggleVoiceMute = vi.fn();
+    render(<UserContextMenu {...base} onToggleVoiceMute={onToggleVoiceMute} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mute voice' }));
+    expect(onToggleVoiceMute).toHaveBeenCalledWith('u1');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('styles Kick from room as danger', () => {
+    render(<UserContextMenu {...base} showKickRoom onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Kick from room' }).classList.contains('menu-item--danger')).toBe(true);
   });
 });

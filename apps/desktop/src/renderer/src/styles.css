@@ -168,6 +168,10 @@
   color: var(--danger-fg);
 }
 
+.menu-item--muted svg {
+  color: var(--danger-fg);
+}
+
 /* Arm-then-confirm: the danger
    tint stays on persistently (not just on :hover) while armed, so the row
    reads as "waiting for a second click" rather than a normal hover state. */

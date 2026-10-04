@@ -1,5 +1,6 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
 import { canManageRoom, canModerate, type ModAction, type NonMirrorMessage, type Room } from '@chickadee/shared';
+import { playCue } from '../lib/sfx';
 import { usePresence } from './usePresence';
 import type { UserMenuTarget } from '../components/UserContextMenu';
 
@@ -85,7 +86,10 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     [send],
   );
   const toggleSoundboardMute = useCallback(
-    (targetUserId: string, muted: boolean) => send({ type: 'set-soundboard-mute', userId: targetUserId, muted }),
+    (targetUserId: string, muted: boolean) => {
+      send({ type: 'set-soundboard-mute', userId: targetUserId, muted });
+      playCue('mute-other');
+    },
     [send],
   );
   const toggleSpaceLock = useCallback(
