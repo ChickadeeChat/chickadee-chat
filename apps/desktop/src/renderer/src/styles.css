@@ -7995,6 +7995,7 @@ button.space-banner-preview:has(img) {
   align-items: center;
   gap: var(--s-2);
   min-height: 32px;
+  padding-right: var(--s-2);
 }
 
 .soundboard-manager__group-count {
@@ -8076,6 +8077,8 @@ button.space-banner-preview:has(img) {
   align-items: center;
   gap: var(--s-2);
   min-height: 36px;
+  /* matches the grip glyph's inset on the left, so the hover fill frames both ends */
+  padding-right: var(--s-2);
   border-top: 2px solid transparent;
   border-radius: var(--r-1);
   transition: opacity var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
