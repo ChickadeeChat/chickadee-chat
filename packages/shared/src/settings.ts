@@ -286,7 +286,7 @@ export interface PersistedSettings {
   theme: ThemeName;
   motionPreference: MotionPreference;
   /**
-   * Off removes this client from room text chat entirely — no toggle, no panel,
+   * Off removes this client from Space and room text chat entirely — no toggle, no panel,
    * and inbound messages are dropped before they reach the log, the badges,
    * notifications or read-aloud. Reactions ride the same wire message but are a
    * separate feature and keep working.
