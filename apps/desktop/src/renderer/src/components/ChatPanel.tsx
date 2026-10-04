@@ -11,7 +11,6 @@ import { useSetting } from '../hooks/useSetting';
 import { userColor } from '../lib/userColors';
 import { RoomIcon } from './RoomIcon';
 import { SidePanel } from './SidePanel';
-import { SegmentedGroup } from './SegmentedGroup';
 import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
 import { ChatComposer } from './chat/ChatComposer';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
@@ -324,21 +323,21 @@ export function ChatPanel({
       )}
 
       {tabs && channel && onChannel && (
-        <div className="chat-panel__tabs">
-          <SegmentedGroup
-            value={channel}
-            onChange={onChannel}
-            options={tabs.map((t) => ({
-              value: t.value,
-              label: (
-                <>
-                  {t.icon && <RoomIcon name={t.icon} size={12} className="chat-tab__icon" />}
-                  <span className="chat-tab__label">{t.label}</span>
-                  {t.unread && <span className="chat-tab__dot" aria-label="unread" />}
-                </>
-              ),
-            }))}
-          />
+        <div className="chat-panel__tabs" role="tablist">
+          {tabs.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={channel === t.value}
+              className={`chat-tab${channel === t.value ? ' chat-tab--active' : ''}`}
+              onClick={() => onChannel(t.value)}
+            >
+              {t.icon && <RoomIcon name={t.icon} size={12} className="chat-tab__icon" />}
+              <span className="chat-tab__label">{t.label}</span>
+              {t.unread && <span className="chat-tab__dot" aria-label="unread" />}
+            </button>
+          ))}
         </div>
       )}
 

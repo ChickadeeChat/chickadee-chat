@@ -934,9 +934,9 @@ export function App(): React.JSX.Element {
         ownerUserId={ownerUserId}
         tabs={
           // With the Space's chat off the room's is the only channel, so no switch.
-          currentRoom && !activeSpace?.spaceChatOff
+          currentRoom && activeSpace && !activeSpace.spaceChatOff
             ? [
-                { value: 'space', label: 'Space', unread: chat.space.unread > 0 },
+                { value: 'space', label: activeSpace.name, unread: chat.space.unread > 0 },
                 { value: 'room', label: currentRoom.label, icon: currentRoom.icon, unread: chat.room.unread > 0 },
               ]
             : undefined

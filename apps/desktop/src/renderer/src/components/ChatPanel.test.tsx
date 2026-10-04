@@ -146,6 +146,7 @@ describe('ChatPanel channel tabs', () => {
     expect(roomTab.querySelector('.chat-tab__dot')).not.toBeNull();
     expect(roomTab.querySelector('.chat-tab__icon svg')).not.toBeNull();
     expect(screen.getByText('Space').closest('button')!.textContent).toBe('Space');
+    expect(screen.getByText('Space').closest('button')!.getAttribute('aria-selected')).toBe('true');
     fireEvent.click(roomTab);
     expect(onChannel).toHaveBeenCalledWith('room');
   });
