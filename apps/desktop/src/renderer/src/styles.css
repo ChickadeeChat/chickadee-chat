@@ -467,6 +467,24 @@
   min-width: 0;
 }
 
+/* Inner corner where the title bar meets the sidebar, at the banner's radius.
+   The 1px ramp antialiases the arc. */
+.main::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: var(--r-2);
+  height: var(--r-2);
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-2) - 1px), var(--panel) var(--r-2));
+  pointer-events: none;
+}
+
+.app--fillscreen .main::before {
+  display: none;
+}
+
 .app--compact .main {
   display: none;
 }
@@ -548,17 +566,19 @@
   flex-direction: column;
 }
 
-/* Drag handle on the sidebar's right edge: resizes the sidebar or snaps it to the
-   mini rail, and the docked window follows. no-drag so it overrides the header
-   drag region. The element is a wider invisible hit area; the visible highlight
-   is the thin `::after` line at the very edge. */
+/* Drag handle beside the sidebar: resizes it or snaps it to the mini rail, and the
+   docked window follows. no-drag so it overrides the header drag region. Like
+   .side-panel__divider, the hit area is the var(--s-2) gutter with the line
+   centred, and it starts below .main::before's inner corner. */
 .sidebar__resize-handle {
-  right: 0;
+  top: var(--r-2);
+  right: calc(-1 * var(--s-2));
+  width: var(--s-2);
   -webkit-app-region: no-drag;
 }
 
 .sidebar__resize-handle::after {
-  right: -1px;
+  left: calc((var(--s-2) - 2px) / 2);
 }
 
 /* Full view never leaves less than 480px beside the sidebar: what the minimum
