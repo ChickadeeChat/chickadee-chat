@@ -41,8 +41,6 @@ export function ClipDropZone({
   onRenameClip,
   positionOf,
   positionColors,
-  hotkeys,
-  onShowPositions,
 }: ClipDropZoneProps): React.JSX.Element {
   const [osDragOver, setOsDragOver] = useState(false);
   // dragenter/dragleave fire per child element; a depth counter turns them
@@ -113,8 +111,6 @@ export function ClipDropZone({
             onRenaming={(on) => onRenameClip(on ? clip.hash : null)}
             position={positionOf.get(clip.hash)}
             positionColors={positionColors}
-            hotkey={hotkeys[positionOf.get(clip.hash) ?? -1] ?? ''}
-            onShowPositions={onShowPositions}
           />
         ))
       )}

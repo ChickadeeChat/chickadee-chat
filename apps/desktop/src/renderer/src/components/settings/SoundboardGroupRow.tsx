@@ -22,8 +22,6 @@ export interface RowContext {
   positionOf: Map<string, number>;
   /** Index-aligned tile colours for the positions, or null when colouring by clip. */
   positionColors: string[] | null;
-  hotkeys: string[];
-  onShowPositions: () => void;
 }
 
 interface GroupGroupProps extends RowContext {
@@ -88,11 +86,12 @@ export function GroupGroup({
       ? `${activeCount} of ${clips.length} active`
       : `${clips.length} sound${clips.length === 1 ? '' : 's'}`;
 
-  const isGroupDropTarget = rowContext.dragOverKey === group.id && isCollapsed;
+  const { dragOverKey } = rowContext;
+  const isGroupDropTarget = dragOverKey === group.id && isCollapsed;
 
   return (
     <div
-      className={`soundboard-manager__group${isGroupDragging ? ' soundboard-manager__group--dragging' : ''}${isGroupDropTarget ? ' soundboard-manager__group--drop' : ''}`}
+      className={`soundboard-manager__group${isGroupDragging ? ' soundboard-manager__group--dragging' : ''}${isGroupDropTarget ? ' soundboard-manager__group--drop' : ''}${dragOverKey === `above:${group.id}` ? ' soundboard-manager__group--drop-before' : ''}${dragOverKey === `below:${group.id}` ? ' soundboard-manager__group--drop-after' : ''}`}
       data-soundboard-group-row={group.id}
       data-soundboard-group={group.id}
     >

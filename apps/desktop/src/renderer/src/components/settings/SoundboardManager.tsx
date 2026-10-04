@@ -90,7 +90,7 @@ export function SoundboardManager({
   openSectionId,
 }: SoundboardManagerProps): React.JSX.Element {
   const { clips, groups, active } = useSoundboardLibrary();
-  const { hotkeys, groupHotkeys } = useSoundboardBindings();
+  const { groupHotkeys } = useSoundboardBindings();
   // Transient feedback for the last action, shown in place of the header's
   // counts; the header is always one line, so it can never shift the list.
   const { notice } = useSoundboardLibraryStatus();
@@ -212,8 +212,6 @@ export function SoundboardManager({
     onRenameClip: setRenamingHash,
     positionOf,
     positionColors,
-    hotkeys,
-    onShowPositions: showPositions,
   };
   const clipBlocked = clipBlockedReason(clips);
   // Resolved from the live list rather than snapshotted, so the picker reflects

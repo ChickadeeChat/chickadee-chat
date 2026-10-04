@@ -7808,11 +7808,10 @@ button.space-banner-preview:has(img) {
   min-width: 0;
 }
 
-/* Fixed widths put every row's key and switch in one column: a group's bound
-   key sits over the clips' position badges, its `+` over their Preview button. */
+/* The group's bound key. Content-sized; what lines up with the clip rows is the
+   fixed-width tail: `+` over Preview, switch over switch. */
 .soundboard-manager__key-slot {
   flex: none;
-  width: 104px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -7842,20 +7841,34 @@ button.space-banner-preview:has(img) {
   text-overflow: ellipsis;
 }
 
-.soundboard-manager__kbd--unset {
-  border-style: dashed;
-  border-bottom-width: 1px;
-  background: transparent;
-  color: var(--dim);
-}
-
 /* One group section (header row + its nested clip rows). */
 .soundboard-manager__group {
   /* On the group, never the manager: a container is the containing block for the
      manager's fixed drag ghost and menus. */
   container: sound-group / inline-size;
+  position: relative;
   margin-top: var(--s-3);
   transition: background var(--dur-1) var(--ease);
+}
+
+/* A group drop lands in the 12px gap between groups, so the line is drawn there, centred. */
+.soundboard-manager__group--drop-before::after,
+.soundboard-manager__group--drop-after::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--orange);
+  pointer-events: none;
+}
+
+.soundboard-manager__group--drop-before::after {
+  top: -7px;
+}
+
+.soundboard-manager__group--drop-after::after {
+  bottom: -7px;
 }
 
 .soundboard-manager__group-row {
@@ -7986,6 +7999,7 @@ button.space-banner-preview:has(img) {
 
 /* The tile as the soundboard panel will draw it: its colour behind its icon. */
 .soundboard-manager__tile {
+  position: relative;
   flex: none;
   display: grid;
   place-items: center;
@@ -8020,6 +8034,7 @@ button.space-banner-preview:has(img) {
   cursor: default;
 }
 
+/* Content-sized: the name's room beats lining the durations up. */
 .soundboard-manager__duration {
   flex: none;
   display: inline-flex;
@@ -8041,35 +8056,26 @@ button.space-banner-preview:has(img) {
   background: var(--veil-2);
 }
 
-.soundboard-manager__pos-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-1);
-  max-width: 100%;
-  padding: 2px var(--s-1);
-  border: none;
-  border-radius: var(--r-1);
-  background: transparent;
-  cursor: pointer;
-}
-
-.soundboard-manager__pos-btn:hover {
-  background: var(--veil-2);
-}
-
+/* An active clip's trigger position, pinned to the tile's top-right corner. The
+   ring in the settings surface's colour cuts it out of a tile of the same orange. */
 .soundboard-manager__pos {
-  flex: none;
-  display: inline-grid;
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  display: grid;
   place-items: center;
-  min-width: 18px;
-  height: 18px;
+  min-width: 14px;
+  height: 14px;
   padding: 0 2px;
-  border-radius: var(--r-1);
-  background: var(--veil-1);
-  color: var(--text-sub);
-  font-size: var(--fs-0);
+  border-radius: 7px;
+  background: var(--active-bg);
+  color: var(--active-text);
+  box-shadow: 0 0 0 2px var(--float);
+  font-size: 9px;
   font-weight: var(--fw-2);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 /* Arm-then-confirm delete: one
@@ -8208,10 +8214,10 @@ body.room-dragging * {
 }
 
 /* Two columns, filled down then across, once a group is wide enough (the default
-   window is). The row compacts: the key moves to the badge's tooltip and the name
-   takes the spacer's slack. Equal gaps keep the header's `+`/switch/`⋯` over the
-   right column's Preview/switch/`⋯`. */
-@container sound-group (min-width: 640px) {
+   window is). A clip row compacts: `⋯` goes (right-click opens the same menu) and
+   the name takes the spacer's slack, pushing the trim button right. The header
+   spans the columns and has the room, so it keeps its `⋯`. */
+@container sound-group (min-width: 560px) {
   .soundboard-manager__clips {
     columns: 2;
     column-gap: var(--s-6);
@@ -8227,16 +8233,20 @@ body.room-dragging * {
   }
 
   .soundboard-manager__clip-row .soundboard-manager__spacer,
-  .soundboard-manager__pos-btn .soundboard-manager__kbd {
+  .soundboard-manager__clip-row .soundboard-manager__more {
     display: none;
   }
 
   .soundboard-manager__clip-name {
     flex: 1 1 0;
   }
+}
 
-  .soundboard-manager__clip-row .soundboard-manager__key-slot {
-    width: 28px;
+/* Three near the panel's 1120px cap (a group is ~860px there), where a column
+   still leaves a name the room two columns leave at the default window. */
+@container sound-group (min-width: 820px) {
+  .soundboard-manager__clips {
+    columns: 3;
   }
 }
 

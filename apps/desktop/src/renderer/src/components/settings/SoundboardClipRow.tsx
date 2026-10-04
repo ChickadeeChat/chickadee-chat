@@ -37,9 +37,6 @@ interface ClipRowProps {
   /** 0-based trigger position, or undefined while the clip is inactive. */
   position: number | undefined;
   positionColors: string[] | null;
-  /** The key bound to `position`, or ''. */
-  hotkey: string;
-  onShowPositions: () => void;
 }
 
 export function ClipRow({
@@ -57,8 +54,6 @@ export function ClipRow({
   onRenaming,
   position,
   positionColors,
-  hotkey,
-  onShowPositions,
 }: ClipRowProps): React.JSX.Element {
   const [name, setName] = useState(clip.name);
   // Exact lookup, NOT resolveSoundboardIcon: here "no icon" must stay visually
@@ -103,12 +98,17 @@ export function ClipRow({
         type="button"
         className={`soundboard-manager__tile${tileColor ? ' soundboard-manager__tile--colored' : ''}${clip.icon ? '' : ' soundboard-manager__tile--unset'}`}
         style={tileColor ? { background: tileColor } : undefined}
-        title="Icon and color"
+        title={position === undefined ? 'Icon and color' : `Position ${position + 1} · icon and color`}
         aria-label={`Change the appearance of ${clip.name}`}
         disabled={disabled}
         onClick={() => onEditAppearance(clip.hash)}
       >
         {ClipIcon ? <ClipIcon size={14} /> : <Shapes size={14} />}
+        {position !== undefined && (
+          <span className="soundboard-manager__pos" aria-hidden>
+            {position + 1}
+          </span>
+        )}
       </button>
       {renaming ? (
         <input
@@ -137,6 +137,7 @@ export function ClipRow({
           {clip.name}
         </span>
       )}
+      <span className="soundboard-manager__spacer" />
       <button
         type="button"
         className="soundboard-manager__duration"
@@ -152,25 +153,6 @@ export function ClipRow({
         {clip.trim && <Scissors size={10} />}
         {seconds(clip.durationMs)}
       </button>
-      <span className="soundboard-manager__spacer" />
-      <span className="soundboard-manager__key-slot">
-        {position !== undefined && (
-          <button
-            type="button"
-            className="soundboard-manager__pos-btn"
-            title={`Position ${position + 1} · ${hotkey || 'no key'} · edit in Positions`}
-            aria-label={`Position ${position + 1} of ${clip.name}, ${hotkey || 'no key'}, edit in Positions`}
-            onClick={onShowPositions}
-          >
-            <span className="soundboard-manager__pos">{position + 1}</span>
-            {hotkey ? (
-              <kbd className="soundboard-manager__kbd">{hotkey}</kbd>
-            ) : (
-              <span className="soundboard-manager__kbd soundboard-manager__kbd--unset">Set key</span>
-            )}
-          </button>
-        )}
-      </span>
       <button
         className="icon-btn icon-btn--sm"
         title={previewing ? 'Stop preview' : 'Preview'}
@@ -195,7 +177,7 @@ export function ClipRow({
       </span>
       <button
         type="button"
-        className="icon-btn icon-btn--sm"
+        className="icon-btn icon-btn--sm soundboard-manager__more"
         disabled={disabled}
         title="More"
         aria-label={`More actions for ${clip.name}`}
