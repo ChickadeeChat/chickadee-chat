@@ -3469,7 +3469,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   border-radius: var(--r-2) var(--r-2) 0 0;
   background: var(--panel);
-  box-shadow: inset 0 -1px var(--border);
 }
 
 .chat-tab {
@@ -6520,13 +6519,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    the panel is content-sized, so this is the only thing that stops it. As a plain
    block the container's automatic minimum size is its content, which cannot
    shrink — so in the compact dock, where the panel's own chrome already exceeds
-   the height left over, it pushed .sidebar__self off the bottom of the window. */
+   the height left over, it pushed .sidebar__self off the bottom of the window.
+   It is also the floating card, inset at the sides like .sidebar__self and
+   flush under the title bar, so banner and menu
+   are one card that grows as the menu opens. The clip leaves the context menus
+   alone: they are position: fixed and this box is not their containing block. */
 .sidebar__space-header-container {
   position: relative;
-  width: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  margin: 0 var(--s-2);
+  border-radius: var(--r-2);
+  overflow: hidden;
+  background: var(--card);
 }
 
 /* Out of a Space the menu IS the sidebar — SpaceSwitcher force-opens it and
@@ -6545,10 +6551,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-grow: 0;
 }
 
-/* Edge-to-edge header strip — 140px hero when a banner image is set (2:1 over
-   the default 280px sidebar width, up to 560px), collapsing to a 40px compact bar
-   when none is set or when hidden. Flush against title bar and sidebar edges.
-   Keep in sync with SIDEBAR_HEADER_HEIGHT_PX in lib/spaceHeader.ts. */
+/* Header at the top of the card: 140px hero when a banner image is set,
+   collapsing to a 40px compact bar when none is set or when hidden. The card's
+   corners clip it. Keep in sync with SIDEBAR_HEADER_HEIGHT_PX in lib/spaceHeader.ts. */
 .sidebar__space-header {
   display: flex;
   align-items: stretch;
@@ -6602,7 +6607,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
-  padding: 0 var(--s-3);
+  /* Inside the 8px card inset: the name at x = 24 with the room icons, the chevron over the ROOMS "+". */
+  padding: 0 var(--s-1) 0 var(--s-4);
   background: transparent;
   border: none;
   cursor: pointer;
@@ -6725,8 +6731,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: var(--fs-4);
 }
 
-/* Manage Spaces panel — revealed below the banner in normal flow (pushes
-   ROOMS/USERS down, never overlays them), flush against the banner's bottom edge.
+/* Manage Spaces panel — revealed below the banner inside the same card, in
+   normal flow (pushes ROOMS/USERS down, never overlays them).
    A single-track CSS Grid row animates 0fr -> 1fr for a smooth height reveal
    with no JS measuring; `overflow: hidden` + `min-height: 0` on the inner
    wrapper let that track collapse cleanly to zero. Intermediate values stay
@@ -6802,9 +6808,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-height: 100%;
 }
 
-/* Action toolbar (Create, Join, Copy Code, Space Settings): a full-bleed
-   strip whose top edge meets the banner's bottom, not a floating card inset
-   inside the menu. The negative margins cancel the card's padding on three
+/* Action toolbar (Create, Join, Copy Code, Space Settings): a full-bleed row
+   under the banner on the card's own --card, since a --panel band would read as
+   a gap cutting the card in two. The negative margins cancel the card's padding on three
    sides; the horizontal pair is symmetric even though the card's own paddings
    are NOT, because its right padding is var(--s-2) - var(--scrollbar-w) and the
    reserved gutter makes up the difference back to var(--s-2) at __inner's
@@ -6814,7 +6820,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   height: 38px;
   margin: calc(var(--s-2) * -1) calc(var(--s-2) * -1) 0;
-  background: var(--panel);
   border: none;
   border-radius: 0;
   padding: 5px calc(var(--s-2) - var(--scrollbar-w)) 5px var(--s-2);
