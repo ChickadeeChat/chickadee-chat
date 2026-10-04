@@ -734,7 +734,7 @@
 
 
 .room-row__main:hover,
-.room-row:has(.room-row__settings:hover) .room-row__main,
+.room-row:not(.room-row--active):has(.room-row__settings:hover) .room-row__main,
 .room-row--create:hover {
   background: var(--veil-1);
 }
@@ -764,7 +764,7 @@
 }
 
 /* Must match the hover rule's specificity, and come after it, or a hovered
-   active row loses its orange to the veil. */
+   active row loses its orange to the veil. The cog-hover rule excludes the active row instead: its :has() outranks this. */
 .room-row--active .room-row__main,
 .room-row--active:hover .room-row__main {
   background: var(--active-bg);
@@ -798,7 +798,7 @@
 }
 
 .room-row__main:hover::before,
-.room-row:has(.room-row__settings:hover) .room-row__main::before {
+.room-row:not(.room-row--active):has(.room-row__settings:hover) .room-row__main::before {
   opacity: 1;
   transform: translateY(-50%) scaleY(1);
 }
