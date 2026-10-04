@@ -1,0 +1,19 @@
+import { useMidiLearn } from '../../hooks/useMidiLearn';
+import { useSetting } from '../../hooks/useSetting';
+import { ToggleRow } from './ToggleRow';
+import { ROWS } from './settingsRows';
+
+/** The one MIDI switch, hosted by both Settings → Keybindings and Settings → Soundboard. */
+export function MidiToggle(): React.JSX.Element {
+  const midiAvailable = useMidiLearn((m) => m.available);
+  const midiDeviceCount = useMidiLearn((m) => m.deviceCount);
+  const [midiEnabled, onChangeMidiEnabled] = useSetting('midiEnabled');
+
+  const midiHint = !midiEnabled
+    ? undefined
+    : midiAvailable
+      ? `${midiDeviceCount} device${midiDeviceCount === 1 ? '' : 's'} connected.`
+      : 'MIDI is unavailable in this environment.';
+
+  return <ToggleRow row={ROWS.midiEnabled} hint={midiHint} value={midiEnabled} onChange={onChangeMidiEnabled} />;
+}

@@ -11,6 +11,7 @@ import { SliderRow } from './SliderRow';
 import { SoundboardManager } from './SoundboardManager';
 import { SoundboardStorageRow } from './SoundboardStorageRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
+import { MidiToggle } from './MidiToggle';
 import { useSelfColor } from '../../hooks/useProfileSync';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
@@ -218,6 +219,8 @@ export function SoundboardTab({ openSectionId }: { openSectionId?: string | null
       <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
 
       <SoundboardGlobalToggle disabled={customDisabled} />
+
+      <MidiToggle />
     </>
   );
 }

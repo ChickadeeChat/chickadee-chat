@@ -1,6 +1,5 @@
-import { useMidiLearn } from '../../hooks/useMidiLearn';
 import { useSetting } from '../../hooks/useSetting';
-import { ToggleRow } from './ToggleRow';
+import { MidiToggle } from './MidiToggle';
 import { SettingsSection } from './SettingsSection';
 import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
@@ -20,27 +19,18 @@ export function KeybindingsTab({
   /** Switch to another settings tab and scroll to one of its sections. */
   onJump: (tab: TabId, sectionId: string) => void;
 }): React.JSX.Element {
-  const midiAvailable = useMidiLearn((m) => m.available);
-  const midiDeviceCount = useMidiLearn((m) => m.deviceCount);
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [chatEnabled] = useSetting('chatEnabled');
   const [deafenMode, onChangeDeafenMode] = useSetting('deafenMode');
   const [muteMode, onChangeMuteMode] = useSetting('muteMode');
   const [pttMode, onChangePttMode] = useSetting('pttMode');
-  const [midiEnabled, onChangeMidiEnabled] = useSetting('midiEnabled');
-
-  const midiHint = !midiEnabled
-    ? undefined
-    : midiAvailable
-      ? `${midiDeviceCount} device${midiDeviceCount === 1 ? '' : 's'} connected.`
-      : 'MIDI is unavailable in this environment.';
 
   return (
     <>
       <SettingsSection id="section-kb-midi" />
 
-      <ToggleRow row={ROWS.midiEnabled} hint={midiHint} value={midiEnabled} onChange={onChangeMidiEnabled} />
+      <MidiToggle />
 
       <hr className="settings-divider" />
       <SettingsSection id="section-kb-voice" />

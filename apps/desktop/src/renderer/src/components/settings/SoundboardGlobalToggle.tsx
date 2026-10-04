@@ -13,7 +13,7 @@ interface SoundboardGlobalToggleProps {
  * two entry points, one row declaration.
  *
  * MIDI needs nothing here: it is not keyboard input, so it has no focus rule to
- * configure, and its one switch is app-wide under Keybindings.
+ * configure, and its one switch is `MidiToggle`.
  */
 export function SoundboardGlobalToggle({ disabled }: SoundboardGlobalToggleProps): React.JSX.Element {
   const [global, onChangeGlobal] = useSetting('soundboardHotkeysGlobal');
