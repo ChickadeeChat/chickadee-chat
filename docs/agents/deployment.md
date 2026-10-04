@@ -44,7 +44,7 @@ They differ in whether the server has to be up, so keep both, and keep the copy 
 
 ## ICE
 
-- **STUN-only by default, TURN opt-in.** `STUN_SERVERS` lists two independent providers (Google, Cloudflare) so one outage cannot sink candidate gathering; TURN comes only from `CHICKADEE_TURN_*` env. There is no public TURN default: free public relays are unreliable and each doomed allocation costs every negotiation. Symmetric NAT on both sides needs a self-hosted TURN.
+- **STUN-only by default, TURN opt-in.** `STUN_SERVERS` lists three independent providers (Google, Cloudflare, Nextcloud on :443) so one outage cannot sink candidate gathering; TURN comes only from `CHICKADEE_TURN_*` env. There is no public TURN default: free public relays are unreliable and each doomed allocation costs every negotiation. Symmetric NAT on both sides needs a self-hosted TURN.
 
 ## Hardening and access
 

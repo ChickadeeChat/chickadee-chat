@@ -1,8 +1,10 @@
 # Chickadee Chat
 
-Lightweight peer-to-peer desktop **voice / video / screen-share** app — a "Discord Lite" for small groups of **up to 8 people per room**. Built for calling friends and sharing a game screen: no accounts, no media server — audio and video flow directly between peers over WebRTC. **Windows-first.**
+A lightweight peer-to-peer chat app for friends.
 
-Electron + React + TypeScript, with a minimal Bun WebSocket signaling server that only brokers the handshake.
+Voice, video, screen share, text chat and file sharing for small groups, **up to 8 people per room**. It's built for calling friends and sharing a game screen. There are no accounts and no media server: audio, video and files flow directly between peers over WebRTC. **Windows-first.**
+
+Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server that only relays handshakes and presence.
 
 > Architecture and conventions live in [.agents/AGENTS.md](.agents/AGENTS.md), with each area in [docs/agents/](docs/agents/).
 
@@ -10,48 +12,76 @@ Electron + React + TypeScript, with a minimal Bun WebSocket signaling server tha
 
 ### Calls & video
 
-- **Full-mesh P2P media** — every peer connects directly to every other peer (up to 8 per room); the signaling server never touches media.
-- **Hybrid rooms** — every room carries voice, cameras, and screen share; flow between them without switching rooms.
-- **Stage spotlight** — one high-quality "stage" stream per room (a spotlighted screen *or* camera) while other cameras stay compressed thumbnails, so an 8-way call stays smooth on home connections. The layout adapts with it: **Voice Lounge** → **Gallery** → **Theater**.
-- **Opt-in viewing & upload budget** — video only streams to people who click **Watch**, and outbound stage bitrate is capped by a configurable upload budget (Settings → Video) so a full room can't saturate your uplink.
+- **Full-mesh P2P media**: every peer connects directly to every other peer in the room. The signaling server never touches media.
+- **Hybrid rooms**: every room carries voice, cameras and screen share, so you never switch rooms to start a stream. Rooms can be capped below 8.
+- **Stage spotlight**: one high-quality "stage" stream per room (a screen or a spotlighted camera), while other cameras stay compressed thumbnails, so an 8-way call stays smooth on home connections. The layout follows it: **Theater** while someone holds the stage, otherwise the **Voice Lounge** or **Gallery** grid. Fill screen with F / F11.
+- **Opt-in viewing and an upload budget**: video streams only to people who click **Watch**, and outbound bitrate is capped by a configurable upload budget (Settings → Video, or the control bar's Video menu), so a full room can't saturate your uplink.
+- **Self-healing links**: a stalled connection is detected from its stats and restarted for just that pair of peers, with a health indicator on the tile.
 
 ### Screen share
 
-- **Game & window audio** — sharing a window captures only that app's own audio (native WASAPI process-loopback), so your friends' voices never echo back through the share; sharing a full screen falls back to whole-system audio.
-- **In-app source picker** — window/screen thumbnails with audio, resolution, and framerate options.
+- **Game and window audio**: sharing a window captures only that app's own audio (native WASAPI per-process loopback), so friends' voices never echo back through the share. Sharing a full screen falls back to whole-system audio.
+- **In-app source picker** with screen and window thumbnails and a system/game-audio toggle. Resolution and framerate are set in the control bar's Video menu or Settings → Video.
 
 ### Voice & audio
 
-- **Voice activation or Push-to-Talk**, with global **PTT / mute / deafen hotkeys** (hold or toggle) that work system-wide — in-game and minimized.
-- **Noise suppression**, mic volume + boost with a live meter.
-- **Per-peer volume (0–200%)** with click-to-silence, "Normalize voices" auto-leveling, deafen, and output-device selection.
+- **Voice activation or push-to-talk**, with global **push-to-talk / mute / deafen hotkeys** (hold or toggle) that work system-wide, in-game and minimized.
+- **Noise suppression, echo cancellation and auto gain**, voice-quality presets, mic volume with boost up to 200%, and mic and speaker tests with a live meter.
+- **Per-person volume (0–200%)**, a separate volume for each person's screen-share audio, click-to-silence, "Normalize voices" auto-leveling, deafen, and output-device selection.
 
 ### Spaces, rooms & moderation
 
-- **Spaces** group rooms and are shareable by invite code — optionally pointing at your own signaling server with a join secret.
-- **Moderation** — a transferable **Space Owner** can kick, ban/unban, and lock rooms or the whole Space; an automatic **Room Moderator** (the longest-present member) covers kicks and room locks while the owner is away. All authority is enforced server-side.
-- **Room governance** — the owner manages every room; each member can create one room of their own, validated by the server.
+- **Spaces** group rooms and are shared by invite code, optionally pointing at your own signaling server with a join secret.
+- **Moderation**: a transferable **Space Owner** (gold crown) can kick, ban and unban, and lock rooms or the whole Space. An automatic **Room Moderator** (silver crown, the longest-present member) covers kicks, room locks and soundboard mutes while the owner is away. All authority is enforced server-side.
+- **Room governance**: the owner manages every room and their order; each member can create and manage one room of their own. A room keeps its settings (user limit, and soundboard, chat and reaction switches) across sessions.
+- **Space customization**: the owner sets the Space's name, banner image and UI accent color, and can turn Space chat or shared folders off Space-wide.
+- **Backup signaling servers**: the owner keeps an ordered failover list that every member walks in the same order, and any member can host a signaling server from the app during an outage.
 
-### Chat & file sharing
+### Chat
 
-- **Room chat** with emoji reactions, unread taskbar badges, and desktop notifications — plus optional **text-to-speech read-aloud** with synced per-user voice preferences.
-- **P2P file transfer** — send files to any online Space member from the sidebar (hover button or drag-and-drop), including multi-file batches (up to 32) behind a single accept prompt. Transfers stream over a dedicated WebRTC DataChannel: 2 GB+ files at flat memory, live progress cards (rate, cancel, "Show in folder"), and an optional auto-accept trust list that saves straight to Downloads.
+- **Space chat and room chat** side by side. New joiners get a short catch-up of recent Space chat.
+- **Images** sent P2P (paste, drop or attach; only metadata goes through the server), **replies**, **@-mentions** with autocomplete and an OS notification, **Ctrl+F search**, linkified URLs, and history that survives room switches and restarts.
+- **Text-to-speech read-aloud** with synced per-user voice preferences.
+- **Reactions**: floating emoji sent from the control bar, drawn over the sender's tile.
+- **Unread taskbar badges** while the window is in the background.
+
+### Files & shared folder
+
+- **P2P file transfer**: send files to any online Space member from the sidebar (hover button, right-click or drag-and-drop), up to 32 files per batch behind a single accept prompt. Transfers stream over a dedicated WebRTC DataChannel with flat memory for 2 GB+ files, live progress cards (rate, cancel, "Show in folder"), and a disk-space check before starting.
+- **Who can send you files** (everyone, trusted senders or nobody), a trusted-sender list that saves straight to a folder you choose, and upload and download speed limits.
+- **Shared folder**: share one local folder per Space with everyone or with trusted viewers; they browse it and download straight from your PC.
+
+### Soundboard
+
+- **Bundled presets plus up to 200 custom clips**, auto-synced to everyone in the room, with groups, banks, a trim editor and custom tile colors.
+- **25 bindable trigger positions** (keys or MIDI), an escalating cooldown against spam, and per-person or room-wide soundboard mutes.
+
+### Keybinds & MIDI
+
+- **Global hotkeys** for push-to-talk, mute, deafen, camera, screen share, leave room and compact mode, plus panel and text-to-speech keys, with conflict warnings.
+- **MIDI controllers** can learn any binding, so a foot pedal works as push-to-talk.
 
 ### Identity & shell
 
-- **Avatars** (in-app crop tool, synced space-wide), **accent colors**, and manual status (Online / Idle / DND).
-- **Frameless lounge UI** — light/dark themes, system tray, compact sidebar-dock mode, drag-resizable sidebar and chat panels, and custom SVG room icons. Settings persist locally.
+- **Avatars** (in-app crop tool, synced Space-wide), **accent colors**, Online / Idle / Do Not Disturb with auto-idle, and a **custom status** (emoji, text and an expiry).
+- **Do Not Disturb** silences other people's sounds, notifications and read-aloud, while your own button cues stay audible.
+- **The "Blaze" UI**: light and dark themes, a personal or Space-wide UI accent, UI scale and reduced motion.
+- **Flexible layout**: a 72px mini sidebar, a compact sidebar-only dock, chat and soundboard panels that resize and dock left or right, custom SVG room icons, and the system tray.
+- **Settings** persist locally, with search, export/import and reset.
+- **Auto-update** with release notes in the prompt, plus in-app Help and "What's new" under About.
 
 ## Quick start (development)
 
 ```bash
-npm install     # installs all workspaces
+npm install     # installs all workspaces and enables the pre-commit hook
 npm run dev     # signaling server (ws://localhost:8080) + desktop app together
 ```
 
-Other scripts: `npm run dev:desktop`, `npm run dev:signaling`, `npm run build`, `npm run typecheck`, `npm test`.
+`npm run dev` frees port 8080 first. Other scripts: `npm run dev:desktop`, `npm run dev:signaling`, `npm run build`, `npm run typecheck`, `npm test`, `npm run probe:webrtc`.
 
-> **npm 11 note:** dependency install scripts are allow-listed in `package.json` (`allowScripts`), so `npm install` automatically downloads Electron's binary and builds `uiohook-napi`. If you bump either package and the app won't launch, re-approve with `npm approve-scripts <pkg> --allow-scripts-pin`.
+To run a second dev instance against the same server (for a two-person test on one PC), start it with `CHICKADEE_INSTANCE=1`, which gives it its own settings folder (`%TEMP%/chickadee-dev-1`).
+
+> **npm 11 note:** dependency install scripts are allow-listed in `package.json` (`allowScripts`), so `npm install` automatically downloads Electron's binary and sets up `uiohook-napi` and `ffmpeg-static`. If you bump one of them and the app won't launch, re-approve it with `npm approve-scripts <pkg> --allow-scripts-pin`.
 
 ## Build for Windows
 
@@ -64,74 +94,85 @@ npm run dist                    # from the repo root
 
 Output:
 
-- `apps/desktop/release/Chickadee-Chat-<version>-installer.exe` — classic wizard: pick the install directory, get Start Menu + Desktop shortcuts, includes an uninstaller. Installs per-user by default (no admin/UAC prompt).
+- `apps/desktop/release/Chickadee-Chat-<version>-installer.exe`: a classic wizard where you pick the install directory and get Start Menu and Desktop shortcuts. It installs per-user by default (no admin/UAC prompt). Its uninstaller offers an opt-in "Also delete my personal data" page.
 
 Notes:
 
-- **Windows only.** The app relies on Windows-specific features (system-audio loopback for screen share, the global push-to-talk hook).
-- The installer is **unsigned**, so on first launch Windows SmartScreen shows a warning → click **More info → Run anyway**. (Code signing needs a certificate and is not set up.)
-- The app icon is generated from `apps/desktop/src/renderer/src/assets/chickadee-logo.svg` into `apps/desktop/resources/icon.ico` (committed to the repo). To regenerate it after changing the logo: `npm run icons --workspace @chickadee/desktop`.
+- **`npm run dist` needs a `CHANGELOG.md` section for the current version**: its `predist` step extracts that section as the update prompt's release notes and fails without it.
+- **Windows only.** The app relies on Windows-specific pieces: per-process WASAPI audio loopback for window share (`packages/process-loopback`) and the global keyboard hook behind the hotkeys.
+- The installer is **unsigned**, so on first launch Windows SmartScreen shows a warning. Click **More info → Run anyway**. (Code signing needs a certificate and is not set up.)
+- The app icon is generated from `apps/desktop/src/renderer/src/assets/chickadee-logo.svg` into `apps/desktop/resources/icon.ico` (committed). To regenerate it after changing the logo: `npm run icons --workspace @chickadee/desktop`.
 
 ## Releasing & auto-update
 
-The **installer build** auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking a **Cloudflare R2** feed. The GitHub repo is private and distributes nothing — R2 is the only channel, first-time downloads included. To ship a release:
+The **installer build** auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking a **Cloudflare R2** feed. The GitHub repo is private and distributes nothing, so R2 is the only channel, first-time downloads included. To ship a release:
 
-1. Draft the patch notes — `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**; it is what users see in the update prompt.
-2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a section for that version, so a bump can't ship a release whose update prompt is blank.
-3. Tag that commit `v<version>` (e.g. `v0.6.4`) and push the tag.
-4. `.github/workflows/release.yml` builds the Windows installer and runs `scripts/publish-r2.mjs`, which uploads it, its `.blockmap` (what makes a delta update possible) and `latest.yml` — the file electron-updater reads to detect a newer version — and then re-fetches that feed anonymously to prove installed clients can actually see the release.
+1. Draft the patch notes. `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**: it is what users see in the update prompt.
+2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a dated section for that version, so a release can't ship with a blank update prompt.
+   - **Merging to `main` redeploys the signaling server on Render.** Server changes must be live before you tag a client that depends on them. If no server code changed since the last deploy, put `[skip render]` in the release commit's body to skip a pointless restart (never `[skip ci]`).
+3. Tag that commit `v<version>` (e.g. `v0.7.0`) and push the tag.
+4. `.github/workflows/release.yml` typechecks, runs the tests, builds the Windows installer and runs `scripts/publish-r2.mjs`. That script uploads the installer, its `.blockmap` (which makes a delta update possible) and, last, `latest.yml` (the file electron-updater reads to detect a newer version). It then re-fetches the feed anonymously to prove installed clients can see the release.
 
-`scripts/release-notes.mjs` (the root `predist` hook) extracts that one CHANGELOG section into `apps/desktop/release-notes.md`, which electron-builder's `releaseInfo.releaseNotesFile` turns into `latest.yml`'s `releaseNotes` — so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
+`scripts/release-notes.mjs` (the root `predist` hook) extracts the version's CHANGELOG section into `apps/desktop/release-notes.md`. electron-builder's `releaseInfo.releaseNotesFile` turns that into `latest.yml`'s `releaseNotes`, so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
 
-Installed apps check for updates ~10s after launch and every 4 hours, prompting **"Update available — Download?"** before pulling any bytes; a manual **Check for Updates** button lives in the title-bar → About dialog. `publish-r2.mjs` prints the direct installer link when it finishes.
+Installed apps check for updates ~10 s after launch and every 4 hours. A newer version shows an **"Update available (v…)"** card with its release notes and a **Download** button; once downloaded it offers **Restart & Update**. Nothing is pulled before the user clicks Download. A manual **Check for Updates** button lives in About (click the title-bar logo). `publish-r2.mjs` prints the direct installer link when it finishes.
 
-**The bucket's public access must stay on.** electron-updater checks anonymously — it never ships a credential — so the repo can be private, but the day `r2.dev` public access is turned off, auto-update breaks invisibly for every installed client. (`r2.dev` is Cloudflare's rate-limited dev endpoint; attach a custom domain if download volume ever outgrows it.)
+**The bucket's public access must stay on.** electron-updater checks anonymously and never ships a credential, which is why the repo can be private. The day `r2.dev` public access is turned off, auto-update breaks invisibly for every installed client. (`r2.dev` is Cloudflare's rate-limited dev endpoint; attach a custom domain if download volume ever outgrows it.)
 
-To build a release locally instead of via CI: `npm run release`, with `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the environment (an R2 API token with Object Read & Write on the bucket). No tag needs to exist first — the version comes from `apps/desktop/package.json`, and the upload verifies itself.
+To build a release locally instead of via CI: `npm run release`, with `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the environment (an R2 API token with Object Read & Write on the bucket). No tag needs to exist first: the version comes from `apps/desktop/package.json`, and the upload verifies itself. Unlike CI, the local run doesn't typecheck or test first.
 
 ## Connecting to a signaling server
 
 > **Just want to run your own server without a development setup?** Follow the
-> [step-by-step self-hosting guide](docs/self-hosting-signaling-server.md) — aimed at end users,
-> no coding or Git required.
+> [step-by-step self-hosting guide](docs/self-hosting-signaling-server.md). It is aimed at end users,
+> with no coding or Git required.
 
 The desktop app needs a signaling server to broker the WebRTC handshake (it never relays media):
 
 - **Packaged `.exe`** connects to the hosted server `wss://chickadee-signaling.onrender.com` by default.
 - **Dev** (`npm run dev`) uses a local server at `ws://localhost:8080`.
 
-To use a different server, override the URL with **either**:
+To use a different default server, set **either**:
 
 - a system environment variable: `CHICKADEE_SIGNALING_URL=wss://your-host`, **or**
-- a `.env` file placed **next to the `.exe`** (parent dirs are searched too):
+- a `.env` file placed **next to the `.exe`** (up to three parent folders are searched too; a real environment variable wins):
 
   ```env
   CHICKADEE_SIGNALING_URL=wss://your-host
+  # optional comma-separated backups, tried in order when the main server is down
+  CHICKADEE_SIGNALING_URLS=wss://backup-1,wss://backup-2
   # optional TURN for symmetric-NAT / internet play (see below)
   CHICKADEE_TURN_URL=turns:your-turn-host:5349
   CHICKADEE_TURN_USERNAME=user
   CHICKADEE_TURN_CREDENTIAL=pass
   ```
 
-Individual Spaces can also point at their own server (URL + join secret) from inside the app, in the Space's settings.
+Inside the app:
 
-To self-host, deploy from `apps/signaling/` (a `Dockerfile` is provided — build from the repo root; runs on Bun). See [.env.example](.env.example) for all supported keys.
+- **A Space can point at its own server** (URL + join secret), set when creating or joining it, or later in Settings → Connection or Space Settings. That URL *replaces* the default rather than adding to it, so a private Space never falls back to the public server.
+- **The Space Owner can add backup servers** in Space Settings. Every member stores the list, so it still works when the main server is down.
+- **Any member can host a signaling server on their own PC** (Settings → Connection → Advanced Connection Settings). It shows the LAN URLs to share, with a "Use for this Space" button. It runs without a join secret, and reaching it over the internet needs a port forward or tunnel.
+
+To self-host, deploy from `apps/signaling/` (a `Dockerfile` is provided; build it from the repo root; it runs on Bun). [.env.example](.env.example) lists the common keys. The server's capacity limits (`CHICKADEE_MAX_*`) are documented in `apps/signaling/src/config.ts`.
 
 ### Security & access model
 
-The signaling server only brokers the WebRTC handshake and presence — it never sees media. By design it is **open**: any client that knows a `spaceId` (which is generated locally and is **not a secret**) can join that space's rooms. For casual use among friends this is fine; for a private deployment, lock it down with these **server-side** env vars:
+The signaling server only brokers the WebRTC handshake and presence; it never sees media. By design it is **open**: any client that knows a `spaceId` (generated locally and **not a secret**) can join that Space's rooms. For casual use among friends this is fine. For a private deployment, lock it down with these **server-side** env vars:
 
-- `CHICKADEE_JOIN_SECRET` — require every client to present a matching shared secret in its `join` (clients read it from the same `.env` / `CHICKADEE_JOIN_SECRET`). Mismatches are rejected.
-- `CHICKADEE_ALLOWED_ORIGINS` — comma-separated `Origin` allowlist (the desktop client sends none, so an empty value allows all).
+- `CHICKADEE_JOIN_SECRET`: require every client to present a matching shared secret when it joins (clients read it from the same `.env` / `CHICKADEE_JOIN_SECRET`, or from a Space's own join secret). Mismatches are rejected.
+- `CHICKADEE_ALLOWED_ORIGINS`: a comma-separated `Origin` allowlist (the desktop client sends none, so an empty value allows all).
+- `PORT`: the listen port (default 8080).
 
-The server also caps inbound frame size, rate-limits per connection, and validates/clamps all client-supplied fields (names, avatars, room lists, file-offer metadata, and so on). Moderation authority (kicks, bans, locks) is checked server-side too. These mitigations reduce abuse but are **not** end-to-end encryption or authentication — treat a public signaling deployment accordingly.
+The server also caps inbound frame size, total connections, connections per IP and members per Space. It rate-limits each connection and validates and clamps every client-supplied field (names, avatars, room lists, file-offer metadata and so on). Moderation authority (kicks, bans, locks) is checked server-side too. These mitigations reduce abuse but are **not** end-to-end encryption or authentication, so treat a public signaling deployment accordingly.
 
 ### Play over the internet
 
-Mesh P2P connects peers directly. Most home networks traverse with STUN alone (two independent STUN providers are always configured), but a pair where both sides sit behind **symmetric NAT** needs a **TURN relay** to forward media. The app ships no TURN by default (the old free public fallback was defunct and only slowed connections) — if you need relay coverage, run your own TURN (e.g. [coturn](https://github.com/coturn/coturn)) and set the `CHICKADEE_TURN_*` variables above.
+Mesh P2P connects peers directly. Most home networks get through with STUN alone (three independent STUN servers are always configured). A pair where both sides sit behind **symmetric NAT**, though, needs a **TURN relay** to forward media. The app ships no TURN by default: the app is pure P2P, and free public relays only slowed every connection down. If you need relay coverage, run your own TURN (e.g. [coturn](https://github.com/coturn/coturn)) and set the `CHICKADEE_TURN_*` variables above.
 
 ## Testing
 
-- **Unit tests** — `npm test` runs the Vitest suites in every workspace, covering the pure logic: WebRTC mesh and encoding decisions, signaling arbitration and moderation authority, sanitizers, settings migrations, file-transfer flow control, and more.
-- **Signaling smoke test** — `node scripts/smoke-test.mjs` exercises the live protocol end-to-end (start the server first; the moderation phases expect a freshly-started server).
-- **Manual media check** — WebRTC audio/video can't be verified headlessly. Run two app instances in the same room, with headphones so speakers don't feed back into microphones.
+- **Unit tests**: `npm test` runs the Vitest suites in every workspace. They cover the pure logic (WebRTC mesh and encoding decisions, signaling arbitration and moderation authority, sanitizers, settings defaults and backups, file-transfer flow control) plus guard tests that fail when bookkeeping is skipped: a CHANGELOG section for the version, every IPC channel declared once, every wire message round-tripping its parser, every setting findable in Settings search.
+- **Pre-commit hook**: `npm install` enables `.githooks/pre-commit`, which runs `npm run typecheck` and `npm test` and refuses a commit while the tree has unstaged or untracked changes.
+- **Signaling smoke test**: `node scripts/smoke-test.mjs` exercises the live protocol end-to-end against `ws://localhost:8080`. Start the server first, and use a **freshly started** one: the moderation, governance, identity and Space-name phases fail on state left over from an earlier run.
+- **WebRTC probe**: `npm run probe:webrtc` measures what Chromium actually does with the encoding settings (~2.5 min; `-- --quick` for ~1 min).
+- **Manual media check**: WebRTC audio and video can't be verified headlessly. Run two app instances in the same room (see `CHICKADEE_INSTANCE` above), with headphones so speakers don't feed back into microphones.
