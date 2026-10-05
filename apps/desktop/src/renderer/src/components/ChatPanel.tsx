@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ImagePlus } from 'lucide-react';
-import type { ChatImageMeta } from '@chickadee/shared';
+import { MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from '@chickadee/shared';
 import { REPLY_EXCERPT_LEN, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
+import { nameKey } from '../lib/chatText';
 import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { useSetting } from '../hooks/useSetting';
@@ -17,7 +18,10 @@ import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContex
 import { ChatSearchBar } from './chat/ChatSearchBar';
 import { ImageLightbox } from './chat/ImageLightbox';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
+import type { ChatChannel } from '../hooks/useChat';
 import { copyText } from '../lib/clipboard';
+import { threadMembers } from '../lib/whisper';
+import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 
 /** How long a jumped-to message stays highlighted. */
 const FLASH_MS = 1600;
@@ -42,9 +46,25 @@ interface ChatPanelProps {
   ownerUserId?: string | null;
   /** Given only in a room, where the Space channel sits beside the room's. */
   /** `icon` is a room icon name, drawn before the label. */
-  tabs?: { value: 'space' | 'room'; label: string; icon?: string; unread: boolean }[];
-  channel?: 'space' | 'room';
-  onChannel?: (channel: 'space' | 'room') => void;
+  /** `count` is a numeric badge, for what the dot cannot say (Whispers). */
+  tabs?: { value: ChatChannel; label: string; icon?: string; unread: boolean; count?: number }[];
+  channel?: ChatChannel;
+  onChannel?: (channel: ChatChannel) => void;
+  /** Under the tabs. */
+  header?: React.ReactNode;
+  /** Replaces the search bar, log and composer. */
+  body?: React.ReactNode;
+  /** Replaces the composer's default input text. */
+  placeholder?: string;
+  /** A message to scroll to and flash on mount. */
+  revealId?: string;
+  /** A whisper's preview was clicked. */
+  onOpenWhisper?: (msg: ChatMessage) => void;
+  /** Given with `candidates`, the Room and Space composers gain the To row. */
+  onWhisper?: (members: string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  candidates?: WhisperCandidate[];
+  /** Members of the thread `/r` answers. */
+  lastWhisperMembers?: string[];
 }
 
 export function ChatPanel({
@@ -62,14 +82,24 @@ export function ChatPanel({
   tabs,
   channel,
   onChannel,
+  header,
+  body,
+  placeholder,
+  revealId,
+  onOpenWhisper,
+  onWhisper,
+  candidates,
+  lastWhisperMembers,
 }: ChatPanelProps): React.JSX.Element {
   // The panel derives its whole type scale from the font size.
   const [chatFontSize] = useSetting('chatFontSize');
   const [showAvatars] = useSetting('chatShowAvatars');
   const [imageDownload] = useSetting('chatImageDownload');
-  // Off hides the attach button and refuses paste/drop.
+  // Off drops Attach image from the + menu and refuses paste/drop.
   const imagesEnabled = imageDownload !== 'off' && !chatOff;
   const [replyToId, setReplyToId] = useState<string | null>(null);
+  // Sticky whisper recipients; here so a preview's Reply and `/r` can set them.
+  const [to, setTo] = useState<string[]>([]);
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -98,11 +128,23 @@ export function ChatPanel({
       if (!el) return;
       el.scrollIntoView({ block: 'center' });
       setFlashId(id);
+      // Jumping to the row that is still flashing keeps its class, so its pulse is rewound by hand.
+      for (const a of el.getAnimations?.({ subtree: true }) ?? []) {
+        if ('animationName' in a && a.animationName === 'arrivePulse') {
+          a.currentTime = 0;
+          a.play();
+        }
+      }
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
       flashTimerRef.current = setTimeout(() => setFlashId(null), FLASH_MS);
     },
     [scrollRef],
   );
+
+  useEffect(() => {
+    if (revealId) revealMessage(revealId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Resolve a sender's current presentation, falling back to the message snapshot. */
   const identityFor = useCallback(
@@ -128,6 +170,13 @@ export function ChatPanel({
     return Array.from(names);
   }, [selfName, memberNames, identities]);
 
+  // A mention takes the accent of whoever it names, matched the way the tokenizer matches.
+  const mentionColor = useMemo(() => {
+    const byName = new Map<string, string>();
+    for (const id of identities.values()) if (id.name) byName.set(nameKey(id.name), id.color);
+    return (name: string): string | undefined => byName.get(nameKey(name));
+  }, [identities]);
+
   /**
    * Grouping + day separators + resolved reply targets, in one pass.
    *
@@ -141,10 +190,12 @@ export function ChatPanel({
     let prev: ChatMessage | null = null;
     return messages.map((msg) => {
       const { startsGroup, daySeparator } = decideGrouping(prev, msg);
+      // A whisper never joins a run of public lines, or of another thread's: it would lose its tag.
+      const breaks = prev !== null && prev.thread !== msg.thread;
       prev = msg;
       return {
         msg,
-        startsGroup,
+        startsGroup: startsGroup || breaks,
         daySeparatorLabel: daySeparator === null ? null : formatDaySeparator(daySeparator, now),
         replyTarget: msg.replyTo ? byId.get(msg.replyTo) : undefined,
       };
@@ -162,7 +213,10 @@ export function ChatPanel({
   const actions = useMemo<ChatRowActions>(
     () => ({
       copy: (msg) => copyText(msg.text),
-      reply: (msg) => setReplyToId(msg.id),
+      reply: (msg) => {
+        if (msg.thread && channel !== 'whispers') setTo(threadMembers(msg.thread).slice(0, MAX_WHISPER_RECIPIENTS));
+        else setReplyToId(msg.id);
+      },
       delete: (msg) => {
         setReplyToId((cur) => (cur === msg.id ? null : cur));
         onDeleteLocal(msg.id);
@@ -177,9 +231,10 @@ export function ChatPanel({
       openImage: (msg) => {
         if (msg.image) setLightbox(msg.image);
       },
+      openWhisper: (msg) => onOpenWhisper?.(msg),
       keepPinned,
     }),
-    [onDeleteLocal, revealMessage, onLoadImage, keepPinned],
+    [onDeleteLocal, revealMessage, onLoadImage, keepPinned, channel, onOpenWhisper],
   );
 
   const matches = useMemo(
@@ -336,71 +391,87 @@ export function ChatPanel({
               {t.icon && <RoomIcon name={t.icon} size={12} className="chat-tab__icon" />}
               <span className="chat-tab__label">{t.label}</span>
               {t.unread && <span className="chat-tab__dot" aria-label="unread" />}
+              {!!t.count && <span className="chat-tab__count">{t.count}</span>}
             </button>
           ))}
         </div>
       )}
 
-      {searchOpen && (
-        <ChatSearchBar
-          query={query}
-          onChangeQuery={setQuery}
-          matchCount={matches.length}
-          activeIndex={matchIndex}
-          onStep={stepSearch}
-          onClose={closeSearch}
-        />
-      )}
+      {header}
 
-      <div className="chat-panel__log">
-        <div className="chat-panel__scroll" ref={scrollRef} onScroll={onScroll}>
-          {messages.length === 0 && <p className="chat-panel__empty">No messages yet</p>}
-          {rows.map(({ msg, startsGroup, daySeparatorLabel, replyTarget }) => (
-            <div key={msg.id} className="chat-msg-wrap">
-              {daySeparatorLabel && (
-                <div className="chat-day-sep">
-                  <span className="chat-day-sep__label">{daySeparatorLabel}</span>
+      {body ?? (
+        <>
+          {searchOpen && (
+            <ChatSearchBar
+              query={query}
+              onChangeQuery={setQuery}
+              matchCount={matches.length}
+              activeIndex={matchIndex}
+              onStep={stepSearch}
+              onClose={closeSearch}
+            />
+          )}
+
+          <div className="chat-panel__log">
+            <div className="chat-panel__scroll" ref={scrollRef} onScroll={onScroll}>
+              {messages.length === 0 && <p className="chat-panel__empty">No messages yet</p>}
+              {rows.map(({ msg, startsGroup, daySeparatorLabel, replyTarget }) => (
+                <div key={msg.id} className="chat-msg-wrap">
+                  {daySeparatorLabel && (
+                    <div className="chat-day-sep">
+                      <span className="chat-day-sep__label">{daySeparatorLabel}</span>
+                    </div>
+                  )}
+                  <ChatMessageRow
+                    msg={msg}
+                    replyTarget={replyTarget}
+                    identityFor={identityFor}
+                    startsGroup={startsGroup}
+                    fresh={msg.at >= mountedAtRef.current}
+                    flashing={flashId === msg.id}
+                    imageState={msg.image ? imageStateFor(msg.image.hash) : undefined}
+                    showAvatar={showAvatars}
+                    selfName={selfName}
+                    knownNames={knownNames}
+                    mentionColor={mentionColor}
+                    highlight={query}
+                    preview={!!msg.thread && channel !== 'whispers'}
+                    actions={actions}
+                  />
                 </div>
-              )}
-              <ChatMessageRow
-                msg={msg}
-                replyTarget={replyTarget}
-                identityFor={identityFor}
-                startsGroup={startsGroup}
-                fresh={msg.at >= mountedAtRef.current}
-                flashing={flashId === msg.id}
-                imageState={msg.image ? imageStateFor(msg.image.hash) : undefined}
-                showAvatar={showAvatars}
-                selfName={selfName}
-                knownNames={knownNames}
-                highlight={query}
-                actions={actions}
-              />
+              ))}
             </div>
-          ))}
-        </div>
 
-        {showJump && (
-          <button type="button" className="chat-jump-pill" onClick={jumpToLatest} title="Jump to latest">
-            <ArrowDown size={12} />
-            {unread > 0 && unread}
-            <span className="chat-jump-pill__label">{unread > 0 ? 'new' : 'Latest'}</span>
-          </button>
-        )}
-      </div>
+            {showJump && (
+              <button type="button" className="chat-jump-pill" onClick={jumpToLatest} title="Jump to latest">
+                <ArrowDown size={12} />
+                {unread > 0 && unread}
+                <span className="chat-jump-pill__label">{unread > 0 ? 'new' : 'Latest'}</span>
+              </button>
+            )}
+          </div>
 
-      <ChatComposer
-        onSend={onSend}
-        disabled={chatOff}
-        imagesEnabled={imagesEnabled}
-        attachRef={attachRef}
-        memberNames={memberNames}
-        replyToId={replyToId}
-        replyToName={replyTarget ? identityFor(replyTarget).name : ''}
-        replyToText={replyTarget ? replyTarget.text.slice(0, REPLY_EXCERPT_LEN) : ''}
-        onCancelReply={cancelReply}
-        onHeightChange={keepPinned}
-      />
+          <ChatComposer
+            onSend={onSend}
+            disabled={chatOff}
+            imagesEnabled={imagesEnabled}
+            attachRef={attachRef}
+            memberNames={memberNames}
+            replyToId={replyToId}
+            replyToName={replyTarget ? identityFor(replyTarget).name : ''}
+            replyToColor={replyTarget ? identityFor(replyTarget).color : undefined}
+            mentionColor={mentionColor}
+            replyToText={replyTarget ? replyTarget.text.slice(0, REPLY_EXCERPT_LEN) : ''}
+            onCancelReply={cancelReply}
+            placeholder={placeholder}
+            whisper={
+              onWhisper && candidates && channel !== 'whispers'
+                ? { to, onToChange: setTo, candidates, lastMembers: lastWhisperMembers ?? [], onSend: onWhisper }
+                : undefined
+            }
+          />
+        </>
+      )}
 
       {/* Portaled: the panel is a size container, and containment makes it the
           containing block for this fixed menu, which would then hang from the

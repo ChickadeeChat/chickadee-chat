@@ -118,6 +118,7 @@ export interface InvokeChannels {
   'chickadee:stop-screen-audio-capture': () => Promise<void>;
 
   'chickadee:chat-history-load': (spaceId: string, roomId: string) => Promise<StoredChatMessage[]>;
+  'chickadee:chat-history-load-whispers': (spaceId: string) => Promise<Record<string, StoredChatMessage[]>>;
   'chickadee:chat-history-clear': (spaceId?: string, roomId?: string) => Promise<void>;
   'chickadee:chat-history-stats': () => Promise<{ bytes: number; rooms: number }>;
 

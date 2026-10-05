@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { notify, type NotifyKind } from './notify';
 import { writeSetting } from './settings';
 
-const KINDS: NotifyKind[] = ['mention', 'transfer', 'presence', 'shared-folder'];
+const KINDS: NotifyKind[] = ['mention', 'whisper', 'transfer', 'presence', 'shared-folder'];
 const SETTING = {
   mention: 'notifyMentions',
+  whisper: 'notifyWhispers',
   transfer: 'notifyTransfers',
   presence: 'presenceNotifyEnabled',
   'shared-folder': 'notifySharedFolder',

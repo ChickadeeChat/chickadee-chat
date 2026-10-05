@@ -251,6 +251,7 @@ export const ROWS = declareRows({
 
   doNotDisturb: { tab: 'notifications', label: 'Do Not Disturb', hint: 'Managed from your avatar menu. Silences desktop notifications and incoming sounds while active. Mic cues and system alerts still play.', keywords: ['dnd', 'do not disturb', 'busy', 'silence', 'quiet', 'status'] },
   notifyMentions: { tab: 'notifications', section: 'section-notify-desktop', label: 'Mentions', hint: 'When someone names you in chat.', keywords: ['mention notifications', 'mention', 'mentions', 'ping', 'notification', 'desktop', 'toast', 'named', 'at', 'chat', 'alert'] },
+  notifyWhispers: { tab: 'notifications', section: 'section-notify-desktop', label: 'Whispers', hint: 'When someone whispers you.', keywords: ['whisper notifications', 'whisper', 'whispers', 'private', 'direct', 'dm', 'message', 'notification', 'desktop', 'toast', 'chat', 'alert'] },
   notifyTransfers: { tab: 'notifications', section: 'section-notify-desktop', label: 'File transfers', hint: "An incoming offer, or a Trusted File Sender's transfer starting.", keywords: ['file transfer notifications', 'file', 'files', 'transfer', 'notification', 'desktop', 'toast', 'incoming', 'offer', 'download', 'alert'] },
   notifySharedFolder: { tab: 'notifications', section: 'section-notify-desktop', label: 'Shared folder downloads', hint: 'Someone starting a download from your shared folder.', keywords: ['shared folder notifications', 'shared folder', 'download', 'notification', 'desktop', 'toast', 'alert', 'files'] },
   presenceNotifyEnabled: { tab: 'notifications', section: 'section-notify-desktop', label: 'Someone arrives', hint: 'Notify when someone joins your room.', keywords: ['notify when unfocused', 'join', 'arrival', 'notification', 'desktop', 'toast', 'unfocused', 'background', 'game', 'presence', 'alert'] },
@@ -346,6 +347,8 @@ export const UNSEARCHABLE_SETTINGS: readonly SettingKey[] = [
   // Per-peer data, muted and unmuted from the panel header and the user menu.
   'soundboardMutedUsers',
   'soundboardCollapsedGroups',
+  // Muted and named from the Whispers tab's thread list.
+  'whisperThreadPrefs',
 ];
 
 export interface SearchEntry {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatImageMeta, ChatImageMime, Peer } from '@chickadee/shared';
+import type { ChatImageMeta, Peer } from '@chickadee/shared';
 import type { ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import { replayToMessage } from '../lib/chatMerge';
@@ -7,7 +7,10 @@ import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
 import { SPACE_CHAT_KEY, useChatLog } from './useChatLog';
-import { useChatImages, type ChatImages } from './useChatImages';
+import { useChatImages, type ChatImages, type OwnChatImage } from './useChatImages';
+import { useWhispers, type Whispers } from './useWhispers';
+import { mergeChatMessages } from '../lib/chatMerge';
+import { previewLog } from '../lib/whisper';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
 import { speakChat } from '../lib/tts';
@@ -16,7 +19,7 @@ import { onSettingChange, readSetting } from '../lib/settings';
 import { readPresence } from '../lib/presence';
 
 interface UseChatArgs {
-  signaling: Pick<Signaling, 'subscribe' | 'send'>;
+  signaling: Pick<Signaling, 'subscribe' | 'send' | 'setMirror'>;
   iceServers: RTCIceServer[];
   displayName: string;
   /** Local user's stable identity — the key every message is attributed by. */
@@ -32,6 +35,8 @@ interface UseChatArgs {
   enabled: boolean;
   /** The owner's Space chat switch: off, a room shows its own channel alone, and Space unread stops counting. */
   spaceChatOff: boolean;
+  /** The room's chat feature is off: its log shows no whisper previews. */
+  roomChatOff: boolean;
   /** Focus gain clears the taskbar badge, which counts what arrived while the window was elsewhere. */
   windowFocused: boolean;
   /**
@@ -42,7 +47,7 @@ interface UseChatArgs {
   spawnFloat: FloatParticles['spawn'];
 }
 
-export type ChatChannel = 'space' | 'room';
+export type ChatChannel = 'space' | 'room' | 'whispers';
 
 export interface ChannelLog {
   messages: ChatMessage[];
@@ -53,10 +58,11 @@ export interface ChannelLog {
 export interface Chat {
   space: ChannelLog;
   room: ChannelLog;
+  whispers: Whispers;
   /** The channel on screen: the Space's whenever there is no room. */
   channel: ChatChannel;
   setChannel: (channel: ChatChannel) => void;
-  /** Both channels' unread, for the title-bar badge. */
+  /** Every channel's unread, whispers included, for the title-bar badge. */
   unread: number;
   /** Sends on the channel on screen. */
   sendChat: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
@@ -94,10 +100,11 @@ export function useChat({
   roomId,
   enabled,
   spaceChatOff,
+  roomChatOff,
   windowFocused,
   spawnFloat,
 }: UseChatArgs): Chat {
-  const { subscribe, send } = signaling;
+  const { subscribe, send, setMirror } = signaling;
 
   const [persist] = useSetting('chatHistoryPersist');
   const spaceLog = useChatLog({ spaceId, logKey: spaceId ? SPACE_CHAT_KEY : null, enabled, persist });
@@ -105,7 +112,8 @@ export function useChat({
   const [taskbarUnread, setTaskbarUnread] = useState(0);
 
   const [picked, setPicked] = useState<ChatChannel>('room');
-  const channel: ChatChannel = roomId ? (spaceChatOff ? 'room' : picked) : 'space';
+  const channel: ChatChannel =
+    picked === 'whispers' ? 'whispers' : roomId ? (spaceChatOff ? 'room' : picked) : 'space';
   useEffect(() => {
     if (roomId) setPicked('room');
   }, [roomId]);
@@ -139,21 +147,44 @@ export function useChat({
   const { append: appendSpace, merge: mergeSpace, deleteLocal: deleteSpace, clearView: clearSpace, setUnread: setSpaceUnread } = spaceLog;
   const { append: appendRoom, merge: mergeRoom, deleteLocal: deleteRoom, clearView: clearRoomView, setUnread: setRoomUnread } = roomLog;
 
+  // Built after useChatImages, which needs the whisper logs' own images first.
+  const queueImageRef = useRef<ChatImages['queueFromMessage']>(() => {});
+  const previewKey = previewLog({ roomId, roomChatOff, spaceChatOff });
+  const whispers = useWhispers({
+    signaling,
+    userId,
+    displayName,
+    spaceId,
+    enabled,
+    persist,
+    previewKey,
+    previewOnScreen: () => channelRef.current === (roomIdRef.current ? 'room' : 'space'),
+    whispersOnScreen: () => channelRef.current === 'whispers',
+    bumpTaskbar: () => setTaskbarUnread((c) => c + 1),
+    queueImage: (image, fromUserId) => queueImageRef.current(image, fromUserId),
+  });
+  const { clear: clearWhispers, markOpenSeen } = whispers;
+
+  // Peers see Chat off as "cannot be whispered", in the picker and the To row alike.
+  useEffect(() => setMirror('whisper-state', { off: !enabled }), [setMirror, enabled]);
+
   const clearView = useCallback(() => {
     clearSpace();
     clearRoomView();
-  }, [clearSpace, clearRoomView]);
+    clearWhispers();
+  }, [clearSpace, clearRoomView, clearWhispers]);
   useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearView(); }), [clearView]);
 
   // Opening the panel reads what the badge was counting, whoever opens it. So
   // does moving to a channel while it is open.
-  useEffect(
-    () => onSettingChange('chatVisible', (open) => { if (open) (channelRef.current === 'space' ? setSpaceUnread : setRoomUnread)(0); }),
-    [setSpaceUnread, setRoomUnread],
+  const markSeen = useCallback(
+    (shown: ChatChannel) => (shown === 'whispers' ? markOpenSeen() : (shown === 'space' ? setSpaceUnread : setRoomUnread)(0)),
+    [markOpenSeen, setSpaceUnread, setRoomUnread],
   );
+  useEffect(() => onSettingChange('chatVisible', (open) => { if (open) markSeen(channelRef.current); }), [markSeen]);
   useEffect(() => {
-    if (readSetting('chatVisible')) (channel === 'space' ? setSpaceUnread : setRoomUnread)(0);
-  }, [channel, setSpaceUnread, setRoomUnread]);
+    if (readSetting('chatVisible')) markSeen(channel);
+  }, [channel, markSeen]);
 
   const [badgeOn] = useSetting('badgeNotificationsEnabled');
   useEffect(() => {
@@ -173,15 +204,19 @@ export function useChat({
    * live buffer. Possessing a hash in the cache is not authorization to hand it
    * out — the cache also holds images pulled from other people, in other rooms
    * and other Spaces. Retracts for free on "Delete for me", a Space switch, chat
-   * being turned off, and the MAX_MESSAGES slice.
+   * being turned off, and the MAX_MESSAGES slice. A whisper's image goes only to
+   * its thread, unless the same image was also posted openly.
    */
   const ownImages = useMemo(() => {
-    const out = new Map<string, ChatImageMime>();
+    const out = new Map<string, OwnChatImage>();
+    for (const t of whispers.threads) {
+      for (const m of t.messages) if (m.self && m.image) out.set(m.image.hash, { mime: m.image.mime, members: t.members });
+    }
     for (const log of [spaceLog.messages, roomLog.messages]) {
-      for (const m of log) if (m.self && m.image) out.set(m.image.hash, m.image.mime);
+      for (const m of log) if (m.self && m.image) out.set(m.image.hash, { mime: m.image.mime });
     }
     return out;
-  }, [spaceLog.messages, roomLog.messages]);
+  }, [spaceLog.messages, roomLog.messages, whispers.threads]);
   const [imageMode] = useSetting('chatImageDownload');
   const { queueFromMessage, loadImage, probe, stateFor } = useChatImages({
     send,
@@ -192,13 +227,15 @@ export function useChat({
     spaceId,
     ownImages,
   });
+  queueImageRef.current = queueFromMessage;
 
   // Probes every image in the logs; `probe` skips hashes it has asked about. This
   // is what resolves a RESTORED message whose bytes are still on disk: restored
   // images are deliberately never auto-pulled, so nothing else would mark them ready.
   useEffect(() => {
-    probe([...spaceLog.messages, ...roomLog.messages].flatMap((m) => (m.image ? [m.image] : [])));
-  }, [spaceLog.messages, roomLog.messages, probe]);
+    const all = [spaceLog.messages, roomLog.messages, ...whispers.threads.map((t) => t.messages)].flat();
+    probe(all.flatMap((m) => (m.image ? [m.image] : [])));
+  }, [spaceLog.messages, roomLog.messages, whispers.threads, probe]);
 
   // Inbound chat / reactions from other peers, and the catch-up replay in a welcome.
   useEffect(() => {
@@ -284,7 +321,8 @@ export function useChat({
     (text: string, replyTo?: string, image?: ChatImageMeta) => {
       const trimmed = text.trim();
       // An image-only post has no text, so emptiness alone is no longer a drop.
-      if (!trimmed && !image) return;
+      // Never from the Whispers tab, whose composer sends with `whispers.send`: this would post it openly.
+      if ((!trimmed && !image) || channelRef.current === 'whispers') return;
       const space = channelRef.current === 'space';
       const message: ChatMessage = {
         id: nextSelfId(),
@@ -318,9 +356,29 @@ export function useChat({
     [send, spawnFloat],
   );
 
+  // A preview's id is its whisper's, so deleting one from a room log deletes the whisper.
+  const { deleteMessage: deleteWhisper } = whispers;
   const deleteLocal = useCallback(
-    (id: string) => (channelRef.current === 'space' ? deleteSpace : deleteRoom)(id),
-    [deleteSpace, deleteRoom],
+    (id: string) => {
+      if (!deleteWhisper(id)) (channelRef.current === 'space' ? deleteSpace : deleteRoom)(id);
+    },
+    [deleteSpace, deleteRoom, deleteWhisper],
+  );
+
+  // Each log as shown: its own lines, plus the whispers that previewed in it.
+  const withPreviews = (log: ChatMessage[], key: string | null): ChatMessage[] => {
+    const previews = key ? whispers.threads.flatMap((t) => t.messages.filter((m) => m.shownIn === key)) : [];
+    return previews.length ? mergeChatMessages(log, previews) : log;
+  };
+  const spaceMessages = useMemo(
+    () => withPreviews(spaceLog.messages, SPACE_CHAT_KEY),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [spaceLog.messages, whispers.threads],
+  );
+  const roomMessages = useMemo(
+    () => withPreviews(roomLog.messages, roomId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [roomLog.messages, whispers.threads, roomId],
   );
 
   // The live buffer has to go too when it is this room: it is still on screen,
@@ -332,11 +390,12 @@ export function useChat({
   };
 
   return {
-    space: { messages: spaceLog.messages, unread: spaceLog.unread },
-    room: { messages: roomLog.messages, unread: roomLog.unread },
+    space: { messages: spaceMessages, unread: spaceLog.unread },
+    room: { messages: roomMessages, unread: roomLog.unread },
+    whispers,
     channel,
     setChannel: setPicked,
-    unread: (spaceChatOff ? 0 : spaceLog.unread) + roomLog.unread,
+    unread: (spaceChatOff ? 0 : spaceLog.unread) + roomLog.unread + whispers.unread,
     sendChat,
     react,
     deleteLocal,

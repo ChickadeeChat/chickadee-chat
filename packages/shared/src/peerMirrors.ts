@@ -33,6 +33,7 @@ export type PeerMirrorType =
   | 'name-state'
   | 'soundboard-manifest-state'
   | 'shared-folder-state'
+  | 'whisper-state'
   | 'sink-state';
 
 /** What travels: the message minus its discriminant, which the relay re-stamps. */
@@ -167,6 +168,13 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     patch: (p) => ({ sharedFolder: p.shared }),
     delta: (userId, peer) => ({ type: 'space-peer-shared-folder', userId, shared: peer.sharedFolder }),
     join: (p) => ({ sharedFolder: p.shared }),
+  },
+  'whisper-state': {
+    scope: 'space-delta',
+    wire: (m) => ({ off: Boolean(m.off) }),
+    patch: (p) => ({ whispersOff: p.off }),
+    delta: (userId, peer) => ({ type: 'space-peer-whispers', userId, off: peer.whispersOff }),
+    join: (p) => ({ whispersOff: p.off }),
   },
   'sink-state': {
     scope: 'room',

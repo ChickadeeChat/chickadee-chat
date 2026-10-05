@@ -1,7 +1,7 @@
 import { isPeerMirror, type ClientMessage } from '@chickadee/shared';
 import type { Connection } from '../state';
 import { handleJoinRoom, relay } from './room';
-import { applyPeerMirror, handleChat } from './mirrors';
+import { applyPeerMirror, handleChat, handleWhisper } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
 import { handleSoundboardTrigger } from './soundboard';
 import { isSpaceRelay, relaySpaceMessage } from './spaceRelay';
@@ -77,5 +77,7 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls, msg.spaceName, msg.sharedFoldersOff, msg.spaceChatOff);
   } else if (msg.type === 'chat') {
     handleChat(conn, msg);
+  } else if (msg.type === 'whisper') {
+    handleWhisper(conn, msg);
   }
 }

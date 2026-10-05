@@ -36,6 +36,7 @@ function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
     videoSubscriptions: [],
     soundboardClips: [],
     sharedFolder: false,
+    whispersOff: false,
     ...over,
   };
 }
@@ -459,12 +460,20 @@ describe('applyPresenceUpdate — space presence deltas', () => {
     expect(patched.avatarDataUrl).toBe('data:image/webp;base64,AAA');
   });
 
+  it('a whispers delta patches only the flag', () => {
+    const peer = makePeer({ id: 'a', status: 'idle' });
+    const next = applyPresenceUpdate(stateWith(peer), { type: 'space-peer-whispers', userId: 'uid-a', off: true } as ServerMessage);
+    expect(next.spacePresence[0].peer.whispersOff).toBe(true);
+    expect(next.spacePresence[0].peer.status).toBe('idle');
+  });
+
   it('a delta for an unknown user is a no-op, not an insert', () => {
     const start = stateWith(makePeer({ id: 'a' }));
     for (const msg of [
       { type: 'space-peer-status', userId: 'uid-ghost', status: 'idle', customStatus: null },
       { type: 'space-peer-soundboard', userId: 'uid-ghost', clips: [] },
       { type: 'space-peer-shared-folder', userId: 'uid-ghost', shared: true },
+      { type: 'space-peer-whispers', userId: 'uid-ghost', off: true },
     ]) {
       expect(applyPresenceUpdate(start, msg as ServerMessage)).toBe(start);
     }

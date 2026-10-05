@@ -1,4 +1,4 @@
-import { AlertTriangle, Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, Music, UserX, Volume2, VolumeX } from 'lucide-react';
+import { AlertTriangle, Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, MessageSquare, Music, UserX, Volume2, VolumeX } from 'lucide-react';
 import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { toggleTrustedSender, toggleTrustedViewer } from '../hooks/useFileTransferGlue';
 import { useSetting } from '../hooks/useSetting';
@@ -30,6 +30,8 @@ interface UserContextMenuProps {
   /** Set only for someone in your room, where a level applies right now. */
   volume?: number;
   onVolumeChange?: (volume: number) => void;
+  /** Present for an online member other than yourself who has Chat on. */
+  onWhisper?: (userId: string) => void;
   /** Present for an online member other than yourself. */
   onSendFile?: (userId: string) => void;
   /** Present when their shared folder is open to this client. */
@@ -69,6 +71,7 @@ export function UserContextMenu({
   voiceMuted,
   volume,
   onVolumeChange,
+  onWhisper,
   onSendFile,
   onBrowseFolder,
   showModMute,
@@ -92,7 +95,7 @@ export function UserContextMenu({
   const showTrustViewer = !isSelf && sharingEnabled;
   const sbMuted = mutedUsers.includes(menu.userId);
   const ban = useArmThenConfirm();
-  const hasGeneral = showLocalMute || showModMute || showKickRoom;
+  const hasGeneral = showLocalMute || showModMute || showKickRoom || Boolean(onWhisper);
   const hasFileItems = Boolean(onSendFile || onBrowseFolder || showTrustSender || showTrustViewer);
 
   // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button): a
@@ -124,6 +127,18 @@ export function UserContextMenu({
         )}
         {volume !== undefined && onVolumeChange && (hasGeneral || hasFileItems || showKickSpace || showBan) && (
           <hr className="ctx-menu__divider" />
+        )}
+        {onWhisper && (
+          <button
+            className="menu-item"
+            onClick={() => {
+              onWhisper(menu.userId);
+              onClose();
+            }}
+          >
+            <MessageSquare size={14} />
+            Whisper to {menu.name}
+          </button>
         )}
         {showLocalMute && (
           <button

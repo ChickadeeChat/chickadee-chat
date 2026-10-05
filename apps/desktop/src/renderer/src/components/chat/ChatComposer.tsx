@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CornerUpLeft, ImagePlus, SendHorizontal, X } from 'lucide-react';
-import { CHAT_MAX_LEN, type ChatImageMeta } from '@chickadee/shared';
+import { CornerUpLeft, Plus, SendHorizontal, X } from 'lucide-react';
+import { CHAT_MAX_LEN, MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from '@chickadee/shared';
 import { MAX_CHAT_IMAGE_ATTACHMENTS, ingestChatImage } from '../../lib/chatImageIngest';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { EmojiPickerPopover } from '../EmojiPickerPopover';
@@ -13,12 +13,30 @@ import { contextMenuAnchor } from '../ContextMenu';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { ChatInputContextMenu, type ChatInputMenuTarget } from './ChatInputContextMenu';
 import { useSetting } from '../../hooks/useSetting';
+import { parseWhisperCommand, resolveWhisperName } from '../../lib/whisper';
+import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
+import { WhisperToRow } from './WhisperToRow';
+import { ComposerPlusMenu } from './ComposerPlusMenu';
+import { ChatStrip } from './ChatStrip';
+
+/** Present only on a Room or Space channel, where a message can be whispered instead. */
+export interface ComposerWhisper {
+  /** The sticky recipients; empty sends openly. */
+  to: string[];
+  onToChange: (to: string[]) => void;
+  candidates: WhisperCandidate[];
+  /** Members of the last thread whispered to us, for `/r`. */
+  lastMembers: string[];
+  onSend: (members: string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
+}
+
+const NO_RECIPIENTS: string[] = [];
 
 interface ChatComposerProps {
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
   /** Which switch has chat off, the room's or the Space's: the draft stays, but nothing sends. */
   disabled: false | 'room' | 'space';
-  /** Off hides the attach button and refuses paste/drop, matching the master chat switch. */
+  /** Off drops Attach image from the + menu and refuses paste/drop, matching the master chat switch. */
   imagesEnabled: boolean;
   /** Filled with this composer's file-attach entry point, so the panel's drop zone can reach it without a re-render. */
   attachRef: React.MutableRefObject<((files: File[]) => void) | null>;
@@ -26,10 +44,15 @@ interface ChatComposerProps {
   memberNames: string[];
   replyToId: string | null;
   replyToName: string;
+  /** The replied-to sender's accent, for their name. */
+  replyToColor?: string;
+  /** A name's person accent, for the mention and `/w` pickers. */
+  mentionColor?: (name: string) => string | undefined;
   replyToText: string;
   onCancelReply: () => void;
-  /** Fired when the textarea's height changes, so the log can re-pin if stuck. */
-  onHeightChange: () => void;
+  /** Replaces the default input text, enabled or disabled. */
+  placeholder?: string;
+  whisper?: ComposerWhisper;
 }
 
 /**
@@ -45,10 +68,17 @@ export function ChatComposer({
   memberNames,
   replyToId,
   replyToName,
+  replyToColor,
+  mentionColor,
   replyToText,
   onCancelReply,
-  onHeightChange,
+  placeholder,
+  whisper,
 }: ChatComposerProps): React.JSX.Element {
+  // With chat off the To row is hidden and nothing whispers.
+  const w = disabled ? undefined : whisper;
+  const to = w?.to ?? NO_RECIPIENTS;
+  const toNames = to.map((id) => w?.candidates.find((c) => c.userId === id)?.name ?? 'Someone').join(', ');
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<ChatImageMeta[]>([]);
   const [triggerEmoji, setTriggerEmoji] = useState('😊');
@@ -56,7 +86,8 @@ export function ChatComposer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
-  const [mention, setMention] = useState<{ start: number; candidates: string[] } | null>(null);
+  const [plusAnchor, setPlusAnchor] = useState<DOMRect | null>(null);
+  const [mention, setMention] = useState<{ start: number; candidates: string[]; whisper?: boolean } | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [contextMenu, setContextMenu] = useState<
     (ChatInputMenuTarget & { selectionStart: number; selectionEnd: number }) | null
@@ -78,32 +109,48 @@ export function ChatComposer({
     textareaRef.current?.focus();
   }, []);
 
-  // Focus the input when a reply is started, so you can just type.
+  // Focus the input when a reply or a whisper's recipients are set, so you can just type.
+  const toKey = to.join();
   useEffect(() => {
-    if (replyToId) textareaRef.current?.focus();
-  }, [replyToId]);
+    if (replyToId || toKey) textareaRef.current?.focus();
+  }, [replyToId, toKey]);
 
-  const prevHeightRef = useRef(0);
-
-  // The textarea sizes itself (`field-sizing: content` in styles.css), so this
-  // only reports a change. A JS autogrow re-measured on typing alone, and a
-  // panel opened squeezed locked it at its tallest.
-  useEffect(() => {
-    const height = textareaRef.current?.offsetHeight ?? 0;
-    if (prevHeightRef.current && prevHeightRef.current !== height) onHeightChange();
-    prevHeightRef.current = height;
-  }, [input, replyToId, onHeightChange]);
+  const addRecipient = (userId: string): string[] =>
+    to.includes(userId) || to.length >= MAX_WHISPER_RECIPIENTS ? to : [...to, userId];
 
   function submit(): void {
-    const text = input.trim();
+    let text = input.trim();
     if (!text && attachments.length === 0) return;
+    let members: string[] | null = to.length > 0 ? to : null;
+    const cmd = w && attachments.length === 0 ? parseWhisperCommand(text) : null;
+    if (w && cmd) {
+      if (cmd.kind === 'w') {
+        const hit = resolveWhisperName(cmd.rest, w.candidates.filter((c) => c.reachable));
+        if (!hit) return;
+        members = addRecipient(hit.userId);
+        text = hit.rest;
+      } else {
+        const known = w.lastMembers.filter((id) => w.candidates.some((c) => c.userId === id)).slice(0, MAX_WHISPER_RECIPIENTS);
+        if (known.length === 0) return;
+        members = known;
+        text = cmd.rest;
+      }
+      w.onToChange(members);
+      if (!text) {
+        setInput('');
+        setMention(null);
+        return;
+      }
+    }
+    const sendOut = (t: string, replyTo?: string, image?: ChatImageMeta): void =>
+      members && w ? w.onSend(members, t, replyTo, image) : onSend(t, replyTo, image);
     if (attachments.length === 0) {
-      onSend(text, replyToId ?? undefined);
+      sendOut(text, replyToId ?? undefined);
     } else {
       // One image per message: sender grouping collapses the run into one
       // header, so a multi-image post still reads as a single post.
       attachments.forEach((image, i) =>
-        onSend(i === 0 ? text : '', i === 0 ? (replyToId ?? undefined) : undefined, image),
+        sendOut(i === 0 ? text : '', i === 0 ? (replyToId ?? undefined) : undefined, image),
       );
     }
     setInput('');
@@ -112,7 +159,7 @@ export function ChatComposer({
     onCancelReply();
   }
 
-  /** Paste, drop and the attach button all land here. */
+  /** Paste, drop and the + menu's Attach image all land here. */
   const attachFiles = useCallback(
     async (files: File[]): Promise<void> => {
       const images = files.filter((f) => f.type.startsWith('image/'));
@@ -148,6 +195,13 @@ export function ChatComposer({
 
   /** Recompute the mention picker from the draft + caret after any edit. */
   function syncMention(text: string, caret: number): void {
+    if (w && /^\/w\s/i.test(text)) {
+      const query = text.slice(3).trimStart().toLowerCase();
+      const names = w.candidates.filter((c) => c.reachable && c.name.toLowerCase().startsWith(query)).map((c) => c.name);
+      setMention(names.length > 0 ? { start: 0, candidates: names, whisper: true } : null);
+      setMentionIndex(0);
+      return;
+    }
     const q = findMentionQuery(text, caret);
     if (!q) {
       setMention(null);
@@ -165,6 +219,13 @@ export function ChatComposer({
   function pickMention(name: string): void {
     const el = textareaRef.current;
     if (!el || !mention) return;
+    if (mention.whisper) {
+      const hit = w?.candidates.find((c) => c.reachable && c.name === name);
+      if (hit) w!.onToChange(addRecipient(hit.userId));
+      setInput('');
+      setMention(null);
+      return;
+    }
     const caret = el.selectionStart ?? el.value.length;
     const next = applyMention(el.value, mention.start, caret, name);
     setInput(next.text);
@@ -221,6 +282,19 @@ export function ChatComposer({
       e.stopPropagation();
       onCancelReply();
       return;
+    }
+    if (w && to.length > 0 && input === '') {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        w.onToChange([]);
+        return;
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        w.onToChange(to.slice(0, -1));
+        return;
+      }
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -282,33 +356,10 @@ export function ChatComposer({
     }, 0);
   }
 
+  const docked = !!mention || !!replyToId || to.length > 0;
+
   return (
     <div className="chat-composer">
-      {mention && (
-        <MentionAutocomplete
-          candidates={mention.candidates}
-          activeIndex={mentionIndex}
-          onPick={pickMention}
-          onHover={setMentionIndex}
-        />
-      )}
-
-      {replyToId && (
-        <div className="chat-composer__reply">
-          <CornerUpLeft size={11} />
-          <span className="chat-composer__reply-name">{replyToName}</span>
-          <span className="chat-composer__reply-text">{replyToText}</span>
-          <button
-            type="button"
-            className="icon-btn icon-btn--sm"
-            onClick={onCancelReply}
-            aria-label="Cancel reply"
-          >
-            <X size={12} />
-          </button>
-        </div>
-      )}
-
       {attachments.length > 0 && (
         <div className="chat-attachments">
           {attachments.map((image) => (
@@ -327,33 +378,51 @@ export function ChatComposer({
         </div>
       )}
 
+      {/* Docked onto the bar while a feature uses it, so the log makes room instead of being covered. */}
+      {docked && (
+        <div className="chat-composer__dock">
+          {mention && (
+            <MentionAutocomplete
+              candidates={mention.candidates}
+              activeIndex={mentionIndex}
+              onPick={pickMention}
+              onHover={setMentionIndex}
+              whisper={mention.whisper}
+              colorOf={mentionColor}
+            />
+          )}
+          {replyToId && (
+            <ChatStrip
+              className="chat-composer__reply"
+              icon={<CornerUpLeft aria-hidden="true" />}
+              label="Replying to"
+              contentKey={`${replyToId}\n${replyToName}`}
+            >
+              <span className="chat-composer__reply-name" style={{ '--who': replyToColor } as React.CSSProperties} data-fit>
+                {replyToName}
+              </span>
+              <span className="chat-composer__reply-text">{replyToText}</span>
+              <button type="button" className="whisper-pill__x" onClick={onCancelReply} aria-label="Cancel reply">
+                <X size={10} />
+              </button>
+            </ChatStrip>
+          )}
+          {w && <WhisperToRow to={to} candidates={w.candidates} onChange={w.onToChange} />}
+        </div>
+      )}
+
       <div className="chat-panel__input-row">
-        {imagesEnabled && (
+        {(imagesEnabled || w) && (
           <button
             className="emoji-trigger-btn"
-            onClick={pickImages}
-            aria-label="Attach an image"
-            title="Attach an image"
+            disabled={!!disabled}
+            onClick={(e) => setPlusAnchor(plusAnchor ? null : e.currentTarget.getBoundingClientRect())}
+            aria-label="More"
+            title={w ? 'Attach an image or whisper' : 'Attach an image'}
           >
-            <ImagePlus size={14} />
+            <Plus size={16} />
           </button>
         )}
-        <button
-          className="emoji-trigger-btn"
-          disabled={!!disabled}
-          onClick={(e) => {
-            setPickerAnchor(e.currentTarget.getBoundingClientRect());
-            setPickerOpen((prev) => !prev);
-          }}
-          onMouseEnter={() => {
-            cancelCloseTimeout();
-            setTriggerEmoji((prev) => getRandomEmoji(prev));
-          }}
-          onMouseLeave={startCloseTimeout}
-          aria-label="Choose emoji"
-        >
-          {triggerEmoji}
-        </button>
         <textarea
           ref={textareaRef}
           spellCheck={chatSpellCheck}
@@ -395,19 +464,45 @@ export function ChatComposer({
             e.preventDefault();
             void attachFiles(files);
           }}
-          placeholder={disabled ? `Chat is off for this ${disabled}` : 'Message…'}
+          placeholder={placeholder ?? (disabled ? `Chat is off for this ${disabled}` : to.length > 0 ? `Whisper to ${toNames}…` : 'Message…')}
           disabled={!!disabled}
           maxLength={CHAT_MAX_LEN}
         />
+        <button
+          className="emoji-trigger-btn chat-panel__emoji-btn"
+          disabled={!!disabled}
+          onClick={(e) => {
+            setPickerAnchor(e.currentTarget.getBoundingClientRect());
+            setPickerOpen((prev) => !prev);
+          }}
+          onMouseEnter={() => {
+            cancelCloseTimeout();
+            setTriggerEmoji((prev) => getRandomEmoji(prev));
+          }}
+          onMouseLeave={startCloseTimeout}
+          aria-label="Choose emoji"
+        >
+          {triggerEmoji}
+        </button>
+        <span className="chat-panel__input-divider" aria-hidden="true" />
         <button
           className="send-btn"
           onClick={submit}
           aria-label="Send"
           disabled={!!disabled || (!input.trim() && attachments.length === 0)}
         >
-          <SendHorizontal size={14} />
+          <SendHorizontal size={18} />
         </button>
       </div>
+
+      {plusAnchor && (
+        <ComposerPlusMenu
+          anchorRect={plusAnchor}
+          onClose={() => setPlusAnchor(null)}
+          onAttach={imagesEnabled ? pickImages : undefined}
+          whisper={w ? { to, candidates: w.candidates, onChange: w.onToChange } : undefined}
+        />
+      )}
 
       {pickerOpen && pickerAnchor && (
         <EmojiPickerPopover

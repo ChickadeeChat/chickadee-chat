@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatImageMeta, ChatImageMime, ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { ChatImageMeta, ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { resetPresence, writePresence } from '../lib/presence';
-import { useChatImages, type ChatImagesArgs } from './useChatImages';
+import { useChatImages, type ChatImagesArgs, type OwnChatImage } from './useChatImages';
 
 const chatImages = {
   hasMany: vi.fn(),
@@ -48,7 +48,7 @@ const PEERS = [
   { id: 'peer-a', userId: 'user-a' },
   { id: 'peer-b', userId: 'user-b' },
 ] as Peer[];
-const MINE = new Map<string, ChatImageMime>([['mine', 'image/webp']]);
+const MINE = new Map<string, OwnChatImage>([['mine', { mime: 'image/webp' }]]);
 
 const image = (hash: string): ChatImageMeta => ({ hash, mime: 'image/webp', width: 10, height: 10, sizeBytes: 4 });
 
@@ -188,6 +188,17 @@ describe('chat images: serving', () => {
     expect(chatImages.hasMany).not.toHaveBeenCalled();
     expect(chatImages.read).not.toHaveBeenCalled();
     expect(FakePeerConnection.instances).toHaveLength(0);
+  });
+
+  it("serves a whisper's image to its thread's members alone", async () => {
+    const m = mount({ ownImages: new Map([['mine', { mime: 'image/webp', members: ['user-b'] }]]) });
+    m.deliver('peer-a', request('r1'));
+    m.deliver('peer-b', request('r2'));
+    await flush();
+    expect(m.ofType('chat-image-fetch-cancel')).toEqual([
+      { type: 'chat-image-fetch-cancel', to: 'peer-a', requestId: 'r1', reason: 'unavailable' },
+    ]);
+    expect(FakePeerConnection.instances).toHaveLength(1);
   });
 
   it('opens two links, queues sixteen more requests, turns the next away busy, and drains as links end', async () => {

@@ -1,6 +1,6 @@
 /** No Electron imports, so it stays unit-testable — the usual logic/wiring split. */
 
-import { sanitizeChatImage, type StoredChatMessage } from '@chickadee/shared';
+import { WHISPER_LOG_PREFIX, sanitizeChatImage, type StoredChatMessage } from '@chickadee/shared';
 
 export type { StoredChatMessage };
 
@@ -13,7 +13,8 @@ export interface ChatLogStore {
 }
 
 export const MAX_PERSISTED_MESSAGES_PER_ROOM = 200;
-export const MAX_PERSISTED_ROOMS = 20;
+/** Whisper threads count as logs too; the byte budget below is what bounds the file. */
+export const MAX_PERSISTED_ROOMS = 40;
 /** The per-room and per-count caps bound the common case; this bounds the pathological one (many rooms of maximum-length messages). */
 export const MAX_CHAT_HISTORY_BYTES = 2 * 1024 * 1024;
 
@@ -54,6 +55,11 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
     ...(typeof v.replyTo === 'string' && v.replyTo ? { replyTo: v.replyTo } : {}),
     ...(v.mentioned === true ? { mentioned: true } : {}),
     ...(image ? { image } : {}),
+    ...(typeof v.thread === 'string' && v.thread ? { thread: v.thread } : {}),
+    ...(typeof v.shownIn === 'string' && v.shownIn ? { shownIn: v.shownIn } : {}),
+    ...(Array.isArray(v.undelivered) && v.undelivered.length
+      ? { undelivered: v.undelivered.filter((u): u is string => typeof u === 'string') }
+      : {}),
   };
 }
 
@@ -99,6 +105,16 @@ export function putRoomLog(
   rooms[key] = messages.slice(-MAX_PERSISTED_MESSAGES_PER_ROOM);
   order.push(key);
   return pruneStore({ rooms, order });
+}
+
+/** A Space's whisper thread logs, keyed by thread key. */
+export function whisperLogs(store: ChatLogStore, spaceId: string): Record<string, StoredChatMessage[]> {
+  const prefix = chatLogKey(spaceId, WHISPER_LOG_PREFIX);
+  const out: Record<string, StoredChatMessage[]> = {};
+  for (const [key, messages] of Object.entries(store.rooms)) {
+    if (key.startsWith(prefix)) out[key.slice(prefix.length)] = messages;
+  }
+  return out;
 }
 
 export function clearRoomLog(store: ChatLogStore, key?: string): ChatLogStore {

@@ -30,6 +30,11 @@
      indicator on paper it fails contrast (2.3:1), so light deepens it to a
      burnt orange. Dark resolves it to raw --orange (6.7:1 on the canvas). */
   --accent-ink: #ff6700;
+  /* A person's color as text keeps its hue and chroma, its OKLCH lightness
+     clamped to this band: a custom accent can be any color, and a near-white
+     one vanished on paper. 0.55 is where grey reaches 4.5:1 on --card. */
+  --ink-l-min: 0;
+  --ink-l-max: 0.55;
 
   /* Status */
   --online: #5fb81f;
@@ -212,6 +217,9 @@
   --red: #d6132b;
 
   --accent-ink: var(--orange);
+  /* The darkest of the 8 palette colors sits at 0.59, so only custom picks below it lift. */
+  --ink-l-min: 0.58;
+  --ink-l-max: 1;
 
   --crown-gold: #ffd13b;
   --crown-silver: #d4dedb;

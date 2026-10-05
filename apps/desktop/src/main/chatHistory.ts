@@ -12,6 +12,7 @@ import {
   normalizeStore,
   normalizeStoredMessage,
   putRoomLog,
+  whisperLogs,
 } from './chatHistoryLogic';
 
 /**
@@ -83,6 +84,12 @@ export function configureChatHistory(): void {
       return store.rooms[chatLogKey(spaceId, roomId)] ?? [];
     },
   );
+
+  handleInvoke('chickadee:chat-history-load-whispers', (_e, spaceId: unknown): Record<string, StoredChatMessage[]> => {
+    if (typeof spaceId !== 'string') return {};
+    load();
+    return whisperLogs(store, spaceId);
+  });
 
   // Fire-and-forget: the renderer owns the capped buffer, so a dropped save is
   // corrected by the next one rather than needing an ack.

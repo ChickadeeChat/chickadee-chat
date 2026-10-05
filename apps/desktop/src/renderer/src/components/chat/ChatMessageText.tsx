@@ -7,6 +7,7 @@ interface ChatMessageTextProps {
   selfName: string;
   /** Known display names in the room, so names containing spaces are recognized. */
   knownNames?: readonly string[];
+  mentionColor?: (name: string) => string | undefined;
   /** Case-insensitive search query to highlight, or '' for none. */
   highlight?: string;
 }
@@ -49,6 +50,7 @@ export const ChatMessageText = memo(function ChatMessageText({
   text,
   selfName,
   knownNames,
+  mentionColor,
   highlight = '',
 }: ChatMessageTextProps): React.JSX.Element {
   // Tokenizing 400 messages on every parent render would be the single most
@@ -85,6 +87,7 @@ export const ChatMessageText = memo(function ChatMessageText({
               <span
                 key={key}
                 className={`chat-mention${token.isSelf ? ' chat-mention--self' : ''}`}
+                style={{ '--who': mentionColor?.(token.name) } as React.CSSProperties}
               >
                 @{token.name}
               </span>

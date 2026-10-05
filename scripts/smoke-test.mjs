@@ -1940,6 +1940,34 @@ check('a room switch replays the new room chat only', switchWelcome?.recentRoomC
 for (const cl of [chatIn, chatOther, chatLobby, chatLate]) cl.ws.close();
 await wait(100);
 
+// Whispers: delivered by userId to the named members in any room or the lobby,
+// never to anyone else, the sender included, and stamped like chat.
+const WHISPER_SPACE = 'whisper-space';
+const wSender = client('WSender', { room: 'w-a', spaceId: WHISPER_SPACE, userId: 'uid-w-sender' });
+const wSenderWelcome = await wSender.ready;
+const wTarget = client('WTarget', { room: 'w-b', spaceId: WHISPER_SPACE, userId: 'uid-w-target' });
+await wTarget.ready;
+const wLobby = client('WLobby', { room: null, spaceId: WHISPER_SPACE, userId: 'uid-w-lobby' });
+await wLobby.ready;
+const wBystander = client('WBystander', { room: 'w-a', spaceId: WHISPER_SPACE, userId: 'uid-w-bystander' });
+await wBystander.ready;
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target', 'uid-w-lobby', 'uid-w-gone'], text: 'psst', mid: 'w:1' }));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-sender'], text: 'to myself', mid: 'w:2' }));
+await wait(200);
+const whispers = (cl) => cl.events.filter((ev) => ev.type === 'whisper');
+const gotW1 = (cl) => whispers(cl).some((ev) => ev.mid === 'w:1' && ev.from === wSenderWelcome.selfId && ev.userId === 'uid-w-sender' &&
+  ev.to.join() === 'uid-w-target,uid-w-lobby,uid-w-gone');
+check('a whisper reaches each named member, in another room and in the lobby, stamped and with its full group', gotW1(wTarget) && gotW1(wLobby));
+check("a whisper reaches nobody it doesn't name, not even the sender's room", whispers(wBystander).length === 0 && whispers(wSender).length === 0);
+check('a whisper to yourself reaches nobody', ![wTarget, wLobby, wBystander, wSender].some((cl) => whispers(cl).some((ev) => ev.mid === 'w:2')));
+wTarget.ws.send(JSON.stringify({ type: 'whisper-state', off: true }));
+await wait(150);
+check('switching whispers off reaches the Space as a delta',
+  wLobby.events.some((ev) => ev.type === 'space-peer-whispers' && ev.userId === 'uid-w-target' && ev.off === true));
+
+for (const cl of [wSender, wTarget, wLobby, wBystander]) cl.ws.close();
+await wait(100);
+
 for (const cl of [a, c, d, e]) cl.ws.close();
 await wait(100);
 

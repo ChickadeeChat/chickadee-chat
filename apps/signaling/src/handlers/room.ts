@@ -169,6 +169,7 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
     videoSubscriptions: [],
     soundboardClips: msg.soundboardClips,
     sharedFolder: msg.sharedFolder,
+    whispersOff: msg.whispersOff,
   };
 }
 

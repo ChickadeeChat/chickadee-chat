@@ -27,10 +27,16 @@ vi.mock('./SidePanel', () => ({
     <div className={className} style={style}>{children}</div>
   ),
 }));
-const composer = vi.hoisted(() => ({ imagesEnabled: undefined as boolean | undefined }));
+const composer = vi.hoisted(() => ({
+  imagesEnabled: undefined as boolean | undefined,
+  whisperTo: undefined as string[] | undefined,
+  replyToId: undefined as string | null | undefined,
+}));
 vi.mock('./chat/ChatComposer', () => ({
-  ChatComposer: ({ imagesEnabled }: { imagesEnabled: boolean }) => {
+  ChatComposer: ({ imagesEnabled, whisper, replyToId }: { imagesEnabled: boolean; whisper?: { to: string[] }; replyToId: string | null }) => {
     composer.imagesEnabled = imagesEnabled;
+    composer.whisperTo = whisper?.to;
+    composer.replyToId = replyToId;
     return null;
   },
 }));
@@ -179,5 +185,54 @@ describe('ChatPanel settings', () => {
       />,
     );
     expect(composer.imagesEnabled).toBe(false);
+  });
+});
+
+describe('ChatPanel whispers', () => {
+  it('shows a count on a tab, a header under the tabs, and a body in place of the log', () => {
+    const { container } = render(
+      <ChatPanel
+        {...handlers}
+        messages={log}
+        chatOff={false}
+        imageStateFor={() => 'ready'}
+        identities={identities}
+        selfName="Me"
+        memberNames={memberNames}
+        roomId="general"
+        tabs={[{ value: 'whispers', label: 'Whispers', unread: false, count: 3 }]}
+        channel="whispers"
+        onChannel={vi.fn()}
+        header={<div data-testid="head" />}
+        body={<div data-testid="body" />}
+      />,
+    );
+    expect(container.querySelector('.chat-tab__count')?.textContent).toBe('3');
+    expect(screen.getByTestId('head')).toBeTruthy();
+    expect(screen.getByTestId('body')).toBeTruthy();
+    expect(container.querySelector('.chat-panel__log')).toBeNull();
+    expect(rows.rendered).toEqual([]);
+  });
+
+  it("sets the To row from a preview's Reply instead of a reply chip", () => {
+    const preview: ChatMessage = { ...log[0]!, thread: '["u-ada"]' };
+    render(
+      <ChatPanel
+        {...handlers}
+        messages={[preview]}
+        chatOff={false}
+        imageStateFor={() => 'ready'}
+        identities={identities}
+        selfName="Me"
+        memberNames={memberNames}
+        roomId="general"
+        channel="room"
+        onWhisper={vi.fn()}
+        candidates={[]}
+      />,
+    );
+    act(() => rows.actions!.reply(preview));
+    expect(composer.whisperTo).toEqual(['u-ada']);
+    expect(composer.replyToId).toBeNull();
   });
 });

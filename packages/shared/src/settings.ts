@@ -193,6 +193,8 @@ export interface PersistedSettings {
   presenceNotifyEnabled: boolean;
   /** Desktop toast when someone names you in chat while the window is unfocused. */
   notifyMentions: boolean;
+  /** Desktop toast for a whisper while the window is unfocused. */
+  notifyWhispers: boolean;
   /** Desktop toast for an incoming offer, or a trusted sender's transfer starting, while unfocused. */
   notifyTransfers: boolean;
   status: PresenceStatus;
@@ -306,6 +308,8 @@ export interface PersistedSettings {
   chatImageDownload: 'auto' | 'manual' | 'off';
   /** Off also erases what is already stored. */
   chatHistoryPersist: boolean;
+  /** `${spaceId}\0${threadKey}` -> this device's own mute and nickname for a whisper thread. */
+  whisperThreadPrefs: Record<string, { muted?: boolean; name?: string }>;
   /** Highlight misspelled words using the system language dictionary. Off by default. */
   chatSpellCheck: boolean;
   /** Relative to normal (1.0–2.0). The full sidebar's width, kept while `sidebarMini` is on. */
@@ -527,6 +531,7 @@ export function defaultSettings(): PersistedSettings {
     presencePulseEnabled: true,
     presenceNotifyEnabled: false,
     notifyMentions: true,
+    notifyWhispers: true,
     notifyTransfers: true,
     status: 'online',
     customStatusEmoji: '',
@@ -568,6 +573,7 @@ export function defaultSettings(): PersistedSettings {
     chatShowAvatars: true,
     chatImageDownload: 'auto',
     chatHistoryPersist: true,
+    whisperThreadPrefs: {},
     chatSpellCheck: false,
     sidebarWidthScale: 1.0,
     sidebarMini: false,
@@ -723,6 +729,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   presencePulseEnabled: 'reset',
   presenceNotifyEnabled: 'reset',
   notifyMentions: 'reset',
+  notifyWhispers: 'reset',
   notifyTransfers: 'reset',
   status: 'reset',
   rememberRecentStatuses: 'reset',
@@ -756,6 +763,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatShowAvatars: 'reset',
   chatImageDownload: 'reset',
   chatHistoryPersist: 'reset',
+  // Per-thread choices, like soundboardMutedUsers: a reset must not un-mute a thread.
+  whisperThreadPrefs: 'preserve',
   chatSpellCheck: 'reset',
   sidebarWidthScale: 'reset',
   sidebarMini: 'reset',
@@ -909,6 +918,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   presencePulseEnabled: 'export',
   presenceNotifyEnabled: 'export',
   notifyMentions: 'export',
+  notifyWhispers: 'export',
   notifyTransfers: 'export',
   customStatusEmoji: 'export',
   customStatusText: 'export',
@@ -944,6 +954,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatShowAvatars: 'export',
   chatImageDownload: 'export',
   chatHistoryPersist: 'export',
+  // Keyed to thread logs, which never leave this machine.
+  whisperThreadPrefs: 'skip',
   chatSpellCheck: 'export',
   sidebarWidthScale: 'export',
   sidebarMini: 'export',

@@ -8,6 +8,7 @@ import {
   MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
   MAX_VOICE_PREF_LEN,
+  MAX_WHISPER_RECIPIENTS,
   clampString,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
@@ -94,6 +95,7 @@ function peer(value: unknown): Peer {
     videoSubscriptions: sink.subscriptions,
     soundboardClips: sanitizeSoundboardClips(p.soundboardClips),
     sharedFolder: Boolean(p.sharedFolder),
+    whispersOff: Boolean(p.whispersOff),
   };
 }
 
@@ -190,6 +192,13 @@ function chatLine(m: Raw) {
   };
 }
 
+/** A chat line by handleChat's rules, to deduped recipients: at least one, at most MAX_WHISPER_RECIPIENTS. */
+function whisperLine(m: Raw) {
+  const { text, replyTo, image } = chatLine({ ...m, reaction: false, scope: undefined });
+  const to = [...new Set(ids(m.to))].slice(0, MAX_WHISPER_RECIPIENTS);
+  return { to: need(to.length ? to : null), text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+}
+
 function chatReplay(value: unknown): ChatReplay {
   const r = record(value);
   const { text, replyTo, image } = chatLine({ ...r, reaction: false });
@@ -231,6 +240,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   'space-peer-status': (m) => ({ type: 'space-peer-status', userId: need(id(m.userId)), ...mirrorWire('status-state', m) }),
   'space-peer-soundboard': (m) => ({ type: 'space-peer-soundboard', userId: need(id(m.userId)), ...mirrorWire('soundboard-manifest-state', m) }),
   'space-peer-shared-folder': (m) => ({ type: 'space-peer-shared-folder', userId: need(id(m.userId)), ...mirrorWire('shared-folder-state', m) }),
+  'space-peer-whispers': (m) => ({ type: 'space-peer-whispers', userId: need(id(m.userId)), ...mirrorWire('whisper-state', m) }),
   welcome: (m) => ({
     type: 'welcome',
     selfId: need(id(m.selfId)),
@@ -337,6 +347,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     reason: need(oneOf(m.reason, ['banned', 'space-locked', 'identity-conflict', 'space-full'] as const)),
   }),
   chat: (m) => ({ type: 'chat', from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)), ...chatLine(m) }),
+  whisper: (m) => ({ type: 'whisper', from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)), ...whisperLine(m) }),
   pong: () => ({ type: 'pong' }),
 };
 
@@ -370,6 +381,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     soundboardClips: sanitizeSoundboardClips(m.soundboardClips),
     // Strict, unlike the shared-folder-state mirror's Boolean.
     sharedFolder: flag(m.sharedFolder),
+    whispersOff: flag(m.whispersOff),
   }),
   'join-room': (m) => ({ type: 'join-room', room: idOrNull(m.room) }),
   offer: (m) => ({ type: 'offer', to: target(m), sdp: description(m.sdp) }),
@@ -433,6 +445,10 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   chat: (m) => {
     const mid = sanitizeChatId(m.mid);
     return { type: 'chat', ...chatLine(m), ...(mid ? { mid } : {}) };
+  },
+  whisper: (m) => {
+    const mid = sanitizeChatId(m.mid);
+    return { type: 'whisper', ...whisperLine(m), ...(mid ? { mid } : {}) };
   },
   ping: () => ({ type: 'ping' }),
 };

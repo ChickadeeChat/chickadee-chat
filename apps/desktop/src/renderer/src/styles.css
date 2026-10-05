@@ -3478,7 +3478,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: var(--s-2) var(--s-3);
+  /* The gutter is reserved and its width taken off the right inset, as in the
+     sidebar, so content keeps 16px from both panel edges with or without a bar. */
+  scrollbar-gutter: stable;
+  padding: var(--s-2) calc(var(--s-4) - var(--scrollbar-w)) var(--s-2) var(--s-4);
+  /* Clears the input bar, which overlaps the log's foot by its corner radius. */
+  padding-bottom: calc(var(--s-2) + var(--r-2));
   /* Chromium's scroll anchoring fights a manual stick-to-bottom: it re-pins to
      an element above the fold whenever a row's height settles, which reads as
      jitter while messages arrive. useChatScroll owns this instead. */
@@ -3544,6 +3549,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin-left: var(--s-1);
   border-radius: 50%;
   background: var(--orange);
+}
+
+/* The Whispers tab's count: a number, since several threads can be waiting. */
+.chat-tab__count {
+  flex: none;
+  min-width: 16px;
+  height: 16px;
+  margin-left: var(--s-1);
+  padding: 0 var(--s-1);
+  border-radius: 9999px;
+  background: var(--active-bg);
+  color: var(--active-text);
+  font-size: 10px;
+  font-weight: var(--fw-2);
+  line-height: 16px;
+  text-align: center;
 }
 
 .chat-panel__empty {
@@ -3618,32 +3639,25 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   animation: popIn var(--dur-1) var(--ease);
 }
 
-/* The highlight bleeds into the scroll container's own padding via matched
-   negative margins, so a mentioned row is tinted edge-to-edge WITHOUT shifting
-   its avatar and text out of column with the rows above and below it. */
-.chat-msg--mention {
-  background: color-mix(in srgb, var(--orange) 10%, transparent);
-  box-shadow: inset 2px 0 0 var(--accent-ink);
-  margin-left: calc(-1 * var(--s-3));
-  margin-right: calc(-1 * var(--s-3));
-  padding: var(--s-1) var(--s-3);
-}
-
-.chat-msg--follow.chat-msg--mention {
-  padding-left: calc(var(--chat-indent) + var(--s-3));
-}
-
 /* One-shot attention flash after jumping to a replied-to message. Opacity only,
    and deliberately not gated under .app--unfocused (that freeze is for infinite
    animations) — same reasoning as the presence arrive pulse. */
 .chat-msg--flash::after {
   content: '';
   position: absolute;
-  inset: 0;
+  /* Out to where a whisper card's edge sits: 8px beyond the content, 8px in from the panel. */
+  inset: calc(-1 * var(--s-2));
   border-radius: var(--r-1);
-  background: var(--accent-ink);
+  /* Neutral, so a jump never reads as a whisper (orange) and shows on a whisper card too. */
+  background: var(--veil-2);
   pointer-events: none;
-  animation: arrivePulse var(--dur-3) var(--ease);
+  /* forwards: ended without it, the overlay snapped back to full before React dropped the class. */
+  animation: arrivePulse var(--dur-3) var(--ease) forwards;
+}
+
+/* A whisper card already carries that padding, so its flash fills the card exactly. */
+.chat-msg--whisper.chat-msg--flash::after {
+  inset: 0;
 }
 
 .chat-msg__head {
@@ -3665,6 +3679,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-msg__name {
+  color: var(--person-ink);
   font-size: var(--chat-text);
   font-weight: var(--fw-2);
   white-space: nowrap;
@@ -3684,9 +3699,16 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .chat-msg__time {
   font-size: calc(10px * var(--chat-font-scale));
-  color: var(--dim);
   flex-shrink: 0;
   margin-left: auto;
+}
+
+/* Header metadata, a step quieter than --dim (about 4:1 on the panel, not 6:1). */
+.chat-msg__time,
+.chat-msg__whisper-tag,
+.chat-reply,
+.chat-strip {
+  color: color-mix(in srgb, var(--dim) 50%, var(--fade));
 }
 
 .chat-msg__body {
@@ -3729,15 +3751,25 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 0.75;
 }
 
+/* `--who` is the person's raw accent, set inline; one nobody resolves to stays the app's accent. */
+.chat-msg__name,
+.chat-mention,
+.chat-reply__name,
+.chat-composer__reply-name,
+.whisper-to__name,
+.mention-menu__name {
+  --person-ink: oklch(from var(--who, var(--accent-ink)) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
+}
+
 .chat-mention {
-  color: var(--accent-ink);
+  color: var(--person-ink);
   font-weight: var(--fw-2);
   border-radius: var(--r-1);
   padding: 0 2px;
 }
 
 .chat-mention--self {
-  background: color-mix(in srgb, var(--orange) 18%, transparent);
+  background: color-mix(in srgb, var(--who, var(--orange)) 20%, transparent);
 }
 
 .chat-code {
@@ -3760,7 +3792,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-msg__actions {
   position: absolute;
   top: 0;
-  right: calc(var(--s-1) - var(--s-3));
+  right: calc(var(--s-1) + var(--scrollbar-w) - var(--s-4));
   display: flex;
   gap: 2px;
   padding: 2px;
@@ -3777,11 +3809,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-msg:focus-within .chat-msg__actions {
   opacity: 1;
   pointer-events: auto;
-}
-
-.chat-msg--mention .chat-msg__actions {
-  top: var(--s-1);
-  right: var(--s-1);
 }
 
 /* ── Day separator ────────────────────────────────────────── */
@@ -3817,10 +3844,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: 100%;
   background: none;
   border: none;
-  border-left: 2px solid var(--border);
-  padding: 0 0 0 var(--s-1);
+  padding: 0;
   margin-bottom: 2px;
-  color: var(--dim);
   font-size: calc(11px * var(--chat-font-scale));
   font-family: inherit;
   text-align: left;
@@ -3837,6 +3862,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-reply__name {
+  color: var(--person-ink);
   font-weight: var(--fw-2);
   flex-shrink: 0;
 }
@@ -3857,7 +3883,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* ── Jump to latest ───────────────────────────────────────── */
 .chat-jump-pill {
   position: absolute;
-  bottom: var(--s-2);
+  bottom: calc(var(--s-2) + var(--r-2));
   inset-inline: 0;
   margin-inline: auto;
   width: fit-content;
@@ -3887,7 +3913,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   align-items: center;
   gap: var(--s-1);
-  padding: var(--s-2) var(--s-3);
+  padding: var(--s-2);
   flex-shrink: 0;
   animation: popIn var(--dur-1) var(--ease);
 }
@@ -3905,13 +3931,509 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Mention autocomplete ─────────────────────────────────── */
-.mention-menu {
-  margin: 0 var(--s-3) var(--s-1);
+/* The @-mention / `/w` picker, the reply and the To row dock onto the top of the
+   input bar as one shape with it: in flow, so the log makes room rather than being
+   covered. One line each, scrolling sideways when names outrun the panel; a 1px
+   rule between rows and above the bar keeps them apart. */
+.chat-composer__dock {
+  display: flex;
+  flex-direction: column;
+  margin: 0 var(--s-2);
+  border-radius: var(--r-2) var(--r-2) 0 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  /* Its rows' highlights stay inside the rounded corners. */
+  overflow: hidden;
+}
+
+.chat-composer__dock + .chat-panel__input-row {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.chat-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-2);
+  overflow: hidden;
+  font-size: calc(11px * var(--chat-font-scale));
+}
+
+.chat-strip + .chat-strip {
+  border-top: 1px solid var(--border);
+}
+
+.chat-strip > svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.chat-strip__label {
+  flex: none;
+}
+
+/* The names' own track, so the icon and label stay put while it scrolls. The 2px
+   in and out make room for the picker's shade without growing the row. */
+.chat-strip__scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  margin-block: -2px;
+  overflow: hidden;
+  /* Hoists the track's timeline up to the fades, which sit outside it. */
+  timeline-scope: --strip;
+}
+
+.chat-strip__track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding-block: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-timeline: --strip x;
+}
+
+/* The soundboard banks' edge fades: each shows only while there is more track on
+   its side, driven by the scroll position on the compositor. */
+.chat-strip__scroll::before,
+.chat-strip__scroll::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--s-4);
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  animation: bankEdgeFade auto linear both;
+  animation-timeline: --strip;
+}
+
+.chat-strip__scroll::before {
+  left: 0;
+  background: linear-gradient(to right, var(--panel), transparent);
+  animation-range: 0 var(--s-4);
+}
+
+.chat-strip__scroll::after {
+  right: 0;
+  background: linear-gradient(to left, var(--panel), transparent);
+  animation-direction: reverse;
+  animation-range: calc(100% - var(--s-4)) 100%;
+}
+
+/* A name as the reply and To strips show it; the one Enter would pick gets a soft shade. */
+.mention-menu__name {
+  flex: none;
+  padding: 2px var(--s-2);
+  /* The shade's 2px reaches into the strip's padding, so this strip stays as tall
+     as the reply and To strips and nothing jumps when one replaces it. */
+  margin-block: -2px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-weight: var(--fw-2);
+  color: var(--person-ink);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.mention-menu__name--active {
+  background: var(--veil-2);
+}
+
+/* ── Whispers ─────────────────────────────────────────────── */
+/* A preview in the Room or Space log: a tinted card 8px in from the panel's
+   edges, its negative margin matching its padding so the text stays in column. */
+.chat-msg--whisper {
+  background: color-mix(in srgb, var(--orange) 9%, transparent);
+  border-radius: var(--r-1);
+  margin-left: calc(-1 * var(--s-2));
+  margin-right: calc(-1 * var(--s-2));
+  padding: var(--s-2);
+  cursor: pointer;
+}
+
+/* The shorthand above would drop a follow-up line's avatar indent. */
+.chat-msg--follow.chat-msg--whisper {
+  padding-left: calc(var(--chat-indent) + var(--s-2));
+}
+
+.chat-msg--whisper .chat-msg__actions {
+  top: var(--s-1);
+  right: var(--s-1);
+}
+
+.chat-msg--whisper .chat-msg__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.chat-msg__whisper-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-size: calc(10px * var(--chat-font-scale));
+}
+
+/* Sized with the tag's text, so it scales with the chat font size. */
+.chat-msg__whisper-tag svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.chat-msg__whisper-to {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-msg__undelivered {
+  font-size: calc(10px * var(--chat-font-scale));
+  color: var(--dim);
+}
+
+/* Names give way down to their first letter, each keeping its ✕; then the track scrolls. */
+.whisper-to__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 1 auto;
+  /* The text's floor, its gap and the 10px ✕: left to the browser, a nowrap name's
+     minimum is its whole width, and it would never truncate. */
+  min-width: calc(1.7em + 2px + 10px);
+  color: var(--person-ink);
+  font-weight: var(--fw-2);
+}
+
+.whisper-to__text {
+  /* About one letter and the ellipsis. */
+  min-width: 1.7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.whisper-to__name .whisper-pill__x {
+  flex: none;
+}
+
+.whisper-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  flex: none;
+  padding: 2px var(--s-2);
+  border-radius: 999px;
+  background: var(--veil-1);
+  color: var(--text-sub);
+  font-size: inherit;
+  font-weight: var(--fw-2);
+}
+
+.whisper-pill__x {
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-1);
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.whisper-pill__x:hover {
+  color: var(--text);
+}
+
+/* The composer's "+" menu. Portaled to the body by ChevronMenu, so sizes use the
+   app scale rather than the chat panel's --chat-font-scale, which is not set there. */
+.plus-menu {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  min-width: 180px;
   padding: var(--s-1);
   display: flex;
   flex-direction: column;
-  max-height: 180px;
+  gap: 2px;
+}
+
+.plus-menu .menu-item {
+  cursor: pointer;
+}
+
+.plus-menu__whisper {
+  position: relative;
+}
+
+.plus-menu__chevron {
+  margin-left: auto;
+}
+
+/* Bottom-aligned to its row, so the list grows upward like the menu itself. */
+.plus-menu__sub {
+  position: absolute;
+  left: calc(100% + var(--s-2));
+  bottom: calc(-1 * var(--s-1));
+  min-width: 180px;
+  max-height: 280px;
   overflow-y: auto;
+  padding: var(--s-1);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.plus-menu__sub--flip {
+  left: auto;
+  right: calc(100% + var(--s-2));
+}
+
+.plus-menu__label {
+  padding: var(--s-1) var(--s-2) 0;
+  font-size: var(--fs-0);
+  font-weight: var(--fw-2);
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.plus-menu .menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* No hover shade; its wrapper carries the reason, since this button takes no pointer events. */
+.plus-menu__whisper > .menu-item:disabled {
+  pointer-events: none;
+}
+
+.whisper-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-1);
+  /* The sidebar shade: a --border outline alone vanished on the --float menu. */
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.plus-menu__sub [aria-checked='true'] .whisper-check {
+  background: var(--active-bg);
+  color: var(--active-text);
+  box-shadow: none;
+}
+
+/* The Whispers tab with no thread open. */
+.whispers {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-2);
+  overflow-y: auto;
+}
+
+.whisper-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2);
+}
+
+.whisper-head__names,
+.whisper-row__names,
+.whisper-row__last,
+.whisper-tile__name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.whisper-head__names {
+  flex: 1;
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.whisper-stack {
+  display: flex;
+  flex: none;
+}
+
+.whisper-stack .avatar {
+  box-shadow: 0 0 0 2px var(--card);
+}
+
+.whisper-stack .avatar + .avatar {
+  margin-left: calc(-1 * var(--s-2));
+}
+
+.whisper-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2);
+  border-radius: var(--r-1);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.whisper-row:hover {
+  background: var(--veil-1);
+}
+
+.whisper-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.whisper-row__names {
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.whisper-row__last {
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
+.whisper-row__rename {
+  padding: var(--s-1) var(--s-2);
+  font-size: var(--fs-1);
+}
+
+.whisper-row__muted {
+  flex: none;
+  color: var(--dim);
+}
+
+.whisper-row__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+.whisper-picker__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.whisper-picker__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.whisper-label {
+  font-size: calc(10px * var(--chat-font-scale));
+  font-weight: var(--fw-2);
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.whisper-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.whisper-chips .whisper-pill {
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.whisper-chips .whisper-pill:hover {
+  background: var(--veil-2);
+  color: var(--text);
+}
+
+.whisper-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(72px, 100%), 1fr));
+  gap: var(--s-1);
+}
+
+.whisper-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: var(--s-2);
+  border-radius: var(--r-1);
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.whisper-tile:hover:not(:disabled) {
+  background: var(--veil-1);
+}
+
+.whisper-tile:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.whisper-tile--selected,
+.whisper-tile--selected:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--orange) 14%, transparent);
+  box-shadow: inset 0 0 0 2px var(--orange);
+  color: var(--text);
+}
+
+.whisper-tile__check {
+  position: absolute;
+  top: var(--s-1);
+  right: var(--s-1);
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--active-bg);
+  color: var(--active-text);
+}
+
+.whisper-picker__foot {
+  display: flex;
+  gap: var(--s-2);
+  justify-content: flex-end;
+}
+
+.whisper-picker__go {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  line-height: var(--lh-1);
 }
 
 /* ── Composer ─────────────────────────────────────────────── */
@@ -4114,22 +4636,24 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-shrink: 0;
 }
 
-.chat-composer__reply {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  margin: 0 var(--s-3);
-  padding: var(--s-1) var(--s-2);
-  border-radius: var(--r-1);
-  background: var(--veil-1);
-  color: var(--dim);
-  font-size: calc(11px * var(--chat-font-scale));
-  min-width: 0;
+/* The shape's top (the dock, else the bar) rises into the log by its corner radius,
+   so messages scroll on behind its rounded corners instead of ending in a straight
+   cut along its top edge. Not while an image attachment sits above it. */
+.chat-composer > .chat-composer__dock:first-child,
+.chat-composer > .chat-panel__input-row:first-child {
+  position: relative;
+  margin-top: calc(-1 * var(--r-2));
 }
 
+/* The excerpt (basis 0) gives way first, then the label, and only then the name. */
 .chat-composer__reply-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--person-ink);
   font-weight: var(--fw-2);
-  flex-shrink: 0;
 }
 
 .chat-composer__reply-text {
@@ -5157,20 +5681,38 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: block;
 }
 
+/* One bar edge to edge, a shade below the panel like the sidebar, with its
+   buttons inset; the field inside is bare, and the bar carries its focus ring. */
 .chat-panel__input-row {
   display: flex;
   gap: var(--s-1);
-  padding: var(--s-2) var(--s-3);
+  margin: 0 var(--s-2) var(--s-2);
+  padding: var(--s-1) var(--s-2);
   align-items: flex-end;
+  background: var(--panel);
+  border-radius: var(--r-2);
+  transition: box-shadow var(--dur-1) var(--ease);
+}
+
+.chat-panel__input-row:has(textarea:focus) {
+  box-shadow: inset 0 0 0 1px var(--accent-ink);
+}
+
+.chat-panel__input-divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--s-1) calc(var(--chat-text) * 0.7 - 4px);
+  background: var(--border);
 }
 
 .chat-panel__input-row textarea {
   flex: 1;
   min-width: 0;
-  background: var(--veil-1);
-  border: 1px solid var(--border);
-  border-radius: var(--r-1);
-  padding: var(--s-1) var(--s-2);
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: var(--s-1);
   color: var(--text-sub);
   font-size: var(--chat-text);
   font-family: inherit;
@@ -5179,7 +5721,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   field-sizing: content;
   max-height: 120px;
   overflow-y: auto;
-  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 
 /* field-sizing sizes an EMPTY field from its placeholder, so a narrow input grew
@@ -5192,9 +5733,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-panel__input-row textarea:focus {
-  border-color: var(--accent-ink);
-  /* Surface lift on focus (background is already in the transition list). */
-  background: color-mix(in srgb, var(--float) 75%, transparent);
   outline: none;
 }
 
@@ -5205,22 +5743,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
   display: grid;
   place-items: center;
-  color: var(--on-accent);
-  background: var(--orange);
-  transition: opacity var(--dur-1) var(--ease), transform var(--dur-1) var(--ease), filter var(--dur-1) var(--ease);
+  color: var(--accent-ink);
+  transition: opacity var(--dur-1) var(--ease), transform var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
   margin-bottom: calc((var(--chat-text) * 1.4 - 14px) / 2);
 }
 
 .send-btn:hover:not(:disabled) {
-  opacity: 0.88;
+  opacity: 0.8;
 }
 
 .send-btn:active:not(:disabled) {
-  transform: scale(0.93);
+  transform: scale(0.9);
 }
 
+/* Nothing to send: the bare arrow goes dim, like the emoji button beside it. */
 .send-btn:disabled {
-  filter: grayscale(1);
+  color: var(--dim);
   opacity: 0.45;
   cursor: default;
 }
@@ -5265,13 +5803,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     margin-left: 0;
   }
 
-  /* Tighter insets: at the ~100px a minimum window leaves, the 24px default gutters
-     push send onto a third row and "Message…" onto a second line. */
-  .chat-panel__input-row,
-  .chat-search {
-    padding: var(--s-2);
-  }
-
   .chat-panel__input-row textarea {
     order: -1;
     flex-basis: 100%;
@@ -5283,7 +5814,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     margin-bottom: 0;
   }
 
-  .chat-panel__input-row .send-btn {
+  .chat-panel__input-divider {
+    margin-bottom: 4px;
+  }
+
+  .chat-panel__input-row .chat-panel__emoji-btn {
     margin-left: auto;
   }
 
@@ -5300,18 +5835,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 
   /* Reply names hold their width in a wide panel so the excerpt truncates first;
-     here that pushed the composer banner's cancel button out of the panel. */
-  .chat-reply__name,
-  .chat-composer__reply-name {
+     here that pushed the cancel button out of the panel. */
+  .chat-reply__name {
     flex-shrink: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .chat-composer__reply {
-    margin-inline: var(--s-2);
   }
 }
 
@@ -6414,6 +6944,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   padding: 6px;
   gap: 2px;
   border-radius: var(--r-2);
+}
+
+.ctx-menu--compact {
+  min-width: 0;
 }
 
 .ctx-menu .menu-item {

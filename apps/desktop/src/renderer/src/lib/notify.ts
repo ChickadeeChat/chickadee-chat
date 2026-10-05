@@ -2,11 +2,12 @@ import type { PersistedSettings } from '@chickadee/shared';
 
 import { readSetting } from './settings';
 
-export type NotifyKind = 'mention' | 'transfer' | 'presence' | 'shared-folder';
+export type NotifyKind = 'mention' | 'whisper' | 'transfer' | 'presence' | 'shared-folder';
 
 /** Each kind's own switch, resolved here so a call site names a kind and nothing else. */
 const NOTIFY_SETTING: Record<NotifyKind, keyof PersistedSettings> = {
   mention: 'notifyMentions',
+  whisper: 'notifyWhispers',
   transfer: 'notifyTransfers',
   presence: 'presenceNotifyEnabled',
   'shared-folder': 'notifySharedFolder',

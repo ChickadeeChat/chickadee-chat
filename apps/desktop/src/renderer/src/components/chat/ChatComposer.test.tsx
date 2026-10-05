@@ -1,0 +1,186 @@
+// @vitest-environment jsdom
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { writeSettings } from '../../lib/settings';
+import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
+import { ChatComposer } from './ChatComposer';
+
+const person = (userId: string, name: string, over: Partial<WhisperCandidate> = {}): WhisperCandidate => ({
+  userId,
+  name,
+  color: '#ff6700',
+  inRoom: true,
+  reachable: true,
+  ...over,
+});
+const candidates = [
+  person('u-ada', 'Ada'),
+  person('u-bo', 'Bo'),
+  person('u-cy', 'Cy', { inRoom: false, reachable: false, unreachableReason: 'Offline' }),
+];
+
+const onSend = vi.fn();
+const onWhisper = vi.fn();
+let lastTo: string[] = [];
+
+function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false }: { initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: false | 'room' }) {
+  const [to, setTo] = useState(initial);
+  lastTo = to;
+  return (
+    <ChatComposer
+      onSend={onSend}
+      disabled={disabled}
+      imagesEnabled={false}
+      attachRef={{ current: null }}
+      memberNames={[]}
+      replyToId={null}
+      replyToName=""
+      replyToText=""
+      onCancelReply={vi.fn()}
+      whisper={{ to, onToChange: setTo, candidates: pool, lastMembers, onSend: onWhisper }}
+    />
+  );
+}
+
+const input = (): HTMLTextAreaElement => screen.getByRole('textbox') as HTMLTextAreaElement;
+const type = (text: string): void => {
+  fireEvent.change(input(), { target: { value: text } });
+};
+const enter = (): boolean => fireEvent.keyDown(input(), { key: 'Enter' });
+const chips = (): string[] => Array.from(document.querySelectorAll('.whisper-to__name')).map((c) => c.textContent ?? '');
+
+beforeEach(() => {
+  writeSettings({ chatSpellCheck: false });
+  onSend.mockClear();
+  onWhisper.mockClear();
+});
+afterEach(cleanup);
+
+describe('ChatComposer whispers', () => {
+  it('sends openly while nobody is picked, with no To row taking space', () => {
+    render(<Harness />);
+    expect(document.querySelector('.whisper-to')).toBeNull();
+    type('hi');
+    enter();
+    expect(onSend).toHaveBeenCalledWith('hi', undefined, undefined);
+    expect(onWhisper).not.toHaveBeenCalled();
+  });
+
+  it('/w <query> offers reachable people, and picking one adds the chip and strips the text', () => {
+    render(<Harness />);
+    type('/w ');
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Ada', 'Bo']);
+    type('/w b');
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Bo']);
+    enter();
+    expect(lastTo).toEqual(['u-bo']);
+    expect(input().value).toBe('');
+    expect(input().placeholder).toBe('Whisper to Bo…');
+  });
+
+  it('/w name text whispers the rest and keeps the recipient', () => {
+    render(<Harness />);
+    type('/w Ada hello there');
+    enter();
+    expect(onWhisper).toHaveBeenCalledWith(['u-ada'], 'hello there', undefined, undefined);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(lastTo).toEqual(['u-ada']);
+  });
+
+  it('/w to someone unreachable or unknown keeps the text and does nothing', () => {
+    render(<Harness />);
+    type('/w Cy hello');
+    enter();
+    expect(onWhisper).not.toHaveBeenCalled();
+    expect(input().value).toBe('/w Cy hello');
+    expect(lastTo).toEqual([]);
+  });
+
+  it('/r answers the last thread, skipping people no longer in the Space', () => {
+    render(<Harness lastMembers={['u-ada', 'u-gone']} />);
+    type('/r thanks');
+    enter();
+    expect(lastTo).toEqual(['u-ada']);
+    expect(onWhisper).toHaveBeenCalledWith(['u-ada'], 'thanks', undefined, undefined);
+  });
+
+  it('/r with nothing to answer does nothing', () => {
+    render(<Harness />);
+    type('/r thanks');
+    enter();
+    expect(onWhisper).not.toHaveBeenCalled();
+    expect(input().value).toBe('/r thanks');
+  });
+
+  it('keeps its recipients after a send', () => {
+    render(<Harness initial={['u-ada']} />);
+    type('one');
+    enter();
+    type('two');
+    enter();
+    expect(onWhisper).toHaveBeenNthCalledWith(1, ['u-ada'], 'one', undefined, undefined);
+    expect(onWhisper).toHaveBeenNthCalledWith(2, ['u-ada'], 'two', undefined, undefined);
+    expect(lastTo).toEqual(['u-ada']);
+  });
+
+  it('Backspace in an empty input drops the last chip, and Esc clears them all', () => {
+    render(<Harness initial={['u-ada', 'u-bo']} />);
+    fireEvent.keyDown(input(), { key: 'Backspace' });
+    expect(lastTo).toEqual(['u-ada']);
+    type('x');
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(lastTo).toEqual(['u-ada']);
+    type('');
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(lastTo).toEqual([]);
+  });
+
+  it('caps recipients at 7 across /w', () => {
+    const crowd = Array.from({ length: 9 }, (_, i) => person(`u-${i}`, `P${i}`));
+    render(<Harness pool={crowd} initial={crowd.slice(0, 7).map((c) => c.userId)} />);
+    type('/w P8');
+    enter();
+    expect(lastTo).toHaveLength(7);
+    expect(lastTo).not.toContain('u-8');
+  });
+
+  it('hides the To row, and treats /w as text, while chat is off', () => {
+    render(<Harness disabled="room" />);
+    expect(document.querySelector('.whisper-to')).toBeNull();
+  });
+
+  it('clears every recipient from the To row\'s right-click menu', () => {
+    render(<Harness initial={['u-ada', 'u-bo']} />);
+    fireEvent.contextMenu(document.querySelector('.whisper-to')!);
+    fireEvent.click(screen.getByText('Clear'));
+    expect(lastTo).toEqual([]);
+    expect(document.querySelector('.whisper-to')).toBeNull();
+  });
+
+  it('disables Whisper to, with its reason, while nobody else is in the Space', () => {
+    render(<Harness pool={[]} />);
+    fireEvent.click(screen.getByLabelText('More'));
+    const item = screen.getByText('Whisper to').closest('button')!;
+    expect(item.disabled).toBe(true);
+    expect(item.parentElement!.title).toBe('Nobody else is in this Space');
+    fireEvent.mouseEnter(item.parentElement!);
+    expect(document.querySelector('.plus-menu__sub')).toBeNull();
+  });
+
+  it('picks several recipients from the + menu, keeping it open, and clears with Everyone', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByLabelText('More'));
+    fireEvent.click(screen.getByText('Whisper to'));
+    // The menu is still being measured in jsdom, so it is hidden from role queries.
+    const person = (name: string): HTMLButtonElement => screen.getByText(name).closest('button')!;
+    fireEvent.click(person('Ada'));
+    fireEvent.click(person('Bo'));
+    expect(lastTo).toEqual(['u-ada', 'u-bo']);
+    expect(chips().some((c) => c.startsWith('Ada'))).toBe(true);
+    expect(person('Cy').disabled).toBe(true);
+    fireEvent.click(screen.getByText('Everyone (no whisper)'));
+    expect(lastTo).toEqual([]);
+    expect(document.querySelector('.whisper-to')).toBeNull();
+  });
+});

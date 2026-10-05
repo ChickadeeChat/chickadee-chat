@@ -33,7 +33,7 @@ vi.mock('./useChatImages', () => ({
 const ME = 'user-me';
 const ADA = { id: 'peer-ada', userId: 'user-ada', displayName: 'Ada', voicePreference: 'female' } as Peer;
 const IMAGE: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 10, height: 10, sizeBytes: 4 };
-const history = { load: vi.fn(), save: vi.fn(), clear: vi.fn() };
+const history = { load: vi.fn(), loadWhispers: vi.fn(), save: vi.fn(), clear: vi.fn() };
 const setBadge = vi.fn();
 
 // The settings store reads window.chickadee at module load, so the bridge is
@@ -65,6 +65,7 @@ const signaling = {
     };
   },
   send: vi.fn<(msg: NonMirrorMessage) => void>(),
+  setMirror: vi.fn(),
 };
 const spawnFloat = vi.fn();
 
@@ -82,6 +83,7 @@ function mount(props: Partial<Args> = {}) {
         roomId: 'room-1',
         enabled: true,
         spaceChatOff: false,
+        roomChatOff: false,
         windowFocused: true,
         spawnFloat,
         ...p,
@@ -104,6 +106,7 @@ beforeEach(() => {
   writeSettings({ reactionsEnabled: true, chatVisible: false, chatHistoryPersist: true, badgeNotificationsEnabled: true });
   vi.clearAllMocks();
   history.load.mockResolvedValue([]);
+  history.loadWhispers.mockResolvedValue({});
   presence.resetPresence();
   presence.writePresence((s) => ({ ...s, peers: [ADA] }));
   setFocused(true);
@@ -487,5 +490,127 @@ describe('chat: the Space channel', () => {
     emit({ type: 'welcome', recentSpaceChat: [replay('r1', { ago: 10_000 })] });
     await act(async () => answer([saved('h-new', now - 1000), saved('h-old', now - 60_000)]));
     expect(result.current.space.messages.map((m) => m.id)).toEqual(['h-old', 'r1', 'h-new']);
+  });
+});
+
+describe('chat: whispers', () => {
+  const BOB = { id: 'peer-bob', userId: 'user-bob', displayName: 'Bob', whispersOff: false } as Peer;
+  const GUS = { id: 'peer-gus', userId: 'user-gus', displayName: 'Gus', whispersOff: false } as Peer;
+  const ADA_KEY = JSON.stringify(['user-ada']);
+  const whisper = (fields: Record<string, unknown> = {}): void =>
+    act(() => {
+      const msg = { type: 'whisper', from: ADA.id, userId: ADA.userId, to: [ME], text: 'psst', mid: 'w1', ...fields } as ServerMessage;
+      for (const fn of listeners) fn(msg);
+    });
+
+  beforeEach(() =>
+    presence.writePresence((s) => ({
+      ...s,
+      spacePresence: [
+        { peer: { ...ADA, whispersOff: false }, roomId: 'room-1' },
+        { peer: BOB, roomId: 'room-2' },
+        { peer: GUS, roomId: null, leftAt: 1 },
+      ],
+    })),
+  );
+
+  it('files an arrival under its thread, previews it in the room, and alerts without reading it aloud', () => {
+    const { result } = mount();
+    whisper({ image: IMAGE });
+    const [thread] = result.current.whispers.threads;
+    expect(thread).toMatchObject({ key: ADA_KEY, members: ['user-ada'], unread: 1 });
+    expect(thread!.messages[0]).toMatchObject({ id: 'w1', senderName: 'Ada', thread: ADA_KEY, shownIn: 'room-1' });
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['w1']);
+    expect(result.current.unread).toBe(1);
+    expect(playCue.mock.calls).toEqual([['chat-mention']]);
+    expect(speakChat).not.toHaveBeenCalled();
+    expect(images.queueFromMessage).toHaveBeenCalledWith(IMAGE, ADA.userId);
+  });
+
+  it('keys a group whisper on everyone in it but us', () => {
+    const { result } = mount();
+    whisper({ to: [ME, 'user-bob'] });
+    expect(result.current.whispers.threads[0]!.members).toEqual(['user-ada', 'user-bob']);
+  });
+
+  it('counts nothing for a preview on screen as it arrives', () => {
+    writeSetting('chatVisible', true);
+    const { result } = mount();
+    whisper();
+    expect(result.current.whispers.unread).toBe(0);
+  });
+
+  it('keeps a muted thread counted but silent', () => {
+    writeSetting('whisperThreadPrefs', { [`space-1\0${ADA_KEY}`]: { muted: true } });
+    setFocused(false);
+    const { result } = mount();
+    whisper();
+    expect(result.current.whispers.unread).toBe(1);
+    expect(playCue).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    writeSetting('whisperThreadPrefs', {});
+  });
+
+  it('toasts a whisper only while unfocused', () => {
+    setFocused(false);
+    mount();
+    whisper();
+    expect(notify).toHaveBeenCalledWith('whisper', 'Ada whispered you', 'psst');
+  });
+
+  it('drops whispers while chat is off, and tells peers it cannot be whispered', () => {
+    const { result } = mount({ enabled: false });
+    whisper();
+    expect(result.current.whispers.threads).toEqual([]);
+    expect(signaling.setMirror).toHaveBeenLastCalledWith('whisper-state', { off: true });
+  });
+
+  it('sends to every member, marking who it cannot reach, and previews our own line', () => {
+    const { result } = mount();
+    act(() => result.current.whispers.send(['user-bob', 'user-gus'], ' plan B '));
+    const sent = signaling.send.mock.calls.map(([m]) => m).filter((m) => m.type === 'whisper');
+    expect(sent).toEqual([{ type: 'whisper', to: ['user-bob', 'user-gus'], text: 'plan B', mid: expect.any(String) }]);
+    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ self: true, undelivered: ['user-gus'], shownIn: 'room-1' });
+    expect(result.current.room.messages).toHaveLength(1);
+  });
+
+  it('sends nothing when nobody in the thread can be reached', () => {
+    const { result } = mount();
+    act(() => result.current.whispers.send(['user-gus'], 'hello?'));
+    expect(signaling.send.mock.calls.some(([m]) => m.type === 'whisper')).toBe(false);
+    expect(result.current.whispers.threads).toEqual([]);
+  });
+
+  it('never sends a room line from the Whispers tab', () => {
+    const { result } = mount();
+    act(() => result.current.setChannel('whispers'));
+    act(() => result.current.sendChat('oops'));
+    expect(signaling.send).not.toHaveBeenCalled();
+  });
+
+  it('shows no preview where the room has chat off', () => {
+    const { result } = mount({ roomChatOff: true });
+    whisper();
+    expect(result.current.room.messages).toEqual([]);
+    expect(result.current.whispers.threads[0]!.messages[0]!.shownIn).toBeUndefined();
+  });
+
+  it('deletes the whisper when its preview is deleted', () => {
+    const { result } = mount();
+    whisper();
+    act(() => result.current.deleteLocal('w1'));
+    expect(result.current.whispers.threads).toEqual([]);
+    expect(result.current.room.messages).toEqual([]);
+  });
+
+  it("restores a Space's saved threads, previews included", async () => {
+    history.loadWhispers.mockResolvedValue({
+      [ADA_KEY]: [{ id: 'old', userId: ADA.userId, senderName: 'Ada', text: 'earlier', at: 1, self: false, thread: ADA_KEY, shownIn: 'room-1' }],
+    });
+    const { result } = mount();
+    await act(async () => {});
+    expect(history.loadWhispers).toHaveBeenCalledWith('space-1');
+    expect(result.current.whispers.threads[0]!.messages.map((m) => m.id)).toEqual(['old']);
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['old']);
   });
 });

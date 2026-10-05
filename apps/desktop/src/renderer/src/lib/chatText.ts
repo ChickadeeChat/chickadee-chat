@@ -83,9 +83,12 @@ function trimUrlTail(url: string): { kept: string; rest: string } {
   return { kept: url.slice(0, end), rest: url.slice(end) };
 }
 
+/** A display name as mentions compare it: case- and spacing-insensitive. */
+export const nameKey = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, ' ');
+
 function namesMatch(a: string, b: string): boolean {
   if (!a || !b) return false;
-  return a.trim().toLowerCase().replace(/\s+/g, ' ') === b.trim().toLowerCase().replace(/\s+/g, ' ');
+  return nameKey(a) === nameKey(b);
 }
 
 /** Append text to the tail token when it's also text, so runs don't fragment. */

@@ -114,6 +114,8 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       return patchSpacePeer(state, msg.userId, { soundboardClips: msg.clips });
     case 'space-peer-shared-folder':
       return patchSpacePeer(state, msg.userId, { sharedFolder: msg.shared });
+    case 'space-peer-whispers':
+      return patchSpacePeer(state, msg.userId, { whispersOff: msg.off });
     case 'space-peer-remove':
       return {
         ...state,

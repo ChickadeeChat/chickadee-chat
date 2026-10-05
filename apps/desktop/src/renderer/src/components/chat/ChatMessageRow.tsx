@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Copy, CornerUpLeft, ImageOff, ImageIcon, Trash2 } from 'lucide-react';
+import { Copy, CornerUpLeft, ImageOff, ImageIcon, Mouth, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import type { ChatImageState } from '../../hooks/useChatImageFetch';
@@ -9,6 +9,7 @@ import { formatClock, formatFullTimestamp } from '../../lib/chatGrouping';
 import { RoleStar } from '../RoleStar';
 import { ChatMessageText } from './ChatMessageText';
 import { contextMenuAnchor } from '../ContextMenu';
+import { threadMembers } from '../../lib/whisper';
 
 /** Every row's handlers, built once by the panel: each takes the row's message, so none depends on the buffer. */
 export interface ChatRowActions {
@@ -19,6 +20,8 @@ export interface ChatRowActions {
   openMenu: (msg: ChatMessage, x: number, y: number, linkHref: string | null) => void;
   loadImage: (msg: ChatMessage) => void;
   openImage: (msg: ChatMessage) => void;
+  /** A whisper's preview in the Room or Space log opens its thread. */
+  openWhisper: (msg: ChatMessage) => void;
   /** Re-pins the log after an image paints, so expanding one from a line doesn't scroll the reader off the bottom. */
   keepPinned: () => void;
 }
@@ -39,7 +42,11 @@ export interface ChatRowProps {
   showAvatar: boolean;
   selfName: string;
   knownNames?: readonly string[];
+  /** The accent of the person a mention names, if anyone present has that name. */
+  mentionColor?: (name: string) => string | undefined;
   highlight: string;
+  /** A whisper shown in the Room or Space log: a tagged, clamped line that opens its thread. */
+  preview?: boolean;
   actions: ChatRowActions;
 }
 
@@ -60,15 +67,31 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   showAvatar,
   selfName,
   knownNames,
+  mentionColor,
   highlight,
+  preview,
   actions,
 }: ChatRowProps): React.JSX.Element {
   const { name, color, avatarUrl, role } = identityFor(msg);
   const { image } = msg;
+  // A thread member's name; one who left the Space is "Someone", never this message's sender.
+  const nameOf = (userId: string): string => identityFor({ ...msg, userId, senderName: 'Someone' }).name;
+  const members = msg.thread ? threadMembers(msg.thread) : [];
+  const others = members.filter((m) => m !== msg.userId);
+  const otherNames = others.map(nameOf).join(', ');
+  const whisperTag = !preview
+    ? ''
+    : msg.self
+      ? `to ${members.map(nameOf).join(', ')}`
+      : `to you${others.length > 0 ? ` + ${otherNames}` : ''}`;
+  // The tag is the first thing cut in a narrow header; the tooltip always says it whole.
+  const whisperTitle = msg.self
+    ? `Whisper to ${members.map(nameOf).join(', ')}`
+    : `Whisper to you${others.length > 0 ? ` and ${otherNames}` : ''}`;
   const className = [
     'chat-msg',
     startsGroup ? '' : 'chat-msg--follow',
-    msg.mentioned ? 'chat-msg--mention' : '',
+    preview ? 'chat-msg--whisper' : '',
     fresh ? 'chat-msg--fresh' : '',
     flashing ? 'chat-msg--flash' : '',
   ]
@@ -79,6 +102,16 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     <div
       className={className}
       data-chat-msg={msg.id}
+      onClick={
+        preview
+          ? (e) => {
+              // Links, buttons and a text selection keep their own click.
+              if (!(e.target as HTMLElement).closest('a, button') && !window.getSelection()?.toString()) {
+                actions.openWhisper(msg);
+              }
+            }
+          : undefined
+      }
       onContextMenu={(e) => {
         e.preventDefault();
         const link = (e.target as HTMLElement).closest('a[data-chat-link]');
@@ -96,10 +129,16 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               {avatarUrl ? <img src={avatarUrl} alt="" /> : name.charAt(0).toUpperCase()}
             </div>
           )}
-          <span className="chat-msg__name" style={{ color }}>
+          <span className="chat-msg__name" style={{ '--who': color } as React.CSSProperties}>
             {name}
           </span>
           {role && <RoleStar role={role} />}
+          {preview && (
+            <span className="chat-msg__whisper-tag" title={whisperTitle}>
+              <Mouth aria-hidden="true" />
+              <span className="chat-msg__whisper-to">{whisperTag}</span>
+            </span>
+          )}
           <span className="chat-msg__time" title={formatFullTimestamp(msg.at)}>
             {formatClock(msg.at)}
           </span>
@@ -118,7 +157,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             <CornerUpLeft size={11} />
             {replyTarget ? (
               <>
-                <span className="chat-reply__name">{identityFor(replyTarget).name}</span>
+                <span className="chat-reply__name" style={{ '--who': identityFor(replyTarget).color } as React.CSSProperties}>
+                  {identityFor(replyTarget).name}
+                </span>
                 <span className="chat-reply__excerpt">
                   {replyTarget.text.slice(0, REPLY_EXCERPT_LEN) || (replyTarget.image ? 'Photo' : '')}
                 </span>
@@ -136,6 +177,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             text={msg.text}
             selfName={selfName}
             knownNames={knownNames}
+            mentionColor={mentionColor}
             highlight={highlight}
           />
         )}
@@ -149,7 +191,13 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           line to the box is a real shift, but only ever on the reader's own
           click, and `keepPinned` re-pins the log if they were at the bottom.
         */}
-        {image && imageState && (
+        {image && preview && (
+          <span className="chat-img-line">
+            <ImageIcon size={12} />
+            Photo
+          </span>
+        )}
+        {image && imageState && !preview && (
           imageState === 'ready' || imageState === 'loading' ? (
             <div
               className={`chat-img chat-img--${imageState}`}
@@ -197,6 +245,10 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               ) : null}
             </button>
           )
+        )}
+
+        {msg.self && msg.undelivered && msg.undelivered.length > 0 && (
+          <div className="chat-msg__undelivered">{msg.undelivered.map(nameOf).join(', ')} didn't get this (offline)</div>
         )}
       </div>
 

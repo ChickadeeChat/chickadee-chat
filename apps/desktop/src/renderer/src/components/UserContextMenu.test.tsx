@@ -134,3 +134,18 @@ describe('UserContextMenu mute rows', () => {
     expect(screen.getByRole('button', { name: 'Kick from room' }).classList.contains('menu-item--danger')).toBe(true);
   });
 });
+
+describe('UserContextMenu whisper', () => {
+  it('offers Whisper to <name> only when given the handler, and closes on it', () => {
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /^Whisper to/ })).toBeNull();
+    cleanup();
+
+    const onClose = vi.fn();
+    const onWhisper = vi.fn();
+    render(<UserContextMenu {...base} onClose={onClose} onWhisper={onWhisper} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Whisper to Ada' }));
+    expect(onWhisper).toHaveBeenCalledWith('u1');
+    expect(onClose).toHaveBeenCalled();
+  });
+});

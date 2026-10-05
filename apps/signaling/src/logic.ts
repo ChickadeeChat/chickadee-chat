@@ -228,3 +228,17 @@ export function evaluateSpaceCapacity(p: {
   if (p.alreadyMember) return 'ok';
   return p.memberCount >= p.cap ? 'space-full' : 'ok';
 }
+
+/**
+ * Every connection of each named member, which may sit in any room or the lobby.
+ * Never the sender's own, so whispering yourself (or a second session of you) reaches nobody.
+ */
+export function whisperRecipients<C extends { peer: { userId: string } }>(
+  connections: Iterable<C>,
+  to: readonly string[],
+  senderUserId: string,
+): C[] {
+  const named = new Set(to);
+  named.delete(senderUserId);
+  return [...connections].filter((c) => named.has(c.peer.userId));
+}

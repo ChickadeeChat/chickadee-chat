@@ -33,6 +33,8 @@ export interface Peer {
   soundboardClips: SoundboardClipMeta[];
   /** Shares a folder with everyone in this Space. A share for Trusted Folder Viewers never shows here (see shared-folder-notice). */
   sharedFolder: boolean;
+  /** Chat is off on that client, so nobody can whisper them. */
+  whispersOff: boolean;
 }
 
 export interface Room {
@@ -164,7 +166,7 @@ export type ClientMessage =
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
   // Parse fills every Peer field by its rule, and an unusable token is null.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status: PresenceStatus; customStatus: CustomStatus | null; avatarDataUrl: string | null; voicePreference: string; accentColor: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips: SoundboardClipMeta[]; sharedFolder: boolean }
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status: PresenceStatus; customStatus: CustomStatus | null; avatarDataUrl: string | null; voicePreference: string; accentColor: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips: SoundboardClipMeta[]; sharedFolder: boolean; whispersOff: boolean }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -230,6 +232,7 @@ export type ClientMessage =
   | { type: 'shared-folder-notice'; to: PeerId; shared: boolean }
   // Everyone mode, space-wide like the manifest.
   | { type: 'shared-folder-state'; shared: boolean }
+  | { type: 'whisper-state'; off: boolean }
   | { type: 'sink-state'; subscriptions: string[]; wantsVideo: boolean }
   // `force` takes the stage over from the current holder (after a confirm).
   | { type: 'claim-spotlight'; kind: 'screen' | 'camera'; force?: boolean }
@@ -276,6 +279,8 @@ export type ClientMessage =
   // metadata only; the bytes are pulled over chat-image-fetch-*. `scope` absent
   // is room chat; a reaction is always room-scoped.
   | { type: 'chat'; text: string; reaction?: boolean; mid?: string; replyTo?: string; image?: ChatImageMeta; scope?: 'space' }
+  // `to` names userIds anywhere in the Space; the server delivers to those members alone and buffers nothing.
+  | { type: 'whisper'; to: string[]; text: string; mid?: string; replyTo?: string; image?: ChatImageMeta }
   | { type: 'ping' };
 
 export type ServerMessage =
@@ -291,6 +296,7 @@ export type ServerMessage =
   | { type: 'space-peer-status'; userId: string; status: PresenceStatus; customStatus: CustomStatus | null }
   | { type: 'space-peer-soundboard'; userId: string; clips: SoundboardClipMeta[] }
   | { type: 'space-peer-shared-folder'; userId: string; shared: boolean }
+  | { type: 'space-peer-whispers'; userId: string; off: boolean }
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/spaceLocked/
   // bannedUsers/fallbackSignalingUrls/spaceName/sharedFoldersOff/spaceChatOff/
   // recentSpaceChat) are populated only on a fresh Space join:
@@ -340,6 +346,7 @@ export type ServerMessage =
   | { type: 'shared-folder-notice'; from: PeerId; shared: boolean }
   // Space-wide.
   | { type: 'shared-folder-state'; from: PeerId; shared: boolean }
+  | { type: 'whisper-state'; from: PeerId; off: boolean }
   // Room-scoped, like the mesh it drives.
   | { type: 'sink-state'; from: PeerId; subscriptions: string[]; wantsVideo: boolean }
   // holderId null = stage free.
@@ -387,6 +394,8 @@ export type ServerMessage =
   // `mid` is always present: the server mints one for any message that arrives
   // without a usable id, so every logged message stays repliable.
   | { type: 'chat'; from: PeerId; userId: string; text: string; reaction?: boolean; mid: string; replyTo?: string; image?: ChatImageMeta; scope?: 'space' }
+  // `userId` and `mid` as on chat. `to` is every named recipient, so a receiver's thread is the sender plus `to`.
+  | { type: 'whisper'; from: PeerId; userId: string; to: string[]; mid: string; text: string; replyTo?: string; image?: ChatImageMeta }
   | { type: 'pong' };
 
 /**

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Music, Search, Settings, X } from 'lucide-react';
 import { groupShareState } from '@chickadee/shared';
 import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
@@ -21,6 +21,7 @@ import { BOARD_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { SidePanel } from './SidePanel';
 import { useSetting } from '../hooks/useSetting';
+import { useWheelScrollX } from '../hooks/useWheelScrollX';
 import { toggleSoundboardMute } from '../hooks/useSoundboardPlayback';
 
 
@@ -194,19 +195,7 @@ export function SoundboardPanel({
   );
   const showBanks = customEnabled && banks.length > 1;
 
-  const banksRef = useRef<HTMLDivElement | null>(null);
-  // React attaches wheel listeners passively, so preventDefault only lands here.
-  useEffect(() => {
-    const el = banksRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY === 0 || el.scrollWidth <= el.clientWidth) return;
-      e.preventDefault();
-      el.scrollLeft += e.deltaY;
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [showBanks, banks.length]);
+  const banksRef = useWheelScrollX();
 
   // One clock read for the whole render, so every tile agrees about `now`.
   const renderedAt = Date.now();

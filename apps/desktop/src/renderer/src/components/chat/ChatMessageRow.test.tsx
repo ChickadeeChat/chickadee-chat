@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ChatIdentity, ChatMessage } from '../../lib/chatTypes';
 import { ChatMessageRow, type ChatRowProps } from './ChatMessageRow';
 
@@ -24,6 +24,7 @@ const baseProps: ChatRowProps = {
     openMenu: vi.fn(),
     loadImage: vi.fn(),
     openImage: vi.fn(),
+    openWhisper: vi.fn(),
     keepPinned: vi.fn(),
   },
 };
@@ -80,5 +81,78 @@ describe('ChatMessageRow reply chip', () => {
     const button = chip({});
     expect(button?.disabled).toBe(true);
     expect(button?.textContent).toContain('Original message unavailable');
+  });
+});
+
+describe('ChatMessageRow whisper', () => {
+  const names: Record<string, string> = { 'u-alice': 'Alice', 'u-cy': 'Cy', 'u-dee': 'Dee' };
+  const identityFor = (m: ChatMessage): ChatIdentity => ({ ...alice, name: names[m.userId] ?? m.senderName });
+  const thread = (...members: string[]): string => JSON.stringify(members.sort());
+  const row = (props: Partial<ChatRowProps>) =>
+    render(<ChatMessageRow {...baseProps} identityFor={identityFor} preview {...props} />).container;
+
+  it('tags a received whisper "to you", with the others in a group', () => {
+    const direct = row({ msg: { ...msg, thread: thread('u-alice') } });
+    expect(direct.querySelector('.chat-msg--whisper')).not.toBeNull();
+    expect(direct.querySelector('.chat-msg__whisper-tag')?.textContent).toBe('to you');
+    cleanup();
+    const group = row({ msg: { ...msg, thread: thread('u-alice', 'u-cy', 'u-dee') } });
+    expect(group.querySelector('.chat-msg__whisper-tag')?.textContent).toBe('to you + Cy, Dee');
+  });
+
+  it('tags our own whisper with every member', () => {
+    const own = row({ msg: { ...msg, self: true, thread: thread('u-cy', 'u-dee') } });
+    expect(own.querySelector('.chat-msg__whisper-tag')?.textContent).toBe('to Cy, Dee');
+  });
+
+  it('is an ordinary row without the preview flag', () => {
+    const plain = row({ msg: { ...msg, thread: thread('u-alice') }, preview: false });
+    expect(plain.querySelector('.chat-msg--whisper')).toBeNull();
+    expect(plain.querySelector('.chat-msg__whisper-tag')).toBeNull();
+  });
+
+  it('shows an image as a one-line Photo, never the picture', () => {
+    const image = { hash: 'ab'.repeat(32), mime: 'image/webp' as const, width: 4, height: 3, sizeBytes: 9 };
+    const c = row({ msg: { ...msg, text: '', image, thread: thread('u-alice') }, imageState: 'ready' });
+    expect(c.querySelector('.chat-img')).toBeNull();
+    expect(c.querySelector('.chat-img-line')?.textContent).toBe('Photo');
+  });
+
+  it('opens its thread on a click on the row, but not on a button in it', () => {
+    const openWhisper = vi.fn();
+    const m = { ...msg, thread: thread('u-alice') };
+    const c = row({ msg: m, actions: { ...baseProps.actions, openWhisper } });
+    fireEvent.click(c.querySelector('.chat-msg__body')!);
+    expect(openWhisper).toHaveBeenCalledWith(m);
+    openWhisper.mockClear();
+    fireEvent.click(c.querySelector('button[aria-label="Reply"]')!);
+    expect(openWhisper).not.toHaveBeenCalled();
+  });
+
+  it('says who an undelivered whisper missed, in a preview and a thread row alike', () => {
+    const m = { ...msg, self: true, thread: thread('u-cy', 'u-dee'), undelivered: ['u-cy'] };
+    expect(row({ msg: m }).querySelector('.chat-msg__undelivered')?.textContent).toBe("Cy didn't get this (offline)");
+    cleanup();
+    expect(row({ msg: m, preview: false }).querySelector('.chat-msg__undelivered')?.textContent).toBe("Cy didn't get this (offline)");
+  });
+});
+
+describe('ChatMessageRow person colors', () => {
+  it("hands the name and each mention their person's accent, and leaves an unknown mention to the app's", () => {
+    const colors: Record<string, string> = { ada: '#3e76e8' };
+    const { container } = render(
+      <ChatMessageRow
+        {...baseProps}
+        msg={{ ...msg, text: '@Ada and @Nobody' }}
+        knownNames={['Ada', 'Nobody']}
+        mentionColor={(name) => colors[name.toLowerCase()]}
+      />,
+    );
+    const who = (el: Element | null | undefined): string => (el as HTMLElement).style.getPropertyValue('--who');
+    expect(who(container.querySelector('.chat-msg__name'))).toBe('#ff6700');
+    const [ada, nobody] = Array.from(container.querySelectorAll('.chat-mention'));
+    expect(who(ada)).toBe('#3e76e8');
+    expect(who(nobody)).toBe('');
+    cleanup();
   });
 });

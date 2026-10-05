@@ -71,6 +71,8 @@ interface ContextMenuProps {
   onClose: () => void;
   /** Layer above a modal (`--z-nested`) instead of at `--z-dropdown`, which sits under Settings. */
   nested?: boolean;
+  /** Fits its items instead of holding the shared minimum width: for a one- or two-item menu. */
+  compact?: boolean;
   children: React.ReactNode;
 }
 
@@ -89,7 +91,7 @@ interface ContextMenuProps {
  * - **Escape to close**, via focus on the menu root, where it stops: no
  *   window-level listener ever sees it.
  */
-export function ContextMenu({ x, y, onClose, nested = false, children }: ContextMenuProps): React.JSX.Element {
+export function ContextMenu({ x, y, onClose, nested = false, compact = false, children }: ContextMenuProps): React.JSX.Element {
   const menuRef = useRef<HTMLDivElement>(null);
   // Hidden for the first frame so the menu can be measured before it's placed —
   // its height depends on how many items the caller rendered.
@@ -114,7 +116,7 @@ export function ContextMenu({ x, y, onClose, nested = false, children }: Context
     >
       <div
         ref={menuRef}
-        className="ctx-menu menu-surface"
+        className={`ctx-menu menu-surface${compact ? ' ctx-menu--compact' : ''}`}
         style={{
           left: pos?.left ?? x,
           top: pos?.top ?? y,

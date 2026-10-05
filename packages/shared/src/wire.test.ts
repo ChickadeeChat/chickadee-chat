@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, parseServerMessage } from './wire';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
-import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, MAX_VOICE_PREF_LEN, type ChatImageMeta } from './sanitize';
+import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from './sanitize';
 
 describe('parseClientMessage / parseServerMessage', () => {
   it('parses a well-formed typed message', () => {
@@ -65,6 +65,7 @@ const PEER: Peer = {
   videoSubscriptions: ['user-bob'],
   soundboardClips: CLIPS,
   sharedFolder: true,
+  whispersOff: true,
 };
 const QUIET_PEER: Peer = {
   id: 'session-bob',
@@ -84,6 +85,7 @@ const QUIET_PEER: Peer = {
   videoSubscriptions: [],
   soundboardClips: [],
   sharedFolder: false,
+  whispersOff: false,
 };
 const ONLINE: SpacePresence = { peer: PEER, roomId: 'general' };
 const OFFLINE: SpacePresence = { peer: QUIET_PEER, roomId: null, leftAt: 1790515973076 };
@@ -105,6 +107,7 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'space-peer-soundboard': [{ type: 'space-peer-soundboard', userId: 'user-ada', clips: CLIPS }],
   'space-peer-shared-folder': [{ type: 'space-peer-shared-folder', userId: 'user-ada', shared: true }],
+  'space-peer-whispers': [{ type: 'space-peer-whispers', userId: 'user-ada', off: true }],
   welcome: [
     {
       type: 'welcome',
@@ -232,6 +235,7 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'shared-folder-notice': [{ type: 'shared-folder-notice', from: ADA, shared: true }, { type: 'shared-folder-notice', from: ADA, shared: false }],
   'shared-folder-state': [{ type: 'shared-folder-state', from: ADA, shared: true }],
+  'whisper-state': [{ type: 'whisper-state', from: ADA, off: true }],
   'sink-state': [
     { type: 'sink-state', from: ADA, subscriptions: ['user-bob'], wantsVideo: true },
     { type: 'sink-state', from: ADA, subscriptions: [], wantsVideo: false },
@@ -277,6 +281,10 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'chat', from: ADA, userId: 'user-ada', text: '', mid: 'ua:3', image: IMAGE },
     { type: 'chat', from: ADA, userId: 'user-ada', text: 'lounge', mid: 'ua:4', scope: 'space' },
   ],
+  whisper: [
+    { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob', 'user-cy'], mid: 'ua:5', text: 'psst', replyTo: 'ub:8', image: IMAGE },
+    { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob'], mid: 'ua:6', text: 'just you' },
+  ],
   pong: [{ type: 'pong' }],
 };
 
@@ -320,6 +328,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       uiAccentColor: '#00ffff',
       soundboardClips: CLIPS,
       sharedFolder: true,
+      whispersOff: true,
     },
     {
       type: 'join',
@@ -338,6 +347,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       ownerId: null,
       soundboardClips: [],
       sharedFolder: false,
+      whispersOff: false,
     },
   ],
   'join-room': [{ type: 'join-room', room: 'lounge' }, { type: 'join-room', room: null }],
@@ -414,6 +424,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   ],
   'shared-folder-notice': [{ type: 'shared-folder-notice', to: BOB, shared: true }, { type: 'shared-folder-notice', to: BOB, shared: false }],
   'shared-folder-state': [{ type: 'shared-folder-state', shared: true }],
+  'whisper-state': [{ type: 'whisper-state', off: true }, { type: 'whisper-state', off: false }],
   'sink-state': [
     { type: 'sink-state', subscriptions: ['user-bob'], wantsVideo: true },
     { type: 'sink-state', subscriptions: [], wantsVideo: false },
@@ -446,6 +457,10 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'chat', text: 'hello room', mid: 'ua:3' },
     { type: 'chat', text: '', mid: 'ua:4', image: IMAGE },
     { type: 'chat', text: 'lounge', mid: 'ua:5', scope: 'space' },
+  ],
+  whisper: [
+    { type: 'whisper', to: ['user-bob', 'user-cy'], text: 'psst', mid: 'ua:6', replyTo: 'ub:8', image: IMAGE },
+    { type: 'whisper', to: ['user-bob'], text: 'just you' },
   ],
   ping: [{ type: 'ping' }],
 };
@@ -490,6 +505,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       videoSubscriptions: 'everyone',
       soundboardClips: [{ hash: 'nope' }, CLIPS[0]],
       sharedFolder: 'yes',
+      whispersOff: 1,
     };
     expect(parse({ type: 'peer-joined', peer: junk })).toStrictEqual({
       type: 'peer-joined',
@@ -511,6 +527,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
         videoSubscriptions: [],
         soundboardClips: [CLIPS[0]],
         sharedFolder: true,
+        whispersOff: true,
       },
     });
   });
@@ -783,6 +800,19 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     ).toStrictEqual({ type: 'seed-moderation', bannedUsers: [], locked: false, fallbackUrls: [], sharedFoldersOff: false });
   });
 
+  it('rebuilds a whisper by chat line rules, deduping and capping its recipients', () => {
+    const many = Array.from({ length: MAX_WHISPER_RECIPIENTS + 3 }, (_, i) => `user-${i}`);
+    expect(parseClient({ type: 'whisper', to: ['user-bob', 'user-bob', 7, ''], text: 'psst', reaction: true, scope: 'space' })).toStrictEqual({
+      type: 'whisper',
+      to: ['user-bob'],
+      text: 'psst',
+    });
+    expect(parseClient({ type: 'whisper', to: many, text: 'all' })).toMatchObject({ to: many.slice(0, MAX_WHISPER_RECIPIENTS) });
+    expect(parseClient({ type: 'whisper', to: [], text: 'nobody' })).toBeNull();
+    expect(parseClient({ type: 'whisper', to: 'user-bob', text: 'not a list' })).toBeNull();
+    expect(parseClient({ type: 'whisper', to: ['user-bob'], text: '' })).toBeNull();
+  });
+
   it('rebuilds a chat line by the rules the server relays it with, leaving a bad mid for the server to mint', () => {
     expect(parseClient({ type: 'chat', text: 'x'.repeat(CHAT_MAX_LEN + 50), mid: 42 })).toStrictEqual({ type: 'chat', text: 'x'.repeat(CHAT_MAX_LEN) });
     expect(parseClient({ type: 'chat', text: '🔥', reaction: true, mid: 'm2', replyTo: 'm1', image: IMAGE })).toStrictEqual({
@@ -817,6 +847,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
       ownerId: null,
       soundboardClips: [],
       sharedFolder: false,
+      whispersOff: false,
     });
   });
 

@@ -51,6 +51,12 @@ export interface ChatMessage {
    * reasoning as the no-avatar rule above: a message never carries pixels.
    */
   image?: ChatImageMeta;
+  /** A whisper's thread key (`lib/whisper.ts`); absent on Space and room chat. */
+  thread?: string;
+  /** The log a whisper previews in: a room id or SPACE_CHAT_KEY. Absent, it previews nowhere. */
+  shownIn?: string;
+  /** Our own whisper's members it could not reach when sent. */
+  undelivered?: string[];
 }
 
 /** A sender's currently-live presentation, resolved from the peer list by `userId`. */

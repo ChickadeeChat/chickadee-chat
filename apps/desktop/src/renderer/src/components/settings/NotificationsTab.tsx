@@ -6,6 +6,7 @@ import { ROWS } from './settingsRows';
 
 export function NotificationsTab(): React.JSX.Element {
   const [notifyMentions, onChangeNotifyMentions] = useSetting('notifyMentions');
+  const [notifyWhispers, onChangeNotifyWhispers] = useSetting('notifyWhispers');
   const [notifyTransfers, onChangeNotifyTransfers] = useSetting('notifyTransfers');
   const [notifySharedFolder, onChangeNotifySharedFolder] = useSetting('notifySharedFolder');
   const [presenceNotifyEnabled, onChangePresenceNotifyEnabled] = useSetting('presenceNotifyEnabled');
@@ -36,6 +37,11 @@ export function NotificationsTab(): React.JSX.Element {
         row={ROWS.notifyMentions}
         value={notifyMentions}
         onChange={onChangeNotifyMentions}
+      />
+      <ToggleRow
+        row={ROWS.notifyWhispers}
+        value={notifyWhispers}
+        onChange={onChangeNotifyWhispers}
       />
       <ToggleRow
         row={ROWS.notifyTransfers}

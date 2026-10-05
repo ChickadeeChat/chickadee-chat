@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PEER_MIRRORS, type ClientMessage, type Peer, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
+import { whisperRecipients } from '../logic';
 import {
   broadcast,
   broadcastSpace,
@@ -7,7 +8,9 @@ import {
   presenceOf,
   rememberRoomChat,
   rememberSpaceChat,
+  send,
   spaceChatOff,
+  spaceConnections,
   type Connection,
 } from '../state';
 
@@ -98,4 +101,25 @@ export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type:
   }
   if (line && conn.room) rememberRoomChat(conn.room, line);
   broadcast(conn.room, out, conn.peer.id);
+}
+
+/**
+ * Stamped like chat, delivered to the named members alone, and buffered nowhere.
+ * Neither the owner's Space chat switch nor a room's chat feature applies: only
+ * the receiver's own Chat switch stops a whisper, and its client enforces that.
+ */
+export function handleWhisper(conn: Connection, msg: Extract<ClientMessage, { type: 'whisper' }>): void {
+  const out: Extract<ServerMessage, { type: 'whisper' }> = {
+    type: 'whisper',
+    from: conn.peer.id,
+    userId: conn.peer.userId,
+    to: msg.to.filter((userId) => userId !== conn.peer.userId),
+    mid: msg.mid ?? randomUUID(),
+    text: msg.text,
+    replyTo: msg.replyTo,
+    image: msg.image,
+  };
+  for (const target of whisperRecipients(spaceConnections.get(conn.space)?.values() ?? [], out.to, conn.peer.userId)) {
+    send(target.socket, out);
+  }
 }

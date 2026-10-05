@@ -10,6 +10,7 @@ import {
   planLruEvictions,
   resolveClientIp,
   shouldAdoptSeed,
+  whisperRecipients,
 } from './logic';
 
 describe('evaluateSpotlightClaim', () => {
@@ -288,5 +289,18 @@ describe('evaluateSpaceCapacity', () => {
     // A reconnecting member still occupies a slot via their half-open ghost, so
     // counting them against the cap would lock them out of their own Space.
     expect(evaluateSpaceCapacity({ memberCount: 8, alreadyMember: true, cap: 8 })).toBe('ok');
+  });
+});
+
+describe('whisperRecipients', () => {
+  const conn = (id: string, userId: string) => ({ id, peer: { userId } });
+  const conns = [conn('s1', 'ada'), conn('s2', 'bob'), conn('s3', 'cy'), conn('s4', 'bob')];
+
+  it('picks every connection of each named member and nobody else', () => {
+    expect(whisperRecipients(conns, ['bob', 'cy'], 'ada').map((c) => c.id)).toEqual(['s2', 's3', 's4']);
+  });
+
+  it('never delivers to the sender, and skips a name with no connection', () => {
+    expect(whisperRecipients(conns, ['ada', 'gus'], 'ada')).toEqual([]);
   });
 });

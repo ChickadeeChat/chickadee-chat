@@ -35,6 +35,14 @@ the room. Reactions belong to the room alone. The signaling server keeps a short
 next: the room's until its session ends, the Space's past an empty Space. Each
 client still keeps its own history.
 
+## Whisper
+
+A private text message to one or a few people in the Space (up to seven), in
+any room or the lobby. Each distinct set of people is one **thread**, listed in
+the chat panel's Whispers tab; a whisper also shows as a short **preview** in
+the room's chat (the Space's in the lobby) for the people in it. The server
+keeps no copy and delivers only to those online.
+
 ## Peer
 
 One connected participant as the room sees them: session id, stable `userId`,

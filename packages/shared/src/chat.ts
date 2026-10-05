@@ -5,6 +5,9 @@
  */
 import type { ChatImageMeta } from './sanitize';
 
+/** Prefixes a whisper thread's log key; a room id is a [a-z0-9-] slug, so it cannot collide. */
+export const WHISPER_LOG_PREFIX = '~w:';
+
 export interface StoredChatMessage {
   /** Minted by the sender, or by the server when none arrived. */
   id: string;
@@ -20,4 +23,10 @@ export interface StoredChatMessage {
   mentioned?: boolean;
   /** Metadata only — bytes live in the content-addressed chat-image-cache, never here. */
   image?: ChatImageMeta;
+  /** A whisper's thread key: its members besides this device's user. */
+  thread?: string;
+  /** A whisper's preview log: a room id, or the Space log's key. */
+  shownIn?: string;
+  /** Our own whisper's members it could not reach when sent. */
+  undelivered?: string[];
 }

@@ -1,8 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
+import type { StoredChatMessage } from '@chickadee/shared';
 import type { ChatMessage } from '../lib/chatTypes';
 
 /** Coalescing window before a room's buffer is handed to main. */
-const SAVE_WINDOW_MS = 1500;
+export const SAVE_WINDOW_MS = 1500;
+
+export const toStored = (m: ChatMessage): StoredChatMessage => ({
+  id: m.id,
+  userId: m.userId,
+  senderName: m.senderName,
+  text: m.text,
+  at: m.at,
+  self: m.self,
+  ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+  ...(m.mentioned ? { mentioned: true } : {}),
+  ...(m.image ? { image: m.image } : {}),
+  ...(m.thread ? { thread: m.thread } : {}),
+  ...(m.shownIn ? { shownIn: m.shownIn } : {}),
+  ...(m.undelivered ? { undelivered: m.undelivered } : {}),
+});
 
 interface UseChatPersistenceArgs {
   spaceId: string | null;
@@ -45,21 +61,7 @@ export function useChatPersistence({
     const target = pendingRef.current;
     pendingRef.current = null;
     if (!target || !enabledRef.current) return;
-    window.chickadee?.chatHistory?.save(
-      target.spaceId,
-      target.roomId,
-      messagesRef.current.map((m) => ({
-        id: m.id,
-        userId: m.userId,
-        senderName: m.senderName,
-        text: m.text,
-        at: m.at,
-        self: m.self,
-        ...(m.replyTo ? { replyTo: m.replyTo } : {}),
-        ...(m.mentioned ? { mentioned: true } : {}),
-        ...(m.image ? { image: m.image } : {}),
-      })),
-    );
+    window.chickadee?.chatHistory?.save(target.spaceId, target.roomId, messagesRef.current.map(toStored));
   };
 
   // Restore on room entry.

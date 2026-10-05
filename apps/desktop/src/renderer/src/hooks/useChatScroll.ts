@@ -8,7 +8,7 @@ export interface ChatScroll {
   unread: number;
   showJump: boolean;
   jumpToLatest: () => void;
-  /** Re-pin after the composer grows, but only if already stuck to the bottom. */
+  /** Re-pin after content grows (an image painting), but only if already stuck to the bottom. */
   keepPinned: () => void;
 }
 
@@ -84,6 +84,21 @@ export function useChatScroll(
     const range = sel.getRangeAt(0);
     return el.contains(range.commonAncestorContainer);
   }, []);
+
+  // The log shrinks when the composer's dock appears, its field grows or the window
+  // narrows, and a shorter box keeps its scrollTop, burying the newest lines. Pinned
+  // stays pinned, whatever shrank it. (Growing needs nothing: the browser clamps.)
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let height = el.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (el.clientHeight < height && atBottomRef.current) pin();
+      height = el.clientHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [pin]);
 
   // Reset when the room changes: a fresh log always starts pinned.
   useEffect(() => {

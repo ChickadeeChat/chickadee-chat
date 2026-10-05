@@ -11,6 +11,7 @@ import {
   normalizeStoredMessage,
   pruneStore,
   putRoomLog,
+  whisperLogs,
 } from './chatHistoryLogic';
 
 const image = {
@@ -91,6 +92,22 @@ describe('normalizeStoredMessage', () => {
   it('drops a message with neither text nor a usable image', () => {
     expect(normalizeStoredMessage({ ...msg('a'), text: '', image: { hash: 'nope' } })).toBeNull();
     expect(normalizeStoredMessage({ ...msg('a'), text: '' })).toBeNull();
+  });
+});
+
+describe('whisper fields', () => {
+  it('keeps a whisper thread, preview log and undelivered list, and drops bad ones', () => {
+    expect(normalizeStoredMessage(msg('w1', { thread: 'u2\nu3', shownIn: 'tavern', undelivered: ['u3'] }))).toEqual(
+      msg('w1', { thread: 'u2\nu3', shownIn: 'tavern', undelivered: ['u3'] }),
+    );
+    expect(normalizeStoredMessage({ ...msg('w2'), thread: 7, shownIn: '', undelivered: [] })).toEqual(msg('w2'));
+  });
+
+  it("returns only one Space's whisper logs, keyed by thread", () => {
+    let s = putRoomLog(emptyStore(), chatLogKey('sp1', '~w:u2'), [msg('a')]);
+    s = putRoomLog(s, chatLogKey('sp1', 'tavern'), [msg('b')]);
+    s = putRoomLog(s, chatLogKey('sp2', '~w:u2'), [msg('c')]);
+    expect(whisperLogs(s, 'sp1')).toEqual({ u2: [msg('a')] });
   });
 });
 

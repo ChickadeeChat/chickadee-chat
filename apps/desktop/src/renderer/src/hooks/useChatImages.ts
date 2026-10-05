@@ -8,6 +8,7 @@ import {
   CHAT_IMAGE_REQUEST_IDLE_TIMEOUT_MS,
 } from '../webrtc/chatImagePolicy';
 import { createChatImageFetch, type ChatImageMode, type ChatImageState } from './useChatImageFetch';
+import { readPresence } from '../lib/presence';
 
 export interface ChatImagesArgs {
   send: (message: NonMirrorMessage) => void;
@@ -18,8 +19,24 @@ export interface ChatImagesArgs {
   mode: ChatImageMode;
   /** A Space change empties the live buffers and retracts every authorization with them, so an outbound send for the Space just left must go too. A room change leaves the Space log standing. */
   spaceId: string | null;
-  /** Hash -> mime for images THIS device posted that are still in the live buffer. */
-  ownImages: ReadonlyMap<string, ChatImageMime>;
+  /** Images THIS device posted that are still in a live buffer, by hash. */
+  ownImages: ReadonlyMap<string, OwnChatImage>;
+}
+
+/** `members` set: a whisper's image, served to the userIds of its thread alone. */
+export interface OwnChatImage {
+  mime: ChatImageMime;
+  members?: readonly string[];
+}
+
+/** What one requester may pull, by hash. */
+function servableTo(own: ReadonlyMap<string, OwnChatImage>, fromPeerId: string): Map<string, ChatImageMime> {
+  const userId = readPresence().spacePresence.find((p) => p.peer.id === fromPeerId)?.peer.userId;
+  const out = new Map<string, ChatImageMime>();
+  for (const [hash, image] of own) {
+    if (!image.members || (userId && image.members.includes(userId))) out.set(hash, image.mime);
+  }
+  return out;
 }
 
 export interface ChatImages {
@@ -50,9 +67,10 @@ function createChatImages(argsRef: RefObject<ChatImagesArgs>, changed: () => voi
     // Possession is not authorization: the cache also holds images pulled from
     // other people, in other rooms and other Spaces. Asked again at start, since
     // "Delete for me" or a room switch can retract an image while it waits.
-    onRequest: ({ hashes }) =>
-      hashes.some((hash) => argsRef.current.ownImages.has(hash))
-        ? { start: () => serveOwnImages(hashes, argsRef.current.ownImages) }
+    // A whisper's image is asked per requester: only its thread may pull it.
+    onRequest: ({ hashes, from }) =>
+      hashes.some((hash) => servableTo(argsRef.current.ownImages, from).has(hash))
+        ? { start: () => serveOwnImages(hashes, servableTo(argsRef.current.ownImages, from)) }
         : { decline: 'unavailable' },
   });
   const fetch = createChatImageFetch(argsRef, pull, changed);

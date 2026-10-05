@@ -75,7 +75,10 @@ import { PeerTile } from './components/PeerTile';
 import { ScreenView } from './components/ScreenView';
 import { ChatPanel } from './components/ChatPanel';
 import { SoundboardPanel, type SoundboardBlock } from './components/SoundboardPanel';
-import type { ChatIdentity } from './lib/chatTypes';
+import type { ChatIdentity, ChatMessage } from './lib/chatTypes';
+import { WhispersHome, WhisperThreadHeader, memberFace } from './components/chat/WhispersHome';
+import { useWhisperCandidates } from './hooks/useWhisperCandidates';
+import { threadKey, threadMembers } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
 import { formatBytes } from './webrtc/fileTransferPolicy';
@@ -124,6 +127,8 @@ import { initVoices } from './lib/voices';
 // Module scope keeps it identity-stable: it is threaded into per-tile callbacks
 // that must not churn. usePeerScreenVolumes deliberately takes no cue.
 const playMuteOtherCue = (): void => void playCue('mute-other');
+
+const NO_MESSAGES: ChatMessage[] = [];
 
 const ROOM_QUOTA_NOTICE = 'You already manage a room. Delete it to create another.';
 
@@ -318,6 +323,7 @@ export function App(): React.JSX.Element {
     isVisible: windowVisible,
   });
 
+  const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
   const chat = useChat({
     signaling,
     iceServers,
@@ -327,6 +333,7 @@ export function App(): React.JSX.Element {
     roomId: currentRoomId,
     enabled: chatEnabled,
     spaceChatOff: activeSpace?.spaceChatOff ?? false,
+    roomChatOff: currentRoom?.featuresOff?.includes('chat') ?? false,
     windowFocused,
     spawnFloat: floatParticles.spawn,
   });
@@ -337,7 +344,6 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (!inRoom) setPickerOpen(false);
   }, [inRoom]);
-  const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
 
   // Control-bar chevron popovers + reaction popover (the open one, its anchor, timeouts).
   const menus = useControlBarMenus(inRoom);
@@ -915,15 +921,89 @@ export function App(): React.JSX.Element {
   );
   const chatMemberNames = useMemo(() => (chatMemberNamesKey ? chatMemberNamesKey.split('\0') : []), [chatMemberNamesKey]);
 
+  const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
+  const openThread = chat.channel === 'whispers' ? chat.whispers.openThread : null;
+  const threadMessages = useMemo(
+    () => chat.whispers.threads.find((t) => t.key === openThread)?.messages ?? NO_MESSAGES,
+    [chat.whispers.threads, openThread],
+  );
+  const threadMemberIds = openThread ? threadMembers(openThread) : [];
+  const threadNames = threadMemberIds.map((id) => memberFace(id, threadMessages, chatIdentities).name);
+  const threadReachable = threadMemberIds.some((id) => whisperCandidates.find((c) => c.userId === id)?.reachable);
+  const lastWhisperKey = chat.whispers.lastReceived;
+  const lastWhisperMembers = useMemo(() => (lastWhisperKey ? threadMembers(lastWhisperKey) : []), [lastWhisperKey]);
+  const [whisperReveal, setWhisperReveal] = useState<{ thread: string; id: string } | null>(null);
+  // Read once by the thread view's mount, which runs before this effect clears it.
+  useEffect(() => {
+    setWhisperReveal(null);
+  }, [openThread, chat.channel]);
+  const { setChannel, whispers } = chat;
+  const openWhisper = useCallback(
+    (msg: ChatMessage) => {
+      if (!msg.thread) return;
+      setChannel('whispers');
+      whispers.setOpenThread(msg.thread);
+      setWhisperReveal({ thread: msg.thread, id: msg.id });
+    },
+    [setChannel, whispers.setOpenThread],
+  );
+
   // One element, rendered on whichever side is configured — the two mount sites
   // used to carry duplicate prop lists that had to be kept in sync by hand.
   const chatPanel =
     chatOpen && currentSpaceId ? (
       <ChatPanel
-        key={chat.channel}
-        messages={chat[chat.channel].messages}
-        onSend={chat.sendChat}
-        chatOff={chat.channel === 'space' ? (activeSpace?.spaceChatOff ? 'space' : false) : roomChatOff && 'room'}
+        key={chat.channel === 'whispers' ? `whispers:${openThread}` : chat.channel}
+        messages={chat.channel === 'whispers' ? threadMessages : chat[chat.channel].messages}
+        onSend={
+          openThread
+            ? (text, replyTo, image) => chat.whispers.send(threadMemberIds, text, replyTo, image)
+            : chat.sendChat
+        }
+        // A thread with nobody reachable disables its composer; its own placeholder says why.
+        chatOff={
+          chat.channel === 'whispers'
+            ? !threadReachable && 'room'
+            : chat.channel === 'space'
+              ? (activeSpace?.spaceChatOff ? 'space' : false)
+              : roomChatOff && 'room'
+        }
+        placeholder={
+          openThread
+            ? threadReachable
+              ? `Whisper to ${threadNames.join(', ')}…`
+              : threadNames.length === 1
+                ? `${threadNames[0]} is offline`
+                : 'Nobody here can be reached'
+            : undefined
+        }
+        header={
+          openThread ? (
+            <WhisperThreadHeader
+              thread={openThread}
+              spaceId={currentSpaceId}
+              messages={threadMessages}
+              identities={chatIdentities}
+              onBack={() => chat.whispers.setOpenThread(null)}
+            />
+          ) : undefined
+        }
+        body={
+          chat.channel === 'whispers' && !openThread ? (
+            <WhispersHome
+              whispers={chat.whispers}
+              spaceId={currentSpaceId}
+              selfUserId={userId}
+              identities={chatIdentities}
+              candidates={whisperCandidates}
+            />
+          ) : undefined
+        }
+        revealId={whisperReveal && whisperReveal.thread === openThread ? whisperReveal.id : undefined}
+        onOpenWhisper={openWhisper}
+        onWhisper={chat.whispers.send}
+        candidates={whisperCandidates}
+        lastWhisperMembers={lastWhisperMembers}
         onDeleteLocal={chat.deleteLocal}
         imageStateFor={chat.imageStateFor}
         onLoadImage={chat.loadImage}
@@ -933,11 +1013,16 @@ export function App(): React.JSX.Element {
         roomId={chat.channel === 'space' ? SPACE_CHAT_KEY : currentRoomId}
         ownerUserId={ownerUserId}
         tabs={
-          // With the Space's chat off the room's is the only channel, so no switch.
-          currentRoom && activeSpace && !activeSpace.spaceChatOff
+          activeSpace
             ? [
-                { value: 'space', label: activeSpace.name, unread: chat.space.unread > 0 },
-                { value: 'room', label: currentRoom.label, icon: currentRoom.icon, unread: chat.room.unread > 0 },
+                // With the Space's chat off a room shows its own channel instead; the lobby has no other.
+                ...(!currentRoom || !activeSpace.spaceChatOff
+                  ? [{ value: 'space' as const, label: activeSpace.name, unread: chat.space.unread > 0 }]
+                  : []),
+                ...(currentRoom
+                  ? [{ value: 'room' as const, label: currentRoom.label, icon: currentRoom.icon, unread: chat.room.unread > 0 }]
+                  : []),
+                { value: 'whispers' as const, label: 'Whispers', unread: false, count: chat.whispers.unread },
               ]
             : undefined
         }
@@ -1298,6 +1383,15 @@ export function App(): React.JSX.Element {
             voiceMuted={mutedUserIds.has(userMenu.userId)}
             volume={targetPeer && !targetIsSelf ? (volumes[targetPeer.id] ?? 1) : undefined}
             onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
+            onWhisper={
+              chatEnabled && targetOnline && !targetIsSelf && !targetPresence.peer.whispersOff
+                ? (id) => {
+                    setChatVisible(true);
+                    chat.setChannel('whispers');
+                    chat.whispers.setOpenThread(threadKey([id], userId));
+                  }
+                : undefined
+            }
             onSendFile={targetOnline && !targetIsSelf ? sendFileTo : undefined}
             onBrowseFolder={browsableUserIds.has(userMenu.userId) ? openBrowser : undefined}
             showModMute={showModMute}

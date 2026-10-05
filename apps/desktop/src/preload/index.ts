@@ -98,6 +98,8 @@ const api = {
   chatHistory: {
     /** Restore a room's saved log, oldest first. Empty when nothing is stored. */
     load: invoker('chickadee:chat-history-load'),
+    /** Every whisper thread saved for a Space, keyed by thread key. */
+    loadWhispers: invoker('chickadee:chat-history-load-whispers'),
     /** Replace a room's saved log. Fire-and-forget: the next save corrects a dropped one. */
     save: sender('chickadee:chat-history-save'),
     /** Erase one room's log, or every room when called with no arguments. */
