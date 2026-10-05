@@ -3504,7 +3504,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--dim);
   font-size: var(--fs-1);
   /* One weight in both states, so switching never shifts the label. */
-  font-weight: var(--fw-2);
+  font-weight: var(--fw-1);
 }
 
 .chat-tab:focus-visible {
@@ -4379,42 +4379,106 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    token — the compensation has to equal ::-webkit-scrollbar's width exactly or
    it just moves the asymmetry. */
 /* Group chips: one per group, each toggling that whole group on or off
-   exactly as the sounds manager's button does. Sits OUTSIDE
+   exactly as the sounds manager's switch does. Sits OUTSIDE
    .soundboard-panel__scrollable deliberately — the panel root is a column flex
    with its own gap, so a direct child is pinned above the scroll region for
    free, and it stays clear of that container's scrollbar-gutter accounting.
    Scrolls rather than wraps: groups are capped at 16 and a wrapping row
    would push the grid down by an amount that changes as groups are added.
 
-   It deliberately does NOT hide its scrollbar. The first cut did, which left
-   the row silently scrollable with nothing to say so and nothing to drag —
-   chips past the panel edge were simply unreachable. theme.css already styles
-   horizontal bars app-wide (::-webkit-scrollbar sets height too), so the fix is
-   to let that through; padding-bottom keeps it off the chips. */
-.soundboard-panel__banks {
-  display: flex;
-  gap: var(--s-1);
-  overflow-x: auto;
+   The scrollbar is hidden, so the edge fades and the chip cut off under them
+   are what say the row scrolls; drop them and chips past the edge read as absent.
+   The wrap carries the fades because a scroller's own pseudo-elements scroll away.
+   It is the panel's top band, so it renders before the notice. */
+.soundboard-panel__banks-wrap {
+  position: relative;
   flex: 0 0 auto;
-  padding-bottom: var(--s-1);
+  margin: calc(-1 * var(--s-3)) calc(-1 * var(--s-3)) 0;
+  /* The panel's corners don't clip, so the band clips the fades to them itself. */
+  overflow: hidden;
+  border-radius: var(--r-2) var(--r-2) 0 0;
+  /* Hoists the scroller's timeline up to these pseudo-elements, which sit outside it. */
+  timeline-scope: --banks;
 }
 
-.soundboard-panel__bank {
+/* Each fade shows only while there is more row on its side, driven by the
+   scroll position on the compositor: no scroll JS. Base opacity 0 is what a row
+   too short to scroll keeps, since its timeline is inactive. */
+.soundboard-panel__banks-wrap::before,
+.soundboard-panel__banks-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--s-6);
+  pointer-events: none;
+  /* Above .seg-btn's z-index: 1. */
+  z-index: 2;
+  opacity: 0;
+  animation: bankEdgeFade auto linear both;
+  animation-timeline: --banks;
+}
+
+.soundboard-panel__banks-wrap::before {
+  left: 0;
+  background: linear-gradient(to right, var(--card), transparent);
+  animation-range: 0 var(--s-6);
+}
+
+.soundboard-panel__banks-wrap::after {
+  right: 0;
+  background: linear-gradient(to left, var(--card), transparent);
+  animation-direction: reverse;
+  animation-range: calc(100% - var(--s-6)) 100%;
+}
+
+@keyframes bankEdgeFade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.soundboard-panel__banks {
+  display: flex;
+  align-items: center;
+  /* A .chat-tab's height, so the chip labels sit on the chat tabs' text line. */
+  height: calc(2 * var(--s-2) + var(--fs-1) * var(--lh-1));
+  gap: var(--s-1);
+  overflow-x: auto;
+  padding: 0 var(--s-3);
+  scrollbar-width: none;
+  scroll-timeline: --banks x;
+}
+
+.soundboard-panel__banks::-webkit-scrollbar {
+  display: none;
+}
+
+/* Two classes: .seg-btn sits later in the file and would win these back. */
+.seg-btn.soundboard-panel__bank {
   flex: 0 0 auto;
+  /* A 23px pill, 4px clear of the band either side. */
+  padding: var(--s-1) var(--s-2);
+  border: none;
+  background: var(--panel);
   /* Narrower than it reads: the panel's default 280px leaves ~256px of content,
      so a wider chip means barely two visible before scrolling starts. */
   max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
-/* Active and Partial take the share colours (green, amber). Off deliberately
-   gets no red: it is the resting state of most chips at once, and a row of red
-   reads as broken rather than as off. */
-.soundboard-panel__bank:hover:not(.seg-btn--soundboard-active):not(.seg-btn--soundboard-partial) {
-  border-color: var(--accent-ink);
+/* Off deliberately gets no red: it is the resting state of most chips at once, and a row of red
+   reads as broken rather than as off.
+   A .chat-tab's hover veil, flattened onto the pill's own --panel. */
+.soundboard-panel__bank:hover {
+  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
 }
 
 .soundboard-panel__search-row {
@@ -4426,6 +4490,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .soundboard-panel__search-field {
   flex: 1;
   min-width: 0;
+}
+
+/* The settings button's height: an input's line-height is the font's `normal`,
+   not --lh-1, which made the row a pixel taller once search appeared. */
+.soundboard-panel__search-field .search-field__input {
+  height: 24px;
 }
 
 .soundboard-panel__settings-btn {
@@ -8259,17 +8329,16 @@ button.space-banner-preview:has(img) {
   color: var(--on-accent);
 }
 
-/* Share state on the soundboard panel's bank chips (Partial is the switch's mixed state in the manager). */
-.seg-btn--soundboard-active {
-  border-color: var(--green);
-  color: var(--green);
-  background: color-mix(in srgb, var(--green) 14%, transparent);
+/* Share state on the soundboard panel's bank chips, on the manager switch's scale:
+   solid orange when fully on, orange ink when mixed. Two classes to outrank the
+   chip's hover veil, so a hovered Active chip stays orange. */
+.seg-btn.seg-btn--soundboard-active {
+  color: var(--on-accent);
+  background: var(--orange);
 }
 
 .seg-btn--soundboard-partial {
-  border-color: var(--partial);
   color: var(--partial);
-  background: color-mix(in srgb, var(--partial) 14%, transparent);
 }
 
 .soundboard-manager__grip {

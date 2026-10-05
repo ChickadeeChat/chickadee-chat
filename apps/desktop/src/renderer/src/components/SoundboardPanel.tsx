@@ -217,32 +217,34 @@ export function SoundboardPanel({
       panel="soundboard"
       className={`soundboard-panel${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}`}
     >
+      {showBanks && (
+        <div className="soundboard-panel__banks-wrap">
+          <div ref={banksRef} className="soundboard-panel__banks" role="group" aria-label="Sound banks">
+            {banks.map((bank) => {
+              const turnsOn = groupToggleTurnsOn(bank.state);
+              const groupKey = groupHotkeys[bank.id];
+              return (
+                <button
+                  key={bank.id}
+                  type="button"
+                  className={`seg-btn soundboard-panel__bank${bank.state === 'none' ? '' : ` seg-btn--soundboard-${bank.state === 'all' ? 'active' : 'partial'}`}`}
+                  aria-pressed={!turnsOn}
+                  title={`${turnsOn ? 'Activate' : 'Deactivate'} "${bank.name}"${groupKey ? ` (${groupKey})` : ''}`}
+                  onClick={() => toggleGroup(bank.id)}
+                >
+                  {bank.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {block !== null && (
         <div className="soundboard-panel__notice" role="status">
           {block === 'room-off'
             ? 'The soundboard is switched off for this room.'
             : 'A moderator has muted your soundboard in this room.'}
-        </div>
-      )}
-
-      {showBanks && (
-        <div ref={banksRef} className="soundboard-panel__banks" role="group" aria-label="Sound banks">
-          {banks.map((bank) => {
-            const turnsOn = groupToggleTurnsOn(bank.state);
-            const groupKey = groupHotkeys[bank.id];
-            return (
-              <button
-                key={bank.id}
-                type="button"
-                className={`seg-btn soundboard-panel__bank${bank.state === 'none' ? '' : ` seg-btn--soundboard-${bank.state === 'all' ? 'active' : 'partial'}`}`}
-                aria-pressed={!turnsOn}
-                title={`${turnsOn ? 'Activate' : 'Deactivate'} "${bank.name}"${groupKey ? ` (${groupKey})` : ''}`}
-                onClick={() => toggleGroup(bank.id)}
-              >
-                {bank.name}
-              </button>
-            );
-          })}
         </div>
       )}
 
