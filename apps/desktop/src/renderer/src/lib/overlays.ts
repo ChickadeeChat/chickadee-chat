@@ -42,9 +42,10 @@ const DOCK_WIDTH: Record<OverlayId, number> = {
   screenPicker: WIDE_MODAL,
   createRoom: MODAL,
   spaceSetup: MODAL,
-  incomingOffer: MODAL,
   takeover: MODAL,
   // A context menu clamps itself into the dock, and the control bar is hidden while docked.
+  // A file offer arrives unasked, so it shrinks into the dock rather than move the window.
+  incomingOffer: 0,
   userMenu: 0,
   barMenu: 0,
 };

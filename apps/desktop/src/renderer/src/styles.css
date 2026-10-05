@@ -1957,6 +1957,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* The grid's own box, so the column count can answer to the room's width: a
    container query styles descendants only, never the container itself. */
 .room {
+  position: relative;
   flex: 1;
   display: flex;
   min-height: 0;
@@ -2622,6 +2623,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* ── Screen share (presentation) ──────────────────────────── */
 .presentation {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -5312,36 +5314,42 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* ── Toasts ───────────────────────────────────────────────── */
 .toasts {
-  position: fixed;
-  bottom: 86px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: absolute;
+  left: var(--s-4);
+  bottom: var(--s-4);
   z-index: var(--z-tooltip);
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  align-items: center;
+  align-items: flex-start;
+  max-width: calc(100% - var(--s-4) * 2);
 }
 
-/* Danger-soft language, but OPAQUE (mixed over --card, not transparent) —
-   toasts float over live video where a see-through tint would be illegible. */
+/* The lounge has no Control Bar: sit at the height toasts have in a room (.control-bar-dock is 68px). */
+.main > .toasts {
+  bottom: calc(68px + var(--s-4));
+}
+
+.sidebar .toasts {
+  position: static;
+  align-items: stretch;
+  gap: var(--s-1);
+  margin: 0 var(--s-2) var(--s-1);
+  max-width: none;
+  flex-shrink: 0;
+}
+
 .toast {
-  background: color-mix(in srgb, var(--red) 12%, var(--float));
-  border: 1px solid color-mix(in srgb, var(--red) 45%, var(--border));
-  color: var(--danger-fg);
+  background: var(--red);
+  color: var(--badge-fg);
   font-size: var(--fs-1);
   padding: var(--s-2) var(--s-4);
   border-radius: var(--r-2);
-  box-shadow: var(--sh-1);
 }
 
-/* Neutral variant for a passive, non-error notice (auto-retry in progress) —
-   same opaque-over-video treatment as .toast, tinted with --idle instead of
-   --red since nothing has failed yet. */
 .toast--info {
-  background: color-mix(in srgb, var(--idle) 12%, var(--float));
-  border-color: color-mix(in srgb, var(--idle) 45%, var(--border));
-  color: var(--text);
+  background: var(--active-bg);
+  color: var(--active-text);
   animation: popIn var(--dur-1) var(--ease);
 }
 
@@ -5356,10 +5364,19 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-shrink: 0;
   padding: var(--s-1) var(--s-3);
   font-size: var(--fs-1);
+  background: var(--badge-fg);
+  color: var(--red);
+  border: 0;
+  border-radius: var(--r-1);
+  font-weight: var(--fw-2);
+}
+
+.toast__action:hover {
+  filter: brightness(1.08);
 }
 
 /* ── File-transfer tray ───────────────────────────────────── */
-/* Bottom-RIGHT stack (toasts own bottom-center at the same baseline). */
+/* Bottom-right stack in full view; docks in the sidebar footer in compact. */
 .transfer-tray {
   position: fixed;
   right: var(--s-4);
@@ -5380,6 +5397,21 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   box-shadow: var(--sh-1);
   padding: var(--s-3);
   animation: popIn var(--dur-2) var(--ease);
+}
+
+/* max-height: two cards (2 x 109px: 2 border + 24 padding + 24 head + 27 peer + 4 track + 28 foot) plus one 8px gap. */
+.sidebar .transfer-tray {
+  position: static;
+  max-width: none;
+  margin: 0 var(--s-2) var(--s-1);
+  flex-shrink: 0;
+  overflow-y: auto;
+  max-height: 226px;
+}
+
+.sidebar .transfer-card {
+  width: auto;
+  max-width: none;
 }
 
 .transfer-card__head {
@@ -5474,8 +5506,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   z-index: var(--z-tooltip);
 }
 
-.app--compact .update-card-tray,
-.app--compact .transfer-tray {
+.app--compact .update-card-tray {
   right: var(--s-3);
 }
 
@@ -5533,6 +5564,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .incoming-files__more {
   color: var(--dim);
   flex-shrink: 0;
+}
+
+/* Wrap, never truncate: a clipped name could hide a file's real extension. */
+.incoming-text,
+.incoming-trust {
+  overflow-wrap: anywhere;
 }
 
 /* "Always accept files from X" checkbox on the incoming prompt. */

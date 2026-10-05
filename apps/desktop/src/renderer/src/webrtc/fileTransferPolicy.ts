@@ -189,12 +189,12 @@ export function formatRate(bps: number): string {
 export function dismissDelayMs(status: TransferStatus, direction: 'send' | 'receive'): number {
   switch (status) {
     case 'done':
-      return direction === 'send' ? 6_000 : 30_000;
+      return direction === 'send' ? 3_000 : 12_000;
     case 'declined':
     case 'cancelled':
-      return 8_000;
+      return 4_000;
     case 'error':
-      return 10_000;
+      return 6_000;
     default:
       return 0;
   }

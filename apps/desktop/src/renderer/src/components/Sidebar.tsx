@@ -83,10 +83,10 @@ interface SidebarProps {
   onToggleRoomFeature?: (roomId: string, feature: RoomFeature, enabled: boolean) => void;
   /** Open the moderation context menu for a USERS-list entry (right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
-  /** Compact-dock live strip, rendered above the footer. A slot rather than the
-   *  usual threaded props: it needs nine, and this keeps the Sidebar free of any
+  /** Compact-dock slot above the self card: toasts, the transfer tray and the live
+   *  strip. A slot rather than threaded props, so the Sidebar stays free of any
    *  stage/spotlight knowledge. */
-  live?: React.ReactNode;
+  footer?: React.ReactNode;
 }
 
 export function Sidebar({
@@ -132,7 +132,7 @@ export function Sidebar({
   onToggleRoomLock,
   onToggleRoomFeature,
   onUserContextMenu,
-  live,
+  footer,
 }: SidebarProps): React.JSX.Element {
   // Our own entry in the room we are in.
   const [selfName] = useSetting('displayName');
@@ -259,7 +259,7 @@ export function Sidebar({
         )}
       </div>
 
-      {live}
+      {footer}
 
       <SidebarSelf
         online={online}

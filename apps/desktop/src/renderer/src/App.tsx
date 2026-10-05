@@ -960,6 +960,17 @@ export function App(): React.JSX.Element {
       />
     ) : null;
 
+  const toasts = <Toasts onReconnect={signaling.reconnect} />;
+  const transferTray = (
+    <TransferTray
+      transfers={fileTransfers.transfers}
+      onCancel={fileTransfers.cancel}
+      onDismiss={fileTransfers.dismiss}
+      onShowInFolder={fileTransfers.showInFolder}
+      onRetry={fileTransfers.retry}
+    />
+  );
+
   return (
     <div
       className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}`}
@@ -1051,18 +1062,22 @@ export function App(): React.JSX.Element {
           onToggleRoomLock={toggleRoomLock}
           onToggleRoomFeature={setRoomFeature}
           onUserContextMenu={openUserMenu}
-          live={
+          footer={
             compactMode ? (
-              <SidebarLive
-                selfScreen={mesh.sharingScreen}
-                selfCamera={mesh.cameraEnabled}
-                onStopScreen={mesh.stopScreenShare}
-                onStopCamera={mesh.toggleCamera}
-                stageName={stagePeer ? stageName : ''}
-                stageAvatarUrl={stagePeer ? stageAvatarUrl : null}
-                stageColor={stagePlaceholderColor}
-                onWatch={watchStage}
-              />
+              <>
+                {toasts}
+                {transferTray}
+                <SidebarLive
+                  selfScreen={mesh.sharingScreen}
+                  selfCamera={mesh.cameraEnabled}
+                  onStopScreen={mesh.stopScreenShare}
+                  onStopCamera={mesh.toggleCamera}
+                  stageName={stagePeer ? stageName : ''}
+                  stageAvatarUrl={stagePeer ? stageAvatarUrl : null}
+                  stageColor={stagePlaceholderColor}
+                  onWatch={watchStage}
+                />
+              </>
             ) : null
           }
         />
@@ -1118,12 +1133,14 @@ export function App(): React.JSX.Element {
                     )}
                   </div>
                   <ul className="filmstrip" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>{tiles}</ul>
+                  {!compactMode && toasts}
                 </div>
               ) : (
                 <div className="room">
                   <ul className="grid" data-count={Math.min(totalInRoom, currentRoomCap)}>
                     {tiles}
                   </ul>
+                  {!compactMode && toasts}
                 </div>
               )}
 
@@ -1236,7 +1253,7 @@ export function App(): React.JSX.Element {
           </div>
         )}
 
-        <Toasts anchor={menus.open?.anchor} onReconnect={signaling.reconnect} />
+        {!inRoom && !compactMode && toasts}
       </div>
       </div>
 
@@ -1324,7 +1341,7 @@ export function App(): React.JSX.Element {
 
       {incomingOffer && (
         <Modal title={incomingOffer.files ? 'Incoming files' : 'Incoming file'} onClose={fileTransfers.declineIncoming}>
-          <p style={{ marginBottom: incomingOffer.files ? 'var(--s-2)' : 'var(--s-4)' }}>
+          <p className="incoming-text" style={{ marginBottom: incomingOffer.files ? 'var(--s-2)' : 'var(--s-4)' }}>
             {incomingOffer.fromName} wants to send you{' '}
             {incomingOffer.files ? (
               <>
@@ -1366,13 +1383,7 @@ export function App(): React.JSX.Element {
         </Modal>
       )}
 
-      <TransferTray
-        transfers={fileTransfers.transfers}
-        onCancel={fileTransfers.cancel}
-        onDismiss={fileTransfers.dismiss}
-        onShowInFolder={fileTransfers.showInFolder}
-        onRetry={fileTransfers.retry}
-      />
+      {!compactMode && transferTray}
 
       <UpdateCard
         status={appUpdate.status}

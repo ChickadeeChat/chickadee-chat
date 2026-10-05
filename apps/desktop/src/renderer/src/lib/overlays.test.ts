@@ -34,7 +34,7 @@ describe('overlayDockWidth', () => {
     ['createRoom', 468],
     ['spaceSetup', 468],
     ['screenPicker', 828],
-    ['incomingOffer', 468],
+    ['incomingOffer', 0],
     ['takeover', 468],
     ['userMenu', 0],
     ['barMenu', 0],

@@ -438,7 +438,7 @@ describe('useFileTransfers: receiving a push', () => {
     expect(wire.stopped(sent, 't1')).toBe(true);
     expect(bridge.abortSave).toHaveBeenCalledWith('t1');
     expect(lastPeerConnection().closed).toBe(true);
-    expect(hook.result.current.transfers[0].status).toBe('cancelled');
+    expect(hook.result.current.transfers).toHaveLength(0);
   });
 });
 
@@ -505,7 +505,7 @@ describe('useFileTransfers: sending a push', () => {
     const waiting = hook.result.current.transfers[0].id;
     act(() => hook.result.current.cancel(waiting));
     expect(wire.withdrew(sent, waiting)).toBe(true);
-    expect(hook.result.current.transfers[0].status).toBe('cancelled');
+    expect(hook.result.current.transfers).toHaveLength(0);
 
     const { id, dc } = await acceptedSend(mounted, [file('b.txt')]);
     act(() => dc.open());
@@ -514,7 +514,7 @@ describe('useFileTransfers: sending a push', () => {
     expect(dc.controls()).toContainEqual({ t: 'cancel' });
     expect(wire.stopped(sent, id)).toBe(true);
     expect(lastPeerConnection().closed).toBe(true);
-    expect(hook.result.current.transfers.find((t) => t.id === id)?.status).toBe('cancelled');
+    expect(hook.result.current.transfers.find((t) => t.id === id)).toBeUndefined();
   });
 
   it('settles once however many ends reach it before a render', async () => {

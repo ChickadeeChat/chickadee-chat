@@ -77,7 +77,7 @@ describe('useTransferCards', () => {
     expect(onSettled).toHaveBeenCalledTimes(1);
     expect(settled).toHaveBeenCalledWith('done');
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(29_999);
+      await vi.advanceTimersByTimeAsync(11_999);
     });
     expect(fired).not.toHaveBeenCalled();
     expect(status('a')).toBe('done');

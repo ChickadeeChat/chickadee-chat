@@ -114,11 +114,11 @@ describe('formatBytes / formatRate', () => {
 
 describe('dismissDelayMs', () => {
   it('matches the card-lifecycle matrix', () => {
-    expect(dismissDelayMs('done', 'send')).toBe(6_000);
-    expect(dismissDelayMs('done', 'receive')).toBe(30_000);
-    expect(dismissDelayMs('declined', 'send')).toBe(8_000);
-    expect(dismissDelayMs('cancelled', 'receive')).toBe(8_000);
-    expect(dismissDelayMs('error', 'send')).toBe(10_000);
+    expect(dismissDelayMs('done', 'send')).toBe(3_000);
+    expect(dismissDelayMs('done', 'receive')).toBe(12_000);
+    expect(dismissDelayMs('declined', 'send')).toBe(4_000);
+    expect(dismissDelayMs('cancelled', 'receive')).toBe(4_000);
+    expect(dismissDelayMs('error', 'send')).toBe(6_000);
     expect(dismissDelayMs('transferring', 'send')).toBe(0);
     expect(dismissDelayMs('awaiting-accept', 'send')).toBe(0);
   });

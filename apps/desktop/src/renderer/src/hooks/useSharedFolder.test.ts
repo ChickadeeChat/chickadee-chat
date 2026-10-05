@@ -445,7 +445,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     deliver('peer-0', download('r0'));
     await flush();
     act(() => hook.result.current.cancel('r0'));
-    expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('cancelled');
+    expect(hook.result.current.transfers.find((t) => t.id === 'r0')).toBeUndefined();
     expect(FakePeerConnection.instances[0].closed).toBe(true);
   });
 
@@ -641,7 +641,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     act(() => hook.result.current.cancel(hook.result.current.transfers[0].id));
     expect(dc.controls()).toContainEqual({ t: 'cancel' });
     expect(sent).toContainEqual({ type: 'shared-folder-fetch-cancel', to: 'peer-1', requestId: first.requestId, reason: 'cancelled' });
-    expect(hook.result.current.transfers[0].status).toBe('cancelled');
+    expect(hook.result.current.transfers).toHaveLength(0);
   });
 
   it('keeps its catalog when the host says the folder has not changed', async () => {

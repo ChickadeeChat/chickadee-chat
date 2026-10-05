@@ -165,7 +165,14 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   }, [spaceOff]);
 
   // Every flow ends its own offer, request or serve in its card's `settled` hook.
-  const cancel = useCallback((id: string) => settle(id, 'cancelled'), [settle]);
+  // Our own cancel needs no "Cancelled" card: we just pressed it.
+  const cancel = useCallback(
+    (id: string) => {
+      settle(id, 'cancelled');
+      dismiss(id);
+    },
+    [settle, dismiss],
+  );
 
   const showInFolder = useCallback((id: string) => {
     void window.chickadee?.fileTransfer?.showInFolder(id).catch(() => undefined);
