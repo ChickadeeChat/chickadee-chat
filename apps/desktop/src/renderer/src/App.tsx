@@ -1041,7 +1041,7 @@ export function App(): React.JSX.Element {
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
           onToggleSpaceLock={toggleSpaceLock}
           micEnabled={micButtonOn}
-          hasMic={!!mesh.localStream}
+          hasMic={!mesh.micFailed}
           onToggleMic={voice.toggleMute}
           deafened={deafened}
           onToggleDeafen={voice.toggleDeafen}
@@ -1149,7 +1149,7 @@ export function App(): React.JSX.Element {
 
             <ControlBar
               micEnabled={micButtonOn}
-              hasMic={!!mesh.localStream}
+              hasMic={!mesh.micFailed}
               onToggleMic={voice.toggleMute}
               onMenu={menus.openMenu}
               cameraEnabled={mesh.cameraEnabled}

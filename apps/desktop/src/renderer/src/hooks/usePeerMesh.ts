@@ -53,6 +53,7 @@ export interface RemoteMedia {
 
 export interface PeerMesh {
   localStream: MediaStream | null;
+  micFailed: boolean;
   /** Our camera, for our own view. */
   localCameraStream: MediaStream | null;
   localScreenStream: MediaStream | null;
@@ -215,6 +216,7 @@ export function usePeerMesh(
 
   const {
     localStream,
+    micFailed,
     ensureLocalStream,
     prepareMedia,
     setMicEnabled,
@@ -656,6 +658,7 @@ export function usePeerMesh(
 
   return {
     localStream,
+    micFailed,
     localCameraStream,
     localScreenStream,
     cameraEnabled,

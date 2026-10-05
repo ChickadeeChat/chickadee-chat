@@ -18,6 +18,8 @@ export interface LocalMediaArgs {
 
 export interface LocalMedia {
   localStream: MediaStream | null;
+  /** The last mic acquisition failed or the open mic died; one still pending is not a failure. */
+  micFailed: boolean;
   ensureLocalStream: () => Promise<MediaStream | null>;
   /** Opens the mic unless it is open: on entering a room, for Settings, and to retry a failed one. */
   prepareMedia: () => void;
@@ -44,6 +46,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   const rawStreamRef = useRef<MediaStream | null>(null);
 
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [micFailed, setMicFailed] = useState(false);
 
   const localStreamRef = useRef<MediaStream | null>(null);
   const localStreamPromiseRef = useRef<Promise<MediaStream | null> | null>(null);
@@ -57,7 +60,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   // unplugged, OS revokes access): clear every ref pointing at the dead
   // stream/promise so a subsequent ensureLocalStream() actually retries
   // getUserMedia instead of reusing dead state, and correctly flips
-  // `localStream` back to null so `hasMic` greys out the Mute button instead
+  // `micFailed` so `hasMic` greys out the Mute button instead
   // of leaving it stuck enabled over a dead track. Mirrors the camera/screen
   // `onended` handling (stopCamera/stopScreenShare callers above).
   const handleMicTrackEnded = useCallback(() => {
@@ -69,6 +72,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     if (analyserNodeRef.current) { analyserNodeRef.current.disconnect(); analyserNodeRef.current = null; }
     setMicAnalyser(null);
     setLocalStream(null);
+    setMicFailed(true);
     setOutbound({ mic: null });
     writeTransmitting(false);
     showToast('Microphone disconnected.');
@@ -139,6 +143,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
 
         setMicAnalyser(graph?.analyserNode ?? null);
         setLocalStream(sending);
+        setMicFailed(false);
         return sending;
       })
       .catch((err) => {
@@ -146,6 +151,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         showToast('No microphone available. You are in listen-only mode.');
         localStreamRef.current = null;
         setMicAnalyser(null);
+        setMicFailed(true);
         // Don't wedge every future attempt on this one failure — clearing the
         // cached promise means the next prepareMedia()/devicechange retry
         // actually calls getUserMedia again instead of replaying this
@@ -293,11 +299,13 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     localStreamPromiseRef.current = null;
     setMicAnalyser(null);
     setLocalStream(null);
+    setMicFailed(false);
     writeTransmitting(false);
   }, []);
 
   return {
     localStream,
+    micFailed,
     ensureLocalStream,
     prepareMedia,
     setMicEnabled: setMicEnabledExt,
