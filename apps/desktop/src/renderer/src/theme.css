@@ -29,6 +29,8 @@
      indicator on paper it fails contrast (2.3:1), so light deepens it to a
      burnt orange. Dark resolves it to raw --orange (6.7:1 on the canvas). */
   --accent-ink: #ff6700;
+  /* Text-field focus edge; resolves per theme because both inputs are themed on :root. */
+  --field-focus: color-mix(in srgb, var(--text) 35%, var(--border));
   /* A person's color as text keeps its hue and chroma, its OKLCH lightness
      clamped to this band: a custom accent can be any color, and a near-white
      one vanished on paper. 0.55 is where grey reaches 4.5:1 on --card. */
@@ -308,8 +310,14 @@ button {
   color: inherit;
 }
 
+/* Text fields focus in neutral ink: orange is reserved for active state. */
+input:focus-visible {
+  outline: 1px solid var(--field-focus);
+  outline-offset: -1px;
+}
+
 button:focus-visible,
-input:focus-visible,
+input:is([type='checkbox'], [type='range'], [type='color'], [type='file']):focus-visible,
 [role='button']:focus-visible,
 .room-row:focus-visible,
 .pill:focus-visible,
