@@ -109,6 +109,19 @@
   padding: var(--s-2) var(--s-5);
 }
 
+/* Sits on .btn--secondary .btn--pill; after them so its padding and hover ink win. */
+.btn--soft {
+  flex-shrink: 0;
+  gap: var(--s-2);
+  height: 30px;
+  padding: 0 var(--s-4);
+  color: color-mix(in srgb, var(--accent-ink) 60%, var(--dim));
+}
+
+.btn--soft:hover:not(:disabled) {
+  color: var(--accent-ink);
+}
+
 /* ── Menu surface primitive ──────────────────────────────────
  */
 .menu-surface {
@@ -3503,7 +3516,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--s-2) var(--s-3);
+  height: 30px;
+  padding: 0 var(--s-3);
   /* The row meets the panel's rounded top, which does not clip, so each fill carries the corners itself. */
   border-radius: var(--r-2) var(--r-2) 0 0;
   color: var(--dim);
@@ -3757,6 +3771,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-reply__name,
 .chat-composer__reply-name,
 .whisper-to__name,
+.whisper-name,
 .mention-menu__name {
   --person-ink: oklch(from var(--who, var(--accent-ink)) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
 }
@@ -4017,13 +4032,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .chat-strip__scroll::before {
   left: 0;
-  background: linear-gradient(to right, var(--panel), transparent);
+  background: linear-gradient(to right, var(--strip-bg, var(--panel)), transparent);
   animation-range: 0 var(--s-4);
 }
 
 .chat-strip__scroll::after {
   right: 0;
-  background: linear-gradient(to left, var(--panel), transparent);
+  background: linear-gradient(to left, var(--strip-bg, var(--panel)), transparent);
   animation-direction: reverse;
   animation-range: calc(100% - var(--s-4)) 100%;
 }
@@ -4132,20 +4147,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex: none;
 }
 
-.whisper-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-1);
-  min-width: 0;
-  flex: none;
-  padding: 2px var(--s-2);
-  border-radius: 999px;
-  background: var(--veil-1);
-  color: var(--text-sub);
-  font-size: inherit;
-  font-weight: var(--fw-2);
-}
-
 .whisper-pill__x {
   display: grid;
   place-items: center;
@@ -4249,11 +4250,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow-y: auto;
 }
 
+/* The picker's geometry: its back arrow sits 16px in, centred on a 30px row 8px down. */
 .whisper-head {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: var(--s-2);
+  height: calc(30px + 2 * var(--s-2));
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
 }
 
 .whisper-head__names,
@@ -4269,7 +4272,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .whisper-head__names {
   flex: 1;
-  font-weight: var(--fw-2);
+  font-weight: var(--fw-1);
   color: var(--text);
 }
 
@@ -4278,12 +4281,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex: none;
 }
 
-.whisper-stack .avatar {
+/* Only an overlapping face needs the ring, as its separator; a lone one showed it as an outline on hover. */
+.whisper-stack .avatar + .avatar {
+  margin-left: calc(-1 * var(--s-2));
   box-shadow: 0 0 0 2px var(--card);
 }
 
-.whisper-stack .avatar + .avatar {
-  margin-left: calc(-1 * var(--s-2));
+/* The hover veil stacked over the ring (first shadow paints on top), so it matches the row exactly. */
+.whisper-row:hover .whisper-stack .avatar + .avatar {
+  box-shadow: 0 0 0 2px var(--veil-1), 0 0 0 2px var(--card);
 }
 
 .whisper-row {
@@ -4308,8 +4314,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .whisper-row__names {
-  font-weight: var(--fw-2);
+  font-weight: var(--fw-1);
   color: var(--text);
+}
+
+.whisper-name {
+  color: var(--person-ink);
 }
 
 .whisper-row__last {
@@ -4335,12 +4345,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--orange);
 }
 
-.whisper-picker__head {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-weight: var(--fw-2);
-  color: var(--text);
+/* Shown on hover like a friend row's actions. */
+.whisper-row__close {
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.whisper-row:not(:hover) .whisper-row__close:not(:focus-visible) {
+  width: 0;
+  margin-left: calc(-1 * var(--s-2));
+  overflow: hidden;
+}
+
+.whisper-row:hover .whisper-row__close,
+.whisper-row__close:focus-visible {
+  opacity: 1;
 }
 
 .whisper-picker__scroll {
@@ -4358,22 +4378,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--dim);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-}
-
-.whisper-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-1);
-}
-
-.whisper-chips .whisper-pill {
-  cursor: pointer;
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-}
-
-.whisper-chips .whisper-pill:hover {
-  background: var(--veil-2);
-  color: var(--text);
 }
 
 .whisper-grid {
@@ -4406,11 +4410,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   cursor: default;
 }
 
-.whisper-tile--selected,
-.whisper-tile--selected:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--orange) 14%, transparent);
-  box-shadow: inset 0 0 0 2px var(--orange);
+.whisper-tile--selected {
+  background: var(--veil-1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dim) 30%, var(--border));
   color: var(--text);
+}
+
+.whisper-tile--selected:hover:not(:disabled) {
+  background: var(--veil-2);
 }
 
 .whisper-tile__check {
@@ -4423,17 +4430,46 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--active-text);
 }
 
-.whisper-picker__foot {
+.whisper-go {
+  position: relative;
+  flex: none;
   display: flex;
-  gap: var(--s-2);
-  justify-content: flex-end;
+  flex-direction: column;
+  margin-bottom: var(--s-3);
 }
 
-.whisper-picker__go {
-  flex: 1;
-  min-width: 0;
-  white-space: normal;
-  line-height: var(--lh-1);
+/* Over the go button's left padding, centred on its 30px. */
+.whisper-go__back {
+  position: absolute;
+  top: 3px;
+  left: var(--s-2);
+  z-index: 1;
+}
+
+/* Clear of the arrow on both sides, so the label stays centred. */
+.whisper-go > .btn {
+  padding-inline: calc(24px + 2 * var(--s-2));
+}
+
+/* Docked: the button's rounding stops at its bottom edge, where the names hang on. */
+.whisper-go:has(.whisper-go__dock:not(.whisper-go__dock--empty)) .btn {
+  border-radius: 15px 15px 0 0;
+}
+
+.whisper-go__dock {
+  --strip-bg: var(--card);
+  border: 1px solid color-mix(in srgb, var(--dim) 30%, var(--border));
+  border-top: none;
+  border-radius: 0 0 var(--r-2) var(--r-2);
+}
+
+.whisper-go__dock--empty {
+  visibility: hidden;
+}
+
+/* One name's line, so the empty dock holds the height it will have. */
+.whisper-go__dock .chat-strip__track {
+  min-height: calc(1lh + 4px);
 }
 
 /* ── Composer ─────────────────────────────────────────────── */
@@ -4970,7 +5006,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   align-items: center;
   /* A .chat-tab's height, so the chip labels sit on the chat tabs' text line. */
-  height: calc(2 * var(--s-2) + var(--fs-1) * var(--lh-1));
+  height: 30px;
   gap: var(--s-1);
   overflow-x: auto;
   padding: 0 var(--s-3);
@@ -4985,7 +5021,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Two classes: .seg-btn sits later in the file and would win these back. */
 .seg-btn.soundboard-panel__bank {
   flex: 0 0 auto;
-  /* A 23px pill, 4px clear of the band either side. */
+  /* A 23px pill, centred in the 30px band. */
   padding: var(--s-1) var(--s-2);
   border: none;
   background: var(--panel);

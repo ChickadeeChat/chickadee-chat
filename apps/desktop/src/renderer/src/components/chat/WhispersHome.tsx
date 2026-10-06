@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowLeft, BellOff, Check, Pencil, Trash2 } from 'lucide-react';
-import { MAX_WHISPER_RECIPIENTS } from '@chickadee/shared';
+import { AlertTriangle, ArrowLeft, BellOff, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { MAX_WHISPER_RECIPIENTS, type PersistedSettings } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../../lib/chatTypes';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { patchThreadPref, type WhisperThread, type Whispers } from '../../hooks/useWhispers';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useSetting } from '../../hooks/useSetting';
+import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 import { contrastInk, userColor } from '../../lib/userColors';
 import { threadKey, threadMembers, threadPrefKey } from '../../lib/whisper';
 import { ContextMenu, MenuSwitchItem, contextMenuAnchor } from '../ContextMenu';
 
-type Prefs = Record<string, { muted?: boolean; name?: string }>;
+type Prefs = PersistedSettings['whisperThreadPrefs'];
 type Face = Pick<ChatIdentity, 'name' | 'color' | 'avatarUrl'>;
 
 /** A member's face: their live identity, else the name they last sent under in the thread, else "Someone". */
@@ -37,8 +38,19 @@ function AvatarStack({ faces }: { faces: Face[] }): React.JSX.Element {
   );
 }
 
-function threadTitle(key: string, names: string[], prefs: Prefs, spaceId: string): string {
-  return prefs[threadPrefKey(spaceId, key)]?.name || names.join(', ');
+/** Each name in its owner's accent, as chat names are; a custom thread name has no one owner. */
+function FaceNames({ faces, custom }: { faces: Face[]; custom?: string }): React.ReactNode {
+  return (
+    custom ||
+    faces.map((f, i) => (
+      <span key={i}>
+        {i > 0 && ', '}
+        <span className="whisper-name" style={{ '--who': f.color } as React.CSSProperties}>
+          {f.name}
+        </span>
+      </span>
+    ))
+  );
 }
 
 /** Under the tabs while a thread is open. */
@@ -63,7 +75,9 @@ export function WhisperThreadHeader({
         <ArrowLeft size={14} />
       </button>
       <AvatarStack faces={faces} />
-      <span className="whisper-head__names">{threadTitle(thread, faces.map((f) => f.name), prefs, spaceId)}</span>
+      <span className="whisper-head__names">
+        <FaceNames faces={faces} custom={prefs[threadPrefKey(spaceId, thread)]?.name} />
+      </span>
     </div>
   );
 }
@@ -74,11 +88,12 @@ interface ThreadMenuProps {
   muted: boolean;
   onToggleMute: () => void;
   onRename: () => void;
+  onCloseThread: () => void;
   onDelete: () => void;
   onClose: () => void;
 }
 
-function ThreadMenu({ x, y, muted, onToggleMute, onRename, onDelete, onClose }: ThreadMenuProps): React.JSX.Element {
+function ThreadMenu({ x, y, muted, onToggleMute, onRename, onCloseThread, onDelete, onClose }: ThreadMenuProps): React.JSX.Element {
   const del = useArmThenConfirm();
   return (
     <ContextMenu x={x} y={y} onClose={onClose}>
@@ -93,6 +108,16 @@ function ThreadMenu({ x, y, muted, onToggleMute, onRename, onDelete, onClose }: 
         >
           <Pencil size={14} />
           Rename
+        </button>
+        <button
+          className="menu-item"
+          onClick={() => {
+            onCloseThread();
+            onClose();
+          }}
+        >
+          <X size={14} />
+          Close
         </button>
         <button
           className={`menu-item menu-item--danger${del.armed ? ' menu-item--armed-danger' : ''}`}
@@ -120,14 +145,15 @@ interface ThreadRowProps {
   onOpen: () => void;
   onMenu: (x: number, y: number) => void;
   onRenameDone: () => void;
+  onClose: () => void;
 }
 
-function ThreadRow({ thread, identities, prefs, spaceId, renaming, onOpen, onMenu, onRenameDone }: ThreadRowProps): React.JSX.Element {
+function ThreadRow({ thread, identities, prefs, spaceId, renaming, onOpen, onMenu, onRenameDone, onClose }: ThreadRowProps): React.JSX.Element {
   const pref = prefs[threadPrefKey(spaceId, thread.key)];
   const faces = thread.members.map((id) => memberFace(id, thread.messages, identities));
   const names = faces.map((f) => f.name).join(', ');
   const last = thread.messages[thread.messages.length - 1]!;
-  const who = last.self ? 'You' : memberFace(last.userId, thread.messages, identities).name;
+  const sender = last.self ? null : memberFace(last.userId, thread.messages, identities);
   return (
     <div
       className="whisper-row"
@@ -160,14 +186,28 @@ function ThreadRow({ thread, identities, prefs, spaceId, renaming, onOpen, onMen
             }}
           />
         ) : (
-          <span className="whisper-row__names">{pref?.name || names}</span>
+          <span className="whisper-row__names">
+            <FaceNames faces={faces} custom={pref?.name} />
+          </span>
         )}
         <span className="whisper-row__last">
-          {who}: {last.text || 'Photo'}
+          {sender ? <FaceNames faces={[sender]} /> : 'You'}: {last.text || 'Photo'}
         </span>
       </span>
       {pref?.muted && <BellOff size={12} className="whisper-row__muted" aria-label="Muted" />}
       {thread.unread > 0 && <span className="whisper-row__dot" aria-label="unread" />}
+      <button
+        type="button"
+        className="icon-btn icon-btn--sm whisper-row__close"
+        aria-label="Close conversation"
+        title="Close (comes back with the next message)"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
+      >
+        <X size={14} />
+      </button>
     </div>
   );
 }
@@ -179,7 +219,7 @@ function WhisperList({
   prefs,
   onNew,
 }: {
-  whispers: Pick<Whispers, 'threads' | 'setOpenThread' | 'deleteThread'>;
+  whispers: Pick<Whispers, 'threads' | 'setOpenThread' | 'deleteThread' | 'closeThread'>;
   spaceId: string;
   identities: Map<string, ChatIdentity>;
   prefs: Prefs;
@@ -187,13 +227,15 @@ function WhisperList({
 }): React.JSX.Element {
   const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const shown = whispers.threads.filter((t) => t.messages.at(-1)!.at > (prefs[threadPrefKey(spaceId, t.key)]?.closedAt ?? 0));
   return (
     <div className="whispers">
-      <button type="button" className="btn btn--primary btn--block" onClick={onNew}>
+      <button type="button" className="btn btn--secondary btn--pill btn--soft btn--block" onClick={onNew}>
+        <Plus size={16} />
         New whisper
       </button>
-      {whispers.threads.length === 0 && <p className="chat-panel__empty">No whispers yet</p>}
-      {whispers.threads.map((t) => (
+      {shown.length === 0 && <p className="chat-panel__empty">No whispers yet</p>}
+      {shown.map((t) => (
         <ThreadRow
           key={t.key}
           thread={t}
@@ -204,6 +246,7 @@ function WhisperList({
           onOpen={() => whispers.setOpenThread(t.key)}
           onMenu={(x, y) => setMenu({ key: t.key, x, y })}
           onRenameDone={() => setRenaming(null)}
+          onClose={() => whispers.closeThread(t.key)}
         />
       ))}
       {/* Portaled: the panel is a size container, so a fixed menu inside it hangs from the panel's corner. */}
@@ -215,6 +258,7 @@ function WhisperList({
             muted={!!prefs[threadPrefKey(spaceId, menu.key)]?.muted}
             onToggleMute={() => patchThreadPref(spaceId, menu.key, { muted: !prefs[threadPrefKey(spaceId, menu.key)]?.muted })}
             onRename={() => setRenaming(menu.key)}
+            onCloseThread={() => whispers.closeThread(menu.key)}
             onDelete={() => whispers.deleteThread(menu.key)}
             onClose={() => setMenu(null)}
           />,
@@ -229,8 +273,6 @@ function WhisperPicker({
   candidates,
   identities,
   selfUserId,
-  spaceId,
-  prefs,
   onBack,
   onConfirm,
 }: {
@@ -238,16 +280,16 @@ function WhisperPicker({
   candidates: WhisperCandidate[];
   identities: Map<string, ChatIdentity>;
   selfUserId: string;
-  spaceId: string;
-  prefs: Prefs;
   onBack: () => void;
   onConfirm: (members: string[]) => void;
 }): React.JSX.Element {
   const [selected, setSelected] = useState<string[]>([]);
+  const namesRef = useWheelScrollX();
   const byId = new Map(candidates.map((c) => [c.userId, c]));
   const full = selected.length >= MAX_WHISPER_RECIPIENTS;
   const exists = selected.length > 0 && threads.some((t) => t.key === threadKey(selected, selfUserId));
-  const names = selected.map((id) => byId.get(id)?.name ?? 'Someone').join(', ');
+  const nameOf = (id: string): string => byId.get(id)?.name ?? 'Someone';
+  const goLabel = selected.length === 0 ? 'Pick someone' : exists ? 'Open whisper with' : 'Whisper to';
 
   const toggle = (id: string): void =>
     setSelected((cur) => (cur.includes(id) ? cur.filter((s) => s !== id) : [...cur, id]));
@@ -280,55 +322,52 @@ function WhisperPicker({
       </div>
     );
 
-  const groups = threads.filter((t) => t.members.length >= 2);
   const here = candidates.filter((c) => c.inRoom);
   const elsewhere = candidates.filter((c) => !c.inRoom);
 
   return (
     <div className="whispers">
-      <div className="whisper-picker__head">
-        <button type="button" className="icon-btn" onClick={onBack} aria-label="Back to whispers" title="Back to whispers">
+      <div className="whisper-go">
+        <button type="button" className="icon-btn whisper-go__back" onClick={onBack} aria-label="Back to whispers" title="Back to whispers">
           <ArrowLeft size={14} />
         </button>
-        <span>New whisper</span>
-      </div>
-      <div className="whisper-picker__scroll">
-        {groups.length > 0 && (
-          <>
-            <div className="whisper-label">Recent groups</div>
-            <div className="whisper-chips">
-              {groups.map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  className="whisper-pill"
-                  onClick={() => setSelected(t.members.filter((id) => byId.get(id)?.reachable).slice(0, MAX_WHISPER_RECIPIENTS))}
-                >
-                  {threadTitle(t.key, t.members.map((id) => memberFace(id, t.messages, identities).name), prefs, spaceId)}
-                </button>
+        <button
+          type="button"
+          className="btn btn--secondary btn--pill btn--soft btn--block"
+          disabled={selected.length === 0}
+          aria-label={selected.length === 0 ? goLabel : `${goLabel} ${selected.map(nameOf).join(', ')}`}
+          onClick={() => onConfirm(selected)}
+        >
+          {goLabel}
+        </button>
+        {/* Always laid out, hidden while empty, so picking the first person shifts nothing below. */}
+        <div className={`chat-strip whisper-go__dock${selected.length === 0 ? ' whisper-go__dock--empty' : ''}`}>
+          <div className="chat-strip__scroll">
+            <div ref={namesRef} className="chat-strip__track">
+              {selected.map((id) => (
+                <span key={id} className="whisper-to__name" style={{ '--who': byId.get(id)?.color } as React.CSSProperties}>
+                  <span className="whisper-to__text">{nameOf(id)}</span>
+                  <button type="button" className="whisper-pill__x" aria-label={`Remove ${nameOf(id)}`} onClick={() => toggle(id)}>
+                    <X size={10} />
+                  </button>
+                </span>
               ))}
             </div>
-          </>
-        )}
+          </div>
+        </div>
+      </div>
+      <div className="whisper-picker__scroll">
         {here.length > 0 && <div className="whisper-label">In this room</div>}
         {tiles(here)}
         {elsewhere.length > 0 && <div className="whisper-label">{here.length > 0 ? 'Elsewhere in the Space' : 'In the Space'}</div>}
         {tiles(elsewhere)}
-      </div>
-      <div className="whisper-picker__foot">
-        <button type="button" className="btn btn--ghost" onClick={onBack}>
-          Cancel
-        </button>
-        <button type="button" className="btn btn--primary whisper-picker__go" disabled={selected.length === 0} onClick={() => onConfirm(selected)}>
-          {selected.length === 0 ? 'Pick someone' : `${exists ? 'Open whisper with' : 'Whisper to'} ${names}`}
-        </button>
       </div>
     </div>
   );
 }
 
 interface WhispersHomeProps {
-  whispers: Pick<Whispers, 'threads' | 'setOpenThread' | 'deleteThread'>;
+  whispers: Pick<Whispers, 'threads' | 'setOpenThread' | 'deleteThread' | 'closeThread'>;
   spaceId: string;
   selfUserId: string;
   identities: Map<string, ChatIdentity>;
@@ -345,8 +384,6 @@ export function WhispersHome({ whispers, spaceId, selfUserId, identities, candid
       candidates={candidates}
       identities={identities}
       selfUserId={selfUserId}
-      spaceId={spaceId}
-      prefs={prefs}
       onBack={() => setPicking(false)}
       onConfirm={(members) => {
         whispers.setOpenThread(threadKey(members, selfUserId));

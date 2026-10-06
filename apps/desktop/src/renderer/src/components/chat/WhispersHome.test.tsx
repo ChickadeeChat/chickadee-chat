@@ -32,9 +32,10 @@ const thread = (members: string[], messages: ChatMessage[], unread = 0): Whisper
 
 const setOpenThread = vi.fn();
 const deleteThread = vi.fn();
+const closeThread = vi.fn();
 const home = (threads: WhisperThread[], candidates: WhisperCandidate[] = []) => (
   <WhispersHome
-    whispers={{ threads, setOpenThread, deleteThread }}
+    whispers={{ threads, setOpenThread, deleteThread, closeThread }}
     spaceId={SPACE}
     selfUserId={SELF}
     identities={identities}
@@ -46,6 +47,7 @@ beforeEach(() => {
   writeSettings({ whisperThreadPrefs: {} });
   setOpenThread.mockClear();
   deleteThread.mockClear();
+  closeThread.mockClear();
 });
 afterEach(cleanup);
 
@@ -101,6 +103,31 @@ describe('WhispersHome list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete?' }));
     expect(deleteThread).toHaveBeenCalledWith(t.key);
   });
+
+  it('closes from the row X without opening the thread', () => {
+    const t = thread(['u-ada'], [msg({})]);
+    render(home([t]));
+    fireEvent.click(screen.getByRole('button', { name: 'Close conversation' }));
+    expect(closeThread).toHaveBeenCalledWith(t.key);
+    expect(setOpenThread).not.toHaveBeenCalled();
+  });
+
+  it('closes from the menu', () => {
+    const t = thread(['u-ada'], [msg({})]);
+    const { container } = render(home([t]));
+    fireEvent.contextMenu(container.querySelector('.whisper-row')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(closeThread).toHaveBeenCalledWith(t.key);
+  });
+
+  it('hides a closed thread until a message newer than the close', () => {
+    const t = thread(['u-ada'], [msg({ at: 5 })]);
+    writeSettings({ whisperThreadPrefs: { [threadPrefKey(SPACE, t.key)]: { closedAt: 5 } } });
+    const { container, rerender } = render(home([t]));
+    expect(container.querySelector('.whisper-row')).toBeNull();
+    rerender(home([{ ...t, messages: [...t.messages, msg({ id: 'n', at: 6 })] }]));
+    expect(container.querySelector('.whisper-row')).toBeTruthy();
+  });
 });
 
 describe('WhispersHome picker', () => {
@@ -114,7 +141,7 @@ describe('WhispersHome picker', () => {
     render(home(threads, candidates));
     fireEvent.click(screen.getByText('New whisper'));
   };
-  const tile = (name: string) => screen.getByText(name).closest('button') as HTMLButtonElement;
+  const tile = (name: string) => screen.getByText(name, { selector: '.whisper-tile__name' }).closest('button') as HTMLButtonElement;
 
   it('disables people who cannot be reached, with the reason', () => {
     open();
@@ -133,11 +160,13 @@ describe('WhispersHome picker', () => {
     expect(setOpenThread).toHaveBeenCalledWith(threadKey(['u-ada', 'u-bo'], SELF));
   });
 
-  it('says Open for a thread that exists, and preselects a recent group', () => {
+  it('says Open for a thread that exists, with the names docked under the button', () => {
     open([thread(['u-ada', 'u-bo'], [msg({})])]);
-    fireEvent.click(screen.getByRole('button', { name: 'Ada, Bo' }));
-    expect(tile('Ada').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Open whisper with Ada, Bo' })).toBeTruthy();
+    fireEvent.click(tile('Ada'));
+    fireEvent.click(tile('Bo'));
+    expect(screen.getByRole('button', { name: 'Open whisper with Ada, Bo' }).textContent).toBe('Open whisper with');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Bo' }));
+    expect(tile('Bo').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('stops at 7 people and says why on the rest', () => {
@@ -149,9 +178,9 @@ describe('WhispersHome picker', () => {
     expect(tile('P0').disabled).toBe(false);
   });
 
-  it('goes back to the list on Cancel', () => {
+  it('goes back to the list from the back arrow', () => {
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to whispers' }));
     expect(screen.getByText('No whispers yet')).toBeTruthy();
   });
 });

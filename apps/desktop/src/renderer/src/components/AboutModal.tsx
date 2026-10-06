@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Info, CircleHelp, Scale, Settings } from 'lucide-react';
+import { Info, CircleHelp, RefreshCw, Scale, Settings } from 'lucide-react';
 import { Logo } from './Logo';
 import { HelpTab } from './HelpTab';
 import { SettingsShell } from './settings/SettingsShell';
@@ -116,10 +116,11 @@ export function AboutModal({
             A lightweight peer-to-peer chat app for friends.
           </p>
           <button
-            className="btn btn--secondary btn--pill about-modal__check-btn"
+            className="btn btn--secondary btn--pill btn--soft about-modal__check-btn"
             disabled={checking}
             onClick={onCheckForUpdates}
           >
+            <RefreshCw size={16} />
             Check for Updates
           </button>
           {statusLabel && <p className="about-modal__update-status">{statusLabel}</p>}

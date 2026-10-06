@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatImageMeta } from '@chickadee/shared';
+import type { ChatImageMeta, PersistedSettings } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
 import { mergeChatMessages } from '../lib/chatMerge';
 import { notify } from '../lib/notify';
@@ -29,6 +29,8 @@ export interface Whispers {
   send: (members: readonly string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
   /** Deletes the thread's log and its prefs on this device only. */
   deleteThread: (key: string) => void;
+  /** Hides the thread from the list, log kept, until its next message or until it is opened. */
+  closeThread: (key: string) => void;
   /** Drops one whisper on this device; false when no thread holds it. */
   deleteMessage: (id: string) => boolean;
   /** The open thread is on screen: whatever it counted is read. */
@@ -53,8 +55,8 @@ interface UseWhispersArgs {
   queueImage: (image: ChatImageMeta, fromUserId: string) => void;
 }
 
-/** Mute or name a thread on this device; null forgets it. */
-export function patchThreadPref(spaceId: string, key: string, patch: { muted?: boolean; name?: string } | null): void {
+/** Mute, name or close a thread on this device; null forgets it. */
+export function patchThreadPref(spaceId: string, key: string, patch: PersistedSettings['whisperThreadPrefs'][string] | null): void {
   const prefs = { ...readSetting('whisperThreadPrefs') };
   const id = threadPrefKey(spaceId, key);
   if (patch) prefs[id] = { ...prefs[id], ...patch };
@@ -227,7 +229,18 @@ export function useWhispers({
 
   const setOpenThread = useCallback((key: string | null): void => {
     setOpenThreadState(key);
-    if (key) setUnread((u) => (u[key] ? { ...u, [key]: 0 } : u));
+    if (!key) return;
+    setUnread((u) => (u[key] ? { ...u, [key]: 0 } : u));
+    const { spaceId } = latest.current;
+    if (spaceId && readSetting('whisperThreadPrefs')[threadPrefKey(spaceId, key)]?.closedAt) patchThreadPref(spaceId, key, { closedAt: undefined });
+  }, []);
+
+  const closeThread = useCallback((key: string): void => {
+    const last = logsRef.current[key]?.at(-1);
+    const { spaceId } = latest.current;
+    if (!last || !spaceId) return;
+    patchThreadPref(spaceId, key, { closedAt: last.at });
+    setUnread((u) => (u[key] ? { ...u, [key]: 0 } : u));
   }, []);
 
   const markOpenSeen = useCallback((): void => {
@@ -284,6 +297,7 @@ export function useWhispers({
     lastReceived,
     send: sendWhisper,
     deleteThread,
+    closeThread,
     deleteMessage,
     markOpenSeen,
     clear,

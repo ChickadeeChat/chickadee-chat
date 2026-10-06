@@ -309,7 +309,8 @@ export interface PersistedSettings {
   /** Off also erases what is already stored. */
   chatHistoryPersist: boolean;
   /** `${spaceId}\0${threadKey}` -> this device's own mute and nickname for a whisper thread. */
-  whisperThreadPrefs: Record<string, { muted?: boolean; name?: string }>;
+  /** `closedAt`: the thread's last message time when closed; the list hides it until a later one. */
+  whisperThreadPrefs: Record<string, { muted?: boolean; name?: string; closedAt?: number }>;
   /** Highlight misspelled words using the system language dictionary. Off by default. */
   chatSpellCheck: boolean;
   /** Relative to normal (1.0–2.0). The full sidebar's width, kept while `sidebarMini` is on. */
