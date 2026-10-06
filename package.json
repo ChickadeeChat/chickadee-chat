@@ -22,7 +22,7 @@
     "probe:webrtc": "node scripts/webrtc-probe/run.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1",
+    "concurrently": "^10.0.5",
     "typescript": "^5.9.3"
   },
   "allowScripts": {
