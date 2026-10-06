@@ -28,6 +28,9 @@ import {
   clampString,
   isSpaceKey,
   sanitizeSealedBox,
+  sanitizeWhisperKey,
+  sanitizeWhisperKeys,
+  MAX_WHISPER_RECIPIENTS,
   sanitizeCustomStatus,
   sanitizeAccentColor,
   sanitizeUiAccentColor,
@@ -878,6 +881,41 @@ describe('sanitizeSealedBox', () => {
     for (const bad of [undefined, null, 42, {}, 'A'.repeat(39) + '-', 'A'.repeat(39) + ' ', 'A'.repeat(39) + String.fromCharCode(10), '='.repeat(40)]) {
       expect(sanitizeSealedBox(bad)).toBeNull();
     }
+  });
+});
+
+describe('sanitizeWhisperKey', () => {
+  const key = `${'A'.repeat(43)}=.${'B'.repeat(43)}=`;
+
+  it('is the shape of two 32-byte values in standard base64', () => {
+    // 32 bytes encode to 43 characters and one pad.
+    expect(btoa(String.fromCharCode(...new Uint8Array(32).fill(255)))).toMatch(/^[A-Za-z0-9+/]{43}=$/);
+    expect(sanitizeWhisperKey(key)).toBe(key);
+  });
+
+  it('is empty for anything else', () => {
+    for (const bad of [undefined, 42, '', 'A'.repeat(43), key.replace('.', ','), key.slice(0, -1), `${key}A`, `${'A'.repeat(43)}-.${'B'.repeat(43)}=`]) {
+      expect(sanitizeWhisperKey(bad)).toBe('');
+    }
+  });
+});
+
+describe('sanitizeWhisperKeys', () => {
+  const wrapped = 'C'.repeat(80);
+
+  it('keeps session id -> wrapped key entries, dropping a bad one alone', () => {
+    expect(sanitizeWhisperKeys({ s1: wrapped, s2: 'short', s3: 7, s4: `${'D'.repeat(78)}==` })).toStrictEqual({ s1: wrapped, s4: `${'D'.repeat(78)}==` });
+  });
+
+  it('is null when nothing is usable, and for anything that is not an object', () => {
+    expect(sanitizeWhisperKeys({})).toBeNull();
+    expect(sanitizeWhisperKeys({ s1: 'x' })).toBeNull();
+    for (const bad of [undefined, null, 'x', 7, [wrapped]]) expect(sanitizeWhisperKeys(bad)).toBeNull();
+  });
+
+  it('holds at most two entries per possible recipient', () => {
+    const many = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`s${i}`, wrapped]));
+    expect(Object.keys(sanitizeWhisperKeys(many)!)).toHaveLength(2 * MAX_WHISPER_RECIPIENTS);
   });
 });
 

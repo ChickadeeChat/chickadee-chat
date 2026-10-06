@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { CHAT_MAX_LEN, MAX_CHAT_ID_LEN, SEALED_MAX_LEN, isSpaceKey, sanitizeSealedBox, type ChatBody } from '@chickadee/shared';
-import { fromBase64, lineAad, newSpaceKey, openInOrder, openLine, sealLine, spaceLineKey, toBase64 } from './chatCrypto';
+import { describe, expect, it, vi } from 'vitest';
+import { CHAT_MAX_LEN, MAX_CHAT_ID_LEN, SEALED_MAX_LEN, isSpaceKey, sanitizeSealedBox, sanitizeWhisperKey, type ChatBody } from '@chickadee/shared';
+import { fromBase64, lineAad, newSpaceKey, openInOrder, openLine, sealLine, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
 
 const SPACE = 'friday-night-x7k2p';
 const aad = lineAad(SPACE, '__space__', 'ua:1', 'user-ada');
@@ -135,5 +135,102 @@ describe('the runtime', () => {
     const ba = await crypto.subtle.deriveBits({ name: 'X25519', public: a.publicKey }, b.privateKey, 256);
     expect(ab.byteLength).toBe(32);
     expect(new Uint8Array(ab)).toEqual(new Uint8Array(ba));
+  });
+});
+
+describe('whispers', () => {
+  type Crypto = typeof import('./chatCrypto');
+  const SPACE_KEY = newSpaceKey();
+
+  /** One client: its own copy of the module, so its own X25519 identity, as a separate app run has. */
+  async function client(userId: string, sessionId: string, spaceKey = SPACE_KEY) {
+    vi.resetModules();
+    const c: Crypto = await import('./chatCrypto');
+    return { c, userId, sessionId, published: await c.publishedWhisperKey(spaceKey, SPACE, userId), spaceKey };
+  }
+  type Client = Awaited<ReturnType<typeof client>>;
+
+  /** `viewer` reading `other` out of presence, as a client does. */
+  async function peerOf(viewer: Client, other: Client) {
+    const key = await viewer.c.verifiedWhisperKey(viewer.spaceKey, SPACE, other.userId, other.published);
+    return key && { key, published: other.published };
+  }
+
+  const body: ChatBody = { text: 'psst', replyTo: 'm0' };
+  const to = ['user-bob', 'user-cy'];
+  const aad = whisperAad(SPACE, 'w1', 'user-ada', to);
+
+  async function setup() {
+    const ada = await client('user-ada', 'sess-ada');
+    const bob = await client('user-bob', 'sess-bob');
+    const cy = await client('user-cy', 'sess-cy');
+    const eve = await client('user-eve', 'sess-eve');
+    const recipients = await Promise.all(
+      [bob, cy].map(async (r) => ({ sessionId: r.sessionId, ...(await peerOf(ada, r))! })),
+    );
+    const sealedBy = await ada.c.sealWhisper(SPACE, 'w1', aad, body, recipients);
+    return { ada, bob, cy, eve, ...sealedBy };
+  }
+
+  const openAs = async (who: Client, from: Client, args: { aad?: string; mid?: string; box: string; keys: Record<string, string>; session?: string }) =>
+    who.c.openWhisper(SPACE, args.mid ?? 'w1', args.aad ?? aad, args.box, args.keys, args.session ?? who.sessionId, (await peerOf(who, from))!);
+
+  it('is published as 32 bytes and a 32-byte MAC in the shape the wire accepts', async () => {
+    const { published } = await client('user-ada', 'sess-ada');
+    expect(sanitizeWhisperKey(published)).toBe(published);
+  });
+
+  it('opens at each recipient session, which has the sender as its published key', async () => {
+    const { ada, bob, cy, box, keys } = await setup();
+    expect(Object.keys(keys).sort()).toEqual(['sess-bob', 'sess-cy']);
+    expect(await openAs(bob, ada, { box, keys })).toStrictEqual(body);
+    expect(await openAs(cy, ada, { box, keys })).toStrictEqual(body);
+  });
+
+  it('does not open for a session it was not wrapped for', async () => {
+    const { ada, eve, box, keys } = await setup();
+    expect(await openAs(eve, ada, { box, keys })).toBeNull();
+    expect(await openAs(eve, ada, { box, keys, session: 'sess-bob' })).toBeNull();
+  });
+
+  it('opens at every session of a member, each wrapped on its own', async () => {
+    const ada = await client('user-ada', 'sess-ada');
+    const bob = await client('user-bob', 'sess-bob');
+    const peer = (await peerOf(ada, bob))!;
+    const { box, keys } = await ada.c.sealWhisper(SPACE, 'w1', aad, body, [{ sessionId: 's1', ...peer }, { sessionId: 's2', ...peer }]);
+    expect(keys.s1).not.toBe(keys.s2);
+    expect(await openAs(bob, ada, { box, keys, session: 's1' })).toStrictEqual(body);
+    expect(await openAs(bob, ada, { box, keys, session: 's2' })).toStrictEqual(body);
+    expect(await openAs(bob, ada, { box, keys, session: 's3' })).toBeNull();
+  });
+
+  it('opens to null when the sender, mid, recipients or a wrapped key were changed', async () => {
+    const { ada, bob, cy, box, keys } = await setup();
+    expect(await openAs(bob, ada, { box, keys, aad: whisperAad(SPACE, 'w1', 'user-eve', to) })).toBeNull();
+    expect(await openAs(bob, ada, { box, keys, aad: whisperAad(SPACE, 'w2', 'user-ada', to) })).toBeNull();
+    expect(await openAs(bob, ada, { box, keys, aad: whisperAad(SPACE, 'w1', 'user-ada', ['user-bob']) })).toBeNull();
+    expect(await openAs(bob, ada, { box, keys, mid: 'w2' })).toBeNull();
+    expect(await openAs(bob, ada, { box, keys: { 'sess-bob': keys['sess-cy']! } })).toBeNull();
+    expect(await openAs(cy, ada, { box, keys: { 'sess-cy': keys['sess-bob']! } })).toBeNull();
+    const bytes = fromBase64(box);
+    bytes[bytes.length - 1] ^= 1;
+    expect(await openAs(bob, ada, { box: toBase64(bytes), keys })).toBeNull();
+  });
+
+  it('reads the recipients in either order', () => {
+    expect(whisperAad(SPACE, 'w1', 'user-ada', ['user-cy', 'user-bob'])).toBe(aad);
+  });
+
+  it('refuses a key MAC\'d under another Space key, for another userId, or tampered with', async () => {
+    const { ada, bob } = await setup();
+    const other = await client('user-ada', 'sess-ada', newSpaceKey());
+    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', other.published)).toBeNull();
+    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-eve', ada.published)).toBeNull();
+    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, 'other-space', 'user-ada', ada.published)).toBeNull();
+    const [pub, mac] = ada.published.split('.') as [string, string];
+    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', `${bob.published.split('.')[0]}.${mac}`)).toBeNull();
+    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', `${pub}`)).toBeNull();
+    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', `${pub}.${pub}.${mac}`)).toBeNull();
+    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', ada.published)).not.toBeNull();
   });
 });

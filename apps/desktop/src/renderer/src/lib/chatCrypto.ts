@@ -22,7 +22,7 @@ export function newSpaceKey(): string {
 const lineKeys = new Map<string, Promise<CryptoKey>>();
 
 /** One HKDF per purpose, each its own `info`, so a second key can come from the same Space key. */
-function deriveKey(spaceKey: string, info: string, algorithm: AesKeyGenParams, usages: KeyUsage[]): Promise<CryptoKey> {
+function deriveKey(spaceKey: string, info: string, algorithm: AesKeyGenParams | HmacKeyGenParams, usages: KeyUsage[]): Promise<CryptoKey> {
   const ikm = fromBase64(spaceKey.replaceAll('-', '+').replaceAll('_', '/'));
   return crypto.subtle
     .importKey('raw', ikm, 'HKDF', false, ['deriveKey'])
@@ -48,22 +48,168 @@ export function lineAad(spaceId: string, channel: string, mid: string, userId: s
 }
 
 /** Standard base64 of iv || ciphertext || tag. */
-export async function sealLine(key: CryptoKey, aad: string, body: ChatBody): Promise<string> {
+async function encryptBytes(key: CryptoKey, aad: string, plain: Uint8Array<ArrayBuffer>): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(aad) }, key, encoder.encode(JSON.stringify(body))));
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(aad) }, key, plain));
   const box = new Uint8Array(IV_BYTES + sealed.length);
   box.set(iv);
   box.set(sealed, IV_BYTES);
   return toBase64(box);
 }
 
-/** Null for anything that is not a box this key sealed for this AAD; what it holds is still peer input, so it passes the line rules again. */
+/** Throws for anything that is not a box this key sealed for this AAD. */
+async function decryptBytes(key: CryptoKey, aad: string, box: string): Promise<Uint8Array<ArrayBuffer>> {
+  const bytes = fromBase64(box);
+  if (bytes.length < IV_BYTES + TAG_BYTES) throw new Error('short box');
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, IV_BYTES), additionalData: encoder.encode(aad) }, key, bytes.subarray(IV_BYTES));
+  return new Uint8Array(plain);
+}
+
+export const sealLine = (key: CryptoKey, aad: string, body: ChatBody): Promise<string> => encryptBytes(key, aad, encoder.encode(JSON.stringify(body)));
+
+/** What a box holds is still peer input, so it passes the line rules again. */
+const bodyOf = (plain: Uint8Array): ChatBody | null => sanitizeChatBody(JSON.parse(decoder.decode(plain)));
+
+/** Null for anything that is not a box this key sealed for this AAD. */
 export async function openLine(key: CryptoKey, aad: string, box: string): Promise<ChatBody | null> {
   try {
-    const bytes = fromBase64(box);
-    if (bytes.length < IV_BYTES + TAG_BYTES) return null;
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, IV_BYTES), additionalData: encoder.encode(aad) }, key, bytes.subarray(IV_BYTES));
-    return sanitizeChatBody(JSON.parse(decoder.decode(plain)));
+    return bodyOf(await decryptBytes(key, aad, box));
+  } catch {
+    return null;
+  }
+}
+
+// Whispers. Each client publishes an X25519 key on its whisper-state mirror, MAC'd
+// under a key only Space members hold and bound to its userId, so a server can
+// neither read a whisper nor hand a sender a key of its own for a recipient. A
+// whisper is sealed once under a one-off key, which is wrapped for each recipient
+// SESSION (a member may be connected twice) under that pair's shared secret.
+
+const macKeys = new Map<string, Promise<CryptoKey>>();
+
+function spaceMacKey(spaceKey: string, spaceId: string): Promise<CryptoKey> {
+  const id = `${spaceId}\n${spaceKey}`;
+  let key = macKeys.get(id);
+  if (!key) {
+    key = deriveKey(spaceKey, `chickadee/whisper-key-mac/v1:${spaceId}`, { name: 'HMAC', hash: 'SHA-256', length: 256 }, ['sign', 'verify']);
+    macKeys.set(id, key);
+  }
+  return key;
+}
+
+/** One key pair per app run: nothing about a whisper outlives it but the log each side keeps. */
+let identity: Promise<{ pair: CryptoKeyPair; published: string }> | undefined;
+
+function ownIdentity(): Promise<{ pair: CryptoKeyPair; published: string }> {
+  identity ??= (async () => {
+    const pair = (await crypto.subtle.generateKey({ name: 'X25519' }, false, ['deriveBits'])) as CryptoKeyPair;
+    return { pair, published: toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))) };
+  })();
+  return identity;
+}
+
+const macInput = (userId: string, pub: string): Uint8Array<ArrayBuffer> => encoder.encode(JSON.stringify([userId, pub]));
+
+/** `<public key>.<MAC>`, what whisper-state carries. */
+export async function publishedWhisperKey(spaceKey: string, spaceId: string, userId: string): Promise<string> {
+  const { published: pub } = await ownIdentity();
+  const mac = await crypto.subtle.sign('HMAC', await spaceMacKey(spaceKey, spaceId), macInput(userId, pub));
+  return `${pub}.${toBase64(new Uint8Array(mac))}`;
+}
+
+const verified = new Map<string, Promise<CryptoKey | null>>();
+
+/** The public key a member published, or null when it was not MAC'd under this Space's key for this userId. */
+export function verifiedWhisperKey(spaceKey: string, spaceId: string, userId: string, published: string): Promise<CryptoKey | null> {
+  const id = `${spaceId}\n${userId}\n${spaceKey}\n${published}`;
+  let key = verified.get(id);
+  if (!key) {
+    key = (async () => {
+      try {
+        const parts = published.split('.');
+        if (parts.length !== 2) return null;
+        const [pub, mac] = parts as [string, string];
+        if (!(await crypto.subtle.verify('HMAC', await spaceMacKey(spaceKey, spaceId), fromBase64(mac), macInput(userId, pub)))) return null;
+        return await crypto.subtle.importKey('raw', fromBase64(pub), { name: 'X25519' }, true, []);
+      } catch {
+        return null;
+      }
+    })();
+    verified.set(id, key);
+  }
+  return key;
+}
+
+const pairKeys = new Map<string, Promise<CryptoKey>>();
+
+/** The key two members wrap message keys under; the same from either end. */
+function pairKey(spaceId: string, theirPublic: CryptoKey, theirPublished: string): Promise<CryptoKey> {
+  const id = `${spaceId}\n${theirPublished}`;
+  let key = pairKeys.get(id);
+  if (!key) {
+    key = (async () => {
+      const { pair } = await ownIdentity();
+      const secret = await crypto.subtle.deriveBits({ name: 'X25519', public: theirPublic }, pair.privateKey, 256);
+      const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: encoder.encode(`chickadee/whisper-wrap/v1:${spaceId}`) },
+        base,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt'],
+      );
+    })();
+    pairKeys.set(id, key);
+  }
+  return key;
+}
+
+/** What the box is bound to: the sorted `to` means the server cannot fork a thread by changing who a whisper names. */
+export function whisperAad(spaceId: string, mid: string, senderUserId: string, to: readonly string[]): string {
+  return JSON.stringify(['whisper', spaceId, mid, senderUserId, [...to].sort()]);
+}
+
+/** What a wrapped key is bound to: one session, so a key cannot be moved to another connection's slot. */
+export function wrapAad(spaceId: string, mid: string, recipientSessionId: string): string {
+  return JSON.stringify(['wrap', spaceId, mid, recipientSessionId]);
+}
+
+export interface WhisperPeer {
+  key: CryptoKey;
+  /** The published string `key` was verified from: it names the pair's shared secret. */
+  published: string;
+}
+
+/** `box` is the body under a fresh key, and `keys` that key wrapped for each recipient session. */
+export async function sealWhisper(
+  spaceId: string,
+  mid: string,
+  aad: string,
+  body: ChatBody,
+  recipients: readonly (WhisperPeer & { sessionId: string })[],
+): Promise<{ box: string; keys: Record<string, string> }> {
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const box = await encryptBytes(await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']), aad, encoder.encode(JSON.stringify(body)));
+  const keys: Record<string, string> = {};
+  for (const r of recipients) keys[r.sessionId] = await encryptBytes(await pairKey(spaceId, r.key, r.published), wrapAad(spaceId, mid, r.sessionId), raw);
+  return { box, keys };
+}
+
+/** Null for a whisper not wrapped for this session, or sealed by anyone but `sender` to this `aad`. */
+export async function openWhisper(
+  spaceId: string,
+  mid: string,
+  aad: string,
+  box: string,
+  keys: Record<string, string>,
+  selfSessionId: string,
+  sender: WhisperPeer,
+): Promise<ChatBody | null> {
+  try {
+    if (!Object.hasOwn(keys, selfSessionId)) return null;
+    const raw = await decryptBytes(await pairKey(spaceId, sender.key, sender.published), wrapAad(spaceId, mid, selfSessionId), keys[selfSessionId]!);
+    if (raw.length !== 32) return null;
+    return bodyOf(await decryptBytes(await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), aad, box));
   } catch {
     return null;
   }

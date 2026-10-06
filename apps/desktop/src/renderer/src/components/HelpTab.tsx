@@ -41,7 +41,7 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
       ['Space and room chat', 'Space chat reaches the whole Space, room chat only your room. Toggle the panel from the title bar.'],
       ['Images', 'Paste an image, drop it on the chat, or use the + button by the message box.'],
       ['Replies and mentions', 'Hover a message to reply to it; type @ to mention someone. Ctrl+F searches the chat.'],
-      ['Whispers', 'Message one or a few people privately: right-click someone, use + → Whisper to, open the Whispers tab, or type /w name. /r answers the last whisper. The Space’s signaling server relays whispers, so whoever runs it could read them.'],
+      ['Whispers', 'Message one or a few people privately: right-click someone, use + → Whisper to, open the Whispers tab, or type /w name. /r answers the last whisper. Messages and whispers are end-to-end encrypted, so the server relaying them can’t read them; reactions, names, statuses and who talks to whom are not encrypted.'],
       ['Reactions', 'The React button in the control bar floats an emoji over your tile.'],
       ['Read aloud', 'Have messages spoken in Settings → Chat → Text-to-Speech.'],
     ],

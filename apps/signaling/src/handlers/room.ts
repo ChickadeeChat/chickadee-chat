@@ -170,6 +170,7 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
     soundboardClips: msg.soundboardClips,
     sharedFolder: msg.sharedFolder,
     whispersOff: msg.whispersOff,
+    whisperKey: msg.whisperKey,
   };
 }
 

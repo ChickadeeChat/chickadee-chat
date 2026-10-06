@@ -40,7 +40,7 @@ They differ in whether the server has to be up, so keep both, and keep the copy 
 - **Desktop side**: `main/localSignaling.ts` (start/stop/status IPC, a port scan from 8080 via `portCandidates`, since EADDRINUSE is routine) over the Electron-free `main/localSignalingLogic.ts` (`pickLanAddresses`: IPv4, non-internal, home-router ranges first, 169.254 link-local last since it means DHCP failed).
 - **Bundling**: `ws` is a real `dependency` of the desktop app (electron-builder prunes dev deps) and stays external; `@chickadee/signaling` is bundled into main through `externalizeDepsPlugin`'s `exclude`, like `@chickadee/shared`.
 - **Reachability, not the server, is the limit**: LAN works with no configuration, the internet needs a port forward or tunnel, so the UI shows the URL to share rather than advertising one.
-- **An older client hosting a Space serves its own bundled protocol** (so, for example, it drops chat images).
+- **An older client hosting a Space serves its own bundled protocol** (so a message type or field a newer client sends may be dropped by it, and the Space goes quiet for that feature).
 
 ## ICE
 

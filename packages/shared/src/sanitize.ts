@@ -153,6 +153,35 @@ export function sanitizeSealedBox(value: unknown): string | null {
   return typeof value === 'string' && value.length >= 40 && value.length <= SEALED_MAX_LEN && SEALED_BOX_RE.test(value) ? value : null;
 }
 
+const WHISPER_KEY_RE = /^[A-Za-z0-9+/]{43}=\.[A-Za-z0-9+/]{43}=$/;
+
+/** `<X25519 public key>.<MAC>`, each 32 bytes of standard base64; '' for anything else, which means "no key". */
+export function sanitizeWhisperKey(value: unknown): string {
+  return typeof value === 'string' && WHISPER_KEY_RE.test(value) ? value : '';
+}
+
+/** A wrapped message key: iv + AES-GCM of 32 bytes + tag, 60 bytes, base64 80 characters; the bound is slack. */
+const WRAPPED_KEY_RE = /^[A-Za-z0-9+/]{40,128}={0,2}$/;
+
+/**
+ * Session id -> wrapped key, at most two per recipient (a member may be in the
+ * Space twice) and an entry that does not fit is dropped alone. null when
+ * nothing is left, since a whisper nobody can open is unusable.
+ */
+export function sanitizeWhisperKeys(value: unknown): Record<string, string> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [sessionId, wrapped] of Object.entries(value)) {
+    if (count >= 2 * MAX_WHISPER_RECIPIENTS) break;
+    const id = clampString(sessionId, MAX_ID_LEN);
+    if (!id || typeof wrapped !== 'string' || !WRAPPED_KEY_RE.test(wrapped)) continue;
+    out[id] = wrapped;
+    count++;
+  }
+  return count ? out : null;
+}
+
 /** A Space key: 32 random bytes, base64url without padding. */
 export function isSpaceKey(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);

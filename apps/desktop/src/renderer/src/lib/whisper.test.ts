@@ -11,8 +11,8 @@ import {
   undeliveredTo,
 } from './whisper';
 
-const member = (userId: string, over: { left?: boolean; whispersOff?: boolean } = {}): SpacePresence => ({
-  peer: { id: `s-${userId}`, userId, whispersOff: over.whispersOff ?? false } as Peer,
+const member = (userId: string, over: { left?: boolean; whispersOff?: boolean; whisperKey?: string } = {}): SpacePresence => ({
+  peer: { id: `s-${userId}`, userId, whispersOff: over.whispersOff ?? false, whisperKey: over.whisperKey ?? 'key' } as Peer,
   roomId: null,
   ...(over.left ? { leftAt: 1 } : {}),
 });
@@ -44,17 +44,18 @@ describe('previewLog', () => {
 });
 
 describe('isWhisperable / undeliveredTo', () => {
-  const presence = [member('bob'), member('gus', { left: true }), member('dax', { whispersOff: true })];
+  const presence = [member('bob'), member('gus', { left: true }), member('dax', { whispersOff: true }), member('eli', { whisperKey: '' })];
 
-  it('reaches only members online with Chat on', () => {
+  it('reaches only members online with Chat on and a whisper key', () => {
     expect(isWhisperable(presence, 'bob')).toBe(true);
     expect(isWhisperable(presence, 'gus')).toBe(false);
     expect(isWhisperable(presence, 'dax')).toBe(false);
+    expect(isWhisperable(presence, 'eli')).toBe(false);
     expect(isWhisperable(presence, 'nobody')).toBe(false);
   });
 
   it('lists the members a whisper would miss', () => {
-    expect(undeliveredTo(['bob', 'gus', 'dax'], presence)).toEqual(['gus', 'dax']);
+    expect(undeliveredTo(['bob', 'gus', 'dax', 'eli'], presence)).toEqual(['gus', 'dax', 'eli']);
   });
 });
 

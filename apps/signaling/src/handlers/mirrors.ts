@@ -104,10 +104,9 @@ export function handleWhisper(conn: Connection, msg: Extract<ClientMessage, { ty
     from: conn.peer.id,
     userId: conn.peer.userId,
     to: msg.to.filter((userId) => userId !== conn.peer.userId),
-    mid: msg.mid ?? randomUUID(),
-    text: msg.text,
-    replyTo: msg.replyTo,
-    image: msg.image,
+    mid: msg.mid,
+    box: msg.box,
+    keys: msg.keys,
   };
   for (const target of whisperRecipients(spaceConnections.get(conn.space)?.values() ?? [], out.to, conn.peer.userId)) {
     send(target.socket, out);

@@ -14,7 +14,6 @@ import {
   sanitizeAvatarDataUrl,
   sanitizeBannedUsers,
   sanitizeBannerDataUrl,
-  sanitizeChatBody,
   sanitizeChatId,
   sanitizeContentHashes,
   sanitizeCustomStatus,
@@ -28,6 +27,8 @@ import {
   sanitizeSoundboardTriggerSource,
   sanitizeStatus,
   sanitizeUiAccentColor,
+  sanitizeWhisperKey,
+  sanitizeWhisperKeys,
 } from './sanitize';
 import { sanitizeSharedFolderFiles, sanitizeSharedFolderRev } from './sharedFolder';
 
@@ -97,6 +98,7 @@ function peer(value: unknown): Peer {
     soundboardClips: sanitizeSoundboardClips(p.soundboardClips),
     sharedFolder: Boolean(p.sharedFolder),
     whispersOff: Boolean(p.whispersOff),
+    whisperKey: sanitizeWhisperKey(p.whisperKey),
   };
 }
 
@@ -183,11 +185,15 @@ const reaction = (m: Raw) => ({ reaction: true as const, text: need(clampString(
 /** A line is an opaque box, Space-scoped or not. */
 const boxLine = (m: Raw) => ({ box: need(sanitizeSealedBox(m.box)), ...(m.scope === 'space' ? { scope: 'space' as const } : {}) });
 
-/** A chat line by handleChat's rules, to deduped recipients: at least one, at most MAX_WHISPER_RECIPIENTS. */
+/** A sealed whisper to deduped recipients: at least one, at most MAX_WHISPER_RECIPIENTS, its `mid` required as for a line. */
 function whisperLine(m: Raw) {
-  const { text, replyTo, image } = need(sanitizeChatBody(m));
   const to = [...new Set(ids(m.to))].slice(0, MAX_WHISPER_RECIPIENTS);
-  return { to: need(to.length ? to : null), text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+  return {
+    to: need(to.length ? to : null),
+    mid: need(sanitizeChatId(m.mid)),
+    box: need(sanitizeSealedBox(m.box)),
+    keys: need(sanitizeWhisperKeys(m.keys)),
+  };
 }
 
 function chatReplay(value: unknown): ChatReplay {
@@ -339,7 +345,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     const head = { type: 'chat' as const, from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)) };
     return m.reaction === true ? { ...head, ...reaction(m) } : { ...head, ...boxLine(m) };
   },
-  whisper: (m) => ({ type: 'whisper', from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)), ...whisperLine(m) }),
+  whisper: (m) => ({ type: 'whisper', from: sender(m), userId: need(id(m.userId)), ...whisperLine(m) }),
   pong: () => ({ type: 'pong' }),
 };
 
@@ -374,6 +380,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     // Strict, unlike the shared-folder-state mirror's Boolean.
     sharedFolder: flag(m.sharedFolder),
     whispersOff: flag(m.whispersOff),
+    whisperKey: sanitizeWhisperKey(m.whisperKey),
   }),
   'join-room': (m) => ({ type: 'join-room', room: idOrNull(m.room) }),
   offer: (m) => ({ type: 'offer', to: target(m), sdp: description(m.sdp) }),
@@ -435,10 +442,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),
   // A line needs its mid (it is inside the box's AAD); the server mints a reaction's.
   chat: (m) => (m.reaction === true ? { type: 'chat', ...reaction(m) } : { type: 'chat', mid: need(sanitizeChatId(m.mid)), ...boxLine(m) }),
-  whisper: (m) => {
-    const mid = sanitizeChatId(m.mid);
-    return { type: 'whisper', ...whisperLine(m), ...(mid ? { mid } : {}) };
-  },
+  whisper: (m) => ({ type: 'whisper', ...whisperLine(m) }),
   ping: () => ({ type: 'ping' }),
 };
 

@@ -36,9 +36,9 @@ export function previewLog(p: { roomId: string | null; roomChatOff: boolean; spa
   return p.spaceChatOff ? null : SPACE_CHAT_KEY;
 }
 
-/** Online in the Space with Chat on: the only people a whisper reaches. */
+/** Online in the Space with Chat on and a whisper key (so the current Space key): the only people a whisper reaches. */
 export function isWhisperable(presence: readonly SpacePresence[], userId: string): boolean {
-  return presence.some((p) => p.peer.userId === userId && p.leftAt === undefined && !p.peer.whispersOff);
+  return presence.some((p) => p.peer.userId === userId && p.leftAt === undefined && !p.peer.whispersOff && p.peer.whisperKey !== '');
 }
 
 export function undeliveredTo(members: readonly string[], presence: readonly SpacePresence[]): string[] {

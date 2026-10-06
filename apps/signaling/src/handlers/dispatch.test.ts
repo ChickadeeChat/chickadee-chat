@@ -228,6 +228,33 @@ describe('chat', () => {
   });
 });
 
+describe('whisper', () => {
+  const WRAP = 'C'.repeat(80);
+
+  it('relays the box and every wrapped key to each named member, stamped, and never to the sender', () => {
+    const ada = member('ada');
+    const bob = member('bob', 'lounge');
+    const cy = member('cy', null);
+    const keys = { [bob.peer.id]: WRAP, [cy.peer.id]: WRAP };
+    deliver(ada, { type: 'whisper', to: ['user-bob', 'user-cy'], mid: 'w1', box: BOX, keys, text: 'leaked' });
+    const out = { type: 'whisper', from: ada.peer.id, userId: 'user-ada', to: ['user-bob', 'user-cy'], mid: 'w1', box: BOX, keys };
+    expect(bob.fake.of('whisper')).toEqual([out]);
+    expect(cy.fake.of('whisper')).toEqual([out]);
+    expect(ada.fake.of('whisper')).toEqual([]);
+  });
+
+  it('drops a whisper without a mid, a box or a usable key, and mints no mid', () => {
+    const ada = member('ada');
+    const bob = member('bob');
+    const keys = { [bob.peer.id]: WRAP };
+    deliver(ada, { type: 'whisper', to: ['user-bob'], box: BOX, keys });
+    deliver(ada, { type: 'whisper', to: ['user-bob'], mid: 'w2', keys });
+    deliver(ada, { type: 'whisper', to: ['user-bob'], mid: 'w3', box: BOX, keys: {} });
+    deliver(ada, { type: 'whisper', to: ['user-bob'], mid: 'w4', text: 'plain' });
+    expect(bob.fake.of('whisper')).toEqual([]);
+  });
+});
+
 describe('Space commands', () => {
   it('takes an update-rooms list through sanitizeRoomList', () => {
     const ada = owner();

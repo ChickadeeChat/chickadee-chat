@@ -69,7 +69,7 @@ const SAMPLES: { [T in PeerMirrorType]: MirrorPayload<T> } = {
     clips: [{ hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' }],
   },
   'shared-folder-state': { shared: true },
-  'whisper-state': { off: true },
+  'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=` },
   'sink-state': { subscriptions: ['user-b'], wantsVideo: false },
 };
 

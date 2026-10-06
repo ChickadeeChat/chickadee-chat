@@ -1904,19 +1904,27 @@ const wLobby = client('WLobby', { room: null, spaceId: WHISPER_SPACE, userId: 'u
 await wLobby.ready;
 const wBystander = client('WBystander', { room: 'w-a', spaceId: WHISPER_SPACE, userId: 'uid-w-bystander' });
 await wBystander.ready;
-wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target', 'uid-w-lobby', 'uid-w-gone'], text: 'psst', mid: 'w:1' }));
-wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-sender'], text: 'to myself', mid: 'w:2' }));
+// A whisper is a sealed box plus the message key wrapped per recipient session; the server relays both unread.
+const WRAPPED = Buffer.alloc(60, 9).toString('base64');
+const W_KEYS = { 'session-a': WRAPPED, 'session-b': WRAPPED };
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target', 'uid-w-lobby', 'uid-w-gone'], mid: 'w:1', box: BOX, keys: W_KEYS, text: 'leaked' }));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-sender'], mid: 'w:2', box: BOX, keys: W_KEYS }));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target'], mid: 'w:3', text: 'plain' }));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target'], box: BOX, keys: W_KEYS }));
 await wait(200);
 const whispers = (cl) => cl.events.filter((ev) => ev.type === 'whisper');
 const gotW1 = (cl) => whispers(cl).some((ev) => ev.mid === 'w:1' && ev.from === wSenderWelcome.selfId && ev.userId === 'uid-w-sender' &&
+  ev.box === BOX && JSON.stringify(ev.keys) === JSON.stringify(W_KEYS) && ev.text === undefined &&
   ev.to.join() === 'uid-w-target,uid-w-lobby,uid-w-gone');
 check('a whisper reaches each named member, in another room and in the lobby, stamped and with its full group', gotW1(wTarget) && gotW1(wLobby));
 check("a whisper reaches nobody it doesn't name, not even the sender's room", whispers(wBystander).length === 0 && whispers(wSender).length === 0);
+check('a whisper without a box, keys or mid is dropped', whispers(wTarget).length === 1);
 check('a whisper to yourself reaches nobody', ![wTarget, wLobby, wBystander, wSender].some((cl) => whispers(cl).some((ev) => ev.mid === 'w:2')));
-wTarget.ws.send(JSON.stringify({ type: 'whisper-state', off: true }));
+const W_PUBLISHED = `${Buffer.alloc(32, 1).toString('base64')}.${Buffer.alloc(32, 2).toString('base64')}`;
+wTarget.ws.send(JSON.stringify({ type: 'whisper-state', off: true, key: W_PUBLISHED }));
 await wait(150);
 check('switching whispers off reaches the Space as a delta',
-  wLobby.events.some((ev) => ev.type === 'space-peer-whispers' && ev.userId === 'uid-w-target' && ev.off === true));
+  wLobby.events.some((ev) => ev.type === 'space-peer-whispers' && ev.userId === 'uid-w-target' && ev.off === true && ev.key === W_PUBLISHED));
 
 for (const cl of [wSender, wTarget, wLobby, wBystander]) cl.ws.close();
 await wait(100);

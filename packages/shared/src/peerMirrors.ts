@@ -10,6 +10,7 @@ import {
   sanitizeCustomStatus,
   sanitizeSoundboardClips,
   sanitizeStatus,
+  sanitizeWhisperKey,
 } from './sanitize';
 
 /**
@@ -171,10 +172,11 @@ export const PEER_MIRRORS: PeerMirrorTable = {
   },
   'whisper-state': {
     scope: 'space-delta',
-    wire: (m) => ({ off: Boolean(m.off) }),
-    patch: (p) => ({ whispersOff: p.off }),
-    delta: (userId, peer) => ({ type: 'space-peer-whispers', userId, off: peer.whispersOff }),
-    join: (p) => ({ whispersOff: p.off }),
+    // The key rides with the flag: both say whether this client can be whispered, and are set by one effect.
+    wire: (m) => ({ off: Boolean(m.off), key: sanitizeWhisperKey(m.key) }),
+    patch: (p) => ({ whispersOff: p.off, whisperKey: p.key }),
+    delta: (userId, peer) => ({ type: 'space-peer-whispers', userId, off: peer.whispersOff, key: peer.whisperKey }),
+    join: (p) => ({ whispersOff: p.off, whisperKey: p.key }),
   },
   'sink-state': {
     scope: 'room',

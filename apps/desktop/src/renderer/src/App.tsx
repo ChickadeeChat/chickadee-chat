@@ -1388,7 +1388,7 @@ export function App(): React.JSX.Element {
             volume={targetPeer && !targetIsSelf ? (volumes[targetPeer.id] ?? 1) : undefined}
             onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
             onWhisper={
-              chatEnabled && targetOnline && !targetIsSelf && !targetPresence.peer.whispersOff
+              chatEnabled && targetOnline && !targetIsSelf && !targetPresence.peer.whispersOff && targetPresence.peer.whisperKey !== ''
                 ? (id) => {
                     setChatVisible(true);
                     chat.setChannel('whispers');

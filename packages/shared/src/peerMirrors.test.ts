@@ -59,6 +59,10 @@ describe('PEER_MIRRORS', () => {
     expect(wire('cam-state', { on: 0 }).on).toBe(false);
     expect(wire('shared-folder-state', { shared: 'yes' }).shared).toBe(true);
     expect(wire('whisper-state', { off: 1 }).off).toBe(true);
+    const key = `${'A'.repeat(43)}=.${'B'.repeat(43)}=`;
+    expect(wire('whisper-state', { off: false, key }).key).toBe(key);
+    expect(wire('whisper-state', { off: false, key: 'junk' }).key).toBe('');
+    expect(wire('whisper-state', { off: false }).key).toBe('');
   });
 
   it('caps sink subscriptions and drops non-string entries', () => {
@@ -77,7 +81,7 @@ describe('PEER_MIRRORS', () => {
     expect(patch('screen-state', { streamId: 'abc' })).toEqual({ screenStreamId: 'abc' });
     expect(patch('soundboard-manifest-state', { clips: [] })).toEqual({ soundboardClips: [] });
     expect(patch('shared-folder-state', { shared: true })).toEqual({ sharedFolder: true });
-    expect(patch('whisper-state', { off: true })).toEqual({ whispersOff: true });
+    expect(patch('whisper-state', { off: true, key: 'k' })).toEqual({ whispersOff: true, whisperKey: 'k' });
     expect(patch('sink-state', { wantsVideo: false, subscriptions: ['u1'] })).toEqual({
       wantsVideo: false,
       videoSubscriptions: ['u1'],
@@ -119,7 +123,7 @@ describe('PEER_MIRRORS', () => {
   });
 
   it('each delta builder names its OWN message type and reads its OWN fields', () => {
-    const peer = { userId: 'u1', status: 'idle', customStatus: null, soundboardClips: [{ hash: 'h' }], sharedFolder: true, whispersOff: true };
+    const peer = { userId: 'u1', status: 'idle', customStatus: null, soundboardClips: [{ hash: 'h' }], sharedFolder: true, whispersOff: true, whisperKey: 'k' };
     const build = (type: PeerMirrorType): Record<string, unknown> =>
       (PEER_MIRRORS[type].delta as (id: string, p: unknown) => Record<string, unknown>)('u1', peer);
 
@@ -135,6 +139,6 @@ describe('PEER_MIRRORS', () => {
       clips: [{ hash: 'h' }],
     });
     expect(build('shared-folder-state')).toEqual({ type: 'space-peer-shared-folder', userId: 'u1', shared: true });
-    expect(build('whisper-state')).toEqual({ type: 'space-peer-whispers', userId: 'u1', off: true });
+    expect(build('whisper-state')).toEqual({ type: 'space-peer-whispers', userId: 'u1', off: true, key: 'k' });
   });
 });

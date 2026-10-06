@@ -37,6 +37,7 @@ function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
     soundboardClips: [],
     sharedFolder: false,
     whispersOff: false,
+    whisperKey: '',
     ...over,
   };
 }
@@ -460,10 +461,11 @@ describe('applyPresenceUpdate — space presence deltas', () => {
     expect(patched.avatarDataUrl).toBe('data:image/webp;base64,AAA');
   });
 
-  it('a whispers delta patches only the flag', () => {
+  it('a whispers delta patches only the flag and the key', () => {
     const peer = makePeer({ id: 'a', status: 'idle' });
-    const next = applyPresenceUpdate(stateWith(peer), { type: 'space-peer-whispers', userId: 'uid-a', off: true } as ServerMessage);
+    const next = applyPresenceUpdate(stateWith(peer), { type: 'space-peer-whispers', userId: 'uid-a', off: true, key: 'k' } as ServerMessage);
     expect(next.spacePresence[0].peer.whispersOff).toBe(true);
+    expect(next.spacePresence[0].peer.whisperKey).toBe('k');
     expect(next.spacePresence[0].peer.status).toBe('idle');
   });
 
@@ -473,7 +475,7 @@ describe('applyPresenceUpdate — space presence deltas', () => {
       { type: 'space-peer-status', userId: 'uid-ghost', status: 'idle', customStatus: null },
       { type: 'space-peer-soundboard', userId: 'uid-ghost', clips: [] },
       { type: 'space-peer-shared-folder', userId: 'uid-ghost', shared: true },
-      { type: 'space-peer-whispers', userId: 'uid-ghost', off: true },
+      { type: 'space-peer-whispers', userId: 'uid-ghost', off: true, key: '' },
     ]) {
       expect(applyPresenceUpdate(start, msg as ServerMessage)).toBe(start);
     }

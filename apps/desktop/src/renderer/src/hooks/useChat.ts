@@ -3,7 +3,7 @@ import type { ChatBody, ChatImageMeta, Peer } from '@chickadee/shared';
 import type { ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import { replayToMessage } from '../lib/chatMerge';
-import { lineAad, openInOrder, openLine, sealLine, spaceLineKey } from '../lib/chatCrypto';
+import { lineAad, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey } from '../lib/chatCrypto';
 import { readSpace } from '../lib/spaceRecord';
 import { showToast } from '../lib/toasts';
 import type { FloatParticles } from './useFloatParticles';
@@ -141,6 +141,19 @@ export function useChat({
   spaceIdRef.current = spaceId;
   // One toast per Space connection, however many lines fail to open.
   const undecryptableShownRef = useRef(false);
+  useEffect(() => {
+    undecryptableShownRef.current = false;
+  }, [spaceId]);
+  const reportUndecryptable = useCallback((): void => {
+    if (undecryptableShownRef.current) return;
+    undecryptableShownRef.current = true;
+    showToast(
+      readSpace(spaceIdRef.current)?.spaceKey
+        ? "Some messages couldn't be decrypted: they were sent with a different invite code."
+        : "This Space's chat is encrypted. Ask the Space owner for a new invite code.",
+      { ms: 6000 },
+    );
+  }, []);
   const channelRef = useRef(channel);
   channelRef.current = channel;
   /**
@@ -175,12 +188,25 @@ export function useChat({
     previewOnScreen: () => channelRef.current === (roomIdRef.current ? 'room' : 'space'),
     whispersOnScreen: () => channelRef.current === 'whispers',
     bumpTaskbar: () => setTaskbarUnread((c) => c + 1),
+    onUndecryptable: reportUndecryptable,
     queueImage: (image, fromUserId) => queueImageRef.current(image, fromUserId),
   });
   const { clear: clearWhispers, markOpenSeen } = whispers;
 
-  // Peers see Chat off as "cannot be whispered", in the picker and the To row alike.
-  useEffect(() => setMirror('whisper-state', { off: !enabled }), [setMirror, enabled]);
+  // Peers see Chat off, or no key, as "cannot be whispered", in the picker and the To row alike. The key is MAC'd under the Space key, so it waits for it.
+  const [spaces] = useSetting('spaces');
+  const spaceKey = spaces.find((s) => s.id === spaceId)?.spaceKey;
+  useEffect(() => {
+    setMirror('whisper-state', { off: !enabled, key: '' });
+    if (!enabled || !spaceId || !spaceKey || !userId) return;
+    let stale = false;
+    void publishedWhisperKey(spaceKey, spaceId, userId).then((key) => {
+      if (!stale) setMirror('whisper-state', { off: false, key });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [setMirror, enabled, spaceId, spaceKey, userId]);
 
   const clearView = useCallback(() => {
     clearSpace();
@@ -257,17 +283,6 @@ export function useChat({
     const peersOf = (space: boolean): Peer[] => {
       const { peers, spacePresence } = readPresence();
       return space ? spacePresence.filter((p) => p.leftAt === undefined).map((p) => p.peer) : peers;
-    };
-
-    const reportUndecryptable = (): void => {
-      if (undecryptableShownRef.current) return;
-      undecryptableShownRef.current = true;
-      showToast(
-        readSpace(spaceIdRef.current)?.spaceKey
-          ? "Some messages couldn't be decrypted: they were sent with a different invite code."
-          : "This Space's chat is encrypted. Ask the Space owner for a new invite code.",
-        { ms: 6000 },
-      );
     };
 
     const handle: MessageListener = (msg) => {
@@ -360,7 +375,7 @@ export function useChat({
       });
     };
     return subscribe(handle);
-  }, [subscribe, spawnFloat, queueFromMessage, appendSpace, appendRoom, mergeSpace, mergeRoom, setSpaceUnread, setRoomUnread]);
+  }, [subscribe, spawnFloat, queueFromMessage, reportUndecryptable, appendSpace, appendRoom, mergeSpace, mergeRoom, setSpaceUnread, setRoomUnread]);
 
   const sendChat = useCallback(
     (text: string, replyTo?: string, image?: ChatImageMeta) => {

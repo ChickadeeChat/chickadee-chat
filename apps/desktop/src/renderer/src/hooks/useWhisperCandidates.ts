@@ -24,7 +24,7 @@ const selectKey = (s: SignalingState): string =>
       p.peer.displayName,
       resolveAccentColor(p.peer.accentColor, p.peer.userId),
       p.roomId ?? null,
-      p.leftAt !== undefined ? 'Offline' : p.peer.whispersOff ? 'Chat is off' : '',
+      p.leftAt !== undefined ? 'Offline' : p.peer.whispersOff ? 'Chat is off' : p.peer.whisperKey === '' ? 'Needs the current invite code' : '',
     ]),
   );
 
