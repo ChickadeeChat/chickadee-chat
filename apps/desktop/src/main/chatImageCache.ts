@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { copyFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { app, clipboard, dialog, nativeImage, net, protocol } from 'electron';
+import { app, clipboard, ClipboardItem, dialog, nativeImage, net, protocol } from 'electron';
 import { CHAT_IMAGE_EXTS, MAX_CHAT_IMAGE_BYTES, sanitizeContentHash, type ChatImageMime } from '@chickadee/shared';
 import { createContentCache } from './contentCache';
 import { markOfTheWeb } from './fileTransfer';
@@ -99,10 +99,12 @@ export function configureChatImageCache(): Promise<unknown> {
   // Through main so the renderer needs no clipboard-write permission —
   // GRANTED_PERMISSIONS is deny-by-default and deliberately omits it. PNG
   // because nativeImage cannot decode WebP.
-  handleInvoke('chickadee:copy-image', (_e, dataUrl: unknown): void => {
+  handleInvoke('chickadee:copy-image', async (_e, dataUrl: unknown): Promise<void> => {
     if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) return;
     const image = nativeImage.createFromDataURL(dataUrl);
-    if (!image.isEmpty()) clipboard.writeImage(image);
+    if (!image.isEmpty()) {
+      await clipboard.write([new ClipboardItem({ 'image/png': new Blob([image.toPNG() as unknown as BlobPart], { type: 'image/png' }) })]);
+    }
   });
 
   app.on('will-quit', images.destroy);

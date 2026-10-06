@@ -62,8 +62,18 @@ vi.mock('electron', () => ({
   dialog: {
     showSaveDialog: async () => (env.savePath ? { canceled: false, filePath: env.savePath } : { canceled: true, filePath: '' }),
   },
-  clipboard: { writeImage: (image: unknown) => env.clipboard.push(image) },
-  nativeImage: { createFromDataURL: (url: string) => ({ url, isEmpty: () => false }) },
+  clipboard: {
+    write: async (items: unknown[]) => {
+      env.clipboard.push(...items);
+    },
+  },
+  ClipboardItem: class {
+    items: Record<string, unknown>;
+    constructor(items: Record<string, unknown>) {
+      this.items = items;
+    }
+  },
+  nativeImage: { createFromDataURL: (url: string) => ({ url, isEmpty: () => false, toPNG: () => Buffer.from([]) }) },
 }));
 
 vi.mock('./ipcHandle', () => ({

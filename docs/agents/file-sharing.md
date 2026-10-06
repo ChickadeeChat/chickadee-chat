@@ -56,7 +56,7 @@ P2P file transfer (push to a person) and the shared folder (a host publishes, vi
 - **The host reads through `lib/diskSource.ts`** in 1 MiB blocks sliced into 64 KiB chunks (about 2,000 IPC calls for 2 GB instead of 32,000). Every open handle closes when its payload ends however it ends, and all of them when the renderer reloads.
 - **Nothing in this feature deletes inside the share.**
 
-### What Node reports about Windows files (Electron 42 / Node 24, NTFS)
+### What Node reports about Windows files (Electron 44 / Node 24, NTFS)
 
 These facts set the scan's rules:
 
