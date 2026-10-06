@@ -58,11 +58,9 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
  * rule as `from`, and the only trustworthy way for a receiver to attribute a
  * message, since session ids are reminted on every reconnect.
  *
- * An absent or unusable `mid` is MINTED rather than dropped: a message the room
- * cannot reply to is worse than one with a server-chosen id.
- *
- * `image` is metadata only — the bytes are pulled peer-to-peer over
- * chat-image-fetch-*, so an image post stays as cheap to relay as a text line.
+ * A line's `box` is opaque: the server relays and buffers it unread, and its
+ * `mid` is the sender's (parse drops a line without one), since the box is
+ * bound to it. A reaction is plaintext and gets a server-minted `mid`.
  *
  * Chat and reactions share this message but are separate room features, so a
  * room can have either switched off without the other. Space chat is neither:
@@ -72,34 +70,26 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
  * which the next joiner's `welcome` replays.
  */
 export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type: 'chat' }>): void {
-  const space = msg.scope === 'space';
-  if (space ? spaceChatOff.get(conn.space) : isRoomFeatureOff(conn, msg.reaction ? 'reactions' : 'chat')) return;
-  const out: Extract<ServerMessage, { type: 'chat' }> = {
-    type: 'chat',
-    from: conn.peer.id,
-    userId: conn.peer.userId,
-    text: msg.text,
-    reaction: msg.reaction,
-    mid: msg.mid ?? randomUUID(),
-    replyTo: msg.replyTo,
-    image: msg.image,
+  const space = 'box' in msg && msg.scope === 'space';
+  if (space ? spaceChatOff.get(conn.space) : isRoomFeatureOff(conn, 'reaction' in msg ? 'reactions' : 'chat')) return;
+  const stamp = { type: 'chat' as const, from: conn.peer.id, userId: conn.peer.userId };
+  if ('reaction' in msg) {
+    broadcast(conn.room, { ...stamp, reaction: true, text: msg.text, mid: randomUUID() }, conn.peer.id);
+    return;
+  }
+  const out: Extract<ServerMessage, { type: 'chat'; box: string }> = {
+    ...stamp,
+    mid: msg.mid,
+    box: msg.box,
     ...(space ? { scope: 'space' as const } : {}),
   };
-  const line = !msg.reaction && {
-    userId: out.userId,
-    mid: out.mid,
-    name: conn.peer.displayName,
-    text: out.text,
-    ...(out.replyTo ? { replyTo: out.replyTo } : {}),
-    ...(out.image ? { image: out.image } : {}),
-    at: Date.now(),
-  };
+  const line = { userId: out.userId, mid: out.mid, name: conn.peer.displayName, box: out.box, at: Date.now() };
   if (space) {
-    if (line) rememberSpaceChat(conn.space, line);
+    rememberSpaceChat(conn.space, line);
     broadcastSpace(conn.space, out, conn);
     return;
   }
-  if (line && conn.room) rememberRoomChat(conn.room, line);
+  if (conn.room) rememberRoomChat(conn.room, line);
   broadcast(conn.room, out, conn.peer.id);
 }
 

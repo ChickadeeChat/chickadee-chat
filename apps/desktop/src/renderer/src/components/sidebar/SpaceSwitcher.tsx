@@ -8,6 +8,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyText } from '../../lib/clipboard';
+import { inviteCode } from '../../lib/spaceRecord';
 
 interface SpaceSwitcherProps {
   spaces: SpaceInfo[];
@@ -220,8 +221,8 @@ export function SpaceSwitcher({
           locked={activeSpace.locked ?? false}
           onToggleLock={onToggleSpaceLock}
           onSpaceSettings={onSpaceSettings}
-          onCopyCode={(id) => {
-            void copyText(id).then(() => {
+          onCopyCode={() => {
+            void copyText(inviteCode(activeSpace, myUserId)).then(() => {
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             });

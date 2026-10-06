@@ -5,7 +5,7 @@ import { normalizeEndpoint } from './signalingEndpoints';
 // protocol.ts imports only TYPES from here, so this cycle has no runtime half.
 // Reusing the real wire type keeps the clip-meta field list in ONE place, so
 // adding a wire field can't silently miss a sanitizer return literal.
-import { ROOM_FEATURES, type Room, type RoomFeature, type SoundboardClipMeta } from './protocol';
+import { ROOM_FEATURES, type ChatBody, type Room, type RoomFeature, type SoundboardClipMeta } from './protocol';
 import {
   MAX_SOUNDBOARD_ICON_NAME_LEN,
   SOUNDBOARD_ICON_NAME_SET,
@@ -123,6 +123,39 @@ export function sanitizeChatImage(value: unknown): ChatImageMeta | null {
     height: height as number,
     sizeBytes: sizeBytes as number,
   };
+}
+
+/**
+ * A chat line's rules, applied to a decrypted box and a whisper alike: null when
+ * it has neither text nor image.
+ */
+export function sanitizeChatBody(raw: unknown): ChatBody | null {
+  const m = (raw && typeof raw === 'object' ? raw : {}) as { text?: unknown; replyTo?: unknown; image?: unknown };
+  const text = clampString(m.text, CHAT_MAX_LEN);
+  const image = sanitizeChatImage(m.image);
+  const replyTo = sanitizeChatId(m.replyTo);
+  if (!text && !image) return null;
+  return { text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+}
+
+/**
+ * Base64 characters of a sealed worst-case ChatBody: 12-byte iv + 16-byte tag +
+ * the UTF-8 JSON of CHAT_MAX_LEN and MAX_CHAT_ID_LEN control characters (6 bytes
+ * each once escaped) beside the largest image meta, 3559 bytes, rounded up.
+ * chatCrypto.test.ts seals that body against it.
+ */
+export const SEALED_MAX_LEN = 4800;
+
+const SEALED_BOX_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** An opaque box only in shape: the server never opens one. */
+export function sanitizeSealedBox(value: unknown): string | null {
+  return typeof value === 'string' && value.length >= 40 && value.length <= SEALED_MAX_LEN && SEALED_BOX_RE.test(value) ? value : null;
+}
+
+/** A Space key: 32 random bytes, base64url without padding. */
+export function isSpaceKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 }
 
 export const MAX_LINK_URL_LEN = 2048;

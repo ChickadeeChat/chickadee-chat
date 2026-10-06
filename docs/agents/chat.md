@@ -1,6 +1,6 @@
 # Chat
 
-Space and room chat, whispers, the catch-up replay, reactions, embedded images, history and text-to-speech. Chat and reactions ride the signaling relay as one `chat` wire message; a room can switch either off (Room features, [moderation.md](moderation.md)), and the Space Owner can switch Space chat off. Whispers are their own `whisper` message.
+Space and room chat, whispers, the catch-up replay, reactions, embedded images, history and text-to-speech. Chat and reactions ride the signaling relay as one `chat` wire message, a line as an opaque encrypted `box` and a reaction as plaintext ([Encryption](#encryption)); a room can switch either off (Room features, [moderation.md](moderation.md)), and the Space Owner can switch Space chat off. Whispers are their own `whisper` message.
 
 ## Messages and rendering
 
@@ -15,13 +15,24 @@ Space and room chat, whispers, the catch-up replay, reactions, embedded images, 
 
 ## Space chat and the catch-up replay
 
-- **Two channels, one wire message**: `chat` with `scope: 'space'` reaches every member of the Space through `broadcastSpace` (every room and the lobby); without it, the room. A reaction is always room-scoped (the parse strips its scope), so Space chat never spawns a particle. The panel opens wherever a Space is active, always with a tab row: `<Space name>` / Whispers in the lounge, `<Space name>` / `<room icon> <room>` / Whispers in a room (the Space tab leaves while the owner has Space chat off), a dot on a channel with unread and a count on Whispers. Entering a room selects its tab.
+- **Two channels, one wire message**: a `chat` line with `scope: 'space'` reaches every member of the Space through `broadcastSpace` (every room and the lobby); without it, the room. A reaction is always room-scoped (it has no scope field), so Space chat never spawns a particle. The panel opens wherever a Space is active, always with a tab row: `<Space name>` / Whispers in the lounge, `<Space name>` / `<room icon> <room>` / Whispers in a room (the Space tab leaves while the owner has Space chat off), a dot on a channel with unread and a count on Whispers. Entering a room selects its tab.
 - **`useChat` owns one inbound handler and two `useChatLog`s.** Each log holds its own buffer, unread count and persistence; the Space log is stored under `SPACE_CHAT_KEY` (`__space__`, which no room slug can be) and survives room switches. One `useChatImages` serves both, keyed on the Space, since a room switch no longer empties every log; its fetch finds posters in Space presence, so an image is pullable from anyone online in the Space.
 - **Identities and mention names come from Space presence** (`useSpacePresence`'s users), which also covers room members, keyed on a signature of what rows show, so a status flip or a speaking edge leaves the rows alone.
 - **In a call, a Space message makes no sound unless it mentions you**, and is never read aloud; its badge and tab dot still count.
-- **The server keeps a catch-up buffer per channel** (`CHAT_REPLAY_MAX` lines, never reactions, in `handleChat`) and replays it in `welcome`: `recentSpaceChat` on a fresh join, `recentRoomChat` on every room entry. The room buffer ends with the room session (`endRoomSession`). The Space buffer is sticky, so a line posted to an empty Space reaches whoever arrives next, and so carries its own LRU cap (`MAX_STICKY_SPACE_CHATS`), like banners; the owner switching Space chat off drops it.
-- **A replayed line carries the sender's `name` and its `ago`, never a timestamp.** The replay lands before the joiner's presence does, so a presence lookup would name every sender "Someone"; and `at` stays on the receiver's clock, as for a live arrival (`at = now - ago`).
-- **Replay merges silently**: no cue, read-aloud, notification or unread, and no entrance animation (its `at` predates the panel). Its images are queued like live arrivals. Every merge (disk restore and replay alike) goes through `mergeChatMessages`, which dedupes by id (the live copy wins, keeping its arrival time and the object a memoized row holds) and sorts by `at`, because the two overlap and either can land first.
+- **The server keeps a catch-up buffer per channel** (`CHAT_REPLAY_MAX` lines of ciphertext, never reactions, in `handleChat`) and replays it in `welcome`: `recentSpaceChat` on a fresh join, `recentRoomChat` on every room entry. The room buffer ends with the room session (`endRoomSession`). The Space buffer is sticky, so a line posted to an empty Space reaches whoever arrives next, and so carries its own LRU cap (`MAX_STICKY_SPACE_CHATS`), like banners; the owner switching Space chat off drops it.
+- **A replayed line carries its `box`, the sender's `name` and its `ago`, never a timestamp.** The replay lands before the joiner's presence does, so a presence lookup would name every sender "Someone"; and `at` stays on the receiver's clock, as for a live arrival (`at = now - ago`).
+- **Replay merges silently**: every line is opened first, and a failure is dropped (and counted toward the one toast). No cue, read-aloud, notification or unread, and no entrance animation (its `at` predates the panel). Its images are queued like live arrivals. Every merge (disk restore and replay alike) goes through `mergeChatMessages`, which dedupes by id (the live copy wins, keeping its arrival time and the object a memoized row holds) and sorts by `at`, because the two overlap and either can land first.
+
+## Encryption
+
+- **A line is sealed with a per-Space key that rides the invite code** (`<spaceId>#<spaceKey>`, 32 random bytes as base64url), so the signaling server, which anyone may host, relays and buffers only an opaque `box` and never sees text, reply or image metadata. `lib/chatCrypto.ts` derives an AES-GCM line key from the Space key with HKDF-SHA-256 (`info` carries the Space id), memoized per Space, and seals `{text, replyTo?, image?}` as base64 of iv + ciphertext.
+- **The AAD binds Space, channel, `mid` and sender** (`lineAad`; the channel is `SPACE_CHAT_KEY` or the room slug), because the server could otherwise move a line to another channel or re-attribute it: a box that does not open under the receiver's own reading of those four fails. So a line must carry its `mid` (parse drops one without), and the receiver takes the sender from the server-stamped `userId`, never from the box.
+- **A decrypted body is still peer input**, so `openLine` runs it through `sanitizeChatBody`, the same rules a whisper obeys.
+- **Opens are async, so deliveries go through `openInOrder`**: one module-level chain, because a later line that finishes opening first would otherwise be shown before the earlier line it may reply to. Our own sends go through it too, so lines leave in the order typed. A delivery re-checks that the Space (and for a room line, the room) is still the one the line arrived in, since the log it would join has changed.
+- **A line that fails to open is dropped, with one toast per Space connection** (the flag resets on a fresh-join welcome): "sent with a different invite code" when we hold a key, "ask the Space owner for a new invite code" when we do not.
+- **A Space without a key has a disabled composer** ("Ask the Space owner for a new invite code") and `sendChat` sends nothing: there is no plaintext fallback, because any such path is one a server could force.
+- **Reactions stay plaintext**, because the server reads `reaction` to apply a room's reactions switch anyway, and they are a particle, not a log entry.
+- **`SEALED_MAX_LEN` (shared) bounds a box** at the base64 length of the worst legal body (500 characters and a 64-character reply target, each escaping to six bytes of JSON, plus the largest image meta); `chatCrypto.test.ts` seals that body against it, so raising `CHAT_MAX_LEN` or the image meta fails there first.
 
 ## The chat switch
 
@@ -47,7 +58,7 @@ Space and room chat, whispers, the catch-up replay, reactions, embedded images, 
 
 ## Images
 
-- **An image rides the chat message as METADATA only** (`{hash, mime, width, height, sizeBytes}`). The bytes are pulled peer-to-peer over `chat-image-fetch-*` and cached at `userData/chat-image-cache/<sha256>.<ext>`, so the relay carries ~100 bytes per image and the history file stays in budget.
+- **An image rides the chat line as METADATA only** (`{hash, mime, width, height, sizeBytes}`, inside the sealed body). The bytes are pulled peer-to-peer over `chat-image-fetch-*` and cached at `userData/chat-image-cache/<sha256>.<ext>`, so the relay carries one box per image post and the history file stays in budget.
 - **Ingest re-encodes to a 1600px-long-edge WebP, except an animated GIF under 1 MB, which passes through byte-for-byte**, since a canvas re-encode keeps only the first frame. `ImageDecoder.tracks` detects animation; `createImageBitmap` cannot.
 - **One image per message**: a composer staging N attachments sends N messages, which sender grouping shows as one post, and batching lives in the fetch instead (8 hashes per request, across messages).
 - **Images render through the privileged `chickadee-img://` scheme**, so `src` is a plain string built from two primitives, there is no object-URL lifecycle, and `loading="lazy"` plus Chromium's image cache bound what stays decoded (a 1600x900 image is ~5.8 MB of RGBA). **`corsEnabled` is required in the scheme's privileges**: the inline image and lightbox set `crossOrigin="anonymous"` so "Copy image" gets an untainted canvas, and without it only those fail while the composer chip (no `crossOrigin`) keeps working, which misleads.
@@ -59,7 +70,6 @@ Space and room chat, whispers, the catch-up replay, reactions, embedded images, 
 - **The image cache keeps nothing** (a content cache with an empty kept set, `main/chatImageCache.ts`): images you sent age out and Clear takes them too, as Settings says, since there is no other copy anywhere.
 - **`unavailable` means a fetch was ATTEMPTED and got nothing**, so its Retry is honest. Never-fetched images (restored history, a just-cleared cache) show `manual`.
 - **The lightbox, with its own copy/save menu, is portaled to `document.body`** like `ChevronMenu`; rendered in place, its fixed backdrop is trapped in `.main`'s stacking context and paints beneath the sidebar.
-- **A Space hosted by an older client drops images silently**: `main/localSignaling.ts` embeds the signaling server from the host's own bundle, so an older host strips `image` and discards an image-only message as empty text.
 
 ## Read-aloud (TTS)
 

@@ -23,7 +23,7 @@ import {
   spaces,
   spotlights,
 } from '../state';
-import { deliver, member, type Member } from './deliver';
+import { TEST_BOX as BOX, deliver, member, type Member } from './deliver';
 
 const SPACE = 'space-1';
 const SDP = { type: 'offer', sdp: 'v=0\r\ns=-\r\n' };
@@ -157,51 +157,46 @@ describe('the soundboard trigger', () => {
 });
 
 describe('chat', () => {
-  it('relays a line with its reply and image as sent, stamped with the sender', () => {
+  it('relays a line as the opaque box it was sent, stamped with the sender', () => {
     const ada = member('ada');
     const bob = member('bob');
-    deliver(ada, { type: 'chat', text: 'look', mid: 'ua:2', replyTo: 'ub:7', image: IMAGE });
-    expect(bob.fake.sent).toEqual([
-      { type: 'chat', from: ada.peer.id, userId: 'user-ada', text: 'look', mid: 'ua:2', replyTo: 'ub:7', image: IMAGE },
-    ]);
+    deliver(ada, { type: 'chat', mid: 'ua:2', box: BOX, text: 'leaked', replyTo: 'ub:7', image: IMAGE });
+    expect(bob.fake.sent).toEqual([{ type: 'chat', from: ada.peer.id, userId: 'user-ada', mid: 'ua:2', box: BOX }]);
   });
 
-  it('drops a line with neither text nor image, junk text counting as none', () => {
+  it('drops a line without a usable mid or box, and never mints a mid for one', () => {
     const ada = member('ada');
     const bob = member('bob');
-    deliver(ada, { type: 'chat', text: 42, mid: 'm1' });
-    deliver(ada, { type: 'chat', text: '   ', mid: 'm2', image: { ...IMAGE, width: -1 } });
+    deliver(ada, { type: 'chat', box: BOX });
+    deliver(ada, { type: 'chat', box: BOX, mid: 42 });
+    deliver(ada, { type: 'chat', mid: 'm1', box: 42 });
+    deliver(ada, { type: 'chat', mid: 'm2', box: 'not base64!' });
+    deliver(ada, { type: 'chat', mid: 'm3', text: 'plain' });
     expect(bob.fake.of('chat')).toEqual([]);
   });
 
-  it('mints an unusable mid and clamps an over-long one', () => {
+  it('clamps an over-long mid', () => {
     const ada = member('ada');
     const bob = member('bob');
-    deliver(ada, { type: 'chat', text: 'a', mid: 42 });
-    deliver(ada, { type: 'chat', text: 'b', mid: 'm'.repeat(100) });
-    const [minted, clamped] = bob.fake.of('chat');
-    expect(minted.mid).toMatch(/^[0-9a-f-]{36}$/);
-    expect(clamped.mid).toBe('m'.repeat(MAX_CHAT_ID_LEN));
+    deliver(ada, { type: 'chat', mid: 'm'.repeat(100), box: BOX });
+    expect(bob.fake.of('chat')[0].mid).toBe('m'.repeat(MAX_CHAT_ID_LEN));
   });
 
-  it('strips the reply and image from a reaction, and a junk image from a line', () => {
+  it('relays a reaction as plaintext under a minted mid, without a reply, image or box', () => {
     const ada = member('ada');
     const bob = member('bob');
-    deliver(ada, { type: 'chat', text: '🔥', reaction: true, mid: 'm1', replyTo: 'm0', image: IMAGE });
-    deliver(ada, { type: 'chat', text: 'look', mid: 'm2', image: { ...IMAGE, width: -1 } });
-    const [reaction, line] = bob.fake.of('chat');
-    expect(reaction).not.toHaveProperty('replyTo');
-    expect(reaction).not.toHaveProperty('image');
-    expect(line).not.toHaveProperty('image');
+    deliver(ada, { type: 'chat', text: '🔥', reaction: true, mid: 'm1', replyTo: 'm0', image: IMAGE, box: BOX, scope: 'space' });
+    const [reaction] = bob.fake.of('chat');
+    expect(reaction).toEqual({ type: 'chat', from: ada.peer.id, userId: 'user-ada', text: '🔥', reaction: true, mid: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
 
   it('fans a Space line out to every room and the lobby, and a room line only to its room', () => {
     const ada = member('ada');
     const bob = member('bob', 'lounge');
     const cy = member('cy', null);
-    deliver(cy, { type: 'chat', text: 'anyone up?', mid: 'uc:1', scope: 'space' });
-    deliver(ada, { type: 'chat', text: 'just us', mid: 'ua:1' });
-    const spaceLine = { type: 'chat', from: cy.peer.id, userId: 'user-cy', text: 'anyone up?', mid: 'uc:1', scope: 'space' };
+    deliver(cy, { type: 'chat', box: BOX, mid: 'uc:1', scope: 'space' });
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1' });
+    const spaceLine = { type: 'chat', from: cy.peer.id, userId: 'user-cy', box: BOX, mid: 'uc:1', scope: 'space' };
     expect(ada.fake.of('chat')).toEqual([spaceLine]);
     expect(bob.fake.of('chat')).toEqual([spaceLine]);
     expect(cy.fake.of('chat')).toEqual([]);
@@ -213,23 +208,21 @@ describe('chat', () => {
     const ada = member('ada');
     member('bob');
     deliver(ada, { type: 'chat', text: '🔥', reaction: true });
-    deliver(ada, { type: 'chat', text: 'look', mid: 'ua:2', replyTo: 'ub:7', image: IMAGE });
-    expect(roomChat.get(`${SPACE}:general`)).toEqual([
-      { userId: 'user-ada', mid: 'ua:2', name: 'ada', text: 'look', replyTo: 'ub:7', image: IMAGE, at: expect.any(Number) },
-    ]);
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:2' });
+    expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: 'ua:2', name: 'ada', box: BOX, at: expect.any(Number) }]);
   });
 
   it("drops Space chat while the owner's switch is off, and switching it off drops the catch-up", () => {
     const ada = owner();
     const bob = member('bob');
-    deliver(bob, { type: 'chat', text: 'before', mid: 'ub:1', scope: 'space' });
+    deliver(bob, { type: 'chat', box: BOX, mid: 'ub:1', scope: 'space' });
     deliver(bob, { type: 'set-space-chat', off: true });
     expect(spaceChatOff.has(SPACE)).toBe(false);
     deliver(ada, { type: 'set-space-chat', off: true });
     expect(spaceChat.has(SPACE)).toBe(false);
     expect(bob.fake.of('space-chat-state')).toEqual([{ type: 'space-chat-state', spaceId: SPACE, off: true }]);
-    deliver(bob, { type: 'chat', text: 'after', mid: 'ub:2', scope: 'space' });
-    deliver(bob, { type: 'chat', text: 'room still works', mid: 'ub:3' });
+    deliver(bob, { type: 'chat', box: BOX, mid: 'ub:2', scope: 'space' });
+    deliver(bob, { type: 'chat', box: BOX, mid: 'ub:3' });
     expect(ada.fake.of('chat').map((m) => m.mid)).toEqual(['ub:1', 'ub:3']);
     expect(spaceChat.has(SPACE)).toBe(false);
   });

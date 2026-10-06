@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHAT_MAX_LEN,
   MAX_AVATAR_DATA_URL_LEN,
   MAX_BANNED_USERS,
   MAX_SIGNALING_URL_LEN,
@@ -23,7 +24,10 @@ import {
   MAX_CHAT_IMAGE_BYTES,
   MAX_CHAT_IMAGE_DIM,
   MAX_CHAT_IMAGE_FETCH_HASHES,
+  SEALED_MAX_LEN,
   clampString,
+  isSpaceKey,
+  sanitizeSealedBox,
   sanitizeCustomStatus,
   sanitizeAccentColor,
   sanitizeUiAccentColor,
@@ -35,6 +39,7 @@ import {
   sanitizeSignalingEndpoints,
   sanitizeBannerDataUrl,
   sanitizeChatId,
+  sanitizeChatBody,
   sanitizeChatImage,
   sanitizeCustomSfxSlot,
   sanitizeExternalUrl,
@@ -842,6 +847,48 @@ describe('sanitizeChatImage', () => {
 
   it('drops unknown extra fields rather than relaying them', () => {
     expect(sanitizeChatImage({ ...valid, evil: '<script>' })).toEqual(valid);
+  });
+});
+
+describe('sanitizeChatBody', () => {
+  const image = { hash: 'a'.repeat(64), mime: 'image/webp', width: 800, height: 600, sizeBytes: 40_000 };
+
+  it('keeps text, reply and image, by the rules a line is held to', () => {
+    expect(sanitizeChatBody({ text: '  hi  ', replyTo: 'm1', image, evil: 1 })).toStrictEqual({ text: 'hi', replyTo: 'm1', image });
+    expect(sanitizeChatBody({ text: 'x'.repeat(CHAT_MAX_LEN + 9) })?.text).toHaveLength(CHAT_MAX_LEN);
+    expect(sanitizeChatBody({ text: '', image })).toStrictEqual({ text: '', image });
+  });
+
+  it('is null with neither text nor a usable image, and for anything that is not an object', () => {
+    expect(sanitizeChatBody({ text: '  ', image: { ...image, width: 0 } })).toBeNull();
+    for (const bad of [undefined, null, 'hi', 42, []]) expect(sanitizeChatBody(bad)).toBeNull();
+  });
+});
+
+describe('sanitizeSealedBox', () => {
+  it('accepts standard base64 inside the length band, bounds included', () => {
+    expect(sanitizeSealedBox('A'.repeat(40))).toBe('A'.repeat(40));
+    expect(sanitizeSealedBox(`${'a+/'.repeat(10)}AAAAAAAAAA==`)).not.toBeNull();
+    expect(sanitizeSealedBox('A'.repeat(SEALED_MAX_LEN))).not.toBeNull();
+    expect(sanitizeSealedBox('A'.repeat(SEALED_MAX_LEN + 1))).toBeNull();
+    expect(sanitizeSealedBox('A'.repeat(39))).toBeNull();
+  });
+
+  it('refuses anything else, base64url included', () => {
+    for (const bad of [undefined, null, 42, {}, 'A'.repeat(39) + '-', 'A'.repeat(39) + ' ', 'A'.repeat(39) + String.fromCharCode(10), '='.repeat(40)]) {
+      expect(sanitizeSealedBox(bad)).toBeNull();
+    }
+  });
+});
+
+describe('isSpaceKey', () => {
+  it('is 43 base64url characters', () => {
+    expect(isSpaceKey('A-_'.repeat(14) + 'A')).toBe(true);
+    expect(isSpaceKey('A'.repeat(42))).toBe(false);
+    expect(isSpaceKey('A'.repeat(44))).toBe(false);
+    expect(isSpaceKey('A'.repeat(42) + '+')).toBe(false);
+    expect(isSpaceKey('A'.repeat(42) + '=')).toBe(false);
+    expect(isSpaceKey(undefined)).toBe(false);
   });
 });
 

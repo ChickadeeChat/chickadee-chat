@@ -46,6 +46,8 @@ export class FakeSocket {
 }
 
 export const TEST_SPACE = 'space-1';
+/** A chat box in shape alone: the server never opens one. */
+export const TEST_BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg==';
 export const TEST_ROOMS: Room[] = [
   { id: 'general', label: 'General', icon: 'i' },
   { id: 'lounge', label: 'Lounge', icon: 'i' },

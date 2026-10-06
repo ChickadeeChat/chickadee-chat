@@ -239,104 +239,55 @@ check('stage freed (spotlight-state null) when the holder disconnects', sg2.even
 sg2.ws.close();
 await wait(100);
 
-// Phase 6B: chat relay (ephemeral) — A sends, C/D receive, A is not echoed.
-a.ws.send(JSON.stringify({ type: 'chat', text: 'hello room' }));
+// Phase 6B: chat relay (ephemeral) — A sends, C/D receive, A is not echoed. A line
+// is an opaque box (sealed on the client): the server relays it byte-for-byte and
+// never reads what is inside, and a line without a mid or a box is dropped.
+const BOX = Buffer.alloc(60, 7).toString('base64');
+a.ws.send(JSON.stringify({ type: 'chat', mid: 'ua:1', box: BOX }));
 await wait(200);
-const aChat = (ev) => ev.type === 'chat' && ev.from === wa.selfId && ev.text === 'hello room';
-check('C receives A chat', c.events.some(aChat));
+const aChat = (ev) => ev.type === 'chat' && ev.from === wa.selfId && ev.mid === 'ua:1' && ev.box === BOX;
+check('C receives A chat, box intact', c.events.some(aChat));
 check('D receives A chat', d.events.some(aChat));
 check('A does not receive its own chat', !a.events.some((ev) => ev.type === 'chat'));
 
 a.ws.send(JSON.stringify({ type: 'chat', text: '🔥', reaction: true }));
 await wait(200);
 check(
-  'C receives A reaction (reaction:true)',
-  c.events.some((ev) => ev.type === 'chat' && ev.reaction === true && ev.text === '🔥'),
+  'C receives A reaction (reaction:true), plaintext, under a server-minted mid',
+  c.events.some((ev) => ev.type === 'chat' && ev.reaction === true && ev.text === '🔥' && typeof ev.mid === 'string' && ev.mid.length > 0),
 );
 
-// Chat attribution + message ids. `userId` is server-stamped from the connection
-// (never read off the wire), and `mid`/`replyTo` are opaque client-minted strings
-// the server clamps and relays verbatim, tracking nothing.
-const helloChat = c.events.find((ev) => ev.type === 'chat' && ev.text === 'hello room');
+// Chat attribution. `userId` is server-stamped from the connection (never read
+// off the wire), and `mid` is an opaque client-minted string the server clamps
+// and relays verbatim, tracking nothing.
+const helloChat = c.events.find(aChat);
 check('chat carries the SERVER-stamped sender userId', helloChat?.userId === 'uid-Alpha');
-// A chat with no usable mid must still relay, AND still come out the far side
-// with a real id, so its messages can be replied to.
-check('a chat without mid still relays', !!helloChat);
-check('an absent mid is server-minted, not dropped', typeof helloChat?.mid === 'string' && helloChat.mid.length > 0);
 
-a.ws.send(JSON.stringify({ type: 'chat', text: 'spoofed', userId: 'user-zzz' }));
+a.ws.send(JSON.stringify({ type: 'chat', mid: 'ua:2', box: BOX, userId: 'user-zzz', text: 'leaked', replyTo: 'ub:7', image: { hash: 'e'.repeat(64) } }));
+await wait(200);
+const spoofed = c.events.find((ev) => ev.type === 'chat' && ev.mid === 'ua:2');
+check('a client-asserted userId is ignored in favor of the connection', spoofed?.userId === 'uid-Alpha');
+check('a line relays nothing but its box: no text, reply or image', !!spoofed && spoofed.box === BOX &&
+  spoofed.text === undefined && spoofed.replyTo === undefined && spoofed.image === undefined);
+
+const beforeBadLines = c.events.filter((ev) => ev.type === 'chat').length;
+a.ws.send(JSON.stringify({ type: 'chat', box: BOX }));
+a.ws.send(JSON.stringify({ type: 'chat', mid: 'ua:bad1', text: 'plaintext' }));
+a.ws.send(JSON.stringify({ type: 'chat', mid: 'ua:bad2', box: 'not base64!' }));
+await wait(200);
+check('a line without a mid, or without a box, is dropped', c.events.filter((ev) => ev.type === 'chat').length === beforeBadLines);
+
+a.ws.send(JSON.stringify({ type: 'chat', mid: 'm'.repeat(200), box: BOX }));
+await wait(200);
+check('over-long mid is clamped to MAX_CHAT_ID_LEN', c.events.some((ev) => ev.type === 'chat' && ev.mid === 'm'.repeat(64)));
+
+// A reaction is a floating particle, not a log entry — it carries no reply, image or box.
+a.ws.send(JSON.stringify({ type: 'chat', text: '🎉', reaction: true, replyTo: 'ub:7', image: { hash: 'e'.repeat(64) }, box: BOX }));
 await wait(200);
 check(
-  'a client-asserted userId is ignored in favor of the connection',
-  c.events.some((ev) => ev.type === 'chat' && ev.text === 'spoofed' && ev.userId === 'uid-Alpha'),
-);
-
-a.ws.send(JSON.stringify({ type: 'chat', text: 'replying', mid: 'ua:2', replyTo: 'ub:7' }));
-await wait(200);
-check(
-  'C receives mid + replyTo intact',
-  c.events.some((ev) => ev.type === 'chat' && ev.text === 'replying' && ev.mid === 'ua:2' && ev.replyTo === 'ub:7'),
-);
-
-a.ws.send(JSON.stringify({ type: 'chat', text: 'long id', mid: 'm'.repeat(200), replyTo: '   ' }));
-await wait(200);
-const longIdChat = c.events.find((ev) => ev.type === 'chat' && ev.text === 'long id');
-check('over-long mid is clamped to MAX_CHAT_ID_LEN', longIdChat?.mid?.length === 64);
-check('a whitespace-only replyTo is dropped, not relayed as ""', longIdChat?.replyTo === undefined);
-
-// A reaction is a floating particle, not a log entry — it never carries a reply.
-a.ws.send(JSON.stringify({ type: 'chat', text: '🎉', reaction: true, replyTo: 'ub:7' }));
-await wait(200);
-check(
-  'a reaction never carries replyTo',
-  c.events.some((ev) => ev.type === 'chat' && ev.text === '🎉' && ev.reaction === true && ev.replyTo === undefined),
-);
-
-// Embedded chat images: METADATA only on the wire (bytes ride
-// chat-image-fetch-*). The load-bearing case is the image-only post — text
-// emptiness alone used to drop a message, and a regression there is silent:
-// the sender sees its own optimistic echo and nobody else ever gets it.
-const IMG_META = { hash: 'e'.repeat(64), mime: 'image/webp', width: 800, height: 600, sizeBytes: 40000 };
-a.ws.send(JSON.stringify({ type: 'chat', text: 'look', mid: 'ua:img1', image: IMG_META }));
-await wait(200);
-const imgChat = c.events.find((ev) => ev.type === 'chat' && ev.mid === 'ua:img1');
-check(
-  'chat image metadata relayed intact',
-  !!imgChat && imgChat.image && imgChat.image.hash === IMG_META.hash && imgChat.image.mime === 'image/webp' &&
-    imgChat.image.width === 800 && imgChat.image.height === 600 && imgChat.image.sizeBytes === 40000,
-);
-
-a.ws.send(JSON.stringify({ type: 'chat', text: '', mid: 'ua:img2', image: IMG_META }));
-await wait(200);
-check(
-  'an image-only message with empty text is relayed, not dropped',
-  c.events.some((ev) => ev.type === 'chat' && ev.mid === 'ua:img2' && ev.text === '' && !!ev.image),
-);
-
-a.ws.send(JSON.stringify({ type: 'chat', text: 'caption survives', mid: 'ua:img3', image: { ...IMG_META, mime: 'image/svg+xml' } }));
-a.ws.send(JSON.stringify({ type: 'chat', text: 'bad hash', mid: 'ua:img4', image: { ...IMG_META, hash: '../../etc/passwd' } }));
-a.ws.send(JSON.stringify({ type: 'chat', text: 'huge', mid: 'ua:img5', image: { ...IMG_META, sizeBytes: 99 * 1024 * 1024 } }));
-await wait(200);
-check(
-  'a malformed image is stripped while the message text survives',
-  ['ua:img3', 'ua:img4', 'ua:img5'].every((mid) =>
-    c.events.some((ev) => ev.type === 'chat' && ev.mid === mid && ev.image === undefined),
-  ),
-);
-
-const imgOnlyBadBefore = c.events.filter((ev) => ev.type === 'chat').length;
-a.ws.send(JSON.stringify({ type: 'chat', text: '', mid: 'ua:img6', image: { ...IMG_META, mime: 'image/png' } }));
-await wait(200);
-check(
-  'empty text plus a rejected image is dropped entirely',
-  c.events.filter((ev) => ev.type === 'chat').length === imgOnlyBadBefore,
-);
-
-a.ws.send(JSON.stringify({ type: 'chat', text: '✨', reaction: true, image: IMG_META }));
-await wait(200);
-check(
-  'a reaction never carries an image',
-  c.events.some((ev) => ev.type === 'chat' && ev.text === '✨' && ev.reaction === true && ev.image === undefined),
+  'a reaction never carries a reply, image or box',
+  c.events.some((ev) => ev.type === 'chat' && ev.text === '🎉' && ev.reaction === true &&
+    ev.replyTo === undefined && ev.image === undefined && ev.box === undefined),
 );
 
 // TTS voice preference mirror — C sets a voice, A/D told, C not echoed.
@@ -1556,7 +1507,7 @@ check('a refused person never shows as being in that room', lastLim3?.presence.r
 const LIMITED = { ...GOV_ROOMS[0], userLimit: 2 };
 const chatCount = (c, reaction) => c.events.filter((ev) => ev.type === 'chat' && Boolean(ev.reaction) === reaction).length;
 const sendAll = (c) => {
-  c.ws.send(JSON.stringify({ type: 'chat', text: 'anyone there?' }));
+  c.ws.send(JSON.stringify({ type: 'chat', mid: 'sa:1', box: BOX }));
   c.ws.send(JSON.stringify({ type: 'chat', text: '👍', reaction: true }));
   c.ws.send(sbTrigger());
 };
@@ -1918,11 +1869,11 @@ const chatOther = client('ChatOther', { room: 'chat-b', spaceId: CHAT_SPACE, use
 await chatOther.ready;
 const chatLobby = client('ChatLobby', { room: null, spaceId: CHAT_SPACE, userId: 'uid-chat-lobby' });
 await chatLobby.ready;
-chatLobby.ws.send(JSON.stringify({ type: 'chat', text: 'from the lobby', mid: 'cl:1', scope: 'space' }));
-chatIn.ws.send(JSON.stringify({ type: 'chat', text: 'room only', mid: 'ci:1' }));
+chatLobby.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'cl:1', scope: 'space' }));
+chatIn.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'ci:1' }));
 chatIn.ws.send(JSON.stringify({ type: 'chat', text: '🎉', reaction: true }));
 await wait(200);
-const sawSpaceLine = (cl) => cl.events.some((ev) => ev.type === 'chat' && ev.mid === 'cl:1' && ev.scope === 'space');
+const sawSpaceLine = (cl) => cl.events.some((ev) => ev.type === 'chat' && ev.mid === 'cl:1' && ev.box === BOX && ev.scope === 'space');
 check('a Space line from the lobby reaches members in every room', sawSpaceLine(chatIn) && sawSpaceLine(chatOther));
 check('a room line stays in its room', !chatOther.events.some((ev) => ev.type === 'chat' && ev.mid === 'ci:1') &&
   !chatLobby.events.some((ev) => ev.type === 'chat' && ev.mid === 'ci:1'));
@@ -1930,6 +1881,8 @@ const chatLate = client('ChatLate', { room: 'chat-a', spaceId: CHAT_SPACE, userI
 const wChatLate = await chatLate.ready;
 check('a late joiner is replayed the Space chat', wChatLate.recentSpaceChat?.map((l) => l.mid).join() === 'cl:1' &&
   wChatLate.recentSpaceChat[0].name === 'ChatLobby');
+check('a replayed line is its box byte-for-byte', wChatLate.recentSpaceChat[0].box === BOX &&
+  wChatLate.recentSpaceChat[0].text === undefined && wChatLate.recentRoomChat[0].box === BOX);
 check('a late joiner is replayed its room chat, without reactions', wChatLate.recentRoomChat?.map((l) => l.mid).join() === 'ci:1');
 chatOther.ws.send(JSON.stringify({ type: 'join-room', room: 'chat-a' }));
 await wait(200);

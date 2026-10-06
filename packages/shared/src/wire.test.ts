@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, parseServerMessage } from './wire';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
-import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from './sanitize';
+import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, SEALED_MAX_LEN, type ChatImageMeta } from './sanitize';
+
+// An opaque box in shape alone: the wire never opens one.
+const BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg==';
 
 describe('parseClientMessage / parseServerMessage', () => {
   it('parses a well-formed typed message', () => {
@@ -129,10 +132,10 @@ const SERVER_SAMPLES: Corpus = {
       sharedFoldersOff: true,
       spaceChatOff: true,
       recentSpaceChat: [
-        { userId: 'user-ada', mid: 'ua:1', name: 'Ada', text: 'look', replyTo: 'ub:7', image: IMAGE, ago: 120_000 },
-        { userId: 'user-bob', mid: 'ub:8', name: 'Bob', text: 'nice', ago: 0 },
+        { userId: 'user-ada', mid: 'ua:1', name: 'Ada', box: BOX, ago: 120_000 },
+        { userId: 'user-bob', mid: 'ub:8', name: 'Bob', box: BOX, ago: 0 },
       ],
-      recentRoomChat: [{ userId: 'user-bob', mid: 'ub:9', name: 'Bob', text: 'hi room', ago: 5_000 }],
+      recentRoomChat: [{ userId: 'user-bob', mid: 'ub:9', name: 'Bob', box: BOX, ago: 5_000 }],
     },
     {
       type: 'welcome',
@@ -275,11 +278,9 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'join-denied', spaceId: 'friday', reason: 'space-full' },
   ],
   chat: [
-    { type: 'chat', from: ADA, userId: 'user-ada', text: 'look', mid: 'ua:2', replyTo: 'ub:7', image: IMAGE },
+    { type: 'chat', from: ADA, userId: 'user-ada', mid: 'ua:2', box: BOX },
     { type: 'chat', from: ADA, userId: 'user-ada', text: '🔥', reaction: true, mid: 'f4db15cc-bb94-442b-9f11-3851dcc39fb3' },
-    { type: 'chat', from: ADA, userId: 'user-ada', text: 'hello room', mid: 'a2708735-a23b-4ed9-8842-6624a1d79725' },
-    { type: 'chat', from: ADA, userId: 'user-ada', text: '', mid: 'ua:3', image: IMAGE },
-    { type: 'chat', from: ADA, userId: 'user-ada', text: 'lounge', mid: 'ua:4', scope: 'space' },
+    { type: 'chat', from: ADA, userId: 'user-ada', mid: 'ua:4', box: BOX, scope: 'space' },
   ],
   whisper: [
     { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob', 'user-cy'], mid: 'ua:5', text: 'psst', replyTo: 'ub:8', image: IMAGE },
@@ -452,11 +453,9 @@ const CLIENT_SAMPLES: ClientCorpus = {
   ],
   'check-space': [{ type: 'check-space', spaceId: 'friday', secret: '' }],
   chat: [
-    { type: 'chat', text: 'look', mid: 'ua:2', replyTo: 'ub:7', image: IMAGE },
+    { type: 'chat', mid: 'ua:2', box: BOX },
     { type: 'chat', text: '🔥', reaction: true },
-    { type: 'chat', text: 'hello room', mid: 'ua:3' },
-    { type: 'chat', text: '', mid: 'ua:4', image: IMAGE },
-    { type: 'chat', text: 'lounge', mid: 'ua:5', scope: 'space' },
+    { type: 'chat', mid: 'ua:5', box: BOX, scope: 'space' },
   ],
   whisper: [
     { type: 'whisper', to: ['user-bob', 'user-cy'], text: 'psst', mid: 'ua:6', replyTo: 'ub:8', image: IMAGE },
@@ -570,11 +569,12 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       spaceName: '',
       sharedFoldersOff: 1,
       recentSpaceChat: [
-        { userId: 'user-ada', mid: 'm1', name: 'x'.repeat(50), text: 'ok', ago: -5, reaction: true, scope: 'space', from: ADA },
-        { userId: 'user-ada', text: 'no mid', ago: 1 },
-        { userId: 'user-ada', mid: 'm2', name: 'Ada', text: '', ago: 1.5 },
+        { userId: 'user-ada', mid: 'm1', name: 'x'.repeat(50), box: BOX, text: 'plain', ago: -5, reaction: true, scope: 'space', from: ADA },
+        { userId: 'user-ada', box: BOX, ago: 1 },
+        { userId: 'user-ada', mid: 'm2', name: 'Ada', text: 'no box', ago: 1.5 },
+        { userId: 'user-ada', mid: 'm3', name: 'Ada', box: 'not base64!', ago: 1.5 },
       ],
-      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX + 5 }, (_, i) => ({ userId: 'user-bob', mid: `m${i}`, name: 'Bob', text: 'hi', ago: i })),
+      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX + 5 }, (_, i) => ({ userId: 'user-bob', mid: `m${i}`, name: 'Bob', box: BOX, ago: i })),
     });
     expect(msg).toStrictEqual({
       type: 'welcome',
@@ -590,8 +590,8 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }],
       fallbackSignalingUrls: ['wss://ok.example'],
       sharedFoldersOff: false,
-      recentSpaceChat: [{ userId: 'user-ada', mid: 'm1', name: 'x'.repeat(32), text: 'ok', ago: 0 }],
-      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX }, (_, i) => ({ userId: 'user-bob', mid: `m${i + 5}`, name: 'Bob', text: 'hi', ago: i + 5 })),
+      recentSpaceChat: [{ userId: 'user-ada', mid: 'm1', name: 'x'.repeat(32), box: BOX, ago: 0 }],
+      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX }, (_, i) => ({ userId: 'user-bob', mid: `m${i + 5}`, name: 'Bob', box: BOX, ago: i + 5 })),
     });
   });
 
@@ -635,46 +635,34 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'space-lock-state', spaceId: 'friday', locked: 'yes' })).toStrictEqual({ type: 'space-lock-state', spaceId: 'friday', locked: false });
   });
 
-  it('rebuilds a chat line by the rules the server relays it with', () => {
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 42, mid: 'm1' })).toBeNull();
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'hi' })).toBeNull();
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'x'.repeat(CHAT_MAX_LEN + 50), mid: 'm1' })).toStrictEqual({
+  it('rebuilds a chat line as an opaque box, and a reaction as plaintext', () => {
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: 42, mid: 'm1' })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'plain', mid: 'm1' })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: 'not base64!', mid: 'm1' })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: 'A'.repeat(SEALED_MAX_LEN + 4), mid: 'm1' })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX, mid: 'm1', text: 'x', replyTo: 'm0', image: IMAGE })).toStrictEqual({
       type: 'chat',
       from: ADA,
       userId: 'user-ada',
-      text: 'x'.repeat(CHAT_MAX_LEN),
       mid: 'm1',
+      box: BOX,
     });
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: '🔥', reaction: true, mid: 'm2', replyTo: 'm1', image: IMAGE })).toStrictEqual({
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'x'.repeat(CHAT_MAX_LEN + 50), reaction: true, mid: 'm2', box: BOX, scope: 'space' })).toStrictEqual({
       type: 'chat',
       from: ADA,
       userId: 'user-ada',
-      text: '🔥',
       reaction: true,
+      text: 'x'.repeat(CHAT_MAX_LEN),
       mid: 'm2',
     });
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'look', mid: 'm3', reaction: 'yes', image: { ...IMAGE, width: -1 } })).toStrictEqual({
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', reaction: true, text: '', mid: 'm3' })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX, mid: 'm5', scope: 'everyone' })).toStrictEqual({
       type: 'chat',
       from: ADA,
       userId: 'user-ada',
-      text: 'look',
-      mid: 'm3',
-    });
-    // A reaction is room-only, and an unknown scope is room chat.
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: '🔥', reaction: true, mid: 'm4', scope: 'space' })).toStrictEqual({
-      type: 'chat',
-      from: ADA,
-      userId: 'user-ada',
-      text: '🔥',
-      reaction: true,
-      mid: 'm4',
-    });
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'hi', mid: 'm5', scope: 'everyone' })).toStrictEqual({
-      type: 'chat',
-      from: ADA,
-      userId: 'user-ada',
-      text: 'hi',
       mid: 'm5',
+      box: BOX,
     });
   });
 
@@ -768,7 +756,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'soundboard-fetch-request', to: BOB, requestId: 'req-1', hashes: ['nope'] })).toBeNull();
     expect(parseClient({ type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', files: [{ path: '../secret', size: 3 }] })).toBeNull();
     expect(parseClient({ type: 'soundboard-trigger', source: 'remote', clipId: 'air-horn' })).toBeNull();
-    expect(parseClient({ type: 'chat', text: 42, mid: 'm1' })).toBeNull();
+    expect(parseClient({ type: 'chat', box: 42, mid: 'm1' })).toBeNull();
     expect(parseClient({ type: 'file-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: 'junk' })).toStrictEqual({
       type: 'file-fetch-signal',
       to: BOB,
@@ -813,19 +801,17 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'whisper', to: ['user-bob'], text: '' })).toBeNull();
   });
 
-  it('rebuilds a chat line by the rules the server relays it with, leaving a bad mid for the server to mint', () => {
-    expect(parseClient({ type: 'chat', text: 'x'.repeat(CHAT_MAX_LEN + 50), mid: 42 })).toStrictEqual({ type: 'chat', text: 'x'.repeat(CHAT_MAX_LEN) });
-    expect(parseClient({ type: 'chat', text: '🔥', reaction: true, mid: 'm2', replyTo: 'm1', image: IMAGE })).toStrictEqual({
+  it('needs a line to carry its mid, since the box is bound to it', () => {
+    expect(parseClient({ type: 'chat', box: BOX, mid: 42 })).toBeNull();
+    expect(parseClient({ type: 'chat', box: BOX })).toBeNull();
+    expect(parseClient({ type: 'chat', box: BOX, mid: 'm1', text: 'plain', replyTo: 'm0', image: IMAGE })).toStrictEqual({ type: 'chat', mid: 'm1', box: BOX });
+    expect(parseClient({ type: 'chat', box: BOX, mid: 'm1', scope: 'space' })).toStrictEqual({ type: 'chat', mid: 'm1', box: BOX, scope: 'space' });
+    expect(parseClient({ type: 'chat', text: '🔥', reaction: true, mid: 'm2', box: BOX, scope: 'space' })).toStrictEqual({
       type: 'chat',
-      text: '🔥',
       reaction: true,
-      mid: 'm2',
+      text: '🔥',
     });
-    expect(parseClient({ type: 'chat', text: 'look', mid: 'm3', reaction: 'yes', image: { ...IMAGE, width: -1 } })).toStrictEqual({
-      type: 'chat',
-      text: 'look',
-      mid: 'm3',
-    });
+    expect(parseClient({ type: 'chat', text: '', reaction: true })).toBeNull();
   });
 
   it('keeps a join it can still answer, filling each Peer field by its rule', () => {

@@ -2,6 +2,7 @@ import type { BannedUser, Room } from './protocol';
 import {
   MAX_ID_LEN,
   clampString,
+  isSpaceKey,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
   sanitizeBannedUsers,
@@ -24,6 +25,12 @@ export interface SpaceInfo {
   rooms: Room[];
   customSignalingUrl?: string;
   joinSecret?: string;
+  /**
+   * Seals this Space's chat lines and rides the invite code (`<id>#<key>`). Unlike
+   * `joinSecret` it never reaches a server, and an export keeps it so a restored
+   * Space still decrypts. undefined = not yet held: the owner's first Copy Code mints it.
+   */
+  spaceKey?: string;
   /**
    * Per-space secret proving this client owns its `userId` here. Must be
    * persisted and never regenerated: losing it means the server refuses this
@@ -1082,6 +1089,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
     rooms: sanitizeRoomList(sp.rooms),
     ...(typeof sp.customSignalingUrl === 'string' ? { customSignalingUrl: sp.customSignalingUrl } : {}),
     ...(typeof sp.joinSecret === 'string' ? { joinSecret: sp.joinSecret } : {}),
+    ...(isSpaceKey(sp.spaceKey) ? { spaceKey: sp.spaceKey } : {}),
     ...(ownerId ? { ownerId } : {}),
     ...(sp.bannerDataUrl !== undefined ? { bannerDataUrl: sanitizeBannerDataUrl(sp.bannerDataUrl) } : {}),
     ...(sp.uiAccentColor !== undefined ? { uiAccentColor: sanitizeUiAccentColor(sp.uiAccentColor) } : {}),

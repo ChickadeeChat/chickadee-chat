@@ -12,6 +12,7 @@ import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyText } from '../../lib/clipboard';
+import { inviteCode } from '../../lib/spaceRecord';
 
 interface SpaceManagePanelProps {
   open: boolean;
@@ -80,7 +81,7 @@ export function SpaceManagePanel({
   function handleCopy(e: React.MouseEvent): void {
     e.stopPropagation();
     if (!activeSpace) return;
-    void copyText(activeSpace.id);
+    void copyText(inviteCode(activeSpace, myUserId));
     setCopied(true);
     onCopyCode?.();
     setTimeout(() => setCopied(false), 1500);
@@ -181,7 +182,7 @@ export function SpaceManagePanel({
           onSpaceSettings(id);
           onClose();
         }}
-        onCopyCode={(id) => void copyText(id)}
+        onCopyCode={() => void copyText(inviteCode(ctxSpace, myUserId))}
         onDeleteSpace={onDeleteSpace}
         onClose={() => setCtxMenu(null)}
       />

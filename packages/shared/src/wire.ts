@@ -14,14 +14,15 @@ import {
   sanitizeAvatarDataUrl,
   sanitizeBannedUsers,
   sanitizeBannerDataUrl,
+  sanitizeChatBody,
   sanitizeChatId,
-  sanitizeChatImage,
   sanitizeContentHashes,
   sanitizeCustomStatus,
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
   sanitizeIdentityToken,
   sanitizeRoomList,
+  sanitizeSealedBox,
   sanitizeSignalingEndpoints,
   sanitizeSoundboardClips,
   sanitizeSoundboardTriggerSource,
@@ -176,39 +177,26 @@ function sharedFolderRequest(m: Raw) {
   return { requestId: requestId(m), ...(rev ? { rev } : {}) };
 }
 
-/** handleChat's rules: a reaction carries no reply, image or Space scope, and a line with neither text nor image is dropped. */
-function chatLine(m: Raw) {
-  const reaction = m.reaction === true;
-  const text = clampString(m.text, CHAT_MAX_LEN);
-  const image = reaction ? null : sanitizeChatImage(m.image);
-  const replyTo = reaction ? undefined : sanitizeChatId(m.replyTo);
-  if (!text && !image) throw UNUSABLE;
-  return {
-    text,
-    ...(reaction ? { reaction } : {}),
-    ...(replyTo ? { replyTo } : {}),
-    ...(image ? { image } : {}),
-    ...(!reaction && m.scope === 'space' ? { scope: 'space' as const } : {}),
-  };
-}
+/** A reaction is plaintext, room-only and never empty. */
+const reaction = (m: Raw) => ({ reaction: true as const, text: need(clampString(m.text, CHAT_MAX_LEN)) });
+
+/** A line is an opaque box, Space-scoped or not. */
+const boxLine = (m: Raw) => ({ box: need(sanitizeSealedBox(m.box)), ...(m.scope === 'space' ? { scope: 'space' as const } : {}) });
 
 /** A chat line by handleChat's rules, to deduped recipients: at least one, at most MAX_WHISPER_RECIPIENTS. */
 function whisperLine(m: Raw) {
-  const { text, replyTo, image } = chatLine({ ...m, reaction: false, scope: undefined });
+  const { text, replyTo, image } = need(sanitizeChatBody(m));
   const to = [...new Set(ids(m.to))].slice(0, MAX_WHISPER_RECIPIENTS);
   return { to: need(to.length ? to : null), text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
 }
 
 function chatReplay(value: unknown): ChatReplay {
   const r = record(value);
-  const { text, replyTo, image } = chatLine({ ...r, reaction: false });
   return {
     userId: need(id(r.userId)),
     mid: need(sanitizeChatId(r.mid)),
     name: clampString(r.name, MAX_DISPLAY_NAME_LEN),
-    text,
-    ...(replyTo ? { replyTo } : {}),
-    ...(image ? { image } : {}),
+    box: need(sanitizeSealedBox(r.box)),
     ago: Number.isSafeInteger(r.ago) && (r.ago as number) > 0 ? (r.ago as number) : 0,
   };
 }
@@ -346,7 +334,11 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     spaceId: need(id(m.spaceId)),
     reason: need(oneOf(m.reason, ['banned', 'space-locked', 'identity-conflict', 'space-full'] as const)),
   }),
-  chat: (m) => ({ type: 'chat', from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)), ...chatLine(m) }),
+  // A reaction's mid is the server's, and a line's is inside its box's AAD, so neither may be missing.
+  chat: (m) => {
+    const head = { type: 'chat' as const, from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)) };
+    return m.reaction === true ? { ...head, ...reaction(m) } : { ...head, ...boxLine(m) };
+  },
   whisper: (m) => ({ type: 'whisper', from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)), ...whisperLine(m) }),
   pong: () => ({ type: 'pong' }),
 };
@@ -441,11 +433,8 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     ...optional(m, 'spaceChatOff', flag),
   }),
   'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),
-  // `mid` stays absent when unusable: the server mints one.
-  chat: (m) => {
-    const mid = sanitizeChatId(m.mid);
-    return { type: 'chat', ...chatLine(m), ...(mid ? { mid } : {}) };
-  },
+  // A line needs its mid (it is inside the box's AAD); the server mints a reaction's.
+  chat: (m) => (m.reaction === true ? { type: 'chat', ...reaction(m) } : { type: 'chat', mid: need(sanitizeChatId(m.mid)), ...boxLine(m) }),
   whisper: (m) => {
     const mid = sanitizeChatId(m.mid);
     return { type: 'whisper', ...whisperLine(m), ...(mid ? { mid } : {}) };

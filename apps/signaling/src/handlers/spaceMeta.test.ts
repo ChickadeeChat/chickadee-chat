@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Room } from '@chickadee/shared';
 import { resetState, spaceOwners, spaces, type Connection } from '../state';
-import { TEST_SPACE, deliver, member, type FakeSocket } from './deliver';
+import { TEST_BOX as BOX, TEST_SPACE, deliver, member, type FakeSocket } from './deliver';
 import { handleUpdateRooms } from './spaceMeta';
 
 const SPACE = TEST_SPACE;
@@ -42,7 +42,7 @@ describe('handleUpdateRooms: deleting a room empties its session', () => {
 describe('chat: the reaction flag relays as true or not at all', () => {
   const chatsTo = (c: { fake: FakeSocket }) => c.fake.sent.filter((m) => m.type === 'chat');
 
-  it('relays a reaction as true, never the value sent', () => {
+  it('relays a reaction as true, and a line-less message with any other flag not at all', () => {
     spaces.set(SPACE, [GENERAL]);
     const ada = member('ada', 'general');
     const bob = member('bob', 'general');
@@ -50,7 +50,7 @@ describe('chat: the reaction flag relays as true or not at all', () => {
     deliver(ada, { type: 'chat', text: '🎉', reaction: { padding: 'x'.repeat(1000) } });
     deliver(ada, { type: 'chat', text: '🎉', reaction: true });
 
-    expect(chatsTo(bob).map((m) => m.type === 'chat' && m.reaction)).toEqual([undefined, true]);
+    expect(chatsTo(bob).map((m) => m.type === 'chat' && 'reaction' in m && m.reaction)).toEqual([true]);
   });
 
   it('a text line carries no reaction key', () => {
@@ -58,7 +58,7 @@ describe('chat: the reaction flag relays as true or not at all', () => {
     const ada = member('ada', 'general');
     const bob = member('bob', 'general');
 
-    deliver(ada, { type: 'chat', text: 'hi' });
+    deliver(ada, { type: 'chat', box: BOX, mid: 'm1' });
 
     expect(chatsTo(bob)[0]).not.toHaveProperty('reaction');
   });
@@ -66,8 +66,8 @@ describe('chat: the reaction flag relays as true or not at all', () => {
 
 describe('handleUpdateRooms: saved room features', () => {
   const chats = (c: { fake: FakeSocket }, reaction: boolean) =>
-    c.fake.sent.filter((m) => m.type === 'chat' && Boolean(m.reaction) === reaction);
-  const say = (c: Connection) => deliver(c, { type: 'chat', text: 'hi' });
+    c.fake.sent.filter((m) => m.type === 'chat' && 'reaction' in m === reaction);
+  const say = (c: Connection) => deliver(c, { type: 'chat', box: BOX, mid: 'm1' });
   const react = (c: Connection) => deliver(c, { type: 'chat', text: '🎉', reaction: true });
 
   it('chat off drops messages and keeps reactions, reactions off the reverse, the owner bound too', () => {

@@ -273,12 +273,14 @@ export type ClientMessage =
   | { type: 'seed-moderation'; bannedUsers: BannedUser[]; locked: boolean; fallbackUrls: string[]; spaceName?: string; sharedFoldersOff?: boolean; spaceChatOff?: boolean }
   // A Space "exists" only while >=1 member is connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
-  // The server keeps only a short catch-up buffer per channel (see ChatReplay);
-  // each client persists its own log. `mid`/`replyTo` are absent on a reaction,
-  // which is a floating particle rather than a log entry. `image` carries
-  // metadata only; the bytes are pulled over chat-image-fetch-*. `scope` absent
-  // is room chat; a reaction is always room-scoped.
-  | { type: 'chat'; text: string; reaction?: boolean; mid?: string; replyTo?: string; image?: ChatImageMeta; scope?: 'space' }
+  // A line is sealed on the sender's client: `box` is the opaque ciphertext of
+  // its ChatBody, which the server relays and buffers without reading (see
+  // ChatReplay), and each client persists its own log. `mid` is chosen by the
+  // sender because it is inside the box's AAD. A reaction is a floating particle
+  // rather than a log entry, stays plaintext (the server reads `reaction` for the
+  // room switch) and is always room-scoped. `scope` absent is room chat.
+  | { type: 'chat'; reaction: true; text: string }
+  | { type: 'chat'; mid: string; box: string; scope?: 'space' }
   // `to` names userIds anywhere in the Space; the server delivers to those members alone and buffers nothing.
   | { type: 'whisper'; to: string[]; text: string; mid?: string; replyTo?: string; image?: ChatImageMeta }
   | { type: 'ping' };
@@ -391,9 +393,10 @@ export type ServerMessage =
   // session id reminted on every reconnect, so resolving the sender through the
   // peer list yields "Someone" for anyone who blipped or has left.
   //
-  // `mid` is always present: the server mints one for any message that arrives
-  // without a usable id, so every logged message stays repliable.
-  | { type: 'chat'; from: PeerId; userId: string; text: string; reaction?: boolean; mid: string; replyTo?: string; image?: ChatImageMeta; scope?: 'space' }
+  // A line's `mid` is the sender's, since it is inside the box's AAD; a reaction
+  // has none of its own, so the server mints one.
+  | { type: 'chat'; from: PeerId; userId: string; reaction: true; text: string; mid: string }
+  | { type: 'chat'; from: PeerId; userId: string; mid: string; box: string; scope?: 'space' }
   // `userId` and `mid` as on chat. `to` is every named recipient, so a receiver's thread is the sender plus `to`.
   | { type: 'whisper'; from: PeerId; userId: string; to: string[]; mid: string; text: string; replyTo?: string; image?: ChatImageMeta }
   | { type: 'pong' };
@@ -408,10 +411,15 @@ export interface ChatReplay {
   userId: string;
   mid: string;
   name: string;
+  box: string;
+  ago: number;
+}
+
+/** What a chat line's box seals: everything a reader sees of it. */
+export interface ChatBody {
   text: string;
   replyTo?: string;
   image?: ChatImageMeta;
-  ago: number;
 }
 
 export type SignalMessage = ClientMessage | ServerMessage;

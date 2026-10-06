@@ -2,7 +2,8 @@ import { useEffect, useMemo } from 'react';
 import { DEFAULT_ROOMS, freshEndpointPreference, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
 import { leaveRoom } from '../lib/currentRoom';
 import { readSetting, store, writeSetting } from '../lib/settings';
-import { ensureSpaceIdentityToken, patchSpace, readSpace, spaceJoinFields } from '../lib/spaceRecord';
+import { newSpaceKey } from '../lib/chatCrypto';
+import { ensureSpaceIdentityToken, parseInviteCode, patchSpace, readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { decideSpaceEdit, type SpaceEdit } from '../lib/spaceSync';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 import { useSetting } from './useSetting';
@@ -135,18 +136,22 @@ export function useSpaces(
   async function addSpace(val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
     let spaceId: string;
     let spaceName: string;
+    let spaceKey: string | undefined;
 
     if (type === 'create') {
       const name = val.trim();
       if (!name) return { ok: true };
       spaceId = generateSpaceId(name);
       spaceName = name;
+      spaceKey = newSpaceKey();
     } else {
-      spaceId = val.trim();
+      ({ spaceId, spaceKey } = parseInviteCode(val));
       if (!spaceId) return { ok: true };
       // Already a known (locally-persisted) space — just switch to it; the server
       // resurrects it, seeding its room list from ours if it has none. Never gated on existence.
+      // A code with a key is how a member picks up the key the owner minted later.
       if (readSpace(spaceId)) {
+        if (spaceKey) patchSpace(spaceId, { spaceKey });
         switchSpace(spaceId);
         return { ok: true };
       }
@@ -163,6 +168,7 @@ export function useSpaces(
       rooms: DEFAULT_ROOMS,
       customSignalingUrl,
       joinSecret,
+      ...(spaceKey ? { spaceKey } : {}),
       // No `set-banner` or `claim-ownership` send: the join payload carries the
       // record's banner and owner, and handleJoin seeds both into an empty Space.
       ...(type === 'create' ? { ownerId: userId, ...(bannerDataUrl ? { bannerDataUrl } : {}) } : {}),

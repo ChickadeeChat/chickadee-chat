@@ -964,9 +964,11 @@ export function App(): React.JSX.Element {
         chatOff={
           chat.channel === 'whispers'
             ? !threadReachable && 'room'
-            : chat.channel === 'space'
-              ? (activeSpace?.spaceChatOff ? 'space' : false)
-              : roomChatOff && 'room'
+            : !activeSpace?.spaceKey
+              ? chat.channel
+              : chat.channel === 'space'
+                ? (activeSpace.spaceChatOff ? 'space' : false)
+                : roomChatOff && 'room'
         }
         placeholder={
           openThread
@@ -975,7 +977,9 @@ export function App(): React.JSX.Element {
               : threadNames.length === 1
                 ? `${threadNames[0]} is offline`
                 : 'Nobody here can be reached'
-            : undefined
+            : chat.channel !== 'whispers' && !activeSpace?.spaceKey
+              ? 'Ask the Space owner for a new invite code'
+              : undefined
         }
         header={
           openThread ? (

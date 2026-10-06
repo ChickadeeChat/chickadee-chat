@@ -27,7 +27,7 @@ import {
   spotlights,
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE } from '../config';
-import { FakeSocket, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, type Member } from './deliver';
+import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, type Member } from './deliver';
 import { handleDisconnect, handleJoinRoom } from './room';
 
 const socket = (): FakeSocket => new FakeSocket();
@@ -111,14 +111,14 @@ describe('chat catch-up', () => {
   it('replays the Space chat on a fresh join and the room chat at both welcome sites', () => {
     const ada = member('ada');
     const cy = member('cy', null);
-    deliver(cy, { type: 'chat', text: 'lobby line', mid: 'uc:1', scope: 'space' });
-    deliver(ada, { type: 'chat', text: 'room line', mid: 'ua:1' });
+    deliver(cy, { type: 'chat', box: BOX, mid: 'uc:1', scope: 'space' });
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1' });
 
     const fresh = socket();
     join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
     const w = fresh.first('welcome');
     expect(w?.recentSpaceChat?.map((l) => [l.mid, l.name])).toEqual([['uc:1', 'cy']]);
-    expect(w?.recentRoomChat?.map((l) => [l.mid, l.name, l.text])).toEqual([['ua:1', 'ada', 'room line']]);
+    expect(w?.recentRoomChat?.map((l) => [l.mid, l.name, l.box])).toEqual([['ua:1', 'ada', BOX]]);
     expect(w?.recentRoomChat?.[0]?.ago).toBeGreaterThanOrEqual(0);
 
     handleJoinRoom(cy, 'general');
@@ -129,8 +129,8 @@ describe('chat catch-up', () => {
 
   it("forgets the room's chat when its session ends, but not the Space's", () => {
     const ada = member('ada');
-    deliver(ada, { type: 'chat', text: 'room line', mid: 'ua:1' });
-    deliver(ada, { type: 'chat', text: 'space line', mid: 'ua:2', scope: 'space' });
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1' });
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:2', scope: 'space' });
     handleJoinRoom(ada, null);
     const fresh = socket();
     join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });

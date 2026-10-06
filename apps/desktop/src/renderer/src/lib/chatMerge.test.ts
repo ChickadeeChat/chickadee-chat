@@ -40,10 +40,10 @@ describe('mergeChatMessages', () => {
 
 describe('replayToMessage', () => {
   const image: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 };
-  const replay: ChatReplay = { userId: 'u-ada', mid: 'm1', name: 'Ada', text: 'hi', ago: 4000 };
+  const replay: ChatReplay = { userId: 'u-ada', mid: 'm1', name: 'Ada', box: 'sealed', ago: 4000 };
 
   it('stamps the arrival time from its age and omits absent optionals', () => {
-    expect(replayToMessage(replay, 'u-me', 10_000)).toEqual({
+    expect(replayToMessage(replay, { text: 'hi' }, 'u-me', 10_000)).toEqual({
       id: 'm1',
       userId: 'u-ada',
       senderName: 'Ada',
@@ -54,7 +54,7 @@ describe('replayToMessage', () => {
   });
 
   it('carries a reply target and an image, and flags our own', () => {
-    const m = replayToMessage({ ...replay, userId: 'u-me', replyTo: 'm0', image }, 'u-me', 10_000);
+    const m = replayToMessage({ ...replay, userId: 'u-me' }, { text: 'hi', replyTo: 'm0', image }, 'u-me', 10_000);
     expect(m).toMatchObject({ self: true, replyTo: 'm0', image });
   });
 });

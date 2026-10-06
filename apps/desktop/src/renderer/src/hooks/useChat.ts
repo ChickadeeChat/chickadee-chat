@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatImageMeta, Peer } from '@chickadee/shared';
+import type { ChatBody, ChatImageMeta, Peer } from '@chickadee/shared';
 import type { ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import { replayToMessage } from '../lib/chatMerge';
+import { lineAad, openInOrder, openLine, sealLine, spaceLineKey } from '../lib/chatCrypto';
+import { readSpace } from '../lib/spaceRecord';
+import { showToast } from '../lib/toasts';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
@@ -45,6 +48,13 @@ interface UseChatArgs {
    * minimized-window skip and the room-change clear.
    */
   spawnFloat: FloatParticles['spawn'];
+}
+
+/** What the Space key makes of a wire line: its body, or null for a keyless Space, a different key or a box that was altered. */
+function openWire(spaceId: string | null, channel: string | null, line: { mid: string; userId: string; box: string }): Promise<ChatBody | null> {
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!spaceId || !channel || !spaceKey) return Promise.resolve(null);
+  return spaceLineKey(spaceKey, spaceId).then((key) => openLine(key, lineAad(spaceId, channel, line.mid, line.userId), line.box));
 }
 
 export type ChatChannel = 'space' | 'room' | 'whispers';
@@ -127,6 +137,10 @@ export function useChat({
   enabledRef.current = enabled;
   const roomIdRef = useRef(roomId);
   roomIdRef.current = roomId;
+  const spaceIdRef = useRef(spaceId);
+  spaceIdRef.current = spaceId;
+  // One toast per Space connection, however many lines fail to open.
+  const undecryptableShownRef = useRef(false);
   const channelRef = useRef(channel);
   channelRef.current = channel;
   /**
@@ -245,26 +259,47 @@ export function useChat({
       return space ? spacePresence.filter((p) => p.leftAt === undefined).map((p) => p.peer) : peers;
     };
 
+    const reportUndecryptable = (): void => {
+      if (undecryptableShownRef.current) return;
+      undecryptableShownRef.current = true;
+      showToast(
+        readSpace(spaceIdRef.current)?.spaceKey
+          ? "Some messages couldn't be decrypted: they were sent with a different invite code."
+          : "This Space's chat is encrypted. Ask the Space owner for a new invite code.",
+        { ms: 6000 },
+      );
+    };
+
     const handle: MessageListener = (msg) => {
       if (msg.type === 'welcome') {
+        if (msg.recentSpaceChat) undecryptableShownRef.current = false;
         if (!enabledRef.current) return;
         // Silent: no cue, speech, toast or badge, since none of it is new.
         const now = Date.now();
+        const spaceId = spaceIdRef.current;
+        const room = roomIdRef.current;
         for (const [replay, space] of [[msg.recentSpaceChat, true], [msg.recentRoomChat, false]] as const) {
           if (!replay) continue;
-          const names = peersOf(space).map((p) => p.displayName).filter(Boolean);
-          const replayed = replay.map((r): ChatMessage => {
-            const m = replayToMessage(r, userIdRef.current, now);
-            return !m.self && mentionsSelf(m.text, nameRef.current, names) ? { ...m, mentioned: true } : m;
+          openInOrder(Promise.all(replay.map((r) => openWire(spaceId, space ? SPACE_CHAT_KEY : room, r))), (bodies) => {
+            // The Space or room moved on while the lines opened.
+            if (spaceIdRef.current !== spaceId || (!space && roomIdRef.current !== room)) return;
+            if (bodies.includes(null)) reportUndecryptable();
+            const names = peersOf(space).map((p) => p.displayName).filter(Boolean);
+            const replayed = replay.flatMap((r, i): ChatMessage[] => {
+              const body = bodies[i];
+              if (!body) return [];
+              const m = replayToMessage(r, body, userIdRef.current, now);
+              return [!m.self && mentionsSelf(m.text, nameRef.current, names) ? { ...m, mentioned: true } : m];
+            });
+            (space ? mergeSpace : mergeRoom)(replayed);
+            for (const m of replayed) if (m.image && !m.self) queueFromMessage(m.image, m.userId);
           });
-          (space ? mergeSpace : mergeRoom)(replayed);
-          for (const m of replayed) if (m.image && !m.self) queueFromMessage(m.image, m.userId);
         }
         return;
       }
       if (msg.type !== 'chat') return;
 
-      if (msg.reaction) {
+      if ('reaction' in msg) {
         // Honor the local "disable reactions" setting — drop incoming floats.
         if (readSetting('reactionsEnabled')) spawnFloat(msg.text, msg.from, 'reaction');
         return;
@@ -274,45 +309,55 @@ export function useChat({
       if (!enabledRef.current) return;
 
       const space = msg.scope === 'space';
-      const peers = peersOf(space);
-      const peerNames = peers.map((p) => p.displayName).filter(Boolean);
-      const mentioned = mentionsSelf(msg.text, nameRef.current, peerNames);
-      const inRoom = roomIdRef.current !== null;
+      const spaceId = spaceIdRef.current;
+      const room = roomIdRef.current;
+      openInOrder(openWire(spaceId, space ? SPACE_CHAT_KEY : room, msg), (body) => {
+        if (!body) {
+          reportUndecryptable();
+          return;
+        }
+        // The Space or room moved on while the line opened.
+        if (spaceIdRef.current !== spaceId || (!space && roomIdRef.current !== room)) return;
+        const peers = peersOf(space);
+        const peerNames = peers.map((p) => p.displayName).filter(Boolean);
+        const mentioned = mentionsSelf(body.text, nameRef.current, peerNames);
+        const inRoom = roomIdRef.current !== null;
 
-      // In a call a Space message must not talk over it, unless it names you.
-      if (!(space && inRoom && !mentioned)) playCue(mentioned ? 'chat-mention' : 'chat');
+        // In a call a Space message must not talk over it, unless it names you.
+        if (!(space && inRoom && !mentioned)) playCue(mentioned ? 'chat-mention' : 'chat');
 
-      // The server stamps `userId` from the (identity-bound) connection, so
-      // attribution survives a sender's reconnect or departure — the peer
-      // lookup is only for the name snapshot.
-      const peer = peers.find((p) => p.id === msg.from);
-      const { image } = msg;
-      const message: ChatMessage = {
-        id: msg.mid,
-        userId: msg.userId,
-        senderName: peer?.displayName ?? 'Someone',
-        text: msg.text,
-        at: Date.now(),
-        self: false,
-        replyTo: msg.replyTo,
-        mentioned,
-        // The sender's synced voice preference, so TTS reads them in their voice.
-        voicePreference: peer?.voicePreference ?? '',
-        ...(image ? { image } : {}),
-      };
-      (space ? appendSpace : appendRoom)(message);
-      const focused = document.hasFocus();
-      if (!focused) setTaskbarUnread((c) => c + 1);
-      // A mention counts even with its channel on screen — that's the point of
-      // being pinged. Everything else only counts while the channel is hidden.
-      const shown = readSetting('chatVisible') && channelRef.current === (space ? 'space' : 'room');
-      if (mentioned || !shown) (space ? setSpaceUnread : setRoomUnread)((c) => c + 1);
-      // Chat has no OS notification of its own (it would be far too noisy), but
-      // being named directly while you're in another window is exactly the case
-      // that warrants one.
-      if (mentioned && !focused) notify('mention', `${message.senderName} mentioned you`, message.text);
-      if (image) queueFromMessage(image, message.userId);
-      if (!(space && inRoom)) speakChat(message);
+        // The server stamps `userId` from the (identity-bound) connection, so
+        // attribution survives a sender's reconnect or departure — the peer
+        // lookup is only for the name snapshot.
+        const peer = peers.find((p) => p.id === msg.from);
+        const { image } = body;
+        const message: ChatMessage = {
+          id: msg.mid,
+          userId: msg.userId,
+          senderName: peer?.displayName ?? 'Someone',
+          text: body.text,
+          at: Date.now(),
+          self: false,
+          replyTo: body.replyTo,
+          mentioned,
+          // The sender's synced voice preference, so TTS reads them in their voice.
+          voicePreference: peer?.voicePreference ?? '',
+          ...(image ? { image } : {}),
+        };
+        (space ? appendSpace : appendRoom)(message);
+        const focused = document.hasFocus();
+        if (!focused) setTaskbarUnread((c) => c + 1);
+        // A mention counts even with its channel on screen — that's the point of
+        // being pinged. Everything else only counts while the channel is hidden.
+        const shown = readSetting('chatVisible') && channelRef.current === (space ? 'space' : 'room');
+        if (mentioned || !shown) (space ? setSpaceUnread : setRoomUnread)((c) => c + 1);
+        // Chat has no OS notification of its own (it would be far too noisy), but
+        // being named directly while you're in another window is exactly the case
+        // that warrants one.
+        if (mentioned && !focused) notify('mention', `${message.senderName} mentioned you`, message.text);
+        if (image) queueFromMessage(image, message.userId);
+        if (!(space && inRoom)) speakChat(message);
+      });
     };
     return subscribe(handle);
   }, [subscribe, spawnFloat, queueFromMessage, appendSpace, appendRoom, mergeSpace, mergeRoom, setSpaceUnread, setRoomUnread]);
@@ -324,6 +369,11 @@ export function useChat({
       // Never from the Whispers tab, whose composer sends with `whispers.send`: this would post it openly.
       if ((!trimmed && !image) || channelRef.current === 'whispers') return;
       const space = channelRef.current === 'space';
+      const spaceId = spaceIdRef.current;
+      const channel = space ? SPACE_CHAT_KEY : roomIdRef.current;
+      const spaceKey = readSpace(spaceId)?.spaceKey;
+      // The composer is disabled without a key; nothing else can send a line the Space could read.
+      if (!spaceId || !channel || !spaceKey) return;
       const message: ChatMessage = {
         id: nextSelfId(),
         userId: userIdRef.current,
@@ -336,14 +386,12 @@ export function useChat({
       };
       (space ? appendSpace : appendRoom)(message);
       speakChat(message);
-      send({
-        type: 'chat',
-        text: trimmed,
-        mid: message.id,
-        replyTo,
-        ...(image ? { image } : {}),
-        ...(space ? { scope: 'space' as const } : {}),
-      });
+      const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+      // Through the inbound chain, so two quick lines leave in the order they were typed.
+      openInOrder(
+        spaceLineKey(spaceKey, spaceId).then((key) => sealLine(key, lineAad(spaceId, channel, message.id, userIdRef.current), body)),
+        (box) => send({ type: 'chat', mid: message.id, box, ...(space ? { scope: 'space' as const } : {}) }),
+      );
     },
     [send, appendSpace, appendRoom],
   );

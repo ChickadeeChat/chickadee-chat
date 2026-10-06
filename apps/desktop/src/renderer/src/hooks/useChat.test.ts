@@ -3,6 +3,9 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta, NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
 import type { ChatMessage } from '../lib/chatTypes';
+import { lineAad, newSpaceKey, openInOrder, openLine, sealLine, spaceLineKey } from '../lib/chatCrypto';
+import { resetToasts, readToasts } from '../lib/toasts';
+import { SPACE_CHAT_KEY } from './useChatLog';
 import type { ChatImagesArgs } from './useChatImages';
 
 const playCue = vi.fn((..._a: unknown[]) => true);
@@ -92,18 +95,63 @@ function mount(props: Partial<Args> = {}) {
   );
 }
 
-/** A chat message as the server relays it: `userId` stamped from the connection, `mid` always present. */
-const arrive = (fields: Record<string, unknown> = {}): void =>
-  act(() => {
-    const msg = { type: 'chat', from: ADA.id, userId: ADA.userId, text: 'hi', mid: 'm1', ...fields } as ServerMessage;
-    for (const fn of listeners) fn(msg);
+const SPACE = 'space-1';
+const KEY = newSpaceKey();
+
+/** Lets every open and seal queued so far deliver: they all go through one chain. */
+const flush = (): Promise<void> =>
+  act(async () => {
+    await new Promise<void>((resolve) => openInOrder(Promise.resolve(), () => resolve()));
   });
+
+/** A chat line as the server relays it: sealed under the Space key, `userId` stamped from the connection, `mid` the sender's. */
+async function sealed(fields: Record<string, unknown> = {}): Promise<ServerMessage> {
+  const { text = 'hi', replyTo, image, mid = 'm1', userId = ADA.userId, scope, spaceId = SPACE, channel, key = KEY, ...rest } = fields as Record<string, never>;
+  const aad = lineAad(spaceId, channel ?? (scope === 'space' ? SPACE_CHAT_KEY : 'room-1'), mid, userId);
+  const box = await sealLine(await spaceLineKey(key, spaceId), aad, { text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) });
+  return { type: 'chat', from: ADA.id, userId, mid, box, ...(scope ? { scope } : {}), ...rest } as ServerMessage;
+}
+
+const deliver = (msg: ServerMessage): void => {
+  for (const fn of listeners) fn(msg);
+};
+
+const arrive = async (fields: Record<string, unknown> = {}): Promise<void> => {
+  const msg = await sealed(fields);
+  act(() => deliver(msg));
+  await flush();
+};
+
+const emit = async (msg: Record<string, unknown>): Promise<void> => {
+  act(() => deliver(msg as ServerMessage));
+  await flush();
+};
+
+/** A buffered line as a welcome carries it: a Space line unless `channel` names the room. */
+const replay = async (mid: string, fields: Record<string, unknown> = {}) => {
+  const { text = mid, image, channel = SPACE_CHAT_KEY, userId = ADA.userId, key = KEY, ...rest } = fields as Record<string, never>;
+  const aad = lineAad(SPACE, channel, mid, userId);
+  const box = await sealLine(await spaceLineKey(key, SPACE), aad, { text, ...(image ? { image } : {}) });
+  return { userId, mid, name: 'Ada', box, ago: 10_000, ...rest };
+};
+const roomReplay = (mid: string, fields: Record<string, unknown> = {}) => replay(mid, { channel: 'room-1', ...fields });
+
+/** A reaction is plaintext, so it needs no sealing and lands at once. */
+const react = (fields: Record<string, unknown> = {}): void =>
+  act(() => deliver({ type: 'chat', from: ADA.id, userId: ADA.userId, mid: 'r0', reaction: true, text: '🎉', ...fields } as ServerMessage));
 
 /** Whether the window has focus as an arrival lands (read then, not rendered). */
 const setFocused = (focused: boolean): void => void vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
 
 beforeEach(() => {
-  writeSettings({ reactionsEnabled: true, chatVisible: false, chatHistoryPersist: true, badgeNotificationsEnabled: true });
+  writeSettings({
+    reactionsEnabled: true,
+    chatVisible: false,
+    chatHistoryPersist: true,
+    badgeNotificationsEnabled: true,
+    spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }],
+  });
+  resetToasts();
   vi.clearAllMocks();
   history.load.mockResolvedValue([]);
   history.loadWhispers.mockResolvedValue({});
@@ -117,9 +165,9 @@ afterEach(() => {
 });
 
 describe('chat: arrivals', () => {
-  it("logs an arrival under the sender's name and voice, and plays the chat cue", () => {
+  it("logs an arrival under the sender's name and voice, and plays the chat cue", async () => {
     const { result } = mount();
-    arrive();
+    await arrive();
     expect(result.current.room.messages).toEqual([
       expect.objectContaining({
         id: 'm1',
@@ -135,24 +183,24 @@ describe('chat: arrivals', () => {
     expect(speakChat).toHaveBeenCalledWith(result.current.room.messages[0]);
   });
 
-  it('flags an @-mention of us and plays the mention cue instead', () => {
+  it('flags an @-mention of us and plays the mention cue instead', async () => {
     const { result } = mount();
-    arrive({ text: 'look @Me' });
+    await arrive({ text: 'look @Me' });
     expect(result.current.room.messages[0].mentioned).toBe(true);
     expect(playCue.mock.calls).toEqual([['chat-mention']]);
   });
 
-  it('keeps the image a message carries', () => {
+  it('keeps the image a message carries', async () => {
     const { result } = mount();
-    arrive({ mid: 'm1', image: IMAGE });
-    arrive({ mid: 'm2' });
+    await arrive({ mid: 'm1', image: IMAGE });
+    await arrive({ mid: 'm2' });
     expect(result.current.room.messages.map((m) => m.image)).toEqual([IMAGE, undefined]);
   });
 
-  it('drops a message whole while chat is off: no log, cue, badge, toast or speech', () => {
+  it('drops a message whole while chat is off: no log, cue, badge, toast or speech', async () => {
     setFocused(false);
     const { result } = mount({ enabled: false, windowFocused: false });
-    arrive({ text: 'look @Me' });
+    await arrive({ text: 'look @Me' });
     expect(result.current).toMatchObject({ room: { messages: [], unread: 0 }, unread: 0 });
     expect(playCue).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
@@ -162,7 +210,7 @@ describe('chat: arrivals', () => {
 
   it('floats a reaction even with chat off, and never logs it', () => {
     const { result } = mount({ enabled: false });
-    arrive({ text: '🎉', reaction: true });
+    react();
     expect(spawnFloat).toHaveBeenCalledWith('🎉', ADA.id, 'reaction');
     expect(result.current.room.messages).toEqual([]);
   });
@@ -170,13 +218,13 @@ describe('chat: arrivals', () => {
   it('drops a reaction while reactions are switched off here', () => {
     writeSetting('reactionsEnabled', false);
     mount();
-    arrive({ text: '🎉', reaction: true });
+    react();
     expect(spawnFloat).not.toHaveBeenCalled();
   });
 
-  it('empties the room log on a room change', () => {
+  it('empties the room log on a room change', async () => {
     const { result, rerender } = mount();
-    arrive();
+    await arrive();
     rerender({ roomId: 'room-2' });
     expect(result.current.room.messages).toEqual([]);
   });
@@ -199,7 +247,7 @@ describe('chat: history', () => {
       key === 'room-1' ? new Promise((resolve) => (answer = resolve)) : Promise.resolve([]),
     );
     const { result } = mount();
-    arrive({ mid: 'm2' });
+    await arrive({ mid: 'm2' });
     await act(async () => answer([saved('h1'), saved('h1')]));
     expect(result.current.room.messages.map((m) => m.id)).toEqual(['h1', 'm2']);
   });
@@ -211,16 +259,16 @@ describe('chat: history', () => {
     expect(images.probe).toHaveBeenLastCalledWith([IMAGE]);
   });
 
-  it('empties the log and its badge when history is switched off, since that erased it', () => {
+  it('empties the log and its badge when history is switched off, since that erased it', async () => {
     const { result } = mount();
-    arrive();
+    await arrive();
     act(() => writeSetting('chatHistoryPersist', false));
     expect(result.current).toMatchObject({ room: { messages: [], unread: 0 }, unread: 0 });
   });
 
-  it("erases another room's stored log alone, and this room's live log with its own", () => {
+  it("erases another room's stored log alone, and this room's live log with its own", async () => {
     const { result } = mount();
-    arrive();
+    await arrive();
     act(() => result.current.clearRoom('room-2'));
     expect(history.clear).toHaveBeenLastCalledWith('space-1', 'room-2');
     expect(result.current.room.messages).toHaveLength(1);
@@ -232,76 +280,77 @@ describe('chat: history', () => {
 });
 
 describe('chat: badges and the mention toast', () => {
-  it('counts what arrives while the panel is closed, until any opening of it', () => {
+  it('counts what arrives while the panel is closed, until any opening of it', async () => {
     const { result } = mount();
-    arrive({ mid: 'm1' });
-    arrive({ mid: 'm2' });
+    await arrive({ mid: 'm1' });
+    await arrive({ mid: 'm2' });
     expect(result.current.unread).toBe(2);
     // The button, the keybind and "/" all open the panel through this one write.
     act(() => writeSetting('chatVisible', true));
     expect(result.current.unread).toBe(0);
-    arrive({ mid: 'm3' });
+    await arrive({ mid: 'm3' });
     expect(result.current.unread).toBe(0);
   });
 
-  it('counts a mention even with the panel open, and toasts it only while unfocused', () => {
+  it('counts a mention even with the panel open, and toasts it only while unfocused', async () => {
     writeSetting('chatVisible', true);
     const { result } = mount();
-    arrive({ mid: 'm1', text: 'look @Me' });
+    await arrive({ mid: 'm1', text: 'look @Me' });
     expect(result.current.unread).toBe(1);
     expect(notify).not.toHaveBeenCalled();
 
     setFocused(false);
-    arrive({ mid: 'm2', text: 'again @Me' });
+    await arrive({ mid: 'm2', text: 'again @Me' });
     expect(notify).toHaveBeenCalledWith('mention', 'Ada mentioned you', 'again @Me');
   });
 
-  it('resets the title-bar badge on a room change, with chat off, and on clearing the view', () => {
+  it('resets the title-bar badge on a room change, with chat off, and on clearing the view', async () => {
     const { result, rerender } = mount();
-    arrive({ mid: 'm1' });
+    await arrive({ mid: 'm1' });
     rerender({ roomId: 'room-2' });
     expect(result.current.unread).toBe(0);
 
-    arrive({ mid: 'm2' });
+    await arrive({ mid: 'm2' });
     rerender({ roomId: 'room-2', enabled: false });
     expect(result.current.unread).toBe(0);
 
     rerender({ roomId: 'room-2' });
-    arrive({ mid: 'm3' });
+    await arrive({ mid: 'm3' });
     act(() => result.current.clearView());
     expect(result.current).toMatchObject({ room: { messages: [], unread: 0 }, unread: 0 });
   });
 
-  it('counts unfocused arrivals on the taskbar badge, and clears it on focus', () => {
+  it('counts unfocused arrivals on the taskbar badge, and clears it on focus', async () => {
     setFocused(false);
     const { rerender } = mount({ windowFocused: false });
-    arrive({ mid: 'm1' });
-    arrive({ mid: 'm2' });
+    await arrive({ mid: 'm1' });
+    await arrive({ mid: 'm2' });
     expect(setBadge).toHaveBeenLastCalledWith(2, 'badge:2');
     rerender({ windowFocused: true });
     expect(setBadge).toHaveBeenLastCalledWith(0, null);
   });
 
-  it('shows no taskbar badge while its setting is off', () => {
+  it('shows no taskbar badge while its setting is off', async () => {
     setFocused(false);
     mount({ windowFocused: false });
-    arrive();
+    await arrive();
     act(() => writeSetting('badgeNotificationsEnabled', false));
     expect(setBadge).toHaveBeenLastCalledWith(0, null);
   });
 });
 
 describe('chat: images', () => {
-  it('queues an arriving image for download from its sender', () => {
+  it('queues an arriving image for download from its sender', async () => {
     mount();
-    arrive({ image: IMAGE });
+    await arrive({ image: IMAGE });
     expect(images.queueFromMessage).toHaveBeenCalledWith(IMAGE, ADA.userId);
   });
 
-  it('serves only images it posted, and only while they are in the log', () => {
+  it('serves only images it posted, and only while they are in the log', async () => {
     const { result } = mount();
-    arrive({ image: { ...IMAGE, hash: 'b'.repeat(64) } });
+    await arrive({ image: { ...IMAGE, hash: 'b'.repeat(64) } });
     act(() => result.current.sendChat('', undefined, IMAGE));
+    await flush();
     expect([...images.args!.ownImages.keys()]).toEqual([IMAGE.hash]);
     act(() => result.current.deleteLocal(result.current.room.messages[1].id));
     expect(images.args!.ownImages.size).toBe(0);
@@ -309,19 +358,26 @@ describe('chat: images', () => {
 });
 
 describe('chat: our own messages', () => {
-  it('echoes a message at once and sends it under the same id', () => {
+  it('echoes a message at once and sends it under the same id', async () => {
     const { result } = mount();
     act(() => result.current.sendChat('  hello  ', 'm0'));
     const [echo] = result.current.room.messages;
     expect(echo).toEqual(expect.objectContaining({ userId: ME, senderName: 'Me', text: 'hello', self: true, replyTo: 'm0' }));
-    expect(signaling.send).toHaveBeenCalledWith({ type: 'chat', text: 'hello', mid: echo.id, replyTo: 'm0' });
     expect(speakChat).toHaveBeenCalledWith(echo);
+    await flush();
+    // Only the box leaves: what it holds opens under the Space key, bound to this line's id and sender.
+    expect(signaling.send).toHaveBeenCalledTimes(1);
+    const [sent] = signaling.send.mock.calls[0]!;
+    expect(sent).toEqual({ type: 'chat', mid: echo.id, box: expect.any(String) });
+    const { box } = sent as { box: string };
+    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo.id, ME), box)).toEqual({ text: 'hello', replyTo: 'm0' });
   });
 
-  it('sends an image-only post, and nothing for an empty one', () => {
+  it('sends an image-only post, and nothing for an empty one', async () => {
     const { result } = mount();
     act(() => result.current.sendChat('   '));
     act(() => result.current.sendChat('', undefined, IMAGE));
+    await flush();
     expect(result.current.room.messages).toEqual([expect.objectContaining({ text: '', image: IMAGE })]);
     expect(signaling.send).toHaveBeenCalledTimes(1);
   });
@@ -334,10 +390,10 @@ describe('chat: our own messages', () => {
     expect(result.current.room.messages).toEqual([]);
   });
 
-  it('deletes a message from this view only', () => {
+  it('deletes a message from this view only', async () => {
     const { result } = mount();
-    arrive({ mid: 'm1' });
-    arrive({ mid: 'm2' });
+    await arrive({ mid: 'm1' });
+    await arrive({ mid: 'm2' });
     act(() => result.current.deleteLocal('m1'));
     expect(result.current.room.messages.map((m) => m.id)).toEqual(['m2']);
     expect(signaling.send).not.toHaveBeenCalled();
@@ -347,55 +403,43 @@ describe('chat: our own messages', () => {
 describe('chat: the Space channel', () => {
   const inSpace = (...peers: Peer[]): void =>
     presence.writePresence((s) => ({ ...s, spacePresence: peers.map((peer) => ({ peer, roomId: 'room-2' })) }));
-  const emit = (msg: Record<string, unknown>): void =>
-    act(() => {
-      for (const fn of listeners) fn(msg as ServerMessage);
-    });
-  const replay = (mid: string, fields: Record<string, unknown> = {}) => ({
-    userId: ADA.userId,
-    mid,
-    name: 'Ada',
-    text: mid,
-    ago: 10_000,
-    ...fields,
-  });
 
   beforeEach(() => inSpace(ADA));
 
-  it('routes an arrival to the log of its scope, naming the sender from the Space', () => {
+  it('routes an arrival to the log of its scope, naming the sender from the Space', async () => {
     presence.writePresence((s) => ({ ...s, peers: [] }));
     const { result } = mount();
-    arrive({ mid: 'r1' });
-    arrive({ mid: 's1', scope: 'space' });
+    await arrive({ mid: 'r1' });
+    await arrive({ mid: 's1', scope: 'space' });
     expect(result.current.room.messages.map((m) => m.id)).toEqual(['r1']);
     expect(result.current.space.messages.map((m) => [m.id, m.senderName])).toEqual([['s1', 'Ada']]);
   });
 
-  it('keeps a Space message quiet in a call, unless it names you, and never reads it aloud there', () => {
+  it('keeps a Space message quiet in a call, unless it names you, and never reads it aloud there', async () => {
     mount();
-    arrive({ mid: 's1', scope: 'space' });
+    await arrive({ mid: 's1', scope: 'space' });
     expect(playCue).not.toHaveBeenCalled();
-    arrive({ mid: 's2', scope: 'space', text: 'look @Me' });
+    await arrive({ mid: 's2', scope: 'space', text: 'look @Me' });
     expect(playCue.mock.calls).toEqual([['chat-mention']]);
     expect(speakChat).not.toHaveBeenCalled();
   });
 
-  it('plays the cue and reads a Space message aloud from the lobby', () => {
+  it('plays the cue and reads a Space message aloud from the lobby', async () => {
     const { result } = mount({ roomId: null });
-    arrive({ mid: 's1', scope: 'space' });
+    await arrive({ mid: 's1', scope: 'space' });
     expect(playCue.mock.calls).toEqual([['chat']]);
     expect(speakChat).toHaveBeenCalledWith(result.current.space.messages[0]);
     expect(result.current.channel).toBe('space');
   });
 
-  it('counts unread per channel, and a channel on screen counts only mentions', () => {
+  it('counts unread per channel, and a channel on screen counts only mentions', async () => {
     writeSetting('chatVisible', true);
     const { result } = mount();
-    arrive({ mid: 'r1' });
-    arrive({ mid: 's1', scope: 'space' });
+    await arrive({ mid: 'r1' });
+    await arrive({ mid: 's1', scope: 'space' });
     expect(result.current.room.unread).toBe(0);
     expect(result.current.space.unread).toBe(1);
-    arrive({ mid: 'r2', text: 'hey @Me' });
+    await arrive({ mid: 'r2', text: 'hey @Me' });
     expect(result.current.room.unread).toBe(1);
     expect(result.current.unread).toBe(2);
 
@@ -403,54 +447,56 @@ describe('chat: the Space channel', () => {
     expect(result.current).toMatchObject({ channel: 'space', space: { unread: 0 }, room: { unread: 1 }, unread: 1 });
   });
 
-  it("holds a room on its own channel while the Space's chat is off, and stops counting Space unread", () => {
+  it("holds a room on its own channel while the Space's chat is off, and stops counting Space unread", async () => {
     const { result, rerender } = mount();
     act(() => result.current.setChannel('space'));
-    arrive({ mid: 's1', scope: 'space' });
+    await arrive({ mid: 's1', scope: 'space' });
     rerender({ spaceChatOff: true });
     expect(result.current).toMatchObject({ channel: 'room', unread: 0 });
     act(() => result.current.sendChat('hello'));
+    await flush();
     expect(signaling.send).toHaveBeenCalledWith(expect.not.objectContaining({ scope: 'space' }));
     rerender({ spaceChatOff: false });
     expect(result.current.channel).toBe('space');
   });
 
-  it('opens the panel on the channel on screen, clearing only its badge', () => {
+  it('opens the panel on the channel on screen, clearing only its badge', async () => {
     const { result } = mount({ roomId: null });
-    arrive({ mid: 's1', scope: 'space' });
+    await arrive({ mid: 's1', scope: 'space' });
     expect(result.current.unread).toBe(1);
     act(() => writeSetting('chatVisible', true));
     expect(result.current.unread).toBe(0);
   });
 
-  it('sends and echoes on the channel on screen', () => {
+  it('sends and echoes on the channel on screen', async () => {
     const { result } = mount();
     act(() => result.current.setChannel('space'));
     act(() => result.current.sendChat('hello'));
     expect(result.current.space.messages).toHaveLength(1);
     expect(result.current.room.messages).toEqual([]);
-    expect(signaling.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'chat', text: 'hello', scope: 'space' }));
+    await flush();
+    expect(signaling.send).toHaveBeenCalledWith({ type: 'chat', mid: result.current.space.messages[0]!.id, box: expect.any(String), scope: 'space' });
 
     act(() => result.current.deleteLocal(result.current.space.messages[0]!.id));
     expect(result.current.space.messages).toEqual([]);
   });
 
-  it('empties the Space log on a Space change, but not on a room change', () => {
+  it('empties the Space log on a Space change, but not on a room change', async () => {
     const { result, rerender } = mount();
-    arrive({ mid: 's1', scope: 'space' });
+    await arrive({ mid: 's1', scope: 'space' });
     rerender({ roomId: 'room-2' });
     expect(result.current.space.messages).toHaveLength(1);
     rerender({ roomId: 'room-2', spaceId: 'space-2' });
     expect(result.current.space.messages).toEqual([]);
   });
 
-  it('merges a welcome replay into both logs without a cue, speech, badge or toast', () => {
+  it('merges a welcome replay into both logs without a cue, speech, badge or toast', async () => {
     setFocused(false);
     const { result } = mount({ windowFocused: false });
-    emit({
+    await emit({
       type: 'welcome',
-      recentSpaceChat: [replay('s1', { text: 'ping @Me' })],
-      recentRoomChat: [replay('r1'), replay('r2', { userId: ME, name: 'Me', image: IMAGE })],
+      recentSpaceChat: [await replay('s1', { text: 'ping @Me' })],
+      recentRoomChat: [await roomReplay('r1'), await roomReplay('r2', { userId: ME, name: 'Me', image: IMAGE })],
     });
     expect(result.current.space.messages).toEqual([expect.objectContaining({ id: 's1', senderName: 'Ada', self: false, mentioned: true })]);
     expect(result.current.room.messages.map((m) => [m.id, m.self])).toEqual([['r1', false], ['r2', true]]);
@@ -462,20 +508,20 @@ describe('chat: the Space channel', () => {
     expect(images.queueFromMessage).not.toHaveBeenCalled();
   });
 
-  it("queues a replayed image from someone else's post, and keeps one copy of an id it already has", () => {
+  it("queues a replayed image from someone else's post, and keeps one copy of an id it already has", async () => {
     const { result } = mount();
-    arrive({ mid: 'r1' });
+    await arrive({ mid: 'r1' });
     const live = result.current.room.messages[0];
-    emit({ type: 'welcome', recentRoomChat: [replay('r1', { ago: 60_000 }), replay('r2', { image: IMAGE, ago: 30_000 })] });
+    await emit({ type: 'welcome', recentRoomChat: [await roomReplay('r1', { ago: 60_000 }), await roomReplay('r2', { image: IMAGE, ago: 30_000 })] });
     // The live copy wins the duplicate, keeping its own arrival time.
     expect(result.current.room.messages.map((m) => m.id)).toEqual(['r2', 'r1']);
     expect(result.current.room.messages[1]).toBe(live);
     expect(images.queueFromMessage).toHaveBeenCalledWith(IMAGE, ADA.userId);
   });
 
-  it('ignores a replay while chat is off', () => {
+  it('ignores a replay while chat is off', async () => {
     const { result } = mount({ enabled: false });
-    emit({ type: 'welcome', recentSpaceChat: [replay('s1')], recentRoomChat: [replay('r1')] });
+    await emit({ type: 'welcome', recentSpaceChat: [await replay('s1')], recentRoomChat: [await roomReplay('r1')] });
     expect(result.current).toMatchObject({ space: { messages: [] }, room: { messages: [] } });
   });
 
@@ -487,7 +533,7 @@ describe('chat: the Space channel', () => {
       key === '__space__' ? new Promise((resolve) => (answer = resolve)) : Promise.resolve([]),
     );
     const { result } = mount();
-    emit({ type: 'welcome', recentSpaceChat: [replay('r1', { ago: 10_000 })] });
+    await emit({ type: 'welcome', recentSpaceChat: [await replay('r1', { ago: 10_000 })] });
     await act(async () => answer([saved('h-new', now - 1000), saved('h-old', now - 60_000)]));
     expect(result.current.space.messages.map((m) => m.id)).toEqual(['h-old', 'r1', 'h-new']);
   });
@@ -612,5 +658,93 @@ describe('chat: whispers', () => {
     expect(history.loadWhispers).toHaveBeenCalledWith('space-1');
     expect(result.current.whispers.threads[0]!.messages.map((m) => m.id)).toEqual(['old']);
     expect(result.current.room.messages.map((m) => m.id)).toEqual(['old']);
+  });
+});
+
+describe('chat: encryption', () => {
+  const DIFFERENT = "Some messages couldn't be decrypted: they were sent with a different invite code.";
+  const toasts = (): string[] => readToasts().map((t) => t.text);
+
+  it("drops a line moved to another channel or given another sender, whatever its text says", async () => {
+    const { result } = mount();
+    await arrive({ mid: 'm1', channel: 'room-2' });
+    const forged = await sealed({ mid: 'm2', userId: 'user-eve' });
+    act(() => deliver({ ...forged, userId: ADA.userId } as ServerMessage));
+    await flush();
+    await arrive({ mid: 'm3', scope: 'space', channel: 'room-1' });
+    expect(result.current.room.messages).toEqual([]);
+    expect(result.current.space.messages).toEqual([]);
+    expect(toasts()).toEqual([DIFFERENT]);
+  });
+
+  it('drops a line sealed under another key', async () => {
+    const { result } = mount();
+    await arrive({ key: newSpaceKey() });
+    expect(result.current.room.messages).toEqual([]);
+    expect(toasts()).toEqual([DIFFERENT]);
+  });
+
+  it('toasts once per connection however many lines fail, and again after a fresh join', async () => {
+    mount();
+    await arrive({ mid: 'm1', key: newSpaceKey() });
+    resetToasts();
+    await arrive({ mid: 'm2', key: newSpaceKey() });
+    expect(toasts()).toEqual([]);
+    await emit({ type: 'welcome', recentSpaceChat: [], recentRoomChat: [] });
+    await arrive({ mid: 'm3', key: newSpaceKey() });
+    expect(toasts()).toEqual([DIFFERENT]);
+  });
+
+  it('counts a replayed line that fails toward the toast and merges the rest', async () => {
+    const { result } = mount();
+    await emit({ type: 'welcome', recentRoomChat: [await roomReplay('bad', { key: newSpaceKey() }), await roomReplay('good')] });
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['good']);
+    expect(toasts()).toEqual([DIFFERENT]);
+  });
+
+  it('delivers in wire order even when the first line takes longer to open', async () => {
+    const { result } = mount();
+    const first = await sealed({ mid: 'm1', text: 'x'.repeat(500) });
+    const second = await sealed({ mid: 'm2' });
+    act(() => {
+      deliver(first);
+      deliver(second);
+    });
+    await flush();
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['m1', 'm2']);
+  });
+
+  it('drops a line whose room was left while it opened', async () => {
+    const { result, rerender } = mount();
+    const line = await sealed({ mid: 'm1' });
+    act(() => deliver(line));
+    rerender({ roomId: 'room-2' });
+    await flush();
+    expect(result.current.room.messages).toEqual([]);
+  });
+
+  describe('in a Space without a key', () => {
+    beforeEach(() => writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]));
+
+    it('shows a line as undecryptable with a way forward, and logs nothing', async () => {
+      const { result } = mount();
+      await arrive();
+      expect(result.current.room.messages).toEqual([]);
+      expect(toasts()).toEqual(["This Space's chat is encrypted. Ask the Space owner for a new invite code."]);
+    });
+
+    it('sends nothing and echoes nothing', async () => {
+      const { result } = mount();
+      act(() => result.current.sendChat('hello'));
+      await flush();
+      expect(result.current.room.messages).toEqual([]);
+      expect(signaling.send).not.toHaveBeenCalled();
+    });
+
+    it('still floats a reaction, which is plaintext', () => {
+      mount();
+      react();
+      expect(spawnFloat).toHaveBeenCalledWith('🎉', ADA.id, 'reaction');
+    });
   });
 });

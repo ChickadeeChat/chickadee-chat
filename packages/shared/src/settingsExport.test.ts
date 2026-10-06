@@ -169,6 +169,25 @@ describe('readSettingsBackup', () => {
   });
 });
 
+describe('a Space key in a backup', () => {
+  const KEY = 'A'.repeat(43);
+
+  it('survives export and import, so a restored Space still decrypts', () => {
+    const s = sample();
+    s.spaces = [{ ...space('a', 'tok-a'), spaceKey: KEY }];
+    const back = readSettingsBackup(JSON.parse(JSON.stringify(buildSettingsBackup(s, new Date(0)))));
+    expect(back?.spaces).toStrictEqual([{ id: 'a', name: 'Space a', rooms: [], spaceKey: KEY }]);
+  });
+
+  it('is dropped on import when it is not a key', () => {
+    const back = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      settings: { spaces: [{ ...space('a'), spaceKey: 'short' }, { ...space('b'), spaceKey: 42 }] },
+    });
+    expect(back?.spaces).toStrictEqual([space('a'), space('b')]);
+  });
+});
+
 describe('mergeImportedSpaces', () => {
   it('keeps the local record, token included, when both sides know a Space', () => {
     const merged = mergeImportedSpaces([space('a', 'tok-local')], [{ ...space('a'), name: 'Renamed' }]);

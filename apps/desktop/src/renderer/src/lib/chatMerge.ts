@@ -1,4 +1,4 @@
-import type { ChatReplay } from '@chickadee/shared';
+import type { ChatBody, ChatReplay } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from './chatTypes';
 
 /**
@@ -16,16 +16,16 @@ export function mergeChatMessages(a: ChatMessage[], b: ChatMessage[]): ChatMessa
     .slice(-MAX_MESSAGES);
 }
 
-/** The server stamps a replay with its AGE, never a wall-clock time: `at` is the receiver's own clock. */
-export function replayToMessage(r: ChatReplay, selfUserId: string, now: number): ChatMessage {
+/** The server stamps a replay with its AGE, never a wall-clock time: `at` is the receiver's own clock. `body` is what its box opened to. */
+export function replayToMessage(r: ChatReplay, body: ChatBody, selfUserId: string, now: number): ChatMessage {
   return {
     id: r.mid,
     userId: r.userId,
     senderName: r.name,
-    text: r.text,
+    text: body.text,
     at: now - r.ago,
     self: r.userId === selfUserId,
-    ...(r.replyTo ? { replyTo: r.replyTo } : {}),
-    ...(r.image ? { image: r.image } : {}),
+    ...(body.replyTo ? { replyTo: body.replyTo } : {}),
+    ...(body.image ? { image: body.image } : {}),
   };
 }

@@ -35,6 +35,14 @@ the room. Reactions belong to the room alone. The signaling server keeps a short
 next: the room's until its session ends, the Space's past an empty Space. Each
 client still keeps its own history.
 
+## Space key
+
+The secret that seals a Space's chat lines, carried in the invite code as
+`<spaceId>#<spaceKey>` and stored on the Space record. It never reaches a
+signaling server, which is why it is separate from the join secret. A Space
+created here gets one at creation; an older Space gets it from the owner's first
+Copy Code. A member without it cannot read or send Space and room chat.
+
 ## Whisper
 
 A private text message to one or a few people in the Space (up to seven), in

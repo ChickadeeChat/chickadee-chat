@@ -5,6 +5,8 @@ import type { Room, SpaceInfo } from '@chickadee/shared';
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
 let patchSpace: typeof import('./spaceRecord').patchSpace;
+let parseInviteCode: typeof import('./spaceRecord').parseInviteCode;
+let inviteCode: typeof import('./spaceRecord').inviteCode;
 let importSpaces: typeof import('./spaceRecord').importSpaces;
 let ensureSpaceIdentityToken: typeof import('./spaceRecord').ensureSpaceIdentityToken;
 let readSetting: typeof import('./settings').readSetting;
@@ -13,7 +15,7 @@ const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
-  ({ patchSpace, importSpaces, ensureSpaceIdentityToken } = await import('./spaceRecord'));
+  ({ patchSpace, importSpaces, ensureSpaceIdentityToken, parseInviteCode, inviteCode } = await import('./spaceRecord'));
   ({ readSetting, writeSetting } = await import('./settings'));
 });
 
@@ -105,5 +107,55 @@ describe('ensureSpaceIdentityToken', () => {
 
     expect(stored().identityToken).toBe(token);
     expect(ensureSpaceIdentityToken('space-1')).toBe(token);
+  });
+});
+
+describe('parseInviteCode', () => {
+  const KEY = 'k'.repeat(43);
+
+  it('splits the id from its key at the first #', () => {
+    expect(parseInviteCode(`  space-1#${KEY}  `)).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY });
+  });
+
+  it('takes a bare id as a code with no key', () => {
+    expect(parseInviteCode(' space-1 ')).toStrictEqual({ spaceId: 'space-1' });
+  });
+
+  it('keeps the id but drops a key that is not one', () => {
+    expect(parseInviteCode('space-1#short')).toStrictEqual({ spaceId: 'space-1' });
+    expect(parseInviteCode(`space-1#${KEY}#more`)).toStrictEqual({ spaceId: 'space-1' });
+    expect(parseInviteCode('space-1#')).toStrictEqual({ spaceId: 'space-1' });
+  });
+});
+
+describe('inviteCode', () => {
+  it('mints the key of a keyless Space for its owner', () => {
+    writeSetting('spaces', readSetting('spaces').map((sp) => (sp.id === 'space-1' ? { ...sp, ownerId: 'u-owner' } : sp)));
+    const [id, key] = inviteCode(stored(), 'u-owner').split('#');
+    expect(id).toBe('space-1');
+    expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it('persists what it minted, so the next copy is the same code', () => {
+    writeSetting('spaces', readSetting('spaces').map((sp) => (sp.id === 'space-1' ? { ...sp, ownerId: 'u-owner' } : sp)));
+    const first = inviteCode(stored(), 'u-owner');
+    expect(stored().spaceKey).toBe(first.split('#')[1]);
+    expect(inviteCode(stored(), 'u-owner')).toBe(first);
+  });
+
+  it('gives a member without the key the bare id, and writes nothing', () => {
+    writeSetting('spaces', readSetting('spaces').map((sp) => (sp.id === 'space-1' ? { ...sp, ownerId: 'u-owner' } : sp)));
+    saveSettings.mockClear();
+    expect(inviteCode(stored(), 'u-member')).toBe('space-1');
+    expect(inviteCode(stored(), '')).toBe('space-1');
+    expect(stored()).not.toHaveProperty('spaceKey');
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('reuses a key the Space holds, for a member as for the owner', () => {
+    const key = 'k'.repeat(43);
+    writeSetting('spaces', readSetting('spaces').map((sp) => (sp.id === 'space-1' ? { ...sp, ownerId: 'u-owner', spaceKey: key } : sp)));
+    expect(inviteCode(stored(), 'u-owner')).toBe(`space-1#${key}`);
+    expect(inviteCode(stored(), 'u-member')).toBe(`space-1#${key}`);
   });
 });
