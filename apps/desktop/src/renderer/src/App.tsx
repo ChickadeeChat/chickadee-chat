@@ -962,23 +962,23 @@ export function App(): React.JSX.Element {
         }
         // A thread with nobody reachable disables its composer; its own placeholder says why.
         chatOff={
-          chat.channel === 'whispers'
-            ? !threadReachable && 'room'
-            : !activeSpace?.spaceKey
-              ? chat.channel
+          !activeSpace?.spaceKey
+            ? (chat.channel === 'whispers' ? 'room' : chat.channel)
+            : chat.channel === 'whispers'
+              ? !threadReachable && 'room'
               : chat.channel === 'space'
                 ? (activeSpace.spaceChatOff ? 'space' : false)
                 : roomChatOff && 'room'
         }
         placeholder={
-          openThread
-            ? threadReachable
-              ? `Whisper to ${threadNames.join(', ')}…`
-              : threadNames.length === 1
-                ? `${threadNames[0]} is offline`
-                : 'Nobody here can be reached'
-            : chat.channel !== 'whispers' && !activeSpace?.spaceKey
-              ? 'Ask the Space owner for a new invite code'
+          !activeSpace?.spaceKey
+            ? 'Ask the Space owner for a new invite code'
+            : openThread
+              ? threadReachable
+                ? `Whisper to ${threadNames.join(', ')}…`
+                : threadNames.length === 1
+                  ? `${threadNames[0]} is offline`
+                  : 'Nobody here can be reached'
               : undefined
         }
         header={
