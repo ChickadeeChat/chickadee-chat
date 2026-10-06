@@ -6,9 +6,8 @@
     "jsx": "react-jsx",
     "types": ["node"],
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
-      "@renderer/*": ["src/renderer/src/*"]
+      "@renderer/*": ["./src/renderer/src/*"]
     }
   },
   "include": [
