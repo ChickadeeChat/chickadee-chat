@@ -3771,6 +3771,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-composer__reply-name,
 .whisper-to__name,
 .whisper-name,
+.whisper-tile__name,
 .chat-msg__whisper-to b,
 .mention-menu__name {
   --person-ink: oklch(from var(--who, var(--accent-ink)) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
@@ -4323,7 +4324,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--text);
 }
 
-.whisper-name {
+.whisper-name,
+.whisper-tile__name {
   color: var(--person-ink);
 }
 

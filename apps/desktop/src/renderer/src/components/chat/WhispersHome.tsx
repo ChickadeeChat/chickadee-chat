@@ -314,7 +314,9 @@ function WhisperPicker({
               <span className="avatar" style={faceStyle(face)}>
                 {face.avatarUrl ? <img src={face.avatarUrl} alt="" /> : c.name.charAt(0).toUpperCase()}
               </span>
-              <span className="whisper-tile__name">{c.name}</span>
+              <span className="whisper-tile__name" style={{ '--who': face.color } as React.CSSProperties}>
+                {c.name}
+              </span>
               {on && <Check size={12} className="whisper-tile__check" />}
             </button>
           );
