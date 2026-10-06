@@ -8917,7 +8917,7 @@ button.space-banner-preview:has(img) {
 }
 
 .seg-btn--soundboard-partial {
-  color: var(--partial);
+  color: var(--accent-ink);
 }
 
 .soundboard-manager__grip {
