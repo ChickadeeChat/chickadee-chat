@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { Fragment, memo } from 'react';
 import { Copy, CornerUpLeft, ImageOff, ImageIcon, Mouth, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
@@ -79,11 +79,25 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   const members = msg.thread ? threadMembers(msg.thread) : [];
   const others = members.filter((m) => m !== msg.userId);
   const otherNames = others.map(nameOf).join(', ');
-  const whisperTag = !preview
-    ? ''
-    : msg.self
-      ? `to ${members.map(nameOf).join(', ')}`
-      : `to you${others.length > 0 ? ` + ${otherNames}` : ''}`;
+  const tagNames = (ids: string[]): React.ReactNode =>
+    ids.map((userId, i) => {
+      const who = identityFor({ ...msg, userId, senderName: 'Someone' });
+      return (
+        <Fragment key={userId}>
+          {i > 0 && ', '}
+          <b style={{ '--who': who.color } as React.CSSProperties}>{who.name}</b>
+        </Fragment>
+      );
+    });
+  // "you" has no --who (we are not a thread member), so it falls back to the app's accent.
+  const whisperTag = !preview ? null : msg.self ? (
+    <>to {tagNames(members)}</>
+  ) : (
+    <>
+      to <b>you</b>
+      {others.length > 0 && <> + {tagNames(others)}</>}
+    </>
+  );
   // The tag is the first thing cut in a narrow header; the tooltip always says it whole.
   const whisperTitle = msg.self
     ? `Whisper to ${members.map(nameOf).join(', ')}`

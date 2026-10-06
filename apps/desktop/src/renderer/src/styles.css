@@ -3492,9 +3492,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow-y: auto;
   overflow-x: hidden;
   /* The gutter is reserved and its width taken off the right inset, as in the
-     sidebar, so content keeps 16px from both panel edges with or without a bar. */
+     sidebar, so content keeps --chat-inset from both panel edges with or without a bar. */
   scrollbar-gutter: stable;
-  padding: var(--s-2) calc(var(--s-4) - var(--scrollbar-w)) var(--s-2) var(--s-4);
+  padding: var(--s-2) calc(var(--chat-inset) - var(--scrollbar-w)) var(--s-2) var(--chat-inset);
   /* Clears the input bar, which overlaps the log's foot by its corner radius. */
   padding-bottom: calc(var(--s-2) + var(--r-2));
   /* Chromium's scroll anchoring fights a manual stick-to-bottom: it re-pins to
@@ -3604,6 +3604,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   --chat-font-scale: calc(var(--chat-font-size, 14) / 13);
   --chat-text: calc(13px * var(--chat-font-scale));
   --chat-indent: calc(24px * var(--chat-font-scale) + var(--s-2));
+  --chat-inset: 14px;
+  /* A whisper card's padding: what keeps its edge 8px in from the panel. */
+  --chat-card-pad: calc(var(--chat-inset) - var(--s-2));
   /* The panel's own font-size exists only so the compact query below, written in
      em, scales with the chat text size; the zero-specificity reset hands children
      back the size they inherited before, so nothing else changes. */
@@ -3659,8 +3662,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-msg--flash::after {
   content: '';
   position: absolute;
-  /* Out to where a whisper card's edge sits: 8px beyond the content, 8px in from the panel. */
-  inset: calc(-1 * var(--s-2));
+  /* Out to where a whisper card's edge sits, 8px in from the panel. */
+  inset: calc(-1 * var(--chat-card-pad));
   border-radius: var(--r-1);
   /* Neutral, so a jump never reads as a whisper (orange) and shows on a whisper card too. */
   background: var(--veil-2);
@@ -3772,6 +3775,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-composer__reply-name,
 .whisper-to__name,
 .whisper-name,
+.chat-msg__whisper-to b,
 .mention-menu__name {
   --person-ink: oklch(from var(--who, var(--accent-ink)) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
 }
@@ -3807,7 +3811,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-msg__actions {
   position: absolute;
   top: 0;
-  right: calc(var(--s-1) + var(--scrollbar-w) - var(--s-4));
+  right: calc(var(--s-1) + var(--scrollbar-w) - var(--chat-inset));
   display: flex;
   gap: 2px;
   padding: 2px;
@@ -4070,15 +4074,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-msg--whisper {
   background: color-mix(in srgb, var(--orange) 9%, transparent);
   border-radius: var(--r-1);
-  margin-left: calc(-1 * var(--s-2));
-  margin-right: calc(-1 * var(--s-2));
-  padding: var(--s-2);
+  margin-left: calc(-1 * var(--chat-card-pad));
+  margin-right: calc(-1 * var(--chat-card-pad));
+  padding: var(--chat-card-pad);
   cursor: pointer;
 }
 
 /* The shorthand above would drop a follow-up line's avatar indent. */
 .chat-msg--follow.chat-msg--whisper {
-  padding-left: calc(var(--chat-indent) + var(--s-2));
+  padding-left: calc(var(--chat-indent) + var(--chat-card-pad));
 }
 
 .chat-msg--whisper .chat-msg__actions {
@@ -4100,7 +4104,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   gap: 3px;
   min-width: 0;
-  font-size: calc(10px * var(--chat-font-scale));
+  font-size: calc(11px * var(--chat-font-scale));
 }
 
 /* Sized with the tag's text, so it scales with the chat font size. */
@@ -4115,6 +4119,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-msg__whisper-to b {
+  color: var(--person-ink);
+  font-weight: var(--fw-2);
 }
 
 .chat-msg__undelivered {
