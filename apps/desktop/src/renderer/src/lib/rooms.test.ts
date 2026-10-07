@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Room, SpaceInfo } from '@chickadee/shared';
+import type { Peer, Room, SpaceInfo, SpacePresence } from '@chickadee/shared';
 import { resetPresence, writePresence } from './presence';
 import { readToasts, resetToasts } from './toasts';
 import type { RoomSend } from './rooms';
@@ -29,7 +29,9 @@ const SPACE: SpaceInfo = {
   ],
 };
 
-const stored = (): Room[] => readSetting('spaces')[0]!.rooms;
+const inRoom = (userId: string, roomId: string | null): SpacePresence => ({ peer: { id: `s-${userId}`, userId } as Peer, roomId });
+
+const stored =(): Room[] => readSetting('spaces')[0]!.rooms;
 const sends: RoomSend[] = [];
 let stop: () => void;
 
@@ -94,6 +96,8 @@ describe('createRoom', () => {
 });
 
 describe('room list writes', () => {
+  beforeEach(() => writeSetting('spaces', [{ ...SPACE, ownerId: 'me' }]));
+
   it('saves an edit and sends exactly one update-rooms while connected', () => {
     rooms.editRoom('general', { label: 'Lobby' });
 
@@ -152,8 +156,41 @@ describe('room list writes', () => {
   });
 });
 
+describe('authority gates', () => {
+  const theirs: Room = { id: 'theirs', label: 'Theirs', icon: 'hash', createdBy: 'them' };
+  beforeEach(() => writeSetting('spaces', [{ ...SPACE, rooms: [...SPACE.rooms, theirs] }]));
+
+  it("writes and emits nothing for a member's edit, feature switch or delete of another's room", () => {
+    rooms.editRoom('theirs', { label: 'Mine now' });
+    rooms.setRoomFeature('theirs', 'chat', false);
+    rooms.deleteRoom('theirs');
+    expect(stored()).toEqual([...SPACE.rooms, theirs]);
+    expect(sends).toEqual([]);
+  });
+
+  it('lets a member change a room they created', () => {
+    writeSetting('spaces', [{ ...SPACE, rooms: [...SPACE.rooms, { ...theirs, createdBy: 'me' }] }]);
+    rooms.editRoom('theirs', { label: 'Mine' });
+    expect(stored().at(-1)!.label).toBe('Mine');
+  });
+
+  it('reorders only for the connected owner', () => {
+    rooms.reorderRoom('gaming', 'general');
+    expect(stored().map((r) => r.id)).toEqual(['general', 'gaming', 'theirs']);
+
+    writeSetting('spaces', [{ ...SPACE, ownerId: 'me' }]);
+    act(() => writePresence((s) => ({ ...s, status: 'reconnecting' })));
+    rooms.reorderRoom('gaming', 'general');
+    expect(stored().map((r) => r.id)).toEqual(['general', 'gaming']);
+    expect(sends).toEqual([]);
+  });
+});
+
 describe('lockRoom', () => {
-  it('sends set-room-lock only while connected', () => {
+  beforeEach(() => writeSetting('spaces', [{ ...SPACE, ownerId: 'me' }]));
+
+  it('sends set-room-lock for an occupied room, only while connected', () => {
+    act(() => writePresence((s) => ({ ...s, spacePresence: [inRoom('a', 'general')] })));
     rooms.lockRoom('general', true);
     expect(sends).toEqual([{ type: 'set-room-lock', room: 'general', locked: true }]);
 
@@ -161,5 +198,55 @@ describe('lockRoom', () => {
     act(() => writePresence((s) => ({ ...s, status: 'reconnecting' })));
     rooms.lockRoom('general', false);
     expect(sends).toEqual([]);
+  });
+
+  it('emits nothing for an empty room', () => {
+    rooms.lockRoom('general', true);
+    expect(sends).toEqual([]);
+  });
+});
+
+describe('roomAuthority', () => {
+  const room: Room = { id: 'r', label: 'R', icon: 'hash', createdBy: 'them' };
+  const ctx: import('./rooms').RoomAuthorityContext = {
+    room,
+    userId: 'me',
+    isOwner: false,
+    isModerator: false,
+    connected: true,
+    currentRoomId: null,
+    othersInRoom: 0,
+    locked: false,
+  };
+  const auth = (over: Partial<typeof ctx>) => rooms.roomAuthority('r', { ...ctx, ...over });
+
+  it('offers a lock only when the room is occupied and we are connected', () => {
+    expect(auth({ isOwner: true }).canLock).toBe(false);
+    expect(auth({ isOwner: true, othersInRoom: 1 }).canLock).toBe(true);
+    expect(auth({ isOwner: true, othersInRoom: 1, connected: false }).canLock).toBe(false);
+  });
+
+  it('lets a moderator lock only their own room, and the owner any occupied one', () => {
+    expect(auth({ isModerator: true, othersInRoom: 1 }).canLock).toBe(false);
+    expect(auth({ isModerator: true, currentRoomId: 'r' }).canLock).toBe(true);
+    expect(auth({ isOwner: true, othersInRoom: 2 }).canLock).toBe(true);
+    expect(auth({ othersInRoom: 2 }).canLock).toBe(false);
+  });
+
+  it('lets a member manage only a room they created, and the owner every room', () => {
+    expect(auth({}).canManage).toBe(false);
+    expect(auth({ room: { ...room, createdBy: 'me' } }).canManage).toBe(true);
+    expect(auth({ isOwner: true }).canManage).toBe(true);
+    expect(auth({ room: undefined, isOwner: true }).canManage).toBe(false);
+  });
+
+  it('counts us in the current room, and never an offline member', () => {
+    expect(auth({ othersInRoom: 2, currentRoomId: 'r' }).occupancy).toBe(3);
+    expect(auth({ othersInRoom: 2 }).occupancy).toBe(2);
+
+    act(() => writePresence((s) => ({ ...s, spacePresence: [inRoom('a', 'general'), inRoom('b', null), inRoom('me', 'general')] })));
+    expect(rooms.readRoomAuthority('general').occupancy).toBe(1);
+    current.joinRoom('general');
+    expect(rooms.readRoomAuthority('general').occupancy).toBe(2);
   });
 });

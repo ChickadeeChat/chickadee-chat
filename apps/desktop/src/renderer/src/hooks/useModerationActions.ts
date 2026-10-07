@@ -1,5 +1,5 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
-import { canManageRoom, canModerate, type ModAction, type NonMirrorMessage, type Room } from '@chickadee/shared';
+import { canModerate, type ModAction, type NonMirrorMessage } from '@chickadee/shared';
 import { playCue } from '../lib/sfx';
 import { usePresence } from './usePresence';
 import type { UserMenuTarget } from '../components/UserContextMenu';
@@ -22,7 +22,6 @@ export interface ModerationActions {
   kickFromSpace: (targetUserId: string) => void;
   banUser: (targetUserId: string) => void;
   unbanUser: (targetUserId: string) => void;
-  toggleRoomLock: (roomId: string, locked: boolean) => void;
   /** Server-side, room-scoped and ephemeral — unrelated to the local soundboardMutedUsers list. */
   toggleSoundboardMute: (targetUserId: string, muted: boolean) => void;
   toggleSpaceLock: (locked: boolean) => void;
@@ -35,7 +34,6 @@ export interface ModerationActions {
    * `inMyRoom` means the target, or the room a lock names, is the room we are in.
    */
   can: (action: ModAction, subject: { userId?: string; inMyRoom: boolean }) => boolean;
-  canManageRoom: (room: Room) => boolean;
 }
 
 // Owner (gold) is space-wide and persisted; moderator (silver) is the current
@@ -81,10 +79,6 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     (targetUserId: string) => send({ type: 'unban-user', userId: targetUserId }),
     [send],
   );
-  const toggleRoomLock = useCallback(
-    (roomId: string, locked: boolean) => send({ type: 'set-room-lock', room: roomId, locked }),
-    [send],
-  );
   const toggleSoundboardMute = useCallback(
     (targetUserId: string, muted: boolean) => {
       send({ type: 'set-soundboard-mute', userId: targetUserId, muted });
@@ -124,10 +118,6 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
       }),
     [amOwner, amModerator, ownerUserId, userId],
   );
-  const canManage = useCallback(
-    (room: Room): boolean => canManageRoom(room, { isOwner: amOwner, userId }),
-    [amOwner, userId],
-  );
 
   return {
     ownerUserId,
@@ -142,13 +132,11 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     kickFromSpace,
     banUser,
     unbanUser,
-    toggleRoomLock,
     toggleSpaceLock,
     setSpaceSharedFoldersOff,
     setSpaceChatOff,
     transferOwnership,
     saveSpaceFallbacks,
     can,
-    canManageRoom: canManage,
   };
 }

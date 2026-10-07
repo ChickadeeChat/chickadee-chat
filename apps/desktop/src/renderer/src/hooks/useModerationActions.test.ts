@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import type { Peer, Room } from '@chickadee/shared';
+import type { Peer } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
 import { useModerationActions, type ModerationActionsArgs } from './useModerationActions';
 
@@ -57,13 +57,5 @@ describe('useModerationActions', () => {
     const { can } = actions({});
     expect(can('kick-room', { userId: 'them', inMyRoom: true })).toBe(false);
     expect(can('lock-room', { inMyRoom: true })).toBe(false);
-  });
-
-  it('lets the owner manage every room and a member only one they created', () => {
-    const mine: Room = { id: 'mine', label: 'Mine', icon: 'sofa', createdBy: 'me' };
-    const theirs: Room = { id: 'theirs', label: 'Theirs', icon: 'dice', createdBy: 'them' };
-    expect(actions({ spaceOwnerId: 'me' }).canManageRoom(theirs)).toBe(true);
-    expect(actions({}).canManageRoom(mine)).toBe(true);
-    expect(actions({}).canManageRoom(theirs)).toBe(false);
   });
 });

@@ -13,7 +13,6 @@ let writeSetting: typeof import('../lib/settings').writeSetting;
 let patchSpace: typeof import('../lib/spaceRecord').patchSpace;
 let ensureSpaceIdentityToken: typeof import('../lib/spaceRecord').ensureSpaceIdentityToken;
 let joinRoom: typeof import('../lib/currentRoom').joinRoom;
-let lockRoom: typeof import('../lib/rooms').lockRoom;
 let createRoom: typeof import('../lib/rooms').createRoom;
 let readCurrentRoom: typeof import('../lib/currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('../lib/currentRoom').resetCurrentRoom;
@@ -29,7 +28,7 @@ beforeAll(async () => {
   ({ readSetting, writeSetting } = await import('../lib/settings'));
   ({ patchSpace, ensureSpaceIdentityToken } = await import('../lib/spaceRecord'));
   ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('../lib/currentRoom'));
-  ({ lockRoom, createRoom } = await import('../lib/rooms'));
+  ({ createRoom } = await import('../lib/rooms'));
 });
 
 const ROOMS: Room[] = [
@@ -71,12 +70,12 @@ afterEach(cleanup);
 describe('useSpaces — room sends', () => {
   it('forwards what lib/rooms emits to signaling.send, and stops when unmounted', () => {
     const { unmount } = mount();
-    act(() => lockRoom('general', true));
-    expect(send).toHaveBeenCalledWith({ type: 'set-room-lock', room: 'general', locked: true });
+    act(() => void createRoom({ label: 'Raid', icon: 'hash' }));
+    expect(send).toHaveBeenCalledWith({ type: 'update-rooms', spaceId: 'space-1', rooms: stored().rooms });
 
     send.mockClear();
     unmount();
-    lockRoom('general', false);
+    createRoom({ label: 'Other', icon: 'hash' });
     expect(send).not.toHaveBeenCalled();
   });
 });

@@ -15,7 +15,7 @@ import {
 import { useAutoIdle } from './hooks/useAutoIdle';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { clickRoom, leaveRoom } from './lib/currentRoom';
-import { createRoom, deleteRoom, editRoom, mayCreateRoom, reorderRoom, setRoomFeature, type RoomDraft } from './lib/rooms';
+import { createRoom, deleteRoom, editRoom, lockRoom, mayCreateRoom, readRoomAuthority, reorderRoom, setRoomFeature, type RoomDraft } from './lib/rooms';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useChat } from './hooks/useChat';
@@ -31,6 +31,7 @@ import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
 import { useModerationActions } from './hooks/useModerationActions';
+import { useMayReorderRooms } from './hooks/useRoomAuthority';
 import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync } from './hooks/useProfileSync';
 import { useFileTransferGlue } from './hooks/useFileTransferGlue';
@@ -389,7 +390,6 @@ export function App(): React.JSX.Element {
     kickFromSpace,
     banUser,
     unbanUser,
-    toggleRoomLock,
     toggleSoundboardMute,
     toggleSpaceLock,
     setSpaceSharedFoldersOff,
@@ -397,19 +397,13 @@ export function App(): React.JSX.Element {
     transferOwnership,
     saveSpaceFallbacks,
     can,
-    canManageRoom,
   } = useModerationActions({
     spaceOwnerId: activeSpace?.ownerId ?? null,
     userId,
     send: signaling.send,
   });
 
-  // Only an OCCUPIED room: the server no-ops an empty one, since nothing would
-  // ever clear its lock. One rule for the menu and Room Settings.
-  const canLockRoom = (roomId: string): boolean =>
-    status === 'connected' &&
-    can('lock-room', { inMyRoom: roomId === currentRoomId }) &&
-    (roomId === currentRoomId || users.some((u) => u.roomId === roomId));
+  const mayReorder = useMayReorderRooms();
 
   useSpaceSync({
     subscribe: signaling.subscribe,
@@ -1077,8 +1071,8 @@ export function App(): React.JSX.Element {
           }}
           onRoomSettings={setRoomSettingsTarget}
           onDeleteRoom={deleteRoom}
-          canManageRoom={canManageRoom}
-          canLockRoom={canLockRoom}
+          canManageRoom={(room) => readRoomAuthority(room.id).canManage}
+          canLockRoom={(id) => readRoomAuthority(id).canLock}
           users={users}
           online={status === 'connected'}
           onOpenSettings={() => openSettings('profile')}
@@ -1109,9 +1103,9 @@ export function App(): React.JSX.Element {
           moderatorUserId={moderatorUserId}
           amOwner={amOwner}
           // An offline edit is only saved; the server's list wins on the next join, so a drag would silently revert.
-          onReorderRooms={amOwner && status === 'connected' ? reorderRoom : undefined}
+          onReorderRooms={mayReorder ? reorderRoom : undefined}
           lockedRoomIds={lockedRooms}
-          onToggleRoomLock={toggleRoomLock}
+          onToggleRoomLock={lockRoom}
           onToggleRoomFeature={setRoomFeature}
           onUserContextMenu={openUserMenu}
           footer={
@@ -1468,19 +1462,19 @@ export function App(): React.JSX.Element {
 
       {roomSettingsRoom && (() => {
         const room = roomSettingsRoom;
-        const inThisRoom = room.id === currentRoomId;
+        const authority = readRoomAuthority(room.id);
         return (
           <Suspense fallback={null}>
             <RoomSettingsModal
               room={room}
-              occupancy={users.filter((u) => u.roomId === room.id).length + (inThisRoom ? 1 : 0)}
-              canManage={canManageRoom(room)}
-              canModerate={can('lock-room', { inMyRoom: inThisRoom })}
-              canLock={canLockRoom(room.id)}
+              occupancy={authority.occupancy}
+              canManage={authority.canManage}
+              canModerate={authority.canModerate}
+              canLock={authority.canLock}
               isLive={status === 'connected'}
-              locked={lockedRooms.includes(room.id)}
+              locked={authority.locked}
               onUpdate={(patch) => editRoom(room.id, patch)}
-              onToggleLock={(locked) => toggleRoomLock(room.id, locked)}
+              onToggleLock={(locked) => lockRoom(room.id, locked)}
               onToggleFeature={(feature, enabled) => setRoomFeature(room.id, feature, enabled)}
               onClearChat={() => chat.clearRoom(room.id)}
               onDelete={() => deleteRoom(room.id)}

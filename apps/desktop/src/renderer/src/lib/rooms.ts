@@ -1,4 +1,4 @@
-import { withRoomFeature, type ClientMessage, type Room, type RoomFeature } from '@chickadee/shared';
+import { canManageRoom, canModerate, withRoomFeature, type ClientMessage, type Room, type RoomFeature } from '@chickadee/shared';
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
 import { readPresence } from './presence';
 import { moveRoom } from './spaceOps';
@@ -27,6 +27,66 @@ function emit(message: RoomSend): void {
 }
 
 const connected = (): boolean => readPresence().status === 'connected';
+
+export interface RoomAuthority {
+  canManage: boolean;
+  canModerate: boolean;
+  canLock: boolean;
+  locked: boolean;
+  /** People inside right now, self included. */
+  occupancy: number;
+}
+
+export interface RoomAuthorityContext {
+  room: Room | undefined;
+  userId: string;
+  isOwner: boolean;
+  isModerator: boolean;
+  connected: boolean;
+  currentRoomId: string | null;
+  /** Everyone else in the room; an offline member's entry carries roomId null. */
+  othersInRoom: number;
+  locked: boolean;
+}
+
+export function roomAuthority(roomId: string, ctx: RoomAuthorityContext): RoomAuthority {
+  const here = roomId === ctx.currentRoomId;
+  const occupancy = ctx.othersInRoom + (here ? 1 : 0);
+  const moderate = canModerate('lock-room', {
+    isOwner: ctx.isOwner,
+    isModerator: ctx.isModerator,
+    inActorRoom: here,
+    targetIsOwner: false,
+    targetIsSelf: false,
+  });
+  return {
+    canManage: !!ctx.room && canManageRoom(ctx.room, { isOwner: ctx.isOwner, userId: ctx.userId }),
+    canModerate: moderate,
+    // The server no-ops an empty room's lock, since nothing would ever clear it.
+    canLock: ctx.connected && moderate && occupancy > 0,
+    locked: ctx.locked,
+    occupancy,
+  };
+}
+
+export function readRoomAuthority(roomId: string): RoomAuthority {
+  const { rooms, userId, isOwner } = readActiveSpace();
+  const { status, spacePresence, lockedRooms, selfId, moderatorId } = readPresence();
+  return roomAuthority(roomId, {
+    room: rooms.find((r) => r.id === roomId),
+    userId,
+    isOwner,
+    isModerator: selfId != null && moderatorId === selfId,
+    connected: status === 'connected',
+    currentRoomId: readCurrentRoom(),
+    othersInRoom: spacePresence.filter((p) => p.peer.userId !== userId && p.roomId === roomId).length,
+    locked: lockedRooms.includes(roomId),
+  });
+}
+
+export function mayReorderRooms(): boolean {
+  return readActiveSpace().isOwner && connected();
+}
 
 /**
  * Saves a change to the active Space's room list, and sends it while connected.
@@ -90,23 +150,27 @@ function patchRoom(id: string, patch: Partial<Room>): void {
 }
 
 export function editRoom(id: string, patch: RoomPatch): void {
+  if (!readRoomAuthority(id).canManage) return;
   patchRoom(id, patch);
 }
 
 export function setRoomFeature(id: string, feature: RoomFeature, enabled: boolean): void {
+  if (!readRoomAuthority(id).canManage) return;
   const room = readActiveSpace().rooms.find((r) => r.id === id);
   patchRoom(id, { featuresOff: withRoomFeature(room?.featuresOff, feature, enabled) });
 }
 
 export function reorderRoom(id: string, beforeId: string | null): void {
+  if (!mayReorderRooms()) return;
   writeRooms((current) => moveRoom(current, id, beforeId));
 }
 
 export function deleteRoom(id: string): void {
+  if (!readRoomAuthority(id).canManage) return;
   writeRooms((current) => current.filter((r) => r.id !== id));
   if (id === readCurrentRoom()) leaveRoom();
 }
 
 export function lockRoom(id: string, locked: boolean): void {
-  if (connected()) emit({ type: 'set-room-lock', room: id, locked });
+  if (readRoomAuthority(id).canLock) emit({ type: 'set-room-lock', room: id, locked });
 }
