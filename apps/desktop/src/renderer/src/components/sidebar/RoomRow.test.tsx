@@ -6,6 +6,8 @@ import type { Peer, Room, ServerMessage } from '@chickadee/shared';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { applyPresenceUpdate } from '../../hooks/presenceReducer';
 import { resetPresence, writePresence } from '../../lib/presence';
+import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
+import { writeSettings } from '../../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../../lib/transmit';
 import { RoomAvatar, RoomRow } from './RoomRow';
 
@@ -25,13 +27,20 @@ const speak = (userId: string): void =>
     ),
   );
 
+const room: Room = { id: 'duo', label: 'Duo', icon: 'sofa', userLimit: 2 };
+
 beforeEach(() => {
   resetPresence();
   resetTransmitting();
+  resetCurrentRoom();
   writePresence((s) => ({ ...s, peers: [member('a'), member('b')] }));
+  writeSettings({ spaces: [{ id: 's', name: 'S', rooms: [room] }], activeSpaceId: 's', compactMode: false });
 });
 
-const room: Room = { id: 'duo', label: 'Duo', icon: 'sofa', userLimit: 2 };
+/** Who the server says is in `duo`, which is where the row's count and the join rules read from. */
+const present = (...ids: string[]): void =>
+  act(() => writePresence((s) => ({ ...s, spacePresence: ids.map((id) => ({ peer: member(id), roomId: 'duo' })) })));
+const lockDuo = (): void => act(() => writePresence((s) => ({ ...s, lockedRooms: ['duo'] })));
 
 const inside = (id: string): SpaceUser => ({
   id,
@@ -47,7 +56,6 @@ const inside = (id: string): SpaceUser => ({
 
 const baseProps = {
   room,
-  currentRoomId: null,
   users: [] as SpaceUser[],
   selfName: 'Me',
   selfInitial: 'M',
@@ -55,7 +63,6 @@ const baseProps = {
   selfStatus: 'online' as const,
   mutedUserIds: new Set<string>(),
   onTogglePeerMute: vi.fn(),
-  onSelectRoom: vi.fn(),
   onContextMenu: vi.fn(),
   onRoomSettings: vi.fn(),
 };
@@ -65,7 +72,8 @@ const refused = (c: HTMLElement, selector: string): boolean =>
 
 describe('RoomRow refusal flash', () => {
   it('flashes the lock when the click is refused for it, until the flash ends', () => {
-    const { container } = render(<RoomRow {...baseProps} locked onSelectRoom={() => 'room-locked'} />);
+    lockDuo();
+    const { container } = render(<RoomRow {...baseProps} />);
 
     fireEvent.click(container.querySelector('.room-row__main')!);
     expect(refused(container, '.room-row__lock')).toBe(true);
@@ -75,17 +83,16 @@ describe('RoomRow refusal flash', () => {
   });
 
   it('flashes the count, not the lock, when the room is full', () => {
-    const { container } = render(
-      <RoomRow {...baseProps} locked users={[inside('a'), inside('b')]} onSelectRoom={() => 'room-full'} />,
-    );
+    present('a', 'b');
+    const { container } = render(<RoomRow {...baseProps} users={[inside('a'), inside('b')]} />);
 
     fireEvent.click(container.querySelector('.room-row__main')!);
     expect(refused(container, '.room-row__count')).toBe(true);
-    expect(refused(container, '.room-row__lock')).toBe(false);
+    expect(container.querySelector('.room-row__lock')).toBeNull();
   });
 
   it('flashes nothing for a click it accepted', () => {
-    const { container } = render(<RoomRow {...baseProps} locked onSelectRoom={() => undefined} />);
+    const { container } = render(<RoomRow {...baseProps} />);
 
     fireEvent.click(container.querySelector('.room-row__main')!);
     expect(container.querySelector('.room-row__refused')).toBeNull();
@@ -96,9 +103,8 @@ describe('RoomRow speaking outline', () => {
   it('outlines a speaking member, and ourselves while we transmit, in the room we are in', () => {
     speak('a');
     act(() => writeTransmitting(true));
-    const { container } = render(
-      <RoomRow {...baseProps} currentRoomId="duo" users={[inside('a'), inside('b')]} />,
-    );
+    act(() => void joinRoom('duo'));
+    const { container } = render(<RoomRow {...baseProps} users={[inside('a'), inside('b')]} />);
     const speaking = [...container.querySelectorAll('.room-row__avatar--speaking')].map((el) => el.textContent);
     expect(speaking).toEqual(['M', 'A']);
   });
@@ -151,6 +157,7 @@ describe('RoomRow capacity count', () => {
   });
 
   it('renders count without empty class for room with users', () => {
+    present('a');
     const { container } = render(<RoomRow {...baseProps} users={[inside('a')]} />);
     const count = container.querySelector('.room-row__count');
     expect(count).not.toBeNull();
@@ -187,9 +194,10 @@ describe('RoomRow switched-off features', () => {
 describe('RoomRow in the mini rail', () => {
   // 48px cannot show everyone in the room, so the rail leaves the strip out.
   it('names the tile, carries the count and lock in its tooltip, and has no avatar strip', () => {
-    const { container } = render(
-      <RoomRow {...baseProps} mini locked currentRoomId="duo" users={[inside('a')]} />,
-    );
+    present('a');
+    act(() => void joinRoom('duo'));
+    lockDuo();
+    const { container } = render(<RoomRow {...baseProps} mini users={[inside('a')]} />);
     const main = container.querySelector('.room-row__main')!;
     expect(main.getAttribute('aria-label')).toBe('Duo');
     expect(main.getAttribute('title')).toBe('Duo (2/2), locked');

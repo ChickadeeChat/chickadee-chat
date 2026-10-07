@@ -1,14 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { Room, SpaceInfo } from '@chickadee/shared';
-import { writeSettings } from '../lib/settings';
+import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { resetPresence } from '../lib/presence';
+import { deleteRoom } from '../lib/rooms';
+import { store, writeSettings } from '../lib/settings';
 import { Sidebar } from './Sidebar';
 
 afterEach(cleanup);
 
 beforeEach(() => {
-  writeSettings({ displayName: 'Zed', accentColor: '#123456', avatarDataUrl: null, status: 'online', compactMode: false });
+  resetPresence();
+  resetCurrentRoom();
+  joinRoom('general');
+  writeSettings({ displayName: 'Zed', accentColor: '#123456', avatarDataUrl: null, status: 'online', compactMode: false, spaces: [{ ...space, ownerId: store.getUserId() }], activeSpaceId: 'space-1' });
+  joinRoom('general');
 });
 
 const general: Room = { id: 'general', label: 'General', icon: 'hash' } as Room;
@@ -16,13 +23,8 @@ const space: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [general] };
 
 const props = {
   rooms: [general],
-  currentRoomId: 'general',
-  onSelectRoom: () => undefined,
   onCreateRoom: vi.fn(),
   onRoomSettings: vi.fn(),
-  onDeleteRoom: vi.fn(),
-  canManageRoom: () => false,
-  canLockRoom: () => false,
   users: [],
   online: true,
   onOpenSettings: vi.fn(),
@@ -41,7 +43,6 @@ const props = {
   arrivedUserIds: new Set<string>(),
   mutedUserIds: new Set<string>(),
   onTogglePeerMute: vi.fn(),
-  onLeaveRoom: vi.fn(),
 };
 
 describe('Sidebar', () => {
@@ -54,5 +55,16 @@ describe('Sidebar', () => {
     act(() => writeSettings({ displayName: 'Yan', accentColor: '#654321' }));
     expect(strip().textContent).toBe('Y');
     expect(strip().innerHTML).toContain('rgb(101, 67, 33)');
+  });
+
+  it('closes a room menu when its room is deleted underneath it', () => {
+    const { container, rerender } = render(<Sidebar {...props} />);
+    fireEvent.contextMenu(container.querySelector('.room-row__main')!);
+    expect(container.textContent).toContain('Delete room');
+
+    act(() => deleteRoom('general'));
+    rerender(<Sidebar {...props} rooms={[]} />);
+
+    expect(container.textContent).not.toContain('Delete room');
   });
 });

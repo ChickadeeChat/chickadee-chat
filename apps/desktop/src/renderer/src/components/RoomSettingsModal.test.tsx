@@ -1,47 +1,49 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { Room } from '@chickadee/shared';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Peer, Room } from '@chickadee/shared';
+import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { resetPresence, writePresence } from '../lib/presence';
+import { readSetting, store, writeSettings } from '../lib/settings';
 import { RoomSettingsModal } from './RoomSettingsModal';
 
 afterEach(cleanup);
 
 const room: Room = { id: 'gaming', label: 'Gaming', icon: 'sofa' };
 
-const baseProps = {
-  room,
-  occupancy: 0,
-  canManage: true,
-  canModerate: true,
-  canLock: false,
-  isLive: true,
-  locked: false,
-  onUpdate: vi.fn(),
-  onToggleLock: vi.fn(),
-  onToggleFeature: vi.fn(),
-  onClearChat: vi.fn(),
-  onDelete: vi.fn(),
-  onClose: vi.fn(),
+const seed = (rooms: Room[], owner = true): void =>
+  writeSettings({ spaces: [{ id: 's', name: 'S', ...(owner ? { ownerId: store.getUserId() } : {}), rooms }], activeSpaceId: 's' });
+const stored = (): Room[] => readSetting('spaces')[0]!.rooms;
+const mount = (r: Room = room, extra: { onClearChat?: () => void; onClose?: () => void } = {}) => {
+  const onClose = extra.onClose ?? vi.fn();
+  render(<RoomSettingsModal room={r} onClearChat={extra.onClearChat ?? vi.fn()} onClose={onClose} />);
+  return { onClose };
 };
+
+beforeEach(() => {
+  resetPresence();
+  resetCurrentRoom();
+  writePresence((s) => ({ ...s, status: 'connected' }));
+  seed([room]);
+});
 
 describe('RoomSettingsModal', () => {
   it('arms Delete Room before deleting, then closes', () => {
-    const onDelete = vi.fn();
-    const onClose = vi.fn();
-    render(<RoomSettingsModal {...baseProps} onDelete={onDelete} onClose={onClose} />);
+    const { onClose } = mount();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Room' }));
-    expect(onDelete).not.toHaveBeenCalled();
+    expect(stored()).toHaveLength(1);
 
     const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete?' }));
     later.mockRestore();
-    expect(onDelete).toHaveBeenCalled();
+    expect(stored()).toEqual([]);
     expect(onClose).toHaveBeenCalled();
   });
 
   it('gives someone without authority a read-only name and features, no Delete and no Moderation tab', () => {
-    render(<RoomSettingsModal {...baseProps} canManage={false} canModerate={false} />);
+    seed([room], false);
+    mount();
     expect(screen.queryByRole('button', { name: 'Delete Room' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Moderation' })).toBeNull();
     expect((screen.getByLabelText('Room name') as HTMLInputElement).disabled).toBe(true);
@@ -50,30 +52,49 @@ describe('RoomSettingsModal', () => {
     }
   });
 
-  it('commits a trimmed name, and sends nothing when the name did not change', () => {
-    const onUpdate = vi.fn();
-    render(<RoomSettingsModal {...baseProps} onUpdate={onUpdate} />);
+  it('commits a trimmed name, and saves nothing when the name did not change', () => {
+    mount();
     const input = screen.getByLabelText('Room name');
 
     fireEvent.change(input, { target: { value: '  Gaming ' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onUpdate).not.toHaveBeenCalled();
+    expect(stored()[0]!.label).toBe('Gaming');
 
     fireEvent.change(input, { target: { value: ' Raid Night ' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onUpdate).toHaveBeenCalledWith({ label: 'Raid Night' });
+    expect(stored()[0]!.label).toBe('Raid Night');
   });
 
   it('never offers a user limit below the people already inside', () => {
-    const { container } = render(<RoomSettingsModal {...baseProps} occupancy={4} />);
-    fireEvent.click(container.querySelector('.custom-select__trigger')!);
-    const options = Array.from(container.querySelectorAll('.custom-select__menu .menu-item')).map((o) => o.textContent);
+    act(() =>
+      writePresence((s) => ({
+        ...s,
+        spacePresence: ['a', 'b', 'c', 'd'].map((id) => ({ peer: { id: `s-${id}`, userId: id } as Peer, roomId: 'gaming' })),
+      })),
+    );
+    const { baseElement } = render(<RoomSettingsModal room={room} onClearChat={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(baseElement.querySelector('.custom-select__trigger')!);
+    const options = Array.from(baseElement.querySelectorAll('.custom-select__menu .menu-item')).map((o) => o.textContent);
     expect(options).toEqual(['8 users (max)', '7 users', '6 users', '5 users', '4 users']);
+  });
+
+  it('counts us in the room we are in', () => {
+    act(() =>
+      writePresence((s) => ({
+        ...s,
+        spacePresence: ['a', 'b'].map((id) => ({ peer: { id: `s-${id}`, userId: id } as Peer, roomId: 'gaming' })),
+      })),
+    );
+    act(() => void joinRoom('gaming'));
+    const { baseElement } = render(<RoomSettingsModal room={room} onClearChat={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(baseElement.querySelector('.custom-select__trigger')!);
+    const options = Array.from(baseElement.querySelectorAll('.custom-select__menu .menu-item')).map((o) => o.textContent);
+    expect(options.at(-1)).toBe('3 users');
   });
 
   it('arms Clear history before clearing', () => {
     const onClearChat = vi.fn();
-    render(<RoomSettingsModal {...baseProps} onClearChat={onClearChat} />);
+    mount(room, { onClearChat });
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear history' }));
     expect(onClearChat).not.toHaveBeenCalled();
@@ -85,21 +106,22 @@ describe('RoomSettingsModal', () => {
   });
 
   it('says why the lock is unavailable on an empty room', () => {
-    render(<RoomSettingsModal {...baseProps} />);
+    mount();
     fireEvent.click(screen.getByRole('button', { name: 'Moderation' }));
     expect(screen.getByText(/Nobody is inside/)).toBeTruthy();
   });
 
   it('switches each saved feature on its own, empty room or not, showing the ones already off as off', () => {
-    const onToggleFeature = vi.fn();
-    render(<RoomSettingsModal {...baseProps} room={{ ...room, featuresOff: ['reactions'] }} onToggleFeature={onToggleFeature} />);
+    const quiet: Room = { ...room, featuresOff: ['reactions'] };
+    seed([quiet]);
+    mount(quiet);
     const switches = screen.getAllByRole('switch');
     // Soundboard, chat and reactions, in that order.
     expect(switches.map((s) => s.getAttribute('aria-checked'))).toEqual(['true', 'true', 'false']);
 
     fireEvent.click(switches[1]!);
-    expect(onToggleFeature).toHaveBeenCalledWith('chat', false);
+    expect(stored()[0]!.featuresOff).toEqual(['chat', 'reactions']);
     fireEvent.click(switches[2]!);
-    expect(onToggleFeature).toHaveBeenCalledWith('reactions', true);
+    expect(stored()[0]!.featuresOff).toEqual(['chat']);
   });
 });

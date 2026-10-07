@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { VolumeX, Lock, Settings } from 'lucide-react';
 import { roomCapacity, type Room } from '@chickadee/shared';
-import type { RoomRefusal } from '../../lib/currentRoom';
+import { clickRoom, type RoomRefusal } from '../../lib/currentRoom';
+import { useCurrentRoom } from '../../hooks/useCurrentRoom';
+import { useRoomAuthority } from '../../hooks/useRoomAuthority';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { usePresence } from '../../hooks/usePresence';
 import { useTransmitting } from '../../hooks/useTransmitting';
@@ -11,7 +13,6 @@ import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 
 interface RoomRowProps {
   room: Room;
-  currentRoomId: string | null;
   users: SpaceUser[];
   selfName: string;
   selfInitial: string;
@@ -22,11 +23,8 @@ interface RoomRowProps {
   onTogglePeerMute: (userId: string) => void;
   /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
-  onSelectRoom: (id: string) => RoomRefusal | undefined;
   onContextMenu: (room: Room, x: number, y: number) => void;
   onRoomSettings: (roomId: string) => void;
-  /** Whether this room is currently locked to new entrants (moderation). */
-  locked?: boolean;
   /** The mini rail: an icon tile, its name and count in the tooltip. */
   mini?: boolean;
   onDragStart?: (id: string, e: React.PointerEvent) => void;
@@ -36,7 +34,6 @@ interface RoomRowProps {
 
 export function RoomRow({
   room: r,
-  currentRoomId,
   users,
   selfName,
   selfInitial,
@@ -46,16 +43,15 @@ export function RoomRow({
   mutedUserIds,
   onTogglePeerMute,
   onUserContextMenu,
-  onSelectRoom,
   onContextMenu,
   onRoomSettings,
-  locked = false,
   mini = false,
   onDragStart,
   dragging = false,
   dropEdge = null,
 }: RoomRowProps): React.JSX.Element {
-  const active = r.id === currentRoomId;
+  const active = r.id === useCurrentRoom();
+  const { locked, occupancy } = useRoomAuthority(r.id);
   // Cleared when the flash ends, so a lock icon that mounts later can't replay it.
   const [refused, setRefused] = useState<RoomRefusal | null>(null);
 
@@ -78,7 +74,6 @@ export function RoomRow({
   }
 
   const cap = roomCapacity(r);
-  const occupancy = roomUsers.length;
   const full = occupancy >= cap;
 
   return (
@@ -92,7 +87,7 @@ export function RoomRow({
         title={mini ? `${r.label} (${occupancy}/${cap})${locked ? ', locked' : ''}` : undefined}
         aria-label={mini ? r.label : undefined}
         onPointerDown={onDragStart && ((e) => onDragStart(r.id, e))}
-        onClick={() => setRefused(onSelectRoom(r.id) ?? null)}
+        onClick={() => setRefused(clickRoom(r.id) ?? null)}
         onAnimationEnd={() => setRefused(null)}
         onContextMenu={(e) => {
           e.preventDefault();

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, ChevronDown } from 'lucide-react';
-import { type Room, type RoomFeature, type SpaceInfo } from '@chickadee/shared';
+import { type Room, type SpaceInfo } from '@chickadee/shared';
 
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSetting } from '../hooks/useSetting';
@@ -10,7 +10,10 @@ import { useSidebarResize } from '../hooks/useSidebarResize';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { dragSidebar, toggleSidebarRail } from '../lib/panelLayout';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
-import type { RoomRefusal } from '../lib/currentRoom';
+import { leaveRoom } from '../lib/currentRoom';
+import { mayCreateRoom, reorderRoom } from '../lib/rooms';
+import { useCurrentRoom } from '../hooks/useCurrentRoom';
+import { useMayReorderRooms } from '../hooks/useRoomAuthority';
 import { RoomRow } from './sidebar/RoomRow';
 import { useRoomDrag } from '../hooks/useRoomDrag';
 import { FriendRow } from './sidebar/FriendRow';
@@ -19,17 +22,8 @@ import { RoomContextMenu } from './sidebar/RoomContextMenu';
 
 interface SidebarProps {
   rooms: Room[];
-  currentRoomId: string | null;
-  /** Reports a refusal back, so the row can flash what refused it. */
-  onSelectRoom: (id: string) => RoomRefusal | undefined;
   onCreateRoom: () => void;
   onRoomSettings: (roomId: string) => void;
-  onDeleteRoom: (id: string) => void;
-  /** Room governance: whether the local user may edit/delete this room
-   *  (owner: all rooms; member: only the one they created). */
-  canManageRoom: (room: Room) => boolean;
-  /** Live lock authority, shared with Room Settings so the two can't disagree. */
-  canLockRoom: (roomId: string) => boolean;
   users: SpaceUser[];
   online: boolean;
   onOpenSettings: () => void;
@@ -55,8 +49,6 @@ interface SidebarProps {
   mutedUserIds: Set<string>;
   /** Toggle silence for a peer by stable userId (compact avatar click). */
   onTogglePeerMute: (userId: string) => void;
-  /** Leave the current room (compact Leave mini-button). */
-  onLeaveRoom: () => void;
   /** Start a P2P file transfer to a space member (USERS-row hover button). */
   onSendFile?: (userId: string) => void;
   /** OS files dropped onto a USERS row (multiple files = one batch). */
@@ -76,14 +68,6 @@ interface SidebarProps {
   moderatorUserId?: string | null;
   /** Whether the local user owns the active Space. */
   amOwner?: boolean;
-  /** Drops room `id` before `beforeId` (null = end). Owner only, while connected. */
-  onReorderRooms?: (id: string, beforeId: string | null) => void;
-  /** Bare ids of rooms currently locked to new entrants. */
-  lockedRoomIds?: string[];
-  /** Lock/unlock a room (owner any active room; moderator their own). */
-  onToggleRoomLock?: (roomId: string, locked: boolean) => void;
-  /** Saved room settings, so they take the same authority as the room's name. */
-  onToggleRoomFeature?: (roomId: string, feature: RoomFeature, enabled: boolean) => void;
   /** Open the moderation context menu for a USERS-list entry (right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   /** Compact-dock slot above the self card: toasts, the transfer tray and the live
@@ -94,13 +78,8 @@ interface SidebarProps {
 
 export function Sidebar({
   rooms,
-  currentRoomId,
-  onSelectRoom,
   onCreateRoom,
   onRoomSettings,
-  onDeleteRoom,
-  canManageRoom,
-  canLockRoom,
   users,
   online,
   onOpenSettings,
@@ -122,7 +101,6 @@ export function Sidebar({
   arrivedUserIds,
   mutedUserIds,
   onTogglePeerMute,
-  onLeaveRoom,
   onSendFile,
   onDropFiles,
   browsableUserIds,
@@ -132,10 +110,6 @@ export function Sidebar({
   ownerUserId,
   moderatorUserId,
   amOwner = false,
-  onReorderRooms,
-  lockedRoomIds,
-  onToggleRoomLock,
-  onToggleRoomFeature,
   onUserContextMenu,
   footer,
 }: SidebarProps): React.JSX.Element {
@@ -149,8 +123,13 @@ export function Sidebar({
   const [roomsCollapsed, setRoomsCollapsed] = useSetting('roomsSectionCollapsed');
   const [menu, setMenu] = useState<{ room: Room; x: number; y: number } | null>(null);
   // The live room, not the copy taken at right-click: the menu's switches flip while it stays open.
-  const menuRoom = menu && (rooms.find((r) => r.id === menu.room.id) ?? menu.room);
+  const menuRoom = menu && rooms.find((r) => r.id === menu.room.id);
+  // A room deleted under an open menu closes it.
+  useEffect(() => {
+    if (menu && !menuRoom) setMenu(null);
+  }, [menu, menuRoom]);
   const [usersCollapsed, setUsersCollapsed] = useState(false);
+  const currentRoomId = useCurrentRoom();
 
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
   const mini = usePanelLayout((layout) => layout.rail);
@@ -160,13 +139,12 @@ export function Sidebar({
   // No rail without a Space: the Space picker is the whole sidebar there.
   const { navRef, handleResizeStart } = useSidebarResize(activeSpace != null, dragSidebar);
 
-  const { draggingId, over, onPointerDown } = useRoomDrag(onReorderRooms);
+  const { draggingId, over, onPointerDown } = useRoomDrag(useMayReorderRooms() ? reorderRoom : undefined);
 
   const renderRoomRow = (r: Room): React.JSX.Element => (
     <RoomRow
       key={r.id}
       room={r}
-      currentRoomId={currentRoomId}
       users={users}
       selfName={selfName}
       selfInitial={selfInitial}
@@ -176,11 +154,9 @@ export function Sidebar({
       mutedUserIds={mutedUserIds}
       onTogglePeerMute={onTogglePeerMute}
       onUserContextMenu={onUserContextMenu}
-      onSelectRoom={onSelectRoom}
       // Always opens: Room Settings is there for everyone.
       onContextMenu={(room, x, y) => setMenu({ room, x, y })}
       onRoomSettings={onRoomSettings}
-      locked={lockedRoomIds?.includes(r.id) ?? false}
       mini={mini}
       onDragStart={onPointerDown}
       dragging={draggingId === r.id}
@@ -224,7 +200,7 @@ export function Sidebar({
                 className="sidebar__section-create-btn"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onCreateRoom();
+                  if (mayCreateRoom()) onCreateRoom();
                 }}
                 title="Create Room"
               >
@@ -276,7 +252,7 @@ export function Sidebar({
         deafened={deafened}
         onToggleDeafen={onToggleDeafen}
         inRoom={currentRoomId !== null}
-        onLeaveRoom={onLeaveRoom}
+        onLeaveRoom={leaveRoom}
         isOwner={amOwner}
       />
 
@@ -285,12 +261,6 @@ export function Sidebar({
           menu={{ room: menuRoom, x: menu.x, y: menu.y }}
           onClose={() => setMenu(null)}
           onRoomSettings={onRoomSettings}
-          onDeleteRoom={onDeleteRoom}
-          canManage={canManageRoom(menuRoom)}
-          canLock={canLockRoom(menuRoom.id)}
-          locked={lockedRoomIds?.includes(menuRoom.id) ?? false}
-          onToggleLock={onToggleRoomLock}
-          onToggleFeature={onToggleRoomFeature}
         />
       )}
 

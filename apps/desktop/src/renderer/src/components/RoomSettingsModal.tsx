@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Shield, Sliders, Trash2 } from 'lucide-react';
-import type { Room, RoomFeature } from '@chickadee/shared';
+import type { Room } from '@chickadee/shared';
 import { ArmLabel } from './ArmLabel';
 import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { SettingsShell } from './settings/SettingsShell';
 import { RoomGeneralTab } from './roomSettings/RoomGeneralTab';
-import type { RoomPatch } from '../lib/rooms';
+import { deleteRoom, editRoom, lockRoom, setRoomFeature } from '../lib/rooms';
+import { usePresence } from '../hooks/usePresence';
+import { useRoomAuthority } from '../hooks/useRoomAuthority';
 import { RoomModerationTab } from './roomSettings/RoomModerationTab';
 
 type RoomTabId = 'general' | 'moderation';
@@ -17,39 +19,19 @@ const TAB_LABELS: Record<RoomTabId, string> = {
 
 interface RoomSettingsModalProps {
   room: Room;
-  /** People inside right now, self included. */
-  occupancy: number;
-  /** Owner or the room's creator: name, icon, user limit, features and delete. */
-  canManage: boolean;
-  /** Owner, or this room's moderator: whether the Moderation tab exists at all. */
-  canModerate: boolean;
-  /** The live lock is actionable right now, which needs the room to be occupied. */
-  canLock: boolean;
-  isLive: boolean;
-  locked: boolean;
-  onUpdate: (patch: RoomPatch) => void;
-  onToggleLock: (locked: boolean) => void;
-  onToggleFeature: (feature: RoomFeature, enabled: boolean) => void;
   onClearChat: () => void;
-  onDelete: () => void;
   onClose: () => void;
 }
 
 export function RoomSettingsModal({
   room,
-  occupancy,
-  canManage,
-  canModerate,
-  canLock,
-  isLive,
-  locked,
-  onUpdate,
-  onToggleLock,
-  onToggleFeature,
   onClearChat,
-  onDelete,
   onClose,
 }: RoomSettingsModalProps): React.JSX.Element {
+  // canManage: owner or the room's creator. canModerate: whether the Moderation tab exists at all.
+  // canLock needs the room occupied.
+  const { occupancy, canManage, canModerate, canLock, locked } = useRoomAuthority(room.id);
+  const isLive = usePresence((s) => s.status === 'connected');
   const [activeTab, setActiveTab] = useState<RoomTabId>('general');
   const del = useArmThenConfirm();
 
@@ -83,7 +65,7 @@ export function RoomSettingsModal({
             type="button"
             className="btn btn--danger-soft btn--block"
             {...del.bind(() => {
-              onDelete();
+              deleteRoom(room.id);
               onClose();
             })}
           >
@@ -103,13 +85,13 @@ export function RoomSettingsModal({
           room={room}
           occupancy={occupancy}
           canManage={canManage}
-          onUpdate={onUpdate}
-          onToggleFeature={onToggleFeature}
+          onUpdate={(patch) => editRoom(room.id, patch)}
+          onToggleFeature={(feature, enabled) => setRoomFeature(room.id, feature, enabled)}
           onClearChat={onClearChat}
         />
       )}
       {activeTab === 'moderation' && (
-        <RoomModerationTab canLock={canLock} isLive={isLive} locked={locked} onToggleLock={onToggleLock} />
+        <RoomModerationTab canLock={canLock} isLive={isLive} locked={locked} onToggleLock={(next) => lockRoom(room.id, next)} />
       )}
     </SettingsShell>
   );

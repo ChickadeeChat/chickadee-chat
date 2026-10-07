@@ -1,52 +1,58 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-
-// The settings store reads window.chickadee at module load, so the bridge is
-// stubbed before the dynamic import.
-let RoomModal: typeof import('./RoomModal').RoomModal;
-
-beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
-  ({ RoomModal } = await import('./RoomModal'));
-});
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetCurrentRoom } from '../lib/currentRoom';
+import { resetPresence } from '../lib/presence';
+import { readSetting, writeSettings } from '../lib/settings';
+import { RoomModal } from './RoomModal';
 
 afterEach(cleanup);
 
+beforeEach(() => {
+  resetPresence();
+  resetCurrentRoom();
+  writeSettings({
+    spaces: [{ id: 's', name: 'S', rooms: [{ id: 'general', label: 'General', icon: 'hash' }] }],
+    activeSpaceId: 's',
+  });
+});
+
+const create = (name: string): void => {
+  fireEvent.change(screen.getByPlaceholderText('e.g. Raid Night'), { target: { value: name } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
+};
+const rooms = () => readSetting('spaces')[0]!.rooms;
+
 describe('RoomModal', () => {
   it('shows why a name was refused, and stays open for another', () => {
-    const onSubmit = vi.fn(() => 'A room with that name already exists.');
     const onClose = vi.fn();
-    render(<RoomModal onSubmit={onSubmit} onClose={onClose} />);
+    render(<RoomModal onClose={onClose} />);
 
-    fireEvent.change(screen.getByPlaceholderText('e.g. Raid Night'), { target: { value: 'General' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
+    create('General');
 
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ label: 'General' }));
     expect(screen.getByText('A room with that name already exists.')).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
+    expect(rooms()).toHaveLength(1);
   });
 
-  it('creates with no limit and every feature on unless told otherwise', () => {
-    const onSubmit = vi.fn(() => null);
-    render(<RoomModal onSubmit={onSubmit} onClose={vi.fn()} />);
+  it('creates with no limit and every feature on unless told otherwise, then closes', () => {
+    const onClose = vi.fn();
+    render(<RoomModal onClose={onClose} />);
 
-    fireEvent.change(screen.getByPlaceholderText('e.g. Raid Night'), { target: { value: 'General' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
+    create('Raid Night');
 
-    const draft = (onSubmit.mock.calls[0] as unknown as [Record<string, unknown>])[0];
-    expect(draft.userLimit).toBeUndefined();
-    expect(draft.featuresOff).toBeUndefined();
+    const made = rooms().find((r) => r.id === 'raid-night')!;
+    expect(made.userLimit).toBeUndefined();
+    expect(made.featuresOff).toBeUndefined();
+    expect(onClose).toHaveBeenCalled();
   });
 
-  it('sends the features switched off', () => {
-    const onSubmit = vi.fn(() => null);
-    render(<RoomModal onSubmit={onSubmit} onClose={vi.fn()} />);
+  it('saves the features switched off', () => {
+    render(<RoomModal onClose={vi.fn()} />);
 
     fireEvent.click(screen.getAllByRole('switch')[1]!);
-    fireEvent.change(screen.getByPlaceholderText('e.g. Raid Night'), { target: { value: 'General' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
+    create('Quiet');
 
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ featuresOff: ['chat'] }));
+    expect(rooms().find((r) => r.id === 'quiet')!.featuresOff).toEqual(['chat']);
   });
 });

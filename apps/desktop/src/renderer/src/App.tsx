@@ -14,8 +14,7 @@ import {
 } from '@chickadee/shared';
 import { useAutoIdle } from './hooks/useAutoIdle';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
-import { clickRoom, leaveRoom } from './lib/currentRoom';
-import { createRoom, deleteRoom, editRoom, lockRoom, mayCreateRoom, readRoomAuthority, reorderRoom, setRoomFeature, type RoomDraft } from './lib/rooms';
+import { leaveRoom } from './lib/currentRoom';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useChat } from './hooks/useChat';
@@ -31,7 +30,6 @@ import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
 import { useModerationActions } from './hooks/useModerationActions';
-import { useMayReorderRooms } from './hooks/useRoomAuthority';
 import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync } from './hooks/useProfileSync';
 import { useFileTransferGlue } from './hooks/useFileTransferGlue';
@@ -139,7 +137,6 @@ export function App(): React.JSX.Element {
   const moderatorId = usePresence((s) => s.moderatorId);
   const members = usePresence(selectMembers, sameMembers);
   const spacePresence = usePresence((s) => s.spacePresence);
-  const lockedRooms = usePresence((s) => s.lockedRooms);
   const mutedSoundboards = usePresence((s) => s.mutedSoundboards);
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
@@ -403,8 +400,6 @@ export function App(): React.JSX.Element {
     send: signaling.send,
   });
 
-  const mayReorder = useMayReorderRooms();
-
   useSpaceSync({
     subscribe: signaling.subscribe,
     send: signaling.send,
@@ -424,13 +419,6 @@ export function App(): React.JSX.Element {
   // never be sent apart. Also owns the local-only expiry auto-clear.
   const { selfStatus, applyStatus, customStatus } = useCustomStatus(signaling.setMirror, windowFocused);
   useAutoIdle(selfStatus, applyStatus);
-
-  /** Create Room's submit: a taken name keeps the dialog open with the reason. */
-  function submitRoom(draft: RoomDraft): string | null {
-    if (createRoom(draft) === 'taken') return 'A room with that name already exists.';
-    setCreateOpen(false);
-    return null;
-  }
 
   async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
     const result = await addSpace(val, action, customSignalingUrl, joinSecret, bannerDataUrl);
@@ -1064,15 +1052,8 @@ export function App(): React.JSX.Element {
 
         <Sidebar
           rooms={rooms}
-          currentRoomId={currentRoomId}
-          onSelectRoom={clickRoom}
-          onCreateRoom={() => {
-            if (mayCreateRoom()) setCreateOpen(true);
-          }}
+          onCreateRoom={() => setCreateOpen(true)}
           onRoomSettings={setRoomSettingsTarget}
-          onDeleteRoom={deleteRoom}
-          canManageRoom={(room) => readRoomAuthority(room.id).canManage}
-          canLockRoom={(id) => readRoomAuthority(id).canLock}
           users={users}
           online={status === 'connected'}
           onOpenSettings={() => openSettings('profile')}
@@ -1092,7 +1073,6 @@ export function App(): React.JSX.Element {
           arrivedUserIds={arrivedUserIds}
           mutedUserIds={mutedUserIds}
           onTogglePeerMute={togglePeerMuteByUserId}
-          onLeaveRoom={leaveRoom}
           onSendFile={sendFileTo}
           onDropFiles={dropFiles}
           browsableUserIds={browsableUserIds}
@@ -1103,10 +1083,6 @@ export function App(): React.JSX.Element {
           moderatorUserId={moderatorUserId}
           amOwner={amOwner}
           // An offline edit is only saved; the server's list wins on the next join, so a drag would silently revert.
-          onReorderRooms={mayReorder ? reorderRoom : undefined}
-          lockedRoomIds={lockedRooms}
-          onToggleRoomLock={lockRoom}
-          onToggleRoomFeature={setRoomFeature}
           onUserContextMenu={openUserMenu}
           footer={
             compactMode ? (
@@ -1456,33 +1432,19 @@ export function App(): React.JSX.Element {
 
       {createOpen && (
         <Suspense fallback={null}>
-          <RoomModal onSubmit={submitRoom} onClose={() => setCreateOpen(false)} />
+          <RoomModal onClose={() => setCreateOpen(false)} />
         </Suspense>
       )}
 
-      {roomSettingsRoom && (() => {
-        const room = roomSettingsRoom;
-        const authority = readRoomAuthority(room.id);
-        return (
-          <Suspense fallback={null}>
-            <RoomSettingsModal
-              room={room}
-              occupancy={authority.occupancy}
-              canManage={authority.canManage}
-              canModerate={authority.canModerate}
-              canLock={authority.canLock}
-              isLive={status === 'connected'}
-              locked={authority.locked}
-              onUpdate={(patch) => editRoom(room.id, patch)}
-              onToggleLock={(locked) => lockRoom(room.id, locked)}
-              onToggleFeature={(feature, enabled) => setRoomFeature(room.id, feature, enabled)}
-              onClearChat={() => chat.clearRoom(room.id)}
-              onDelete={() => deleteRoom(room.id)}
-              onClose={() => setRoomSettingsTarget(null)}
-            />
-          </Suspense>
-        );
-      })()}
+      {roomSettingsRoom && (
+        <Suspense fallback={null}>
+          <RoomSettingsModal
+            room={roomSettingsRoom}
+            onClearChat={() => chat.clearRoom(roomSettingsRoom.id)}
+            onClose={() => setRoomSettingsTarget(null)}
+          />
+        </Suspense>
+      )}
       {aboutOpen && (
         <AboutModal
           onClose={() => setAboutOpen(false)}

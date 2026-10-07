@@ -1,24 +1,16 @@
 import { Lock, LockOpen, Settings, Trash2 } from 'lucide-react';
-import { ROOM_FEATURES, type Room, type RoomFeature } from '@chickadee/shared';
+import { ROOM_FEATURES, type Room } from '@chickadee/shared';
 import { ContextMenu, MenuSwitchItem } from '../ContextMenu';
 import { ArmLabel } from '../ArmLabel';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
+import { deleteRoom, lockRoom, setRoomFeature } from '../../lib/rooms';
+import { useRoomAuthority } from '../../hooks/useRoomAuthority';
 
 interface RoomContextMenuProps {
   menu: { room: Room; x: number; y: number };
   onClose: () => void;
   onRoomSettings: (roomId: string) => void;
-  onDeleteRoom: (id: string) => void;
-  /** Room governance: whether the local user may change or delete this room
-   *  (owner: any room; member: only the one they created). */
-  canManage?: boolean;
-  /** Whether the local user may lock/unlock this room (owner anywhere; the room's moderator for their own room). */
-  canLock?: boolean;
-  /** Whether this room is currently locked to new entrants. */
-  locked?: boolean;
-  onToggleLock?: (roomId: string, locked: boolean) => void;
-  onToggleFeature?: (roomId: string, feature: RoomFeature, enabled: boolean) => void;
 }
 
 /** Right-click context menu for a room row: Room Settings for everyone, then Lock–Unlock / feature switches / Delete, each shown only when authorized. */
@@ -26,13 +18,8 @@ export function RoomContextMenu({
   menu,
   onClose,
   onRoomSettings,
-  onDeleteRoom,
-  canManage = false,
-  canLock = false,
-  locked = false,
-  onToggleLock,
-  onToggleFeature,
 }: RoomContextMenuProps): React.JSX.Element {
+  const { canManage, canLock, locked } = useRoomAuthority(menu.room.id);
   const featuresOff = menu.room.featuresOff ?? [];
   const del = useArmThenConfirm();
 
@@ -49,11 +36,11 @@ export function RoomContextMenu({
           <Settings size={14} />
           Room Settings
         </button>
-        {canLock && onToggleLock && (
+        {canLock && (
           <button
             className="menu-item"
             onClick={() => {
-              onToggleLock(menu.room.id, !locked);
+              lockRoom(menu.room.id, !locked);
               onClose();
             }}
           >
@@ -61,9 +48,8 @@ export function RoomContextMenu({
             {locked ? 'Unlock room' : 'Lock room'}
           </button>
         )}
-        {canManage && onToggleFeature && <hr className="ctx-menu__divider" />}
+        {canManage && <hr className="ctx-menu__divider" />}
         {canManage &&
-          onToggleFeature &&
           ROOM_FEATURES.map((feature) => {
             const { label, icon } = ROOM_FEATURE_INFO[feature];
             const on = !featuresOff.includes(feature);
@@ -73,7 +59,7 @@ export function RoomContextMenu({
                 icon={icon}
                 label={label}
                 on={on}
-                onToggle={() => onToggleFeature(menu.room.id, feature, !on)}
+                onToggle={() => setRoomFeature(menu.room.id, feature, !on)}
               />
             );
           })}
@@ -83,7 +69,7 @@ export function RoomContextMenu({
             className="menu-item menu-item--danger"
             {...del.bind(() => {
               onClose();
-              onDeleteRoom(menu.room.id);
+              deleteRoom(menu.room.id);
             })}
           >
             <ArmLabel armed={del.armed} icon={Trash2} confirm="Confirm delete?">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ROOM_FEATURES, clampRoomUserLimit, withRoomFeature, type Room, type RoomFeature } from '@chickadee/shared';
+import { ROOM_FEATURES, clampRoomUserLimit, withRoomFeature, type RoomFeature } from '@chickadee/shared';
 import { ROOM_FEATURE_INFO } from '../lib/roomFeatures';
+import { createRoom } from '../lib/rooms';
 import { Modal } from './Modal';
 import { MAX_ROOM_LABEL_LEN, ROOM_ICONS } from './RoomIcon';
 import { RoomIconPicker } from './RoomIconPicker';
@@ -9,15 +10,13 @@ import { SelectRow } from './settings/SelectRow';
 import { ToggleRow } from './settings/ToggleRow';
 
 interface RoomModalProps {
-  /** Returns why the room was refused, which keeps the dialog open, or null. */
-  onSubmit: (draft: Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>) => string | null;
   onClose: () => void;
 }
 
 /** Create a room with a name, icon, user limit and feature switches. (Rooms are unified
  *  hybrid, audio + optional golden-ratio video, so there's no type picker.) An existing
  *  room is edited in Room Settings. */
-export function RoomModal({ onSubmit, onClose }: RoomModalProps): React.JSX.Element {
+export function RoomModal({ onClose }: RoomModalProps): React.JSX.Element {
   const [label, setLabel] = useState('');
   const [icon, setIcon] = useState(ROOM_ICONS[0]);
   const [userLimit, setUserLimit] = useState<number | undefined>(undefined);
@@ -26,16 +25,10 @@ export function RoomModal({ onSubmit, onClose }: RoomModalProps): React.JSX.Elem
 
   function submit(): void {
     const trimmed = label.trim();
-    if (trimmed) {
-      setRefusal(
-        onSubmit({
-          label: trimmed,
-          icon,
-          userLimit,
-          featuresOff,
-        }),
-      );
-    }
+    if (!trimmed) return;
+    // A taken name keeps the dialog open with the reason; a quota refusal has already toasted.
+    if (createRoom({ label: trimmed, icon, userLimit, featuresOff }) === 'taken') setRefusal('A room with that name already exists.');
+    else onClose();
   }
 
   return (

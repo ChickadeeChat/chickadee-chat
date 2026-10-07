@@ -1,20 +1,37 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
-import type { Room } from '@chickadee/shared';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Peer, Room } from '@chickadee/shared';
+import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
+import { resetPresence, writePresence } from '../../lib/presence';
+import { subscribeRoomSends, type RoomSend } from '../../lib/rooms';
+import { readSetting, store, writeSettings } from '../../lib/settings';
 import { RoomContextMenu } from './RoomContextMenu';
 
 afterEach(cleanup);
 
 const room: Room = { id: 'gaming', label: 'Gaming', icon: 'sofa' };
+const sends: RoomSend[] = [];
+let stop: () => void;
 
-const baseProps = {
-  menu: { room, x: 10, y: 20 },
-  onClose: vi.fn(),
-  onRoomSettings: vi.fn(),
-  onDeleteRoom: vi.fn(),
-  onToggleLock: vi.fn(),
-};
+const asOwner = (rooms: Room[] = [room]): void =>
+  writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: store.getUserId(), rooms }], activeSpaceId: 's' });
+const connect = (): void => act(() => writePresence((s) => ({ ...s, status: 'connected' })));
+const someoneIn = (): void =>
+  act(() =>
+    writePresence((s) => ({ ...s, spacePresence: [{ peer: { id: 'sess-a', userId: 'a' } as Peer, roomId: 'gaming' }] })),
+  );
+
+beforeEach(() => {
+  resetPresence();
+  resetCurrentRoom();
+  sends.length = 0;
+  stop = subscribeRoomSends((m) => sends.push(m));
+  writeSettings({ spaces: [{ id: 's', name: 'S', rooms: [room] }], activeSpaceId: 's' });
+});
+afterEach(() => stop());
+
+const props = (r: Room = room) => ({ menu: { room: r, x: 10, y: 20 }, onClose: vi.fn(), onRoomSettings: vi.fn() });
 
 const labels = (c: HTMLElement): string[] =>
   Array.from(c.querySelectorAll('.menu-item')).map((b) => b.textContent?.trim() ?? '');
@@ -26,25 +43,46 @@ const itemNamed = (c: HTMLElement, text: string): HTMLButtonElement =>
 
 describe('RoomContextMenu', () => {
   it('offers everyone Room Settings, and nothing they have no authority for', () => {
-    const { container } = render(<RoomContextMenu {...baseProps} />);
+    const { container } = render(<RoomContextMenu {...props()} />);
     expect(labels(container)).toEqual(['Room Settings']);
   });
 
   it('adds the lock for moderation authority and Delete room for management', () => {
-    const { container } = render(<RoomContextMenu {...baseProps} canLock canManage />);
-    expect(labels(container)).toEqual(['Room Settings', 'Lock room', 'Delete room']);
+    asOwner();
+    connect();
+    someoneIn();
+    const { container } = render(<RoomContextMenu {...props()} />);
+    const shown = labels(container);
+    expect([shown[0], shown[1], shown.at(-1)]).toEqual(['Room Settings', 'Lock room', 'Delete room']);
+  });
+
+  it('sends the lock from the menu and closes', () => {
+    asOwner();
+    connect();
+    someoneIn();
+    const p = props();
+    const { container } = render(<RoomContextMenu {...p} />);
+
+    fireEvent.click(itemNamed(container, 'Lock room'));
+
+    expect(sends).toEqual([{ type: 'set-room-lock', room: 'gaming', locked: true }]);
+    expect(p.onClose).toHaveBeenCalled();
   });
 
   it('gives managers, not moderators, a switch per saved feature that flips it and leaves the menu open', () => {
-    const onToggleFeature = vi.fn();
-    const onClose = vi.fn();
-    const quiet = { ...baseProps, onClose, onToggleFeature, menu: { room: { ...room, featuresOff: ['reactions' as const] }, x: 10, y: 20 } };
+    const quiet: Room = { ...room, featuresOff: ['reactions'] };
+    const p = props(quiet);
 
-    const moderator = render(<RoomContextMenu {...quiet} canLock />);
+    // A moderator: silver in the room they are in, but not the owner or the room's creator.
+    writePresence((s) => ({ ...s, selfId: 'me-sess', moderatorId: 'me-sess' }));
+    connect();
+    act(() => void joinRoom('gaming'));
+    const moderator = render(<RoomContextMenu {...p} />);
     expect(labels(moderator.container)).toEqual(['Room Settings', 'Lock room']);
     moderator.unmount();
 
-    const { container } = render(<RoomContextMenu {...quiet} canManage />);
+    asOwner([quiet]);
+    const { container } = render(<RoomContextMenu {...p} />);
     const switches = Array.from(container.querySelectorAll('[role="menuitemcheckbox"]'));
     expect(switches.map((s) => [s.textContent, s.getAttribute('aria-checked')])).toEqual([
       ['Soundboard', 'true'],
@@ -53,45 +91,39 @@ describe('RoomContextMenu', () => {
     ]);
 
     fireEvent.click(itemNamed(container, 'Chat'));
-    expect(onToggleFeature).toHaveBeenCalledWith('gaming', 'chat', false);
+    expect(readSetting('spaces')[0]!.rooms[0]!.featuresOff).toEqual(['chat', 'reactions']);
     fireEvent.click(itemNamed(container, 'Reactions'));
-    expect(onToggleFeature).toHaveBeenCalledWith('gaming', 'reactions', true);
-    expect(onClose).not.toHaveBeenCalled();
+    expect(readSetting('spaces')[0]!.rooms[0]!.featuresOff).toEqual(['chat']);
+    expect(p.onClose).not.toHaveBeenCalled();
   });
 
   it('opens Room Settings for the room it was opened on', () => {
-    const onRoomSettings = vi.fn();
-    const { container } = render(<RoomContextMenu {...baseProps} onRoomSettings={onRoomSettings} />);
+    const p = props();
+    const { container } = render(<RoomContextMenu {...p} />);
     fireEvent.click(itemNamed(container, 'Room Settings'));
-    expect(onRoomSettings).toHaveBeenCalledWith('gaming');
+    expect(p.onRoomSettings).toHaveBeenCalledWith('gaming');
   });
 
   it('arms before deleting, so one stray click cannot delete a room', () => {
-    const onDeleteRoom = vi.fn();
-    const { container } = render(<RoomContextMenu {...baseProps} canManage onDeleteRoom={onDeleteRoom} />);
+    asOwner();
+    const { container } = render(<RoomContextMenu {...props()} />);
 
     fireEvent.click(itemNamed(container, 'Delete room'));
-    expect(onDeleteRoom).not.toHaveBeenCalled();
+    expect(readSetting('spaces')[0]!.rooms).toHaveLength(1);
     expect(labels(container)).toContain('Confirm delete?');
 
     const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(itemNamed(container, 'Confirm delete?'));
     later.mockRestore();
-    expect(onDeleteRoom).toHaveBeenCalledWith('gaming');
+    expect(readSetting('spaces')[0]!.rooms).toEqual([]);
   });
 
   it('renders dividers separating sections when features and delete are present', () => {
-    const { container: plain } = render(<RoomContextMenu {...baseProps} />);
+    const { container: plain } = render(<RoomContextMenu {...props()} />);
     expect(plain.querySelectorAll('.ctx-menu__divider').length).toBe(0);
 
-    const { container: full } = render(
-      <RoomContextMenu
-        {...baseProps}
-        canLock
-        canManage
-        onToggleFeature={vi.fn()}
-      />,
-    );
+    asOwner();
+    const { container: full } = render(<RoomContextMenu {...props()} />);
     expect(full.querySelectorAll('.ctx-menu__divider').length).toBe(2);
   });
 });
