@@ -1,17 +1,30 @@
-import { useEffect } from 'react';
-import type { ChatBody } from '@chickadee/shared';
+import { useEffect, useSyncExternalStore } from 'react';
+import type { ChatBody, ServerMessage } from '@chickadee/shared';
 import { SPACE_CHAT_KEY } from '../hooks/useChatLog';
 import type { Signaling } from '../hooks/useSignaling';
-import { lineAad, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey } from './chatCrypto';
+import {
+  lineAad,
+  openInOrder,
+  openLine,
+  openWhisper,
+  publishedWhisperKey,
+  sealLine,
+  sealWhisper,
+  spaceLineKey,
+  verifiedWhisperKey,
+  whisperAad,
+  type WhisperPeer,
+} from './chatCrypto';
 import { readCurrentRoom } from './currentRoom';
+import { readPresence, subscribePresence } from './presence';
 import { onSettingChange, readSetting, store } from './settings';
 import { readSpace } from './spaceRecord';
 import { showToast } from './toasts';
 
 /**
- * The Space cipher: what opens and seals a Space's chat lines. It reads the
- * active Space, the current room and the Space key itself, so a caller hands it
- * a wire line or a body and gets one back.
+ * The Space cipher: what opens and seals a Space's chat lines and whispers. It
+ * reads the active Space, the current room, the Space key and presence itself,
+ * so a caller hands it a wire message or a body and gets one back.
  */
 
 type Line = { mid: string; userId: string; box: string };
@@ -87,12 +100,6 @@ export function sendLine(scope: Scope, mid: string, body: ChatBody, send: (box: 
   return true;
 }
 
-/** Until whispers open here too: a whisper that failed to open, reported as a line would be. */
-export function reportUndecryptable(): void {
-  const spaceId = readSetting('activeSpaceId');
-  report(spaceId, readSpace(spaceId)?.spaceKey ? 'wrong-key' : 'no-key');
-}
-
 /**
  * Publishes our whisper key on the `whisper-state` mirror: peers read Chat off, or no key, as
  * "cannot be whispered". The key is MAC'd under the Space key, so it waits for it, and a
@@ -125,4 +132,136 @@ export function useWhisperKeyMirror(setMirror: Signaling['setMirror'], enabled: 
       for (const stop of stops) stop();
     };
   }, [setMirror, enabled]);
+}
+
+type Whisper = Extract<ServerMessage, { type: 'whisper' }>;
+
+async function openIncoming(msg: Whisper, spaceId: string | null): Promise<ChatBody | Failure> {
+  if (!spaceId) return 'race';
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!spaceKey) return 'no-key';
+  const { spacePresence, selfId } = readPresence();
+  const sender = spacePresence.find((p) => p.peer.id === msg.from)?.peer;
+  if (!sender || !selfId) return 'race';
+  const published = sender.whisperKey;
+  const key = await verifiedWhisperKey(spaceKey, spaceId, msg.userId, published);
+  if (!key) return 'wrong-key';
+  if (!Object.hasOwn(msg.keys, selfId)) return 'race';
+  return (await openWhisper(spaceId, msg.mid, whisperAad(spaceId, msg.mid, msg.userId, msg.to), msg.box, msg.keys, selfId, { key, published })) ?? 'wrong-key';
+}
+
+/** A whisper not wrapped for this session, or whose Space moved on while it opened, drops without a toast. */
+export function receiveWhisper(msg: Whisper, deliver: (body: ChatBody) => void): void {
+  const spaceId = readSetting('activeSpaceId');
+  openInOrder(openIncoming(msg, spaceId), (result) => {
+    if (readSetting('activeSpaceId') !== spaceId) return;
+    if (typeof result === 'string') report(spaceId, result);
+    else deliver(result);
+  });
+}
+
+export type WhisperUnreachable = 'Offline' | 'Chat is off' | 'You need the current invite code' | 'Needs the current invite code';
+
+// Whether each published whisper key verifies under the active Space's key; null while the check
+// runs. Keyed by everything the answer depends on, so an entry is never stale.
+const verdicts = new Map<string, boolean | null>();
+const verdictKey = (pair: string, userId: string, published: string): string => `${pair}\n${userId}\n${published}`;
+let scanned: { spacePresence: unknown; pair: string } = { spacePresence: null, pair: '' };
+let version = 0;
+const versionListeners = new Set<() => void>();
+
+function bump(): void {
+  version++;
+  for (const listener of versionListeners) listener();
+}
+
+function scanKeys(): void {
+  const spaceId = readSetting('activeSpaceId');
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  const { spacePresence } = readPresence();
+  const pair = spaceId && spaceKey ? `${spaceId}\n${spaceKey}` : '';
+  if (scanned.spacePresence === spacePresence && scanned.pair === pair) return;
+  const pairChanged = scanned.pair !== pair;
+  scanned = { spacePresence, pair };
+  const wanted = new Set<string>();
+  if (spaceId && spaceKey) {
+    for (const { peer } of spacePresence) {
+      if (!peer.whisperKey) continue;
+      const id = verdictKey(pair, peer.userId, peer.whisperKey);
+      wanted.add(id);
+      if (verdicts.has(id)) continue;
+      verdicts.set(id, null);
+      void verifiedWhisperKey(spaceKey, spaceId, peer.userId, peer.whisperKey).then((key) => {
+        if (!verdicts.has(id)) return;
+        verdicts.set(id, key !== null);
+        bump();
+      });
+    }
+  }
+  for (const id of verdicts.keys()) if (!wanted.has(id)) verdicts.delete(id);
+  if (pairChanged) bump();
+}
+
+// Registered at import, like lib/videoSubscriptions.ts, so verdicts are in before anyone asks who can be whispered.
+subscribePresence(scanKeys);
+onSettingChange('spaces', scanKeys);
+onSettingChange('activeSpaceId', scanKeys);
+
+/** Re-renders when a verification lands or the Space key changes, which `whisperReach` reads. */
+export function useWhisperReachVersion(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      versionListeners.add(listener);
+      return () => versionListeners.delete(listener);
+    },
+    () => version,
+  );
+}
+
+/** A whisper reaches a member who is online with Chat on and a whisper key that verifies under our Space key; one still being checked is not yet reachable. */
+export function whisperReach(userId: string): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
+  const online = readPresence().spacePresence.filter((p) => p.peer.userId === userId && p.leftAt === undefined);
+  if (online.length === 0) return { reachable: false, reason: 'Offline' };
+  const chatOn = online.filter((p) => !p.peer.whispersOff);
+  if (chatOn.length === 0) return { reachable: false, reason: 'Chat is off' };
+  const spaceId = readSetting('activeSpaceId');
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!spaceId || !spaceKey) return { reachable: false, reason: 'You need the current invite code' };
+  const pair = `${spaceId}\n${spaceKey}`;
+  return chatOn.some((p) => verdicts.get(verdictKey(pair, userId, p.peer.whisperKey)) === true)
+    ? { reachable: true }
+    : { reachable: false, reason: 'Needs the current invite code' };
+}
+
+/**
+ * Seals `body` once and wraps its key for every reachable session of `to`. Returns who it cannot
+ * reach, or null, sending nothing, when there is no key or nobody it can reach.
+ */
+export function sendWhisper(
+  to: readonly string[],
+  mid: string,
+  body: ChatBody,
+  send: (sealed: { box: string; keys: Record<string, string> }) => void,
+): string[] | null {
+  const spaceId = readSetting('activeSpaceId');
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!spaceId || !spaceKey) return null;
+  const undelivered = to.filter((userId) => !whisperReach(userId).reachable);
+  if (undelivered.length === to.length) return null;
+  const userId = store.getUserId();
+  const sessions = readPresence().spacePresence.filter((p) => p.leftAt === undefined && !p.peer.whispersOff && to.includes(p.peer.userId));
+  openInOrder(
+    (async () => {
+      const recipients: (WhisperPeer & { sessionId: string })[] = [];
+      for (const { peer } of sessions) {
+        const key = await verifiedWhisperKey(spaceKey, spaceId, peer.userId, peer.whisperKey);
+        if (key) recipients.push({ sessionId: peer.id, key, published: peer.whisperKey });
+      }
+      return recipients.length ? sealWhisper(spaceId, mid, whisperAad(spaceId, mid, userId, to), body, recipients) : null;
+    })(),
+    (sealed) => {
+      if (sealed) send(sealed);
+    },
+  );
+  return undelivered;
 }

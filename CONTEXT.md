@@ -43,6 +43,14 @@ signaling server, which is why it is separate from the join secret. A Space
 created here gets one at creation; an older Space gets it from the owner's first
 Copy Code. A member without it cannot read or send Space and room chat.
 
+## Space cipher
+
+What opens and seals a Space's chat lines and whispers (`lib/spaceCipher.ts`),
+under the Space key. It reads the Space record, the current room and presence
+itself, so the chat hooks hand it a wire message or a body and keep only their
+state. It also says who a whisper can reach: only a member whose published
+whisper key verifies under our Space key.
+
 ## Whisper
 
 A private text message to one or a few people in the Space (up to seven), in

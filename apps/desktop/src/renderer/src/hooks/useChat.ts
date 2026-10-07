@@ -3,7 +3,7 @@ import type { ChatBody, ChatImageMeta, Peer } from '@chickadee/shared';
 import type { ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import { replayToMessage } from '../lib/chatMerge';
-import { receiveLine, receiveReplay, reportUndecryptable, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
+import { receiveLine, receiveReplay, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
@@ -162,7 +162,6 @@ export function useChat({
     previewOnScreen: () => channelRef.current === (roomIdRef.current ? 'room' : 'space'),
     whispersOnScreen: () => channelRef.current === 'whispers',
     bumpTaskbar: () => setTaskbarUnread((c) => c + 1),
-    onUndecryptable: reportUndecryptable,
     queueImage: (image, fromUserId) => queueImageRef.current(image, fromUserId),
   });
   const { clear: clearWhispers, markOpenSeen } = whispers;

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { resolveAccentColor } from '../lib/userColors';
+import { useWhisperReachVersion, whisperReach, type WhisperUnreachable } from '../lib/spaceCipher';
 import { usePresence } from './usePresence';
 import type { SignalingState } from './useSignaling';
 
@@ -11,10 +12,10 @@ export interface WhisperCandidate {
   inRoom: boolean;
   reachable: boolean;
   /** Why a person cannot be whispered; set exactly when `reachable` is false. */
-  unreachableReason?: 'Offline' | 'Chat is off';
+  unreachableReason?: WhisperUnreachable;
 }
 
-type Row = [userId: string, name: string, color: string, roomId: string | null, unreachableReason: string];
+type Row = [userId: string, name: string, color: string, roomId: string | null, gone: boolean, chatOff: boolean, whisperKey: string];
 
 // A primitive key, so a status flip or a speaking edge leaves every reader alone.
 const selectKey = (s: SignalingState): string =>
@@ -24,26 +25,34 @@ const selectKey = (s: SignalingState): string =>
       p.peer.displayName,
       resolveAccentColor(p.peer.accentColor, p.peer.userId),
       p.roomId ?? null,
-      p.leftAt !== undefined ? 'Offline' : p.peer.whispersOff ? 'Chat is off' : p.peer.whisperKey === '' ? 'Needs the current invite code' : '',
+      p.leftAt !== undefined,
+      !!p.peer.whispersOff,
+      p.peer.whisperKey,
     ]),
   );
 
 /** Everyone in the Space but you, with who is in your room first, then by name. */
 export function useWhisperCandidates(currentRoomId: string | null, selfUserId: string): WhisperCandidate[] {
   const key = usePresence(selectKey);
+  const verified = useWhisperReachVersion();
   return useMemo(
     () =>
       (JSON.parse(key) as Row[])
         .filter((r) => r[0] !== selfUserId)
-        .map(([userId, name, color, roomId, reason]): WhisperCandidate => ({
-          userId,
-          name,
-          color,
-          inRoom: currentRoomId !== null && reason !== 'Offline' && roomId === currentRoomId,
-          reachable: !reason,
-          ...(reason ? { unreachableReason: reason as 'Offline' | 'Chat is off' } : {}),
-        }))
+        .map(([userId, name, color, roomId]): WhisperCandidate => {
+          const reach = whisperReach(userId);
+          const reason = reach.reachable ? undefined : reach.reason;
+          return {
+            userId,
+            name,
+            color,
+            inRoom: currentRoomId !== null && reason !== 'Offline' && roomId === currentRoomId,
+            reachable: !reason,
+            ...(reason ? { unreachableReason: reason } : {}),
+          };
+        })
         .sort((a, b) => Number(b.inRoom) - Number(a.inRoom) || a.name.localeCompare(b.name)),
-    [key, currentRoomId, selfUserId],
+    // `verified` is not read below: `whisperReach` reads the verdicts it versions.
+    [key, verified, currentRoomId, selfUserId],
   );
 }

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatBody, ChatImageMeta, PersistedSettings, ServerMessage } from '@chickadee/shared';
+import type { ChatBody, ChatImageMeta, PersistedSettings } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
 import { mergeChatMessages } from '../lib/chatMerge';
-import { openInOrder, openWhisper, sealWhisper, verifiedWhisperKey, whisperAad, type WhisperPeer } from '../lib/chatCrypto';
 import { notify } from '../lib/notify';
 import { readPresence } from '../lib/presence';
 import { readSetting, writeSetting } from '../lib/settings';
 import { playCue } from '../lib/sfx';
-import { readSpace } from '../lib/spaceRecord';
-import { threadKey, threadMembers, threadPrefKey, undeliveredTo, whisperLogKey } from '../lib/whisper';
+import { receiveWhisper, sendWhisper as sealWhisper } from '../lib/spaceCipher';
+import { threadKey, threadMembers, threadPrefKey, whisperLogKey } from '../lib/whisper';
 import { SAVE_WINDOW_MS, toStored } from './useChatPersistence';
 import type { Signaling } from './useSignaling';
 
@@ -57,24 +56,10 @@ interface UseWhispersArgs {
   /** Whether the Whispers tab is on screen in an open panel. */
   whispersOnScreen: () => boolean;
   bumpTaskbar: () => void;
-  /** A whisper arrived that this device cannot open. */
-  onUndecryptable: () => void;
   queueImage: (image: ChatImageMeta, fromUserId: string) => void;
 }
 
-type Whisper = Extract<ServerMessage, { type: 'whisper' }>;
-
 const NO_RECIPIENTS: string[] = [];
-
-/** The body of a whisper: null unless the sender's published key verifies and a key was wrapped for this session. */
-async function openIncoming(msg: Whisper, spaceId: string): Promise<ChatBody | null> {
-  const spaceKey = readSpace(spaceId)?.spaceKey;
-  const { spacePresence, selfId } = readPresence();
-  const published = spacePresence.find((p) => p.peer.id === msg.from)?.peer.whisperKey;
-  if (!spaceKey || !published || !selfId) return null;
-  const key = await verifiedWhisperKey(spaceKey, spaceId, msg.userId, published);
-  return key && openWhisper(spaceId, msg.mid, whisperAad(spaceId, msg.mid, msg.userId, msg.to), msg.box, msg.keys, selfId, { key, published });
-}
 
 /** Mute, name or close a thread on this device; null forgets it. */
 export function patchThreadPref(spaceId: string, key: string, patch: PersistedSettings['whisperThreadPrefs'][string] | null): void {
@@ -101,7 +86,6 @@ export function useWhispers({
   previewOnScreen,
   whispersOnScreen,
   bumpTaskbar,
-  onUndecryptable,
   queueImage,
 }: UseWhispersArgs): Whispers {
   const { subscribe, send } = signaling;
@@ -113,8 +97,8 @@ export function useWhispers({
   const to = toFor.spaceId === spaceId ? toFor.to : NO_RECIPIENTS;
   const setTo = useCallback((next: string[]): void => setToFor({ spaceId: latest.current.spaceId, to: next }), []);
 
-  const latest = useRef({ userId, displayName, spaceId, enabled, persist, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, onUndecryptable, queueImage });
-  latest.current = { userId, displayName, spaceId, enabled, persist, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, onUndecryptable, queueImage };
+  const latest = useRef({ userId, displayName, spaceId, enabled, persist, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, queueImage });
+  latest.current = { userId, displayName, spaceId, enabled, persist, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, queueImage };
   const openRef = useRef(openThread);
   openRef.current = openThread;
   const logsRef = useRef(logs);
@@ -192,14 +176,8 @@ export function useWhispers({
         const key = threadKey([msg.userId, ...msg.to], now.userId);
         if (threadMembers(key).length === 0) return;
         const spaceId = now.spaceId;
-        openInOrder(openIncoming(msg, spaceId), (body) => {
+        receiveWhisper(msg, (body) => {
           const now = latest.current;
-          if (!body) {
-            now.onUndecryptable();
-            return;
-          }
-          // The Space moved on while it opened.
-          if (now.spaceId !== spaceId) return;
           const sender = readPresence().spacePresence.find((p) => p.peer.id === msg.from)?.peer;
           const name = sender?.displayName ?? 'Someone';
           append(key, {
@@ -240,12 +218,10 @@ export function useWhispers({
       const now = latest.current;
       const key = threadKey(members, now.userId);
       const to = threadMembers(key);
-      const { spacePresence } = readPresence();
-      const undelivered = undeliveredTo(to, spacePresence);
-      const spaceId = now.spaceId;
-      const spaceKey = readSpace(spaceId)?.spaceKey;
-      if (to.length === 0 || undelivered.length === to.length || !spaceId || !spaceKey) return;
       const id = crypto.randomUUID();
+      const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+      const undelivered = sealWhisper(to, id, body, (sealed) => send({ type: 'whisper', to, mid: id, ...sealed }));
+      if (!undelivered) return;
       append(key, {
         id,
         userId: now.userId,
@@ -259,23 +235,6 @@ export function useWhispers({
         ...(now.previewKey ? { shownIn: now.previewKey } : {}),
         ...(undelivered.length ? { undelivered } : {}),
       });
-      // Every member, reachable or not: `to` is how each receiver knows the thread. A key that
-      // does not verify is skipped, which only a server swapping it could cause.
-      const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
-      const reachable = spacePresence.filter((p) => p.leftAt === undefined && !p.peer.whispersOff && to.includes(p.peer.userId));
-      openInOrder(
-        (async () => {
-          const recipients: (WhisperPeer & { sessionId: string })[] = [];
-          for (const { peer } of reachable) {
-            const verified = await verifiedWhisperKey(spaceKey, spaceId, peer.userId, peer.whisperKey);
-            if (verified) recipients.push({ sessionId: peer.id, key: verified, published: peer.whisperKey });
-          }
-          return recipients.length ? sealWhisper(spaceId, id, whisperAad(spaceId, id, now.userId, to), body, recipients) : null;
-        })(),
-        (sealed) => {
-          if (sealed) send({ type: 'whisper', to, mid: id, ...sealed });
-        },
-      );
     },
     [send, append],
   );

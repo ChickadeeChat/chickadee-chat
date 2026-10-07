@@ -1,4 +1,4 @@
-import { WHISPER_LOG_PREFIX, type SpacePresence } from '@chickadee/shared';
+import { WHISPER_LOG_PREFIX } from '@chickadee/shared';
 import { SPACE_CHAT_KEY } from '../hooks/useChatLog';
 
 /**
@@ -34,15 +34,6 @@ export const threadPrefKey = (spaceId: string, key: string): string => `${spaceI
 export function previewLog(p: { roomId: string | null; roomChatOff: boolean; spaceChatOff: boolean }): string | null {
   if (p.roomId) return p.roomChatOff ? null : p.roomId;
   return p.spaceChatOff ? null : SPACE_CHAT_KEY;
-}
-
-/** Online in the Space with Chat on and a whisper key (so the current Space key): the only people a whisper reaches. */
-export function isWhisperable(presence: readonly SpacePresence[], userId: string): boolean {
-  return presence.some((p) => p.peer.userId === userId && p.leftAt === undefined && !p.peer.whispersOff && p.peer.whisperKey !== '');
-}
-
-export function undeliveredTo(members: readonly string[], presence: readonly SpacePresence[]): string[] {
-  return members.filter((m) => !isWhisperable(presence, m));
 }
 
 export type WhisperCommand = { kind: 'w' | 'r'; rest: string } | null;

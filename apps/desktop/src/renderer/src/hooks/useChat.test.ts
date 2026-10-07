@@ -587,6 +587,8 @@ describe('chat: whispers', () => {
         { peer: { ...GUS, whisperKey: published['user-gus']! }, roomId: null, leftAt: 1 },
       ],
     }));
+    // Reach waits on the keys' verification, which lands asynchronously.
+    await vi.waitFor(() => expect([cipher.whisperReach('user-ada').reachable, cipher.whisperReach('user-bob').reachable]).toEqual([true, true]));
   });
 
   /** A whisper as Ada's client seals it to us, and the server relays it. */
@@ -667,7 +669,7 @@ describe('chat: whispers', () => {
     expect(signaling.setMirror.mock.calls.filter(([type]) => type === 'whisper-state')).toEqual([['whisper-state', { off: false, key: '' }]]);
   });
 
-  it('drops a whisper it cannot open, with one toast: another wrapped session, a changed recipient list or an unverifiable key', async () => {
+  it('drops a whisper it cannot open, with one toast: a changed recipient list or an unverifiable key', async () => {
     const { result } = mount();
     await whisper({ wrapFor: 'peer-other' });
     const sealed = (await whisperFromAda({ mid: 'w2' })) as Extract<ServerMessage, { type: 'whisper' }>;
@@ -680,6 +682,26 @@ describe('chat: whispers', () => {
     await whisper({ mid: 'w3' });
     expect(result.current.whispers.threads).toEqual([]);
     expect(readToasts().map((t) => t.text)).toEqual(["Some messages couldn't be decrypted: they were sent with a different invite code."]);
+  });
+
+  it('drops a whisper with no key wrapped for our session without a toast', async () => {
+    const { result } = mount();
+    await whisper({ wrapFor: 'peer-other' });
+    expect(result.current.whispers.threads).toEqual([]);
+    expect(readToasts()).toEqual([]);
+  });
+
+  it("marks a member whose whisper key fails verification undelivered on the sender's line", async () => {
+    presence.writePresence((s) => ({
+      ...s,
+      spacePresence: s.spacePresence.map((p) => (p.peer.userId === 'user-bob' ? { ...p, peer: { ...p.peer, whisperKey: published['user-ada']! } } : p)),
+    }));
+    const { result } = mount();
+    act(() => result.current.whispers.send(['user-ada', 'user-bob'], 'hi'));
+    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ undelivered: ['user-bob'] });
+    await flush();
+    const sent = signaling.send.mock.calls.map(([m]) => m).filter((m) => m.type === 'whisper');
+    expect(Object.keys((sent[0] as { keys: object }).keys)).toEqual(['peer-ada']);
   });
 
   it('sends one wrapped key per reachable member session, and a box only they can open', async () => {
@@ -703,7 +725,7 @@ describe('chat: whispers', () => {
     expect(result.current.whispers.threads).toEqual([]);
   });
 
-  it('sends nothing to a member whose key does not verify, but keeps the line', async () => {
+  it('sends nothing, and keeps no line, when the only member named has a key that does not verify', async () => {
     presence.writePresence((s) => ({
       ...s,
       spacePresence: s.spacePresence.map((p) => (p.peer.userId === 'user-bob' ? { ...p, peer: { ...p.peer, whisperKey: published['user-ada']! } } : p)),
@@ -712,6 +734,7 @@ describe('chat: whispers', () => {
     act(() => result.current.whispers.send(['user-bob'], 'hi'));
     await flush();
     expect(signaling.send.mock.calls.some(([m]) => m.type === 'whisper')).toBe(false);
+    expect(result.current.whispers.threads).toEqual([]);
   });
 
   it('never sends a room line from the Whispers tab', async () => {

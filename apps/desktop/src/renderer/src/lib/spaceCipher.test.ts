@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lineAad, newSpaceKey, openInOrder, openLine, sealLine, spaceLineKey } from './chatCrypto';
+import type { Peer, ServerMessage } from '@chickadee/shared';
+import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from '../hooks/useChatLog';
 
@@ -13,12 +14,20 @@ const WRONG_KEY = "Some messages couldn't be decrypted: they were sent with a di
 let cipher: typeof import('./spaceCipher');
 let settings: typeof import('./settings');
 let room: typeof import('./currentRoom');
+let presence: typeof import('./presence');
+/** The other members' clients: their own copy of the module, so their own identity, apart from the one under test. */
+let others: typeof import('./chatCrypto');
+let mine: string;
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: ME }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
   settings = await import('./settings');
   room = await import('./currentRoom');
   cipher = await import('./spaceCipher');
+  presence = await import('./presence');
+  vi.resetModules();
+  others = await import('./chatCrypto');
+  mine = await publishedWhisperKey(KEY, SPACE, ME);
 });
 
 const toasts = (): string[] => readToasts().map((t) => t.text);
@@ -34,6 +43,7 @@ beforeEach(() => {
   settings.writeSettings({ activeSpaceId: SPACE, spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }] });
   room.resetCurrentRoom();
   room.joinRoom('room-1');
+  presence.resetPresence();
   resetToasts();
   cipher.resetUndecryptable();
 });
@@ -156,5 +166,165 @@ describe('sendLine', () => {
     expect(cipher.sendLine('space', 'm4', { text: 'x' }, send)).toBe(false);
     await flush();
     expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('whispers', () => {
+  const SELF_SESSION = 'peer-me';
+  const NEEDS = 'Needs the current invite code';
+  type Seat = { peer: Peer; roomId: null };
+
+  const member = async (userId: string, over: Partial<Peer> = {}, key?: string): Promise<Seat> => ({
+    peer: { id: `peer-${userId}`, userId, displayName: userId, whispersOff: false, whisperKey: key ?? (await others.publishedWhisperKey(KEY, SPACE, userId)), ...over } as Peer,
+    roomId: null,
+  });
+  const seat = (seats: Seat[], gone?: string): void =>
+    presence.writePresence((p) => ({
+      ...p,
+      selfId: SELF_SESSION,
+      spacePresence: seats.map((m) => (m.peer.userId === gone ? { ...m, leftAt: 1 } : m)),
+    }));
+  const verified = (userId: string) => vi.waitFor(() => expect(cipher.whisperReach(userId)).toEqual({ reachable: true }));
+  const unreachable = (reason: string) => ({ reachable: false, reason });
+
+  describe('whisperReach', () => {
+    it('says Offline for someone absent or gone, before anything else', async () => {
+      seat([await member('user-ada', { whispersOff: true, whisperKey: '' })], 'user-ada');
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Offline'));
+      expect(cipher.whisperReach('user-nobody')).toEqual(unreachable('Offline'));
+    });
+
+    it('says Chat is off ahead of a missing key, ours or theirs', async () => {
+      seat([await member('user-ada', { whispersOff: true, whisperKey: '' })]);
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Chat is off'));
+      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Chat is off'));
+    });
+
+    it('says You need the current invite code when we hold no Space key, whatever they publish', async () => {
+      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+      seat([await member('user-ada')]);
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('You need the current invite code'));
+    });
+
+    it('says Needs the current invite code for an empty key, a key that fails and one still being checked', async () => {
+      const other = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-bob');
+      seat([await member('user-ada', {}, ''), await member('user-bob', {}, other), await member('user-cy')]);
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable(NEEDS));
+      expect(cipher.whisperReach('user-cy')).toEqual(unreachable(NEEDS));
+      await verified('user-cy');
+      expect(cipher.whisperReach('user-bob')).toEqual(unreachable(NEEDS));
+    });
+
+    it('bumps its version when a verification lands', async () => {
+      const { renderHook } = await import('@testing-library/react');
+      const { result, unmount } = renderHook(() => cipher.useWhisperReachVersion());
+      const before = result.current;
+      seat([await member('user-ada')]);
+      await vi.waitFor(() => expect(result.current).toBeGreaterThan(before));
+      unmount();
+    });
+  });
+
+  describe('sendWhisper', () => {
+    it('returns who it could not reach, and wraps a key for each reachable session only', async () => {
+      seat([await member('user-ada'), await member('user-gus')], 'user-gus');
+      await verified('user-ada');
+      const send = vi.fn();
+      expect(cipher.sendWhisper(['user-ada', 'user-gus'], 'w1', { text: 'psst' }, send)).toEqual(['user-gus']);
+      await flush();
+      const { box, keys } = send.mock.calls[0]![0] as { box: string; keys: Record<string, string> };
+      expect(Object.keys(keys)).toEqual(['peer-user-ada']);
+      const sender = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
+      const aad = whisperAad(SPACE, 'w1', ME, ['user-ada', 'user-gus']);
+      expect(await others.openWhisper(SPACE, 'w1', aad, box, keys, 'peer-user-ada', { key: sender!, published: mine })).toEqual({ text: 'psst' });
+    });
+
+    it('refuses with null, sending nothing, when no one is reachable, named or keyed for', async () => {
+      const other = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-bob');
+      seat([await member('user-ada'), await member('user-bob', {}, other)]);
+      await verified('user-ada');
+      const send = vi.fn();
+      expect(cipher.sendWhisper(['user-bob'], 'w1', { text: 'x' }, send)).toBeNull();
+      expect(cipher.sendWhisper([], 'w2', { text: 'x' }, send)).toBeNull();
+      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+      expect(cipher.sendWhisper(['user-ada'], 'w3', { text: 'x' }, send)).toBeNull();
+      await flush();
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('wraps nothing for a session whose own key fails, even when the member has another that verifies', async () => {
+      const swapped = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-bob');
+      seat([await member('user-bob'), await member('user-bob', { id: 'peer-bob-2' }, swapped)]);
+      await verified('user-bob');
+      const send = vi.fn();
+      expect(cipher.sendWhisper(['user-bob'], 'w1', { text: 'x' }, send)).toEqual([]);
+      await flush();
+      expect(Object.keys((send.mock.calls[0]![0] as { keys: object }).keys)).toEqual(['peer-user-bob']);
+    });
+  });
+
+  describe('receiveWhisper', () => {
+    type Whisper = Extract<ServerMessage, { type: 'whisper' }>;
+    const whisperFrom = async (over: { to?: string[]; wrapFor?: string; from?: string } = {}): Promise<Whisper> => {
+      const { to = [ME], wrapFor = SELF_SESSION, from = 'peer-user-ada' } = over;
+      const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
+      const sealed = await others.sealWhisper(SPACE, 'w1', whisperAad(SPACE, 'w1', 'user-ada', to), { text: 'psst' }, [{ sessionId: wrapFor, key: me!, published: mine }]);
+      return { type: 'whisper', from, userId: 'user-ada', to, mid: 'w1', ...sealed };
+    };
+    const receive = async (msg: Whisper): Promise<unknown[]> => {
+      const got: unknown[] = [];
+      cipher.receiveWhisper(msg, (b) => got.push(b));
+      await flush();
+      return got;
+    };
+
+    beforeEach(async () => {
+      seat([await member('user-ada')]);
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+
+    it('delivers a whisper wrapped for this session', async () => {
+      expect(await receive(await whisperFrom())).toEqual([{ text: 'psst' }]);
+      expect(toasts()).toEqual([]);
+    });
+
+    it('toasts a Space without a key as needing a new invite code', async () => {
+      const msg = await whisperFrom();
+      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+      expect(await receive(msg)).toEqual([]);
+      expect(toasts()).toEqual([NO_KEY]);
+    });
+
+    it('toasts a sender key that fails verification, and a box that does not open, as a different invite code', async () => {
+      const msg = await whisperFrom();
+      seat([await member('user-ada', {}, await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-ada'))]);
+      expect(await receive(msg)).toEqual([]);
+      expect(toasts()).toEqual([WRONG_KEY]);
+      resetToasts();
+      cipher.resetUndecryptable();
+      seat([await member('user-ada')]);
+      expect(await receive({ ...msg, to: [ME, 'user-bob'] })).toEqual([]);
+      expect(toasts()).toEqual([WRONG_KEY]);
+    });
+
+    it('drops without a toast a sender absent from presence, no session id yet, or no key wrapped for us', async () => {
+      expect(await receive(await whisperFrom({ from: 'peer-unknown' }))).toEqual([]);
+      expect(await receive(await whisperFrom({ wrapFor: 'peer-other' }))).toEqual([]);
+      const msg = await whisperFrom();
+      presence.writePresence((p) => ({ ...p, selfId: null }));
+      expect(await receive(msg)).toEqual([]);
+      expect(toasts()).toEqual([]);
+    });
+
+    it('drops silently when the Space moved on while it opened', async () => {
+      const msg = await whisperFrom();
+      const got: unknown[] = [];
+      cipher.receiveWhisper(msg, (b) => got.push(b));
+      settings.writeSetting('activeSpaceId', 'space-2');
+      await flush();
+      expect(got).toEqual([]);
+      expect(toasts()).toEqual([]);
+    });
   });
 });
