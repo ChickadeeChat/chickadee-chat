@@ -8,7 +8,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyText } from '../../lib/clipboard';
-import { inviteCode } from '../../lib/spaceRecord';
+import { inviteCode } from '../../lib/spaceKey';
 
 interface SpaceSwitcherProps {
   spaces: SpaceInfo[];

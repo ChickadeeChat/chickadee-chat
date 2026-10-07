@@ -1,5 +1,4 @@
-import { isSpaceKey, mergeImportedSpaces, type ClientMessage, type SpaceInfo } from '@chickadee/shared';
-import { newSpaceKey } from './chatCrypto';
+import { mergeImportedSpaces, type ClientMessage, type SpaceInfo } from '@chickadee/shared';
 import { readSetting, writeSetting } from './settings';
 
 /**
@@ -33,37 +32,6 @@ export function patchSpace(spaceId: string, patch: SpacePatch): boolean {
   for (const [key, value] of Object.entries(patch)) if (value === undefined) Reflect.deleteProperty(next, key);
   writeSetting('spaces', spaces.map((s) => (s === current ? next : s)));
   return true;
-}
-
-/** An invite code is `<spaceId>#<spaceKey>`; a bare id (an older code) has no key. */
-export function parseInviteCode(code: string): { spaceId: string; spaceKey?: string } {
-  const trimmed = code.trim();
-  const at = trimmed.indexOf('#');
-  if (at < 0) return { spaceId: trimmed };
-  const spaceKey = trimmed.slice(at + 1);
-  return { spaceId: trimmed.slice(0, at), ...(isSpaceKey(spaceKey) ? { spaceKey } : {}) };
-}
-
-/** The key a code pasted into a joined Space's locked chat carries, or why it carries none. */
-export function spaceKeyFromCode(code: string, spaceId: string): { spaceKey: string } | { error: string } {
-  const parsed = parseInviteCode(code);
-  if (parsed.spaceId !== spaceId) return { error: 'That code is for a different Space' };
-  if (!parsed.spaceKey) return { error: 'That code has no key. Ask the Space owner for the full code' };
-  return { spaceKey: parsed.spaceKey };
-}
-
-/**
- * What Copy Code puts on the clipboard. The owner mints the key of a Space that
- * has none here, since only they can start a code members can decrypt with; a
- * member without one copies the bare id rather than invent a key nobody else holds.
- */
-export function inviteCode(space: SpaceInfo, userId: string): string {
-  let key = space.spaceKey;
-  if (!key && userId && space.ownerId === userId) {
-    key = newSpaceKey();
-    patchSpace(space.id, { spaceKey: key });
-  }
-  return key ? `${space.id}#${key}` : space.id;
 }
 
 /** The Space fields a join carries; a server holding no record of the Space seeds itself from them. */

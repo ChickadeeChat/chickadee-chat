@@ -3,8 +3,8 @@ import { DEFAULT_ROOMS, freshEndpointPreference, resolveEndpoints, type SpaceInf
 import { leaveRoom } from '../lib/currentRoom';
 import { readSetting, store, writeSetting } from '../lib/settings';
 import { newSpaceKey } from '../lib/chatCrypto';
-import { ensureSpaceIdentityToken, parseInviteCode, patchSpace, readSpace, spaceJoinFields } from '../lib/spaceRecord';
-import { adoptSpaceKey } from '../lib/spaceKey';
+import { ensureSpaceIdentityToken, patchSpace, readSpace, spaceJoinFields } from '../lib/spaceRecord';
+import { adoptSpaceKey, parseInviteCode } from '../lib/spaceKey';
 import { decideSpaceEdit, type SpaceEdit } from '../lib/spaceSync';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 import { useSetting } from './useSetting';
@@ -153,7 +153,7 @@ export function useSpaces(
       // A code with a key is how a member picks up the key the owner minted later.
       const known = readSpace(spaceId);
       if (known) {
-        if (spaceKey && spaceKey !== known.spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, spaceId !== currentSpaceId);
+        if (spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, spaceId !== currentSpaceId);
         switchSpace(spaceId);
         return { ok: true };
       }

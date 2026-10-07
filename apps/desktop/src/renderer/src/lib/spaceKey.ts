@@ -1,8 +1,9 @@
-import { keyMatchesMembers } from './chatCrypto';
+import { isSpaceKey, type SpaceInfo } from '@chickadee/shared';
+import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
 import { readPresence, subscribePresence } from './presence';
 import { playCue } from './sfx';
 import { readSetting, store } from './settings';
-import { patchSpace, spaceKeyFromCode } from './spaceRecord';
+import { patchSpace, readSpace } from './spaceRecord';
 import { showToast } from './toasts';
 
 const KEY_ACCEPTED_MS = 3000;
@@ -13,31 +14,79 @@ export function keyAcceptedLeft(): number {
   return Math.max(0, adoptedAt + KEY_ACCEPTED_MS - Date.now());
 }
 
-/** Resolves true once the join to `spaceId` has its roster, false when that join is abandoned. */
+/** An invite code is `<spaceId>#<spaceKey>`; a bare id (an older code) has no key. */
+export function parseInviteCode(code: string): { spaceId: string; spaceKey?: string } {
+  const trimmed = code.trim();
+  const at = trimmed.indexOf('#');
+  if (at < 0) return { spaceId: trimmed };
+  const spaceKey = trimmed.slice(at + 1);
+  return { spaceId: trimmed.slice(0, at), ...(isSpaceKey(spaceKey) ? { spaceKey } : {}) };
+}
+
+/** The key a code pasted into a joined Space's locked chat carries, or why it carries none. */
+function spaceKeyFromCode(code: string, spaceId: string): { spaceKey: string } | { error: string } {
+  const parsed = parseInviteCode(code);
+  if (parsed.spaceId !== spaceId) return { error: 'That code is for a different Space' };
+  if (!parsed.spaceKey) return { error: 'That code has no key. Ask the Space owner for the full code' };
+  return { spaceKey: parsed.spaceKey };
+}
+
+/**
+ * What Copy Code puts on the clipboard. The owner mints the key of a Space that
+ * has none here, since only they can start a code members can decrypt with, but
+ * only for the live, connected Space while no other member publishes a whisper
+ * key: one who does already holds a key, a second would split the Space's chat,
+ * and only the live roster can show that. A member without a key copies the
+ * bare id rather than invent a key nobody else holds.
+ */
+export function inviteCode(space: SpaceInfo, userId: string): string {
+  let key = space.spaceKey;
+  if (!key && userId && space.ownerId === userId) {
+    const { status, spacePresence } = readPresence();
+    if (readSetting('activeSpaceId') !== space.id || status !== 'connected') showToast('Open this Space to make its full invite code');
+    else if (spacePresence.some(({ peer }) => peer.userId !== userId && peer.whisperKey)) {
+      showToast("Members already hold this Space's key. Ask one for the full invite code and paste it into chat");
+    } else {
+      key = newSpaceKey();
+      patchSpace(space.id, { spaceKey: key });
+    }
+  }
+  return key ? `${space.id}#${key}` : space.id;
+}
+
+// A newer paste supersedes an older one, so a join stuck connecting doesn't pile up waits that all adopt and cue when it lands.
+let cancelWait: (() => void) | null = null;
+
+/** Resolves true once the join to `spaceId` has its roster, false when that join is abandoned or a newer wait replaces it. */
 function rosterArrived(spaceId: string): Promise<boolean> {
+  cancelWait?.();
   return new Promise((resolve) => {
     // A new socket starts from an empty roster; a full one before that is the Space being left.
     let fresh = false;
+    const settle = (arrived: boolean) => {
+      stop();
+      if (cancelWait === cancel) cancelWait = null;
+      resolve(arrived);
+    };
+    const cancel = () => settle(false);
+    cancelWait = cancel;
     const stop = subscribePresence(() => {
       const { status, spacePresence } = readPresence();
-      if (readSetting('activeSpaceId') !== spaceId || status === 'kicked' || status === 'error') {
-        stop();
-        resolve(false);
-      } else if (spacePresence.length === 0) fresh = true;
-      else if (fresh) {
-        stop();
-        resolve(true);
-      }
+      if (readSetting('activeSpaceId') !== spaceId || status === 'kicked' || status === 'error') settle(false);
+      else if (spacePresence.length === 0) fresh = true;
+      else if (fresh) settle(true);
     });
   });
 }
 
 /**
  * Saves a pasted Space key only once a member's whisper key vouches for it, so
- * a mistyped key never unlocks a composer whose lines nobody can open.
+ * a mistyped key never unlocks a composer whose lines nobody can open; a key the
+ * record already holds is taken as it is.
  * `afterJoin` waits for the roster of the join that the paste started.
  */
 export async function adoptSpaceKey(spaceId: string, spaceKey: string, userId: string, afterJoin = false): Promise<boolean> {
+  if (readSpace(spaceId)?.spaceKey === spaceKey) return true;
   if (afterJoin && !(await rosterArrived(spaceId))) return false;
   const members = readPresence().spacePresence.map((p) => p.peer).filter((p) => p.userId !== userId);
   const match = await keyMatchesMembers(spaceKey, spaceId, members);

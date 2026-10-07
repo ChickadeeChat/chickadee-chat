@@ -12,7 +12,7 @@ import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyText } from '../../lib/clipboard';
-import { inviteCode } from '../../lib/spaceRecord';
+import { inviteCode } from '../../lib/spaceKey';
 
 interface SpaceManagePanelProps {
   open: boolean;

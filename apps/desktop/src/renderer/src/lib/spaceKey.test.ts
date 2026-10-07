@@ -1,30 +1,63 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Peer } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
+import { readPresence, resetPresence, writePresence } from './presence';
 import { readToasts, resetToasts } from './toasts';
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import.
 let enterInviteCode: typeof import('./spaceKey').enterInviteCode;
+let adoptSpaceKey: typeof import('./spaceKey').adoptSpaceKey;
+let parseInviteCode: typeof import('./spaceKey').parseInviteCode;
+let inviteCode: typeof import('./spaceKey').inviteCode;
 let readSetting: typeof import('./settings').readSetting;
 let writeSettings: typeof import('./settings').writeSettings;
+const saveSettings = vi.fn();
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'u-test' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
-  ({ enterInviteCode } = await import('./spaceKey'));
+  window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
+  ({ enterInviteCode, adoptSpaceKey, parseInviteCode, inviteCode } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));
 });
 
+const KEY = 'k'.repeat(43);
+const stored = () => readSetting('spaces')[0]!;
+const member = (userId: string, whisperKey: string, leftAt?: number) => ({
+  peer: { id: `p-${userId}`, userId, whisperKey } as Peer,
+  roomId: null,
+  ...(leftAt ? { leftAt } : {}),
+});
+const present = (...spacePresence: ReturnType<typeof member>[]) => writePresence({ ...readPresence(), status: 'connected', spacePresence });
+
 beforeEach(() => {
-  writeSettings({ activeSpaceId: 'space-1', spaces: [{ id: 'space-1', name: 'Lounge', rooms: [] }] });
+  writeSettings({ activeSpaceId: 'space-1', spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], ownerId: 'u-owner' }] });
+  resetPresence();
   resetToasts();
+  saveSettings.mockClear();
+});
+
+describe('parseInviteCode', () => {
+  it('splits the id from its key at the first #', () => {
+    expect(parseInviteCode(`  space-1#${KEY}  `)).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY });
+  });
+
+  it('takes a bare id as a code with no key', () => {
+    expect(parseInviteCode(' space-1 ')).toStrictEqual({ spaceId: 'space-1' });
+  });
+
+  it('keeps the id but drops a key that is not one', () => {
+    expect(parseInviteCode('space-1#short')).toStrictEqual({ spaceId: 'space-1' });
+    expect(parseInviteCode(`space-1#${KEY}#more`)).toStrictEqual({ spaceId: 'space-1' });
+    expect(parseInviteCode('space-1#')).toStrictEqual({ spaceId: 'space-1' });
+  });
 });
 
 describe('enterInviteCode', () => {
   it("refuses another Space's code with a toast and adopts nothing", async () => {
     expect(await enterInviteCode(`space-2#${newSpaceKey()}`)).toBe(false);
     expect(readToasts()).toHaveLength(1);
-    expect(readSetting('spaces')[0]!.spaceKey).toBeUndefined();
+    expect(stored().spaceKey).toBeUndefined();
   });
 
   it('refuses a code with no key in it, with a toast', async () => {
@@ -32,9 +65,97 @@ describe('enterInviteCode', () => {
     expect(readToasts()).toHaveLength(1);
   });
 
+  it('takes the key of a code for this Space as far as the vouching check', async () => {
+    expect(await enterInviteCode(` space-1#${KEY} `)).toBe(false);
+    expect(readToasts()).toHaveLength(1);
+    expect(stored().spaceKey).toBeUndefined();
+  });
+
   it('does nothing with no active Space', async () => {
     writeSettings({ activeSpaceId: null });
     expect(await enterInviteCode(`space-1#${newSpaceKey()}`)).toBe(false);
     expect(readToasts()).toEqual([]);
+  });
+});
+
+describe('inviteCode', () => {
+  it('mints the key of a keyless Space for its owner when it is live and nobody else publishes one', () => {
+    present(member('u-owner', 'w-own'), member('u-other', ''));
+    const [id, key] = inviteCode(stored(), 'u-owner').split('#');
+    expect(id).toBe('space-1');
+    expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it('persists what it minted, so the next copy is the same code', () => {
+    present();
+    const first = inviteCode(stored(), 'u-owner');
+    expect(stored().spaceKey).toBe(first.split('#')[1]);
+    expect(inviteCode(stored(), 'u-owner')).toBe(first);
+  });
+
+  it("is not blocked by the owner's own other session publishing a key", () => {
+    present(member('u-owner', 'w-other-session'));
+    expect(inviteCode(stored(), 'u-owner')).toMatch(/^space-1#/);
+  });
+
+  it('gives the owner the bare id, one toast and no write when another member publishes a key', () => {
+    present(member('u-other', 'w-other'));
+    expect(inviteCode(stored(), 'u-owner')).toBe('space-1');
+    expect(readToasts()).toHaveLength(1);
+    expect(stored()).not.toHaveProperty('spaceKey');
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('counts a member who just left, since they still hold a key', () => {
+    present(member('u-other', 'w-other', Date.now()));
+    expect(inviteCode(stored(), 'u-owner')).toBe('space-1');
+    expect(stored()).not.toHaveProperty('spaceKey');
+  });
+
+  it('does not mint for a Space that is not the active one', () => {
+    present();
+    writeSettings({ activeSpaceId: 'space-2' });
+    expect(inviteCode(stored(), 'u-owner')).toBe('space-1');
+    expect(readToasts()).toHaveLength(1);
+    expect(stored()).not.toHaveProperty('spaceKey');
+  });
+
+  it('does not mint while not connected', () => {
+    present();
+    writePresence({ ...readPresence(), status: 'connecting' });
+    expect(inviteCode(stored(), 'u-owner')).toBe('space-1');
+    expect(readToasts()).toHaveLength(1);
+    expect(stored()).not.toHaveProperty('spaceKey');
+  });
+
+  it('gives a member without the key the bare id, silently, and writes nothing', () => {
+    present();
+    expect(inviteCode(stored(), 'u-member')).toBe('space-1');
+    expect(inviteCode(stored(), '')).toBe('space-1');
+    expect(readToasts()).toEqual([]);
+    expect(stored()).not.toHaveProperty('spaceKey');
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('reuses a key the Space holds, for a member as for the owner', () => {
+    writeSettings({ spaces: [{ ...stored(), spaceKey: KEY }] });
+    expect(inviteCode(stored(), 'u-owner')).toBe(`space-1#${KEY}`);
+    expect(inviteCode(stored(), 'u-member')).toBe(`space-1#${KEY}`);
+  });
+});
+
+describe('adoptSpaceKey', () => {
+  it('takes a key the record already holds with no check, cue, toast or write', async () => {
+    writeSettings({ spaces: [{ ...stored(), spaceKey: KEY }] });
+    saveSettings.mockClear();
+    expect(await adoptSpaceKey('space-1', KEY, 'u-test')).toBe(true);
+    expect(readToasts()).toEqual([]);
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('lets a newer waiting adoption supersede the older one', async () => {
+    const first = adoptSpaceKey('space-1', KEY, 'u-test', true);
+    void adoptSpaceKey('space-1', KEY, 'u-test', true);
+    expect(await first).toBe(false);
   });
 });
