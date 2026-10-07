@@ -30,6 +30,8 @@ export function useChatScroll(
 ): ChatScroll {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const atBottomRef = useRef(true);
+  /** The log's size as the ResizeObserver last saw it. */
+  const boxRef = useRef({ width: 0, height: 0 });
   const lastIdRef = useRef<string | null>(null);
   const [unread, setUnread] = useState(0);
   const [showJump, setShowJump] = useState(false);
@@ -52,6 +54,10 @@ export function useChatScroll(
   }, []);
 
   const onScroll = useCallback(() => {
+    const el = scrollRef.current;
+    // In a fast drag a clamp's scroll event is measured at the NEXT width, before the
+    // observer below has run, and would unpin a log that was at the bottom; it decides.
+    if (el && (el.clientWidth !== boxRef.current.width || el.clientHeight !== boxRef.current.height)) return;
     const bottom = measure();
     atBottomRef.current = bottom;
     if (bottom) {
@@ -85,16 +91,15 @@ export function useChatScroll(
     return el.contains(range.commonAncestorContainer);
   }, []);
 
-  // The log shrinks when the composer's dock appears, its field grows or the window
-  // narrows, and a shorter box keeps its scrollTop, burying the newest lines. Pinned
-  // stays pinned, whatever shrank it. (Growing needs nothing: the browser clamps.)
+  // Any box change buries the newest lines under an unmoved scrollTop: the composer's
+  // dock or field shortening it, or a narrower panel rewrapping every line at the same
+  // height. Pinned stays pinned, whatever resized it.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    let height = el.clientHeight;
     const observer = new ResizeObserver(() => {
-      if (el.clientHeight < height && atBottomRef.current) pin();
-      height = el.clientHeight;
+      boxRef.current = { width: el.clientWidth, height: el.clientHeight };
+      if (atBottomRef.current) pin();
     });
     observer.observe(el);
     return () => observer.disconnect();

@@ -35,7 +35,17 @@ function setBox(el: HTMLElement, box: { clientHeight: number; scrollHeight: numb
   el.scrollTop = box.scrollTop;
 }
 
-describe('useChatScroll: the log shrinking', () => {
+describe('useChatScroll: the log resizing', () => {
+  it('stays pinned when a narrower panel rewraps the lines at the same height', () => {
+    const { container } = render(<Log />);
+    const el = container.firstChild as HTMLElement;
+    setBox(el, { clientHeight: 300, scrollHeight: 1000, scrollTop: 700 });
+    act(() => resized!());
+    setBox(el, { clientHeight: 300, scrollHeight: 1200, scrollTop: 700 });
+    act(() => resized!());
+    expect(el.scrollTop).toBe(1200);
+  });
+
   it('stays pinned to the newest line when something docks above the composer', () => {
     const { container } = render(<Log />);
     const el = container.firstChild as HTMLElement;
@@ -49,11 +59,23 @@ describe('useChatScroll: the log shrinking', () => {
   it('leaves the reader where they are while scrolled up in history', () => {
     const { container } = render(<Log />);
     const el = container.firstChild as HTMLElement;
-    setBox(el, { clientHeight: 300, scrollHeight: 1000, scrollTop: 200 });
-    act(() => el.dispatchEvent(new Event('scroll')));
+    setBox(el, { clientHeight: 300, scrollHeight: 1000, scrollTop: 700 });
     act(() => resized!());
+    el.scrollTop = 200;
+    act(() => el.dispatchEvent(new Event('scroll')));
     setBox(el, { clientHeight: 260, scrollHeight: 1000, scrollTop: 200 });
     act(() => resized!());
     expect(el.scrollTop).toBe(200);
+  });
+
+  it('ignores a scroll measured mid-resize, before the observer has seen the new size', () => {
+    const { container } = render(<Log />);
+    const el = container.firstChild as HTMLElement;
+    setBox(el, { clientHeight: 300, scrollHeight: 1000, scrollTop: 700 });
+    act(() => resized!());
+    setBox(el, { clientHeight: 260, scrollHeight: 1100, scrollTop: 600 });
+    act(() => el.dispatchEvent(new Event('scroll')));
+    act(() => resized!());
+    expect(el.scrollTop).toBe(1100);
   });
 });
