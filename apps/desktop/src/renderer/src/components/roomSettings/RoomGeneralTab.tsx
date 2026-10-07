@@ -9,6 +9,7 @@ import {
   type RoomFeature,
 } from '@chickadee/shared';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
+import type { RoomPatch } from '../../lib/rooms';
 import { ArmLabel } from '../ArmLabel';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { MAX_ROOM_LABEL_LEN } from '../RoomIcon';
@@ -17,8 +18,6 @@ import { SelectRow } from '../settings/SelectRow';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsSection } from '../settings/SettingsSection';
 import { ToggleRow } from '../settings/ToggleRow';
-
-export type RoomPatch = Partial<Pick<Room, 'label' | 'icon' | 'userLimit'>>;
 
 /** Values below who is inside are not offered: the room would read 3/2 and remove nobody. */
 export function userLimitOptions(occupancy: number, userLimit: number | undefined): { value: string; label: string }[] {

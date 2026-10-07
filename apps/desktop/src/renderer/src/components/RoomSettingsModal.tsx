@@ -4,7 +4,8 @@ import type { Room, RoomFeature } from '@chickadee/shared';
 import { ArmLabel } from './ArmLabel';
 import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { SettingsShell } from './settings/SettingsShell';
-import { RoomGeneralTab, type RoomPatch } from './roomSettings/RoomGeneralTab';
+import { RoomGeneralTab } from './roomSettings/RoomGeneralTab';
+import type { RoomPatch } from '../lib/rooms';
 import { RoomModerationTab } from './roomSettings/RoomModerationTab';
 
 type RoomTabId = 'general' | 'moderation';

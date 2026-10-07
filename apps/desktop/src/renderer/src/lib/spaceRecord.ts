@@ -1,5 +1,5 @@
 import { mergeImportedSpaces, type ClientMessage, type SpaceInfo } from '@chickadee/shared';
-import { readSetting, writeSetting } from './settings';
+import { readSetting, store, writeSetting } from './settings';
 
 /**
  * The Space record: this client's copy of every Space it knows, which IS the
@@ -12,6 +12,13 @@ export type SpacePatch = Partial<Omit<SpaceInfo, 'id'>>;
 
 export function readSpace(spaceId: string | null): SpaceInfo | undefined {
   return spaceId ? readSetting('spaces').find((s) => s.id === spaceId) : undefined;
+}
+
+/** The active Space and who we are in it, read now. */
+export function readActiveSpace() {
+  const space = readSpace(readSetting('activeSpaceId'));
+  const userId = store.getUserId();
+  return { space, rooms: space?.rooms ?? [], userId, isOwner: !!userId && space?.ownerId === userId };
 }
 
 const same = (a: unknown, b: unknown): boolean =>

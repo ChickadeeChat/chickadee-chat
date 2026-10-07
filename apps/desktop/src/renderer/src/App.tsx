@@ -11,19 +11,16 @@ import { Play } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
-  withRoomFeature,
-  type Room,
-  type RoomFeature,
 } from '@chickadee/shared';
 import { useAutoIdle } from './hooks/useAutoIdle';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
-import { atRoomQuota, clickRoom, createRoom, leaveRoom } from './lib/currentRoom';
+import { clickRoom, leaveRoom } from './lib/currentRoom';
+import { createRoom, deleteRoom, editRoom, mayCreateRoom, reorderRoom, setRoomFeature, type RoomDraft } from './lib/rooms';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useChat } from './hooks/useChat';
 import { showToast } from './lib/toasts';
 import { composerState } from './lib/composerState';
-import { moveRoom } from './lib/spaceOps';
 import { Toasts } from './components/Toasts';
 import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
@@ -130,8 +127,6 @@ const playMuteOtherCue = (): void => void playCue('mute-other');
 
 const NO_MESSAGES: ChatMessage[] = [];
 
-const ROOM_QUOTA_NOTICE = 'You already manage a room. Delete it to create another.';
-
 export function App(): React.JSX.Element {
   const iceServers = useMemo(() => window.chickadee?.iceServers ?? DEFAULT_ICE_SERVERS, []);
   const signaling = useSignaling();
@@ -200,7 +195,6 @@ export function App(): React.JSX.Element {
     deleteSpace,
     isLive,
     editSpace,
-    editRooms,
     claimOwnership,
   } = useSpaces(signaling, userId);
   // Which half `SpaceSetupModal` opens on, or null for closed. Onboarding mounts
@@ -438,30 +432,10 @@ export function App(): React.JSX.Element {
   useAutoIdle(selfStatus, applyStatus);
 
   /** Create Room's submit: a taken name keeps the dialog open with the reason. */
-  function submitRoom(draft: Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>): string | null {
-    const refusal = createRoom(draft, editRooms);
-    if (refusal === 'taken') return 'A room with that name already exists.';
-    if (refusal === 'quota') showToast(ROOM_QUOTA_NOTICE, { ms: 4000 });
+  function submitRoom(draft: RoomDraft): string | null {
+    if (createRoom(draft) === 'taken') return 'A room with that name already exists.';
     setCreateOpen(false);
     return null;
-  }
-
-  // Edits never move anyone: the room `id` is the signaling room, and it stays put.
-  function updateRoom(id: string, patch: Partial<Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>>): void {
-    editRooms((current) => current.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  }
-
-  function setRoomFeature(id: string, feature: RoomFeature, enabled: boolean): void {
-    updateRoom(id, { featuresOff: withRoomFeature(rooms.find((r) => r.id === id)?.featuresOff, feature, enabled) });
-  }
-
-  function reorderRoom(id: string, beforeId: string | null): void {
-    editRooms((current) => moveRoom(current, id, beforeId));
-  }
-
-  function deleteRoom(id: string): void {
-    editRooms((current) => current.filter((r) => r.id !== id));
-    if (id === currentRoomId) leaveRoom();
   }
 
   async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
@@ -1099,12 +1073,7 @@ export function App(): React.JSX.Element {
           currentRoomId={currentRoomId}
           onSelectRoom={clickRoom}
           onCreateRoom={() => {
-            // Said before the modal opens rather than on a submit the server would bounce.
-            if (atRoomQuota()) {
-              showToast(ROOM_QUOTA_NOTICE, { ms: 4000 });
-              return;
-            }
-            setCreateOpen(true);
+            if (mayCreateRoom()) setCreateOpen(true);
           }}
           onRoomSettings={setRoomSettingsTarget}
           onDeleteRoom={deleteRoom}
@@ -1510,7 +1479,7 @@ export function App(): React.JSX.Element {
               canLock={canLockRoom(room.id)}
               isLive={status === 'connected'}
               locked={lockedRooms.includes(room.id)}
-              onUpdate={(patch) => updateRoom(room.id, patch)}
+              onUpdate={(patch) => editRoom(room.id, patch)}
               onToggleLock={(locked) => toggleRoomLock(room.id, locked)}
               onToggleFeature={(feature, enabled) => setRoomFeature(room.id, feature, enabled)}
               onClearChat={() => chat.clearRoom(room.id)}

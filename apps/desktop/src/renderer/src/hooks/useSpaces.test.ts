@@ -13,6 +13,8 @@ let writeSetting: typeof import('../lib/settings').writeSetting;
 let patchSpace: typeof import('../lib/spaceRecord').patchSpace;
 let ensureSpaceIdentityToken: typeof import('../lib/spaceRecord').ensureSpaceIdentityToken;
 let joinRoom: typeof import('../lib/currentRoom').joinRoom;
+let lockRoom: typeof import('../lib/rooms').lockRoom;
+let createRoom: typeof import('../lib/rooms').createRoom;
 let readCurrentRoom: typeof import('../lib/currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('../lib/currentRoom').resetCurrentRoom;
 const saveSettings = vi.fn();
@@ -27,6 +29,7 @@ beforeAll(async () => {
   ({ readSetting, writeSetting } = await import('../lib/settings'));
   ({ patchSpace, ensureSpaceIdentityToken } = await import('../lib/spaceRecord'));
   ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('../lib/currentRoom'));
+  ({ lockRoom, createRoom } = await import('../lib/rooms'));
 });
 
 const ROOMS: Room[] = [
@@ -65,54 +68,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('useSpaces.editRooms — the active Space\'s room list', () => {
-  it('saves the change and sends it while live', () => {
-    const { result } = mount();
-    act(() => result.current.editRooms(() => ROOMS));
+describe('useSpaces — room sends', () => {
+  it('forwards what lib/rooms emits to signaling.send, and stops when unmounted', () => {
+    const { unmount } = mount();
+    act(() => lockRoom('general', true));
+    expect(send).toHaveBeenCalledWith({ type: 'set-room-lock', room: 'general', locked: true });
 
-    expect(result.current.rooms).toEqual(ROOMS);
-    expect(stored().rooms).toEqual(ROOMS);
-    expect(send).toHaveBeenCalledWith({ type: 'update-rooms', spaceId: 'space-1', rooms: ROOMS });
-  });
-
-  it('only saves a change made while not connected: the server\'s list wins on the next join', () => {
-    const { result } = mount('reconnecting');
-    act(() => result.current.editRooms(() => ROOMS));
-
-    expect(stored().rooms).toEqual(ROOMS);
+    send.mockClear();
+    unmount();
+    lockRoom('general', false);
     expect(send).not.toHaveBeenCalled();
-  });
-
-  it('saves and sends nothing for a change that leaves the list as it was', () => {
-    writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS }]);
-    const { result } = mount();
-    saveSettings.mockClear();
-
-    act(() => result.current.editRooms((rooms) => rooms));
-    act(() => result.current.editRooms((rooms) => rooms.map((r) => ({ ...r }))));
-
-    expect(saveSettings).not.toHaveBeenCalled();
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it('builds each change on the last, even within one render', () => {
-    const { result } = mount();
-    act(() => {
-      result.current.editRooms((rooms) => [...rooms, ROOMS[0]]);
-      result.current.editRooms((rooms) => [...rooms, ROOMS[1]]);
-    });
-
-    expect(stored().rooms).toEqual(ROOMS);
-    expect(send).toHaveBeenLastCalledWith({ type: 'update-rooms', spaceId: 'space-1', rooms: ROOMS });
-  });
-
-  it('writes into the Space that is active now', () => {
-    const { result } = mount();
-    act(() => result.current.switchSpace(OTHER.id));
-    act(() => result.current.editRooms(() => ROOMS));
-
-    expect(stored(OTHER.id).rooms).toEqual(ROOMS);
-    expect(stored().rooms).toEqual([]);
   });
 });
 
@@ -184,8 +149,8 @@ describe('useSpaces — the record has one copy', () => {
   });
 
   it('keeps a room edit through a later Space patch, on disk', () => {
-    const { result } = mount();
-    act(() => result.current.editRooms(() => ROOMS));
+    mount();
+    act(() => void patchSpace('space-1', { rooms: ROOMS }));
     act(() => patchSpace('space-1', { bannerDataUrl: BANNER }));
 
     expect(stored()).toMatchObject({ rooms: ROOMS, bannerDataUrl: BANNER });
@@ -193,7 +158,7 @@ describe('useSpaces — the record has one copy', () => {
 
   it('keeps this Space\'s room edit when another Space is deleted', () => {
     const { result } = mount();
-    act(() => result.current.editRooms(() => ROOMS));
+    act(() => void patchSpace('space-1', { rooms: ROOMS }));
     act(() => result.current.deleteSpace(OTHER.id));
 
     expect(readSetting('spaces')).toEqual([{ id: 'space-1', name: 'Space One', rooms: ROOMS }]);
@@ -308,10 +273,10 @@ describe('useSpaces — the active Space stays joined', () => {
   });
 
   it('joins nothing for an edit to another Space, a room list, or a room change', () => {
-    const hook = joined();
+    joined();
 
     act(() => patchSpace(OTHER.id, { name: 'Cellar', customSignalingUrl: 'ws://elsewhere' }));
-    act(() => hook.result.current.editRooms(() => ROOMS));
+    act(() => void createRoom({ label: 'Raid', icon: 'hash' }));
     act(() => void joinRoom('general'));
 
     expect(join).toHaveBeenCalledTimes(1);

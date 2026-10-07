@@ -1,7 +1,7 @@
-import { evaluateRoomEntry, roomCapacity, type Room, type RoomEntryDecision } from '@chickadee/shared';
+import { evaluateRoomEntry, roomCapacity, type RoomEntryDecision } from '@chickadee/shared';
 import { readPresence } from './presence';
-import { readSetting, store } from './settings';
-import { readSpace } from './spaceRecord';
+import { readSetting } from './settings';
+import { readActiveSpace } from './spaceRecord';
 
 /** Why a room was not entered. */
 export type RoomRefusal = Exclude<RoomEntryDecision, 'ok'>;
@@ -36,19 +36,13 @@ function write(next: string | null): void {
   for (const listener of listeners) listener();
 }
 
-function activeSpace() {
-  const space = readSpace(readSetting('activeSpaceId'));
-  const userId = store.getUserId();
-  return { rooms: space?.rooms ?? [], userId, isOwner: !!userId && space?.ownerId === userId };
-}
-
 /**
  * Enters `id` unless its lock or its cap refuses it. The server refuses too, but
  * only after leaving the current room, so this is what keeps you where you were;
  * who a lock remembers is the server's alone, so a lock refuses them here.
  */
 export function joinRoom(id: string): RoomRefusal | undefined {
-  const { rooms, userId, isOwner } = activeSpace();
+  const { rooms, userId, isOwner } = readActiveSpace();
   const { lockedRooms, spacePresence } = readPresence();
   const entry = evaluateRoomEntry({
     locked: lockedRooms.includes(id),
@@ -65,43 +59,6 @@ export function joinRoom(id: string): RoomRefusal | undefined {
 
 export function leaveRoom(): void {
   write(null);
-}
-
-/** A member manages one room at most, which the server holds them to; the owner any number. */
-export function atRoomQuota(): boolean {
-  const { rooms, userId, isOwner } = activeSpace();
-  return !isOwner && rooms.some((r) => r.createdBy === userId);
-}
-
-function slugify(label: string): string {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
-}
-
-export type RoomCreateRefusal = 'quota' | 'taken';
-
-/** Adds a room from `draft` and enters it. Its id is its slug, so a name slugging to a room's id is taken. */
-export function createRoom(
-  draft: Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>,
-  editRooms: (change: (rooms: Room[]) => Room[]) => void,
-): RoomCreateRefusal | undefined {
-  if (atRoomQuota()) return 'quota';
-  const { rooms, userId } = activeSpace();
-  const { label, icon, userLimit, featuresOff } = draft;
-  const id = slugify(label);
-  if (rooms.some((r) => r.id === id)) return 'taken';
-  editRooms((current) => [
-    ...current,
-    {
-      id,
-      label,
-      icon,
-      ...(userLimit !== undefined ? { userLimit } : {}),
-      ...(featuresOff ? { featuresOff } : {}),
-      ...(userId ? { createdBy: userId } : {}),
-    },
-  ]);
-  joinRoom(id);
-  return undefined;
 }
 
 export type RoomClick = 'join' | 'leave' | 'ignore';

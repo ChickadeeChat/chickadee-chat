@@ -4,6 +4,7 @@ import { leaveRoom } from '../lib/currentRoom';
 import { readSetting, store, writeSetting } from '../lib/settings';
 import { newSpaceKey } from '../lib/chatCrypto';
 import { ensureSpaceIdentityToken, patchSpace, readSpace, spaceJoinFields } from '../lib/spaceRecord';
+import { subscribeRoomSends } from '../lib/rooms';
 import { adoptSpaceKey, parseInviteCode } from '../lib/spaceKey';
 import { decideSpaceEdit, type SpaceEdit } from '../lib/spaceSync';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
@@ -27,12 +28,6 @@ export interface UseSpacesResult {
   deleteSpace: (spaceId: string) => void;
   /** Saves an edit to a Space's record; `decideSpaceEdit` says what reaches the server, and when. */
   editSpace: (spaceId: string, edit: SpaceEdit) => void;
-  /**
-   * Changes the active Space's room list: saved, and sent while live. Offline
-   * it is only saved, and the server's list wins on the next join; it is never
-   * held for later, since a whole list pushed then would undo other members' edits.
-   */
-  editRooms: (change: (rooms: Room[]) => Room[]) => void;
   claimOwnership: (spaceId: string) => void;
 }
 
@@ -212,14 +207,7 @@ export function useSpaces(
     for (const message of send) signaling.send(message);
   }
 
-  function editRooms(change: (rooms: Room[]) => Room[]): void {
-    const space = readSpace(currentSpaceId);
-    if (!space) return;
-    const next = change(space.rooms);
-    if (patchSpace(space.id, { rooms: next }) && isLive(space.id)) {
-      signaling.send({ type: 'update-rooms', spaceId: space.id, rooms: next });
-    }
-  }
+  useEffect(() => subscribeRoomSends(signaling.send), [signaling.send]);
 
   function claimOwnership(spaceId: string): void {
     if (isLive(spaceId)) signaling.send({ type: 'claim-ownership' });
@@ -234,7 +222,6 @@ export function useSpaces(
     addSpace,
     deleteSpace,
     editSpace,
-    editRooms,
     claimOwnership,
   };
 }
