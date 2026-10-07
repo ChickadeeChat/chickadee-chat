@@ -51,13 +51,11 @@
 
 .btn--secondary {
   background: var(--card);
-  border-color: color-mix(in srgb, var(--dim) 30%, var(--border));
   color: var(--text-sub);
 }
 
 .btn--secondary:hover:not(:disabled) {
   background: var(--veil-2);
-  border-color: var(--dim);
   color: var(--text);
 }
 
@@ -88,15 +86,9 @@
 }
 
 
-.btn--danger-soft {
-  background: var(--danger-bg);
-  border-color: color-mix(in srgb, var(--red) 20%, transparent);
-  color: var(--danger-fg);
-}
-
-.btn--danger-soft:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--red) 20%, transparent);
-  border-color: color-mix(in srgb, var(--red) 40%, transparent);
+.btn--danger-soft,
+.btn--danger-soft:focus-visible {
+  border-radius: var(--r-2);
 }
 
 
@@ -261,8 +253,8 @@
 /* ── Input primitive (.input) ──────────────────────────────── */
 .input,
 .welcome__input {
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--panel);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   color: var(--text);
   font-size: var(--fs-2);
@@ -270,8 +262,8 @@
 }
 
 .field input {
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--panel);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   color: var(--text);
   font-size: var(--fs-1);
@@ -303,8 +295,8 @@
 .search-field__input {
   width: 100%;
   box-sizing: border-box;
-  background: var(--veil-1);
-  border: 1px solid var(--border);
+  background: var(--panel);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   color: var(--text);
   font-family: inherit;
@@ -1020,52 +1012,6 @@
 }
 
 
-.room-row__mini-btn--end {
-  margin-left: auto;
-}
-
-.room-row__mini-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  border-radius: var(--r-1);
-
-  /* Sits on the active row, whose text color is --active-text */
-  border: 1px solid color-mix(in srgb, var(--active-text) 16%, transparent);
-  background: color-mix(in srgb, var(--active-text) 10%, transparent);
-  color: var(--active-text);
-  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-}
-
-.room-row__mini-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--active-text) 20%, transparent);
-  border-color: color-mix(in srgb, var(--active-text) 30%, transparent);
-}
-
-.room-row__mini-btn:active:not(:disabled) {
-  transform: scale(0.9);
-}
-
-.room-row__mini-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-
-.room-row__mini-btn--danger,
-.room-row__mini-btn--danger:hover:not(:disabled) {
-  background: var(--red);
-  border-color: var(--red);
-  color: var(--badge-fg);
-}
-
-.room-row__mini-btn--danger:hover:not(:disabled) {
-  filter: brightness(1.08);
-}
-
 /* .room-row's margin plus .room-row__main's padding, so avatars share the room icons' column. */
 .friend-row {
   display: flex;
@@ -1600,19 +1546,18 @@
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--border);
+  border: none;
   border-radius: var(--r-1);
-  background: var(--bg);
+  background: var(--panel);
   color: var(--dim);
   font-size: var(--fs-2);
   line-height: 1;
   cursor: pointer;
-  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  transition: background var(--dur-1) var(--ease);
 }
 
 .status-editor__emoji:hover {
-  border-color: var(--accent-ink);
-  background: var(--veil-1);
+  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
 }
 
 /* Denser than the base .input primitive — this sits in a 264px popover. */
@@ -1893,25 +1838,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 
-
-.pill {
-  -webkit-app-region: no-drag;
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  padding: var(--s-1) var(--s-3);
-  border-radius: var(--r-1);
-  background: var(--veil-1);
-  border: 1px solid var(--border);
-  color: var(--dim);
-  font-size: var(--fs-1);
-  font-weight: var(--fw-1);
-  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-}
-
-.pill:active {
-  transform: scale(0.96);
-}
 
 /* Unread-chat counter chip on the title-bar Chat button. Circular for a single
    digit; min-width + r-1 lets it grow into a rounded pill for 2-3 digits
@@ -3278,18 +3204,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: 100%;
   padding: var(--s-1) var(--s-2);
   border-radius: var(--r-1);
-  border: 1px solid var(--border);
-  background: var(--veil-1);
+  border: none;
+  background: var(--panel);
   color: var(--text);
   font-size: var(--fs-1);
   text-align: left;
-  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  transition: background var(--dur-1) var(--ease);
   cursor: pointer;
 }
 
 .custom-select__trigger:hover {
-  border-color: var(--orange);
-  background: var(--veil-2);
+  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
 }
 
 .custom-select__trigger-label {
@@ -4793,8 +4718,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-1);
   width: 100%;
   height: 26px;
-  background: var(--veil-1);
-  border: 1px solid var(--border);
+  background: var(--panel);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   padding: 0 4px 0 6px;
   box-sizing: border-box;
@@ -4803,7 +4728,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .reaction-pop__search-wrap:focus-within {
   border-color: var(--field-focus);
-  background: var(--veil-2);
 }
 
 .reaction-pop__search-icon {
@@ -5240,7 +5164,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
      own surface against --float. Transparent tiles relied entirely on the
      hairline border, which is nearly invisible in dark theme. */
   background: var(--veil-1);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   /* Icon tint, matching .ctrl-btn. The control bar deliberately runs two
      tints — --text-sub for the glyph, --dim for the label below it — and the
@@ -5591,8 +5515,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-1);
   width: 100%;
   height: 26px;
-  background: var(--veil-1);
-  border: 1px solid var(--border);
+  background: var(--panel);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   padding: 0 4px 0 6px;
   box-sizing: border-box;
@@ -5601,7 +5525,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .emoji-picker-pop__search-wrap:focus-within {
   border-color: var(--field-focus);
-  background: var(--veil-2);
 }
 
 .emoji-picker-pop__search-icon {
@@ -5682,7 +5605,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   gap: var(--s-1);
   background: var(--veil-1);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   padding: 2px 6px;
   font-size: var(--fs-3);
@@ -6730,7 +6653,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: var(--fs-4);
   border-radius: var(--r-1);
   background: var(--veil-1);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
 
@@ -6869,12 +6792,21 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-shrink: 0;
   min-width: 84px;
   padding: var(--s-1) var(--s-3);
-  border-radius: var(--r-1);
-  border: 1px solid var(--border);
-  background: var(--bg);
+  border-radius: var(--r-2);
+  border: 1px solid transparent;
+  background: var(--card);
   color: var(--text);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
+}
+
+.rebind:focus-visible {
+  border-radius: var(--r-2);
+}
+
+/* Before .rebind--active, so capturing stays orange under the cursor. */
+.rebind:where(:hover:not(:disabled)) {
+  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--card);
 }
 
 .rebind--active {
@@ -6903,9 +6835,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .seg-btn {
   padding: var(--s-1) var(--s-3);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--r-2);
-  background: var(--bg);
+  background: var(--card);
   color: var(--text);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
@@ -6915,6 +6847,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .seg-group>.seg-btn {
   border-radius: 0;
+}
+
+/* The soundboard bank chip's look: borderless, a shade below the --float surface, a veil
+   on hover. :where keeps the hover at .seg-btn's specificity so every modifier still wins.
+   Danger buttons look the same at rest; armed is their red. */
+.btn--danger-soft {
+  border-color: transparent;
+  background: var(--card);
+  color: var(--text);
+}
+
+.seg-btn:where(:hover:not(:disabled)),
+.btn--danger-soft:hover:not(:disabled) {
+  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--card);
 }
 
 .seg-group>.seg-btn:not(:first-child) {
@@ -7107,7 +7053,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .welcome__back {
-  border: 1px solid var(--border);
   flex: 1;
 }
 
@@ -7149,7 +7094,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-2);
   padding: var(--s-2);
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   text-align: left;
   color: var(--text);
@@ -8012,6 +7957,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
@@ -8109,8 +8055,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 
 /* Search box composes the .search-field__* primitive; this holds only the sidebar-specific spacing. */
+/* The nav's stable thin-scrollbar gutter (10px, measured), so the field ends where the tabs do. */
 .settings-sidebar__search-wrap {
-  margin-bottom: var(--s-1);
+  margin: 0 10px var(--s-1) 0;
 }
 
 .settings-sidebar__search-results {
@@ -8803,7 +8750,7 @@ button.space-banner-preview:has(img) {
   width: 26px;
   height: 26px;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   background: var(--veil-1);
   color: var(--text-sub);
@@ -8811,7 +8758,6 @@ button.space-banner-preview:has(img) {
 }
 
 .soundboard-manager__tile--colored {
-  border-color: transparent;
   color: var(--on-accent);
 }
 
@@ -8873,6 +8819,27 @@ button.space-banner-preview:has(img) {
   line-height: 1;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+
+.done-swap {
+  display: inline-grid;
+  vertical-align: top;
+}
+
+.done-swap > * {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+}
+
+.done-swap > .done-swap--off {
+  visibility: hidden;
+}
+
+.done-swap svg {
+  color: var(--accent-ink);
 }
 
 /* Armed confirm (useArmThenConfirm.bind): the one solid red, popping once while a bar drains over --arm-ms. */
@@ -9320,7 +9287,6 @@ body.room-dragging * {
   margin-top: var(--s-2);
   padding: var(--s-3);
   background: var(--panel);
-  border: 1px solid var(--border);
   border-radius: var(--r-2);
   width: fit-content;
   max-width: 100%;

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check } from 'lucide-react';
 
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
@@ -74,6 +75,13 @@ export function AppTab({
   const [peerScreenVolumes] = useSetting('peerScreenVolumes');
   const savedVolumeCount = new Set([...Object.keys(peerVolumes), ...Object.keys(peerScreenVolumes)]).size;
   const resetAll = useArmThenConfirm();
+  const [done, setDone] = useState<'layout' | 'volumes' | null>(null);
+  const clearDone = useDismissTimeout(() => setDone(null));
+  const flashDone = (which: 'layout' | 'volumes', reset: () => void): void => {
+    reset();
+    setDone(which);
+    clearDone.arm(1500);
+  };
   return (
     <>
       <SettingsSection id="section-app-window" />
@@ -137,8 +145,8 @@ export function AppTab({
       <SettingsSection id="section-app-reset" />
 
       <SettingsRow row={ROWS.resetLayout}>
-        <button className="seg-btn" onClick={resetLayout}>
-          Reset layout
+        <button className="seg-btn" onClick={() => flashDone('layout', resetLayout)}>
+          <DoneSwap done={done === 'layout'}>Reset layout</DoneSwap>
         </button>
       </SettingsRow>
 
@@ -150,21 +158,38 @@ export function AppTab({
             : `${savedVolumeCount} custom volume ${savedVolumeCount === 1 ? 'level' : 'levels'} saved. Reset restores everyone to 100%.`
         }
       >
-        <button className="seg-btn" onClick={onResetPeerVolumes} disabled={savedVolumeCount === 0}>
-          Reset volume
+        {/* Stays enabled while it says Done, or the reset reads as a click that did nothing. */}
+        <button
+          className="seg-btn"
+          onClick={() => flashDone('volumes', onResetPeerVolumes)}
+          disabled={savedVolumeCount === 0 && done !== 'volumes'}
+        >
+          <DoneSwap done={done === 'volumes'}>Reset volume</DoneSwap>
         </button>
       </SettingsRow>
 
-      <SettingsRow
-        row={ROWS.resetSettings}
-        label={<span style={{ color: 'var(--red)', fontWeight: 'var(--fw-2)' }}>{ROWS.resetSettings.label}</span>}
-      >
-        <button className="btn btn--danger-soft" {...resetAll.bind(onResetSettings)}>
-          <ArmLabel armed={resetAll.armed} confirm="Confirm reset?">
+      <SettingsRow row={ROWS.resetSettings}>
+        <button className="seg-btn" {...resetAll.bind(onResetSettings)}>
+          <ArmLabel armed={resetAll.armed} size={13} confirm="Confirm reset?">
             Reset Settings
           </ArmLabel>
         </button>
       </SettingsRow>
     </>
+  );
+}
+
+/** Both labels share one grid cell, so the button keeps the wider one's size and never shifts. */
+function DoneSwap({ done, children }: { done: boolean; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <span className="done-swap">
+      <span className={done ? 'done-swap--off' : undefined} aria-hidden={done}>
+        {children}
+      </span>
+      <span className={done ? undefined : 'done-swap--off'} aria-hidden={!done}>
+        <Check size={13} />
+        Done
+      </span>
+    </span>
   );
 }

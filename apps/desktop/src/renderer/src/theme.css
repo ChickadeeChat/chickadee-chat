@@ -320,7 +320,6 @@ button:focus-visible,
 input:is([type='checkbox'], [type='range'], [type='color'], [type='file']):focus-visible,
 [role='button']:focus-visible,
 .room-row:focus-visible,
-.pill:focus-visible,
 .ctrl-btn:focus-visible {
   outline: 2px solid var(--accent-ink);
   outline-offset: -2px;
