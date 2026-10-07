@@ -27,9 +27,10 @@ import { showToast } from './toasts';
  * so a caller hands it a wire message or a body and gets one back.
  */
 
-type Line = { mid: string; userId: string; box: string };
+/** `room` is the room slug the server names on a room line. */
+type Line = { mid: string; userId: string; box: string; room?: string };
 type Scope = 'space' | 'room';
-/** `race`: the Space moved under the line, so it is not the user's to fix and raises no toast. */
+/** `race`: the message arrived for another Space or room, or before we could open it, so it is not the user's to fix and raises no toast. */
 type Failure = 'no-key' | 'wrong-key' | 'race';
 
 const NO_KEY = "This Space's chat is encrypted. Ask the Space owner for a new invite code.";
@@ -45,7 +46,7 @@ export function resetUndecryptable(): void {
 
 function report(spaceId: string | null, why: Failure): void {
   if (why === 'race') {
-    console.warn('chat line dropped: its Space or room changed while it opened');
+    console.warn('chat message dropped: it was for another Space or room, or not yet ours to open');
     return;
   }
   if (toastedFor === spaceId) return;
@@ -60,8 +61,8 @@ const movedOn = (at: Arrival, scope: Scope): boolean =>
   readSetting('activeSpaceId') !== at.spaceId || (scope === 'room' && readCurrentRoom() !== at.room);
 
 async function open(at: Arrival, scope: Scope, line: Line): Promise<ChatBody | Failure> {
-  const channel = scope === 'space' ? SPACE_CHAT_KEY : at.room;
-  if (!at.spaceId || !channel) return 'race';
+  const channel = scope === 'space' ? SPACE_CHAT_KEY : line.room;
+  if (!at.spaceId || !channel || (scope === 'room' && channel !== at.room)) return 'race';
   const spaceKey = readSpace(at.spaceId)?.spaceKey;
   if (!spaceKey) return 'no-key';
   return (await openLine(await spaceLineKey(spaceKey, at.spaceId), lineAad(at.spaceId, channel, line.mid, line.userId), line.box)) ?? 'wrong-key';

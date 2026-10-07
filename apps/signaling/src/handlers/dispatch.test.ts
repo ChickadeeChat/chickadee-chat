@@ -161,7 +161,7 @@ describe('chat', () => {
     const ada = member('ada');
     const bob = member('bob');
     deliver(ada, { type: 'chat', mid: 'ua:2', box: BOX, text: 'leaked', replyTo: 'ub:7', image: IMAGE });
-    expect(bob.fake.sent).toEqual([{ type: 'chat', from: ada.peer.id, userId: 'user-ada', mid: 'ua:2', box: BOX }]);
+    expect(bob.fake.sent).toEqual([{ type: 'chat', from: ada.peer.id, userId: 'user-ada', mid: 'ua:2', box: BOX, room: 'general' }]);
   });
 
   it('drops a line without a usable mid or box, and never mints a mid for one', () => {
@@ -209,7 +209,7 @@ describe('chat', () => {
     member('bob');
     deliver(ada, { type: 'chat', text: '🔥', reaction: true });
     deliver(ada, { type: 'chat', box: BOX, mid: 'ua:2' });
-    expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: 'ua:2', name: 'ada', box: BOX, at: expect.any(Number) }]);
+    expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: 'ua:2', room: 'general', name: 'ada', box: BOX, at: expect.any(Number) }]);
   });
 
   it("drops Space chat while the owner's switch is off, and switching it off drops the catch-up", () => {

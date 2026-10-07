@@ -141,7 +141,7 @@ const SERVER_SAMPLES: Corpus = {
         { userId: 'user-ada', mid: 'ua:1', name: 'Ada', box: BOX, ago: 120_000 },
         { userId: 'user-bob', mid: 'ub:8', name: 'Bob', box: BOX, ago: 0 },
       ],
-      recentRoomChat: [{ userId: 'user-bob', mid: 'ub:9', name: 'Bob', box: BOX, ago: 5_000 }],
+      recentRoomChat: [{ userId: 'user-bob', mid: 'ub:9', room: 'general', name: 'Bob', box: BOX, ago: 5_000 }],
     },
     {
       type: 'welcome',
@@ -284,7 +284,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'join-denied', spaceId: 'friday', reason: 'space-full' },
   ],
   chat: [
-    { type: 'chat', from: ADA, userId: 'user-ada', mid: 'ua:2', box: BOX },
+    { type: 'chat', from: ADA, userId: 'user-ada', mid: 'ua:2', box: BOX, room: 'general' },
     { type: 'chat', from: ADA, userId: 'user-ada', text: '🔥', reaction: true, mid: 'f4db15cc-bb94-442b-9f11-3851dcc39fb3' },
     { type: 'chat', from: ADA, userId: 'user-ada', mid: 'ua:4', box: BOX, scope: 'space' },
   ],
@@ -584,7 +584,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
         { userId: 'user-ada', mid: 'm2', name: 'Ada', text: 'no box', ago: 1.5 },
         { userId: 'user-ada', mid: 'm3', name: 'Ada', box: 'not base64!', ago: 1.5 },
       ],
-      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX + 5 }, (_, i) => ({ userId: 'user-bob', mid: `m${i}`, name: 'Bob', box: BOX, ago: i })),
+      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX + 5 }, (_, i) => ({ userId: 'user-bob', mid: `m${i}`, room: 'general', name: 'Bob', box: BOX, ago: i })),
     });
     expect(msg).toStrictEqual({
       type: 'welcome',
@@ -601,7 +601,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       fallbackSignalingUrls: ['wss://ok.example'],
       sharedFoldersOff: false,
       recentSpaceChat: [{ userId: 'user-ada', mid: 'm1', name: 'x'.repeat(32), box: BOX, ago: 0 }],
-      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX }, (_, i) => ({ userId: 'user-bob', mid: `m${i + 5}`, name: 'Bob', box: BOX, ago: i + 5 })),
+      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX }, (_, i) => ({ userId: 'user-bob', mid: `m${i + 5}`, room: 'general', name: 'Bob', box: BOX, ago: i + 5 })),
     });
   });
 
@@ -651,12 +651,14 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'plain', mid: 'm1' })).toBeNull();
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: 'not base64!', mid: 'm1' })).toBeNull();
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: 'A'.repeat(SEALED_MAX_LEN + 4), mid: 'm1' })).toBeNull();
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX, mid: 'm1', text: 'x', replyTo: 'm0', image: IMAGE })).toStrictEqual({
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX, mid: 'm1' })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX, mid: 'm1', room: 'general', text: 'x', replyTo: 'm0', image: IMAGE })).toStrictEqual({
       type: 'chat',
       from: ADA,
       userId: 'user-ada',
       mid: 'm1',
       box: BOX,
+      room: 'general',
     });
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'x'.repeat(CHAT_MAX_LEN + 50), reaction: true, mid: 'm2', box: BOX, scope: 'space' })).toStrictEqual({
       type: 'chat',
@@ -667,12 +669,13 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       mid: 'm2',
     });
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', reaction: true, text: '', mid: 'm3' })).toBeNull();
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX, mid: 'm5', scope: 'everyone' })).toStrictEqual({
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX, mid: 'm5', scope: 'everyone', room: 'general' })).toStrictEqual({
       type: 'chat',
       from: ADA,
       userId: 'user-ada',
       mid: 'm5',
       box: BOX,
+      room: 'general',
     });
   });
 

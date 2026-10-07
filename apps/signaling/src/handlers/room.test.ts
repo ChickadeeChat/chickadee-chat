@@ -108,6 +108,20 @@ describe('handleJoin — shared folders', () => {
 });
 
 describe('chat catch-up', () => {
+  it('names the room on a relayed room line and on its catch-up, never on a Space line', () => {
+    const ada = member('ada');
+    const bo = member('bo');
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1' });
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:2', scope: 'space' });
+    expect(bo.fake.of('chat').map((m) => ('room' in m ? m.room : null))).toEqual(['general', null]);
+
+    const fresh = socket();
+    join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
+    const w = fresh.first('welcome');
+    expect(w?.recentRoomChat?.map((l) => l.room)).toEqual(['general']);
+    expect(w?.recentSpaceChat?.map((l) => l.room)).toEqual([undefined]);
+  });
+
   it('replays the Space chat on a fresh join and the room chat at both welcome sites', () => {
     const ada = member('ada');
     const cy = member('cy', null);

@@ -201,6 +201,7 @@ function chatReplay(value: unknown): ChatReplay {
   return {
     userId: need(id(r.userId)),
     mid: need(sanitizeChatId(r.mid)),
+    ...optional(r, 'room', (v) => need(id(v))),
     name: clampString(r.name, MAX_DISPLAY_NAME_LEN),
     box: need(sanitizeSealedBox(r.box)),
     ago: Number.isSafeInteger(r.ago) && (r.ago as number) > 0 ? (r.ago as number) : 0,
@@ -255,7 +256,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'sharedFoldersOff', flag),
     ...optional(m, 'spaceChatOff', flag),
     ...optional(m, 'recentSpaceChat', chatReplays),
-    ...optional(m, 'recentRoomChat', chatReplays),
+    ...optional(m, 'recentRoomChat', (v) => chatReplays(v).filter((r) => r.room)),
   }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
   'peer-left': (m) => ({ type: 'peer-left', peerId: need(id(m.peerId)) }),
@@ -343,7 +344,9 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   // A reaction's mid is the server's, and a line's is inside its box's AAD, so neither may be missing.
   chat: (m) => {
     const head = { type: 'chat' as const, from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)) };
-    return m.reaction === true ? { ...head, ...reaction(m) } : { ...head, ...boxLine(m) };
+    if (m.reaction === true) return { ...head, ...reaction(m) };
+    const line = boxLine(m);
+    return { ...head, ...line, ...('scope' in line ? {} : { room: need(id(m.room)) }) };
   },
   whisper: (m) => ({ type: 'whisper', from: sender(m), userId: need(id(m.userId)), ...whisperLine(m) }),
   pong: () => ({ type: 'pong' }),

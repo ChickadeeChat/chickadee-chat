@@ -36,7 +36,7 @@ const flush = (): Promise<void> => new Promise<void>((resolve) => openInOrder(Pr
 const seal = async (mid: string, channel: string, over: { key?: string; userId?: string } = {}) => {
   const userId = over.userId ?? 'user-ada';
   const box = await sealLine(await spaceLineKey(over.key ?? KEY, SPACE), lineAad(SPACE, channel, mid, userId), { text: mid });
-  return { mid, userId, box };
+  return { mid, userId, box, ...(channel === SPACE_CHAT_KEY ? {} : { room: channel }) };
 };
 
 beforeEach(() => {
@@ -85,6 +85,16 @@ describe('receiveLine', () => {
     await flush();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(toasts()).toEqual([]);
+  });
+
+  it('drops a room line named for another room without a toast, though it would open there', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const deliver = vi.fn();
+    cipher.receiveLine({ ...(await seal('r9', 'room-2')), room: 'room-2' }, 'room', deliver);
+    await flush();
+    expect(deliver).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('toasts once per Space connection, and again after resetUndecryptable', async () => {

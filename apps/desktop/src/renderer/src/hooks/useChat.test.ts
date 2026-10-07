@@ -117,7 +117,7 @@ async function sealed(fields: Record<string, unknown> = {}): Promise<ServerMessa
   const { text = 'hi', replyTo, image, mid = 'm1', userId = ADA.userId, scope, spaceId = SPACE, channel, key = KEY, ...rest } = fields as Record<string, never>;
   const aad = lineAad(spaceId, channel ?? (scope === 'space' ? SPACE_CHAT_KEY : 'room-1'), mid, userId);
   const box = await sealLine(await spaceLineKey(key, spaceId), aad, { text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) });
-  return { type: 'chat', from: ADA.id, userId, mid, box, ...(scope ? { scope } : {}), ...rest } as ServerMessage;
+  return { type: 'chat', from: ADA.id, userId, mid, box, ...(scope ? { scope } : { room: channel ?? 'room-1' }), ...rest } as ServerMessage;
 }
 
 const deliver = (msg: ServerMessage): void => {
@@ -140,7 +140,7 @@ const replay = async (mid: string, fields: Record<string, unknown> = {}) => {
   const { text = mid, image, channel = SPACE_CHAT_KEY, userId = ADA.userId, key = KEY, ...rest } = fields as Record<string, never>;
   const aad = lineAad(SPACE, channel, mid, userId);
   const box = await sealLine(await spaceLineKey(key, SPACE), aad, { text, ...(image ? { image } : {}) });
-  return { userId, mid, name: 'Ada', box, ago: 10_000, ...rest };
+  return { userId, mid, name: 'Ada', box, ago: 10_000, ...(channel === SPACE_CHAT_KEY ? {} : { room: channel }), ...rest };
 };
 const roomReplay = (mid: string, fields: Record<string, unknown> = {}) => replay(mid, { channel: 'room-1', ...fields });
 

@@ -397,9 +397,10 @@ export type ServerMessage =
   // peer list yields "Someone" for anyone who blipped or has left.
   //
   // A line's `mid` is the sender's, since it is inside the box's AAD; a reaction
-  // has none of its own, so the server mints one.
+  // has none of its own, so the server mints one. A room line names its room (the slug), so a
+  // receiver that has moved on drops it instead of opening it under the room it is in now.
   | { type: 'chat'; from: PeerId; userId: string; reaction: true; text: string; mid: string }
-  | { type: 'chat'; from: PeerId; userId: string; mid: string; box: string; scope?: 'space' }
+  | { type: 'chat'; from: PeerId; userId: string; mid: string; box: string; scope?: 'space'; room?: string }
   // `userId` and `mid` as on chat. `to` is every named recipient, so a receiver's thread is the sender plus `to`.
   | { type: 'whisper'; from: PeerId; userId: string; to: string[]; mid: string; box: string; keys: Record<string, string> }
   | { type: 'pong' };
@@ -413,6 +414,8 @@ export type ServerMessage =
 export interface ChatReplay {
   userId: string;
   mid: string;
+  /** On a room line, as on its live relay. */
+  room?: string;
   name: string;
   box: string;
   ago: number;

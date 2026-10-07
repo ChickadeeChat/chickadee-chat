@@ -89,8 +89,10 @@ export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type:
     broadcastSpace(conn.space, out, conn);
     return;
   }
-  if (conn.room) rememberRoomChat(conn.room, line);
-  broadcast(conn.room, out, conn.peer.id);
+  if (!conn.room) return;
+  const room = conn.room.slice(conn.space.length + 1);
+  rememberRoomChat(conn.room, { ...line, room });
+  broadcast(conn.room, { ...out, room }, conn.peer.id);
 }
 
 /**

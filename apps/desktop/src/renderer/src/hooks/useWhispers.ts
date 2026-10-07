@@ -6,7 +6,7 @@ import { notify } from '../lib/notify';
 import { readPresence } from '../lib/presence';
 import { readSetting, writeSetting } from '../lib/settings';
 import { playCue } from '../lib/sfx';
-import { receiveWhisper, sendWhisper as sealWhisper } from '../lib/spaceCipher';
+import * as cipher from '../lib/spaceCipher';
 import { threadKey, threadMembers, threadPrefKey, whisperLogKey } from '../lib/whisper';
 import { SAVE_WINDOW_MS, toStored } from './useChatPersistence';
 import type { Signaling } from './useSignaling';
@@ -176,7 +176,7 @@ export function useWhispers({
         const key = threadKey([msg.userId, ...msg.to], now.userId);
         if (threadMembers(key).length === 0) return;
         const spaceId = now.spaceId;
-        receiveWhisper(msg, (body) => {
+        cipher.receiveWhisper(msg, (body) => {
           const now = latest.current;
           const sender = readPresence().spacePresence.find((p) => p.peer.id === msg.from)?.peer;
           const name = sender?.displayName ?? 'Someone';
@@ -220,7 +220,7 @@ export function useWhispers({
       const to = threadMembers(key);
       const id = crypto.randomUUID();
       const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
-      const undelivered = sealWhisper(to, id, body, (sealed) => send({ type: 'whisper', to, mid: id, ...sealed }));
+      const undelivered = cipher.sendWhisper(to, id, body, (sealed) => send({ type: 'whisper', to, mid: id, ...sealed }));
       if (!undelivered) return;
       append(key, {
         id,

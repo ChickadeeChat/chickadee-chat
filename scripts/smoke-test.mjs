@@ -247,6 +247,7 @@ a.ws.send(JSON.stringify({ type: 'chat', mid: 'ua:1', box: BOX }));
 await wait(200);
 const aChat = (ev) => ev.type === 'chat' && ev.from === wa.selfId && ev.mid === 'ua:1' && ev.box === BOX;
 check('C receives A chat, box intact', c.events.some(aChat));
+check('a room line names its room', c.events.some((ev) => aChat(ev) && ev.room === ROOM));
 check('D receives A chat', d.events.some(aChat));
 check('A does not receive its own chat', !a.events.some((ev) => ev.type === 'chat'));
 
