@@ -1,0 +1,133 @@
+import type { ChatBody, ChatReplay, Peer } from '@chickadee/shared';
+import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from './chatTypes';
+import { mentionsSelf } from './chatText';
+import type { NotifyKind } from './notify';
+
+export type ArrivalLog =
+  | { kind: 'space' | 'room' }
+  | { kind: 'whisper'; thread: string; previewKey: string | null; openThread: string | null; muted: boolean };
+
+/** What the arrival is judged against, read by the caller at the moment it lands. */
+export interface Scene {
+  now: number;
+  selfName: string;
+  peers: readonly Peer[];
+  channel: ChatChannel;
+  chatVisible: boolean;
+  focused: boolean;
+  inRoom: boolean;
+}
+
+/** One arrival, decided: the hook applies it and decides nothing. */
+export interface Arrival {
+  message: ChatMessage;
+  cue: 'chat' | 'chat-mention' | null;
+  countUnread: boolean;
+  taskbar: boolean;
+  notify: { kind: NotifyKind; title: string; body: string } | null;
+  speak: boolean;
+}
+
+export function arrivalOf(
+  log: ArrivalLog,
+  wire: { mid: string; userId: string; from: string },
+  body: ChatBody,
+  scene: Scene,
+): Arrival {
+  const sender = scene.peers.find((p) => p.id === wire.from);
+  const senderName = sender?.displayName ?? 'Someone';
+  const base = {
+    id: wire.mid,
+    userId: wire.userId,
+    senderName,
+    text: body.text,
+    at: scene.now,
+    self: false,
+    voicePreference: sender?.voicePreference ?? '',
+    ...(body.replyTo ? { replyTo: body.replyTo } : {}),
+    ...(body.image ? { image: body.image } : {}),
+  };
+
+  if (log.kind === 'whisper') {
+    const { previewKey, thread } = log;
+    const message: ChatMessage = { ...base, thread, ...(previewKey ? { shownIn: previewKey } : {}) };
+    const shown =
+      scene.chatVisible &&
+      (scene.channel === 'whispers'
+        ? log.openThread === thread
+        : previewKey !== null && scene.channel === (previewKey === SPACE_CHAT_KEY ? 'space' : 'room'));
+    // Muted keeps the badge and the dot; only what interrupts goes quiet.
+    const loud = !log.muted;
+    return {
+      message,
+      cue: loud ? 'chat-mention' : null,
+      countUnread: !shown,
+      taskbar: loud && !scene.focused,
+      notify: loud && !scene.focused ? { kind: 'whisper', title: `${senderName} whispered you`, body: body.text || 'Photo' } : null,
+      speak: false,
+    };
+  }
+
+  const space = log.kind === 'space';
+  const mentioned = mentionsSelf(
+    body.text,
+    scene.selfName,
+    scene.peers.map((p) => p.displayName).filter(Boolean),
+  );
+  return {
+    message: { ...base, mentioned },
+    // In a call a Space message must not talk over it, unless it names you.
+    cue: space && scene.inRoom && !mentioned ? null : mentioned ? 'chat-mention' : 'chat',
+    // A mention counts even with its channel on screen; everything else only while it is hidden.
+    countUnread: mentioned || !(scene.chatVisible && scene.channel === log.kind),
+    taskbar: !scene.focused,
+    // Chat has no toast of its own (too noisy), but being named while elsewhere warrants one.
+    notify: mentioned && !scene.focused ? { kind: 'mention', title: `${senderName} mentioned you`, body: body.text } : null,
+    speak: !(space && scene.inRoom),
+  };
+}
+
+/** `now - r.ago`: the server stamps a replay with its AGE, never a wall-clock time. */
+export function replayOf(
+  r: ChatReplay,
+  body: ChatBody,
+  selfUserId: string,
+  selfName: string,
+  names: readonly string[],
+  now: number,
+): ChatMessage {
+  const self = r.userId === selfUserId;
+  return {
+    id: r.mid,
+    userId: r.userId,
+    senderName: r.name,
+    text: body.text,
+    at: now - r.ago,
+    self,
+    ...(body.replyTo ? { replyTo: body.replyTo } : {}),
+    ...(body.image ? { image: body.image } : {}),
+    ...(!self && mentionsSelf(body.text, selfName, names) ? { mentioned: true } : {}),
+  };
+}
+
+/** Our own line or whisper as echoed into the log; `extra` carries a whisper's thread, preview and undelivered. */
+export function ownMessage(
+  id: string,
+  userId: string,
+  name: string,
+  body: ChatBody,
+  now: number,
+  extra: Partial<ChatMessage> = {},
+): ChatMessage {
+  return {
+    id,
+    userId,
+    senderName: name,
+    text: body.text,
+    at: now,
+    self: true,
+    ...(body.replyTo ? { replyTo: body.replyTo } : {}),
+    ...(body.image ? { image: body.image } : {}),
+    ...extra,
+  };
+}

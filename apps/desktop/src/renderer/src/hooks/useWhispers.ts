@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatBody, ChatImageMeta, PersistedSettings } from '@chickadee/shared';
-import { notify } from '../lib/notify';
+import { arrivalOf, ownMessage, type Arrival, type Scene } from '../lib/chatArrival';
+import type { ChatChannel } from '../lib/chatTypes';
 import { readPresence } from '../lib/presence';
 import { readSetting, writeSetting } from '../lib/settings';
-import { playCue } from '../lib/sfx';
 import * as cipher from '../lib/spaceCipher';
 import { threadKey, threadMembers, threadPrefKey, whisperLogKey } from '../lib/whisper';
 import type { ChatLogs, WhisperThread } from './useChatLogs';
@@ -45,12 +45,10 @@ interface UseWhispersArgs {
   store: ChatLogs;
   /** The log a whisper previews in right now (`previewLog`), or null. */
   previewKey: string | null;
-  /** Whether that preview log is the channel on screen in an open panel. */
-  previewOnScreen: () => boolean;
-  /** Whether the Whispers tab is on screen in an open panel. */
-  whispersOnScreen: () => boolean;
-  bumpTaskbar: () => void;
-  queueImage: (image: ChatImageMeta, fromUserId: string) => void;
+  /** The channel the panel shows now. */
+  screen: () => ChatChannel;
+  /** Applies a decided arrival (`useChat`): log, cue, badges, toast, images. */
+  land: (key: string, arrival: Arrival) => void;
 }
 
 const NO_RECIPIENTS: string[] = [];
@@ -66,8 +64,9 @@ export function patchThreadPref(spaceId: string, key: string, patch: PersistedSe
 
 /**
  * Whisper threads for the live Space, held in the log store under their saved
- * keys: the inbound `whisper` with every sink chat has but read-aloud, which
- * would play a secret through the speakers, sending, and per-thread prefs.
+ * keys: the inbound `whisper` (decided by `arrivalOf`, applied through `land`;
+ * never read aloud, which would play a secret through the speakers), sending,
+ * and per-thread prefs.
  */
 export function useWhispers({
   signaling,
@@ -77,10 +76,8 @@ export function useWhispers({
   enabled,
   store,
   previewKey,
-  previewOnScreen,
-  whispersOnScreen,
-  bumpTaskbar,
-  queueImage,
+  screen,
+  land,
 }: UseWhispersArgs): Whispers {
   const { subscribe, send } = signaling;
   const { append, markRead, drop } = store;
@@ -91,8 +88,8 @@ export function useWhispers({
   const to = toFor.spaceId === spaceId ? toFor.to : NO_RECIPIENTS;
   const setTo = useCallback((next: string[]): void => setToFor({ spaceId: latest.current.spaceId, to: next }), []);
 
-  const latest = useRef({ userId, displayName, spaceId, enabled, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, queueImage });
-  latest.current = { userId, displayName, spaceId, enabled, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, queueImage };
+  const latest = useRef({ userId, displayName, spaceId, enabled, previewKey, screen });
+  latest.current = { userId, displayName, spaceId, enabled, previewKey, screen };
   const openRef = useRef(openThread);
   openRef.current = openThread;
   const logsRef = useRef(store.logs);
@@ -114,36 +111,21 @@ export function useWhispers({
         const spaceId = now.spaceId;
         cipher.receiveWhisper(msg, (body) => {
           const now = latest.current;
-          const sender = readPresence().spacePresence.find((p) => p.peer.id === msg.from)?.peer;
-          const name = sender?.displayName ?? 'Someone';
-          const seen =
-            readSetting('chatVisible') &&
-            ((now.whispersOnScreen() && openRef.current === key) || (!!now.previewKey && now.previewOnScreen()));
-          append(whisperLogKey(key), {
-            id: msg.mid,
-            userId: msg.userId,
-            senderName: name,
-            text: body.text,
-            at: Date.now(),
-            self: false,
-            voicePreference: sender?.voicePreference ?? '',
-            thread: key,
-            ...(body.replyTo ? { replyTo: body.replyTo } : {}),
-            ...(body.image ? { image: body.image } : {}),
-            ...(now.previewKey ? { shownIn: now.previewKey } : {}),
-          }, !seen);
+          const scene: Scene = {
+            now: Date.now(),
+            selfName: now.displayName,
+            peers: readPresence().spacePresence.map((p) => p.peer),
+            channel: now.screen(),
+            chatVisible: readSetting('chatVisible'),
+            focused: document.hasFocus(),
+            inRoom: false,
+          };
+          const muted = !!readSetting('whisperThreadPrefs')[threadPrefKey(spaceId, key)]?.muted;
+          land(whisperLogKey(key), arrivalOf({ kind: 'whisper', thread: key, previewKey: now.previewKey, openThread: openRef.current, muted }, msg, body, scene));
           setLastReceived(key);
-          if (body.image) now.queueImage(body.image, msg.userId);
-          // Muted keeps the badge and the dot; only what interrupts goes quiet.
-          if (readSetting('whisperThreadPrefs')[threadPrefKey(spaceId, key)]?.muted) return;
-          playCue('chat-mention');
-          if (!document.hasFocus()) {
-            now.bumpTaskbar();
-            notify('whisper', `${name} whispered you`, body.text || 'Photo');
-          }
         });
       }),
-    [subscribe, append],
+    [subscribe, land],
   );
 
   const sendWhisper = useCallback(
@@ -157,19 +139,15 @@ export function useWhispers({
       const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
       const undelivered = cipher.sendWhisper(to, id, body, (sealed) => send({ type: 'whisper', to, mid: id, ...sealed }));
       if (!undelivered) return;
-      append(whisperLogKey(key), {
-        id,
-        userId: now.userId,
-        senderName: now.displayName,
-        text: trimmed,
-        at: Date.now(),
-        self: true,
-        thread: key,
-        ...(replyTo ? { replyTo } : {}),
-        ...(image ? { image } : {}),
-        ...(now.previewKey ? { shownIn: now.previewKey } : {}),
-        ...(undelivered.length ? { undelivered } : {}),
-      }, false);
+      append(
+        whisperLogKey(key),
+        ownMessage(id, now.userId, now.displayName, body, Date.now(), {
+          thread: key,
+          ...(now.previewKey ? { shownIn: now.previewKey } : {}),
+          ...(undelivered.length ? { undelivered } : {}),
+        }),
+        false,
+      );
     },
     [send, append],
   );

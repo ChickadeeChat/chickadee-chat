@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+import type { ChatImageMeta, ChatReplay, Peer } from '@chickadee/shared';
+import { arrivalOf, ownMessage, replayOf, type ArrivalLog, type Scene } from './chatArrival';
+import { SPACE_CHAT_KEY } from './chatTypes';
+
+const image: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 };
+const ADA = { id: 'p-ada', displayName: 'Ada', voicePreference: 'voice-x' } as Peer;
+const wire = { mid: 'm1', userId: 'u-ada', from: 'p-ada' };
+
+const scene = (over: Partial<Scene> = {}): Scene => ({
+  now: 5000,
+  selfName: 'Me',
+  peers: [ADA],
+  channel: 'room',
+  chatVisible: true,
+  focused: true,
+  inRoom: true,
+  ...over,
+});
+
+const bools = [false, true];
+
+describe('arrivalOf: a line', () => {
+  for (const kind of ['space', 'room'] as const) {
+    for (const inRoom of bools) {
+      for (const mention of bools) {
+        for (const onScreen of bools) {
+          for (const focused of bools) {
+            const name = `${kind} inRoom=${inRoom} mention=${mention} onScreen=${onScreen} focused=${focused}`;
+            it(name, () => {
+              const text = mention ? 'hey @Me' : 'hey';
+              const a = arrivalOf(
+                { kind },
+                wire,
+                { text },
+                scene({ inRoom, focused, channel: onScreen ? kind : kind === 'space' ? 'room' : 'space' }),
+              );
+              expect(a.message.mentioned).toBe(mention);
+              expect(a.cue).toBe(kind === 'space' && inRoom && !mention ? null : mention ? 'chat-mention' : 'chat');
+              expect(a.countUnread).toBe(mention || !onScreen);
+              expect(a.taskbar).toBe(!focused);
+              expect(a.notify).toEqual(mention && !focused ? { kind: 'mention', title: 'Ada mentioned you', body: text } : null);
+              expect(a.speak).toBe(!(kind === 'space' && inRoom));
+            });
+          }
+        }
+      }
+    }
+  }
+
+  it('counts as unread while the panel is closed', () => {
+    expect(arrivalOf({ kind: 'room' }, wire, { text: 'hi' }, scene({ chatVisible: false })).countUnread).toBe(true);
+  });
+
+  it('names an unknown sender "Someone" with no voice', () => {
+    const { message } = arrivalOf({ kind: 'room' }, wire, { text: 'hi' }, scene({ peers: [] }));
+    expect(message).toMatchObject({ senderName: 'Someone', voicePreference: '' });
+  });
+
+  it('carries the sender, voice and arrival time, and only the optionals present', () => {
+    expect(arrivalOf({ kind: 'room' }, wire, { text: 'hi' }, scene()).message).toEqual({
+      id: 'm1',
+      userId: 'u-ada',
+      senderName: 'Ada',
+      text: 'hi',
+      at: 5000,
+      self: false,
+      voicePreference: 'voice-x',
+      mentioned: false,
+    });
+    expect(arrivalOf({ kind: 'room' }, wire, { text: 'hi', replyTo: 'm0', image }, scene()).message).toMatchObject({ replyTo: 'm0', image });
+  });
+});
+
+describe('arrivalOf: a whisper', () => {
+  const whisper = (over: Partial<Extract<ArrivalLog, { kind: 'whisper' }>> = {}): ArrivalLog => ({
+    kind: 'whisper',
+    thread: 't1',
+    previewKey: 'room-1',
+    openThread: null,
+    muted: false,
+    ...over,
+  });
+
+  const cases: [string, ArrivalLog, Partial<Scene>, boolean][] = [
+    ['open thread on the tab', whisper({ openThread: 't1' }), { channel: 'whispers' }, true],
+    ['another thread on the tab', whisper({ openThread: 't2' }), { channel: 'whispers' }, false],
+    ['no thread open on the tab', whisper(), { channel: 'whispers' }, false],
+    ['preview on screen in a room', whisper(), { channel: 'room' }, true],
+    ['preview off screen', whisper(), { channel: 'space' }, false],
+    ['Space preview on screen', whisper({ previewKey: SPACE_CHAT_KEY }), { channel: 'space' }, true],
+    ['no preview log', whisper({ previewKey: null }), { channel: 'room' }, false],
+    ['panel closed', whisper({ openThread: 't1' }), { channel: 'whispers', chatVisible: false }, false],
+  ];
+  for (const [name, log, over, shown] of cases) {
+    for (const muted of bools) {
+      for (const focused of bools) {
+        it(`${name}, muted=${muted}, focused=${focused}`, () => {
+          const text = 'psst';
+          const a = arrivalOf({ ...log, muted } as ArrivalLog, wire, { text }, scene({ ...over, focused }));
+          expect(a.countUnread).toBe(!shown);
+          expect(a.cue).toBe(muted ? null : 'chat-mention');
+          expect(a.taskbar).toBe(!muted && !focused);
+          expect(a.notify).toEqual(!muted && !focused ? { kind: 'whisper', title: 'Ada whispered you', body: text } : null);
+          expect(a.speak).toBe(false);
+        });
+      }
+    }
+  }
+
+  it('previews in its log and belongs to its thread, with no mention', () => {
+    const { message } = arrivalOf(whisper(), wire, { text: 'hi @Me' }, scene());
+    expect(message).toMatchObject({ thread: 't1', shownIn: 'room-1' });
+    expect(message).not.toHaveProperty('mentioned');
+    expect(arrivalOf(whisper({ previewKey: null }), wire, { text: 'hi' }, scene()).message).not.toHaveProperty('shownIn');
+  });
+
+  it('shows a photo-only whisper as "Photo" and names an absent sender "Someone"', () => {
+    const a = arrivalOf(whisper(), wire, { text: '', image }, scene({ focused: false, peers: [] }));
+    expect(a.notify).toEqual({ kind: 'whisper', title: 'Someone whispered you', body: 'Photo' });
+    expect(a.message.image).toEqual(image);
+  });
+});
+
+describe('replayOf', () => {
+  const replay: ChatReplay = { userId: 'u-ada', mid: 'm1', name: 'Ada', box: 'sealed', ago: 4000 };
+
+  it('stamps the arrival time from its age and omits absent optionals', () => {
+    expect(replayOf(replay, { text: 'hi' }, 'u-me', 'Me', [], 10_000)).toEqual({
+      id: 'm1',
+      userId: 'u-ada',
+      senderName: 'Ada',
+      text: 'hi',
+      at: 6000,
+      self: false,
+    });
+  });
+
+  it('carries a reply target and an image, and flags our own', () => {
+    const m = replayOf({ ...replay, userId: 'u-me' }, { text: 'hi', replyTo: 'm0', image }, 'u-me', 'Me', [], 10_000);
+    expect(m).toMatchObject({ self: true, replyTo: 'm0', image });
+  });
+
+  it('flags a mention of us, but never on our own line', () => {
+    expect(replayOf(replay, { text: 'yo @Me' }, 'u-me', 'Me', ['Me'], 10_000).mentioned).toBe(true);
+    expect(replayOf({ ...replay, userId: 'u-me' }, { text: 'yo @Me' }, 'u-me', 'Me', ['Me'], 10_000)).not.toHaveProperty('mentioned');
+  });
+});
+
+describe('ownMessage', () => {
+  it('echoes our line with only the optionals present', () => {
+    expect(ownMessage('id1', 'u-me', 'Me', { text: 'hi' }, 7)).toEqual({ id: 'id1', userId: 'u-me', senderName: 'Me', text: 'hi', at: 7, self: true });
+    expect(ownMessage('id1', 'u-me', 'Me', { text: 'hi', replyTo: 'm0', image }, 7)).toMatchObject({ replyTo: 'm0', image });
+  });
+
+  it("adds a whisper's extras", () => {
+    expect(ownMessage('id1', 'u-me', 'Me', { text: 'hi' }, 7, { thread: 't1', shownIn: 'room-1', undelivered: ['u-x'] })).toMatchObject({
+      self: true,
+      thread: 't1',
+      shownIn: 'room-1',
+      undelivered: ['u-x'],
+    });
+  });
+});

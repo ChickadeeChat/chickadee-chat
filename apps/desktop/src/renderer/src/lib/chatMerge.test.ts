@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatImageMeta, ChatReplay } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from './chatTypes';
-import { mergeChatMessages, replayToMessage } from './chatMerge';
+import { mergeChatMessages } from './chatMerge';
 
 const msg = (id: string, at: number, fields: Partial<ChatMessage> = {}): ChatMessage => ({
   id,
@@ -35,26 +34,5 @@ describe('mergeChatMessages', () => {
     const merged = mergeChatMessages(many, []);
     expect(merged).toHaveLength(MAX_MESSAGES);
     expect(merged[0]!.id).toBe('m5');
-  });
-});
-
-describe('replayToMessage', () => {
-  const image: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 };
-  const replay: ChatReplay = { userId: 'u-ada', mid: 'm1', name: 'Ada', box: 'sealed', ago: 4000 };
-
-  it('stamps the arrival time from its age and omits absent optionals', () => {
-    expect(replayToMessage(replay, { text: 'hi' }, 'u-me', 10_000)).toEqual({
-      id: 'm1',
-      userId: 'u-ada',
-      senderName: 'Ada',
-      text: 'hi',
-      at: 6000,
-      self: false,
-    });
-  });
-
-  it('carries a reply target and an image, and flags our own', () => {
-    const m = replayToMessage({ ...replay, userId: 'u-me' }, { text: 'hi', replyTo: 'm0', image }, 'u-me', 10_000);
-    expect(m).toMatchObject({ self: true, replyTo: 'm0', image });
   });
 });

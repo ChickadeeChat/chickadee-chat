@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatBody, ChatImageMeta, Peer } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
-import { mentionsSelf } from '../lib/chatText';
-import { replayToMessage } from '../lib/chatMerge';
+import { arrivalOf, ownMessage, replayOf, type Arrival, type Scene } from '../lib/chatArrival';
 import { receiveLine, receiveReplay, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
@@ -83,9 +82,10 @@ export interface Chat {
  * lobby) and the room's. Outgoing messages echo optimistically; inbound `chat`
  * events (from `signaling.subscribe`) are appended to their channel's log, and
  * reactions spawn a floating emoji instead of entering one. The server's
- * catch-up replay in a welcome merges silently into the same logs. Every sink of
- * an arrival lives here with the logs: saved history (`useChatLogs`), images
- * (`useChatImages`), the cue, both unread badges, the mention toast and read-aloud.
+ * catch-up replay in a welcome merges silently into the same logs. `arrivalOf`
+ * (lib/chatArrival.ts) decides an arrival's message, cue, unread, taskbar bump,
+ * toast and read-aloud; `land` here only applies it to the logs (`useChatLogs`),
+ * images (`useChatImages`) and those sinks.
  *
  * Identity is deliberately NOT resolved here: a message stores the sender's
  * `userId` plus a name snapshot, and the panel resolves the live name/color/
@@ -131,20 +131,6 @@ export function useChat({
   roomIdRef.current = roomId;
   const channelRef = useRef(channel);
   channelRef.current = channel;
-  /**
-   * Mint an id for one of our own messages, so the optimistic echo and the wire
-   * copy agree on it.
-   *
-   * A RANDOM id, not a per-session counter: a counter restarts at 0 on every app
-   * launch while restored history still holds ids from previous launches, so the
-   * first message of a session collided with the first message of an earlier one.
-   * That silently pointed replies at the wrong message, duplicated React keys,
-   * and made "Delete for me" remove two messages.
-   */
-  const nextSelfId = (): string =>
-    typeof crypto !== 'undefined' && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `${userIdRef.current}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
   const { append, merge, markRead, deleteMessage, clear } = store;
 
@@ -178,6 +164,18 @@ export function useChat({
     ownImages,
   });
 
+  // The one place a decided arrival (`arrivalOf`) takes effect.
+  const land = useCallback(
+    (key: string, a: Arrival): void => {
+      append(key, a.message, a.countUnread);
+      if (a.cue) playCue(a.cue);
+      if (a.taskbar) setTaskbarUnread((c) => c + 1);
+      if (a.notify) notify(a.notify.kind, a.notify.title, a.notify.body);
+      if (a.message.image) queueFromMessage(a.message.image, a.message.userId);
+      if (a.speak) speakChat(a.message);
+    },
+    [append, queueFromMessage],
+  );
   const whispers = useWhispers({
     signaling,
     userId,
@@ -186,10 +184,8 @@ export function useChat({
     enabled,
     store,
     previewKey,
-    previewOnScreen: () => channelRef.current === (roomIdRef.current ? 'room' : 'space'),
-    whispersOnScreen: () => channelRef.current === 'whispers',
-    bumpTaskbar: () => setTaskbarUnread((c) => c + 1),
-    queueImage: queueFromMessage,
+    screen: () => channelRef.current,
+    land,
   });
   const { markOpenSeen, clearReveal, setOpenThread } = whispers;
   // A reveal is read once, by the thread view's mount; leaving the tab must not replay it on return.
@@ -265,9 +261,7 @@ export function useChat({
             const names = peersOf(space).map((p) => p.displayName).filter(Boolean);
             const replayed = replay.flatMap((r, i): ChatMessage[] => {
               const body = bodies[i];
-              if (!body) return [];
-              const m = replayToMessage(r, body, userIdRef.current, now);
-              return [!m.self && mentionsSelf(m.text, nameRef.current, names) ? { ...m, mentioned: true } : m];
+              return body ? [replayOf(r, body, userIdRef.current, nameRef.current, names, now)] : [];
             });
             const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
             if (key) merge(key, replayed);
@@ -291,48 +285,23 @@ export function useChat({
       receiveLine(msg, space ? 'space' : 'room', (body) => {
         const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
         if (!key) return;
-        const peers = peersOf(space);
-        const peerNames = peers.map((p) => p.displayName).filter(Boolean);
-        const mentioned = mentionsSelf(body.text, nameRef.current, peerNames);
-        const inRoom = roomIdRef.current !== null;
-
-        // In a call a Space message must not talk over it, unless it names you.
-        if (!(space && inRoom && !mentioned)) playCue(mentioned ? 'chat-mention' : 'chat');
-
         // The server stamps `userId` from the (identity-bound) connection, so
-        // attribution survives a sender's reconnect or departure — the peer
+        // attribution survives a sender's reconnect or departure; the peer
         // lookup is only for the name snapshot.
-        const peer = peers.find((p) => p.id === msg.from);
-        const { image } = body;
-        const message: ChatMessage = {
-          id: msg.mid,
-          userId: msg.userId,
-          senderName: peer?.displayName ?? 'Someone',
-          text: body.text,
-          at: Date.now(),
-          self: false,
-          replyTo: body.replyTo,
-          mentioned,
-          // The sender's synced voice preference, so TTS reads them in their voice.
-          voicePreference: peer?.voicePreference ?? '',
-          ...(image ? { image } : {}),
+        const scene: Scene = {
+          now: Date.now(),
+          selfName: nameRef.current,
+          peers: peersOf(space),
+          channel: channelRef.current,
+          chatVisible: readSetting('chatVisible'),
+          focused: document.hasFocus(),
+          inRoom: roomIdRef.current !== null,
         };
-        // A mention counts even with its channel on screen — that's the point of
-        // being pinged. Everything else only counts while the channel is hidden.
-        const shown = readSetting('chatVisible') && channelRef.current === (space ? 'space' : 'room');
-        append(key, message, mentioned || !shown);
-        const focused = document.hasFocus();
-        if (!focused) setTaskbarUnread((c) => c + 1);
-        // Chat has no OS notification of its own (it would be far too noisy), but
-        // being named directly while you're in another window is exactly the case
-        // that warrants one.
-        if (mentioned && !focused) notify('mention', `${message.senderName} mentioned you`, message.text);
-        if (image) queueFromMessage(image, message.userId);
-        if (!(space && inRoom)) speakChat(message);
+        land(key, arrivalOf({ kind: space ? 'space' : 'room' }, msg, body, scene));
       });
     };
     return subscribe(handle);
-  }, [subscribe, spawnFloat, queueFromMessage, append, merge]);
+  }, [subscribe, spawnFloat, queueFromMessage, land, merge]);
 
   const sendChat = useCallback(
     (text: string, replyTo?: string, image?: ChatImageMeta) => {
@@ -341,17 +310,8 @@ export function useChat({
       // Never from the Whispers tab, whose composer sends with `whispers.send`: this would post it openly.
       if ((!trimmed && !image) || channelRef.current === 'whispers') return;
       const space = channelRef.current === 'space';
-      const message: ChatMessage = {
-        id: nextSelfId(),
-        userId: userIdRef.current,
-        senderName: nameRef.current,
-        text: trimmed,
-        at: Date.now(),
-        self: true,
-        replyTo,
-        ...(image ? { image } : {}),
-      };
       const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+      const message = ownMessage(crypto.randomUUID(), userIdRef.current, nameRef.current, body, Date.now());
       // The composer is disabled without a key; nothing else can send a line the Space could read.
       const sealing = sendLine(space ? 'space' : 'room', message.id, body, (box) =>
         send({ type: 'chat', mid: message.id, box, ...(space ? { scope: 'space' as const } : {}) }),
