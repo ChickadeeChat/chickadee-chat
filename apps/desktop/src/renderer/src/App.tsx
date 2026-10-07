@@ -946,6 +946,17 @@ export function App(): React.JSX.Element {
     },
     [openChatThread],
   );
+  const whisperTo = useCallback(
+    (id: string) => {
+      setChatVisible(true);
+      openChatThread(threadKey([id], userId));
+    },
+    [setChatVisible, openChatThread, userId],
+  );
+  const whisperableUserIds = useMemo(
+    () => new Set(chatEnabled ? whisperCandidates.filter((c) => c.reachable).map((c) => c.userId) : []),
+    [chatEnabled, whisperCandidates],
+  );
 
   // One element, rendered on whichever side is configured — the two mount sites
   // used to carry duplicate prop lists that had to be kept in sync by hand.
@@ -1123,6 +1134,8 @@ export function App(): React.JSX.Element {
           onDropFiles={dropFiles}
           browsableUserIds={browsableUserIds}
           onBrowseFolder={openBrowser}
+          whisperableUserIds={whisperableUserIds}
+          onWhisper={whisperTo}
           ownerUserId={ownerUserId}
           moderatorUserId={moderatorUserId}
           amOwner={amOwner}
@@ -1368,14 +1381,7 @@ export function App(): React.JSX.Element {
             voiceMuted={mutedUserIds.has(userMenu.userId)}
             volume={targetPeer && !targetIsSelf ? (volumes[targetPeer.id] ?? 1) : undefined}
             onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
-            onWhisper={
-              chatEnabled && targetOnline && !targetIsSelf && whisperCandidates.find((c) => c.userId === userMenu.userId)?.reachable
-                ? (id) => {
-                    setChatVisible(true);
-                    chat.openThread(threadKey([id], userId));
-                  }
-                : undefined
-            }
+            onWhisper={whisperableUserIds.has(userMenu.userId) ? whisperTo : undefined}
             onSendFile={targetOnline && !targetIsSelf ? sendFileTo : undefined}
             onBrowseFolder={browsableUserIds.has(userMenu.userId) ? openBrowser : undefined}
             showModMute={showModMute}

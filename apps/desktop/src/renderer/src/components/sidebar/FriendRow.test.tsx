@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 
@@ -56,6 +56,23 @@ describe('FriendRow actions', () => {
     cleanup();
     render(<FriendRow user={user('offline')} onSendFile={vi.fn()} canBrowse onBrowseFolder={vi.fn()} />);
     expect(actions()).toEqual([]);
+  });
+
+  it('whispers on a row click, but not from its action buttons', () => {
+    const onWhisper = vi.fn();
+    const onSendFile = vi.fn();
+    const { container } = render(<FriendRow user={user()} onSendFile={onSendFile} onWhisper={onWhisper} />);
+    const [send] = actions();
+    fireEvent.click(send);
+    expect(onSendFile).toHaveBeenCalledWith('u1');
+    expect(onWhisper).not.toHaveBeenCalled();
+    fireEvent.click(container.querySelector('.friend-row__name')!);
+    expect(onWhisper).toHaveBeenCalledWith('u1');
+  });
+
+  it('is not clickable without onWhisper', () => {
+    const { container } = render(<FriendRow user={user()} />);
+    expect(container.querySelector('.friend-row')?.classList.contains('friend-row--whisper')).toBe(false);
   });
 
   it('renders user name inside friend-row__name-text', () => {

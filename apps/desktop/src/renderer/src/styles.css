@@ -1071,6 +1071,10 @@
   background: var(--veil-1);
 }
 
+.friend-row--whisper {
+  cursor: pointer;
+}
+
 .friend-row__avatar-wrap {
   position: relative;
   flex-shrink: 0;

@@ -21,6 +21,8 @@ interface FriendRowProps {
   /** This user shares a folder this client may browse. */
   canBrowse?: boolean;
   onBrowseFolder?: (userId: string, name: string) => void;
+  /** Set only while this user can be whispered; a row click opens the thread. */
+  onWhisper?: (userId: string) => void;
   /** Open the moderation context menu for this user (right-click). */
   onContextMenu?: (userId: string, name: string, x: number, y: number) => void;
 }
@@ -34,6 +36,7 @@ function FriendRowImpl({
   onDropFiles,
   canBrowse,
   onBrowseFolder,
+  onWhisper,
   onContextMenu,
 }: FriendRowProps): React.JSX.Element {
   const [dragOver, setDragOver] = useState(false);
@@ -54,8 +57,9 @@ function FriendRowImpl({
 
   return (
     <div
-      className={`friend-row${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
+      className={`friend-row${onWhisper ? ' friend-row--whisper' : ''}${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
       title={tooltip}
+      onClick={onWhisper ? () => onWhisper(u.id) : undefined}
       onContextMenu={
         onContextMenu
           ? (e) => {
@@ -128,7 +132,10 @@ function FriendRowImpl({
           className="icon-btn icon-btn--sm friend-row__action friend-row__action--hover"
           title={`Send a file to ${u.name}`}
           aria-label={`Send a file to ${u.name}`}
-          onClick={() => onSendFile(u.id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSendFile(u.id);
+          }}
         >
           <FileUp size={14} />
         </button>
@@ -138,7 +145,10 @@ function FriendRowImpl({
           className={`icon-btn icon-btn--sm friend-row__action${pinFolderButton ? '' : ' friend-row__action--hover'}`}
           title={`Browse ${u.name}'s shared folder`}
           aria-label={`Browse ${u.name}'s shared folder`}
-          onClick={() => onBrowseFolder(u.id, u.name)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onBrowseFolder(u.id, u.name);
+          }}
         >
           <FolderOpen size={14} />
         </button>
@@ -173,6 +183,7 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     prev.onDropFiles === next.onDropFiles &&
     prev.canBrowse === next.canBrowse &&
     prev.onBrowseFolder === next.onBrowseFolder &&
+    prev.onWhisper === next.onWhisper &&
     prev.onContextMenu === next.onContextMenu
   );
 });

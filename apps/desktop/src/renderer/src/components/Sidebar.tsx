@@ -64,6 +64,9 @@ interface SidebarProps {
   /** Stable userIds whose shared folder this client may browse. */
   browsableUserIds?: ReadonlySet<string>;
   onBrowseFolder?: (userId: string, name: string) => void;
+  /** Stable userIds this client can whisper; clicking their USERS row opens the thread. */
+  whisperableUserIds?: ReadonlySet<string>;
+  onWhisper?: (userId: string) => void;
 
   // Moderation (Space Owner / Room Moderator)
   /** Stable userId of the Space Owner (gold star), or null when unowned. */
@@ -124,6 +127,8 @@ export function Sidebar({
   onDropFiles,
   browsableUserIds,
   onBrowseFolder,
+  whisperableUserIds,
+  onWhisper,
   ownerUserId,
   moderatorUserId,
   amOwner = false,
@@ -252,6 +257,7 @@ export function Sidebar({
                   onDropFiles={onDropFiles}
                   canBrowse={browsableUserIds?.has(u.id) ?? false}
                   onBrowseFolder={onBrowseFolder}
+                  onWhisper={whisperableUserIds?.has(u.id) ? onWhisper : undefined}
                   onContextMenu={onUserContextMenu}
                 />
               ))}
