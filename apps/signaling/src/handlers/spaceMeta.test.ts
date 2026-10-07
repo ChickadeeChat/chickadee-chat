@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Room } from '@chickadee/shared';
-import { resetState, spaceOwners, spaces, type Connection } from '../state';
+import { resetState, roomChat, spaceOwners, spaces, type Connection } from '../state';
 import { TEST_BOX as BOX, TEST_SPACE, deliver, member, type FakeSocket } from './deliver';
 import { handleUpdateRooms } from './spaceMeta';
 
@@ -87,5 +87,20 @@ describe('handleUpdateRooms: saved room features', () => {
     react(guest);
     expect(chats(owner, false)).toHaveLength(1);
     expect(chats(owner, true)).toEqual([]);
+  });
+
+  it("switching a room's chat off drops its catch-up, and only that room's", () => {
+    spaces.set(SPACE, [GENERAL, GAMING]);
+    spaceOwners.set(SPACE, 'user-owner');
+    const owner = member('owner', 'general');
+    const gamer = member('gamer', 'gaming');
+    say(owner);
+    say(gamer);
+
+    handleUpdateRooms(owner, [{ ...GENERAL, featuresOff: ['reactions'] }, GAMING]);
+    expect(roomChat.has(`${SPACE}:general`)).toBe(true);
+    handleUpdateRooms(owner, [{ ...GENERAL, featuresOff: ['chat', 'reactions'] }, GAMING]);
+    expect(roomChat.has(`${SPACE}:general`)).toBe(false);
+    expect(roomChat.has(`${SPACE}:gaming`)).toBe(true);
   });
 });

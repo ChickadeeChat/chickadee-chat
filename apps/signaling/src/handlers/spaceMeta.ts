@@ -1,5 +1,5 @@
 import type { Room } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, rememberUiAccent, rooms, send, spaceNames, spaceOwners, spaces, type Connection } from '../state';
+import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, spaceNames, spaceOwners, spaces, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 import { handleJoinRoom } from './room';
 
@@ -22,6 +22,8 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[]): void {
     return;
   }
   spaces.set(spaceId, decision.rooms);
+  // A chat-off room buffers nothing new, so dropping every one's catch-up only ever drops the lines from before the switch.
+  for (const room of decision.rooms) if (room.featuresOff?.includes('chat')) roomChat.delete(`${spaceId}:${room.id}`);
   broadcastSpace(spaceId, { type: 'rooms-updated', spaceId, rooms: decision.rooms });
   console.log(`[rooms-update] space "${spaceId}" rooms updated by ${conn.peer.displayName}; broadcasted to members`);
 
