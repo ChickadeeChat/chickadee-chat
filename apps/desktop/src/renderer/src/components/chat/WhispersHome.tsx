@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowLeft, BellOff, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BellOff, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { MAX_WHISPER_RECIPIENTS, type PersistedSettings } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../../lib/chatTypes';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { patchThreadPref, type WhisperThread, type Whispers } from '../../hooks/useWhispers';
+import { ArmLabel } from '../ArmLabel';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useSetting } from '../../hooks/useSetting';
 import { useWheelScrollX } from '../../hooks/useWheelScrollX';
@@ -120,16 +121,15 @@ function ThreadMenu({ x, y, muted, onToggleMute, onRename, onCloseThread, onDele
           Close
         </button>
         <button
-          className={`menu-item menu-item--danger${del.armed ? ' menu-item--armed-danger' : ''}`}
-          onClick={() =>
-            del.press(() => {
-              onDelete();
-              onClose();
-            })
-          }
+          className="menu-item menu-item--danger"
+          {...del.bind(() => {
+            onDelete();
+            onClose();
+          })}
         >
-          {del.armed ? <AlertTriangle size={14} /> : <Trash2 size={14} />}
-          {del.armed ? 'Confirm delete?' : 'Delete for me'}
+          <ArmLabel armed={del.armed} icon={Trash2} confirm="Confirm delete?">
+            Delete for me
+          </ArmLabel>
         </button>
       </>
     </ContextMenu>

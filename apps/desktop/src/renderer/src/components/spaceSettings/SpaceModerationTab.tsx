@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import type { BannedUser } from '@chickadee/shared';
+import { ArmLabel } from '../ArmLabel';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from '../settings/SettingsRow';
@@ -44,17 +44,7 @@ export function SpaceModerationTab({
   const [transferTarget, setTransferTarget] = useState('');
   const transfer = useArmThenConfirm();
 
-  // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button): one
-  // click grows Transfer into a labeled danger state instead of a native
-  // window.confirm(); a second click (or the timeout lapsing) resolves it.
-  function handleTransferClick(): void {
-    const target = onlineMembers.find((m) => m.userId === transferTarget);
-    if (!target) return;
-    transfer.press(() => {
-      onTransferOwnership(target.userId);
-      setTransferTarget('');
-    });
-  }
+  const target = onlineMembers.find((m) => m.userId === transferTarget);
 
   return (
     <>
@@ -133,18 +123,17 @@ export function SpaceModerationTab({
             ]}
           />
           <button
-            className={`seg-btn${transfer.armed ? ' seg-btn--armed-danger' : ''}`}
-            disabled={!transferTarget}
-            onClick={handleTransferClick}
+            className="seg-btn"
+            disabled={!target}
+            {...transfer.bind(() => {
+              if (!target) return;
+              onTransferOwnership(target.userId);
+              setTransferTarget('');
+            })}
           >
-            {transfer.armed ? (
-              <>
-                <AlertTriangle size={12} />
-                <span>Confirm transfer?</span>
-              </>
-            ) : (
-              'Transfer'
-            )}
+            <ArmLabel armed={transfer.armed} size={13} confirm="Confirm transfer?">
+              Transfer
+            </ArmLabel>
           </button>
         </div>
       </SettingsRow>

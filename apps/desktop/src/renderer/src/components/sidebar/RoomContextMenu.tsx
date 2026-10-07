@@ -1,6 +1,7 @@
-import { AlertTriangle, Lock, LockOpen, Settings, Trash2 } from 'lucide-react';
+import { Lock, LockOpen, Settings, Trash2 } from 'lucide-react';
 import { ROOM_FEATURES, type Room, type RoomFeature } from '@chickadee/shared';
 import { ContextMenu, MenuSwitchItem } from '../ContextMenu';
+import { ArmLabel } from '../ArmLabel';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 
@@ -79,25 +80,15 @@ export function RoomContextMenu({
         {canManage && <hr className="ctx-menu__divider" />}
         {canManage && (
           <button
-            className={`menu-item menu-item--danger${del.armed ? ' menu-item--armed-danger' : ''}`}
-            onClick={() =>
-              del.press(() => {
-                onClose();
-                onDeleteRoom(menu.room.id);
-              })
-            }
+            className="menu-item menu-item--danger"
+            {...del.bind(() => {
+              onClose();
+              onDeleteRoom(menu.room.id);
+            })}
           >
-            {del.armed ? (
-              <>
-                <AlertTriangle size={14} />
-                Confirm delete?
-              </>
-            ) : (
-              <>
-                <Trash2 size={14} />
-                Delete room
-              </>
-            )}
+            <ArmLabel armed={del.armed} icon={Trash2} confirm="Confirm delete?">
+              Delete room
+            </ArmLabel>
           </button>
         )}
       </>

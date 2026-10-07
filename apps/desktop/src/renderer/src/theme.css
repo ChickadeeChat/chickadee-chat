@@ -505,6 +505,22 @@ input:is([type='checkbox'], [type='range'], [type='color'], [type='file']):focus
   }
 }
 
+/* An eighth of the flash pop: a whole button at 1.35 jumps; still 1 under reduced motion. */
+@keyframes armPop {
+  50% {
+    transform: scale(calc(1 + (var(--motion-flash-s) - 1) / 8));
+  }
+}
+
+@keyframes armDrain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /*
  * A click a room refused: the indicator that refused it (the lock, or the full
  * count) blinks red, which says why where a not-allowed cursor only said no.

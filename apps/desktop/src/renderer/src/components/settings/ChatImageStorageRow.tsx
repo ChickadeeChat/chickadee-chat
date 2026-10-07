@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import type { ChatImageStorageStats } from '../../../../ipc/channels';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
+import { ArmLabel } from '../ArmLabel';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SettingsRow } from './SettingsRow';
 import { ROWS } from './settingsRows';
@@ -35,14 +35,12 @@ export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): Rea
     };
   }, []);
 
-  // Arm-then-confirm: this deletes images that exist nowhere else.
+  // Confirmed because images you sent exist nowhere else.
   function handleClear(): void {
-    clear.press(() => {
-      setClearing(true);
-      void window.chickadee?.chatImages.storage.clear().then((next) => {
-        setStats(next);
-        setClearing(false);
-      });
+    setClearing(true);
+    void window.chickadee?.chatImages.storage.clear().then((next) => {
+      setStats(next);
+      setClearing(false);
     });
   }
 
@@ -58,19 +56,14 @@ export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): Rea
   return (
     <SettingsRow row={ROWS.imageStorage} hint={hint} disabled={disabled}>
       <button
-        className={`seg-btn${clear.armed ? ' seg-btn--armed-danger' : ''}`}
+        className="seg-btn"
+        {...clear.bind(handleClear)}
         disabled={disabled || !stats || stats.count === 0 || clearing}
         title={clear.armed ? undefined : 'Delete every cached chat image, including ones you sent.'}
-        onClick={handleClear}
       >
-        {clear.armed ? (
-          <>
-            <AlertTriangle size={12} />
-            <span>Confirm clear?</span>
-          </>
-        ) : (
-          'Clear image cache'
-        )}
+        <ArmLabel armed={clear.armed} size={13} confirm="Confirm clear?">
+          Clear image cache
+        </ArmLabel>
       </button>
     </SettingsRow>
   );

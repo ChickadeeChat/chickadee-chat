@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import type { SoundboardStorageStats } from '@chickadee/shared';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SettingsRow } from './SettingsRow';
@@ -29,7 +27,6 @@ export function SoundboardStorageRow(): React.JSX.Element {
   const { clips } = useSoundboardLibrary();
   const [stats, setStats] = useState<SoundboardStorageStats | null>(null);
   const [clearing, setClearing] = useState(false);
-  const clear = useArmThenConfirm();
 
   useEffect(() => {
     let cancelled = false;
@@ -41,16 +38,11 @@ export function SoundboardStorageRow(): React.JSX.Element {
     };
   }, [clips]);
 
-  // Arm-then-confirm, matching the group Delete button right above it.
-  // Low-stakes (cleared clips re-sync automatically) but still a delete, so it
-  // shouldn't fire on a single stray click.
   function handleClear(): void {
-    clear.press(() => {
-      setClearing(true);
-      void window.chickadee?.soundboard.storage.clearSynced().then((next) => {
-        setStats(next);
-        setClearing(false);
-      });
+    setClearing(true);
+    void window.chickadee?.soundboard.storage.clearSynced().then((next) => {
+      setStats(next);
+      setClearing(false);
     });
   }
 
@@ -74,19 +66,12 @@ export function SoundboardStorageRow(): React.JSX.Element {
   return (
     <SettingsRow row={ROWS.soundStorage} hint={hint}>
       <button
-        className={`seg-btn${clear.armed ? ' seg-btn--armed-danger' : ''}`}
+        className="seg-btn"
         disabled={!stats || stats.syncedCount === 0 || clearing}
-        title={clear.armed ? undefined : "Delete every clip synced from other people. Your own sounds aren't touched."}
+        title="Delete every clip synced from other people. Your own sounds aren't touched."
         onClick={handleClear}
       >
-        {clear.armed ? (
-          <>
-            <AlertTriangle size={12} />
-            <span>Confirm clear?</span>
-          </>
-        ) : (
-          'Clear synced sounds'
-        )}
+        Clear synced sounds
       </button>
     </SettingsRow>
   );

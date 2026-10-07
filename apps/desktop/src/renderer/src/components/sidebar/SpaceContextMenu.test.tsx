@@ -47,7 +47,9 @@ describe('SpaceContextMenu', () => {
     expect(onDeleteSpace).not.toHaveBeenCalled();
     expect(labels(container)).toContain('Confirm leave?');
 
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(itemNamed(container, 'Confirm leave?'));
+    later.mockRestore();
     expect(onDeleteSpace).toHaveBeenCalledWith('space-1');
   });
 

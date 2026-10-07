@@ -56,7 +56,9 @@ describe('SpaceSettingsModal — Sidebar Delete/Leave action', () => {
     expect(confirmBtn).toBeDefined();
 
     // Second click confirms delete and closes modal
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(confirmBtn);
+    later.mockRestore();
     expect(onDeleteSpace).toHaveBeenCalledWith('space-1');
     expect(onClose).toHaveBeenCalled();
   });
@@ -86,7 +88,9 @@ describe('SpaceSettingsModal — Sidebar Delete/Leave action', () => {
     expect(confirmBtn).toBeDefined();
 
     // Second click confirms leave and closes modal
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(confirmBtn);
+    later.mockRestore();
     expect(onDeleteSpace).toHaveBeenCalledWith('space-1');
     expect(onClose).toHaveBeenCalled();
   });

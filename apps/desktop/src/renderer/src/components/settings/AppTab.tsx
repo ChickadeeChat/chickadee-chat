@@ -7,6 +7,7 @@ import { DEFAULTS, readSetting, writeSettings } from '../../lib/settings';
 import { resetLayout } from '../../lib/panelLayout';
 import { importSpaces } from '../../lib/spaceRecord';
 import { buildSettingsBackup, readSettingsBackup, type PersistedSettings } from '@chickadee/shared';
+import { ArmLabel } from '../ArmLabel';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
@@ -67,13 +68,11 @@ export function AppTab({
       showNotice(`Imported ${Object.keys(restored).length} settings.`);
     });
   };
-  const importSettings = (): void => importConfirm.press(runImport);
   // A LIST would render raw userIds — unlike the trusted senders, these maps
   // snapshot no display name — so the honest control is a count plus one reset.
   const [peerVolumes] = useSetting('peerVolumes');
   const [peerScreenVolumes] = useSetting('peerScreenVolumes');
   const savedVolumeCount = new Set([...Object.keys(peerVolumes), ...Object.keys(peerScreenVolumes)]).size;
-  const resetVolumes = useArmThenConfirm();
   const resetAll = useArmThenConfirm();
   return (
     <>
@@ -123,11 +122,13 @@ export function AppTab({
             Export…
           </button>
           <button
-            className={`seg-btn${importConfirm.armed ? ' seg-btn--armed-danger' : ''}`}
-            onClick={importSettings}
+            className="seg-btn"
+            {...importConfirm.bind(runImport)}
             title={importConfirm.armed ? 'Replaces your preferences with the file; Spaces are added, never removed' : undefined}
           >
-            {importConfirm.armed ? 'Confirm import' : 'Import…'}
+            <ArmLabel armed={importConfirm.armed} size={13} confirm="Confirm import?">
+              Import…
+            </ArmLabel>
           </button>
         </div>
       </SettingsRow>
@@ -149,12 +150,8 @@ export function AppTab({
             : `${savedVolumeCount} custom volume ${savedVolumeCount === 1 ? 'level' : 'levels'} saved. Reset restores everyone to 100%.`
         }
       >
-        <button
-          className={`seg-btn${resetVolumes.armed ? ' seg-btn--armed-danger' : ''}`}
-          onClick={() => resetVolumes.press(onResetPeerVolumes)}
-          disabled={savedVolumeCount === 0}
-        >
-          {resetVolumes.armed ? 'Confirm reset' : 'Reset volume'}
+        <button className="seg-btn" onClick={onResetPeerVolumes} disabled={savedVolumeCount === 0}>
+          Reset volume
         </button>
       </SettingsRow>
 
@@ -162,8 +159,10 @@ export function AppTab({
         row={ROWS.resetSettings}
         label={<span style={{ color: 'var(--red)', fontWeight: 'var(--fw-2)' }}>{ROWS.resetSettings.label}</span>}
       >
-        <button className="btn btn--danger" onClick={() => resetAll.press(onResetSettings)}>
-          {resetAll.armed ? 'Confirm reset' : 'Reset Settings'}
+        <button className="btn btn--danger-soft" {...resetAll.bind(onResetSettings)}>
+          <ArmLabel armed={resetAll.armed} confirm="Confirm reset?">
+            Reset Settings
+          </ArmLabel>
         </button>
       </SettingsRow>
     </>

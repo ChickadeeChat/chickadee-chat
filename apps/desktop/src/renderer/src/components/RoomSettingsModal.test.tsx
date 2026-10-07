@@ -33,7 +33,9 @@ describe('RoomSettingsModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Room' }));
     expect(onDelete).not.toHaveBeenCalled();
 
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete?' }));
+    later.mockRestore();
     expect(onDelete).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
@@ -76,7 +78,9 @@ describe('RoomSettingsModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear history' }));
     expect(onClearChat).not.toHaveBeenCalled();
 
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm clear?' }));
+    later.mockRestore();
     expect(onClearChat).toHaveBeenCalled();
   });
 

@@ -1,4 +1,5 @@
-import { AlertTriangle, Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, MessageSquare, Music, UserX, Volume2, VolumeX } from 'lucide-react';
+import { Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, MessageSquare, Music, UserX, Volume2, VolumeX } from 'lucide-react';
+import { ArmLabel } from './ArmLabel';
 import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { toggleTrustedSender, toggleTrustedViewer } from '../hooks/useFileTransferGlue';
 import { useSetting } from '../hooks/useSetting';
@@ -92,23 +93,10 @@ export function UserContextMenu({
   const showTrustSender = !isSelf && incomingFiles !== 'nobody';
   const showTrustViewer = !isSelf && sharingEnabled;
   const sbMuted = mutedUsers.includes(menu.userId);
+  // Unlike the other items, the first click must not close the menu.
   const ban = useArmThenConfirm();
   const hasGeneral = showLocalMute || showModMute || showKickRoom || Boolean(onWhisper);
   const hasFileItems = Boolean(onSendFile || onBrowseFolder || showTrustSender || showTrustViewer);
-
-  // Arm-then-confirm (mirrors the sidebar's Delete/Leave Space button): a
-  // first click grows this row into a labeled danger state INSTEAD of
-  // closing the menu (unlike the action items here, which close on click):
-  // a native window.confirm() would have blocked the app, but a menu that
-  // vanished on the first click would give no chance to confirm at all. A
-  // second click (or the timeout lapsing) resolves it; clicking away closes
-  // the whole menu as normal, discarding the arm.
-  function handleBanClick(): void {
-    ban.press(() => {
-      onBan(menu.userId);
-      onClose();
-    });
-  }
 
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
@@ -243,21 +231,16 @@ export function UserContextMenu({
         )}
         {showBan && (
           <button
-            className={`menu-item menu-item--danger${ban.armed ? ' menu-item--armed-danger' : ''}`}
+            className="menu-item menu-item--danger"
             title={ban.armed ? undefined : "They won't be able to rejoin until unbanned (Space Settings)."}
-            onClick={handleBanClick}
+            {...ban.bind(() => {
+              onBan(menu.userId);
+              onClose();
+            })}
           >
-            {ban.armed ? (
-              <>
-                <AlertTriangle size={14} />
-                Confirm ban?
-              </>
-            ) : (
-              <>
-                <Ban size={14} />
-                Ban from Space
-              </>
-            )}
+            <ArmLabel armed={ban.armed} icon={Ban} confirm="Confirm ban?">
+              Ban from Space
+            </ArmLabel>
           </button>
         )}
       </>

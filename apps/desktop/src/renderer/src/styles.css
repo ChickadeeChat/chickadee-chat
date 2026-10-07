@@ -185,15 +185,6 @@
   color: var(--accent-ink);
 }
 
-/* Arm-then-confirm: the danger
-   tint stays on persistently (not just on :hover) while armed, so the row
-   reads as "waiting for a second click" rather than a normal hover state. */
-.menu-item--armed-danger,
-.menu-item--armed-danger:hover {
-  background: var(--danger-bg);
-  color: var(--danger-fg);
-}
-
 /* The negative block margin cancels the item's own padding, so a row carrying
    the settings switch is no taller than a plain one beside it. */
 .menu-item__switch {
@@ -8884,21 +8875,55 @@ button.space-banner-preview:has(img) {
   pointer-events: none;
 }
 
-/* Arm-then-confirm delete: one
-   click grows this into a labeled danger state instead of a native
-   window.confirm(); a second click (or the timeout lapsing) resolves it. */
-.seg-btn--armed-danger {
+/* Armed confirm (useArmThenConfirm.bind): the one solid red, popping once while a bar drains over --arm-ms. */
+.seg-btn[data-armed] {
   display: inline-flex;
   align-items: center;
   gap: var(--s-1);
-  border-color: var(--red);
-  background: var(--danger-bg);
-  color: var(--danger-fg);
 }
 
-/* Waiting for a MIDI pad. Deliberately NOT --armed-danger: that one is the
-   arm-then-confirm DELETE affordance and paints red, which reads as destructive
-   for what is only "listening". */
+:is(.btn, .seg-btn, .menu-item)[data-armed],
+:is(.btn, .seg-btn, .menu-item)[data-armed]:hover:not(:disabled) {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--badge-fg);
+}
+
+:is(.btn, .seg-btn, .menu-item)[data-armed] {
+  position: relative;
+  overflow: hidden;
+  animation: armPop var(--dur-2) var(--ease);
+}
+
+/* Leave is solid red idle, so armed inverts. */
+.ctrl-btn--leave[data-armed],
+.ctrl-btn--leave[data-armed]:hover:not(:disabled) {
+  background: var(--badge-fg);
+  color: var(--red);
+  box-shadow: inset 0 0 0 2px var(--red);
+}
+
+.ctrl-btn--leave[data-armed] {
+  position: relative;
+  overflow: hidden;
+  animation: armPop var(--dur-2) var(--ease);
+}
+
+[data-armed]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.6;
+  transform-origin: left;
+  animation: armDrain var(--arm-ms) linear forwards;
+  pointer-events: none;
+}
+
+/* Orange, not the red of an armed confirm, because it is only listening. */
 .seg-btn--armed {
   display: inline-flex;
   align-items: center;

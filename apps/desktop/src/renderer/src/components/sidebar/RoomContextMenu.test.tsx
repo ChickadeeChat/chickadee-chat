@@ -74,7 +74,9 @@ describe('RoomContextMenu', () => {
     expect(onDeleteRoom).not.toHaveBeenCalled();
     expect(labels(container)).toContain('Confirm delete?');
 
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(itemNamed(container, 'Confirm delete?'));
+    later.mockRestore();
     expect(onDeleteRoom).toHaveBeenCalledWith('gaming');
   });
 

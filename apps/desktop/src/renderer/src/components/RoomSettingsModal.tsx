@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { AlertTriangle, Shield, Sliders, Trash2 } from 'lucide-react';
+import { Shield, Sliders, Trash2 } from 'lucide-react';
 import type { Room, RoomFeature } from '@chickadee/shared';
+import { ArmLabel } from './ArmLabel';
 import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { SettingsShell } from './settings/SettingsShell';
 import { RoomGeneralTab, type RoomPatch } from './roomSettings/RoomGeneralTab';
@@ -51,13 +52,6 @@ export function RoomSettingsModal({
   const [activeTab, setActiveTab] = useState<RoomTabId>('general');
   const del = useArmThenConfirm();
 
-  function handleDeleteClick(): void {
-    del.press(() => {
-      onDelete();
-      onClose();
-    });
-  }
-
   const tabs: { id: RoomTabId; icon: typeof Sliders }[] = [
     { id: 'general', icon: Sliders },
     // Every control on it needs moderation authority, so without it there is no tab at all.
@@ -84,18 +78,17 @@ export function RoomSettingsModal({
 
       {canManage && (
         <div className="settings-sidebar__footer">
-          <button type="button" className="btn btn--danger btn--block" onClick={handleDeleteClick}>
-            {del.armed ? (
-              <>
-                <AlertTriangle size={14} />
-                <span>Confirm delete?</span>
-              </>
-            ) : (
-              <>
-                <Trash2 size={14} />
-                <span>Delete Room</span>
-              </>
-            )}
+          <button
+            type="button"
+            className="btn btn--danger-soft btn--block"
+            {...del.bind(() => {
+              onDelete();
+              onClose();
+            })}
+          >
+            <ArmLabel armed={del.armed} icon={Trash2} confirm="Confirm delete?">
+              Delete Room
+            </ArmLabel>
           </button>
         </div>
       )}

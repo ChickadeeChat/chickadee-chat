@@ -28,6 +28,34 @@ describe('useArmThenConfirm', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('a press within 500 ms of arming is ignored', () => {
+    const confirm = vi.fn();
+    const { result } = renderHook(() => useArmThenConfirm(1000));
+    act(() => result.current.press(confirm));
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    act(() => result.current.press(confirm));
+    expect(result.current.armed).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    act(() => result.current.press(confirm));
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('bind exposes data-armed only while armed, and onBlur disarms', () => {
+    const { result } = renderHook(() => useArmThenConfirm(1000));
+    expect(result.current.bind(vi.fn())['data-armed']).toBeUndefined();
+    act(() => result.current.bind(vi.fn()).onClick());
+    expect(result.current.bind(vi.fn())['data-armed']).toBe(true);
+    expect(result.current.bind(vi.fn()).style).toEqual({ '--arm-ms': '1000ms' });
+    act(() => result.current.bind(vi.fn()).onBlur());
+    expect(result.current.armed).toBe(false);
+    expect(result.current.bind(vi.fn())['data-armed']).toBeUndefined();
+  });
+
   it('disarms by itself after ms and the next press arms again', () => {
     const confirm = vi.fn();
     const { result } = renderHook(() => useArmThenConfirm(1000));

@@ -59,7 +59,9 @@ describe('ControlBar', () => {
     expect(confirmBtn).toBeDefined();
     expect(confirmBtn.getAttribute('title')).toBe('Confirm leave');
 
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(confirmBtn);
+    later.mockRestore();
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
@@ -77,7 +79,7 @@ describe('ControlBar', () => {
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDefined();
   });
 
-  it('disarms Leave back to default after 3-second timeout', () => {
+  it('disarms Leave back to default after the 4-second timeout', () => {
     vi.useFakeTimers();
     render(<ControlBar {...baseProps} sharingScreen={true} />);
 
@@ -86,7 +88,7 @@ describe('ControlBar', () => {
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDefined();
 
     act(() => {
-      vi.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(4000);
     });
 
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();

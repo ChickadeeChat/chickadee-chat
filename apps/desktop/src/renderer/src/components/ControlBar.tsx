@@ -31,6 +31,9 @@ function ControlButton({
   title,
   onClick,
   speaking,
+  armed,
+  onBlur,
+  style,
 }: {
   icon: LucideIcon;
   label: string;
@@ -39,10 +42,16 @@ function ControlButton({
   title?: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   speaking?: boolean;
+  armed?: boolean;
+  onBlur?: () => void;
+  style?: React.CSSProperties;
 }): React.JSX.Element {
   return (
     <button
       className={`ctrl-btn ctrl-btn--${state}`}
+      data-armed={armed || undefined}
+      onBlur={onBlur}
+      style={style}
       onClick={onClick}
       disabled={disabled}
       title={title}
@@ -104,7 +113,7 @@ export function ControlBar({
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
   const isBroadcasting = cameraEnabled || sharingScreen;
-  const leave = useArmThenConfirm(3000);
+  const leave = useArmThenConfirm();
 
   useEffect(() => {
     if (!isBroadcasting) leave.disarm();
@@ -114,6 +123,7 @@ export function ControlBar({
     if (isBroadcasting) leave.press(onLeave);
     else onLeave();
   };
+  const { onBlur, style } = leave.bind(onLeave);
 
   const dockClassName = fillScreen
     ? `control-bar-dock control-bar-dock--overlay${menuOpen ? ' control-bar-dock--pinned' : ''}`
@@ -221,6 +231,9 @@ export function ControlBar({
           label={leave.armed ? 'Confirm' : 'Leave'}
           title={leave.armed ? 'Confirm leave' : 'Leave room'}
           state="leave"
+          armed={leave.armed}
+          onBlur={onBlur}
+          style={style}
           onClick={handleLeaveClick}
         />
       </footer>

@@ -84,7 +84,7 @@ The P2P soundboard: clip identity and ingest, the library and its groups, the so
 - **Cap feedback is transient and lives in the header**, never a row of its own: a bulk activation that hit the cap shows "N clips skipped (25-clip limit)" (details in the tooltip) in place of the counts, through the auto-clearing notice channel the rename and icon errors use. The notice and counts have a zero flex basis with ellipsis, so the header stays one line and its height never changes; put any future message in that slot.
 - **Rename is inline** for groups and clips (`<input>`, commit on blur or Enter), entered from the menu or by double-clicking a clip name; the renaming id lives in the manager so the menu can start it.
 - **Preview** plays any stored clip locally regardless of active state (see Playback).
-- **`SoundboardStorageRow`** shows disk use ("X on disk — Y across N clips synced from others") and an arm-then-confirm **Clear synced sounds**, reading the bridge directly.
+- **`SoundboardStorageRow`** shows disk use ("X on disk — Y across N clips synced from others") and a **Clear synced sounds** that acts at once (cleared clips re-sync), reading the bridge directly.
 
 ## Sync (`hooks/useSoundboardSync.ts`)
 

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle, Check, Copy, Lock, LockOpen, LogIn, LogOut, Plus, Settings } from 'lucide-react';
+import { Check, Copy, Lock, LockOpen, LogIn, LogOut, Plus, Settings } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
+import { ArmLabel } from '../ArmLabel';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 
@@ -159,25 +160,15 @@ export function SpaceContextMenu({
         {!isOwned && onDeleteSpace && <hr className="ctx-menu__divider" />}
         {!isOwned && onDeleteSpace && (
           <button
-            className={`menu-item menu-item--danger${del.armed ? ' menu-item--armed-danger' : ''}`}
-            onClick={() =>
-              del.press(() => {
-                onClose();
-                onDeleteSpace(space.id);
-              })
-            }
+            className="menu-item menu-item--danger"
+            {...del.bind(() => {
+              onClose();
+              onDeleteSpace(space.id);
+            })}
           >
-            {del.armed ? (
-              <>
-                <AlertTriangle size={14} />
-                Confirm leave?
-              </>
-            ) : (
-              <>
-                <LogOut size={16} />
-                Leave Space
-              </>
-            )}
+            <ArmLabel armed={del.armed} icon={LogOut} confirm="Confirm leave?">
+              Leave Space
+            </ArmLabel>
           </button>
         )}
       </>

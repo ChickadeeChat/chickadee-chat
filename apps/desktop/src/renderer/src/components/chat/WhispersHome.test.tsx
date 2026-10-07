@@ -100,7 +100,9 @@ describe('WhispersHome list', () => {
     expect(readSetting('whisperThreadPrefs')[threadPrefKey(SPACE, t.key)]?.muted).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Delete for me' }));
     expect(deleteThread).not.toHaveBeenCalled();
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete?' }));
+    later.mockRestore();
     expect(deleteThread).toHaveBeenCalledWith(t.key);
   });
 

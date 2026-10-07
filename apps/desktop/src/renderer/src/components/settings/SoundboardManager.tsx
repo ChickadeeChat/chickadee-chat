@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS, remainingActiveSlots } from '@chickadee/shared';
+import { ArmLabel } from '../ArmLabel';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import { useSoundboardLibrary, useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
@@ -471,25 +472,15 @@ function GroupMenu({ x, y, groupId, soundCount, isLastGroup, onRename, onClose }
       {soundCount > 0 && (
         // The one item whose first click must not close the menu, like UserContextMenu's Ban.
         <button
-          className={`menu-item menu-item--danger${del.armed ? ' menu-item--armed-danger' : ''}`}
-          onClick={() =>
-            del.press(() => {
-              deleteGroup(groupId, true);
-              onClose();
-            })
-          }
+          className="menu-item menu-item--danger"
+          {...del.bind(() => {
+            deleteGroup(groupId, true);
+            onClose();
+          })}
         >
-          {del.armed ? (
-            <>
-              <AlertTriangle size={14} />
-              Click again to delete {sounds}
-            </>
-          ) : (
-            <>
-              <Trash2 size={14} />
-              Delete group and its {sounds}
-            </>
-          )}
+          <ArmLabel armed={del.armed} icon={Trash2} confirm="Confirm delete?">
+            Delete group and its {sounds}
+          </ArmLabel>
         </button>
       )}
     </ContextMenu>

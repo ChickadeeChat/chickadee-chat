@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import {
   MAX_PEERS_HYBRID,
   MIN_ROOM_USER_LIMIT,
@@ -9,6 +9,7 @@ import {
   type RoomFeature,
 } from '@chickadee/shared';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
+import { ArmLabel } from '../ArmLabel';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { MAX_ROOM_LABEL_LEN } from '../RoomIcon';
 import { RoomIconPicker } from '../RoomIconPicker';
@@ -137,18 +138,10 @@ export function RoomGeneralTab({
         label="Chat history"
         hint="Deletes this room's saved messages on this device. Other members keep their copies."
       >
-        <button className={`seg-btn${clear.armed ? ' seg-btn--armed-danger' : ''}`} onClick={() => clear.press(onClearChat)}>
-          {clear.armed ? (
-            <>
-              <AlertTriangle size={13} />
-              Confirm clear?
-            </>
-          ) : (
-            <>
-              <Trash2 size={13} />
-              Clear history
-            </>
-          )}
+        <button className="seg-btn" {...clear.bind(onClearChat)}>
+          <ArmLabel armed={clear.armed} icon={Trash2} size={13} confirm="Confirm clear?">
+            Clear history
+          </ArmLabel>
         </button>
       </SettingsRow>
     </>
