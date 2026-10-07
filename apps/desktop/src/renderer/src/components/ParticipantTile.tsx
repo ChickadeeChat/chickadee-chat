@@ -7,6 +7,7 @@ import { contrastInk, withAlpha } from '../lib/userColors';
 import { formatStatusLine } from '../lib/customStatus';
 import { TileVolumeControl } from './TileVolumeControl';
 import { RoleStar } from './RoleStar';
+import { MusicOff } from './MusicOff';
 import { contextMenuAnchor } from './ContextMenu';
 
 export interface ParticipantTileProps {
@@ -285,7 +286,7 @@ function ParticipantTileImpl({
 
       {showVolumeControl && peerId != null && (
         /* Stacked rather than a third control in the volume pill: that pill's
-           width is already animated between two fixed states, and a second
+           width already snaps between two fixed states, and a second
            subject inside it would make the icon it collapses to ambiguous. */
         <div className="tile__volume-stack">
           {onToggleSoundboardMute && userId != null && (
@@ -308,7 +309,7 @@ function ParticipantTileImpl({
               aria-label={soundboardMuted ? `Unmute ${displayName}'s soundboard` : `Mute ${displayName}'s soundboard`}
               aria-pressed={soundboardMuted}
             >
-              <Music size={15} />
+              {soundboardMuted ? <MusicOff size={15} strokeWidth={2.5} /> : <Music size={15} />}
             </button>
           )}
           <TileVolumeControl

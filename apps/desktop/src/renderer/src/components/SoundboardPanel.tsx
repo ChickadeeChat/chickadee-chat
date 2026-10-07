@@ -20,6 +20,7 @@ import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 import { BOARD_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { SidePanel } from './SidePanel';
+import { MusicOff } from './MusicOff';
 import { useSetting } from '../hooks/useSetting';
 import { useWheelScrollX } from '../hooks/useWheelScrollX';
 import { toggleSoundboardMute } from '../hooks/useSoundboardPlayback';
@@ -351,7 +352,7 @@ export function SoundboardPanel({
                     title={muted ? `Unmute ${section.label}'s sounds` : `Mute ${section.label}'s sounds`}
                     aria-pressed={muted}
                   >
-                    <Music size={13} />
+                    {muted ? <MusicOff size={13} /> : <Music size={13} />}
                   </button>
                 )}
                 {hideKey !== undefined && (

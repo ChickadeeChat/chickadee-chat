@@ -182,7 +182,7 @@
 }
 
 .menu-item--muted svg {
-  color: var(--danger-fg);
+  color: var(--accent-ink);
 }
 
 /* Arm-then-confirm: the danger
@@ -2298,10 +2298,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* No backdrop-filter here: the pill sits over live video, where a backdrop
    blur re-rasterizes every video frame. A near-opaque card surface reads as
-   an overlay without it. The expand/collapse is likewise NOT a width
-   animation — the max-width change is discrete (0s), timed so it snaps open
-   before the children fade in and snaps shut only after they've faded out;
-   the perceived motion is the children's compositor-only fade/slide. */
+   an overlay without it. */
 /* The stack owns the corner so a second row can sit ABOVE the volume pill. */
 .tile__volume-stack {
   position: absolute;
@@ -2314,9 +2311,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-1);
 }
 
-/* Folds out on hovering the stack, never on tile hover: it is a second choice
+/* Appears on hovering the stack, never on tile hover: it is a second choice
    about one person, so it should appear when you reach for the first. Sized to
-   the volume pill's COLLAPSED width so the two read as one column. */
+   the volume pill's COLLAPSED box so the two read as one column. No fade: a
+   mute toggled from the panel flips the fill instantly, so a fade showed the
+   other state's fill for a beat. */
 .tile__sb-mute {
   display: grid;
   place-items: center;
@@ -2329,16 +2328,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--text);
   cursor: pointer;
   opacity: 0;
-  transform: translateY(4px);
   pointer-events: none;
-  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease),
-    color var(--dur-2) var(--ease);
 }
 
-.tile__volume-stack:hover .tile__sb-mute,
-.tile__volume-stack:focus-within .tile__sb-mute {
+/* :where so its own hover, --on and --linger below outrank this reveal dim. */
+:where(.tile__volume-stack:hover, .tile__volume-stack:focus-within) .tile__sb-mute {
   opacity: 0.85;
-  transform: none;
   pointer-events: auto;
 }
 
@@ -2350,16 +2345,16 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    only thing on screen saying why that person's sounds went quiet. */
 .tile__sb-mute--on {
   opacity: 1;
-  transform: none;
   pointer-events: auto;
-  color: var(--danger-fg);
+  background: var(--orange);
+  border-color: var(--orange);
+  color: var(--on-accent);
 }
 
 /* Held for a beat after an UNMUTE so the state change is visible before the
-   button leaves, then it fades out like any other hover reveal. */
+   button leaves. */
 .tile__sb-mute--linger {
   opacity: 1;
-  transform: none;
   pointer-events: auto;
 }
 
@@ -2368,61 +2363,50 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   gap: var(--s-2);
   max-width: 32px;
-
+  height: 32px;
   padding: var(--s-1);
   background: color-mix(in srgb, var(--float) 96%, transparent);
   border: 1px solid var(--border);
   border-radius: var(--r-1);
   overflow: hidden;
   opacity: 0.5;
-  transition: max-width 0s linear var(--dur-2), opacity var(--dur-2) var(--ease);
 }
 
-.tile:hover .tile__volume {
+/* :where so the open and muted rules below outrank the tile-hover dim. */
+:where(.tile:hover) .tile__volume {
   opacity: 0.85;
 }
 
+/* An instant snap on purpose: any fade inside a snapped box shows it empty
+   for a beat. `:focus-within` keeps the slider reachable by keyboard. */
 .tile__volume:hover,
 .tile__volume:focus-within {
   max-width: 194px;
   opacity: 1;
-  transition: max-width 0s linear 0s, opacity var(--dur-2) var(--ease);
 }
 
-/* The revealed children: the slider (SettingsSlider's unclassed root div —
-   see TileVolumeControl.tsx) and the percentage readout. `:focus-within`
-   mirrors `:hover` so the slider is reachable by keyboard. */
-.tile__volume>div,
-.tile__volume>.tile__volume-pct {
-  opacity: 0;
-  transform: translateX(-6px);
-  transition: opacity var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
-}
-
-.tile__volume:hover>div,
-.tile__volume:hover>.tile__volume-pct,
-.tile__volume:focus-within>div,
-.tile__volume:focus-within>.tile__volume-pct {
+.tile__volume--muted {
   opacity: 1;
-  transform: translateX(0);
 }
 
+/* The collapsed width clips the slider's edge, not all of it. The closed-state
+   rules are scoped to the stack: the user menu reuses this control always open. */
+.tile__volume-stack .tile__volume:not(:hover, :focus-within)>:not(.tile__volume-icon-btn) {
+  visibility: hidden;
+}
+
+/* 22px: the 32px pill's box minus padding and border, so the icon centres. */
 .tile__volume-icon-btn {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: none;
   background: transparent;
   color: var(--text);
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
-}
-
-.tile__volume-icon-btn:hover {
-  transform: scale(1.08);
 }
 
 .tile__volume--boost .tile__volume-icon-btn,
@@ -2430,9 +2414,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--accent-ink);
 }
 
+/* Closed, a mute fills the pill like .tile__sb-mute--on; open, it drops to
+   orange ink, since an orange pill would swallow the slider's orange thumb. */
+.tile__volume-stack .tile__volume--muted:not(:hover, :focus-within) {
+  background: var(--orange);
+  border-color: var(--orange);
+}
+
 .tile__volume--muted .tile__volume-icon-btn,
 .tile__volume--muted .tile__volume-pct {
-  color: var(--danger-fg);
+  color: var(--accent-ink);
+}
+
+.tile__volume-stack .tile__volume--muted:not(:hover, :focus-within) .tile__volume-icon-btn {
+  color: var(--on-accent);
 }
 
 .tile__volume-pct {
@@ -5123,12 +5118,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 .soundboard-panel__section-mute:hover { color: var(--text); }
 /* A mute stays visible unhovered: it is the only thing on screen saying why
-   that person went quiet. Red rather than the accent, matching .tile__sb-mute —
+   that person went quiet. Orange, matching .tile__sb-mute and every mute badge:
    one colour for "this person is silenced", wherever the switch happens to be. */
 .soundboard-panel__section-mute--on,
 .soundboard-panel__section-mute--on:hover {
   opacity: 1;
-  color: var(--danger-fg);
+  color: var(--accent-ink);
 }
 
 .soundboard-panel__notice {
@@ -7034,12 +7029,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 1;
   background: transparent;
   border: none;
-}
-
-.ctx-menu__volume .tile__volume>div,
-.ctx-menu__volume .tile__volume>.tile__volume-pct {
-  opacity: 1;
-  transform: none;
 }
 
 /* Scrolls itself rather than delegating to a .modal-panel__body: this panel has

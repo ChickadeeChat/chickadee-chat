@@ -7,6 +7,7 @@ import { store } from '../lib/settings';
 import { trustedViewerIds } from '../lib/sharedFolderPolicy';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
+import { MusicOff } from './MusicOff';
 
 export interface UserMenuTarget {
   userId: string;
@@ -58,9 +59,6 @@ interface UserContextMenuProps {
  * opens for a plain member at all.
  * They duplicate the tile's own controls on purpose: a right-click is where
  * people look for them, and a small tile has no room to show them at all.
- *
- * lucide has no MusicOff, so the soundboard rows keep a constant glyph and let
- * the label carry the state — a Music/Music2 pair reads as two instruments.
  */
 export function UserContextMenu({
   menu,
@@ -158,7 +156,7 @@ export function UserContextMenu({
             title={`Their soundboard only. ${menu.name}'s voice is unaffected.`}
             onClick={() => toggleSoundboardMute(menu.userId)}
           >
-            <Music size={14} />
+            {sbMuted ? <MusicOff size={14} /> : <Music size={14} />}
             {sbMuted ? 'Unmute soundboard' : 'Mute soundboard'}
           </button>
         )}
@@ -169,7 +167,7 @@ export function UserContextMenu({
             title={`Silences ${menu.name}'s soundboard for everyone in this room until it empties.`}
             onClick={() => onToggleModMute(menu.userId, !modMuted)}
           >
-            <Music size={14} />
+            {modMuted ? <MusicOff size={14} /> : <Music size={14} />}
             {modMuted ? 'Unmute soundboard for room' : 'Mute soundboard for room'}
           </button>
         )}
