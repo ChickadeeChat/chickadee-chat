@@ -5813,7 +5813,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    text is re-flowing anyway. After every chat base rule on purpose, since a query
    adds no specificity. A query cannot style its own container, hence --chat-indent
    redeclared on the scroller, at the "Show avatars" off value. The hover toolbar
-   goes because it would cover the name line; right-click has all its actions. */
+   goes because it would cover the name line; right-click has all its actions. The
+   composer divider goes so its button row fits PANEL_MIN_WIDTH (112) exactly. */
 @container chat (max-width: 17.14em) {
   .chat-panel__scroll {
     --chat-indent: var(--s-2);
@@ -5822,7 +5823,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   .chat-msg__avatar,
   .chat-msg__actions,
   .chat-jump-pill__label,
-  .chat-panel__drop-hint-label {
+  .chat-panel__drop-hint-label,
+  .chat-panel__input-divider {
     display: none;
   }
 
@@ -5850,15 +5852,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     order: -1;
     flex-basis: 100%;
     padding-inline: var(--s-1);
-  }
-
-  .chat-panel__input-row .emoji-trigger-btn,
-  .chat-panel__input-row .send-btn {
-    margin-bottom: 0;
-  }
-
-  .chat-panel__input-divider {
-    margin-bottom: 4px;
   }
 
   .chat-panel__input-row .chat-panel__emoji-btn {
