@@ -5,7 +5,6 @@ import { SpaceContextMenu } from './SpaceContextMenu';
 import type { SpaceInfo } from '@chickadee/shared';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
-import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyText } from '../../lib/clipboard';
 import { inviteCode } from '../../lib/spaceKey';
@@ -54,8 +53,6 @@ export function SpaceSwitcher({
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
   const otherSpaces = spaces.filter((s) => s.id !== activeSpaceId);
   const banner = !hideSpaceBanner && activeSpace ? activeSpace.bannerDataUrl ?? null : null;
-  // The rail's bannerless bar takes the switcher tiles' rule: a Space with no banner is its UI accent.
-  const barFill = mini && !banner && activeSpace ? resolveAccentColor(activeSpace.uiAccentColor, activeSpace.id) : null;
   const [bannerLoaded, setBannerLoaded] = useState(false);
 
   useEffect(() => {
@@ -174,14 +171,13 @@ export function SpaceSwitcher({
           title={mini ? activeSpace?.name : menuOpen ? 'Close space menu' : 'Open space menu'}
           aria-label={mini ? activeSpace?.name : undefined}
           aria-expanded={menuOpen}
-          style={barFill ? ({ '--space-fill': barFill, color: contrastInk(barFill) } as React.CSSProperties) : undefined}
         >
-          {/* Empty in the rail, but kept: it holds the chevron at the right, over the "+". */}
+          {/* Only the initial in the rail, empty over a banner, but kept: it holds the chevron at the right, over the "+". */}
           <span
             className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}
             title={activeSpace?.name}
           >
-            {mini ? null : copied ? (
+            {mini ? (banner ? null : Array.from(activeSpace?.name ?? '')[0]?.toUpperCase()) : copied ? (
               <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
             ) : hovered && typedCode ? (
               <span className="space-header__name--code">{typedCode}</span>

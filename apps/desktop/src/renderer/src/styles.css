@@ -7691,16 +7691,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    comes after every sidebar rule because several it overrides tie on
    specificity. */
 
-.sidebar__space-header--mini.sidebar__space-header--minimal .space-header__title-row {
-  background: var(--space-fill);
+/* The initial gets the 12px between x = 24 and the chevron; ellipsis would replace it. */
+.sidebar__space-header--mini .space-header__title-row {
+  gap: 0;
 }
 
-.sidebar__space-header--mini.sidebar__space-header--minimal .space-header__title-row:hover {
-  filter: brightness(1.08);
-}
-
-.sidebar__space-header--mini.sidebar__space-header--minimal .space-header__chevron {
-  color: inherit;
+.sidebar__space-header--mini .space-header__name {
+  overflow: visible;
 }
 
 .sidebar--mini .room-row__name,
