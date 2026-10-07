@@ -97,7 +97,7 @@ describe('the Space record, as the wire reaches it', () => {
         bannerDataUrl: BANNER,
         uiAccentColor: '#00ff00',
         spaceName: 'Den',
-        spaceLocked: true,
+        spaceSwitches: { locked: true },
         bannedUsers: BANNED,
         fallbackSignalingUrls: ['wss://b'],
       }),
@@ -117,7 +117,7 @@ describe('the Space record, as the wire reaches it', () => {
   // Each save sends every Space's banner to main, which rewrites the file.
   it('saves a welcome that changes several fields once', () => {
     mount();
-    emit(welcome({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: '#00ff00', spaceLocked: true, rooms: ROOMS }));
+    emit(welcome({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: '#00ff00', spaceSwitches: { locked: true }, rooms: ROOMS }));
     expect(saveSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -129,7 +129,7 @@ describe('the Space record, as the wire reaches it', () => {
         spaceName: 'Lounge',
         bannerDataUrl: BANNER,
         uiAccentColor: null,
-        spaceLocked: false,
+        spaceSwitches: { locked: false },
         bannedUsers: [],
         fallbackSignalingUrls: [],
         rooms: ROOMS.map((r) => ({ ...r })),
@@ -198,11 +198,11 @@ describe('the Space record, as the wire reaches it', () => {
     mount();
 
     emit({ type: 'ban-state', spaceId: OTHER.id, bannedUsers: BANNED });
-    emit({ type: 'space-lock-state', spaceId: OTHER.id, locked: true });
+    emit({ type: 'space-switch-state', spaceId: OTHER.id, name: 'locked', on: true });
     expect(stored(OTHER.id)).toEqual(OTHER);
 
     emit({ type: 'ban-state', spaceId: SPACE, bannedUsers: BANNED });
-    emit({ type: 'space-lock-state', spaceId: SPACE, locked: true });
+    emit({ type: 'space-switch-state', spaceId: SPACE, name: 'locked', on: true });
     expect(stored()).toMatchObject({ bannedUsers: BANNED, locked: true });
   });
 
@@ -292,10 +292,8 @@ describe('the moderation seed', () => {
       {
         type: 'seed-moderation',
         bannedUsers: BANNED,
-        locked: true,
+        switches: { locked: true, sharedFoldersOff: false, spaceChatOff: false },
         fallbackUrls: ['wss://b'],
-        sharedFoldersOff: false,
-        spaceChatOff: false,
         spaceName: 'Lounge',
       },
     ]);
@@ -312,7 +310,7 @@ describe('the moderation seed', () => {
 
     emit(welcome({ ownerId: ME }));
 
-    expect(sent('seed-moderation')[0]).toMatchObject({ bannedUsers: BANNED, locked: true, fallbackUrls: ['wss://b'] });
+    expect(sent('seed-moderation')[0]).toMatchObject({ bannedUsers: BANNED, switches: { locked: true }, fallbackUrls: ['wss://b'] });
     expect(stored()).toMatchObject({ bannedUsers: BANNED, locked: true, fallbackSignalingUrls: ['wss://b'] });
   });
 });

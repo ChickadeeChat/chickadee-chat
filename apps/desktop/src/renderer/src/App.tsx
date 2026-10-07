@@ -388,9 +388,7 @@ export function App(): React.JSX.Element {
     banUser,
     unbanUser,
     toggleSoundboardMute,
-    toggleSpaceLock,
-    setSpaceSharedFoldersOff,
-    setSpaceChatOff,
+    setSpaceSwitch,
     transferOwnership,
     saveSpaceFallbacks,
     can,
@@ -1064,7 +1062,7 @@ export function App(): React.JSX.Element {
           onJoinSpace={() => setSpaceSetup('join')}
           onDeleteSpace={deleteSpace}
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
-          onToggleSpaceLock={toggleSpaceLock}
+          onToggleSpaceLock={(on) => setSpaceSwitch('locked', on)}
           micEnabled={micButtonOn}
           hasMic={!mesh.micFailed}
           onToggleMic={voice.toggleMute}
@@ -1494,9 +1492,7 @@ export function App(): React.JSX.Element {
             onEdit={(edit) => editSpace(space.id, edit)}
             onClaimOwnership={claimOwnership}
             isLive={live}
-            onToggleSpaceLock={toggleSpaceLock}
-            onToggleSharedFoldersOff={setSpaceSharedFoldersOff}
-            onToggleSpaceChatOff={setSpaceChatOff}
+            onSetSwitch={setSpaceSwitch}
             onlineMembers={onlineMembers}
             onTransferOwnership={transferOwnership}
             onUnban={unbanUser}

@@ -147,16 +147,10 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // the server it replaces.
       return forCurrent(ctx, msg.spaceId, { fallbackSignalingUrls: msg.urls });
 
-    case 'space-shared-folders-state':
-      return forCurrent(ctx, msg.spaceId, { sharedFoldersOff: msg.off });
-
-    case 'space-chat-state':
-      return forCurrent(ctx, msg.spaceId, { spaceChatOff: msg.off });
-
-    case 'space-lock-state':
-      return msg.spaceId === ctx.currentSpaceId
-        ? { record: { spaceId: msg.spaceId, patch: { locked: msg.locked } }, cue: msg.locked ? 'locked' : 'unlocked' }
-        : EMPTY;
+    case 'space-switch-state': {
+      const out = forCurrent(ctx, msg.spaceId, { [msg.name]: msg.on });
+      return out.record && msg.name === 'locked' ? { ...out, cue: msg.on ? 'locked' : 'unlocked' } : out;
+    }
 
     case 'welcome': {
       const spaceId = ctx.currentSpaceId;
@@ -203,9 +197,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       }
 
       if (msg.bannedUsers !== undefined) patch.bannedUsers = msg.bannedUsers;
-      if (msg.spaceLocked !== undefined) patch.locked = msg.spaceLocked;
-      if (msg.sharedFoldersOff !== undefined) patch.sharedFoldersOff = msg.sharedFoldersOff;
-      if (msg.spaceChatOff !== undefined) patch.spaceChatOff = msg.spaceChatOff;
+      if (msg.spaceSwitches) Object.assign(patch, msg.spaceSwitches);
       if (msg.fallbackSignalingUrls !== undefined) patch.fallbackSignalingUrls = msg.fallbackSignalingUrls;
       if (Object.keys(patch).length > 0) out.record = { spaceId, patch };
 

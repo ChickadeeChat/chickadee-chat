@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
-import { normalizeEndpoint, type SpaceInfo } from '@chickadee/shared';
+import { normalizeEndpoint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { ArmLabel } from './ArmLabel';
 import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import type { SpaceEdit } from '../lib/spaceSync';
@@ -33,12 +33,8 @@ interface SpaceSettingsModalProps {
   onClose: () => void;
   /** Whether the app is live-connected to THIS space (moderation actions need the live socket). */
   isLive: boolean;
-  /** Owner-only: lock/unlock the Space to newcomers. */
-  onToggleSpaceLock: (locked: boolean) => void;
-  /** Owner-only. */
-  onToggleSharedFoldersOff: (off: boolean) => void;
-  /** Owner-only. */
-  onToggleSpaceChatOff: (off: boolean) => void;
+  /** Owner-only: the Space lock, shared folders and Space chat. */
+  onSetSwitch: (name: SpaceSwitch, on: boolean) => void;
   /** Online space members (≠ self) offered as transfer targets. */
   onlineMembers: TransferCandidate[];
   /** Owner-only: hand ownership to an online member. */
@@ -57,9 +53,7 @@ export function SpaceSettingsModal({
   onClaimOwnership,
   onClose,
   isLive,
-  onToggleSpaceLock,
-  onToggleSharedFoldersOff,
-  onToggleSpaceChatOff,
+  onSetSwitch,
   onlineMembers,
   onTransferOwnership,
   onUnban,
@@ -169,11 +163,9 @@ export function SpaceSettingsModal({
         <SpaceModerationTab
           isLive={isLive}
           spaceLocked={space.locked ?? false}
-          onToggleSpaceLock={onToggleSpaceLock}
           sharedFoldersOff={space.sharedFoldersOff ?? false}
-          onToggleSharedFoldersOff={onToggleSharedFoldersOff}
           spaceChatOff={space.spaceChatOff ?? false}
-          onToggleSpaceChatOff={onToggleSpaceChatOff}
+          onSetSwitch={onSetSwitch}
           onlineMembers={onlineMembers}
           onTransferOwnership={onTransferOwnership}
           bannedUsers={space.bannedUsers ?? []}

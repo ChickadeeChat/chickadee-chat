@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import { CHAT_REPLAY_MAX, type ChatReplay, type Peer, type PeerId, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence } from '@chickadee/shared';
+import { CHAT_REPLAY_MAX, type ChatReplay, type Peer, type PeerId, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
 import { MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 
@@ -73,17 +73,15 @@ export const spaceNames = new Map<string, string>();
 export const spaceBans = new Map<string, Map<string, string>>();
 
 /**
- * space id -> locked-to-newcomers flag. A Map (not a Set) on purpose: "no
- * record" (post-restart) must stay distinguishable from "recorded unlocked", or
- * the apply-if-absent seed rule can't tell the two apart.
+ * space id -> the owner's Space switches. A switch absent from the record is
+ * "no record" (post-restart), which must stay distinguishable from a recorded
+ * off, or the apply-if-absent seed rule can't tell the two apart.
  */
-export const spaceLocks = new Map<string, boolean>();
+export const spaceSwitches = new Map<string, SpaceSwitches>();
 
-/** space id -> shared folders switched off by the owner. A Map for spaceLocks' reason. */
-export const spaceSharedFoldersOff = new Map<string, boolean>();
-
-/** space id -> Space chat switched off by the owner. A Map for spaceLocks' reason. */
-export const spaceChatOff = new Map<string, boolean>();
+export function switchOn(spaceId: string, name: SpaceSwitch): boolean {
+  return spaceSwitches.get(spaceId)?.[name] === true;
+}
 
 /** A relayed chat line as a catch-up buffer holds it; `at` is this server's clock. */
 export type ChatEntry = Omit<ChatReplay, 'ago'> & { at: number };
@@ -121,9 +119,7 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceUiAccents,
   spaceNames,
   spaceBans,
-  spaceLocks,
-  spaceSharedFoldersOff,
-  spaceChatOff,
+  spaceSwitches,
   spaceChat,
   spaceFallbacks,
   spaces,

@@ -1,4 +1,4 @@
-import { canModerate, type BannedUser, type ModAction, type RoomId } from '@chickadee/shared';
+import { SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
 import {
   broadcast,
   broadcastSpace,
@@ -12,15 +12,12 @@ import {
   spaceBans,
   spaceConnections,
   spaceFallbacks,
-  spaceLocks,
   spaceNames,
   spaceOwners,
-  spaceSharedFoldersOff,
   spaceChat,
-  spaceChatOff,
+  spaceSwitches,
   type Connection,
 } from '../state';
-import { shouldAdoptSeed } from '../logic';
 import { handleJoinRoom } from './room';
 
 /**
@@ -168,31 +165,26 @@ export function handleSetSoundboardMute(conn: Connection, targetUserId: string, 
   console.log(`[soundboard-mute] ${conn.peer.displayName} ${muted ? 'muted' : 'unmuted'} userId ${targetUserId} in room "${room}"`);
 }
 
-export function handleSetSpaceLock(conn: Connection, locked: boolean): void {
-  if (!allowed(conn, 'lock-space', '')) return;
-  if (spaceLocks.get(conn.space) === locked) return;
-  spaceLocks.set(conn.space, locked);
-  broadcastSpace(conn.space, { type: 'space-lock-state', spaceId: conn.space, locked });
-  console.log(`[space-lock] ${conn.peer.displayName} ${locked ? 'locked' : 'unlocked'} space "${conn.space}"`);
+/** What a Space switch does beyond being recorded. */
+const SWITCH_EFFECTS: Partial<Record<SpaceSwitch, (spaceId: string, on: boolean) => void>> = {
+  // Switching back on must not replay what was said before it went off.
+  spaceChatOff: (spaceId, off) => {
+    if (off) spaceChat.delete(spaceId);
+  },
+};
+
+function recordSwitch(spaceId: string, name: SpaceSwitch, on: boolean): void {
+  spaceSwitches.set(spaceId, { ...spaceSwitches.get(spaceId), [name]: on });
+  SWITCH_EFFECTS[name]?.(spaceId, on);
 }
 
-/** Saved like the lock: every member persists it, so the owner can re-seed it after a restart. */
-export function handleSetSpaceSharedFolders(conn: Connection, off: boolean): void {
-  if (!allowed(conn, 'shared-folders', '')) return;
-  if (spaceSharedFoldersOff.get(conn.space) === off) return;
-  spaceSharedFoldersOff.set(conn.space, off);
-  broadcastSpace(conn.space, { type: 'space-shared-folders-state', spaceId: conn.space, off });
-  console.log(`[shared-folders] ${conn.peer.displayName} turned shared folders ${off ? 'off' : 'on'} in space "${conn.space}"`);
-}
-
-/** Saved like the shared-folder switch. Off also drops the catch-up, so switching back on cannot replay it. */
-export function handleSetSpaceChat(conn: Connection, off: boolean): void {
-  if (!allowed(conn, 'space-chat', '')) return;
-  if (spaceChatOff.get(conn.space) === off) return;
-  spaceChatOff.set(conn.space, off);
-  if (off) spaceChat.delete(conn.space);
-  broadcastSpace(conn.space, { type: 'space-chat-state', spaceId: conn.space, off });
-  console.log(`[space-chat] ${conn.peer.displayName} turned Space chat ${off ? 'off' : 'on'} in space "${conn.space}"`);
+/** Every member persists the switch, so the owner can re-seed it after a restart. */
+export function handleSetSpaceSwitch(conn: Connection, name: SpaceSwitch, on: boolean): void {
+  if (!allowed(conn, SPACE_SWITCHES[name], '')) return;
+  if (spaceSwitches.get(conn.space)?.[name] === on) return;
+  recordSwitch(conn.space, name, on);
+  broadcastSpace(conn.space, { type: 'space-switch-state', spaceId: conn.space, name, on });
+  console.log(`[space-switch] ${conn.peer.displayName} set ${name} ${on ? 'on' : 'off'} in space "${conn.space}"`);
 }
 
 /**
@@ -222,70 +214,41 @@ export function handleTransferOwnership(conn: Connection, userId: string): void 
 }
 
 /**
- * Apply-if-absent (see shouldAdoptSeed) makes duplicate or late seeds harmless
- * no-ops, so the client needs no careful ordering against the ownership
- * re-claim flow.
+ * Apply-if-absent, part by part: owners, bans and switches are sticky and only
+ * vanish together on a full server restart, so "no record" precisely identifies
+ * the restart case, and duplicate or late seeds are harmless no-ops. Only a
+ * part off its default is broadcast, since members already assume the default.
  */
-export function handleSeedModeration(
-  conn: Connection,
-  bannedUsers: BannedUser[],
-  locked: boolean,
-  fallbackUrls: string[],
-  spaceName: string | undefined,
-  sharedFoldersOff = false,
-  chatOff = false,
-): void {
+export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessage, { type: 'seed-moderation' }>): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  const { adoptBans, adoptLock, adoptFallbacks, adoptName, adoptSharedFolders, adoptSpaceChat } = shouldAdoptSeed({
-    hasBanRecord: spaceBans.has(spaceId),
-    hasLockRecord: spaceLocks.has(spaceId),
-    hasFallbackRecord: spaceFallbacks.has(spaceId),
-    hasNameRecord: spaceNames.has(spaceId),
-    hasSharedFoldersRecord: spaceSharedFoldersOff.has(spaceId),
-    hasSpaceChatRecord: spaceChatOff.has(spaceId),
-  });
-  if (adoptBans) {
-    spaceBans.set(spaceId, new Map(bannedUsers.map((b) => [b.userId, b.displayName])));
-    if (bannedUsers.length > 0) {
-      broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers });
-    }
+  const adopted: string[] = [];
+  if (!spaceBans.has(spaceId)) {
+    spaceBans.set(spaceId, new Map(msg.bannedUsers.map((b) => [b.userId, b.displayName])));
+    if (msg.bannedUsers.length > 0) broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: msg.bannedUsers });
+    adopted.push('bans');
   }
-  if (adoptLock) {
-    spaceLocks.set(spaceId, locked);
-    if (locked) {
-      broadcastSpace(spaceId, { type: 'space-lock-state', spaceId, locked });
-    }
+  for (const name of SPACE_SWITCH_NAMES) {
+    if (spaceSwitches.get(spaceId)?.[name] !== undefined) continue;
+    const on = msg.switches[name] ?? false;
+    recordSwitch(spaceId, name, on);
+    if (on) broadcastSpace(spaceId, { type: 'space-switch-state', spaceId, name, on });
+    adopted.push(name);
   }
-  if (adoptSharedFolders) {
-    spaceSharedFoldersOff.set(spaceId, sharedFoldersOff);
-    if (sharedFoldersOff) {
-      broadcastSpace(spaceId, { type: 'space-shared-folders-state', spaceId, off: sharedFoldersOff });
-    }
-  }
-  if (adoptSpaceChat) {
-    spaceChatOff.set(spaceId, chatOff);
-    if (chatOff) {
-      spaceChat.delete(spaceId);
-      broadcastSpace(spaceId, { type: 'space-chat-state', spaceId, off: chatOff });
-    }
-  }
-  if (adoptFallbacks) {
-    spaceFallbacks.set(spaceId, fallbackUrls);
-    if (fallbackUrls.length > 0) {
-      broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: fallbackUrls });
-    }
+  if (!spaceFallbacks.has(spaceId)) {
+    spaceFallbacks.set(spaceId, msg.fallbackUrls);
+    if (msg.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: msg.fallbackUrls });
+    adopted.push('fallbacks');
   }
   // Owner-only, unlike the banner's any-joiner reseed: a non-owner's local copy
   // may be a parseSpaceName guess off the invite-code slug, which would outrank
   // a real name the seeder simply never saw.
-  let adoptedName = false;
-  if (adoptName && spaceName) {
-    spaceNames.set(spaceId, spaceName);
-    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName: spaceName });
-    adoptedName = true;
+  if (!spaceNames.has(spaceId) && msg.spaceName) {
+    spaceNames.set(spaceId, msg.spaceName);
+    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName: msg.spaceName });
+    adopted.push('name');
   }
-  if (adoptBans || adoptLock || adoptSharedFolders || adoptFallbacks || adoptedName) {
-    console.log(`[seed-moderation] space "${spaceId}" restored from owner's persisted copy`);
+  if (adopted.length > 0) {
+    console.log(`[seed-moderation] space "${spaceId}" restored ${adopted.join(', ')} from owner's persisted copy`);
   }
 }

@@ -32,16 +32,15 @@ import {
   send,
   spaceBanners,
   spaceChat,
-  spaceChatOff,
   spaceUiAccents,
   spaceBans,
   spaceConnections,
   spaceGraceTimers,
   spaceIdentities,
   spaceFallbacks,
-  spaceLocks,
   spaceNames,
-  spaceSharedFoldersOff,
+  spaceSwitches,
+  switchOn,
   spaceOwners,
   spaces,
   spotlights,
@@ -59,7 +58,7 @@ import { clearSpotlightIfHeld } from './spotlight';
 function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean): boolean {
   const gate = evaluateJoinGate({
     isBanned: spaceBans.get(spaceId)?.has(userId) ?? false,
-    spaceLocked: spaceLocks.get(spaceId) ?? false,
+    spaceLocked: switchOn(spaceId, 'locked'),
     isOwner,
     knownToPresence: rosterKnows(spaceId, userId),
   });
@@ -245,12 +244,10 @@ function sendWelcome(
     // From here on each field is omitted when the server holds no record: the
     // client saves a welcome before seeding from its record, so a post-restart
     // default would overwrite the very value the owner's seed has to restore.
-    ...(spaceLocks.has(spaceId) ? { spaceLocked: spaceLocks.get(spaceId)! } : {}),
     ...(spaceBanList ? { bannedUsers: [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) } : {}),
     ...(spaceFallbacks.has(spaceId) ? { fallbackSignalingUrls: spaceFallbacks.get(spaceId)! } : {}),
     ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
-    ...(spaceSharedFoldersOff.has(spaceId) ? { sharedFoldersOff: spaceSharedFoldersOff.get(spaceId)! } : {}),
-    ...(spaceChatOff.has(spaceId) ? { spaceChatOff: spaceChatOff.get(spaceId)! } : {}),
+    ...(spaceSwitches.has(spaceId) ? { spaceSwitches: spaceSwitches.get(spaceId)! } : {}),
     recentSpaceChat: replayOf(spaceChat.get(spaceId)),
   });
 }

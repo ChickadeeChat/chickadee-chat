@@ -131,12 +131,10 @@ const SERVER_SAMPLES: Corpus = {
       moderatorId: ADA,
       mutedSoundboards: ['user-bob'],
       lockedRooms: ['lounge'],
-      spaceLocked: true,
       bannedUsers: BANS,
       fallbackSignalingUrls: URLS,
       spaceName: 'Friday Night',
-      sharedFoldersOff: true,
-      spaceChatOff: true,
+      spaceSwitches: { locked: true, sharedFoldersOff: true, spaceChatOff: false },
       recentSpaceChat: [
         { userId: 'user-ada', mid: 'ua:1', name: 'Ada', box: BOX, ago: 120_000 },
         { userId: 'user-bob', mid: 'ub:8', name: 'Bob', box: BOX, ago: 0 },
@@ -156,9 +154,9 @@ const SERVER_SAMPLES: Corpus = {
       moderatorId: 'session-me',
       mutedSoundboards: [],
       lockedRooms: [],
-      spaceLocked: false,
       bannedUsers: [],
       fallbackSignalingUrls: [],
+      spaceSwitches: {},
     },
     // A room switch: no Space fields, since absence means "no update".
     { type: 'welcome', selfId: 'session-me', peers: [PEER], rooms: ROOMS, spotlightHolderId: null, spotlightKind: null, moderatorId: 'session-me', mutedSoundboards: [] },
@@ -268,9 +266,10 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'moderator-state': [{ type: 'moderator-state', holderId: ADA }, { type: 'moderator-state', holderId: null }],
   'room-lock-state': [{ type: 'room-lock-state', spaceId: 'friday', room: 'lounge', locked: true }],
-  'space-lock-state': [{ type: 'space-lock-state', spaceId: 'friday', locked: true }],
-  'space-shared-folders-state': [{ type: 'space-shared-folders-state', spaceId: 'friday', off: true }],
-  'space-chat-state': [{ type: 'space-chat-state', spaceId: 'friday', off: true }],
+  'space-switch-state': [
+    { type: 'space-switch-state', spaceId: 'friday', name: 'locked', on: true },
+    { type: 'space-switch-state', spaceId: 'friday', name: 'spaceChatOff', on: false },
+  ],
   'soundboard-mute-state': [{ type: 'soundboard-mute-state', room: 'general', userId: 'user-bob', muted: true }],
   'ban-state': [{ type: 'ban-state', spaceId: 'friday', bannedUsers: BANS }],
   'space-fallbacks-state': [{ type: 'space-fallbacks-state', spaceId: 'friday', urls: URLS }],
@@ -449,15 +448,16 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'ban-user': [{ type: 'ban-user', userId: 'user-eve' }],
   'unban-user': [{ type: 'unban-user', userId: 'user-eve' }],
   'set-room-lock': [{ type: 'set-room-lock', room: 'general', locked: true }],
-  'set-space-lock': [{ type: 'set-space-lock', locked: false }],
   'set-soundboard-mute': [{ type: 'set-soundboard-mute', userId: 'user-bob', muted: true }],
   'transfer-ownership': [{ type: 'transfer-ownership', toUserId: 'user-bob' }],
   'set-space-fallbacks': [{ type: 'set-space-fallbacks', urls: URLS }, { type: 'set-space-fallbacks', urls: [] }],
-  'set-space-shared-folders': [{ type: 'set-space-shared-folders', off: true }],
-  'set-space-chat': [{ type: 'set-space-chat', off: true }],
+  'set-space-switch': [
+    { type: 'set-space-switch', name: 'sharedFoldersOff', on: true },
+    { type: 'set-space-switch', name: 'locked', on: false },
+  ],
   'seed-moderation': [
-    { type: 'seed-moderation', bannedUsers: BANS, locked: true, fallbackUrls: URLS, spaceName: 'Friday Night', sharedFoldersOff: true, spaceChatOff: true },
-    { type: 'seed-moderation', bannedUsers: [], locked: false, fallbackUrls: [], sharedFoldersOff: false },
+    { type: 'seed-moderation', bannedUsers: BANS, switches: { locked: true, sharedFoldersOff: true, spaceChatOff: true }, fallbackUrls: URLS, spaceName: 'Friday Night' },
+    { type: 'seed-moderation', bannedUsers: [], switches: {}, fallbackUrls: [] },
   ],
   'check-space': [{ type: 'check-space', spaceId: 'friday', secret: '' }],
   chat: [
@@ -573,11 +573,10 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       uiAccentColor: 'red',
       mutedSoundboards: 'all',
       lockedRooms: [1, 'lounge'],
-      spaceLocked: 'yes',
       bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }, { userId: 7 }],
       fallbackSignalingUrls: [1, 'wss://ok.example', 'javascript:alert(1)'],
       spaceName: '',
-      sharedFoldersOff: 1,
+      spaceSwitches: { locked: 'yes', sharedFoldersOff: 1, spaceChatOff: true, everythingOff: true },
       recentSpaceChat: [
         { userId: 'user-ada', mid: 'm1', name: 'x'.repeat(50), box: BOX, text: 'plain', ago: -5, reaction: true, scope: 'space', from: ADA },
         { userId: 'user-ada', box: BOX, ago: 1 },
@@ -596,10 +595,10 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       uiAccentColor: null,
       mutedSoundboards: [],
       lockedRooms: ['lounge'],
-      spaceLocked: false,
       bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }],
       fallbackSignalingUrls: ['wss://ok.example'],
-      sharedFoldersOff: false,
+      // A switch with a value that is not a boolean is no record, never off.
+      spaceSwitches: { spaceChatOff: true },
       recentSpaceChat: [{ userId: 'user-ada', mid: 'm1', name: 'x'.repeat(32), box: BOX, ago: 0 }],
       recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX }, (_, i) => ({ userId: 'user-bob', mid: `m${i + 5}`, room: 'general', name: 'Bob', box: BOX, ago: i + 5 })),
     });
@@ -642,7 +641,8 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       updatedBy: 'user-ada',
     });
     expect(parse({ type: 'ban-state', spaceId: 'friday', bannedUsers: 'everyone' })).toStrictEqual({ type: 'ban-state', spaceId: 'friday', bannedUsers: [] });
-    expect(parse({ type: 'space-lock-state', spaceId: 'friday', locked: 'yes' })).toStrictEqual({ type: 'space-lock-state', spaceId: 'friday', locked: false });
+    expect(parse({ type: 'space-switch-state', spaceId: 'friday', name: 'locked', on: 'yes' })).toStrictEqual({ type: 'space-switch-state', spaceId: 'friday', name: 'locked', on: false });
+    expect(parse({ type: 'space-switch-state', spaceId: 'friday', name: 'everythingOff', on: true })).toBeNull();
   });
 
   it('rebuilds a chat line as an opaque box, and a reaction as plaintext', () => {
@@ -782,7 +782,8 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'kick-user', userId: 'user-bob', scope: 'galaxy' })).toStrictEqual({ type: 'kick-user', userId: 'user-bob', scope: 'room' });
     expect(parseClient({ type: 'claim-spotlight', kind: 'hologram', force: 'yes' })).toStrictEqual({ type: 'claim-spotlight', kind: 'screen', force: true });
     expect(parseClient({ type: 'set-room-lock', room: 'general', locked: 'yes' })).toStrictEqual({ type: 'set-room-lock', room: 'general', locked: false });
-    expect(parseClient({ type: 'set-space-shared-folders', off: 1 })).toStrictEqual({ type: 'set-space-shared-folders', off: false });
+    expect(parseClient({ type: 'set-space-switch', name: 'sharedFoldersOff', on: 1 })).toStrictEqual({ type: 'set-space-switch', name: 'sharedFoldersOff', on: false });
+    expect(parseClient({ type: 'set-space-switch', name: 'toString', on: true })).toBeNull();
     expect(parseClient({ type: 'set-banner', bannerDataUrl: 'https://tracker.example/b.png' })).toStrictEqual({ type: 'set-banner', bannerDataUrl: null });
     expect(parseClient({ type: 'set-space-ui-accent', uiAccentColor: 'red' })).toStrictEqual({ type: 'set-space-ui-accent', uiAccentColor: null });
     expect(parseClient({ type: 'set-space-fallbacks', urls: [1, 'wss://ok.example', 'javascript:alert(1)'] })).toStrictEqual({
@@ -797,8 +798,8 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'join-room', room: { id: 'general' } })).toStrictEqual({ type: 'join-room', room: null });
     expect(parseClient({ type: 'check-space', spaceId: { id: 'friday' }, secret: 7 })).toStrictEqual({ type: 'check-space', spaceId: '' });
     expect(
-      parseClient({ type: 'seed-moderation', bannedUsers: 'everyone', locked: 'yes', fallbackUrls: 42, spaceName: '   ', sharedFoldersOff: 1 }),
-    ).toStrictEqual({ type: 'seed-moderation', bannedUsers: [], locked: false, fallbackUrls: [], sharedFoldersOff: false });
+      parseClient({ type: 'seed-moderation', bannedUsers: 'everyone', switches: { locked: 'yes', spaceChatOff: false }, fallbackUrls: 42, spaceName: '   ' }),
+    ).toStrictEqual({ type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: false }, fallbackUrls: [] });
   });
 
   it('rebuilds a whisper as a sealed box, deduping and capping its recipients', () => {

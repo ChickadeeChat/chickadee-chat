@@ -1122,8 +1122,8 @@ const MOD_ROOM = 'mod-room';
 const m1 = client('ModOne', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m1' });
 const wm1 = await m1.ready;
 check('first joiner welcome names self as moderator', wm1.moderatorId === wm1.selfId);
-check('fresh space welcome omits spaceLocked/bannedUsers without a record',
-  !('spaceLocked' in wm1) && !('bannedUsers' in wm1));
+check('fresh space welcome omits spaceSwitches/bannedUsers without a record',
+  !('spaceSwitches' in wm1) && !('bannedUsers' in wm1));
 check('fresh space welcome carries empty lockedRooms', Array.isArray(wm1.lockedRooms) && wm1.lockedRooms.length === 0);
 
 const m2 = client('ModTwo', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m2' });
@@ -1298,10 +1298,10 @@ const wm3back = await m3back.ready;
 check('unbanned userId can rejoin', wm3back.type === 'welcome');
 
 // (5) Space lock: newcomers denied; recently-present members and the owner get in.
-modOwner.ws.send(JSON.stringify({ type: 'set-space-lock', locked: true }));
+modOwner.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'locked', on: true }));
 await wait(150);
-check('space-lock-state broadcast to members',
-  m2.events.some((ev) => ev.type === 'space-lock-state' && ev.spaceId === MOD_SPACE && ev.locked === true));
+check('space-switch-state (locked) broadcast to members',
+  m2.events.some((ev) => ev.type === 'space-switch-state' && ev.spaceId === MOD_SPACE && ev.name === 'locked' && ev.on === true));
 
 const newcomer = client('Newcomer', { room: null, spaceId: MOD_SPACE, userId: 'uid-brand-new' });
 const wNewcomer = await newcomer.ready;
@@ -1314,10 +1314,10 @@ await wait(150);
 const m3return = client('ModThreeReturn', { room: null, spaceId: MOD_SPACE, userId: 'uid-m3' });
 const wm3return = await m3return.ready;
 check('locked space admits a recently-present (<10 min) member', wm3return.type === 'welcome');
-check('locked space welcome carries spaceLocked:true', wm3return.spaceLocked === true);
+check('locked space welcome carries the lock', wm3return.spaceSwitches?.locked === true);
 m3return.ws.close();
 
-modOwner.ws.send(JSON.stringify({ type: 'set-space-lock', locked: false }));
+modOwner.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'locked', on: false }));
 await wait(150);
 
 // (6) Transfer of ownership: new owner gains set-banner, old owner loses it.
@@ -1353,7 +1353,7 @@ await wait(150);
 seedOwner.ws.send(JSON.stringify({
   type: 'seed-moderation',
   bannedUsers: [{ userId: 'uid-seed-banned', displayName: 'Banned Guy' }],
-  locked: true,
+  switches: { locked: true },
 }));
 await wait(150);
 
@@ -1379,7 +1379,7 @@ await s2NonOwner.ready;
 s2NonOwner.ws.send(JSON.stringify({
   type: 'seed-moderation',
   bannedUsers: [{ userId: 'uid-s2-victim', displayName: 'Victim' }],
-  locked: true,
+  switches: { locked: true },
 }));
 await wait(150);
 const s2Victim = client('Seed2Victim', { room: null, spaceId: SEED2_SPACE, userId: 'uid-s2-victim' });
@@ -1709,7 +1709,7 @@ const fbSeedOwner = client('FbSeedOwner', { room: FB_ROOM, spaceId: seedSpace, u
 await fbSeedOwner.ready;
 fbSeedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-fbSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], locked: false, fallbackUrls: ['wss://seeded.example.com'] }));
+fbSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, fallbackUrls: ['wss://seeded.example.com'] }));
 await wait(150);
 const fbSeedWatcher = client('FbSeedWatcher', { room: FB_ROOM, spaceId: seedSpace, userId: 'uid-fb-seed-watch' });
 const wFbSeedWatcher = await fbSeedWatcher.ready;
@@ -1772,7 +1772,7 @@ const nameSeedOwner = client('NameSeedOwner', { room: NAME_ROOM, spaceId: nameSe
 await nameSeedOwner.ready;
 nameSeedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], locked: false, spaceName: 'Seeded Name' }));
+nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceName: 'Seeded Name' }));
 await wait(150);
 const nameSeedWatcher = client('NameSeedWatcher', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed-watch' });
 const wNameSeedWatcher = await nameSeedWatcher.ready;
@@ -1782,7 +1782,7 @@ check("the owner's seed restores a name the server had no record of",
 // Apply-if-absent: a later seed carrying a stale name must not undo a rename.
 nameSeedOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: nameSeedSpace, newSpaceName: 'Renamed After Seed' }));
 await wait(150);
-nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], locked: false, spaceName: 'Seeded Name' }));
+nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceName: 'Seeded Name' }));
 await wait(150);
 const nameSeedLate = client('NameSeedLate', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed-late' });
 const wNameSeedLate = await nameSeedLate.ready;
@@ -1836,16 +1836,16 @@ check('a later joiner sees the flag in its presence snapshot',
   folderLate.events.some((ev) => ev.type === 'space-presence' &&
     ev.presence.some((entry) => entry.peer.userId === 'uid-folder-host' && entry.peer.sharedFolder === true)));
 
-folderViewer.ws.send(JSON.stringify({ type: 'set-space-shared-folders', off: true }));
+folderViewer.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'sharedFoldersOff', on: true }));
 await wait(150);
 check('a non-owner (even a room moderator) cannot switch shared folders off',
-  !folderHost.events.some((ev) => ev.type === 'space-shared-folders-state'));
+  !folderHost.events.some((ev) => ev.type === 'space-switch-state'));
 folderHost.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-folderHost.ws.send(JSON.stringify({ type: 'set-space-shared-folders', off: true }));
+folderHost.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'sharedFoldersOff', on: true }));
 await wait(150);
 check("the owner's switch is broadcast space-wide",
-  folderViewer.events.some((ev) => ev.type === 'space-shared-folders-state' && ev.spaceId === FOLDER_SPACE && ev.off === true));
+  folderViewer.events.some((ev) => ev.type === 'space-switch-state' && ev.spaceId === FOLDER_SPACE && ev.name === 'sharedFoldersOff' && ev.on === true));
 const requestsBeforeOff = hostRequests().length;
 folderRequest(folderViewer, 'cat-off');
 folderHost.ws.send(JSON.stringify({ type: 'shared-folder-notice', to: wFolderViewer.selfId, shared: false }));
@@ -1855,7 +1855,7 @@ check('nothing shared-folder is relayed while the switch is off',
   !folderViewer.events.some((ev) => ev.type === 'shared-folder-notice' && ev.shared === false));
 const folderMid = client('FolderMid', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: 'uid-folder-mid' });
 const wFolderMid = await folderMid.ready;
-check('a mid-joiner learns the switch from welcome', wFolderMid.sharedFoldersOff === true);
+check('a mid-joiner learns the switch from welcome', wFolderMid.spaceSwitches?.sharedFoldersOff === true);
 
 for (const cl of [folderHost, folderViewer, folderOutsider, folderLate, folderMid]) cl.ws.close();
 await wait(100);

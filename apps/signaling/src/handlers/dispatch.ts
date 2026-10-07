@@ -14,9 +14,7 @@ import {
   handleSetRoomLock,
   handleSetSoundboardMute,
   handleSetSpaceFallbacks,
-  handleSetSpaceLock,
-  handleSetSpaceChat,
-  handleSetSpaceSharedFolders,
+  handleSetSpaceSwitch,
   handleTransferOwnership,
   handleUnbanUser,
 } from './moderation';
@@ -62,12 +60,8 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     handleUnbanUser(conn, msg.userId);
   } else if (msg.type === 'set-room-lock') {
     handleSetRoomLock(conn, msg.room, msg.locked);
-  } else if (msg.type === 'set-space-lock') {
-    handleSetSpaceLock(conn, msg.locked);
-  } else if (msg.type === 'set-space-shared-folders') {
-    handleSetSpaceSharedFolders(conn, msg.off);
-  } else if (msg.type === 'set-space-chat') {
-    handleSetSpaceChat(conn, msg.off);
+  } else if (msg.type === 'set-space-switch') {
+    handleSetSpaceSwitch(conn, msg.name, msg.on);
   } else if (msg.type === 'set-soundboard-mute') {
     handleSetSoundboardMute(conn, msg.userId, msg.muted);
   } else if (msg.type === 'set-space-fallbacks') {
@@ -75,7 +69,7 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
   } else if (msg.type === 'transfer-ownership') {
     handleTransferOwnership(conn, msg.toUserId);
   } else if (msg.type === 'seed-moderation') {
-    handleSeedModeration(conn, msg.bannedUsers, msg.locked, msg.fallbackUrls, msg.spaceName, msg.sharedFoldersOff, msg.spaceChatOff);
+    handleSeedModeration(conn, msg);
   } else if (msg.type === 'chat') {
     handleChat(conn, msg);
   } else if (msg.type === 'whisper') {

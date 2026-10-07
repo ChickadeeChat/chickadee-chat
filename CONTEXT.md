@@ -239,7 +239,8 @@ member saves its value on the Space record; the server holds it until a restart
 and re-learns it from the owner's moderation seed, adopting only a switch it
 holds no record of. A welcome leaves a switch out when the server holds no
 record, so a restarted server can't overwrite the saved value before the seed
-restores it. Not a room's feature switch, which is saved on the room itself.
+restores it. One table, `SPACE_SWITCHES`, names them all, by their Space
+record fields. Not a room's feature switch, which is saved on the room itself.
 
 ## Cue
 

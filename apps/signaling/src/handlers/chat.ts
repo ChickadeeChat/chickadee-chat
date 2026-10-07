@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ClientMessage, ServerMessage } from '@chickadee/shared';
 import { whisperRecipients } from '../logic';
-import { broadcast, broadcastSpace, isRoomFeatureOff, rememberRoomChat, rememberSpaceChat, send, spaceChatOff, spaceConnections, type Connection } from '../state';
+import { broadcast, broadcastSpace, isRoomFeatureOff, rememberRoomChat, rememberSpaceChat, send, spaceConnections, switchOn, type Connection } from '../state';
 
 /**
  * `userId` is stamped from the connection, never read off the wire — the same
@@ -21,7 +21,7 @@ import { broadcast, broadcastSpace, isRoomFeatureOff, rememberRoomChat, remember
  */
 export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type: 'chat' }>): void {
   const space = 'box' in msg && msg.scope === 'space';
-  if (space ? spaceChatOff.get(conn.space) : isRoomFeatureOff(conn, 'reaction' in msg ? 'reactions' : 'chat')) return;
+  if (space ? switchOn(conn.space, 'spaceChatOff') : isRoomFeatureOff(conn, 'reaction' in msg ? 'reactions' : 'chat')) return;
   const stamp = { type: 'chat' as const, from: conn.peer.id, userId: conn.peer.userId };
   if ('reaction' in msg) {
     broadcast(conn.room, { ...stamp, reaction: true, text: msg.text, mid: randomUUID() }, conn.peer.id);

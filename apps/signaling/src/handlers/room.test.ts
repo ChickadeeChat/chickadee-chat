@@ -16,11 +16,10 @@ import {
   spaceBanners,
   spaceBans,
   spaceFallbacks,
-  spaceLocks,
   spaceOwners,
   spaceConnections,
   presenceOf,
-  spaceSharedFoldersOff,
+  spaceSwitches,
   spaceUiAccents,
   spaces,
   rooms,
@@ -96,33 +95,31 @@ describe('handleJoin — shared folders', () => {
     expect(join(socket(), { userId: 'user-c' })?.peer.sharedFolder).toBe(false);
   });
 
-  it("carries the owner's switch in welcome only when the server holds a record", () => {
+  it("carries the owner's switches in welcome only when the server holds a record of them", () => {
     const before = socket();
     join(before);
-    expect(before.first('welcome')).not.toHaveProperty('sharedFoldersOff');
+    expect(before.first('welcome')).not.toHaveProperty('spaceSwitches');
 
-    spaceSharedFoldersOff.set('space-1', true);
+    spaceSwitches.set('space-1', { sharedFoldersOff: true });
     const after = socket();
     join(after, { userId: 'user-b' });
-    expect(after.first('welcome')?.sharedFoldersOff).toBe(true);
+    expect(after.first('welcome')?.spaceSwitches).toEqual({ sharedFoldersOff: true });
   });
 });
 
 describe('handleJoin — a restarted server', () => {
-  it('leaves the bans, Space lock and backups out of welcome until it holds a record, so the owner can reseed them', () => {
+  it('leaves the bans and backups out of welcome until it holds a record, so the owner can reseed them', () => {
     const before = socket();
     join(before);
     const w = before.first('welcome');
     expect(w).not.toHaveProperty('bannedUsers');
-    expect(w).not.toHaveProperty('spaceLocked');
     expect(w).not.toHaveProperty('fallbackSignalingUrls');
 
     spaceBans.set('space-1', new Map());
-    spaceLocks.set('space-1', false);
     spaceFallbacks.set('space-1', []);
     const after = socket();
     join(after, { userId: 'user-b' });
-    expect(after.first('welcome')).toMatchObject({ bannedUsers: [], spaceLocked: false, fallbackSignalingUrls: [] });
+    expect(after.first('welcome')).toMatchObject({ bannedUsers: [], fallbackSignalingUrls: [] });
   });
 });
 
@@ -189,7 +186,7 @@ describe('handleJoin — admission gates', () => {
   });
 
   it('denies a newcomer to a locked space but admits its owner', () => {
-    spaceLocks.set('space-1', true);
+    spaceSwitches.set('space-1', { locked: true });
     const newcomer = socket();
     expect(join(newcomer, { userId: 'user-new' })).toBeNull();
     expect(newcomer.first('join-denied')?.reason).toBe('space-locked');
@@ -563,7 +560,7 @@ describe('the Space roster', () => {
   it('a locked Space readmits a dropped member for ten minutes, then not', () => {
     member('ada');
     const bob = member('bob');
-    spaceLocks.set(TEST_SPACE, true);
+    spaceSwitches.set(TEST_SPACE, { locked: true });
     handleDisconnect(bob);
     vi.advanceTimersByTime(ROSTER_EXPIRY_MS - 1);
     const back = rejoin('bob');
@@ -576,7 +573,7 @@ describe('the Space roster', () => {
 
   it('outlives an emptied Space, so its last member gets back into a locked one', () => {
     const ada = member('ada');
-    spaceLocks.set(TEST_SPACE, true);
+    spaceSwitches.set(TEST_SPACE, { locked: true });
     handleDisconnect(ada);
     vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
     expect(rejoin('ada').conn).not.toBeNull();

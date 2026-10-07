@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SHARED_FOLDER_RATE_LIMIT } from '../config';
-import { resetState, spaceOwners, spaceSharedFoldersOff } from '../state';
+import { resetState, spaceSwitches } from '../state';
 import { TEST_SPACE, deliver, member } from './deliver';
-import { handleSeedModeration, handleSetSpaceSharedFolders } from './moderation';
 
 const SPACE = TEST_SPACE;
 const REV = '0123456789abcdef';
@@ -99,7 +98,7 @@ describe('the shared-folder relay', () => {
   it('relays nothing at all while the owner has shared folders off', () => {
     const host = member('host', null);
     const viewer = member('viewer', null);
-    spaceSharedFoldersOff.set(SPACE, true);
+    spaceSwitches.set(SPACE, { sharedFoldersOff: true });
     deliver(viewer, request(host.peer.id));
     deliver(viewer, signal(host.peer.id));
     deliver(host, { type: 'shared-folder-notice', to: viewer.peer.id, shared: true });
@@ -115,38 +114,5 @@ describe('the shared-folder relay', () => {
     deliver(viewer, signal(host.peer.id));
     expect(host.fake.of('shared-folder-fetch-signal')).toHaveLength(1);
     expect(viewer.fake.closed).toBe(false);
-  });
-});
-
-describe('handleSetSpaceSharedFolders', () => {
-  it('lets only the owner switch shared folders off, broadcasting each change once', () => {
-    spaceOwners.set(SPACE, 'user-owner');
-    const owner = member('owner', null);
-    const guest = member('guest', null);
-
-    handleSetSpaceSharedFolders(guest, true);
-    expect(spaceSharedFoldersOff.has(SPACE)).toBe(false);
-
-    handleSetSpaceSharedFolders(owner, true);
-    handleSetSpaceSharedFolders(owner, true);
-    expect(guest.fake.of('space-shared-folders-state')).toEqual([
-      { type: 'space-shared-folders-state', spaceId: SPACE, off: true },
-    ]);
-  });
-
-  it("restores the switch from the owner's seed only when the server holds no record", () => {
-    spaceOwners.set(SPACE, 'user-owner');
-    const owner = member('owner', null);
-    const guest = member('guest', null);
-
-    handleSeedModeration(guest, [], false, [], undefined, true);
-    expect(spaceSharedFoldersOff.has(SPACE)).toBe(false);
-
-    handleSeedModeration(owner, [], false, [], undefined, true);
-    expect(spaceSharedFoldersOff.get(SPACE)).toBe(true);
-    expect(guest.fake.of('space-shared-folders-state')).toHaveLength(1);
-
-    handleSeedModeration(owner, [], false, [], undefined, false);
-    expect(spaceSharedFoldersOff.get(SPACE)).toBe(true);
   });
 });

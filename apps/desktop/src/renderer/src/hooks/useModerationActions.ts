@@ -1,5 +1,5 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
-import { canModerate, type ModAction, type NonMirrorMessage } from '@chickadee/shared';
+import { canModerate, type ModAction, type NonMirrorMessage, type SpaceSwitch } from '@chickadee/shared';
 import { playCue } from '../lib/sfx';
 import { usePresence } from './usePresence';
 import type { UserMenuTarget } from '../components/UserContextMenu';
@@ -24,9 +24,7 @@ export interface ModerationActions {
   unbanUser: (targetUserId: string) => void;
   /** Server-side, room-scoped and ephemeral — unrelated to the local soundboardMutedUsers list. */
   toggleSoundboardMute: (targetUserId: string, muted: boolean) => void;
-  toggleSpaceLock: (locked: boolean) => void;
-  setSpaceSharedFoldersOff: (off: boolean) => void;
-  setSpaceChatOff: (off: boolean) => void;
+  setSpaceSwitch: (name: SpaceSwitch, on: boolean) => void;
   transferOwnership: (toUserId: string) => void;
   saveSpaceFallbacks: (urls: string[]) => void;
   /**
@@ -86,16 +84,8 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     },
     [send],
   );
-  const toggleSpaceLock = useCallback(
-    (locked: boolean) => send({ type: 'set-space-lock', locked }),
-    [send],
-  );
-  const setSpaceSharedFoldersOff = useCallback(
-    (off: boolean) => send({ type: 'set-space-shared-folders', off }),
-    [send],
-  );
-  const setSpaceChatOff = useCallback(
-    (off: boolean) => send({ type: 'set-space-chat', off }),
+  const setSpaceSwitch = useCallback(
+    (name: SpaceSwitch, on: boolean) => send({ type: 'set-space-switch', name, on }),
     [send],
   );
   const transferOwnership = useCallback(
@@ -132,9 +122,7 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     kickFromSpace,
     banUser,
     unbanUser,
-    toggleSpaceLock,
-    setSpaceSharedFoldersOff,
-    setSpaceChatOff,
+    setSpaceSwitch,
     transferOwnership,
     saveSpaceFallbacks,
     can,

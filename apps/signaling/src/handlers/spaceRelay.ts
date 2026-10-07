@@ -1,7 +1,7 @@
 import type { ClientMessage, ServerMessage } from '@chickadee/shared';
 import { SHARED_FOLDER_RATE_LIMIT, SHARED_FOLDER_RATE_WINDOW_MS } from '../config';
 import { bumpRateWindow } from '../logic';
-import { send, spaceConnections, spaceSharedFoldersOff, type Connection } from '../state';
+import { send, spaceConnections, switchOn, type Connection } from '../state';
 
 /** Every message addressed `to` one peer anywhere in the Space: the push, its pull and the three other pulls. */
 const SPACE_RELAY_TYPES = new Set([
@@ -34,7 +34,7 @@ export function isSpaceRelay(msg: ClientMessage): msg is SpaceRelayMessage {
  * closes. Signals never do, since one link trickles several.
  */
 function admitSharedFolder(conn: Connection, type: SpaceRelayMessage['type']): boolean {
-  if (spaceSharedFoldersOff.get(conn.space)) return false;
+  if (switchOn(conn.space, 'sharedFoldersOff')) return false;
   if (type !== 'shared-folder-fetch-request' && type !== 'shared-folder-notice') return true;
   const rate = bumpRateWindow(conn.sharedFolderRate, Date.now(), SHARED_FOLDER_RATE_LIMIT, SHARED_FOLDER_RATE_WINDOW_MS);
   conn.sharedFolderRate = rate.window;

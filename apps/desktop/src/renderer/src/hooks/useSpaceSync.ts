@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
+import { SPACE_SWITCH_NAMES, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
 import { leaveRoom } from '../lib/currentRoom';
 import { playCue } from '../lib/sfx';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
@@ -57,10 +57,8 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
         opts.send({
           type: 'seed-moderation',
           bannedUsers: known?.bannedUsers ?? [],
-          locked: known?.locked ?? false,
+          switches: Object.fromEntries(SPACE_SWITCH_NAMES.map((name) => [name, known?.[name] ?? false])),
           fallbackUrls: known?.fallbackSignalingUrls ?? [],
-          sharedFoldersOff: known?.sharedFoldersOff ?? false,
-          spaceChatOff: known?.spaceChatOff ?? false,
           spaceName: known?.name,
         });
         seededRef.current = true;

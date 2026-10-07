@@ -9,7 +9,6 @@ import {
   evaluateSpotlightClaim,
   planLruEvictions,
   resolveClientIp,
-  shouldAdoptSeed,
   whisperRecipients,
 } from './logic';
 
@@ -162,25 +161,6 @@ describe('evaluateRoomsUpdate', () => {
     expect(d.ok && d.removed).toEqual(['general', 'their-room']);
     const unchanged = evaluateRoomsUpdate([unstamped], [unstamped], true, 'owner');
     expect(unchanged.ok && unchanged.removed).toEqual([]);
-  });
-});
-
-describe('shouldAdoptSeed', () => {
-  it('adopts only the parts the server has no record of', () => {
-    const none = { hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false, hasNameRecord: false, hasSharedFoldersRecord: false, hasSpaceChatRecord: false };
-    expect(shouldAdoptSeed(none))
-      .toEqual({ adoptBans: true, adoptLock: true, adoptFallbacks: true, adoptName: true, adoptSharedFolders: true, adoptSpaceChat: true });
-    expect(shouldAdoptSeed({ ...none, hasBanRecord: true, hasFallbackRecord: true, hasNameRecord: true }))
-      .toEqual({ adoptBans: false, adoptLock: true, adoptFallbacks: false, adoptName: false, adoptSharedFolders: true, adoptSpaceChat: true });
-    expect(shouldAdoptSeed({ ...none, hasLockRecord: true, hasNameRecord: true, hasSharedFoldersRecord: true }))
-      .toEqual({ adoptBans: true, adoptLock: false, adoptFallbacks: true, adoptName: false, adoptSharedFolders: false, adoptSpaceChat: true });
-    expect(shouldAdoptSeed({ hasBanRecord: true, hasLockRecord: true, hasFallbackRecord: true, hasNameRecord: true, hasSharedFoldersRecord: true, hasSpaceChatRecord: true }))
-      .toEqual({ adoptBans: false, adoptLock: false, adoptFallbacks: false, adoptName: false, adoptSharedFolders: false, adoptSpaceChat: false });
-  });
-
-  it('leaves a recorded name alone, so a stale seed cannot undo a live rename', () => {
-    expect(shouldAdoptSeed({ hasBanRecord: false, hasLockRecord: false, hasFallbackRecord: false, hasNameRecord: true, hasSharedFoldersRecord: false, hasSpaceChatRecord: false }).adoptName)
-      .toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Room, ServerMessage, SpaceInfo } from '@chickadee/shared';
+import type { Room, ServerMessage, SpaceInfo, SpaceSwitch } from '@chickadee/shared';
 import { decideSpaceEdit, decideSpaceSync, type SpaceSyncContext } from './spaceSync';
 
 const ME = 'user-me';
@@ -131,13 +131,10 @@ describe('scoping', () => {
     const other = ctx({ currentSpaceId: 'other' });
     expect(decideSpaceSync({ type: 'ban-state', spaceId: SPACE, bannedUsers: [] }, other).record).toBeUndefined();
     expect(
-      decideSpaceSync({ type: 'space-lock-state', spaceId: SPACE, locked: true }, other).record,
+      decideSpaceSync({ type: 'space-switch-state', spaceId: SPACE, name: 'locked', on: true }, other).record,
     ).toBeUndefined();
     expect(
       decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://a'] }, other).record,
-    ).toBeUndefined();
-    expect(
-      decideSpaceSync({ type: 'space-shared-folders-state', spaceId: SPACE, off: true }, other).record,
     ).toBeUndefined();
     expect(decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: ROOMS }, other).record).toBeUndefined();
   });
@@ -148,14 +145,12 @@ describe('scoping', () => {
     expect(decideSpaceSync(lock('other-room'), ctx()).cue).toBeUndefined();
   });
 
-  it("persists the owner's shared-folder switch, with no cue", () => {
-    const r = decideSpaceSync({ type: 'space-shared-folders-state', spaceId: SPACE, off: true }, ctx());
-    expect(r).toEqual({ record: { spaceId: SPACE, patch: { sharedFoldersOff: true } } });
-  });
-
-  it("persists the owner's Space chat switch, with no cue", () => {
-    const r = decideSpaceSync({ type: 'space-chat-state', spaceId: SPACE, off: true }, ctx());
-    expect(r).toEqual({ record: { spaceId: SPACE, patch: { spaceChatOff: true } } });
+  it("persists each of the owner's Space switches, cueing only the lock", () => {
+    const sw = (name: SpaceSwitch, on: boolean): ServerMessage => ({ type: 'space-switch-state', spaceId: SPACE, name, on });
+    expect(decideSpaceSync(sw('locked', true), ctx())).toEqual({ record: { spaceId: SPACE, patch: { locked: true } }, cue: 'locked' });
+    expect(decideSpaceSync(sw('locked', false), ctx()).cue).toBe('unlocked');
+    expect(decideSpaceSync(sw('sharedFoldersOff', true), ctx())).toEqual({ record: { spaceId: SPACE, patch: { sharedFoldersOff: true } } });
+    expect(decideSpaceSync(sw('spaceChatOff', false), ctx())).toEqual({ record: { spaceId: SPACE, patch: { spaceChatOff: false } } });
   });
 
   it('persists the fallback list every member carries', () => {
@@ -196,25 +191,12 @@ describe('welcome', () => {
     expect(decideSpaceSync(welcome({}), ctx()).record?.patch).not.toHaveProperty('name');
   });
 
-  it('patches only the moderation fields the welcome actually carried', () => {
-    const r = decideSpaceSync(welcome({ spaceLocked: true }), ctx());
-    expect(r.record?.patch).toStrictEqual({ rooms: [], locked: true });
-  });
-
-  it('patches the shared-folder switch only when the welcome carries a record of it', () => {
-    expect(decideSpaceSync(welcome({ sharedFoldersOff: false }), ctx()).record?.patch).toStrictEqual({
+  it('patches only the Space switches the welcome carries a record of', () => {
+    expect(decideSpaceSync(welcome({ spaceSwitches: { locked: true, sharedFoldersOff: false } }), ctx()).record?.patch).toStrictEqual({
       rooms: [],
+      locked: true,
       sharedFoldersOff: false,
     });
-    expect(decideSpaceSync(welcome({ spaceLocked: false }), ctx()).record?.patch).not.toHaveProperty('sharedFoldersOff');
-  });
-
-  it('patches the Space chat switch only when the welcome carries a record of it', () => {
-    expect(decideSpaceSync(welcome({ spaceChatOff: true }), ctx()).record?.patch).toStrictEqual({
-      rooms: [],
-      spaceChatOff: true,
-    });
-    expect(decideSpaceSync(welcome({ spaceLocked: false }), ctx()).record?.patch).not.toHaveProperty('spaceChatOff');
   });
 
   it('patches no moderation field when the welcome carries none', () => {

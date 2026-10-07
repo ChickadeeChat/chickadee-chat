@@ -141,36 +141,6 @@ export function evaluateRoomsUpdate(
 }
 
 /**
- * Apply-if-absent: owners/bans/locks are sticky and only vanish together on a
- * full server restart, so "no record" precisely identifies the restart case and
- * late or duplicate seeds become no-ops.
- */
-export function shouldAdoptSeed(p: {
-  hasBanRecord: boolean;
-  hasLockRecord: boolean;
-  hasFallbackRecord: boolean;
-  hasNameRecord: boolean;
-  hasSharedFoldersRecord: boolean;
-  hasSpaceChatRecord: boolean;
-}): {
-  adoptBans: boolean;
-  adoptLock: boolean;
-  adoptFallbacks: boolean;
-  adoptName: boolean;
-  adoptSharedFolders: boolean;
-  adoptSpaceChat: boolean;
-} {
-  return {
-    adoptBans: !p.hasBanRecord,
-    adoptLock: !p.hasLockRecord,
-    adoptFallbacks: !p.hasFallbackRecord,
-    adoptName: !p.hasNameRecord,
-    adoptSharedFolders: !p.hasSharedFoldersRecord,
-    adoptSpaceChat: !p.hasSpaceChatRecord,
-  };
-}
-
-/**
  * Callers keep recency by re-inserting on touch (delete-then-set), so a Map's
  * natural iteration order IS oldest-first.
  *

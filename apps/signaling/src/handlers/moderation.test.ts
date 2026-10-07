@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SPACE_SWITCH_NAMES, type SpaceSwitches } from '@chickadee/shared';
 import type { WebSocket } from 'ws';
 import {
   resetState,
@@ -6,16 +7,18 @@ import {
   rooms,
   spaceBans,
   spaceFallbacks,
-  spaceLocks,
   spaceOwners,
+  spaceSwitches,
   rosterKnows,
+  switchOn,
 } from '../state';
 import {
   handleBanUser,
   handleKickUser,
   handleSetRoomLock,
+  handleSeedModeration,
   handleSetSpaceFallbacks,
-  handleSetSpaceLock,
+  handleSetSpaceSwitch,
   handleTransferOwnership,
   handleUnbanUser,
 } from './moderation';
@@ -38,13 +41,13 @@ describe('authority is enforced at the call sites, not just in canModerate', () 
     handleKickUser(plain, 'user-b', 'space');
     handleBanUser(plain, 'user-b');
     handleSetRoomLock(plain, 'general', true);
-    handleSetSpaceLock(plain, true);
+    handleSetSpaceSwitch(plain, 'locked', true);
     handleTransferOwnership(plain, 'user-b');
 
     expect(victim.fake.closedWith).toBeNull();
     expect(spaceBans.get(SPACE)?.size ?? 0).toBe(0);
     expect(roomLocks.size).toBe(0);
-    expect(spaceLocks.get(SPACE)).toBeUndefined();
+    expect(spaceSwitches.has(SPACE)).toBe(false);
     expect(spaceOwners.get(SPACE)).toBeUndefined();
   });
 
@@ -135,7 +138,7 @@ describe('owner commands take effect', () => {
   it('kick-space drops the target from the roster, so a locked Space refuses them', () => {
     const owner = asOwner();
     const victim = member('b');
-    handleSetSpaceLock(owner, true);
+    handleSetSpaceSwitch(owner, 'locked', true);
     handleKickUser(owner, 'user-b', 'space');
     handleDisconnect(victim); // the close the kick causes
     expect(owner.fake.of('space-peer-remove')).toEqual([{ type: 'space-peer-remove', userId: 'user-b' }]);
@@ -175,8 +178,8 @@ describe('owner commands take effect', () => {
     handleSetRoomLock(owner, 'general', false);
     expect(roomLocks.has(ROOM)).toBe(false);
 
-    handleSetSpaceLock(owner, true);
-    expect(spaceLocks.get(SPACE)).toBe(true);
+    handleSetSpaceSwitch(owner, 'locked', true);
+    expect(switchOn(SPACE, 'locked')).toBe(true);
   });
 
   it('locks any occupied room, never an empty one', () => {
@@ -227,5 +230,56 @@ describe('owner commands take effect', () => {
     deliver(owner, { type: 'ban-user', userId: '   ' });
     expect(victim.fake.closedWith).toBeNull();
     expect(spaceBans.get(SPACE)?.size ?? 0).toBe(0);
+  });
+});
+
+describe('Space switches', () => {
+  const seed = (switches: SpaceSwitches) => ({ type: 'seed-moderation' as const, bannedUsers: [], switches, fallbackUrls: [] });
+  const owned = () => {
+    spaceOwners.set(SPACE, 'user-owner');
+    return { owner: member('owner', null), guest: member('guest', null) };
+  };
+
+  describe.each(SPACE_SWITCH_NAMES)('%s', (name) => {
+    it('lets only the owner set it, broadcasting each change once', () => {
+      const { owner, guest } = owned();
+      handleSetSpaceSwitch(guest, name, true);
+      expect(spaceSwitches.get(SPACE)?.[name]).toBeUndefined();
+
+      handleSetSpaceSwitch(owner, name, true);
+      handleSetSpaceSwitch(owner, name, true);
+      expect(switchOn(SPACE, name)).toBe(true);
+      expect(guest.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name, on: true }]);
+    });
+
+    it('records a first switch to off, so a later seed cannot turn it on', () => {
+      const { owner, guest } = owned();
+      handleSetSpaceSwitch(owner, name, false);
+      expect(spaceSwitches.get(SPACE)?.[name]).toBe(false);
+      expect(guest.fake.of('space-switch-state')).toHaveLength(1);
+
+      handleSeedModeration(owner, seed({ [name]: true }));
+      expect(switchOn(SPACE, name)).toBe(false);
+    });
+
+    it("is restored from the owner's seed only without a record, and broadcast only when on", () => {
+      const { owner, guest } = owned();
+      handleSeedModeration(guest, seed({ [name]: true }));
+      expect(spaceSwitches.has(SPACE)).toBe(false);
+
+      handleSeedModeration(owner, seed({ [name]: true }));
+      expect(switchOn(SPACE, name)).toBe(true);
+      expect(guest.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name, on: true }]);
+
+      handleSeedModeration(owner, seed({ [name]: false }));
+      expect(switchOn(SPACE, name)).toBe(true);
+    });
+
+    it('is recorded off, silently, from a seed that leaves it out', () => {
+      const { owner, guest } = owned();
+      handleSeedModeration(owner, seed({}));
+      expect(spaceSwitches.get(SPACE)?.[name]).toBe(false);
+      expect(guest.fake.of('space-switch-state')).toEqual([]);
+    });
   });
 });

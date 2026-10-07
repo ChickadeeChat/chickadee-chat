@@ -31,6 +31,7 @@ import {
   sanitizeWhisperKeys,
 } from './sanitize';
 import { sanitizeSharedFolderFiles, sanitizeSharedFolderRev } from './sharedFolder';
+import { SPACE_SWITCH_NAMES, type SpaceSwitches } from './spaceSwitches';
 
 type Raw = Record<string, unknown>;
 type Wire<U extends { type: string }> = { [T in U['type']]: (m: Raw) => Extract<U, { type: T }> };
@@ -58,6 +59,13 @@ const ids = (value: unknown): string[] => (Array.isArray(value) ? value.map(id).
 const record = (value: unknown): Raw => need(typeof value === 'object' ? (value as Raw | null) : null);
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null =>
   allowed.includes(value as T) ? (value as T) : null;
+
+const spaceSwitch = (value: unknown) => need(oneOf(value, SPACE_SWITCH_NAMES));
+/** Known switches with a boolean value only; anything else is no record, never off. */
+const spaceSwitches = (value: unknown): SpaceSwitches => {
+  const m = typeof value === 'object' && value !== null ? (value as Raw) : {};
+  return Object.fromEntries(SPACE_SWITCH_NAMES.filter((name) => typeof m[name] === 'boolean').map((name) => [name, m[name]]));
+};
 
 /** An entry it cannot build is dropped and the rest kept. */
 function list<T>(value: unknown, build: (entry: unknown) => T): T[] {
@@ -249,12 +257,10 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'moderatorId', idOrNull),
     ...optional(m, 'mutedSoundboards', ids),
     ...optional(m, 'lockedRooms', ids),
-    ...optional(m, 'spaceLocked', flag),
     ...optional(m, 'bannedUsers', sanitizeBannedUsers),
     ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
     ...spaceName(m.spaceName),
-    ...optional(m, 'sharedFoldersOff', flag),
-    ...optional(m, 'spaceChatOff', flag),
+    ...optional(m, 'spaceSwitches', spaceSwitches),
     ...optional(m, 'recentSpaceChat', chatReplays),
     ...optional(m, 'recentRoomChat', (v) => chatReplays(v).filter((r) => r.room)),
   }),
@@ -315,9 +321,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   }),
   'moderator-state': (m) => ({ type: 'moderator-state', holderId: idOrNull(m.holderId) }),
   'room-lock-state': (m) => ({ type: 'room-lock-state', spaceId: need(id(m.spaceId)), room: need(id(m.room)), locked: flag(m.locked) }),
-  'space-lock-state': (m) => ({ type: 'space-lock-state', spaceId: need(id(m.spaceId)), locked: flag(m.locked) }),
-  'space-shared-folders-state': (m) => ({ type: 'space-shared-folders-state', spaceId: need(id(m.spaceId)), off: flag(m.off) }),
-  'space-chat-state': (m) => ({ type: 'space-chat-state', spaceId: need(id(m.spaceId)), off: flag(m.off) }),
+  'space-switch-state': (m) => ({ type: 'space-switch-state', spaceId: need(id(m.spaceId)), name: spaceSwitch(m.name), on: flag(m.on) }),
   'soundboard-mute-state': (m) => ({
     type: 'soundboard-mute-state',
     room: need(id(m.room)),
@@ -427,20 +431,16 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'ban-user': (m) => ({ type: 'ban-user', userId: need(id(m.userId)) }),
   'unban-user': (m) => ({ type: 'unban-user', userId: need(id(m.userId)) }),
   'set-room-lock': (m) => ({ type: 'set-room-lock', room: need(id(m.room)), locked: flag(m.locked) }),
-  'set-space-lock': (m) => ({ type: 'set-space-lock', locked: flag(m.locked) }),
   'set-soundboard-mute': (m) => ({ type: 'set-soundboard-mute', userId: need(id(m.userId)), muted: flag(m.muted) }),
   'transfer-ownership': (m) => ({ type: 'transfer-ownership', toUserId: need(id(m.toUserId)) }),
   'set-space-fallbacks': (m) => ({ type: 'set-space-fallbacks', urls: sanitizeSignalingEndpoints(m.urls) }),
-  'set-space-shared-folders': (m) => ({ type: 'set-space-shared-folders', off: flag(m.off) }),
-  'set-space-chat': (m) => ({ type: 'set-space-chat', off: flag(m.off) }),
+  'set-space-switch': (m) => ({ type: 'set-space-switch', name: spaceSwitch(m.name), on: flag(m.on) }),
   'seed-moderation': (m) => ({
     type: 'seed-moderation',
     bannedUsers: sanitizeBannedUsers(m.bannedUsers),
-    locked: flag(m.locked),
+    switches: spaceSwitches(m.switches),
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
     ...spaceName(m.spaceName),
-    ...optional(m, 'sharedFoldersOff', flag),
-    ...optional(m, 'spaceChatOff', flag),
   }),
   'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),
   // A line needs its mid (it is inside the box's AAD); the server mints a reaction's.

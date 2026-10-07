@@ -13,7 +13,6 @@ import {
   replayOf,
   roomChat,
   spaceChat,
-  spaceChatOff,
   roomModeratorId,
   rooms,
   scheduleSpaceCleanup,
@@ -22,7 +21,7 @@ import {
   spaceFallbacks,
   spaceGraceTimers,
   spaceIdentities,
-  spaceLocks,
+  spaceSwitches,
   spaceNames,
   spaceOwners,
   spaceUiAccents,
@@ -169,13 +168,12 @@ describe('touchStickySpace', () => {
     spaceOwners.set('old', 'user-a');
     spaceIdentities.set('old', new Map([['user-a', 'token']]));
     spaceBans.set('old', new Map([['user-b', 'Bob']]));
-    spaceLocks.set('old', true);
+    spaceSwitches.set('old', { locked: true, spaceChatOff: true });
     spaceFallbacks.set('old', ['ws://backup']);
     spaceUiAccents.set('old', '#ff6700');
     spaceNames.set('old', 'Old Space');
     spaces.set('old', [{ id: 'general', label: 'General', icon: 'i' }]);
     rememberBanner('old', { dataUrl: 'data:image/webp;base64,AA', setBy: 'user-a' });
-    spaceChatOff.set('old', true);
     rememberSpaceChat('old', line('m1'));
     touchStickySpace('old');
 
@@ -185,12 +183,11 @@ describe('touchStickySpace', () => {
       ['owners', spaceOwners.has('old')],
       ['identities', spaceIdentities.has('old')],
       ['bans', spaceBans.has('old')],
-      ['locks', spaceLocks.has('old')],
+      ['switches', spaceSwitches.has('old')],
       ['fallbacks', spaceFallbacks.has('old')],
       ['uiAccents', spaceUiAccents.has('old')],
       ['names', spaceNames.has('old')],
       ['rooms', spaces.has('old')],
-      ['chat switch', spaceChatOff.has('old')],
       ['chat', spaceChat.has('old')],
     ] as const) {
       expect(present, `${label} should have been evicted`).toBe(false);
@@ -250,7 +247,7 @@ describe('resetState', () => {
     spaceOwners.set('space-1', 'user-a');
     spaceIdentities.set('space-1', new Map([['user-a', 'token']]));
     spaceBans.set('space-1', new Map());
-    spaceLocks.set('space-1', true);
+    spaceSwitches.set('space-1', { locked: true });
     spaceFallbacks.set('space-1', ['ws://backup']);
     spaceNames.set('space-1', 'Space One');
     spaceUiAccents.set('space-1', '#ff6700');
@@ -267,7 +264,7 @@ describe('resetState', () => {
     expect(spaceOwners.size).toBe(0);
     expect(spaceIdentities.size).toBe(0);
     expect(spaceBans.size).toBe(0);
-    expect(spaceLocks.size).toBe(0);
+    expect(spaceSwitches.size).toBe(0);
     expect(spaceFallbacks.size).toBe(0);
     expect(spaceNames.size).toBe(0);
     expect(spaceUiAccents.size).toBe(0);

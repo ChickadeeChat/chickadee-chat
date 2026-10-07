@@ -14,12 +14,10 @@ import {
   soundboardMutes,
   spaceBans,
   spaceChat,
-  spaceChatOff,
   spaceFallbacks,
-  spaceLocks,
   spaceNames,
   spaceOwners,
-  spaceSharedFoldersOff,
+  spaceSwitches,
   spaces,
   spotlights,
 } from '../state';
@@ -216,14 +214,22 @@ describe('chat', () => {
     const ada = owner();
     const bob = member('bob');
     deliver(bob, { type: 'chat', box: BOX, mid: 'ub:1', scope: 'space' });
-    deliver(bob, { type: 'set-space-chat', off: true });
-    expect(spaceChatOff.has(SPACE)).toBe(false);
-    deliver(ada, { type: 'set-space-chat', off: true });
+    deliver(bob, { type: 'set-space-switch', name: 'spaceChatOff', on: true });
+    expect(spaceSwitches.has(SPACE)).toBe(false);
+    deliver(ada, { type: 'set-space-switch', name: 'spaceChatOff', on: true });
     expect(spaceChat.has(SPACE)).toBe(false);
-    expect(bob.fake.of('space-chat-state')).toEqual([{ type: 'space-chat-state', spaceId: SPACE, off: true }]);
+    expect(bob.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name: 'spaceChatOff', on: true }]);
     deliver(bob, { type: 'chat', box: BOX, mid: 'ub:2', scope: 'space' });
     deliver(bob, { type: 'chat', box: BOX, mid: 'ub:3' });
     expect(ada.fake.of('chat').map((m) => m.mid)).toEqual(['ub:1', 'ub:3']);
+    expect(spaceChat.has(SPACE)).toBe(false);
+  });
+
+  it("drops the catch-up when the owner's seed restores Space chat off", () => {
+    const ada = owner();
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1', scope: 'space' });
+    expect(spaceChat.has(SPACE)).toBe(true);
+    deliver(ada, { type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: true }, fallbackUrls: [] });
     expect(spaceChat.has(SPACE)).toBe(false);
   });
 });
@@ -310,10 +316,10 @@ describe('moderation commands', () => {
     deliver(ada, { type: 'set-soundboard-mute', userId: 'user-bob', muted: 1 });
     expect(soundboardMutes.size).toBe(0);
 
-    deliver(ada, { type: 'set-space-lock', locked: 'yes' });
-    deliver(ada, { type: 'set-space-shared-folders', off: 1 });
-    expect(spaceLocks.get(SPACE)).toBe(false);
-    expect(spaceSharedFoldersOff.get(SPACE)).toBe(false);
+    deliver(ada, { type: 'set-space-switch', name: 'locked', on: 'yes' });
+    deliver(ada, { type: 'set-space-switch', name: 'sharedFoldersOff', on: 1 });
+    deliver(ada, { type: 'set-space-switch', name: 'everythingOff', on: true });
+    expect(spaceSwitches.get(SPACE)).toEqual({ locked: false, sharedFoldersOff: false });
   });
 
   it('ignores a lock or transfer naming no usable id', () => {
@@ -330,15 +336,13 @@ describe('moderation commands', () => {
     deliver(ada, {
       type: 'seed-moderation',
       bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }, { userId: 7 }],
-      locked: 'yes',
+      switches: { locked: 'yes', sharedFoldersOff: 1, spaceChatOff: true },
       fallbackUrls: ['wss://ok.example', 'javascript:alert(1)'],
       spaceName: '   ',
-      sharedFoldersOff: 1,
     });
     expect([...spaceBans.get(SPACE)!]).toEqual([['user-eve', 'Eve']]);
-    expect(spaceLocks.get(SPACE)).toBe(false);
+    expect(spaceSwitches.get(SPACE)).toEqual({ locked: false, sharedFoldersOff: false, spaceChatOff: true });
     expect(spaceFallbacks.get(SPACE)).toEqual(['wss://ok.example']);
     expect(spaceNames.has(SPACE)).toBe(false);
-    expect(spaceSharedFoldersOff.get(SPACE)).toBe(false);
   });
 });

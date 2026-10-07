@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BannedUser } from '@chickadee/shared';
+import type { BannedUser, SpaceSwitch } from '@chickadee/shared';
 import { ArmLabel } from '../ArmLabel';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { CustomSelect } from '../CustomSelect';
@@ -12,11 +12,9 @@ interface SpaceModerationTabProps {
   /** Moderation needs a live connection — the server is the authority. */
   isLive: boolean;
   spaceLocked: boolean;
-  onToggleSpaceLock: (locked: boolean) => void;
   sharedFoldersOff: boolean;
-  onToggleSharedFoldersOff: (off: boolean) => void;
   spaceChatOff: boolean;
-  onToggleSpaceChatOff: (off: boolean) => void;
+  onSetSwitch: (name: SpaceSwitch, on: boolean) => void;
   onlineMembers: TransferCandidate[];
   onTransferOwnership: (toUserId: string) => void;
   bannedUsers: BannedUser[];
@@ -31,11 +29,9 @@ interface SpaceModerationTabProps {
 export function SpaceModerationTab({
   isLive,
   spaceLocked,
-  onToggleSpaceLock,
   sharedFoldersOff,
-  onToggleSharedFoldersOff,
   spaceChatOff,
-  onToggleSpaceChatOff,
+  onSetSwitch,
   onlineMembers,
   onTransferOwnership,
   bannedUsers,
@@ -60,7 +56,7 @@ export function SpaceModerationTab({
               : 'Anyone with the invite code can join.'
         }
         value={spaceLocked}
-        onChange={onToggleSpaceLock}
+        onChange={(locked) => onSetSwitch('locked', locked)}
         disabled={!isLive}
       />
 
@@ -74,7 +70,7 @@ export function SpaceModerationTab({
               : 'Members may let others here browse a folder they share.'
         }
         value={!sharedFoldersOff}
-        onChange={(allowed) => onToggleSharedFoldersOff(!allowed)}
+        onChange={(allowed) => onSetSwitch('sharedFoldersOff', !allowed)}
         disabled={!isLive}
       />
 
@@ -88,7 +84,7 @@ export function SpaceModerationTab({
               : 'Members may chat Space-wide.'
         }
         value={!spaceChatOff}
-        onChange={(allowed) => onToggleSpaceChatOff(!allowed)}
+        onChange={(allowed) => onSetSwitch('spaceChatOff', !allowed)}
         disabled={!isLive}
       />
 
