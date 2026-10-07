@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { clampRoomUserLimit, sanitizeRoomFeatures, type Room, type RoomFeature } from '@chickadee/shared';
+import { ROOM_FEATURES, clampRoomUserLimit, withRoomFeature, type Room, type RoomFeature } from '@chickadee/shared';
+import { ROOM_FEATURE_INFO } from '../lib/roomFeatures';
 import { Modal } from './Modal';
 import { MAX_ROOM_LABEL_LEN, ROOM_ICONS } from './RoomIcon';
 import { RoomIconPicker } from './RoomIconPicker';
-import { FEATURE_ROWS, userLimitOptions } from './roomSettings/RoomGeneralTab';
+import { userLimitOptions } from './roomSettings/RoomGeneralTab';
 import { SelectRow } from './settings/SelectRow';
 import { ToggleRow } from './settings/ToggleRow';
 
@@ -20,7 +21,7 @@ export function RoomModal({ onSubmit, onClose }: RoomModalProps): React.JSX.Elem
   const [label, setLabel] = useState('');
   const [icon, setIcon] = useState(ROOM_ICONS[0]);
   const [userLimit, setUserLimit] = useState<number | undefined>(undefined);
-  const [featuresOff, setFeaturesOff] = useState<RoomFeature[]>([]);
+  const [featuresOff, setFeaturesOff] = useState<RoomFeature[] | undefined>(undefined);
   const [refusal, setRefusal] = useState<string | null>(null);
 
   function submit(): void {
@@ -31,7 +32,7 @@ export function RoomModal({ onSubmit, onClose }: RoomModalProps): React.JSX.Elem
           label: trimmed,
           icon,
           userLimit,
-          featuresOff: featuresOff.length ? sanitizeRoomFeatures(featuresOff) : undefined,
+          featuresOff,
         }),
       );
     }
@@ -65,14 +66,12 @@ export function RoomModal({ onSubmit, onClose }: RoomModalProps): React.JSX.Elem
             onChange={(v) => setUserLimit(clampRoomUserLimit(Number(v)))}
             options={userLimitOptions(0, userLimit)}
           />
-          {FEATURE_ROWS.map(({ feature, label }) => (
+          {ROOM_FEATURES.map((feature) => (
             <ToggleRow
               key={feature}
-              label={label}
-              value={!featuresOff.includes(feature)}
-              onChange={(enabled) =>
-                setFeaturesOff((off) => (enabled ? off.filter((f) => f !== feature) : [...off, feature]))
-              }
+              label={ROOM_FEATURE_INFO[feature].label}
+              value={!featuresOff?.includes(feature)}
+              onChange={(enabled) => setFeaturesOff((off) => withRoomFeature(off, feature, enabled))}
             />
           ))}
         </div>

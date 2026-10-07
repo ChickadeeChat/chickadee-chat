@@ -3,10 +3,12 @@ import { AlertTriangle, Trash2 } from 'lucide-react';
 import {
   MAX_PEERS_HYBRID,
   MIN_ROOM_USER_LIMIT,
+  ROOM_FEATURES,
   clampRoomUserLimit,
   type Room,
   type RoomFeature,
 } from '@chickadee/shared';
+import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { MAX_ROOM_LABEL_LEN } from '../RoomIcon';
 import { RoomIconPicker } from '../RoomIconPicker';
@@ -16,12 +18,6 @@ import { SettingsSection } from '../settings/SettingsSection';
 import { ToggleRow } from '../settings/ToggleRow';
 
 export type RoomPatch = Partial<Pick<Room, 'label' | 'icon' | 'userLimit'>>;
-
-export const FEATURE_ROWS: { feature: RoomFeature; label: string; on: string; off: string }[] = [
-  { feature: 'soundboard', label: 'Soundboard', on: 'Everyone inside can play sounds.', off: 'Nobody inside can play sounds, the Space Owner included.' },
-  { feature: 'chat', label: 'Chat', on: 'Everyone inside can send messages.', off: 'Nobody inside can send messages, the Space Owner included.' },
-  { feature: 'reactions', label: 'Reactions', on: 'Everyone inside can send reactions.', off: 'Nobody inside can send reactions, the Space Owner included.' },
-];
 
 /** Values below who is inside are not offered: the room would read 3/2 and remove nobody. */
 export function userLimitOptions(occupancy: number, userLimit: number | undefined): { value: string; label: string }[] {
@@ -119,7 +115,8 @@ export function RoomGeneralTab({
       <hr className="settings-divider" />
       <SettingsSection id="room-section-features" title="Features" />
 
-      {FEATURE_ROWS.map(({ feature, label, on, off }) => {
+      {ROOM_FEATURES.map((feature) => {
+        const { label, on, off } = ROOM_FEATURE_INFO[feature];
         const isOff = featuresOff.includes(feature);
         return (
           <ToggleRow

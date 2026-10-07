@@ -1,14 +1,8 @@
-import type { LucideIcon } from 'lucide-react';
-import { AlertTriangle, Lock, LockOpen, MessageSquare, Music, Settings, Smile, Trash2 } from 'lucide-react';
+import { AlertTriangle, Lock, LockOpen, Settings, Trash2 } from 'lucide-react';
 import { ROOM_FEATURES, type Room, type RoomFeature } from '@chickadee/shared';
 import { ContextMenu, MenuSwitchItem } from '../ContextMenu';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
-
-const FEATURE_ITEMS: Record<RoomFeature, { label: string; icon: LucideIcon }> = {
-  soundboard: { label: 'Soundboard', icon: Music },
-  chat: { label: 'Chat', icon: MessageSquare },
-  reactions: { label: 'Reactions', icon: Smile },
-};
+import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 
 interface RoomContextMenuProps {
   menu: { room: Room; x: number; y: number };
@@ -70,7 +64,7 @@ export function RoomContextMenu({
         {canManage &&
           onToggleFeature &&
           ROOM_FEATURES.map((feature) => {
-            const { label, icon } = FEATURE_ITEMS[feature];
+            const { label, icon } = ROOM_FEATURE_INFO[feature];
             const on = !featuresOff.includes(feature);
             return (
               <MenuSwitchItem

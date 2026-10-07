@@ -11,7 +11,7 @@ import { Play } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
-  sanitizeRoomFeatures,
+  withRoomFeature,
   type Room,
   type RoomFeature,
 } from '@chickadee/shared';
@@ -324,6 +324,8 @@ export function App(): React.JSX.Element {
   });
 
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
+  const roomFeaturesOff = currentRoom?.featuresOff ?? [];
+  const roomChatOff = roomFeaturesOff.includes('chat');
   const chat = useChat({
     signaling,
     iceServers,
@@ -333,7 +335,7 @@ export function App(): React.JSX.Element {
     roomId: currentRoomId,
     enabled: chatEnabled,
     spaceChatOff: activeSpace?.spaceChatOff ?? false,
-    roomChatOff: currentRoom?.featuresOff?.includes('chat') ?? false,
+    roomChatOff,
     windowFocused,
     spawnFloat: floatParticles.spawn,
   });
@@ -450,9 +452,7 @@ export function App(): React.JSX.Element {
   }
 
   function setRoomFeature(id: string, feature: RoomFeature, enabled: boolean): void {
-    const off = (rooms.find((r) => r.id === id)?.featuresOff ?? []).filter((f) => f !== feature);
-    const next = enabled ? off : sanitizeRoomFeatures([...off, feature]);
-    updateRoom(id, { featuresOff: next.length ? next : undefined });
+    updateRoom(id, { featuresOff: withRoomFeature(rooms.find((r) => r.id === id)?.featuresOff, feature, enabled) });
   }
 
   function reorderRoom(id: string, beforeId: string | null): void {
@@ -543,9 +543,7 @@ export function App(): React.JSX.Element {
   );
   // Both server-side states, resolved once: a moderator muted this client in
   // the room, or the room's soundboard is off for everyone.
-  const roomFeaturesOff = currentRoom?.featuresOff ?? [];
   const roomSoundboardOff = roomFeaturesOff.includes('soundboard');
-  const roomChatOff = roomFeaturesOff.includes('chat');
   const roomReactionsOff = roomFeaturesOff.includes('reactions');
   const soundboardBlock: SoundboardBlock =
     roomSoundboardOff ? 'room-off' : mutedSoundboards.includes(userId) ? 'muted' : null;

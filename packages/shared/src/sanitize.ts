@@ -320,6 +320,12 @@ export function sanitizeRoomFeatures(value: unknown): RoomFeature[] {
   return Array.isArray(value) ? ROOM_FEATURES.filter((f) => value.includes(f)) : [];
 }
 
+/** A room's `featuresOff` after one switch: canonical order, and undefined once nothing is off, as a saved room holds it. */
+export function withRoomFeature(off: readonly RoomFeature[] | undefined, feature: RoomFeature, enabled: boolean): RoomFeature[] | undefined {
+  const next = ROOM_FEATURES.filter((f) => (f === feature ? !enabled : off?.includes(f)));
+  return next.length ? next : undefined;
+}
+
 /** An anti-nonsense bound for an 8-person hangout app. */
 export const MAX_ROOMS = 64;
 

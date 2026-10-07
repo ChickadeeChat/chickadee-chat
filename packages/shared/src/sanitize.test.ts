@@ -37,6 +37,7 @@ import {
   sanitizeAvatarDataUrl,
   sanitizeBannedUsers,
   sanitizeRoomFeatures,
+  withRoomFeature,
   sanitizeRoomList,
   MAX_ROOMS,
   sanitizeSignalingEndpoints,
@@ -354,6 +355,16 @@ describe('sanitizeBannedUsers', () => {
 
     const flood = Array.from({ length: MAX_BANNED_USERS + 50 }, (_, i) => ({ userId: `u${i}`, displayName: '' }));
     expect(sanitizeBannedUsers(flood)).toHaveLength(MAX_BANNED_USERS);
+  });
+});
+
+describe('withRoomFeature', () => {
+  it('switches one feature off in canonical order, and back on, with nothing off as undefined', () => {
+    expect(withRoomFeature(['reactions'], 'soundboard', false)).toEqual(['soundboard', 'reactions']);
+    expect(withRoomFeature(['soundboard', 'reactions'], 'soundboard', false)).toEqual(['soundboard', 'reactions']);
+    expect(withRoomFeature(['chat', 'reactions'], 'chat', true)).toEqual(['reactions']);
+    expect(withRoomFeature(['chat'], 'chat', true)).toBeUndefined();
+    expect(withRoomFeature(undefined, 'reactions', true)).toBeUndefined();
   });
 });
 
