@@ -1,7 +1,8 @@
 import { isPeerMirror, type ClientMessage } from '@chickadee/shared';
 import type { Connection } from '../state';
 import { handleJoinRoom, relay } from './room';
-import { applyPeerMirror, handleChat, handleWhisper } from './mirrors';
+import { handleChat, handleWhisper } from './chat';
+import { applyPeerMirror } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
 import { handleSoundboardTrigger } from './soundboard';
 import { isSpaceRelay, relaySpaceMessage } from './spaceRelay';
