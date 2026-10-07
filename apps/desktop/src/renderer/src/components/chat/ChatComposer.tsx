@@ -15,6 +15,7 @@ import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { WhisperToRow } from './WhisperToRow';
 import { ComposerPlusMenu } from './ComposerPlusMenu';
 import { ChatStrip } from './ChatStrip';
+import { keyAcceptedLeft } from '../../lib/spaceKey';
 
 /** Present only on a Room or Space channel, where a message can be whispered instead. */
 export interface ComposerWhisper {
@@ -77,6 +78,13 @@ export function ChatComposer({
   const to = w?.to ?? NO_RECIPIENTS;
   const toNames = to.map((id) => w?.candidates.find((c) => c.userId === id)?.name ?? 'Someone').join(', ');
   const [input, setInput] = useState('');
+  // A pure read, not a consumed flag, so StrictMode's double initializer agrees with itself.
+  const [keyAccepted, setKeyAccepted] = useState(() => keyAcceptedLeft() > 0);
+  useEffect(() => {
+    if (!keyAccepted) return;
+    const timer = setTimeout(() => setKeyAccepted(false), keyAcceptedLeft());
+    return () => clearTimeout(timer);
+  }, [keyAccepted]);
   const [attachments, setAttachments] = useState<ChatImageMeta[]>([]);
   const [triggerEmoji, setTriggerEmoji] = useState('😊');
   const [chatSpellCheck] = useSetting('chatSpellCheck');
@@ -390,7 +398,7 @@ export function ChatComposer({
             e.preventDefault();
             void attachFiles(files);
           }}
-          placeholder={placeholder ?? (disabled ? `Chat is off for this ${disabled}` : to.length > 0 ? `Whisper to ${toNames}…` : 'Message…')}
+          placeholder={placeholder ?? (disabled ? `Chat is off for this ${disabled}` : keyAccepted ? 'Invite code accepted!' : to.length > 0 ? `Whisper to ${toNames}…` : 'Message…')}
           disabled={!!disabled}
           maxLength={CHAT_MAX_LEN}
         />

@@ -192,7 +192,7 @@ export const ROWS = declareRows({
   sfxTransmitEnabled: { tab: 'sfx', label: 'Transmission start / stop', hint: 'Plays when mic opens or closes.' },
   sfxChatEnabled: { tab: 'sfx', label: 'Chat messages', hint: 'Plays on incoming chat messages.' },
   sfxDeafenEnabled: { tab: 'sfx', label: 'Deafen / undeafen', hint: 'Plays when toggling deafen.' },
-  sfxModerationEnabled: { tab: 'sfx', label: 'Moderation & Space events', hint: 'Plays on kicks, bans, locks, or ownership transfers.' },
+  sfxModerationEnabled: { tab: 'sfx', label: 'Moderation & Space events', hint: 'Plays on kicks, bans, locks, ownership transfers, or unlocking chat with an invite code.' },
   sfxSpotlightEnabled: { tab: 'sfx', label: 'Stage spotlight', hint: 'Plays when someone claims or loses the camera stage spotlight.' },
   sfxScreenShareEnabled: { tab: 'sfx', label: 'Screen sharing', hint: 'Plays when a screen share starts or stops.' },
   sfxTransferEnabled: { tab: 'sfx', label: 'File transfers', hint: 'Plays when a file transfer finishes or fails.' },

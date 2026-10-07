@@ -175,6 +175,15 @@ describe('whispers', () => {
   const openAs = async (who: Client, from: Client, args: { aad?: string; mid?: string; box: string; keys: Record<string, string>; session?: string }) =>
     who.c.openWhisper(SPACE, args.mid ?? 'w1', args.aad ?? aad, args.box, args.keys, args.session ?? who.sessionId, (await peerOf(who, from))!);
 
+  it('confirms a Space key by any member whose whisper key it verifies, and has no answer without one', async () => {
+    const ada = await client('user-ada', 'sess-ada');
+    const wrong = await client('user-bob', 'sess-bob', newSpaceKey());
+    const members = [{ userId: wrong.userId, whisperKey: wrong.published }, { userId: ada.userId, whisperKey: ada.published }];
+    expect(await ada.c.keyMatchesMembers(SPACE_KEY, SPACE, members)).toBe(true);
+    expect(await ada.c.keyMatchesMembers(newSpaceKey(), SPACE, members)).toBe(false);
+    expect(await ada.c.keyMatchesMembers(SPACE_KEY, SPACE, [{ userId: 'user-cy', whisperKey: '' }])).toBeNull();
+  });
+
   it('is published as 32 bytes and a 32-byte MAC in the shape the wire accepts', async () => {
     const { published } = await client('user-ada', 'sess-ada');
     expect(sanitizeWhisperKey(published)).toBe(published);

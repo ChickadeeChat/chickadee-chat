@@ -4,6 +4,7 @@ import { leaveRoom } from '../lib/currentRoom';
 import { readSetting, store, writeSetting } from '../lib/settings';
 import { newSpaceKey } from '../lib/chatCrypto';
 import { ensureSpaceIdentityToken, parseInviteCode, patchSpace, readSpace, spaceJoinFields } from '../lib/spaceRecord';
+import { adoptSpaceKey } from '../lib/spaceKey';
 import { decideSpaceEdit, type SpaceEdit } from '../lib/spaceSync';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 import { useSetting } from './useSetting';
@@ -150,8 +151,9 @@ export function useSpaces(
       // Already a known (locally-persisted) space — just switch to it; the server
       // resurrects it, seeding its room list from ours if it has none. Never gated on existence.
       // A code with a key is how a member picks up the key the owner minted later.
-      if (readSpace(spaceId)) {
-        if (spaceKey) patchSpace(spaceId, { spaceKey });
+      const known = readSpace(spaceId);
+      if (known) {
+        if (spaceKey && spaceKey !== known.spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, spaceId !== currentSpaceId);
         switchSpace(spaceId);
         return { ok: true };
       }
@@ -168,12 +170,13 @@ export function useSpaces(
       rooms: DEFAULT_ROOMS,
       customSignalingUrl,
       joinSecret,
-      ...(spaceKey ? { spaceKey } : {}),
       // No `set-banner` or `claim-ownership` send: the join payload carries the
       // record's banner and owner, and handleJoin seeds both into an empty Space.
-      ...(type === 'create' ? { ownerId: userId, ...(bannerDataUrl ? { bannerDataUrl } : {}) } : {}),
+      // A joiner's key is not here: it waits for a member to vouch for it, like any pasted key.
+      ...(type === 'create' ? { spaceKey, ownerId: userId, ...(bannerDataUrl ? { bannerDataUrl } : {}) } : {}),
     };
     writeSetting('spaces', [...readSetting('spaces'), newSpace]);
+    if (type === 'join' && spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, true);
     switchSpace(spaceId);
     return { ok: true };
   }

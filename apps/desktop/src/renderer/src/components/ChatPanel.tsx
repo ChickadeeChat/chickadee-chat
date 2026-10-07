@@ -14,6 +14,7 @@ import { RoomIcon } from './RoomIcon';
 import { SidePanel } from './SidePanel';
 import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
 import { ChatComposer } from './chat/ChatComposer';
+import { ChatKeyEntry } from './chat/ChatKeyEntry';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
 import { ChatSearchBar } from './chat/ChatSearchBar';
 import { ImageLightbox } from './chat/ImageLightbox';
@@ -56,6 +57,8 @@ interface ChatPanelProps {
   body?: React.ReactNode;
   /** Replaces the composer's default input text. */
   placeholder?: string;
+  /** Given while we lack the Space key: the composer becomes the field for the full invite code. */
+  onEnterCode?: (code: string) => Promise<boolean>;
   /** A message to scroll to and flash on mount. */
   revealId?: string;
   /** A whisper's preview was clicked. */
@@ -85,6 +88,7 @@ export function ChatPanel({
   header,
   body,
   placeholder,
+  onEnterCode,
   revealId,
   onOpenWhisper,
   onWhisper,
@@ -451,25 +455,29 @@ export function ChatPanel({
             )}
           </div>
 
-          <ChatComposer
-            onSend={onSend}
-            disabled={chatOff}
-            imagesEnabled={imagesEnabled}
-            attachRef={attachRef}
-            memberNames={memberNames}
-            replyToId={replyToId}
-            replyToName={replyTarget ? identityFor(replyTarget).name : ''}
-            replyToColor={replyTarget ? identityFor(replyTarget).color : undefined}
-            mentionColor={mentionColor}
-            replyToText={replyTarget ? replyTarget.text.slice(0, REPLY_EXCERPT_LEN) : ''}
-            onCancelReply={cancelReply}
-            placeholder={placeholder}
-            whisper={
-              onWhisper && candidates && channel !== 'whispers'
-                ? { to, onToChange: setTo, candidates, lastMembers: lastWhisperMembers ?? [], onSend: onWhisper }
-                : undefined
-            }
-          />
+          {onEnterCode ? (
+            <ChatKeyEntry placeholder={placeholder ?? ''} onSubmit={onEnterCode} />
+          ) : (
+            <ChatComposer
+              onSend={onSend}
+              disabled={chatOff}
+              imagesEnabled={imagesEnabled}
+              attachRef={attachRef}
+              memberNames={memberNames}
+              replyToId={replyToId}
+              replyToName={replyTarget ? identityFor(replyTarget).name : ''}
+              replyToColor={replyTarget ? identityFor(replyTarget).color : undefined}
+              mentionColor={mentionColor}
+              replyToText={replyTarget ? replyTarget.text.slice(0, REPLY_EXCERPT_LEN) : ''}
+              onCancelReply={cancelReply}
+              placeholder={placeholder}
+              whisper={
+                onWhisper && candidates && channel !== 'whispers'
+                  ? { to, onToChange: setTo, candidates, lastMembers: lastWhisperMembers ?? [], onSend: onWhisper }
+                  : undefined
+              }
+            />
+          )}
         </>
       )}
 

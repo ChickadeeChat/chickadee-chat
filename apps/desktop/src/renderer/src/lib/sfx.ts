@@ -18,6 +18,7 @@ export type SfxType =
   | 'kicked'
   | 'locked'
   | 'unlocked'
+  | 'chat-unlocked'
   | 'ownership'
   | 'spotlight-claim'
   | 'spotlight-lose'
@@ -136,6 +137,13 @@ const RECIPES: Record<SfxType, Tone[]> = {
   locked: [{ type: 'triangle', freq: 300, rampTo: 140, duration: 0.14, peak: 0.4 }],
   // Its ascending mirror — unlocked.
   unlocked: [{ type: 'triangle', freq: 140, rampTo: 320, duration: 0.14, peak: 0.4 }],
+  // Two quick key-turn ticks, then a rising fifth (G5-D6) — a pasted invite code unlocked chat.
+  'chat-unlocked': [
+    { type: 'triangle', freq: 1200, duration: 0.03, peak: 0.2 },
+    { type: 'triangle', freq: 900, at: 0.05, duration: 0.03, peak: 0.2 },
+    { freq: 783.99, at: 0.12, attack: 0.008, duration: 0.18, peak: 0.3 },
+    { freq: 1174.66, at: 0.22, attack: 0.008, duration: 0.3, peak: 0.3 },
+  ],
   // Ascending major-triad arpeggio (C5-E5-G5) — Space ownership transferred to you.
   ownership: [
     { freq: 523.25, duration: 0.12, peak: 0.35 },
@@ -206,7 +214,7 @@ export const SFX_SLOTS: Record<CustomSfxSlot, SfxType[]> = {
   // CUSTOM_SFX_SLOTS (and no new Settings row for it).
   chat: ['chat', 'chat-mention'],
   deafen: ['deafen', 'undeafen'],
-  moderation: ['kicked', 'locked', 'unlocked', 'ownership'],
+  moderation: ['kicked', 'locked', 'unlocked', 'chat-unlocked', 'ownership'],
   spotlight: ['spotlight-claim', 'spotlight-lose'],
   screenShare: ['screen-share-start', 'screen-share-stop'],
   transfer: ['transfer-done', 'transfer-failed'],

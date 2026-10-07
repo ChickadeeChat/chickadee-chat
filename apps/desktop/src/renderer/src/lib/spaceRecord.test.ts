@@ -6,6 +6,7 @@ import type { Room, SpaceInfo } from '@chickadee/shared';
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
 let patchSpace: typeof import('./spaceRecord').patchSpace;
 let parseInviteCode: typeof import('./spaceRecord').parseInviteCode;
+let spaceKeyFromCode: typeof import('./spaceRecord').spaceKeyFromCode;
 let inviteCode: typeof import('./spaceRecord').inviteCode;
 let importSpaces: typeof import('./spaceRecord').importSpaces;
 let ensureSpaceIdentityToken: typeof import('./spaceRecord').ensureSpaceIdentityToken;
@@ -15,7 +16,7 @@ const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
-  ({ patchSpace, importSpaces, ensureSpaceIdentityToken, parseInviteCode, inviteCode } = await import('./spaceRecord'));
+  ({ patchSpace, importSpaces, ensureSpaceIdentityToken, parseInviteCode, spaceKeyFromCode, inviteCode } = await import('./spaceRecord'));
   ({ readSetting, writeSetting } = await import('./settings'));
 });
 
@@ -125,6 +126,19 @@ describe('parseInviteCode', () => {
     expect(parseInviteCode('space-1#short')).toStrictEqual({ spaceId: 'space-1' });
     expect(parseInviteCode(`space-1#${KEY}#more`)).toStrictEqual({ spaceId: 'space-1' });
     expect(parseInviteCode('space-1#')).toStrictEqual({ spaceId: 'space-1' });
+  });
+});
+
+describe('spaceKeyFromCode', () => {
+  const KEY = 'k'.repeat(43);
+
+  it('takes the key of a code for this Space', () => {
+    expect(spaceKeyFromCode(` space-1#${KEY} `, 'space-1')).toStrictEqual({ spaceKey: KEY });
+  });
+
+  it('refuses a code for another Space, and one without a key', () => {
+    expect(spaceKeyFromCode(`space-2#${KEY}`, 'space-1')).toHaveProperty('error');
+    expect(spaceKeyFromCode('space-1', 'space-1')).toHaveProperty('error');
   });
 });
 

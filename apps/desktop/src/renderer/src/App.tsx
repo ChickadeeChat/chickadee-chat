@@ -23,6 +23,8 @@ import { usePeerMesh } from './hooks/usePeerMesh';
 import { useChat } from './hooks/useChat';
 import { SPACE_CHAT_KEY } from './hooks/useChatLog';
 import { showToast } from './lib/toasts';
+import { spaceKeyFromCode } from './lib/spaceRecord';
+import { adoptSpaceKey } from './lib/spaceKey';
 import { moveRoom } from './lib/spaceOps';
 import { Toasts } from './components/Toasts';
 import { useFloatParticles } from './hooks/useFloatParticles';
@@ -980,6 +982,16 @@ export function App(): React.JSX.Element {
                   ? `${threadNames[0]} is offline`
                   : 'Nobody here can be reached'
               : undefined
+        }
+        onEnterCode={
+          activeSpace && !activeSpace.spaceKey
+            ? (code) => {
+                const result = spaceKeyFromCode(code, activeSpace.id);
+                if ('spaceKey' in result) return adoptSpaceKey(activeSpace.id, result.spaceKey, userId);
+                showToast(result.error);
+                return Promise.resolve(false);
+              }
+            : undefined
         }
         header={
           openThread ? (

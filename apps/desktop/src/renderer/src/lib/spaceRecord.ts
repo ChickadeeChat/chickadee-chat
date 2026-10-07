@@ -44,6 +44,14 @@ export function parseInviteCode(code: string): { spaceId: string; spaceKey?: str
   return { spaceId: trimmed.slice(0, at), ...(isSpaceKey(spaceKey) ? { spaceKey } : {}) };
 }
 
+/** The key a code pasted into a joined Space's locked chat carries, or why it carries none. */
+export function spaceKeyFromCode(code: string, spaceId: string): { spaceKey: string } | { error: string } {
+  const parsed = parseInviteCode(code);
+  if (parsed.spaceId !== spaceId) return { error: 'That code is for a different Space' };
+  if (!parsed.spaceKey) return { error: 'That code has no key. Ask the Space owner for the full code' };
+  return { spaceKey: parsed.spaceKey };
+}
+
 /**
  * What Copy Code puts on the clipboard. The owner mints the key of a Space that
  * has none here, since only they can start a code members can decrypt with; a

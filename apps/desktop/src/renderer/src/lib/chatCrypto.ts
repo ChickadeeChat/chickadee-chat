@@ -140,6 +140,14 @@ export function verifiedWhisperKey(spaceKey: string, spaceId: string, userId: st
   return key;
 }
 
+/** Whether `spaceKey` is the one these members hold, by their whisper keys' MACs; null when none publishes one. */
+export async function keyMatchesMembers(spaceKey: string, spaceId: string, members: { userId: string; whisperKey: string }[]): Promise<boolean | null> {
+  const published = members.filter((m) => m.whisperKey);
+  if (published.length === 0) return null;
+  const keys = await Promise.all(published.map((m) => verifiedWhisperKey(spaceKey, spaceId, m.userId, m.whisperKey)));
+  return keys.some(Boolean);
+}
+
 const pairKeys = new Map<string, Promise<CryptoKey>>();
 
 /** The key two members wrap message keys under; the same from either end. */

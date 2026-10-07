@@ -9,7 +9,7 @@ import { writeSetting } from './settings';
 // future cue addition that forgets to add itself to SFX_SLOTS.
 const ALL_SFX_TYPES: SfxType[] = [
   'join', 'leave', 'mute', 'unmute', 'mute-other', 'chat', 'chat-mention', 'deafen', 'undeafen',
-  'transmit-open', 'transmit-close', 'ptt-blocked', 'kicked', 'locked', 'unlocked',
+  'transmit-open', 'transmit-close', 'ptt-blocked', 'kicked', 'locked', 'unlocked', 'chat-unlocked',
   'ownership', 'spotlight-claim', 'spotlight-lose', 'screen-share-start',
   'screen-share-stop', 'transfer-done', 'transfer-failed', 'connection-warn',
   'connection-lost', 'connection-restored', 'space-join', 'space-leave', 'shared-folder-download',
@@ -99,7 +99,7 @@ describe('playCue under Do Not Disturb', () => {
   ];
   const STILL_AUDIBLE: SfxType[] = [
     'mute', 'unmute', 'ptt-blocked', 'mute-other', 'transmit-open', 'transmit-close',
-    'deafen', 'undeafen', 'kicked', 'locked', 'unlocked', 'ownership',
+    'deafen', 'undeafen', 'kicked', 'locked', 'unlocked', 'chat-unlocked', 'ownership',
     'connection-warn', 'connection-lost', 'connection-restored',
     'space-join', 'space-leave',
   ];
