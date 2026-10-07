@@ -911,7 +911,7 @@
   top: 4px;
   right: var(--s-3);
   opacity: 0;
-  transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
 .room-row__main:hover ~ .room-row__settings,
@@ -920,7 +920,8 @@
   opacity: 1;
 }
 
-/* The lock and count step aside for the cog: a discrete snap, never animated. */
+/* The lock and count step aside for the cog: a discrete snap, never animated,
+   and the cog snaps in with them or the count's spot blinks empty while it fades. */
 .room-row__main:hover,
 .room-row:has(.room-row__settings:hover, .room-row__settings:focus-visible) .room-row__main {
   padding-right: calc(var(--s-3) + var(--s-2) + 24px);
