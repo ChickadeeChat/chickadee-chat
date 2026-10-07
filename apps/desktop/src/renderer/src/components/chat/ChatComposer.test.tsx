@@ -24,7 +24,7 @@ const onSend = vi.fn();
 const onWhisper = vi.fn();
 let lastTo: string[] = [];
 
-function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false }: { initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean }) {
+function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false, roomOnly = false }: { initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
   return (
@@ -38,7 +38,7 @@ function Harness({ initial = [], lastMembers = [], pool = candidates, disabled =
       replyToName=""
       replyToText=""
       onCancelReply={vi.fn()}
-      whisper={{ to, onToChange: setTo, candidates: pool, lastMembers, onSend: onWhisper }}
+      whisper={{ to, onToChange: setTo, candidates: pool, roomOnly, lastMembers, onSend: onWhisper }}
     />
   );
 }
@@ -77,6 +77,38 @@ describe('ChatComposer whispers', () => {
     expect(lastTo).toEqual(['u-bo']);
     expect(input().value).toBe('');
     expect(input().placeholder).toBe('Whisper to Bo…');
+  });
+
+  it('/w opens the picker before a space is typed, and /wave stays text', () => {
+    render(<Harness />);
+    type('/w');
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Ada', 'Bo']);
+    type('/wave');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+  });
+
+  it('/w on a Room channel offers only the room, while the + menu still reaches the Space', () => {
+    const pool = [...candidates, person('u-di', 'Di', { inRoom: false })];
+    render(<Harness pool={pool} roomOnly />);
+    type('/w');
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Ada', 'Bo']);
+    type('/w Di hello');
+    enter();
+    expect(onWhisper).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('More'));
+    fireEvent.click(screen.getByText('Whisper to'));
+    expect(screen.getByText('Di').closest('button')!.disabled).toBe(false);
+  });
+
+  it('/r fills the To row as soon as it is typed, and stays text with nothing to answer', () => {
+    const { unmount } = render(<Harness lastMembers={['u-ada']} />);
+    type('/r');
+    expect(lastTo).toEqual(['u-ada']);
+    expect(input().value).toBe('');
+    unmount();
+    render(<Harness />);
+    type('/r');
+    expect(input().value).toBe('/r');
   });
 
   it('/w name text whispers the rest and keeps the recipient', () => {

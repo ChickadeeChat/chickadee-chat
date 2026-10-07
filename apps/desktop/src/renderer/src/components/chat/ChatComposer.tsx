@@ -23,6 +23,8 @@ export interface ComposerWhisper {
   to: string[];
   onToChange: (to: string[]) => void;
   candidates: WhisperCandidate[];
+  /** On a Room channel `/w` offers only the room; the + menu still reaches the Space. */
+  roomOnly: boolean;
   /** Members of the last thread whispered to us, for `/r`. */
   lastMembers: string[];
   onSend: (members: string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
@@ -119,6 +121,9 @@ export function ChatComposer({
 
   const addRecipient = (userId: string): string[] =>
     to.includes(userId) || to.length >= MAX_WHISPER_RECIPIENTS ? to : [...to, userId];
+  const slashPool = (): WhisperCandidate[] => w?.candidates.filter((c) => c.reachable && (!w.roomOnly || c.inRoom)) ?? [];
+  const replyMembers = (): string[] =>
+    w?.lastMembers.filter((id) => w.candidates.some((c) => c.userId === id)).slice(0, MAX_WHISPER_RECIPIENTS) ?? [];
 
   function submit(): void {
     let text = input.trim();
@@ -127,12 +132,12 @@ export function ChatComposer({
     const cmd = w && attachments.length === 0 ? parseWhisperCommand(text) : null;
     if (w && cmd) {
       if (cmd.kind === 'w') {
-        const hit = resolveWhisperName(cmd.rest, w.candidates.filter((c) => c.reachable));
+        const hit = resolveWhisperName(cmd.rest, slashPool());
         if (!hit) return;
         members = addRecipient(hit.userId);
         text = hit.rest;
       } else {
-        const known = w.lastMembers.filter((id) => w.candidates.some((c) => c.userId === id)).slice(0, MAX_WHISPER_RECIPIENTS);
+        const known = replyMembers();
         if (known.length === 0) return;
         members = known;
         text = cmd.rest;
@@ -197,9 +202,9 @@ export function ChatComposer({
 
   /** Recompute the mention picker from the draft + caret after any edit. */
   function syncMention(text: string, caret: number): void {
-    if (w && /^\/w\s/i.test(text)) {
-      const query = text.slice(3).trimStart().toLowerCase();
-      const names = w.candidates.filter((c) => c.reachable && c.name.toLowerCase().startsWith(query)).map((c) => c.name);
+    if (w && /^\/w(\s|$)/i.test(text)) {
+      const query = text.slice(2).trimStart().toLowerCase();
+      const names = slashPool().filter((c) => c.name.toLowerCase().startsWith(query)).map((c) => c.name);
       setMention(names.length > 0 ? { start: 0, candidates: names, whisper: true } : null);
       setMentionIndex(0);
       return;
@@ -222,7 +227,7 @@ export function ChatComposer({
     const el = textareaRef.current;
     if (!el || !mention) return;
     if (mention.whisper) {
-      const hit = w?.candidates.find((c) => c.reachable && c.name === name);
+      const hit = slashPool().find((c) => c.name === name);
       if (hit) w!.onToChange(addRecipient(hit.userId));
       setInput('');
       setMention(null);
@@ -376,6 +381,13 @@ export function ChatComposer({
           spellCheck={chatSpellCheck}
           value={input}
           onChange={(e) => {
+            const reply = w && /^\/r$/i.test(e.target.value) ? replyMembers() : [];
+            if (reply.length > 0) {
+              w!.onToChange(reply);
+              setInput('');
+              setMention(null);
+              return;
+            }
             setInput(e.target.value);
             syncMention(e.target.value, e.target.selectionStart ?? e.target.value.length);
           }}

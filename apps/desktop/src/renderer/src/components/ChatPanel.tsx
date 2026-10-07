@@ -470,7 +470,7 @@ export function ChatPanel({
               placeholder={composer.placeholder}
               whisper={
                 onWhisper && onToChange && candidates && channel !== 'whispers'
-                  ? { to, onToChange, candidates, lastMembers: lastWhisperMembers ?? [], onSend: onWhisper }
+                  ? { to, onToChange, candidates, roomOnly: channel === 'room', lastMembers: lastWhisperMembers ?? [], onSend: onWhisper }
                   : undefined
               }
             />
