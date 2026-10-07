@@ -943,7 +943,12 @@ export function App(): React.JSX.Element {
   const lastWhisperKey = chat.whispers.lastReceived;
   const lastWhisperMembers = useMemo(() => (lastWhisperKey ? threadMembers(lastWhisperKey) : []), [lastWhisperKey]);
   const { openThread: openChatThread } = chat;
-  const openWhisper = useCallback((msg: ChatMessage) => msg.thread && openChatThread(msg.thread, msg.id), [openChatThread]);
+  const openWhisper = useCallback(
+    (msg: ChatMessage) => {
+      if (msg.thread) openChatThread(msg.thread, msg.id);
+    },
+    [openChatThread],
+  );
 
   // One element, rendered on whichever side is configured — the two mount sites
   // used to carry duplicate prop lists that had to be kept in sync by hand.
