@@ -737,6 +737,25 @@ describe('chat: whispers', () => {
     expect(result.current.whispers.threads).toEqual([]);
   });
 
+  it('opens a thread on the Whispers tab with its message to reveal, and drops the reveal for any other thread', () => {
+    const { result } = mount();
+    act(() => result.current.openThread(ADA_KEY, 'w1'));
+    expect(result.current.channel).toBe('whispers');
+    expect(result.current.whispers.openThread).toBe(ADA_KEY);
+    expect(result.current.whispers.reveal).toEqual({ thread: ADA_KEY, id: 'w1' });
+
+    const bob = JSON.stringify(['user-bob']);
+    act(() => result.current.openThread(bob));
+    expect(result.current.whispers).toMatchObject({ openThread: bob, reveal: null });
+  });
+
+  it('forgets a reveal once the Whispers tab is left', () => {
+    const { result } = mount();
+    act(() => result.current.openThread(ADA_KEY, 'w1'));
+    act(() => result.current.setChannel('room'));
+    expect(result.current.whispers.reveal).toBeNull();
+  });
+
   it('never sends a room line from the Whispers tab', async () => {
     const { result } = mount();
     act(() => result.current.setChannel('whispers'));

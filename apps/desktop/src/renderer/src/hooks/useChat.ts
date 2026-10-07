@@ -63,6 +63,8 @@ export interface Chat {
   /** The channel on screen: the Space's whenever there is no room. */
   channel: ChatChannel;
   setChannel: (channel: ChatChannel) => void;
+  /** Shows a whisper thread on the Whispers tab; `revealId` is a message in it to scroll to. */
+  openThread: (key: string, revealId?: string) => void;
   /** Every channel's unread, whispers included, for the title-bar badge. */
   unread: number;
   /** Sends on the channel on screen. */
@@ -164,7 +166,18 @@ export function useChat({
     bumpTaskbar: () => setTaskbarUnread((c) => c + 1),
     queueImage: (image, fromUserId) => queueImageRef.current(image, fromUserId),
   });
-  const { clear: clearWhispers, markOpenSeen } = whispers;
+  const { clear: clearWhispers, markOpenSeen, clearReveal, setOpenThread } = whispers;
+  // A reveal is read once, by the thread view's mount; leaving the tab must not replay it on return.
+  useEffect(() => {
+    if (channel !== 'whispers') clearReveal();
+  }, [channel, clearReveal]);
+  const openThread = useCallback(
+    (key: string, revealId?: string): void => {
+      setPicked('whispers');
+      setOpenThread(key, revealId);
+    },
+    [setOpenThread],
+  );
 
   useWhisperKeyMirror(setMirror, enabled);
 
@@ -400,6 +413,7 @@ export function useChat({
     whispers,
     channel,
     setChannel: setPicked,
+    openThread,
     unread: (spaceChatOff ? 0 : spaceLog.unread) + roomLog.unread + whispers.unread,
     sendChat,
     react,

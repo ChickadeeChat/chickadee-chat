@@ -942,21 +942,8 @@ export function App(): React.JSX.Element {
   });
   const lastWhisperKey = chat.whispers.lastReceived;
   const lastWhisperMembers = useMemo(() => (lastWhisperKey ? threadMembers(lastWhisperKey) : []), [lastWhisperKey]);
-  const [whisperReveal, setWhisperReveal] = useState<{ thread: string; id: string } | null>(null);
-  // Read once by the thread view's mount, which runs before this effect clears it.
-  useEffect(() => {
-    setWhisperReveal(null);
-  }, [openThread, chat.channel]);
-  const { setChannel, whispers } = chat;
-  const openWhisper = useCallback(
-    (msg: ChatMessage) => {
-      if (!msg.thread) return;
-      setChannel('whispers');
-      whispers.setOpenThread(msg.thread);
-      setWhisperReveal({ thread: msg.thread, id: msg.id });
-    },
-    [setChannel, whispers.setOpenThread],
-  );
+  const { openThread: openChatThread } = chat;
+  const openWhisper = useCallback((msg: ChatMessage) => msg.thread && openChatThread(msg.thread, msg.id), [openChatThread]);
 
   // One element, rendered on whichever side is configured — the two mount sites
   // used to carry duplicate prop lists that had to be kept in sync by hand.
@@ -993,7 +980,7 @@ export function App(): React.JSX.Element {
             />
           ) : undefined
         }
-        revealId={whisperReveal && whisperReveal.thread === openThread ? whisperReveal.id : undefined}
+        revealId={chat.whispers.reveal?.thread === openThread ? chat.whispers.reveal?.id : undefined}
         onOpenWhisper={openWhisper}
         onWhisper={chat.whispers.send}
         to={chat.whispers.to}
@@ -1383,8 +1370,7 @@ export function App(): React.JSX.Element {
               chatEnabled && targetOnline && !targetIsSelf && whisperCandidates.find((c) => c.userId === userMenu.userId)?.reachable
                 ? (id) => {
                     setChatVisible(true);
-                    chat.setChannel('whispers');
-                    chat.whispers.setOpenThread(threadKey([id], userId));
+                    chat.openThread(threadKey([id], userId));
                   }
                 : undefined
             }
