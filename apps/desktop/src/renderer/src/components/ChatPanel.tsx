@@ -65,6 +65,9 @@ interface ChatPanelProps {
   onOpenWhisper?: (msg: ChatMessage) => void;
   /** Given with `candidates`, the Room and Space composers gain the To row. */
   onWhisper?: (members: string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  /** The To row's recipients, held above the panel because a remount must not open a whisper's follow-up to everyone. */
+  to?: string[];
+  onToChange?: (to: string[]) => void;
   candidates?: WhisperCandidate[];
   /** Members of the thread `/r` answers. */
   lastWhisperMembers?: string[];
@@ -92,6 +95,8 @@ export function ChatPanel({
   revealId,
   onOpenWhisper,
   onWhisper,
+  to = [],
+  onToChange,
   candidates,
   lastWhisperMembers,
 }: ChatPanelProps): React.JSX.Element {
@@ -102,8 +107,6 @@ export function ChatPanel({
   // Off drops Attach image from the + menu and refuses paste/drop.
   const imagesEnabled = imageDownload !== 'off' && !chatOff;
   const [replyToId, setReplyToId] = useState<string | null>(null);
-  // Sticky whisper recipients; here so a preview's Reply and `/r` can set them.
-  const [to, setTo] = useState<string[]>([]);
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -218,7 +221,7 @@ export function ChatPanel({
     () => ({
       copy: (msg) => copyText(msg.text),
       reply: (msg) => {
-        if (msg.thread && channel !== 'whispers') setTo(threadMembers(msg.thread).slice(0, MAX_WHISPER_RECIPIENTS));
+        if (msg.thread && channel !== 'whispers' && onToChange) onToChange(threadMembers(msg.thread).slice(0, MAX_WHISPER_RECIPIENTS));
         else setReplyToId(msg.id);
       },
       delete: (msg) => {
@@ -238,7 +241,7 @@ export function ChatPanel({
       openWhisper: (msg) => onOpenWhisper?.(msg),
       keepPinned,
     }),
-    [onDeleteLocal, revealMessage, onLoadImage, keepPinned, channel, onOpenWhisper],
+    [onDeleteLocal, revealMessage, onLoadImage, keepPinned, channel, onOpenWhisper, onToChange],
   );
 
   const matches = useMemo(
@@ -472,8 +475,8 @@ export function ChatPanel({
               onCancelReply={cancelReply}
               placeholder={placeholder}
               whisper={
-                onWhisper && candidates && channel !== 'whispers'
-                  ? { to, onToChange: setTo, candidates, lastMembers: lastWhisperMembers ?? [], onSend: onWhisper }
+                onWhisper && onToChange && candidates && channel !== 'whispers'
+                  ? { to, onToChange, candidates, lastMembers: lastWhisperMembers ?? [], onSend: onWhisper }
                   : undefined
               }
             />

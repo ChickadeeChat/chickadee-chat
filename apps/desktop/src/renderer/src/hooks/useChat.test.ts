@@ -555,6 +555,16 @@ describe('chat: whispers', () => {
     mine = await publishedWhisperKey(KEY, SPACE, ME);
   });
 
+  it('keeps the To row across a channel switch, and empties it for another Space', () => {
+    const { result, rerender } = mount();
+    act(() => result.current.whispers.setTo(['user-ada']));
+    act(() => result.current.setChannel('space'));
+    act(() => result.current.setChannel('room'));
+    expect(result.current.whispers.to).toEqual(['user-ada']);
+    rerender({ spaceId: 'space-2' });
+    expect(result.current.whispers.to).toEqual([]);
+  });
+
   beforeEach(async () => {
     published = {};
     for (const u of ['user-ada', 'user-bob', 'user-gus']) published[u] = await others.publishedWhisperKey(KEY, SPACE, u);

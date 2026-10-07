@@ -29,13 +29,11 @@ vi.mock('./SidePanel', () => ({
 }));
 const composer = vi.hoisted(() => ({
   imagesEnabled: undefined as boolean | undefined,
-  whisperTo: undefined as string[] | undefined,
   replyToId: undefined as string | null | undefined,
 }));
 vi.mock('./chat/ChatComposer', () => ({
-  ChatComposer: ({ imagesEnabled, whisper, replyToId }: { imagesEnabled: boolean; whisper?: { to: string[] }; replyToId: string | null }) => {
+  ChatComposer: ({ imagesEnabled, replyToId }: { imagesEnabled: boolean; replyToId: string | null }) => {
     composer.imagesEnabled = imagesEnabled;
-    composer.whisperTo = whisper?.to;
     composer.replyToId = replyToId;
     return null;
   },
@@ -216,6 +214,7 @@ describe('ChatPanel whispers', () => {
 
   it("sets the To row from a preview's Reply instead of a reply chip", () => {
     const preview: ChatMessage = { ...log[0]!, thread: '["u-ada"]' };
+    const onToChange = vi.fn();
     render(
       <ChatPanel
         {...handlers}
@@ -228,11 +227,12 @@ describe('ChatPanel whispers', () => {
         roomId="general"
         channel="room"
         onWhisper={vi.fn()}
+        onToChange={onToChange}
         candidates={[]}
       />,
     );
     act(() => rows.actions!.reply(preview));
-    expect(composer.whisperTo).toEqual(['u-ada']);
+    expect(onToChange).toHaveBeenCalledWith(['u-ada']);
     expect(composer.replyToId).toBeNull();
   });
 });

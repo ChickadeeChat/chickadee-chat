@@ -1018,6 +1018,8 @@ export function App(): React.JSX.Element {
         revealId={whisperReveal && whisperReveal.thread === openThread ? whisperReveal.id : undefined}
         onOpenWhisper={openWhisper}
         onWhisper={chat.whispers.send}
+        to={chat.whispers.to}
+        onToChange={chat.whispers.setTo}
         candidates={whisperCandidates}
         lastWhisperMembers={lastWhisperMembers}
         onDeleteLocal={chat.deleteLocal}

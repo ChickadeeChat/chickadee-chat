@@ -28,6 +28,9 @@ export interface Whispers {
   setOpenThread: (key: string | null) => void;
   /** The thread of the last whisper received, for `/r`. */
   lastReceived: string | null;
+  /** The Room and Space composers' To row: outlives the panel and its channel, cleared only by hand or another Space. */
+  to: string[];
+  setTo: (to: string[]) => void;
   send: (members: readonly string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
   /** Deletes the thread's log and its prefs on this device only. */
   deleteThread: (key: string) => void;
@@ -60,6 +63,8 @@ interface UseWhispersArgs {
 }
 
 type Whisper = Extract<ServerMessage, { type: 'whisper' }>;
+
+const NO_RECIPIENTS: string[] = [];
 
 /** The body of a whisper: null unless the sender's published key verifies and a key was wrapped for this session. */
 async function openIncoming(msg: Whisper, spaceId: string): Promise<ChatBody | null> {
@@ -104,6 +109,9 @@ export function useWhispers({
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [openThread, setOpenThreadState] = useState<string | null>(null);
   const [lastReceived, setLastReceived] = useState<string | null>(null);
+  const [toFor, setToFor] = useState<{ spaceId: string | null; to: string[] }>({ spaceId, to: [] });
+  const to = toFor.spaceId === spaceId ? toFor.to : NO_RECIPIENTS;
+  const setTo = useCallback((next: string[]): void => setToFor({ spaceId: latest.current.spaceId, to: next }), []);
 
   const latest = useRef({ userId, displayName, spaceId, enabled, persist, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, onUndecryptable, queueImage });
   latest.current = { userId, displayName, spaceId, enabled, persist, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, onUndecryptable, queueImage };
@@ -340,6 +348,8 @@ export function useWhispers({
     openThread,
     setOpenThread,
     lastReceived,
+    to,
+    setTo,
     send: sendWhisper,
     deleteThread,
     closeThread,
