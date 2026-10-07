@@ -3,9 +3,7 @@ import type { ChatBody, ChatImageMeta, Peer } from '@chickadee/shared';
 import type { ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import { replayToMessage } from '../lib/chatMerge';
-import { lineAad, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey } from '../lib/chatCrypto';
-import { readSpace } from '../lib/spaceRecord';
-import { showToast } from '../lib/toasts';
+import { receiveLine, receiveReplay, reportUndecryptable, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
@@ -48,13 +46,6 @@ interface UseChatArgs {
    * minimized-window skip and the room-change clear.
    */
   spawnFloat: FloatParticles['spawn'];
-}
-
-/** What the Space key makes of a wire line: its body, or null for a keyless Space, a different key or a box that was altered. */
-function openWire(spaceId: string | null, channel: string | null, line: { mid: string; userId: string; box: string }): Promise<ChatBody | null> {
-  const spaceKey = readSpace(spaceId)?.spaceKey;
-  if (!spaceId || !channel || !spaceKey) return Promise.resolve(null);
-  return spaceLineKey(spaceKey, spaceId).then((key) => openLine(key, lineAad(spaceId, channel, line.mid, line.userId), line.box));
 }
 
 export type ChatChannel = 'space' | 'room' | 'whispers';
@@ -137,23 +128,6 @@ export function useChat({
   enabledRef.current = enabled;
   const roomIdRef = useRef(roomId);
   roomIdRef.current = roomId;
-  const spaceIdRef = useRef(spaceId);
-  spaceIdRef.current = spaceId;
-  // One toast per Space connection, however many lines fail to open.
-  const undecryptableShownRef = useRef(false);
-  useEffect(() => {
-    undecryptableShownRef.current = false;
-  }, [spaceId]);
-  const reportUndecryptable = useCallback((): void => {
-    if (undecryptableShownRef.current) return;
-    undecryptableShownRef.current = true;
-    showToast(
-      readSpace(spaceIdRef.current)?.spaceKey
-        ? "Some messages couldn't be decrypted: they were sent with a different invite code."
-        : "This Space's chat is encrypted. Ask the Space owner for a new invite code.",
-      { ms: 6000 },
-    );
-  }, []);
   const channelRef = useRef(channel);
   channelRef.current = channel;
   /**
@@ -193,20 +167,7 @@ export function useChat({
   });
   const { clear: clearWhispers, markOpenSeen } = whispers;
 
-  // Peers see Chat off, or no key, as "cannot be whispered", in the picker and the To row alike. The key is MAC'd under the Space key, so it waits for it.
-  const [spaces] = useSetting('spaces');
-  const spaceKey = spaces.find((s) => s.id === spaceId)?.spaceKey;
-  useEffect(() => {
-    setMirror('whisper-state', { off: !enabled, key: '' });
-    if (!enabled || !spaceId || !spaceKey || !userId) return;
-    let stale = false;
-    void publishedWhisperKey(spaceKey, spaceId, userId).then((key) => {
-      if (!stale) setMirror('whisper-state', { off: false, key });
-    });
-    return () => {
-      stale = true;
-    };
-  }, [setMirror, enabled, spaceId, spaceKey, userId]);
+  useWhisperKeyMirror(setMirror, enabled);
 
   const clearView = useCallback(() => {
     clearSpace();
@@ -287,18 +248,13 @@ export function useChat({
 
     const handle: MessageListener = (msg) => {
       if (msg.type === 'welcome') {
-        if (msg.recentSpaceChat) undecryptableShownRef.current = false;
+        if (msg.recentSpaceChat) resetUndecryptable();
         if (!enabledRef.current) return;
         // Silent: no cue, speech, toast or badge, since none of it is new.
         const now = Date.now();
-        const spaceId = spaceIdRef.current;
-        const room = roomIdRef.current;
         for (const [replay, space] of [[msg.recentSpaceChat, true], [msg.recentRoomChat, false]] as const) {
           if (!replay) continue;
-          openInOrder(Promise.all(replay.map((r) => openWire(spaceId, space ? SPACE_CHAT_KEY : room, r))), (bodies) => {
-            // The Space or room moved on while the lines opened.
-            if (spaceIdRef.current !== spaceId || (!space && roomIdRef.current !== room)) return;
-            if (bodies.includes(null)) reportUndecryptable();
+          receiveReplay(replay, space ? 'space' : 'room', (bodies) => {
             const names = peersOf(space).map((p) => p.displayName).filter(Boolean);
             const replayed = replay.flatMap((r, i): ChatMessage[] => {
               const body = bodies[i];
@@ -324,15 +280,7 @@ export function useChat({
       if (!enabledRef.current) return;
 
       const space = msg.scope === 'space';
-      const spaceId = spaceIdRef.current;
-      const room = roomIdRef.current;
-      openInOrder(openWire(spaceId, space ? SPACE_CHAT_KEY : room, msg), (body) => {
-        if (!body) {
-          reportUndecryptable();
-          return;
-        }
-        // The Space or room moved on while the line opened.
-        if (spaceIdRef.current !== spaceId || (!space && roomIdRef.current !== room)) return;
+      receiveLine(msg, space ? 'space' : 'room', (body) => {
         const peers = peersOf(space);
         const peerNames = peers.map((p) => p.displayName).filter(Boolean);
         const mentioned = mentionsSelf(body.text, nameRef.current, peerNames);
@@ -375,7 +323,7 @@ export function useChat({
       });
     };
     return subscribe(handle);
-  }, [subscribe, spawnFloat, queueFromMessage, reportUndecryptable, appendSpace, appendRoom, mergeSpace, mergeRoom, setSpaceUnread, setRoomUnread]);
+  }, [subscribe, spawnFloat, queueFromMessage, appendSpace, appendRoom, mergeSpace, mergeRoom, setSpaceUnread, setRoomUnread]);
 
   const sendChat = useCallback(
     (text: string, replyTo?: string, image?: ChatImageMeta) => {
@@ -384,11 +332,6 @@ export function useChat({
       // Never from the Whispers tab, whose composer sends with `whispers.send`: this would post it openly.
       if ((!trimmed && !image) || channelRef.current === 'whispers') return;
       const space = channelRef.current === 'space';
-      const spaceId = spaceIdRef.current;
-      const channel = space ? SPACE_CHAT_KEY : roomIdRef.current;
-      const spaceKey = readSpace(spaceId)?.spaceKey;
-      // The composer is disabled without a key; nothing else can send a line the Space could read.
-      if (!spaceId || !channel || !spaceKey) return;
       const message: ChatMessage = {
         id: nextSelfId(),
         userId: userIdRef.current,
@@ -399,14 +342,14 @@ export function useChat({
         replyTo,
         ...(image ? { image } : {}),
       };
+      const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+      // The composer is disabled without a key; nothing else can send a line the Space could read.
+      const sealing = sendLine(space ? 'space' : 'room', message.id, body, (box) =>
+        send({ type: 'chat', mid: message.id, box, ...(space ? { scope: 'space' as const } : {}) }),
+      );
+      if (!sealing) return;
       (space ? appendSpace : appendRoom)(message);
       speakChat(message);
-      const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
-      // Through the inbound chain, so two quick lines leave in the order they were typed.
-      openInOrder(
-        spaceLineKey(spaceKey, spaceId).then((key) => sealLine(key, lineAad(spaceId, channel, message.id, userIdRef.current), body)),
-        (box) => send({ type: 'chat', mid: message.id, box, ...(space ? { scope: 'space' as const } : {}) }),
-      );
     },
     [send, appendSpace, appendRoom],
   );

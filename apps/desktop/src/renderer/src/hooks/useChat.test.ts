@@ -45,6 +45,8 @@ let useChat: typeof import('./useChat').useChat;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let writeSettings: typeof import('../lib/settings').writeSettings;
 let presence: typeof import('../lib/presence');
+let room: typeof import('../lib/currentRoom');
+let cipher: typeof import('../lib/spaceCipher');
 
 beforeAll(async () => {
   window.chickadee = {
@@ -56,6 +58,8 @@ beforeAll(async () => {
   ({ useChat } = await import('./useChat'));
   ({ writeSetting, writeSettings } = await import('../lib/settings'));
   presence = await import('../lib/presence');
+  room = await import('../lib/currentRoom');
+  cipher = await import('../lib/spaceCipher');
 });
 
 const listeners = new Set<(msg: ServerMessage) => void>();
@@ -75,6 +79,10 @@ const spawnFloat = vi.fn();
 type Args = Parameters<typeof useChat>[0];
 
 function mount(props: Partial<Args> = {}) {
+  // The cipher reads the room from its store, not from the hook's props.
+  room.resetCurrentRoom();
+  const roomId = 'roomId' in props ? props.roomId : 'room-1';
+  if (roomId) room.joinRoom(roomId);
   return renderHook(
     (p: Partial<Args>) =>
       useChat({
@@ -149,9 +157,11 @@ beforeEach(() => {
     chatVisible: false,
     chatHistoryPersist: true,
     badgeNotificationsEnabled: true,
+    activeSpaceId: SPACE,
     spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }],
   });
   resetToasts();
+  cipher.resetUndecryptable();
   vi.clearAllMocks();
   history.load.mockResolvedValue([]);
   history.loadWhispers.mockResolvedValue({});
@@ -796,9 +806,20 @@ describe('chat: encryption', () => {
     const { result, rerender } = mount();
     const line = await sealed({ mid: 'm1' });
     act(() => deliver(line));
+    act(() => void room.joinRoom('room-2'));
     rerender({ roomId: 'room-2' });
     await flush();
     expect(result.current.room.messages).toEqual([]);
+  });
+
+  it('raises no toast for a line from the old Space that fails to open after a Space switch', async () => {
+    const { rerender } = mount();
+    const line = await sealed({ key: newSpaceKey() });
+    act(() => deliver(line));
+    rerender({ spaceId: 'space-2' });
+    act(() => writeSetting('activeSpaceId', 'space-2'));
+    await flush();
+    expect(toasts()).toEqual([]);
   });
 
   describe('in a Space without a key', () => {
