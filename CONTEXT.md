@@ -139,6 +139,22 @@ local media and the view follow it rather than being told. Where the server
 actually placed us arrives in Presence. Not the server's room session, which is
 the live room itself.
 
+## Room occupancy
+
+Who is in a room as this client counts it: the other members whose Space
+presence names that room, plus ourselves in the current room. An offline member
+names no room. One count serves the sidebar row, Room Settings, the lock offer
+and the join pre-check, so they cannot disagree about a full or empty room.
+
+## Room authority
+
+What this client may do to one room. **Manage** (name, icon, user limit,
+feature switches, delete): the owner any room, a member only the room they
+created, and a member manages one room at most. **Lock**: the owner any room,
+the moderator their own, and only a room that is occupied while we are
+connected, since nothing would ever clear an empty room's lock. The server
+enforces the same rules; the client asks them only to decide what to offer.
+
 ## Space record
 
 This client's copy of every Space it knows (`SpaceInfo`), which is the `spaces`
@@ -214,6 +230,16 @@ stored*: the longest-present member of a room, read off the room Map's insertion
 order. The owner outranks the moderator rather than displacing the slot. Who
 may do what is one matrix, `canModerate` in the shared package: the server
 enforces it, and the client's menus ask it before offering a command.
+
+## Space switch
+
+An owner-grade, Space-wide on/off that is saved: the Space lock, shared folders
+off, Space chat off. Each is off by default, and on restricts the Space. Every
+member saves its value on the Space record; the server holds it until a restart
+and re-learns it from the owner's moderation seed, adopting only a switch it
+holds no record of. A welcome leaves a switch out when the server holds no
+record, so a restarted server can't overwrite the saved value before the seed
+restores it. Not a room's feature switch, which is saved on the room itself.
 
 ## Cue
 
