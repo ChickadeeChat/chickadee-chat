@@ -242,15 +242,13 @@ function sendWelcome(
     bannerDataUrl: spaceBanners.get(spaceId)?.dataUrl ?? null,
     uiAccentColor: spaceUiAccents.get(spaceId) ?? null,
     lockedRooms: [...roomLocks.keys()].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
-    spaceLocked: spaceLocks.get(spaceId) ?? false,
-    bannedUsers: spaceBanList ? [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) : [],
-    // Space-scoped like the two above, so it rides the fresh-join welcome only
-    // (a room-switch welcome omits it, and omission means "no update").
-    fallbackSignalingUrls: spaceFallbacks.get(spaceId) ?? [],
-    // Omitted entirely when the server has no record, so a post-restart welcome
-    // can't overwrite a client's own name with a blank before the owner reseeds.
+    // From here on each field is omitted when the server holds no record: the
+    // client saves a welcome before seeding from its record, so a post-restart
+    // default would overwrite the very value the owner's seed has to restore.
+    ...(spaceLocks.has(spaceId) ? { spaceLocked: spaceLocks.get(spaceId)! } : {}),
+    ...(spaceBanList ? { bannedUsers: [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) } : {}),
+    ...(spaceFallbacks.has(spaceId) ? { fallbackSignalingUrls: spaceFallbacks.get(spaceId)! } : {}),
     ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
-    // Same omission, so the owner's post-restart seed can restore it.
     ...(spaceSharedFoldersOff.has(spaceId) ? { sharedFoldersOff: spaceSharedFoldersOff.get(spaceId)! } : {}),
     ...(spaceChatOff.has(spaceId) ? { spaceChatOff: spaceChatOff.get(spaceId)! } : {}),
     recentSpaceChat: replayOf(spaceChat.get(spaceId)),

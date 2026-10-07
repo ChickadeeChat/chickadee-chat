@@ -306,4 +306,13 @@ describe('the moderation seed', () => {
 
     expect(sent('seed-moderation')).toHaveLength(2);
   });
+
+  it("restores a restarted server from the record, which a welcome without the server's records leaves alone", () => {
+    mount({ ownerId: ME, bannedUsers: BANNED, locked: true, fallbackSignalingUrls: ['wss://b'] });
+
+    emit(welcome({ ownerId: ME }));
+
+    expect(sent('seed-moderation')[0]).toMatchObject({ bannedUsers: BANNED, locked: true, fallbackUrls: ['wss://b'] });
+    expect(stored()).toMatchObject({ bannedUsers: BANNED, locked: true, fallbackSignalingUrls: ['wss://b'] });
+  });
 });

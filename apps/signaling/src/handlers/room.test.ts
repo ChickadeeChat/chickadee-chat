@@ -15,6 +15,7 @@ import {
   resetState,
   spaceBanners,
   spaceBans,
+  spaceFallbacks,
   spaceLocks,
   spaceOwners,
   spaceConnections,
@@ -104,6 +105,24 @@ describe('handleJoin — shared folders', () => {
     const after = socket();
     join(after, { userId: 'user-b' });
     expect(after.first('welcome')?.sharedFoldersOff).toBe(true);
+  });
+});
+
+describe('handleJoin — a restarted server', () => {
+  it('leaves the bans, Space lock and backups out of welcome until it holds a record, so the owner can reseed them', () => {
+    const before = socket();
+    join(before);
+    const w = before.first('welcome');
+    expect(w).not.toHaveProperty('bannedUsers');
+    expect(w).not.toHaveProperty('spaceLocked');
+    expect(w).not.toHaveProperty('fallbackSignalingUrls');
+
+    spaceBans.set('space-1', new Map());
+    spaceLocks.set('space-1', false);
+    spaceFallbacks.set('space-1', []);
+    const after = socket();
+    join(after, { userId: 'user-b' });
+    expect(after.first('welcome')).toMatchObject({ bannedUsers: [], spaceLocked: false, fallbackSignalingUrls: [] });
   });
 });
 

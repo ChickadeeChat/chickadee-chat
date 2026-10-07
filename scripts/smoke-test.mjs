@@ -1122,9 +1122,9 @@ const MOD_ROOM = 'mod-room';
 const m1 = client('ModOne', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m1' });
 const wm1 = await m1.ready;
 check('first joiner welcome names self as moderator', wm1.moderatorId === wm1.selfId);
-check('fresh space welcome carries spaceLocked:false', wm1.spaceLocked === false);
-check('fresh space welcome carries empty lockedRooms/bannedUsers',
-  Array.isArray(wm1.lockedRooms) && wm1.lockedRooms.length === 0 && Array.isArray(wm1.bannedUsers) && wm1.bannedUsers.length === 0);
+check('fresh space welcome omits spaceLocked/bannedUsers without a record',
+  !('spaceLocked' in wm1) && !('bannedUsers' in wm1));
+check('fresh space welcome carries empty lockedRooms', Array.isArray(wm1.lockedRooms) && wm1.lockedRooms.length === 0);
 
 const m2 = client('ModTwo', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m2' });
 const wm2 = await m2.ready;
@@ -1652,8 +1652,8 @@ const wFbOwner = await fbOwner.ready;
 // Ownership is an explicit first-claim-wins claim, not implied by joining first.
 fbOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-check('fallback space: first joiner welcomes with an empty backup list',
-  wFbOwner.type === 'welcome' && Array.isArray(wFbOwner.fallbackSignalingUrls) && wFbOwner.fallbackSignalingUrls.length === 0);
+check('fallback space: first joiner welcomes with no backup list',
+  wFbOwner.type === 'welcome' && !('fallbackSignalingUrls' in wFbOwner));
 
 const fbMember = client('FbMember', { room: FB_ROOM, spaceId: FB_SPACE, userId: 'uid-fb-member' });
 await fbMember.ready;
@@ -1701,7 +1701,7 @@ check('a mid-joiner receives the current backup list in welcome',
 const fbOther = client('FbOther', { room: FB_ROOM, spaceId: 'fallback-other-space', userId: 'uid-fb-other' });
 const wFbOther = await fbOther.ready;
 check('backup lists are scoped per space',
-  Array.isArray(wFbOther.fallbackSignalingUrls) && wFbOther.fallbackSignalingUrls.length === 0);
+  !('fallbackSignalingUrls' in wFbOther));
 
 // Owner seed restores the list after a restart wiped it (apply-if-absent).
 const seedSpace = 'fallback-seed-space';
