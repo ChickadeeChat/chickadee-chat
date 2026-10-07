@@ -101,16 +101,17 @@ export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type:
  * the receiver's own Chat switch stops a whisper, and its client enforces that.
  */
 export function handleWhisper(conn: Connection, msg: Extract<ClientMessage, { type: 'whisper' }>): void {
-  const out: Extract<ServerMessage, { type: 'whisper' }> = {
-    type: 'whisper',
+  const out = {
+    type: 'whisper' as const,
     from: conn.peer.id,
     userId: conn.peer.userId,
     to: msg.to.filter((userId) => userId !== conn.peer.userId),
     mid: msg.mid,
     box: msg.box,
-    keys: msg.keys,
   };
+  // Each session gets its own wrapped key alone: the whole map would tell every recipient who else was sent it.
   for (const target of whisperRecipients(spaceConnections.get(conn.space)?.values() ?? [], out.to, conn.peer.userId)) {
-    send(target.socket, out);
+    const key = msg.keys[target.peer.id];
+    if (key !== undefined) send(target.socket, { ...out, keys: { [target.peer.id]: key } });
   }
 }

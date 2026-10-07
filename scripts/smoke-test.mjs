@@ -1900,24 +1900,26 @@ const WHISPER_SPACE = 'whisper-space';
 const wSender = client('WSender', { room: 'w-a', spaceId: WHISPER_SPACE, userId: 'uid-w-sender' });
 const wSenderWelcome = await wSender.ready;
 const wTarget = client('WTarget', { room: 'w-b', spaceId: WHISPER_SPACE, userId: 'uid-w-target' });
-await wTarget.ready;
+const wTargetWelcome = await wTarget.ready;
 const wLobby = client('WLobby', { room: null, spaceId: WHISPER_SPACE, userId: 'uid-w-lobby' });
-await wLobby.ready;
+const wLobbyWelcome = await wLobby.ready;
 const wBystander = client('WBystander', { room: 'w-a', spaceId: WHISPER_SPACE, userId: 'uid-w-bystander' });
 await wBystander.ready;
-// A whisper is a sealed box plus the message key wrapped per recipient session; the server relays both unread.
+// A whisper is a sealed box plus the message key wrapped per recipient session; the server relays the box
+// and each session's own wrapped key, unread.
 const WRAPPED = Buffer.alloc(60, 9).toString('base64');
-const W_KEYS = { 'session-a': WRAPPED, 'session-b': WRAPPED };
+const W_KEYS = { [wTargetWelcome.selfId]: WRAPPED, [wLobbyWelcome.selfId]: WRAPPED, 'session-elsewhere': WRAPPED };
 wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target', 'uid-w-lobby', 'uid-w-gone'], mid: 'w:1', box: BOX, keys: W_KEYS, text: 'leaked' }));
 wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-sender'], mid: 'w:2', box: BOX, keys: W_KEYS }));
 wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target'], mid: 'w:3', text: 'plain' }));
 wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target'], box: BOX, keys: W_KEYS }));
 await wait(200);
 const whispers = (cl) => cl.events.filter((ev) => ev.type === 'whisper');
-const gotW1 = (cl) => whispers(cl).some((ev) => ev.mid === 'w:1' && ev.from === wSenderWelcome.selfId && ev.userId === 'uid-w-sender' &&
-  ev.box === BOX && JSON.stringify(ev.keys) === JSON.stringify(W_KEYS) && ev.text === undefined &&
+const gotW1 = (cl, selfId) => whispers(cl).some((ev) => ev.mid === 'w:1' && ev.from === wSenderWelcome.selfId && ev.userId === 'uid-w-sender' &&
+  ev.box === BOX && JSON.stringify(ev.keys) === JSON.stringify({ [selfId]: WRAPPED }) && ev.text === undefined &&
   ev.to.join() === 'uid-w-target,uid-w-lobby,uid-w-gone');
-check('a whisper reaches each named member, in another room and in the lobby, stamped and with its full group', gotW1(wTarget) && gotW1(wLobby));
+check('a whisper reaches each named member, in another room and in the lobby, stamped, with its full group and only its own key',
+  gotW1(wTarget, wTargetWelcome.selfId) && gotW1(wLobby, wLobbyWelcome.selfId));
 check("a whisper reaches nobody it doesn't name, not even the sender's room", whispers(wBystander).length === 0 && whispers(wSender).length === 0);
 check('a whisper without a box, keys or mid is dropped', whispers(wTarget).length === 1);
 check('a whisper to yourself reaches nobody', ![wTarget, wLobby, wBystander, wSender].some((cl) => whispers(cl).some((ev) => ev.mid === 'w:2')));

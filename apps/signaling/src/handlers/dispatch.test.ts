@@ -231,16 +231,25 @@ describe('chat', () => {
 describe('whisper', () => {
   const WRAP = 'C'.repeat(80);
 
-  it('relays the box and every wrapped key to each named member, stamped, and never to the sender', () => {
+  it('relays the box and its own wrapped key to each named member, stamped, and never to the sender', () => {
     const ada = member('ada');
     const bob = member('bob', 'lounge');
     const cy = member('cy', null);
-    const keys = { [bob.peer.id]: WRAP, [cy.peer.id]: WRAP };
+    const keys = { [bob.peer.id]: WRAP, [cy.peer.id]: 'D'.repeat(80) };
     deliver(ada, { type: 'whisper', to: ['user-bob', 'user-cy'], mid: 'w1', box: BOX, keys, text: 'leaked' });
-    const out = { type: 'whisper', from: ada.peer.id, userId: 'user-ada', to: ['user-bob', 'user-cy'], mid: 'w1', box: BOX, keys };
-    expect(bob.fake.of('whisper')).toEqual([out]);
-    expect(cy.fake.of('whisper')).toEqual([out]);
+    const out = { type: 'whisper', from: ada.peer.id, userId: 'user-ada', to: ['user-bob', 'user-cy'], mid: 'w1', box: BOX };
+    expect(bob.fake.of('whisper')).toEqual([{ ...out, keys: { [bob.peer.id]: WRAP } }]);
+    expect(cy.fake.of('whisper')).toEqual([{ ...out, keys: { [cy.peer.id]: 'D'.repeat(80) } }]);
     expect(ada.fake.of('whisper')).toEqual([]);
+  });
+
+  it('sends nothing to a named connection no key was wrapped for', () => {
+    const ada = member('ada');
+    const bob = member('bob');
+    const cy = member('cy');
+    deliver(ada, { type: 'whisper', to: ['user-bob', 'user-cy'], mid: 'w1', box: BOX, keys: { [bob.peer.id]: WRAP } });
+    expect(bob.fake.of('whisper')).toHaveLength(1);
+    expect(cy.fake.of('whisper')).toEqual([]);
   });
 
   it('drops a whisper without a mid, a box or a usable key, and mints no mid', () => {
