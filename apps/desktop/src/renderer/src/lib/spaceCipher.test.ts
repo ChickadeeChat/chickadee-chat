@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Peer, ServerMessage } from '@chickadee/shared';
 import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
-import { SPACE_CHAT_KEY } from '../hooks/useChatLog';
+import { SPACE_CHAT_KEY } from './chatTypes';
 
 const ME = 'user-me';
 const SPACE = 'space-1';

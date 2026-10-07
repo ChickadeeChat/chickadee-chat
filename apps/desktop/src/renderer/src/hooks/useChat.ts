@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatBody, ChatImageMeta, Peer } from '@chickadee/shared';
-import type { ChatMessage } from '../lib/chatTypes';
+import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
 import { mentionsSelf } from '../lib/chatText';
 import { replayToMessage } from '../lib/chatMerge';
 import { receiveLine, receiveReplay, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
 import type { FloatParticles } from './useFloatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
-import { SPACE_CHAT_KEY, useChatLog } from './useChatLog';
+import { EMPTY_LOG, useChatLogs } from './useChatLogs';
 import { useChatImages, type ChatImages, type OwnChatImage } from './useChatImages';
 import { useWhispers, type Whispers } from './useWhispers';
 import { mergeChatMessages } from '../lib/chatMerge';
@@ -48,8 +48,6 @@ interface UseChatArgs {
   spawnFloat: FloatParticles['spawn'];
 }
 
-export type ChatChannel = 'space' | 'room' | 'whispers';
-
 export interface ChannelLog {
   messages: ChatMessage[];
   /** Missed while this channel was not on screen, plus every mention. */
@@ -86,7 +84,7 @@ export interface Chat {
  * events (from `signaling.subscribe`) are appended to their channel's log, and
  * reactions spawn a floating emoji instead of entering one. The server's
  * catch-up replay in a welcome merges silently into the same logs. Every sink of
- * an arrival lives here with the logs: saved history (`useChatLog`), images
+ * an arrival lives here with the logs: saved history (`useChatLogs`), images
  * (`useChatImages`), the cue, both unread badges, the mention toast and read-aloud.
  *
  * Identity is deliberately NOT resolved here: a message stores the sender's
@@ -110,8 +108,9 @@ export function useChat({
   const { subscribe, send, setMirror } = signaling;
 
   const [persist] = useSetting('chatHistoryPersist');
-  const spaceLog = useChatLog({ spaceId, logKey: spaceId ? SPACE_CHAT_KEY : null, enabled, persist });
-  const roomLog = useChatLog({ spaceId, logKey: roomId, enabled, persist });
+  const store = useChatLogs({ spaceId, roomId, enabled, persist });
+  const spaceLog = store.logs[SPACE_CHAT_KEY] ?? EMPTY_LOG;
+  const roomLog = roomId ? (store.logs[roomId] ?? EMPTY_LOG) : EMPTY_LOG;
   const [taskbarUnread, setTaskbarUnread] = useState(0);
 
   const [picked, setPicked] = useState<ChatChannel>('room');
@@ -147,26 +146,52 @@ export function useChat({
       ? crypto.randomUUID()
       : `${userIdRef.current}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-  const { append: appendSpace, merge: mergeSpace, deleteLocal: deleteSpace, clearView: clearSpace, setUnread: setSpaceUnread } = spaceLog;
-  const { append: appendRoom, merge: mergeRoom, deleteLocal: deleteRoom, clearView: clearRoomView, setUnread: setRoomUnread } = roomLog;
+  const { append, merge, markRead, deleteMessage, clear } = store;
 
-  // Built after useChatImages, which needs the whisper logs' own images first.
-  const queueImageRef = useRef<ChatImages['queueFromMessage']>(() => {});
   const previewKey = previewLog({ roomId, roomChatOff, spaceChatOff });
+  /**
+   * The only images this device will serve: ones IT posted that are still in a
+   * live buffer. Possessing a hash in the cache is not authorization to hand it
+   * out — the cache also holds images pulled from other people, in other rooms
+   * and other Spaces. Retracts for free on "Delete for me", a Space switch, chat
+   * being turned off, and the MAX_MESSAGES slice. A whisper's image goes only to
+   * its thread, unless the same image was also posted openly.
+   */
+  const ownImages = useMemo(() => {
+    const out = new Map<string, OwnChatImage>();
+    for (const t of store.threads) {
+      for (const m of t.messages) if (m.self && m.image) out.set(m.image.hash, { mime: m.image.mime, members: t.members });
+    }
+    for (const log of [spaceLog.messages, roomLog.messages]) {
+      for (const m of log) if (m.self && m.image) out.set(m.image.hash, { mime: m.image.mime });
+    }
+    return out;
+  }, [spaceLog.messages, roomLog.messages, store.threads]);
+  const [imageMode] = useSetting('chatImageDownload');
+  const { queueFromMessage, loadImage, probe, stateFor } = useChatImages({
+    send,
+    subscribe,
+    iceServers,
+    enabled,
+    mode: imageMode,
+    spaceId,
+    ownImages,
+  });
+
   const whispers = useWhispers({
     signaling,
     userId,
     displayName,
     spaceId,
     enabled,
-    persist,
+    store,
     previewKey,
     previewOnScreen: () => channelRef.current === (roomIdRef.current ? 'room' : 'space'),
     whispersOnScreen: () => channelRef.current === 'whispers',
     bumpTaskbar: () => setTaskbarUnread((c) => c + 1),
-    queueImage: (image, fromUserId) => queueImageRef.current(image, fromUserId),
+    queueImage: queueFromMessage,
   });
-  const { clear: clearWhispers, markOpenSeen, clearReveal, setOpenThread } = whispers;
+  const { markOpenSeen, clearReveal, setOpenThread } = whispers;
   // A reveal is read once, by the thread view's mount; leaving the tab must not replay it on return.
   useEffect(() => {
     if (channel !== 'whispers') clearReveal();
@@ -181,18 +206,18 @@ export function useChat({
 
   useWhisperKeyMirror(setMirror, enabled);
 
-  const clearView = useCallback(() => {
-    clearSpace();
-    clearRoomView();
-    clearWhispers();
-  }, [clearSpace, clearRoomView, clearWhispers]);
+  const clearView = useCallback(() => clear(), [clear]);
   useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearView(); }), [clearView]);
 
   // Opening the panel reads what the badge was counting, whoever opens it. So
   // does moving to a channel while it is open.
   const markSeen = useCallback(
-    (shown: ChatChannel) => (shown === 'whispers' ? markOpenSeen() : (shown === 'space' ? setSpaceUnread : setRoomUnread)(0)),
-    [markOpenSeen, setSpaceUnread, setRoomUnread],
+    (shown: ChatChannel) => {
+      if (shown === 'whispers') return markOpenSeen();
+      const key = shown === 'space' ? SPACE_CHAT_KEY : roomIdRef.current;
+      if (key) markRead(key);
+    },
+    [markOpenSeen, markRead],
   );
   useEffect(() => onSettingChange('chatVisible', (open) => { if (open) markSeen(channelRef.current); }), [markSeen]);
   useEffect(() => {
@@ -212,43 +237,13 @@ export function useChat({
     }
   }, [taskbarUnread, badgeOn]);
 
-  /**
-   * The only images this device will serve: ones IT posted that are still in a
-   * live buffer. Possessing a hash in the cache is not authorization to hand it
-   * out — the cache also holds images pulled from other people, in other rooms
-   * and other Spaces. Retracts for free on "Delete for me", a Space switch, chat
-   * being turned off, and the MAX_MESSAGES slice. A whisper's image goes only to
-   * its thread, unless the same image was also posted openly.
-   */
-  const ownImages = useMemo(() => {
-    const out = new Map<string, OwnChatImage>();
-    for (const t of whispers.threads) {
-      for (const m of t.messages) if (m.self && m.image) out.set(m.image.hash, { mime: m.image.mime, members: t.members });
-    }
-    for (const log of [spaceLog.messages, roomLog.messages]) {
-      for (const m of log) if (m.self && m.image) out.set(m.image.hash, { mime: m.image.mime });
-    }
-    return out;
-  }, [spaceLog.messages, roomLog.messages, whispers.threads]);
-  const [imageMode] = useSetting('chatImageDownload');
-  const { queueFromMessage, loadImage, probe, stateFor } = useChatImages({
-    send,
-    subscribe,
-    iceServers,
-    enabled,
-    mode: imageMode,
-    spaceId,
-    ownImages,
-  });
-  queueImageRef.current = queueFromMessage;
-
   // Probes every image in the logs; `probe` skips hashes it has asked about. This
   // is what resolves a RESTORED message whose bytes are still on disk: restored
   // images are deliberately never auto-pulled, so nothing else would mark them ready.
   useEffect(() => {
-    const all = [spaceLog.messages, roomLog.messages, ...whispers.threads.map((t) => t.messages)].flat();
+    const all = [spaceLog.messages, roomLog.messages, ...store.threads.map((t) => t.messages)].flat();
     probe(all.flatMap((m) => (m.image ? [m.image] : [])));
-  }, [spaceLog.messages, roomLog.messages, whispers.threads, probe]);
+  }, [spaceLog.messages, roomLog.messages, store.threads, probe]);
 
   // Inbound chat / reactions from other peers, and the catch-up replay in a welcome.
   useEffect(() => {
@@ -274,7 +269,8 @@ export function useChat({
               const m = replayToMessage(r, body, userIdRef.current, now);
               return [!m.self && mentionsSelf(m.text, nameRef.current, names) ? { ...m, mentioned: true } : m];
             });
-            (space ? mergeSpace : mergeRoom)(replayed);
+            const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
+            if (key) merge(key, replayed);
             for (const m of replayed) if (m.image && !m.self) queueFromMessage(m.image, m.userId);
           });
         }
@@ -293,6 +289,8 @@ export function useChat({
 
       const space = msg.scope === 'space';
       receiveLine(msg, space ? 'space' : 'room', (body) => {
+        const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
+        if (!key) return;
         const peers = peersOf(space);
         const peerNames = peers.map((p) => p.displayName).filter(Boolean);
         const mentioned = mentionsSelf(body.text, nameRef.current, peerNames);
@@ -319,13 +317,12 @@ export function useChat({
           voicePreference: peer?.voicePreference ?? '',
           ...(image ? { image } : {}),
         };
-        (space ? appendSpace : appendRoom)(message);
-        const focused = document.hasFocus();
-        if (!focused) setTaskbarUnread((c) => c + 1);
         // A mention counts even with its channel on screen — that's the point of
         // being pinged. Everything else only counts while the channel is hidden.
         const shown = readSetting('chatVisible') && channelRef.current === (space ? 'space' : 'room');
-        if (mentioned || !shown) (space ? setSpaceUnread : setRoomUnread)((c) => c + 1);
+        append(key, message, mentioned || !shown);
+        const focused = document.hasFocus();
+        if (!focused) setTaskbarUnread((c) => c + 1);
         // Chat has no OS notification of its own (it would be far too noisy), but
         // being named directly while you're in another window is exactly the case
         // that warrants one.
@@ -335,7 +332,7 @@ export function useChat({
       });
     };
     return subscribe(handle);
-  }, [subscribe, spawnFloat, queueFromMessage, appendSpace, appendRoom, mergeSpace, mergeRoom, setSpaceUnread, setRoomUnread]);
+  }, [subscribe, spawnFloat, queueFromMessage, append, merge]);
 
   const sendChat = useCallback(
     (text: string, replyTo?: string, image?: ChatImageMeta) => {
@@ -360,10 +357,12 @@ export function useChat({
         send({ type: 'chat', mid: message.id, box, ...(space ? { scope: 'space' as const } : {}) }),
       );
       if (!sealing) return;
-      (space ? appendSpace : appendRoom)(message);
+      const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
+      if (!key) return;
+      append(key, message, false);
       speakChat(message);
     },
-    [send, appendSpace, appendRoom],
+    [send, append],
   );
 
   const react = useCallback(
@@ -375,35 +374,29 @@ export function useChat({
   );
 
   // A preview's id is its whisper's, so deleting one from a room log deletes the whisper.
-  const { deleteMessage: deleteWhisper } = whispers;
-  const deleteLocal = useCallback(
-    (id: string) => {
-      if (!deleteWhisper(id)) (channelRef.current === 'space' ? deleteSpace : deleteRoom)(id);
-    },
-    [deleteSpace, deleteRoom, deleteWhisper],
-  );
+  const deleteLocal = useCallback((id: string) => void deleteMessage(id), [deleteMessage]);
 
   // Each log as shown: its own lines, plus the whispers that previewed in it.
   const withPreviews = (log: ChatMessage[], key: string | null): ChatMessage[] => {
-    const previews = key ? whispers.threads.flatMap((t) => t.messages.filter((m) => m.shownIn === key)) : [];
+    const previews = key ? store.threads.flatMap((t) => t.messages.filter((m) => m.shownIn === key)) : [];
     return previews.length ? mergeChatMessages(log, previews) : log;
   };
   const spaceMessages = useMemo(
     () => withPreviews(spaceLog.messages, SPACE_CHAT_KEY),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spaceLog.messages, whispers.threads],
+    [spaceLog.messages, store.threads],
   );
   const roomMessages = useMemo(
     () => withPreviews(roomLog.messages, roomId),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roomLog.messages, whispers.threads, roomId],
+    [roomLog.messages, store.threads, roomId],
   );
 
   // The live buffer has to go too when it is this room: it is still on screen,
   // and its next save would write the erased messages straight back.
   const clearRoom = (id: string): void => {
     if (!spaceId) return;
-    if (id === roomId) clearRoomView();
+    if (id === roomId) clear(id);
     void window.chickadee?.chatHistory?.clear(spaceId, id);
   };
 

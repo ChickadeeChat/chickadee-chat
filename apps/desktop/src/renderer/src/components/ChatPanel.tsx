@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ImagePlus } from 'lucide-react';
 import { MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from '@chickadee/shared';
-import { REPLY_EXCERPT_LEN, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
+import { REPLY_EXCERPT_LEN, type ChatChannel, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
 import { nameKey } from '../lib/chatText';
@@ -19,7 +19,6 @@ import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContex
 import { ChatSearchBar } from './chat/ChatSearchBar';
 import { ImageLightbox } from './chat/ImageLightbox';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
-import type { ChatChannel } from '../hooks/useChat';
 import { copyText } from '../lib/clipboard';
 import type { ComposerState } from '../lib/composerState';
 import { threadMembers } from '../lib/whisper';

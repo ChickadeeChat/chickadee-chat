@@ -1,4 +1,4 @@
-import type { ChatChannel } from '../hooks/useChat';
+import type { ChatChannel } from './chatTypes';
 import type { WhisperUnreachable } from './spaceCipher';
 
 /** What the chat composer is: typeable, a refusal that keeps the log readable, or the field for the missing key. */

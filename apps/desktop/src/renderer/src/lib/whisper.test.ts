@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPACE_CHAT_KEY } from '../hooks/useChatLog';
+import { SPACE_CHAT_KEY } from './chatTypes';
 import {
   parseWhisperCommand,
   previewLog,

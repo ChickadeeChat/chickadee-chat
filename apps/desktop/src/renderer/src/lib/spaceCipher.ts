@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { ChatBody, ServerMessage } from '@chickadee/shared';
-import { SPACE_CHAT_KEY } from '../hooks/useChatLog';
+import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
 import {
   lineAad,

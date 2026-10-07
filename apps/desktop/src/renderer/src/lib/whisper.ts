@@ -1,5 +1,5 @@
 import { WHISPER_LOG_PREFIX } from '@chickadee/shared';
-import { SPACE_CHAT_KEY } from '../hooks/useChatLog';
+import { SPACE_CHAT_KEY } from './chatTypes';
 
 /**
  * A thread is the set of people in it besides you, so one set of people is one

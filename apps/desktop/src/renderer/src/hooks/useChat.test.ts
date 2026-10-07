@@ -2,10 +2,9 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta, NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
-import type { ChatMessage } from '../lib/chatTypes';
+import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
 import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey, whisperAad } from '../lib/chatCrypto';
 import { resetToasts, readToasts } from '../lib/toasts';
-import { SPACE_CHAT_KEY } from './useChatLog';
 import type { ChatImagesArgs } from './useChatImages';
 
 const playCue = vi.fn((..._a: unknown[]) => true);
@@ -777,6 +776,16 @@ describe('chat: whispers', () => {
     act(() => result.current.deleteLocal('w1'));
     expect(result.current.whispers.threads).toEqual([]);
     expect(result.current.room.messages).toEqual([]);
+  });
+
+  it('keeps live threads and their previews when history is switched on', async () => {
+    writeSetting('chatHistoryPersist', false);
+    const { result } = mount();
+    await whisper();
+    act(() => writeSetting('chatHistoryPersist', true));
+    await act(async () => {});
+    expect(result.current.whispers.threads.map((t) => t.key)).toEqual([ADA_KEY]);
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['w1']);
   });
 
   it("restores a Space's saved threads, previews included", async () => {

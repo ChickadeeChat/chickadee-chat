@@ -1,22 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatBody, ChatImageMeta, PersistedSettings } from '@chickadee/shared';
-import { MAX_MESSAGES, type ChatMessage } from '../lib/chatTypes';
-import { mergeChatMessages } from '../lib/chatMerge';
 import { notify } from '../lib/notify';
 import { readPresence } from '../lib/presence';
 import { readSetting, writeSetting } from '../lib/settings';
 import { playCue } from '../lib/sfx';
 import * as cipher from '../lib/spaceCipher';
 import { threadKey, threadMembers, threadPrefKey, whisperLogKey } from '../lib/whisper';
-import { SAVE_WINDOW_MS, toStored } from './useChatPersistence';
+import type { ChatLogs, WhisperThread } from './useChatLogs';
 import type { Signaling } from './useSignaling';
 
-export interface WhisperThread {
-  key: string;
-  members: string[];
-  messages: ChatMessage[];
-  unread: number;
-}
+export type { WhisperThread };
 
 export interface Whispers {
   /** Newest activity first. */
@@ -38,11 +31,8 @@ export interface Whispers {
   deleteThread: (key: string) => void;
   /** Hides the thread from the list, log kept, until its next message or until it is opened. */
   closeThread: (key: string) => void;
-  /** Drops one whisper on this device; false when no thread holds it. */
-  deleteMessage: (id: string) => boolean;
   /** The open thread is on screen: whatever it counted is read. */
   markOpenSeen: () => void;
-  clear: () => void;
 }
 
 interface UseWhispersArgs {
@@ -51,7 +41,8 @@ interface UseWhispersArgs {
   displayName: string;
   spaceId: string | null;
   enabled: boolean;
-  persist: boolean;
+  /** Holds every thread's log; this hook owns their arrival, sending and prefs. */
+  store: ChatLogs;
   /** The log a whisper previews in right now (`previewLog`), or null. */
   previewKey: string | null;
   /** Whether that preview log is the channel on screen in an open panel. */
@@ -74,9 +65,9 @@ export function patchThreadPref(spaceId: string, key: string, patch: PersistedSe
 }
 
 /**
- * Whisper threads for the live Space: one log per set of people, each saved to
- * chat history under its own key, and the inbound `whisper` with every sink chat
- * has but read-aloud, which would play a secret through the speakers.
+ * Whisper threads for the live Space, held in the log store under their saved
+ * keys: the inbound `whisper` with every sink chat has but read-aloud, which
+ * would play a secret through the speakers, sending, and per-thread prefs.
  */
 export function useWhispers({
   signaling,
@@ -84,7 +75,7 @@ export function useWhispers({
   displayName,
   spaceId,
   enabled,
-  persist,
+  store,
   previewKey,
   previewOnScreen,
   whispersOnScreen,
@@ -92,8 +83,7 @@ export function useWhispers({
   queueImage,
 }: UseWhispersArgs): Whispers {
   const { subscribe, send } = signaling;
-  const [logs, setLogs] = useState<Record<string, ChatMessage[]>>({});
-  const [unread, setUnread] = useState<Record<string, number>>({});
+  const { append, markRead, drop } = store;
   const [openThread, setOpenThreadState] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ thread: string; id: string } | null>(null);
   const [lastReceived, setLastReceived] = useState<string | null>(null);
@@ -101,75 +91,17 @@ export function useWhispers({
   const to = toFor.spaceId === spaceId ? toFor.to : NO_RECIPIENTS;
   const setTo = useCallback((next: string[]): void => setToFor({ spaceId: latest.current.spaceId, to: next }), []);
 
-  const latest = useRef({ userId, displayName, spaceId, enabled, persist, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, queueImage });
-  latest.current = { userId, displayName, spaceId, enabled, persist, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, queueImage };
+  const latest = useRef({ userId, displayName, spaceId, enabled, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, queueImage });
+  latest.current = { userId, displayName, spaceId, enabled, previewKey, previewOnScreen, whispersOnScreen, bumpTaskbar, queueImage };
   const openRef = useRef(openThread);
   openRef.current = openThread;
-  const logsRef = useRef(logs);
-  logsRef.current = logs;
-
-  // A save REPLACES a thread's log, so nothing is written until the Space's saved threads are back.
-  const loadedRef = useRef<string | null>(null);
-  const dirtyRef = useRef(new Set<string>());
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const flush = useCallback((): void => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = null;
-    const space = loadedRef.current;
-    const dirty = [...dirtyRef.current];
-    dirtyRef.current.clear();
-    if (!space || !latest.current.persist || !latest.current.enabled) return;
-    for (const key of dirty) {
-      window.chickadee?.chatHistory?.save(space, whisperLogKey(key), (logsRef.current[key] ?? []).map(toStored));
-    }
-  }, []);
-
-  const scheduleSave = useCallback(
-    (key: string): void => {
-      dirtyRef.current.add(key);
-      if (loadedRef.current) timerRef.current ??= setTimeout(flush, SAVE_WINDOW_MS);
-    },
-    [flush],
-  );
-
-  const append = useCallback(
-    (key: string, message: ChatMessage): void => {
-      setLogs((all) => ({ ...all, [key]: [...(all[key] ?? []), message].slice(-MAX_MESSAGES) }));
-      scheduleSave(key);
-    },
-    [scheduleSave],
-  );
+  const logsRef = useRef(store.logs);
+  logsRef.current = store.logs;
 
   useEffect(() => {
-    setLogs({});
-    setUnread({});
     setOpenThreadState(null);
     setLastReceived(null);
-    dirtyRef.current.clear();
-    loadedRef.current = null;
-    if (!enabled || !persist || !spaceId) return;
-    let cancelled = false;
-    void window.chickadee?.chatHistory
-      ?.loadWhispers(spaceId)
-      .then((saved) => {
-        if (cancelled) return;
-        setLogs((live) => {
-          const out = { ...live };
-          for (const [key, messages] of Object.entries(saved)) out[key] = mergeChatMessages(out[key] ?? [], messages);
-          return out;
-        });
-        loadedRef.current = spaceId;
-        if (dirtyRef.current.size > 0) timerRef.current ??= setTimeout(flush, SAVE_WINDOW_MS);
-      })
-      .catch(() => {
-        // No restore means no saving either: never write over a log that could not be read.
-      });
-    return () => {
-      cancelled = true;
-      flush();
-    };
-  }, [spaceId, enabled, persist, flush]);
+  }, [spaceId, enabled]);
 
   useEffect(
     () =>
@@ -184,7 +116,10 @@ export function useWhispers({
           const now = latest.current;
           const sender = readPresence().spacePresence.find((p) => p.peer.id === msg.from)?.peer;
           const name = sender?.displayName ?? 'Someone';
-          append(key, {
+          const seen =
+            readSetting('chatVisible') &&
+            ((now.whispersOnScreen() && openRef.current === key) || (!!now.previewKey && now.previewOnScreen()));
+          append(whisperLogKey(key), {
             id: msg.mid,
             userId: msg.userId,
             senderName: name,
@@ -196,12 +131,8 @@ export function useWhispers({
             ...(body.replyTo ? { replyTo: body.replyTo } : {}),
             ...(body.image ? { image: body.image } : {}),
             ...(now.previewKey ? { shownIn: now.previewKey } : {}),
-          });
+          }, !seen);
           setLastReceived(key);
-          const seen =
-            readSetting('chatVisible') &&
-            ((now.whispersOnScreen() && openRef.current === key) || (!!now.previewKey && now.previewOnScreen()));
-          if (!seen) setUnread((u) => ({ ...u, [key]: (u[key] ?? 0) + 1 }));
           if (body.image) now.queueImage(body.image, msg.userId);
           // Muted keeps the badge and the dot; only what interrupts goes quiet.
           if (readSetting('whisperThreadPrefs')[threadPrefKey(spaceId, key)]?.muted) return;
@@ -226,7 +157,7 @@ export function useWhispers({
       const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
       const undelivered = cipher.sendWhisper(to, id, body, (sealed) => send({ type: 'whisper', to, mid: id, ...sealed }));
       if (!undelivered) return;
-      append(key, {
+      append(whisperLogKey(key), {
         id,
         userId: now.userId,
         senderName: now.displayName,
@@ -238,7 +169,7 @@ export function useWhispers({
         ...(image ? { image } : {}),
         ...(now.previewKey ? { shownIn: now.previewKey } : {}),
         ...(undelivered.length ? { undelivered } : {}),
-      });
+      }, false);
     },
     [send, append],
   );
@@ -249,64 +180,35 @@ export function useWhispers({
     setOpenThreadState(key);
     setReveal(key && revealId ? { thread: key, id: revealId } : null);
     if (!key) return;
-    setUnread((u) => (u[key] ? { ...u, [key]: 0 } : u));
+    markRead(whisperLogKey(key));
     const { spaceId } = latest.current;
     if (spaceId && readSetting('whisperThreadPrefs')[threadPrefKey(spaceId, key)]?.closedAt) patchThreadPref(spaceId, key, { closedAt: undefined });
-  }, []);
+  }, [markRead]);
 
   const closeThread = useCallback((key: string): void => {
-    const last = logsRef.current[key]?.at(-1);
+    const last = logsRef.current[whisperLogKey(key)]?.messages.at(-1);
     const { spaceId } = latest.current;
     if (!last || !spaceId) return;
     patchThreadPref(spaceId, key, { closedAt: last.at });
-    setUnread((u) => (u[key] ? { ...u, [key]: 0 } : u));
-  }, []);
+    markRead(whisperLogKey(key));
+  }, [markRead]);
 
   const markOpenSeen = useCallback((): void => {
     const key = openRef.current;
-    if (key) setUnread((u) => (u[key] ? { ...u, [key]: 0 } : u));
-  }, []);
+    if (key) markRead(whisperLogKey(key));
+  }, [markRead]);
 
   const deleteThread = useCallback(
     (key: string): void => {
-      setLogs((all) => {
-        const { [key]: _gone, ...rest } = all;
-        return rest;
-      });
-      setUnread((u) => ({ ...u, [key]: 0 }));
+      drop(whisperLogKey(key));
       setOpenThreadState((open) => (open === key ? null : open));
-      scheduleSave(key);
       if (latest.current.spaceId) patchThreadPref(latest.current.spaceId, key, null);
     },
-    [scheduleSave],
+    [drop],
   );
 
-  const deleteMessage = useCallback(
-    (id: string): boolean => {
-      const key = Object.keys(logsRef.current).find((k) => logsRef.current[k]!.some((m) => m.id === id));
-      if (!key) return false;
-      setLogs((all) => ({ ...all, [key]: (all[key] ?? []).filter((m) => m.id !== id) }));
-      scheduleSave(key);
-      return true;
-    },
-    [scheduleSave],
-  );
-
-  const clear = useCallback((): void => {
-    setLogs({});
-    setUnread({});
-    dirtyRef.current.clear();
-  }, []);
-
-  const threads = useMemo(
-    () =>
-      Object.entries(logs)
-        .filter(([, messages]) => messages.length > 0)
-        .map(([key, messages]) => ({ key, members: threadMembers(key), messages, unread: unread[key] ?? 0 }))
-        .sort((a, b) => b.messages.at(-1)!.at - a.messages.at(-1)!.at),
-    [logs, unread],
-  );
-  const total = useMemo(() => Object.values(unread).reduce((n, c) => n + c, 0), [unread]);
+  const { threads } = store;
+  const total = useMemo(() => threads.reduce((n, t) => n + t.unread, 0), [threads]);
 
   return {
     threads,
@@ -321,8 +223,6 @@ export function useWhispers({
     send: sendWhisper,
     deleteThread,
     closeThread,
-    deleteMessage,
     markOpenSeen,
-    clear,
   };
 }

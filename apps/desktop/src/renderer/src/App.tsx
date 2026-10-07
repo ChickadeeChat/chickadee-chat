@@ -21,7 +21,6 @@ import { atRoomQuota, clickRoom, createRoom, leaveRoom } from './lib/currentRoom
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useChat } from './hooks/useChat';
-import { SPACE_CHAT_KEY } from './hooks/useChatLog';
 import { showToast } from './lib/toasts';
 import { composerState } from './lib/composerState';
 import { moveRoom } from './lib/spaceOps';
@@ -76,7 +75,7 @@ import { PeerTile } from './components/PeerTile';
 import { ScreenView } from './components/ScreenView';
 import { ChatPanel } from './components/ChatPanel';
 import { SoundboardPanel, type SoundboardBlock } from './components/SoundboardPanel';
-import type { ChatIdentity, ChatMessage } from './lib/chatTypes';
+import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from './lib/chatTypes';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './components/chat/WhispersHome';
 import { useWhisperCandidates } from './hooks/useWhisperCandidates';
 import { threadKey, threadMembers } from './lib/whisper';

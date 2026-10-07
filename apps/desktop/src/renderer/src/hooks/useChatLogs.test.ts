@@ -1,0 +1,269 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
+import { whisperLogKey } from '../lib/whisper';
+import { useChatLogs } from './useChatLogs';
+
+const SPACE = 'space-1';
+const THREAD = whisperLogKey('["user-ada"]');
+const history = { load: vi.fn(), loadWhispers: vi.fn(), save: vi.fn(), clear: vi.fn() };
+
+beforeAll(() => {
+  window.chickadee = { chatHistory: history } as unknown as typeof window.chickadee;
+});
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  history.load.mockResolvedValue([]);
+  history.loadWhispers.mockResolvedValue({});
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const msg = (id: string, at = 1): ChatMessage => ({ id, userId: 'user-ada', senderName: 'Ada', text: id, at, self: false });
+/** Saved before anything live arrived. */
+const old = (id: string): ChatMessage => msg(id, 0);
+
+type Props = Parameters<typeof useChatLogs>[0];
+
+function mount(initial: Partial<Props> = {}) {
+  return renderHook((p: Partial<Props>) => useChatLogs({ spaceId: SPACE, roomId: null, enabled: true, persist: true, ...p }), {
+    initialProps: initial,
+  });
+}
+
+/** Lets timers run and any answered load land. */
+const flush = (ms = 0): Promise<void> =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+
+/** A load the test answers when it chooses: the window the restore-before-save rule lives in. */
+function deferred<T>() {
+  let answer!: (value: T) => void;
+  let fail!: (err: Error) => void;
+  const promise = new Promise<T>((resolve, reject) => {
+    answer = resolve;
+    fail = reject;
+  });
+  return { promise, answer: (v: T) => act(async () => answer(v)), fail: () => act(async () => fail(new Error('unreadable'))) };
+}
+
+function deferLoad(key: string) {
+  const d = deferred<ChatMessage[]>();
+  history.load.mockImplementation((_space: string, k: string) => (k === key ? d.promise : Promise.resolve([])));
+  return d;
+}
+
+const saves = (): unknown[][] => history.save.mock.calls;
+
+/** In a room whose (empty) saved log has landed, with the save that follows it written and forgotten. */
+async function mountIn(roomId: string) {
+  const view = mount({ roomId });
+  await flush(1500);
+  history.save.mockClear();
+  return view;
+}
+
+describe('chat history: a key is written only once its saved log is back', () => {
+  it('never writes a room it leaves before its saved log is back', async () => {
+    const load = deferLoad('room-b');
+    const { result, rerender } = mount({ roomId: 'room-b' });
+    act(() => result.current.append('room-b', msg('m1'), false));
+    rerender({ roomId: null });
+    await load.answer([old('h1')]);
+    await flush(5000);
+    expect(saves()).toEqual([]);
+    expect(result.current.logs['room-b']).toBeUndefined();
+  });
+
+  it('writes nothing while the load is out, then the room with what arrived meanwhile', async () => {
+    const load = deferLoad('room-b');
+    const { result } = mount({ roomId: 'room-b' });
+    act(() => result.current.append('room-b', msg('m1'), false));
+    await flush(5000);
+    expect(saves()).toEqual([]);
+
+    await load.answer([old('h1')]);
+    expect(result.current.logs['room-b']!.messages.map((m) => m.id)).toEqual(['h1', 'm1']);
+    await flush(1500);
+    expect(history.save).toHaveBeenLastCalledWith(SPACE, 'room-b', [old('h1'), msg('m1')]);
+  });
+
+  it('never writes a room whose saved log could not be read', async () => {
+    const load = deferLoad('room-b');
+    const { result, rerender } = mount({ roomId: 'room-b' });
+    await load.fail();
+    act(() => result.current.append('room-b', msg('m1'), false));
+    await flush(5000);
+    rerender({ roomId: null });
+    expect(saves()).toEqual([]);
+  });
+
+  it('holds a not-yet-loaded room back while a loaded key is written', async () => {
+    const load = deferLoad('room-b');
+    const { result } = mount({ roomId: 'room-b' });
+    await flush();
+    act(() => {
+      result.current.append('room-b', msg('m1'), false);
+      result.current.append(SPACE_CHAT_KEY, msg('s1'), false);
+    });
+    await flush(5000);
+    expect(saves()).toEqual([[SPACE, SPACE_CHAT_KEY, [msg('s1')]]]);
+    await load.answer([]);
+    await flush(1500);
+    expect(saves()).toHaveLength(2);
+  });
+
+  it('holds a whisper thread back until the Space saved threads are back', async () => {
+    const saved = deferred<Record<string, ChatMessage[]>>();
+    history.loadWhispers.mockReturnValue(saved.promise);
+    const { result } = mount();
+    await flush();
+    act(() => result.current.append(THREAD, msg('w1'), true));
+    await flush(5000);
+    expect(saves()).toEqual([]);
+
+    await saved.answer({ '["user-ada"]': [old('h1')] });
+    expect(result.current.logs[THREAD]!.messages.map((m) => m.id)).toEqual(['h1', 'w1']);
+    expect(result.current.logs[THREAD]!.unread).toBe(1);
+    await flush(1500);
+    expect(saves()).toEqual([[SPACE, THREAD, [old('h1'), msg('w1')]]]);
+  });
+
+  it('writes the room being left under its own name, at once', async () => {
+    const { result, rerender } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), false));
+    rerender({ roomId: 'room-b' });
+    expect(saves()).toEqual([[SPACE, 'room-a', [msg('a1')]]]);
+    expect(result.current.logs['room-a']).toBeUndefined();
+    await flush(5000);
+    expect(saves()).toHaveLength(1);
+  });
+
+  it('writes nothing once persistence is switched off, since that erased the stored logs', async () => {
+    const { result, rerender } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), false));
+    rerender({ roomId: 'room-a', persist: false });
+    await flush(5000);
+    expect(saves()).toEqual([]);
+  });
+
+  it('flushes every dirty key of the old Space once when the Space changes', async () => {
+    const { result, rerender } = await mountIn('room-a');
+    act(() => {
+      result.current.append(SPACE_CHAT_KEY, msg('s1'), false);
+      result.current.append('room-a', msg('a1'), false);
+      result.current.append(THREAD, msg('w1'), false);
+    });
+    rerender({ roomId: 'room-a', spaceId: 'space-2' });
+    expect(saves().map(([space, key]) => [space, key]).sort()).toEqual(
+      [[SPACE, SPACE_CHAT_KEY], [SPACE, 'room-a'], [SPACE, THREAD]].sort(),
+    );
+    await flush(5000);
+    expect(saves()).toHaveLength(3);
+    expect(result.current.logs).toEqual({});
+  });
+});
+
+describe('chat history: what reaches main, and when', () => {
+  it('hands a burst to main as one save, a window after its first message', async () => {
+    const { result } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), false));
+    await flush(100);
+    act(() => result.current.append('room-a', msg('a2'), false));
+    await flush(100);
+    act(() => result.current.append('room-a', msg('a3'), false));
+    await flush(1299);
+    expect(saves()).toEqual([]);
+    await flush(1);
+    expect(saves()).toEqual([[SPACE, 'room-a', [msg('a1'), msg('a2'), msg('a3')]]]);
+  });
+
+  it('saves a steady stream once a window, so nothing waits for a pause', async () => {
+    const { result } = await mountIn('room-a');
+    for (let i = 0; i < 6; i += 1) {
+      act(() => result.current.append('room-a', msg(`a${i}`), false));
+      await flush(500);
+    }
+    expect(saves().map(([, , written]) => (written as ChatMessage[]).length)).toEqual([3, 6]);
+  });
+
+  it('writes the room at once when leaving it, without waiting out the window', async () => {
+    const { result, rerender } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), false));
+    rerender({ roomId: null });
+    expect(saves()).toEqual([[SPACE, 'room-a', [msg('a1')]]]);
+    await flush(5000);
+    expect(saves()).toHaveLength(1);
+  });
+});
+
+describe('chat logs: the keyed store', () => {
+  it('keeps `threads` identical when a room or Space line arrives', async () => {
+    const { result } = await mountIn('room-a');
+    act(() => result.current.append(THREAD, msg('w1'), true));
+    const before = result.current.threads;
+    expect(before.map((t) => [t.key, t.unread])).toEqual([['["user-ada"]', 1]]);
+    act(() => result.current.append('room-a', msg('a1'), false));
+    act(() => result.current.append(SPACE_CHAT_KEY, msg('s1'), true));
+    expect(result.current.threads).toBe(before);
+  });
+
+  it('merges saved logs into live ones when persistence is switched on, emptying nothing', async () => {
+    history.load.mockImplementation((_space: string, key: string) => Promise.resolve(key === 'room-a' ? [old('h1')] : []));
+    history.loadWhispers.mockResolvedValue({ '["user-ada"]': [old('hw')] });
+    const { result, rerender } = mount({ roomId: 'room-a', persist: false });
+    await flush();
+    act(() => {
+      result.current.append('room-a', msg('a1'), false);
+      result.current.append(THREAD, msg('w1'), true);
+    });
+    const live = result.current.logs['room-a'];
+    rerender({ roomId: 'room-a', persist: true });
+    expect(result.current.logs['room-a']).toBe(live);
+    await flush(1500);
+    expect(result.current.logs['room-a']!.messages.map((m) => m.id)).toEqual(['h1', 'a1']);
+    expect(result.current.logs[THREAD]!.messages.map((m) => m.id)).toEqual(['hw', 'w1']);
+    expect(result.current.logs[THREAD]!.unread).toBe(1);
+    expect(result.current.threads).toHaveLength(1);
+    expect(saves().map(([, key]) => key).sort()).toEqual(['room-a', THREAD].sort());
+  });
+
+  it('deleteMessage removes an id from every entry holding it and reports whether any did', async () => {
+    const { result } = await mountIn('room-a');
+    act(() => {
+      result.current.append('room-a', msg('x'), false);
+      result.current.append(THREAD, msg('x'), false);
+    });
+    let hit = false;
+    act(() => void (hit = result.current.deleteMessage('x')));
+    expect(hit).toBe(true);
+    expect(result.current.logs['room-a']!.messages).toEqual([]);
+    act(() => void (hit = result.current.deleteMessage('x')));
+    expect(hit).toBe(false);
+  });
+
+  it('clear forgets the dirty mark, so a cleared log is not written back', async () => {
+    const { result } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), true));
+    act(() => result.current.clear());
+    await flush(5000);
+    expect(saves()).toEqual([]);
+    expect(result.current.logs).toEqual({});
+  });
+
+  it('drop saves a removed thread as empty', async () => {
+    const { result } = await mountIn('room-a');
+    act(() => result.current.append(THREAD, msg('w1'), false));
+    await flush(1500);
+    history.save.mockClear();
+    act(() => result.current.drop(THREAD));
+    await flush(1500);
+    expect(saves()).toEqual([[SPACE, THREAD, []]]);
+    expect(result.current.threads).toEqual([]);
+  });
+});

@@ -68,6 +68,11 @@ export interface ChatIdentity {
   role?: 'owner' | 'moderator' | null;
 }
 
+/** The Space channel's saved-history key; room ids are [a-z0-9-] slugs, so it cannot collide with one. */
+export const SPACE_CHAT_KEY = '__space__';
+
+export type ChatChannel = 'space' | 'room' | 'whispers';
+
 /** Cap on retained chat history — bounds the JS array and the DOM (rows render 1:1). */
 export const MAX_MESSAGES = 400;
 
