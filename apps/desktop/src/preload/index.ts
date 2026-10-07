@@ -77,7 +77,7 @@ const api = {
   appVersion: config.appVersion,
   saveSettings: invoker('chickadee:save-settings'),
   writeClipboard: invoker('chickadee:write-clipboard'),
-  readClipboard: invoker('chickadee:read-clipboard'),
+  edit: invoker('chickadee:edit'),
   platform: process.platform,
   /** Sandbox-safe replacement for the deprecated File.path — resolves the real filesystem path backing an OS-dragged File (e.g. dropped from Explorer). '' for a File with no backing path. */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),

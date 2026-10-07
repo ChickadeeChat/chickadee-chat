@@ -285,7 +285,9 @@ app.whenReady().then(() => {
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);
   });
-  handleInvoke('chickadee:read-clipboard', () => clipboard.readText());
+  handleInvoke('chickadee:edit', (e, action: 'cut' | 'copy' | 'paste') => {
+    if (action === 'cut' || action === 'copy' || action === 'paste') e.sender[action]();
+  });
   handleInvoke('chickadee:set-badge', (_e, count: number, dataUrl: string | null) => {
     if (process.platform === 'darwin') {
       app.setBadgeCount(count);

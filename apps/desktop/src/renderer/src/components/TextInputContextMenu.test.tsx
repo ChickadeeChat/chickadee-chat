@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { ChatInputContextMenu } from './ChatInputContextMenu';
+import { TextInputContextMenu } from './TextInputContextMenu';
 
 afterEach(cleanup);
 
 const baseProps = {
-  menu: { x: 10, y: 20, hasSelection: false },
-  onCut: vi.fn(),
-  onCopy: vi.fn(),
-  onPaste: vi.fn(),
+  menu: { x: 10, y: 20, canCut: false, canCopy: false, canPaste: true },
+  onAction: vi.fn(),
   onClose: vi.fn(),
 };
 
@@ -21,9 +19,9 @@ const itemNamed = (c: HTMLElement, text: string): HTMLButtonElement =>
     b.textContent?.includes(text),
   )!;
 
-describe('ChatInputContextMenu', () => {
+describe('TextInputContextMenu', () => {
   it('renders Cut, Copy, Paste items with their shortcuts', () => {
-    const { container } = render(<ChatInputContextMenu {...baseProps} />);
+    const { container } = render(<TextInputContextMenu {...baseProps} />);
     const shortcuts = Array.from(container.querySelectorAll('.menu-item__shortcut')).map(
       (s) => s.textContent,
     );
@@ -32,50 +30,54 @@ describe('ChatInputContextMenu', () => {
   });
 
   it('disables Cut and Copy when there is no text selection', () => {
-    const { container } = render(<ChatInputContextMenu {...baseProps} />);
+    const { container } = render(<TextInputContextMenu {...baseProps} />);
     expect(itemNamed(container, 'Cut').disabled).toBe(true);
     expect(itemNamed(container, 'Copy').disabled).toBe(true);
     expect(itemNamed(container, 'Paste').disabled).toBe(false);
   });
 
-  it('enables Cut and Copy when hasSelection is true', () => {
+  it('enables Cut and Copy when they are allowed', () => {
     const { container } = render(
-      <ChatInputContextMenu {...baseProps} menu={{ x: 10, y: 20, hasSelection: true }} />,
+      <TextInputContextMenu {...baseProps} menu={{ x: 10, y: 20, canCut: true, canCopy: true, canPaste: true }} />,
     );
     expect(itemNamed(container, 'Cut').disabled).toBe(false);
     expect(itemNamed(container, 'Copy').disabled).toBe(false);
     expect(itemNamed(container, 'Paste').disabled).toBe(false);
   });
 
+  it('disables Paste when canPaste is false', () => {
+    const { container } = render(
+      <TextInputContextMenu {...baseProps} menu={{ x: 10, y: 20, canCut: false, canCopy: true, canPaste: false }} />,
+    );
+    expect(itemNamed(container, 'Paste').disabled).toBe(true);
+    expect(itemNamed(container, 'Copy').disabled).toBe(false);
+  });
+
   it('fires callbacks and closes on item click', () => {
-    const onCut = vi.fn();
-    const onCopy = vi.fn();
-    const onPaste = vi.fn();
+    const onAction = vi.fn();
     const onClose = vi.fn();
 
     const { container } = render(
-      <ChatInputContextMenu
+      <TextInputContextMenu
         {...baseProps}
-        menu={{ x: 10, y: 20, hasSelection: true }}
-        onCut={onCut}
-        onCopy={onCopy}
-        onPaste={onPaste}
+        menu={{ x: 10, y: 20, canCut: true, canCopy: true, canPaste: true }}
+        onAction={onAction}
         onClose={onClose}
       />,
     );
 
     fireEvent.click(itemNamed(container, 'Cut'));
-    expect(onCut).toHaveBeenCalledOnce();
+    expect(onAction).toHaveBeenLastCalledWith('cut');
     expect(onClose).toHaveBeenCalledOnce();
 
     onClose.mockClear();
     fireEvent.click(itemNamed(container, 'Copy'));
-    expect(onCopy).toHaveBeenCalledOnce();
+    expect(onAction).toHaveBeenLastCalledWith('copy');
     expect(onClose).toHaveBeenCalledOnce();
 
     onClose.mockClear();
     fireEvent.click(itemNamed(container, 'Paste'));
-    expect(onPaste).toHaveBeenCalledOnce();
+    expect(onAction).toHaveBeenLastCalledWith('paste');
     expect(onClose).toHaveBeenCalledOnce();
   });
 });

@@ -1,42 +1,38 @@
 import { ClipboardPaste, Copy, Scissors } from 'lucide-react';
-import { ContextMenu } from '../ContextMenu';
+import { ContextMenu } from './ContextMenu';
 
-export interface ChatInputMenuTarget {
+export type TextEditAction = 'cut' | 'copy' | 'paste';
+
+export interface TextInputMenuTarget {
   x: number;
   y: number;
-  hasSelection: boolean;
+  canCut: boolean;
+  canCopy: boolean;
+  canPaste: boolean;
 }
 
-interface ChatInputContextMenuProps {
-  menu: ChatInputMenuTarget;
-  onCut: () => void;
-  onCopy: () => void;
-  onPaste: () => void;
+interface TextInputContextMenuProps {
+  menu: TextInputMenuTarget;
+  onAction: (action: TextEditAction) => void;
   onClose: () => void;
 }
 
-/** Right-click context menu for the chat message input box (Cut / Copy / Paste). */
-export function ChatInputContextMenu({
-  menu,
-  onCut,
-  onCopy,
-  onPaste,
-  onClose,
-}: ChatInputContextMenuProps): React.JSX.Element {
+/** Right-click context menu for any text field (Cut / Copy / Paste). */
+export function TextInputContextMenu({ menu, onAction, onClose }: TextInputContextMenuProps): React.JSX.Element {
   const isMac =
     window.chickadee?.platform === 'darwin' ||
     (typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform));
   const mod = isMac ? '⌘' : 'Ctrl+';
 
   return (
-    <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
+    <ContextMenu x={menu.x} y={menu.y} onClose={onClose} nested>
       <>
         <button
           className="menu-item"
-          disabled={!menu.hasSelection}
+          disabled={!menu.canCut}
           onClick={() => {
-            onCut();
             onClose();
+            onAction('cut');
           }}
         >
           <Scissors size={14} />
@@ -45,10 +41,10 @@ export function ChatInputContextMenu({
         </button>
         <button
           className="menu-item"
-          disabled={!menu.hasSelection}
+          disabled={!menu.canCopy}
           onClick={() => {
-            onCopy();
             onClose();
+            onAction('copy');
           }}
         >
           <Copy size={14} />
@@ -57,9 +53,10 @@ export function ChatInputContextMenu({
         </button>
         <button
           className="menu-item"
+          disabled={!menu.canPaste}
           onClick={() => {
-            onPaste();
             onClose();
+            onAction('paste');
           }}
         >
           <ClipboardPaste size={14} />

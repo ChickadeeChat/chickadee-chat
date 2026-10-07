@@ -108,7 +108,8 @@ export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; rea
 export interface InvokeChannels {
   'chickadee:save-settings': (partial: Partial<PersistedSettings>) => Promise<void>;
   'chickadee:write-clipboard': (text: string) => Promise<void>;
-  'chickadee:read-clipboard': () => Promise<string>;
+  /** Native edit on the focused field, so input/paste events, maxLength and undo behave as with the keyboard. */
+  'chickadee:edit': (action: 'cut' | 'copy' | 'paste') => Promise<void>;
 
   'chickadee:get-screen-sources': () => Promise<ScreenSource[]>;
   'chickadee:set-share-source': (

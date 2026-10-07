@@ -7,6 +7,7 @@ import '@fontsource/outfit/900.css';
 
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { TextInputMenuHost } from './components/TextInputMenuHost';
 import './theme.css';
 import './styles.css';
 
@@ -17,6 +18,7 @@ createRoot(container).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
+      <TextInputMenuHost />
     </ErrorBoundary>
   </StrictMode>,
 );
