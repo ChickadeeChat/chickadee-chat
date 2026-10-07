@@ -7,6 +7,7 @@ import { usePresence } from '../../hooks/usePresence';
 import { useTransmitting } from '../../hooks/useTransmitting';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
+import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 
 interface RoomRowProps {
   room: Room;
@@ -101,6 +102,14 @@ export function RoomRow({
       >
         <span className="room-row__icon"><RoomIcon name={r.icon} size={24} /></span>
         <span className="room-row__name">{r.label}</span>
+        {!mini && r.featuresOff && (
+          <span className="room-row__off" title={r.featuresOff.map((f) => `${ROOM_FEATURE_INFO[f].label} off`).join(', ')}>
+            {r.featuresOff.map((f) => {
+              const Icon = ROOM_FEATURE_INFO[f].offIcon;
+              return <Icon key={f} size={12} />;
+            })}
+          </span>
+        )}
         {locked && (
           <Lock
             size={12}

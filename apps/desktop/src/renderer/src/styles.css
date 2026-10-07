@@ -842,6 +842,24 @@
   color: var(--active-text);
 }
 
+/* Switched-off features: revealed on hover like the empty count. */
+.room-row__off {
+  display: none;
+  gap: var(--s-1);
+  flex-shrink: 0;
+  color: var(--dim);
+}
+
+.room-row--active .room-row__off {
+  color: var(--active-text);
+}
+
+.room-row__main:hover .room-row__off,
+.room-row__main:focus-visible .room-row__off,
+.room-row:has(.room-row__settings:hover, .room-row__settings:focus-visible) .room-row__off {
+  display: inline-flex;
+}
+
 .room-row__count {
   display: inline-flex;
   align-items: center;

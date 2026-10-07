@@ -168,6 +168,22 @@ describe('RoomRow capacity count', () => {
   });
 });
 
+describe('RoomRow switched-off features', () => {
+  const quiet: Room = { ...room, featuresOff: ['chat', 'reactions'] };
+
+  it('shows one icon per switched-off feature, named in the title', () => {
+    const { container } = render(<RoomRow {...baseProps} room={quiet} />);
+    const off = container.querySelector('.room-row__off');
+    expect(off?.querySelectorAll('svg')).toHaveLength(2);
+    expect(off?.getAttribute('title')).toBe('Chat off, Reactions off');
+  });
+
+  it('shows nothing when every feature is on, or on the mini rail', () => {
+    expect(render(<RoomRow {...baseProps} />).container.querySelector('.room-row__off')).toBeNull();
+    expect(render(<RoomRow {...baseProps} room={quiet} mini />).container.querySelector('.room-row__off')).toBeNull();
+  });
+});
+
 describe('RoomRow in the mini rail', () => {
   // 48px cannot show everyone in the room, so the rail leaves the strip out.
   it('names the tile, carries the count and lock in its tooltip, and has no avatar strip', () => {
