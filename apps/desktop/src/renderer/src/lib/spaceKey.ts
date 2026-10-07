@@ -1,8 +1,8 @@
 import { keyMatchesMembers } from './chatCrypto';
 import { readPresence, subscribePresence } from './presence';
 import { playCue } from './sfx';
-import { readSetting } from './settings';
-import { patchSpace } from './spaceRecord';
+import { readSetting, store } from './settings';
+import { patchSpace, spaceKeyFromCode } from './spaceRecord';
 import { showToast } from './toasts';
 
 const KEY_ACCEPTED_MS = 3000;
@@ -47,4 +47,14 @@ export async function adoptSpaceKey(spaceId: string, spaceKey: string, userId: s
     patchSpace(spaceId, { spaceKey });
   } else showToast(match === null ? 'Try again when an approved member is online' : "That key doesn't match this Space. Ask the Space owner for the current code");
   return !!match;
+}
+
+/** The key field's submit: resolves whether the active Space took the pasted invite code, toasting why not. */
+export function enterInviteCode(code: string): Promise<boolean> {
+  const spaceId = readSetting('activeSpaceId');
+  if (!spaceId) return Promise.resolve(false);
+  const result = spaceKeyFromCode(code, spaceId);
+  if ('spaceKey' in result) return adoptSpaceKey(spaceId, result.spaceKey, store.getUserId());
+  showToast(result.error);
+  return Promise.resolve(false);
 }

@@ -23,8 +23,7 @@ import { usePeerMesh } from './hooks/usePeerMesh';
 import { useChat } from './hooks/useChat';
 import { SPACE_CHAT_KEY } from './hooks/useChatLog';
 import { showToast } from './lib/toasts';
-import { spaceKeyFromCode } from './lib/spaceRecord';
-import { adoptSpaceKey } from './lib/spaceKey';
+import { composerState } from './lib/composerState';
 import { moveRoom } from './lib/spaceOps';
 import { Toasts } from './components/Toasts';
 import { useFloatParticles } from './hooks/useFloatParticles';
@@ -930,8 +929,17 @@ export function App(): React.JSX.Element {
     [chat.whispers.threads, openThread],
   );
   const threadMemberIds = openThread ? threadMembers(openThread) : [];
-  const threadNames = threadMemberIds.map((id) => memberFace(id, threadMessages, chatIdentities).name);
-  const threadReachable = threadMemberIds.some((id) => whisperCandidates.find((c) => c.userId === id)?.reachable);
+  const composer = composerState({
+    channel: chat.channel,
+    inThread: !!openThread,
+    hasKey: !!activeSpace?.spaceKey,
+    spaceChatOff: !!activeSpace?.spaceChatOff,
+    roomChatOff,
+    thread: threadMemberIds.map((id) => {
+      const candidate = whisperCandidates.find((c) => c.userId === id);
+      return { name: memberFace(id, threadMessages, chatIdentities).name, reason: candidate?.reachable ? undefined : (candidate?.unreachableReason ?? 'Offline') };
+    }),
+  });
   const lastWhisperKey = chat.whispers.lastReceived;
   const lastWhisperMembers = useMemo(() => (lastWhisperKey ? threadMembers(lastWhisperKey) : []), [lastWhisperKey]);
   const [whisperReveal, setWhisperReveal] = useState<{ thread: string; id: string } | null>(null);
@@ -962,37 +970,7 @@ export function App(): React.JSX.Element {
             ? (text, replyTo, image) => chat.whispers.send(threadMemberIds, text, replyTo, image)
             : chat.sendChat
         }
-        // A thread with nobody reachable disables its composer; its own placeholder says why.
-        chatOff={
-          !activeSpace?.spaceKey
-            ? (chat.channel === 'whispers' ? 'room' : chat.channel)
-            : chat.channel === 'whispers'
-              ? !threadReachable && 'room'
-              : chat.channel === 'space'
-                ? (activeSpace.spaceChatOff ? 'space' : false)
-                : roomChatOff && 'room'
-        }
-        placeholder={
-          !activeSpace?.spaceKey
-            ? 'Ask the Space owner for a new invite code'
-            : openThread
-              ? threadReachable
-                ? `Whisper to ${threadNames.join(', ')}…`
-                : threadNames.length === 1
-                  ? `${threadNames[0]} is offline`
-                  : 'Nobody here can be reached'
-              : undefined
-        }
-        onEnterCode={
-          activeSpace && !activeSpace.spaceKey
-            ? (code) => {
-                const result = spaceKeyFromCode(code, activeSpace.id);
-                if ('spaceKey' in result) return adoptSpaceKey(activeSpace.id, result.spaceKey, userId);
-                showToast(result.error);
-                return Promise.resolve(false);
-              }
-            : undefined
-        }
+        composer={composer}
         header={
           openThread ? (
             <WhisperThreadHeader

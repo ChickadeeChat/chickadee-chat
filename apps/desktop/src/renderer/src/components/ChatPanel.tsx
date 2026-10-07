@@ -21,6 +21,7 @@ import { ImageLightbox } from './chat/ImageLightbox';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import type { ChatChannel } from '../hooks/useChat';
 import { copyText } from '../lib/clipboard';
+import type { ComposerState } from '../lib/composerState';
 import { threadMembers } from '../lib/whisper';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 
@@ -30,8 +31,8 @@ const FLASH_MS = 1600;
 interface ChatPanelProps {
   messages: ChatMessage[];
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
-  /** Which switch has the channel's chat off, the room's feature or the Space's. The log stays readable. */
-  chatOff: false | 'room' | 'space';
+  /** What the composer is: open, off (the log stays readable) or the invite-code field. */
+  composer: ComposerState;
   onDeleteLocal: (id: string) => void;
   /** How a given image hash currently renders. A function, not a map, so what reaches a row is a string. */
   imageStateFor: (hash: string) => ChatImageState;
@@ -55,10 +56,6 @@ interface ChatPanelProps {
   header?: React.ReactNode;
   /** Replaces the search bar, log and composer. */
   body?: React.ReactNode;
-  /** Replaces the composer's default input text. */
-  placeholder?: string;
-  /** Given while we lack the Space key: the composer becomes the field for the full invite code. */
-  onEnterCode?: (code: string) => Promise<boolean>;
   /** A message to scroll to and flash on mount. */
   revealId?: string;
   /** A whisper's preview was clicked. */
@@ -76,7 +73,7 @@ interface ChatPanelProps {
 export function ChatPanel({
   messages,
   onSend,
-  chatOff,
+  composer,
   onDeleteLocal,
   imageStateFor,
   onLoadImage,
@@ -90,8 +87,6 @@ export function ChatPanel({
   onChannel,
   header,
   body,
-  placeholder,
-  onEnterCode,
   revealId,
   onOpenWhisper,
   onWhisper,
@@ -105,7 +100,7 @@ export function ChatPanel({
   const [showAvatars] = useSetting('chatShowAvatars');
   const [imageDownload] = useSetting('chatImageDownload');
   // Off drops Attach image from the + menu and refuses paste/drop.
-  const imagesEnabled = imageDownload !== 'off' && !chatOff;
+  const imagesEnabled = imageDownload !== 'off' && composer.kind === 'open';
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -458,12 +453,12 @@ export function ChatPanel({
             )}
           </div>
 
-          {onEnterCode ? (
-            <ChatKeyEntry placeholder={placeholder ?? ''} onSubmit={onEnterCode} />
+          {composer.kind === 'needs-key' ? (
+            <ChatKeyEntry />
           ) : (
             <ChatComposer
               onSend={onSend}
-              disabled={chatOff}
+              disabled={composer.kind === 'off'}
               imagesEnabled={imagesEnabled}
               attachRef={attachRef}
               memberNames={memberNames}
@@ -473,7 +468,7 @@ export function ChatPanel({
               mentionColor={mentionColor}
               replyToText={replyTarget ? replyTarget.text.slice(0, REPLY_EXCERPT_LEN) : ''}
               onCancelReply={cancelReply}
-              placeholder={placeholder}
+              placeholder={composer.placeholder}
               whisper={
                 onWhisper && onToChange && candidates && channel !== 'whispers'
                   ? { to, onToChange, candidates, lastMembers: lastWhisperMembers ?? [], onSend: onWhisper }

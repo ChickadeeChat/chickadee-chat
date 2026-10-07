@@ -24,7 +24,7 @@ const onSend = vi.fn();
 const onWhisper = vi.fn();
 let lastTo: string[] = [];
 
-function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false }: { initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: false | 'room' }) {
+function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false }: { initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
   return (
@@ -146,7 +146,7 @@ describe('ChatComposer whispers', () => {
   });
 
   it('hides the To row, and treats /w as text, while chat is off', () => {
-    render(<Harness disabled="room" />);
+    render(<Harness disabled />);
     expect(document.querySelector('.whisper-to')).toBeNull();
   });
 

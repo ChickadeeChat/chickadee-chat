@@ -1,15 +1,9 @@
 import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
-
-interface ChatKeyEntryProps {
-  /** Why chat is locked, shown until the key button opens the field. */
-  placeholder: string;
-  /** Resolves whether the code was taken; a refused one stays in the field. */
-  onSubmit: (code: string) => Promise<boolean>;
-}
+import { enterInviteCode } from '../../lib/spaceKey';
 
 /** The composer of a Space whose key we lack: the key button opens the field for the full invite code. */
-export function ChatKeyEntry({ placeholder, onSubmit }: ChatKeyEntryProps): React.JSX.Element {
+export function ChatKeyEntry(): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   const [checking, setChecking] = useState(false);
@@ -38,7 +32,7 @@ export function ChatKeyEntry({ placeholder, onSubmit }: ChatKeyEntryProps): Reac
               e.preventDefault();
               if (!code.trim() || checking) return;
               setChecking(true);
-              void onSubmit(code).then((taken) => {
+              void enterInviteCode(code).then((taken) => {
                 setChecking(false);
                 if (taken) setCode('');
               });
@@ -46,7 +40,7 @@ export function ChatKeyEntry({ placeholder, onSubmit }: ChatKeyEntryProps): Reac
             placeholder="Paste the full invite code and press Enter"
           />
         ) : (
-          <textarea disabled placeholder={placeholder} />
+          <textarea disabled placeholder="Ask the Space owner for a new invite code" />
         )}
       </div>
     </div>

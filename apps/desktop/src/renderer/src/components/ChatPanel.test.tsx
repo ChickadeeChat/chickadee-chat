@@ -28,17 +28,25 @@ vi.mock('./SidePanel', () => ({
   ),
 }));
 const composer = vi.hoisted(() => ({
+  rendered: false,
   imagesEnabled: undefined as boolean | undefined,
   replyToId: undefined as string | null | undefined,
+  disabled: undefined as boolean | undefined,
+  placeholder: undefined as string | undefined,
 }));
 vi.mock('./chat/ChatComposer', () => ({
-  ChatComposer: ({ imagesEnabled, replyToId }: { imagesEnabled: boolean; replyToId: string | null }) => {
+  ChatComposer: ({ imagesEnabled, replyToId, disabled, placeholder }: { imagesEnabled: boolean; replyToId: string | null; disabled: boolean; placeholder?: string }) => {
+    composer.rendered = true;
     composer.imagesEnabled = imagesEnabled;
     composer.replyToId = replyToId;
+    composer.disabled = disabled;
+    composer.placeholder = placeholder;
     return null;
   },
 }));
+vi.mock('./chat/ChatKeyEntry', () => ({ ChatKeyEntry: () => <div data-testid="key-entry" /> }));
 
+const OPEN = { kind: 'open' } as const;
 const AT = Date.now() - 60_000;
 const image: ChatImageMeta = { hash: 'ab'.repeat(32), mime: 'image/webp', width: 1600, height: 900, sizeBytes: 5000 };
 const log: ChatMessage[] = [
@@ -59,7 +67,7 @@ const panel = (messages: ChatMessage[], imageStateFor: (hash: string) => ChatIma
   <ChatPanel
     {...handlers}
     messages={messages}
-    chatOff={false}
+    composer={OPEN}
     imageStateFor={imageStateFor}
     identities={identities}
     selfName="Me"
@@ -72,6 +80,7 @@ beforeEach(() => {
   writeSettings({ chatFontSize: 14, chatShowAvatars: true, chatImageDownload: 'auto' });
   rows.rendered = [];
   rows.actions = null;
+  composer.rendered = false;
 });
 
 afterEach(() => {
@@ -125,7 +134,7 @@ describe('ChatPanel channel tabs', () => {
     <ChatPanel
       {...handlers}
       messages={log}
-      chatOff={false}
+      composer={OPEN}
       imageStateFor={() => 'ready'}
       identities={identities}
       selfName="Me"
@@ -169,12 +178,12 @@ describe('ChatPanel settings', () => {
     expect(composer.imagesEnabled).toBe(true);
   });
 
-  it("refuses images while the room's settings switch chat off", () => {
+  it('refuses images while the composer is off, and disables it with its reason', () => {
     render(
       <ChatPanel
         {...handlers}
         messages={log}
-        chatOff="room"
+        composer={{ kind: 'off', placeholder: 'Chat is off for this room' }}
         imageStateFor={() => 'ready'}
         identities={identities}
         selfName="Me"
@@ -183,6 +192,25 @@ describe('ChatPanel settings', () => {
       />,
     );
     expect(composer.imagesEnabled).toBe(false);
+    expect(composer.disabled).toBe(true);
+    expect(composer.placeholder).toBe('Chat is off for this room');
+  });
+
+  it('shows the invite-code field and no composer while the Space key is missing', () => {
+    render(
+      <ChatPanel
+        {...handlers}
+        messages={log}
+        composer={{ kind: 'needs-key' }}
+        imageStateFor={() => 'ready'}
+        identities={identities}
+        selfName="Me"
+        memberNames={memberNames}
+        roomId="lobby"
+      />,
+    );
+    expect(screen.getByTestId('key-entry')).toBeTruthy();
+    expect(composer.rendered).toBe(false);
   });
 });
 
@@ -192,7 +220,7 @@ describe('ChatPanel whispers', () => {
       <ChatPanel
         {...handlers}
         messages={log}
-        chatOff={false}
+        composer={OPEN}
         imageStateFor={() => 'ready'}
         identities={identities}
         selfName="Me"
@@ -219,7 +247,7 @@ describe('ChatPanel whispers', () => {
       <ChatPanel
         {...handlers}
         messages={[preview]}
-        chatOff={false}
+        composer={OPEN}
         imageStateFor={() => 'ready'}
         identities={identities}
         selfName="Me"

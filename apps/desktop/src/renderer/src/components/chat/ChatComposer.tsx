@@ -32,8 +32,8 @@ const NO_RECIPIENTS: string[] = [];
 
 interface ChatComposerProps {
   onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
-  /** Which switch has chat off, the room's or the Space's: the draft stays, but nothing sends. */
-  disabled: false | 'room' | 'space';
+  /** Chat is off here: the draft stays, but nothing sends. */
+  disabled: boolean;
   /** Off drops Attach image from the + menu and refuses paste/drop, matching the master chat switch. */
   imagesEnabled: boolean;
   /** Filled with this composer's file-attach entry point, so the panel's drop zone can reach it without a re-render. */
@@ -363,7 +363,7 @@ export function ChatComposer({
         {(imagesEnabled || w) && (
           <button
             className="emoji-trigger-btn"
-            disabled={!!disabled}
+            disabled={disabled}
             onClick={(e) => setPlusAnchor(plusAnchor ? null : e.currentTarget.getBoundingClientRect())}
             aria-label="More"
             title={w ? 'Attach an image or whisper' : 'Attach an image'}
@@ -398,13 +398,13 @@ export function ChatComposer({
             e.preventDefault();
             void attachFiles(files);
           }}
-          placeholder={placeholder ?? (disabled ? `Chat is off for this ${disabled}` : keyAccepted ? 'Invite code accepted!' : to.length > 0 ? `Whisper to ${toNames}…` : 'Message…')}
-          disabled={!!disabled}
+          placeholder={placeholder ?? (keyAccepted ? 'Invite code accepted!' : to.length > 0 ? `Whisper to ${toNames}…` : 'Message…')}
+          disabled={disabled}
           maxLength={CHAT_MAX_LEN}
         />
         <button
           className="emoji-trigger-btn chat-panel__emoji-btn"
-          disabled={!!disabled}
+          disabled={disabled}
           onClick={(e) => {
             setPickerAnchor(e.currentTarget.getBoundingClientRect());
             setPickerOpen((prev) => !prev);
@@ -423,7 +423,7 @@ export function ChatComposer({
           className="send-btn"
           onClick={submit}
           aria-label="Send"
-          disabled={!!disabled || (!input.trim() && attachments.length === 0)}
+          disabled={disabled || (!input.trim() && attachments.length === 0)}
         >
           <SendHorizontal size={18} />
         </button>

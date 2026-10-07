@@ -1,0 +1,40 @@
+import type { ChatChannel } from '../hooks/useChat';
+import type { WhisperUnreachable } from './spaceCipher';
+
+/** What the chat composer is: typeable, a refusal that keeps the log readable, or the field for the missing key. */
+export type ComposerState =
+  | { kind: 'open'; placeholder?: string }
+  | { kind: 'off'; placeholder: string }
+  | { kind: 'needs-key' };
+
+interface ComposerInput {
+  channel: ChatChannel;
+  inThread: boolean;
+  hasKey: boolean;
+  spaceChatOff: boolean;
+  roomChatOff: boolean;
+  /** The open thread's members, each with why they cannot be whispered (none when they can). */
+  thread: { name: string; reason?: WhisperUnreachable }[];
+}
+
+const WHY: Record<WhisperUnreachable, (name: string) => string> = {
+  Offline: (name) => `${name} is offline`,
+  'Chat is off': (name) => `${name} has chat off`,
+  'Needs the current invite code': (name) => `${name} needs the current invite code`,
+  // Past the key check we hold one, so this cannot occur.
+  'You need the current invite code': (name) => `${name} needs the current invite code`,
+};
+
+/** A missing key outranks every switch: nothing can be sealed or opened without it. */
+export function composerState({ channel, inThread, hasKey, spaceChatOff, roomChatOff, thread }: ComposerInput): ComposerState {
+  if (!hasKey) return { kind: 'needs-key' };
+  if (channel === 'whispers' && inThread) {
+    const reachable = thread.filter((m) => !m.reason);
+    if (reachable.length > 0) return { kind: 'open', placeholder: `Whisper to ${thread.map((m) => m.name).join(', ')}…` };
+    const only = thread.length === 1 ? thread[0]! : null;
+    return { kind: 'off', placeholder: only?.reason ? WHY[only.reason](only.name) : 'Nobody here can be reached' };
+  }
+  if (channel === 'space' && spaceChatOff) return { kind: 'off', placeholder: 'Chat is off for this space' };
+  if (channel === 'room' && roomChatOff) return { kind: 'off', placeholder: 'Chat is off for this room' };
+  return { kind: 'open' };
+}
