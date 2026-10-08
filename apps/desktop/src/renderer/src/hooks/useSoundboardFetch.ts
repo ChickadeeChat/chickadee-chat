@@ -3,7 +3,6 @@ import { cacheWriteIo } from '../lib/saveIo';
 import { readPresence } from '../lib/presence';
 import { usePresence } from './usePresence';
 import type { ClipAvailability } from '../lib/soundboardSections';
-import { shouldAutoSyncFrom } from '../lib/soundboardTrust';
 import type { Pull } from '../webrtc/pull';
 import type { ReceiverIo } from '../webrtc/transferQueue';
 import {
@@ -129,8 +128,7 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
     const timer = setTimeout(() => {
       void probed.then(() => {
         if (cancelled) return;
-        const currentPeers = readPresence().peers;
-        const eligiblePeers = currentPeers.filter((p) => shouldAutoSyncFrom(p.userId, { soundboardCustomEnabled: customEnabled }));
+        const eligiblePeers = readPresence().peers;
         const exclude = new Set([...cached, ...requested]);
         const now = Date.now();
         const plan = planMissingClipFetches(eligiblePeers, exclude, {

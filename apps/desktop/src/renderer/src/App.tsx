@@ -47,11 +47,7 @@ import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
 import { useFileTransfers } from './hooks/useFileTransfers';
 import { useAppUpdate } from './hooks/useAppUpdate';
-import { useSoundboardLibrary } from './hooks/useSoundboardLibrary';
-import { readSoundboardLibrary, toggleGroup as toggleSoundboardGroup } from './lib/soundboardLibrary';
-import { useSoundboardManifest } from './hooks/useSoundboardManifest';
-import { useSoundboardPlayback } from './hooks/useSoundboardPlayback';
-import { useSoundboardSync } from './hooks/useSoundboardSync';
+import { useSoundboard } from './hooks/useSoundboard';
 import { useWindowFocus } from './hooks/useWindowFocus';
 import { useFillScreen } from './hooks/useFillScreen';
 import { useVideoOptIn, useVideoSubscriptions } from './hooks/useVideoSubscriptions';
@@ -71,7 +67,7 @@ import { ParticipantTile } from './components/ParticipantTile';
 import { PeerTile } from './components/PeerTile';
 import { ScreenView } from './components/ScreenView';
 import { ChatPanel } from './components/ChatPanel';
-import { SoundboardPanel, type SoundboardBlock } from './components/SoundboardPanel';
+import { SoundboardPanel } from './components/SoundboardPanel';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from './lib/chatTypes';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './components/chat/WhispersHome';
 import { useWhisperCandidates } from './hooks/useWhisperCandidates';
@@ -138,7 +134,6 @@ export function App(): React.JSX.Element {
   const moderatorId = usePresence((s) => s.moderatorId);
   const members = usePresence(selectMembers, sameMembers);
   const spacePresence = usePresence((s) => s.spacePresence);
-  const mutedSoundboards = usePresence((s) => s.mutedSoundboards);
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
   const [outputDeviceId] = useSetting('outputDeviceId');
@@ -244,7 +239,6 @@ export function App(): React.JSX.Element {
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
-  const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [theme] = useSetting('theme');
   const [uiAccentColor] = useSetting('uiAccentColor');
   const [useSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
@@ -482,45 +476,17 @@ export function App(): React.JSX.Element {
   // electron-updater bridge (NSIS-installed builds only — no-op on portable/dev).
   const appUpdate = useAppUpdate();
 
-  useSoundboardManifest({
-    setMirror: signaling.setMirror,
-    enabled: soundboardEnabled,
-    customEnabled: soundboardCustomEnabled,
-  });
-  const soundboardLibrary = useSoundboardLibrary();
-  // The only clips this device will serve to a peer, and the only ones a peer
-  // may trigger on it beyond what the room advertises: its own, currently
-  // marked shared. Memoized so both hooks' ref mirrors are stable.
-  const activeOwnHashes = useMemo(
-    () => new Set(soundboardLibrary.active.map((c) => c.hash)),
-    [soundboardLibrary.active],
-  );
-  // Both server-side states, resolved once: a moderator muted this client in
-  // the room, or the room's soundboard is off for everyone.
+  // The room's soundboard / reactions are off for everyone.
   const roomSoundboardOff = roomFeaturesOff.includes('soundboard');
   const roomReactionsOff = roomFeaturesOff.includes('reactions');
-  const soundboardBlock: SoundboardBlock =
-    roomSoundboardOff ? 'room-off' : mutedSoundboards.includes(userId) ? 'muted' : null;
-  const soundboardPlayback = useSoundboardPlayback({
-    subscribe: signaling.subscribe,
+  const soundboard = useSoundboard({
     send: signaling.send,
-    enabled: soundboardEnabled,
-    blocked: soundboardBlock !== null,
-    customEnabled: soundboardCustomEnabled,
-    activeOwnHashes,
-    selfColor,
+    subscribe: signaling.subscribe,
+    setMirror: signaling.setMirror,
+    iceServers,
+    roomSoundboardOff,
     spawnFloat: floatParticles.spawn,
   });
-  const soundboardSync = useSoundboardSync({
-    send: signaling.send,
-    subscribe: signaling.subscribe,
-    iceServers,
-    enabled: soundboardEnabled,
-    customEnabled: soundboardCustomEnabled,
-    activeOwnHashes,
-  });
-
-  const soundboardMidiActive = soundboardEnabled && soundboardCustomEnabled;
 
   // Send/drop entry points, the window-level drop guard, and the trust list.
   const {
@@ -639,14 +605,8 @@ export function App(): React.JSX.Element {
 
   const keybinds = useKeybinds({
     actions: keybindActions,
-    triggerPosition: (position) => {
-      if (!soundboardMidiActive) return;
-      const clip = readSoundboardLibrary().active[position];
-      if (clip) soundboardPlayback.triggerClip('custom', clip.hash);
-    },
-    toggleGroup: (id) => {
-      if (soundboardMidiActive) toggleSoundboardGroup(id);
-    },
+    triggerPosition: soundboard.triggerPosition,
+    toggleGroup: soundboard.toggleGroup,
   });
 
   useMidiTriggers({
@@ -987,11 +947,11 @@ export function App(): React.JSX.Element {
   const soundboardPanel =
     soundboardPanelOpen && inRoom ? (
       <SoundboardPanel
-        availability={soundboardSync.availability}
+        availability={soundboard.availability}
         selfAccent={selfColor}
-        onTrigger={soundboardPlayback.triggerClip}
-        subscribeRests={soundboardPlayback.subscribeRests}
-        block={soundboardBlock}
+        onTrigger={soundboard.triggerClip}
+        subscribeRests={soundboard.subscribeRests}
+        block={soundboard.block}
         onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
       />
     ) : null;
