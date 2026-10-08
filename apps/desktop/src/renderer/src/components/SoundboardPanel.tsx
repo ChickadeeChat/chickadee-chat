@@ -23,7 +23,7 @@ import { SidePanel } from './SidePanel';
 import { MusicOff } from './MusicOff';
 import { useSetting } from '../hooks/useSetting';
 import { useWheelScrollX } from '../hooks/useWheelScrollX';
-import { toggleSoundboardMute } from '../hooks/useSoundboardPlayback';
+import { toggleLocalSoundboardMute } from '../lib/personLists';
 
 
 /** What the server is silencing this client for, if anything: a moderator's mute, or the room's saved switch. */
@@ -347,7 +347,7 @@ export function SoundboardPanel({
                     // without this a mute would collapse what it just muted.
                     onClick={(e) => {
                       e.stopPropagation();
-                      toggleSoundboardMute(muteKey);
+                      toggleLocalSoundboardMute(muteKey);
                     }}
                     title={muted ? `Unmute ${section.label}'s sounds` : `Mute ${section.label}'s sounds`}
                     aria-pressed={muted}

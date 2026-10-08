@@ -46,19 +46,15 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
   const moderatorPeerUserId = usePresence((s) => s.peers.find((p) => p.id === s.moderatorId)?.userId ?? null);
   const moderatorUserId = amModerator ? userId : moderatorPeerUserId;
 
-  // Right-click moderation menu target (from a USERS row or a participant tile).
-  // Inert for plain members, so unauthorized right-clicks never set state (the
-  // render site re-checks the full per-target authority matrix anyway).
+  // The user menu's target (a USERS row or a participant tile); the menu decides its own items.
   const [userMenu, setUserMenu] = useState<UserMenuTarget | null>(null);
-  // Opens for EVERYONE now that the menu carries a local soundboard mute, which
-  // is a personal preference rather than an authority. The render site still
-  // re-checks the full per-target matrix and hides every moderation item, so a
-  // plain member sees only what they are actually allowed to do.
   const openUserMenu = useCallback(
     (targetUserId: string, name: string, x: number, y: number) => {
+      // Everyone else is offered the local mutes, so self is the one target with nothing to offer.
+      if (targetUserId === userId) return;
       setUserMenu({ userId: targetUserId, name, x, y });
     },
-    [],
+    [userId],
   );
 
   // Thin senders — authority is enforced server-side (canModerate); the UI only

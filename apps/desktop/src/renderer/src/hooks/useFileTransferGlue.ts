@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
-import { readSetting, store, writeSetting } from '../lib/settings';
+import { store } from '../lib/settings';
 import type { IncomingOffer } from './useFileTransfers';
 
 export interface FileTransferGlueArgs {
@@ -15,22 +15,6 @@ export interface FileTransferGlue {
   trustSender: boolean;
   setTrustSender: Dispatch<SetStateAction<boolean>>;
   acceptIncomingOffer: () => void;
-}
-
-/** The right-click toggle: the one way to trust someone who has never sent you anything. */
-export function toggleTrustedSender(userId: string, displayName: string): void {
-  if (store.getAutoAcceptUsers().some((u) => u.userId === userId)) store.removeAutoAcceptUser(userId);
-  else store.addAutoAcceptUser(userId, displayName);
-}
-
-/** Adds or removes a Trusted Folder Viewer. */
-export function toggleTrustedViewer(userId: string, displayName: string): void {
-  const stored = readSetting('trustedFolderViewers');
-  const viewers = Array.isArray(stored) ? stored : [];
-  writeSetting(
-    'trustedFolderViewers',
-    viewers.some((v) => v.userId === userId) ? viewers.filter((v) => v.userId !== userId) : [...viewers, { userId, displayName }],
-  );
 }
 
 /**

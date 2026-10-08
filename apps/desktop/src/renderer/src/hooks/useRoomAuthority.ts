@@ -7,12 +7,12 @@ import { useSetting } from './useSetting';
 
 // Presence is read through primitive selectors only, so a speaking edge or
 // another room's membership re-renders nothing here.
-function useActiveSpace() {
+export function useActiveSpace() {
   const [spaces] = useSetting('spaces');
   const [activeSpaceId] = useSetting('activeSpaceId');
   const space = spaces.find((s) => s.id === activeSpaceId);
   const userId = store.getUserId();
-  return { rooms: space?.rooms, userId, isOwner: !!userId && space?.ownerId === userId };
+  return { rooms: space?.rooms, userId, ownerId: space?.ownerId, isOwner: !!userId && space?.ownerId === userId };
 }
 
 export function useRoomAuthority(roomId: string): RoomAuthority {

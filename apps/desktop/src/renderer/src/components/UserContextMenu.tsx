@@ -1,9 +1,9 @@
 import { Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, MessageSquare, Music, UserX, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
-import { toggleTrustedSender, toggleTrustedViewer } from '../hooks/useFileTransferGlue';
+import { usePersonActions } from '../hooks/usePersonActions';
+import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
-import { toggleSoundboardMute } from '../hooks/useSoundboardPlayback';
-import { store } from '../lib/settings';
+import { toggleLocalSoundboardMute, toggleTrustedSender, toggleTrustedViewer } from '../lib/personLists';
 import { trustedViewerIds } from '../lib/sharedFolderPolicy';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -18,28 +18,16 @@ export interface UserMenuTarget {
 
 interface UserContextMenuProps {
   menu: UserMenuTarget;
-  /** Kick the target out of their current room (they stay in the Space). */
-  showKickRoom: boolean;
-  /** Owner only: disconnect the target from the Space (they can rejoin). */
-  showKickSpace: boolean;
-  /** Owner only: ban the target's userId from the Space (confirmed here). */
-  showBan: boolean;
-  /** Anyone may silence anyone else for themselves — neither of these is moderation. */
-  showLocalMute: boolean;
+  /** Their shared folder is open to this client. */
+  browsable: boolean;
   /** Their VOICE, the same volume-0 silence the tile's volume icon toggles. */
   voiceMuted: boolean;
   /** Set only for someone in your room, where a level applies right now. */
   volume?: number;
   onVolumeChange?: (volume: number) => void;
-  /** Present for an online member other than yourself who has Chat on. */
-  onWhisper?: (userId: string) => void;
-  /** Present for an online member other than yourself. */
-  onSendFile?: (userId: string) => void;
-  /** Present when their shared folder is open to this client. */
-  onBrowseFolder?: (userId: string, name: string) => void;
-  /** Owner or the room's moderator: silence their soundboard for the WHOLE room. */
-  showModMute: boolean;
-  modMuted: boolean;
+  onWhisper: (userId: string) => void;
+  onSendFile: (userId: string) => void;
+  onBrowseFolder: (userId: string, name: string) => void;
   onKickFromRoom: (userId: string) => void;
   onKickFromSpace: (userId: string) => void;
   onBan: (userId: string) => void;
@@ -49,31 +37,23 @@ interface UserContextMenuProps {
 }
 
 /**
- * Right-click menu for a user (sidebar USERS row or a participant tile). The
- * parent computes which items apply and renders this only when at least one
- * does — nobody ever sees an empty shell.
- *
- * Mostly moderation, gated by the canModerate matrix the server enforces, but
- * the volume slider, the two local mutes (voice and soundboard) and the file
- * group are personal preferences shown to everyone, which is why this menu
- * opens for a plain member at all.
+ * Right-click menu for a user (sidebar USERS row or a participant tile). It
+ * reads what applies from `usePersonActions`, the same `canModerate` matrix the
+ * server enforces; the volume slider, the two local mutes (voice and
+ * soundboard) and the file group are personal preferences shown to everyone,
+ * which is why this menu opens for a plain member at all.
  * They duplicate the tile's own controls on purpose: a right-click is where
  * people look for them, and a small tile has no room to show them at all.
  */
 export function UserContextMenu({
   menu,
-  showKickRoom,
-  showKickSpace,
-  showBan,
-  showLocalMute,
+  browsable,
   voiceMuted,
   volume,
   onVolumeChange,
   onWhisper,
   onSendFile,
   onBrowseFolder,
-  showModMute,
-  modMuted,
   onKickFromRoom,
   onKickFromSpace,
   onBan,
@@ -81,20 +61,14 @@ export function UserContextMenu({
   onToggleModMute,
   onClose,
 }: UserContextMenuProps): React.JSX.Element {
+  const can = usePersonActions(menu.userId, browsable);
+  const modMuted = usePresence((s) => s.mutedSoundboards.includes(menu.userId));
   const [mutedUsers] = useSetting('soundboardMutedUsers');
   const [autoAcceptUsers] = useSetting('autoAcceptUsers');
-  const [incomingFiles] = useSetting('incomingFiles');
   const [trustedFolderViewers] = useSetting('trustedFolderViewers');
-  const [sharingEnabled] = useSetting('sharedFolderEnabled');
-  // Trust is a personal preference, like the mutes: never offered for yourself,
-  // and only while it could matter.
-  const isSelf = menu.userId === store.getUserId();
-  const showTrustSender = !isSelf && incomingFiles !== 'nobody';
-  const showTrustViewer = !isSelf && sharingEnabled;
   const sbMuted = mutedUsers.includes(menu.userId);
-  // Unlike the other items, the first click must not close the menu.
-  const hasGeneral = showLocalMute || showModMute || showKickRoom || Boolean(onWhisper);
-  const hasFileItems = Boolean(onSendFile || onBrowseFolder || showTrustSender || showTrustViewer);
+  const hasGeneral = can.localMute || can.modMute || can.kickRoom || can.whisper;
+  const hasFileItems = can.sendFile || can.browseFolder || can.trustSender || can.trustViewer;
 
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
@@ -109,10 +83,10 @@ export function UserContextMenu({
             />
           </div>
         )}
-        {volume !== undefined && onVolumeChange && (hasGeneral || hasFileItems || showKickSpace || showBan) && (
+        {volume !== undefined && onVolumeChange && (hasGeneral || hasFileItems || can.kickSpace || can.ban) && (
           <hr className="ctx-menu__divider" />
         )}
-        {onWhisper && (
+        {can.whisper && (
           <button
             className="menu-item"
             onClick={() => {
@@ -124,7 +98,7 @@ export function UserContextMenu({
             Whisper to {menu.name}
           </button>
         )}
-        {showLocalMute && (
+        {can.localMute && (
           <button
             className={`menu-item${voiceMuted ? ' menu-item--muted' : ''}`}
             aria-pressed={voiceMuted}
@@ -135,18 +109,18 @@ export function UserContextMenu({
             {voiceMuted ? 'Unmute voice' : 'Mute voice'}
           </button>
         )}
-        {showLocalMute && (
+        {can.localMute && (
           <button
             className={`menu-item${sbMuted ? ' menu-item--muted' : ''}`}
             aria-pressed={sbMuted}
             title={`Their soundboard only. ${menu.name}'s voice is unaffected.`}
-            onClick={() => toggleSoundboardMute(menu.userId)}
+            onClick={() => toggleLocalSoundboardMute(menu.userId)}
           >
             {sbMuted ? <MusicOff size={14} /> : <Music size={14} />}
             {sbMuted ? 'Unmute soundboard' : 'Mute soundboard'}
           </button>
         )}
-        {showModMute && (
+        {can.modMute && (
           <button
             className={`menu-item${modMuted ? ' menu-item--muted' : ''}`}
             aria-pressed={modMuted}
@@ -157,7 +131,7 @@ export function UserContextMenu({
             {modMuted ? 'Unmute soundboard for room' : 'Mute soundboard for room'}
           </button>
         )}
-        {showKickRoom && (
+        {can.kickRoom && (
           <button
             className="menu-item menu-item--danger"
             onClick={() => {
@@ -170,7 +144,7 @@ export function UserContextMenu({
           </button>
         )}
         {hasFileItems && hasGeneral && <hr className="ctx-menu__divider" />}
-        {onSendFile && (
+        {can.sendFile && (
           <button
             className="menu-item"
             onClick={() => {
@@ -182,7 +156,7 @@ export function UserContextMenu({
             Send a file
           </button>
         )}
-        {onBrowseFolder && (
+        {can.browseFolder && (
           <button
             className="menu-item"
             onClick={() => {
@@ -194,7 +168,7 @@ export function UserContextMenu({
             Browse shared folder
           </button>
         )}
-        {showTrustSender && (
+        {can.trustSender && (
           <MenuSwitchItem
             icon={FileCheck}
             label="Trusted File Sender"
@@ -203,7 +177,7 @@ export function UserContextMenu({
             onToggle={() => toggleTrustedSender(menu.userId, menu.name)}
           />
         )}
-        {showTrustViewer && (
+        {can.trustViewer && (
           <MenuSwitchItem
             icon={FolderKey}
             label="Trusted Folder Viewer"
@@ -212,10 +186,10 @@ export function UserContextMenu({
             onToggle={() => toggleTrustedViewer(menu.userId, menu.name)}
           />
         )}
-        {(showKickSpace || showBan) && (hasGeneral || hasFileItems || volume !== undefined) && (
+        {(can.kickSpace || can.ban) && (hasGeneral || hasFileItems || volume !== undefined) && (
           <hr className="ctx-menu__divider" />
         )}
-        {showKickSpace && (
+        {can.kickSpace && (
           <button
             className="menu-item menu-item--danger"
             onClick={() => {
@@ -227,7 +201,7 @@ export function UserContextMenu({
             Kick from Space
           </button>
         )}
-        {showBan && (
+        {can.ban && (
           <ConfirmButton
             className="menu-item menu-item--danger"
             title="They won't be able to rejoin until unbanned (Space Settings)."

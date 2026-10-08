@@ -1,38 +1,56 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { Peer } from '@chickadee/shared';
+import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { resetPresence, writePresence } from '../lib/presence';
 import { readSetting, store, writeSettings } from '../lib/settings';
 import { UserContextMenu } from './UserContextMenu';
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
+const reach = vi.hoisted(() => ({ reachable: true }));
+vi.mock('../lib/spaceCipher', () => ({
+  useWhisperReachVersion: () => 0,
+  whisperReach: () => (reach.reachable ? { reachable: true } : { reachable: false, reason: 'Offline' }),
+}));
 
 afterEach(cleanup);
 
 beforeEach(() => {
+  reach.reachable = true;
+  resetPresence();
+  resetCurrentRoom();
   writeSettings({
     incomingFiles: 'nobody',
     sharedFolderEnabled: false,
     autoAcceptUsers: [],
     trustedFolderViewers: [],
     soundboardMutedUsers: [],
+    chatEnabled: true,
+    spaces: [],
+    activeSpaceId: '',
   });
 });
 
 const base = {
   menu: { userId: 'u1', name: 'Ada', x: 10, y: 10 },
-  showKickRoom: false,
-  showKickSpace: false,
-  showBan: false,
-  showLocalMute: true,
+  browsable: false,
   voiceMuted: false,
-  showModMute: false,
-  modMuted: false,
+  onWhisper: vi.fn(),
+  onSendFile: vi.fn(),
+  onBrowseFolder: vi.fn(),
   onKickFromRoom: vi.fn(),
   onKickFromSpace: vi.fn(),
   onBan: vi.fn(),
   onToggleVoiceMute: vi.fn(),
   onToggleModMute: vi.fn(),
 };
+
+/** u1 is online in room r1. */
+const online = (): void =>
+  writePresence((s) => ({ ...s, spacePresence: [{ peer: { id: 'p1', userId: 'u1' } as Peer, roomId: 'r1' }] }));
+const asOwner = (): void =>
+  writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: store.getUserId(), rooms: [] }], activeSpaceId: 's' });
 
 describe('UserContextMenu file group', () => {
   it('shows both trust switches with their state, saves a flip, and stays open', () => {
@@ -65,7 +83,7 @@ describe('UserContextMenu file group', () => {
     writeSettings({ incomingFiles: 'everyone' });
     const onClose = vi.fn();
     const onBrowseFolder = vi.fn();
-    render(<UserContextMenu {...base} onClose={onClose} onBrowseFolder={onBrowseFolder} />);
+    render(<UserContextMenu {...base} browsable onClose={onClose} onBrowseFolder={onBrowseFolder} />);
     const browse = screen.getByRole('button', { name: 'Browse shared folder' });
     const divider = browse.previousElementSibling;
     expect(divider?.tagName).toBe('HR');
@@ -83,9 +101,10 @@ describe('UserContextMenu file group', () => {
 
   // The mini rail has no room for the USERS row's hover button, so the menu carries it.
   it('leads the file group with Send a file, and closes on it', () => {
+    online();
     const onClose = vi.fn();
     const onSendFile = vi.fn();
-    render(<UserContextMenu {...base} onClose={onClose} onSendFile={onSendFile} onBrowseFolder={vi.fn()} />);
+    render(<UserContextMenu {...base} browsable onClose={onClose} onSendFile={onSendFile} />);
     const send = screen.getByRole('button', { name: 'Send a file' });
     expect(send.previousElementSibling?.tagName).toBe('HR');
     expect(send.nextElementSibling).toBe(screen.getByRole('button', { name: 'Browse shared folder' }));
@@ -108,13 +127,21 @@ describe('UserContextMenu local soundboard mute', () => {
 });
 
 describe('UserContextMenu mute rows', () => {
+  const inMyRoomAsOwner = (): void => {
+    online();
+    asOwner();
+    joinRoom('r1');
+  };
+
   it('marks a muted row and leaves an unmuted one plain', () => {
-    const { rerender } = render(<UserContextMenu {...base} showModMute onClose={vi.fn()} />);
+    inMyRoomAsOwner();
+    const { rerender } = render(<UserContextMenu {...base} onClose={vi.fn()} />);
     for (const name of ['Mute voice', 'Mute soundboard', 'Mute soundboard for room']) {
       expect(screen.getByRole('button', { name }).classList.contains('menu-item--muted')).toBe(false);
     }
     writeSettings({ soundboardMutedUsers: ['u1'] });
-    rerender(<UserContextMenu {...base} showModMute voiceMuted modMuted onClose={vi.fn()} />);
+    act(() => writePresence((s) => ({ ...s, mutedSoundboards: ['u1'] })));
+    rerender(<UserContextMenu {...base} voiceMuted onClose={vi.fn()} />);
     for (const name of ['Unmute voice', 'Unmute soundboard', 'Unmute soundboard for room']) {
       expect(screen.getByRole('button', { name }).classList.contains('menu-item--muted')).toBe(true);
     }
@@ -130,17 +157,20 @@ describe('UserContextMenu mute rows', () => {
   });
 
   it('styles Kick from room as danger', () => {
-    render(<UserContextMenu {...base} showKickRoom onClose={vi.fn()} />);
+    inMyRoomAsOwner();
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Kick from room' }).classList.contains('menu-item--danger')).toBe(true);
   });
 });
 
 describe('UserContextMenu whisper', () => {
-  it('offers Whisper to <name> only when given the handler, and closes on it', () => {
+  it('offers Whisper to <name> only while they are reachable, and closes on it', () => {
+    reach.reachable = false;
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: /^Whisper to/ })).toBeNull();
     cleanup();
 
+    reach.reachable = true;
     const onClose = vi.fn();
     const onWhisper = vi.fn();
     render(<UserContextMenu {...base} onClose={onClose} onWhisper={onWhisper} />);

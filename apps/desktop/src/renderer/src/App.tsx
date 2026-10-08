@@ -391,7 +391,6 @@ export function App(): React.JSX.Element {
     setSpaceSwitch,
     transferOwnership,
     saveSpaceFallbacks,
-    can,
   } = useModerationActions({
     spaceOwnerId: activeSpace?.ownerId ?? null,
     userId,
@@ -907,6 +906,7 @@ export function App(): React.JSX.Element {
     },
     [setChatVisible, openChatThread, userId],
   );
+  const menuPeer = userMenu && inRoom ? members.find((p) => p.userId === userMenu.userId) : undefined;
   const whisperableUserIds = useMemo(
     () => new Set(chatEnabled ? whisperCandidates.filter((c) => c.reachable).map((c) => c.userId) : []),
     [chatEnabled, whisperCandidates],
@@ -1289,49 +1289,24 @@ export function App(): React.JSX.Element {
         </Suspense>
       )}
 
-      {userMenu && status === 'connected' && (() => {
-        const targetIsSelf = userMenu.userId === userId;
-        const targetPresence = spacePresence.find((p) => p.peer.userId === userMenu.userId);
-        const targetOnline = targetPresence != null && targetPresence.leftAt === undefined;
-        const targetInARoom = targetOnline && targetPresence.roomId != null;
-        const targetPeer = inRoom ? members.find((p) => p.userId === userMenu.userId) : undefined;
-        const targetInMyRoom = targetPeer != null;
-        const target = { userId: userMenu.userId, inMyRoom: targetInMyRoom };
-        // Beyond the matrix, the server refuses a kick of someone offline or in no room.
-        const showKickRoom = can('kick-room', target) && targetInARoom;
-        const showKickSpace = can('kick-space', target) && targetOnline;
-        const showBan = can('ban', target);
-        // Local mute is not moderation: anyone may silence anyone else's
-        // soundboard for themselves, so this is the one item the matrix above
-        // does not gate — only self is excluded, having nothing to mute.
-        const showLocalMute = !targetIsSelf;
-        // Our own room only, even for the owner: mute state reaches us for our room alone.
-        const showModMute = can('mute-soundboard', target) && targetInMyRoom;
-        if (!showKickRoom && !showKickSpace && !showBan && !showLocalMute && !showModMute) return null;
-        return (
-          <UserContextMenu
-            menu={userMenu}
-            showKickRoom={showKickRoom}
-            showKickSpace={showKickSpace}
-            showBan={showBan}
-            showLocalMute={showLocalMute}
-            voiceMuted={mutedUserIds.has(userMenu.userId)}
-            volume={targetPeer && !targetIsSelf ? (volumes[targetPeer.id] ?? 1) : undefined}
-            onVolumeChange={targetPeer && !targetIsSelf ? (v) => handleVolumeChange(targetPeer.id, v) : undefined}
-            onWhisper={whisperableUserIds.has(userMenu.userId) ? whisperTo : undefined}
-            onSendFile={targetOnline && !targetIsSelf ? sendFileTo : undefined}
-            onBrowseFolder={browsableUserIds.has(userMenu.userId) ? openBrowser : undefined}
-            showModMute={showModMute}
-            modMuted={mutedSoundboards.includes(userMenu.userId)}
-            onKickFromRoom={kickFromRoom}
-            onKickFromSpace={kickFromSpace}
-            onBan={banUser}
-            onToggleVoiceMute={togglePeerMuteByUserId}
-            onToggleModMute={toggleSoundboardMute}
-            onClose={() => setUserMenu(null)}
-          />
-        );
-      })()}
+      {userMenu && status === 'connected' && (
+        <UserContextMenu
+          menu={userMenu}
+          browsable={browsableUserIds.has(userMenu.userId)}
+          voiceMuted={mutedUserIds.has(userMenu.userId)}
+          volume={menuPeer ? (volumes[menuPeer.id] ?? 1) : undefined}
+          onVolumeChange={menuPeer ? (v) => handleVolumeChange(menuPeer.id, v) : undefined}
+          onWhisper={whisperTo}
+          onSendFile={sendFileTo}
+          onBrowseFolder={openBrowser}
+          onKickFromRoom={kickFromRoom}
+          onKickFromSpace={kickFromSpace}
+          onBan={banUser}
+          onToggleVoiceMute={togglePeerMuteByUserId}
+          onToggleModMute={toggleSoundboardMute}
+          onClose={() => setUserMenu(null)}
+        />
+      )}
 
       {pendingTakeover && (
         <Modal title="Stage in use" onClose={cancelTakeover}>
