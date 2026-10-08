@@ -57,10 +57,7 @@ const inside = (id: string): SpaceUser => ({
 const baseProps = {
   room,
   users: [] as SpaceUser[],
-  selfName: 'Me',
-  selfInitial: 'M',
-  selfColor: '#ff6700',
-  selfStatus: 'online' as const,
+  self: { name: 'Me', initial: 'M', color: '#ff6700', status: 'online' as const, avatarUrl: null },
   mutedUserIds: new Set<string>(),
   onTogglePeerMute: vi.fn(),
   onContextMenu: vi.fn(),

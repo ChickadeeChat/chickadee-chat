@@ -10,7 +10,8 @@ interface SpaceContextMenuProps {
   /** Owner of THIS space, read from the `ownerId` every member mirrors, so it holds for a Space we aren't connected to. */
   isOwned: boolean;
   onSpaceSettings: (spaceId: string) => void;
-  onCopyCode: (spaceId: string) => void;
+  /** Resolves whether anything was copied. */
+  onCopyCode: (spaceId: string) => Promise<boolean>;
   onDeleteSpace?: (spaceId: string) => void;
   onClose: () => void;
   /** Whether this menu was opened on the active space header. */
@@ -45,8 +46,8 @@ export function SpaceContextMenu({
 
   const { space } = menu;
 
-  const handleCopy = (): void => {
-    onCopyCode(space.id);
+  const handleCopy = async (): Promise<void> => {
+    if (!(await onCopyCode(space.id))) return onClose();
     setCopied(true);
     armClose(900);
   };

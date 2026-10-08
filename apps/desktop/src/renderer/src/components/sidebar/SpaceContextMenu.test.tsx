@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { SpaceContextMenu } from './SpaceContextMenu';
 
@@ -53,13 +53,22 @@ describe('SpaceContextMenu', () => {
     expect(onDeleteSpace).toHaveBeenCalledWith('space-1');
   });
 
-  it('confirms the copy in place, since the menu outlives the click', () => {
-    const onCopyCode = vi.fn();
+  it('confirms the copy in place, since the menu outlives the click', async () => {
+    const onCopyCode = vi.fn().mockResolvedValue(true);
     const { container } = render(<SpaceContextMenu {...baseProps} onCopyCode={onCopyCode} />);
 
     fireEvent.click(itemNamed(container, 'Copy Space Code'));
     expect(onCopyCode).toHaveBeenCalledWith('space-1');
-    expect(labels(container)).toContain('Copied!');
+    await waitFor(() => expect(labels(container)).toContain('Copied!'));
+  });
+
+  it('closes without confirming when nothing was copied', async () => {
+    const onClose = vi.fn();
+    const { container } = render(<SpaceContextMenu {...baseProps} onCopyCode={vi.fn().mockResolvedValue(false)} onClose={onClose} />);
+
+    fireEvent.click(itemNamed(container, 'Copy Space Code'));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(labels(container)).not.toContain('Copied!');
   });
 
   it('renders a divider before Leave Space for non-owners', () => {

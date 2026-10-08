@@ -5,6 +5,7 @@ import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { contrastInk, withAlpha } from '../lib/userColors';
 import { formatStatusLine } from '../lib/customStatus';
+import { initialOf } from '../lib/initialOf';
 import { TileVolumeControl } from './TileVolumeControl';
 import { RoleStar } from './RoleStar';
 import { MusicOff } from './MusicOff';
@@ -183,7 +184,7 @@ function ParticipantTileImpl({
         : connectionState
           ? CONN_LABEL[connectionState]
           : undefined;
-  const initial = displayName.trim().charAt(0).toUpperCase() || '?';
+  const initial = initialOf(displayName);
 
   // Per-listener volume control (remote peers only): a corner icon that reveals a
   // slider on hover. Edits this peer's raw volume factor; master/deafen apply separately.

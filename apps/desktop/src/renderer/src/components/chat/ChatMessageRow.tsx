@@ -1,6 +1,7 @@
 import { Fragment, memo } from 'react';
 import { Copy, CornerUpLeft, ImageOff, ImageIcon, Mouth, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
+import { initialOf } from '../../lib/initialOf';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import type { ChatImageState } from '../../hooks/useChatImageFetch';
 import { REPLY_EXCERPT_LEN, type ChatIdentity, type ChatMessage } from '../../lib/chatTypes';
@@ -140,7 +141,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               className="avatar avatar--sm chat-msg__avatar"
               style={avatarUrl ? undefined : { background: color, color: contrastInk(color) }}
             >
-              {avatarUrl ? <img src={avatarUrl} alt="" /> : name.charAt(0).toUpperCase()}
+              {avatarUrl ? <img src={avatarUrl} alt="" /> : initialOf(name)}
             </div>
           )}
           <span className="chat-msg__name" style={{ '--who': color } as React.CSSProperties}>

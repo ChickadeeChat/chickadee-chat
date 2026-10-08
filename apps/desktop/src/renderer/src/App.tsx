@@ -19,6 +19,7 @@ import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useChat } from './hooks/useChat';
 import { showToast } from './lib/toasts';
+import { initialOf } from './lib/initialOf';
 import { composerState } from './lib/composerState';
 import { Toasts } from './components/Toasts';
 import { useFloatParticles } from './hooks/useFloatParticles';
@@ -1140,7 +1141,7 @@ export function App(): React.JSX.Element {
                       <div className="screen stage__placeholder">
                         <div className="stage__placeholder-body">
                           <div className="avatar avatar--lg" style={stageAvatarUrl ? undefined : { background: stagePlaceholderColor, color: contrastInk(stagePlaceholderColor) }}>
-                            {stageAvatarUrl ? <img src={stageAvatarUrl} alt={stageName} /> : (stageName.trim().charAt(0).toUpperCase() || '?')}
+                            {stageAvatarUrl ? <img src={stageAvatarUrl} alt={stageName} /> : initialOf(stageName)}
                           </div>
                           <p>{stageName} is streaming</p>
                           {stageUserId && (

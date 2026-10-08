@@ -9,6 +9,7 @@ import { ConfirmButton } from '../ConfirmButton';
 import { useSetting } from '../../hooks/useSetting';
 import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 import { contrastInk, userColor } from '../../lib/userColors';
+import { initialOf } from '../../lib/initialOf';
 import { threadKey, threadMembers, threadPrefKey } from '../../lib/whisper';
 import { ContextMenu, MenuSwitchItem, contextMenuAnchor } from '../ContextMenu';
 
@@ -31,7 +32,7 @@ function AvatarStack({ faces }: { faces: Face[] }): React.JSX.Element {
     <span className="whisper-stack">
       {faces.slice(0, 3).map((f, i) => (
         <span key={i} className="avatar avatar--sm" style={faceStyle(f)}>
-          {f.avatarUrl ? <img src={f.avatarUrl} alt="" /> : f.name.charAt(0).toUpperCase()}
+          {f.avatarUrl ? <img src={f.avatarUrl} alt="" /> : initialOf(f.name)}
         </span>
       ))}
     </span>
@@ -310,7 +311,7 @@ function WhisperPicker({
               onClick={() => toggle(c.userId)}
             >
               <span className="avatar" style={faceStyle(face)}>
-                {face.avatarUrl ? <img src={face.avatarUrl} alt="" /> : c.name.charAt(0).toUpperCase()}
+                {face.avatarUrl ? <img src={face.avatarUrl} alt="" /> : initialOf(c.name)}
               </span>
               <span className="whisper-tile__name" style={{ '--who': face.color } as React.CSSProperties}>
                 {c.name}

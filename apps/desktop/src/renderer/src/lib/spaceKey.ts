@@ -1,4 +1,5 @@
 import { isSpaceKey, type SpaceInfo } from '@chickadee/shared';
+import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
 import { readPresence, subscribePresence } from './presence';
 import { playCue } from './sfx';
@@ -37,21 +38,33 @@ function spaceKeyFromCode(code: string, spaceId: string): { spaceKey: string } |
  * only for the live, connected Space while no other member publishes a whisper
  * key: one who does already holds a key, a second would split the Space's chat,
  * and only the live roster can show that. A member without a key copies the
- * bare id rather than invent a key nobody else holds.
+ * bare id rather than invent a key nobody else holds. Null, after a toast, where
+ * the code would be incomplete.
  */
-export function inviteCode(space: SpaceInfo, userId: string): string {
+export function inviteCode(space: SpaceInfo, userId: string): string | null {
   let key = space.spaceKey;
   if (!key && userId && space.ownerId === userId) {
     const { status, spacePresence } = readPresence();
-    if (readSetting('activeSpaceId') !== space.id || status !== 'connected') showToast('Open this Space to make its full invite code');
-    else if (spacePresence.some(({ peer }) => peer.userId !== userId && peer.whisperKey)) {
-      showToast("Members already hold this Space's key. Ask one for the full invite code and paste it into chat");
-    } else {
-      key = newSpaceKey();
-      patchSpace(space.id, { spaceKey: key });
+    if (readSetting('activeSpaceId') !== space.id || status !== 'connected') {
+      showToast('Open this Space to make its full invite code');
+      return null;
     }
+    if (spacePresence.some(({ peer }) => peer.userId !== userId && peer.whisperKey)) {
+      showToast("Members already hold this Space's key. Ask one for the full invite code and paste it into chat");
+      return null;
+    }
+    key = newSpaceKey();
+    patchSpace(space.id, { spaceKey: key });
   }
   return key ? `${space.id}#${key}` : space.id;
+}
+
+/** Copies the invite code; resolves whether anything was copied. */
+export async function copyInviteCode(space: SpaceInfo, userId: string): Promise<boolean> {
+  const code = inviteCode(space, userId);
+  if (code === null) return false;
+  await copyText(code);
+  return true;
 }
 
 // A newer paste supersedes an older one, so a join stuck connecting doesn't pile up waits that all adopt and cue when it lands.

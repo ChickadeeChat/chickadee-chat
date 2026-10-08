@@ -4,7 +4,7 @@ import { type Room, type SpaceInfo } from '@chickadee/shared';
 
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSetting } from '../hooks/useSetting';
-import { useSelfColor } from '../hooks/useProfileSync';
+import { useSelfUser } from '../hooks/useProfileSync';
 import { store } from '../lib/settings';
 import { useSidebarResize } from '../hooks/useSidebarResize';
 import { usePanelLayout } from '../hooks/usePanelLayout';
@@ -114,11 +114,7 @@ export function Sidebar({
   footer,
 }: SidebarProps): React.JSX.Element {
   // Our own entry in the room we are in.
-  const [selfName] = useSetting('displayName');
-  const selfInitial = selfName.trim().charAt(0).toUpperCase() || 'Y';
-  const selfColor = useSelfColor();
-  const [selfAvatarUrl] = useSetting('avatarDataUrl');
-  const [selfStatus] = useSetting('status');
+  const self = useSelfUser();
   const [compact] = useSetting('compactMode');
   const [roomsCollapsed, setRoomsCollapsed] = useSetting('roomsSectionCollapsed');
   const [menu, setMenu] = useState<{ room: Room; x: number; y: number } | null>(null);
@@ -146,11 +142,7 @@ export function Sidebar({
       key={r.id}
       room={r}
       users={users}
-      selfName={selfName}
-      selfInitial={selfInitial}
-      selfColor={selfColor}
-      selfStatus={selfStatus}
-      selfAvatarUrl={selfAvatarUrl}
+      self={self}
       mutedUserIds={mutedUserIds}
       onTogglePeerMute={onTogglePeerMute}
       onUserContextMenu={onUserContextMenu}

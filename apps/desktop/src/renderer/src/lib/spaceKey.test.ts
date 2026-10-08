@@ -81,7 +81,7 @@ describe('enterInviteCode', () => {
 describe('inviteCode', () => {
   it('mints the key of a keyless Space for its owner when it is live and nobody else publishes one', () => {
     present(member('u-owner', 'w-own'), member('u-other', ''));
-    const [id, key] = inviteCode(stored(), 'u-owner').split('#');
+    const [id, key] = inviteCode(stored(), 'u-owner')!.split('#');
     expect(id).toBe('space-1');
     expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
@@ -89,7 +89,7 @@ describe('inviteCode', () => {
   it('persists what it minted, so the next copy is the same code', () => {
     present();
     const first = inviteCode(stored(), 'u-owner');
-    expect(stored().spaceKey).toBe(first.split('#')[1]);
+    expect(stored().spaceKey).toBe(first!.split('#')[1]);
     expect(inviteCode(stored(), 'u-owner')).toBe(first);
   });
 
@@ -98,9 +98,9 @@ describe('inviteCode', () => {
     expect(inviteCode(stored(), 'u-owner')).toMatch(/^space-1#/);
   });
 
-  it('gives the owner the bare id, one toast and no write when another member publishes a key', () => {
+  it('gives the owner no code, one toast and no write when another member publishes a key', () => {
     present(member('u-other', 'w-other'));
-    expect(inviteCode(stored(), 'u-owner')).toBe('space-1');
+    expect(inviteCode(stored(), 'u-owner')).toBeNull();
     expect(readToasts()).toHaveLength(1);
     expect(stored()).not.toHaveProperty('spaceKey');
     expect(saveSettings).not.toHaveBeenCalled();
@@ -108,14 +108,14 @@ describe('inviteCode', () => {
 
   it('counts a member who just left, since they still hold a key', () => {
     present(member('u-other', 'w-other', Date.now()));
-    expect(inviteCode(stored(), 'u-owner')).toBe('space-1');
+    expect(inviteCode(stored(), 'u-owner')).toBeNull();
     expect(stored()).not.toHaveProperty('spaceKey');
   });
 
   it('does not mint for a Space that is not the active one', () => {
     present();
     writeSettings({ activeSpaceId: 'space-2' });
-    expect(inviteCode(stored(), 'u-owner')).toBe('space-1');
+    expect(inviteCode(stored(), 'u-owner')).toBeNull();
     expect(readToasts()).toHaveLength(1);
     expect(stored()).not.toHaveProperty('spaceKey');
   });
@@ -123,7 +123,7 @@ describe('inviteCode', () => {
   it('does not mint while not connected', () => {
     present();
     writePresence({ ...readPresence(), status: 'connecting' });
-    expect(inviteCode(stored(), 'u-owner')).toBe('space-1');
+    expect(inviteCode(stored(), 'u-owner')).toBeNull();
     expect(readToasts()).toHaveLength(1);
     expect(stored()).not.toHaveProperty('spaceKey');
   });

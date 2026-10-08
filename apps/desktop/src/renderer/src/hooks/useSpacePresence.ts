@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { PresenceStatus, Room, SpacePresence } from '@chickadee/shared';
 import { usePresence } from './usePresence';
 import { resolveAccentColor } from '../lib/userColors';
+import { initialOf } from '../lib/initialOf';
 
 export interface SpaceUser {
   id: string; // The peer's stable userId
@@ -42,7 +43,7 @@ function spaceUsers(spacePresence: readonly SpacePresence[], rooms: Room[]): Spa
     return {
       id: p.peer.userId,
       name: p.peer.displayName,
-      initial: p.peer.displayName.trim().charAt(0).toUpperCase() || '?',
+      initial: initialOf(p.peer.displayName),
       color: resolveAccentColor(p.peer.accentColor, p.peer.userId),
       status: isOffline ? 'offline' : p.peer.status,
       where,

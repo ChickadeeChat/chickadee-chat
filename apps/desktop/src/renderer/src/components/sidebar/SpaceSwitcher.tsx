@@ -3,11 +3,12 @@ import { ChevronDown } from 'lucide-react';
 import { SpaceManagePanel } from './SpaceManagePanel';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import type { SpaceInfo } from '@chickadee/shared';
+import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
+import { initialOf } from '../../lib/initialOf';
 import { useSetting } from '../../hooks/useSetting';
 import { contextMenuAnchor } from '../ContextMenu';
-import { copyText } from '../../lib/clipboard';
-import { inviteCode } from '../../lib/spaceKey';
+import { copyInviteCode } from '../../lib/spaceKey';
 
 interface SpaceSwitcherProps {
   spaces: SpaceInfo[];
@@ -47,7 +48,7 @@ export function SpaceSwitcher({
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
   const [menuOpen, setMenuOpen] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copied, flash } = useCopiedFlash();
   const [hovered, setHovered] = useState(false);
   const [typedCode, setTypedCode] = useState('');
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
@@ -129,6 +130,8 @@ export function SpaceSwitcher({
     return () => clearInterval(interval);
   }, [hovered, activeSpace]);
 
+  const copyActive = (): Promise<boolean> => (activeSpace ? flash(copyInviteCode(activeSpace, myUserId)) : Promise.resolve(false));
+
   function toggleMenu(e: React.MouseEvent): void {
     e.stopPropagation();
     if (mini) onExpand();
@@ -177,7 +180,7 @@ export function SpaceSwitcher({
             className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}
             title={activeSpace?.name}
           >
-            {mini ? (banner ? null : Array.from(activeSpace?.name ?? '')[0]?.toUpperCase()) : copied ? (
+            {mini ? (banner ? null : initialOf(activeSpace?.name ?? '')) : copied ? (
               <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
             ) : hovered && typedCode ? (
               <span className="space-header__name--code">{typedCode}</span>
@@ -203,10 +206,7 @@ export function SpaceSwitcher({
         onJoinSpace={onJoinSpace}
         onClose={() => setMenuOpen(false)}
         onHoverCopyCode={setHovered}
-        onCopyCode={() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
+        onCopyCode={copyActive}
       />
 
       {ctxMenu && activeSpace && (
@@ -217,12 +217,7 @@ export function SpaceSwitcher({
           locked={activeSpace.locked ?? false}
           onToggleLock={onToggleSpaceLock}
           onSpaceSettings={onSpaceSettings}
-          onCopyCode={() => {
-            void copyText(inviteCode(activeSpace, myUserId)).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            });
-          }}
+          onCopyCode={copyActive}
           onCreateSpace={onCreateSpace}
           onJoinSpace={onJoinSpace}
           onClose={() => setCtxMenu(null)}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AvatarCropModal } from '../AvatarCropModal';
 import { contrastInk, SELF_COLOR } from '../../lib/userColors';
+import { initialOf } from '../../lib/initialOf';
 import { ColorPicker } from '../ColorPicker';
 import { useSetting } from '../../hooks/useSetting';
 import { SelectRow } from './SelectRow';
@@ -57,7 +58,7 @@ export function ProfileTab({
               <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
             ) : (
               <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
-                {name.trim().charAt(0).toUpperCase() || '?'}
+                {initialOf(name)}
               </span>
             )}
           </div>

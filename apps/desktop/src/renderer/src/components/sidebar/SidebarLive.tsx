@@ -1,4 +1,5 @@
 import { ScreenShareOff, VideoOff, Play } from 'lucide-react';
+import { initialOf } from '../../lib/initialOf';
 
 interface SidebarLiveProps {
   /** We're screen-sharing right now. */
@@ -53,7 +54,7 @@ export function SidebarLive({
             className="avatar avatar--sm"
             style={stageAvatarUrl ? undefined : { background: stageColor }}
           >
-            {stageAvatarUrl ? <img src={stageAvatarUrl} alt="" /> : stageName.charAt(0).toUpperCase()}
+            {stageAvatarUrl ? <img src={stageAvatarUrl} alt="" /> : initialOf(stageName)}
           </span>
           <span className="live-row__label">{stageName} is streaming</span>
           <Play className="live-row__icon" size={13} strokeWidth={2.5} fill="currentColor" />

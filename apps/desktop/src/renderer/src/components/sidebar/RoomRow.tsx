@@ -10,15 +10,12 @@ import { useTransmitting } from '../../hooks/useTransmitting';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
+import type { SelfUser } from '../../hooks/useProfileSync';
 
 interface RoomRowProps {
   room: Room;
   users: SpaceUser[];
-  selfName: string;
-  selfInitial: string;
-  selfColor: string;
-  selfStatus: 'online' | 'idle' | 'dnd';
-  selfAvatarUrl?: string | null;
+  self: SelfUser;
   mutedUserIds: Set<string>;
   onTogglePeerMute: (userId: string) => void;
   /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
@@ -35,11 +32,7 @@ interface RoomRowProps {
 export function RoomRow({
   room: r,
   users,
-  selfName,
-  selfInitial,
-  selfColor,
-  selfStatus,
-  selfAvatarUrl,
+  self,
   mutedUserIds,
   onTogglePeerMute,
   onUserContextMenu,
@@ -59,13 +52,13 @@ export function RoomRow({
   if (active) {
     roomUsers.unshift({
       id: 'self',
-      name: selfName,
-      initial: selfInitial,
-      color: selfColor,
-      status: selfStatus,
+      name: self.name,
+      initial: self.initial,
+      color: self.color,
+      status: self.status,
       where: '',
       roomId: r.id,
-      avatarUrl: selfAvatarUrl || undefined,
+      avatarUrl: self.avatarUrl || undefined,
       // This row renders avatars only, never a status line — but SpaceUser
       // requires both halves, so keep the synthetic self entry complete.
       statusEmoji: '',

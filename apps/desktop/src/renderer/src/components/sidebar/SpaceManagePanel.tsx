@@ -11,8 +11,8 @@ import { useSetting } from '../../hooks/useSetting';
 import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import { contextMenuAnchor } from '../ContextMenu';
-import { copyText } from '../../lib/clipboard';
-import { inviteCode } from '../../lib/spaceKey';
+import { useCopiedFlash } from '../../hooks/useCopiedFlash';
+import { copyInviteCode } from '../../lib/spaceKey';
 
 interface SpaceManagePanelProps {
   open: boolean;
@@ -30,8 +30,8 @@ interface SpaceManagePanelProps {
   onClose: () => void;
   /** Hovering Copy Space Code animates the typewriter on the banner title. */
   onHoverCopyCode?: (hovered: boolean) => void;
-  /** Notifies banner when copied so the title also indicates copied state. */
-  onCopyCode?: () => void;
+  /** Copies and flashes the banner title too; resolves whether it copied. */
+  onCopyCode?: () => Promise<boolean>;
 }
 
 /** Unified space dropdown below the banner: action row, space switcher, create/join. */
@@ -50,7 +50,7 @@ export function SpaceManagePanel({
   onCopyCode,
 }: SpaceManagePanelProps): React.JSX.Element {
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
-  const [copied, setCopied] = useState(false);
+  const { copied, flash } = useCopiedFlash();
   // Keyed by id, never by the SpaceInfo itself: an ownership transfer landing
   // while the menu is open would otherwise leave it on a captured record, and
   // its Delete-vs-Leave label with it.
@@ -81,10 +81,7 @@ export function SpaceManagePanel({
   function handleCopy(e: React.MouseEvent): void {
     e.stopPropagation();
     if (!activeSpace) return;
-    void copyText(inviteCode(activeSpace, myUserId));
-    setCopied(true);
-    onCopyCode?.();
-    setTimeout(() => setCopied(false), 1500);
+    void flash(onCopyCode ? onCopyCode() : copyInviteCode(activeSpace, myUserId));
   }
 
   return (
@@ -182,7 +179,7 @@ export function SpaceManagePanel({
           onSpaceSettings(id);
           onClose();
         }}
-        onCopyCode={() => void copyText(inviteCode(ctxSpace, myUserId))}
+        onCopyCode={() => copyInviteCode(ctxSpace, myUserId)}
         onDeleteSpace={onDeleteSpace}
         onClose={() => setCtxMenu(null)}
       />

@@ -6,7 +6,7 @@ import { SelfStatusMenu } from './SelfStatusMenu';
 import { INPUT_MODE_ICONS } from '../../lib/inputModeIcons';
 import { useTransmitting } from '../../hooks/useTransmitting';
 import { useOwnCustomStatus } from '../../hooks/useCustomStatus';
-import { useSelfColor } from '../../hooks/useProfileSync';
+import { useSelfUser } from '../../hooks/useProfileSync';
 import { useSetting } from '../../hooks/useSetting';
 import { useShareHost } from '../../hooks/useSharedFolderHost';
 import { cycleInputMode } from '../../hooks/useVoiceGate';
@@ -58,11 +58,7 @@ export function SidebarSelf({
 }: SidebarSelfProps): React.JSX.Element {
   // Who can browse this client's shared folder here; absent while nobody can.
   const sharingLabel = useShareHost(shareLabel);
-  const [selfName] = useSetting('displayName');
-  const selfInitial = selfName.trim().charAt(0).toUpperCase() || 'Y';
-  const selfColor = useSelfColor();
-  const [selfAvatarUrl] = useSetting('avatarDataUrl');
-  const [selfStatus] = useSetting('status');
+  const { name: selfName, initial: selfInitial, color: selfColor, avatarUrl: selfAvatarUrl, status: selfStatus } = useSelfUser();
   const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
   // The compact dock hides the Control Bar, so these controls stand in for it.
   const [compact] = useSetting('compactMode');

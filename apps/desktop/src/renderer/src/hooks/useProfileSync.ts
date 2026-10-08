@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { SetMirror } from '../lib/localPeer';
 import { store } from '../lib/settings';
+import { initialOf } from '../lib/initialOf';
 import { resolveAccentColor } from '../lib/userColors';
 import { useSetting } from './useSetting';
 
@@ -27,6 +28,22 @@ export interface ProfileSync {
 export function useSelfColor(): string {
   const [accentColor] = useSetting('accentColor');
   return resolveAccentColor(accentColor, store.getUserId());
+}
+
+export interface SelfUser {
+  name: string;
+  initial: string;
+  color: string;
+  avatarUrl: string | null;
+  status: 'online' | 'idle' | 'dnd';
+}
+
+/** Our own entry as the sidebar draws it. */
+export function useSelfUser(): SelfUser {
+  const [name] = useSetting('displayName');
+  const [avatarUrl] = useSetting('avatarDataUrl');
+  const [status] = useSetting('status');
+  return { name, initial: initialOf(name), color: useSelfColor(), avatarUrl, status };
 }
 
 export function useProfileSync({ setMirror }: ProfileSyncArgs): ProfileSync {
