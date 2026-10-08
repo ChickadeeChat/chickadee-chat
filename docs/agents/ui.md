@@ -65,7 +65,7 @@ Renderer components and menus, the Blaze design system, accents and color picker
 - **A query adds no specificity**: its block goes AFTER every base rule it overrides, and a (0,2,0) base rule such as `.tile--video .tile__status` still wins.
 - **`container-type` makes the element the containing block for `position: fixed` descendants**, so `ChatPanel` portals `MessageContextMenu`. Portaling the shared `ContextMenu` instead would break `SpaceContextMenu`, whose backdrop must stay inside `SpaceSwitcher`'s container.
 - **A wrapping flex row breaks BEFORE it shrinks**, so a truncating name beside a badge needs a grid (compact `.chat-msg__head`).
-- **The compact chat query is in `em`** against the panel's `font-size: var(--chat-text)`, so it scales with the chat text size; a zero-specificity `:where(.chat-panel) > *` reset gives children back their inherited size.
+- **The compact chat query (and the composer's narrower wrap query) is in `em`** against the panel's `font-size: var(--chat-text)`, so it scales with the chat text size; a zero-specificity `:where(.chat-panel) > *` reset gives children back their inherited size.
 - **The composer sizes itself with `field-sizing: content`**, which sizes an EMPTY field from its placeholder, so `:placeholder-shown` unwraps and clips it (or a narrow input grows a second line for "Message…").
 - **Grid tracks use `minmax(min(72px, 100%), 1fr)`** (the soundboard), since a fixed minimum wider than the panel grows a horizontal scrollbar.
 

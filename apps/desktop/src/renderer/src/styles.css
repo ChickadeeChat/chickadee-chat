@@ -5797,7 +5797,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     display: none;
   }
 
-  .chat-panel__input-row,
   .chat-search {
     flex-wrap: wrap;
   }
@@ -5815,16 +5814,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   .chat-msg__time {
     grid-column: 1 / -1;
     margin-left: 0;
-  }
-
-  .chat-panel__input-row textarea {
-    order: -1;
-    flex-basis: 100%;
-    padding-inline: var(--s-1);
-  }
-
-  .chat-panel__input-row .chat-panel__emoji-btn {
-    margin-left: auto;
   }
 
   .chat-search .search-field__wrap {
@@ -5847,6 +5836,24 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+/* The composer stays one row below the compact width, wrapping the field onto its
+   own line only once it would show less than "Message…" (13.5em = 189px at 14px). */
+@container chat (max-width: 13.5em) {
+  .chat-panel__input-row {
+    flex-wrap: wrap;
+  }
+
+  .chat-panel__input-row textarea {
+    order: -1;
+    flex-basis: 100%;
+    padding-inline: var(--s-1);
+  }
+
+  .chat-panel__input-row .chat-panel__emoji-btn {
+    margin-left: auto;
   }
 }
 
