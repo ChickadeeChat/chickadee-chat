@@ -650,7 +650,20 @@
   color: var(--text);
 }
 
-.sidebar__section-header:focus-visible,
+.sidebar__section-toggle {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+
+.sidebar__section-toggle:focus-visible,
 .space-header__title-row:focus-visible {
   border-radius: 0;
 }
@@ -1031,6 +1044,29 @@
   cursor: pointer;
 }
 
+.friend-row__main {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: inherit;
+}
+
+/* The ring outlines the whole row, not just the button inside it. */
+.friend-row:has(> .friend-row__main:focus-visible) {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -2px;
+}
+
+.friend-row__main:focus-visible {
+  outline: none;
+}
+
 .friend-row__avatar-wrap {
   position: relative;
   flex-shrink: 0;
@@ -1170,13 +1206,14 @@
   transition: opacity var(--dur-1) var(--ease);
 }
 
-.friend-row:not(:hover) .friend-row__action--hover:not(:focus-visible) {
+.friend-row:not(:hover):not(:has(> .friend-row__main:focus-visible)) .friend-row__action--hover:not(:focus-visible) {
   width: 0;
   margin-left: calc(-1 * var(--s-2));
   overflow: hidden;
 }
 
 .friend-row:hover .friend-row__action--hover,
+.friend-row:has(> .friend-row__main:focus-visible) .friend-row__action--hover,
 .friend-row__action--hover:focus-visible {
   opacity: 1;
 }

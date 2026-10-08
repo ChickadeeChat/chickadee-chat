@@ -59,7 +59,6 @@ function FriendRowImpl({
     <div
       className={`friend-row${onWhisper ? ' friend-row--whisper' : ''}${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
       title={tooltip}
-      onClick={onWhisper ? () => onWhisper(u.id) : undefined}
       onContextMenu={
         onContextMenu
           ? (e) => {
@@ -108,25 +107,27 @@ function FriendRowImpl({
           : undefined
       }
     >
-      <AvatarBadge avatarUrl={u.avatarUrl} name={u.name} initial={u.initial} color={u.color} status={u.status} size="sm" />
-      <div className="friend-row__meta">
-        <div
-          className={`friend-row__name${u.status === 'offline' ? ' friend-row__name--off' : ''}`}
-          style={{ '--user-accent': u.color } as React.CSSProperties}
-          title={u.name}
-        >
-          <span className="friend-row__name-text">{u.name}</span>
-          {role && <RoleStar role={role} />}
-          {u.where ? <span className="friend-row__where">{u.where}</span> : null}
-        </div>
-        {/* Second line, present only when this user actually has a status — the
-            row is single-line otherwise, so nothing shifts for the common case. */}
-        {statusLine && (
-          <div className="friend-row__sub" title={statusLine}>
-            {statusLine}
+      <button type="button" className="friend-row__main" onClick={onWhisper ? () => onWhisper(u.id) : undefined}>
+        <AvatarBadge avatarUrl={u.avatarUrl} name={u.name} initial={u.initial} color={u.color} status={u.status} size="sm" />
+        <div className="friend-row__meta">
+          <div
+            className={`friend-row__name${u.status === 'offline' ? ' friend-row__name--off' : ''}`}
+            style={{ '--user-accent': u.color } as React.CSSProperties}
+            title={u.name}
+          >
+            <span className="friend-row__name-text">{u.name}</span>
+            {role && <RoleStar role={role} />}
+            {u.where ? <span className="friend-row__where">{u.where}</span> : null}
           </div>
-        )}
-      </div>
+          {/* Second line, present only when this user actually has a status — the
+              row is single-line otherwise, so nothing shifts for the common case. */}
+          {statusLine && (
+            <div className="friend-row__sub" title={statusLine}>
+              {statusLine}
+            </div>
+          )}
+        </div>
+      </button>
       {onSendFile && u.status !== 'offline' && (
         <button
           className="icon-btn icon-btn--sm friend-row__action friend-row__action--hover"

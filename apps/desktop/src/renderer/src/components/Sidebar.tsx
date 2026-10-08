@@ -175,23 +175,24 @@ export function Sidebar({
       <div className="sidebar__scroll">
         {activeSpace && (
           <>
-            <div
-              className="sidebar__section-header"
-              onClick={() => setRoomsCollapsed(!roomsCollapsed)}
-              title={roomsCollapsed ? 'Expand rooms' : 'Collapse rooms'}
-              role="button"
-              tabIndex={0}
-            >
-              <ChevronDown
-                size={12}
-                className={`sidebar__section-chevron${roomsCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
-              />
-              {!mini && <span>ROOMS</span>}
-              <div style={{ flex: 1 }} />
+            <div className="sidebar__section-header">
               <button
+                type="button"
+                className="sidebar__section-toggle"
+                onClick={() => setRoomsCollapsed(!roomsCollapsed)}
+                title={roomsCollapsed ? 'Expand rooms' : 'Collapse rooms'}
+                aria-expanded={!roomsCollapsed}
+              >
+                <ChevronDown
+                  size={12}
+                  className={`sidebar__section-chevron${roomsCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
+                />
+                {!mini && <span>ROOMS</span>}
+              </button>
+              <button
+                type="button"
                 className="sidebar__section-create-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
+                onClick={() => {
                   if (mayCreateRoom()) onCreateRoom();
                 }}
                 title="Create Room"
@@ -201,18 +202,20 @@ export function Sidebar({
             </div>
             {!roomsCollapsed && rooms.map(renderRoomRow)}
 
-            <div
-              className="sidebar__section-header sidebar__section-header--spaced"
-              onClick={() => setUsersCollapsed(!usersCollapsed)}
-              title={usersCollapsed ? 'Expand users' : 'Collapse users'}
-              role="button"
-              tabIndex={0}
-            >
-              <ChevronDown
-                size={12}
-                className={`sidebar__section-chevron${usersCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
-              />
-              {!mini && <span>USERS</span>}
+            <div className="sidebar__section-header sidebar__section-header--spaced">
+              <button
+                type="button"
+                className="sidebar__section-toggle"
+                onClick={() => setUsersCollapsed(!usersCollapsed)}
+                title={usersCollapsed ? 'Expand users' : 'Collapse users'}
+                aria-expanded={!usersCollapsed}
+              >
+                <ChevronDown
+                  size={12}
+                  className={`sidebar__section-chevron${usersCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
+                />
+                {!mini && <span>USERS</span>}
+              </button>
             </div>
             {!usersCollapsed &&
               users.map((u) => (
