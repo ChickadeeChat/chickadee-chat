@@ -107,6 +107,7 @@
   gap: var(--s-2);
   height: 30px;
   padding: 0 var(--s-4);
+  border-color: color-mix(in srgb, var(--dim) 30%, var(--border));
   color: color-mix(in srgb, var(--accent-ink) 60%, var(--dim));
 }
 
