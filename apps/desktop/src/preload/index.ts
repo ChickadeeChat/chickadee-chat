@@ -262,6 +262,7 @@ const api = {
     minimize: sender('chickadee:window-minimize'),
     toggleMaximize: sender('chickadee:window-maximize-toggle'),
     close: sender('chickadee:window-close'),
+    reveal: sender('chickadee:window-reveal'),
     /** `dock` is omitted when leaving compact. Its width/min/max are computed by
      *  the renderer because only it knows the individual panel widths — and in
      *  the dock only the OUTERMOST panel is elastic, so the range depends on the

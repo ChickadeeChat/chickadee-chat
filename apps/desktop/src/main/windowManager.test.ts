@@ -82,6 +82,7 @@ vi.mock('./settings', () => ({
 
 vi.mock('./mainWindow', () => ({
   pushToRenderer: (_channel: string, payload: unknown) => env.pushed.push(payload),
+  revealMainWindow: () => {},
 }));
 
 // Window px at UI Scale 1, as computeDockBounds builds them: the 280 sidebar, an

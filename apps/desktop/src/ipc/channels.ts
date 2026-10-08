@@ -261,6 +261,7 @@ export interface SendChannels {
   'chickadee:window-minimize': () => void;
   'chickadee:window-maximize-toggle': () => void;
   'chickadee:window-close': () => void;
+  'chickadee:window-reveal': () => void;
   'chickadee:window-set-compact': (
     compact: boolean,
     dock?: { width: number; min: number; max: number; panelCount: number },

@@ -33,7 +33,8 @@ export function notify(kind: NotifyKind, title: string, body: string): boolean {
   if (readSetting('status') === 'dnd') return false;
   if (!readSetting(NOTIFY_SETTING[kind])) return false;
   try {
-    new Notification(title, { body });
+    // Windows only dismisses a clicked toast; bringing the app forward is ours to do.
+    new Notification(title, { body }).onclick = () => window.chickadee?.windowControls.reveal();
   } catch {
     return false;
   }
