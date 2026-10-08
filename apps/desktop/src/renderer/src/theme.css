@@ -102,7 +102,7 @@
   /* Type */
   --font-base: 'Outfit', -apple-system, system-ui, sans-serif;
 
-  --font-mono: 'Outfit', -apple-system, system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, monospace;
   --fs-0: 10px;
   --fs-1: 12px;
   --fs-2: 14px;

@@ -5478,10 +5478,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   box-shadow: inset 0 0 0 1.5px var(--orange);
 }
 
-.emoji-picker-pop__btn--selected:hover {
-  background: var(--veil-3);
-}
-
 .emoji-picker-pop__glyph {
   display: inline-flex;
   align-items: center;
@@ -5540,10 +5536,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--veil-2);
   opacity: 1;
   color: var(--text);
-}
-
-.emoji-picker-pop__tab:active {
-  background: var(--veil-3);
 }
 
 .emoji-picker-pop__tab-icon {
