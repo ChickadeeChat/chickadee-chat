@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ImagePlus } from 'lucide-react';
+import { ArrowDown, ImagePlus, MessagesSquare } from 'lucide-react';
 import { MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from '@chickadee/shared';
 import { REPLY_EXCERPT_LEN, type ChatChannel, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
@@ -415,7 +415,12 @@ export function ChatPanel({
 
           <div className="chat-panel__log">
             <div className="chat-panel__scroll" ref={scrollRef} onScroll={onScroll}>
-              {messages.length === 0 && <p className="chat-panel__empty">No messages yet</p>}
+              {messages.length === 0 && (
+                <div className="chat-panel__empty">
+                  <MessagesSquare size={32} strokeWidth={1.5} aria-hidden />
+                  No messages yet
+                </div>
+              )}
               {rows.map(({ msg, startsGroup, daySeparatorLabel, replyTarget }) => (
                 <div key={msg.id} className="chat-msg-wrap">
                   {daySeparatorLabel && (
