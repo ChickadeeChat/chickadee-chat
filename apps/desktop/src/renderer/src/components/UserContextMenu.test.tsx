@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Peer } from '@chickadee/shared';
+import { closeFolderBrowser, readFolderBrowser } from '../lib/folderBrowser';
 import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { resetPresence, writePresence } from '../lib/presence';
 import { readSetting, store, writeSettings } from '../lib/settings';
@@ -14,7 +15,10 @@ vi.mock('../lib/spaceCipher', () => ({
   whisperReach: () => (reach.reachable ? { reachable: true } : { reachable: false, reason: 'Offline' }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  closeFolderBrowser();
+});
 
 beforeEach(() => {
   reach.reachable = true;
@@ -38,7 +42,6 @@ const base = {
   voiceMuted: false,
   onWhisper: vi.fn(),
   onSendFile: vi.fn(),
-  onBrowseFolder: vi.fn(),
   onKickFromRoom: vi.fn(),
   onKickFromSpace: vi.fn(),
   onBan: vi.fn(),
@@ -82,15 +85,14 @@ describe('UserContextMenu file group', () => {
   it('sets the file group apart from the rest with a divider', () => {
     writeSettings({ incomingFiles: 'everyone' });
     const onClose = vi.fn();
-    const onBrowseFolder = vi.fn();
-    render(<UserContextMenu {...base} browsable onClose={onClose} onBrowseFolder={onBrowseFolder} />);
+    render(<UserContextMenu {...base} browsable onClose={onClose} />);
     const browse = screen.getByRole('button', { name: 'Browse shared folder' });
     const divider = browse.previousElementSibling;
     expect(divider?.tagName).toBe('HR');
     expect(screen.getByRole('button', { name: 'Mute soundboard' }).nextElementSibling).toBe(divider);
 
     fireEvent.click(browse);
-    expect(onBrowseFolder).toHaveBeenCalledWith('u1', 'Ada');
+    expect(readFolderBrowser()).toEqual({ userId: 'u1', name: 'Ada' });
     expect(onClose).toHaveBeenCalled();
   });
 

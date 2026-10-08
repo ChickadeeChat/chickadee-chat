@@ -36,7 +36,7 @@ const hoverOnly = (button: HTMLElement): boolean => button.classList.contains('f
 
 describe('FriendRow actions', () => {
   it('puts send before browse, and keeps browse in view by default', () => {
-    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse onBrowseFolder={vi.fn()} />);
+    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse />);
     const [send, browse] = actions();
     expect(send.getAttribute('aria-label')).toBe('Send a file to Ada');
     expect(browse.getAttribute('aria-label')).toBe("Browse Ada's shared folder");
@@ -45,16 +45,16 @@ describe('FriendRow actions', () => {
   });
 
   it('moves browse behind hover when the setting is turned off, with no new props', () => {
-    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse onBrowseFolder={vi.fn()} />);
+    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse />);
     act(() => writeSetting('alwaysShowSharedFolderButton', false));
     expect(actions().map(hoverOnly)).toEqual([true, true]);
   });
 
   it('offers browse only for someone sharing with you, and nothing for someone offline', () => {
-    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse={false} onBrowseFolder={vi.fn()} />);
+    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse={false} />);
     expect(actions().map((button) => button.getAttribute('aria-label'))).toEqual(['Send a file to Ada']);
     cleanup();
-    render(<FriendRow user={user('offline')} onSendFile={vi.fn()} canBrowse onBrowseFolder={vi.fn()} />);
+    render(<FriendRow user={user('offline')} onSendFile={vi.fn()} canBrowse />);
     expect(actions()).toEqual([]);
   });
 

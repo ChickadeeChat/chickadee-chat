@@ -6,6 +6,7 @@ import { formatStatusLine } from '../../lib/customStatus';
 import { useSetting } from '../../hooks/useSetting';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { contextMenuAnchor } from '../ContextMenu';
+import { openFolderBrowser } from '../../lib/folderBrowser';
 
 interface FriendRowProps {
   user: SpaceUser;
@@ -20,7 +21,6 @@ interface FriendRowProps {
   onDropFiles?: (userId: string, files: File[]) => void;
   /** This user shares a folder this client may browse. */
   canBrowse?: boolean;
-  onBrowseFolder?: (userId: string, name: string) => void;
   /** Set only while this user can be whispered; a row click opens the thread. */
   onWhisper?: (userId: string) => void;
   /** Open the moderation context menu for this user (right-click). */
@@ -35,7 +35,6 @@ function FriendRowImpl({
   onSendFile,
   onDropFiles,
   canBrowse,
-  onBrowseFolder,
   onWhisper,
   onContextMenu,
 }: FriendRowProps): React.JSX.Element {
@@ -141,14 +140,14 @@ function FriendRowImpl({
           <FileUp size={14} />
         </button>
       )}
-      {canBrowse && onBrowseFolder && u.status !== 'offline' && (
+      {canBrowse && u.status !== 'offline' && (
         <button
           className={`icon-btn icon-btn--sm friend-row__action${pinFolderButton ? '' : ' friend-row__action--hover'}`}
           title={`Browse ${u.name}'s shared folder`}
           aria-label={`Browse ${u.name}'s shared folder`}
           onClick={(e) => {
             e.stopPropagation();
-            onBrowseFolder(u.id, u.name);
+            openFolderBrowser(u.id, u.name);
           }}
         >
           <FolderOpen size={14} />
@@ -183,7 +182,6 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     prev.onSendFile === next.onSendFile &&
     prev.onDropFiles === next.onDropFiles &&
     prev.canBrowse === next.canBrowse &&
-    prev.onBrowseFolder === next.onBrowseFolder &&
     prev.onWhisper === next.onWhisper &&
     prev.onContextMenu === next.onContextMenu
   );

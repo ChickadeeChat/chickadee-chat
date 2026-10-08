@@ -33,7 +33,6 @@ import { useControlBarMenus } from './hooks/useControlBarMenus';
 import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync } from './hooks/useProfileSync';
-import { useFileTransferGlue } from './hooks/useFileTransferGlue';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
 import { useVoiceGate } from './hooks/useVoiceGate';
 import { useMediaDevices } from './hooks/useMediaDevices';
@@ -74,7 +73,6 @@ import { useWhisperCandidates } from './hooks/useWhisperCandidates';
 import { threadKey, threadMembers } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
-import { formatBytes } from './webrtc/fileTransferPolicy';
 import { ReactionPopover } from './components/ReactionPopover';
 import { UserContextMenu } from './components/UserContextMenu';
 import { AudioDeviceMenu } from './components/AudioDeviceMenu';
@@ -82,6 +80,9 @@ import { InputModeMenu } from './components/InputModeMenu';
 import { VideoMenu } from './components/VideoMenu';
 import { Logo } from './components/Logo';
 import { Modal } from './components/Modal';
+import { FolderBrowserHost } from './components/FolderBrowserHost';
+import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
+import { useFolderBrowserTarget } from './hooks/useFolderBrowserTarget';
 import { playCue } from './lib/sfx';
 import { overlayDockWidth, overlayReservesEscape, type OpenOverlays } from './lib/overlays';
 
@@ -104,9 +105,6 @@ const SpaceSettingsModal = lazy(() =>
 );
 const RoomSettingsModal = lazy(() =>
   import('./components/RoomSettingsModal').then((m) => ({ default: m.RoomSettingsModal })),
-);
-const SharedFolderBrowser = lazy(() =>
-  import('./components/SharedFolderBrowser').then((m) => ({ default: m.SharedFolderBrowser })),
 );
 import { AboutModal } from './components/AboutModal';
 import type { TabId } from './components/settings/types';
@@ -465,14 +463,6 @@ export function App(): React.JSX.Element {
   const { sendFilesTo, browsable: browsableUserIds } = fileTransfers;
   const incomingOffer = fileTransfers.incomingOffer;
 
-  const [browseTarget, setBrowseTarget] = useState<{ userId: string; name: string } | null>(null);
-  const openBrowser = useCallback((id: string, name: string) => setBrowseTarget({ userId: id, name }), []);
-  useEffect(() => {
-    if (!browseTarget || browsableUserIds.has(browseTarget.userId)) return;
-    setBrowseTarget(null);
-    showToast(`${browseTarget.name}'s shared folder is no longer available.`, { ms: 4000 });
-  }, [browseTarget, browsableUserIds]);
-
   // electron-updater bridge (NSIS-installed builds only — no-op on portable/dev).
   const appUpdate = useAppUpdate();
 
@@ -488,19 +478,7 @@ export function App(): React.JSX.Element {
     spawnFloat: floatParticles.spawn,
   });
 
-  // Send/drop entry points, the window-level drop guard, and the trust list.
-  const {
-    sendFileTo,
-    dropFiles,
-    trustSender,
-    setTrustSender,
-    acceptIncomingOffer,
-  } = useFileTransferGlue({
-    sendFilesTo,
-    incomingOffer,
-    acceptIncoming: fileTransfers.acceptIncoming,
-  });
-
+  const folderBrowserTarget = useFolderBrowserTarget();
   const openOverlays: OpenOverlays = {
     settings: settingsOpen,
     about: aboutOpen,
@@ -508,7 +486,7 @@ export function App(): React.JSX.Element {
     roomSettings: roomSettingsRoom != null,
     createRoom: createOpen,
     spaceSetup: onboardingNeeded || spaceSetup != null,
-    folderBrowser: browseTarget != null,
+    folderBrowser: folderBrowserTarget != null,
     screenPicker: pickerOpen,
     incomingOffer: incomingOffer != null,
     takeover: pendingTakeover != null,
@@ -1032,10 +1010,9 @@ export function App(): React.JSX.Element {
           arrivedUserIds={arrivedUserIds}
           mutedUserIds={mutedUserIds}
           onTogglePeerMute={togglePeerMuteByUserId}
-          onSendFile={sendFileTo}
-          onDropFiles={dropFiles}
+          onSendFile={fileTransfers.sendFileTo}
+          onDropFiles={sendFilesTo}
           browsableUserIds={browsableUserIds}
-          onBrowseFolder={openBrowser}
           whisperableUserIds={whisperableUserIds}
           onWhisper={whisperTo}
           ownerUserId={ownerUserId}
@@ -1258,8 +1235,7 @@ export function App(): React.JSX.Element {
           volume={menuPeer ? (volumes[menuPeer.id] ?? 1) : undefined}
           onVolumeChange={menuPeer ? (v) => handleVolumeChange(menuPeer.id, v) : undefined}
           onWhisper={whisperTo}
-          onSendFile={sendFileTo}
-          onBrowseFolder={openBrowser}
+          onSendFile={fileTransfers.sendFileTo}
           onKickFromRoom={kickFromRoom}
           onKickFromSpace={kickFromSpace}
           onBan={banUser}
@@ -1283,61 +1259,20 @@ export function App(): React.JSX.Element {
         </Modal>
       )}
 
-      {browseTarget && (
-        <Suspense fallback={null}>
-          <SharedFolderBrowser
-            key={browseTarget.userId}
-            title={`${browseTarget.name}'s shared folder`}
-            load={() => fileTransfers.loadCatalog(browseTarget.userId)}
-            onDownload={(items, label) => fileTransfers.download(browseTarget.userId, browseTarget.name, items, label)}
-            poll={windowFocused}
-            onClose={() => setBrowseTarget(null)}
-          />
-        </Suspense>
-      )}
+      <FolderBrowserHost
+        browsable={browsableUserIds}
+        loadCatalog={fileTransfers.loadCatalog}
+        download={fileTransfers.download}
+        poll={windowFocused}
+      />
 
       {incomingOffer && (
-        <Modal title={incomingOffer.files ? 'Incoming files' : 'Incoming file'} onClose={fileTransfers.declineIncoming}>
-          <p className="incoming-text" style={{ marginBottom: incomingOffer.files ? 'var(--s-2)' : 'var(--s-4)' }}>
-            {incomingOffer.fromName} wants to send you{' '}
-            {incomingOffer.files ? (
-              <>
-                <strong>{incomingOffer.files.length} files</strong> ({formatBytes(incomingOffer.size)}).
-              </>
-            ) : (
-              <>
-                <strong>{incomingOffer.name}</strong> ({formatBytes(incomingOffer.size)}).
-              </>
-            )}
-          </p>
-          {incomingOffer.files && (
-            <ul className="incoming-files">
-              {incomingOffer.files.slice(0, 5).map((f, i) => (
-                <li key={i}>
-                  <span className="incoming-files__name">{f.name}</span>
-                  <span className="incoming-files__size">{formatBytes(f.size)}</span>
-                </li>
-              ))}
-              {incomingOffer.files.length > 5 && (
-                <li className="incoming-files__more">+{incomingOffer.files.length - 5} more</li>
-              )}
-            </ul>
-          )}
-          {incomingOffer.fromUserId !== '' && (
-            <label className="incoming-trust">
-              <input
-                type="checkbox"
-                checked={trustSender}
-                onChange={(e) => setTrustSender(e.target.checked)}
-              />
-              Always accept files from {incomingOffer.fromName}
-            </label>
-          )}
-          <div style={{ display: 'flex', gap: 'var(--s-2)', justifyContent: 'flex-end' }}>
-            <button className="btn btn--ghost" onClick={fileTransfers.declineIncoming}>Decline</button>
-            <button className="btn btn--primary" onClick={acceptIncomingOffer}>Accept</button>
-          </div>
-        </Modal>
+        <IncomingOfferPrompt
+          key={incomingOffer.transferId}
+          offer={incomingOffer}
+          accept={fileTransfers.acceptIncoming}
+          decline={fileTransfers.declineIncoming}
+        />
       )}
 
       {!compactMode && transferTray}

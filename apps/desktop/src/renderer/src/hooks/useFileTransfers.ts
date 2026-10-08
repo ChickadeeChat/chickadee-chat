@@ -59,6 +59,8 @@ export interface FileTransfers {
   incomingOffer: IncomingOffer | null;
   /** Send file(s) to a space member; more than one file becomes a batch. */
   sendFilesTo: (userId: string, files: File[]) => void;
+  /** Opens a file picker, then sends the choice to `userId`. */
+  sendFileTo: (userId: string) => void;
   acceptIncoming: (onReceiving?: (offer: IncomingOffer) => void) => void;
   declineIncoming: () => void;
   cancel: (transferId: string) => void;
@@ -115,6 +117,22 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const fileSend = useFileSend({ store: cards, send, pull: pushPull });
   sendHalfRef.current = fileSend;
   const { sendFilesTo, handleDecline } = fileSend;
+
+  // Transient picker per gesture: input.click() must run synchronously inside
+  // the user's click for Chromium to open the dialog; no persistent DOM node.
+  const sendFileTo = useCallback(
+    (userId: string) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.multiple = true; // more than one selection becomes a batch
+      input.onchange = () => {
+        const files = Array.from(input.files ?? []);
+        if (files.length > 0) sendFilesTo(userId, files);
+      };
+      input.click();
+    },
+    [sendFilesTo],
+  );
 
   const {
     incomingOffer,
@@ -243,6 +261,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     transfers,
     incomingOffer,
     sendFilesTo,
+    sendFileTo,
     acceptIncoming,
     declineIncoming,
     cancel,

@@ -3,6 +3,7 @@ import { ConfirmButton } from './ConfirmButton';
 import { usePersonActions } from '../hooks/usePersonActions';
 import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
+import { openFolderBrowser } from '../lib/folderBrowser';
 import { toggleLocalSoundboardMute, toggleTrustedSender, toggleTrustedViewer } from '../lib/personLists';
 import { trustedViewerIds } from '../lib/sharedFolderPolicy';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
@@ -27,7 +28,6 @@ interface UserContextMenuProps {
   onVolumeChange?: (volume: number) => void;
   onWhisper: (userId: string) => void;
   onSendFile: (userId: string) => void;
-  onBrowseFolder: (userId: string, name: string) => void;
   onKickFromRoom: (userId: string) => void;
   onKickFromSpace: (userId: string) => void;
   onBan: (userId: string) => void;
@@ -53,7 +53,6 @@ export function UserContextMenu({
   onVolumeChange,
   onWhisper,
   onSendFile,
-  onBrowseFolder,
   onKickFromRoom,
   onKickFromSpace,
   onBan,
@@ -160,7 +159,7 @@ export function UserContextMenu({
           <button
             className="menu-item"
             onClick={() => {
-              onBrowseFolder(menu.userId, menu.name);
+              openFolderBrowser(menu.userId, menu.name);
               onClose();
             }}
           >
