@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { BannedUser, SpaceSwitch } from '@chickadee/shared';
-import { ArmLabel } from '../ArmLabel';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
+import { ConfirmButton } from '../ConfirmButton';
 import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsSection } from '../settings/SettingsSection';
@@ -38,7 +37,6 @@ export function SpaceModerationTab({
   onUnban,
 }: SpaceModerationTabProps): React.JSX.Element {
   const [transferTarget, setTransferTarget] = useState('');
-  const transfer = useArmThenConfirm();
 
   const target = onlineMembers.find((m) => m.userId === transferTarget);
 
@@ -107,10 +105,6 @@ export function SpaceModerationTab({
             className="settings-select"
             value={transferTarget}
             onChange={(v) => {
-              // A stale armed confirmation for the PREVIOUS target would be
-              // surprising to resolve against a newly-picked one — require
-              // a fresh click-to-arm whenever the selection changes.
-              transfer.disarm();
               setTransferTarget(v);
             }}
             options={[
@@ -118,19 +112,20 @@ export function SpaceModerationTab({
               ...onlineMembers.map((m) => ({ value: m.userId, label: m.name })),
             ]}
           />
-          <button
+          <ConfirmButton
+            key={transferTarget}
             className="seg-btn"
             disabled={!target}
-            {...transfer.bind(() => {
+            iconSize={13}
+            confirmLabel="Confirm transfer?"
+            onConfirm={() => {
               if (!target) return;
               onTransferOwnership(target.userId);
               setTransferTarget('');
-            })}
+            }}
           >
-            <ArmLabel armed={transfer.armed} size={13} confirm="Confirm transfer?">
-              Transfer
-            </ArmLabel>
-          </button>
+            Transfer
+          </ConfirmButton>
         </div>
       </SettingsRow>
 

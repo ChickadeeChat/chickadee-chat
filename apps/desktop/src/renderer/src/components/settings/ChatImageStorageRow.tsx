@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ChatImageStorageStats } from '../../../../ipc/channels';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
-import { ArmLabel } from '../ArmLabel';
+import { ConfirmButton } from '../ConfirmButton';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { SettingsRow } from './SettingsRow';
 import { ROWS } from './settingsRows';
@@ -23,7 +22,6 @@ interface ChatImageStorageRowProps {
 export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): React.JSX.Element {
   const [stats, setStats] = useState<ChatImageStorageStats | null>(null);
   const [clearing, setClearing] = useState(false);
-  const clear = useArmThenConfirm();
 
   useEffect(() => {
     let cancelled = false;
@@ -55,16 +53,16 @@ export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): Rea
 
   return (
     <SettingsRow row={ROWS.imageStorage} hint={hint} disabled={disabled}>
-      <button
+      <ConfirmButton
         className="seg-btn"
-        {...clear.bind(handleClear)}
+        iconSize={13}
+        confirmLabel="Confirm clear?"
+        onConfirm={handleClear}
         disabled={disabled || !stats || stats.count === 0 || clearing}
-        title={clear.armed ? undefined : 'Delete every cached chat image, including ones you sent.'}
+        title="Delete every cached chat image, including ones you sent."
       >
-        <ArmLabel armed={clear.armed} size={13} confirm="Confirm clear?">
-          Clear image cache
-        </ArmLabel>
-      </button>
+        Clear image cache
+      </ConfirmButton>
     </SettingsRow>
   );
 }

@@ -1,6 +1,5 @@
 import { Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, MessageSquare, Music, UserX, Volume2, VolumeX } from 'lucide-react';
-import { ArmLabel } from './ArmLabel';
-import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
+import { ConfirmButton } from './ConfirmButton';
 import { toggleTrustedSender, toggleTrustedViewer } from '../hooks/useFileTransferGlue';
 import { useSetting } from '../hooks/useSetting';
 import { toggleSoundboardMute } from '../hooks/useSoundboardPlayback';
@@ -94,7 +93,6 @@ export function UserContextMenu({
   const showTrustViewer = !isSelf && sharingEnabled;
   const sbMuted = mutedUsers.includes(menu.userId);
   // Unlike the other items, the first click must not close the menu.
-  const ban = useArmThenConfirm();
   const hasGeneral = showLocalMute || showModMute || showKickRoom || Boolean(onWhisper);
   const hasFileItems = Boolean(onSendFile || onBrowseFolder || showTrustSender || showTrustViewer);
 
@@ -230,18 +228,18 @@ export function UserContextMenu({
           </button>
         )}
         {showBan && (
-          <button
+          <ConfirmButton
             className="menu-item menu-item--danger"
-            title={ban.armed ? undefined : "They won't be able to rejoin until unbanned (Space Settings)."}
-            {...ban.bind(() => {
+            title="They won't be able to rejoin until unbanned (Space Settings)."
+            icon={Ban}
+            confirmLabel="Confirm ban?"
+            onConfirm={() => {
               onBan(menu.userId);
               onClose();
-            })}
+            }}
           >
-            <ArmLabel armed={ban.armed} icon={Ban} confirm="Confirm ban?">
-              Ban from Space
-            </ArmLabel>
-          </button>
+            Ban from Space
+          </ConfirmButton>
         )}
       </>
     </ContextMenu>

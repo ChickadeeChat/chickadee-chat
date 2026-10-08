@@ -10,8 +10,7 @@ import {
 } from '@chickadee/shared';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import type { RoomPatch } from '../../lib/rooms';
-import { ArmLabel } from '../ArmLabel';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
+import { ConfirmButton } from '../ConfirmButton';
 import { MAX_ROOM_LABEL_LEN } from '../RoomIcon';
 import { RoomIconPicker } from '../RoomIconPicker';
 import { SelectRow } from '../settings/SelectRow';
@@ -48,7 +47,6 @@ export function RoomGeneralTab({
   onClearChat,
 }: RoomGeneralTabProps): React.JSX.Element {
   const [name, setName] = useState(room.label);
-  const clear = useArmThenConfirm();
 
   const { userLimit, featuresOff = [] } = room;
 
@@ -137,11 +135,15 @@ export function RoomGeneralTab({
         label="Chat history"
         hint="Deletes this room's saved messages on this device. Other members keep their copies."
       >
-        <button className="seg-btn" {...clear.bind(onClearChat)}>
-          <ArmLabel armed={clear.armed} icon={Trash2} size={13} confirm="Confirm clear?">
-            Clear history
-          </ArmLabel>
-        </button>
+        <ConfirmButton
+          className="seg-btn"
+          icon={Trash2}
+          iconSize={13}
+          confirmLabel="Confirm clear?"
+          onConfirm={onClearChat}
+        >
+          Clear history
+        </ConfirmButton>
       </SettingsRow>
     </>
   );

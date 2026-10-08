@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS, readSetting, writeSettings } from '../../lib/settings';
 import { resetLayout } from '../../lib/panelLayout';
 import { importSpaces } from '../../lib/spaceRecord';
 import { buildSettingsBackup, readSettingsBackup, type PersistedSettings } from '@chickadee/shared';
-import { ArmLabel } from '../ArmLabel';
+import { ConfirmButton } from '../ConfirmButton';
 import { SettingsRow } from './SettingsRow';
 import { SettingsSection } from './SettingsSection';
 import { ToggleRow } from './ToggleRow';
@@ -46,7 +45,6 @@ export function AppTab({
       if (path) showNotice('Exported.');
     });
   };
-  const importConfirm = useArmThenConfirm();
   const runImport = (): void => {
     void window.chickadee?.settingsBackup?.importJson?.().then((text) => {
       if (text == null) return;
@@ -74,7 +72,6 @@ export function AppTab({
   const [peerVolumes] = useSetting('peerVolumes');
   const [peerScreenVolumes] = useSetting('peerScreenVolumes');
   const savedVolumeCount = new Set([...Object.keys(peerVolumes), ...Object.keys(peerScreenVolumes)]).size;
-  const resetAll = useArmThenConfirm();
   const [done, setDone] = useState<'layout' | 'volumes' | null>(null);
   const clearDone = useDismissTimeout(() => setDone(null));
   const flashDone = (which: 'layout' | 'volumes', reset: () => void): void => {
@@ -129,15 +126,15 @@ export function AppTab({
           <button className="seg-btn" onClick={exportSettings}>
             Export…
           </button>
-          <button
+          <ConfirmButton
             className="seg-btn"
-            {...importConfirm.bind(runImport)}
-            title={importConfirm.armed ? 'Replaces your preferences with the file; Spaces are added, never removed' : undefined}
+            iconSize={13}
+            confirmLabel="Confirm import?"
+            onConfirm={runImport}
+            armedTitle="Replaces your preferences with the file; Spaces are added, never removed"
           >
-            <ArmLabel armed={importConfirm.armed} size={13} confirm="Confirm import?">
-              Import…
-            </ArmLabel>
-          </button>
+            Import…
+          </ConfirmButton>
         </div>
       </SettingsRow>
 
@@ -169,11 +166,14 @@ export function AppTab({
       </SettingsRow>
 
       <SettingsRow row={ROWS.resetSettings}>
-        <button className="seg-btn" {...resetAll.bind(onResetSettings)}>
-          <ArmLabel armed={resetAll.armed} size={13} confirm="Confirm reset?">
-            Reset Settings
-          </ArmLabel>
-        </button>
+        <ConfirmButton
+          className="seg-btn"
+          iconSize={13}
+          confirmLabel="Confirm reset?"
+          onConfirm={onResetSettings}
+        >
+          Reset Settings
+        </ConfirmButton>
       </SettingsRow>
     </>
   );

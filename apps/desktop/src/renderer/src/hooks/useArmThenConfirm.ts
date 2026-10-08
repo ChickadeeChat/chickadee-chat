@@ -1,20 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
 import { useDismissTimeout } from './useDismissTimeout';
 
 export const ARM_MS = 4000;
 
-/** First `press` arms for `ms`; a second press while armed disarms and confirms. */
-export function useArmThenConfirm(ms = ARM_MS): {
+/** First `press` arms for ARM_MS; a second press while armed disarms and confirms. */
+export function useArmThenConfirm(): {
   armed: boolean;
   press: (confirm: () => void) => void;
   disarm: () => void;
-  bind: (confirm: () => void) => {
-    onClick: () => void;
-    onBlur: () => void;
-    'data-armed': true | undefined;
-    style: CSSProperties | undefined;
-  };
 } {
   const [armed, setArmed] = useState(false);
   const armedAt = useRef(0);
@@ -36,23 +29,10 @@ export function useArmThenConfirm(ms = ARM_MS): {
       }
       armedAt.current = Date.now();
       setArmed(true);
-      arm(ms);
+      arm(ARM_MS);
     },
-    [armed, disarm, arm, ms],
+    [armed, disarm, arm],
   );
 
-  return useMemo(
-    () => ({
-      armed,
-      press,
-      disarm,
-      bind: (confirm: () => void) => ({
-        onClick: () => press(confirm),
-        onBlur: disarm,
-        'data-armed': armed || undefined,
-        style: armed ? ({ '--arm-ms': `${ms}ms` } as CSSProperties) : undefined,
-      }),
-    }),
-    [armed, press, disarm, ms],
-  );
+  return useMemo(() => ({ armed, press, disarm }), [armed, press, disarm]);
 }

@@ -8842,7 +8842,7 @@ button.space-banner-preview:has(img) {
   color: var(--accent-ink);
 }
 
-/* Armed confirm (useArmThenConfirm.bind): the one solid red, popping once while a bar drains over --arm-ms. */
+/* Armed confirm (ConfirmButton; ControlBar's Leave): the one solid red, popping once while a bar drains over --arm-ms. */
 .seg-btn[data-armed] {
   display: inline-flex;
   align-items: center;

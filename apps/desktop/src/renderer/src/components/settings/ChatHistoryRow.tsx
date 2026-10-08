@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
-import { ArmLabel } from '../ArmLabel';
+import { ConfirmButton } from '../ConfirmButton';
 import { SettingsRow } from './SettingsRow';
 import { ROWS } from './settingsRows';
 
@@ -21,7 +20,6 @@ export function ChatHistoryRow({
   onCleared: () => void;
 }): React.JSX.Element {
   const [stats, setStats] = useState<{ bytes: number; rooms: number } | null>(null);
-  const clear = useArmThenConfirm();
 
   const refresh = useCallback(() => {
     void window.chickadee?.chatHistory
@@ -54,16 +52,17 @@ export function ChatHistoryRow({
           : `${formatBytes(stats.bytes)} across ${stats.rooms} room${stats.rooms === 1 ? '' : 's'}.`
       }
     >
-      <button
+      <ConfirmButton
         className="seg-btn"
-        {...clear.bind(handleClear)}
+        icon={Trash2}
+        iconSize={13}
+        confirmLabel="Confirm clear?"
+        onConfirm={handleClear}
         disabled={empty}
-        title={clear.armed ? undefined : 'Delete every saved room log from this device.'}
+        title="Delete every saved room log from this device."
       >
-        <ArmLabel armed={clear.armed} icon={Trash2} size={13} confirm="Confirm clear?">
-          Clear history
-        </ArmLabel>
-      </button>
+        Clear history
+      </ConfirmButton>
     </SettingsRow>
   );
 }

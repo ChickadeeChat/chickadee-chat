@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Shield, Sliders, Trash2 } from 'lucide-react';
 import type { Room } from '@chickadee/shared';
-import { ArmLabel } from './ArmLabel';
-import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
+import { ConfirmButton } from './ConfirmButton';
 import { SettingsShell } from './settings/SettingsShell';
 import { RoomGeneralTab } from './roomSettings/RoomGeneralTab';
 import { deleteRoom, editRoom, lockRoom, setRoomFeature } from '../lib/rooms';
@@ -33,7 +32,6 @@ export function RoomSettingsModal({
   const { occupancy, canManage, canModerate, canLock, locked } = useRoomAuthority(room.id);
   const isLive = usePresence((s) => s.status === 'connected');
   const [activeTab, setActiveTab] = useState<RoomTabId>('general');
-  const del = useArmThenConfirm();
 
   const tabs: { id: RoomTabId; icon: typeof Sliders }[] = [
     { id: 'general', icon: Sliders },
@@ -61,18 +59,18 @@ export function RoomSettingsModal({
 
       {canManage && (
         <div className="settings-sidebar__footer">
-          <button
+          <ConfirmButton
             type="button"
             className="btn btn--danger-soft btn--block"
-            {...del.bind(() => {
+            icon={Trash2}
+            confirmLabel="Confirm delete?"
+            onConfirm={() => {
               deleteRoom(room.id);
               onClose();
-            })}
+            }}
           >
-            <ArmLabel armed={del.armed} icon={Trash2} confirm="Confirm delete?">
-              Delete Room
-            </ArmLabel>
-          </button>
+            Delete Room
+          </ConfirmButton>
         </div>
       )}
     </>

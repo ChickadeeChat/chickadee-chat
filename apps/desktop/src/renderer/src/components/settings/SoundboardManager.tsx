@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS, remainingActiveSlots } from '@chickadee/shared';
-import { ArmLabel } from '../ArmLabel';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
+import { ConfirmButton } from '../ConfirmButton';
 import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import { useSoundboardLibrary, useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import {
@@ -439,9 +438,7 @@ interface GroupMenuProps {
   onClose: () => void;
 }
 
-/** A component of its own so the arm state dies with the menu. */
 function GroupMenu({ x, y, groupId, soundCount, isLastGroup, onRename, onClose }: GroupMenuProps): React.JSX.Element {
-  const del = useArmThenConfirm();
   const sounds = `${soundCount} sound${soundCount === 1 ? '' : 's'}`;
   return (
     <ContextMenu x={x} y={y} nested onClose={onClose}>
@@ -471,17 +468,17 @@ function GroupMenu({ x, y, groupId, soundCount, isLastGroup, onRename, onClose }
       )}
       {soundCount > 0 && (
         // The one item whose first click must not close the menu, like UserContextMenu's Ban.
-        <button
+        <ConfirmButton
           className="menu-item menu-item--danger"
-          {...del.bind(() => {
+          icon={Trash2}
+          confirmLabel="Confirm delete?"
+          onConfirm={() => {
             deleteGroup(groupId, true);
             onClose();
-          })}
+          }}
         >
-          <ArmLabel armed={del.armed} icon={Trash2} confirm="Confirm delete?">
-            Delete group and its {sounds}
-          </ArmLabel>
-        </button>
+          Delete group and its {sounds}
+        </ConfirmButton>
       )}
     </ContextMenu>
   );

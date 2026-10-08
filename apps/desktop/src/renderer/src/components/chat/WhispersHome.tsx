@@ -5,8 +5,7 @@ import { MAX_WHISPER_RECIPIENTS, type PersistedSettings } from '@chickadee/share
 import type { ChatIdentity, ChatMessage } from '../../lib/chatTypes';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { patchThreadPref, type WhisperThread, type Whispers } from '../../hooks/useWhispers';
-import { ArmLabel } from '../ArmLabel';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
+import { ConfirmButton } from '../ConfirmButton';
 import { useSetting } from '../../hooks/useSetting';
 import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 import { contrastInk, userColor } from '../../lib/userColors';
@@ -95,7 +94,6 @@ interface ThreadMenuProps {
 }
 
 function ThreadMenu({ x, y, muted, onToggleMute, onRename, onCloseThread, onDelete, onClose }: ThreadMenuProps): React.JSX.Element {
-  const del = useArmThenConfirm();
   return (
     <ContextMenu x={x} y={y} onClose={onClose}>
       <>
@@ -120,17 +118,17 @@ function ThreadMenu({ x, y, muted, onToggleMute, onRename, onCloseThread, onDele
           <X size={14} />
           Close
         </button>
-        <button
+        <ConfirmButton
           className="menu-item menu-item--danger"
-          {...del.bind(() => {
+          icon={Trash2}
+          confirmLabel="Confirm delete?"
+          onConfirm={() => {
             onDelete();
             onClose();
-          })}
+          }}
         >
-          <ArmLabel armed={del.armed} icon={Trash2} confirm="Confirm delete?">
-            Delete for me
-          </ArmLabel>
-        </button>
+          Delete for me
+        </ConfirmButton>
       </>
     </ContextMenu>
   );

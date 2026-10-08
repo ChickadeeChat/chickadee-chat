@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { normalizeEndpoint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
-import { ArmLabel } from './ArmLabel';
-import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
+import { ConfirmButton } from './ConfirmButton';
 import type { SpaceEdit } from '../lib/spaceSync';
 import { SettingsShell } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
@@ -65,7 +64,6 @@ export function SpaceSettingsModal({
   const [customSignalingUrl, setCustomSignalingUrl] = useState(space.customSignalingUrl ?? '');
   const [joinSecret, setJoinSecret] = useState(space.joinSecret ?? '');
   const [urlError, setUrlError] = useState<string | null>(null);
-  const del = useArmThenConfirm();
 
   const isOwner = space.ownerId === myUserId;
 
@@ -125,22 +123,18 @@ export function SpaceSettingsModal({
       </div>
 
       <div className="settings-sidebar__footer">
-        <button
+        <ConfirmButton
           type="button"
           className="btn btn--danger-soft btn--block"
-          {...del.bind(() => {
+          icon={isOwner ? Trash2 : LogOut}
+          confirmLabel={isOwner ? 'Confirm delete?' : 'Confirm leave?'}
+          onConfirm={() => {
             onDeleteSpace(space.id);
             onClose();
-          })}
+          }}
         >
-          <ArmLabel
-            armed={del.armed}
-            icon={isOwner ? Trash2 : LogOut}
-            confirm={isOwner ? 'Confirm delete?' : 'Confirm leave?'}
-          >
-            {isOwner ? 'Delete Space' : 'Leave Space'}
-          </ArmLabel>
-        </button>
+          {isOwner ? 'Delete Space' : 'Leave Space'}
+        </ConfirmButton>
       </div>
     </>
   );

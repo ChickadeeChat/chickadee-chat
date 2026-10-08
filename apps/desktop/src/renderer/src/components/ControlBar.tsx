@@ -15,7 +15,7 @@ import {
   Smile,
 } from 'lucide-react';
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
-import { useArmThenConfirm } from '../hooks/useArmThenConfirm';
+import { ARM_MS, useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { useSetting } from '../hooks/useSetting';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { cycleInputMode } from '../hooks/useVoiceGate';
@@ -123,7 +123,6 @@ export function ControlBar({
     if (isBroadcasting) leave.press(onLeave);
     else onLeave();
   };
-  const { onBlur, style } = leave.bind(onLeave);
 
   const dockClassName = fillScreen
     ? `control-bar-dock control-bar-dock--overlay${menuOpen ? ' control-bar-dock--pinned' : ''}`
@@ -232,8 +231,8 @@ export function ControlBar({
           title={leave.armed ? 'Confirm leave' : 'Leave room'}
           state="leave"
           armed={leave.armed}
-          onBlur={onBlur}
-          style={style}
+          onBlur={leave.disarm}
+          style={leave.armed ? ({ '--arm-ms': `${ARM_MS}ms` } as React.CSSProperties) : undefined}
           onClick={handleLeaveClick}
         />
       </footer>
