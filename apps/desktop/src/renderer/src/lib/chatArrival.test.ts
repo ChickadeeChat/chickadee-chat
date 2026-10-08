@@ -99,7 +99,7 @@ describe('arrivalOf: a whisper', () => {
           const text = 'psst';
           const a = arrivalOf({ ...log, muted } as ArrivalLog, wire, { text }, scene({ ...over, focused }));
           expect(a.countUnread).toBe(!shown);
-          expect(a.cue).toBe(muted ? null : 'chat-mention');
+          expect(a.cue).toBe(muted ? null : shown ? 'chat' : 'chat-mention');
           expect(a.taskbar).toBe(!muted && !focused);
           expect(a.notify).toEqual(!muted && !focused ? { kind: 'whisper', title: 'Ada whispered you', body: text } : null);
           expect(a.speak).toBe(false);

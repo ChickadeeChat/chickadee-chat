@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WHISPER_LOG_PREFIX, type StoredChatMessage } from '@chickadee/shared';
 import { MAX_MESSAGES, SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
 import { mergeChatMessages } from '../lib/chatMerge';
-import { threadMembers, whisperLogKey } from '../lib/whisper';
+import { threadMembers, unreadPreviewedIn, whisperLogKey } from '../lib/whisper';
 
 /** Coalescing window before dirty logs are handed to main. */
 export const SAVE_WINDOW_MS = 1500;
@@ -122,8 +122,19 @@ export function useChatLogs({ spaceId, roomId, enabled, persist }: UseChatLogsAr
     [mark],
   );
 
+  // Reading a log reads the whispers previewed in it.
   const markRead = useCallback(
-    (key: string): void => setLogs((all) => (all[key]?.unread ? { ...all, [key]: { ...all[key]!, unread: 0 } } : all)),
+    (key: string): void =>
+      setLogs((all) => {
+        let next = all;
+        for (const [k, log] of Object.entries(all)) {
+          if (!log.unread) continue;
+          if (k !== key && !(isWhisperKey(k) && unreadPreviewedIn(log.messages, log.unread, key))) continue;
+          if (next === all) next = { ...all };
+          next[k] = { ...log, unread: 0 };
+        }
+        return next;
+      }),
     [],
   );
 

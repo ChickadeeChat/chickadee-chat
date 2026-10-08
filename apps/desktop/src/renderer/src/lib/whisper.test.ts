@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { SPACE_CHAT_KEY } from './chatTypes';
+import { SPACE_CHAT_KEY, type ChatMessage } from './chatTypes';
 import {
   parseWhisperCommand,
   previewLog,
   resolveWhisperName,
   threadKey,
   threadMembers,
+  unreadPreviewedIn,
 } from './whisper';
 
 describe('threadKey', () => {
@@ -72,5 +73,24 @@ describe('resolveWhisperName', () => {
 
   it('does not match a name that is only the start of a longer word', () => {
     expect(resolveWhisperName('Bramble hi', people)).toBeNull();
+  });
+});
+
+describe('unreadPreviewedIn', () => {
+  const line = (id: string, shownIn?: string, self = false): ChatMessage => ({
+    id, userId: 'u', senderName: 'Ada', text: id, at: 0, self, ...(shownIn ? { shownIn } : {}),
+  });
+
+  it('reads a thread whose unread lines all previewed in the log', () => {
+    expect(unreadPreviewedIn([line('a', 'other'), line('b', 'room'), line('c', 'room')], 2, 'room')).toBe(true);
+  });
+
+  it('keeps a thread with an unread line previewed elsewhere or nowhere', () => {
+    expect(unreadPreviewedIn([line('a', 'other'), line('b', 'room')], 2, 'room')).toBe(false);
+    expect(unreadPreviewedIn([line('a'), line('b', 'room')], 2, 'room')).toBe(false);
+  });
+
+  it('skips our own lines when finding the unread ones', () => {
+    expect(unreadPreviewedIn([line('a', 'other'), line('b', 'room'), line('mine', 'other', true)], 1, 'room')).toBe(true);
   });
 });

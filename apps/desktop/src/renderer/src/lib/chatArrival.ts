@@ -60,7 +60,8 @@ export function arrivalOf(
     const loud = !log.muted;
     return {
       message,
-      cue: loud ? 'chat-mention' : null,
+      // The mention cue is for a whisper you would miss; one already on screen is a conversation.
+      cue: loud ? (shown ? 'chat' : 'chat-mention') : null,
       countUnread: !shown,
       taskbar: loud && !scene.focused,
       notify: loud && !scene.focused ? { kind: 'whisper', title: `${senderName} whispered you`, body: body.text || 'Photo' } : null,

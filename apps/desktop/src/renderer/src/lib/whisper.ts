@@ -1,5 +1,5 @@
 import { WHISPER_LOG_PREFIX } from '@chickadee/shared';
-import { SPACE_CHAT_KEY } from './chatTypes';
+import { SPACE_CHAT_KEY, type ChatMessage } from './chatTypes';
 
 /**
  * A thread is the set of people in it besides you, so one set of people is one
@@ -34,6 +34,11 @@ export const threadPrefKey = (spaceId: string, key: string): string => `${spaceI
 export function previewLog(p: { roomId: string | null; roomChatOff: boolean; spaceChatOff: boolean }): string | null {
   if (p.roomId) return p.roomChatOff ? null : p.roomId;
   return p.spaceChatOff ? null : SPACE_CHAT_KEY;
+}
+
+/** Whether a thread's `unread` lines were all previewed in `key`, so reading that log reads them. */
+export function unreadPreviewedIn(messages: readonly ChatMessage[], unread: number, key: string): boolean {
+  return messages.filter((m) => !m.self).slice(-unread).every((m) => m.shownIn === key);
 }
 
 export type WhisperCommand = { kind: 'w' | 'r'; rest: string } | null;
