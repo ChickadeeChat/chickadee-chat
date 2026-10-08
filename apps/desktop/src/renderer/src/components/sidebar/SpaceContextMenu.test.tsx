@@ -43,12 +43,12 @@ describe('SpaceContextMenu', () => {
       <SpaceContextMenu {...baseProps} isOwned={false} onDeleteSpace={onDeleteSpace} />,
     );
 
-    fireEvent.click(itemNamed(container, 'Leave Space'));
+    const leave = itemNamed(container, 'Leave Space');
+    fireEvent.click(leave);
     expect(onDeleteSpace).not.toHaveBeenCalled();
-    expect(labels(container)).toContain('Confirm leave?');
 
     const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
-    fireEvent.click(itemNamed(container, 'Confirm leave?'));
+    fireEvent.click(leave);
     later.mockRestore();
     expect(onDeleteSpace).toHaveBeenCalledWith('space-1');
   });

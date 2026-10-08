@@ -1,8 +1,7 @@
 import { Lock, LockOpen, Settings, Trash2 } from 'lucide-react';
 import { ROOM_FEATURES, type Room } from '@chickadee/shared';
 import { ContextMenu, MenuSwitchItem } from '../ContextMenu';
-import { ArmLabel } from '../ArmLabel';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
+import { ConfirmButton } from '../ConfirmButton';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import { deleteRoom, lockRoom, setRoomFeature } from '../../lib/rooms';
 import { useRoomAuthority } from '../../hooks/useRoomAuthority';
@@ -21,7 +20,6 @@ export function RoomContextMenu({
 }: RoomContextMenuProps): React.JSX.Element {
   const { canManage, canLock, locked } = useRoomAuthority(menu.room.id);
   const featuresOff = menu.room.featuresOff ?? [];
-  const del = useArmThenConfirm();
 
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
@@ -65,17 +63,17 @@ export function RoomContextMenu({
           })}
         {canManage && <hr className="ctx-menu__divider" />}
         {canManage && (
-          <button
+          <ConfirmButton
             className="menu-item menu-item--danger"
-            {...del.bind(() => {
+            icon={Trash2}
+            confirmLabel="Confirm delete?"
+            onConfirm={() => {
               onClose();
               deleteRoom(menu.room.id);
-            })}
+            }}
           >
-            <ArmLabel armed={del.armed} icon={Trash2} confirm="Confirm delete?">
-              Delete room
-            </ArmLabel>
-          </button>
+            Delete room
+          </ConfirmButton>
         )}
       </>
     </ContextMenu>

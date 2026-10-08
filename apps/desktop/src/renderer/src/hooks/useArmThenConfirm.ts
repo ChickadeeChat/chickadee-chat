@@ -2,8 +2,10 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useDismissTimeout } from './useDismissTimeout';
 
+export const ARM_MS = 4000;
+
 /** First `press` arms for `ms`; a second press while armed disarms and confirms. */
-export function useArmThenConfirm(ms = 4000): {
+export function useArmThenConfirm(ms = ARM_MS): {
   armed: boolean;
   press: (confirm: () => void) => void;
   disarm: () => void;

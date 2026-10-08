@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { Check, Copy, Lock, LockOpen, LogIn, LogOut, Plus, Settings } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
-import { ArmLabel } from '../ArmLabel';
-import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
+import { ConfirmButton } from '../ConfirmButton';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 
 interface SpaceContextMenuProps {
@@ -43,7 +42,6 @@ export function SpaceContextMenu({
 }: SpaceContextMenuProps): React.JSX.Element {
   const [copied, setCopied] = useState(false);
   const { arm: armClose } = useDismissTimeout(onClose);
-  const del = useArmThenConfirm();
 
   const { space } = menu;
 
@@ -159,17 +157,17 @@ export function SpaceContextMenu({
 
         {!isOwned && onDeleteSpace && <hr className="ctx-menu__divider" />}
         {!isOwned && onDeleteSpace && (
-          <button
+          <ConfirmButton
             className="menu-item menu-item--danger"
-            {...del.bind(() => {
+            icon={LogOut}
+            confirmLabel="Confirm leave?"
+            onConfirm={() => {
               onClose();
               onDeleteSpace(space.id);
-            })}
+            }}
           >
-            <ArmLabel armed={del.armed} icon={LogOut} confirm="Confirm leave?">
-              Leave Space
-            </ArmLabel>
-          </button>
+            Leave Space
+          </ConfirmButton>
         )}
       </>
     </ContextMenu>

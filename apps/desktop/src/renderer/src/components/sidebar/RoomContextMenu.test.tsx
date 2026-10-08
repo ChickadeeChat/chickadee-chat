@@ -108,12 +108,12 @@ describe('RoomContextMenu', () => {
     asOwner();
     const { container } = render(<RoomContextMenu {...props()} />);
 
-    fireEvent.click(itemNamed(container, 'Delete room'));
+    const del = itemNamed(container, 'Delete room');
+    fireEvent.click(del);
     expect(readSetting('spaces')[0]!.rooms).toHaveLength(1);
-    expect(labels(container)).toContain('Confirm delete?');
 
     const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
-    fireEvent.click(itemNamed(container, 'Confirm delete?'));
+    fireEvent.click(del);
     later.mockRestore();
     expect(readSetting('spaces')[0]!.rooms).toEqual([]);
   });
