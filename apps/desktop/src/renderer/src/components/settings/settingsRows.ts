@@ -99,6 +99,7 @@ export const SECTIONS = {
   ui: [
     { id: 'section-ui-appearance', title: 'Appearance' },
     { id: 'section-ui-display', title: 'Display & motion' },
+    { id: 'section-ui-layout', title: 'Layout' },
   ],
   connection: [
     { id: 'section-connection-status', title: 'Status' },
@@ -289,6 +290,7 @@ export const ROWS = declareRows({
   uiScale: { tab: 'ui', section: 'section-ui-display', label: 'UI Scale', hint: 'Adjust overall application size.', keywords: ['scale', 'zoom', 'size', 'ui', 'interface', 'accessibility', 'dpi'] },
   motionPreference: { tab: 'ui', section: 'section-ui-display', label: 'Motion', hint: 'Reduced minimizes motion effects. System follows Windows animation settings.', keywords: ['motion', 'reduced motion', 'animation', 'animations', 'accessibility', 'a11y', 'vestibular', 'float', 'reactions', 'effects', 'movement'] },
   hideSpaceBanner: { tab: 'ui', section: 'section-ui-display', label: 'Hide space banner image', hint: 'Show a compact, text-only space header, and drop the banner thumbnails from the space switcher.', keywords: ['banner', 'space', 'header', 'image', 'photo', 'minimal', 'compact'] },
+  sidebarSide: { tab: 'ui', section: 'section-ui-layout', label: 'Sidebar position', hint: 'Put the sidebar on the left or right. The stage, bottom bar and side panels mirror with it.', keywords: ['sidebar', 'side', 'left', 'right', 'dock', 'position', 'layout', 'mirror'] },
   alwaysShowSharedFolderButton: { tab: 'ui', section: 'section-ui-display', label: 'Always show shared folder buttons', hint: 'People sharing a folder with you keep a folder button on their row in Users. Off shows it only on hover.', keywords: ['shared folder', 'folder', 'button', 'users', 'sidebar', 'row', 'hover', 'always', 'show', 'browse', 'sharing'] },
 
   signalingServer: { tab: 'connection', section: 'section-connection-status', label: 'Signaling server', hint: 'Used for connection setup. Media and files stream directly between peers.', keywords: ['signaling', 'server', 'connection', 'status', 'connected', 'endpoint', 'host', 'offline', 'down', 'outage'] },

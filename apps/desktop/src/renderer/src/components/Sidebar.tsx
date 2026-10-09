@@ -93,6 +93,7 @@ export function Sidebar({
   // Our own entry in the room we are in.
   const self = useSelfUser();
   const [compact] = useSetting('compactMode');
+  const [sidebarSide] = useSetting('sidebarSide');
   const [roomsCollapsed, setRoomsCollapsed] = useSetting('roomsSectionCollapsed');
   const [menu, setMenu] = useState<{ room: Room; x: number; y: number } | null>(null);
   // The live room, not the copy taken at right-click: the menu's switches flip while it stays open.
@@ -109,7 +110,7 @@ export function Sidebar({
   const compactPanels = usePanelLayout((layout) => layout.compactPanels);
 
   // No rail without a Space: the Space picker is the whole sidebar there.
-  const { navRef, handleResizeStart } = useSidebarResize(activeSpace != null, dragSidebar);
+  const { navRef, handleResizeStart } = useSidebarResize(activeSpace != null, dragSidebar, sidebarSide === 'right' ? -1 : 1);
 
   const { draggingId, over, onPointerDown } = useRoomDrag(useMayReorderRooms() ? reorderRoom : undefined);
 

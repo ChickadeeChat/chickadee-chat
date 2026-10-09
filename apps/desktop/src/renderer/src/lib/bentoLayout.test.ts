@@ -75,6 +75,15 @@ describe('resolveDropTarget', () => {
     });
   });
 
+  it('mirrored swaps which band is before, keeping the ghost on the hovered band', () => {
+    const left = resolveDropTarget({ x: 150, y: 400 }, targetRect, 'chat', [], targetRect, true);
+    expect(left?.action).toBe('column-after');
+    expect(left?.ghostRect).toEqual({ left: 100, top: 100, width: 200, height: 600 });
+    const right = resolveDropTarget({ x: 450, y: 400 }, targetRect, 'chat', [], targetRect, true);
+    expect(right?.action).toBe('column-before');
+    expect(right?.ghostRect.left).toBe(300);
+  });
+
   it('gives a blocked side band to the vertical zones', () => {
     expect(resolveDropTarget({ x: 150, y: 150 }, targetRect, 'chat', ['column-before'])?.action).toBe('split-top');
     expect(resolveDropTarget({ x: 450, y: 400 }, targetRect, 'chat', ['column-before'])?.action).toBe('column-after');

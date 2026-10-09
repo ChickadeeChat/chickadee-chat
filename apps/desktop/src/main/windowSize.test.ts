@@ -8,6 +8,7 @@ import {
   MAX_WINDOW_LAYOUTS,
   NORMAL_MIN_HEIGHT,
   NORMAL_MIN_WIDTH,
+  anchoredX,
   clampBoundsToWorkArea,
   clampCompactWidth,
   displaySignature,
@@ -19,6 +20,14 @@ import {
   toWindowPx,
 } from './windowSize';
 import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MIN_WIDTH } from '@chickadee/shared';
+
+describe('anchoredX', () => {
+  it('keeps x for a left sidebar and the right edge for a right one', () => {
+    expect(anchoredX(100, 1113, 280, 'left')).toBe(100);
+    expect(anchoredX(100, 1113, 280, 'right')).toBe(933);
+    expect(anchoredX(933, 280, 1113, 'right')).toBe(100);
+  });
+});
 
 describe('clampCompactWidth', () => {
   it('passes widths inside the dock range through (rounded)', () => {

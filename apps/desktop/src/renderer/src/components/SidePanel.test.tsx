@@ -38,7 +38,7 @@ function drag(divider: HTMLElement, fromX: number, toX: number): void {
   });
 }
 
-// The divider is always on the panel's left, facing the stage, so the panel grows with a drag toward it.
+// The divider faces the stage (left, or right when the sidebar is), so the panel grows with a drag toward it.
 it('grows a panel with a leftward drag of the divider on its left edge', async () => {
   const { layout, divider } = await mount({});
   expect(divider.className).toContain('side-panel__divider--left');
@@ -56,4 +56,13 @@ it('keeps the left divider whichever column the panel sits in', async () => {
     ],
   });
   expect(divider.className).toContain('side-panel__divider--left');
+});
+
+it('puts the divider on the right edge and grows with a rightward drag when the sidebar is on the right', async () => {
+  const { layout, divider } = await mount({ sidebarSide: 'right' });
+  expect(divider.className).toContain('side-panel__divider--right');
+
+  drag(divider, 500, 540);
+
+  expect(layout.readPanelLayout().frames.chat.width).toBe(320);
 });

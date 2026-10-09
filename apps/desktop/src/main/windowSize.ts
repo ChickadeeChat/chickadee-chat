@@ -101,6 +101,11 @@ export function clampBoundsToWorkArea(
   };
 }
 
+/** The x that keeps the sidebar's screen edge fixed while the window goes from `oldWidth` to `newWidth`. */
+export function anchoredX(x: number, oldWidth: number, newWidth: number, side: 'left' | 'right'): number {
+  return side === 'right' ? x + oldWidth - newWidth : x;
+}
+
 /** Only genuinely broken input is rejected (non-finite or non-positive
  *  dimensions, no displays); mispositioned or oversized rects are clamped, never
  *  discarded. Negative x/y is VALID — a monitor left of or above the primary has

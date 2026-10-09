@@ -566,6 +566,62 @@
     'main panels';
 }
 
+/* Sidebar on the right: every template above, mirrored in areas AND tracks. Lounge
+   toasts follow the stage's cell (column 1, or the panels column that replaces it). */
+.app--sidebar-right .app-body {
+  grid-template-columns: minmax(calc(var(--room-min-width, 240) * 1px), 1fr) auto;
+  grid-template-areas:
+    'main sidebar'
+    'bar bar';
+}
+
+.app--sidebar-right .app-body--panels {
+  grid-template-columns: minmax(0, auto) minmax(calc(var(--room-min-width, 240) * 1px), 1fr) auto;
+  grid-template-areas:
+    'panels main sidebar'
+    'panels bar bar';
+}
+
+.app--sidebar-right .app-body--stage-chat {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'panels sidebar'
+    'bar bar';
+}
+
+.app--sidebar-right.app--compact .app-body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'sidebar'
+    'bar';
+}
+
+.app--sidebar-right.app--compact .app-body--panels {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'panels sidebar'
+    'panels bar';
+}
+
+.app--sidebar-right.app--fillscreen .app-body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'main'
+    'main';
+}
+
+.app--sidebar-right.app--fillscreen .app-body--panels {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'panels main'
+    'panels main';
+}
+
+/* Stored order runs stage-outward, so the region reads right to left. */
+.app--sidebar-right .panel-region {
+  flex-direction: row-reverse;
+}
+
 .app--fillscreen .sidebar,
 .app--fillscreen .filmstrip {
   display: none;
@@ -628,6 +684,11 @@
 
 .sidebar__resize-handle::after {
   left: calc((var(--s-2) - 2px) / 2);
+}
+
+.app--sidebar-right .sidebar__resize-handle {
+  right: auto;
+  left: calc(-1 * var(--s-2));
 }
 
 /* Full view never leaves less than 480px beside the sidebar: what the minimum
@@ -2902,6 +2963,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin-left: auto;
 }
 
+/* Sidebar on the right: the profile sits at the sidebar's end, and the groups
+   reverse (Leave at the outer edge) while each group keeps its own order. */
+.app--sidebar-right .control-bar {
+  flex-direction: row-reverse;
+}
+
+.app--sidebar-right .control-bar__controls {
+  flex-direction: row-reverse;
+  margin-left: 0;
+  margin-right: auto;
+}
+
 /* Fill screen: the bar is the stage's hover-revealed pill (profile hidden), pinned
    while a popover is open since the popover's backdrop takes the hover. It sizes to
    its content, which inline-size containment would collapse, so it stays labeled. */
@@ -2920,6 +2993,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .app--fillscreen .control-bar__controls {
   margin-left: 0;
+  margin-right: 0;
 }
 
 .control-bar--overlay {
@@ -2954,6 +3028,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-direction: column;
   gap: var(--s-1);
   margin-left: 0;
+  margin-right: 0;
 }
 
 .ctrl-btn {
@@ -3342,7 +3417,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    .soundboard-panel used to cut this line to half its width, which is exactly
    how it ended up visibly thinner than the chat one.
 
-   It always sits on the stage-facing (left) edge; in the compact dock, which has
+   It always sits on the stage-facing edge (left, right when the sidebar is); in the compact dock, which has
    no room to face, it is the seam between the two columns. */
 .side-panel__divider {
   width: var(--s-2);
@@ -3353,6 +3428,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .side-panel__divider--left {
   left: calc(-1 * var(--s-2));
+}
+
+.side-panel__divider--right {
+  right: calc(-1 * var(--s-2));
 }
 
 /* Centre the 2px line in that gutter. Symmetric, so it needs no per-edge
@@ -6053,6 +6132,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-self: end;
   justify-self: start;
   margin: 0 0 var(--s-4) var(--s-4);
+}
+
+.app--sidebar-right .app-body > .toasts {
+  grid-column: 1;
+}
+
+.app--sidebar-right .app-body--panels:not(.app-body--stage-chat) > .toasts {
+  grid-column: 2;
+}
+
+.app--sidebar-right.app--compact .app-body--panels > .toasts {
+  grid-column: 1;
 }
 
 .sidebar .toasts {

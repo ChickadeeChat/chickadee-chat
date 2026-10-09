@@ -1,4 +1,4 @@
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, screen, type Rectangle } from 'electron';
 import { handleSend } from './ipcHandle';
 import { pushToRenderer, revealMainWindow } from './mainWindow';
 import { getSettings, saveSettings } from './settings';
@@ -11,6 +11,7 @@ import {
   DEFAULT_HEIGHT,
   NORMAL_MIN_HEIGHT,
   NORMAL_MIN_WIDTH,
+  anchoredX,
   clampBoundsToWorkArea,
   clampCompactWidth,
   displaySignature,
@@ -181,14 +182,9 @@ export function registerWindowControls(): void {
           win.setMinimumSize(minWidth, minHeight);
           win.setMaximumSize(maxWidth, 0);
           const bounds = win.getBounds();
-          win.setBounds({
-            x: bounds.x,
-            y: bounds.y,
-            width,
-            // Continuous across the transition, unless a UI Scale change raised the
-            // floor: setMinimumSize alone never resizes a window already below it.
-            height: Math.max(bounds.height, minHeight),
-          });
+          // Height is continuous across the transition, unless a UI Scale change raised the
+          // floor: setMinimumSize alone never resizes a window already below it.
+          setWidthAnchored(win, bounds, width, Math.max(bounds.height, minHeight));
         } else {
           // Leave compact FIRST, before touching the window: setBounds/maximize
           // below emit 'resize' synchronously, and every listener reading these
@@ -206,13 +202,9 @@ export function registerWindowControls(): void {
           const min = fitToScreen(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT, win);
           win.setMinimumSize(min.width, min.height);
           const bounds = win.getBounds();
-          win.setBounds({
-            x: bounds.x,
-            y: bounds.y,
-            // The saved width was window px at whatever UI Scale was set when docking.
-            width: Math.max(min.width, savedFullWidth ?? fitToScreen(DEFAULT_FULL_WIDTH, DEFAULT_HEIGHT, win).width),
-            height: Math.max(bounds.height, min.height),
-          });
+          // The saved width was window px at whatever UI Scale was set when docking.
+          const width = Math.max(min.width, savedFullWidth ?? fitToScreen(DEFAULT_FULL_WIDTH, DEFAULT_HEIGHT, win).width);
+          setWidthAnchored(win, bounds, width, Math.max(bounds.height, min.height));
           if (wasMaximized) win.maximize();
           savedFullWidth = null;
         }
@@ -228,7 +220,7 @@ export function registerWindowControls(): void {
     const bounds = win.getBounds();
     const width = clampDockWidth(widthPx);
     lastPushedCompactWidth = width; // renderer-driven; don't echo it back
-    win.setBounds({ x: bounds.x, y: bounds.y, width, height: bounds.height });
+    setWidthAnchored(win, bounds, width, bounds.height);
   });
   // compactMode never flips, so only the window size changes — no room-view
   // flash, no video re-decode, no persisted exit.
@@ -255,7 +247,7 @@ export function registerWindowControls(): void {
       // which has no responsive treatment below the width it asked for.
       const minHeight = fitToScreen(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT, win).height;
       win.setMinimumSize(width, minHeight);
-      win.setBounds({ x: b.x, y: b.y, width, height: Math.max(b.height, minHeight) });
+      setWidthAnchored(win, b, width, Math.max(b.height, minHeight));
     } else {
       if (!overlayExpanded) return;
       overlayExpanded = false;
@@ -265,7 +257,7 @@ export function registerWindowControls(): void {
       const b = win.getBounds();
       const width = savedCompactWidth ?? px(COMPACT_WIDTH);
       lastPushedCompactWidth = width; // restoring a width the renderer already knows
-      win.setBounds({ x: b.x, y: b.y, width, height: Math.max(b.height, minHeight) });
+      setWidthAnchored(win, b, width, Math.max(b.height, minHeight));
       savedCompactWidth = null;
     }
   });
@@ -286,6 +278,13 @@ export function registerWindowControls(): void {
     win.setSize(isCompact && !overlayExpanded ? clampDockWidth(px(COMPACT_WIDTH)) : size.width, size.height);
     win.center();
   });
+}
+
+/** Resizes `win` keeping the sidebar's screen edge fixed; a leftward grow is clamped to stay on screen. */
+function setWidthAnchored(win: BrowserWindow, b: Rectangle, width: number, height: number): void {
+  const right = getSettings().sidebarSide === 'right';
+  const rect = { x: anchoredX(b.x, b.width, width, right ? 'right' : 'left'), y: b.y, width, height };
+  win.setBounds(right ? clampBoundsToWorkArea(rect, screen.getDisplayMatching(b).workArea, width, height) : rect);
 }
 
 /** Re-applies the full-view minimum after a UI Scale change. The dock needs no

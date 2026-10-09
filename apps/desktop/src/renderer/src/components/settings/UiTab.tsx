@@ -13,6 +13,7 @@ export function UiTab(): React.JSX.Element {
   const [hideSpaceBanner, onChangeHideSpaceBanner] = useSetting('hideSpaceBanner');
   const [alwaysShowSharedFolderButton, onChangeAlwaysShowSharedFolderButton] = useSetting('alwaysShowSharedFolderButton');
   const [motionPreference, onChangeMotionPreference] = useSetting('motionPreference');
+  const [sidebarSide, onChangeSidebarSide] = useSetting('sidebarSide');
   const [theme, onChangeTheme] = useSetting('theme');
   const [uiScale, onChangeUiScale] = useSetting('uiScale');
   const [useSpaceUiAccentColor, onChangeUseSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
@@ -96,6 +97,19 @@ export function UiTab(): React.JSX.Element {
         row={ROWS.alwaysShowSharedFolderButton}
         value={alwaysShowSharedFolderButton}
         onChange={onChangeAlwaysShowSharedFolderButton}
+      />
+
+      <hr className="settings-divider" />
+      <SettingsSection id="section-ui-layout" />
+
+      <SegmentedRow
+        row={ROWS.sidebarSide}
+        value={sidebarSide}
+        onChange={onChangeSidebarSide}
+        options={[
+          { value: 'left', label: 'Left' },
+          { value: 'right', label: 'Right' },
+        ]}
       />
     </>
   );

@@ -419,6 +419,8 @@ export interface PersistedSettings {
   soundboardPanelWidth: number;
   /** The panel region's columns, from the stage outward. Written only by drag and drop and Reset layout. */
   panelLayout: PanelColumn[];
+  /** The sidebar's edge; the stage sits on its inner side and the panel region beyond. Read as `=== 'right'`, since import only checks it is a string. */
+  sidebarSide: 'left' | 'right';
   soundboardPresetsEnabled: boolean;
   /**
    * Custom clips specifically. Off does NOT delete clips already added — it
@@ -631,6 +633,7 @@ export function defaultSettings(): PersistedSettings {
     soundboardPanelVisible: false,
     soundboardPanelWidth: 280,
     panelLayout: DEFAULT_PANEL_LAYOUT,
+    sidebarSide: 'left',
     soundboardPresetsEnabled: true,
     soundboardCustomEnabled: true,
     soundboardShowPeerSounds: true,
@@ -815,6 +818,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardPanelVisible: 'reset',
   soundboardPanelWidth: 'reset',
   panelLayout: 'reset',
+  sidebarSide: 'reset',
   soundboardPresetsEnabled: 'reset',
   soundboardCustomEnabled: 'reset',
   soundboardShowPeerSounds: 'reset',
@@ -1007,6 +1011,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   soundboardButtonEnabled: 'export',
   soundboardPanelWidth: 'export',
   panelLayout: 'export',
+  sidebarSide: 'export',
   soundboardPresetsEnabled: 'export',
   soundboardCustomEnabled: 'export',
   soundboardShowPeerSounds: 'export',

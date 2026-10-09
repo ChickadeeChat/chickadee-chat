@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { useSetting } from '../hooks/useSetting';
 import { useDividerDrag } from '../hooks/useDividerDrag';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { beginDividerDrag, dragDivider } from '../lib/panelLayout';
@@ -18,10 +19,12 @@ export function SidePanel({
   ...rest
 }: ComponentProps<'div'> & { panel: PanelId; embedded?: boolean }): React.JSX.Element {
   const frame = usePanelLayout((layout) => layout.frames[panel]);
-  // The divider is on the panel's LEFT edge, so a leftward drag (a negative screenX delta) grows it.
+  const [sidebarSide] = useSetting('sidebarSide');
+  const mirrored = sidebarSide === 'right';
+  // The divider is on the stage-facing edge: the panel's left, so a leftward drag grows it; its right when mirrored.
   const { handleDragStart } = useDividerDrag({
     onStart: beginDividerDrag,
-    onDrag: (dx, commit) => dragDivider(panel, -dx, commit),
+    onDrag: (dx, commit) => dragDivider(panel, mirrored ? dx : -dx, commit),
   });
 
   if (embedded) {
@@ -46,7 +49,7 @@ export function SidePanel({
     >
       {frame.divider && (
         <div
-          className={`resize-handle side-panel__divider side-panel__divider--left`}
+          className={`resize-handle side-panel__divider side-panel__divider--${mirrored ? 'right' : 'left'}`}
           onPointerDown={handleDragStart}
           title={`Drag to resize ${panel}`}
           role="separator"

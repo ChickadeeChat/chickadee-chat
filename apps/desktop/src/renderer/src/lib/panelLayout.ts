@@ -286,5 +286,6 @@ export function resetLayout(): void {
     chatPanelWidth: PANEL_DEFAULT_WIDTH,
     soundboardPanelWidth: PANEL_DEFAULT_WIDTH,
     panelLayout: DEFAULT_PANEL_LAYOUT,
+    sidebarSide: 'left',
   });
 }

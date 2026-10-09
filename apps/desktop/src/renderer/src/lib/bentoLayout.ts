@@ -25,6 +25,8 @@ export type VisibleColumn = PanelColumn & { index: number; owner: PanelId };
  * here) gives its area away: a side band to the vertical zones, a vertical zone
  * to the other two, which then take half each.
  * The ghost is drawn in `columnRect`, the whole column the result will fill.
+ * `mirrored` (sidebar on the right) flips which screen band is `column-before`,
+ * since stored order runs stage-outward; the ghost stays on the band hovered.
  */
 export function resolveDropTarget(
   pointer: { x: number; y: number },
@@ -32,6 +34,7 @@ export function resolveDropTarget(
   targetPanel: PanelId,
   blocked: BentoDropAction[] = [],
   columnRect: Rect = targetRect,
+  mirrored = false,
 ): DropTargetResult | null {
   if (targetRect.width <= 0 || targetRect.height <= 0) return null;
 
@@ -41,10 +44,11 @@ export function resolveDropTarget(
   // Pointer must be inside or near the target box (within 5% margin)
   if (relX < -0.05 || relX > 1.05 || relY < -0.05 || relY > 1.05) return null;
 
-  const side = relX < 0.25 ? 'column-before' : relX > 0.75 ? 'column-after' : null;
-  if (side && !blocked.includes(side)) {
+  const band = relX < 0.25 ? 'left' : relX > 0.75 ? 'right' : null;
+  const side = band && ((band === 'left') !== mirrored ? 'column-before' : 'column-after');
+  if (band && side && !blocked.includes(side)) {
     const halfW = Math.round(columnRect.width * 0.5);
-    const left = side === 'column-before' ? columnRect.left : columnRect.left + columnRect.width - halfW;
+    const left = band === 'left' ? columnRect.left : columnRect.left + columnRect.width - halfW;
     return { action: side, targetPanel, ghostRect: { ...columnRect, left, width: halfW } };
   }
 

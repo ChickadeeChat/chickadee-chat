@@ -240,6 +240,7 @@ export function App(): React.JSX.Element {
   // queued read-aloud backlog.
   const { windowFocused, windowVisible } = useWindowFocus(cancelSpeech);
   const [uiScale] = useSetting('uiScale');
+  const [sidebarSide] = useSetting('sidebarSide');
   const [chatEnabled] = useSetting('chatEnabled');
   const [chatVisible, setChatVisible] = useSetting('chatVisible');
   // Chat off wins over a remembered-open panel in the same render: the effect that
@@ -1007,7 +1008,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div
-      className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${rail ? ' app--rail' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}`}
+      className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${rail ? ' app--rail' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}${sidebarSide === 'right' ? ' app--sidebar-right' : ''}`}
       data-bento-drag={bentoDrag?.dragged}
     >
       <TitleBar
@@ -1228,7 +1229,7 @@ export function App(): React.JSX.Element {
             className="bento-snap-ghost"
             style={{
               // The ghost is the tile-to-be: a half is the slot less half the gutter.
-              left: bentoDrag.action === 'column-after' ? `calc(${bentoDrag.ghost.left}px + var(--s-1))` : `${bentoDrag.ghost.left}px`,
+              left: bentoDrag.action === (sidebarSide === 'right' ? 'column-before' : 'column-after') ? `calc(${bentoDrag.ghost.left}px + var(--s-1))` : `${bentoDrag.ghost.left}px`,
               top: bentoDrag.action === 'split-bottom' ? `calc(${bentoDrag.ghost.top}px + var(--s-1))` : `${bentoDrag.ghost.top}px`,
               width: bentoDrag.action?.startsWith('column') ? `calc(${bentoDrag.ghost.width}px - var(--s-1))` : `${bentoDrag.ghost.width}px`,
               height: bentoDrag.action?.startsWith('split') ? `calc(${bentoDrag.ghost.height}px - var(--s-1))` : `${bentoDrag.ghost.height}px`,

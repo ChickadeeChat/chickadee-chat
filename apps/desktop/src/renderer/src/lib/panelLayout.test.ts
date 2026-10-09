@@ -260,7 +260,7 @@ describe('the sidebar', () => {
 
 describe('Reset layout', () => {
   it('recentres the window before the dock hears of the default sizes, saved in one write', async () => {
-    await setup({ compactMode: true, chatVisible: true, chatPanelWidth: 400, sidebarWidthScale: 1.5, sidebarMini: true });
+    await setup({ compactMode: true, chatVisible: true, chatPanelWidth: 400, sidebarWidthScale: 1.5, sidebarMini: true, sidebarSide: 'right' });
     const heard: string[] = [];
     bridge.resetPosition.mockImplementation(() => heard.push('reset'));
     bridge.setCompact.mockImplementation(() => heard.push('dock'));
@@ -269,6 +269,6 @@ describe('Reset layout', () => {
     layout.resetLayout();
 
     expect(heard).toEqual(['reset', 'dock']);
-    expect(saves).toEqual([{ sidebarWidthScale: 1, sidebarMini: false, chatPanelWidth: 280, soundboardPanelWidth: 280, panelLayout: DEFAULT_PANEL_LAYOUT }]);
+    expect(saves).toEqual([{ sidebarWidthScale: 1, sidebarMini: false, chatPanelWidth: 280, soundboardPanelWidth: 280, panelLayout: DEFAULT_PANEL_LAYOUT, sidebarSide: 'left' }]);
   });
 });

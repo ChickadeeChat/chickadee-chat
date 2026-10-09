@@ -71,7 +71,7 @@ export function useBentoDrag() {
         const columnRect = slot ? toRect(slot.getBoundingClientRect()) : targetRect;
 
         const blocked = DROP_ACTIONS.filter((a) => isNoOpDrop(readSetting('panelLayout'), dragged, id, a));
-        const result = resolveDropTarget(pointer, targetRect, id, blocked, columnRect);
+        const result = resolveDropTarget(pointer, targetRect, id, blocked, columnRect, readSetting('sidebarSide') === 'right');
         if (result) {
           next = { active: true, dragged, ghost: result.ghostRect, action: result.action, target: id };
           break;
