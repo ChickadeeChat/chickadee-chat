@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { sidebarHeadroom } from '../lib/panelLayout';
 import { SIDEBAR_BASE_WIDTH, resolveSidebarDrag, type SidebarDrag } from '../lib/sidePanels';
 
 /**
@@ -29,8 +30,9 @@ export function useSidebarResize<T extends HTMLElement = HTMLElement>(
     const startWidth = nav?.getBoundingClientRect().width ?? SIDEBAR_BASE_WIDTH;
     // A CSS max-width caps the sidebar in a small window; stop the drag there too,
     // or the stored width runs ahead of what is on screen. 'none' parses as NaN.
+    // The stage's floor caps it as well, or open panels would be squeezed instead.
     const maxWidth = nav ? parseFloat(getComputedStyle(nav).maxWidth) : NaN;
-    const cap = Number.isFinite(maxWidth) ? maxWidth : Infinity;
+    const cap = Math.min(Number.isFinite(maxWidth) ? maxWidth : Infinity, startWidth + sidebarHeadroom());
     handle.setPointerCapture(e.pointerId);
     const resolve = (ev: PointerEvent): SidebarDrag =>
       resolveSidebarDrag(startWidth + sign * (ev.screenX - startX), cap, allowMini);

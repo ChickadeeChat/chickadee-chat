@@ -14,6 +14,7 @@ import {
   resolveSidebarDrag,
   sidebarWidthFor,
   type LayoutInput,
+  roomWidthFor,
 } from './sidePanels';
 import { DEFAULT_PANEL_LAYOUT, MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 
@@ -200,6 +201,14 @@ describe('computeLayout', () => {
     expect(computeLayout({ ...mini, compact: true, chatOpen: true }).rail).toBe(true);
     expect(computeLayout({ ...mini, hasSpace: false }).rail).toBe(false);
     expect(computeLayout({ ...BASE, sidebarScale: 1.5 }).sidebarWidth).toBe(SIDEBAR_BASE_WIDTH * 1.5);
+  });
+});
+
+describe('roomWidthFor', () => {
+  // The grid spends the body's two edge paddings and the gap after the sidebar;
+  // each panel's outer width already carries the gap before it.
+  it('is the window less sidebar, panels and three gutters', () => {
+    expect(roomWidthFor(1200, 280, 2 * (280 + PANEL_GUTTER_PX))).toBe(1200 - 280 - 576 - 3 * PANEL_GUTTER_PX);
   });
 });
 

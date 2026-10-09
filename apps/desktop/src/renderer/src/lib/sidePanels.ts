@@ -79,6 +79,15 @@ export function panelOuterWidth(px: number): number {
 }
 
 /**
+ * The stage's width in full view, derived rather than measured so it cannot
+ * disagree with the grid: the window less the sidebar, the panels with their
+ * gutters, and the body's two edge paddings plus the gap after the sidebar.
+ */
+export function roomWidthFor(windowWidth: number, sidebarWidth: number, panelsTotalPx: number): number {
+  return windowWidth - sidebarWidth - panelsTotalPx - 3 * PANEL_GUTTER_PX;
+}
+
+/**
  * `panelsTotalPx` carries ONE gutter per panel, right in full view because a
  * panel's inner gap is paid for by whatever sits there — the grid gap beside the room, for
  * the first panel. The dock has no room, so it owes that extra gutter itself.

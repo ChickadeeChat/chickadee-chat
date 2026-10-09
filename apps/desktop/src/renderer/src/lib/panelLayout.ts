@@ -10,6 +10,7 @@ import {
   resolveBalanceDivider,
   resolveDockEdge,
   resolveRoomDivider,
+  roomWidthFor,
   sidebarWidthFor,
   type LayoutInput,
   type PanelId,
@@ -204,10 +205,17 @@ export function subscribePanelLayout(listener: () => void): () => void {
 
 /** Snapshots what a divider drag is measured from, so it cannot accumulate rounding. */
 export function beginDividerDrag(): void {
+  dragStart = { chat: layout.frames.chat.width, soundboard: layout.frames.soundboard.width, roomWidth: roomWidth() };
+}
+
+function roomWidth(): number {
   const panels = layout.columns.reduce((sum, c) => sum + panelOuterWidth(layout.frames[c.owner].width), 0);
-  // The room is whatever the window has left over: derived rather than measured,
-  // so it cannot disagree with what CSS will do.
-  dragStart = { chat: layout.frames.chat.width, soundboard: layout.frames.soundboard.width, roomWidth: window.innerWidth - layout.sidebarWidth - panels };
+  return roomWidthFor(window.innerWidth, layout.sidebarWidth, panels);
+}
+
+/** How far the sidebar may grow before the stage would drop below its floor and the grid squeeze the panels instead. */
+export function sidebarHeadroom(): number {
+  return layout.dock || layout.stageChat ? Infinity : Math.max(0, roomWidth() - MIN_ROOM_WIDTH);
 }
 
 /** `panel`'s divider moved `deltaPx` since the drag began, positive when that panel grew; `commit` on release. */

@@ -1453,7 +1453,8 @@
 }
 
 /* The bar's profile: the 48px avatar and, beside it, the name and status line. It
-   takes whatever width the controls leave, down to the avatar alone. */
+   takes whatever width the controls leave, down to the avatar alone. With the
+   sidebar on the right it mirrors: avatar at the outer edge, text right-aligned. */
 .control-bar__profile {
   display: flex;
   align-items: center;
@@ -2946,33 +2947,55 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--card);
 }
 
-.control-bar__controls,
-.control-bar__stage,
-.control-bar__audio {
+/* One flat row with one gap: the audio and stage groups are only markup, so every
+   button sits the same 4px from the next. */
+.control-bar__controls {
   display: flex;
   align-items: center;
-}
-
-.control-bar__stage,
-.control-bar__audio {
   gap: var(--s-1);
-}
-
-.control-bar__controls {
-  gap: var(--s-2);
   margin-left: auto;
 }
 
-/* Sidebar on the right: the profile sits at the sidebar's end, and the groups
-   reverse (Leave at the outer edge) while each group keeps its own order. */
-.app--sidebar-right .control-bar {
+.control-bar__stage,
+.control-bar__audio {
+  display: contents;
+}
+
+/* Sidebar on the right mirrors the whole bar exactly, split buttons included
+   (chevron on the main button's left). */
+.app--sidebar-right .control-bar,
+.app--sidebar-right .control-bar__profile,
+.app--sidebar-right .control-bar__controls,
+.app--sidebar-right .ctrl-group {
   flex-direction: row-reverse;
 }
 
 .app--sidebar-right .control-bar__controls {
-  flex-direction: row-reverse;
   margin-left: 0;
   margin-right: auto;
+}
+
+.app--sidebar-right .control-bar__meta {
+  text-align: right;
+}
+
+.app--sidebar-right .control-bar__name,
+.app--sidebar-right .control-bar__status {
+  justify-content: flex-end;
+}
+
+.app--sidebar-right .ctrl-group>.ctrl-btn {
+  border-radius: 0 var(--r-1) var(--r-1) 0;
+}
+
+.app--sidebar-right .ctrl-btn--chevron {
+  border-radius: var(--r-1) 0 0 var(--r-1);
+  border-left: none;
+  border-right: 1px solid var(--card);
+}
+
+.app--sidebar-right .ctrl-btn--chevron:focus-visible {
+  border-radius: var(--r-2) 0 0 var(--r-2);
 }
 
 /* Fill screen: the bar is the stage's hover-revealed pill (profile hidden), pinned
@@ -3007,8 +3030,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   pointer-events: auto;
 }
 
-/* The rail: the profile is the avatar alone, and in the dock the bar stacks under it. */
-.app--rail .control-bar__meta {
+/* The rail in the dock: the bar stacks under it, the profile as the avatar alone.
+   In full view the bar still spans the stage, so the name stays. */
+.app--compact.app--rail .control-bar__meta {
   display: none;
 }
 
@@ -3023,8 +3047,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-width: 0;
 }
 
-.app--compact.app--rail .control-bar__controls,
-.app--compact.app--rail .control-bar__audio {
+.app--compact.app--rail .control-bar__controls {
   flex-direction: column;
   gap: var(--s-1);
   margin-left: 0;
@@ -3175,13 +3198,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: 0 var(--r-2) var(--r-2) 0;
 }
 
-/* The one size switch. Labeled needs 760px of the bar's content box: the 48px avatar,
-   8 gap and a 96px name floor, 8 gap, then the controls (stage 88+88+72 and audio
-   88+88+72, each with two 4px gaps; Leave 72; 8px between the three groups) = 600.
-   That is a 776px bar (the container query measures the content box, inside the
-   2x8 padding). Below it every button is a 48px square and a split is 32 + 16. The
+/* The one size switch. Labeled needs 752px of the bar's content box: the 48px avatar,
+   8 gap and a 96px name floor, 8 gap, then the seven controls (mic, deafen, voice and
+   share 88 each as 72 + 16 splits; settings, react and Leave 72) with six 4px gaps
+   = 592. That is a 768px bar (the container query measures the content box, inside
+   the 2x8 padding). Below it every button is a 48px square and a split is 32 + 16. The
    dock is never wider than 560px, so it is always icon-only. */
-@container bar (width < 760px) {
+@container bar (width < 752px) {
   .ctrl-btn {
     width: var(--h-3);
   }

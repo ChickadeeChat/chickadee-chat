@@ -222,6 +222,49 @@ export function ControlBar({
     <footer className={className}>
       <BarProfile online={online} isOwner={isOwner} />
       <div className="control-bar__controls">
+        <div className="control-bar__audio">
+          <div className="ctrl-group">
+            <ControlButton
+              icon={micEnabled ? Mic : MicOff}
+              label={micEnabled ? 'Mute' : 'Unmute'}
+              state={micEnabled ? 'default' : 'active'}
+              disabled={inRoom && !hasMic}
+              title={inRoom && !hasMic ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
+              onClick={onToggleMic}
+              onContextMenu={audioMenuOnRightClick('input')}
+            />
+            <button
+              className="ctrl-btn--chevron"
+              title="Input settings"
+              aria-label="Input settings"
+              onClick={(e) => onAudioMenu('input', e.currentTarget.getBoundingClientRect())}
+            >
+              <ChevronUp size={12} />
+            </button>
+          </div>
+
+          <div className="ctrl-group">
+            <ControlButton
+              icon={deafened ? HeadphoneOff : Headphones}
+              label={deafened ? 'Undeafen' : 'Deafen'}
+              state={deafened ? 'active' : 'default'}
+              title={deafened ? 'Undeafen' : 'Deafen'}
+              onClick={onToggleDeafen}
+              onContextMenu={audioMenuOnRightClick('output')}
+            />
+            <button
+              className="ctrl-btn--chevron"
+              title="Output settings"
+              aria-label="Output settings"
+              onClick={(e) => onAudioMenu('output', e.currentTarget.getBoundingClientRect())}
+            >
+              <ChevronUp size={12} />
+            </button>
+          </div>
+
+          <ControlButton icon={Settings} label="Settings" onClick={onOpenSettings} />
+        </div>
+
         {inRoom && !compact && (
           <div className="control-bar__stage">
             <div className="ctrl-group">
@@ -286,49 +329,6 @@ export function ControlBar({
             )}
           </div>
         )}
-
-        <div className="control-bar__audio">
-          <div className="ctrl-group">
-            <ControlButton
-              icon={micEnabled ? Mic : MicOff}
-              label={micEnabled ? 'Mute' : 'Unmute'}
-              state={micEnabled ? 'default' : 'active'}
-              disabled={inRoom && !hasMic}
-              title={inRoom && !hasMic ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
-              onClick={onToggleMic}
-              onContextMenu={audioMenuOnRightClick('input')}
-            />
-            <button
-              className="ctrl-btn--chevron"
-              title="Input settings"
-              aria-label="Input settings"
-              onClick={(e) => onAudioMenu('input', e.currentTarget.getBoundingClientRect())}
-            >
-              <ChevronUp size={12} />
-            </button>
-          </div>
-
-          <div className="ctrl-group">
-            <ControlButton
-              icon={deafened ? HeadphoneOff : Headphones}
-              label={deafened ? 'Undeafen' : 'Deafen'}
-              state={deafened ? 'active' : 'default'}
-              title={deafened ? 'Undeafen' : 'Deafen'}
-              onClick={onToggleDeafen}
-              onContextMenu={audioMenuOnRightClick('output')}
-            />
-            <button
-              className="ctrl-btn--chevron"
-              title="Output settings"
-              aria-label="Output settings"
-              onClick={(e) => onAudioMenu('output', e.currentTarget.getBoundingClientRect())}
-            >
-              <ChevronUp size={12} />
-            </button>
-          </div>
-
-          <ControlButton icon={Settings} label="Settings" onClick={onOpenSettings} />
-        </div>
 
         {inRoom && (
           <ControlButton
