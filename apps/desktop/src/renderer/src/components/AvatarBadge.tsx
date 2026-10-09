@@ -2,7 +2,7 @@ import { contrastInk } from '../lib/userColors';
 
 /**
  * Avatar (image or initial fallback) with a presence dot in the corner — the
- * identical block previously inlined in `SidebarSelf` and `FriendRow`.
+ * identical block previously inlined in the bar profile and `FriendRow`.
  */
 export function AvatarBadge({
   avatarUrl,

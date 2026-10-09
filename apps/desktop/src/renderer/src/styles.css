@@ -439,8 +439,17 @@
   background: var(--bg);
 }
 
+/* The shell is one grid so the bottom bar can span sidebar + stage while panels run
+   full height beside it. Every child is an item in its own area; modes only swap
+   templates, so no node moves. The main track's floor is the room's minimum: when the
+   window is narrow the panels (an auto track that may shrink to 0) give way first. */
 .app-body {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(calc(var(--room-min-width, 240) * 1px), 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'sidebar main'
+    'bar bar';
   flex: 1;
   overflow: hidden;
   min-height: 0;
@@ -449,15 +458,44 @@
   background: var(--bg);
 }
 
+.app-body--panels {
+  grid-template-columns: auto minmax(calc(var(--room-min-width, 240) * 1px), 1fr) minmax(0, auto);
+  grid-template-areas:
+    'sidebar main panels'
+    'bar bar panels';
+}
+
+/* Outside a room the panel region takes the stage's place. */
+.app-body--stage-chat {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'sidebar panels'
+    'bar bar';
+}
+
+.app-body--stage-chat .main {
+  display: none;
+}
+
 .main {
+  grid-area: main;
   position: relative;
   z-index: 1;
-  flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   min-width: 0;
+  min-height: 0;
   background: transparent;
+}
+
+/* No overflow clip: a panel's divider sits in the gutter, outside this box. */
+.panel-region {
+  grid-area: panels;
+  display: flex;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: 0;
 }
 
 /* Legacy inner corner ramp is replaced by floating Bento tiles. */
@@ -469,36 +507,35 @@
   display: none;
 }
 
+.app--compact .app-body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'sidebar'
+    'bar';
+}
+
 .app--compact .sidebar {
   width: 100%;
 }
 
 /* Compact + side panels: dock widened to also show the room chat and/or
-   soundboard panel. Both .app--compact and .app--compact-panels are on the root
-   at once, so these overrides win by source order (equal specificity). */
+   soundboard panel; the outermost panel takes the width the sidebar leaves. Both
+   .app--compact and .app--compact-panels are on the root at once, so these
+   overrides win by source order (equal specificity). */
+.app--compact .app-body--panels {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'sidebar panels'
+    'bar panels';
+}
+
 .app--compact-panels .sidebar {
   width: var(--sidebar-width, 280px);
 }
 
-.app--compact-panels .main {
-  display: flex;
-  flex: 1;
-}
-
-.app--compact-panels .content-area>.room,
-.app--compact-panels .content-area>.presentation,
-.app--compact-panels .room-column,
-.app--compact-panels .control-bar-dock {
-  display: none;
-}
-
-/* In compact panels mode, .app-body already provides var(--s-2) padding around
-   the window and var(--s-2) gap between the sidebar and .main. .content-area
-   needs zero padding so the gap between the sidebar and panels remains the
-   uniform var(--s-2) Bento grid gutter. */
-.app--compact-panels .content-area {
-  padding: 0;
-  gap: var(--s-2);
+/* The bar sits in the sidebar's auto track here, so its content must not widen it. */
+.app--compact .control-bar {
+  contain: inline-size;
 }
 
 /* The dock has no room to pin, so the panels simply fill it — which the shared
@@ -520,6 +557,18 @@
 .app--fillscreen .app-body {
   padding: 0;
   gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'main'
+    'main';
+}
+
+.app--fillscreen .app-body--panels {
+  column-gap: var(--s-2);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'main panels'
+    'main panels';
 }
 
 .app--fillscreen .sidebar,
@@ -532,10 +581,6 @@
   gap: 0;
 }
 
-.app--fillscreen .room-column {
-  gap: 0;
-}
-
 .app--fillscreen .screen {
   border-radius: 0;
   box-shadow: none;
@@ -543,6 +588,7 @@
 
 /* ── Sidebar ──────────────────────────────────────────────── */
 .sidebar {
+  grid-area: sidebar;
   position: relative;
   z-index: 2;
   width: var(--sidebar-width, 280px);
@@ -614,7 +660,7 @@
 
 /* The 20px of breathing room is two spacer BOXES, not padding: with a zeroed flex
    basis this region has to be able to reach EXACTLY 0 so an open space menu meets
-   .sidebar__self, and border-box padding survives that — measured at 20px of
+   the card's foot, and border-box padding survives that — measured at 20px of
    --card stranded between the menu and the footer. A box scrolls away instead.
    Not :first/:last-child margins: those are (0,2,0) and would REPLACE the rows'
    own, and today's bottom gap is the last row's var(--s-1) PLUS this one. */
@@ -1127,7 +1173,7 @@
 }
 
 .friend-row__name-text,
-.self__name-text {
+.control-bar__name-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1185,7 +1231,7 @@
   color: var(--crown-gold);
 }
 
-.self__sharing {
+.control-bar__sharing {
   display: inline-flex;
   flex-shrink: 0;
   margin-left: var(--s-1);
@@ -1290,9 +1336,9 @@
 }
 
 
-/* Compact dock only: what's live right now, since .app--compact hides the stage
-   and the Control Bar. Inset with matching horizontal margins, floating above
-   the self card with var(--r-2) corners. */
+/* Compact dock only: what's live right now, since .app--compact hides the stage.
+   Inset with matching horizontal margins, floating at the foot of the card with
+   var(--r-2) corners. */
 .sidebar__live {
   display: flex;
   flex-direction: column;
@@ -1312,7 +1358,7 @@
   font-size: var(--fs-1);
   text-align: left;
   border-radius: var(--r-2);
-  /* A step above the self card, so the strip reads as its own thing; hover
+  /* A step above the card, so the strip reads as its own thing; hover
      leaves the neutral ladder for a wash that names what a click does. */
   background: var(--veil-2);
   transition: background var(--dur-1) var(--ease);
@@ -1350,28 +1396,22 @@
   background: var(--danger-bg);
 }
 
-/* Floating card: 8px outer spacing all around (matching mini sidebar), uniform
-   8px inner padding framing the 48px avatar and right-hand controls at the
-   exact 16px baseline of the room control bar buttons (8px margin + 8px padding). */
-.sidebar__self {
+/* The bar's profile: the 48px avatar and, beside it, the name and status line. It
+   takes whatever width the controls leave, down to the avatar alone. */
+.control-bar__profile {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  height: 64px;
-  padding: var(--inset);
-  margin: 0;
-  flex-shrink: 0;
-  background: var(--card);
-  border-radius: var(--r-2);
+  flex: 1 1 0;
+  min-width: 48px;
 }
 
-
-.self__meta {
+.control-bar__meta {
   flex: 1;
   min-width: 0;
 }
 
-.self__name {
+.control-bar__name {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -1381,9 +1421,8 @@
   line-height: var(--lh-1);
 }
 
-/* Second line under the self name: two lines (~33px) fit cleanly inside the
-   48px avatar band of the 64px floating card. */
-.self__status {
+/* Second line under the name: two lines (~33px) fit cleanly inside the 48px avatar band. */
+.control-bar__status {
   display: flex;
   align-items: baseline;
   gap: var(--s-1);
@@ -1397,7 +1436,7 @@
 
 /* Local-only: the deadline never goes on the wire, so no peer could render
    this even if we wanted them to. */
-.self__status-expiry {
+.control-bar__status-expiry {
   flex-shrink: 0;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -1405,7 +1444,7 @@
   color: var(--fade);
 }
 
-.self__settings {
+.control-bar__settings {
   color: var(--dim);
   opacity: 0.55;
   transition: opacity var(--dur-1) var(--ease), color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
@@ -1419,135 +1458,13 @@
   justify-content: center;
 }
 
-.self__settings:hover {
+.control-bar__settings:hover {
   opacity: 1;
   color: var(--text-sub);
   background: var(--veil-2);
 }
 
-
-/* Mute / deafen / input-mode / settings, one quadrant each — shown wherever
-   the Control Bar isn't (the compact dock, and full view before a room join) —
-   sized and rounded (--r-1) to match the 48px self-avatar so the footer reads
-   as two even blocks. The divider between cells is a real grid `gap`
-   revealing the container's own --border background, not a box-shadow seam
-   between flush, differently-colored (sometimes orange, e.g. muted/deafened)
-   buttons — adjacent opaque layers with a `transform` transition are prone to
-   compositor edge anti-aliasing bleed where they touch. A real gap has no
-   shared edge to bleed across. Each button also rounds only its own outer
-   corner, over the container's matching curve (the translucent buttons show
-   its background, so the container sets the silhouette), so no parent clip
-   mask is needed either. */
-.self__controls {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-.self__controls .ctrl-group {
-  flex-shrink: 0;
-}
-
-.self__controls .ctrl-btn {
-  width: 44px;
-  min-width: 36px;
-  padding: var(--s-1) 2px;
-}
-
-.self__controls .ctrl-btn--chevron {
-  width: 18px;
-  padding: var(--s-1) 0;
-}
-
-.self__leave-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: var(--h-3);
-  flex-shrink: 0;
-  border-radius: var(--r-1);
-  background: var(--red);
-  color: var(--badge-fg);
-  transition: background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-}
-
-.self__leave-btn:hover:not(:disabled) {
-  background-image: linear-gradient(var(--veil-1), var(--veil-1));
-}
-
-.self__leave-btn:active:not(:disabled) {
-  transform: scale(0.9);
-}
-
-.self__mini-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  gap: var(--s-0);
-  border-radius: var(--r-1);
-  background: var(--border);
-}
-
-.self__mini-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--dim);
-  background: var(--veil-1);
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
-}
-
-.self__mini-btn:nth-child(1) {
-  border-top-left-radius: var(--r-1);
-}
-
-.self__mini-btn:nth-child(2) {
-  border-top-right-radius: var(--r-1);
-}
-
-.self__mini-btn:nth-child(3) {
-  border-bottom-left-radius: var(--r-1);
-}
-
-.self__mini-btn:nth-child(4) {
-  border-bottom-right-radius: var(--r-1);
-}
-
-.self__mini-btn:hover:not(:disabled) {
-  color: var(--text-sub);
-  background: var(--veil-2);
-}
-
-.self__mini-btn:active:not(:disabled) {
-  transform: scale(0.9);
-}
-
-.self__mini-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.self__mini-btn--active,
-.self__mini-btn--active:hover:not(:disabled) {
-  background: var(--orange);
-  color: var(--on-accent);
-}
-
-.self__mini-btn--active:hover:not(:disabled) {
-  background-image: linear-gradient(var(--veil-1), var(--veil-1));
-}
-
-.self__mini-btn--speaking {
-  color: var(--green);
-}
-
-.sidebar__self-avatar-btn {
+.control-bar__avatar-btn {
   background: none;
   border: none;
   padding: 0;
@@ -1556,15 +1473,16 @@
   align-items: center;
   position: relative;
   cursor: pointer;
+  flex-shrink: 0;
   border-radius: var(--r-1);
   transition: transform var(--dur-1) var(--ease);
 }
 
-.sidebar__self-avatar-btn .avatar {
+.control-bar__avatar-btn .avatar {
   border-radius: var(--r-1);
 }
 
-.sidebar__self-avatar-btn:active {
+.control-bar__avatar-btn:active {
   transform: scale(0.95);
 }
 
@@ -1947,17 +1865,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--badge-fg);
 }
 
-/* ── Content area / grid ──────────────────────────────────── */
-.content-area {
-  flex: 1;
-  display: flex;
-  overflow: hidden;
-  padding: 0;
-  gap: var(--s-2);
-  min-height: 0;
-  height: 100%;
-}
-
+/* ── Stage / grid ─────────────────────────────────────────── */
 .room-column {
   position: relative;
   flex: 1;
@@ -1966,7 +1874,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-width: calc(var(--room-min-width, 240) * 1px);
   min-height: 0;
   height: 100%;
-  gap: var(--s-2);
   overflow: hidden;
 }
 
@@ -2750,7 +2657,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* The fill-screen bar floats over the stage without being inside it, so
    hovering it has to hold these overlays as well. */
 .screen:hover .screen__info,
-.main:has(.control-bar-dock--overlay .control-bar:hover) .screen__info {
+.app-body:has(.control-bar--overlay:hover) .screen__info {
   opacity: 1;
 }
 
@@ -2807,7 +2714,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .screen:hover .screen__leave,
-.main:has(.control-bar-dock--overlay .control-bar:hover) .screen__leave {
+.app-body:has(.control-bar--overlay:hover) .screen__leave {
   opacity: 0.95;
 }
 
@@ -2842,7 +2749,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .screen:hover .screen__fillscreen,
-.main:has(.control-bar-dock--overlay .control-bar:hover) .screen__fillscreen {
+.app-body:has(.control-bar--overlay:hover) .screen__fillscreen {
   opacity: 0.95;
 }
 
@@ -2863,7 +2770,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .screen:hover .tile__volume,
-.main:has(.control-bar-dock--overlay .control-bar:hover) .screen .tile__volume {
+.app-body:has(.control-bar--overlay:hover) .screen .tile__volume {
   opacity: 0.95;
 }
 
@@ -2985,58 +2892,122 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Control bar ──────────────────────────────────────────── */
-/* The dock spans the full available width and is the @container reference
-   (so the shrink query below measures available space, not the bar's own
-   already-shrunk-to-content width); the bar itself is a plain flex item that
-   hugs its content and floats, detached, above the window's bottom edge.
-   72 = the 64px pill + 8 below, with no top padding so the room's own 8px
-   inset is the whole gap above the pill. The buttons share the sidebar self
-   card's 16px baseline; ChevronMenu's snapToControlBar (bottom: 80) opens
-   popovers 8px above the pill. */
-.control-bar-dock {
-  position: relative;
-  flex-shrink: 0;
-  height: 64px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  container-type: inline-size;
-  container-name: control-bar-dock;
-}
-
-/* Fill screen: the same dock box overlaid on the stage, so the popover snap
-   still holds; only the pill's reveal/hide is added. */
-.control-bar-dock--overlay {
-  position: absolute;
-  inset: auto 0 0 0;
-  pointer-events: none;
-}
-
-.control-bar-dock--overlay .control-bar {
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* Pinned while a bar popover is open, since its backdrop takes the hover. */
-.main:has(.screen:hover, .control-bar:hover) .control-bar-dock--overlay .control-bar,
-.control-bar-dock--overlay.control-bar-dock--pinned .control-bar {
-  opacity: 1;
-  pointer-events: auto;
-}
-
+/* One bottom bar: the grid's `bar` area spans sidebar + stage, so it is 64px = 48px
+   controls + 2x8, the height ChevronMenu's snapToControlBar (bottom: 80) clears: the
+   body's 8px padding puts popovers 8px above it. Profile at the sidebar end,
+   controls at the far end. */
 .control-bar {
+  grid-area: bar;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: var(--s-2);
+  height: 64px;
   /* Its auto min-width would hold it at the buttons' full 72px widths; 0 lets them shrink. */
   min-width: 0;
-  /* 8px like .sidebar__self, so the two bottom cards frame their 48px controls alike. */
   padding: var(--inset);
   border-radius: var(--r-2);
   background: var(--card);
   --ctrl-chevron-w: 28px;
+}
+
+.control-bar__controls,
+.control-bar__stage,
+.control-bar__audio {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.control-bar__controls {
+  margin-left: auto;
+}
+
+/* The audio group is the narrow sizing: it is in every mode, so it must fit the 280px dock. */
+.control-bar__audio .ctrl-btn {
+  width: 44px;
+  min-width: 36px;
+  padding: var(--s-1) 2px;
+}
+
+.control-bar__audio .ctrl-btn--chevron {
+  width: 18px;
+  padding: var(--s-1) 0;
+}
+
+/* The dock has the sidebar's width and no stage group, so Leave is icon-only. */
+.app--compact .control-bar .ctrl-btn--leave {
+  width: 36px;
+  min-width: 36px;
+}
+
+.app--compact .control-bar__controls,
+.app--compact .control-bar__audio {
+  gap: var(--s-1);
+}
+
+/* Fill screen: the bar is the stage's hover-revealed pill (profile hidden), pinned
+   while a popover is open since the popover's backdrop takes the hover. */
+.app--fillscreen .control-bar {
+  grid-area: main;
+  align-self: end;
+  justify-self: center;
+  z-index: 2;
+  margin-bottom: var(--s-2);
+}
+
+.app--fillscreen .control-bar__profile {
+  display: none;
+}
+
+.app--fillscreen .control-bar__controls {
+  margin-left: 0;
+}
+
+.control-bar--overlay {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-body:has(.screen:hover, .control-bar--overlay:hover) .control-bar--overlay,
+.control-bar--overlay.control-bar--pinned {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The rail: the profile is the avatar alone, and in the dock the bar stacks under it. */
+.app--rail .control-bar__meta {
+  display: none;
+}
+
+.app--compact.app--rail .control-bar {
+  flex-direction: column;
+  height: auto;
+}
+
+.app--compact.app--rail .control-bar__profile {
+  flex: none;
+  min-width: 0;
+}
+
+.app--compact.app--rail .control-bar__controls,
+.app--compact.app--rail .control-bar__audio {
+  flex-direction: column;
+  margin-left: 0;
+}
+
+.app--compact.app--rail .control-bar .ctrl-btn--chevron {
+  display: none;
+}
+
+.app--compact.app--rail .control-bar .ctrl-btn,
+.app--compact.app--rail .control-bar .control-bar__settings {
+  width: 48px;
+  height: var(--h-2);
+}
+
+.app--compact.app--rail .control-bar .ctrl-group > .ctrl-btn {
+  border-radius: var(--r-1);
 }
 
 .ctrl-btn {
@@ -5065,10 +5036,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* ── Soundboard panel ─────────────────────────────────────── */
 /* A side panel, structurally the same as .chat-panel: a floating tile in
-   .content-area, resizable by the divider on its inner edge, docked on
+   .panel-region, resizable by the divider on its inner edge, docked on
    whichever side its setting names. It replaced a control-bar popover, which
-   had nothing to anchor to in compact mode (the control bar is hidden there
-   outright).
+   had nothing to anchor to in compact mode (the stage group is hidden there).
 
    Shell is a flex column that does NOT scroll: the search field is pinned and
    only the results scroll beneath it. With overflow on the shell instead, the
@@ -6124,9 +6094,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   max-width: calc(100% - var(--s-4) * 2);
 }
 
-/* The lounge has no Control Bar: sit at the height toasts have in a room (.control-bar-dock is 64px plus the 8px app padding). */
-.main > .toasts {
-  bottom: calc(72px + var(--s-4));
+/* Lounge toasts are a grid item in the stage's cell, so they sit where in-room toasts do. */
+.app-body > .toasts {
+  grid-row: 1;
+  grid-column: 2;
+  position: static;
+  align-self: end;
+  justify-self: start;
+  margin: 0 0 var(--s-4) var(--s-4);
 }
 
 .sidebar .toasts {
@@ -7398,8 +7373,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    the panel is content-sized, so this is the only thing that stops it. As a plain
    block the container's automatic minimum size is its content, which cannot
    shrink — so in the compact dock, where the panel's own chrome already exceeds
-   the height left over, it pushed .sidebar__self off the bottom of the window.
-   It is also the floating card, inset at the sides like .sidebar__self and
+   the height left over, it pushed the card's foot off the bottom of the window.
+   It is also the floating card, inset at the sides and
    flush under the title bar, so banner and menu
    are one card that grows as the menu opens. The clip leaves the context menus
    alone: they are position: fixed and this box is not their containing block. */
@@ -7885,8 +7860,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .sidebar--mini .room-row__cap,
 .sidebar--mini .room-row__main .room-row__count--empty,
 .sidebar--mini .friend-row__action,
-.sidebar--mini .live-row__label,
-.sidebar--mini .self__meta {
+.sidebar--mini .live-row__label {
   display: none;
 }
 
@@ -7934,27 +7908,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .sidebar--mini .live-row--watch .live-row__icon {
   display: none;
-}
-
-/* Stacked floating card in the 72px rail: 8px outer margin leaves a 56px card,
-   uniform 4px padding centres the 48px avatar and controls on x = 36. */
-.sidebar--mini .sidebar__self {
-  flex-direction: column;
-  height: auto;
-  margin: 0;
-  padding: var(--s-1);
-  gap: var(--s-1);
-}
-
-.sidebar--mini .self__controls {
-  flex-direction: column;
-  gap: var(--s-1);
-  margin-left: 0;
-}
-
-.sidebar--mini .self__leave-btn {
-  width: 48px;
-  height: 32px;
 }
 
 .settings-slider {

@@ -109,10 +109,10 @@ describe('computeLayout', () => {
   });
 
   // With no room to face, lounge chat is the elastic column itself.
-  it('fills the full view with lounge chat, outside the columns and with no divider to drag', () => {
+  it('fills the full view with lounge chat, as a column with no divider to drag', () => {
     const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true });
     expect(layout.stageChat).toBe(true);
-    expect(layout.columns).toEqual([]);
+    expect(layout.columns.map((c) => c.owner)).toEqual(['chat']);
     expect(layout.frames.chat).toMatchObject({ fill: true, divider: false });
     expect(layout.dock).toBeNull();
   });

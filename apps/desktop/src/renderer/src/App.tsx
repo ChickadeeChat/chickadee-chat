@@ -444,6 +444,7 @@ export function App(): React.JSX.Element {
   const columns = usePanelLayout((layout) => layout.columns);
   const stageChat = usePanelLayout((layout) => layout.stageChat);
   const showCompactPanels = usePanelLayout((layout) => layout.compactPanels);
+  const rail = usePanelLayout((layout) => layout.rail);
 
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
@@ -1006,7 +1007,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div
-      className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}`}
+      className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${rail ? ' app--rail' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}`}
       data-bento-drag={bentoDrag?.dragged}
     >
       <TitleBar
@@ -1024,7 +1025,7 @@ export function App(): React.JSX.Element {
         onOpenAbout={() => setAboutOpen(true)}
       />
 
-      <div className="app-body">
+      <div className={`app-body${columns.length > 0 ? ' app-body--panels' : ''}${stageChat ? ' app-body--stage-chat' : ''}`}>
         {floatParticles.floats.map((f) => (
           <div
             key={f.id}
@@ -1052,8 +1053,6 @@ export function App(): React.JSX.Element {
           onCreateRoom={() => setCreateOpen(true)}
           onRoomSettings={setRoomSettingsTarget}
           users={users}
-          online={status === 'connected'}
-          onOpenSettings={() => openSettings('profile')}
           spaces={spaces}
           activeSpaceId={currentSpaceId}
           onSelectSpace={switchSpace}
@@ -1062,12 +1061,6 @@ export function App(): React.JSX.Element {
           onDeleteSpace={deleteSpace}
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
           onToggleSpaceLock={(on) => setSpaceSwitch('locked', on)}
-          micEnabled={micButtonOn}
-          hasMic={!mesh.micFailed}
-          onToggleMic={voice.toggleMute}
-          deafened={deafened}
-          onToggleDeafen={voice.toggleDeafen}
-          onAudioMenu={menus.openMenu}
           arrivedUserIds={arrivedUserIds}
           mutedUserIds={mutedUserIds}
           onTogglePeerMute={togglePeerMuteByUserId}
@@ -1078,7 +1071,6 @@ export function App(): React.JSX.Element {
           onWhisper={whisperTo}
           ownerUserId={ownerUserId}
           moderatorUserId={moderatorUserId}
-          amOwner={amOwner}
           // An offline edit is only saved; the server's list wins on the next join, so a drag would silently revert.
           onUserContextMenu={openUserMenu}
           footer={
@@ -1102,112 +1094,65 @@ export function App(): React.JSX.Element {
         />
 
         <div className="main">
-
-        {inRoom ? (
-          <>
-            <div className="content-area">
-              <div className="room-column">
-                {theater ? (
-                  <div className="presentation">
-                    <div className="stage" data-count={1}>
-                      {stageStream ? (
-                        <ScreenView
-                          key={`stage-${spotlightHolderId}`}
-                          displayName={stageName}
-                          isSelf={isSelfStage}
-                          kind={spotlightKind ?? 'screen'}
-                          stream={stageStream}
-                          windowVisible={mediaVisible}
-                          watcherNames={isSelfStage ? selfWatcherNames : undefined}
-                          screenAudioLevel={isRemoteScreenStage ? stageScreenAudioLevel : undefined}
-                          onScreenAudioVolumeChange={
-                            isRemoteScreenStage && stagePeer
-                              ? (v) => handleScreenVolumeChange(stagePeer.id, v)
-                              : undefined
-                          }
-                          onToggleScreenAudioMute={
-                            isRemoteScreenStage && stagePeer ? () => toggleScreenMute(stagePeer.id) : undefined
-                          }
-                          onLeave={!isSelfStage && stageUserId ? () => leaveVideo(stageUserId) : undefined}
-                          fillScreen={fillScreenState.fillScreen}
-                          onToggleFillScreen={fillScreenState.toggleFillScreen}
-                          selfMuted={!micButtonOn}
-                          selfDeafened={deafened}
-                        />
-                      ) : (
-                        <div className="screen stage__placeholder">
-                          <div className="stage__placeholder-body">
-                            <div className="avatar avatar--lg" style={stageAvatarUrl ? undefined : { background: stagePlaceholderColor, color: contrastInk(stagePlaceholderColor) }}>
-                              {stageAvatarUrl ? <img src={stageAvatarUrl} alt={stageName} /> : initialOf(stageName)}
-                            </div>
-                            <p>{stageName} is streaming</p>
-                            {stageUserId && (
-                              <button className="btn btn--primary" onClick={() => joinVideo(stageUserId)}>
-                                <Play size={15} strokeWidth={2.5} fill="currentColor" /> Watch
-                              </button>
-                            )}
+          {inRoom ? (
+            <div className="room-column">
+              {theater ? (
+                <div className="presentation">
+                  <div className="stage" data-count={1}>
+                    {stageStream ? (
+                      <ScreenView
+                        key={`stage-${spotlightHolderId}`}
+                        displayName={stageName}
+                        isSelf={isSelfStage}
+                        kind={spotlightKind ?? 'screen'}
+                        stream={stageStream}
+                        windowVisible={mediaVisible}
+                        watcherNames={isSelfStage ? selfWatcherNames : undefined}
+                        screenAudioLevel={isRemoteScreenStage ? stageScreenAudioLevel : undefined}
+                        onScreenAudioVolumeChange={
+                          isRemoteScreenStage && stagePeer
+                            ? (v) => handleScreenVolumeChange(stagePeer.id, v)
+                            : undefined
+                        }
+                        onToggleScreenAudioMute={
+                          isRemoteScreenStage && stagePeer ? () => toggleScreenMute(stagePeer.id) : undefined
+                        }
+                        onLeave={!isSelfStage && stageUserId ? () => leaveVideo(stageUserId) : undefined}
+                        fillScreen={fillScreenState.fillScreen}
+                        onToggleFillScreen={fillScreenState.toggleFillScreen}
+                        selfMuted={!micButtonOn}
+                        selfDeafened={deafened}
+                      />
+                    ) : (
+                      <div className="screen stage__placeholder">
+                        <div className="stage__placeholder-body">
+                          <div className="avatar avatar--lg" style={stageAvatarUrl ? undefined : { background: stagePlaceholderColor, color: contrastInk(stagePlaceholderColor) }}>
+                            {stageAvatarUrl ? <img src={stageAvatarUrl} alt={stageName} /> : initialOf(stageName)}
                           </div>
+                          <p>{stageName} is streaming</p>
+                          {stageUserId && (
+                            <button className="btn btn--primary" onClick={() => joinVideo(stageUserId)}>
+                              <Play size={15} strokeWidth={2.5} fill="currentColor" /> Watch
+                            </button>
+                          )}
                         </div>
-                      )}
-                    </div>
-                    <ul className="filmstrip" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>{tiles}</ul>
-                    {!compactMode && toasts}
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="room">
-                    <ul className="grid" data-count={Math.min(totalInRoom, currentRoomCap)}>
-                      {tiles}
-                    </ul>
-                    {!compactMode && toasts}
-                  </div>
-                )}
-
-                <ControlBar
-                  cameraEnabled={mesh.cameraEnabled}
-                  onToggleCamera={mesh.toggleCamera}
-                  sharingScreen={mesh.sharingScreen}
-                  onToggleShare={() => {
-                    menus.close();
-                    mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
-                  }}
-                  reactionsOff={roomReactionsOff}
-                  onLeave={leaveRoom}
-                  onMenu={menus.openMenu}
-                  onMouseEnterReact={menus.cancelReactionCloseTimeout}
-                  onMouseLeaveReact={menus.startReactionCloseTimeout}
-                  fillScreen={fillScreenState.fillScreen}
-                  menuOpen={menus.open != null}
-                />
-              </div>
-
-              <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} />
-
-              {bentoDrag?.ghost && (
-                <div
-                  key={`${bentoDrag.target}-${bentoDrag.action}`}
-                  className="bento-snap-ghost"
-                  style={{
-                    // The ghost is the tile-to-be: a half is the slot less half the gutter.
-                    left: bentoDrag.action === 'column-after' ? `calc(${bentoDrag.ghost.left}px + var(--s-1))` : `${bentoDrag.ghost.left}px`,
-                    top: bentoDrag.action === 'split-bottom' ? `calc(${bentoDrag.ghost.top}px + var(--s-1))` : `${bentoDrag.ghost.top}px`,
-                    width: bentoDrag.action?.startsWith('column') ? `calc(${bentoDrag.ghost.width}px - var(--s-1))` : `${bentoDrag.ghost.width}px`,
-                    height: bentoDrag.action?.startsWith('split') ? `calc(${bentoDrag.ghost.height}px - var(--s-1))` : `${bentoDrag.ghost.height}px`,
-                  }}
-                >
-                  <span className="bento-snap-ghost__hint">
-                    {DROP_HINTS[bentoDrag.action!]}
-                  </span>
+                  <ul className="filmstrip" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>{tiles}</ul>
+                  {!compactMode && toasts}
+                </div>
+              ) : (
+                <div className="room">
+                  <ul className="grid" data-count={Math.min(totalInRoom, currentRoomCap)}>
+                    {tiles}
+                  </ul>
+                  {!compactMode && toasts}
                 </div>
               )}
             </div>
-
-          </>
-        ) : (
-          <div className="content-area">
-            {/* Lounge chat fills the view; the card shows only while it is closed. The compact dock docks it as a column. */}
-            {(stageChat
-              ? renderPanel('chat', false)
-              : columns.length > 0 && <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} />) || (
+          ) : (
+            columns.length === 0 && (
               <div className="empty-lounge">
                 <div className="empty-lounge__card">
                   <Logo size={72} className="empty-lounge__bird" />
@@ -1237,12 +1182,63 @@ export function App(): React.JSX.Element {
                   )}
                 </div>
               </div>
-            )}
+            )
+          )}
+        </div>
+
+        {columns.length > 0 && (
+          <div className="panel-region">
+            <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} />
           </div>
         )}
 
+        <ControlBar
+          online={status === 'connected'}
+          isOwner={amOwner}
+          inRoom={inRoom}
+          compact={compactMode}
+          micEnabled={micButtonOn}
+          hasMic={!mesh.micFailed}
+          onToggleMic={voice.toggleMute}
+          deafened={deafened}
+          onToggleDeafen={voice.toggleDeafen}
+          onAudioMenu={menus.openMenu}
+          onOpenSettings={() => openSettings('profile')}
+          cameraEnabled={mesh.cameraEnabled}
+          onToggleCamera={mesh.toggleCamera}
+          sharingScreen={mesh.sharingScreen}
+          onToggleShare={() => {
+            menus.close();
+            mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
+          }}
+          reactionsOff={roomReactionsOff}
+          onLeave={leaveRoom}
+          onMenu={menus.openMenu}
+          onMouseEnterReact={menus.cancelReactionCloseTimeout}
+          onMouseLeaveReact={menus.startReactionCloseTimeout}
+          fillScreen={fillScreenState.fillScreen}
+          menuOpen={menus.open != null}
+        />
+
         {!inRoom && !compactMode && toasts}
-      </div>
+
+        {bentoDrag?.ghost && (
+          <div
+            key={`${bentoDrag.target}-${bentoDrag.action}`}
+            className="bento-snap-ghost"
+            style={{
+              // The ghost is the tile-to-be: a half is the slot less half the gutter.
+              left: bentoDrag.action === 'column-after' ? `calc(${bentoDrag.ghost.left}px + var(--s-1))` : `${bentoDrag.ghost.left}px`,
+              top: bentoDrag.action === 'split-bottom' ? `calc(${bentoDrag.ghost.top}px + var(--s-1))` : `${bentoDrag.ghost.top}px`,
+              width: bentoDrag.action?.startsWith('column') ? `calc(${bentoDrag.ghost.width}px - var(--s-1))` : `${bentoDrag.ghost.width}px`,
+              height: bentoDrag.action?.startsWith('split') ? `calc(${bentoDrag.ghost.height}px - var(--s-1))` : `${bentoDrag.ghost.height}px`,
+            }}
+          >
+            <span className="bento-snap-ghost__hint">
+              {DROP_HINTS[bentoDrag.action!]}
+            </span>
+          </div>
+        )}
       </div>
 
       {menus.open?.menu === 'input' && (

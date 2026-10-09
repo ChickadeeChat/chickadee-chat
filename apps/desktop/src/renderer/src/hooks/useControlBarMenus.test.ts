@@ -43,6 +43,15 @@ describe('useControlBarMenus', () => {
     expect(result.current.open).toBeNull();
   });
 
+  it('entering a room closes the open menu, since the anchors move', () => {
+    const { result, rerender } = renderHook(({ inRoom }) => useControlBarMenus(inRoom), {
+      initialProps: { inRoom: false },
+    });
+    act(() => result.current.openMenu('input', rect));
+    rerender({ inRoom: true });
+    expect(result.current.open).toBeNull();
+  });
+
   // The open menu reserves Escape from the shell, so nothing else would take it.
   it('Escape closes the open menu', () => {
     const { result } = renderHook(() => useControlBarMenus(true));

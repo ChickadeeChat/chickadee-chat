@@ -10,14 +10,11 @@ import { useSidebarResize } from '../hooks/useSidebarResize';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { dragSidebar, toggleSidebarRail } from '../lib/panelLayout';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
-import { leaveRoom } from '../lib/currentRoom';
 import { mayCreateRoom, reorderRoom } from '../lib/rooms';
-import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { useMayReorderRooms } from '../hooks/useRoomAuthority';
 import { RoomRow } from './sidebar/RoomRow';
 import { useRoomDrag } from '../hooks/useRoomDrag';
 import { FriendRow } from './sidebar/FriendRow';
-import { SidebarSelf } from './sidebar/SidebarSelf';
 import { RoomContextMenu } from './sidebar/RoomContextMenu';
 
 interface SidebarProps {
@@ -25,8 +22,6 @@ interface SidebarProps {
   onCreateRoom: () => void;
   onRoomSettings: (roomId: string) => void;
   users: SpaceUser[];
-  online: boolean;
-  onOpenSettings: () => void;
 
   // Space additions
   spaces: SpaceInfo[];
@@ -38,12 +33,6 @@ interface SidebarProps {
   onSpaceSettings: (id: string) => void;
   onToggleSpaceLock?: (locked: boolean) => void;
 
-  micEnabled: boolean;
-  hasMic: boolean;
-  onToggleMic: () => void;
-  deafened: boolean;
-  onToggleDeafen: () => void;
-  onAudioMenu?: (menu: 'input' | 'output', rect: DOMRect) => void;
   /** Stable userIds of peers who just arrived (drives the transient USERS-row highlight). */
   arrivedUserIds: Set<string>;
   /** Stable userIds of peers we've silenced (drives the compact avatar mute overlay). */
@@ -66,11 +55,9 @@ interface SidebarProps {
   /** Stable userId of the current room's moderator (silver star), or null. Room-scoped —
    *  the client only knows the moderator of its own room. */
   moderatorUserId?: string | null;
-  /** Whether the local user owns the active Space. */
-  amOwner?: boolean;
   /** Open the moderation context menu for a USERS-list entry (right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
-  /** Compact-dock slot above the self card: toasts, the transfer tray and the live
+  /** Compact-dock slot at the foot of the card: toasts, the transfer tray and the live
    *  strip. A slot rather than threaded props, so the Sidebar stays free of any
    *  stage/spotlight knowledge. */
   footer?: React.ReactNode;
@@ -81,9 +68,6 @@ export function Sidebar({
   onCreateRoom,
   onRoomSettings,
   users,
-  online,
-  onOpenSettings,
-
   spaces,
   activeSpaceId,
   onSelectSpace,
@@ -93,11 +77,6 @@ export function Sidebar({
   onSpaceSettings,
   onToggleSpaceLock,
 
-  micEnabled,
-  hasMic,
-  onToggleMic,
-  deafened,
-  onToggleDeafen,
   arrivedUserIds,
   mutedUserIds,
   onTogglePeerMute,
@@ -108,10 +87,8 @@ export function Sidebar({
   onWhisper,
   ownerUserId,
   moderatorUserId,
-  amOwner = false,
   onUserContextMenu,
   footer,
-  onAudioMenu,
 }: SidebarProps): React.JSX.Element {
   // Our own entry in the room we are in.
   const self = useSelfUser();
@@ -125,7 +102,6 @@ export function Sidebar({
     if (menu && !menuRoom) setMenu(null);
   }, [menu, menuRoom]);
   const [usersCollapsed, setUsersCollapsed] = useState(false);
-  const currentRoomId = useCurrentRoom();
 
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
   const mini = usePanelLayout((layout) => layout.rail);
@@ -238,21 +214,6 @@ export function Sidebar({
 
       {footer}
       </div>
-
-      <SidebarSelf
-        online={online}
-        onOpenSettings={onOpenSettings}
-        micEnabled={micEnabled}
-        hasMic={hasMic}
-        onToggleMic={onToggleMic}
-        deafened={deafened}
-        onToggleDeafen={onToggleDeafen}
-        inRoom={currentRoomId !== null}
-        onLeaveRoom={leaveRoom}
-        isOwner={amOwner}
-        onAudioMenu={onAudioMenu}
-        mini={mini}
-      />
 
       {menu && menuRoom && (
         <RoomContextMenu

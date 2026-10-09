@@ -52,7 +52,7 @@ interface SoundboardPanelProps {
  * this device has synced their bytes).
  *
  * Structurally a sibling of ChatPanel — same shell, same resize handle, same
- * `.content-area` slot — which is what makes it work unchanged in the compact
+ * `.panel-region` slot — which is what makes it work unchanged in the compact
  * dock, where a floating popover had nothing to anchor to.
  *
  * The content model is built by lib/soundboardSections.ts rather than inline —

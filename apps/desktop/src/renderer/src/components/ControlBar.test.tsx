@@ -8,7 +8,16 @@ import { ControlBar } from './ControlBar';
 describe('ControlBar', () => {
   beforeEach(() => {
     resetTransmitting();
-    writeSettings({ inputMode: 'voice', defaultVideoAction: 'screen', reactionsEnabled: true, reactionsButtonEnabled: true });
+    writeSettings({
+      displayName: 'Alice',
+      status: 'online',
+      customStatusEmoji: '',
+      customStatusText: '',
+      inputMode: 'voice',
+      defaultVideoAction: 'screen',
+      reactionsEnabled: true,
+      reactionsButtonEnabled: true,
+    });
   });
 
   afterEach(() => {
@@ -17,6 +26,12 @@ describe('ControlBar', () => {
   });
 
   const baseProps = {
+    online: true,
+    isOwner: false,
+    inRoom: true,
+    compact: false,
+    onOpenSettings: vi.fn(),
+    onAudioMenu: vi.fn(),
     micEnabled: true,
     hasMic: true,
     onToggleMic: vi.fn(),
@@ -118,6 +133,79 @@ describe('ControlBar', () => {
     expect(pulsing()).toBe(true);
     transmit(false);
     expect(pulsing()).toBe(false);
+  });
+
+  it('shows the Space Owner crown only for the owner', () => {
+    const { container, rerender } = render(<ControlBar {...baseProps} isOwner={true} />);
+    const star = container.querySelector('.role-star');
+    expect(star?.classList.contains('role-star--owner')).toBe(true);
+    expect(star?.getAttribute('title')).toBe('Space Owner');
+
+    rerender(<ControlBar {...baseProps} isOwner={false} />);
+    expect(container.querySelector('.role-star')).toBeNull();
+  });
+
+  it('shows the stored name and custom status in the profile', () => {
+    writeSettings({ customStatusText: 'ranked' });
+    const { container } = render(<ControlBar {...baseProps} />);
+    expect(container.querySelector('.control-bar__name-text')?.textContent).toBe('Alice');
+    expect(container.querySelector('.control-bar__status')?.textContent).toBe('ranked');
+  });
+
+  it('toggles mic and deafen, opens the audio menus from the chevrons and right-click, and opens settings', () => {
+    const onToggleMic = vi.fn();
+    const onToggleDeafen = vi.fn();
+    const onAudioMenu = vi.fn();
+    const onOpenSettings = vi.fn();
+    const { container } = render(
+      <ControlBar
+        {...baseProps}
+        onToggleMic={onToggleMic}
+        onToggleDeafen={onToggleDeafen}
+        onAudioMenu={onAudioMenu}
+        onOpenSettings={onOpenSettings}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+    expect(onToggleMic).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Deafen' }));
+    expect(onToggleDeafen).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Input settings' }));
+    expect(onAudioMenu).toHaveBeenLastCalledWith('input', expect.any(Object));
+    fireEvent.click(screen.getByRole('button', { name: 'Output settings' }));
+    expect(onAudioMenu).toHaveBeenLastCalledWith('output', expect.any(Object));
+
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Deafen' }));
+    expect(onAudioMenu).toHaveBeenCalledTimes(3);
+    expect(onAudioMenu).toHaveBeenLastCalledWith('output', expect.any(Object));
+
+    fireEvent.click(container.querySelector('.control-bar__settings')!);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the mute button live before a room join, where there is no mic stream', () => {
+    const { rerender } = render(<ControlBar {...baseProps} hasMic={false} inRoom={false} />);
+    expect((screen.getByRole('button', { name: 'Mute' }) as HTMLButtonElement).disabled).toBe(false);
+
+    rerender(<ControlBar {...baseProps} hasMic={false} inRoom={true} />);
+    expect((screen.getByRole('button', { name: 'Mute' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows the stage group and Leave only in a room, and no stage group in the compact dock', () => {
+    const { container, rerender } = render(<ControlBar {...baseProps} inRoom={false} />);
+    expect(container.querySelector('.control-bar__stage')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Leave' })).toBeNull();
+    expect(container.querySelector('.control-bar__audio')).not.toBeNull();
+
+    rerender(<ControlBar {...baseProps} inRoom={true} />);
+    expect(container.querySelector('.control-bar__stage')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
+
+    rerender(<ControlBar {...baseProps} inRoom={true} compact={true} />);
+    expect(container.querySelector('.control-bar__stage')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
   });
 
   it('shows and cycles the stored input mode, and hides React when either reactions switch is off', () => {

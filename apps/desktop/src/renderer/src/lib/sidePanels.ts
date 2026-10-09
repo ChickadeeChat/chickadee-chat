@@ -80,7 +80,7 @@ export function panelOuterWidth(px: number): number {
 
 /**
  * `panelsTotalPx` carries ONE gutter per panel, right in full view because a
- * panel's inner gap is paid for by whatever sits there — the room's padding, for
+ * panel's inner gap is paid for by whatever sits there — the grid gap beside the room, for
  * the first panel. The dock has no room, so it owes that extra gutter itself.
  * Forget it and the dock lands 8px short and squeezes the panels.
  */
@@ -141,9 +141,9 @@ export interface PanelFrame {
 }
 
 export interface PanelLayout {
-  /** Open columns from the stage outward; empty while lounge chat fills the stage. */
+  /** Open columns from the stage outward. */
   columns: VisibleColumn[];
-  /** Outside a room in full view, chat fills the stage area instead of docking. */
+  /** Outside a room in full view, the panel region takes the stage's place instead of docking beside it. */
   stageChat: boolean;
   /** The dock with a side panel beside the sidebar. */
   compactPanels: boolean;
@@ -159,9 +159,7 @@ export interface PanelLayout {
 export function computeLayout(input: LayoutInput): PanelLayout {
   const chatOpen = input.hasSpace && input.chatOpen;
   const stageChat = !input.inRoom && !input.compact && chatOpen;
-  const columns = stageChat
-    ? []
-    : visibleColumns(input.panelLayout, { chat: chatOpen, soundboard: input.inRoom && input.soundboardOpen });
+  const columns = visibleColumns(input.panelLayout, { chat: chatOpen, soundboard: input.inRoom && input.soundboardOpen });
   const compactPanels = input.compact && columns.length > 0;
   // The plain dock IS the sidebar, so only a column beside something can be the rail.
   const rail = input.sidebarMini && input.hasSpace && (!input.compact || compactPanels);
@@ -172,11 +170,12 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   };
   const outer = columns[columns.length - 1]?.owner;
   const owners = new Set(columns.map((c) => c.owner));
-  // In full view a divider faces the ROOM, which pays for the drag. The dock has
-  // no room: its one divider is the seam between the two columns, owned by the outermost.
+  // In full view a divider faces the ROOM, which pays for the drag; outside a room
+  // there is none. The dock has no room: its one divider is the seam between the
+  // two columns, owned by the outermost.
   const divider = (id: PanelId): boolean => {
     if (!owners.has(id)) return false;
-    return input.compact ? columns.length > 1 && id === outer : true;
+    return input.compact ? columns.length > 1 && id === outer : !stageChat;
   };
   const frame = (id: PanelId): PanelFrame => ({
     width: width[id],

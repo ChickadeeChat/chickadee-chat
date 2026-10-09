@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Video,
@@ -9,12 +9,26 @@ import {
   AlertTriangle,
   ChevronUp,
   Smile,
+  Mic,
+  MicOff,
+  Headphones,
+  HeadphoneOff,
+  Settings,
+  FolderOpen,
 } from 'lucide-react';
+import { AvatarBadge } from './AvatarBadge';
+import { RoleStar } from './RoleStar';
+import { SelfStatusMenu } from './sidebar/SelfStatusMenu';
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
 import { ARM_MS, useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { useSetting } from '../hooks/useSetting';
 import { useTransmitting } from '../hooks/useTransmitting';
+import { useOwnCustomStatus } from '../hooks/useCustomStatus';
+import { useSelfUser } from '../hooks/useProfileSync';
+import { useShareHost } from '../hooks/useSharedFolderHost';
 import { cycleInputMode } from '../hooks/useVoiceGate';
+import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
+import { shareLabel } from '../lib/sharedFolderPolicy';
 import type { BarMenu } from '../hooks/useControlBarMenus';
 
 export type ButtonState = 'default' | 'active' | 'leave' | 'fade' | 'danger';
@@ -29,6 +43,7 @@ export function ControlButton({
   speaking,
   armed,
   onBlur,
+  onContextMenu,
   style,
 }: {
   icon: LucideIcon;
@@ -40,6 +55,7 @@ export function ControlButton({
   speaking?: boolean;
   armed?: boolean;
   onBlur?: () => void;
+  onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   style?: React.CSSProperties;
 }): React.JSX.Element {
   return (
@@ -47,6 +63,7 @@ export function ControlButton({
       className={`ctrl-btn ctrl-btn--${state}`}
       data-armed={armed || undefined}
       onBlur={onBlur}
+      onContextMenu={onContextMenu}
       style={style}
       onClick={onClick}
       disabled={disabled}
@@ -64,10 +81,78 @@ function InputModeButton(props: Omit<Parameters<typeof ControlButton>[0], 'speak
   return <ControlButton {...props} speaking={transmitting} />;
 }
 
+/** Avatar (opens the status menu) plus name, role, shared-folder mark and status line. */
+function BarProfile({ online, isOwner }: { online: boolean; isOwner: boolean }): React.JSX.Element {
+  // Who can browse this client's shared folder here; absent while nobody can.
+  const sharingLabel = useShareHost(shareLabel);
+  const { name, initial, color, avatarUrl, status } = useSelfUser();
+  const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
+  const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
+
+  const statusLine = formatStatusLine(customStatus?.emoji ?? '', customStatus?.text ?? '');
+  // Only the local user sees the countdown: the deadline is a client-only
+  // timestamp, so no peer could render it even if we wanted them to.
+  const countdown = formatStatusExpiry(customStatusExpiresAt, Date.now());
+
+  return (
+    <div className="control-bar__profile">
+      <button
+        className="control-bar__avatar-btn"
+        onClick={(e) => {
+          // Read the rect SYNCHRONOUSLY here, never inside the updater below:
+          // React resets `currentTarget` to null once the handler returns, and
+          // a functional updater runs after that, so reading it there throws.
+          const rect = e.currentTarget.getBoundingClientRect();
+          setMenuAnchor((prev) => (prev ? null : rect));
+        }}
+        aria-label="Change status"
+        title={statusLine ? `${name || 'You'}\n${statusLine}` : name || 'You'}
+      >
+        <AvatarBadge
+          avatarUrl={avatarUrl}
+          name={name}
+          initial={initial}
+          color={color}
+          status={online ? status : 'offline'}
+        />
+      </button>
+      <div className="control-bar__meta">
+        <div className="control-bar__name" style={{ '--user-accent': color } as React.CSSProperties} title={name || 'You'}>
+          <span className="control-bar__name-text">{name || 'You'}</span>
+          {isOwner && <RoleStar role="owner" />}
+          {sharingLabel && (
+            <span className="control-bar__sharing" title={sharingLabel} role="img" aria-label={sharingLabel}>
+              <FolderOpen size={12} />
+            </span>
+          )}
+        </div>
+        {statusLine && (
+          <div className="control-bar__status" title={statusLine}>
+            {statusLine}
+            {countdown && <span className="control-bar__status-expiry">{countdown}</span>}
+          </div>
+        )}
+      </div>
+      {menuAnchor && <SelfStatusMenu anchorRect={menuAnchor} onClose={() => setMenuAnchor(null)} />}
+    </div>
+  );
+}
+
 interface ControlBarProps {
-  micEnabled?: boolean;
-  hasMic?: boolean;
-  onToggleMic?: () => void;
+  online: boolean;
+  /** Whether the local user is the Space Owner (renders the gold crown beside their name). */
+  isOwner: boolean;
+  /** The stage group and Leave exist only in a room. */
+  inRoom: boolean;
+  /** The dock has no stage, so no stage group. */
+  compact: boolean;
+  micEnabled: boolean;
+  hasMic: boolean;
+  onToggleMic: () => void;
+  deafened: boolean;
+  onToggleDeafen: () => void;
+  onAudioMenu: (menu: 'input' | 'output', rect: DOMRect) => void;
+  onOpenSettings: () => void;
   onMenu: (menu: BarMenu, rect: DOMRect) => void;
   cameraEnabled: boolean;
   onToggleCamera: () => void;
@@ -76,17 +161,27 @@ interface ControlBarProps {
   /** The room's settings switch reactions off: the button stays, disabled, and says why. */
   reactionsOff: boolean;
   onLeave: () => void;
-  deafened?: boolean;
-  onToggleDeafen?: () => void;
   onMouseEnterReact?: () => void;
   onMouseLeaveReact?: () => void;
-  /** Fill screen (toggled from the stage video itself) puts the dock into floating/auto-hide mode. */
+  /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */
   fillScreen: boolean;
   /** A popover anchored to the bar is open. Its backdrop takes the hover that reveals the floating bar. */
   menuOpen: boolean;
 }
 
+/** The one bottom bar: profile at the sidebar end, controls at the far end. */
 export function ControlBar({
+  online,
+  isOwner,
+  inRoom,
+  compact,
+  micEnabled,
+  hasMic,
+  onToggleMic,
+  deafened,
+  onToggleDeafen,
+  onAudioMenu,
+  onOpenSettings,
   onMenu,
   cameraEnabled,
   onToggleCamera,
@@ -115,84 +210,141 @@ export function ControlBar({
     else onLeave();
   };
 
-  const dockClassName = fillScreen
-    ? `control-bar-dock control-bar-dock--overlay${menuOpen ? ' control-bar-dock--pinned' : ''}`
-    : 'control-bar-dock';
+  const audioMenuOnRightClick = (menu: 'input' | 'output') => (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    onAudioMenu(menu, e.currentTarget.getBoundingClientRect());
+  };
+
+  const className = fillScreen
+    ? `control-bar control-bar--overlay${menuOpen ? ' control-bar--pinned' : ''}`
+    : 'control-bar';
   return (
-    <div className={dockClassName}>
-      <footer className="control-bar">
-        <div className="ctrl-group">
-          <InputModeButton
-            icon={INPUT_MODE_ICONS[inputMode]}
-            label={inputMode === 'ptt' ? 'Push-Talk' : 'Voice'}
-            state="default"
-            title="Click to cycle: Voice Activation → Push-to-Talk"
-            onClick={cycleInputMode}
-          />
-          <button
-            className="ctrl-btn--chevron"
-            title="Input mode settings"
-            onClick={(e) => onMenu('inputMode', e.currentTarget.getBoundingClientRect())}
-          >
-            <ChevronUp size={11} />
-          </button>
-        </div>
+    <footer className={className}>
+      <BarProfile online={online} isOwner={isOwner} />
+      <div className="control-bar__controls">
+        {inRoom && !compact && (
+          <div className="control-bar__stage">
+            <div className="ctrl-group">
+              <InputModeButton
+                icon={INPUT_MODE_ICONS[inputMode]}
+                label={inputMode === 'ptt' ? 'Push-Talk' : 'Voice'}
+                state="default"
+                title="Click to cycle: Voice Activation → Push-to-Talk"
+                onClick={cycleInputMode}
+              />
+              <button
+                className="ctrl-btn--chevron"
+                title="Input mode settings"
+                onClick={(e) => onMenu('inputMode', e.currentTarget.getBoundingClientRect())}
+              >
+                <ChevronUp size={11} />
+              </button>
+            </div>
 
-        <div className="ctrl-group">
-          <ControlButton
-            icon={cameraEnabled ? VideoOff : (sharingScreen ? ScreenShareOff : (activeVideoMode === 'screen' ? ScreenShare : Video))}
-            label={cameraEnabled ? 'Stop Cam' : (sharingScreen ? 'Stop Share' : (activeVideoMode === 'screen' ? 'Share' : 'Camera'))}
-            state={isBroadcasting ? 'danger' : 'default'}
-            onClick={() => {
-              if (cameraEnabled) {
-                onToggleCamera();
-              } else if (sharingScreen) {
-                onToggleShare();
-              } else {
-                if (activeVideoMode === 'screen') {
-                  onToggleShare();
-                } else {
-                  onToggleCamera();
-                }
-              }
-            }}
-          />
-          <button
-            className="ctrl-btn--chevron"
-            title="Video settings"
-            onClick={(e) => onMenu('video', e.currentTarget.getBoundingClientRect())}
-          >
-            <ChevronUp size={11} />
-          </button>
-        </div>
+            <div className="ctrl-group">
+              <ControlButton
+                icon={cameraEnabled ? VideoOff : (sharingScreen ? ScreenShareOff : (activeVideoMode === 'screen' ? ScreenShare : Video))}
+                label={cameraEnabled ? 'Stop Cam' : (sharingScreen ? 'Stop Share' : (activeVideoMode === 'screen' ? 'Share' : 'Camera'))}
+                state={isBroadcasting ? 'danger' : 'default'}
+                onClick={() => {
+                  if (cameraEnabled) {
+                    onToggleCamera();
+                  } else if (sharingScreen) {
+                    onToggleShare();
+                  } else {
+                    if (activeVideoMode === 'screen') {
+                      onToggleShare();
+                    } else {
+                      onToggleCamera();
+                    }
+                  }
+                }}
+              />
+              <button
+                className="ctrl-btn--chevron"
+                title="Video settings"
+                onClick={(e) => onMenu('video', e.currentTarget.getBoundingClientRect())}
+              >
+                <ChevronUp size={11} />
+              </button>
+            </div>
 
-        {reactionsEnabled && reactionsButtonEnabled && (
-          <div
-            onMouseEnter={onMouseEnterReact}
-            onMouseLeave={onMouseLeaveReact}
-            style={{ display: 'flex', minWidth: 0 }}
-          >
-            <ControlButton
-              icon={Smile}
-              label="React"
-              disabled={reactionsOff}
-              title={reactionsOff ? 'Reactions are off for this room' : ''}
-              onClick={(e) => onMenu('reaction', e.currentTarget.getBoundingClientRect())}
-            />
+            {reactionsEnabled && reactionsButtonEnabled && (
+              <div
+                onMouseEnter={onMouseEnterReact}
+                onMouseLeave={onMouseLeaveReact}
+                style={{ display: 'flex', minWidth: 0 }}
+              >
+                <ControlButton
+                  icon={Smile}
+                  label="React"
+                  disabled={reactionsOff}
+                  title={reactionsOff ? 'Reactions are off for this room' : ''}
+                  onClick={(e) => onMenu('reaction', e.currentTarget.getBoundingClientRect())}
+                />
+              </div>
+            )}
           </div>
         )}
 
-        <ControlButton
-          icon={leave.armed ? AlertTriangle : PhoneOff}
-          label={leave.armed ? 'Confirm' : 'Leave'}
-          title={leave.armed ? 'Confirm leave' : 'Leave room'}
-          state="leave"
-          armed={leave.armed}
-          onBlur={leave.disarm}
-          style={leave.armed ? ({ '--arm-ms': `${ARM_MS}ms` } as React.CSSProperties) : undefined}
-          onClick={handleLeaveClick}
-        />
-      </footer>
-    </div>
+        <div className="control-bar__audio">
+          <div className="ctrl-group">
+            <ControlButton
+              icon={micEnabled ? Mic : MicOff}
+              label={micEnabled ? 'Mute' : 'Unmute'}
+              state={micEnabled ? 'default' : 'active'}
+              disabled={inRoom && !hasMic}
+              title={inRoom && !hasMic ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
+              onClick={onToggleMic}
+              onContextMenu={audioMenuOnRightClick('input')}
+            />
+            <button
+              className="ctrl-btn--chevron"
+              title="Input settings"
+              aria-label="Input settings"
+              onClick={(e) => onAudioMenu('input', e.currentTarget.getBoundingClientRect())}
+            >
+              <ChevronUp size={11} />
+            </button>
+          </div>
+
+          <div className="ctrl-group">
+            <ControlButton
+              icon={deafened ? HeadphoneOff : Headphones}
+              label={deafened ? 'Undeafen' : 'Deafen'}
+              state={deafened ? 'active' : 'default'}
+              title={deafened ? 'Undeafen' : 'Deafen'}
+              onClick={onToggleDeafen}
+              onContextMenu={audioMenuOnRightClick('output')}
+            />
+            <button
+              className="ctrl-btn--chevron"
+              title="Output settings"
+              aria-label="Output settings"
+              onClick={(e) => onAudioMenu('output', e.currentTarget.getBoundingClientRect())}
+            >
+              <ChevronUp size={11} />
+            </button>
+          </div>
+
+          <button className="control-bar__settings" onClick={onOpenSettings} title="Settings" aria-label="Settings">
+            <Settings size={18} />
+          </button>
+        </div>
+
+        {inRoom && (
+          <ControlButton
+            icon={leave.armed ? AlertTriangle : PhoneOff}
+            label={leave.armed ? 'Confirm' : 'Leave'}
+            title={leave.armed ? 'Confirm leave' : 'Leave room'}
+            state="leave"
+            armed={leave.armed}
+            onBlur={leave.disarm}
+            style={leave.armed ? ({ '--arm-ms': `${ARM_MS}ms` } as React.CSSProperties) : undefined}
+            onClick={handleLeaveClick}
+          />
+        )}
+      </div>
+    </footer>
   );
 }
