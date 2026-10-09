@@ -20,15 +20,13 @@
   --text-sub: #333d3c;
   --fade: #7c837d;
 
-  /* Semantic accent colors — Blaze Orange is THE accent, both themes */
+  /* Semantic accent colors — Deep Amber is THE accent, both themes */
   --green: #5fb81f;
-  --orange: #ff6700;
+  --orange: #d9480f;
   --red: #c20114;
 
-  /* The accent as INK. #FF6700 is a fill/ring color; as text or a focus
-     indicator on paper it fails contrast (2.3:1), so light deepens it to a
-     burnt orange. Dark resolves it to raw --orange (6.7:1 on the canvas). */
-  --accent-ink: #ff6700;
+  /* The accent as INK. Deep Amber resolves to raw --orange. */
+  --accent-ink: #d9480f;
   /* Text-field focus edge; resolves per theme because both inputs are themed on :root. */
   --field-focus: color-mix(in srgb, var(--text) 35%, var(--border));
   /* A person's color as text keeps its hue and chroma, its OKLCH lightness
@@ -202,16 +200,16 @@
    surfaces). Accent/active/on-accent are shared (:root) — poster
    black-on-orange works on both themes by design. */
 :root[data-theme="dark"] {
-  --bg: #070d0d;
-  --panel: #111c1c;
-  --card: #1a2828;
-  --float: #243434;
-  --border: #263838;
+  --bg: #040606;
+  --panel: #0a0f0f;
+  --card: #111717;
+  --float: #182222;
+  --border: #1d2828;
 
-  --dim: #95a09c;
-  --text: #f4efe9;
-  --text-sub: #c6c4bc;
-  --fade: #5e6b68;
+  --dim: #7e8b87;
+  --text: #f2ede8;
+  --text-sub: #b8c0bd;
+  --fade: #4b5653;
 
   /* Danger lifts vs light — #c20114 melts into near-black chrome (2.7:1);
      this clears 3.3:1 as a fill and stays hue+luminance distinct from
@@ -226,20 +224,20 @@
   --crown-gold: #ffd13b;
   --crown-silver: #d4dedb;
 
-  --scrollbar: #2e4242;
-  --placeholder: #6e7b77;
+  --scrollbar: #1f2c2c;
+  --placeholder: #576562;
 
-  --logo-fill: #f4efe9;
+  --logo-fill: #f2ede8;
 
   --tint: #ffffff;
   /* Veils step up from the light theme's 6/12% — white washes that thin are
      barely perceptible on a near-black canvas. */
-  --veil-1: color-mix(in srgb, var(--tint) 8%, transparent);
-  --veil-2: color-mix(in srgb, var(--tint) 15%, transparent);
-  --block-bg: #1a2828;
-  --block-fg: #f4efe9;
-  --scrim: rgba(0, 0, 0, 0.7);
-  --shadow-color: rgba(0, 0, 0, 0.6);
+  --veil-1: color-mix(in srgb, var(--tint) 6%, transparent);
+  --veil-2: color-mix(in srgb, var(--tint) 12%, transparent);
+  --block-bg: #111717;
+  --block-fg: #f2ede8;
+  --scrim: rgba(0, 0, 0, 0.78);
+  --shadow-color: rgba(0, 0, 0, 0.7);
 
   --danger-fg: color-mix(in srgb, var(--red) 45%, white);
 }

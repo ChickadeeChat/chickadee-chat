@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ImagePlus, MessagesSquare } from 'lucide-react';
+import { ArrowDown, GripVertical, ImagePlus, MessagesSquare } from 'lucide-react';
 import { MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from '@chickadee/shared';
 import { REPLY_EXCERPT_LEN, type ChatChannel, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
@@ -67,6 +67,8 @@ interface ChatPanelProps {
   candidates?: WhisperCandidate[];
   /** Members of the thread `/r` answers. */
   lastWhisperMembers?: string[];
+  embedded?: boolean;
+  onStartDrag?: (e: React.PointerEvent) => void;
 }
 
 export function ChatPanel({
@@ -93,6 +95,8 @@ export function ChatPanel({
   onToChange,
   candidates,
   lastWhisperMembers,
+  embedded = false,
+  onStartDrag,
 }: ChatPanelProps): React.JSX.Element {
   // The panel derives its whole type scale from the font size.
   const [chatFontSize] = useSetting('chatFontSize');
@@ -340,6 +344,7 @@ export function ChatPanel({
   return (
     <SidePanel
       panel="chat"
+      embedded={embedded}
       ref={navRef}
       className={`chat-panel${showAvatars ? '' : ' chat-panel--no-avatars'}${dropActive ? ' chat-panel--drop' : ''}`}
       style={{ '--chat-font-size': chatFontSize } as React.CSSProperties}
@@ -378,7 +383,7 @@ export function ChatPanel({
         </div>
       )}
 
-      {tabs && channel && onChannel && (
+      {tabs && channel && onChannel ? (
         <div className="chat-panel__tabs" role="tablist">
           {tabs.map((t) => (
             <button
@@ -395,8 +400,31 @@ export function ChatPanel({
               {!!t.count && <span className="chat-tab__count">{t.count}</span>}
             </button>
           ))}
+          {onStartDrag && (
+            <button
+              type="button"
+              className="bento-drag-handle"
+              title="Drag to snap or tile panel"
+              aria-label="Drag to snap or tile panel"
+              onPointerDown={onStartDrag}
+            >
+              <GripVertical size={13} />
+            </button>
+          )}
         </div>
-      )}
+      ) : onStartDrag ? (
+        <div className="chat-panel__tabs" style={{ justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="bento-drag-handle"
+            title="Drag to snap or tile panel"
+            aria-label="Drag to snap or tile panel"
+            onPointerDown={onStartDrag}
+          >
+            <GripVertical size={13} />
+          </button>
+        </div>
+      ) : null}
 
       {header}
 

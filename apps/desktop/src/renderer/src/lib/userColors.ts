@@ -46,7 +46,7 @@ export function replaceCustomColor(list: string[], index: number, color: string)
 /** The UI accent baked into theme.css as `--orange`. Must stay equal to it:
  *  matching this value is how the accent effect knows to drop its overrides
  *  and let the stylesheet's own token stand. Lowercase — call sites compare. */
-export const DEFAULT_UI_ACCENT = '#ff6700';
+export const DEFAULT_UI_ACCENT = '#d9480f';
 
 /**
  * A translucent variant of a solid color, for accent glows / ambient washes.

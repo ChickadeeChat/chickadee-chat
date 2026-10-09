@@ -88,7 +88,7 @@ const GRANTED_PERMISSIONS = new Set(['media', 'display-capture', 'notifications'
 // the dark default.
 const WINDOW_BACKGROUND: Record<PersistedSettings['theme'], string> = {
   light: '#eae4d8',
-  dark: '#070d0d',
+  dark: '#040606',
 };
 
 function configureMediaPermissions(): void {

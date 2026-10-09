@@ -13,9 +13,10 @@ export function SidePanel({
   panel,
   className,
   style,
+  embedded = false,
   children,
   ...rest
-}: ComponentProps<'div'> & { panel: PanelId }): React.JSX.Element {
+}: ComponentProps<'div'> & { panel: PanelId; embedded?: boolean }): React.JSX.Element {
   const frame = usePanelLayout((layout) => layout.frames[panel]);
   // A divider on the panel's LEFT edge grows it with a leftward drag (a
   // negative screenX delta); on the right it is the mirror image.
@@ -24,9 +25,24 @@ export function SidePanel({
     onStart: beginDividerDrag,
     onDrag: (dx, commit) => dragDivider(panel, grow * dx, commit),
   });
+
+  if (embedded) {
+    return (
+      <div
+        {...rest}
+        data-bento-panel={panel}
+        className={`${className ?? ''} side-panel side-panel--embedded`}
+        style={style}
+      >
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div
       {...rest}
+      data-bento-panel={panel}
       className={`${className ?? ''} side-panel${frame.side === 'left' ? ' side-panel--left' : ''}${frame.fill ? ' side-panel--fill' : ''}`}
       style={{ ...style, '--panel-width': frame.width } as React.CSSProperties}
     >

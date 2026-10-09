@@ -67,6 +67,10 @@ import { PeerTile } from './components/PeerTile';
 import { ScreenView } from './components/ScreenView';
 import { ChatPanel } from './components/ChatPanel';
 import { SoundboardPanel } from './components/SoundboardPanel';
+import { BentoSlotView } from './components/BentoSlotView';
+import { useBentoDrag } from './hooks/useBentoDrag';
+import { applyDropAction, type BentoDropAction, type BentoLayoutState, type BentoSlot } from './lib/bentoLayout';
+import type { PanelId } from './lib/sidePanels';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from './lib/chatTypes';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './components/chat/WhispersHome';
 import { useWhisperCandidates } from './hooks/useWhisperCandidates';
@@ -433,6 +437,65 @@ export function App(): React.JSX.Element {
   const showCompactPanels = usePanelLayout((layout) => layout.compactPanels);
 
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
+
+  const [bentoOverrides, setBentoOverrides] = useState<Partial<BentoLayoutState>>({});
+
+  const handleBentoDrop = useCallback((dragged: PanelId, target: PanelId, action: BentoDropAction) => {
+    setBentoOverrides((prev) => {
+      const current: BentoLayoutState = {
+        left: prev.left ?? (arrangement.left.includes(dragged) ? { type: 'single', panel: dragged } : null),
+        right: prev.right ?? (arrangement.right.includes(target) ? { type: 'single', panel: target } : null),
+      };
+      return applyDropAction(current, dragged, target, action);
+    });
+  }, [arrangement.left, arrangement.right]);
+
+  const { dragState: bentoDrag, startBentoDrag } = useBentoDrag(handleBentoDrop);
+
+  const bentoLayout = useMemo<BentoLayoutState>(() => {
+    const resolveSide = (side: 'left' | 'right', ids: PanelId[]): BentoSlot | null => {
+      const override = bentoOverrides[side];
+      if (override) {
+        if (override.type === 'single' && ids.includes(override.panel)) return override;
+        if (override.type === 'split' && ids.includes(override.top) && ids.includes(override.bottom)) return override;
+        if (override.type === 'tabs') {
+          const valid = override.tabs.filter((t) => ids.includes(t));
+          if (valid.length > 1) {
+            return {
+              type: 'tabs',
+              active: valid.includes(override.active) ? override.active : valid[0],
+              tabs: valid,
+            };
+          }
+          if (valid.length === 1) return { type: 'single', panel: valid[0] };
+        }
+      }
+      if (ids.length === 0) return null;
+      if (ids.length === 1) return { type: 'single', panel: ids[0] };
+      return { type: 'tabs', active: ids[0], tabs: ids };
+    };
+
+    return {
+      left: resolveSide('left', arrangement.left),
+      right: resolveSide('right', arrangement.right),
+    };
+  }, [arrangement.left, arrangement.right, bentoOverrides]);
+
+  const handleBentoTabChange = useCallback((side: 'left' | 'right', tab: PanelId) => {
+    setBentoOverrides((prev) => {
+      const cur = bentoLayout[side];
+      if (!cur || cur.type !== 'tabs') return prev;
+      return { ...prev, [side]: { ...cur, active: tab } };
+    });
+  }, [bentoLayout]);
+
+  const handleBentoSplitRatioChange = useCallback((side: 'left' | 'right', ratio: number) => {
+    setBentoOverrides((prev) => {
+      const cur = bentoLayout[side];
+      if (!cur || cur.type !== 'split') return prev;
+      return { ...prev, [side]: { ...cur, ratio } };
+    });
+  }, [bentoLayout]);
 
   // Stage (spotlight) slot: claim/release intent, screen-share auto-claim,
   // take-over prompt and being taken over, and the reconnect re-claim.
@@ -851,88 +914,132 @@ export function App(): React.JSX.Element {
     [chatEnabled, whisperCandidates],
   );
 
-  // One element, rendered on whichever side is configured — the two mount sites
-  // used to carry duplicate prop lists that had to be kept in sync by hand.
-  const chatPanel =
-    chatOpen && currentSpaceId ? (
-      <ChatPanel
-        key={chat.channel === 'whispers' ? `whispers:${openThread}` : chat.channel}
-        messages={chat.channel === 'whispers' ? threadMessages : chat[chat.channel].messages}
-        onSend={
-          openThread
-            ? (text, replyTo, image) => chat.whispers.send(threadMemberIds, text, replyTo, image)
-            : chat.sendChat
-        }
-        composer={composer}
-        header={
-          openThread ? (
-            <WhisperThreadHeader
-              thread={openThread}
-              spaceId={currentSpaceId}
-              messages={threadMessages}
-              identities={chatIdentities}
-              onBack={() => chat.whispers.setOpenThread(null)}
-            />
-          ) : undefined
-        }
-        body={
-          chat.channel === 'whispers' && !openThread ? (
-            <WhispersHome
-              whispers={chat.whispers}
-              spaceId={currentSpaceId}
-              selfUserId={userId}
-              identities={chatIdentities}
-              candidates={whisperCandidates}
-            />
-          ) : undefined
-        }
-        revealId={chat.whispers.reveal?.thread === openThread ? chat.whispers.reveal?.id : undefined}
-        onOpenWhisper={openWhisper}
-        onWhisper={chat.whispers.send}
-        to={chat.whispers.to}
-        onToChange={chat.whispers.setTo}
-        candidates={whisperCandidates}
-        lastWhisperMembers={lastWhisperMembers}
-        onDeleteLocal={chat.deleteLocal}
-        imageStateFor={chat.imageStateFor}
-        onLoadImage={chat.loadImage}
-        identities={chatIdentities}
-        selfName={displayName}
-        memberNames={chatMemberNames}
-        roomId={chat.channel === 'space' ? SPACE_CHAT_KEY : currentRoomId}
-        ownerUserId={ownerUserId}
-        tabs={
-          activeSpace
-            ? [
-                // With the Space's chat off a room shows its own channel instead; the lobby has no other.
-                ...(!currentRoom || !activeSpace.spaceChatOff
-                  ? [{ value: 'space' as const, label: activeSpace.name, unread: chat.space.unread > 0 }]
-                  : []),
-                ...(currentRoom
-                  ? [{ value: 'room' as const, label: currentRoom.label, icon: currentRoom.icon, unread: chat.room.unread > 0 }]
-                  : []),
-                { value: 'whispers' as const, label: 'Whispers', unread: false, count: chat.whispers.unread },
-              ]
-            : undefined
-        }
-        channel={chat.channel}
-        onChannel={chat.setChannel}
-      />
-    ) : null;
-
-  // Same one-element/one-mount-site shape as chatPanel; `arrangement` decides
-  // which side it lands on and in what order.
-  const soundboardPanel =
-    soundboardPanelOpen && inRoom ? (
-      <SoundboardPanel
-        availability={soundboard.availability}
-        selfAccent={selfColor}
-        onTrigger={soundboard.triggerClip}
-        subscribeRests={soundboard.subscribeRests}
-        block={soundboard.block}
-        onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
-      />
-    ) : null;
+  const renderPanel = useCallback(
+    (id: PanelId, embedded = false) => {
+      if (id === 'chat') {
+        if (!chatOpen || !currentSpaceId) return null;
+        return (
+          <ChatPanel
+            key={chat.channel === 'whispers' ? `whispers:${openThread}` : chat.channel}
+            embedded={embedded}
+            onStartDrag={(e) => startBentoDrag('chat', e)}
+            messages={chat.channel === 'whispers' ? threadMessages : chat[chat.channel].messages}
+            onSend={
+              openThread
+                ? (text, replyTo, image) => chat.whispers.send(threadMemberIds, text, replyTo, image)
+                : chat.sendChat
+            }
+            composer={composer}
+            header={
+              openThread ? (
+                <WhisperThreadHeader
+                  thread={openThread}
+                  spaceId={currentSpaceId}
+                  messages={threadMessages}
+                  identities={chatIdentities}
+                  onBack={() => chat.whispers.setOpenThread(null)}
+                />
+              ) : undefined
+            }
+            body={
+              chat.channel === 'whispers' && !openThread ? (
+                <WhispersHome
+                  whispers={chat.whispers}
+                  spaceId={currentSpaceId}
+                  selfUserId={userId}
+                  identities={chatIdentities}
+                  candidates={whisperCandidates}
+                />
+              ) : undefined
+            }
+            revealId={chat.whispers.reveal?.thread === openThread ? chat.whispers.reveal?.id : undefined}
+            onOpenWhisper={openWhisper}
+            onWhisper={chat.whispers.send}
+            to={chat.whispers.to}
+            onToChange={chat.whispers.setTo}
+            candidates={whisperCandidates}
+            lastWhisperMembers={lastWhisperMembers}
+            onDeleteLocal={chat.deleteLocal}
+            imageStateFor={chat.imageStateFor}
+            onLoadImage={chat.loadImage}
+            identities={chatIdentities}
+            selfName={displayName}
+            memberNames={chatMemberNames}
+            roomId={chat.channel === 'space' ? SPACE_CHAT_KEY : currentRoomId}
+            ownerUserId={ownerUserId}
+            tabs={
+              activeSpace
+                ? [
+                    ...(!currentRoom || !activeSpace.spaceChatOff
+                      ? [{ value: 'space' as const, label: activeSpace.name, unread: chat.space.unread > 0 }]
+                      : []),
+                    ...(currentRoom
+                      ? [{ value: 'room' as const, label: currentRoom.label, icon: currentRoom.icon, unread: chat.room.unread > 0 }]
+                      : []),
+                    { value: 'whispers' as const, label: 'Whispers', unread: false, count: chat.whispers.unread },
+                  ]
+                : undefined
+            }
+            channel={chat.channel}
+            onChannel={chat.setChannel}
+          />
+        );
+      }
+      if (id === 'soundboard') {
+        if (!soundboardPanelOpen || !inRoom) return null;
+        return (
+          <SoundboardPanel
+            embedded={embedded}
+            onStartDrag={(e) => startBentoDrag('soundboard', e)}
+            availability={soundboard.availability}
+            selfAccent={selfColor}
+            onTrigger={soundboard.triggerClip}
+            subscribeRests={soundboard.subscribeRests}
+            block={soundboard.block}
+            onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
+          />
+        );
+      }
+      return null;
+    },
+    [
+      chatOpen,
+      currentSpaceId,
+      chat.channel,
+      openThread,
+      threadMessages,
+      threadMemberIds,
+      chat.whispers,
+      chat.sendChat,
+      composer,
+      chatIdentities,
+      userId,
+      whisperCandidates,
+      openWhisper,
+      chat.deleteLocal,
+      chat.imageStateFor,
+      chat.loadImage,
+      displayName,
+      chatMemberNames,
+      currentRoomId,
+      ownerUserId,
+      activeSpace,
+      currentRoom,
+      chat.space.unread,
+      chat.room.unread,
+      chat.setChannel,
+      soundboardPanelOpen,
+      inRoom,
+      soundboard.availability,
+      selfColor,
+      soundboard.triggerClip,
+      soundboard.subscribeRests,
+      soundboard.block,
+      openSettings,
+      startBentoDrag,
+      chat,
+    ],
+  );
 
   const toasts = <Toasts onReconnect={signaling.reconnect} />;
   const transferTray = (
@@ -1045,7 +1152,13 @@ export function App(): React.JSX.Element {
         {inRoom ? (
           <>
             <div className="content-area">
-              {arrangement.left.map((id) => (id === 'chat' ? chatPanel : soundboardPanel))}
+              <BentoSlotView
+                slot={bentoLayout.left}
+                side="left"
+                renderPanel={renderPanel}
+                onSplitRatioChange={handleBentoSplitRatioChange}
+                onTabChange={handleBentoTabChange}
+              />
 
               {theater ? (
                 <div className="presentation">
@@ -1102,7 +1215,25 @@ export function App(): React.JSX.Element {
                 </div>
               )}
 
-              {arrangement.right.map((id) => (id === 'chat' ? chatPanel : soundboardPanel))}
+              <BentoSlotView
+                slot={bentoLayout.right}
+                side="right"
+                renderPanel={renderPanel}
+                onSplitRatioChange={handleBentoSplitRatioChange}
+                onTabChange={handleBentoTabChange}
+              />
+
+              {bentoDrag?.ghost && (
+                <div
+                  className="bento-snap-ghost"
+                  style={{
+                    left: `${bentoDrag.ghost.left}px`,
+                    top: `${bentoDrag.ghost.top}px`,
+                    width: `${bentoDrag.ghost.width}px`,
+                    height: `${bentoDrag.ghost.height}px`,
+                  }}
+                />
+              )}
             </div>
 
             <ControlBar
@@ -1177,7 +1308,7 @@ export function App(): React.JSX.Element {
         ) : (
           <div className="content-area">
             {/* Lounge chat fills the view; the card shows only while it is closed. */}
-            {chatPanel ?? (
+            {renderPanel('chat', false) ?? (
               <div className="empty-lounge">
                 <div className="empty-lounge__card">
                   <Logo size={72} className="empty-lounge__bird" />

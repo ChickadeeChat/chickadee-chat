@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, Music, Search, Settings, X } from 'lucide-react';
+import { ChevronDown, GripVertical, Music, Search, Settings, X } from 'lucide-react';
 import { groupShareState } from '@chickadee/shared';
 import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
 import { useSoundboardBindings } from '../hooks/useSoundboardBindings';
@@ -41,6 +41,8 @@ interface SoundboardPanelProps {
   block?: SoundboardBlock;
   /** Open the soundboard settings tab in SettingsModal. */
   onOpenSettings?: () => void;
+  embedded?: boolean;
+  onStartDrag?: (e: React.PointerEvent) => void;
 }
 
 /**
@@ -65,6 +67,8 @@ export function SoundboardPanel({
   subscribeRests,
   block = null,
   onOpenSettings,
+  embedded = false,
+  onStartDrag,
 }: SoundboardPanelProps): React.JSX.Element {
   const [presetsEnabled] = useSetting('soundboardPresetsEnabled');
   // Custom clips specifically: off hides both "My Sounds" and peers' clips; presets are unaffected.
@@ -205,6 +209,7 @@ export function SoundboardPanel({
   return (
     <SidePanel
       panel="soundboard"
+      embedded={embedded}
       className={`soundboard-panel${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}`}
     >
       {showBanks && (
@@ -238,7 +243,7 @@ export function SoundboardPanel({
         </div>
       )}
 
-      {(showSearch || onOpenSettings) && (
+      {(showSearch || onOpenSettings || onStartDrag) && (
         <div className="soundboard-panel__search-row">
           {showSearch ? (
             <div className="search-field__wrap soundboard-panel__search-field">
@@ -282,6 +287,17 @@ export function SoundboardPanel({
               aria-label="Soundboard settings"
             >
               <Settings size={14} />
+            </button>
+          )}
+          {onStartDrag && (
+            <button
+              type="button"
+              className="bento-drag-handle"
+              title="Drag to snap or tile panel"
+              aria-label="Drag to snap or tile panel"
+              onPointerDown={onStartDrag}
+            >
+              <GripVertical size={13} />
             </button>
           )}
         </div>
