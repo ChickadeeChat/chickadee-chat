@@ -1,30 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_PANEL_LAYOUT, type PanelColumn } from '@chickadee/shared';
 import {
   applyDropAction,
-  buildDefaultBentoLayout,
-  calculate16to9StageReflow,
-  clampSplitRatio,
   isNoOpDrop,
-  reconcileBentoLayout,
   removePanelFromColumns,
-  removePanelFromLayout,
   resolveDropTarget,
   setActiveTab,
   setSplitRatio,
   unmergePanel,
-  type BentoColumn,
-  type BentoLayoutState,
+  visibleColumns,
   type Rect,
 } from './bentoLayout';
 
-describe('clampSplitRatio', () => {
-  it('clamps values below minimum and above maximum', () => {
-    expect(clampSplitRatio(0.1)).toBe(0.2);
-    expect(clampSplitRatio(0.9)).toBe(0.8);
-    expect(clampSplitRatio(0.5)).toBe(0.5);
-    expect(clampSplitRatio(Number.NaN)).toBe(0.5);
-  });
-});
+const BOTH = { chat: true, soundboard: true };
 
 describe('resolveDropTarget', () => {
   const targetRect: Rect = { left: 100, top: 100, width: 400, height: 600 };
@@ -79,194 +67,139 @@ describe('resolveDropTarget', () => {
   });
 });
 
-describe('buildDefaultBentoLayout', () => {
-  it('creates independent single columns for all open panel IDs', () => {
-    const layout = buildDefaultBentoLayout([], ['chat', 'soundboard']);
-    expect(layout.left).toEqual([]);
-    expect(layout.right).toEqual([
-      { type: 'single', panel: 'chat' },
-      { type: 'single', panel: 'soundboard' },
+describe('visibleColumns', () => {
+  const split: PanelColumn = { type: 'split', ratio: 0.3, top: 'chat', bottom: 'soundboard' };
+  const tabs: PanelColumn = { type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] };
+
+  it('shows open singles with their stored index and owner', () => {
+    expect(visibleColumns(DEFAULT_PANEL_LAYOUT, { chat: false, soundboard: true })).toEqual([
+      { type: 'single', panel: 'soundboard', index: 1, owner: 'soundboard' },
     ]);
+  });
+
+  it('drops fully closed columns', () => {
+    expect(visibleColumns(DEFAULT_PANEL_LAYOUT, { chat: false, soundboard: false })).toEqual([]);
+  });
+
+  it('keeps a split whole when both halves are open, owned by the top', () => {
+    expect(visibleColumns([split], BOTH)).toEqual([{ ...split, index: 0, owner: 'chat' }]);
+  });
+
+  it('turns a split with a closed half into the open half, and returns when it reopens', () => {
+    const cols = [split];
+    expect(visibleColumns(cols, { chat: false, soundboard: true })).toEqual([
+      { type: 'single', panel: 'soundboard', index: 0, owner: 'soundboard' },
+    ]);
+    expect(cols).toEqual([split]);
+    expect(visibleColumns(cols, BOTH)[0]).toMatchObject({ type: 'split', top: 'chat', bottom: 'soundboard' });
+  });
+
+  it('owns a tab column by its first open tab, not the active one', () => {
+    expect(visibleColumns([tabs], BOTH)).toEqual([
+      { type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'], index: 0, owner: 'chat' },
+    ]);
+  });
+
+  it('collapses tabs to the open one, so a closed active tab never shows', () => {
+    expect(visibleColumns([tabs], { chat: true, soundboard: false })).toEqual([
+      { type: 'single', panel: 'chat', index: 0, owner: 'chat' },
+    ]);
+    expect(visibleColumns([tabs], BOTH)[0]).toMatchObject({ type: 'tabs', active: 'soundboard' });
+  });
+
+  it('indexes by stored position even when earlier columns are closed', () => {
+    expect(visibleColumns([DEFAULT_PANEL_LAYOUT[0], tabs], { chat: false, soundboard: true })[0].index).toBe(1);
   });
 });
 
-describe('removePanelFromColumns and removePanelFromLayout', () => {
+describe('removePanelFromColumns', () => {
   it('removes panel from single column', () => {
-    const cols: BentoColumn[] = [{ type: 'single', panel: 'chat' }];
+    const cols: PanelColumn[] = [{ type: 'single', panel: 'chat' }];
     expect(removePanelFromColumns(cols, 'chat')).toEqual([]);
     expect(removePanelFromColumns(cols, 'soundboard')).toEqual(cols);
   });
 
   it('collapses split column to single when one is removed', () => {
-    const cols: BentoColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
+    const cols: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
     expect(removePanelFromColumns(cols, 'chat')).toEqual([{ type: 'single', panel: 'soundboard' }]);
     expect(removePanelFromColumns(cols, 'soundboard')).toEqual([{ type: 'single', panel: 'chat' }]);
   });
 
   it('collapses 2-item tabs into single column when one is removed', () => {
-    const cols: BentoColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
+    const cols: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
     expect(removePanelFromColumns(cols, 'chat')).toEqual([{ type: 'single', panel: 'soundboard' }]);
-  });
-
-  it('removes panel from layout', () => {
-    const layout: BentoLayoutState = {
-      left: [{ type: 'single', panel: 'chat' }],
-      right: [{ type: 'single', panel: 'soundboard' }],
-    };
-    const next = removePanelFromLayout(layout, 'chat');
-    expect(next.left).toEqual([]);
-    expect(next.right).toEqual([{ type: 'single', panel: 'soundboard' }]);
   });
 });
 
 describe('applyDropAction', () => {
-  const initial: BentoLayoutState = {
-    left: [],
-    right: [
-      { type: 'single', panel: 'chat' },
-      { type: 'single', panel: 'soundboard' },
-    ],
-  };
-
   it('does nothing when dragged is same as target', () => {
-    expect(applyDropAction(initial, 'chat', 'chat', 'tab-merge')).toBe(initial);
+    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'chat', 'chat', 'tab-merge')).toBe(DEFAULT_PANEL_LAYOUT);
   });
 
   it('merges two columns into tabs on tab-merge', () => {
-    const res = applyDropAction(initial, 'soundboard', 'chat', 'tab-merge');
-    expect(res.right).toEqual([
-      {
-        type: 'tabs',
-        active: 'soundboard',
-        tabs: ['chat', 'soundboard'],
-      },
+    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'soundboard', 'chat', 'tab-merge')).toEqual([
+      { type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] },
     ]);
   });
 
   it('merges two columns into vertical split on split-top', () => {
-    const res = applyDropAction(initial, 'soundboard', 'chat', 'split-top');
-    expect(res.right).toEqual([
-      {
-        type: 'split',
-        ratio: 0.5,
-        top: 'soundboard',
-        bottom: 'chat',
-      },
+    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'soundboard', 'chat', 'split-top')).toEqual([
+      { type: 'split', ratio: 0.5, top: 'soundboard', bottom: 'chat' },
     ]);
   });
 
   it('merges two columns into vertical split on split-bottom', () => {
-    const res = applyDropAction(initial, 'soundboard', 'chat', 'split-bottom');
-    expect(res.right).toEqual([
-      {
-        type: 'split',
-        ratio: 0.5,
-        top: 'chat',
-        bottom: 'soundboard',
-      },
+    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'soundboard', 'chat', 'split-bottom')).toEqual([
+      { type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' },
+    ]);
+  });
+
+  it('keeps the target column where it was in the list', () => {
+    const cols: PanelColumn[] = [
+      { type: 'single', panel: 'soundboard' },
+      { type: 'single', panel: 'chat' },
+    ];
+    expect(applyDropAction(cols, 'chat', 'soundboard', 'tab-merge')).toEqual([
+      { type: 'tabs', active: 'chat', tabs: ['soundboard', 'chat'] },
     ]);
   });
 });
 
 describe('unmergePanel', () => {
-  it('unmerges a panel from a split column into its own column', () => {
-    const merged: BentoLayoutState = {
-      left: [],
-      right: [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }],
-    };
-    const unmerged = unmergePanel(merged, 'soundboard');
-    expect(unmerged.right).toEqual([
-      { type: 'single', panel: 'chat' },
+  it('re-inserts the panel as its own column right after the one it left', () => {
+    const merged: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
+    expect(unmergePanel(merged, 'chat')).toEqual([
       { type: 'single', panel: 'soundboard' },
-    ]);
-  });
-});
-
-describe('calculate16to9StageReflow', () => {
-  it('locks 16:9 aspect ratio and yields absorbing margin when width is available', () => {
-    const result = calculate16to9StageReflow({
-      viewportWidth: 1600,
-      viewportHeight: 720,
-      dockedPanelsWidth: 320,
-    });
-    expect(result.stageWidth).toBe(1280);
-    expect(result.stageHeight).toBe(720);
-    expect(result.absorbingMargin).toBe(0);
-  });
-
-  it('absorbs leftover margin when viewport is wider than 16:9 stage', () => {
-    const result = calculate16to9StageReflow({
-      viewportWidth: 1920,
-      viewportHeight: 720,
-      dockedPanelsWidth: 320,
-    });
-    expect(result.stageWidth).toBe(1280);
-    expect(result.absorbingMargin).toBe(320);
-  });
-
-  it('clamps to available width when viewport is narrow', () => {
-    const result = calculate16to9StageReflow({
-      viewportWidth: 800,
-      viewportHeight: 720,
-      dockedPanelsWidth: 300,
-    });
-    expect(result.stageWidth).toBe(500);
-    expect(result.stageHeight).toBe(Math.round(500 * (9 / 16)));
-    expect(result.absorbingMargin).toBe(0);
-  });
-});
-
-describe('reconcileBentoLayout', () => {
-  it('adds newly opened panels as side-by-side single columns', () => {
-    const current: BentoLayoutState = { left: [], right: [{ type: 'single', panel: 'chat' }] };
-    const next = reconcileBentoLayout(current, [], ['chat', 'soundboard']);
-    expect(next.right).toEqual([
       { type: 'single', panel: 'chat' },
-      { type: 'single', panel: 'soundboard' },
     ]);
   });
 
-  it('removes closed panels and collapses remaining split or tabs', () => {
-    const current: BentoLayoutState = {
-      left: [],
-      right: [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }],
-    };
-    const next = reconcileBentoLayout(current, [], ['soundboard']);
-    expect(next.right).toEqual([{ type: 'single', panel: 'soundboard' }]);
+  it('does not move a panel that is already alone', () => {
+    expect(unmergePanel(DEFAULT_PANEL_LAYOUT, 'chat')).toBe(DEFAULT_PANEL_LAYOUT);
   });
 });
 
 describe('setActiveTab and setSplitRatio', () => {
   it('switches active tab in tabs column', () => {
-    const current: BentoLayoutState = {
-      left: [],
-      right: [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }],
-    };
-    const next = setActiveTab(current, 'right', 0, 'soundboard');
-    expect(next.right[0]).toEqual({ type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] });
+    const cols: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
+    expect(setActiveTab(cols, 0, 'soundboard')[0]).toEqual({ type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] });
   });
 
   it('updates split ratio with clamping in split column', () => {
-    const current: BentoLayoutState = {
-      left: [],
-      right: [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }],
-    };
-    const next = setSplitRatio(current, 'right', 0, 0.7);
-    expect(next.right[0]).toEqual({ type: 'split', ratio: 0.7, top: 'chat', bottom: 'soundboard' });
+    const cols: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
+    expect(setSplitRatio(cols, 0, 0.7)[0]).toEqual({ type: 'split', ratio: 0.7, top: 'chat', bottom: 'soundboard' });
+    expect(setSplitRatio(cols, 0, 0.99)[0]).toMatchObject({ ratio: 0.8 });
+  });
+
+  it('ignores a column of the wrong type', () => {
+    expect(setSplitRatio(DEFAULT_PANEL_LAYOUT, 0, 0.7)).toBe(DEFAULT_PANEL_LAYOUT);
+    expect(setActiveTab(DEFAULT_PANEL_LAYOUT, 0, 'chat')).toBe(DEFAULT_PANEL_LAYOUT);
   });
 });
 
-
 describe('isNoOpDrop', () => {
-  const split: BentoLayoutState = {
-    left: [],
-    right: [{ type: 'split', ratio: 0.3, top: 'chat', bottom: 'soundboard' }],
-  };
-  const tabs: BentoLayoutState = {
-    left: [],
-    right: [{ type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] }],
-  };
-  const singles = buildDefaultBentoLayout([], ['chat', 'soundboard']);
+  const split: PanelColumn[] = [{ type: 'split', ratio: 0.3, top: 'chat', bottom: 'soundboard' }];
+  const tabs: PanelColumn[] = [{ type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] }];
 
   it('flags re-stacking a panel where it already sits', () => {
     expect(isNoOpDrop(split, 'chat', 'soundboard', 'split-top')).toBe(true);
@@ -284,7 +217,7 @@ describe('isNoOpDrop', () => {
   });
 
   it('allows every action between separate columns', () => {
-    expect(isNoOpDrop(singles, 'chat', 'soundboard', 'split-top')).toBe(false);
-    expect(isNoOpDrop(singles, 'chat', 'soundboard', 'tab-merge')).toBe(false);
+    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'split-top')).toBe(false);
+    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'tab-merge')).toBe(false);
   });
 });

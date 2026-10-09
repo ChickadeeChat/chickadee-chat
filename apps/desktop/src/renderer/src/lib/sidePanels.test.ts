@@ -3,8 +3,6 @@ import {
   PANEL_DEFAULT_WIDTH,
   SIDEBAR_BASE_WIDTH,
   SIDEBAR_MINI_WIDTH,
-  arrangePanels,
-  orderPanels,
   clampPanelWidth,
   computeDockBounds,
   computeLayout,
@@ -17,18 +15,16 @@ import {
   sidebarWidthFor,
   type LayoutInput,
 } from './sidePanels';
-import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
+import { DEFAULT_PANEL_LAYOUT, MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
 
-/** In a room, full view, both panels closed on the right, the full sidebar. */
+/** In a room, full view, both panels closed, the full sidebar. */
 const BASE: LayoutInput = {
   inRoom: true,
   chatOpen: false,
   soundboardOpen: false,
   compact: false,
   hasSpace: true,
-  chatSide: 'right',
-  soundboardSide: 'right',
-  swapped: false,
+  panelLayout: DEFAULT_PANEL_LAYOUT,
   chatWidth: PANEL_DEFAULT_WIDTH,
   soundboardWidth: PANEL_DEFAULT_WIDTH,
   sidebarScale: 1,
@@ -102,52 +98,98 @@ describe('computeLayout', () => {
   // Docking width for a panel that renders nothing would leave a gap.
   it('arranges nothing without a Space, whatever the toggles say', () => {
     const layout = computeLayout({ ...BASE, inRoom: false, hasSpace: false, chatOpen: true, soundboardOpen: true, compact: true });
-    expect(layout.arrangement.order).toEqual([]);
+    expect(layout.columns).toEqual([]);
     expect(layout.compactPanels).toBe(false);
     expect(layout.dock).toEqual({ width: 280, min: 280, max: 280, panelCount: 0 });
   });
 
   it('opens chat in a Space with no room, while the soundboard stays room-only', () => {
-    const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true, soundboardOpen: true });
-    expect(layout.arrangement.order).toEqual(['chat']);
+    const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true, soundboardOpen: true, compact: true });
+    expect(layout.columns.map((c) => c.owner)).toEqual(['chat']);
   });
 
   // With no room to face, lounge chat is the elastic column itself.
-  it('fills the full view with lounge chat, with no divider to drag', () => {
+  it('fills the full view with lounge chat, outside the columns and with no divider to drag', () => {
     const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true });
-    expect(layout.frames.chat).toMatchObject({ fill: true, divider: null });
+    expect(layout.stageChat).toBe(true);
+    expect(layout.columns).toEqual([]);
+    expect(layout.frames.chat).toMatchObject({ fill: true, divider: false });
     expect(layout.dock).toBeNull();
   });
 
   // A divider faces the room, because the room is what pays for the drag.
-  it('gives each open panel in full view a divider facing the room, and tells main nothing', () => {
-    const layout = computeLayout({ ...BASE, chatOpen: true, soundboardOpen: true, soundboardSide: 'left' });
-    expect(layout.frames.chat).toEqual({ side: 'right', width: PANEL_DEFAULT_WIDTH, fill: false, divider: 'left' });
-    expect(layout.frames.soundboard).toEqual({ side: 'left', width: PANEL_DEFAULT_WIDTH, fill: false, divider: 'right' });
+  it('gives each column in full view a divider on its stage-facing edge, and tells main nothing', () => {
+    const layout = computeLayout({ ...BASE, chatOpen: true, soundboardOpen: true });
+    expect(layout.stageChat).toBe(false);
+    expect(layout.columns.map((c) => [c.index, c.owner])).toEqual([[0, 'chat'], [1, 'soundboard']]);
+    expect(layout.frames.chat).toEqual({ width: PANEL_DEFAULT_WIDTH, fill: false, divider: true });
+    expect(layout.frames.soundboard).toEqual({ width: PANEL_DEFAULT_WIDTH, fill: false, divider: true });
     expect(layout.dock).toBeNull();
   });
 
   it('draws no divider for a closed panel', () => {
-    expect(computeLayout({ ...BASE, chatOpen: true }).frames.soundboard.divider).toBeNull();
+    expect(computeLayout({ ...BASE, chatOpen: true }).frames.soundboard.divider).toBe(false);
   });
 
-  // The dock has no room: its one divider is the seam BETWEEN the panels, owned
-  // by the outermost, so it sits on the left whatever the panel's side says.
-  it("gives the dock one divider, on the outermost panel's left, and lets that panel fill", () => {
+  it('follows the stored order and gives a stacked column ONE frame, its owner\'s', () => {
+    const layout = computeLayout({
+      ...BASE,
+      chatOpen: true,
+      soundboardOpen: true,
+      panelLayout: [{ type: 'split', ratio: 0.5, top: 'soundboard', bottom: 'chat' }],
+    });
+    expect(layout.columns).toHaveLength(1);
+    expect(layout.columns[0].owner).toBe('soundboard');
+    expect(layout.frames.soundboard.divider).toBe(true);
+    expect(layout.frames.chat.divider).toBe(false);
+    const reversed = computeLayout({
+      ...BASE,
+      chatOpen: true,
+      soundboardOpen: true,
+      panelLayout: [{ type: 'single', panel: 'soundboard' }, { type: 'single', panel: 'chat' }],
+    });
+    expect(reversed.columns.map((c) => c.owner)).toEqual(['soundboard', 'chat']);
+  });
+
+  // The dock has no room: its one divider is the seam BETWEEN the columns, owned
+  // by the outermost, so it sits on the left.
+  it("gives the dock one divider, on the outermost column's left, and lets that panel fill", () => {
     const layout = computeLayout({ ...BASE, compact: true, chatOpen: true, soundboardOpen: true, chatWidth: 400 });
-    expect(layout.frames.chat).toEqual({ side: 'right', width: 400, fill: false, divider: null });
-    expect(layout.frames.soundboard).toEqual({ side: 'right', width: PANEL_DEFAULT_WIDTH, fill: true, divider: 'left' });
+    expect(layout.frames.chat).toEqual({ width: 400, fill: false, divider: false });
+    expect(layout.frames.soundboard).toEqual({ width: PANEL_DEFAULT_WIDTH, fill: true, divider: true });
     expect(layout.dock).toEqual({
       ...computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: panelOuterWidth(400), outermostWidth: PANEL_DEFAULT_WIDTH }),
       panelCount: 2,
     });
   });
 
+  it('counts a stacked dock column as ONE width', () => {
+    const layout = computeLayout({
+      ...BASE,
+      compact: true,
+      chatOpen: true,
+      soundboardOpen: true,
+      chatWidth: 400,
+      panelLayout: [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }],
+    });
+    expect(layout.frames.chat).toMatchObject({ fill: true, divider: false });
+    expect(layout.dock).toEqual({
+      ...computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: 0, outermostWidth: 400 }),
+      panelCount: 1,
+    });
+  });
+
   it('gives a lone docked panel no divider, since there is no seam', () => {
     const layout = computeLayout({ ...BASE, compact: true, chatOpen: true });
     expect(layout.compactPanels).toBe(true);
-    expect(layout.frames.chat).toMatchObject({ fill: true, divider: null });
+    expect(layout.frames.chat).toMatchObject({ fill: true, divider: false });
     expect(layout.dock).toMatchObject({ panelCount: 1 });
+  });
+
+  it('docks chat outside a room in the compact dock', () => {
+    const layout = computeLayout({ ...BASE, inRoom: false, compact: true, chatOpen: true });
+    expect(layout.stageChat).toBe(false);
+    expect(layout.compactPanels).toBe(true);
   });
 
   // The plain dock IS the sidebar, and without a Space the sidebar is the Space picker.
@@ -158,99 +200,6 @@ describe('computeLayout', () => {
     expect(computeLayout({ ...mini, compact: true, chatOpen: true }).rail).toBe(true);
     expect(computeLayout({ ...mini, hasSpace: false }).rail).toBe(false);
     expect(computeLayout({ ...BASE, sidebarScale: 1.5 }).sidebarWidth).toBe(SIDEBAR_BASE_WIDTH * 1.5);
-  });
-
-  it('orders the title-bar toggles whether the panels are open or not', () => {
-    expect(computeLayout({ ...BASE, swapped: true }).order).toEqual(['soundboard', 'chat']);
-  });
-});
-
-describe('orderPanels', () => {
-  it('orders a stacked pair by the swap setting', () => {
-    expect(orderPanels({ chatSide: 'right', soundboardSide: 'right', swapped: false })).toEqual([
-      'chat',
-      'soundboard',
-    ]);
-    expect(orderPanels({ chatSide: 'left', soundboardSide: 'left', swapped: true })).toEqual([
-      'soundboard',
-      'chat',
-    ]);
-  });
-
-  // The swap setting is disabled in Settings once the sides differ, so it can be
-  // left true from an earlier same-side arrangement — the sides have to win, or
-  // the title-bar toggles order themselves opposite to the panels they open.
-  it('lets the sides win when they differ, whatever the stale swap says', () => {
-    for (const swapped of [false, true]) {
-      expect(orderPanels({ chatSide: 'left', soundboardSide: 'right', swapped })).toEqual([
-        'chat',
-        'soundboard',
-      ]);
-      expect(orderPanels({ chatSide: 'right', soundboardSide: 'left', swapped })).toEqual([
-        'soundboard',
-        'chat',
-      ]);
-    }
-  });
-});
-
-describe('arrangePanels', () => {
-  const OPEN = { open: true, side: 'right' as const };
-
-  it('puts each panel on its own side, room-first order left to right', () => {
-    expect(
-      arrangePanels({
-        chat: { open: true, side: 'left' },
-        soundboard: { open: true, side: 'right' },
-        swapped: false,
-      }),
-    ).toEqual({ left: ['chat'], right: ['soundboard'], order: ['chat', 'soundboard'] });
-  });
-
-  it('stacks both on one side, chat nearest the room by default', () => {
-    expect(arrangePanels({ chat: OPEN, soundboard: OPEN, swapped: false }).right).toEqual([
-      'chat',
-      'soundboard',
-    ]);
-  });
-
-  // The two side settings alone cannot express order — with one panel on each
-  // side there is nothing to reorder — which is the whole reason `swapped` is a
-  // separate setting rather than derived.
-  it('swaps the order within a side', () => {
-    expect(arrangePanels({ chat: OPEN, soundboard: OPEN, swapped: true }).right).toEqual([
-      'soundboard',
-      'chat',
-    ]);
-  });
-
-  it('swaps both sides consistently when they are stacked left', () => {
-    const left = { open: true, side: 'left' as const };
-    expect(arrangePanels({ chat: left, soundboard: left, swapped: true }).left).toEqual([
-      'soundboard',
-      'chat',
-    ]);
-  });
-
-  it('omits closed panels from every list', () => {
-    const r = arrangePanels({
-      chat: { open: false, side: 'right' },
-      soundboard: OPEN,
-      swapped: false,
-    });
-    expect(r).toEqual({ left: [], right: ['soundboard'], order: ['soundboard'] });
-  });
-
-  // `order` is DOM order, and with the room hidden that IS the dock's order —
-  // which is what decides the outermost (elastic) panel in compact.
-  it('reports DOM order across both sides', () => {
-    expect(
-      arrangePanels({
-        chat: { open: true, side: 'right' },
-        soundboard: { open: true, side: 'left' },
-        swapped: false,
-      }).order,
-    ).toEqual(['soundboard', 'chat']);
   });
 });
 

@@ -99,7 +99,6 @@ export const SECTIONS = {
   ui: [
     { id: 'section-ui-appearance', title: 'Appearance' },
     { id: 'section-ui-display', title: 'Display & motion' },
-    { id: 'section-ui-panels', title: 'Side panels' },
   ],
   connection: [
     { id: 'section-connection-status', title: 'Status' },
@@ -291,9 +290,6 @@ export const ROWS = declareRows({
   motionPreference: { tab: 'ui', section: 'section-ui-display', label: 'Motion', hint: 'Reduced minimizes motion effects. System follows Windows animation settings.', keywords: ['motion', 'reduced motion', 'animation', 'animations', 'accessibility', 'a11y', 'vestibular', 'float', 'reactions', 'effects', 'movement'] },
   hideSpaceBanner: { tab: 'ui', section: 'section-ui-display', label: 'Hide space banner image', hint: 'Show a compact, text-only space header, and drop the banner thumbnails from the space switcher.', keywords: ['banner', 'space', 'header', 'image', 'photo', 'minimal', 'compact'] },
   alwaysShowSharedFolderButton: { tab: 'ui', section: 'section-ui-display', label: 'Always show shared folder buttons', hint: 'People sharing a folder with you keep a folder button on their row in Users. Off shows it only on hover.', keywords: ['shared folder', 'folder', 'button', 'users', 'sidebar', 'row', 'hover', 'always', 'show', 'browse', 'sharing'] },
-  chatPosition: { tab: 'ui', section: 'section-ui-panels', label: 'Chat panel position', hint: 'Dock the chat panel to the left or right of the room.', keywords: ['chat', 'panel', 'position', 'left', 'right', 'layout', 'side', 'dock'] },
-  soundboardPosition: { tab: 'ui', section: 'section-ui-panels', label: 'Soundboard panel position', hint: 'Dock the soundboard panel to the left or right of the room.', keywords: ['soundboard', 'sounds', 'panel', 'position', 'left', 'right', 'layout', 'side', 'dock'] },
-  swapSidePanels: { tab: 'ui', section: 'section-ui-panels', label: 'Swap Chat and Soundboard panels', hint: 'Swap position of panels.', keywords: ['swap', 'order', 'chat', 'soundboard', 'panel', 'side', 'layout', 'reorder'] },
 
   signalingServer: { tab: 'connection', section: 'section-connection-status', label: 'Signaling server', hint: 'Used for connection setup. Media and files stream directly between peers.', keywords: ['signaling', 'server', 'connection', 'status', 'connected', 'endpoint', 'host', 'offline', 'down', 'outage'] },
   backupSignalingServers: { tab: 'connection', section: 'section-connection-status', label: 'Backup signaling servers', hint: 'Tried automatically if the primary server is unreachable. Configured in Space Settings.', keywords: ['backup', 'fallback', 'failover', 'signaling', 'server', 'outage', 'down', 'offline', 'redundancy', 'alternate', 'secondary', 'cant connect', 'unreachable'] },
@@ -342,6 +338,8 @@ export const UNSEARCHABLE_SETTINGS: readonly SettingKey[] = [
   'roomsSectionCollapsed',
   'soundboardPanelVisible',
   'soundboardPanelWidth',
+  // Arranged by dragging panels, never from Settings.
+  'panelLayout',
   // Collapsed per section from the panel's own headers, never from Settings.
   'soundboardHiddenSections',
   // Per-peer data, muted and unmuted from the panel header and the user menu.

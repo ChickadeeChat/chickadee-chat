@@ -33,3 +33,56 @@ export const PANEL_MIN_WIDTH = 112;
 
 // A sanity bound, not a layout need: in full view the room's floor stops a drag first.
 export const PANEL_MAX_WIDTH = 960;
+
+export type PanelId = 'chat' | 'soundboard';
+
+export const PANEL_IDS: readonly PanelId[] = ['chat', 'soundboard'];
+
+/** One column of the panel region; the stored layout keeps closed panels in place. */
+export type PanelColumn =
+  | { type: 'single'; panel: PanelId }
+  | { type: 'split'; ratio: number; top: PanelId; bottom: PanelId }
+  | { type: 'tabs'; active: PanelId; tabs: PanelId[] };
+
+export const DEFAULT_PANEL_LAYOUT: PanelColumn[] = [
+  { type: 'single', panel: 'chat' },
+  { type: 'single', panel: 'soundboard' },
+];
+
+export const MIN_SPLIT_RATIO = 0.2;
+export const MAX_SPLIT_RATIO = 0.8;
+export const DEFAULT_SPLIT_RATIO = 0.5;
+
+export function clampSplitRatio(ratio: number): number {
+  if (Number.isNaN(ratio)) return DEFAULT_SPLIT_RATIO;
+  return Math.max(MIN_SPLIT_RATIO, Math.min(MAX_SPLIT_RATIO, ratio));
+}
+
+/**
+ * An imported layout is untrusted: keep each well-formed column whose panels are
+ * not already placed, then append any panel still missing, so every panel
+ * appears exactly once.
+ */
+export function sanitizePanelLayout(value: unknown): PanelColumn[] {
+  const placed = new Set<PanelId>();
+  const fresh = (p: unknown): p is PanelId => PANEL_IDS.includes(p as PanelId) && !placed.has(p as PanelId);
+  const out: PanelColumn[] = [];
+  for (const col of Array.isArray(value) ? value : []) {
+    if (typeof col !== 'object' || col === null) continue;
+    const c = col as Record<string, unknown>;
+    if (c.type === 'single' && fresh(c.panel)) {
+      out.push({ type: 'single', panel: c.panel });
+      placed.add(c.panel);
+    } else if (c.type === 'split' && fresh(c.top) && fresh(c.bottom) && c.top !== c.bottom) {
+      out.push({ type: 'split', ratio: clampSplitRatio(Number(c.ratio)), top: c.top, bottom: c.bottom });
+      placed.add(c.top).add(c.bottom);
+    } else if (c.type === 'tabs' && Array.isArray(c.tabs)) {
+      const tabs = [...new Set(c.tabs)].filter(fresh);
+      if (tabs.length < 2) continue;
+      out.push({ type: 'tabs', active: tabs.includes(c.active as PanelId) ? (c.active as PanelId) : tabs[0], tabs });
+      for (const t of tabs) placed.add(t);
+    }
+  }
+  for (const p of PANEL_IDS) if (!placed.has(p)) out.push({ type: 'single', panel: p });
+  return out;
+}

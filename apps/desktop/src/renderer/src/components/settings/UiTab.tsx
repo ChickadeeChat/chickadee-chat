@@ -10,18 +10,12 @@ import { ROWS } from './settingsRows';
 
 export function UiTab(): React.JSX.Element {
   const [uiAccentColor, onChangeUiAccentColor] = useSetting('uiAccentColor');
-  const [chatPosition, onChangeChatPosition] = useSetting('chatPosition');
   const [hideSpaceBanner, onChangeHideSpaceBanner] = useSetting('hideSpaceBanner');
   const [alwaysShowSharedFolderButton, onChangeAlwaysShowSharedFolderButton] = useSetting('alwaysShowSharedFolderButton');
   const [motionPreference, onChangeMotionPreference] = useSetting('motionPreference');
-  const [soundboardPosition, onChangeSoundboardPosition] = useSetting('soundboardPosition');
-  const [swapSidePanels, onChangeSwapSidePanels] = useSetting('swapSidePanels');
   const [theme, onChangeTheme] = useSetting('theme');
   const [uiScale, onChangeUiScale] = useSetting('uiScale');
   const [useSpaceUiAccentColor, onChangeUseSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
-  // Only one panel can be innermost on a given side, so the swap is meaningless
-  // with one on each — say so by disabling it rather than letting it look broken.
-  const sameSide = chatPosition === soundboardPosition;
   return (
     <>
       <SettingsSection id="section-ui-appearance" />
@@ -102,37 +96,6 @@ export function UiTab(): React.JSX.Element {
         row={ROWS.alwaysShowSharedFolderButton}
         value={alwaysShowSharedFolderButton}
         onChange={onChangeAlwaysShowSharedFolderButton}
-      />
-
-      <hr className="settings-divider" />
-      <SettingsSection id="section-ui-panels" />
-
-      <SegmentedRow
-        row={ROWS.chatPosition}
-        value={chatPosition}
-        onChange={onChangeChatPosition}
-        options={[
-          { value: 'left', label: 'Left' },
-          { value: 'right', label: 'Right' },
-        ]}
-      />
-
-      <SegmentedRow
-        row={ROWS.soundboardPosition}
-        value={soundboardPosition}
-        onChange={onChangeSoundboardPosition}
-        options={[
-          { value: 'left', label: 'Left' },
-          { value: 'right', label: 'Right' },
-        ]}
-      />
-
-      <ToggleRow
-        row={ROWS.swapSidePanels}
-        hint={sameSide ? undefined : 'Only applies when both panels are docked on the same side.'}
-        value={swapSidePanels}
-        onChange={onChangeSwapSidePanels}
-        disabled={!sameSide}
       />
     </>
   );

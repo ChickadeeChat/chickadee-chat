@@ -69,16 +69,6 @@ import { ChatPanel } from './components/ChatPanel';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
-import {
-  applyDropAction,
-  buildDefaultBentoLayout,
-  reconcileBentoLayout,
-  setActiveTab,
-  setSplitRatio,
-  unmergePanel,
-  type BentoDropAction,
-  type BentoLayoutState,
-} from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from './lib/chatTypes';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './components/chat/WhispersHome';
@@ -442,36 +432,13 @@ export function App(): React.JSX.Element {
 
   // Before paint, so the first frame already has the sidebar's width and the dock's bounds.
   useLayoutEffect(startPanelLayout, []);
-  const arrangement = usePanelLayout((layout) => layout.arrangement);
+  const columns = usePanelLayout((layout) => layout.columns);
+  const stageChat = usePanelLayout((layout) => layout.stageChat);
   const showCompactPanels = usePanelLayout((layout) => layout.compactPanels);
 
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
-  const [bentoLayout, setBentoLayout] = useState<BentoLayoutState>(() =>
-    buildDefaultBentoLayout(arrangement.left, arrangement.right),
-  );
-
-  useEffect(() => {
-    setBentoLayout((prev) => reconcileBentoLayout(prev, arrangement.left, arrangement.right));
-  }, [arrangement.left, arrangement.right]);
-
-  const handleBentoDrop = useCallback((dragged: PanelId, target: PanelId, action: BentoDropAction) => {
-    setBentoLayout((prev) => applyDropAction(prev, dragged, target, action));
-  }, []);
-
-  const { dragState: bentoDrag, startBentoDrag } = useBentoDrag(bentoLayout, handleBentoDrop);
-
-  const handleBentoTabChange = useCallback((side: 'left' | 'right', colIndex: number, tab: PanelId) => {
-    setBentoLayout((prev) => setActiveTab(prev, side, colIndex, tab));
-  }, []);
-
-  const handleBentoSplitRatioChange = useCallback((side: 'left' | 'right', colIndex: number, ratio: number) => {
-    setBentoLayout((prev) => setSplitRatio(prev, side, colIndex, ratio));
-  }, []);
-
-  const handleBentoUnmerge = useCallback((panel: PanelId) => {
-    setBentoLayout((prev) => unmergePanel(prev, panel));
-  }, []);
+  const { dragState: bentoDrag, startBentoDrag } = useBentoDrag();
 
   // Stage (spotlight) slot: claim/release intent, screen-share auto-claim,
   // take-over prompt and being taken over, and the reconnect re-claim.
@@ -1130,16 +1097,6 @@ export function App(): React.JSX.Element {
         {inRoom ? (
           <>
             <div className="content-area">
-              <BentoSlotView
-                columns={bentoLayout.left}
-                side="left"
-                renderPanel={renderPanel}
-                onSplitRatioChange={handleBentoSplitRatioChange}
-                onTabChange={handleBentoTabChange}
-                onUnmergeTab={handleBentoUnmerge}
-                onStartDrag={startBentoDrag}
-              />
-
               <div className="room-column">
                 {theater ? (
                   <div className="presentation">
@@ -1214,15 +1171,7 @@ export function App(): React.JSX.Element {
                 />
               </div>
 
-              <BentoSlotView
-                columns={bentoLayout.right}
-                side="right"
-                renderPanel={renderPanel}
-                onSplitRatioChange={handleBentoSplitRatioChange}
-                onTabChange={handleBentoTabChange}
-                onUnmergeTab={handleBentoUnmerge}
-                onStartDrag={startBentoDrag}
-              />
+              <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} />
 
               {bentoDrag?.ghost && (
                 <div
@@ -1247,8 +1196,10 @@ export function App(): React.JSX.Element {
           </>
         ) : (
           <div className="content-area">
-            {/* Lounge chat fills the view; the card shows only while it is closed. */}
-            {renderPanel('chat', false) ?? (
+            {/* Lounge chat fills the view; the card shows only while it is closed. The compact dock docks it as a column. */}
+            {(stageChat
+              ? renderPanel('chat', false)
+              : columns.length > 0 && <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} />) || (
               <div className="empty-lounge">
                 <div className="empty-lounge__card">
                   <Logo size={72} className="empty-lounge__bird" />

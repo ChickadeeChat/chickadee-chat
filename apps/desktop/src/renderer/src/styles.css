@@ -3413,11 +3413,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-2);
 }
 
-/* Docked left: Bento container handles spacing. */
-.side-panel--left {
-  margin: 0 !important;
-}
-
 /* A panel divider sits CENTRED IN THE GUTTER between two surfaces, not on the
    owning panel's border edge — it moves both sides, so it should not look like
    it belongs to one of them. The hit area is the whole var(--s-2) gutter, which
@@ -3425,9 +3420,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    .soundboard-panel used to cut this line to half its width, which is exactly
    how it ended up visibly thinner than the chat one.
 
-   Which edge carries it is the frame's call, not a derivation from the panel's
-   side: the compact dock has no room to face, so its one divider always sits
-   between the two panels. */
+   It always sits on the stage-facing (left) edge; in the compact dock, which has
+   no room to face, it is the seam between the two columns. */
 .side-panel__divider {
   width: var(--s-2);
   /* Stop short of the rounded corners instead of running into them. */
@@ -3437,10 +3431,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .side-panel__divider--left {
   left: calc(-1 * var(--s-2));
-}
-
-.side-panel__divider--right {
-  right: calc(-1 * var(--s-2));
 }
 
 /* Centre the 2px line in that gutter. Symmetric, so it needs no per-edge

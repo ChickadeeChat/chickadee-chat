@@ -18,7 +18,7 @@ describe('SETTING_RESET_POLICY', () => {
     const patch = resetSettingsPatch();
     for (const key of [
       'outputVolume',
-      'swapSidePanels',
+      'panelLayout',
       'autoAcceptEnabled',
       'rememberWindowBounds',
       'rememberRecentStatuses',

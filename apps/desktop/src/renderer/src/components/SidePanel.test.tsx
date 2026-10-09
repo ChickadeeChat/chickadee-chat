@@ -38,9 +38,9 @@ function drag(divider: HTMLElement, fromX: number, toX: number): void {
   });
 }
 
-// The divider faces the room, so the panel grows with a drag toward the room.
-it('grows a right-docked panel with a leftward drag of the divider on its left edge', async () => {
-  const { layout, divider } = await mount({ chatPosition: 'right' });
+// The divider is always on the panel's left, facing the stage, so the panel grows with a drag toward it.
+it('grows a panel with a leftward drag of the divider on its left edge', async () => {
+  const { layout, divider } = await mount({});
   expect(divider.className).toContain('side-panel__divider--left');
 
   drag(divider, 500, 460);
@@ -48,11 +48,12 @@ it('grows a right-docked panel with a leftward drag of the divider on its left e
   expect(layout.readPanelLayout().frames.chat.width).toBe(320);
 });
 
-it('grows a left-docked panel with a rightward drag of the divider on its right edge', async () => {
-  const { layout, divider } = await mount({ chatPosition: 'left' });
-  expect(divider.className).toContain('side-panel__divider--right');
-
-  drag(divider, 500, 540);
-
-  expect(layout.readPanelLayout().frames.chat.width).toBe(320);
+it('keeps the left divider whichever column the panel sits in', async () => {
+  const { divider } = await mount({
+    panelLayout: [
+      { type: 'single', panel: 'soundboard' },
+      { type: 'single', panel: 'chat' },
+    ],
+  });
+  expect(divider.className).toContain('side-panel__divider--left');
 });

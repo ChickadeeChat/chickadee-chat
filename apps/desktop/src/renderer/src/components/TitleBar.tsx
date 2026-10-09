@@ -1,7 +1,6 @@
 import { MessageSquare, ChevronsLeft } from 'lucide-react';
 import { Logo } from './Logo';
 import { WindowControls } from './WindowControls';
-import { usePanelLayout } from '../hooks/usePanelLayout';
 
 /** A horizontal, non-slanted beamed sixteenth note icon. Avoids diagonal
  *  subpixel aliasing at small sizes (14px) on the title bar. */
@@ -59,8 +58,6 @@ export function TitleBar({
   onToggleCompact,
   onOpenAbout,
 }: TitleBarProps): React.JSX.Element {
-  // The toggles follow the panels' order, so Soundboard can come before Chat.
-  const soundboardFirst = usePanelLayout((layout) => layout.order[0] === 'soundboard');
   const chatBadge = chatUnreadCount > 0 && (
     <span className="chat-badge">{chatUnreadCount > 99 ? '99+' : chatUnreadCount}</span>
   );
@@ -131,21 +128,8 @@ export function TitleBar({
       <div className="title-bar__spacer" />
 
       <div className="title-bar__right">
-        {/* Ordered to match the docked panels: the caller resolves that from
-            both panel positions plus the swap setting (`orderPanels`), which is
-            not the swap setting alone: with the panels on opposite sides the
-            sides decide the order and the swap is inert. */}
-        {soundboardFirst ? (
-          <>
-            {soundboardToggle}
-            {chatToggle}
-          </>
-        ) : (
-          <>
-            {chatToggle}
-            {soundboardToggle}
-          </>
-        )}
+        {chatToggle}
+        {soundboardToggle}
         {collapseBtn}
         <WindowControls showMaximize={!compact} />
       </div>

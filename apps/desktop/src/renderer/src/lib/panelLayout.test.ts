@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PersistedSettings, SpaceInfo } from '@chickadee/shared';
+import { DEFAULT_PANEL_LAYOUT, type PersistedSettings, type SpaceInfo } from '@chickadee/shared';
 import { SIDEBAR_MINI_WIDTH, computeDockBounds, panelOuterWidth } from './sidePanels';
 
 /**
@@ -167,13 +167,67 @@ describe('full view', () => {
     expect(during.frames.chat.width).toBe(340);
     // Kept as they were, so their readers do not re-render mid-drag.
     expect(during.frames.soundboard).toBe(before.frames.soundboard);
-    expect(during.arrangement).toBe(before.arrangement);
+    expect(during.columns).toBe(before.columns);
     expect(saves).toEqual([]);
 
     layout.dragDivider('chat', 60, true);
 
     expect(saves).toEqual([{ chatPanelWidth: 340 }]);
     expect(bridge.setCompact).toHaveBeenCalledTimes(calls);
+  });
+});
+
+describe('the panel columns', () => {
+  const stacked = [{ type: 'split' as const, ratio: 0.5, top: 'chat' as const, bottom: 'soundboard' as const }];
+
+  it('writes a drop into the persisted column list', async () => {
+    await setup({ chatVisible: true, soundboardPanelVisible: true });
+    saves = [];
+
+    layout.dropPanel('soundboard', 'chat', 'split-bottom');
+
+    expect(saves).toEqual([{ panelLayout: stacked }]);
+    expect(layout.readPanelLayout().columns).toHaveLength(1);
+  });
+
+  it('holds a split drag as a draft and saves once, on release', async () => {
+    await setup({ chatVisible: true, soundboardPanelVisible: true, panelLayout: stacked });
+    saves = [];
+
+    layout.dragSplit(0, 0.3, false);
+    layout.dragSplit(0, 0.6, false);
+
+    expect(saves).toEqual([]);
+    expect(layout.readPanelLayout().columns[0]).toMatchObject({ type: 'split', ratio: 0.6 });
+
+    layout.dragSplit(0, 0.6, true);
+
+    expect(saves).toEqual([{ panelLayout: [{ ...stacked[0], ratio: 0.6 }] }]);
+  });
+
+  it('switches tabs and pops a panel out in place', async () => {
+    await setup({
+      chatVisible: true,
+      soundboardPanelVisible: true,
+      panelLayout: [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }],
+    });
+    saves = [];
+
+    layout.selectTab(0, 'soundboard');
+    expect(saves.at(-1)).toEqual({ panelLayout: [{ type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] }] });
+
+    layout.popOutPanel('soundboard');
+    expect(layout.readPanelLayout().columns.map((c) => c.owner)).toEqual(['chat', 'soundboard']);
+  });
+
+  it('is not written by opening or closing a panel', async () => {
+    await setup({ chatVisible: true, soundboardPanelVisible: true, panelLayout: stacked });
+    saves = [];
+
+    settings.writeSetting('soundboardPanelVisible', false);
+
+    expect(saves).toEqual([{ soundboardPanelVisible: false }]);
+    expect(layout.readPanelLayout().columns[0]).toMatchObject({ type: 'single', panel: 'chat' });
   });
 });
 
@@ -215,6 +269,6 @@ describe('Reset layout', () => {
     layout.resetLayout();
 
     expect(heard).toEqual(['reset', 'dock']);
-    expect(saves).toEqual([{ sidebarWidthScale: 1, sidebarMini: false, chatPanelWidth: 280, soundboardPanelWidth: 280 }]);
+    expect(saves).toEqual([{ sidebarWidthScale: 1, sidebarMini: false, chatPanelWidth: 280, soundboardPanelWidth: 280, panelLayout: DEFAULT_PANEL_LAYOUT }]);
   });
 });

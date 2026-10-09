@@ -1,11 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
-import {
-  isNoOpDrop,
-  resolveDropTarget,
-  type BentoDropAction,
-  type BentoLayoutState,
-  type Rect,
-} from '../lib/bentoLayout';
+import { isNoOpDrop, resolveDropTarget, type BentoDropAction, type Rect } from '../lib/bentoLayout';
+import { dropPanel } from '../lib/panelLayout';
+import { readSetting } from '../lib/settings';
 import type { PanelId } from '../lib/sidePanels';
 
 const DROP_ACTIONS = ['split-top', 'tab-merge', 'split-bottom'] as const;
@@ -18,18 +14,10 @@ export interface BentoDragState {
   target: PanelId | null;
 }
 
-export function useBentoDrag(
-  layout: BentoLayoutState,
-  onDrop: (dragged: PanelId, target: PanelId, action: BentoDropAction) => void,
-) {
+export function useBentoDrag() {
   const [dragState, setDragState] = useState<BentoDragState | null>(null);
   const dragRef = useRef<BentoDragState | null>(null);
   dragRef.current = dragState;
-
-  const onDropRef = useRef(onDrop);
-  onDropRef.current = onDrop;
-  const layoutRef = useRef(layout);
-  layoutRef.current = layout;
 
   const handlePointerDown = useCallback((dragged: PanelId, e: React.PointerEvent) => {
     // Left-click only
@@ -82,7 +70,7 @@ export function useBentoDrag(
         const slot = el.parentElement?.closest<HTMLElement>('.bento-slot');
         const columnRect = slot ? toRect(slot.getBoundingClientRect()) : targetRect;
 
-        const blocked = DROP_ACTIONS.find((a) => isNoOpDrop(layoutRef.current, dragged, id, a));
+        const blocked = DROP_ACTIONS.find((a) => isNoOpDrop(readSetting('panelLayout'), dragged, id, a));
         const result = resolveDropTarget(pointer, targetRect, id, blocked, columnRect);
         if (result) {
           next = { active: true, dragged, ghost: result.ghostRect, action: result.action, target: id };
@@ -135,7 +123,7 @@ export function useBentoDrag(
 
       const cur = dragRef.current;
       if (drop && cur?.action && cur.target) {
-        onDropRef.current(cur.dragged, cur.target, cur.action);
+        dropPanel(cur.dragged, cur.target, cur.action);
       }
       dragRef.current = null;
       setDragState(null);

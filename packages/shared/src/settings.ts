@@ -13,6 +13,7 @@ import {
   type CustomStatus,
   type PresenceStatus,
 } from './sanitize';
+import { DEFAULT_PANEL_LAYOUT, sanitizePanelLayout, type PanelColumn } from './panelGeometry';
 import type { SharedFolderAudience } from './sharedFolder';
 import type { EndpointPreference } from './signalingEndpoints';
 
@@ -303,7 +304,6 @@ export interface PersistedSettings {
   chatEnabled: boolean;
   /** Chat message text size in PIXELS, not a scale. One of CHAT_FONT_SIZES. */
   chatFontSize: number;
-  chatPosition: 'left' | 'right';
   /** PIXELS, not a scale: the panel is a fixed-width column the room flexes around. Clamped to PANEL_MIN_WIDTH..PANEL_MAX_WIDTH on read. */
   chatPanelWidth: number;
   chatShowAvatars: boolean;
@@ -417,13 +417,8 @@ export interface PersistedSettings {
   soundboardPanelVisible: boolean;
   /** PIXELS — see `chatPanelWidth`. */
   soundboardPanelWidth: number;
-  soundboardPosition: 'left' | 'right';
-  /**
-   * Order of the two side panels WITHIN a side. Only visible when both dock on
-   * the same side — with one each side there is nothing to reorder, which is why
-   * the two position settings alone can't express it.
-   */
-  swapSidePanels: boolean;
+  /** The panel region's columns, from the stage outward. Written only by drag and drop and Reset layout. */
+  panelLayout: PanelColumn[];
   soundboardPresetsEnabled: boolean;
   /**
    * Custom clips specifically. Off does NOT delete clips already added — it
@@ -576,7 +571,6 @@ export function defaultSettings(): PersistedSettings {
     motionPreference: 'system',
     chatEnabled: true,
     chatFontSize: 14,
-    chatPosition: 'right',
     chatPanelWidth: 280,
     chatShowAvatars: true,
     chatImageDownload: 'auto',
@@ -636,8 +630,7 @@ export function defaultSettings(): PersistedSettings {
     soundboardButtonEnabled: true,
     soundboardPanelVisible: false,
     soundboardPanelWidth: 280,
-    soundboardPosition: 'right',
-    swapSidePanels: false,
+    panelLayout: DEFAULT_PANEL_LAYOUT,
     soundboardPresetsEnabled: true,
     soundboardCustomEnabled: true,
     soundboardShowPeerSounds: true,
@@ -766,7 +759,6 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   motionPreference: 'reset',
   chatEnabled: 'reset',
   chatFontSize: 'reset',
-  chatPosition: 'reset',
   chatPanelWidth: 'reset',
   chatShowAvatars: 'reset',
   chatImageDownload: 'reset',
@@ -822,8 +814,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardButtonEnabled: 'reset',
   soundboardPanelVisible: 'reset',
   soundboardPanelWidth: 'reset',
-  soundboardPosition: 'reset',
-  swapSidePanels: 'reset',
+  panelLayout: 'reset',
   soundboardPresetsEnabled: 'reset',
   soundboardCustomEnabled: 'reset',
   soundboardShowPeerSounds: 'reset',
@@ -957,7 +948,6 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   motionPreference: 'export',
   chatEnabled: 'export',
   chatFontSize: 'export',
-  chatPosition: 'export',
   chatPanelWidth: 'export',
   chatShowAvatars: 'export',
   chatImageDownload: 'export',
@@ -1016,8 +1006,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   soundboardVolume: 'export',
   soundboardButtonEnabled: 'export',
   soundboardPanelWidth: 'export',
-  soundboardPosition: 'export',
-  swapSidePanels: 'export',
+  panelLayout: 'export',
   soundboardPresetsEnabled: 'export',
   soundboardCustomEnabled: 'export',
   soundboardShowPeerSounds: 'export',
@@ -1127,6 +1116,7 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
   if (out.avatarDataUrl !== undefined) out.avatarDataUrl = sanitizeAvatarDataUrl(out.avatarDataUrl);
   if (out.accentColor !== undefined) out.accentColor = sanitizeAccentColor(out.accentColor);
   if (out.uiAccentColor !== undefined) out.uiAccentColor = sanitizeAccentColor(out.uiAccentColor);
+  if (out.panelLayout) out.panelLayout = sanitizePanelLayout(out.panelLayout);
   if (out.spaces) {
     out.spaces = out.spaces
       .filter(

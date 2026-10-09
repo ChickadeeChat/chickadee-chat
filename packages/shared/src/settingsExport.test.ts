@@ -167,6 +167,31 @@ describe('readSettingsBackup', () => {
       },
     ]);
   });
+  it('restores a panel layout with every panel exactly once', () => {
+    const back = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      settings: {
+        panelLayout: [
+          { type: 'split', ratio: 9, top: 'chat', bottom: 'soundboard' },
+          { type: 'single', panel: 'chat' },
+          { type: 'tabs', active: 'evil', tabs: ['x'] },
+          'junk',
+        ],
+      },
+    });
+    expect(back?.panelLayout).toStrictEqual([{ type: 'split', ratio: 0.8, top: 'chat', bottom: 'soundboard' }]);
+  });
+
+  it('fills a panel layout missing a panel', () => {
+    const back = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      settings: { panelLayout: [{ type: 'tabs', active: 'soundboard', tabs: ['soundboard', 'soundboard'] }] },
+    });
+    expect(back?.panelLayout).toStrictEqual([
+      { type: 'single', panel: 'chat' },
+      { type: 'single', panel: 'soundboard' },
+    ]);
+  });
 });
 
 describe('a Space key in a backup', () => {

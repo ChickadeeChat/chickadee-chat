@@ -5,7 +5,7 @@ import { beginDividerDrag, dragDivider } from '../lib/panelLayout';
 import type { PanelId } from '../lib/sidePanels';
 
 /**
- * A side panel's frame: its root element, sided and sized by the layout module
+ * A side panel's frame: its root element, sized by the layout module
  * for `panel`, with the divider that resizes it. The panel renders its content
  * inside, so a drag re-renders this frame and not the content.
  */
@@ -18,12 +18,10 @@ export function SidePanel({
   ...rest
 }: ComponentProps<'div'> & { panel: PanelId; embedded?: boolean }): React.JSX.Element {
   const frame = usePanelLayout((layout) => layout.frames[panel]);
-  // A divider on the panel's LEFT edge grows it with a leftward drag (a
-  // negative screenX delta); on the right it is the mirror image.
-  const grow = frame.divider === 'right' ? 1 : -1;
+  // The divider is on the panel's LEFT edge, so a leftward drag (a negative screenX delta) grows it.
   const { handleDragStart } = useDividerDrag({
     onStart: beginDividerDrag,
-    onDrag: (dx, commit) => dragDivider(panel, grow * dx, commit),
+    onDrag: (dx, commit) => dragDivider(panel, -dx, commit),
   });
 
   if (embedded) {
@@ -43,12 +41,12 @@ export function SidePanel({
     <div
       {...rest}
       data-bento-panel={panel}
-      className={`${className ?? ''} side-panel${frame.side === 'left' ? ' side-panel--left' : ''}${frame.fill ? ' side-panel--fill' : ''}`}
+      className={`${className ?? ''} side-panel${frame.fill ? ' side-panel--fill' : ''}`}
       style={{ ...style, '--panel-width': frame.width } as React.CSSProperties}
     >
       {frame.divider && (
         <div
-          className={`resize-handle side-panel__divider side-panel__divider--${frame.divider}`}
+          className={`resize-handle side-panel__divider side-panel__divider--left`}
           onPointerDown={handleDragStart}
           title={`Drag to resize ${panel}`}
           role="separator"

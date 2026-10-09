@@ -1,7 +1,10 @@
 /**
  * Geometry for the sidebar and the side panels (room chat, soundboard).
  *
- *   [ sidebar ][ room ][ chat? ][ soundboard? ]
+ *   [ sidebar ][ room ][ column? ][ column? ]
+ *
+ * Columns come from the stored `panelLayout`, stage outward; a column is sized by
+ * its first open panel (its owner).
  *
  * One rule covers both modes: **a side panel is a fixed-width column, and the
  * elastic column pays for everything else.** A divider shifts width between the
@@ -21,7 +24,15 @@
  * `setZoomFactor` and main works in window pixels.
  */
 
-import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
+import {
+  MIN_ROOM_WIDTH,
+  PANEL_GUTTER_PX,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH,
+  type PanelColumn,
+  type PanelId,
+} from '@chickadee/shared';
+import { visibleColumns, type VisibleColumn } from './bentoLayout';
 
 export const PANEL_DEFAULT_WIDTH = 280;
 
@@ -103,59 +114,7 @@ export function computeDockBounds(input: {
   };
 }
 
-export type PanelId = 'chat' | 'soundboard';
-export type PanelSide = 'left' | 'right';
-
-export interface PanelArrangement {
-  /** Panels docked left of the room, in left-to-right order. */
-  left: PanelId[];
-  /** Panels docked right of the room, in left-to-right order. */
-  right: PanelId[];
-  /** Every open panel in DOM order — which, with the room hidden, is exactly
-   *  the compact dock's own order. */
-  order: PanelId[];
-}
-
-/**
- * `swapped` orders the pair WITHIN a side — the two side settings alone can't
- * express that, and it is correspondingly ignored once the sides differ.
- *
- * Open state is deliberately NOT a factor: the title-bar toggles follow this same
- * order and exist for a closed panel too.
- */
-export function orderPanels(input: {
-  chatSide: PanelSide;
-  soundboardSide: PanelSide;
-  swapped: boolean;
-}): PanelId[] {
-  if (input.chatSide !== input.soundboardSide) {
-    return input.chatSide === 'left' ? ['chat', 'soundboard'] : ['soundboard', 'chat'];
-  }
-  return input.swapped ? ['soundboard', 'chat'] : ['chat', 'soundboard'];
-}
-
-/**
- * Where the open panels sit, in the `orderPanels` order.
- */
-export function arrangePanels(input: {
-  chat: { open: boolean; side: PanelSide };
-  soundboard: { open: boolean; side: PanelSide };
-  swapped: boolean;
-}): PanelArrangement {
-  const ids = orderPanels({
-    chatSide: input.chat.side,
-    soundboardSide: input.soundboard.side,
-    swapped: input.swapped,
-  });
-  const left: PanelId[] = [];
-  const right: PanelId[] = [];
-  for (const id of ids) {
-    const panel = id === 'chat' ? input.chat : input.soundboard;
-    if (!panel.open) continue;
-    (panel.side === 'left' ? left : right).push(id);
-  }
-  return { left, right, order: [...left, ...right] };
-}
+export type { PanelId } from '@chickadee/shared';
 
 export interface LayoutInput {
   inRoom: boolean;
@@ -164,9 +123,8 @@ export interface LayoutInput {
   compact: boolean;
   /** Without an active Space the Space picker is the whole sidebar, so it is never the rail. */
   hasSpace: boolean;
-  chatSide: PanelSide;
-  soundboardSide: PanelSide;
-  swapped: boolean;
+  /** The stored column list, closed panels included. */
+  panelLayout: PanelColumn[];
   chatWidth: number;
   soundboardWidth: number;
   sidebarScale: number;
@@ -175,38 +133,36 @@ export interface LayoutInput {
 
 /** What a side panel's frame draws. */
 export interface PanelFrame {
-  side: PanelSide;
   width: number;
-  /** The dock's outermost panel, which plays the room's elastic role there. */
+  /** The dock's outermost panel, or lounge chat, which plays the room's elastic role. */
   fill: boolean;
-  /** The edge its divider sits on, or null for none. */
-  divider: PanelSide | null;
+  /** Whether a divider sits on the stage-facing (left) edge. */
+  divider: boolean;
 }
 
 export interface PanelLayout {
-  arrangement: PanelArrangement;
-  /** Both panels left to right, open or not: the title-bar toggles follow it. */
-  order: PanelId[];
+  /** Open columns from the stage outward; empty while lounge chat fills the stage. */
+  columns: VisibleColumn[];
+  /** Outside a room in full view, chat fills the stage area instead of docking. */
+  stageChat: boolean;
   /** The dock with a side panel beside the sidebar. */
   compactPanels: boolean;
   /** The sidebar shows as the mini rail. */
   rail: boolean;
   sidebarWidth: number;
+  /** By panel; a column's frame is its owner's. */
   frames: Record<PanelId, PanelFrame>;
   /** Null in full view, which tells main nothing about panels. */
   dock: (DockBounds & { panelCount: number }) | null;
 }
 
 export function computeLayout(input: LayoutInput): PanelLayout {
-  const arrangement = arrangePanels({
-    chat: { open: input.hasSpace && input.chatOpen, side: input.chatSide },
-    soundboard: { open: input.inRoom && input.soundboardOpen, side: input.soundboardSide },
-    swapped: input.swapped,
-  });
-  const count = arrangement.order.length;
-  const outermost = arrangement.order[count - 1];
-  const inner = count > 1 ? arrangement.order[0] : undefined;
-  const compactPanels = input.compact && count > 0;
+  const chatOpen = input.hasSpace && input.chatOpen;
+  const stageChat = !input.inRoom && !input.compact && chatOpen;
+  const columns = stageChat
+    ? []
+    : visibleColumns(input.panelLayout, { chat: chatOpen, soundboard: input.inRoom && input.soundboardOpen });
+  const compactPanels = input.compact && columns.length > 0;
   // The plain dock IS the sidebar, so only a column beside something can be the rail.
   const rail = input.sidebarMini && input.hasSpace && (!input.compact || compactPanels);
   const sidebarWidth = sidebarWidthFor(input.sidebarScale, rail);
@@ -214,43 +170,33 @@ export function computeLayout(input: LayoutInput): PanelLayout {
     chat: clampPanelWidth(input.chatWidth),
     soundboard: clampPanelWidth(input.soundboardWidth),
   };
+  const outer = columns[columns.length - 1]?.owner;
+  const owners = new Set(columns.map((c) => c.owner));
   // In full view a divider faces the ROOM, which pays for the drag. The dock has
-  // no room: its one divider is the seam between the two panels, owned by the
-  // outermost, so it sits on that panel's left whatever side it is set to.
-  // Outside a room only chat can be open, and it fills the view, so it has none.
-  const divider = (id: PanelId, side: PanelSide): PanelSide | null => {
-    if (!arrangement.order.includes(id)) return null;
-    if (!input.compact) return input.inRoom ? (side === 'left' ? 'right' : 'left') : null;
-    return inner && id === outermost ? 'left' : null;
+  // no room: its one divider is the seam between the two columns, owned by the outermost.
+  const divider = (id: PanelId): boolean => {
+    if (!owners.has(id)) return false;
+    return input.compact ? columns.length > 1 && id === outer : true;
   };
-  const frame = (id: PanelId, side: PanelSide): PanelFrame => ({
-    side,
+  const frame = (id: PanelId): PanelFrame => ({
     width: width[id],
-    fill: input.compact ? id === outermost : !input.inRoom,
-    divider: divider(id, side),
+    fill: input.compact ? id === outer : stageChat && id === 'chat',
+    divider: divider(id),
   });
   let dock: PanelLayout['dock'] = null;
   if (input.compact) {
-    dock = outermost
+    dock = outer
       ? {
           ...computeDockBounds({
             sidebarWidth,
-            innerPanelsWidth: inner ? panelOuterWidth(width[inner]) : 0,
-            outermostWidth: width[outermost],
+            innerPanelsWidth: columns.slice(0, -1).reduce((sum, c) => sum + panelOuterWidth(width[c.owner]), 0),
+            outermostWidth: width[outer],
           }),
-          panelCount: count,
+          panelCount: columns.length,
         }
       : { width: sidebarWidth, min: sidebarWidth, max: sidebarWidth, panelCount: 0 };
   }
-  return {
-    arrangement,
-    order: orderPanels({ chatSide: input.chatSide, soundboardSide: input.soundboardSide, swapped: input.swapped }),
-    compactPanels,
-    rail,
-    sidebarWidth,
-    frames: { chat: frame('chat', input.chatSide), soundboard: frame('soundboard', input.soundboardSide) },
-    dock,
-  };
+  return { columns, stageChat, compactPanels, rail, sidebarWidth, frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
 }
 
 /**
