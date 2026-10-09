@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Play, Layers, SplitSquareVertical } from 'lucide-react';
+import { Play, Layers, PanelTop, PanelBottom } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
@@ -459,7 +459,7 @@ export function App(): React.JSX.Element {
     setBentoLayout((prev) => applyDropAction(prev, dragged, target, action));
   }, []);
 
-  const { dragState: bentoDrag, startBentoDrag } = useBentoDrag(handleBentoDrop);
+  const { dragState: bentoDrag, startBentoDrag } = useBentoDrag(bentoLayout, handleBentoDrop);
 
   const handleBentoTabChange = useCallback((side: 'left' | 'right', colIndex: number, tab: PanelId) => {
     setBentoLayout((prev) => setActiveTab(prev, side, colIndex, tab));
@@ -1031,6 +1031,7 @@ export function App(): React.JSX.Element {
   return (
     <div
       className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}`}
+      data-bento-drag={bentoDrag?.dragged}
     >
       <TitleBar
         chatToggleVisible={chatEnabled}
@@ -1225,38 +1226,20 @@ export function App(): React.JSX.Element {
 
               {bentoDrag?.ghost && (
                 <div
-                  className={`bento-snap-ghost bento-snap-ghost--${bentoDrag.action ?? 'default'}`}
+                  key={`${bentoDrag.target}-${bentoDrag.action}`}
+                  className="bento-snap-ghost"
                   style={{
                     left: `${bentoDrag.ghost.left}px`,
-                    top: `${bentoDrag.ghost.top}px`,
+                    // A split ghost is the tile-to-be: half the slot less half the gutter.
+                    top: bentoDrag.action === 'split-bottom' ? `calc(${bentoDrag.ghost.top}px + var(--s-1))` : `${bentoDrag.ghost.top}px`,
                     width: `${bentoDrag.ghost.width}px`,
-                    height: `${bentoDrag.ghost.height}px`,
+                    height: bentoDrag.action === 'tab-merge' ? `${bentoDrag.ghost.height}px` : `calc(${bentoDrag.ghost.height}px - var(--s-1))`,
                   }}
                 >
-                  {bentoDrag.action === 'tab-merge' ? (
-                    <>
-                      <div className="bento-snap-ghost__tab-bar">
-                        <span className="bento-snap-ghost__pill">
-                          {bentoDrag.target === 'chat' ? 'Chat' : 'Soundboard'}
-                        </span>
-                        <span className="bento-snap-ghost__pill bento-snap-ghost__pill--new">
-                          + {bentoDrag.dragged === 'chat' ? 'Chat' : 'Soundboard'}
-                        </span>
-                      </div>
-                      <div className="bento-snap-ghost__center">
-                        <span className="bento-snap-ghost__badge">
-                          <Layers size={13} /> Combine into tabs
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="bento-snap-ghost__center">
-                      <span className="bento-snap-ghost__badge">
-                        <SplitSquareVertical size={13} />
-                        {bentoDrag.action === 'split-top' ? 'Split Top (50/50)' : 'Split Bottom (50/50)'}
-                      </span>
-                    </div>
-                  )}
+                  <span className="bento-snap-ghost__hint">
+                    {bentoDrag.action === 'tab-merge' ? <Layers size={14} /> : bentoDrag.action === 'split-top' ? <PanelTop size={14} /> : <PanelBottom size={14} />}
+                    {bentoDrag.action === 'tab-merge' ? 'Add as tab' : bentoDrag.action === 'split-top' ? 'Stack above' : 'Stack below'}
+                  </span>
                 </div>
               )}
             </div>

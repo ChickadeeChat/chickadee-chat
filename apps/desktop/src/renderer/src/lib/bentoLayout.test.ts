@@ -4,6 +4,7 @@ import {
   buildDefaultBentoLayout,
   calculate16to9StageReflow,
   clampSplitRatio,
+  isNoOpDrop,
   reconcileBentoLayout,
   removePanelFromColumns,
   removePanelFromLayout,
@@ -50,6 +51,26 @@ describe('resolveDropTarget', () => {
     expect(res?.action).toBe('tab-merge');
     expect(res?.targetPanel).toBe('chat');
     expect(res?.ghostRect).toEqual(targetRect);
+  });
+
+  it('gives a blocked zone to the other two, half each', () => {
+    // y 250 is the old split-top zone; y 450 the old tab-merge zone.
+    expect(resolveDropTarget({ x: 300, y: 250 }, targetRect, 'chat', 'split-top')?.action).toBe('tab-merge');
+    expect(resolveDropTarget({ x: 300, y: 450 }, targetRect, 'chat', 'split-top')?.action).toBe('split-bottom');
+    expect(resolveDropTarget({ x: 300, y: 450 }, targetRect, 'chat', 'split-bottom')?.action).toBe('tab-merge');
+    expect(resolveDropTarget({ x: 300, y: 350 }, targetRect, 'chat', 'tab-merge')?.action).toBe('split-top');
+    expect(resolveDropTarget({ x: 300, y: 450 }, targetRect, 'chat', 'tab-merge')?.action).toBe('split-bottom');
+  });
+
+  it('picks the zone in the target but draws the ghost in its column', () => {
+    const column: Rect = { left: 100, top: 0, width: 400, height: 1200 };
+    expect(resolveDropTarget({ x: 300, y: 400 }, targetRect, 'chat', undefined, column)?.ghostRect).toEqual(column);
+    expect(resolveDropTarget({ x: 300, y: 650 }, targetRect, 'chat', undefined, column)?.ghostRect).toEqual({
+      left: 100,
+      top: 600,
+      width: 400,
+      height: 600,
+    });
   });
 
   it('returns null when pointer is outside rect bounds', () => {
@@ -235,3 +256,35 @@ describe('setActiveTab and setSplitRatio', () => {
   });
 });
 
+
+describe('isNoOpDrop', () => {
+  const split: BentoLayoutState = {
+    left: [],
+    right: [{ type: 'split', ratio: 0.3, top: 'chat', bottom: 'soundboard' }],
+  };
+  const tabs: BentoLayoutState = {
+    left: [],
+    right: [{ type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] }],
+  };
+  const singles = buildDefaultBentoLayout([], ['chat', 'soundboard']);
+
+  it('flags re-stacking a panel where it already sits', () => {
+    expect(isNoOpDrop(split, 'chat', 'soundboard', 'split-top')).toBe(true);
+    expect(isNoOpDrop(split, 'soundboard', 'chat', 'split-bottom')).toBe(true);
+  });
+
+  it('allows swapping or tabbing a split', () => {
+    expect(isNoOpDrop(split, 'chat', 'soundboard', 'split-bottom')).toBe(false);
+    expect(isNoOpDrop(split, 'chat', 'soundboard', 'tab-merge')).toBe(false);
+  });
+
+  it('flags merging a tab into its own group, but allows splitting it out', () => {
+    expect(isNoOpDrop(tabs, 'chat', 'soundboard', 'tab-merge')).toBe(true);
+    expect(isNoOpDrop(tabs, 'chat', 'soundboard', 'split-top')).toBe(false);
+  });
+
+  it('allows every action between separate columns', () => {
+    expect(isNoOpDrop(singles, 'chat', 'soundboard', 'split-top')).toBe(false);
+    expect(isNoOpDrop(singles, 'chat', 'soundboard', 'tab-merge')).toBe(false);
+  });
+});

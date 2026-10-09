@@ -35,15 +35,17 @@ export function clampSplitRatio(ratio: number): number {
 }
 
 /**
- * Resolves drop zone based on mouse pointer and target bounding rectangle.
- * Top 30% -> split-top
- * Bottom 30% -> split-bottom
- * Center 40% -> tab-merge
+ * Resolves drop zone based on mouse pointer and target bounding rectangle:
+ * top 30% split-top, centre 40% tab-merge, bottom 30% split-bottom. A `blocked`
+ * action (a no-op here) gives its area away, so the other two take half each.
+ * The ghost is drawn in `columnRect`, the whole column the result will fill.
  */
 export function resolveDropTarget(
   pointer: { x: number; y: number },
   targetRect: Rect,
   targetPanel: PanelId,
+  blocked?: BentoDropAction,
+  columnRect: Rect = targetRect,
 ): DropTargetResult | null {
   if (targetRect.width <= 0 || targetRect.height <= 0) return null;
 
@@ -53,48 +55,18 @@ export function resolveDropTarget(
   // Pointer must be inside or near the target box (within 5% margin)
   if (relX < -0.05 || relX > 1.05 || relY < -0.05 || relY > 1.05) return null;
 
-  const clampedY = Math.max(0, Math.min(1, relY));
+  const zones = (['split-top', 'tab-merge', 'split-bottom'] as const).filter((a) => a !== blocked);
+  const bounds = zones.length === 3 ? [0.3, 0.7] : [0.5];
+  const action = zones[bounds.filter((b) => relY >= b).length];
 
-  // Top 30%: stack on top
-  if (clampedY < 0.3) {
-    return {
-      action: 'split-top',
-      targetPanel,
-      ghostRect: {
-        left: targetRect.left,
-        top: targetRect.top,
-        width: targetRect.width,
-        height: Math.round(targetRect.height * 0.5),
-      },
-    };
-  }
-
-  // Bottom 30%: stack on bottom
-  if (clampedY > 0.7) {
-    const halfH = Math.round(targetRect.height * 0.5);
-    return {
-      action: 'split-bottom',
-      targetPanel,
-      ghostRect: {
-        left: targetRect.left,
-        top: targetRect.top + targetRect.height - halfH,
-        width: targetRect.width,
-        height: halfH,
-      },
-    };
-  }
-
-  // Center 40%: combine into tabbed pill group
-  return {
-    action: 'tab-merge',
-    targetPanel,
-    ghostRect: {
-      left: targetRect.left,
-      top: targetRect.top,
-      width: targetRect.width,
-      height: targetRect.height,
-    },
-  };
+  const halfH = Math.round(columnRect.height * 0.5);
+  const ghostRect: Rect =
+    action === 'split-top'
+      ? { ...columnRect, height: halfH }
+      : action === 'split-bottom'
+        ? { ...columnRect, top: columnRect.top + columnRect.height - halfH, height: halfH }
+        : { ...columnRect };
+  return { action, targetPanel, ghostRect };
 }
 
 /**
@@ -203,6 +175,23 @@ export function applyDropAction(
     left: clean.left,
     right: applyToSide(clean.right),
   };
+}
+
+/**
+ * True when dropping would only re-create the current arrangement, so the zone is not offered.
+ */
+export function isNoOpDrop(
+  layout: BentoLayoutState,
+  dragged: PanelId,
+  target: PanelId,
+  action: BentoDropAction,
+): boolean {
+  return [...layout.left, ...layout.right].some((col) =>
+    col.type === 'split'
+      ? (action === 'split-top' && col.top === dragged && col.bottom === target) ||
+        (action === 'split-bottom' && col.top === target && col.bottom === dragged)
+      : col.type === 'tabs' && action === 'tab-merge' && col.tabs.includes(dragged) && col.tabs.includes(target),
+  );
 }
 
 /**
