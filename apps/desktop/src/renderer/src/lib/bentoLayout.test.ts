@@ -43,22 +43,41 @@ describe('resolveDropTarget', () => {
 
   it('gives a blocked zone to the other two, half each', () => {
     // y 250 is the old split-top zone; y 450 the old tab-merge zone.
-    expect(resolveDropTarget({ x: 300, y: 250 }, targetRect, 'chat', 'split-top')?.action).toBe('tab-merge');
-    expect(resolveDropTarget({ x: 300, y: 450 }, targetRect, 'chat', 'split-top')?.action).toBe('split-bottom');
-    expect(resolveDropTarget({ x: 300, y: 450 }, targetRect, 'chat', 'split-bottom')?.action).toBe('tab-merge');
-    expect(resolveDropTarget({ x: 300, y: 350 }, targetRect, 'chat', 'tab-merge')?.action).toBe('split-top');
-    expect(resolveDropTarget({ x: 300, y: 450 }, targetRect, 'chat', 'tab-merge')?.action).toBe('split-bottom');
+    expect(resolveDropTarget({ x: 300, y: 250 }, targetRect, 'chat', ['split-top'])?.action).toBe('tab-merge');
+    expect(resolveDropTarget({ x: 300, y: 450 }, targetRect, 'chat', ['split-top'])?.action).toBe('split-bottom');
+    expect(resolveDropTarget({ x: 300, y: 450 }, targetRect, 'chat', ['split-bottom'])?.action).toBe('tab-merge');
+    expect(resolveDropTarget({ x: 300, y: 350 }, targetRect, 'chat', ['tab-merge'])?.action).toBe('split-top');
+    expect(resolveDropTarget({ x: 300, y: 450 }, targetRect, 'chat', ['tab-merge'])?.action).toBe('split-bottom');
   });
 
   it('picks the zone in the target but draws the ghost in its column', () => {
     const column: Rect = { left: 100, top: 0, width: 400, height: 1200 };
-    expect(resolveDropTarget({ x: 300, y: 400 }, targetRect, 'chat', undefined, column)?.ghostRect).toEqual(column);
-    expect(resolveDropTarget({ x: 300, y: 650 }, targetRect, 'chat', undefined, column)?.ghostRect).toEqual({
+    expect(resolveDropTarget({ x: 300, y: 400 }, targetRect, 'chat', [], column)?.ghostRect).toEqual(column);
+    expect(resolveDropTarget({ x: 300, y: 650 }, targetRect, 'chat', [], column)?.ghostRect).toEqual({
       left: 100,
       top: 600,
       width: 400,
       height: 600,
     });
+  });
+
+  it('maps the outer quarters to side by side, ghosting that half of the column', () => {
+    expect(resolveDropTarget({ x: 150, y: 400 }, targetRect, 'chat')).toEqual({
+      action: 'column-before',
+      targetPanel: 'chat',
+      ghostRect: { left: 100, top: 100, width: 200, height: 600 },
+    });
+    expect(resolveDropTarget({ x: 450, y: 400 }, targetRect, 'chat')?.ghostRect).toEqual({
+      left: 300,
+      top: 100,
+      width: 200,
+      height: 600,
+    });
+  });
+
+  it('gives a blocked side band to the vertical zones', () => {
+    expect(resolveDropTarget({ x: 150, y: 150 }, targetRect, 'chat', ['column-before'])?.action).toBe('split-top');
+    expect(resolveDropTarget({ x: 450, y: 400 }, targetRect, 'chat', ['column-before'])?.action).toBe('column-after');
   });
 
   it('returns null when pointer is outside rect bounds', () => {
@@ -162,6 +181,37 @@ describe('applyDropAction', () => {
     expect(applyDropAction(cols, 'chat', 'soundboard', 'tab-merge')).toEqual([
       { type: 'tabs', active: 'chat', tabs: ['soundboard', 'chat'] },
     ]);
+  });
+});
+
+describe('side by side drops', () => {
+  const split: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
+  const tabs: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
+
+  it('unstacks a split into columns on the chosen side', () => {
+    expect(applyDropAction(split, 'chat', 'soundboard', 'column-after')).toEqual([
+      { type: 'single', panel: 'soundboard' },
+      { type: 'single', panel: 'chat' },
+    ]);
+    expect(applyDropAction(split, 'chat', 'soundboard', 'column-before')).toEqual(DEFAULT_PANEL_LAYOUT);
+  });
+
+  it('unstacks a tab group', () => {
+    expect(applyDropAction(tabs, 'soundboard', 'chat', 'column-after')).toEqual(DEFAULT_PANEL_LAYOUT);
+  });
+
+  it('reorders columns', () => {
+    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'column-after')).toEqual([
+      { type: 'single', panel: 'soundboard' },
+      { type: 'single', panel: 'chat' },
+    ]);
+  });
+
+  it('flags a column already on that side as a no-op', () => {
+    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'column-before')).toBe(true);
+    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'soundboard', 'chat', 'column-after')).toBe(true);
+    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'column-after')).toBe(false);
+    expect(isNoOpDrop(split, 'chat', 'soundboard', 'column-before')).toBe(false);
   });
 });
 

@@ -1,6 +1,7 @@
 import { DEFAULT_SPLIT_RATIO, clampSplitRatio, type PanelColumn, type PanelId } from '@chickadee/shared';
 
-export type BentoDropAction = 'split-top' | 'split-bottom' | 'tab-merge';
+/** `column-before`/`after` place the dragged panel as its own column beside the target's, in stored (stage-outward) order. */
+export type BentoDropAction = 'split-top' | 'split-bottom' | 'tab-merge' | 'column-before' | 'column-after';
 
 export interface Rect {
   left: number;
@@ -19,15 +20,17 @@ export type VisibleColumn = PanelColumn & { index: number; owner: PanelId };
 
 /**
  * Resolves drop zone based on mouse pointer and target bounding rectangle:
- * top 30% split-top, centre 40% tab-merge, bottom 30% split-bottom. A `blocked`
- * action (a no-op here) gives its area away, so the other two take half each.
+ * the outer quarters place it side by side; in between, top 30% split-top,
+ * centre 40% tab-merge, bottom 30% split-bottom. A `blocked` action (a no-op
+ * here) gives its area away: a side band to the vertical zones, a vertical zone
+ * to the other two, which then take half each.
  * The ghost is drawn in `columnRect`, the whole column the result will fill.
  */
 export function resolveDropTarget(
   pointer: { x: number; y: number },
   targetRect: Rect,
   targetPanel: PanelId,
-  blocked?: BentoDropAction,
+  blocked: BentoDropAction[] = [],
   columnRect: Rect = targetRect,
 ): DropTargetResult | null {
   if (targetRect.width <= 0 || targetRect.height <= 0) return null;
@@ -38,7 +41,14 @@ export function resolveDropTarget(
   // Pointer must be inside or near the target box (within 5% margin)
   if (relX < -0.05 || relX > 1.05 || relY < -0.05 || relY > 1.05) return null;
 
-  const zones = (['split-top', 'tab-merge', 'split-bottom'] as const).filter((a) => a !== blocked);
+  const side = relX < 0.25 ? 'column-before' : relX > 0.75 ? 'column-after' : null;
+  if (side && !blocked.includes(side)) {
+    const halfW = Math.round(columnRect.width * 0.5);
+    const left = side === 'column-before' ? columnRect.left : columnRect.left + columnRect.width - halfW;
+    return { action: side, targetPanel, ghostRect: { ...columnRect, left, width: halfW } };
+  }
+
+  const zones = (['split-top', 'tab-merge', 'split-bottom'] as const).filter((a) => !blocked.includes(a));
   const bounds = zones.length === 3 ? [0.3, 0.7] : [0.5];
   const action = zones[bounds.filter((b) => relY >= b).length];
 
@@ -117,7 +127,12 @@ export function applyDropAction(
 ): PanelColumn[] {
   if (dragged === target) return cols;
 
-  return removePanelFromColumns(cols, dragged).map((col) => {
+  const rest = removePanelFromColumns(cols, dragged);
+  if (action === 'column-before' || action === 'column-after') {
+    const at = rest.findIndex((col) => panelsOf(col).includes(target)) + (action === 'column-after' ? 1 : 0);
+    return [...rest.slice(0, at), { type: 'single', panel: dragged }, ...rest.slice(at)];
+  }
+  return rest.map((col) => {
     if (col.type === 'single' && col.panel === target) {
       if (action === 'split-top') return { type: 'split', ratio: DEFAULT_SPLIT_RATIO, top: dragged, bottom: target };
       if (action === 'split-bottom') return { type: 'split', ratio: DEFAULT_SPLIT_RATIO, top: target, bottom: dragged };
@@ -137,6 +152,11 @@ export function applyDropAction(
  * True when dropping would only re-create the current arrangement, so the zone is not offered.
  */
 export function isNoOpDrop(cols: PanelColumn[], dragged: PanelId, target: PanelId, action: BentoDropAction): boolean {
+  if (action === 'column-before' || action === 'column-after') {
+    const at = cols.findIndex((col) => col.type === 'single' && col.panel === dragged);
+    const neighbour = cols[action === 'column-before' ? at + 1 : at - 1];
+    return at >= 0 && neighbour !== undefined && panelsOf(neighbour).includes(target);
+  }
   return cols.some((col) =>
     col.type === 'split'
       ? (action === 'split-top' && col.top === dragged && col.bottom === target) ||

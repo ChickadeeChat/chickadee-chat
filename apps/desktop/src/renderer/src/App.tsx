@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Play, Layers, PanelTop, PanelBottom } from 'lucide-react';
+import { Play, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
@@ -69,6 +69,7 @@ import { ChatPanel } from './components/ChatPanel';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
+import type { BentoDropAction } from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from './lib/chatTypes';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './components/chat/WhispersHome';
@@ -123,6 +124,14 @@ import { initVoices } from './lib/voices';
 const playMuteOtherCue = (): void => void playCue('mute-other');
 
 const NO_MESSAGES: ChatMessage[] = [];
+
+const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
+  'split-top': <><PanelTop size={14} />Stack above</>,
+  'split-bottom': <><PanelBottom size={14} />Stack below</>,
+  'tab-merge': <><Layers size={14} />Add as tab</>,
+  'column-before': <><Columns2 size={14} />Side by side</>,
+  'column-after': <><Columns2 size={14} />Side by side</>,
+};
 
 export function App(): React.JSX.Element {
   const iceServers = useMemo(() => window.chickadee?.iceServers ?? DEFAULT_ICE_SERVERS, []);
@@ -1178,16 +1187,15 @@ export function App(): React.JSX.Element {
                   key={`${bentoDrag.target}-${bentoDrag.action}`}
                   className="bento-snap-ghost"
                   style={{
-                    left: `${bentoDrag.ghost.left}px`,
-                    // A split ghost is the tile-to-be: half the slot less half the gutter.
+                    // The ghost is the tile-to-be: a half is the slot less half the gutter.
+                    left: bentoDrag.action === 'column-after' ? `calc(${bentoDrag.ghost.left}px + var(--s-1))` : `${bentoDrag.ghost.left}px`,
                     top: bentoDrag.action === 'split-bottom' ? `calc(${bentoDrag.ghost.top}px + var(--s-1))` : `${bentoDrag.ghost.top}px`,
-                    width: `${bentoDrag.ghost.width}px`,
-                    height: bentoDrag.action === 'tab-merge' ? `${bentoDrag.ghost.height}px` : `calc(${bentoDrag.ghost.height}px - var(--s-1))`,
+                    width: bentoDrag.action?.startsWith('column') ? `calc(${bentoDrag.ghost.width}px - var(--s-1))` : `${bentoDrag.ghost.width}px`,
+                    height: bentoDrag.action?.startsWith('split') ? `calc(${bentoDrag.ghost.height}px - var(--s-1))` : `${bentoDrag.ghost.height}px`,
                   }}
                 >
                   <span className="bento-snap-ghost__hint">
-                    {bentoDrag.action === 'tab-merge' ? <Layers size={14} /> : bentoDrag.action === 'split-top' ? <PanelTop size={14} /> : <PanelBottom size={14} />}
-                    {bentoDrag.action === 'tab-merge' ? 'Add as tab' : bentoDrag.action === 'split-top' ? 'Stack above' : 'Stack below'}
+                    {DROP_HINTS[bentoDrag.action!]}
                   </span>
                 </div>
               )}

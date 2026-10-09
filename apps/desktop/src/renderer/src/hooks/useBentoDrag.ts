@@ -4,7 +4,7 @@ import { dropPanel } from '../lib/panelLayout';
 import { readSetting } from '../lib/settings';
 import type { PanelId } from '../lib/sidePanels';
 
-const DROP_ACTIONS = ['split-top', 'tab-merge', 'split-bottom'] as const;
+const DROP_ACTIONS: BentoDropAction[] = ['split-top', 'tab-merge', 'split-bottom', 'column-before', 'column-after'];
 
 export interface BentoDragState {
   active: boolean;
@@ -70,7 +70,7 @@ export function useBentoDrag() {
         const slot = el.parentElement?.closest<HTMLElement>('.bento-slot');
         const columnRect = slot ? toRect(slot.getBoundingClientRect()) : targetRect;
 
-        const blocked = DROP_ACTIONS.find((a) => isNoOpDrop(readSetting('panelLayout'), dragged, id, a));
+        const blocked = DROP_ACTIONS.filter((a) => isNoOpDrop(readSetting('panelLayout'), dragged, id, a));
         const result = resolveDropTarget(pointer, targetRect, id, blocked, columnRect);
         if (result) {
           next = { active: true, dragged, ghost: result.ghostRect, action: result.action, target: id };
