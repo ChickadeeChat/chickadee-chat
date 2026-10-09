@@ -384,7 +384,7 @@ export function ChatPanel({
       )}
 
       {tabs && channel && onChannel ? (
-        <div className="chat-panel__tabs" role="tablist">
+        <div className="chat-panel__tabs" role="tablist" onPointerDown={onStartDrag}>
           {tabs.map((t) => (
             <button
               key={t.value}

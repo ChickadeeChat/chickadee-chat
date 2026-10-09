@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyDropAction,
+  buildDefaultBentoLayout,
   calculate16to9StageReflow,
   clampSplitRatio,
+  reconcileBentoLayout,
+  removePanelFromColumns,
   removePanelFromLayout,
-  removePanelFromSlot,
   resolveDropTarget,
+  setActiveTab,
+  setSplitRatio,
+  unmergePanel,
+  type BentoColumn,
   type BentoLayoutState,
-  type BentoSlot,
   type Rect,
 } from './bentoLayout';
 
@@ -23,121 +28,136 @@ describe('clampSplitRatio', () => {
 describe('resolveDropTarget', () => {
   const targetRect: Rect = { left: 100, top: 100, width: 400, height: 600 };
 
-  it('detects top 25% as split-top', () => {
-    const res = resolveDropTarget({ x: 300, y: 150 }, targetRect);
+  it('detects top 30% as split-top', () => {
+    const res = resolveDropTarget({ x: 300, y: 150 }, targetRect, 'chat');
     expect(res).not.toBeNull();
     expect(res?.action).toBe('split-top');
+    expect(res?.targetPanel).toBe('chat');
     expect(res?.ghostRect).toEqual({ left: 100, top: 100, width: 400, height: 300 });
   });
 
-  it('detects bottom 25% as split-bottom', () => {
-    const res = resolveDropTarget({ x: 300, y: 650 }, targetRect);
+  it('detects bottom 30% as split-bottom', () => {
+    const res = resolveDropTarget({ x: 300, y: 650 }, targetRect, 'chat');
     expect(res).not.toBeNull();
     expect(res?.action).toBe('split-bottom');
+    expect(res?.targetPanel).toBe('chat');
     expect(res?.ghostRect).toEqual({ left: 100, top: 400, width: 400, height: 300 });
   });
 
-  it('detects left 25% as dock-left', () => {
-    const res = resolveDropTarget({ x: 150, y: 400 }, targetRect);
-    expect(res).not.toBeNull();
-    expect(res?.action).toBe('dock-left');
-    expect(res?.ghostRect).toEqual({ left: 100, top: 100, width: 200, height: 600 });
-  });
-
-  it('detects right 25% as dock-right', () => {
-    const res = resolveDropTarget({ x: 450, y: 400 }, targetRect);
-    expect(res).not.toBeNull();
-    expect(res?.action).toBe('dock-right');
-    expect(res?.ghostRect).toEqual({ left: 300, top: 100, width: 200, height: 600 });
-  });
-
-  it('detects center box as tab-merge', () => {
-    const res = resolveDropTarget({ x: 300, y: 400 }, targetRect);
+  it('detects center as tab-merge', () => {
+    const res = resolveDropTarget({ x: 300, y: 400 }, targetRect, 'chat');
     expect(res).not.toBeNull();
     expect(res?.action).toBe('tab-merge');
+    expect(res?.targetPanel).toBe('chat');
     expect(res?.ghostRect).toEqual(targetRect);
   });
 
-  it('returns null when pointer is far outside rect', () => {
-    const res = resolveDropTarget({ x: 900, y: 900 }, targetRect);
+  it('returns null when pointer is outside rect bounds', () => {
+    const res = resolveDropTarget({ x: 900, y: 900 }, targetRect, 'chat');
     expect(res).toBeNull();
   });
 });
 
-describe('removePanelFromSlot and removePanelFromLayout', () => {
-  it('removes panel from single slot', () => {
-    const slot: BentoSlot = { type: 'single', panel: 'chat' };
-    expect(removePanelFromSlot(slot, 'chat')).toBeNull();
-    expect(removePanelFromSlot(slot, 'soundboard')).toEqual(slot);
+describe('buildDefaultBentoLayout', () => {
+  it('creates independent single columns for all open panel IDs', () => {
+    const layout = buildDefaultBentoLayout([], ['chat', 'soundboard']);
+    expect(layout.left).toEqual([]);
+    expect(layout.right).toEqual([
+      { type: 'single', panel: 'chat' },
+      { type: 'single', panel: 'soundboard' },
+    ]);
+  });
+});
+
+describe('removePanelFromColumns and removePanelFromLayout', () => {
+  it('removes panel from single column', () => {
+    const cols: BentoColumn[] = [{ type: 'single', panel: 'chat' }];
+    expect(removePanelFromColumns(cols, 'chat')).toEqual([]);
+    expect(removePanelFromColumns(cols, 'soundboard')).toEqual(cols);
   });
 
-  it('collapses split slot into single when one is removed', () => {
-    const slot: BentoSlot = { type: 'split', direction: 'vertical', ratio: 0.5, top: 'chat', bottom: 'soundboard' };
-    expect(removePanelFromSlot(slot, 'chat')).toEqual({ type: 'single', panel: 'soundboard' });
-    expect(removePanelFromSlot(slot, 'soundboard')).toEqual({ type: 'single', panel: 'chat' });
+  it('collapses split column to single when one is removed', () => {
+    const cols: BentoColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
+    expect(removePanelFromColumns(cols, 'chat')).toEqual([{ type: 'single', panel: 'soundboard' }]);
+    expect(removePanelFromColumns(cols, 'soundboard')).toEqual([{ type: 'single', panel: 'chat' }]);
   });
 
-  it('collapses 2-item tabs into single slot when one is removed', () => {
-    const slot: BentoSlot = { type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] };
-    expect(removePanelFromSlot(slot, 'chat')).toEqual({ type: 'single', panel: 'soundboard' });
+  it('collapses 2-item tabs into single column when one is removed', () => {
+    const cols: BentoColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
+    expect(removePanelFromColumns(cols, 'chat')).toEqual([{ type: 'single', panel: 'soundboard' }]);
   });
 
   it('removes panel from layout', () => {
     const layout: BentoLayoutState = {
-      left: { type: 'single', panel: 'chat' },
-      right: { type: 'single', panel: 'soundboard' },
+      left: [{ type: 'single', panel: 'chat' }],
+      right: [{ type: 'single', panel: 'soundboard' }],
     };
     const next = removePanelFromLayout(layout, 'chat');
-    expect(next.left).toBeNull();
-    expect(next.right).toEqual({ type: 'single', panel: 'soundboard' });
+    expect(next.left).toEqual([]);
+    expect(next.right).toEqual([{ type: 'single', panel: 'soundboard' }]);
   });
 });
 
 describe('applyDropAction', () => {
   const initial: BentoLayoutState = {
-    left: null,
-    right: { type: 'single', panel: 'chat' },
+    left: [],
+    right: [
+      { type: 'single', panel: 'chat' },
+      { type: 'single', panel: 'soundboard' },
+    ],
   };
 
   it('does nothing when dragged is same as target', () => {
     expect(applyDropAction(initial, 'chat', 'chat', 'tab-merge')).toBe(initial);
   });
 
-  it('merges into tabs on tab-merge', () => {
+  it('merges two columns into tabs on tab-merge', () => {
     const res = applyDropAction(initial, 'soundboard', 'chat', 'tab-merge');
-    expect(res.right).toEqual({
-      type: 'tabs',
-      active: 'soundboard',
-      tabs: ['chat', 'soundboard'],
-    });
+    expect(res.right).toEqual([
+      {
+        type: 'tabs',
+        active: 'soundboard',
+        tabs: ['chat', 'soundboard'],
+      },
+    ]);
   });
 
-  it('splits vertically with split-top', () => {
+  it('merges two columns into vertical split on split-top', () => {
     const res = applyDropAction(initial, 'soundboard', 'chat', 'split-top');
-    expect(res.right).toEqual({
-      type: 'split',
-      direction: 'vertical',
-      ratio: 0.5,
-      top: 'soundboard',
-      bottom: 'chat',
-    });
+    expect(res.right).toEqual([
+      {
+        type: 'split',
+        ratio: 0.5,
+        top: 'soundboard',
+        bottom: 'chat',
+      },
+    ]);
   });
 
-  it('splits vertically with split-bottom', () => {
+  it('merges two columns into vertical split on split-bottom', () => {
     const res = applyDropAction(initial, 'soundboard', 'chat', 'split-bottom');
-    expect(res.right).toEqual({
-      type: 'split',
-      direction: 'vertical',
-      ratio: 0.5,
-      top: 'chat',
-      bottom: 'soundboard',
-    });
+    expect(res.right).toEqual([
+      {
+        type: 'split',
+        ratio: 0.5,
+        top: 'chat',
+        bottom: 'soundboard',
+      },
+    ]);
   });
+});
 
-  it('docks to opposite side with dock-left', () => {
-    const res = applyDropAction(initial, 'soundboard', 'chat', 'dock-left');
-    expect(res.left).toEqual({ type: 'single', panel: 'soundboard' });
-    expect(res.right).toEqual({ type: 'single', panel: 'chat' });
+describe('unmergePanel', () => {
+  it('unmerges a panel from a split column into its own column', () => {
+    const merged: BentoLayoutState = {
+      left: [],
+      right: [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }],
+    };
+    const unmerged = unmergePanel(merged, 'soundboard');
+    expect(unmerged.right).toEqual([
+      { type: 'single', panel: 'chat' },
+      { type: 'single', panel: 'soundboard' },
+    ]);
   });
 });
 
@@ -148,7 +168,6 @@ describe('calculate16to9StageReflow', () => {
       viewportHeight: 720,
       dockedPanelsWidth: 320,
     });
-    // Available width = 1280. For height 720, 16:9 width is 1280.
     expect(result.stageWidth).toBe(1280);
     expect(result.stageHeight).toBe(720);
     expect(result.absorbingMargin).toBe(0);
@@ -160,7 +179,6 @@ describe('calculate16to9StageReflow', () => {
       viewportHeight: 720,
       dockedPanelsWidth: 320,
     });
-    // Available width = 1600. Ideal 16:9 width for 720 is 1280.
     expect(result.stageWidth).toBe(1280);
     expect(result.absorbingMargin).toBe(320);
   });
@@ -171,9 +189,49 @@ describe('calculate16to9StageReflow', () => {
       viewportHeight: 720,
       dockedPanelsWidth: 300,
     });
-    // Available width = 500. Ideal for 720 is 1280 > 500, so clamp to 500.
     expect(result.stageWidth).toBe(500);
     expect(result.stageHeight).toBe(Math.round(500 * (9 / 16)));
     expect(result.absorbingMargin).toBe(0);
   });
 });
+
+describe('reconcileBentoLayout', () => {
+  it('adds newly opened panels as side-by-side single columns', () => {
+    const current: BentoLayoutState = { left: [], right: [{ type: 'single', panel: 'chat' }] };
+    const next = reconcileBentoLayout(current, [], ['chat', 'soundboard']);
+    expect(next.right).toEqual([
+      { type: 'single', panel: 'chat' },
+      { type: 'single', panel: 'soundboard' },
+    ]);
+  });
+
+  it('removes closed panels and collapses remaining split or tabs', () => {
+    const current: BentoLayoutState = {
+      left: [],
+      right: [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }],
+    };
+    const next = reconcileBentoLayout(current, [], ['soundboard']);
+    expect(next.right).toEqual([{ type: 'single', panel: 'soundboard' }]);
+  });
+});
+
+describe('setActiveTab and setSplitRatio', () => {
+  it('switches active tab in tabs column', () => {
+    const current: BentoLayoutState = {
+      left: [],
+      right: [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }],
+    };
+    const next = setActiveTab(current, 'right', 0, 'soundboard');
+    expect(next.right[0]).toEqual({ type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] });
+  });
+
+  it('updates split ratio with clamping in split column', () => {
+    const current: BentoLayoutState = {
+      left: [],
+      right: [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }],
+    };
+    const next = setSplitRatio(current, 'right', 0, 0.7);
+    expect(next.right[0]).toEqual({ type: 'split', ratio: 0.7, top: 'chat', bottom: 'soundboard' });
+  });
+});
+

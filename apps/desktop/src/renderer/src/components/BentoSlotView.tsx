@@ -1,39 +1,45 @@
 import { useCallback, useRef } from 'react';
-import { clampSplitRatio, type BentoSlot } from '../lib/bentoLayout';
+import { Columns2 } from 'lucide-react';
+import { clampSplitRatio, type BentoColumn } from '../lib/bentoLayout';
 import type { PanelId } from '../lib/sidePanels';
 import { SidePanel } from './SidePanel';
 
 interface BentoSlotViewProps {
-  slot: BentoSlot | null;
+  columns: BentoColumn[];
   side: 'left' | 'right';
   renderPanel: (panel: PanelId, embedded?: boolean) => React.ReactNode;
-  onSplitRatioChange: (side: 'left' | 'right', ratio: number) => void;
-  onTabChange: (side: 'left' | 'right', tab: PanelId) => void;
+  onSplitRatioChange: (side: 'left' | 'right', columnIndex: number, ratio: number) => void;
+  onTabChange: (side: 'left' | 'right', columnIndex: number, tab: PanelId) => void;
+  onUnmergeTab?: (panel: PanelId) => void;
+  onStartDrag?: (panel: PanelId, e: React.PointerEvent) => void;
 }
 
 export function BentoSlotView({
-  slot,
+  columns,
   side,
   renderPanel,
   onSplitRatioChange,
   onTabChange,
+  onUnmergeTab,
+  onStartDrag,
 }: BentoSlotViewProps): React.JSX.Element | null {
-  const splitRef = useRef<HTMLDivElement | null>(null);
+  const splitRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
   const handleSplitDividerPointerDown = useCallback(
-    (e: React.PointerEvent) => {
-      if (!slot || slot.type !== 'split' || e.button !== 0) return;
+    (colIndex: number, ratio: number, e: React.PointerEvent) => {
+      if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
 
       const startY = e.clientY;
-      const startRatio = slot.ratio;
-      const height = splitRef.current?.clientHeight || 400;
+      const startRatio = ratio;
+      const containerEl = splitRefs.current.get(colIndex);
+      const height = containerEl?.clientHeight || 400;
 
       const onPointerMove = (ev: PointerEvent): void => {
         const dy = ev.clientY - startY;
         const newRatio = clampSplitRatio(startRatio + dy / height);
-        onSplitRatioChange(side, newRatio);
+        onSplitRatioChange(side, colIndex, newRatio);
       };
 
       const onPointerUp = (): void => {
@@ -46,58 +52,84 @@ export function BentoSlotView({
       window.addEventListener('pointerup', onPointerUp);
       window.addEventListener('pointercancel', onPointerUp);
     },
-    [slot, side, onSplitRatioChange],
+    [side, onSplitRatioChange],
   );
 
-  if (!slot) return null;
+  if (columns.length === 0) return null;
 
-  if (slot.type === 'single') {
-    return <>{renderPanel(slot.panel, false)}</>;
-  }
+  return (
+    <>
+      {columns.map((col, index) => {
+        if (col.type === 'single') {
+          return <span key={col.panel}>{renderPanel(col.panel, false)}</span>;
+        }
 
-  if (slot.type === 'tabs') {
-    return (
-      <SidePanel panel={slot.active} className="bento-slot bento-slot--tabs">
-        <div className="bento-tabs" role="tablist">
-          {slot.tabs.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={slot.active === tab}
-              className={`bento-tab${slot.active === tab ? ' bento-tab--active' : ''}`}
-              onClick={() => onTabChange(side, tab)}
-            >
-              {tab === 'chat' ? 'Chat' : 'Soundboard'}
-            </button>
-          ))}
-        </div>
-        {renderPanel(slot.active, true)}
-      </SidePanel>
-    );
-  }
+        if (col.type === 'tabs') {
+          return (
+            <SidePanel key={`tabs-${col.tabs.join('-')}`} panel={col.active} className="bento-slot bento-slot--tabs">
+              <div className="bento-tabs" role="tablist">
+                <div className="bento-tabs__pills">
+                  {col.tabs.map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={col.active === tab}
+                      className={`bento-tab${col.active === tab ? ' bento-tab--active' : ''}`}
+                      onClick={() => onTabChange(side, index, tab)}
+                      onPointerDown={(e) => onStartDrag?.(tab, e)}
+                    >
+                      {tab === 'chat' ? 'Chat' : 'Soundboard'}
+                    </button>
+                  ))}
+                </div>
+                <div className="bento-tabs__actions">
+                  <button
+                    type="button"
+                    className="bento-tab-popout"
+                    title={`Pop out ${col.active} into separate column`}
+                    aria-label={`Pop out ${col.active} into separate column`}
+                    onClick={() => onUnmergeTab?.(col.active)}
+                  >
+                    <Columns2 size={13} />
+                  </button>
+                </div>
+              </div>
+              {renderPanel(col.active, true)}
+            </SidePanel>
+          );
+        }
 
-  if (slot.type === 'split') {
-    return (
-      <SidePanel panel={slot.top} className="bento-slot bento-slot--split">
-        <div ref={splitRef} className="bento-split">
-          <div className="bento-split__pane" style={{ flex: `${slot.ratio} 1 0%` }}>
-            {renderPanel(slot.top, true)}
-          </div>
-          <div
-            className="bento-split__divider resize-handle"
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize vertical split"
-            onPointerDown={handleSplitDividerPointerDown}
-          />
-          <div className="bento-split__pane" style={{ flex: `${1 - slot.ratio} 1 0%` }}>
-            {renderPanel(slot.bottom, true)}
-          </div>
-        </div>
-      </SidePanel>
-    );
-  }
+        if (col.type === 'split') {
+          return (
+            <SidePanel key={`split-${col.top}-${col.bottom}`} panel={col.top} className="bento-slot bento-slot--split">
+              <div
+                ref={(el) => {
+                  if (el) splitRefs.current.set(index, el);
+                  else splitRefs.current.delete(index);
+                }}
+                className="bento-split"
+              >
+                <div className="bento-split__pane" style={{ flex: `${col.ratio} 1 0%` }}>
+                  {renderPanel(col.top, true)}
+                </div>
+                <div
+                  className="bento-split__divider resize-handle"
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label="Resize vertical split"
+                  onPointerDown={(e) => handleSplitDividerPointerDown(index, col.ratio, e)}
+                />
+                <div className="bento-split__pane" style={{ flex: `${1 - col.ratio} 1 0%` }}>
+                  {renderPanel(col.bottom, true)}
+                </div>
+              </div>
+            </SidePanel>
+          );
+        }
 
-  return null;
+        return null;
+      })}
+    </>
+  );
 }

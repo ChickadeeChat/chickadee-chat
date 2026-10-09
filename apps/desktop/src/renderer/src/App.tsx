@@ -69,7 +69,16 @@ import { ChatPanel } from './components/ChatPanel';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
-import { applyDropAction, type BentoDropAction, type BentoLayoutState, type BentoSlot } from './lib/bentoLayout';
+import {
+  applyDropAction,
+  buildDefaultBentoLayout,
+  reconcileBentoLayout,
+  setActiveTab,
+  setSplitRatio,
+  unmergePanel,
+  type BentoDropAction,
+  type BentoLayoutState,
+} from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from './lib/chatTypes';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './components/chat/WhispersHome';
@@ -438,64 +447,31 @@ export function App(): React.JSX.Element {
 
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
-  const [bentoOverrides, setBentoOverrides] = useState<Partial<BentoLayoutState>>({});
+  const [bentoLayout, setBentoLayout] = useState<BentoLayoutState>(() =>
+    buildDefaultBentoLayout(arrangement.left, arrangement.right),
+  );
+
+  useEffect(() => {
+    setBentoLayout((prev) => reconcileBentoLayout(prev, arrangement.left, arrangement.right));
+  }, [arrangement.left, arrangement.right]);
 
   const handleBentoDrop = useCallback((dragged: PanelId, target: PanelId, action: BentoDropAction) => {
-    setBentoOverrides((prev) => {
-      const current: BentoLayoutState = {
-        left: prev.left ?? (arrangement.left.includes(dragged) ? { type: 'single', panel: dragged } : null),
-        right: prev.right ?? (arrangement.right.includes(target) ? { type: 'single', panel: target } : null),
-      };
-      return applyDropAction(current, dragged, target, action);
-    });
-  }, [arrangement.left, arrangement.right]);
+    setBentoLayout((prev) => applyDropAction(prev, dragged, target, action));
+  }, []);
 
   const { dragState: bentoDrag, startBentoDrag } = useBentoDrag(handleBentoDrop);
 
-  const bentoLayout = useMemo<BentoLayoutState>(() => {
-    const resolveSide = (side: 'left' | 'right', ids: PanelId[]): BentoSlot | null => {
-      const override = bentoOverrides[side];
-      if (override) {
-        if (override.type === 'single' && ids.includes(override.panel)) return override;
-        if (override.type === 'split' && ids.includes(override.top) && ids.includes(override.bottom)) return override;
-        if (override.type === 'tabs') {
-          const valid = override.tabs.filter((t) => ids.includes(t));
-          if (valid.length > 1) {
-            return {
-              type: 'tabs',
-              active: valid.includes(override.active) ? override.active : valid[0],
-              tabs: valid,
-            };
-          }
-          if (valid.length === 1) return { type: 'single', panel: valid[0] };
-        }
-      }
-      if (ids.length === 0) return null;
-      if (ids.length === 1) return { type: 'single', panel: ids[0] };
-      return { type: 'tabs', active: ids[0], tabs: ids };
-    };
+  const handleBentoTabChange = useCallback((side: 'left' | 'right', colIndex: number, tab: PanelId) => {
+    setBentoLayout((prev) => setActiveTab(prev, side, colIndex, tab));
+  }, []);
 
-    return {
-      left: resolveSide('left', arrangement.left),
-      right: resolveSide('right', arrangement.right),
-    };
-  }, [arrangement.left, arrangement.right, bentoOverrides]);
+  const handleBentoSplitRatioChange = useCallback((side: 'left' | 'right', colIndex: number, ratio: number) => {
+    setBentoLayout((prev) => setSplitRatio(prev, side, colIndex, ratio));
+  }, []);
 
-  const handleBentoTabChange = useCallback((side: 'left' | 'right', tab: PanelId) => {
-    setBentoOverrides((prev) => {
-      const cur = bentoLayout[side];
-      if (!cur || cur.type !== 'tabs') return prev;
-      return { ...prev, [side]: { ...cur, active: tab } };
-    });
-  }, [bentoLayout]);
-
-  const handleBentoSplitRatioChange = useCallback((side: 'left' | 'right', ratio: number) => {
-    setBentoOverrides((prev) => {
-      const cur = bentoLayout[side];
-      if (!cur || cur.type !== 'split') return prev;
-      return { ...prev, [side]: { ...cur, ratio } };
-    });
-  }, [bentoLayout]);
+  const handleBentoUnmerge = useCallback((panel: PanelId) => {
+    setBentoLayout((prev) => unmergePanel(prev, panel));
+  }, []);
 
   // Stage (spotlight) slot: claim/release intent, screen-share auto-claim,
   // take-over prompt and being taken over, and the reconnect re-claim.
@@ -1153,11 +1129,13 @@ export function App(): React.JSX.Element {
           <>
             <div className="content-area">
               <BentoSlotView
-                slot={bentoLayout.left}
+                columns={bentoLayout.left}
                 side="left"
                 renderPanel={renderPanel}
                 onSplitRatioChange={handleBentoSplitRatioChange}
                 onTabChange={handleBentoTabChange}
+                onUnmergeTab={handleBentoUnmerge}
+                onStartDrag={startBentoDrag}
               />
 
               {theater ? (
@@ -1216,11 +1194,13 @@ export function App(): React.JSX.Element {
               )}
 
               <BentoSlotView
-                slot={bentoLayout.right}
+                columns={bentoLayout.right}
                 side="right"
                 renderPanel={renderPanel}
                 onSplitRatioChange={handleBentoSplitRatioChange}
                 onTabChange={handleBentoTabChange}
+                onUnmergeTab={handleBentoUnmerge}
+                onStartDrag={startBentoDrag}
               />
 
               {bentoDrag?.ghost && (

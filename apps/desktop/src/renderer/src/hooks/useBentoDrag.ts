@@ -25,21 +25,32 @@ export function useBentoDrag(onDrop: (dragged: PanelId, target: PanelId, action:
   const handlePointerDown = useCallback((dragged: PanelId, e: React.PointerEvent) => {
     // Left-click only
     if (e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
 
-    const initial: BentoDragState = {
-      active: true,
-      dragged,
-      ghost: null,
-      action: null,
-      target: null,
-    };
-    setDragState(initial);
+    const targetEl = e.target as HTMLElement;
+    const isDragHandle = !!targetEl.closest('.bento-drag-handle');
+    const isInteractive = !!targetEl.closest('input, textarea, select, .soundboard-panel__bank, .soundboard-panel__settings-btn, .search-field__clear');
+    if (!isDragHandle && isInteractive) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let draggingStarted = false;
+    const captureTarget = targetEl;
+
+    try {
+      captureTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
 
     const onPointerMove = (ev: PointerEvent): void => {
-      const cur = dragRef.current;
-      if (!cur) return;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+
+      // 4px drag threshold so normal clicks on tabs or buttons fire unimpeded
+      if (!draggingStarted) {
+        if (Math.hypot(dx, dy) < 4) return;
+        draggingStarted = true;
+      }
 
       const pointer = { x: ev.clientX, y: ev.clientY };
       const candidates = document.querySelectorAll<HTMLElement>('[data-bento-panel]');
@@ -47,7 +58,7 @@ export function useBentoDrag(onDrop: (dragged: PanelId, target: PanelId, action:
 
       for (const el of Array.from(candidates)) {
         const id = el.getAttribute('data-bento-panel') as PanelId | null;
-        if (!id || id === cur.dragged) continue;
+        if (!id || id === dragged) continue;
 
         const b = el.getBoundingClientRect();
         const targetRect: Rect = {
@@ -57,12 +68,12 @@ export function useBentoDrag(onDrop: (dragged: PanelId, target: PanelId, action:
           height: b.height,
         };
 
-        const result = resolveDropTarget(pointer, targetRect);
+        const result = resolveDropTarget(pointer, targetRect, id);
         if (result) {
           matched = true;
           setDragState({
             active: true,
-            dragged: cur.dragged,
+            dragged,
             ghost: result.ghostRect,
             action: result.action,
             target: id,
@@ -71,10 +82,10 @@ export function useBentoDrag(onDrop: (dragged: PanelId, target: PanelId, action:
         }
       }
 
-      if (!matched && cur.ghost !== null) {
+      if (!matched) {
         setDragState({
           active: true,
-          dragged: cur.dragged,
+          dragged,
           ghost: null,
           action: null,
           target: null,
@@ -82,7 +93,12 @@ export function useBentoDrag(onDrop: (dragged: PanelId, target: PanelId, action:
       }
     };
 
-    const onPointerUp = (): void => {
+    const onPointerUp = (ev: PointerEvent): void => {
+      try {
+        captureTarget.releasePointerCapture(ev.pointerId);
+      } catch {
+        // ignore
+      }
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);

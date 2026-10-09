@@ -1,6 +1,6 @@
 import type { PanelId } from './sidePanels';
 
-export type BentoDropAction = 'split-top' | 'split-bottom' | 'dock-left' | 'dock-right' | 'tab-merge';
+export type BentoDropAction = 'split-top' | 'split-bottom' | 'tab-merge' | 'dock-side';
 
 export interface Rect {
   left: number;
@@ -12,16 +12,17 @@ export interface Rect {
 export interface DropTargetResult {
   action: BentoDropAction;
   ghostRect: Rect;
+  targetPanel: PanelId;
 }
 
-export type BentoSlot =
+export type BentoColumn =
   | { type: 'single'; panel: PanelId }
-  | { type: 'split'; direction: 'vertical'; ratio: number; top: PanelId; bottom: PanelId }
+  | { type: 'split'; ratio: number; top: PanelId; bottom: PanelId }
   | { type: 'tabs'; active: PanelId; tabs: PanelId[] };
 
 export interface BentoLayoutState {
-  left: BentoSlot | null;
-  right: BentoSlot | null;
+  left: BentoColumn[];
+  right: BentoColumn[];
 }
 
 export const MIN_SPLIT_RATIO = 0.2;
@@ -35,27 +36,30 @@ export function clampSplitRatio(ratio: number): number {
 
 /**
  * Resolves drop zone based on mouse pointer and target bounding rectangle.
- * Split into quadrant edge bounds (25% top/bottom/left/right) and center 50% for tab merge.
+ * Top 30% -> split-top
+ * Bottom 30% -> split-bottom
+ * Center 40% -> tab-merge
  */
 export function resolveDropTarget(
   pointer: { x: number; y: number },
   targetRect: Rect,
+  targetPanel: PanelId,
 ): DropTargetResult | null {
   if (targetRect.width <= 0 || targetRect.height <= 0) return null;
 
   const relX = (pointer.x - targetRect.left) / targetRect.width;
   const relY = (pointer.y - targetRect.top) / targetRect.height;
 
-  // Allow a small grace margin outside the target box (10% padding)
-  if (relX < -0.1 || relX > 1.1 || relY < -0.1 || relY > 1.1) return null;
+  // Pointer must be inside or near the target box (within 5% margin)
+  if (relX < -0.05 || relX > 1.05 || relY < -0.05 || relY > 1.05) return null;
 
-  const clampedX = Math.max(0, Math.min(1, relX));
   const clampedY = Math.max(0, Math.min(1, relY));
 
-  // Top edge (25%)
-  if (clampedY < 0.25) {
+  // Top 30%: stack on top
+  if (clampedY < 0.3) {
     return {
       action: 'split-top',
+      targetPanel,
       ghostRect: {
         left: targetRect.left,
         top: targetRect.top,
@@ -65,11 +69,12 @@ export function resolveDropTarget(
     };
   }
 
-  // Bottom edge (25%)
-  if (clampedY > 0.75) {
+  // Bottom 30%: stack on bottom
+  if (clampedY > 0.7) {
     const halfH = Math.round(targetRect.height * 0.5);
     return {
       action: 'split-bottom',
+      targetPanel,
       ghostRect: {
         left: targetRect.left,
         top: targetRect.top + targetRect.height - halfH,
@@ -79,36 +84,10 @@ export function resolveDropTarget(
     };
   }
 
-  // Left edge (25%)
-  if (clampedX < 0.25) {
-    return {
-      action: 'dock-left',
-      ghostRect: {
-        left: targetRect.left,
-        top: targetRect.top,
-        width: Math.round(targetRect.width * 0.5),
-        height: targetRect.height,
-      },
-    };
-  }
-
-  // Right edge (25%)
-  if (clampedX > 0.75) {
-    const halfW = Math.round(targetRect.width * 0.5);
-    return {
-      action: 'dock-right',
-      ghostRect: {
-        left: targetRect.left + targetRect.width - halfW,
-        top: targetRect.top,
-        width: halfW,
-        height: targetRect.height,
-      },
-    };
-  }
-
-  // Center (middle 50% box): combine into tabs
+  // Center 40%: combine into tabbed pill group
   return {
     action: 'tab-merge',
+    targetPanel,
     ghostRect: {
       left: targetRect.left,
       top: targetRect.top,
@@ -119,30 +98,42 @@ export function resolveDropTarget(
 }
 
 /**
- * Removes a panel from a Bento slot, collapsing splits or tabs if only one remains.
+ * Builds the default Bento layout from open panel IDs (side-by-side columns).
  */
-export function removePanelFromSlot(slot: BentoSlot | null, panel: PanelId): BentoSlot | null {
-  if (!slot) return null;
+export function buildDefaultBentoLayout(leftIds: PanelId[], rightIds: PanelId[]): BentoLayoutState {
+  return {
+    left: leftIds.map((id) => ({ type: 'single', panel: id })),
+    right: rightIds.map((id) => ({ type: 'single', panel: id })),
+  };
+}
 
-  if (slot.type === 'single') {
-    return slot.panel === panel ? null : slot;
+/**
+ * Removes a panel from a list of columns, collapsing any split or tab group that held it.
+ */
+export function removePanelFromColumns(columns: BentoColumn[], panel: PanelId): BentoColumn[] {
+  const next: BentoColumn[] = [];
+  for (const col of columns) {
+    if (col.type === 'single') {
+      if (col.panel !== panel) next.push(col);
+    } else if (col.type === 'split') {
+      if (col.top === panel) {
+        next.push({ type: 'single', panel: col.bottom });
+      } else if (col.bottom === panel) {
+        next.push({ type: 'single', panel: col.top });
+      } else {
+        next.push(col);
+      }
+    } else if (col.type === 'tabs') {
+      const remaining = col.tabs.filter((t) => t !== panel);
+      if (remaining.length === 1) {
+        next.push({ type: 'single', panel: remaining[0] });
+      } else if (remaining.length > 1) {
+        const nextActive = col.active === panel ? remaining[0] : col.active;
+        next.push({ type: 'tabs', active: nextActive, tabs: remaining });
+      }
+    }
   }
-
-  if (slot.type === 'split') {
-    if (slot.top === panel) return { type: 'single', panel: slot.bottom };
-    if (slot.bottom === panel) return { type: 'single', panel: slot.top };
-    return slot;
-  }
-
-  if (slot.type === 'tabs') {
-    const remaining = slot.tabs.filter((t) => t !== panel);
-    if (remaining.length === 0) return null;
-    if (remaining.length === 1) return { type: 'single', panel: remaining[0] };
-    const nextActive = slot.active === panel ? remaining[0] : slot.active;
-    return { type: 'tabs', active: nextActive, tabs: remaining };
-  }
-
-  return slot;
+  return next;
 }
 
 /**
@@ -150,8 +141,8 @@ export function removePanelFromSlot(slot: BentoSlot | null, panel: PanelId): Ben
  */
 export function removePanelFromLayout(layout: BentoLayoutState, panel: PanelId): BentoLayoutState {
   return {
-    left: removePanelFromSlot(layout.left, panel),
-    right: removePanelFromSlot(layout.right, panel),
+    left: removePanelFromColumns(layout.left, panel),
+    right: removePanelFromColumns(layout.right, panel),
   };
 }
 
@@ -166,71 +157,169 @@ export function applyDropAction(
 ): BentoLayoutState {
   if (dragged === target) return layout;
 
-  // Clean dragged panel from existing positions
+  // Clean dragged panel from its prior location
   const clean = removePanelFromLayout(layout, dragged);
 
-  // Helper to mutate matching slot
-  const transformSlot = (slot: BentoSlot | null): BentoSlot | null => {
-    if (!slot) return null;
-
-    if (slot.type === 'single' && slot.panel === target) {
-      if (action === 'split-top') {
-        return { type: 'split', direction: 'vertical', ratio: DEFAULT_SPLIT_RATIO, top: dragged, bottom: target };
+  const applyToSide = (cols: BentoColumn[]): BentoColumn[] => {
+    return cols.map((col) => {
+      if (col.type === 'single' && col.panel === target) {
+        if (action === 'split-top') {
+          return { type: 'split', ratio: DEFAULT_SPLIT_RATIO, top: dragged, bottom: target };
+        }
+        if (action === 'split-bottom') {
+          return { type: 'split', ratio: DEFAULT_SPLIT_RATIO, top: target, bottom: dragged };
+        }
+        if (action === 'tab-merge') {
+          return { type: 'tabs', active: dragged, tabs: [target, dragged] };
+        }
       }
-      if (action === 'split-bottom') {
-        return { type: 'split', direction: 'vertical', ratio: DEFAULT_SPLIT_RATIO, top: target, bottom: dragged };
+      if (col.type === 'tabs' && col.tabs.includes(target)) {
+        if (action === 'tab-merge') {
+          const nextTabs = Array.from(new Set([...col.tabs, dragged]));
+          return { type: 'tabs', active: dragged, tabs: nextTabs };
+        }
       }
-      if (action === 'tab-merge') {
-        return { type: 'tabs', active: dragged, tabs: [target, dragged] };
+      if (col.type === 'split' && (col.top === target || col.bottom === target)) {
+        if (action === 'tab-merge') {
+          return { type: 'tabs', active: dragged, tabs: [col.top, col.bottom] };
+        }
       }
-    }
-
-    if (slot.type === 'tabs' && slot.tabs.includes(target)) {
-      if (action === 'tab-merge') {
-        const nextTabs = Array.from(new Set([...slot.tabs, dragged]));
-        return { type: 'tabs', active: dragged, tabs: nextTabs };
-      }
-      if (action === 'split-top' || action === 'split-bottom') {
-        return action === 'split-top'
-          ? { type: 'split', direction: 'vertical', ratio: DEFAULT_SPLIT_RATIO, top: dragged, bottom: target }
-          : { type: 'split', direction: 'vertical', ratio: DEFAULT_SPLIT_RATIO, top: target, bottom: dragged };
-      }
-    }
-
-    if (slot.type === 'split' && (slot.top === target || slot.bottom === target)) {
-      if (action === 'tab-merge') {
-        const isTop = slot.top === target;
-        return {
-          type: 'split',
-          direction: 'vertical',
-          ratio: slot.ratio,
-          top: isTop ? dragged : slot.top,
-          bottom: isTop ? slot.bottom : dragged,
-        };
-      }
-    }
-
-    return slot;
+      return col;
+    });
   };
 
-  // If action is cross-dock (dock-left or dock-right)
-  if (action === 'dock-left') {
+  const hasTargetInLeft = clean.left.some((c) =>
+    c.type === 'single' ? c.panel === target : c.type === 'split' ? c.top === target || c.bottom === target : c.tabs.includes(target),
+  );
+
+  if (hasTargetInLeft) {
     return {
-      left: clean.left ? transformSlot(clean.left) ?? { type: 'single', panel: dragged } : { type: 'single', panel: dragged },
+      left: applyToSide(clean.left),
       right: clean.right,
     };
   }
 
-  if (action === 'dock-right') {
-    return {
-      left: clean.left,
-      right: clean.right ? transformSlot(clean.right) ?? { type: 'single', panel: dragged } : { type: 'single', panel: dragged },
-    };
+  return {
+    left: clean.left,
+    right: applyToSide(clean.right),
+  };
+}
+
+/**
+ * Extracts all panels present across columns.
+ */
+export function getPanelsInColumns(cols: BentoColumn[]): PanelId[] {
+  const result: PanelId[] = [];
+  for (const col of cols) {
+    if (col.type === 'single') {
+      result.push(col.panel);
+    } else if (col.type === 'split') {
+      result.push(col.top, col.bottom);
+    } else if (col.type === 'tabs') {
+      result.push(...col.tabs);
+    }
+  }
+  return result;
+}
+
+/**
+ * Reconciles bento layout against current open panels on each side:
+ * - Drops closed panels from splits/tabs/columns.
+ * - Adds newly opened panels as side-by-side single columns.
+ * - Preserves existing splits and tab groups for open panels.
+ */
+export function reconcileBentoLayout(
+  current: BentoLayoutState,
+  openLeft: PanelId[],
+  openRight: PanelId[],
+): BentoLayoutState {
+  let left = current.left;
+  let right = current.right;
+
+  const allOpen = new Set([...openLeft, ...openRight]);
+
+  for (const p of getPanelsInColumns(left)) {
+    if (!allOpen.has(p)) {
+      left = removePanelFromColumns(left, p);
+    }
   }
 
+  for (const p of getPanelsInColumns(right)) {
+    if (!allOpen.has(p)) {
+      right = removePanelFromColumns(right, p);
+    }
+  }
+
+  const present = new Set([...getPanelsInColumns(left), ...getPanelsInColumns(right)]);
+  for (const p of openLeft) {
+    if (!present.has(p)) {
+      left = [...left, { type: 'single', panel: p }];
+      present.add(p);
+    }
+  }
+  for (const p of openRight) {
+    if (!present.has(p)) {
+      right = [...right, { type: 'single', panel: p }];
+      present.add(p);
+    }
+  }
+
+  return { left, right };
+}
+
+/**
+ * Updates active tab for a tabbed column at columnIndex.
+ */
+export function setActiveTab(
+  layout: BentoLayoutState,
+  side: 'left' | 'right',
+  columnIndex: number,
+  tab: PanelId,
+): BentoLayoutState {
+  const cols = layout[side];
+  const target = cols[columnIndex];
+  if (!target || target.type !== 'tabs') return layout;
+  const nextCols = cols.map((c, i) => (i === columnIndex ? { ...target, active: tab } : c));
+  return { ...layout, [side]: nextCols };
+}
+
+/**
+ * Updates vertical split ratio for a split column at columnIndex.
+ */
+export function setSplitRatio(
+  layout: BentoLayoutState,
+  side: 'left' | 'right',
+  columnIndex: number,
+  ratio: number,
+): BentoLayoutState {
+  const cols = layout[side];
+  const target = cols[columnIndex];
+  if (!target || target.type !== 'split') return layout;
+  const nextCols = cols.map((c, i) => (i === columnIndex ? { ...target, ratio: clampSplitRatio(ratio) } : c));
+  return { ...layout, [side]: nextCols };
+}
+
+/**
+ * Separates a panel out of a stack/tab into its own standalone column.
+ */
+export function unmergePanel(layout: BentoLayoutState, panel: PanelId): BentoLayoutState {
+  const inLeft = layout.left.some((col) =>
+    col.type === 'single'
+      ? col.panel === panel
+      : col.type === 'split'
+        ? col.top === panel || col.bottom === panel
+        : col.tabs.includes(panel),
+  );
+  const clean = removePanelFromLayout(layout, panel);
+  if (inLeft) {
+    return {
+      left: [...clean.left, { type: 'single', panel }],
+      right: clean.right,
+    };
+  }
   return {
-    left: transformSlot(clean.left),
-    right: transformSlot(clean.right),
+    left: clean.left,
+    right: [...clean.right, { type: 'single', panel }],
   };
 }
 
@@ -252,15 +341,14 @@ export function calculate16to9StageReflow(input: {
   const idealWidthForHeight = Math.round(availableHeight * (16 / 9));
 
   if (idealWidthForHeight <= availableWidth) {
-    // Stage fits vertically at full 16:9. Remainder is absorbed by panels or margins.
     const stageWidth = Math.max(minRoom, idealWidthForHeight);
     const stageHeight = Math.round(stageWidth * (9 / 16));
     const absorbingMargin = Math.max(0, availableWidth - stageWidth);
     return { stageWidth, stageHeight, absorbingMargin };
   }
 
-  // Width-constrained: clamp to available width
   const stageWidth = availableWidth;
   const stageHeight = Math.min(availableHeight, Math.round(stageWidth * (9 / 16)));
   return { stageWidth, stageHeight, absorbingMargin: 0 };
 }
+

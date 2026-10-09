@@ -244,7 +244,7 @@ export function SoundboardPanel({
       )}
 
       {(showSearch || onOpenSettings || onStartDrag) && (
-        <div className="soundboard-panel__search-row">
+        <div className="soundboard-panel__search-row" onPointerDown={onStartDrag}>
           {showSearch ? (
             <div className="search-field__wrap soundboard-panel__search-field">
               <Search size={12} className="search-field__icon" />

@@ -446,6 +446,9 @@
   flex: 1;
   overflow: hidden;
   min-height: 0;
+  padding: var(--s-2);
+  gap: var(--s-2);
+  background: var(--bg);
 }
 
 .main {
@@ -456,23 +459,11 @@
   flex-direction: column;
   overflow: hidden;
   min-width: 0;
+  background: transparent;
 }
 
-/* Inner corner where the title bar meets the sidebar, at the banner's radius.
-   The 1px ramp antialiases the arc. */
+/* Legacy inner corner ramp is replaced by floating Bento tiles. */
 .main::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
-  width: var(--r-2);
-  height: var(--r-2);
-  background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-2) - 1px), var(--panel) var(--r-2));
-  pointer-events: none;
-}
-
-.app--fillscreen .main::before {
   display: none;
 }
 
@@ -531,6 +522,11 @@
    frameless, so it's the only drag region + window controls). Sidebar and
    filmstrip hide; the stage goes edge-to-edge; chat stays independently
    toggleable via the title bar exactly as it already is elsewhere. */
+.app--fillscreen .app-body {
+  padding: 0;
+  gap: 0;
+}
+
 .app--fillscreen .sidebar,
 .app--fillscreen .filmstrip {
   display: none;
@@ -553,16 +549,21 @@
   width: var(--sidebar-width, 280px);
   flex-shrink: 0;
   background: var(--panel);
+  border-radius: var(--r-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin: 0;
   display: flex;
   flex-direction: column;
 }
 
 /* Drag handle beside the sidebar: resizes it or snaps it to the mini rail, and the
-   docked window follows. no-drag so it overrides the header drag region. Like
-   .side-panel__divider, the hit area is the var(--s-2) gutter with the line
-   centred, and it starts below .main::before's inner corner. */
+   docked window follows. no-drag so it overrides the header drag region. Centred
+   in the var(--s-2) gutter. */
 .sidebar__resize-handle {
-  top: var(--r-2);
+  top: 0;
+  bottom: 0;
+  height: 100%;
   right: calc(-1 * var(--s-2));
   width: var(--s-2);
   -webkit-app-region: no-drag;
@@ -1930,7 +1931,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   overflow: hidden;
   padding: 0;
-  gap: 0;
+  gap: var(--s-2);
   min-height: 0;
 }
 
@@ -1957,7 +1958,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   list-style: none;
   display: grid;
   gap: var(--s-2);
-  padding: var(--s-2);
+  padding: 0;
 }
 
 .grid[data-count='1'] {
@@ -2611,7 +2612,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  padding: var(--s-2);
+  padding: 0;
 }
 
 .stage {
@@ -2961,8 +2962,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .control-bar-dock {
   position: relative;
   flex-shrink: 0;
-  height: 68px;
-  padding: 0 var(--s-2) var(--s-2);
+  height: 60px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3367,14 +3368,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
      .side-panel--left below has the same specificity, so a later block setting
      `margin` simply outran it. Chat only ever looked right because its block
      happens to sit earlier in the file than the soundboard's. */
-  margin: var(--s-2);
-  margin-left: 0;
-  /* No box-shadow, unlike .tile: a full-height docked column doesn't read as
-     floating, and --sh-1's 28px blur crossed the gutter to wash ~20px of
-     the stage's live video at 11% black (and doubled to ~37% where two panels
-     face each other). It was also the only thing putting a panel's visual rect
-     over the video's compositor layer — the border boxes never touch. --card on
-     --bg already separates them. */
+  margin: 0 !important;
+  border-radius: var(--r-2);
+  border: 1px solid var(--border);
 }
 
 /* The compact dock has no room to be elastic, so the OUTERMOST panel takes that
@@ -3391,10 +3387,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   max-width: none;
 }
 
-/* No sibling owns the inner gutter in the lounge, so the panel takes both; the
-   dock's container already owns its seams. */
+/* Bento container owns all seams uniformly. */
 .app:not(.app--compact-panels) .side-panel--fill {
-  margin: var(--s-2);
+  margin: 0 !important;
 }
 
 /* ── Chat panel ───────────────────────────────────────────── */
@@ -3407,11 +3402,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-2);
 }
 
-/* Docked left: the outer margin flips to the other edge. Shared by both panels,
-   so two stacked on the same side still gutter evenly. */
+/* Docked left: Bento container handles spacing. */
 .side-panel--left {
-  margin-left: var(--s-2);
-  margin-right: 0;
+  margin: 0 !important;
 }
 
 /* A panel divider sits CENTRED IN THE GUTTER between two surfaces, not on the
@@ -3456,7 +3449,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: 100%;
   margin: 0 !important;
   flex: 1;
-  border-radius: var(--r-2);
+  border: none !important;
+  border-radius: 0 !important;
 }
 
 .bento-slot {
@@ -3471,25 +3465,36 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .bento-tabs {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--s-1);
-  padding: var(--s-1) var(--s-2);
+  padding: 6px var(--s-2);
   background: var(--card);
   border-radius: var(--r-2) var(--r-2) 0 0;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
+.bento-tabs__pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .bento-tab {
   display: inline-flex;
   align-items: center;
   gap: var(--s-1);
-  padding: 4px var(--s-2);
+  padding: 4px 10px;
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
   color: var(--dim);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: var(--r-1);
   cursor: pointer;
-  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  user-select: none;
+  touch-action: none;
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
 
 .bento-tab:hover {
@@ -3500,6 +3505,31 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .bento-tab--active {
   color: var(--on-accent);
   background: var(--orange);
+  border-color: var(--orange);
+}
+
+.bento-tabs__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bento-tab-popout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  color: var(--fade);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-1);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.bento-tab-popout:hover {
+  color: var(--text);
+  background: var(--veil-1);
 }
 
 .bento-split {
@@ -3551,8 +3581,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   justify-content: center;
   padding: 2px 6px;
   color: var(--fade);
+  background: transparent;
+  border: none;
   border-radius: var(--r-1);
   touch-action: none;
+  user-select: none;
   transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 
@@ -3570,7 +3603,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   pointer-events: none;
   z-index: var(--z-dropdown);
   border-radius: var(--r-2);
-  background: color-mix(in srgb, var(--orange) 14%, var(--card));
+  background: color-mix(in srgb, var(--orange) 16%, transparent);
   box-shadow: inset 0 0 0 2px var(--orange);
   transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
 }
