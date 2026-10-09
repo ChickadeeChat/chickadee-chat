@@ -188,7 +188,7 @@ export function Sidebar({
                   size={12}
                   className={`sidebar__section-chevron${roomsCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
                 />
-                {!mini && <span>ROOMS</span>}
+                {!mini && <span>Rooms</span>}
               </button>
               <button
                 type="button"
@@ -215,7 +215,7 @@ export function Sidebar({
                   size={12}
                   className={`sidebar__section-chevron${usersCollapsed ? ' sidebar__section-chevron--collapsed' : ''}`}
                 />
-                {!mini && <span>USERS</span>}
+                {!mini && <span>Users</span>}
               </button>
             </div>
             {!usersCollapsed &&

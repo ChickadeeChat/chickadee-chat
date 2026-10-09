@@ -74,7 +74,7 @@ export function SpaceConnectionTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="space-section-backups" title="Backup Servers" />
+      <SettingsSection id="space-section-backups" title="Backup servers" />
 
       <FallbackServerList
         urls={fallbackSignalingUrls}

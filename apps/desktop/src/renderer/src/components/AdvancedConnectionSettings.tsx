@@ -63,7 +63,7 @@ export function AdvancedConnectionSettings({
                 if (e.key === 'Enter' && onEnterKeyDown) onEnterKeyDown();
               }}
             />
-            <span className="hint" style={{ fontSize: 'var(--fs-0)', opacity: 0.85 }}>
+            <span className="hint" style={{ opacity: 0.85 }}>
               Leave blank to use the default public signaling server. Anyone in the Space can
               change this, and it applies immediately without needing a working signaling
               server. Use this to move everyone somewhere else if the current server is down.
@@ -83,7 +83,7 @@ export function AdvancedConnectionSettings({
                 if (e.key === 'Enter' && onEnterKeyDown) onEnterKeyDown();
               }}
             />
-            <span className="hint" style={{ fontSize: 'var(--fs-0)', opacity: 0.85 }}>
+            <span className="hint" style={{ opacity: 0.85 }}>
               Required only if the signaling server has a CHICKADEE_JOIN_SECRET configured.
             </span>
           </div>

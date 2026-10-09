@@ -91,7 +91,7 @@ export function ChevronMenu({
     placement,
     measuredSize.height || undefined,
   );
-  const bottom = snapToControlBar ? 76 : computedBottom;
+  const bottom = snapToControlBar ? 80 : computedBottom;
 
   // Portaled to document.body so the fixed backdrop + menu escape `.main`'s
   // stacking context (z-index:1) — otherwise they paint beneath the sidebar

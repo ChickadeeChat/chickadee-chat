@@ -51,7 +51,7 @@ export function SelfStatusMenu({
 
       <hr className="self-status-menu__divider" />
 
-      <div className="status-editor__label">Custom Status</div>
+      <div className="status-editor__label">Custom status</div>
       <CustomStatusEditor />
     </ChevronMenu>
   );

@@ -28,7 +28,7 @@ describe('getSearchResults', () => {
   });
 
   it('finds a section that stands for a composite control', () => {
-    expect(getSearchResults('sounds manager')[0]).toMatchObject({ id: 'section-soundboard-catalog', label: 'Sound Catalog' });
+    expect(getSearchResults('sounds manager')[0]).toMatchObject({ id: 'section-soundboard-catalog', label: 'Sound catalog' });
   });
 
   it('ranks rows whose label names the query above keyword and hint matches', () => {

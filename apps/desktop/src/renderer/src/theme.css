@@ -82,12 +82,15 @@
   --on-media: #ffffff;
   --scrim-media: rgba(0, 0, 0, 0.6);
   --scrim-media-2: rgba(0, 0, 0, 0.72);
+  /* Crowns over video keep the dark theme's luminous pair in both themes. */
+  --crown-gold-media: #ffd13b;
+  --crown-silver-media: #d4dedb;
 
   /* ── Ultra-Lean primitives ────────────────────────────────── */
 
   /* Radius: concentric formula where --inset is the parallel corner gap */
   --r-1: 6px;
-  --r-2: 12px;
+  --r-2: 14px;
   --inset: calc(var(--r-2) - var(--r-1));
   --r-pill: 9999px;
 
@@ -217,16 +220,16 @@
    surfaces). Accent/active/on-accent are shared (:root) — poster
    black-on-orange works on both themes by design. */
 :root[data-theme="dark"] {
-  --bg: #040606;
-  --panel: #0a0f0f;
-  --card: #111717;
-  --float: #182222;
-  --border: #1d2828;
+  --bg: #070c0d;
+  --panel: #0c1616;
+  --card: #162020;
+  --float: #232e2e;
+  --border: #2d3838;
 
-  --dim: #7e8b87;
+  --dim: #95a1a1;
   --text: #f2ede8;
   --text-sub: #b8c0bd;
-  --fade: #4b5653;
+  --fade: #6b7777;
 
   /* Danger lifts vs light — #c20114 melts into near-black chrome (2.7:1);
      this clears 3.3:1 as a fill and stays hue+luminance distinct from
@@ -241,8 +244,8 @@
   --crown-gold: #ffd13b;
   --crown-silver: #d4dedb;
 
-  --scrollbar: #1f2c2c;
-  --placeholder: #576562;
+  --scrollbar: #303a3a;
+  --placeholder: #778383;
 
   --logo-fill: #f2ede8;
 
@@ -251,7 +254,7 @@
      barely perceptible on a near-black canvas. */
   --veil-1: color-mix(in srgb, var(--tint) 6%, transparent);
   --veil-2: color-mix(in srgb, var(--tint) 12%, transparent);
-  --block-bg: #111717;
+  --block-bg: #162020;
   --block-fg: #f2ede8;
   --scrim: rgba(0, 0, 0, 0.78);
   --shadow-color: rgba(0, 0, 0, 0.7);

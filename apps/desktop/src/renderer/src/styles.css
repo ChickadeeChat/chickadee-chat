@@ -22,7 +22,7 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition-property: background, color, border-color, transform, filter, opacity;
+  transition-property: background, color, border-color, transform, opacity;
   transition-duration: var(--dur-1);
   transition-timing-function: var(--ease);
 }
@@ -45,7 +45,7 @@
 
 .btn--primary:hover:not(:disabled),
 .btn--danger:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 
@@ -339,10 +339,8 @@
 
 /* ── Label primitive (.label) ──────────────────────────────── */
 .label {
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   font-weight: var(--fw-2);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text);
   margin-bottom: var(--s-2);
 }
@@ -563,7 +561,7 @@
 .sidebar__card {
   flex: 1;
   min-height: 0;
-  background: var(--panel);
+  background: var(--card);
   border-radius: var(--r-2);
   display: flex;
   flex-direction: column;
@@ -617,7 +615,7 @@
 /* The 20px of breathing room is two spacer BOXES, not padding: with a zeroed flex
    basis this region has to be able to reach EXACTLY 0 so an open space menu meets
    .sidebar__self, and border-box padding survives that — measured at 20px of
-   --panel stranded between the menu and the footer. A box scrolls away instead.
+   --card stranded between the menu and the footer. A box scrolls away instead.
    Not :first/:last-child margins: those are (0,2,0) and would REPLACE the rows'
    own, and today's bottom gap is the last row's var(--s-1) PLUS this one. */
 .sidebar__scroll {
@@ -655,9 +653,9 @@
   height: 32px;
   padding: 0 calc(var(--s-3) - var(--scrollbar-w)) 0 var(--s-3);
   font-family: var(--font-base);
-  font-size: var(--fs-1);
+  /* Heading label: mixed case reads smaller than caps at the same size, so it steps up to --fs-2. */
+  font-size: var(--fs-2);
   font-weight: var(--fw-2);
-  letter-spacing: var(--ls-caps);
   color: var(--dim);
   background: transparent;
   cursor: pointer;
@@ -1201,11 +1199,11 @@
 
 /* Over dark video-scrim pills, keep crowns luminous regardless of active theme. */
 .tile--video .role-star--owner {
-  color: #ffd13b;
+  color: var(--crown-gold-media);
 }
 
 .tile--video .role-star--mod {
-  color: #d4dedb;
+  color: var(--crown-silver-media);
 }
 
 .tile__badge .role-star {
@@ -1353,17 +1351,17 @@
 }
 
 /* Floating card: 8px outer spacing all around (matching mini sidebar), uniform
-   6px inner padding framing the 48px avatar and right-hand controls at the
-   exact 14px baseline of the room control bar buttons (8px margin + 6px padding). */
+   8px inner padding framing the 48px avatar and right-hand controls at the
+   exact 16px baseline of the room control bar buttons (8px margin + 8px padding). */
 .sidebar__self {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  height: 60px;
+  height: 64px;
   padding: var(--inset);
   margin: 0;
   flex-shrink: 0;
-  background: var(--panel);
+  background: var(--card);
   border-radius: var(--r-2);
 }
 
@@ -1384,7 +1382,7 @@
 }
 
 /* Second line under the self name: two lines (~33px) fit cleanly inside the
-   48px avatar band of the 60px floating card. */
+   48px avatar band of the 64px floating card. */
 .self__status {
   display: flex;
   align-items: baseline;
@@ -1411,10 +1409,11 @@
   color: var(--dim);
   opacity: 0.55;
   transition: opacity var(--dur-1) var(--ease), color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
-  /* The grid's footprint, so joining or leaving a room swaps them without moving the right-hand column. */
-  width: 48px;
-  height: 48px;
-  border-radius: var(--r-2);
+  width: 32px;
+  height: var(--h-3);
+  flex-shrink: 0;
+  border-radius: var(--r-1);
+  background: var(--veil-1);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1423,13 +1422,13 @@
 .self__settings:hover {
   opacity: 1;
   color: var(--text-sub);
-  background: var(--veil-1);
+  background: var(--veil-2);
 }
 
 
 /* Mute / deafen / input-mode / settings, one quadrant each — shown wherever
    the Control Bar isn't (the compact dock, and full view before a room join) —
-   sized and rounded (--r-2) to match the 48px self-avatar so the footer reads
+   sized and rounded (--r-1) to match the 48px self-avatar so the footer reads
    as two even blocks. The divider between cells is a real grid `gap`
    revealing the container's own --border background, not a box-shadow seam
    between flush, differently-colored (sometimes orange, e.g. muted/deafened)
@@ -1462,31 +1461,12 @@
   padding: var(--s-1) 0;
 }
 
-.self__controls .self__settings {
-  width: 32px;
-  height: var(--h-3);
-  border-radius: var(--r-1);
-  background: var(--veil-1);
-  flex-shrink: 0;
-}
-
-.self__controls .self__settings:hover {
-  background: var(--veil-2);
-  color: var(--text-sub);
-  opacity: 1;
-}
-
-.self__controls .self__leave-btn {
-  width: 36px;
-  height: var(--h-3);
-}
-
 .self__leave-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: var(--h-3);
   flex-shrink: 0;
   border-radius: var(--r-1);
   background: var(--red);
@@ -1495,17 +1475,11 @@
 }
 
 .self__leave-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .self__leave-btn:active:not(:disabled) {
   transform: scale(0.9);
-}
-
-/* The global button:focus-visible rule matches --r-1. */
-.self__leave-btn:focus-visible,
-.self__settings:focus-visible {
-  border-radius: var(--r-1);
 }
 
 .self__mini-grid {
@@ -1566,7 +1540,7 @@
 }
 
 .self__mini-btn--active:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .self__mini-btn--speaking {
@@ -1590,10 +1564,6 @@
   border-radius: var(--r-1);
 }
 
-.sidebar__self-avatar-btn:hover {
-  transform: scale(1.05);
-}
-
 .sidebar__self-avatar-btn:active {
   transform: scale(0.95);
 }
@@ -1605,7 +1575,6 @@
 .self-status-menu {
   position: fixed;
   z-index: var(--z-dropdown);
-  background: var(--card);
   padding: var(--s-2);
   display: flex;
   flex-direction: column;
@@ -1674,16 +1643,12 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s-2);
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   font-weight: var(--fw-2);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--dim);
 }
 
 .status-editor__countdown {
-  text-transform: none;
-  letter-spacing: 0;
   font-weight: var(--fw-1);
   color: var(--accent-ink);
 }
@@ -1895,7 +1860,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: 28px;
   height: 28px;
   position: relative;
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), filter var(--dur-1) var(--ease);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
 .title-bar__toggle-btn:hover {
@@ -1917,7 +1882,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .title-bar__toggle-btn--active:hover {
   background: var(--orange);
   color: var(--on-accent);
-  filter: brightness(1.08);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .title-bar__toggle-btn--active .chat-badge {
@@ -1940,8 +1905,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    digit; min-width + r-1 lets it grow into a rounded pill for 2-3 digits
    instead of squashing a circle (r-1/r-2 + 50% stay reserved for controls/
    floats/dots per the design system — this is the one numeric exception).
-   font-size is intentionally below the --fs-1 floor: no token is this small,
-   and a real UI font size would overflow a chip this compact. */
+   --fs-0 (numerals only), since a larger size would overflow a chip this compact. */
 .chat-badge {
   display: inline-flex;
   align-items: center;
@@ -1952,7 +1916,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
   background: var(--orange);
   color: var(--on-accent);
-  font-size: 10px;
+  font-size: var(--fs-0);
   font-weight: var(--fw-2);
   line-height: 1;
 }
@@ -2105,8 +2069,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--card);
   border: none;
   border-radius: var(--r-2);
-  box-shadow: var(--sh-1);
-  transition: border var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+  transition: border var(--dur-2) var(--ease);
 }
 
 /* Grid tiles only: the filmstrip's fixed 121px tiles have their own layout. */
@@ -2239,12 +2202,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    below no longer need video-tile-specific position overrides; they just use
    their normal (non-video-tile) corners. */
 .tile--video .tile__badge {
-  top: 10px;
-  left: 10px;
+  top: var(--inset);
+  left: var(--inset);
   right: auto;
   bottom: auto;
   transform: none;
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - 2 * var(--inset));
   gap: var(--s-1);
   padding: var(--s-1) var(--s-2);
   background: var(--scrim-media);
@@ -2259,7 +2222,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* The full status line, one --fs-2/--lh-1 badge line below .tile__badge (which
    sits at the same anchor). Expressed in tokens rather than a magic offset so
    it tracks the type scale. Long statuses wrap into up to 2 balanced lines.
-   Its max-width keeps 46px clear on BOTH sides (the volume pill's 10px inset +
+   Its max-width keeps 44px clear on BOTH sides (the volume pill's 8px inset +
    32px + a gap): in a tile just tall enough to stay large, two status lines reach
    down into the pill's band, and only the name above them never does. */
 .tile__status {
@@ -2268,7 +2231,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   left: 50%;
   transform: translateX(-50%);
   z-index: 2;
-  max-width: min(220px, calc(100% - 92px));
+  max-width: min(220px, calc(100% - 88px));
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   font-weight: var(--fw-1);
@@ -2287,10 +2250,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* On a video tile the badge is a top-left scrim pill, so the status tucks
    under it as a matching pill rather than floating over the picture. */
 .tile--video .tile__status {
-  top: calc(10px + (var(--fs-1) * var(--lh-1)) + var(--s-3));
-  left: 10px;
+  top: calc(var(--inset) + (var(--fs-1) * var(--lh-1)) + var(--s-3));
+  left: var(--inset);
   transform: none;
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - 2 * var(--inset));
   padding: 2px var(--s-2);
   background: var(--scrim-media);
   border-radius: var(--r-1);
@@ -2349,8 +2312,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* The stack owns the corner so a second row can sit ABOVE the volume pill. */
 .tile__volume-stack {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
+  bottom: var(--inset);
+  left: var(--inset);
   z-index: 3;
   display: flex;
   flex-direction: column;
@@ -2506,12 +2469,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
   cursor: pointer;
   box-shadow: 0 4px 14px var(--shadow-color);
-  transition: transform var(--dur-1) var(--ease), filter var(--dur-1) var(--ease);
+  transition: transform var(--dur-1) var(--ease);
 }
 
 .tile__watch:hover {
   transform: translate(-50%, -50%) scale(1.06);
-  filter: brightness(1.06);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .tile__watch:active {
@@ -2524,8 +2487,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    .tile__leave's corner. */
 .tile__spotlight {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
+  bottom: var(--inset);
+  left: var(--inset);
   z-index: 3;
   display: grid;
   place-items: center;
@@ -2538,7 +2501,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--dur-2) var(--ease), filter var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+  transition: opacity var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
 /* Focus surfaces these exactly as hover does. Without it they are `opacity: 0`
@@ -2551,7 +2514,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .tile__spotlight:hover {
   opacity: 1;
-  filter: brightness(1.06);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .tile__spotlight:active {
@@ -2560,8 +2523,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .tile__leave {
   position: absolute;
-  bottom: 10px;
-  right: 10px;
+  bottom: var(--inset);
+  right: var(--inset);
   z-index: 3;
   display: grid;
   place-items: center;
@@ -2715,7 +2678,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--media);
   border: none;
   border-radius: var(--r-2);
-  box-shadow: var(--sh-1);
   container: stage / inline-size;
 }
 
@@ -2774,8 +2736,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    <video>). */
 .screen__info {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: var(--inset);
+  left: var(--inset);
   right: calc(180px + var(--s-2));
   display: flex;
   flex-direction: column;
@@ -2819,8 +2781,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .screen__actions {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: var(--inset);
+  right: var(--inset);
   z-index: 3;
   display: flex;
   align-items: center;
@@ -3007,14 +2969,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    rather than the bottom, which used to sit right on top of the bottom-left
    volume pill in these short (121px) tiles. */
 .filmstrip .tile:not(.tile--video) .tile__badge {
-  top: var(--s-1);
-  left: var(--s-1);
+  top: var(--inset);
+  left: var(--inset);
   bottom: auto;
   transform: none;
   padding: 2px var(--s-2);
   background: var(--scrim-media-2);
   border-radius: var(--r-1);
-  max-width: calc(100% - (var(--s-2) * 2));
+  max-width: calc(100% - 2 * var(--inset));
 }
 
 .filmstrip .tile:not(.tile--video) .tile__badge-name {
@@ -3027,14 +2989,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    (so the shrink query below measures available space, not the bar's own
    already-shrunk-to-content width); the bar itself is a plain flex item that
    hugs its content and floats, detached, above the window's bottom edge.
-   68 = the 60px pill + 8 below, with no top padding so the room's own 8px
+   72 = the 64px pill + 8 below, with no top padding so the room's own 8px
    inset is the whole gap above the pill. The buttons share the sidebar self
-   card's 14px baseline; ChevronMenu's snapToControlBar (bottom: 76) opens
+   card's 16px baseline; ChevronMenu's snapToControlBar (bottom: 80) opens
    popovers 8px above the pill. */
 .control-bar-dock {
   position: relative;
   flex-shrink: 0;
-  height: 60px;
+  height: 64px;
   padding: 0;
   display: flex;
   align-items: center;
@@ -3070,10 +3032,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-2);
   /* Its auto min-width would hold it at the buttons' full 72px widths; 0 lets them shrink. */
   min-width: 0;
-  /* 6px like .sidebar__self, so the two bottom cards frame their 48px controls alike. */
+  /* 8px like .sidebar__self, so the two bottom cards frame their 48px controls alike. */
   padding: var(--inset);
   border-radius: var(--r-2);
-  background: var(--panel);
+  background: var(--card);
   --ctrl-chevron-w: 28px;
 }
 
@@ -3088,12 +3050,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: 72px;
   min-width: var(--ctrl-chevron-w);
   container-type: inline-size;
-  /* Nested inside the 12px card with 6px inset padding: 12 - 6 = 6px concentric curve */
+  /* Nested inside the 14px card with 8px inset padding: 14 - 8 = 6px concentric curve */
   border-radius: var(--r-1);
   border: none;
   background: var(--veil-1);
   color: var(--text-sub);
-  transition-property: background, color, border-color, transform, filter, opacity, gap;
+  transition-property: background, color, border-color, transform, opacity, gap;
   transition-duration: var(--dur-1);
   transition-timing-function: var(--ease);
 }
@@ -3108,10 +3070,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .ctrl-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
   background: var(--veil-2);
   color: var(--text-sub);
-  filter: brightness(1.12);
 }
 
 .ctrl-btn:active:not(:disabled) {
@@ -3191,11 +3151,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
      the inner 72px button shrinks at the exact same absolute pixel rate as 
      standalone buttons, hitting the 56px fade threshold simultaneously. */
   flex-shrink: 0.72;
-  transition: transform var(--dur-1) var(--ease);
-}
-
-.ctrl-group:hover {
-  transform: translateY(-2px);
 }
 
 .ctrl-group>.ctrl-btn {
@@ -3203,13 +3158,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-right: none;
 }
 
-/* Inside a group the per-button lift is disabled (the group lifts as one)… */
-.ctrl-group>.ctrl-btn:hover:not(:disabled) {
-  transform: none;
-}
-
-/* …but press feedback must be re-asserted AFTER the rule above — that
-   hover rule outranks the base .ctrl-btn:active and would eat the press. */
+/* A gentler press than a standalone button, since the chevron beside it stays put. */
 .ctrl-group>.ctrl-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
@@ -3225,7 +3174,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border: none;
   /* Explicitly draw the dividing line on the chevron's left edge — the deck's
      own chrome color, so it reads as a gap. */
-  border-left: 1px solid var(--panel);
+  border-left: 1px solid var(--card);
   background: var(--veil-1);
   color: var(--dim);
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
@@ -3260,7 +3209,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   z-index: var(--z-dropdown);
   display: flex;
   flex-direction: column;
-  padding: var(--s-3);
+  padding: var(--inset);
 }
 
 .audio-menu__select {
@@ -3269,7 +3218,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
   background: var(--veil-1);
   color: var(--text);
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
 }
 
 
@@ -3532,24 +3481,24 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-1);
-  padding: 6px var(--s-2);
+  padding: var(--s-2);
   background: var(--card);
   border-radius: var(--r-2) var(--r-2) 0 0;
-  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .bento-tabs__pills {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s-1);
 }
 
 .bento-tab {
   display: inline-flex;
   align-items: center;
   gap: var(--s-1);
-  padding: 4px 10px;
+  height: var(--h-2);
+  padding: 0 var(--s-2);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
   color: var(--dim);
@@ -3568,22 +3517,24 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .bento-tab--active {
-  color: var(--on-accent);
-  background: var(--orange);
-  border-color: var(--orange);
+  color: var(--text);
+  background: var(--float);
+  border-color: transparent;
 }
 
 .bento-tabs__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s-1);
 }
 
 .bento-tab-popout {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 6px;
+  min-width: var(--h-2);
+  height: var(--h-2);
+  padding: 0 var(--s-1);
   color: var(--fade);
   background: transparent;
   border: none;
@@ -3644,7 +3595,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 6px;
+  /* A header control like the tabs, so a tab-less header row keeps the tabbed height. */
+  min-width: var(--h-2);
+  height: var(--h-2);
+  padding: 0 var(--s-1);
   color: var(--fade);
   background: transparent;
   border: none;
@@ -3677,7 +3631,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .bento-snap-ghost--split-top,
 .bento-snap-ghost--split-bottom {
-  background: color-mix(in srgb, var(--orange) 12%, rgba(0, 0, 0, 0.4));
+  background: color-mix(in srgb, var(--orange) 12%, var(--scrim));
   box-shadow: inset 0 0 0 2px var(--orange);
 }
 
@@ -3689,7 +3643,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   right: 0;
   height: 3px;
   background: var(--orange);
-  box-shadow: 0 0 10px var(--orange);
 }
 
 .bento-snap-ghost--split-bottom::before {
@@ -3700,27 +3653,26 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   right: 0;
   height: 3px;
   background: var(--orange);
-  box-shadow: 0 0 10px var(--orange);
 }
 
 .bento-snap-ghost--tab-merge {
-  background: color-mix(in srgb, var(--orange) 8%, rgba(0, 0, 0, 0.5));
+  background: color-mix(in srgb, var(--orange) 8%, var(--scrim));
   box-shadow: inset 0 0 0 2px var(--orange);
 }
 
 .bento-snap-ghost__tab-bar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  background: rgba(0, 0, 0, 0.5);
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  background: var(--scrim);
   border-bottom: 1px solid color-mix(in srgb, var(--orange) 30%, transparent);
 }
 
 .bento-snap-ghost__pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: var(--s-1) var(--s-2);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
   color: var(--dim);
@@ -3731,8 +3683,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .bento-snap-ghost__pill--new {
   color: var(--on-accent);
   background: var(--orange);
-  font-weight: 600;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--orange) 50%, transparent);
+  font-weight: var(--fw-2);
 }
 
 .bento-snap-ghost__center {
@@ -3746,36 +3697,27 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .bento-snap-ghost__badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-3);
   font-size: var(--fs-1);
-  font-weight: 600;
+  font-weight: var(--fw-2);
   color: var(--on-accent);
   background: color-mix(in srgb, var(--orange) 90%, black);
   border: 1px solid var(--orange);
-  border-radius: 9999px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  letter-spacing: 0.02em;
+  border-radius: var(--r-1);
+  box-shadow: var(--sh-1);
 }
 
 /* The log needs its own positioning context for the jump-to-latest pill, and
-   its own clip: the scroll container reaches the panel's top edge, so without
-   one its scrollbar runs straight through the rounded top corners as a square
-   bar. Clipping here rather than with `overflow: hidden` on .chat-panel itself,
-   which would also cut the divider hanging in the gutter beside it. */
+   its own clip rather than `overflow: hidden` on .chat-panel itself, which
+   would also cut the divider hanging in the gutter beside it. It sits under the
+   tabs row, so it never meets the panel's rounded top. */
 .chat-panel__log {
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
-  border-radius: var(--r-2) var(--r-2) 0 0;
   overflow: hidden;
-}
-
-/* With the search bar open the log no longer meets the panel's top corners, so
-   rounding it would curve the scrollbar away mid-panel instead of at the edge. */
-.chat-search + .chat-panel__log {
-  border-radius: 0;
 }
 
 .chat-panel__scroll {
@@ -3796,8 +3738,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .chat-panel__tabs {
   display: flex;
-  border-radius: var(--r-2) var(--r-2) 0 0;
-  background: var(--panel);
+  gap: var(--s-1);
+  padding: var(--inset);
+  background: transparent;
 }
 
 .chat-tab {
@@ -3807,18 +3750,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 30px;
-  padding: 0 var(--s-3);
-  /* The row meets the panel's rounded top, which does not clip, so each fill carries the corners itself. */
-  border-radius: var(--r-2) var(--r-2) 0 0;
+  height: var(--h-2);
+  padding: 0 var(--s-2);
+  border-radius: var(--r-1);
   color: var(--dim);
   font-size: var(--fs-1);
   /* One weight in both states, so switching never shifts the label. */
   font-weight: var(--fw-1);
-}
-
-.chat-tab:focus-visible {
-  border-radius: var(--r-2) var(--r-2) 0 0;
 }
 
 .chat-tab:hover,
@@ -3831,7 +3769,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-tab--active {
-  background: var(--card);
+  background: var(--float);
 }
 
 .chat-tab__label {
@@ -3863,10 +3801,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: 16px;
   margin-left: var(--s-1);
   padding: 0 var(--s-1);
-  border-radius: 9999px;
+  border-radius: var(--r-pill);
   background: var(--active-bg);
   color: var(--active-text);
-  font-size: 10px;
+  font-size: var(--fs-0);
   font-weight: var(--fw-2);
   line-height: 16px;
   text-align: center;
@@ -3902,7 +3840,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   --chat-font-scale: calc(var(--chat-font-size, 14) / 13);
   --chat-text: calc(13px * var(--chat-font-scale));
   --chat-indent: calc(24px * var(--chat-font-scale) + var(--s-2));
-  --chat-inset: 14px;
+  --chat-inset: var(--s-3);
   /* A whisper card's padding: what keeps its edge 8px in from the panel. */
   --chat-card-pad: calc(var(--chat-inset) - var(--s-2));
   /* The panel's own font-size exists only so the compact query below, written in
@@ -4015,7 +3953,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-msg__time {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: calc(10px * var(--chat-font-scale));
+  font-size: calc(var(--fs-0) * var(--chat-font-scale));
   flex-shrink: 0;
   margin-left: auto;
 }
@@ -4149,11 +4087,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-day-sep__label {
-  font-size: calc(10px * var(--chat-font-scale));
+  font-size: calc(var(--fs-1) * var(--chat-font-scale));
   font-weight: var(--fw-2);
   color: var(--dim);
-  text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
 }
 
 /* ── Reply chip ───────────────────────────────────────────── */
@@ -4225,7 +4161,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-jump-pill:hover {
-  filter: brightness(1.08);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 /* ── In-panel search ──────────────────────────────────────── */
@@ -4244,7 +4180,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-search__count {
-  font-size: calc(10px * var(--chat-font-scale));
+  font-size: calc(var(--fs-0) * var(--chat-font-scale));
   color: var(--dim);
   white-space: nowrap;
   flex-shrink: 0;
@@ -4428,7 +4364,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-msg__undelivered {
-  font-size: calc(10px * var(--chat-font-scale));
+  font-size: calc(var(--fs-1) * var(--chat-font-scale));
   color: var(--dim);
 }
 
@@ -4514,11 +4450,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .plus-menu__label {
   padding: var(--s-1) var(--s-2) 0;
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   font-weight: var(--fw-2);
   color: var(--dim);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 .plus-menu .menu-item:disabled {
@@ -4684,11 +4618,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .whisper-label {
-  font-size: calc(10px * var(--chat-font-scale));
+  font-size: calc(var(--fs-1) * var(--chat-font-scale));
   font-weight: var(--fw-2);
   color: var(--dim);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 .whisper-grid {
@@ -5219,7 +5151,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: 100%;
   max-height: 100%;
   min-height: 0;
-  padding: var(--s-3);
+  padding: var(--s-2);
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
@@ -5240,15 +5172,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    scrollbar appears (they did, and hovering a tile in a nearly-full panel
    could trigger it — see the tile's no-growth hover below).
 
-   Pulling the right edge out by the panel's WHOLE right padding (--s-3, not
+   Pulling the right edge out by the panel's WHOLE right padding (--s-2, not
    just --scrollbar-w) is what puts the bar on the edge instead of floating it
-   --s-3 inboard: same shape as .chat-panel__scroll inside .chat-panel__log,
+   --s-2 inboard: same shape as .chat-panel__scroll inside .chat-panel__log,
    where the scroll container reaches the panel edge and the panel's own
    `overflow: hidden` clips the bar to the --r-2 corner rather than letting it
    run through it square. The padding-right hands that space back to the
    CONTENT, since the gutter is carved out of this element's own padding box:
-   `--s-3 − --scrollbar-w` of padding plus the 3px gutter re-inset the grid by
-   exactly --s-3 on the right, matching the left. This is why --scrollbar-w is a
+   `--s-2 − --scrollbar-w` of padding plus the 3px gutter re-inset the grid by
+   exactly --s-2 on the right, matching the left. This is why --scrollbar-w is a
    token — the compensation has to equal ::-webkit-scrollbar's width exactly or
    it just moves the asymmetry. */
 /* Group chips: one per group, each toggling that whole group on or off
@@ -5266,10 +5198,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .soundboard-panel__banks-wrap {
   position: relative;
   flex: 0 0 auto;
-  margin: calc(-1 * var(--s-3)) calc(-1 * var(--s-3)) 0;
-  /* The panel's corners don't clip, so the band clips the fades to them itself. */
+  margin: 0 calc(-1 * var(--s-2));
   overflow: hidden;
-  border-radius: var(--r-2) var(--r-2) 0 0;
   /* Hoists the scroller's timeline up to these pseudo-elements, which sit outside it. */
   timeline-scope: --banks;
 }
@@ -5318,11 +5248,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .soundboard-panel__banks {
   display: flex;
   align-items: center;
-  /* A .chat-tab's height, so the chip labels sit on the chat tabs' text line. */
-  height: 30px;
+  /* A tile header row: --h-2 controls, --inset (the panel padding) from the panel top, like .chat-tab. */
+  height: var(--h-2);
   gap: var(--s-1);
   overflow-x: auto;
-  padding: 0 var(--s-3);
+  padding: 0 var(--s-2);
   scrollbar-width: none;
   scroll-timeline: --banks x;
 }
@@ -5334,8 +5264,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Two classes: .seg-btn sits later in the file and would win these back. */
 .seg-btn.soundboard-panel__bank {
   flex: 0 0 auto;
-  /* A 23px pill, centred in the 30px band. */
-  padding: var(--s-1) var(--s-2);
+  /* Fills the row (.seg-btn's min-height is --h-2). */
+  padding: 0 var(--s-2);
   border: none;
   background: var(--panel);
   /* Narrower than it reads: the panel's default 280px leaves ~256px of content,
@@ -5453,8 +5383,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-height: 0;
   flex: 1;
   scrollbar-gutter: stable;
-  margin-right: calc(-1 * var(--s-3));
-  padding-right: calc(var(--s-3) - var(--scrollbar-w));
+  margin-right: calc(-1 * var(--s-2));
+  padding-right: calc(var(--s-2) - var(--scrollbar-w));
 }
 
 /* --sb-section-accent is a RUNTIME var injected per section by SoundboardPanel
@@ -5498,10 +5428,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .soundboard-panel__section-label {
   flex: 1;
   min-width: 0;
-  font-size: var(--fs-1);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
   color: var(--sb-section-accent, var(--dim));
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* A launchpad, not a word-cloud: every tile is the same size whatever its clip
@@ -5683,10 +5612,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Both tints step up one on hover, so the tile you're aiming at is fully
-   legible without dropping the at-rest match. This is .ctrl-btn's
-   `filter: brightness(1.12)` expressed as plain colour changes — a filter
-   would re-rasterize the tile (and tint the orange ring with it), where two
-   colour props composite for free. */
+   legible without dropping the at-rest match. The hover is plain colour
+   changes, not a filter: a filter would re-rasterize the tile (and tint the
+   orange ring with it), where two colour props composite for free. */
 .soundboard-panel__tile:hover:not(:disabled) .soundboard-panel__tile-label {
   color: var(--text-sub);
 }
@@ -5769,10 +5697,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .emoji-picker-pop__header {
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   font-weight: var(--fw-2);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--dim);
   padding: var(--s-1) 2px 2px;
   user-select: none;
@@ -6266,9 +6192,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   max-width: calc(100% - var(--s-4) * 2);
 }
 
-/* The lounge has no Control Bar: sit at the height toasts have in a room (.control-bar-dock is 68px). */
+/* The lounge has no Control Bar: sit at the height toasts have in a room (.control-bar-dock is 64px plus the 8px app padding). */
 .main > .toasts {
-  bottom: calc(68px + var(--s-4));
+  bottom: calc(72px + var(--s-4));
 }
 
 .sidebar .toasts {
@@ -6313,7 +6239,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .toast__action:hover {
-  filter: brightness(1.08);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 /* ── File-transfer tray ───────────────────────────────────── */
@@ -6915,7 +6841,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .legal-modal__entry-source {
   display: inline-block;
   margin-top: var(--s-1);
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
 }
 
 /* ── Help tab ─────────────────────────────────────────────── */
@@ -7041,7 +6967,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .settings-note {
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   color: var(--dim);
   line-height: var(--lh-2);
 }
@@ -7277,7 +7203,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .seg-btn--primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .seg-btn__cap {
@@ -7454,9 +7380,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .srcgroup__title {
-  font-size: var(--fs-1);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
   color: var(--dim);
   margin-bottom: var(--s-2);
 }
@@ -7654,7 +7579,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   right: 0;
   bottom: 0;
   height: 60px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.35) 60%, transparent 100%);
+  background: linear-gradient(to top, var(--scrim-media-2) 0%, var(--scrim-edge) 60%, transparent 100%);
   pointer-events: none;
   z-index: -1;
 }
@@ -7668,7 +7593,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   right: 0;
   bottom: 0;
   height: 60px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.25) 60%, transparent 100%);
+  background: linear-gradient(to top, var(--scrim-legibility) 0%, color-mix(in srgb, var(--scrim-legibility) 50%, transparent) 60%, transparent 100%);
   opacity: 0;
   transition: opacity var(--dur-1) var(--ease);
   pointer-events: none;
@@ -7736,7 +7661,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Banner-only override: light text with subtle drop-shadow for legibility over an arbitrary photo. */
 .sidebar__space-header--banner .space-header__name {
   color: var(--block-fg);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 3px var(--scrim-legibility);
 }
 
 .space-header__name--code {
@@ -8177,7 +8102,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .settings-slider-labels {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   font-weight: var(--fw-1);
   color: var(--dim);
   opacity: 0.8;
@@ -8242,12 +8167,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .mic-meter__label {
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   font-weight: var(--fw-2);
   color: var(--dim);
   min-width: 60px;
   text-align: right;
-  letter-spacing: 0.02em;
 }
 
 .unified-sensitivity-slider {
@@ -8355,11 +8279,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .settings-sidebar__title {
-  font-size: var(--fs-1);
+  font-size: var(--fs-2);
   font-weight: var(--fw-2);
   color: var(--text);
-  text-transform: uppercase;
-  letter-spacing: var(--ls-caps);
   padding: var(--s-2) var(--s-3) var(--s-1);
 }
 
@@ -8424,7 +8346,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .settings-sidebar__sub-item {
   width: 100%;
   padding: 2px var(--s-2);
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   color: var(--dim);
   text-align: left;
   border-radius: var(--r-1);
@@ -8631,11 +8553,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 
 .settings-subdivision {
-  font-size: var(--fs-1);
+  font-size: var(--fs-2);
   font-weight: var(--fw-2);
   color: var(--text);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   margin-top: var(--s-1);
   margin-bottom: var(--s-1);
 }
@@ -8654,11 +8574,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border: none;
   padding: var(--s-2) 0;
   cursor: pointer;
-  font-size: var(--fs-1);
+  font-size: var(--fs-2);
   font-weight: var(--fw-2);
   color: var(--text-sub);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   text-align: left;
   transition: color var(--dur-1) var(--ease);
 }
@@ -8866,11 +8784,6 @@ button.space-banner-preview:has(img) {
   border-top: 1px solid var(--border);
 }
 
-/* The download log's lines match the hint-sized size and time beside them. */
-.share-log .mod-row__label {
-  font-size: var(--fs-0);
-}
-
 /* A folder in effect: the download folder always, the shared folder while it is actually being shared. */
 .folder-path--live {
   color: var(--green);
@@ -8888,11 +8801,9 @@ button.space-banner-preview:has(img) {
 
 .soundboard-manager__title {
   margin: 0;
-  font-size: var(--fs-1);
+  font-size: var(--fs-2);
   font-weight: var(--fw-2);
   color: var(--text);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 /* The X/Y counters: bolded so they're legible at a glance. */
@@ -9425,11 +9336,9 @@ body.room-dragging * {
 
 .soundboard-positions__label {
   margin: var(--s-3) 0 var(--s-1);
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   font-weight: var(--fw-2);
   color: var(--dim);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .soundboard-positions__empty {
@@ -9509,7 +9418,7 @@ body.room-dragging * {
 .soundboard-profile__midi-btn,
 .soundboard-profile__midi-clear {
   flex-shrink: 0;
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   padding: 2px var(--s-1);
   height: 24px;
 }
@@ -9809,7 +9718,6 @@ body.room-dragging * {
   font-size: var(--fs-3);
   font-weight: var(--fw-2);
   color: var(--text);
-  letter-spacing: 0.01em;
 }
 
 .avatar-crop-modal__hint {
@@ -10001,7 +9909,7 @@ body.room-dragging * {
 
 .hint {
   color: var(--dim);
-  font-size: var(--fs-0);
+  font-size: var(--fs-1);
   font-weight: var(--fw-1);
 }
 

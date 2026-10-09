@@ -55,7 +55,7 @@ export function InputModeMenu({
             value={pushToTalkKey}
             onChange={onChangePushToTalkKey}
             clearLabel={`${KEYBIND_LABELS.pushToTalkKey} keybind`}
-            modeLabel="PTT Mode"
+            modeLabel="PTT mode"
             conflict={conflictFor('pushToTalkKey')}
           />
         )}

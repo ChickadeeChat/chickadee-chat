@@ -80,7 +80,7 @@ export function EmojiPickerPopover({
       <div ref={scrollableRef} className="emoji-picker-pop__scrollable">
         {isSearching ? (
           <div className="emoji-picker-pop__section">
-            <div className="emoji-picker-pop__header">Search Results</div>
+            <div className="emoji-picker-pop__header">Search results</div>
             {searchResults.length > 0 ? (
               <div className="emoji-picker-pop__grid">
                 {searchResults.map((emoji, idx) => {

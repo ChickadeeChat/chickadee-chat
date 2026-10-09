@@ -65,7 +65,7 @@ describe('InputModeMenu', () => {
 
     expect(queryByText(/Voice hold time/)).toBeNull();
     expect(queryByText(/Threshold —/)).toBeNull();
-    expect(getByText('PTT Mode')).not.toBeNull();
+    expect(getByText('PTT mode')).not.toBeNull();
     expect(baseElement.querySelector('.kb-control')).not.toBeNull();
   });
 

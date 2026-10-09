@@ -12,9 +12,9 @@ import { SECTIONS, TAB_LABELS, getSearchResults, sectionTitle } from './settings
 // Sidebar nav structure: two titled groups of tabs. Labels come from TAB_LABELS
 // (also used by the search breadcrumbs) so the two can't drift apart.
 const NAV_SECTIONS: { title: string; tabs: { id: TabId; icon: typeof User }[] }[] = [
-  { title: 'User Settings', tabs: [{ id: 'profile', icon: User }] },
+  { title: 'User settings', tabs: [{ id: 'profile', icon: User }] },
   {
-    title: 'App Settings',
+    title: 'App settings',
     tabs: [
       { id: 'audio', icon: Mic },
       { id: 'video', icon: Video },

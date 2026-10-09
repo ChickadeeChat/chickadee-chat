@@ -94,7 +94,7 @@ export function VideoMenu({
           </button>
         </div>
 
-        <div className="label" style={{ marginBottom: 'var(--s-1)' }}>{camera ? 'Resolution' : 'Max Resolution'}</div>
+        <div className="label" style={{ marginBottom: 'var(--s-1)' }}>{camera ? 'Resolution' : 'Max resolution'}</div>
         <CustomSelect
           value={resolution}
           onChange={camera ? onChangeCameraResolution : onChangeScreenResolution}
@@ -102,7 +102,7 @@ export function VideoMenu({
           className="settings-device-select"
         />
 
-        <div className="label" style={{ marginTop: 'var(--s-2)', marginBottom: 'var(--s-1)' }}>{camera ? 'Framerate' : 'Max Framerate'}</div>
+        <div className="label" style={{ marginTop: 'var(--s-2)', marginBottom: 'var(--s-1)' }}>{camera ? 'Framerate' : 'Max framerate'}</div>
         <CustomSelect
           value={framerate}
           onChange={camera ? onChangeCameraFramerate : onChangeScreenFramerate}

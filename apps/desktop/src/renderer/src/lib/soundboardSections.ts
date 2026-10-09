@@ -317,5 +317,5 @@ export function filterSoundboardSections(sections: SoundboardSection[], query: s
       tiles.push(tile);
     }
   }
-  return tiles.length > 0 ? [{ key: 'search', label: 'Search Results', tiles }] : [];
+  return tiles.length > 0 ? [{ key: 'search', label: 'Search results', tiles }] : [];
 }

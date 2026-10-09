@@ -44,7 +44,7 @@ export function AudioDeviceMenu({
   return (
     <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={280} className="audio-menu menu-surface" snapToControlBar={true}>
         <div className="label">
-          {isInput ? 'Input Device' : 'Output Device'}
+          {isInput ? 'Input device' : 'Output device'}
         </div>
         <CustomSelect
           value={selectedDeviceId}
@@ -53,7 +53,7 @@ export function AudioDeviceMenu({
         />
 
         <div className="label" style={{ marginTop: 'var(--s-2)' }}>
-          {isInput ? `Mic Volume — ${volumePct}%` : `Output Volume — ${volumePct}%`}
+          {isInput ? `Mic volume — ${volumePct}%` : `Output volume — ${volumePct}%`}
         </div>
         <SettingsSlider
           min={0}
@@ -77,7 +77,7 @@ export function AudioDeviceMenu({
           value={keybindValue}
           onChange={onChangeKeybind}
           clearLabel={`${KEYBIND_LABELS[side.key]} keybind`}
-          modeLabel={isInput ? 'Mute Mode' : 'Deafen Mode'}
+          modeLabel={isInput ? 'Mute mode' : 'Deafen mode'}
           conflict={conflictFor(side.key)}
         />
 

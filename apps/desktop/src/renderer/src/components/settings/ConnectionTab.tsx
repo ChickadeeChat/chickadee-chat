@@ -167,7 +167,7 @@ export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.
       <hr className="settings-divider" />
 
       <SettingsDisclosure
-        label="Advanced Connection Settings"
+        label="Advanced connection settings"
         sectionIds={ADVANCED_SECTIONS}
         openSectionId={openSectionId}
       >

@@ -9,7 +9,7 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
     items: [
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
       ['Invite friends', 'Click the Space banner and use the copy button, or right-click the banner → Copy Space Code.'],
-      ['Make a room', 'Use the + beside ROOMS. Every member can make one room; the Space Owner manages them all.'],
+      ['Make a room', 'Use the + beside Rooms. Every member can make one room; the Space Owner manages them all.'],
       ['Find a setting', 'Open Settings from the cog at the bottom of the sidebar (or Ctrl+,) and type in its search box.'],
     ],
   },
@@ -41,7 +41,7 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
       ['Space and room chat', 'Space chat reaches the whole Space, room chat only your room. Toggle the panel from the title bar.'],
       ['Images', 'Paste an image, drop it on the chat, or use the + button by the message box.'],
       ['Replies and mentions', 'Hover a message to reply to it; type @ to mention someone. Ctrl+F searches the chat.'],
-      ['Whispers', 'Message one or a few people privately: click or right-click someone in USERS, use + → Whisper to, open the Whispers tab, or type /w to pick someone (on the Room tab, someone in your room). /r answers the last whisper. Messages and whispers are end-to-end encrypted, so the server relaying them can’t read them; reactions, names, statuses and who talks to whom are not encrypted.'],
+      ['Whispers', 'Message one or a few people privately: click or right-click someone in Users, use + → Whisper to, open the Whispers tab, or type /w to pick someone (on the Room tab, someone in your room). /r answers the last whisper. Messages and whispers are end-to-end encrypted, so the server relaying them can’t read them; reactions, names, statuses and who talks to whom are not encrypted.'],
       ['Reactions', 'The React button in the control bar floats an emoji over your tile.'],
       ['Read aloud', 'Have messages spoken in Settings → Chat → Text-to-Speech.'],
     ],
@@ -50,7 +50,7 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
     title: 'Files',
     icon: FolderUp,
     items: [
-      ['Send files', 'Drop files onto a name in USERS, or use the send button that appears on hover. Up to 32 at once.'],
+      ['Send files', 'Drop files onto a name in Users, or use the send button that appears on hover. Up to 32 at once.'],
       ['Trusted senders', 'Right-click someone → Trusted File Sender to accept their files without a prompt.'],
       ['Shared folder', 'Share a folder in Settings → File Sharing; others browse it from the folder button on your name.'],
       ['Speed limits', 'Cap upload and download speed in Settings → File Sharing.'],
@@ -62,8 +62,8 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
     items: [
       ['Open it', 'Click the music note in the title bar while you are in a room.'],
       ['Play a sound', 'Click a tile and everyone in the room hears it.'],
-      ['Add your own', 'The gear in the panel opens the Sound Catalog, where you add clips.'],
-      ['Hotkeys and MIDI', 'Bind keys or MIDI pads in Settings → Soundboard → Trigger Positions.'],
+      ['Add your own', 'The gear in the panel opens the Sound catalog, where you add clips.'],
+      ['Hotkeys and MIDI', 'Bind keys or MIDI pads in Settings → Soundboard → Trigger positions.'],
       ['Too noisy?', 'Right-click someone → Mute soundboard.'],
     ],
   },

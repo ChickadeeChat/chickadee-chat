@@ -130,7 +130,7 @@ export function SpaceModerationTab({
       </SettingsRow>
 
       <hr className="settings-divider" />
-      <SettingsSection id="space-section-bans" title="Banned Users" />
+      <SettingsSection id="space-section-bans" title="Banned users" />
 
       {bannedUsers.length === 0 ? (
         <SettingsRow

@@ -129,7 +129,7 @@ export function RoomGeneralTab({
       })}
 
       <hr className="settings-divider" />
-      <SettingsSection id="room-section-device" title="This Device" />
+      <SettingsSection id="room-section-device" title="This device" />
 
       <SettingsRow
         label="Chat history"
