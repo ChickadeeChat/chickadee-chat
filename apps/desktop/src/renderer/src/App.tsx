@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Play } from 'lucide-react';
+import { Play, Layers, SplitSquareVertical } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
@@ -1090,6 +1090,7 @@ export function App(): React.JSX.Element {
           onToggleMic={voice.toggleMute}
           deafened={deafened}
           onToggleDeafen={voice.toggleDeafen}
+          onAudioMenu={menus.openMenu}
           arrivedUserIds={arrivedUserIds}
           mutedUserIds={mutedUserIds}
           onTogglePeerMute={togglePeerMuteByUserId}
@@ -1138,60 +1139,79 @@ export function App(): React.JSX.Element {
                 onStartDrag={startBentoDrag}
               />
 
-              {theater ? (
-                <div className="presentation">
-                  <div className="stage" data-count={1}>
-                    {stageStream ? (
-                      <ScreenView
-                        key={`stage-${spotlightHolderId}`}
-                        displayName={stageName}
-                        isSelf={isSelfStage}
-                        kind={spotlightKind ?? 'screen'}
-                        stream={stageStream}
-                        windowVisible={mediaVisible}
-                        watcherNames={isSelfStage ? selfWatcherNames : undefined}
-                        screenAudioLevel={isRemoteScreenStage ? stageScreenAudioLevel : undefined}
-                        onScreenAudioVolumeChange={
-                          isRemoteScreenStage && stagePeer
-                            ? (v) => handleScreenVolumeChange(stagePeer.id, v)
-                            : undefined
-                        }
-                        onToggleScreenAudioMute={
-                          isRemoteScreenStage && stagePeer ? () => toggleScreenMute(stagePeer.id) : undefined
-                        }
-                        onLeave={!isSelfStage && stageUserId ? () => leaveVideo(stageUserId) : undefined}
-                        fillScreen={fillScreenState.fillScreen}
-                        onToggleFillScreen={fillScreenState.toggleFillScreen}
-                        selfMuted={!micButtonOn}
-                        selfDeafened={deafened}
-                      />
-                    ) : (
-                      <div className="screen stage__placeholder">
-                        <div className="stage__placeholder-body">
-                          <div className="avatar avatar--lg" style={stageAvatarUrl ? undefined : { background: stagePlaceholderColor, color: contrastInk(stagePlaceholderColor) }}>
-                            {stageAvatarUrl ? <img src={stageAvatarUrl} alt={stageName} /> : initialOf(stageName)}
+              <div className="room-column">
+                {theater ? (
+                  <div className="presentation">
+                    <div className="stage" data-count={1}>
+                      {stageStream ? (
+                        <ScreenView
+                          key={`stage-${spotlightHolderId}`}
+                          displayName={stageName}
+                          isSelf={isSelfStage}
+                          kind={spotlightKind ?? 'screen'}
+                          stream={stageStream}
+                          windowVisible={mediaVisible}
+                          watcherNames={isSelfStage ? selfWatcherNames : undefined}
+                          screenAudioLevel={isRemoteScreenStage ? stageScreenAudioLevel : undefined}
+                          onScreenAudioVolumeChange={
+                            isRemoteScreenStage && stagePeer
+                              ? (v) => handleScreenVolumeChange(stagePeer.id, v)
+                              : undefined
+                          }
+                          onToggleScreenAudioMute={
+                            isRemoteScreenStage && stagePeer ? () => toggleScreenMute(stagePeer.id) : undefined
+                          }
+                          onLeave={!isSelfStage && stageUserId ? () => leaveVideo(stageUserId) : undefined}
+                          fillScreen={fillScreenState.fillScreen}
+                          onToggleFillScreen={fillScreenState.toggleFillScreen}
+                          selfMuted={!micButtonOn}
+                          selfDeafened={deafened}
+                        />
+                      ) : (
+                        <div className="screen stage__placeholder">
+                          <div className="stage__placeholder-body">
+                            <div className="avatar avatar--lg" style={stageAvatarUrl ? undefined : { background: stagePlaceholderColor, color: contrastInk(stagePlaceholderColor) }}>
+                              {stageAvatarUrl ? <img src={stageAvatarUrl} alt={stageName} /> : initialOf(stageName)}
+                            </div>
+                            <p>{stageName} is streaming</p>
+                            {stageUserId && (
+                              <button className="btn btn--primary" onClick={() => joinVideo(stageUserId)}>
+                                <Play size={15} strokeWidth={2.5} fill="currentColor" /> Watch
+                              </button>
+                            )}
                           </div>
-                          <p>{stageName} is streaming</p>
-                          {stageUserId && (
-                            <button className="btn btn--primary" onClick={() => joinVideo(stageUserId)}>
-                              <Play size={15} strokeWidth={2.5} fill="currentColor" /> Watch
-                            </button>
-                          )}
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
+                    <ul className="filmstrip" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>{tiles}</ul>
+                    {!compactMode && toasts}
                   </div>
-                  <ul className="filmstrip" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>{tiles}</ul>
-                  {!compactMode && toasts}
-                </div>
-              ) : (
-                <div className="room">
-                  <ul className="grid" data-count={Math.min(totalInRoom, currentRoomCap)}>
-                    {tiles}
-                  </ul>
-                  {!compactMode && toasts}
-                </div>
-              )}
+                ) : (
+                  <div className="room">
+                    <ul className="grid" data-count={Math.min(totalInRoom, currentRoomCap)}>
+                      {tiles}
+                    </ul>
+                    {!compactMode && toasts}
+                  </div>
+                )}
+
+                <ControlBar
+                  cameraEnabled={mesh.cameraEnabled}
+                  onToggleCamera={mesh.toggleCamera}
+                  sharingScreen={mesh.sharingScreen}
+                  onToggleShare={() => {
+                    menus.close();
+                    mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
+                  }}
+                  reactionsOff={roomReactionsOff}
+                  onLeave={leaveRoom}
+                  onMenu={menus.openMenu}
+                  onMouseEnterReact={menus.cancelReactionCloseTimeout}
+                  onMouseLeaveReact={menus.startReactionCloseTimeout}
+                  fillScreen={fillScreenState.fillScreen}
+                  menuOpen={menus.open != null}
+                />
+              </div>
 
               <BentoSlotView
                 columns={bentoLayout.right}
@@ -1205,85 +1225,42 @@ export function App(): React.JSX.Element {
 
               {bentoDrag?.ghost && (
                 <div
-                  className="bento-snap-ghost"
+                  className={`bento-snap-ghost bento-snap-ghost--${bentoDrag.action ?? 'default'}`}
                   style={{
                     left: `${bentoDrag.ghost.left}px`,
                     top: `${bentoDrag.ghost.top}px`,
                     width: `${bentoDrag.ghost.width}px`,
                     height: `${bentoDrag.ghost.height}px`,
                   }}
-                />
+                >
+                  {bentoDrag.action === 'tab-merge' ? (
+                    <>
+                      <div className="bento-snap-ghost__tab-bar">
+                        <span className="bento-snap-ghost__pill">
+                          {bentoDrag.target === 'chat' ? 'Chat' : 'Soundboard'}
+                        </span>
+                        <span className="bento-snap-ghost__pill bento-snap-ghost__pill--new">
+                          + {bentoDrag.dragged === 'chat' ? 'Chat' : 'Soundboard'}
+                        </span>
+                      </div>
+                      <div className="bento-snap-ghost__center">
+                        <span className="bento-snap-ghost__badge">
+                          <Layers size={13} /> Combine into tabs
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="bento-snap-ghost__center">
+                      <span className="bento-snap-ghost__badge">
+                        <SplitSquareVertical size={13} />
+                        {bentoDrag.action === 'split-top' ? 'Split Top (50/50)' : 'Split Bottom (50/50)'}
+                      </span>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
-            <ControlBar
-              micEnabled={micButtonOn}
-              hasMic={!mesh.micFailed}
-              onToggleMic={voice.toggleMute}
-              onMenu={menus.openMenu}
-              cameraEnabled={mesh.cameraEnabled}
-              onToggleCamera={mesh.toggleCamera}
-              sharingScreen={mesh.sharingScreen}
-              onToggleShare={() => {
-                menus.close();
-                mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
-              }}
-              reactionsOff={roomReactionsOff}
-              onLeave={leaveRoom}
-              deafened={deafened}
-              onToggleDeafen={voice.toggleDeafen}
-              onMouseEnterReact={menus.cancelReactionCloseTimeout}
-              onMouseLeaveReact={menus.startReactionCloseTimeout}
-              fillScreen={fillScreenState.fillScreen}
-              menuOpen={menus.open != null}
-            />
-
-            {menus.open?.menu === 'input' && (
-              <AudioDeviceMenu
-                mode="input"
-                devices={devices.inputs}
-                onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
-                onClose={menus.close}
-                anchorRect={menus.open.anchor}
-              />
-            )}
-            {menus.open?.menu === 'output' && (
-              <AudioDeviceMenu
-                mode="output"
-                devices={devices.outputs}
-                onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
-                onClose={menus.close}
-                anchorRect={menus.open.anchor}
-              />
-            )}
-            {menus.open?.menu === 'inputMode' && (
-              <InputModeMenu
-                onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
-                onClose={menus.close}
-                anchorRect={menus.open.anchor}
-              />
-            )}
-            {menus.open?.menu === 'video' && (
-              <VideoMenu
-                onOpenVideoSettings={() => { menus.close(); openSettings('video'); }}
-                onClose={menus.close}
-                anchorRect={menus.open.anchor}
-                hasCamera={cameraAvailable}
-                onNoCamera={() => {
-                  showToast('No camera detected.');
-                  menus.close();
-                }}
-              />
-            )}
-            {menus.open?.menu === 'reaction' && (
-              <ReactionPopover
-                onReact={chat.react}
-                onClose={menus.close}
-                anchorRect={menus.open.anchor}
-                onMouseEnter={menus.handleReactionPopoverEnter}
-                onMouseLeave={menus.startReactionCloseTimeout}
-              />
-            )}
           </>
         ) : (
           <div className="content-area">
@@ -1325,6 +1302,53 @@ export function App(): React.JSX.Element {
         {!inRoom && !compactMode && toasts}
       </div>
       </div>
+
+      {menus.open?.menu === 'input' && (
+        <AudioDeviceMenu
+          mode="input"
+          devices={devices.inputs}
+          onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
+          onClose={menus.close}
+          anchorRect={menus.open.anchor}
+        />
+      )}
+      {menus.open?.menu === 'output' && (
+        <AudioDeviceMenu
+          mode="output"
+          devices={devices.outputs}
+          onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
+          onClose={menus.close}
+          anchorRect={menus.open.anchor}
+        />
+      )}
+      {menus.open?.menu === 'inputMode' && (
+        <InputModeMenu
+          onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
+          onClose={menus.close}
+          anchorRect={menus.open.anchor}
+        />
+      )}
+      {menus.open?.menu === 'video' && (
+        <VideoMenu
+          onOpenVideoSettings={() => { menus.close(); openSettings('video'); }}
+          onClose={menus.close}
+          anchorRect={menus.open.anchor}
+          hasCamera={cameraAvailable}
+          onNoCamera={() => {
+            showToast('No camera detected.');
+            menus.close();
+          }}
+        />
+      )}
+      {menus.open?.menu === 'reaction' && (
+        <ReactionPopover
+          onReact={chat.react}
+          onClose={menus.close}
+          anchorRect={menus.open.anchor}
+          onMouseEnter={menus.handleReactionPopoverEnter}
+          onMouseLeave={menus.startReactionCloseTimeout}
+        />
+      )}
 
       {pickerOpen && (
         <Suspense fallback={null}>

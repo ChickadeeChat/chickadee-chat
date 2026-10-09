@@ -6,10 +6,11 @@ export type BarMenu = 'input' | 'output' | 'inputMode' | 'video' | 'reaction';
 export function useControlBarMenus(inRoom: boolean) {
   const [open, setOpen] = useState<{ menu: BarMenu; anchor: DOMRect } | null>(null);
 
-  // The bar exists only in a room; a menu left open across a leave would pop back
-  // up at its old anchor on the next join.
+  // Leaving a room closes any open menu so it doesn't pop back up on the next join.
+  const wasInRoom = useRef(inRoom);
   useEffect(() => {
-    if (!inRoom) setOpen(null);
+    if (wasInRoom.current && !inRoom) setOpen(null);
+    wasInRoom.current = inRoom;
   }, [inRoom]);
 
   const menuOpen = open !== null;

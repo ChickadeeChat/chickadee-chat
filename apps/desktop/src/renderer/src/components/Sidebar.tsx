@@ -43,6 +43,7 @@ interface SidebarProps {
   onToggleMic: () => void;
   deafened: boolean;
   onToggleDeafen: () => void;
+  onAudioMenu?: (menu: 'input' | 'output', rect: DOMRect) => void;
   /** Stable userIds of peers who just arrived (drives the transient USERS-row highlight). */
   arrivedUserIds: Set<string>;
   /** Stable userIds of peers we've silenced (drives the compact avatar mute overlay). */
@@ -110,6 +111,7 @@ export function Sidebar({
   amOwner = false,
   onUserContextMenu,
   footer,
+  onAudioMenu,
 }: SidebarProps): React.JSX.Element {
   // Our own entry in the room we are in.
   const self = useSelfUser();
@@ -156,7 +158,8 @@ export function Sidebar({
 
   return (
     <nav className={`sidebar${mini ? ' sidebar--mini' : ''}`} ref={navRef}>
-      <SpaceSwitcher
+      <div className="sidebar__card">
+        <SpaceSwitcher
         mini={mini}
         onExpand={toggleSidebarRail}
         spaces={spaces}
@@ -234,6 +237,7 @@ export function Sidebar({
       </div>
 
       {footer}
+      </div>
 
       <SidebarSelf
         online={online}
@@ -246,6 +250,8 @@ export function Sidebar({
         inRoom={currentRoomId !== null}
         onLeaveRoom={leaveRoom}
         isOwner={amOwner}
+        onAudioMenu={onAudioMenu}
+        mini={mini}
       />
 
       {menu && menuRoom && (

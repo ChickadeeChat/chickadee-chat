@@ -85,17 +85,32 @@
 
   /* ── Ultra-Lean primitives ────────────────────────────────── */
 
-  /* Radius */
-  --r-1: 4px;
+  /* Radius: concentric formula where --inset is the parallel corner gap */
+  --r-1: 6px;
   --r-2: 12px;
+  --inset: calc(var(--r-2) - var(--r-1));
+  --r-pill: 9999px;
+
+  /* Control Heights ladder */
+  --h-1: 24px;
+  --h-2: 32px;
+  --h-3: 48px;
 
   /* Spacing */
+  --s-0: 2px;
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
   --s-4: 16px;
   --s-5: 20px;
   --s-6: 24px;
+
+  /* Accent tints */
+  --accent-wash: color-mix(in srgb, var(--orange) 10%, transparent);
+  --accent-tint: color-mix(in srgb, var(--orange) 20%, transparent);
+
+  /* Tracking */
+  --ls-caps: 0.08em;
 
   /* Type */
   --font-base: 'Outfit', -apple-system, system-ui, sans-serif;
@@ -185,6 +200,8 @@
 .accent-scope {
   --active-bg: var(--orange);
   --active-text: var(--on-accent);
+  --accent-wash: color-mix(in srgb, var(--orange) 10%, transparent);
+  --accent-tint: color-mix(in srgb, var(--orange) 20%, transparent);
 }
 
 :root[data-theme="dark"] .accent-scope {

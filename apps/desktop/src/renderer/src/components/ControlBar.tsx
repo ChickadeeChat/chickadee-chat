@@ -1,16 +1,12 @@
 import { useEffect } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Mic,
-  MicOff,
   Video,
   VideoOff,
   ScreenShare,
   ScreenShareOff,
   PhoneOff,
   AlertTriangle,
-  Headphones,
-  HeadphoneOff,
   ChevronUp,
   Smile,
 } from 'lucide-react';
@@ -21,9 +17,9 @@ import { useTransmitting } from '../hooks/useTransmitting';
 import { cycleInputMode } from '../hooks/useVoiceGate';
 import type { BarMenu } from '../hooks/useControlBarMenus';
 
-type ButtonState = 'default' | 'active' | 'leave' | 'fade' | 'danger';
+export type ButtonState = 'default' | 'active' | 'leave' | 'fade' | 'danger';
 
-function ControlButton({
+export function ControlButton({
   icon: Icon,
   label,
   state = 'default',
@@ -69,9 +65,9 @@ function InputModeButton(props: Omit<Parameters<typeof ControlButton>[0], 'speak
 }
 
 interface ControlBarProps {
-  micEnabled: boolean;
-  hasMic: boolean;
-  onToggleMic: () => void;
+  micEnabled?: boolean;
+  hasMic?: boolean;
+  onToggleMic?: () => void;
   onMenu: (menu: BarMenu, rect: DOMRect) => void;
   cameraEnabled: boolean;
   onToggleCamera: () => void;
@@ -80,8 +76,8 @@ interface ControlBarProps {
   /** The room's settings switch reactions off: the button stays, disabled, and says why. */
   reactionsOff: boolean;
   onLeave: () => void;
-  deafened: boolean;
-  onToggleDeafen: () => void;
+  deafened?: boolean;
+  onToggleDeafen?: () => void;
   onMouseEnterReact?: () => void;
   onMouseLeaveReact?: () => void;
   /** Fill screen (toggled from the stage video itself) puts the dock into floating/auto-hide mode. */
@@ -91,9 +87,6 @@ interface ControlBarProps {
 }
 
 export function ControlBar({
-  micEnabled,
-  hasMic,
-  onToggleMic,
   onMenu,
   cameraEnabled,
   onToggleCamera,
@@ -101,8 +94,6 @@ export function ControlBar({
   onToggleShare,
   reactionsOff,
   onLeave,
-  deafened,
-  onToggleDeafen,
   onMouseEnterReact,
   onMouseLeaveReact,
   fillScreen,
@@ -130,40 +121,6 @@ export function ControlBar({
   return (
     <div className={dockClassName}>
       <footer className="control-bar">
-        <div className="ctrl-group">
-          <ControlButton
-            icon={micEnabled ? Mic : MicOff}
-            label={micEnabled ? 'Mute' : 'Unmute'}
-            state={micEnabled ? 'default' : 'active'}
-            disabled={!hasMic}
-            title={hasMic ? '' : 'No microphone'}
-            onClick={onToggleMic}
-          />
-          <button
-            className="ctrl-btn--chevron"
-            title="Input settings"
-            onClick={(e) => onMenu('input', e.currentTarget.getBoundingClientRect())}
-          >
-            <ChevronUp size={11} />
-          </button>
-        </div>
-
-        <div className="ctrl-group">
-          <ControlButton
-            icon={deafened ? HeadphoneOff : Headphones}
-            label={deafened ? 'Undeafen' : 'Deafen'}
-            state={deafened ? 'active' : 'default'}
-            onClick={onToggleDeafen}
-          />
-          <button
-            className="ctrl-btn--chevron"
-            title="Output settings"
-            onClick={(e) => onMenu('output', e.currentTarget.getBoundingClientRect())}
-          >
-            <ChevronUp size={11} />
-          </button>
-        </div>
-
         <div className="ctrl-group">
           <InputModeButton
             icon={INPUT_MODE_ICONS[inputMode]}

@@ -55,12 +55,12 @@
 }
 
 .btn--secondary:hover:not(:disabled) {
-  background: var(--veil-2);
+  background: var(--veil-1);
   color: var(--text);
 }
 
 .btn--secondary:active:not(:disabled) {
-  background: var(--veil-1);
+  background: var(--veil-2);
 }
 
 
@@ -88,7 +88,7 @@
 
 .btn--danger-soft,
 .btn--danger-soft:focus-visible {
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
 }
 
 
@@ -97,7 +97,7 @@
 }
 
 .btn--pill {
-  border-radius: 9999px;
+  border-radius: var(--r-1);
   padding: var(--s-2) var(--s-5);
 }
 
@@ -105,7 +105,7 @@
 .btn--soft {
   flex-shrink: 0;
   gap: var(--s-2);
-  height: 30px;
+  height: var(--h-2);
   padding: 0 var(--s-4);
   border-color: color-mix(in srgb, var(--dim) 30%, var(--border));
   color: color-mix(in srgb, var(--accent-ink) 60%, var(--dim));
@@ -355,7 +355,7 @@
   border-radius: var(--r-1);
   background: var(--card);
   color: var(--text);
-  font-family: inherit;
+  font-family: var(--font-mono);
   font-size: var(--fs-0);
   font-weight: var(--fw-2);
   white-space: nowrap;
@@ -537,6 +537,10 @@
   gap: 0;
 }
 
+.app--fillscreen .room-column {
+  gap: 0;
+}
+
 .app--fillscreen .screen {
   border-radius: 0;
   box-shadow: none;
@@ -548,25 +552,42 @@
   z-index: 2;
   width: var(--sidebar-width, 280px);
   flex-shrink: 0;
-  background: var(--panel);
-  border-radius: var(--r-2);
-  border: 1px solid var(--border);
-  overflow: hidden;
+  background: transparent;
+  border-radius: 0;
+  border: none;
   margin: 0;
   display: flex;
   flex-direction: column;
+  gap: var(--s-2);
+  height: 100%;
+  min-height: 0;
+}
+
+.sidebar__card {
+  flex: 1;
+  min-height: 0;
+  background: var(--panel);
+  border-radius: var(--r-2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
 }
 
 /* Drag handle beside the sidebar: resizes it or snaps it to the mini rail, and the
    docked window follows. no-drag so it overrides the header drag region. Centred
    in the var(--s-2) gutter. */
 .sidebar__resize-handle {
+  position: absolute;
   top: 0;
   bottom: 0;
   height: 100%;
   right: calc(-1 * var(--s-2));
   width: var(--s-2);
   -webkit-app-region: no-drag;
+  cursor: ew-resize;
+  pointer-events: auto;
+  z-index: 10;
 }
 
 .sidebar__resize-handle::after {
@@ -638,8 +659,8 @@
   padding: 0 calc(var(--s-3) - var(--scrollbar-w)) 0 var(--s-3);
   font-family: var(--font-base);
   font-size: var(--fs-1);
-  font-weight: var(--fw-1);
-  letter-spacing: 0.08em;
+  font-weight: var(--fw-2);
+  letter-spacing: var(--ls-caps);
   color: var(--dim);
   background: transparent;
   cursor: pointer;
@@ -862,16 +883,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
-  min-width: 24px;
+  height: var(--h-1);
+  min-width: var(--h-1);
   padding: 0 var(--s-1);
   flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
   border-radius: var(--r-1);
   background: transparent;
   color: var(--accent-ink);
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
 }
 
 
@@ -1340,10 +1363,10 @@
   align-items: center;
   gap: var(--s-2);
   height: 60px;
-  padding: 6px;
-  margin: var(--s-2);
+  padding: var(--inset);
+  margin: 0;
   flex-shrink: 0;
-  background: var(--card);
+  background: var(--panel);
   border-radius: var(--r-2);
 }
 
@@ -1381,6 +1404,8 @@
    this even if we wanted them to. */
 .self__status-expiry {
   flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-0);
   color: var(--fade);
 }
@@ -1420,7 +1445,43 @@
 .self__controls {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-1);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.self__controls .ctrl-group {
+  flex-shrink: 0;
+}
+
+.self__controls .ctrl-btn {
+  width: 44px;
+  min-width: 36px;
+  padding: var(--s-1) 2px;
+}
+
+.self__controls .ctrl-btn--chevron {
+  width: 18px;
+  padding: var(--s-1) 0;
+}
+
+.self__controls .self__settings {
+  width: 32px;
+  height: var(--h-3);
+  border-radius: var(--r-1);
+  background: var(--veil-1);
+  flex-shrink: 0;
+}
+
+.self__controls .self__settings:hover {
+  background: var(--veil-2);
+  color: var(--text-sub);
+  opacity: 1;
+}
+
+.self__controls .self__leave-btn {
+  width: 36px;
+  height: var(--h-3);
 }
 
 .self__leave-btn {
@@ -1430,7 +1491,7 @@
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
   background: var(--red);
   color: var(--badge-fg);
   transition: background var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
@@ -1444,10 +1505,10 @@
   transform: scale(0.9);
 }
 
-/* The global button:focus-visible rule would drop these to --r-1. */
+/* The global button:focus-visible rule matches --r-1. */
 .self__leave-btn:focus-visible,
 .self__settings:focus-visible {
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
 }
 
 .self__mini-grid {
@@ -1457,8 +1518,8 @@
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  gap: 2px;
-  border-radius: var(--r-2);
+  gap: var(--s-0);
+  border-radius: var(--r-1);
   background: var(--border);
 }
 
@@ -1472,19 +1533,19 @@
 }
 
 .self__mini-btn:nth-child(1) {
-  border-top-left-radius: var(--r-2);
+  border-top-left-radius: var(--r-1);
 }
 
 .self__mini-btn:nth-child(2) {
-  border-top-right-radius: var(--r-2);
+  border-top-right-radius: var(--r-1);
 }
 
 .self__mini-btn:nth-child(3) {
-  border-bottom-left-radius: var(--r-2);
+  border-bottom-left-radius: var(--r-1);
 }
 
 .self__mini-btn:nth-child(4) {
-  border-bottom-right-radius: var(--r-2);
+  border-bottom-right-radius: var(--r-1);
 }
 
 .self__mini-btn:hover:not(:disabled) {
@@ -1529,7 +1590,7 @@
 }
 
 .sidebar__self-avatar-btn .avatar {
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
 }
 
 .sidebar__self-avatar-btn:hover {
@@ -1792,9 +1853,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .title-bar__wordmark {
-  font-weight: var(--fw-2);
+  font-weight: var(--fw-3);
   font-size: var(--fs-1);
-  letter-spacing: 0.05em;
+  letter-spacing: var(--ls-caps);
   color: var(--text-sub);
   white-space: nowrap;
   overflow: hidden;
@@ -1933,13 +1994,27 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   padding: 0;
   gap: var(--s-2);
   min-height: 0;
+  height: 100%;
 }
 
-/* The room's floor, which the side panels compress against (see the side-panel
-   sizing rule). MIN_ROOM_WIDTH via the layout module; the literal is the fallback. */
-.content-area>.room,
-.content-area>.presentation {
+.room-column {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   min-width: calc(var(--room-min-width, 240) * 1px);
+  min-height: 0;
+  height: 100%;
+  gap: var(--s-2);
+  overflow: hidden;
+}
+
+.room-column > .room,
+.room-column > .presentation {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  min-width: 0;
 }
 
 /* The grid's own box, so the column count can answer to the room's width: a
@@ -2999,7 +3074,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   /* Its auto min-width would hold it at the buttons' full 72px widths; 0 lets them shrink. */
   min-width: 0;
   /* 6px like .sidebar__self, so the two bottom cards frame their 48px controls alike. */
-  padding: 6px;
+  padding: var(--inset);
   border-radius: var(--r-2);
   background: var(--panel);
   --ctrl-chevron-w: 28px;
@@ -3012,12 +3087,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   justify-content: center;
   gap: var(--s-1);
   padding: var(--s-1) var(--s-1);
-  height: 48px;
+  height: var(--h-3);
   width: 72px;
   min-width: var(--ctrl-chevron-w);
   container-type: inline-size;
-  /* --r-2 like the sidebar footer's 48px controls in the same band: an exception to controls' --r-1 (ui.md). */
-  border-radius: var(--r-2);
+  /* Nested inside the 12px card with 6px inset padding: 12 - 6 = 6px concentric curve */
+  border-radius: var(--r-1);
   border: none;
   background: var(--veil-1);
   color: var(--text-sub);
@@ -3026,9 +3101,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition-timing-function: var(--ease);
 }
 
-/* Over the global focus rule's --r-1; it must precede .ctrl-group>.ctrl-btn, which wins for a grouped button. */
+/* Over the global focus rule */
 .ctrl-btn:focus-visible {
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
 }
 
 .ctrl-btn__icon--speaking {
@@ -3127,7 +3202,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .ctrl-group>.ctrl-btn {
-  border-radius: var(--r-2) 0 0 var(--r-2);
+  border-radius: var(--r-1) 0 0 var(--r-1);
   border-right: none;
 }
 
@@ -3149,7 +3224,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   padding: var(--s-1) var(--s-1);
   width: var(--ctrl-chevron-w);
   flex-shrink: 0;
-  border-radius: 0 var(--r-2) var(--r-2) 0;
+  border-radius: 0 var(--r-1) var(--r-1) 0;
   border: none;
   /* Explicitly draw the dividing line on the chevron's left edge — the deck's
      own chrome color, so it reads as a gap. */
@@ -3295,7 +3370,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: grid;
   place-items: center;
   padding: var(--s-6);
-  background: radial-gradient(480px circle at 50% 42%, color-mix(in srgb, var(--orange) 10%, transparent), transparent 70%);
+  background: radial-gradient(480px circle at 50% 42%, var(--accent-wash), transparent 70%);
 }
 
 .empty-lounge__card {
@@ -3309,7 +3384,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .empty-lounge__card h2 {
   font-size: var(--fs-5);
-  font-weight: var(--fw-2);
+  font-weight: var(--fw-3);
   margin-bottom: var(--s-3);
 }
 
@@ -3347,30 +3422,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    same floor a divider drag and the compact dock use, and the width each of two
    panels gets in the smallest full view, so it holds in both modes without ever
    clipping. Stored widths return once there is room. */
-.chat-panel,
-.soundboard-panel {
+.side-panel {
   flex-grow: 0;
   flex-shrink: 1;
   flex-basis: auto;
+  height: 100% !important;
+  max-height: 100%;
+  min-height: 0 !important;
   width: calc(var(--panel-width, 280) * 1px);
-  /* Published by the layout module from the shared bounds; the literals are the
-     pre-script fallback, not a second copy to keep in step. */
   min-width: calc(var(--panel-min-width, 112) * 1px);
   max-width: calc(var(--panel-max-width, 960) * 1px);
-  /* A fully floating tile, same as .tile: all four corners rounded and the same
-     var(--s-2) gap on every side (.content-area has no padding of its own, and
-     align-items: stretch turns a plain margin into that gap on all four edges).
-     The INNER edge is the exception: the sibling there already reserves its own
-     var(--s-2) — the stage's padding, or the other panel's margin — so a margin
-     on this side too would double the gap versus the tile-to-tile one.
-
-     Set HERE and not in each panel's own block, which is the bug this replaces:
-     .side-panel--left below has the same specificity, so a later block setting
-     `margin` simply outran it. Chat only ever looked right because its block
-     happens to sit earlier in the file than the soundboard's. */
   margin: 0 !important;
   border-radius: var(--r-2);
-  border: 1px solid var(--border);
 }
 
 /* The compact dock has no room to be elastic, so the OUTERMOST panel takes that
@@ -3395,6 +3458,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* ── Chat panel ───────────────────────────────────────────── */
 .chat-panel {
   position: relative;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--card);
@@ -3459,7 +3524,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-direction: column;
   min-height: 0;
   height: 100%;
-  flex: 1;
+}
+
+.bento-slot--tabs .side-panel--embedded {
+  border-radius: 0 0 var(--r-2) var(--r-2) !important;
 }
 
 .bento-tabs {
@@ -3603,9 +3671,94 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   pointer-events: none;
   z-index: var(--z-dropdown);
   border-radius: var(--r-2);
-  background: color-mix(in srgb, var(--orange) 16%, transparent);
-  box-shadow: inset 0 0 0 2px var(--orange);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
   transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+
+.bento-snap-ghost--split-top,
+.bento-snap-ghost--split-bottom {
+  background: color-mix(in srgb, var(--orange) 12%, rgba(0, 0, 0, 0.4));
+  box-shadow: inset 0 0 0 2px var(--orange);
+}
+
+.bento-snap-ghost--split-top::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--orange);
+  box-shadow: 0 0 10px var(--orange);
+}
+
+.bento-snap-ghost--split-bottom::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--orange);
+  box-shadow: 0 0 10px var(--orange);
+}
+
+.bento-snap-ghost--tab-merge {
+  background: color-mix(in srgb, var(--orange) 8%, rgba(0, 0, 0, 0.5));
+  box-shadow: inset 0 0 0 2px var(--orange);
+}
+
+.bento-snap-ghost__tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.5);
+  border-bottom: 1px solid color-mix(in srgb, var(--orange) 30%, transparent);
+}
+
+.bento-snap-ghost__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  color: var(--dim);
+  background: var(--card);
+  border-radius: var(--r-1);
+}
+
+.bento-snap-ghost__pill--new {
+  color: var(--on-accent);
+  background: var(--orange);
+  font-weight: 600;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--orange) 50%, transparent);
+}
+
+.bento-snap-ghost__center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-2);
+}
+
+.bento-snap-ghost__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: var(--fs-1);
+  font-weight: 600;
+  color: var(--on-accent);
+  background: color-mix(in srgb, var(--orange) 90%, black);
+  border: 1px solid var(--orange);
+  border-radius: 9999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  letter-spacing: 0.02em;
 }
 
 /* The log needs its own positioning context for the jump-to-latest pill, and
@@ -3863,6 +4016,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-msg__time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: calc(10px * var(--chat-font-scale));
   flex-shrink: 0;
   margin-left: auto;
@@ -4001,7 +4156,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-weight: var(--fw-2);
   color: var(--dim);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-caps);
 }
 
 /* ── Reply chip ───────────────────────────────────────────── */
@@ -5064,6 +5219,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .soundboard-panel {
   position: relative;
   /* Width and flex come from the shared side-panel rule above. */
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
   padding: var(--s-3);
   display: flex;
   flex-direction: column;
@@ -5296,6 +5454,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-3);
   overflow-y: auto;
   min-height: 0;
+  flex: 1;
   scrollbar-gutter: stable;
   margin-right: calc(-1 * var(--s-3));
   padding-right: calc(var(--s-3) - var(--scrollbar-w));
@@ -5872,7 +6031,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   gap: var(--s-1);
   margin: 0 var(--s-2) var(--s-2);
-  padding: var(--s-1) var(--s-2);
+  padding: var(--s-1) var(--inset);
   align-items: flex-end;
   background: var(--panel);
   border-radius: var(--r-2);
@@ -6958,9 +7117,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .switch {
   flex-shrink: 0;
-  width: 38px;
-  height: 22px;
-  border-radius: var(--r-2);
+  width: 40px;
+  height: var(--h-1);
+  border-radius: var(--r-pill);
   background: var(--border);
   border: 1px solid var(--border);
   position: relative;
@@ -6976,8 +7135,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--dim);
   /* Slides via transform, not `left` — the toggle animates on the compositor. */
@@ -7009,7 +7168,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-shrink: 0;
   min-width: 84px;
   padding: var(--s-1) var(--s-3);
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
   border: 1px solid transparent;
   background: var(--card);
   color: var(--text);
@@ -7051,9 +7210,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .seg-btn {
-  padding: var(--s-1) var(--s-3);
+  min-height: var(--h-2);
+  padding: 0 var(--s-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid transparent;
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
   background: var(--card);
   color: var(--text);
   font-size: var(--fs-1);
@@ -7085,15 +7248,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .seg-group>.seg-btn:first-child {
-  border-radius: var(--r-2) 0 0 var(--r-2);
+  border-radius: var(--r-1) 0 0 var(--r-1);
 }
 
 .seg-group>.seg-btn:last-child {
-  border-radius: 0 var(--r-2) var(--r-2) 0;
+  border-radius: 0 var(--r-1) var(--r-1) 0;
 }
 
 .seg-group>.seg-btn:only-child {
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
 }
 
 .seg-btn--active {
@@ -7149,8 +7312,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-width: 180px;
   display: flex;
   flex-direction: column;
-  padding: 6px;
-  gap: 2px;
+  padding: var(--inset);
+  gap: var(--s-0);
   border-radius: var(--r-2);
 }
 
@@ -7159,9 +7322,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .ctx-menu .menu-item {
-  gap: 8px;
-  padding: 6px 10px;
-  font-size: 13px;
+  gap: var(--s-2);
+  min-height: var(--h-2);
+  padding: 0 var(--s-2);
+  font-size: var(--fs-1);
   border-radius: var(--r-1);
 }
 
@@ -7174,9 +7338,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .ctx-menu .menu-item__shortcut {
   margin-left: auto;
   color: var(--fade);
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-0);
   font-weight: var(--fw-1);
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
 }
 
 .ctx-menu .menu-item:hover .menu-item__shortcut {
@@ -7191,7 +7356,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .ctx-menu__divider {
   border: none;
   border-top: 1px solid var(--border);
-  margin: 3px 0;
+  margin: var(--s-0) 0;
   width: 100%;
 }
 
@@ -7389,7 +7554,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  margin: 0 var(--s-2);
+  margin: var(--s-2) var(--s-2) 0;
   border-radius: var(--r-2);
   overflow: hidden;
   background: var(--card);
@@ -7559,7 +7724,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   position: relative;
   display: block;
   font-family: var(--font-base);
-  font-weight: var(--fw-2);
+  font-weight: var(--fw-3);
   font-size: var(--fs-5);
   color: var(--text);
   overflow: hidden;
@@ -7922,7 +8087,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .sidebar--mini .sidebar__self {
   flex-direction: column;
   height: auto;
-  margin: var(--s-2);
+  margin: 0;
   padding: var(--s-1);
   gap: var(--s-1);
 }
@@ -7930,9 +8095,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .sidebar--mini .self__controls {
   flex-direction: column;
   gap: var(--s-1);
+  margin-left: 0;
 }
 
 .sidebar--mini .self__leave-btn {
+  width: 48px;
   height: 32px;
 }
 
@@ -8011,6 +8178,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .settings-slider-labels {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-0);
   font-weight: var(--fw-1);
   color: var(--dim);
@@ -8193,7 +8362,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-weight: var(--fw-2);
   color: var(--text);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-caps);
   padding: var(--s-2) var(--s-3) var(--s-1);
 }
 

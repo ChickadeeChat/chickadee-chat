@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Settings, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, FolderOpen } from 'lucide-react';
+import { Settings, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, FolderOpen, ChevronUp } from 'lucide-react';
 import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
+import { ControlButton } from '../ControlBar';
 import { SelfStatusMenu } from './SelfStatusMenu';
 import { INPUT_MODE_ICONS } from '../../lib/inputModeIcons';
 import { useTransmitting } from '../../hooks/useTransmitting';
@@ -25,6 +26,8 @@ interface SidebarSelfProps {
   onLeaveRoom: () => void;
   /** Whether the local user is the Space Owner (renders the gold crown beside their name). */
   isOwner?: boolean;
+  onAudioMenu?: (menu: 'input' | 'output', rect: DOMRect) => void;
+  mini?: boolean;
 }
 
 /** Pulses while we transmit: the one part of the footer our own speaking edge re-renders. */
@@ -55,20 +58,16 @@ export function SidebarSelf({
   inRoom,
   onLeaveRoom,
   isOwner = false,
+  onAudioMenu,
+  mini = false,
 }: SidebarSelfProps): React.JSX.Element {
   // Who can browse this client's shared folder here; absent while nobody can.
   const sharingLabel = useShareHost(shareLabel);
   const { name: selfName, initial: selfInitial, color: selfColor, avatarUrl: selfAvatarUrl, status: selfStatus } = useSelfUser();
   const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
-  // The compact dock hides the Control Bar, so these controls stand in for it.
   const [compact] = useSetting('compactMode');
   const [inputMode] = useSetting('inputMode');
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
-  // The 2x2 grid stands in for the Control Bar wherever there isn't one: the
-  // compact dock hides it, and out of a room there is none — where the mic
-  // button also can't be gated on `hasMic`, since the mesh is torn down and the
-  // mute intent only reaches the track when the stream is acquired at join.
-  const showControls = compact || !inRoom;
 
   const statusLine = formatStatusLine(customStatus?.emoji ?? '', customStatus?.text ?? '');
   // Only the local user sees the countdown: the deadline is a client-only
@@ -118,47 +117,116 @@ export function SidebarSelf({
           </div>
         )}
       </div>
-      {showControls ? (
-        <div className="self__controls">
-          <div className="self__mini-grid">
+      <div className="self__controls">
+        {mini ? (
+          <>
+            <div className="self__mini-grid">
+              <button
+                className={`self__mini-btn${micEnabled ? '' : ' self__mini-btn--active'}`}
+                onClick={onToggleMic}
+                onContextMenu={(e) => {
+                  if (onAudioMenu) {
+                    e.preventDefault();
+                    onAudioMenu('input', e.currentTarget.getBoundingClientRect());
+                  }
+                }}
+                disabled={inRoom && !hasMic}
+                title={micEnabled ? 'Mute' : 'Unmute'}
+                aria-label={micEnabled ? 'Mute' : 'Unmute'}
+              >
+                {micEnabled ? <Mic size={14} /> : <MicOff size={14} />}
+              </button>
+              <button
+                className={`self__mini-btn${deafened ? ' self__mini-btn--active' : ''}`}
+                onClick={onToggleDeafen}
+                onContextMenu={(e) => {
+                  if (onAudioMenu) {
+                    e.preventDefault();
+                    onAudioMenu('output', e.currentTarget.getBoundingClientRect());
+                  }
+                }}
+                title={deafened ? 'Undeafen' : 'Deafen'}
+                aria-label={deafened ? 'Undeafen' : 'Deafen'}
+              >
+                {deafened ? <HeadphoneOff size={14} /> : <Headphones size={14} />}
+              </button>
+              <InputModeMiniButton inputMode={inputMode} onCycle={cycleInputMode} />
+              <button className="self__mini-btn" onClick={onOpenSettings} title="Settings" aria-label="Settings">
+                <Settings size={14} />
+              </button>
+            </div>
+            {inRoom && (
+              <button
+                className="self__leave-btn"
+                onClick={onLeaveRoom}
+                title="Leave room"
+                aria-label="Leave room"
+              >
+                <PhoneOff size={16} />
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="ctrl-group">
+              <ControlButton
+                icon={micEnabled ? Mic : MicOff}
+                label={micEnabled ? 'Mute' : 'Unmute'}
+                state={micEnabled ? 'default' : 'active'}
+                disabled={inRoom && !hasMic}
+                title={inRoom && !hasMic ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
+                onClick={onToggleMic}
+              />
+              <button
+                className="ctrl-btn--chevron"
+                title="Input settings"
+                aria-label="Input settings"
+                onClick={(e) => onAudioMenu?.('input', e.currentTarget.getBoundingClientRect())}
+              >
+                <ChevronUp size={11} />
+              </button>
+            </div>
+
+            <div className="ctrl-group">
+              <ControlButton
+                icon={deafened ? HeadphoneOff : Headphones}
+                label={deafened ? 'Undeafen' : 'Deafen'}
+                state={deafened ? 'active' : 'default'}
+                title={deafened ? 'Undeafen' : 'Deafen'}
+                onClick={onToggleDeafen}
+              />
+              <button
+                className="ctrl-btn--chevron"
+                title="Output settings"
+                aria-label="Output settings"
+                onClick={(e) => onAudioMenu?.('output', e.currentTarget.getBoundingClientRect())}
+              >
+                <ChevronUp size={11} />
+              </button>
+            </div>
+
             <button
-              className={`self__mini-btn${micEnabled ? '' : ' self__mini-btn--active'}`}
-              onClick={onToggleMic}
-              disabled={inRoom && !hasMic}
-              title={micEnabled ? 'Mute' : 'Unmute'}
-              aria-label={micEnabled ? 'Mute' : 'Unmute'}
+              className="self__settings"
+              onClick={onOpenSettings}
+              title="Settings"
+              aria-label="Settings"
             >
-              {micEnabled ? <Mic size={14} /> : <MicOff size={14} />}
+              <Settings size={18} />
             </button>
-            <button
-              className={`self__mini-btn${deafened ? ' self__mini-btn--active' : ''}`}
-              onClick={onToggleDeafen}
-              title={deafened ? 'Undeafen' : 'Deafen'}
-              aria-label={deafened ? 'Undeafen' : 'Deafen'}
-            >
-              {deafened ? <HeadphoneOff size={14} /> : <Headphones size={14} />}
-            </button>
-            <InputModeMiniButton inputMode={inputMode} onCycle={cycleInputMode} />
-            <button className="self__mini-btn" onClick={onOpenSettings} aria-label="Settings">
-              <Settings size={14} />
-            </button>
-          </div>
-          {inRoom && (
-            <button
-              className="self__leave-btn"
-              onClick={onLeaveRoom}
-              title="Leave room"
-              aria-label="Leave room"
-            >
-              <PhoneOff size={16} />
-            </button>
-          )}
-        </div>
-      ) : (
-        <button className="self__settings" onClick={onOpenSettings} aria-label="Settings">
-          <Settings size={18} />
-        </button>
-      )}
+
+            {inRoom && compact && (
+              <button
+                className="self__leave-btn"
+                onClick={onLeaveRoom}
+                title="Leave room"
+                aria-label="Leave room"
+              >
+                <PhoneOff size={16} />
+              </button>
+            )}
+          </>
+        )}
+      </div>
 
       {menuAnchor && (
         <SelfStatusMenu

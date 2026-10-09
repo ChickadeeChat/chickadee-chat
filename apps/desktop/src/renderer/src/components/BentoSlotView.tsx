@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { Fragment, useCallback, useRef } from 'react';
 import { Columns2 } from 'lucide-react';
 import { clampSplitRatio, type BentoColumn } from '../lib/bentoLayout';
 import type { PanelId } from '../lib/sidePanels';
@@ -61,7 +61,7 @@ export function BentoSlotView({
     <>
       {columns.map((col, index) => {
         if (col.type === 'single') {
-          return <span key={col.panel}>{renderPanel(col.panel, false)}</span>;
+          return <Fragment key={col.panel}>{renderPanel(col.panel, false)}</Fragment>;
         }
 
         if (col.type === 'tabs') {
