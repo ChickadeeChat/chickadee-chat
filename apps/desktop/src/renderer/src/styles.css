@@ -489,20 +489,17 @@
 
 .app--compact-panels .content-area>.room,
 .app--compact-panels .content-area>.presentation,
+.app--compact-panels .room-column,
 .app--compact-panels .control-bar-dock {
   display: none;
 }
 
-/* .room/.presentation are hidden above, so a panel is no longer facing a sibling
-   that reserves its own inner-edge gap. The container owns every seam instead —
-   an even var(--s-2) on both outer edges AND between two panels, which a margin
-   on each panel would have doubled in the middle.
-
-   dockWidthFor() in lib/sidePanels.ts budgets exactly this: one gutter per
-   seam, i.e. PANEL_GUTTER_PX * (panelCount + 1). CSS can't be imported there,
-   so the two must be changed together. */
+/* In compact panels mode, .app-body already provides var(--s-2) padding around
+   the window and var(--s-2) gap between the sidebar and .main. .content-area
+   needs zero padding so the gap between the sidebar and panels remains the
+   uniform var(--s-2) Bento grid gutter. */
 .app--compact-panels .content-area {
-  padding: 0 var(--s-2);
+  padding: 0;
   gap: var(--s-2);
 }
 
@@ -3790,7 +3787,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   scrollbar-gutter: stable;
   padding: var(--s-2) calc(var(--chat-inset) - var(--scrollbar-w)) var(--s-2) var(--chat-inset);
   /* Clears the input bar, which overlaps the log's foot by its corner radius. */
-  padding-bottom: calc(var(--s-2) + var(--r-2));
+  padding-bottom: calc(var(--s-2) + var(--r-1));
   /* Chromium's scroll anchoring fights a manual stick-to-bottom: it re-pins to
      an element above the fold whenever a row's height settles, which reads as
      jitter while messages arrive. useChatScroll owns this instead. */
@@ -4261,8 +4258,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-composer__dock {
   display: flex;
   flex-direction: column;
-  margin: 0 var(--s-2);
-  border-radius: var(--r-2) var(--r-2) 0 0;
+  margin: 0 var(--inset);
+  border-radius: var(--r-1) var(--r-1) 0 0;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
   /* Its rows' highlights stay inside the rounded corners. */
@@ -4881,7 +4878,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s-1);
-  padding: 0 var(--s-2) var(--s-1);
+  padding: 0 var(--inset) var(--s-1);
 }
 
 .chat-attachments__chip {
@@ -4992,7 +4989,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-composer > .chat-composer__dock:first-child,
 .chat-composer > .chat-panel__input-row:first-child {
   position: relative;
-  margin-top: calc(-1 * var(--r-2));
+  margin-top: calc(-1 * var(--r-1));
 }
 
 /* The excerpt (basis 0) gives way first, then the label, and only then the name. */
@@ -6030,11 +6027,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-panel__input-row {
   display: flex;
   gap: var(--s-1);
-  margin: 0 var(--s-2) var(--s-2);
+  margin: 0 var(--inset) var(--inset);
   padding: var(--s-1) var(--inset);
   align-items: flex-end;
   background: var(--panel);
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
   transition: box-shadow var(--dur-1) var(--ease);
 }
 
