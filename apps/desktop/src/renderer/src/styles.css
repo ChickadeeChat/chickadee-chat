@@ -533,11 +533,6 @@
   width: var(--sidebar-width, 280px);
 }
 
-/* The bar sits in the sidebar's auto track here, so its content must not widen it. */
-.app--compact .control-bar {
-  contain: inline-size;
-}
-
 /* The dock has no room to pin, so the panels simply fill it — which the shared
    flex-grow already does. Only the margins change (the container owns the seams
    here), so this deliberately no longer re-specifies width/flex: every panel but
@@ -697,7 +692,7 @@
   margin-bottom: var(--s-1);
   width: 100%;
   height: 32px;
-  padding: 0 calc(var(--s-3) - var(--scrollbar-w)) 0 var(--s-3);
+  padding: 0 calc(var(--s-2) - var(--scrollbar-w)) 0 var(--s-2);
   font-family: var(--font-base);
   /* Heading label: mixed case reads smaller than caps at the same size, so it steps up to --fs-2. */
   font-size: var(--fs-2);
@@ -775,7 +770,7 @@
 .room-row {
   position: relative;
   overflow: visible;
-  margin: 0 calc(var(--s-3) - var(--scrollbar-w)) var(--s-1) var(--s-3);
+  margin: 0 calc(var(--s-2) - var(--scrollbar-w)) var(--s-1) var(--s-2);
   color: var(--text);
   display: flex;
   flex-direction: column;
@@ -790,7 +785,7 @@
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  /* 12 margin + 12 + half the 24px icon = 36, the mini rail's centre line. */
+  /* 8 margin + 12 + half the 24px icon = 32, the mini rail's centre line. */
   padding: 0 var(--s-3);
   font-size: var(--fs-3);
   text-align: left;
@@ -1034,7 +1029,7 @@
 }
 
 
-/* Avatars start on the room name's column (x 56); the connector's line centres under the icon (x 36). */
+/* Avatars start on the room name's column (x 52); the connector's line centres under the icon (x 32). */
 .room-row__avatar-strip {
   position: relative;
   display: flex;
@@ -1097,7 +1092,7 @@
   align-items: center;
   gap: var(--s-2);
   padding: var(--s-1) var(--s-3);
-  margin: 0 calc(var(--s-3) - var(--scrollbar-w)) var(--s-1) var(--s-3);
+  margin: 0 calc(var(--s-2) - var(--scrollbar-w)) var(--s-1) var(--s-2);
   border-radius: var(--r-1);
   transition: background var(--dur-1) var(--ease);
 }
@@ -1353,8 +1348,8 @@
   gap: var(--s-2);
   width: 100%;
   height: 32px;
-  /* 8 strip margin + 16 = 24: the avatar centres on x = 36 and the icon slot on the line 36px in from the right. */
-  padding: 0 var(--s-4);
+  /* 8 strip margin + 12 = 20: the avatar centres on x = 32 and the icon slot on the line 32px in from the right. */
+  padding: 0 var(--s-3);
   font-size: var(--fs-1);
   text-align: left;
   border-radius: var(--r-2);
@@ -1442,26 +1437,6 @@
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-0);
   color: var(--fade);
-}
-
-.control-bar__settings {
-  color: var(--dim);
-  opacity: 0.55;
-  transition: opacity var(--dur-1) var(--ease), color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
-  width: 32px;
-  height: var(--h-3);
-  flex-shrink: 0;
-  border-radius: var(--r-1);
-  background: var(--veil-1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.control-bar__settings:hover {
-  opacity: 1;
-  color: var(--text-sub);
-  background: var(--veil-2);
 }
 
 .control-bar__avatar-btn {
@@ -2895,19 +2870,19 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* One bottom bar: the grid's `bar` area spans sidebar + stage, so it is 64px = 48px
    controls + 2x8, the height ChevronMenu's snapToControlBar (bottom: 80) clears: the
    body's 8px padding puts popovers 8px above it. Profile at the sidebar end,
-   controls at the far end. */
+   controls at the far end. It is the size container for the one icon-only switch
+   below, and inline-size containment keeps its buttons from widening the dock's
+   auto track. */
 .control-bar {
   grid-area: bar;
+  container: bar / inline-size;
   display: flex;
   align-items: center;
   gap: var(--s-2);
   height: 64px;
-  /* Its auto min-width would hold it at the buttons' full 72px widths; 0 lets them shrink. */
-  min-width: 0;
   padding: var(--inset);
   border-radius: var(--r-2);
   background: var(--card);
-  --ctrl-chevron-w: 28px;
 }
 
 .control-bar__controls,
@@ -2915,45 +2890,28 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .control-bar__audio {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  min-width: 0;
 }
 
-.control-bar__controls {
-  margin-left: auto;
-}
-
-/* The audio group is the narrow sizing: it is in every mode, so it must fit the 280px dock. */
-.control-bar__audio .ctrl-btn {
-  width: 44px;
-  min-width: 36px;
-  padding: var(--s-1) 2px;
-}
-
-.control-bar__audio .ctrl-btn--chevron {
-  width: 18px;
-  padding: var(--s-1) 0;
-}
-
-/* The dock has the sidebar's width and no stage group, so Leave is icon-only. */
-.app--compact .control-bar .ctrl-btn--leave {
-  width: 36px;
-  min-width: 36px;
-}
-
-.app--compact .control-bar__controls,
-.app--compact .control-bar__audio {
+.control-bar__stage,
+.control-bar__audio {
   gap: var(--s-1);
 }
 
+.control-bar__controls {
+  gap: var(--s-2);
+  margin-left: auto;
+}
+
 /* Fill screen: the bar is the stage's hover-revealed pill (profile hidden), pinned
-   while a popover is open since the popover's backdrop takes the hover. */
+   while a popover is open since the popover's backdrop takes the hover. It sizes to
+   its content, which inline-size containment would collapse, so it stays labeled. */
 .app--fillscreen .control-bar {
   grid-area: main;
   align-self: end;
   justify-self: center;
   z-index: 2;
   margin-bottom: var(--s-2);
+  container-type: normal;
 }
 
 .app--fillscreen .control-bar__profile {
@@ -2983,6 +2941,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .app--compact.app--rail .control-bar {
   flex-direction: column;
   height: auto;
+  gap: var(--s-1);
 }
 
 .app--compact.app--rail .control-bar__profile {
@@ -2993,21 +2952,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .app--compact.app--rail .control-bar__controls,
 .app--compact.app--rail .control-bar__audio {
   flex-direction: column;
+  gap: var(--s-1);
   margin-left: 0;
-}
-
-.app--compact.app--rail .control-bar .ctrl-btn--chevron {
-  display: none;
-}
-
-.app--compact.app--rail .control-bar .ctrl-btn,
-.app--compact.app--rail .control-bar .control-bar__settings {
-  width: 48px;
-  height: var(--h-2);
-}
-
-.app--compact.app--rail .control-bar .ctrl-group > .ctrl-btn {
-  border-radius: var(--r-1);
 }
 
 .ctrl-btn {
@@ -3016,17 +2962,16 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   justify-content: center;
   gap: var(--s-1);
-  padding: var(--s-1) var(--s-1);
+  padding: 0 var(--s-1);
   height: var(--h-3);
   width: 72px;
-  min-width: var(--ctrl-chevron-w);
-  container-type: inline-size;
+  flex: none;
   /* Nested inside the 14px card with 8px inset padding: 14 - 8 = 6px concentric curve */
   border-radius: var(--r-1);
   border: none;
   background: var(--veil-1);
   color: var(--text-sub);
-  transition-property: background, color, border-color, transform, opacity, gap;
+  transition-property: background, color, border-color, transform, opacity;
   transition-duration: var(--dur-1);
   transition-timing-function: var(--ease);
 }
@@ -3063,11 +3008,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: center;
-  flex-shrink: 0;
-  opacity: 1;
-  max-height: 20px;
-  margin-top: 0;
-  transition: opacity var(--dur-1) var(--ease), max-height var(--dur-1) var(--ease), margin-top var(--dur-1) var(--ease);
 }
 
 /* Engaged is one solid identity color across the whole bar — mic/deafen
@@ -3112,16 +3052,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 
 /* Main button + its chevron read (and lift) as ONE grouped control: no gap,
-   shared outer rounding, the main button's own right border as the divider. */
+   shared outer rounding, the chevron's 1px --card seam as the divider. */
 .ctrl-group {
   display: flex;
   align-items: stretch;
-  gap: 0;
-  min-width: 0;
-  /* Syncs shrink rate: 72px standalone / 100px group basis = 0.72. This ensures 
-     the inner 72px button shrinks at the exact same absolute pixel rate as 
-     standalone buttons, hitting the 56px fade threshold simultaneously. */
-  flex-shrink: 0.72;
+  flex: none;
 }
 
 .ctrl-group>.ctrl-btn {
@@ -3138,8 +3073,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--s-1) var(--s-1);
-  width: var(--ctrl-chevron-w);
+  padding: 0;
+  width: 16px;
   flex-shrink: 0;
   border-radius: 0 var(--r-1) var(--r-1) 0;
   border: none;
@@ -3165,12 +3100,28 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: 0 var(--r-2) var(--r-2) 0;
 }
 
-/* Smoothly fade and collapse label as button shrinks */
-@container (max-width: 56px) {
+/* The one size switch. Labeled needs 760px of the bar's content box: the 48px avatar,
+   8 gap and a 96px name floor, 8 gap, then the controls (stage 88+88+72 and audio
+   88+88+72, each with two 4px gaps; Leave 72; 8px between the three groups) = 600.
+   That is a 776px bar (the container query measures the content box, inside the
+   2x8 padding). Below it every button is a 48px square and a split is 32 + 16. The
+   dock is never wider than 560px, so it is always icon-only. */
+@container bar (width < 760px) {
+  .ctrl-btn {
+    width: var(--h-3);
+  }
+
+  .ctrl-group>.ctrl-btn {
+    width: 32px;
+  }
+
+  .ctrl-group>.ctrl-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
   .ctrl-btn__label {
-    opacity: 0;
-    max-height: 0;
-    margin-top: calc(-1 * var(--s-1));
+    display: none;
   }
 }
 
@@ -5411,8 +5362,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    EVEN rhythm rather than a void — border-box, so all of it counts: 56 - 2
    (borders) - 16 (padding) - 16 (icon) - 14.4 (label) leaves a 7.6px gap
    against 9px of space above and below, balanced and slightly tighter in the
-   middle, the same shape .ctrl-btn has (6.8 / 4 / 6.8). This was 64 back when
-   the icon was 22px; shrinking the icon to match .ctrl-btn handed all 6 of
+   middle. This was 64 back when
+   the icon was 22px; shrinking the icon to 16px handed all 6 of
    those pixels straight to the middle gap, which is what left the tiles looking
    hollow. Re-do this arithmetic if the icon size, label size, padding or border
    width changes. */
@@ -7461,8 +7412,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
-  /* Inside the 8px card inset: the name at x = 24 with the room icons, the chevron over the ROOMS "+". */
-  padding: 0 var(--s-1) 0 var(--s-4);
+  /* Inside the 8px card inset: the name at x = 20 with the room icons, the chevron over the ROOMS "+". */
+  padding: 0 0 0 var(--s-3);
   background: transparent;
   border: none;
   cursor: pointer;
@@ -7837,8 +7788,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Mini sidebar ─────────────────────────────────────────── */
-/* The 72px rail (SIDEBAR_MINI_WIDTH, lib/sidePanels.ts) is the full sidebar's
-   left 72px, whose icons and avatars all centre on x = 36 (spaces.md), so
+/* The 64px rail (SIDEBAR_MINI_WIDTH, lib/sidePanels.ts) is the full sidebar's
+   left 64px, whose icons and avatars all centre on x = 32 (spaces.md), so
    snapping moves nothing sideways: only the footer stacks, and your room's
    avatar strip is left out. Text is cut; the room badges tuck into the pill's
    right 12px. A class, never a container query: container-type would make the
@@ -7846,7 +7797,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    comes after every sidebar rule because several it overrides tie on
    specificity. */
 
-/* The initial gets the 12px between x = 24 and the chevron; ellipsis would replace it. */
+/* The initial gets the 12px between x = 20 and the chevron; ellipsis would replace it. */
 .sidebar__space-header--mini .space-header__title-row {
   gap: 0;
 }
@@ -7900,7 +7851,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin: 0 var(--s-2);
 }
 
-/* One item per card in the rail, on x = 36: the stop icon, or the holder's avatar, since play has no room beside it. */
+/* One item per card in the rail, on x = 32: the stop icon, or the holder's avatar, since play has no room beside it. */
 .sidebar--mini .live-row--stop {
   justify-content: center;
   padding: 0;

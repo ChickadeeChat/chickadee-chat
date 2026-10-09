@@ -67,9 +67,9 @@ export function ControlButton({
       style={style}
       onClick={onClick}
       disabled={disabled}
-      title={title}
+      title={title ?? label}
     >
-      <Icon size={16} className={speaking ? 'ctrl-btn__icon--speaking' : undefined} />
+      <Icon size={20} className={speaking ? 'ctrl-btn__icon--speaking' : undefined} />
       <span className="ctrl-btn__label">{label}</span>
     </button>
   );
@@ -237,7 +237,7 @@ export function ControlBar({
                 title="Input mode settings"
                 onClick={(e) => onMenu('inputMode', e.currentTarget.getBoundingClientRect())}
               >
-                <ChevronUp size={11} />
+                <ChevronUp size={12} />
               </button>
             </div>
 
@@ -265,7 +265,7 @@ export function ControlBar({
                 title="Video settings"
                 onClick={(e) => onMenu('video', e.currentTarget.getBoundingClientRect())}
               >
-                <ChevronUp size={11} />
+                <ChevronUp size={12} />
               </button>
             </div>
 
@@ -273,13 +273,13 @@ export function ControlBar({
               <div
                 onMouseEnter={onMouseEnterReact}
                 onMouseLeave={onMouseLeaveReact}
-                style={{ display: 'flex', minWidth: 0 }}
+                style={{ display: 'flex' }}
               >
                 <ControlButton
                   icon={Smile}
                   label="React"
                   disabled={reactionsOff}
-                  title={reactionsOff ? 'Reactions are off for this room' : ''}
+                  title={reactionsOff ? 'Reactions are off for this room' : undefined}
                   onClick={(e) => onMenu('reaction', e.currentTarget.getBoundingClientRect())}
                 />
               </div>
@@ -304,7 +304,7 @@ export function ControlBar({
               aria-label="Input settings"
               onClick={(e) => onAudioMenu('input', e.currentTarget.getBoundingClientRect())}
             >
-              <ChevronUp size={11} />
+              <ChevronUp size={12} />
             </button>
           </div>
 
@@ -323,13 +323,11 @@ export function ControlBar({
               aria-label="Output settings"
               onClick={(e) => onAudioMenu('output', e.currentTarget.getBoundingClientRect())}
             >
-              <ChevronUp size={11} />
+              <ChevronUp size={12} />
             </button>
           </div>
 
-          <button className="control-bar__settings" onClick={onOpenSettings} title="Settings" aria-label="Settings">
-            <Settings size={18} />
-          </button>
+          <ControlButton icon={Settings} label="Settings" onClick={onOpenSettings} />
         </div>
 
         {inRoom && (

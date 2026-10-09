@@ -157,7 +157,7 @@ describe('ControlBar', () => {
     const onToggleDeafen = vi.fn();
     const onAudioMenu = vi.fn();
     const onOpenSettings = vi.fn();
-    const { container } = render(
+    render(
       <ControlBar
         {...baseProps}
         onToggleMic={onToggleMic}
@@ -181,7 +181,7 @@ describe('ControlBar', () => {
     expect(onAudioMenu).toHaveBeenCalledTimes(3);
     expect(onAudioMenu).toHaveBeenLastCalledWith('output', expect.any(Object));
 
-    fireEvent.click(container.querySelector('.control-bar__settings')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 

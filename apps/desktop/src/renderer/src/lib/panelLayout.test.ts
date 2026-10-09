@@ -254,7 +254,7 @@ describe('the sidebar', () => {
     expect(published()).toBe('420px');
 
     layout.dragSidebar({ mini: true }, false);
-    expect(published()).toBe('72px');
+    expect(published()).toBe('64px');
   });
 });
 

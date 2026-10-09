@@ -66,7 +66,7 @@ Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server tha
 - **Avatars** (in-app crop tool, synced Space-wide), **accent colors**, Online / Idle / Do Not Disturb with auto-idle, and a **custom status** (emoji, text and an expiry).
 - **Do Not Disturb** silences other people's sounds, notifications and read-aloud, while your own button cues stay audible.
 - **The "Blaze" UI**: light and dark themes, a personal or Space-wide UI accent, UI scale and reduced motion.
-- **Flexible layout**: a 72px mini sidebar, a compact sidebar-only dock, chat and soundboard panels that resize and dock left or right, custom SVG room icons, and the system tray.
+- **Flexible layout**: a 64px mini sidebar, a compact sidebar-only dock, chat and soundboard panels that resize and dock left or right, custom SVG room icons, and the system tray.
 - **Settings** persist locally, with search, export/import and reset.
 - **Auto-update** with release notes in the prompt, plus in-app Help and "What's new" under About.
 

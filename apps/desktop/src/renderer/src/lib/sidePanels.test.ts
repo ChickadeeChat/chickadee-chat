@@ -331,7 +331,7 @@ describe('dockWidthFor / resolveDockEdge', () => {
   it('round-trips every window width at any UI Scale', () => {
     const toWindowPx = (css: number, scale: number): number => Math.round(css * scale);
     for (const scale of [1.1, 1.2, 1.3, 1.4, 1.5]) {
-      for (const [sidebarWidth, innerPanelsWidth] of [[280, 0], [280 * 1.37, panelOuterWidth(400)], [72, 0]] as const) {
+      for (const [sidebarWidth, innerPanelsWidth] of [[280, 0], [280 * 1.37, panelOuterWidth(400)], [SIDEBAR_MINI_WIDTH, 0]] as const) {
         const { min, max } = computeDockBounds({ sidebarWidth, innerPanelsWidth, outermostWidth: PANEL_DEFAULT_WIDTH });
         for (let px = toWindowPx(min, scale); px <= toWindowPx(max, scale); px++) {
           const outermostWidth = resolveDockEdge({ dockWidth: px / scale, sidebarWidth, innerPanelsWidth });
