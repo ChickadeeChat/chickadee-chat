@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Video,
@@ -215,11 +215,27 @@ export function ControlBar({
     onAudioMenu(menu, e.currentTarget.getBoundingClientRect());
   };
 
+  // Published on the shell so the compact dock's sidebar resize handle can run down past the bar beneath it.
+  const barRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let height = -1;
+    const observer = new ResizeObserver(() => {
+      // Width changes on every window resize; only a new height is worth a style write.
+      if (el.offsetHeight === height) return;
+      height = el.offsetHeight;
+      el.parentElement?.style.setProperty('--bar-height', `${height}px`);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const className = fillScreen
     ? `control-bar control-bar--overlay${menuOpen ? ' control-bar--pinned' : ''}`
     : 'control-bar';
   return (
-    <footer className={className}>
+    <footer className={className} ref={barRef}>
       <BarProfile online={online} isOwner={isOwner} />
       <div className="control-bar__controls">
         <div className="control-bar__audio">

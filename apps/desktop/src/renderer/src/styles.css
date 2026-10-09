@@ -691,6 +691,13 @@
   left: calc(-1 * var(--s-2));
 }
 
+/* In the dock the bar sits under the sidebar alone, so the gutter beside the
+   sidebar runs on past it; the handle follows to the bottom. */
+.app--compact .sidebar__resize-handle {
+  height: auto;
+  bottom: calc(-1 * (var(--s-2) + var(--bar-height, 64px)));
+}
+
 /* Full view never leaves less than 480px beside the sidebar: what the minimum
    window (NORMAL_MIN_WIDTH 760 - COMPACT_WIDTH 280, main/windowSize.ts; CSS can't
    import them, so change the three together) leaves anyway. That makes the minimum
