@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, Minimize2 } from 'lucide-react';
+import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, Minimize2, Monitor, Video } from 'lucide-react';
 import { useAudioGraph } from '../hooks/useAudioGraph';
 import { useSetting } from '../hooks/useSetting';
 import { TileVolumeControl } from './TileVolumeControl';
 
 export interface ScreenViewProps {
   displayName: string;
+  /** The holder's accent, for the label's name as on their gallery tile. */
+  color: string;
   isSelf: boolean;
   /** What the stage is showing: a screen share or a spotlighted camera. */
   kind?: 'screen' | 'camera';
@@ -44,6 +46,7 @@ export interface ScreenViewProps {
  */
 export function ScreenView({
   displayName,
+  color,
   isSelf,
   kind = 'screen',
   stream,
@@ -104,7 +107,7 @@ export function ScreenView({
     : (isSelf ? 'Your screen' : `${displayName}'s screen`);
 
   return (
-    <div className="screen">
+    <div className="screen" style={{ '--accent': color } as React.CSSProperties}>
       <video
         ref={videoRef}
         className={`screen__video${isSelf && kind === 'camera' ? ' screen__video--mirror' : ''}`}
@@ -113,7 +116,11 @@ export function ScreenView({
         muted
       />
       <div className="screen__info">
-        <span className="screen__label">{label}</span>
+        {/* The gallery's name pill plus its live icon: the icon says screen or camera. */}
+        <span className="screen__label" title={label}>
+          {kind === 'camera' ? <Video size={13} strokeWidth={2.5} /> : <Monitor size={13} strokeWidth={2.5} />}
+          <span className="screen__label-name">{isSelf ? 'You' : displayName}</span>
+        </span>
         {isSelf && watcherNames && watcherNames.length > 0 && (
           <span className="screen__watchers" title={watcherNames.join(', ')}>
             <Eye size={13} strokeWidth={2.5} />

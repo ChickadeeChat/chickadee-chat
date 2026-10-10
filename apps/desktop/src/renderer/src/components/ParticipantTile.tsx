@@ -159,7 +159,7 @@ function ParticipantTileImpl({
   // - If video is showing, the small badge avatar is outlined.
   // - If video is not showing (avatar is in the center), the center avatar is outlined.
   const showCenterAvatarRing = showSpeaking && !showVideo;
-  const showBadgeAvatarRing = showSpeaking && showVideo;
+  const showCornerAvatarRing = showSpeaking && showVideo;
 
   // Watch (join) appears when this peer has video available but we haven't joined.
   const showWatch = !isSelf && !subscribed && (cameraOn || screenSharing);
@@ -180,14 +180,14 @@ function ParticipantTileImpl({
   const pvMuted = (peerVolume ?? 1) <= 0;
   const pvBoosted = (peerVolume ?? 1) > 1;
 
-  const renderAvatar = (size: 'sm' | 'lg', showRing: boolean, extraOverlay?: React.ReactNode) => (
+  const renderAvatar = (size: 'md' | 'lg', showRing: boolean, extraOverlay?: React.ReactNode) => (
     <div
-      className={`avatar avatar--${size} tile__avatar${showRing ? ' tile__avatar--speaking' : ''}`}
+      className={`avatar avatar--${size} tile__avatar${size === 'md' ? ' tile__corner-avatar' : ''}${showRing ? ' tile__avatar--speaking' : ''}`}
       /* Spawn anchor for floating reactions: they rise off the person's avatar,
          not the tile box — a tile can reach the top of the shell, leaving a
          tile-anchored particle no room to travel. Exactly one of the two
          renderAvatar call sites is live at a time (centred when the camera is
-         off, badge-sized when it's on), so there's always one anchor per tile. */
+         off, in the bottom-left corner when it's on), so there's always one anchor per tile. */
       data-reaction-anchor=""
       style={
         avatarUrl ? undefined : { background: color, color: contrastInk(color) }
@@ -245,11 +245,12 @@ function ParticipantTileImpl({
         </div>
       )}
 
+      {showVideo && renderAvatar('md', showCornerAvatarRing)}
+
       <div className="tile__badge">
-        {showVideo && renderAvatar('sm', showBadgeAvatarRing)}
-        {/* Rendered in BOTH places and CSS-toggled by the layout: `.grid` hides
-            this inline emoji and shows the full line below, `.filmstrip` does
-            the reverse. Doing it in CSS rather than with a prop is what keeps
+        {/* Rendered in BOTH places and CSS-toggled by the layout: a large voice
+            tile shows the full line below, a small one this inline emoji, and
+            camera and filmstrip tiles neither. Doing it in CSS rather than with a prop is what keeps
             App's single shared `tiles` fragment reconciling across the Theater
             transition (see docs/agents/spaces.md) — and costs zero re-renders. */}
         {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
@@ -266,13 +267,18 @@ function ParticipantTileImpl({
         </div>
       )}
 
-      {connNote ? (
-        <div className="tile__conn" title={connNote}>
+      {connNote && (
+        <div
+          className={`tile__conn${connNote === 'connection lost' || connNote === 'disconnected' ? ' tile__conn--lost' : ''}`}
+          title={connNote}
+          aria-label={connNote}
+          role="status"
+        >
           <WifiOff size={15} />
-          <span className="tile__conn-label">{connNote}</span>
         </div>
-      ) : onStage && (
-        /* Shares the conn note's corner; a lost link means their stream isn't arriving anyway. */
+      )}
+
+      {onStage && (
         <div className="tile__live" title={onStage === 'screen' ? 'Sharing on stage' : 'Camera on stage'}>
           {onStage === 'screen' ? <Monitor size={13} strokeWidth={2.5} /> : <Video size={13} strokeWidth={2.5} />}
         </div>
@@ -312,11 +318,13 @@ function ParticipantTileImpl({
           title="Spotlight your camera on the stage"
           aria-label="Spotlight your camera on the stage"
         >
-          <Maximize2 size={14} strokeWidth={2.5} />
+          <Maximize2 size={15} strokeWidth={2.5} />
         </button>
       )}
 
-      {!isSelf && subscribed && showVideo && userId != null && (
+      {/* The conn note takes this corner: no video arrives while the link is down,
+          and the subscription is kept so it resumes after a relink. */}
+      {!isSelf && subscribed && showVideo && !connNote && userId != null && (
         <button
           type="button"
           className="tile__leave"
@@ -324,7 +332,7 @@ function ParticipantTileImpl({
           title={`Stop watching ${displayName}`}
           aria-label={`Stop watching ${displayName}`}
         >
-          <EyeOff size={14} strokeWidth={2.5} />
+          <EyeOff size={15} strokeWidth={2.5} />
         </button>
       )}
     </li>

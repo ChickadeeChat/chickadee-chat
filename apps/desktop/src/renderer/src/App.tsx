@@ -1108,6 +1108,7 @@ export function App(): React.JSX.Element {
                       <ScreenView
                         key={`stage-${spotlightHolderId}`}
                         displayName={stageName}
+                        color={stagePlaceholderColor}
                         isSelf={isSelfStage}
                         kind={spotlightKind ?? 'screen'}
                         stream={stageStream}

@@ -44,6 +44,17 @@ describe('the self tile', () => {
     expect(ringed(container)).toBe(false);
   });
 
+  it('on camera, rings the corner avatar, which anchors reactions (none in the name pill)', () => {
+    const { container } = render(<ParticipantTile {...SELF} cameraOn />);
+    expect(container.querySelector('.tile__badge .avatar')).toBeNull();
+    const anchors = container.querySelectorAll('[data-reaction-anchor]');
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0].classList.contains('tile__corner-avatar')).toBe(true);
+
+    act(() => writeTransmitting(true));
+    expect(anchors[0].classList.contains('tile__avatar--speaking')).toBe(true);
+  });
+
   it('re-renders on our own edge, and a remote tile beside it does not', () => {
     const commits: Record<string, number> = { self: 0, peer: 0 };
     const onRender = (id: string): void => void (commits[id] += 1);

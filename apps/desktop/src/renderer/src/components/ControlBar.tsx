@@ -31,7 +31,7 @@ import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
 import { shareLabel } from '../lib/sharedFolderPolicy';
 import type { BarMenu } from '../hooks/useControlBarMenus';
 
-export type ButtonState = 'default' | 'muted' | 'leave' | 'fade' | 'danger';
+export type ButtonState = 'default' | 'muted' | 'leave' | 'fade' | 'live';
 
 export function ControlButton({
   icon: Icon,
@@ -128,7 +128,7 @@ function BarProfile({ online, isOwner }: { online: boolean; isOwner: boolean }):
         </div>
         {statusLine && (
           <div className="control-bar__status" title={statusLine}>
-            {statusLine}
+            <span className="control-bar__status-text">{statusLine}</span>
             {countdown && <span className="control-bar__status-expiry">{countdown}</span>}
           </div>
         )}
@@ -308,7 +308,7 @@ export function ControlBar({
               <ControlButton
                 icon={cameraEnabled ? VideoOff : (sharingScreen ? ScreenShareOff : (activeVideoMode === 'screen' ? ScreenShare : Video))}
                 label={cameraEnabled ? 'Stop Cam' : (sharingScreen ? 'Stop Share' : (activeVideoMode === 'screen' ? 'Share' : 'Camera'))}
-                state={isBroadcasting ? 'danger' : 'default'}
+                state={isBroadcasting ? 'live' : 'default'}
                 onClick={() => {
                   if (cameraEnabled) {
                     onToggleCamera();

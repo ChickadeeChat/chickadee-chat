@@ -1090,6 +1090,16 @@
   outline-offset: -2px;
 }
 
+/* A muted avatar is its mute chip, which covers the box: an outline under it leaks a
+   fringe at the rounded corners, so the chip draws the ring on itself. */
+.room-row--active .room-row__avatar--speaking:has(.room-row__avatar-mute) {
+  outline: none;
+}
+
+.room-row--active .room-row__avatar--speaking .room-row__avatar-mute {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+
 
 .room-row__avatar--mutable {
   position: relative;
@@ -1104,6 +1114,8 @@
 .room-row__avatar-mute {
   position: absolute;
   inset: 0;
+  /* Its own radius, not just the avatar's clip, so the ring's inner edge rounds too. */
+  border-radius: inherit;
   display: grid;
   place-items: center;
   color: var(--red);
@@ -1489,6 +1501,7 @@
   gap: var(--s-2);
   flex: 1 1 0;
   min-width: 48px;
+  container: profile / inline-size;
 }
 
 .control-bar__meta {
@@ -1517,8 +1530,15 @@
   font-weight: var(--fw-1);
   color: var(--dim);
   white-space: nowrap;
+}
+
+/* A bare text node in the flex container would be an anonymous item, which clips
+   without an ellipsis, and the mirrored flex-end would cut the start. */
+.control-bar__status-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Local-only: the deadline never goes on the wire, so no peer could render
@@ -1529,6 +1549,12 @@
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-0);
   color: var(--fade);
+}
+
+@container profile (max-width: 119px) {
+  .control-bar__status {
+    display: none;
+  }
 }
 
 .control-bar__avatar-btn {
@@ -1850,7 +1876,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .title-bar__toggle-btn:hover {
   background: var(--veil-1);
-  color: var(--orange);
+  color: var(--text);
 }
 
 .title-bar__toggle-btn .chat-badge {
@@ -1859,21 +1885,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   right: -4px;
 }
 
-.title-bar__toggle-btn--active {
-  background: var(--orange);
-  color: var(--on-accent);
-}
-
+.title-bar__toggle-btn--active,
 .title-bar__toggle-btn--active:hover {
-  background: var(--orange);
-  color: var(--on-accent);
-  background-image: linear-gradient(var(--veil-1), var(--veil-1));
-}
-
-.title-bar__toggle-btn--active .chat-badge {
-  background: var(--bg);
-  color: var(--orange);
-  box-shadow: 0 0 0 1px var(--border);
+  background: var(--float);
+  color: var(--text);
 }
 
 .title-bar__collapse-icon {
@@ -2122,12 +2137,16 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   z-index: 1;
   /* Centred on the avatar's bottom edge at every size: in the old corner it was
      the first thing clipped once a narrow tile cut into the avatar. */
-  bottom: calc(-1 * var(--s-2));
+  bottom: calc(-1 * var(--s-2) - 2px);
   left: 50%;
   transform: translateX(-50%);
-  min-width: 24px;
-  height: 24px;
-  outline: 2px solid var(--card);
+  /* The 2px card cutout is a border, not an outline: an outline's inner edge and the
+     fill's edge antialias separately along the curve and leak the avatar between them;
+     a border sits over the fill. Sizes and radius include it, so the chip looks as before. */
+  min-width: 28px;
+  height: 28px;
+  border: 2px solid var(--card);
+  border-radius: calc(var(--r-1) + 2px);
 }
 
 /* Base badge = the VOICE-tile name: plain centered text beneath the grid-
@@ -2174,7 +2193,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: none;
   max-width: calc(100% - 2 * var(--inset));
   gap: var(--s-1);
-  padding: var(--s-1) var(--s-2);
+  padding: 2px var(--s-2);
   background: var(--scrim-media);
   border-radius: var(--r-1);
 }
@@ -2188,8 +2207,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    sits at the same anchor). Expressed in tokens rather than a magic offset so
    it tracks the type scale. Long statuses wrap into up to 2 balanced lines.
    Its max-width keeps 44px clear on BOTH sides (the mute button's 8px inset +
-   32px + a gap): in a tile just tall enough to stay large, two status lines reach
-   down into the button's band, and only the name above them never does. */
+   32px + a gap) under 303px tall: there two status lines reach down into the
+   button's band, and only the name above them never does. */
 .tile__status {
   position: absolute;
   top: calc(50% + 48px + var(--s-3) + (var(--fs-2) * var(--lh-1)) + var(--s-1));
@@ -2215,9 +2234,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Grid vs filmstrip is decided HERE, in CSS, not by a prop: App builds ONE
    shared `tiles` fragment for both layouts so React reconciles across the
    Theater transition, and a layout prop would fight that. Filmstrip and camera
-   tiles drop the text line and the emoji rides inline in the badge instead (a
-   camera tile's badge is a small pill over the picture); the full text stays
-   in the sidebar USERS list. */
+   tiles show no status at all: their badge is a name pill, kept to identity;
+   the full text stays in the sidebar USERS list. */
 .tile__status-emoji {
   display: none;
   flex-shrink: 0;
@@ -2229,34 +2247,31 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: none;
 }
 
-.filmstrip .tile__status-emoji,
-.tile--video .tile__status-emoji {
-  display: inline-block;
-}
-
 .tile__badge-mute {
-  /* Matches every mute/deafen indicator; only renders on video tiles, over the
-     badge's own dark scrim bar. */
+  /* Matches every mute/deafen indicator (mic and deafen on video tiles, a muted
+     soundboard on every tile). */
   color: var(--red);
 }
 
-/* The mute button's surface and 32px height; a 32px square where the label is hidden. */
+/* The mute button's 32px square in the opposite corner (Stop watching's, which hides
+   while it shows), icon-only so it never meets the bottom-left avatar; the text is its
+   tooltip. Amber while reconnecting, red once lost. */
 .tile__conn {
   position: absolute;
-  top: var(--inset);
+  bottom: var(--inset);
   right: var(--inset);
   z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-1);
-  min-width: 32px;
+  display: grid;
+  place-items: center;
+  width: 32px;
   height: 32px;
-  padding: 0 var(--s-2);
   background: color-mix(in srgb, var(--float) 96%, transparent);
   border-radius: var(--r-1);
-  font-size: var(--fs-1);
   color: var(--idle);
+}
+
+.tile__conn--lost {
+  color: var(--red);
 }
 
 
@@ -2353,6 +2368,26 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   pointer-events: auto;
 }
 
+/* A camera tile's avatar shares the corner with the mute (or own spotlight) button.
+   It hides whenever that button shows, never under it: stacked equal rounded squares
+   leave antialiased avatar pixels at the corners, and the button's surface is 96%. */
+.tile__corner-avatar {
+  position: absolute;
+  bottom: var(--inset);
+  left: var(--inset);
+  z-index: 2;
+}
+
+.tile__corner-avatar::after {
+  inset: -1px;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 10px var(--accent-glow);
+}
+
+.tile:hover:has(.tile__mute, .tile__spotlight) .tile__corner-avatar,
+.tile:has(.tile__mute:focus-visible, .tile__mute--on, .tile__spotlight:focus-visible) .tile__corner-avatar {
+  visibility: hidden;
+}
+
 .tile__mute--on {
   background: var(--mute-bg);
   color: var(--red);
@@ -2410,7 +2445,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Self-only: promote this camera to the room stage. Bottom-left, same corner
    as the (mutually exclusive, remote-only) mute button; bottom-right is
-   .tile__leave's corner. */
+   .tile__leave's corner. Both are the mute button's 32px square. */
 .tile__spotlight {
   position: absolute;
   bottom: var(--inset);
@@ -2418,8 +2453,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   z-index: 3;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--on-accent);
   background: var(--orange);
@@ -2427,7 +2462,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
+  transition: transform var(--dur-1) var(--ease);
 }
 
 /* Focus surfaces these exactly as hover does. Without it they are `opacity: 0`
@@ -2454,8 +2489,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   z-index: 3;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--badge-fg);
   background: var(--red);
@@ -2463,7 +2498,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
+  transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
 .tile:hover .tile__leave,
@@ -2525,8 +2560,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 
   .tile__avatar-mute {
-    min-width: 20px;
-    height: 20px;
+    min-width: 24px;
+    height: 24px;
   }
 
   .tile__avatar-mute svg {
@@ -2549,17 +2584,23 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 
     .tile .tile__status,
-  .tile__watch-label,
-  .tile__conn-label {
+  .tile__watch-label {
     display: none;
   }
 
-  .tile__status-emoji {
+  .tile:not(.tile--video) .tile__status-emoji {
     display: inline-block;
   }
 
   .tile__watch {
     padding: var(--s-2);
+  }
+}
+
+/* From 303px tall the status's second line ends above the mute button's band, so it may use the tile's width. */
+@container tile (min-height: 303px) {
+  .tile__status {
+    max-width: min(220px, calc(100% - 2 * var(--s-3)));
   }
 }
 
@@ -2606,12 +2647,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     right: calc(var(--inset) + (var(--row-mute) + var(--row-conn) + var(--row-watch)) * var(--row-slot));
     height: 32px;
     transform: translateY(-50%);
-    /* A row has no name pill to match: take the other slots' surface. */
-    background: color-mix(in srgb, var(--float) 96%, transparent);
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__conn {
     top: 50%;
+    bottom: auto;
     right: calc(var(--inset) + var(--row-mute) * var(--row-slot));
     transform: translateY(-50%);
   }
@@ -2671,7 +2711,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 
   /* Icon-only at every row height (a tall row misses the small tier), so the slots stay 32px. */
-  .grid:not([data-count='1']) > .tile:not(.tile--video) :is(.tile__watch-label, .tile__conn-label) {
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__watch-label {
     display: none;
   }
 
@@ -2689,7 +2729,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     }
 
     .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__avatar-mute {
-      bottom: calc(-1 * var(--s-1));
+      bottom: calc(-1 * var(--s-1) - 2px);
     }
 
     .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__badge {
@@ -2817,7 +2857,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: flex-start;
   gap: var(--s-1);
   opacity: 0;
-  transition: opacity var(--dur-2) var(--ease);
 }
 
 /* The fill-screen bar floats over the stage without being inside it, so
@@ -2827,28 +2866,39 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 1;
 }
 
+/* The gallery's camera-tile name pill (.tile--video .tile__badge): 19px, scrim,
+   accent name; the label's icon is the live chip's orange. */
 .screen__label,
 .screen__watchers {
   display: flex;
   align-items: center;
   gap: var(--s-1);
   max-width: 100%;
-  padding: var(--s-1) var(--s-2);
+  padding: 2px var(--s-2);
   font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  line-height: var(--lh-1);
   color: var(--on-media);
   background: var(--scrim-media);
   border-radius: var(--r-1);
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.screen__label {
-  font-weight: var(--fw-1);
+.screen__label svg,
+.screen__watchers svg {
+  flex-shrink: 0;
 }
 
-.screen__watchers {
-  font-weight: var(--fw-2);
+.screen__label svg {
+  color: var(--orange);
+}
+
+.screen__label-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--accent, var(--on-media));
 }
 
 
@@ -2876,7 +2926,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
+  transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
 .screen:hover .screen__leave,
@@ -2907,7 +2957,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
+  transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
 .screen__fillscreen svg,
@@ -2934,7 +2984,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: scale(0.92);
 }
 
-/* Screen-share audio volume control: reuses .tile__volume, fading in with the
+/* Screen-share audio volume control: reuses .tile__volume, shown with the
    stage hover like .screen__info/.screen__actions. Bottom-left; stage actions
    (.screen__fillscreen and .screen__leave) sit at top-right. */
 .screen .tile__volume {
@@ -2961,20 +3011,28 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* A wide stage has room for the whole control, so it drops the tile's
-   icon-collapse/hover-expand (an animated `max-width`, a layout property) and
-   only fades its opacity (cheap, compositor-only, and incidentally rules out
-   `max-width` as a contributor to the video-jitter bug fixed below). A narrow
+   icon-collapse/hover-expand (`max-width`, a layout property) and only shows
+   with the stage hover (which also rules out `max-width` as a contributor to
+   the video-jitter bug fixed below). A narrow
    stage has no room, so outside this query the tile's own collapse applies. */
 @container stage (min-width: 421px) {
   .screen .tile__volume {
     max-width: 194px;
-    transition: opacity var(--dur-2) var(--ease);
   }
 
   .screen .tile__volume>div,
   .screen .tile__volume>.tile__volume-pct {
     opacity: 1;
     transform: none;
+  }
+
+  /* Open here, so undo the stack's closed state: the collapse rule's selector plus .screen to outrank it. */
+  .screen .tile__volume-stack .tile__volume:not(:hover, :focus-within)>:not(.tile__volume-icon-btn) {
+    visibility: visible;
+  }
+
+  .screen .tile__volume-stack .tile__volume--muted:not(:hover, :focus-within) {
+    background: color-mix(in srgb, var(--float) 96%, transparent);
   }
 }
 
@@ -3059,7 +3117,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Voice tiles in the filmstrip: the 96px avatar leaves no room below the
-   center, so the name becomes a compact scrim pill instead of free-floating
+   center, so the name becomes a compact pill instead of free-floating
    text — moved to the top-left corner (matching .tile--video's treatment)
    rather than the bottom, which used to sit right on top of the bottom-left
    mute button in these short (124px) tiles. */
@@ -3069,14 +3127,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   bottom: auto;
   transform: none;
   padding: 2px var(--s-2);
-  background: var(--scrim-media-2);
+  /* The card ladder's surface, not a media scrim: there is no video under it. */
+  background: color-mix(in srgb, var(--float) 96%, transparent);
   border-radius: var(--r-1);
   max-width: calc(100% - 2 * var(--inset));
 }
 
 .filmstrip .tile:not(.tile--video) .tile__badge-name {
   font-size: var(--fs-1);
-  color: var(--badge-fg);
 }
 
 /* Avatar-only at the floor. After the rules above: a query adds no specificity.
@@ -3118,8 +3176,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 }
 
-/* The stage holder's live chip: the name pill's surface and height across the top
-   edge, with the live color in the icon (an orange outline reads as focus). 19px
+/* The stage holder's live chip: the name pill's surface (the mute button's off video,
+   the media scrim on it) and height across the top edge, with the live color in the
+   icon (an orange outline reads as focus). 19px
    (15px line + 2 x 2px) holds the 13px icon on whole pixels; 12px sat 3.5px off. */
 .tile__live {
   position: absolute;
@@ -3131,7 +3190,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: calc(var(--fs-1) * var(--lh-1) + 4px);
   aspect-ratio: 1;
   border-radius: var(--r-1);
-  background: var(--scrim-media-2);
+  background: color-mix(in srgb, var(--float) 96%, transparent);
   color: var(--orange);
 }
 
@@ -3255,6 +3314,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .app--compact.app--rail .control-bar__profile {
   flex: none;
   min-width: 0;
+  container-type: normal;
 }
 
 .app--compact.app--rail .control-bar__controls {
@@ -3316,17 +3376,26 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--red);
 }
 
-.ctrl-btn--leave,
-.ctrl-btn--danger {
+.ctrl-btn--leave {
   background: var(--red);
   border-color: var(--red);
   color: var(--badge-fg);
 }
 
-.ctrl-btn--leave:hover:not(:disabled),
-.ctrl-btn--danger:hover:not(:disabled) {
+.ctrl-btn--leave:hover:not(:disabled) {
   background: var(--red);
   color: var(--badge-fg);
+}
+
+.ctrl-btn--live {
+  background: var(--orange);
+  color: var(--on-accent);
+}
+
+.ctrl-btn--live:hover:not(:disabled) {
+  background: var(--orange);
+  color: var(--on-accent);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .ctrl-btn--fade {

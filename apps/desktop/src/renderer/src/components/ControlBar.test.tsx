@@ -58,12 +58,12 @@ describe('ControlBar', () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Stop Share in danger state and arms Leave on first click while sharing screen', () => {
+  it('renders Stop Share in live state and arms Leave on first click while sharing screen', () => {
     const onLeave = vi.fn();
     render(<ControlBar {...baseProps} sharingScreen={true} onLeave={onLeave} />);
 
     const stopShareBtn = screen.getByRole('button', { name: 'Stop Share' });
-    expect(stopShareBtn.classList.contains('ctrl-btn--danger')).toBe(true);
+    expect(stopShareBtn.classList.contains('ctrl-btn--live')).toBe(true);
 
     const leaveBtn = screen.getByRole('button', { name: 'Leave' });
     expect(leaveBtn.getAttribute('title')).toBe('Leave room');
@@ -80,12 +80,12 @@ describe('ControlBar', () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Stop Cam in danger state and arms Leave on first click while camera is on', () => {
+  it('renders Stop Cam in live state and arms Leave on first click while camera is on', () => {
     const onLeave = vi.fn();
     render(<ControlBar {...baseProps} cameraEnabled={true} onLeave={onLeave} />);
 
     const stopCamBtn = screen.getByRole('button', { name: 'Stop Cam' });
-    expect(stopCamBtn.classList.contains('ctrl-btn--danger')).toBe(true);
+    expect(stopCamBtn.classList.contains('ctrl-btn--live')).toBe(true);
 
     const leaveBtn = screen.getByRole('button', { name: 'Leave' });
     fireEvent.click(leaveBtn);

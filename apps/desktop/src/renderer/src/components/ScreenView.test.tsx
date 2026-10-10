@@ -41,6 +41,7 @@ const sourced = (): string[][] =>
 const stage = (stream: MediaStream) => (
   <ScreenView
     displayName="Ada"
+    color="#336699"
     isSelf={false}
     kind="screen"
     stream={stream}
@@ -58,6 +59,7 @@ describe('ScreenView', () => {
     const view = (selfDeafened: boolean) => (
       <ScreenView
         displayName="Ada"
+        color="#336699"
         isSelf={false}
         kind="screen"
         stream={stream}
@@ -105,6 +107,7 @@ describe('ScreenView', () => {
     rerender(
       <ScreenView
         displayName="Me"
+        color="#336699"
         isSelf
         kind="camera"
         stream={stream}
