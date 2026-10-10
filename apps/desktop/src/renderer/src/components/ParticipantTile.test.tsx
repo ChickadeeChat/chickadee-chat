@@ -20,16 +20,15 @@ afterEach(() => {
 const ringed = (container: HTMLElement): boolean => container.querySelector('.tile__avatar--speaking') !== null;
 
 describe('the stage marker', () => {
-  it('ringed and iconed when on stage', () => {
+  it('shows the live chip outside the name badge when on stage', () => {
     const { container } = render(<ParticipantTile {...SELF} onStage="screen" />);
-    expect(container.querySelector('.tile--on-stage')).not.toBeNull();
-    expect(container.querySelector('.tile__stage-icon svg')).not.toBeNull();
+    expect(container.querySelector('.tile__live svg')).not.toBeNull();
+    expect(container.querySelector('.tile__badge .tile__live')).toBeNull();
   });
 
   it('plain otherwise', () => {
     const { container } = render(<ParticipantTile {...SELF} />);
-    expect(container.querySelector('.tile--on-stage')).toBeNull();
-    expect(container.querySelector('.tile__stage-icon')).toBeNull();
+    expect(container.querySelector('.tile__live')).toBeNull();
   });
 });
 

@@ -57,7 +57,7 @@ export interface ParticipantTileProps {
   avatarUrl?: string | null;
   /** Whether this participant is currently sharing their screen (only feeds the Watch button). */
   screenSharing?: boolean;
-  /** What this participant has on the room stage, if anything: ring + icon on the tile. */
+  /** What this participant has on the room stage, if anything: a live chip in the tile's top-right corner. */
   onStage?: 'screen' | 'camera' | null;
   /** False while the window is minimized/hidden; detaches video to stop decode. */
   windowVisible?: boolean;
@@ -204,7 +204,7 @@ function ParticipantTileImpl({
 
   return (
     <li
-      className={`tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}${arrived ? ' tile--arrived' : ''}${onStage ? ' tile--on-stage' : ''}`}
+      className={`tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}${arrived ? ' tile--arrived' : ''}`}
       /* Identifies whose tile this is, so a reaction can find the avatar anchor
          inside it (see data-reaction-anchor below). */
       data-peer-id={isSelf ? 'self' : peerId}
@@ -254,11 +254,6 @@ function ParticipantTileImpl({
             transition (see docs/agents/spaces.md) — and costs zero re-renders. */}
         {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
         <span className="tile__badge-name">{displayName}</span>
-        {onStage && (
-          <span className="tile__stage-icon" title="On stage">
-            {onStage === 'screen' ? <Monitor size={12} /> : <Video size={12} />}
-          </span>
-        )}
         {role && <RoleStar role={role} />}
         {muted && showVideo && <MicOff size={14} className="tile__badge-mute" />}
         {deafened && showVideo && <HeadphoneOff size={14} className="tile__badge-mute" />}
@@ -271,10 +266,15 @@ function ParticipantTileImpl({
         </div>
       )}
 
-      {connNote && (
+      {connNote ? (
         <div className="tile__conn" title={connNote}>
           <WifiOff size={15} />
           <span className="tile__conn-label">{connNote}</span>
+        </div>
+      ) : onStage && (
+        /* Shares the conn note's corner; a lost link means their stream isn't arriving anyway. */
+        <div className="tile__live" title={onStage === 'screen' ? 'Sharing on stage' : 'Camera on stage'}>
+          {onStage === 'screen' ? <Monitor size={13} strokeWidth={2.5} /> : <Video size={13} strokeWidth={2.5} />}
         </div>
       )}
 

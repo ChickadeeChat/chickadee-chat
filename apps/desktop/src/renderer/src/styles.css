@@ -2574,13 +2574,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     --row-name-h: calc(var(--fs-2) * var(--lh-1));
     --row-block-h: calc(var(--row-name-h) + var(--s-1) + var(--fs-1) * var(--lh-1));
     /* Right-side controls are 32px squares in slots from the edge: mute, connection,
-       Watch. Each flag is 1 while its control is on screen; a control sits past the
+       Watch, the live chip. Each flag is 1 while its control is on screen; a control sits past the
        shown ones to its right, and the text gives way to exactly the shown ones. */
     --row-slot: calc(32px + var(--s-2));
     --row-mute: 0;
     --row-conn: 0;
     --row-watch: 0;
-    --row-text-max: calc(100% - var(--row-text-left) - var(--inset) - (var(--row-mute) + var(--row-conn) + var(--row-watch)) * var(--row-slot));
+    --row-live: 0;
+    --row-text-max: calc(100% - var(--row-text-left) - var(--inset) - (var(--row-mute) + var(--row-conn) + var(--row-watch) + var(--row-live)) * var(--row-slot));
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video):is(:hover, :focus-within):has(.tile__mute),
@@ -2594,6 +2595,19 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
   .grid:not([data-count='1']) > .tile:not(.tile--video):has(.tile__watch) {
     --row-watch: 1;
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video):has(.tile__live) {
+    --row-live: 1;
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__live {
+    top: 50%;
+    right: calc(var(--inset) + (var(--row-mute) + var(--row-conn) + var(--row-watch)) * var(--row-slot));
+    height: 32px;
+    transform: translateY(-50%);
+    /* A row has no name pill to match: take the other slots' surface. */
+    background: color-mix(in srgb, var(--float) 96%, transparent);
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__conn {
@@ -3104,21 +3118,25 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 }
 
-/* The holder of the stage. Static: nothing animates continuously. An overlay,
-   not a box-shadow, because the <video> paints over the tile's own inset shadow. */
-.tile--on-stage::before {
-  content: '';
+/* The stage holder's live chip: the name pill's surface and height across the top
+   edge, with the live color in the icon (an orange outline reads as focus). 19px
+   (15px line + 2 x 2px) holds the 13px icon on whole pixels; 12px sat 3.5px off. */
+.tile__live {
   position: absolute;
-  inset: 0;
+  top: var(--inset);
+  right: var(--inset);
   z-index: 2;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 2px var(--orange);
+  display: grid;
+  place-items: center;
+  height: calc(var(--fs-1) * var(--lh-1) + 4px);
+  aspect-ratio: 1;
+  border-radius: var(--r-1);
+  background: var(--scrim-media-2);
+  color: var(--orange);
 }
 
-.tile__stage-icon {
-  color: var(--orange);
-  flex-shrink: 0;
+.tile--video .tile__live {
+  background: var(--scrim-media);
 }
 
 /* ── Control bar ──────────────────────────────────────────── */
