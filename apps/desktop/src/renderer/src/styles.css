@@ -2629,6 +2629,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .stage[data-count='1'] {
   grid-template-columns: 1fr;
+  container-type: size;
 }
 
 .stage[data-count='2'] {
@@ -2651,10 +2652,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   container: stage / inline-size;
 }
 
+/* An explicit width: .screen's inline-size containment gives it no intrinsic
+   width, so margin:auto alone collapses it to 0x0. */
 .stage[data-count='1'] .screen {
+  width: min(100cqw, 100cqh * 16 / 9);
   aspect-ratio: 16 / 9;
-  max-width: 100%;
-  max-height: 100%;
   margin: auto;
 }
 
