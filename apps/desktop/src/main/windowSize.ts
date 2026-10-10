@@ -17,8 +17,8 @@ export const COMPACT_MIN_HEIGHT = 360;
  * DERIVED, not chosen: it is the width that makes the theater stage an exact
  * 16:9 box at DEFAULT_HEIGHT, so a screen share fills it with no bars. At 711:
  *
- *   711 − 36 (title bar)                                    = 675  .app-body
- *   675 − 16 (.app-body padding) − 8 (row gap) − 64 (.control-bar) = 587  .main
+ *   711 − 44 (title bar)                                    = 667  .app-body
+ *   667 − 8 (.app-body bottom padding) − 8 (row gap) − 64 (.control-bar) = 587  .main
  *   587 − 8 (.presentation gap) − 124 (.filmstrip)          = 455  .stage height
  *   455 × 16/9                                              = 808.9  .stage width
  *   8 (padding) + 272 (sidebar) + 8 (column gap) + 808.9 + 8 (padding) = 1104.9 → 1105

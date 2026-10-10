@@ -380,7 +380,7 @@
   /* Stops at the title bar instead of covering it: draggable regions compose in
      DOM order, so a full-viewport `no-drag` mounted after TitleBar subtracts the
      bar's `drag` rect whatever its z-index. */
-  top: 36px;
+  top: 44px;
   background: var(--scrim);
   display: grid;
   place-items: center;
@@ -440,9 +440,8 @@
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
-  /* The stage canvas: the ladder's deepest level, flat by design — the shell
-     chrome (title bar / sidebar, both --panel) frames it by shade alone, and
-     the control bar floats on it down to the window's bottom edge. */
+  /* The canvas: the ladder's deepest level, flat by design. The title bar sits
+     on it and the --card tiles float on it, separated by shade alone. */
   background: var(--bg);
 }
 
@@ -460,7 +459,7 @@
   flex: 1;
   overflow: hidden;
   min-height: 0;
-  padding: var(--s-2);
+  padding: 0 var(--s-2) var(--s-2);
   gap: var(--s-2);
   background: var(--bg);
 }
@@ -1747,17 +1746,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--s-4) 0 var(--s-2);
-  height: 36px;
-  /* Shell chrome — same --panel as the sidebar + control bar, so the three
-     read as ONE continuous frame around the darker stage. */
-  background: var(--panel);
+  /* Owns the 8px gutter above the tiles (`.app-body` has no top padding) so the
+     whole canvas strip above them drags the window. */
+  padding: var(--s-2);
+  height: 44px;
+  background: var(--bg);
   -webkit-app-region: drag;
 }
 
 body:has(.backdrop--scrim) .title-bar {
   z-index: var(--z-titlebar);
-  background: linear-gradient(var(--scrim), var(--scrim)), var(--panel);
+  background: linear-gradient(var(--scrim), var(--scrim)), var(--bg);
 }
 
 body:has(.backdrop--scrim) .title-bar__right {
@@ -6576,8 +6575,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    so it can never collide with the file-transfer tray (bottom-right). */
 .update-card-tray {
   position: fixed;
-  /* Clears the 36px title bar (+ its own window-control buttons) below it. */
-  top: calc(36px + var(--s-3));
+  /* Clears the 44px title bar (+ its own window-control buttons) below it. */
+  top: calc(44px + var(--s-3));
   right: var(--s-4);
   max-width: calc(100vw - var(--s-3) * 2);
   z-index: var(--z-tooltip);
@@ -8437,13 +8436,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* ── Settings Panel Layout (Discord-inspired) ──────────────── */
 /* overlays.ts's 960 dock width clears the 940 floor.
-   84px = the scrim's 36px title-bar offset + its --s-6 padding on both sides. */
+   92px = the scrim's 44px title-bar offset + its --s-6 padding on both sides. */
 .settings-panel {
   position: relative;
   z-index: 100;
   display: flex;
   width: clamp(940px, 70vw, 1120px);
-  height: calc(100vh - 84px);
+  height: calc(100vh - 92px);
   max-width: 92vw;
   background: var(--float);
   border-radius: var(--r-2);
