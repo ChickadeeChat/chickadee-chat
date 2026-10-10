@@ -1473,6 +1473,8 @@
 .control-bar__meta {
   flex: 1;
   min-width: 0;
+  /* Clips the crown with the name, which only ellipsizes its own text. */
+  overflow: hidden;
 }
 
 .control-bar__name {
@@ -7931,6 +7933,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .sidebar--mini .room-row__settings,
 .sidebar--mini .room-row__cap,
 .sidebar--mini .room-row__main .room-row__count--empty,
+.sidebar--mini .room-row__main .room-row__off,
 .sidebar--mini .friend-row__action,
 .sidebar--mini .live-row__label {
   display: none;
