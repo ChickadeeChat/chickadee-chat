@@ -630,7 +630,7 @@
 }
 
 .app--fillscreen .sidebar,
-.app--fillscreen .filmstrip {
+.app--fillscreen .filmstrip-frame {
   display: none;
 }
 
@@ -2002,31 +2002,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   grid-template-rows: repeat(3, 1fr);
 }
 
-/* A narrow room never has more than 2 columns, and two people stack rather than
-   sit side by side as two slivers; 3-4 are already 2x2. Rows are generated.
-
-   The two switch points are deliberately DIFFERENT, and both answer to the small
-   tile query (under 144px wide, below). Dropping a column widens every tile at
-   once, so a switch that lands between "small" and "large" makes avatars shrink
-   and then grow back as the room narrows. Two people therefore stack at 336px,
-   while their side-by-side tiles (156px there) are still large; five or more
-   drop to 2 columns only at 308px, where 2-column tiles (142px) are already
-   small. One shared point could satisfy both only inside half a pixel. */
-@container room (max-width: 336px) {
-  .grid[data-count='2'] {
-    grid-template-columns: 1fr;
+/* At 448 three columns are 144px tiles (the large tier's floor; the small tier is under 144)
+   and two are 219px, so the switch never lands between small and large. */
+@container room (max-width: 447px) {
+  .grid:not([data-count='1']) {
+    grid-template-columns: repeat(2, 1fr);
     grid-template-rows: none;
     grid-auto-rows: 1fr;
   }
 }
 
-@container room (max-width: 308px) {
-  .grid[data-count='5'],
-  .grid[data-count='6'],
-  .grid[data-count='7'],
-  .grid[data-count='8'],
-  .grid[data-count='9'] {
-    grid-template-columns: repeat(2, 1fr);
+/* A narrow room is one column of row tiles for 2+ people. Rows change the tile's
+   anatomy, so avatars only shrink as the room narrows (at 301px the two-column
+   tiles are 146px wide, still the large tier). Rows are generated and share the height. */
+@container room (max-width: 300px) {
+  .grid:not([data-count='1']) {
+    grid-template-columns: 1fr;
     grid-template-rows: none;
     grid-auto-rows: 1fr;
   }
@@ -2046,7 +2037,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: border var(--dur-2) var(--ease);
 }
 
-/* Grid tiles only: the filmstrip's fixed 121px tiles have their own layout. */
+/* Grid tiles only: the filmstrip's flex tiles have their own layout. */
 .grid>.tile {
   container: tile / size;
 }
@@ -2172,7 +2163,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Video tiles: the name moves to a compact top-left pill (matching the
    stage's .screen__info treatment) instead of a bottom scrim — that frees the
-   bottom corners entirely, so the volume pill / leave / spotlight controls
+   bottom corners entirely, so the mute / leave / spotlight controls
    below no longer need video-tile-specific position overrides; they just use
    their normal (non-video-tile) corners. */
 .tile--video .tile__badge {
@@ -2196,9 +2187,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* The full status line, one --fs-2/--lh-1 badge line below .tile__badge (which
    sits at the same anchor). Expressed in tokens rather than a magic offset so
    it tracks the type scale. Long statuses wrap into up to 2 balanced lines.
-   Its max-width keeps 44px clear on BOTH sides (the volume pill's 8px inset +
+   Its max-width keeps 44px clear on BOTH sides (the mute button's 8px inset +
    32px + a gap): in a tile just tall enough to stay large, two status lines reach
-   down into the pill's band, and only the name above them never does. */
+   down into the button's band, and only the name above them never does. */
 .tile__status {
   position: absolute;
   top: calc(50% + 48px + var(--s-3) + (var(--fs-2) * var(--lh-1)) + var(--s-1));
@@ -2221,39 +2212,25 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   word-break: break-word;
 }
 
-/* On a video tile the badge is a top-left scrim pill, so the status tucks
-   under it as a matching pill rather than floating over the picture. */
-.tile--video .tile__status {
-  top: calc(var(--inset) + (var(--fs-1) * var(--lh-1)) + var(--s-3));
-  left: var(--inset);
-  transform: none;
-  max-width: calc(100% - 2 * var(--inset));
-  padding: 2px var(--s-2);
-  background: var(--scrim-media);
-  border-radius: var(--r-1);
-  color: var(--on-media);
-  display: block;
-  white-space: nowrap;
-  text-align: left;
-  text-wrap: nowrap;
-}
-
 /* Grid vs filmstrip is decided HERE, in CSS, not by a prop: App builds ONE
    shared `tiles` fragment for both layouts so React reconciles across the
-   Theater transition, and a layout prop would fight that. Filmstrip tiles are
-   only 121px tall, so the text line is dropped and the emoji rides inline in
-   the badge instead; the full text stays in the sidebar USERS list. */
+   Theater transition, and a layout prop would fight that. Filmstrip and camera
+   tiles drop the text line and the emoji rides inline in the badge instead (a
+   camera tile's badge is a small pill over the picture); the full text stays
+   in the sidebar USERS list. */
 .tile__status-emoji {
   display: none;
   flex-shrink: 0;
   line-height: 1;
 }
 
-.filmstrip .tile__status {
+.filmstrip .tile__status,
+.tile--video .tile__status {
   display: none;
 }
 
-.filmstrip .tile__status-emoji {
+.filmstrip .tile__status-emoji,
+.tile--video .tile__status-emoji {
   display: inline-block;
 }
 
@@ -2263,19 +2240,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--red);
 }
 
+/* The mute button's surface and 32px height; a 32px square where the label is hidden. */
 .tile__conn {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: var(--inset);
+  right: var(--inset);
   z-index: 2;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--s-1);
-  background: var(--scrim-media-2);
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--s-2);
+  background: color-mix(in srgb, var(--float) 96%, transparent);
   border-radius: var(--r-1);
-  padding: var(--s-1) var(--s-2);
   font-size: var(--fs-1);
-  font-style: italic;
   color: var(--idle);
 }
 
@@ -2283,7 +2263,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* No backdrop-filter here: the pill sits over live video, where a backdrop
    blur re-rasterizes every video frame. A near-opaque card surface reads as
    an overlay without it. */
-/* The stack owns the corner so a second row can sit ABOVE the volume pill. */
+/* The stage's screen-audio pill (ScreenView) sits in the stack. */
 .tile__volume-stack {
   position: absolute;
   bottom: var(--inset);
@@ -2295,53 +2275,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-1);
 }
 
-/* Appears on hovering the stack, never on tile hover: it is a second choice
-   about one person, so it should appear when you reach for the first. Sized to
-   the volume pill's COLLAPSED box so the two read as one column. No fade: a
-   mute toggled from the panel flips the fill instantly, so a fade showed the
-   other state's fill for a beat. */
-.tile__sb-mute {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  background: color-mix(in srgb, var(--float) 96%, transparent);
-  border: 1px solid var(--border);
-  border-radius: var(--r-1);
-  color: var(--text);
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* :where so its own hover, --on and --linger below outrank this reveal dim. */
-:where(.tile__volume-stack:hover, .tile__volume-stack:focus-within) .tile__sb-mute {
-  opacity: 0.85;
-  pointer-events: auto;
-}
-
-.tile__sb-mute:hover {
-  opacity: 1;
-}
-
-/* Stays put unhovered once it is ON, like the panel's section mute: it is the
-   only thing on screen saying why that person's sounds went quiet. */
-.tile__sb-mute--on {
-  opacity: 1;
-  pointer-events: auto;
-  background: var(--mute-bg);
-  border-color: var(--mute-bg);
-  color: var(--red);
-}
-
-/* Held for a beat after an UNMUTE so the state change is visible before the
-   button leaves. */
-.tile__sb-mute--linger {
-  opacity: 1;
-  pointer-events: auto;
-}
-
 .tile__volume {
   display: flex;
   align-items: center;
@@ -2350,15 +2283,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: 32px;
   padding: var(--s-1);
   background: color-mix(in srgb, var(--float) 96%, transparent);
-  border: 1px solid var(--border);
   border-radius: var(--r-1);
   overflow: hidden;
   opacity: 0.5;
-}
-
-/* :where so the open and muted rules below outrank the tile-hover dim. */
-:where(.tile:hover) .tile__volume {
-  opacity: 0.85;
 }
 
 /* An instant snap on purpose: any fade inside a snapped box shows it empty
@@ -2379,12 +2306,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   visibility: hidden;
 }
 
-/* 22px: the 32px pill's box minus padding and border, so the icon centres. */
+/* 24px: the 32px pill's box minus its padding, so the icon centres. */
 .tile__volume-icon-btn {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   background: transparent;
@@ -2398,11 +2325,47 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--accent-ink);
 }
 
-/* Closed, a mute fills the pill like .tile__sb-mute--on; open, it drops to
+/* Revealed on tile hover with no fade (an instant snap); a muted peer stays
+   marked without hover. */
+.tile__mute {
+  position: absolute;
+  bottom: var(--inset);
+  left: var(--inset);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-1);
+  background: color-mix(in srgb, var(--float) 96%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tile:hover .tile__mute,
+.tile__mute:focus-visible,
+.tile__mute--on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.tile__mute--on {
+  background: var(--mute-bg);
+  color: var(--red);
+}
+
+.tile__mute--boost {
+  color: var(--accent-ink);
+}
+
+/* Closed, a mute fills the pill; open, it drops to
    red ink, since a filled pill would sit under the slider. */
 .tile__volume-stack .tile__volume--muted:not(:hover, :focus-within) {
   background: var(--mute-bg);
-  border-color: var(--mute-bg);
 }
 
 .tile__volume--muted .tile__volume-icon-btn,
@@ -2433,27 +2396,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   padding: var(--s-2) var(--s-4);
   font-size: var(--fs-1);
   font-weight: var(--fw-2);
-  color: var(--on-accent);
-  background: var(--orange);
+  color: var(--on-media);
+  background: var(--scrim-media);
   border: none;
   border-radius: var(--r-1);
   cursor: pointer;
-  box-shadow: 0 4px 14px var(--shadow-color);
-  transition: transform var(--dur-1) var(--ease);
 }
 
 .tile__watch:hover {
-  transform: translate(-50%, -50%) scale(1.06);
-  background-image: linear-gradient(var(--veil-1), var(--veil-1));
-}
-
-.tile__watch:active {
-  transform: translate(-50%, -50%) scale(0.96);
+  background: var(--scrim-media-2);
 }
 
 
 /* Self-only: promote this camera to the room stage. Bottom-left, same corner
-   as the (mutually exclusive, remote-only) volume pill; bottom-right is
+   as the (mutually exclusive, remote-only) mute button; bottom-right is
    .tile__leave's corner. */
 .tile__spotlight {
   position: absolute;
@@ -2532,11 +2488,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Short grid tiles keep the 96px avatar, which with its chip and name needs only
    ~176px, but two things stop fitting below it under 248px: the status line runs
-   out of the tile, and the name sits level with the volume pill in the bottom-left
+   out of the tile, and the name sits level with the mute button in the bottom-left
    corner. So the status keeps only its emoji (the filmstrip treatment), and the
-   name takes the status line's 46px side gutters, which keep it clear of the pill
-   however long it is. Voice tiles only: a camera tile's badge and status are pills
-   at the top, clear of both. After the tile base rules, like the query below. */
+   name takes the status line's 46px side gutters, which keep it clear of the button
+   however long it is. Voice tiles only: a camera tile's badge is a pill at the top,
+   clear of both. After the tile base rules, like the query below. */
 @container tile (max-height: 247px) {
   .tile:not(.tile--video) .tile__status {
     display: none;
@@ -2559,8 +2515,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    no specificity, so an earlier position loses to the base rules. Voice-tile
    positions only; each override here still loses to its (0,2,0) .tile--video rule.
    175px tall: under that the name leaves the tile. 143px wide: narrower than the
-   96px avatar plus 24px each side, a point tied to the room's column switches
-   above; move one and re-sweep the other. */
+   96px avatar plus 24px each side, a point tied to the room's 300px row
+   switch above (two-column tiles are 146px at 301); move one and re-sweep the other. */
 @container tile (max-height: 175px) or (max-width: 143px) {
   .tile__avatar.avatar--lg {
     width: 48px;
@@ -2592,9 +2548,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     font-size: var(--fs-1);
   }
 
-  /* (0,2,0) so a camera tile's status pill goes too. */
-  .tile .tile__status,
-  .tile__volume-stack,
+    .tile .tile__status,
   .tile__watch-label,
   .tile__conn-label {
     display: none;
@@ -2609,6 +2563,131 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 }
 
+/* Row tiles (voice tiles in the single-column room, 2+ people): avatar left, name
+   and one status line beside it, controls on the right. Last in the tile section
+   on purpose: the small-tier query above still fires in a row (rows are under 176px
+   tall) and a query adds no specificity. Camera tiles and the filmstrip keep their
+   own layouts. */
+@container room (max-width: 300px) {
+  .grid:not([data-count='1']) > .tile:not(.tile--video) {
+    --row-text-left: calc(var(--inset) + 48px + var(--s-3));
+    --row-name-h: calc(var(--fs-2) * var(--lh-1));
+    --row-block-h: calc(var(--row-name-h) + var(--s-1) + var(--fs-1) * var(--lh-1));
+    /* Right-side controls are 32px squares in slots from the edge: mute, connection,
+       Watch. Each flag is 1 while its control is on screen; a control sits past the
+       shown ones to its right, and the text gives way to exactly the shown ones. */
+    --row-slot: calc(32px + var(--s-2));
+    --row-mute: 0;
+    --row-conn: 0;
+    --row-watch: 0;
+    --row-text-max: calc(100% - var(--row-text-left) - var(--inset) - (var(--row-mute) + var(--row-conn) + var(--row-watch)) * var(--row-slot));
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video):is(:hover, :focus-within):has(.tile__mute),
+  .grid:not([data-count='1']) > .tile:not(.tile--video):has(.tile__mute--on) {
+    --row-mute: 1;
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video):has(.tile__conn) {
+    --row-conn: 1;
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video):has(.tile__watch) {
+    --row-watch: 1;
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__conn {
+    top: 50%;
+    right: calc(var(--inset) + var(--row-mute) * var(--row-slot));
+    transform: translateY(-50%);
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__center {
+    position: absolute;
+    top: 50%;
+    left: var(--inset);
+    transform: translateY(-50%);
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__badge {
+    top: calc(50% - var(--row-block-h) / 2);
+    left: var(--row-text-left);
+    transform: none;
+    max-width: var(--row-text-max);
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__badge-name {
+    font-size: var(--fs-2);
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__status {
+    display: block;
+    top: calc(50% - var(--row-block-h) / 2 + var(--row-name-h) + var(--s-1));
+    left: var(--row-text-left);
+    transform: none;
+    max-width: var(--row-text-max);
+    text-align: left;
+    text-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__status-emoji {
+    display: none;
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__mute {
+    top: 50%;
+    right: var(--inset);
+    bottom: auto;
+    left: auto;
+    transform: translateY(-50%);
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__watch {
+    top: 50%;
+    right: calc(var(--inset) + (var(--row-mute) + var(--row-conn)) * var(--row-slot));
+    left: auto;
+    transform: translateY(-50%);
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  /* Icon-only at every row height (a tall row misses the small tier), so the slots stay 32px. */
+  .grid:not([data-count='1']) > .tile:not(.tile--video) :is(.tile__watch-label, .tile__conn-label) {
+    display: none;
+  }
+
+  /* 8 rows in the minimum window's ~396px room are ~42px, under the 64px a 48px
+     avatar needs: take the sidebar USERS row's anatomy (32px avatar, name only). */
+  @container tile (max-height: 63px) {
+    .grid:not([data-count='1']) > .tile:not(.tile--video) {
+      --row-text-left: calc(var(--inset) + 32px + var(--s-2));
+    }
+
+    .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__avatar.avatar--lg {
+      width: 32px;
+      height: 32px;
+      font-size: var(--fs-2);
+    }
+
+    .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__avatar-mute {
+      bottom: calc(-1 * var(--s-1));
+    }
+
+    .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__badge {
+      top: calc(50% - var(--row-name-h) / 2);
+    }
+
+    .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__status {
+      display: none;
+    }
+  }
+}
+
 /* ── Screen share (presentation) ──────────────────────────── */
 .presentation {
   position: relative;
@@ -2618,6 +2697,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-direction: column;
   gap: var(--s-2);
   padding: 0;
+  container: presentation / size;
 }
 
 .stage {
@@ -2627,9 +2707,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: 1px;
 }
 
+/* Sized by its video (see .screen) so the filmstrip follows it and takes the
+   spare height, not bands around the video. */
 .stage[data-count='1'] {
   grid-template-columns: 1fr;
-  container-type: size;
+  flex: none;
+}
+
+.app--fillscreen .stage[data-count='1'] {
+  flex: 1;
 }
 
 .stage[data-count='2'] {
@@ -2653,11 +2739,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* An explicit width: .screen's inline-size containment gives it no intrinsic
-   width, so margin:auto alone collapses it to 0x0. */
+   width, so auto margins alone collapse it to 0x0. The height left for the video
+   is the presentation's minus the 124px filmstrip and its gap. */
 .stage[data-count='1'] .screen {
-  width: min(100cqw, 100cqh * 16 / 9);
+  width: min(100cqw, (100cqh - 124px - var(--s-2)) * 16 / 9);
   aspect-ratio: 16 / 9;
-  margin: auto;
+  margin: 0 auto;
 }
 
 .app--fillscreen .stage[data-count='1'] .screen {
@@ -2793,7 +2880,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: scale(0.95);
 }
 
-.screen__fillscreen {
+.screen__fillscreen,
+.screen__unstage {
   display: grid;
   place-items: center;
   width: 40px;
@@ -2808,22 +2896,27 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: opacity var(--dur-2) var(--ease), background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
-.screen__fillscreen svg {
+.screen__fillscreen svg,
+.screen__unstage svg {
   width: 20px;
   height: 20px;
 }
 
 .screen:hover .screen__fillscreen,
-.app-body:has(.control-bar--overlay:hover) .screen__fillscreen {
+.screen:hover .screen__unstage,
+.app-body:has(.control-bar--overlay:hover) .screen__fillscreen,
+.app-body:has(.control-bar--overlay:hover) .screen__unstage {
   opacity: 0.95;
 }
 
-.screen__fillscreen:hover {
+.screen__fillscreen:hover,
+.screen__unstage:hover {
   opacity: 1;
   background: var(--scrim-media-2);
 }
 
-.screen__fillscreen:active {
+.screen__fillscreen:active,
+.screen__unstage:active {
   transform: scale(0.92);
 }
 
@@ -2883,12 +2976,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     justify-content: center;
   }
 
-  .screen__fillscreen {
+  .screen__fillscreen,
+  .screen__unstage {
     width: 32px;
     height: 32px;
   }
 
-  .screen__fillscreen svg {
+  .screen__fillscreen svg,
+  .screen__unstage svg {
     width: 16px;
     height: 16px;
   }
@@ -2912,25 +3007,39 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: none;
 }
 
+/* The size container the strip's own layout queries (a container cannot query itself).
+   124px is the floor the stage's video width formula reserves; width-limited video leaves more. */
+.filmstrip-frame {
+  flex: 1 1 124px;
+  min-height: 124px;
+  container: filmstrip / size;
+}
+
 .filmstrip {
   list-style: none;
   display: flex;
   gap: var(--s-2);
-  height: 124px;
+  height: 100%;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
+.filmstrip::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tiles share the strip until the 64px floor, then it scrolls (wheel, see useWheelScrollX). */
 .filmstrip .tile {
-  flex: 0 0 auto;
-  /* Not 100%: the lane under the tiles is always the scrollbar's, so one appearing never shrinks them. */
-  height: calc(124px - var(--scrollbar-w));
-  aspect-ratio: 16 / 9;
+  flex: 1 1 0;
+  min-width: 64px;
+  max-width: calc(100cqh * 16 / 9);
+  height: 100%;
 }
 
-/* Filmstrip compacts (121px-tall tiles): tighter padding for the smaller
+/* Filmstrip compacts (124px-tall tiles): tighter padding for the smaller
    top-left name pill (matches the non-video filmstrip badge's compactness
    below). No clearance rule needed for the centered .tile__watch button or
-   the volume pill — neither shares the badge's corner anymore. */
+   the mute button — neither shares the badge's corner anymore. */
 .filmstrip .tile--video .tile__badge {
   padding: 2px var(--s-2);
 }
@@ -2939,7 +3048,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    center, so the name becomes a compact scrim pill instead of free-floating
    text — moved to the top-left corner (matching .tile--video's treatment)
    rather than the bottom, which used to sit right on top of the bottom-left
-   volume pill in these short (121px) tiles. */
+   mute button in these short (124px) tiles. */
 .filmstrip .tile:not(.tile--video) .tile__badge {
   top: var(--inset);
   left: var(--inset);
@@ -2954,6 +3063,62 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .filmstrip .tile:not(.tile--video) .tile__badge-name {
   font-size: var(--fs-1);
   color: var(--badge-fg);
+}
+
+/* Avatar-only at the floor. After the rules above: a query adds no specificity.
+   Its own container name: the `tile` queries are the grid's size tiers and must not fire here. */
+.filmstrip .tile {
+  container: filmtile / size;
+}
+
+@container filmtile (max-width: 95px) {
+  .filmstrip .tile__badge {
+    display: none;
+  }
+}
+
+/* From 256px tall, 3+ people take two rows of ceil(n/2) columns. After the base rules: a query adds no specificity. */
+@container filmstrip (min-height: 256px) {
+  .filmstrip:is([data-count='3'], [data-count='4'], [data-count='5'], [data-count='6'], [data-count='7'], [data-count='8'], [data-count='9']) {
+    display: grid;
+    grid-template-rows: repeat(2, 1fr);
+    overflow: hidden;
+  }
+
+  .filmstrip:is([data-count='3'], [data-count='4']) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .filmstrip:is([data-count='5'], [data-count='6']) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .filmstrip:is([data-count='7'], [data-count='8'], [data-count='9']) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .filmstrip:is([data-count='3'], [data-count='4'], [data-count='5'], [data-count='6'], [data-count='7'], [data-count='8'], [data-count='9']) .tile {
+    max-width: none;
+    min-width: 0;
+    height: auto;
+  }
+}
+
+/* The holder of the stage. Static: nothing animates continuously. An overlay,
+   not a box-shadow, because the <video> paints over the tile's own inset shadow. */
+.tile--on-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--orange);
+}
+
+.tile__stage-icon {
+  color: var(--orange);
+  flex-shrink: 0;
 }
 
 /* ── Control bar ──────────────────────────────────────────── */
@@ -5300,7 +5465,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 .soundboard-panel__section-mute:hover { color: var(--text); }
 /* A mute stays visible unhovered: it is the only thing on screen saying why
-   that person went quiet. Red, matching .tile__sb-mute and every mute badge:
+   that person went quiet. Red, matching .tile__mute and every mute badge:
    one colour for "this person is silenced", wherever the switch happens to be. */
 .soundboard-panel__section-mute--on,
 .soundboard-panel__section-mute--on:hover {

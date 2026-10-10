@@ -12,7 +12,7 @@
  *
  * - Full view: the room is elastic. Panels never grow with the window
  *   (`flex-grow: 0`), and opening one takes its width from the room; the window
- *   never moves. When the window is too narrow the room holds MIN_ROOM_WIDTH and
+ *   never moves. When the window is too narrow the room holds its floor (`roomFloorFor`) and
  *   the panels compress instead, without touching their stored widths.
  * - Compact dock: there is no room, so opening a panel widens the window by that
  *   panel's width, and the OUTERMOST panel is the elastic one that the dock's own
@@ -54,6 +54,14 @@ export function sidebarWidthFor(scale: number, rail: boolean): number {
   // Clamped here because an imported backup may carry any number.
   const s = Number.isFinite(scale) ? Math.max(1, Math.min(SIDEBAR_MAX_SCALE, scale)) : 1;
   return SIDEBAR_BASE_WIDTH * s;
+}
+
+/** The in-room bottom bar at its fullest: 8 48px squares 4px apart inside 8px insets (styles.css .control-bar). */
+export const BAR_MIN_WIDTH = 8 * 48 + 7 * 4 + 16;
+
+/** The bar spans the sidebar and the room, so a narrow sidebar leaves the room the rest of it. */
+export function roomFloorFor(sidebarWidth: number): number {
+  return Math.max(MIN_ROOM_WIDTH, BAR_MIN_WIDTH - sidebarWidth - PANEL_GUTTER_PX);
 }
 
 /** The no-panel dock window: the sidebar card plus .app-body's padding. */
@@ -170,6 +178,8 @@ export interface PanelLayout {
   /** The sidebar shows as the mini rail. */
   rail: boolean;
   sidebarWidth: number;
+  /** The narrowest the room may get beside this sidebar. */
+  roomFloor: number;
   /** By panel; a column's frame is its owner's. */
   frames: Record<PanelId, PanelFrame>;
   /** Null in full view, which tells main nothing about panels. */
@@ -215,7 +225,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
         }
       : { width: plainDockWidth(sidebarWidth), min: plainDockWidth(sidebarWidth), max: plainDockWidth(sidebarWidth), panelCount: 0 };
   }
-  return { columns, stageChat, compactPanels, rail, sidebarWidth, frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
+  return { columns, stageChat, compactPanels, rail, sidebarWidth, roomFloor: roomFloorFor(sidebarWidth), frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
 }
 
 /**
@@ -231,9 +241,10 @@ export function resolveRoomDivider(input: {
   startPanelWidth: number;
   deltaPx: number;
   roomWidth: number;
+  roomFloor: number;
 }): number {
   const start = clampPanelWidth(input.startPanelWidth);
-  const headroom = Math.max(0, input.roomWidth - MIN_ROOM_WIDTH);
+  const headroom = Math.max(0, input.roomWidth - input.roomFloor);
   return clampPanelWidth(Math.min(start + input.deltaPx, start + headroom));
 }
 

@@ -15,6 +15,7 @@ import {
   resolveDockEdge,
   resolveRoomDivider,
   resolveSidebarDrag,
+  roomFloorFor,
   sidebarWidthFor,
   type LayoutInput,
   roomWidthFor,
@@ -216,8 +217,21 @@ describe('roomWidthFor', () => {
   });
 });
 
+describe('roomFloorFor', () => {
+  it('is the plain floor beside the full sidebar and grows to fit the bar beside the rail', () => {
+    expect(roomFloorFor(SIDEBAR_BASE_WIDTH)).toBe(MIN_ROOM_WIDTH);
+    expect(roomFloorFor(SIDEBAR_MINI_WIDTH)).toBe(356);
+    expect(computeLayout({ ...BASE, sidebarMini: true }).roomFloor).toBe(356);
+    expect(computeLayout(BASE).roomFloor).toBe(MIN_ROOM_WIDTH);
+  });
+});
+
 describe('resolveRoomDivider', () => {
-  const BASE = { startPanelWidth: PANEL_DEFAULT_WIDTH, roomWidth: 800 };
+  const BASE = { startPanelWidth: PANEL_DEFAULT_WIDTH, roomWidth: 800, roomFloor: MIN_ROOM_WIDTH };
+
+  it('stops at the given floor', () => {
+    expect(resolveRoomDivider({ ...BASE, roomWidth: 400, roomFloor: 356, deltaPx: 500 })).toBe(PANEL_DEFAULT_WIDTH + 44);
+  });
 
   it('moves the panel 1:1 with the pointer', () => {
     expect(resolveRoomDivider({ ...BASE, deltaPx: 60 })).toBe(340);

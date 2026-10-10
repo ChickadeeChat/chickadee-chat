@@ -8,7 +8,8 @@
  * shared constant removes.
  *
  * styles.css reads them at runtime as `--panel-min-width` / `--panel-max-width` /
- * `--room-min-width` (written once by the renderer's layout module), so its literals are
+ * `--room-min-width` (written by the renderer's layout module; the room floor is republished
+ * as the sidebar changes), so its literals are
  * fallbacks for the pre-script frame rather than another copy to keep in step.
  */
 

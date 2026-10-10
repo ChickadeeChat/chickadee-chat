@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writeSettings } from '../lib/settings';
 import { FakeMediaStream } from '../webrtc/rtcFakes';
@@ -94,5 +94,28 @@ describe('ScreenView', () => {
     stream.addTrack(track('video', 'v'));
     rerender(stage(stream));
     expect(sourced()).toEqual([['a']]);
+  });
+
+  it('offers "Take off stage" only when given the callback', () => {
+    const stream = new FakeMediaStream([track('video', 'v')]) as unknown as MediaStream;
+    const { queryByLabelText, rerender } = render(stage(stream));
+    expect(queryByLabelText('Take off stage')).toBeNull();
+
+    const onTakeOffStage = vi.fn();
+    rerender(
+      <ScreenView
+        displayName="Me"
+        isSelf
+        kind="camera"
+        stream={stream}
+        onTakeOffStage={onTakeOffStage}
+        fillScreen={false}
+        onToggleFillScreen={() => {}}
+        selfMuted={false}
+        selfDeafened={false}
+      />,
+    );
+    fireEvent.click(queryByLabelText('Take off stage') as HTMLElement);
+    expect(onTakeOffStage).toHaveBeenCalledTimes(1);
   });
 });

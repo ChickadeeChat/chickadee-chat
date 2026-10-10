@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff } from 'lucide-react';
+import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, Minimize2 } from 'lucide-react';
 import { useAudioGraph } from '../hooks/useAudioGraph';
 import { useSetting } from '../hooks/useSetting';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -14,6 +14,8 @@ export interface ScreenViewProps {
   windowVisible?: boolean;
   /** Remote only: leave this peer's stream (stop watching). */
   onLeave?: () => void;
+  /** Self camera only: take our camera off the stage. */
+  onTakeOffStage?: () => void;
   /** Self only: display names of peers currently watching our stream. */
   watcherNames?: string[];
   /**
@@ -47,6 +49,7 @@ export function ScreenView({
   stream,
   windowVisible = true,
   onLeave,
+  onTakeOffStage,
   watcherNames,
   screenAudioLevel,
   onScreenAudioVolumeChange,
@@ -145,6 +148,17 @@ export function ScreenView({
           >
             <EyeOff size={16} strokeWidth={2.5} />
             <span className="screen__leave-label">Stop watching</span>
+          </button>
+        )}
+        {onTakeOffStage && (
+          <button
+            type="button"
+            className="screen__unstage"
+            onClick={onTakeOffStage}
+            title="Take off stage"
+            aria-label="Take off stage"
+          >
+            <Minimize2 size={20} strokeWidth={2.5} />
           </button>
         )}
         <button

@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Play, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
+import { Eye, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
 import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
@@ -44,6 +44,7 @@ import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
+import { useWheelScrollX } from './hooks/useWheelScrollX';
 import { useFileTransfers } from './hooks/useFileTransfers';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboard } from './hooks/useSoundboard';
@@ -451,9 +452,11 @@ export function App(): React.JSX.Element {
 
   const { dragState: bentoDrag, startBentoDrag } = useBentoDrag();
 
+  const filmstripWheelRef = useWheelScrollX();
+
   // Stage (spotlight) slot: claim/release intent, screen-share auto-claim,
   // take-over prompt and being taken over, and the reconnect re-claim.
-  const { pendingTakeover, cancelTakeover, confirmTakeover, spotlightCamera } =
+  const { pendingTakeover, cancelTakeover, confirmTakeover, spotlightCamera, unspotlight } =
     useStageSpotlight({
       claimSpotlight: signaling.claimSpotlight,
       releaseSpotlight: signaling.releaseSpotlight,
@@ -655,6 +658,7 @@ export function App(): React.JSX.Element {
         deafened={deafened}
         avatarUrl={localAvatarUrl}
         screenSharing={mesh.sharingScreen}
+        onStage={myStageKind}
         windowVisible={mediaVisible}
         showSpotlightButton={mesh.cameraEnabled && myStageKind == null}
         onSpotlight={spotlightCamera}
@@ -674,7 +678,6 @@ export function App(): React.JSX.Element {
             connectionState={media?.connectionState ?? 'new'}
             health={media?.health ?? 'ok'}
             peerVolume={volumes[id] ?? 1}
-            onVolumeChange={handleVolumeChange}
             onToggleMute={togglePeerMute}
             selfDeafened={deafened}
             windowVisible={mediaVisible}
@@ -684,6 +687,7 @@ export function App(): React.JSX.Element {
             role={peerUserId === ownerUserId ? 'owner' : id === moderatorId ? 'moderator' : null}
             onUserContextMenu={openUserMenu}
             arrived={arrivedUserIds.has(peerUserId)}
+            onStage={spotlightHolderId === id ? spotlightKind : null}
           />
         );
       })}
@@ -1119,6 +1123,7 @@ export function App(): React.JSX.Element {
                           isRemoteScreenStage && stagePeer ? () => toggleScreenMute(stagePeer.id) : undefined
                         }
                         onLeave={!isSelfStage && stageUserId ? () => leaveVideo(stageUserId) : undefined}
+                        onTakeOffStage={stageSel.stageSource === 'local-camera' ? unspotlight : undefined}
                         fillScreen={fillScreenState.fillScreen}
                         onToggleFillScreen={fillScreenState.toggleFillScreen}
                         selfMuted={!micButtonOn}
@@ -1133,14 +1138,18 @@ export function App(): React.JSX.Element {
                           <p>{stageName} is streaming</p>
                           {stageUserId && (
                             <button className="btn btn--primary" onClick={() => joinVideo(stageUserId)}>
-                              <Play size={15} strokeWidth={2.5} fill="currentColor" /> Watch
+                              <Eye size={15} strokeWidth={2.5} /> Watch
                             </button>
                           )}
                         </div>
                       </div>
                     )}
                   </div>
-                  <ul className="filmstrip" onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY; }}>{tiles}</ul>
+                  <div className="filmstrip-frame">
+                    <ul className="filmstrip" ref={filmstripWheelRef} data-count={Math.min(totalInRoom, currentRoomCap)}>
+                      {tiles}
+                    </ul>
+                  </div>
                   {!compactMode && toasts}
                 </div>
               ) : (

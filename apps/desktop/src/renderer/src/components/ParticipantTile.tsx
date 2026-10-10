@@ -1,12 +1,10 @@
-import { memo, useState } from 'react';
-import { MicOff, Music, HeadphoneOff, Play, EyeOff, Maximize2, WifiOff } from 'lucide-react';
+import { memo } from 'react';
+import { MicOff, HeadphoneOff, Eye, EyeOff, Maximize2, WifiOff, Monitor, Video, Volume2, VolumeX } from 'lucide-react';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
-import { useDismissTimeout } from '../hooks/useDismissTimeout';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { contrastInk, withAlpha } from '../lib/userColors';
 import { formatStatusLine } from '../lib/customStatus';
 import { initialOf } from '../lib/initialOf';
-import { TileVolumeControl } from './TileVolumeControl';
 import { RoleStar } from './RoleStar';
 import { MusicOff } from './MusicOff';
 import { contextMenuAnchor } from './ContextMenu';
@@ -42,31 +40,25 @@ export interface ParticipantTileProps {
   speaking?: boolean;
   /** Remote only: output volume 0–2 (default 1, where 2 = 200% boost). */
   volume?: number;
-  /** Remote only: this peer's raw per-listener volume factor 0–2 (drives the hover slider). */
+  /** Remote only: this peer's raw per-listener volume factor 0–2 (drives the mute button's muted/boosted look). */
   peerVolume?: number;
   /** Remote only: the peer's session id, passed back to the id-keyed callbacks. */
   peerId?: string;
   /** Remote only: the peer's stable userId, passed back to the video join/leave callbacks. */
   userId?: string;
-  /**
-   * Remote only: set this peer's per-listener volume. Takes `peerId` so the
-   * handler can stay identity-stable in the parent (no per-tile closure) — that's
-   * what lets this tile's React.memo skip re-renders on other peers' updates.
-   */
-  onVolumeChange?: (peerId: string, v: number) => void;
-  /** Remote only: toggle silence for this peer (click the volume icon). */
+  /** Remote only: toggle silence for this peer (the tile's hover mute button). */
   onToggleMute?: (peerId: string) => void;
   /** Whether this peer's SOUNDBOARD is muted for the local listener. Independent of their voice. */
   soundboardMuted?: boolean;
-  /** Keyed by stable userId, unlike onToggleMute: the mute list persists across their reconnects. */
-  onToggleSoundboardMute?: (userId: string) => void;
   deafened?: boolean;
   /** Remote only: auto-level incoming audio (compressor + makeup gain) to even out quiet/loud talkers. */
   normalize?: boolean;
   /** Custom avatar data URL; shown instead of the letter initial when set. */
   avatarUrl?: string | null;
-  /** Whether this participant is currently sharing their screen (drives the frame cue). */
+  /** Whether this participant is currently sharing their screen (only feeds the Watch button). */
   screenSharing?: boolean;
+  /** What this participant has on the room stage, if anything: ring + icon on the tile. */
+  onStage?: 'screen' | 'camera' | null;
   /** False while the window is minimized/hidden; detaches video to stop decode. */
   windowVisible?: boolean;
   /** Remote only: whether we've opted into ("joined") this peer's video/screen. */
@@ -121,14 +113,13 @@ function ParticipantTileImpl({
   peerVolume,
   peerId,
   userId,
-  onVolumeChange,
   onToggleMute,
   soundboardMuted = false,
-  onToggleSoundboardMute,
   deafened,
   avatarUrl,
   normalize,
   screenSharing = false,
+  onStage = null,
   windowVisible = true,
   subscribed = false,
   onJoinVideo,
@@ -186,12 +177,8 @@ function ParticipantTileImpl({
           : undefined;
   const initial = initialOf(displayName);
 
-  // Per-listener volume control (remote peers only): a corner icon that reveals a
-  // slider on hover. Edits this peer's raw volume factor; master/deafen apply separately.
-  const [sbLinger, setSbLinger] = useState(false);
-  const { arm: armSbLinger, cancel: cancelSbLinger } = useDismissTimeout(() => setSbLinger(false));
-
-  const showVolumeControl = !isSelf && onVolumeChange != null && peerId != null;
+  const pvMuted = (peerVolume ?? 1) <= 0;
+  const pvBoosted = (peerVolume ?? 1) > 1;
 
   const renderAvatar = (size: 'sm' | 'lg', showRing: boolean, extraOverlay?: React.ReactNode) => (
     <div
@@ -217,7 +204,7 @@ function ParticipantTileImpl({
 
   return (
     <li
-      className={`tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}${arrived ? ' tile--arrived' : ''}`}
+      className={`tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}${arrived ? ' tile--arrived' : ''}${onStage ? ' tile--on-stage' : ''}`}
       /* Identifies whose tile this is, so a reaction can find the avatar anchor
          inside it (see data-reaction-anchor below). */
       data-peer-id={isSelf ? 'self' : peerId}
@@ -267,9 +254,15 @@ function ParticipantTileImpl({
             transition (see docs/agents/spaces.md) — and costs zero re-renders. */}
         {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
         <span className="tile__badge-name">{displayName}</span>
+        {onStage && (
+          <span className="tile__stage-icon" title="On stage">
+            {onStage === 'screen' ? <Monitor size={12} /> : <Video size={12} />}
+          </span>
+        )}
         {role && <RoleStar role={role} />}
         {muted && showVideo && <MicOff size={14} className="tile__badge-mute" />}
         {deafened && showVideo && <HeadphoneOff size={14} className="tile__badge-mute" />}
+        {soundboardMuted && <MusicOff size={14} className="tile__badge-mute" />}
       </div>
 
       {statusLine && (
@@ -280,46 +273,22 @@ function ParticipantTileImpl({
 
       {connNote && (
         <div className="tile__conn" title={connNote}>
-          <WifiOff size={12} />
+          <WifiOff size={15} />
           <span className="tile__conn-label">{connNote}</span>
         </div>
       )}
 
-      {showVolumeControl && peerId != null && (
-        /* Stacked rather than a third control in the volume pill: that pill's
-           width already snaps between two fixed states, and a second
-           subject inside it would make the icon it collapses to ambiguous. */
-        <div className="tile__volume-stack">
-          {onToggleSoundboardMute && userId != null && (
-            <button
-              type="button"
-              className={`tile__sb-mute${soundboardMuted ? ' tile__sb-mute--on' : ''}${sbLinger ? ' tile__sb-mute--linger' : ''}`}
-              onClick={(e) => {
-                const wasMuted = soundboardMuted;
-                onToggleSoundboardMute(userId);
-                if (!wasMuted) return cancelSbLinger();
-                // Unmuting drops --on, but the click left the button focused and
-                // :focus-within would hold it on screen until you clicked away.
-                // Blur now and hold it with a class instead, so the state change
-                // is visible for a moment and then it goes on its own.
-                e.currentTarget.blur();
-                setSbLinger(true);
-                armSbLinger(1500);
-              }}
-              title={soundboardMuted ? `Unmute ${displayName}'s soundboard` : `Mute ${displayName}'s soundboard`}
-              aria-label={soundboardMuted ? `Unmute ${displayName}'s soundboard` : `Mute ${displayName}'s soundboard`}
-              aria-pressed={soundboardMuted}
-            >
-              {soundboardMuted ? <MusicOff size={15} strokeWidth={2.5} /> : <Music size={15} />}
-            </button>
-          )}
-          <TileVolumeControl
-            displayName={displayName}
-            peerVolume={peerVolume ?? 1}
-            onVolumeChange={(v) => onVolumeChange?.(peerId, v)}
-            onToggleMute={onToggleMute ? () => onToggleMute(peerId) : undefined}
-          />
-        </div>
+      {!isSelf && onToggleMute && peerId != null && (
+        <button
+          type="button"
+          className={`tile__mute${pvMuted ? ' tile__mute--on' : ''}${pvBoosted ? ' tile__mute--boost' : ''}`}
+          onClick={() => onToggleMute(peerId)}
+          title={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
+          aria-label={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
+          aria-pressed={pvMuted}
+        >
+          {pvMuted ? <VolumeX size={15} strokeWidth={2.5} /> : <Volume2 size={15} />}
+        </button>
       )}
 
       {showWatch && userId != null && (
@@ -330,7 +299,7 @@ function ParticipantTileImpl({
           title={`Watch ${displayName}`}
           aria-label={`Watch ${displayName}`}
         >
-          <Play size={15} strokeWidth={2.5} fill="currentColor" />
+          <Eye size={15} strokeWidth={2.5} />
           <span className="tile__watch-label">Watch</span>
         </button>
       )}

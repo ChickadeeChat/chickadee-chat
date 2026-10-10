@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Profiler } from 'react';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { ParticipantTile } from './ParticipantTile';
@@ -18,6 +18,20 @@ afterEach(() => {
 });
 
 const ringed = (container: HTMLElement): boolean => container.querySelector('.tile__avatar--speaking') !== null;
+
+describe('the stage marker', () => {
+  it('ringed and iconed when on stage', () => {
+    const { container } = render(<ParticipantTile {...SELF} onStage="screen" />);
+    expect(container.querySelector('.tile--on-stage')).not.toBeNull();
+    expect(container.querySelector('.tile__stage-icon svg')).not.toBeNull();
+  });
+
+  it('plain otherwise', () => {
+    const { container } = render(<ParticipantTile {...SELF} />);
+    expect(container.querySelector('.tile--on-stage')).toBeNull();
+    expect(container.querySelector('.tile__stage-icon')).toBeNull();
+  });
+});
 
 describe('the self tile', () => {
   it('rings while we transmit', () => {
@@ -46,5 +60,33 @@ describe('the self tile', () => {
     act(() => writeTransmitting(true));
 
     expect(commits).toEqual({ self: 1, peer: 0 });
+  });
+});
+
+describe('the voice-mute button', () => {
+  const PEER = { ...SELF, isSelf: false, displayName: 'Them', peerId: 'p1' };
+
+  it('calls onToggleMute with the peerId', () => {
+    const onToggleMute = vi.fn();
+    const { container } = render(<ParticipantTile {...PEER} onToggleMute={onToggleMute} />);
+    fireEvent.click(container.querySelector('.tile__mute')!);
+    expect(onToggleMute).toHaveBeenCalledWith('p1');
+  });
+
+  it('is marked on while the peer is at volume 0', () => {
+    const { container } = render(<ParticipantTile {...PEER} onToggleMute={vi.fn()} peerVolume={0} />);
+    expect(container.querySelector('.tile__mute--on')).not.toBeNull();
+  });
+
+  it('is absent on the self tile', () => {
+    const { container } = render(<ParticipantTile {...SELF} onToggleMute={vi.fn()} />);
+    expect(container.querySelector('.tile__mute')).toBeNull();
+  });
+});
+
+describe('the soundboard mute badge', () => {
+  it('shows a MusicOff icon in the name badge', () => {
+    const { container } = render(<ParticipantTile {...SELF} isSelf={false} soundboardMuted />);
+    expect(container.querySelector('.tile__badge .tile__badge-mute')).not.toBeNull();
   });
 });

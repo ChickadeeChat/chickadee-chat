@@ -1,4 +1,4 @@
-import { DEFAULT_PANEL_LAYOUT, MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, type PersistedSettings } from '@chickadee/shared';
+import { DEFAULT_PANEL_LAYOUT, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, type PersistedSettings } from '@chickadee/shared';
 import { applyDropAction, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { readSetting, subscribeSetting, writeSetting, writeSettings } from './settings';
@@ -108,6 +108,10 @@ function publishSidebarWidth(): void {
   document.documentElement.style.setProperty('--sidebar-width', `${layout.sidebarWidth}px`);
 }
 
+function publishRoomFloor(): void {
+  document.documentElement.style.setProperty('--room-min-width', String(layout.roomFloor));
+}
+
 function refresh(): void {
   const next = share(held ?? layout, computeLayout(readInput()));
   // With the sidebar on the right the dock moves the window's LEFT edge, and a
@@ -130,8 +134,10 @@ function apply(next: PanelLayout): void {
   clearTimeout(heldTimer);
   if (next === layout) return;
   const sidebarMoved = next.sidebarWidth !== layout.sidebarWidth;
+  const floorMoved = next.roomFloor !== layout.roomFloor;
   layout = next;
   if (sidebarMoved) publishSidebarWidth();
+  if (floorMoved) publishRoomFloor();
   for (const listener of listeners) listener();
 }
 
@@ -204,8 +210,8 @@ export function startPanelLayout(): () => void {
   // styles.css clamps against the same numbers a divider drag does, not a copy of them.
   root.setProperty('--panel-min-width', String(PANEL_MIN_WIDTH));
   root.setProperty('--panel-max-width', String(PANEL_MAX_WIDTH));
-  root.setProperty('--room-min-width', String(MIN_ROOM_WIDTH));
   publishSidebarWidth();
+  publishRoomFloor();
   // Resize steps run before the frame paints, so the held layout lands in the window's first frame at its new size.
   window.addEventListener('resize', applyHeld);
   const stops = [
@@ -247,7 +253,7 @@ function roomWidth(): number {
 
 /** How far the sidebar may grow before the stage would drop below its floor and the grid squeeze the panels instead. */
 export function sidebarHeadroom(): number {
-  return layout.dock || layout.stageChat ? Infinity : Math.max(0, roomWidth() - MIN_ROOM_WIDTH);
+  return layout.dock || layout.stageChat ? Infinity : Math.max(0, roomWidth() - layout.roomFloor);
 }
 
 /** `panel`'s divider moved `deltaPx` since the drag began, positive when that panel grew; `commit` on release. */
@@ -259,6 +265,7 @@ export function dragDivider(panel: PanelId, deltaPx: number, commit: boolean): v
       startPanelWidth: dragStart[panel],
       deltaPx,
       roomWidth: dragStart.roomWidth,
+      roomFloor: layout.roomFloor,
     });
   } else {
     // The dock has no room to pay, so its one divider shifts width between its
