@@ -17,7 +17,7 @@ export function AvatarBadge({
   initial: string;
   color: string;
   status: 'online' | 'idle' | 'dnd' | 'offline';
-  size?: 'sm' | 'lg';
+  size?: 'sm' | 'md' | 'lg';
 }): React.JSX.Element {
   return (
     <div className="friend-row__avatar-wrap">

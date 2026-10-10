@@ -51,7 +51,7 @@ export function SidebarLive({
           title={`Watch ${stageName}`}
         >
           <span
-            className="avatar avatar--sm"
+            className="avatar avatar--md"
             style={stageAvatarUrl ? undefined : { background: stageColor }}
           >
             {stageAvatarUrl ? <img src={stageAvatarUrl} alt="" /> : initialOf(stageName)}

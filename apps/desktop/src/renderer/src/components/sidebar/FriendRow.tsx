@@ -107,7 +107,7 @@ function FriendRowImpl({
       }
     >
       <button type="button" className="friend-row__main" onClick={onWhisper ? () => onWhisper(u.id) : undefined}>
-        <AvatarBadge avatarUrl={u.avatarUrl} name={u.name} initial={u.initial} color={u.color} status={u.status} size="sm" />
+        <AvatarBadge avatarUrl={u.avatarUrl} name={u.name} initial={u.initial} color={u.color} status={u.status} size="md" />
         <div className="friend-row__meta">
           <div
             className={`friend-row__name${u.status === 'offline' ? ' friend-row__name--off' : ''}`}

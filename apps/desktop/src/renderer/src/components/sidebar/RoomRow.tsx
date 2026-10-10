@@ -88,7 +88,7 @@ export function RoomRow({
           onContextMenu(r, p.x, p.y);
         }}
       >
-        <span className="room-row__icon"><RoomIcon name={r.icon} size={24} /></span>
+        <span className="room-row__icon"><RoomIcon name={r.icon} size={28} /></span>
         <span className="room-row__name">{r.label}</span>
         {!mini && r.featuresOff && (
           <span className="room-row__off" title={r.featuresOff.map((f) => `${ROOM_FEATURE_INFO[f].label} off`).join(', ')}>

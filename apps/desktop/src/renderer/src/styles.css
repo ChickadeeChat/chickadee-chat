@@ -217,6 +217,13 @@
   font-size: var(--fs-1);
 }
 
+.avatar--md {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-1);
+  font-size: var(--fs-2);
+}
+
 .avatar--lg {
   width: 96px;
   height: 96px;
@@ -849,12 +856,13 @@
 .room-row--create {
   position: relative;
   width: 100%;
-  min-height: 32px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  /* 8 margin + 12 + half the 24px icon = 32, the mini rail's centre line. */
-  padding: 0 var(--s-3);
+  /* Left 8 + 8 margin centres the 32px icon on x = 32, the rail's centre line; right
+     12 + 8 centres the 24px count and cog on the line 32px in from the right. */
+  padding: 0 var(--s-3) 0 var(--s-2);
   font-size: var(--fs-3);
   text-align: left;
   /* Radius role: list rows are CONTROLS — small radius, like every button. */
@@ -938,10 +946,15 @@
   opacity: 0;
 }
 
+/* A 32px box, the avatars' size, holding a 28px glyph: the silhouettes run to the
+   viewBox edge, so at full size they outweigh an avatar beside them. */
 .room-row__icon {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
   font-size: var(--fs-3);
 }
 
@@ -1033,7 +1046,8 @@
    row keeps focus on its main button and would pin the cog open. */
 .room-row__settings {
   position: absolute;
-  top: 4px;
+  /* (40 - 24) / 2 against the main row, not the whole .room-row, which grows with the avatar strip. */
+  top: var(--s-2);
   right: var(--s-3);
   opacity: 0;
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
@@ -1097,21 +1111,21 @@
 }
 
 
-/* Avatars start on the room name's column (x 52); the connector's line centres under the icon (x 32). */
+/* Avatars start on the room name's column (x 56); the connector's line centres under the icon (x 32). */
 .room-row__avatar-strip {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--s-1);
-  margin: var(--s-1) var(--s-1) var(--s-2) 44px;
+  margin: var(--s-1) var(--s-1) var(--s-2) 48px;
 }
 
 .room-row__avatar-strip::before {
   content: '';
   position: absolute;
-  left: -21px;
+  left: -25px;
   top: 0;
-  width: 13px;
+  width: 17px;
   height: 12px;
   border-left: 2px solid var(--border);
   border-bottom: 2px solid var(--border);
@@ -1158,8 +1172,10 @@
 .friend-row {
   display: flex;
   align-items: center;
+  min-height: 40px;
   gap: var(--s-2);
-  padding: var(--s-1) var(--s-3);
+  /* The room row's insets: avatar on x = 32, actions on the line 32px in from the right. */
+  padding: var(--s-1) var(--s-3) var(--s-1) var(--s-2);
   margin: 0 calc(var(--s-2) - var(--scrollbar-w)) var(--s-1) var(--s-2);
   border-radius: var(--r-1);
   transition: background var(--dur-1) var(--ease);
@@ -1215,6 +1231,14 @@
   bottom: -1px;
   right: -1px;
   border-width: 1.5px;
+}
+
+.avatar--md~.presence-dot {
+  width: 10px;
+  height: 10px;
+  bottom: -1px;
+  right: -1px;
+  border-width: 2px;
 }
 
 .friend-row__meta {
@@ -1400,14 +1424,14 @@
 
 
 /* Compact dock only: what's live right now, since .app--compact hides the stage.
-   Inset with matching horizontal margins, floating at the foot of the card with
-   var(--r-2) corners. */
+   Inset 8px from the card's sides and foot, so its cards take the rows' concentric
+   var(--r-1) inside the card's var(--r-2). */
 .sidebar__live {
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
   flex-shrink: 0;
-  margin: 0 var(--s-2);
+  margin: 0 var(--s-2) var(--s-2);
 }
 
 .live-row {
@@ -1415,21 +1439,18 @@
   align-items: center;
   gap: var(--s-2);
   width: 100%;
-  height: 32px;
-  /* 8 strip margin + 12 = 20: the avatar centres on x = 32 and the icon slot on the line 32px in from the right. */
-  padding: 0 var(--s-3);
+  height: 40px;
+  /* The room row's shape: the 32px avatar on x = 32, the label at x = 56, the icon slot on the line 32px in from the right. */
+  padding: 0 var(--s-3) 0 var(--s-2);
   font-size: var(--fs-1);
   text-align: left;
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
   /* A step above the card, so the strip reads as its own thing; hover
-     leaves the neutral ladder for a wash that names what a click does. */
-  background: var(--veil-2);
+     leaves the neutral ladder for a wash that names what a click does. Opaque
+     (veil-2 over the card) so the rail's play glyph can outline itself in it. */
+  --live-bg: color-mix(in srgb, var(--tint) 12%, var(--card));
+  background: var(--live-bg);
   transition: background var(--dur-1) var(--ease);
-}
-
-/* Over the global focus rule's --r-1. */
-.live-row:focus-visible {
-  border-radius: var(--r-2);
 }
 
 .live-row__label {
@@ -1440,7 +1461,7 @@
   text-overflow: ellipsis;
 }
 
-/* A 24px slot like the avatar's; the glyph keeps its own size, centred by the viewBox. */
+/* A 24px slot like the count's; the glyph keeps its own size, centred by the viewBox. */
 .live-row__icon {
   width: 24px;
   flex-shrink: 0;
@@ -1448,7 +1469,7 @@
 }
 
 .live-row--watch:hover {
-  background: color-mix(in srgb, var(--orange) 16%, transparent);
+  --live-bg: color-mix(in srgb, var(--orange) 16%, var(--card));
 }
 
 .live-row--stop .live-row__icon {
@@ -1456,7 +1477,7 @@
 }
 
 .live-row--stop:hover {
-  background: var(--danger-bg);
+  --live-bg: var(--mute-bg);
 }
 
 /* The bar's profile: the 48px avatar and, beside it, the name and status line. It
@@ -7893,9 +7914,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: none;
 }
 
-/* No cog in the rail, so a hovered row keeps its padding instead of stepping aside for one. */
-.sidebar--mini .room-row__main {
-  padding-right: var(--s-3);
+/* No right-hand controls in the rail, so the 48px pill centres its 32px icon or avatar with 8 a side. */
+.sidebar--mini .room-row__main,
+.sidebar--mini .friend-row {
+  padding-right: var(--s-2);
 }
 
 .sidebar--mini .room-row__count,
@@ -7930,18 +7952,28 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 0.5;
 }
 
-.sidebar--mini .sidebar__live {
-  margin: 0 var(--s-2);
-}
-
-/* One item per card in the rail, on x = 32: the stop icon, or the holder's avatar, since play has no room beside it. */
+/* One item per card in the rail, on x = 32: the stop icon, or the holder's avatar with play over it. */
 .sidebar--mini .live-row--stop {
   justify-content: center;
   padding: 0;
 }
 
+.sidebar--mini .live-row--watch {
+  position: relative;
+}
+
+/* Over the avatar's centre (8 + 16), outlined in the card's own fill: a stroke
+   painted under the glyph's fill, so the halo follows the hover wash. */
 .sidebar--mini .live-row--watch .live-row__icon {
-  display: none;
+  position: absolute;
+  left: 24px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  stroke: var(--live-bg);
+  stroke-width: 5;
+  paint-order: stroke;
 }
 
 .settings-slider {
