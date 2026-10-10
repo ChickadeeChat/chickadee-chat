@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   PANEL_DEFAULT_WIDTH,
   SIDEBAR_BASE_WIDTH,
+  SIDEBAR_MAX_SCALE,
+  SIDEBAR_MAX_WIDTH,
   SIDEBAR_MINI_WIDTH,
   clampPanelWidth,
   computeDockBounds,
   computeLayout,
   dockWidthFor,
   panelOuterWidth,
+  plainDockWidth,
   resolveBalanceDivider,
   resolveDockEdge,
   resolveRoomDivider,
@@ -38,9 +41,9 @@ describe('sidebarWidthFor', () => {
   });
 
   it('scales the full sidebar, clamping a scale from outside its range', () => {
-    expect(sidebarWidthFor(1.5, false)).toBe(420);
+    expect(sidebarWidthFor(1.5, false)).toBe(SIDEBAR_BASE_WIDTH * 1.5);
     expect(sidebarWidthFor(0.1, false)).toBe(SIDEBAR_BASE_WIDTH);
-    expect(sidebarWidthFor(9, false)).toBe(SIDEBAR_BASE_WIDTH * 2);
+    expect(sidebarWidthFor(9, false)).toBe(SIDEBAR_MAX_WIDTH);
     expect(sidebarWidthFor(Number.NaN, false)).toBe(SIDEBAR_BASE_WIDTH);
   });
 });
@@ -54,15 +57,15 @@ describe('resolveSidebarDrag', () => {
   });
 
   // Between the snap point and the floor the full sidebar holds its floor, so
-  // no width between the rail and 280 is ever shown.
+  // no width between the rail and the floor is ever shown.
   it('holds the full floor above the snap point', () => {
     expect(resolveSidebarDrag(snapAt, Infinity, true)).toEqual({ mini: false, scale: 1 });
     expect(resolveSidebarDrag(250, Infinity, true)).toEqual({ mini: false, scale: 1 });
   });
 
-  it('follows the pointer up to the 2x cap', () => {
-    expect(resolveSidebarDrag(420, Infinity, true)).toEqual({ mini: false, scale: 1.5 });
-    expect(resolveSidebarDrag(900, Infinity, true)).toEqual({ mini: false, scale: 2 });
+  it('follows the pointer up to the width cap', () => {
+    expect(resolveSidebarDrag(400, Infinity, true)).toEqual({ mini: false, scale: 400 / SIDEBAR_BASE_WIDTH });
+    expect(resolveSidebarDrag(900, Infinity, true)).toEqual({ mini: false, scale: SIDEBAR_MAX_SCALE });
   });
 
   it('stops at a smaller CSS cap, but never below the floor', () => {
@@ -101,7 +104,8 @@ describe('computeLayout', () => {
     const layout = computeLayout({ ...BASE, inRoom: false, hasSpace: false, chatOpen: true, soundboardOpen: true, compact: true });
     expect(layout.columns).toEqual([]);
     expect(layout.compactPanels).toBe(false);
-    expect(layout.dock).toEqual({ width: 280, min: 280, max: 280, panelCount: 0 });
+    const plain = plainDockWidth(SIDEBAR_BASE_WIDTH);
+    expect(layout.dock).toEqual({ width: plain, min: plain, max: plain, panelCount: 0 });
   });
 
   it('opens chat in a Space with no room, while the soundboard stays room-only', () => {
@@ -159,7 +163,7 @@ describe('computeLayout', () => {
     expect(layout.frames.chat).toEqual({ width: 400, fill: false, divider: false });
     expect(layout.frames.soundboard).toEqual({ width: PANEL_DEFAULT_WIDTH, fill: true, divider: true });
     expect(layout.dock).toEqual({
-      ...computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: panelOuterWidth(400), outermostWidth: PANEL_DEFAULT_WIDTH }),
+      ...computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: panelOuterWidth(400), outermostWidth: PANEL_DEFAULT_WIDTH }),
       panelCount: 2,
     });
   });
@@ -175,7 +179,7 @@ describe('computeLayout', () => {
     });
     expect(layout.frames.chat).toMatchObject({ fill: true, divider: false });
     expect(layout.dock).toEqual({
-      ...computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: 0, outermostWidth: 400 }),
+      ...computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: 0, outermostWidth: 400 }),
       panelCount: 1,
     });
   });
@@ -193,7 +197,7 @@ describe('computeLayout', () => {
     expect(layout.compactPanels).toBe(true);
   });
 
-  // The plain dock IS the sidebar, and without a Space the sidebar is the Space picker.
+  // The plain dock is the sidebar alone, and without a Space the sidebar is the Space picker.
   it('shows the rail only beside something, and only with a Space', () => {
     const mini = { ...BASE, sidebarMini: true };
     expect(computeLayout(mini)).toMatchObject({ rail: true, sidebarWidth: SIDEBAR_MINI_WIDTH });

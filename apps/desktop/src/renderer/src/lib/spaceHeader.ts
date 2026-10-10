@@ -1,3 +1,5 @@
+import { SIDEBAR_MAX_WIDTH } from './sidePanels';
+
 /**
  * Single source of truth for the sidebar's Space header hero-strip dimensions —
  * shared by the banner crop tool's output size (SpaceSettingsModal) and the
@@ -9,7 +11,7 @@
  * switcher thumbnail at the size the header paints it so the tile is a crop of
  * the banner rather than a miniature of it.
  */
-export const SIDEBAR_HEADER_HEIGHT_PX = 140;
+export const SIDEBAR_HEADER_HEIGHT_PX = 144;
 
 /**
  * Reduced-height header strip used when no banner image is set or when the
@@ -20,12 +22,11 @@ export const SIDEBAR_HEADER_HEIGHT_PX = 140;
 export const SIDEBAR_HEADER_MINIMAL_HEIGHT_PX = 40;
 
 /**
- * Sidebar's widest resizable width (base 280px * max 2.0x scale, see
- * `sidebarWidthFor` in lib/sidePanels.ts). Also a literal in
- * `.space-manage-grid-card__img`'s `width`, for the same reason as the height
- * above.
+ * The header at the sidebar's widest, less the card's 8px side insets. Also a
+ * literal in `.space-manage-grid-card__img`'s `width` and
+ * `.space-banner-preview`'s `max-width`, for the same reason as the height above.
  */
-export const SIDEBAR_MAX_WIDTH_PX = 560;
+export const BANNER_WIDTH_PX = SIDEBAR_MAX_WIDTH - 2 * 8;
 
 /**
  * The banner is authored for the header's widest state at its fixed height, so
@@ -33,5 +34,5 @@ export const SIDEBAR_MAX_WIDTH_PX = 560;
  * is actually rendered. Cropped at 2x pixel density for HiDPI displays.
  */
 const BANNER_PIXEL_DENSITY = 2;
-export const BANNER_OUTPUT_WIDTH = SIDEBAR_MAX_WIDTH_PX * BANNER_PIXEL_DENSITY;
+export const BANNER_OUTPUT_WIDTH = BANNER_WIDTH_PX * BANNER_PIXEL_DENSITY;
 export const BANNER_OUTPUT_HEIGHT = SIDEBAR_HEADER_HEIGHT_PX * BANNER_PIXEL_DENSITY;

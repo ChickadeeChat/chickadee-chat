@@ -7,7 +7,7 @@ import {
   ScreenShareOff,
   PhoneOff,
   AlertTriangle,
-  ChevronUp,
+  ChevronDown,
   Smile,
   Mic,
   MicOff,
@@ -31,7 +31,7 @@ import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
 import { shareLabel } from '../lib/sharedFolderPolicy';
 import type { BarMenu } from '../hooks/useControlBarMenus';
 
-export type ButtonState = 'default' | 'active' | 'leave' | 'fade' | 'danger';
+export type ButtonState = 'default' | 'muted' | 'leave' | 'fade' | 'danger';
 
 export function ControlButton({
   icon: Icon,
@@ -68,9 +68,9 @@ export function ControlButton({
       onClick={onClick}
       disabled={disabled}
       title={title ?? label}
+      aria-label={label}
     >
       <Icon size={20} className={speaking ? 'ctrl-btn__icon--speaking' : undefined} />
-      <span className="ctrl-btn__label">{label}</span>
     </button>
   );
 }
@@ -165,8 +165,8 @@ interface ControlBarProps {
   onMouseLeaveReact?: () => void;
   /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */
   fillScreen: boolean;
-  /** A popover anchored to the bar is open. Its backdrop takes the hover that reveals the floating bar. */
-  menuOpen: boolean;
+  /** The open bar popover; its backdrop takes the hover that reveals the floating bar. */
+  openMenu: BarMenu | null;
 }
 
 /** The one bottom bar: profile at the sidebar end, controls at the far end. */
@@ -192,7 +192,7 @@ export function ControlBar({
   onMouseEnterReact,
   onMouseLeaveReact,
   fillScreen,
-  menuOpen,
+  openMenu,
 }: ControlBarProps): React.JSX.Element {
   const [activeVideoMode] = useSetting('defaultVideoAction');
   const [inputMode] = useSetting('inputMode');
@@ -231,6 +231,7 @@ export function ControlBar({
     return () => observer.disconnect();
   }, []);
 
+  const menuOpen = openMenu !== null;
   const className = fillScreen
     ? `control-bar control-bar--overlay${menuOpen ? ' control-bar--pinned' : ''}`
     : 'control-bar';
@@ -243,7 +244,7 @@ export function ControlBar({
             <ControlButton
               icon={micEnabled ? Mic : MicOff}
               label={micEnabled ? 'Mute' : 'Unmute'}
-              state={micEnabled ? 'default' : 'active'}
+              state={micEnabled ? 'default' : 'muted'}
               disabled={inRoom && !hasMic}
               title={inRoom && !hasMic ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
               onClick={onToggleMic}
@@ -253,9 +254,10 @@ export function ControlBar({
               className="ctrl-btn--chevron"
               title="Input settings"
               aria-label="Input settings"
+              aria-expanded={openMenu === 'input'}
               onClick={(e) => onAudioMenu('input', e.currentTarget.getBoundingClientRect())}
             >
-              <ChevronUp size={12} />
+              <ChevronDown size={12} />
             </button>
           </div>
 
@@ -263,7 +265,7 @@ export function ControlBar({
             <ControlButton
               icon={deafened ? HeadphoneOff : Headphones}
               label={deafened ? 'Undeafen' : 'Deafen'}
-              state={deafened ? 'active' : 'default'}
+              state={deafened ? 'muted' : 'default'}
               title={deafened ? 'Undeafen' : 'Deafen'}
               onClick={onToggleDeafen}
               onContextMenu={audioMenuOnRightClick('output')}
@@ -272,9 +274,10 @@ export function ControlBar({
               className="ctrl-btn--chevron"
               title="Output settings"
               aria-label="Output settings"
+              aria-expanded={openMenu === 'output'}
               onClick={(e) => onAudioMenu('output', e.currentTarget.getBoundingClientRect())}
             >
-              <ChevronUp size={12} />
+              <ChevronDown size={12} />
             </button>
           </div>
 
@@ -294,9 +297,10 @@ export function ControlBar({
               <button
                 className="ctrl-btn--chevron"
                 title="Input mode settings"
+                aria-expanded={openMenu === 'inputMode'}
                 onClick={(e) => onMenu('inputMode', e.currentTarget.getBoundingClientRect())}
               >
-                <ChevronUp size={12} />
+                <ChevronDown size={12} />
               </button>
             </div>
 
@@ -322,9 +326,10 @@ export function ControlBar({
               <button
                 className="ctrl-btn--chevron"
                 title="Video settings"
+                aria-expanded={openMenu === 'video'}
                 onClick={(e) => onMenu('video', e.currentTarget.getBoundingClientRect())}
               >
-                <ChevronUp size={12} />
+                <ChevronDown size={12} />
               </button>
             </div>
 

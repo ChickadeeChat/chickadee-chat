@@ -1218,7 +1218,7 @@ export function App(): React.JSX.Element {
           onMouseEnterReact={menus.cancelReactionCloseTimeout}
           onMouseLeaveReact={menus.startReactionCloseTimeout}
           fillScreen={fillScreenState.fillScreen}
-          menuOpen={menus.open != null}
+          openMenu={menus.open?.menu ?? null}
         />
 
         {!inRoom && !compactMode && toasts}

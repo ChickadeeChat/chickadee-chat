@@ -175,7 +175,7 @@
 }
 
 .menu-item--muted svg {
-  color: var(--accent-ink);
+  color: var(--red);
 }
 
 /* The negative block margin cancels the item's own padding, so a row carrying
@@ -530,7 +530,7 @@
 }
 
 .app--compact-panels .sidebar {
-  width: var(--sidebar-width, 280px);
+  width: var(--sidebar-width, 272px);
 }
 
 /* The dock has no room to pin, so the panels simply fill it — which the shared
@@ -642,7 +642,7 @@
   grid-area: sidebar;
   position: relative;
   z-index: 2;
-  width: var(--sidebar-width, 280px);
+  width: var(--sidebar-width, 272px);
   flex-shrink: 0;
   background: transparent;
   border-radius: 0;
@@ -699,13 +699,13 @@
 }
 
 /* Full view never leaves less than 480px beside the sidebar: what the minimum
-   window (NORMAL_MIN_WIDTH 760 - COMPACT_WIDTH 280, main/windowSize.ts; CSS can't
+   window (NORMAL_MIN_WIDTH 760 - the 272 sidebar floor, main/windowSize.ts; CSS can't
    import them, so change the three together) leaves anyway. That makes the minimum
    window the worst case at every size, so a layout that works there works
    everywhere. The stored width is untouched and returns as the window grows; at
    the minimum the handle stays for the snap to the rail. */
 .app:not(.app--compact) .sidebar {
-  max-width: max(280px, calc(100vw - 480px));
+  max-width: max(272px, calc(100vw - 480px));
 }
 
 
@@ -1092,8 +1092,8 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--on-accent);
-  background: var(--orange);
+  color: var(--red);
+  background: var(--mute-bg);
 }
 
 
@@ -2099,8 +2099,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-1);
   padding: 0 var(--s-1);
   border-radius: var(--r-1);
-  background: var(--orange);
-  color: var(--on-accent);
+  background: var(--mute-bg);
+  color: var(--red);
 }
 
 .tile__avatar-mute {
@@ -2237,9 +2237,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .tile__badge-mute {
-  /* Solid orange, matching every other mute/deafen indicator; only renders
-     on video tiles, over the badge's own dark scrim bar. */
-  color: var(--orange);
+  /* Matches every mute/deafen indicator; only renders on video tiles, over the
+     badge's own dark scrim bar. */
+  color: var(--red);
 }
 
 .tile__conn {
@@ -2309,9 +2309,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .tile__sb-mute--on {
   opacity: 1;
   pointer-events: auto;
-  background: var(--orange);
-  border-color: var(--orange);
-  color: var(--on-accent);
+  background: var(--mute-bg);
+  border-color: var(--mute-bg);
+  color: var(--red);
 }
 
 /* Held for a beat after an UNMUTE so the state change is visible before the
@@ -2378,19 +2378,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Closed, a mute fills the pill like .tile__sb-mute--on; open, it drops to
-   orange ink, since an orange pill would swallow the slider's orange thumb. */
+   red ink, since a filled pill would sit under the slider. */
 .tile__volume-stack .tile__volume--muted:not(:hover, :focus-within) {
-  background: var(--orange);
-  border-color: var(--orange);
+  background: var(--mute-bg);
+  border-color: var(--mute-bg);
 }
 
 .tile__volume--muted .tile__volume-icon-btn,
 .tile__volume--muted .tile__volume-pct {
-  color: var(--accent-ink);
-}
-
-.tile__volume-stack .tile__volume--muted:not(:hover, :focus-within) .tile__volume-icon-btn {
-  color: var(--on-accent);
+  color: var(--red);
 }
 
 .tile__volume-pct {
@@ -2941,15 +2937,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* One bottom bar: the grid's `bar` area spans sidebar + stage, so it is 64px = 48px
    controls + 2x8, the height ChevronMenu's snapToControlBar (bottom: 80) clears: the
    body's 8px padding puts popovers 8px above it. Profile at the sidebar end,
-   controls at the far end. It is the size container for the one icon-only switch
-   below, and inline-size containment keeps its buttons from widening the dock's
-   auto track. */
+   controls at the far end. Every control is an icon square; inline-size containment
+   keeps its buttons from widening the dock's auto track. */
 .control-bar {
   grid-area: bar;
-  container: bar / inline-size;
+  container-type: inline-size;
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-1);
   height: 64px;
   padding: var(--inset);
   border-radius: var(--r-2);
@@ -3009,7 +3004,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Fill screen: the bar is the stage's hover-revealed pill (profile hidden), pinned
    while a popover is open since the popover's backdrop takes the hover. It sizes to
-   its content, which inline-size containment would collapse, so it stays labeled. */
+   its content, which inline-size containment would collapse. */
 .app--fillscreen .control-bar {
   grid-area: main;
   align-self: end;
@@ -3065,13 +3060,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .ctrl-btn {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--s-1);
   padding: 0 var(--s-1);
   height: var(--h-3);
-  width: 72px;
+  width: var(--h-3);
   flex: none;
   /* Nested inside the 14px card with 8px inset padding: 14 - 8 = 6px concentric curve */
   border-radius: var(--r-1);
@@ -3106,28 +3099,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   cursor: default;
 }
 
-.ctrl-btn__label {
-  font-size: var(--fs-1);
-  font-weight: var(--fw-1);
-  color: var(--dim);
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
+/* Accent reads as enabled and solid red is Leave, so muted is the danger veil. */
+.ctrl-btn--muted {
+  background: var(--mute-bg);
+  color: var(--red);
 }
 
-/* Engaged is one solid identity color across the whole bar — mic/deafen
-   share this with camera/share; Leave gets its own red variant below. */
-.ctrl-btn--active {
-  background: var(--orange);
-  border-color: var(--orange);
-  color: var(--on-accent);
-}
-
-.ctrl-btn--active:hover:not(:disabled) {
-  background: var(--orange);
-  color: var(--on-accent);
+.ctrl-btn--muted:hover:not(:disabled) {
+  background: var(--mute-bg-hover);
+  color: var(--red);
 }
 
 .ctrl-btn--leave,
@@ -3143,20 +3123,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--badge-fg);
 }
 
-.ctrl-btn--active .ctrl-btn__label,
-.ctrl-btn--leave .ctrl-btn__label,
-.ctrl-btn--danger .ctrl-btn__label {
-  color: inherit;
-}
-
 .ctrl-btn--fade {
   color: var(--fade);
 }
-
-.ctrl-btn--fade .ctrl-btn__label {
-  color: var(--fade);
-}
-
 
 /* Main button + its chevron read (and lift) as ONE grouped control: no gap,
    shared outer rounding, the chevron's 1px --card seam as the divider. */
@@ -3167,8 +3136,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .ctrl-group>.ctrl-btn {
+  width: 32px;
   border-radius: var(--r-1) 0 0 var(--r-1);
   border-right: none;
+}
+
+.ctrl-group>.ctrl-btn svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* A gentler press than a standalone button, since the chevron beside it stays put. */
@@ -3193,6 +3168,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 
+.ctrl-btn--chevron svg {
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.ctrl-btn--chevron[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
 .ctrl-btn--chevron:hover {
   background: var(--veil-2);
   color: var(--text-sub);
@@ -3205,31 +3188,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Its own shape over the global focus rule's --r-1. */
 .ctrl-btn--chevron:focus-visible {
   border-radius: 0 var(--r-2) var(--r-2) 0;
-}
-
-/* The one size switch. Labeled needs 752px of the bar's content box: the 48px avatar,
-   8 gap and a 96px name floor, 8 gap, then the seven controls (mic, deafen, voice and
-   share 88 each as 72 + 16 splits; settings, react and Leave 72) with six 4px gaps
-   = 592. That is a 768px bar (the container query measures the content box, inside
-   the 2x8 padding). Below it every button is a 48px square and a split is 32 + 16. The
-   dock is never wider than 560px, so it is always icon-only. */
-@container bar (width < 752px) {
-  .ctrl-btn {
-    width: var(--h-3);
-  }
-
-  .ctrl-group>.ctrl-btn {
-    width: 32px;
-  }
-
-  .ctrl-group>.ctrl-btn svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .ctrl-btn__label {
-    display: none;
-  }
 }
 
 /* ── Audio device menu ────────────────────────────────────── */
@@ -5319,12 +5277,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 .soundboard-panel__section-mute:hover { color: var(--text); }
 /* A mute stays visible unhovered: it is the only thing on screen saying why
-   that person went quiet. Orange, matching .tile__sb-mute and every mute badge:
+   that person went quiet. Red, matching .tile__sb-mute and every mute badge:
    one colour for "this person is silenced", wherever the switch happens to be. */
 .soundboard-panel__section-mute--on,
 .soundboard-panel__section-mute--on:hover {
   opacity: 1;
-  color: var(--accent-ink);
+  color: var(--red);
 }
 
 .soundboard-panel__notice {
@@ -5403,8 +5361,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    and the columns stop being uniform, which is the entire point of the grid.
 
    The column COUNT is no longer fixed at 5: the panel is user-resizable, so it
-   fills instead. 72px is .ctrl-btn's width, which keeps a tile the same size as
-   a Mute/Deafen button whatever the panel width — 3 columns at 280px, 6 at the
+   fills instead. 72px is the tile floor — 3 columns at 280px, 6 at the
    2.0 scale. (The old 5 was pinned to the popover's fixed 400px shell.) */
 .soundboard-panel__grid {
   display: grid;
@@ -5433,11 +5390,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--veil-1);
   border: 1px solid transparent;
   border-radius: var(--r-1);
-  /* Icon tint, matching .ctrl-btn. The control bar deliberately runs two
-     tints — --text-sub for the glyph, --dim for the label below it — and the
-     PAIR is what makes a tile read as the same control. --text for both (the
-     obvious choice) is brighter than either and is what made these labels look
-     heavier than Mute/Deafen despite identical font metrics: under grayscale
+  /* Icon tint, matching .ctrl-btn. The tile runs two tints — --text-sub for
+     the glyph, --dim for the label below it. --text for both (the
+     obvious choice) is brighter than either and made these labels look
+     heavier despite identical font metrics: under grayscale
      antialiasing (main forces it app-wide via --disable-lcd-text; the
      -webkit-font-smoothing declaration in theme.css is macOS-only and does
      nothing on Windows), brighter text on a dark ground renders thicker
@@ -5501,11 +5457,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: 38px;
 }
 
-/* Type matches .ctrl-btn__label (--fs-1 / --fw-1) so a tile and a control-bar
-   button read as one control family. The weight is NOT inheritable here: the
+/* --fs-1 / --fw-1. The weight is NOT inheritable here: the
    global `button` reset sets font-family but not font-weight, so without this
-   the label falls back to the UA default 400 and sits visibly lighter than
-   Mute/Deafen. --fs-1 rather than --fs-0 because 10px is the app's floor,
+   the label falls back to the UA default 400 and sits visibly lighter. --fs-1 rather than --fs-0 because 10px is the app's floor,
    reserved for secondary metadata, and this label is the ONLY text identifying
    a sound. Truncation (rather than wrapping or shrinking the tile) is what
    keeps the grid uniform; the button's `title` carries the full name. */
@@ -7479,7 +7433,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-grow: 0;
 }
 
-/* Header at the top of the card: 140px hero when a banner image is set,
+/* Header at the top of the card: 144px hero when a banner image is set,
    collapsing to a 40px compact bar when none is set or when hidden. The card's
    corners clip it. Keep in sync with SIDEBAR_HEADER_HEIGHT_PX in lib/spaceHeader.ts. */
 .sidebar__space-header {
@@ -7487,7 +7441,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: stretch;
   justify-content: flex-start;
   flex: 0 0 auto;
-  height: 140px;
+  height: 144px;
   padding: 0;
   margin: 0;
   border-radius: 0;
@@ -7846,18 +7800,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* NOT scaled to the tile: painted at the size the sidebar header paints it and
    then clipped by the card, so a tile shows the same pixels the banner does at
    the same scale — a crop of it, never a miniature of it. The header renders the
-   1120x280 source into its fixed 140px strip, i.e. at exactly 0.5, which is what
+   864x288 source into its fixed 144px strip, i.e. at exactly 0.5, which is what
    these two numbers are; a 1:1 `object-fit: none` crop is the same idea at the
    WRONG scale and reads as 2x zoomed, because the source is authored at 2x
-   density. Keep in sync with SIDEBAR_MAX_WIDTH_PX / SIDEBAR_HEADER_HEIGHT_PX in
+   density. Keep in sync with BANNER_WIDTH_PX / SIDEBAR_HEADER_HEIGHT_PX in
    lib/spaceHeader.ts. */
 .space-manage-grid-card__img {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 560px;
-  height: 140px;
+  width: 432px;
+  height: 144px;
   object-fit: cover;
   display: block;
 }
@@ -8653,12 +8607,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .space-banner-preview {
   width: 100%;
   /* Life-size: the settings body is wider than the sidebar ever gets, and a
-     preview stretched past 560px misrepresents the crop it is previewing. */
-  max-width: 560px;
-  /* Matches the sidebar's widest resizable state (560px) over its hero
-     header height (140px) — see .sidebar__space-header above and
+     preview stretched past 432px misrepresents the crop it is previewing. */
+  max-width: 432px;
+  /* Matches the banner at the sidebar's widest resizable state (432px) over its hero
+     header height (144px) — see .sidebar__space-header above and
      lib/spaceHeader.ts (the source of truth these two derive from). */
-  aspect-ratio: 560 / 140;
+  aspect-ratio: 432 / 144;
   border-radius: var(--r-2);
   overflow: hidden;
   box-shadow: none;

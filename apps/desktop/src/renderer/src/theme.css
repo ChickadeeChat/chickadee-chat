@@ -160,6 +160,9 @@
 
   /* Danger surface */
   --danger-bg: color-mix(in srgb, var(--red) 16%, transparent);
+  /* Muted/deafened everywhere; the danger veil made opaque so it holds over avatars and video. */
+  --mute-bg: color-mix(in srgb, var(--red) 16%, var(--card));
+  --mute-bg-hover: color-mix(in srgb, var(--red) 24%, var(--card));
 
   /* Danger foreground — carries labels/icons sitting ON danger tints. Raw
      --red doesn't clear contrast on tinted surfaces in either theme: light

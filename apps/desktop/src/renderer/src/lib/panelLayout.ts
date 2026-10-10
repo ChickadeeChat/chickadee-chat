@@ -1,12 +1,14 @@
-import { DEFAULT_PANEL_LAYOUT, MIN_ROOM_WIDTH, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, type PersistedSettings } from '@chickadee/shared';
+import { DEFAULT_PANEL_LAYOUT, MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, type PersistedSettings } from '@chickadee/shared';
 import { applyDropAction, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { readSetting, subscribeSetting, writeSetting, writeSettings } from './settings';
 import {
   PANEL_DEFAULT_WIDTH,
   SIDEBAR_BASE_WIDTH,
+  SIDEBAR_MAX_SCALE,
   computeLayout,
   panelOuterWidth,
+  plainDockWidth,
   resolveBalanceDivider,
   resolveDockEdge,
   resolveRoomDivider,
@@ -164,7 +166,7 @@ function onWindowWidth(px: number): void {
   if (!layout.dock) return;
   const cssWidth = px / (readSetting('uiScale') || 1);
   // The OUTERMOST column is the dock's elastic one, as the room is in full
-  // view; with no panel docked the sidebar is the whole dock.
+  // view; with no panel docked the dock is the sidebar plus .app-body's padding.
   const owners = layout.columns.map((c) => c.owner);
   const outer = owners.pop();
   fromWindow = true;
@@ -179,7 +181,7 @@ function onWindowWidth(px: number): void {
         }),
       );
     } else {
-      writeSetting('sidebarWidthScale', Math.max(1, Math.min(2, cssWidth / SIDEBAR_BASE_WIDTH)));
+      writeSetting('sidebarWidthScale', Math.max(1, Math.min(SIDEBAR_MAX_SCALE, (cssWidth - 2 * PANEL_GUTTER_PX) / SIDEBAR_BASE_WIDTH)));
     }
   } finally {
     fromWindow = false;
@@ -297,9 +299,9 @@ export function dragSplit(index: number, ratio: number, commit: boolean): void {
 
 /** The sidebar's edge moved; `commit` on release. A drag that ends in the rail keeps the stored full width to return to. */
 export function dragSidebar(next: SidebarDrag, commit: boolean): void {
-  // The plain dock IS the sidebar, so the window follows the drag.
+  // The plain dock's window is the sidebar plus .app-body's padding, so it follows the drag.
   if (!next.mini && layout.dock && !layout.compactPanels) {
-    window.chickadee?.windowControls?.setWindowWidth?.(windowPx(sidebarWidthFor(next.scale, false)));
+    window.chickadee?.windowControls?.setWindowWidth?.(windowPx(plainDockWidth(sidebarWidthFor(next.scale, false))));
   }
   drag(next.mini ? { sidebarMini: true } : { sidebarMini: false, sidebarWidthScale: next.scale }, commit);
 }

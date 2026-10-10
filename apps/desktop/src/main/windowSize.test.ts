@@ -11,6 +11,7 @@ import {
   anchoredX,
   clampBoundsToWorkArea,
   clampCompactWidth,
+  compactWidthFor,
   displaySignature,
   fitWindowSize,
   pickWorkArea,
@@ -23,9 +24,9 @@ import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MIN_WIDTH } from '@chickadee/sha
 
 describe('anchoredX', () => {
   it('keeps x for a left sidebar and the right edge for a right one', () => {
-    expect(anchoredX(100, 1113, 280, 'left')).toBe(100);
-    expect(anchoredX(100, 1113, 280, 'right')).toBe(933);
-    expect(anchoredX(933, 280, 1113, 'right')).toBe(100);
+    expect(anchoredX(100, 1105, 288, 'left')).toBe(100);
+    expect(anchoredX(100, 1105, 288, 'right')).toBe(917);
+    expect(anchoredX(917, 288, 1105, 'right')).toBe(100);
   });
 });
 
@@ -40,20 +41,29 @@ describe('clampCompactWidth', () => {
     expect(clampCompactWidth(-50)).toBe(COMPACT_MIN_WIDTH);
   });
 
-  it('clamps above the 200% dock cap (the setResizable-less width guard)', () => {
+  it('clamps above the sidebar width cap (the setResizable-less width guard)', () => {
     expect(clampCompactWidth(10_000)).toBe(COMPACT_MAX_WIDTH);
-    expect(COMPACT_MAX_WIDTH).toBe(COMPACT_MIN_WIDTH * 2);
+    expect(COMPACT_MAX_WIDTH).toBe(464); // SIDEBAR_MAX_WIDTH + 16; the node project can't import the renderer
+    expect(COMPACT_MIN_WIDTH).toBe(288); // SIDEBAR_BASE_WIDTH + 16
+  });
+});
+
+describe('compactWidthFor', () => {
+  it('is the sidebar card plus .app-body padding, clamped to the dock range', () => {
+    expect(compactWidthFor(1)).toBe(288);
+    expect(compactWidthFor(1.25)).toBe(356);
+    expect(compactWidthFor(1000)).toBe(COMPACT_MAX_WIDTH);
   });
 });
 
 describe('PANEL_MIN_WIDTH', () => {
   // PANEL_MIN_WIDTH is the one floor for both modes, so full view must be able to
-  // honour it at its smallest: a 760 window, the sidebar locked at 280, the room
+  // honour it at its smallest: a 760 window, the 272 sidebar floor, the room
   // at its floor and both panels open. Raise any of these and the panels would
   // have to render below the minimum the dock and the divider drag enforce.
   it('fits two minimum panels beside the room floor in the smallest full view', () => {
     const panels = 2 * (PANEL_MIN_WIDTH + PANEL_GUTTER_PX);
-    expect(NORMAL_MIN_WIDTH - COMPACT_WIDTH - MIN_ROOM_WIDTH - panels).toBeGreaterThanOrEqual(0);
+    expect(NORMAL_MIN_WIDTH - (COMPACT_WIDTH - 2 * PANEL_GUTTER_PX) - MIN_ROOM_WIDTH - panels).toBeGreaterThanOrEqual(0);
   });
 });
 

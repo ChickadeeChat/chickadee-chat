@@ -24,9 +24,9 @@ export const MIN_ROOM_WIDTH = 240;
 /**
  * The ONE absolute panel minimum: the divider drag, the compact dock's floor and
  * the CSS min-width in both modes. Derived, not chosen: it is what each of two
- * panels gets in the smallest full view (760 window - 280 locked sidebar -
- * MIN_ROOM_WIDTH - two gutters, halved), so no full-view layout ever has to go
- * below it. A drag minimum above what full view can honour is how the dock and
+ * panels gets in the smallest full view (760 window - 272 sidebar - MIN_ROOM_WIDTH
+ * - two gutters = 232, halved = 116; 112 keeps the 4px/8px grid), so no full-view
+ * layout ever has to go below it. A drag minimum above what full view can honour is how the dock and
  * full view ended up with two different floors.
  */
 export const PANEL_MIN_WIDTH = 112;

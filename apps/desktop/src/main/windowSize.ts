@@ -4,9 +4,12 @@ import type { WindowLayout, WindowRect } from '@chickadee/shared';
 
 export const NORMAL_MIN_WIDTH = 760;
 export const NORMAL_MIN_HEIGHT = 520;
-export const COMPACT_WIDTH = 280;
-export const COMPACT_MIN_WIDTH = 280;
-export const COMPACT_MAX_WIDTH = COMPACT_WIDTH * 2; // 200% — matches the sidebar width scale cap.
+// The renderer's SIDEBAR_BASE_WIDTH / SIDEBAR_MAX_WIDTH (lib/sidePanels.ts) plus .app-body's 16px
+// of padding, which main can't import.
+const COMPACT_SIDEBAR_WIDTH = 272;
+export const COMPACT_WIDTH = 288;
+export const COMPACT_MIN_WIDTH = 288;
+export const COMPACT_MAX_WIDTH = 464;
 export const COMPACT_MIN_HEIGHT = 360;
 /**
  * Default full-view width (also the fallback when expanding from compact).
@@ -18,12 +21,12 @@ export const COMPACT_MIN_HEIGHT = 360;
  *   675 − 16 (.app-body padding) − 8 (row gap) − 64 (.control-bar) = 587  .main
  *   587 − 8 (.presentation gap) − 124 (.filmstrip)          = 455  .stage height
  *   455 × 16/9                                              = 808.9  .stage width
- *   8 (padding) + 280 (sidebar) + 8 (column gap) + 808.9 + 8 (padding) = 1112.9 → 1113
+ *   8 (padding) + 272 (sidebar) + 8 (column gap) + 808.9 + 8 (padding) = 1104.9 → 1105
  *
  * Re-do this arithmetic if any of those change. The exact fit holds with no
  * side panel open: in full view a panel takes its width from the room.
  */
-export const DEFAULT_FULL_WIDTH = 1113;
+export const DEFAULT_FULL_WIDTH = 1105;
 export const DEFAULT_HEIGHT = 711;
 
 // Every size in this file is CSS px, the unit the layout is designed in. The OS
@@ -52,6 +55,11 @@ export function fitWindowSize(
 /** The dock with no side panel docked; with one, the renderer sends the range (`computeDockBounds`). */
 export function clampCompactWidth(px: number): number {
   return Math.max(COMPACT_MIN_WIDTH, Math.min(COMPACT_MAX_WIDTH, Math.round(px)));
+}
+
+/** The plain dock's window for a sidebar scale: the card plus .app-body's 16px of padding. */
+export function compactWidthFor(sidebarScale: number): number {
+  return clampCompactWidth(COMPACT_SIDEBAR_WIDTH * sidebarScale + 16);
 }
 
 // Restoring a persisted rect onto the CURRENT display arrangement. Callers pass

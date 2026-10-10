@@ -13,7 +13,7 @@ import {
   NORMAL_MIN_WIDTH,
   anchoredX,
   clampBoundsToWorkArea,
-  clampCompactWidth,
+  compactWidthFor,
   displaySignature,
   fitWindowSize,
   rememberLayout,
@@ -190,7 +190,7 @@ export function registerWindowControls(): void {
           // below emit 'resize' synchronously, and every listener reading these
           // flags would otherwise take the new FULL-view width for a dock width —
           // which the renderer maps into sidebarWidthScale, snapping the sidebar to
-          // its 2.0 cap and persisting it, on every single expand.
+          // its width cap and persisting it, on every single expand.
           isCompact = false;
           lastDockWidth = 0;
           dockMinWidth = COMPACT_MIN_WIDTH;
@@ -359,7 +359,7 @@ export function resolveInitialWindow(): InitialWindow {
       // In compact the width comes from sidebarWidthScale, not the persisted rect
       // (which holds the FULL-view width); x/y/height are shared by both modes.
       width: startCompact
-        ? toWindowPx(clampCompactWidth(COMPACT_WIDTH * (getSettings().sidebarWidthScale ?? 1)), scale)
+        ? toWindowPx(compactWidthFor(getSettings().sidebarWidthScale ?? 1), scale)
         : (restored?.width ?? size.width),
       height: restored?.height ?? size.height,
     },

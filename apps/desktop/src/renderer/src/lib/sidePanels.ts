@@ -36,9 +36,15 @@ import { visibleColumns, type VisibleColumn } from './bentoLayout';
 
 export const PANEL_DEFAULT_WIDTH = 280;
 
-/** The full sidebar at scale 1.0; `sidebarWidthScale` multiplies it up to 2.0. */
-export const SIDEBAR_BASE_WIDTH = 280;
-const SIDEBAR_MAX_SCALE = 2;
+/**
+ * The full sidebar at scale 1.0; `sidebarWidthScale` multiplies it up to SIDEBAR_MAX_SCALE.
+ * 272 because the bar under it is 8 + 48 avatar + 4 + four 48px controls + three 4px gaps + 8,
+ * an exact fit for mic, deafen, settings and Leave.
+ */
+export const SIDEBAR_BASE_WIDTH = 272;
+/** 448 - 16 (the banner card's 8px side insets) = 432 = 3 x 144. The plain dock's window cap (COMPACT_MAX_WIDTH, main/windowSize.ts) is this + 16. */
+export const SIDEBAR_MAX_WIDTH = 448;
+export const SIDEBAR_MAX_SCALE = SIDEBAR_MAX_WIDTH / SIDEBAR_BASE_WIDTH;
 
 /** The mini rail: a 48px room row plus var(--s-2) either side, which the rail's CSS is built on. */
 export const SIDEBAR_MINI_WIDTH = 64;
@@ -48,6 +54,11 @@ export function sidebarWidthFor(scale: number, rail: boolean): number {
   // Clamped here because an imported backup may carry any number.
   const s = Number.isFinite(scale) ? Math.max(1, Math.min(SIDEBAR_MAX_SCALE, scale)) : 1;
   return SIDEBAR_BASE_WIDTH * s;
+}
+
+/** The no-panel dock window: the sidebar card plus .app-body's padding. */
+export function plainDockWidth(sidebarWidth: number): number {
+  return sidebarWidth + 2 * PANEL_GUTTER_PX;
 }
 
 export type SidebarDrag = { mini: true } | { mini: false; scale: number };
@@ -170,7 +181,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   const stageChat = !input.inRoom && !input.compact && chatOpen;
   const columns = visibleColumns(input.panelLayout, { chat: chatOpen, soundboard: input.inRoom && input.soundboardOpen });
   const compactPanels = input.compact && columns.length > 0;
-  // The plain dock IS the sidebar, so only a column beside something can be the rail.
+  // The plain dock is the sidebar alone, so only a column beside something can be the rail.
   const rail = input.sidebarMini && input.hasSpace && (!input.compact || compactPanels);
   const sidebarWidth = sidebarWidthFor(input.sidebarScale, rail);
   const width: Record<PanelId, number> = {
@@ -202,7 +213,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
           }),
           panelCount: columns.length,
         }
-      : { width: sidebarWidth, min: sidebarWidth, max: sidebarWidth, panelCount: 0 };
+      : { width: plainDockWidth(sidebarWidth), min: plainDockWidth(sidebarWidth), max: plainDockWidth(sidebarWidth), panelCount: 0 };
   }
   return { columns, stageChat, compactPanels, rail, sidebarWidth, frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
 }

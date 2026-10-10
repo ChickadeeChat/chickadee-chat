@@ -161,11 +161,12 @@ export function RoomAvatar({
   const isSpeaking = u.id === 'self' ? selfSpeaking : peerSpeaking;
   // Click another user's avatar to mute/unmute them — active room only, never self.
   const muteClickable = active && u.id !== 'self';
+  const showMute = muteClickable && muted;
   return (
     <div
       className={`avatar avatar--sm room-row__avatar${isSpeaking ? ' room-row__avatar--speaking' : ''}${muteClickable ? ' room-row__avatar--mutable' : ''}`}
       style={{
-        ...(u.avatarUrl ? {} : { background: u.color }),
+        ...(u.avatarUrl || showMute ? {} : { background: u.color }),
         '--avatar-accent': u.color,
       } as React.CSSProperties}
       {...(muteClickable
@@ -186,11 +187,15 @@ export function RoomAvatar({
         }
         : {})}
     >
-      {u.avatarUrl ? <img src={u.avatarUrl} alt={u.name} /> : u.initial}
-      {muteClickable && muted && (
+      {/* The overlay REPLACES the avatar: under it, the shared rounded clip's antialiased fringe leaks the image's pixels. */}
+      {showMute ? (
         <span className="room-row__avatar-mute">
           <VolumeX size={11} strokeWidth={2.5} />
         </span>
+      ) : u.avatarUrl ? (
+        <img src={u.avatarUrl} alt={u.name} />
+      ) : (
+        u.initial
       )}
     </div>
   );

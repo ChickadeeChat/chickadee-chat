@@ -45,7 +45,7 @@ describe('ControlBar', () => {
     deafened: false,
     onToggleDeafen: vi.fn(),
     fillScreen: false,
-    menuOpen: false,
+    openMenu: null,
   };
 
   it('leaves room immediately on click when not broadcasting', () => {
@@ -206,6 +206,15 @@ describe('ControlBar', () => {
     rerender(<ControlBar {...baseProps} inRoom={true} compact={true} />);
     expect(container.querySelector('.control-bar__stage')).toBeNull();
     expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
+  });
+
+  it('flags the open menu on its chevron and styles an off mic as muted', () => {
+    const { rerender } = render(<ControlBar {...baseProps} openMenu="input" />);
+    expect(screen.getByRole('button', { name: 'Input settings' }).getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Output settings' }).getAttribute('aria-expanded')).toBe('false');
+
+    rerender(<ControlBar {...baseProps} micEnabled={false} />);
+    expect(screen.getByRole('button', { name: 'Unmute' }).classList.contains('ctrl-btn--muted')).toBe(true);
   });
 
   it('shows and cycles the stored input mode, and hides React when either reactions switch is off', () => {

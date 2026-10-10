@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PANEL_LAYOUT, type PersistedSettings, type SpaceInfo } from '@chickadee/shared';
-import { SIDEBAR_MINI_WIDTH, computeDockBounds, panelOuterWidth } from './sidePanels';
+import { SIDEBAR_BASE_WIDTH, SIDEBAR_MINI_WIDTH, computeDockBounds, panelOuterWidth } from './sidePanels';
 
 /**
  * The layout module end to end: settings and the current room in, the window
@@ -68,7 +68,7 @@ const lastDock = (): { width: number; min: number; max: number; panelCount: numb
 describe('the dock', () => {
   it('docks the open panels in window px at the UI Scale, and leaves', async () => {
     await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true, chatPanelWidth: 400, uiScale: 1.2 });
-    const css = computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: panelOuterWidth(400), outermostWidth: 280 });
+    const css = computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: panelOuterWidth(400), outermostWidth: 280 });
     expect(bridge.setCompact).toHaveBeenLastCalledWith(true, {
       width: Math.round(css.width * 1.2),
       min: Math.round(css.min * 1.2),
@@ -124,7 +124,7 @@ describe('the dock', () => {
 
     layout.dragSidebar({ mini: false, scale: 1.5 }, false);
 
-    expect(bridge.setWindowWidth).toHaveBeenLastCalledWith(Math.round(420 * 1.2));
+    expect(bridge.setWindowWidth).toHaveBeenLastCalledWith(Math.round((SIDEBAR_BASE_WIDTH * 1.5 + 16) * 1.2));
     expect(saves).toEqual([]);
 
     layout.dragSidebar({ mini: false, scale: 1.5 }, true);
@@ -132,7 +132,7 @@ describe('the dock', () => {
     expect(saves).toEqual([{ sidebarMini: false, sidebarWidthScale: 1.5 }]);
     const calls = bridge.setCompact.mock.calls.length;
 
-    bridge.push(420);
+    bridge.push((SIDEBAR_BASE_WIDTH * 1.25 + 16) * 1.2);
 
     expect(saves.at(-1)).toEqual({ sidebarWidthScale: 1.25 });
     expect(bridge.setCompact).toHaveBeenCalledTimes(calls);
@@ -242,16 +242,16 @@ describe('the sidebar', () => {
 
     expect(settings.readSetting('sidebarWidthScale')).toBe(1.5);
     layout.toggleSidebarRail();
-    expect(layout.readPanelLayout().sidebarWidth).toBe(420);
+    expect(layout.readPanelLayout().sidebarWidth).toBe(SIDEBAR_BASE_WIDTH * 1.5);
   });
 
   it("publishes the sidebar's width for the CSS, live during a drag", async () => {
     await setup({ sidebarWidthScale: 1.25 });
     const published = (): string => document.documentElement.style.getPropertyValue('--sidebar-width');
-    expect(published()).toBe('350px');
+    expect(published()).toBe(`${SIDEBAR_BASE_WIDTH * 1.25}px`);
 
     layout.dragSidebar({ mini: false, scale: 1.5 }, false);
-    expect(published()).toBe('420px');
+    expect(published()).toBe(`${SIDEBAR_BASE_WIDTH * 1.5}px`);
 
     layout.dragSidebar({ mini: true }, false);
     expect(published()).toBe('64px');
