@@ -58,6 +58,10 @@ let sentDock: string | undefined;
 let sentOverlay = 0;
 /** True while a width the window reported is being saved. */
 let fromWindow = false;
+/** A layout computed but not yet shown, waiting for the window to resize to it. */
+let held: PanelLayout | null = null;
+let heldTimer = 0;
+const HOLD_MS = 200;
 const listeners = new Set<() => void>();
 
 function storedLayout(): PersistedSettings['panelLayout'] {
@@ -103,19 +107,39 @@ function publishSidebarWidth(): void {
 }
 
 function refresh(): void {
-  const next = share(layout, computeLayout(readInput()));
-  if (next !== layout) {
-    const sidebarMoved = next.sidebarWidth !== layout.sidebarWidth;
-    layout = next;
-    if (sidebarMoved) publishSidebarWidth();
-    for (const listener of listeners) listener();
+  const next = share(held ?? layout, computeLayout(readInput()));
+  // With the sidebar on the right the dock moves the window's LEFT edge, and a
+  // layout painted at the old window size first would shift every panel for a
+  // frame; so main hears now and the DOM follows on the window's own resize.
+  const holds = !fromWindow && readSetting('sidebarSide') === 'right' && layout.dock && next.dock && next.dock.width !== layout.dock.width;
+  if (holds) {
+    held = next;
+    clearTimeout(heldTimer);
+    // Main may clamp the width to what it already is, and then no resize comes.
+    heldTimer = window.setTimeout(applyHeld, HOLD_MS);
+  } else {
+    apply(next);
   }
   syncWindow();
 }
 
+function apply(next: PanelLayout): void {
+  held = null;
+  clearTimeout(heldTimer);
+  if (next === layout) return;
+  const sidebarMoved = next.sidebarWidth !== layout.sidebarWidth;
+  layout = next;
+  if (sidebarMoved) publishSidebarWidth();
+  for (const listener of listeners) listener();
+}
+
+function applyHeld(): void {
+  if (held) apply(held);
+}
+
 function syncWindow(): void {
   const wc = window.chickadee?.windowControls;
-  const d = layout.dock;
+  const d = (held ?? layout).dock;
   const dock = d && { width: windowPx(d.width), min: windowPx(d.min), max: windowPx(d.max), panelCount: d.panelCount };
   const key = JSON.stringify(dock);
   if (key !== sentDock) {
@@ -180,7 +204,13 @@ export function startPanelLayout(): () => void {
   root.setProperty('--panel-max-width', String(PANEL_MAX_WIDTH));
   root.setProperty('--room-min-width', String(MIN_ROOM_WIDTH));
   publishSidebarWidth();
+  // Resize steps run before the frame paints, so the held layout lands in the window's first frame at its new size.
+  window.addEventListener('resize', applyHeld);
   const stops = [
+    () => {
+      window.removeEventListener('resize', applyHeld);
+      clearTimeout(heldTimer);
+    },
     ...INPUTS.map((key) => subscribeSetting(key, refresh)),
     subscribeCurrentRoom(refresh),
     window.chickadee?.windowControls?.onCompactWidthChanged?.(onWindowWidth),

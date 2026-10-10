@@ -258,6 +258,33 @@ describe('the sidebar', () => {
   });
 });
 
+describe('the dock with the sidebar on the right', () => {
+  // The window moves its LEFT edge, so a layout painted at the old size would shift every panel for a frame first.
+  it('tells the window at once but holds the new layout until it has resized', async () => {
+    await setup({ compactMode: true, chatVisible: true, sidebarSide: 'right' });
+    const before = layout.readPanelLayout();
+
+    layout.toggleSidebarRail();
+
+    expect(lastDock().width).toBeLessThan(before.dock!.width);
+    expect(layout.readPanelLayout()).toBe(before);
+    window.dispatchEvent(new Event('resize'));
+    expect(layout.readPanelLayout()).toMatchObject({ rail: true, sidebarWidth: SIDEBAR_MINI_WIDTH });
+  });
+
+  it('applies the held layout anyway when no resize comes', async () => {
+    await setup({ compactMode: true, chatVisible: true, sidebarSide: 'right' });
+    vi.useFakeTimers();
+    try {
+      layout.toggleSidebarRail();
+      vi.runAllTimers();
+      expect(layout.readPanelLayout().rail).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('Reset layout', () => {
   it('recentres the window before the dock hears of the default sizes, saved in one write', async () => {
     await setup({ compactMode: true, chatVisible: true, chatPanelWidth: 400, sidebarWidthScale: 1.5, sidebarMini: true, sidebarSide: 'right' });

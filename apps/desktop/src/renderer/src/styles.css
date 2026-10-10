@@ -7939,6 +7939,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: none;
 }
 
+/* No cog in the rail, so a hovered row keeps its padding instead of stepping aside for one. */
+.sidebar--mini .room-row__main {
+  padding-right: var(--s-3);
+}
+
 .sidebar--mini .room-row__count,
 .sidebar--mini .room-row__lock {
   position: absolute;
