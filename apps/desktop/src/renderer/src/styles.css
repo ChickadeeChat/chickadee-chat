@@ -3754,13 +3754,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: 0 0 var(--r-2) var(--r-2) !important;
 }
 
+/* Folder tabs: a recessed strip whose selected tab is the panel's own surface
+   reaching up into it, so it never reads as one more row of chat tabs. */
 .bento-tabs {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-1);
-  padding: var(--s-2);
-  background: var(--card);
+  padding-right: var(--s-1);
+  background: var(--panel);
   border-radius: var(--r-2) var(--r-2) 0 0;
   flex-shrink: 0;
 }
@@ -3768,7 +3770,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .bento-tabs__pills {
   display: flex;
   align-items: center;
-  gap: var(--s-1);
 }
 
 .bento-tab {
@@ -3776,17 +3777,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   gap: var(--s-1);
   height: var(--h-2);
-  padding: 0 var(--s-2);
+  padding: 0 var(--s-3);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
-  color: var(--dim);
+  color: var(--fade);
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--r-1);
+  border: none;
+  border-radius: var(--r-2) var(--r-2) 0 0;
   cursor: pointer;
   user-select: none;
   touch-action: none;
-  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 
 .bento-tab:hover {
@@ -3794,10 +3795,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--veil-1);
 }
 
-.bento-tab--active {
+.bento-tab--active,
+.bento-tab--active:hover {
   color: var(--text);
-  background: var(--float);
-  border-color: transparent;
+  background: var(--card);
 }
 
 .bento-tabs__actions {
