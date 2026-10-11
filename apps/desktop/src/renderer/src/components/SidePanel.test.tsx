@@ -66,3 +66,20 @@ it('puts the divider on the right edge and grows with a rightward drag when the 
 
   expect(layout.readPanelLayout().frames.chat.width).toBe(320);
 });
+
+it('marks a column frame as a slot and its embedded pane as the panel', async () => {
+  await mount({});
+  const { SidePanel } = await import('./SidePanel');
+  const { container } = render(
+    <SidePanel panel="chat" column>
+      <SidePanel panel="soundboard" embedded>
+        pane
+      </SidePanel>
+    </SidePanel>,
+  );
+  const frame = container.firstElementChild!;
+  expect(frame.hasAttribute('data-bento-slot')).toBe(true);
+  expect(frame.hasAttribute('data-bento-panel')).toBe(false);
+  expect(container.querySelectorAll('[data-bento-panel]')).toHaveLength(1);
+  expect(container.querySelector('[data-bento-panel]')!.getAttribute('data-bento-panel')).toBe('soundboard');
+});

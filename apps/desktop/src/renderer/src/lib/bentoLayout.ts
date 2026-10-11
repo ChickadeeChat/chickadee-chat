@@ -1,4 +1,4 @@
-import { DEFAULT_SPLIT_RATIO, clampSplitRatio, type PanelColumn, type PanelId } from '@chickadee/shared';
+import { DEFAULT_SPLIT_RATIO, PANEL_GUTTER_PX, clampSplitRatio, type PanelColumn, type PanelId } from '@chickadee/shared';
 
 /** `column-before`/`after` place the dragged panel as its own column beside the target's, in stored (stage-outward) order. */
 export type BentoDropAction = 'split-top' | 'split-bottom' | 'tab-merge' | 'column-before' | 'column-after';
@@ -24,7 +24,8 @@ export type VisibleColumn = PanelColumn & { index: number; owner: PanelId };
  * centre 40% tab-merge, bottom 30% split-bottom. A `blocked` action (a no-op
  * here) gives its area away: a side band to the vertical zones, a vertical zone
  * to the other two, which then take half each.
- * The ghost is drawn in `columnRect`, the whole column the result will fill.
+ * The ghost is the tile-to-be inside `columnRect`, the whole column the result
+ * will fill: a half is that column less half the gutter.
  * `mirrored` (sidebar on the right) flips which screen band is `column-before`,
  * since stored order runs stage-outward; the ghost stays on the band hovered.
  */
@@ -49,7 +50,12 @@ export function resolveDropTarget(
   if (band && side && !blocked.includes(side)) {
     const halfW = Math.round(columnRect.width * 0.5);
     const left = band === 'left' ? columnRect.left : columnRect.left + columnRect.width - halfW;
-    return { action: side, targetPanel, ghostRect: { ...columnRect, left, width: halfW } };
+    const gap = PANEL_GUTTER_PX / 2;
+    return {
+      action: side,
+      targetPanel,
+      ghostRect: { ...columnRect, left: band === 'right' ? left + gap : left, width: halfW - gap },
+    };
   }
 
   const zones = (['split-top', 'tab-merge', 'split-bottom'] as const).filter((a) => !blocked.includes(a));
@@ -57,13 +63,43 @@ export function resolveDropTarget(
   const action = zones[bounds.filter((b) => relY >= b).length];
 
   const halfH = Math.round(columnRect.height * 0.5);
+  const gap = PANEL_GUTTER_PX / 2;
   const ghostRect: Rect =
     action === 'split-top'
-      ? { ...columnRect, height: halfH }
+      ? { ...columnRect, height: halfH - gap }
       : action === 'split-bottom'
-        ? { ...columnRect, top: columnRect.top + columnRect.height - halfH, height: halfH }
+        ? { ...columnRect, top: columnRect.top + columnRect.height - halfH + gap, height: halfH - gap }
         : { ...columnRect };
   return { action, targetPanel, ghostRect };
+}
+
+const DROP_ACTIONS: BentoDropAction[] = ['split-top', 'tab-merge', 'split-bottom', 'column-before', 'column-after'];
+
+export interface DropPane {
+  panel: PanelId;
+  rect: Rect;
+  columnRect: Rect;
+}
+
+/**
+ * The drop under `pointer` while `dragged` moves: `panes` in document order, the
+ * first that resolves wins. The dragged pane is no target, and an action that
+ * would re-create `layout` is blocked.
+ */
+export function hitTestDrop(
+  pointer: { x: number; y: number },
+  panes: DropPane[],
+  layout: PanelColumn[],
+  dragged: PanelId,
+  mirrored: boolean,
+): DropTargetResult | null {
+  for (const pane of panes) {
+    if (pane.panel === dragged) continue;
+    const blocked = DROP_ACTIONS.filter((a) => isNoOpDrop(layout, dragged, pane.panel, a));
+    const result = resolveDropTarget(pointer, pane.rect, pane.panel, blocked, pane.columnRect, mirrored);
+    if (result) return result;
+  }
+  return null;
 }
 
 const panelsOf = (col: PanelColumn): PanelId[] =>

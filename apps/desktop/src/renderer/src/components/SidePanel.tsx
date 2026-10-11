@@ -15,9 +15,15 @@ export function SidePanel({
   className,
   style,
   embedded = false,
+  column = false,
   children,
   ...rest
-}: ComponentProps<'div'> & { panel: PanelId; embedded?: boolean }): React.JSX.Element {
+}: ComponentProps<'div'> & {
+  panel: PanelId;
+  embedded?: boolean;
+  /** The frame of a tabs/split column, whose panes are the drop targets. */
+  column?: boolean;
+}): React.JSX.Element {
   const frame = usePanelLayout((layout) => layout.frames[panel]);
   const [sidebarSide] = useSetting('sidebarSide');
   const mirrored = sidebarSide === 'right';
@@ -43,7 +49,7 @@ export function SidePanel({
   return (
     <div
       {...rest}
-      data-bento-panel={panel}
+      {...(column ? { 'data-bento-slot': '' } : { 'data-bento-panel': panel })}
       className={`${className ?? ''} side-panel${frame.fill ? ' side-panel--fill' : ''}`}
       style={{ ...style, '--panel-width': frame.width } as React.CSSProperties}
     >

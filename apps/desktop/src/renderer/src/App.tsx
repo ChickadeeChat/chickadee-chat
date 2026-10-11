@@ -1241,11 +1241,10 @@ export function App(): React.JSX.Element {
             key={`${bentoDrag.target}-${bentoDrag.action}`}
             className="bento-snap-ghost"
             style={{
-              // The ghost is the tile-to-be: a half is the slot less half the gutter.
-              left: bentoDrag.action === (sidebarSide === 'right' ? 'column-before' : 'column-after') ? `calc(${bentoDrag.ghost.left}px + var(--s-1))` : `${bentoDrag.ghost.left}px`,
-              top: bentoDrag.action === 'split-bottom' ? `calc(${bentoDrag.ghost.top}px + var(--s-1))` : `${bentoDrag.ghost.top}px`,
-              width: bentoDrag.action?.startsWith('column') ? `calc(${bentoDrag.ghost.width}px - var(--s-1))` : `${bentoDrag.ghost.width}px`,
-              height: bentoDrag.action?.startsWith('split') ? `calc(${bentoDrag.ghost.height}px - var(--s-1))` : `${bentoDrag.ghost.height}px`,
+              left: bentoDrag.ghost.left,
+              top: bentoDrag.ghost.top,
+              width: bentoDrag.ghost.width,
+              height: bentoDrag.ghost.height,
             }}
           >
             <span className="bento-snap-ghost__hint">

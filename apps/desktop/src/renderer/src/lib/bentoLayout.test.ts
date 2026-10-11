@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_PANEL_LAYOUT, type PanelColumn } from '@chickadee/shared';
 import {
   applyDropAction,
+  hitTestDrop,
   isNoOpDrop,
   removePanelFromColumns,
   resolveDropTarget,
@@ -9,6 +10,7 @@ import {
   setSplitRatio,
   unmergePanel,
   visibleColumns,
+  type DropPane,
   type Rect,
 } from './bentoLayout';
 
@@ -22,7 +24,7 @@ describe('resolveDropTarget', () => {
     expect(res).not.toBeNull();
     expect(res?.action).toBe('split-top');
     expect(res?.targetPanel).toBe('chat');
-    expect(res?.ghostRect).toEqual({ left: 100, top: 100, width: 400, height: 300 });
+    expect(res?.ghostRect).toEqual({ left: 100, top: 100, width: 400, height: 296 });
   });
 
   it('detects bottom 30% as split-bottom', () => {
@@ -30,7 +32,7 @@ describe('resolveDropTarget', () => {
     expect(res).not.toBeNull();
     expect(res?.action).toBe('split-bottom');
     expect(res?.targetPanel).toBe('chat');
-    expect(res?.ghostRect).toEqual({ left: 100, top: 400, width: 400, height: 300 });
+    expect(res?.ghostRect).toEqual({ left: 100, top: 404, width: 400, height: 296 });
   });
 
   it('detects center as tab-merge', () => {
@@ -55,9 +57,9 @@ describe('resolveDropTarget', () => {
     expect(resolveDropTarget({ x: 300, y: 400 }, targetRect, 'chat', [], column)?.ghostRect).toEqual(column);
     expect(resolveDropTarget({ x: 300, y: 650 }, targetRect, 'chat', [], column)?.ghostRect).toEqual({
       left: 100,
-      top: 600,
+      top: 604,
       width: 400,
-      height: 600,
+      height: 596,
     });
   });
 
@@ -65,12 +67,12 @@ describe('resolveDropTarget', () => {
     expect(resolveDropTarget({ x: 150, y: 400 }, targetRect, 'chat')).toEqual({
       action: 'column-before',
       targetPanel: 'chat',
-      ghostRect: { left: 100, top: 100, width: 200, height: 600 },
+      ghostRect: { left: 100, top: 100, width: 196, height: 600 },
     });
     expect(resolveDropTarget({ x: 450, y: 400 }, targetRect, 'chat')?.ghostRect).toEqual({
-      left: 300,
+      left: 304,
       top: 100,
-      width: 200,
+      width: 196,
       height: 600,
     });
   });
@@ -78,10 +80,10 @@ describe('resolveDropTarget', () => {
   it('mirrored swaps which band is before, keeping the ghost on the hovered band', () => {
     const left = resolveDropTarget({ x: 150, y: 400 }, targetRect, 'chat', [], targetRect, true);
     expect(left?.action).toBe('column-after');
-    expect(left?.ghostRect).toEqual({ left: 100, top: 100, width: 200, height: 600 });
+    expect(left?.ghostRect).toEqual({ left: 100, top: 100, width: 196, height: 600 });
     const right = resolveDropTarget({ x: 450, y: 400 }, targetRect, 'chat', [], targetRect, true);
     expect(right?.action).toBe('column-before');
-    expect(right?.ghostRect.left).toBe(300);
+    expect(right?.ghostRect.left).toBe(304);
   });
 
   it('gives a blocked side band to the vertical zones', () => {
@@ -278,5 +280,47 @@ describe('isNoOpDrop', () => {
   it('allows every action between separate columns', () => {
     expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'split-top')).toBe(false);
     expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'tab-merge')).toBe(false);
+  });
+});
+
+describe('hitTestDrop', () => {
+  const column: Rect = { left: 100, top: 0, width: 400, height: 1000 };
+  const chatRect: Rect = { left: 100, top: 0, width: 400, height: 500 };
+  const soundRect: Rect = { left: 100, top: 500, width: 400, height: 500 };
+  const panes: DropPane[] = [
+    { panel: 'chat', rect: chatRect, columnRect: column },
+    { panel: 'soundboard', rect: soundRect, columnRect: column },
+  ];
+  const split: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
+
+  it('resolves against the hovered pane whichever panel is dragged, ghosting the column', () => {
+    const overSound = hitTestDrop({ x: 300, y: 700 }, panes, split, 'chat', false);
+    expect(overSound).toMatchObject({ action: 'tab-merge', targetPanel: 'soundboard', ghostRect: column });
+    const overChat = hitTestDrop({ x: 300, y: 250 }, panes, split, 'soundboard', false);
+    expect(overChat).toMatchObject({ action: 'tab-merge', targetPanel: 'chat', ghostRect: column });
+  });
+
+  it('skips the dragged pane', () => {
+    expect(hitTestDrop({ x: 300, y: 250 }, panes, split, 'chat', false)).toBeNull();
+  });
+
+  it('lets the first resolving pane win', () => {
+    // Inside both panes' 5% margins: y 510 is the chat pane's bottom edge and the soundboard's top.
+    expect(hitTestDrop({ x: 300, y: 510 }, panes, DEFAULT_PANEL_LAYOUT, 'chat', false)?.targetPanel).toBe('soundboard');
+    const three: DropPane[] = [{ panel: 'chat', rect: chatRect, columnRect: column }, ...panes];
+    expect(hitTestDrop({ x: 300, y: 495 }, three, DEFAULT_PANEL_LAYOUT, 'soundboard', false)?.targetPanel).toBe('chat');
+  });
+
+  it('blocks actions that would re-create the layout', () => {
+    // chat already sits directly above soundboard: split-top over it is a no-op, so its zone goes to tab-merge.
+    const res = hitTestDrop({ x: 300, y: 520 }, panes, split, 'chat', false);
+    expect(res?.action).toBe('tab-merge');
+    expect(isNoOpDrop(split, 'chat', 'soundboard', 'split-top')).toBe(true);
+  });
+
+  it('flips column-before and column-after when mirrored', () => {
+    const single: DropPane[] = [{ panel: 'soundboard', rect: soundRect, columnRect: soundRect }];
+    expect(hitTestDrop({ x: 150, y: 750 }, single, split, 'chat', false)?.action).toBe('column-before');
+    expect(hitTestDrop({ x: 150, y: 750 }, single, split, 'chat', true)?.action).toBe('column-after');
   });
 });

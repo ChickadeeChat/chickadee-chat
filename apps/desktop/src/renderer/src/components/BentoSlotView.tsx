@@ -61,7 +61,7 @@ export function BentoSlotView({
 
         if (col.type === 'tabs') {
           return (
-            <SidePanel key={`tabs-${col.tabs.join('-')}`} panel={col.owner} className="bento-slot bento-slot--tabs">
+            <SidePanel key={`tabs-${col.tabs.join('-')}`} panel={col.owner} column className="bento-slot bento-slot--tabs">
               <div className="bento-tabs" role="tablist">
                 <div className="bento-tabs__pills">
                   {col.tabs.map((tab) => (
@@ -97,7 +97,7 @@ export function BentoSlotView({
 
         if (col.type === 'split') {
           return (
-            <SidePanel key={`split-${col.top}-${col.bottom}`} panel={col.owner} className="bento-slot bento-slot--split">
+            <SidePanel key={`split-${col.top}-${col.bottom}`} panel={col.owner} column className="bento-slot bento-slot--split">
               <div
                 ref={(el) => {
                   if (el) splitRefs.current.set(col.index, el);

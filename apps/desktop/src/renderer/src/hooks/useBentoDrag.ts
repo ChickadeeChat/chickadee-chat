@@ -1,10 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
-import { isNoOpDrop, resolveDropTarget, type BentoDropAction, type Rect } from '../lib/bentoLayout';
+import { hitTestDrop, type BentoDropAction, type DropPane, type Rect } from '../lib/bentoLayout';
 import { dropPanel } from '../lib/panelLayout';
 import { readSetting } from '../lib/settings';
 import type { PanelId } from '../lib/sidePanels';
-
-const DROP_ACTIONS: BentoDropAction[] = ['split-top', 'tab-merge', 'split-bottom', 'column-before', 'column-after'];
 
 export interface BentoDragState {
   active: boolean;
@@ -57,26 +55,17 @@ export function useBentoDrag() {
       }
 
       const pointer = { x: ev.clientX, y: ev.clientY };
-      const candidates = document.querySelectorAll<HTMLElement>('[data-bento-panel]');
-      let next: BentoDragState = { active: true, dragged, ghost: null, action: null, target: null };
-
-      for (const el of Array.from(candidates)) {
-        const id = el.getAttribute('data-bento-panel') as PanelId | null;
-        if (!id || id === dragged) continue;
-
-        const toRect = ({ left, top, width, height }: DOMRect): Rect => ({ left, top, width, height });
-        const targetRect = toRect(el.getBoundingClientRect());
-        // A stacked target's column is the slot around it; the drop rebuilds that whole column.
-        const slot = el.parentElement?.closest<HTMLElement>('.bento-slot');
-        const columnRect = slot ? toRect(slot.getBoundingClientRect()) : targetRect;
-
-        const blocked = DROP_ACTIONS.filter((a) => isNoOpDrop(readSetting('panelLayout'), dragged, id, a));
-        const result = resolveDropTarget(pointer, targetRect, id, blocked, columnRect, readSetting('sidebarSide') === 'right');
-        if (result) {
-          next = { active: true, dragged, ghost: result.ghostRect, action: result.action, target: id };
-          break;
-        }
-      }
+      const toRect = ({ left, top, width, height }: DOMRect): Rect => ({ left, top, width, height });
+      const panes = Array.from(document.querySelectorAll<HTMLElement>('[data-bento-panel]'), (el): DropPane => {
+        const rect = toRect(el.getBoundingClientRect());
+        // A stacked pane's column is the slot around it; the drop rebuilds that whole column.
+        const slot = el.closest<HTMLElement>('[data-bento-slot]');
+        return { panel: el.getAttribute('data-bento-panel') as PanelId, rect, columnRect: slot ? toRect(slot.getBoundingClientRect()) : rect };
+      });
+      const result = hitTestDrop(pointer, panes, readSetting('panelLayout'), dragged, readSetting('sidebarSide') === 'right');
+      const next: BentoDragState = result
+        ? { active: true, dragged, ghost: result.ghostRect, action: result.action, target: result.targetPanel }
+        : { active: true, dragged, ghost: null, action: null, target: null };
 
       // Layout is frozen mid-drag, so the ghost only moves when the zone does; skip App re-renders on every move.
       const cur = dragRef.current;
