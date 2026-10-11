@@ -83,6 +83,8 @@ export type PanelId = 'chat' | 'soundboard';
 
 export const PANEL_IDS: readonly PanelId[] = ['chat', 'soundboard'];
 
+export const PANEL_LABEL: Record<PanelId, string> = { chat: 'Chat', soundboard: 'Soundboard' };
+
 /** One column of the panel region; the stored layout keeps closed panels in place. */
 export type PanelColumn =
   | { type: 'single'; panel: PanelId }

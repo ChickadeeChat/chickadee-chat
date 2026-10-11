@@ -1,4 +1,5 @@
 import { MessageSquare, ChevronsLeft } from 'lucide-react';
+import { PANEL_LABEL } from '@chickadee/shared';
 import { Logo } from './Logo';
 import { WindowControls } from './WindowControls';
 import { useSetting } from '../hooks/useSetting';
@@ -107,11 +108,11 @@ export function TitleBar({
   const chatToggle =
     hasSpace &&
     chatToggleVisible &&
-    panelToggle('chat', MessageSquare, 'Chat', chatOpen, onToggleChat, chatBadge);
+    panelToggle('chat', MessageSquare, PANEL_LABEL.chat, chatOpen, onToggleChat, chatBadge);
   const soundboardToggle =
     inRoom &&
     soundboardToggleVisible &&
-    panelToggle('soundboard', BeamedSixteenthNote, 'Soundboard', soundboardOpen, onToggleSoundboard);
+    panelToggle('soundboard', BeamedSixteenthNote, PANEL_LABEL.soundboard, soundboardOpen, onToggleSoundboard);
 
   return (
     <header className="title-bar">

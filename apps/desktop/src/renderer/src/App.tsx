@@ -829,29 +829,31 @@ export function App(): React.JSX.Element {
     [chatEnabled, whisperCandidates],
   );
 
-  const renderPanel = (id: PanelId, embedded = false): React.JSX.Element | null => {
-    if (id === 'chat') {
-      return (
-        <ChatPanelHost
-          chat={chat}
-          chatIdentities={chatIdentities}
-          whisperCandidates={whisperCandidates}
-          rawUsers={rawUsers}
-          ownerUserId={ownerUserId}
-          embedded={embedded}
-          onStartDrag={(e) => startBentoDrag('chat', e)}
-        />
-      );
+  const renderPanel = (id: PanelId, embedded = false): React.JSX.Element => {
+    switch (id) {
+      case 'chat':
+        return (
+          <ChatPanelHost
+            chat={chat}
+            chatIdentities={chatIdentities}
+            whisperCandidates={whisperCandidates}
+            rawUsers={rawUsers}
+            ownerUserId={ownerUserId}
+            embedded={embedded}
+            onStartDrag={(e) => startBentoDrag('chat', e)}
+          />
+        );
+      case 'soundboard':
+        return (
+          <SoundboardPanel
+            embedded={embedded}
+            onStartDrag={(e) => startBentoDrag('soundboard', e)}
+            soundboard={soundboard}
+            selfAccent={selfColor}
+            onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
+          />
+        );
     }
-    return (
-      <SoundboardPanel
-        embedded={embedded}
-        onStartDrag={(e) => startBentoDrag('soundboard', e)}
-        soundboard={soundboard}
-        selfAccent={selfColor}
-        onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
-      />
-    );
   };
 
   const toasts = <Toasts onReconnect={signaling.reconnect} />;

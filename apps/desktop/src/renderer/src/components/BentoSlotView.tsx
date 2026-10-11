@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useRef } from 'react';
 import { Columns2 } from 'lucide-react';
-import { clampSplitRatio } from '@chickadee/shared';
+import { PANEL_LABEL, clampSplitRatio } from '@chickadee/shared';
 import type { VisibleColumn } from '../lib/bentoLayout';
 import { dragSplit, popOutPanel, selectTab } from '../lib/panelLayout';
 import type { PanelId } from '../lib/sidePanels';
@@ -74,7 +74,7 @@ export function BentoSlotView({
                       onClick={() => selectTab(col.index, tab)}
                       onPointerDown={(e) => onStartDrag?.(tab, e)}
                     >
-                      {tab === 'chat' ? 'Chat' : 'Soundboard'}
+                      {PANEL_LABEL[tab]}
                     </button>
                   ))}
                 </div>
