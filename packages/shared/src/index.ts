@@ -1,6 +1,6 @@
 /** Flat re-export surface: consumers import from '@chickadee/shared', never the domain files directly. */
 export * from './capacity';
-export * from './panelGeometry';
+export * from './shellGeometry';
 export * from './text';
 export * from './sanitize';
 export * from './protocol';

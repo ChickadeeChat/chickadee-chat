@@ -1,4 +1,4 @@
-import { SIDEBAR_MAX_WIDTH } from './sidePanels';
+import { SIDEBAR_MAX_WIDTH } from '@chickadee/shared';
 
 /**
  * Single source of truth for the sidebar's Space header hero-strip dimensions —

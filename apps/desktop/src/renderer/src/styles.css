@@ -725,17 +725,6 @@
   bottom: 0;
 }
 
-/* Full view never leaves less than 480px beside the sidebar: what the minimum
-   window (NORMAL_MIN_WIDTH 760 - the 272 sidebar floor, main/windowSize.ts; CSS can't
-   import them, so change the three together) leaves anyway. That makes the minimum
-   window the worst case at every size, so a layout that works there works
-   everywhere. The stored width is untouched and returns as the window grows; at
-   the minimum the handle stays for the snap to the rail. */
-.app:not(.app--compact) .sidebar {
-  max-width: max(272px, calc(100vw - 480px));
-}
-
-
 .sidebar__wordmark {
   font-weight: var(--fw-2);
   font-size: var(--fs-2);
@@ -8174,7 +8163,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Mini sidebar ─────────────────────────────────────────── */
-/* The 64px rail (SIDEBAR_MINI_WIDTH, lib/sidePanels.ts) is the full sidebar's
+/* The 64px rail (SIDEBAR_MINI_WIDTH, shellGeometry.ts) is the full sidebar's
    left 64px, whose icons and avatars all centre on x = 32 (spaces.md), so
    snapping moves nothing sideways: only the footer stacks, and your room's
    avatar strip is left out. Text is cut; the room badges tuck into the pill's

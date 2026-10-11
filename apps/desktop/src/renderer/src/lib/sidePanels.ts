@@ -25,48 +25,26 @@
  */
 
 import {
+  BAR_MIN_WIDTH,
   MIN_ROOM_WIDTH,
+  PANEL_DEFAULT_WIDTH,
   PANEL_GUTTER_PX,
   PANEL_MAX_WIDTH,
   PANEL_MIN_WIDTH,
+  SIDEBAR_BASE_WIDTH,
+  SIDEBAR_MAX_SCALE,
+  SIDEBAR_MINI_WIDTH,
+  plainDockWidth,
+  sidebarCapFor,
+  sidebarWidthFor,
   type PanelColumn,
   type PanelId,
 } from '@chickadee/shared';
 import { visibleColumns, type VisibleColumn } from './bentoLayout';
 
-export const PANEL_DEFAULT_WIDTH = 280;
-
-/**
- * The full sidebar at scale 1.0; `sidebarWidthScale` multiplies it up to SIDEBAR_MAX_SCALE.
- * 272 because the bar under it is 8 + 48 avatar + 4 + four 48px controls + three 4px gaps + 8,
- * an exact fit for mic, deafen, settings and Leave.
- */
-export const SIDEBAR_BASE_WIDTH = 272;
-/** 448 - 16 (the banner card's 8px side insets) = 432 = 3 x 144. The plain dock's window cap (COMPACT_MAX_WIDTH, main/windowSize.ts) is this + 16. */
-export const SIDEBAR_MAX_WIDTH = 448;
-export const SIDEBAR_MAX_SCALE = SIDEBAR_MAX_WIDTH / SIDEBAR_BASE_WIDTH;
-
-/** The mini rail: a 48px room row plus var(--s-2) either side, which the rail's CSS is built on. */
-export const SIDEBAR_MINI_WIDTH = 64;
-
-export function sidebarWidthFor(scale: number, rail: boolean): number {
-  if (rail) return SIDEBAR_MINI_WIDTH;
-  // Clamped here because an imported backup may carry any number.
-  const s = Number.isFinite(scale) ? Math.max(1, Math.min(SIDEBAR_MAX_SCALE, scale)) : 1;
-  return SIDEBAR_BASE_WIDTH * s;
-}
-
-/** The in-room control bar at its fullest: 8 48px squares 4px apart inside 8px insets (styles.css .control-bar). */
-export const BAR_MIN_WIDTH = 8 * 48 + 7 * 4 + 16;
-
 /** The bar spans the sidebar and the room, so a narrow sidebar leaves the room the rest of it. */
 export function roomFloorFor(sidebarWidth: number): number {
   return Math.max(MIN_ROOM_WIDTH, BAR_MIN_WIDTH - sidebarWidth - PANEL_GUTTER_PX);
-}
-
-/** The no-panel dock window: the sidebar card plus .app-body's padding. */
-export function plainDockWidth(sidebarWidth: number): number {
-  return sidebarWidth + 2 * PANEL_GUTTER_PX;
 }
 
 export type SidebarDrag = { mini: true } | { mini: false; scale: number };
@@ -75,7 +53,7 @@ export type SidebarDrag = { mini: true } | { mini: false; scale: number };
  * Where a drag of the sidebar's edge to `width` lands. Below the midpoint
  * between the rail and the full floor it snaps to the rail, so no width in
  * between is ever shown; otherwise the full sidebar follows, from its floor up
- * to its own cap or `maxWidth` (the CSS cap in a small window), whichever is less.
+ * to its own cap or `maxWidth` (the drag's cap in a small window), whichever is less.
  */
 export function resolveSidebarDrag(width: number, maxWidth: number, allowMini: boolean): SidebarDrag {
   if (allowMini && width < (SIDEBAR_MINI_WIDTH + SIDEBAR_BASE_WIDTH) / 2) return { mini: true };
@@ -157,6 +135,8 @@ export interface LayoutInput {
   soundboardWidth: number;
   sidebarScale: number;
   sidebarMini: boolean;
+  /** CSS px; caps the full-view sidebar. */
+  windowWidth: number;
 }
 
 /** What a side panel's frame draws. */
@@ -193,7 +173,9 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   const compactPanels = input.compact && columns.length > 0;
   // The plain dock is the sidebar alone, so only a column beside something can be the rail.
   const rail = input.sidebarMini && input.hasSpace && (!input.compact || compactPanels);
-  const sidebarWidth = sidebarWidthFor(input.sidebarScale, rail);
+  const stored = sidebarWidthFor(input.sidebarScale, rail);
+  // The dock window follows the sidebar, so only full view caps it; the stored scale is never written by the cap.
+  const sidebarWidth = rail || input.compact ? stored : Math.min(stored, sidebarCapFor(input.windowWidth));
   const width: Record<PanelId, number> = {
     chat: clampPanelWidth(input.chatWidth),
     soundboard: clampPanelWidth(input.soundboardWidth),

@@ -1,3 +1,4 @@
+import { NORMAL_MIN_WIDTH } from '@chickadee/shared';
 import { BrowserWindow, screen, type Rectangle } from 'electron';
 import { handleSend } from './ipcHandle';
 import { pushToRenderer, revealMainWindow } from './mainWindow';
@@ -10,7 +11,6 @@ import {
   DEFAULT_FULL_WIDTH,
   DEFAULT_HEIGHT,
   NORMAL_MIN_HEIGHT,
-  NORMAL_MIN_WIDTH,
   anchoredX,
   clampBoundsToWorkArea,
   compactWidthFor,
@@ -268,7 +268,7 @@ export function registerWindowControls(): void {
     if (!win) return;
     // EVERY arrangement, not just the current one: the escape hatch should leave
     // nothing stale to restore next time the setup changes.
-    saveSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {}, sidebarWidthScale: 1.0 });
+    saveSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {} });
     // What an expand from the dock restores, so a reset made while docked resets full view too.
     savedFullWidth = null;
     wasMaximized = false;

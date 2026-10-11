@@ -1,33 +1,33 @@
 // Shared by createWindow()'s initial-size branch and the compact-mode handlers
 // so they can't drift. No Electron imports, so it stays unit-testable.
-import type { WindowLayout, WindowRect } from '@chickadee/shared';
+import {
+  CONTROL_BAR_HEIGHT,
+  FILMSTRIP_HEIGHT,
+  NORMAL_MIN_WIDTH,
+  PANEL_GUTTER_PX,
+  SIDEBAR_BASE_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  TITLE_BAR_HEIGHT,
+  plainDockWidth,
+  sidebarWidthFor,
+  type WindowLayout,
+  type WindowRect,
+} from '@chickadee/shared';
 
-export const NORMAL_MIN_WIDTH = 760;
 export const NORMAL_MIN_HEIGHT = 520;
-// The renderer's SIDEBAR_BASE_WIDTH / SIDEBAR_MAX_WIDTH (lib/sidePanels.ts) plus .app-body's 16px
-// of padding, which main can't import.
-const COMPACT_SIDEBAR_WIDTH = 272;
-export const COMPACT_WIDTH = 288;
-export const COMPACT_MIN_WIDTH = 288;
-export const COMPACT_MAX_WIDTH = 464;
+export const COMPACT_WIDTH = plainDockWidth(SIDEBAR_BASE_WIDTH);
+export const COMPACT_MIN_WIDTH = COMPACT_WIDTH;
+export const COMPACT_MAX_WIDTH = plainDockWidth(SIDEBAR_MAX_WIDTH);
 export const COMPACT_MIN_HEIGHT = 360;
-/**
- * Default full-view width (also the fallback when expanding from compact).
- *
- * DERIVED, not chosen: it is the width that makes the theater stage an exact
- * 16:9 box at DEFAULT_HEIGHT, so a screen share fills it with no bars. At 711:
- *
- *   711 − 44 (title bar)                                    = 667  .app-body
- *   667 − 8 (.app-body bottom padding) − 8 (row gap) − 64 (.control-bar) = 587  .main
- *   587 − 8 (.presentation gap) − 124 (.filmstrip)          = 455  .stage height
- *   455 × 16/9                                              = 808.9  .stage width
- *   8 (padding) + 272 (sidebar) + 8 (column gap) + 808.9 + 8 (padding) = 1104.9 → 1105
- *
- * Re-do this arithmetic if any of those change. The exact fit holds with no
- * side panel open: in full view a panel takes its width from the room.
- */
-export const DEFAULT_FULL_WIDTH = 1105;
 export const DEFAULT_HEIGHT = 711;
+
+// The width that makes the theater stage exactly 16:9 at DEFAULT_HEIGHT with no panel open, so a screen share has no bars.
+const STAGE_HEIGHT =
+  DEFAULT_HEIGHT - TITLE_BAR_HEIGHT - PANEL_GUTTER_PX - PANEL_GUTTER_PX - CONTROL_BAR_HEIGHT - PANEL_GUTTER_PX - FILMSTRIP_HEIGHT;
+/** Default full-view width (also the fallback when expanding from compact). */
+export const DEFAULT_FULL_WIDTH = Math.round(
+  PANEL_GUTTER_PX + SIDEBAR_BASE_WIDTH + PANEL_GUTTER_PX + (STAGE_HEIGHT * 16) / 9 + PANEL_GUTTER_PX,
+);
 
 // Every size in this file is CSS px, the unit the layout is designed in. The OS
 // window is sized in window px, and UI Scale is a zoom factor between the two:
@@ -57,9 +57,9 @@ export function clampCompactWidth(px: number): number {
   return Math.max(COMPACT_MIN_WIDTH, Math.min(COMPACT_MAX_WIDTH, Math.round(px)));
 }
 
-/** The plain dock's window for a sidebar scale: the card plus .app-body's 16px of padding. */
+/** The plain dock's window for a sidebar scale. */
 export function compactWidthFor(sidebarScale: number): number {
-  return clampCompactWidth(COMPACT_SIDEBAR_WIDTH * sidebarScale + 16);
+  return clampCompactWidth(plainDockWidth(sidebarWidthFor(sidebarScale, false)));
 }
 
 // Restoring a persisted rect onto the CURRENT display arrangement. Callers pass

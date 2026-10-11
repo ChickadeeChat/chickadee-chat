@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 
 /**
- * Deliberately NOT `useSidebarResize`, which reports a 1.0-2.0 SCALE of a 280px
- * base or the mini rail: a panel divider moves TWO quantities at once (the room and a panel, or
+ * Deliberately NOT `useSidebarResize`, which reports a SCALE of the 272px
+ * sidebar base or the mini rail: a panel divider moves TWO quantities at once (the room and a panel, or
  * one panel and the other), so the caller needs the raw delta plus its own start
  * values, and derives any scale from them.
  *

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_PANEL_LAYOUT, type PersistedSettings, type SpaceInfo } from '@chickadee/shared';
-import { SIDEBAR_BASE_WIDTH, SIDEBAR_MINI_WIDTH, computeDockBounds, panelOuterWidth } from './sidePanels';
+import { DEFAULT_PANEL_LAYOUT, SIDEBAR_BASE_WIDTH, SIDEBAR_MINI_WIDTH, type PersistedSettings, type SpaceInfo } from '@chickadee/shared';
+import { computeDockBounds, panelOuterWidth } from './sidePanels';
 
 /**
  * The layout module end to end: settings and the current room in, the window

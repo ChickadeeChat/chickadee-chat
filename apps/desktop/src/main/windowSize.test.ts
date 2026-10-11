@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WindowLayout } from '@chickadee/shared';
+import { NORMAL_MIN_WIDTH, type WindowLayout } from '@chickadee/shared';
 import {
   COMPACT_MAX_WIDTH,
   COMPACT_MIN_WIDTH,
@@ -7,7 +7,6 @@ import {
   COMPACT_WIDTH,
   MAX_WINDOW_LAYOUTS,
   NORMAL_MIN_HEIGHT,
-  NORMAL_MIN_WIDTH,
   anchoredX,
   clampBoundsToWorkArea,
   clampCompactWidth,
@@ -43,7 +42,7 @@ describe('clampCompactWidth', () => {
 
   it('clamps above the sidebar width cap (the setResizable-less width guard)', () => {
     expect(clampCompactWidth(10_000)).toBe(COMPACT_MAX_WIDTH);
-    expect(COMPACT_MAX_WIDTH).toBe(464); // SIDEBAR_MAX_WIDTH + 16; the node project can't import the renderer
+    expect(COMPACT_MAX_WIDTH).toBe(464); // SIDEBAR_MAX_WIDTH + 16
     expect(COMPACT_MIN_WIDTH).toBe(288); // SIDEBAR_BASE_WIDTH + 16
   });
 });

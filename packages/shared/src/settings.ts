@@ -13,7 +13,7 @@ import {
   type CustomStatus,
   type PresenceStatus,
 } from './sanitize';
-import { DEFAULT_PANEL_LAYOUT, sanitizePanelLayout, type PanelColumn } from './panelGeometry';
+import { DEFAULT_PANEL_LAYOUT, PANEL_DEFAULT_WIDTH, sanitizePanelLayout, type PanelColumn } from './shellGeometry';
 import type { SharedFolderAudience } from './sharedFolder';
 import type { EndpointPreference } from './signalingEndpoints';
 
@@ -320,7 +320,7 @@ export interface PersistedSettings {
   whisperThreadPrefs: Record<string, { muted?: boolean; name?: string; closedAt?: number }>;
   /** Highlight misspelled words using the system language dictionary. Off by default. */
   chatSpellCheck: boolean;
-  /** Relative to normal (1.0–2.0). The full sidebar's width, kept while `sidebarMini` is on. */
+  /** A multiple of the 272px base, 1 to SIDEBAR_MAX_SCALE. The full sidebar's width, kept while `sidebarMini` is on. */
   sidebarWidthScale: number;
   /** The sidebar is the icon rail, in full view and the dock with a panel; the plain dock ignores it. */
   sidebarMini: boolean;
@@ -575,7 +575,7 @@ export function defaultSettings(): PersistedSettings {
     motionPreference: 'system',
     chatEnabled: true,
     chatFontSize: 14,
-    chatPanelWidth: 280,
+    chatPanelWidth: PANEL_DEFAULT_WIDTH,
     chatShowAvatars: true,
     chatImageDownload: 'auto',
     chatHistoryPersist: true,
@@ -633,7 +633,7 @@ export function defaultSettings(): PersistedSettings {
     soundboardVolume: 0.5,
     soundboardButtonEnabled: true,
     soundboardPanelVisible: false,
-    soundboardPanelWidth: 280,
+    soundboardPanelWidth: PANEL_DEFAULT_WIDTH,
     panelLayout: DEFAULT_PANEL_LAYOUT,
     sidebarSide: 'left',
     controlBarSide: 'bottom',

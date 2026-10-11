@@ -1,26 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PANEL_DEFAULT_WIDTH,
-  SIDEBAR_BASE_WIDTH,
-  SIDEBAR_MAX_SCALE,
-  SIDEBAR_MAX_WIDTH,
-  SIDEBAR_MINI_WIDTH,
   clampPanelWidth,
   computeDockBounds,
   computeLayout,
   dockWidthFor,
   panelOuterWidth,
-  plainDockWidth,
   resolveBalanceDivider,
   resolveDockEdge,
   resolveRoomDivider,
   resolveSidebarDrag,
   roomFloorFor,
-  sidebarWidthFor,
   type LayoutInput,
   roomWidthFor,
 } from './sidePanels';
-import { DEFAULT_PANEL_LAYOUT, MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@chickadee/shared';
+import {
+  DEFAULT_PANEL_LAYOUT,
+  MIN_ROOM_WIDTH,
+  PANEL_DEFAULT_WIDTH,
+  PANEL_GUTTER_PX,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH,
+  SIDEBAR_BASE_WIDTH,
+  SIDEBAR_MAX_SCALE,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MINI_WIDTH,
+  dockSidebarScale,
+  plainDockWidth,
+  sidebarCapFor,
+  sidebarWidthFor,
+} from '@chickadee/shared';
 
 /** In a room, full view, both panels closed, the full sidebar. */
 const BASE: LayoutInput = {
@@ -34,6 +42,7 @@ const BASE: LayoutInput = {
   soundboardWidth: PANEL_DEFAULT_WIDTH,
   sidebarScale: 1,
   sidebarMini: false,
+  windowWidth: 1400,
 };
 
 describe('sidebarWidthFor', () => {
@@ -206,6 +215,35 @@ describe('computeLayout', () => {
     expect(computeLayout({ ...mini, compact: true, chatOpen: true }).rail).toBe(true);
     expect(computeLayout({ ...mini, hasSpace: false }).rail).toBe(false);
     expect(computeLayout({ ...BASE, sidebarScale: 1.5 }).sidebarWidth).toBe(SIDEBAR_BASE_WIDTH * 1.5);
+  });
+});
+
+describe('sidebar cap', () => {
+  it('leaves the minimum window exactly the base sidebar', () => {
+    expect(sidebarCapFor(760)).toBe(SIDEBAR_BASE_WIDTH);
+    expect(sidebarCapFor(100)).toBe(SIDEBAR_BASE_WIDTH);
+  });
+
+  it('caps the full-view sidebar by the window, not the stored scale', () => {
+    expect(computeLayout({ ...BASE, sidebarScale: 1.647, windowWidth: 760 }).sidebarWidth).toBe(SIDEBAR_BASE_WIDTH);
+    expect(computeLayout({ ...BASE, sidebarScale: SIDEBAR_MAX_SCALE, windowWidth: 1400 }).sidebarWidth).toBe(SIDEBAR_MAX_WIDTH);
+  });
+
+  it('does not cap the compact dock, whose window follows the sidebar', () => {
+    expect(computeLayout({ ...BASE, compact: true, sidebarScale: SIDEBAR_MAX_SCALE, windowWidth: 300 }).sidebarWidth).toBe(SIDEBAR_MAX_WIDTH);
+  });
+});
+
+describe('dockSidebarScale', () => {
+  it('inverts the plain dock width', () => {
+    for (const s of [1, 1.25, 1.5, SIDEBAR_MAX_SCALE]) {
+      expect(dockSidebarScale(plainDockWidth(sidebarWidthFor(s, false)))).toBeCloseTo(s, 10);
+    }
+  });
+
+  it('clamps to the scale range', () => {
+    expect(dockSidebarScale(0)).toBe(1);
+    expect(dockSidebarScale(10_000)).toBe(SIDEBAR_MAX_SCALE);
   });
 });
 

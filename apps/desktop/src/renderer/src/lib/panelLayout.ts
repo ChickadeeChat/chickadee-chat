@@ -1,19 +1,24 @@
-import { DEFAULT_PANEL_LAYOUT, PANEL_GUTTER_PX, PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, type PersistedSettings } from '@chickadee/shared';
+import {
+  DEFAULT_PANEL_LAYOUT,
+  PANEL_DEFAULT_WIDTH,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH,
+  dockSidebarScale,
+  plainDockWidth,
+  sidebarCapFor,
+  sidebarWidthFor,
+  type PersistedSettings,
+} from '@chickadee/shared';
 import { applyDropAction, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { readSetting, subscribeSetting, writeSetting, writeSettings } from './settings';
 import {
-  PANEL_DEFAULT_WIDTH,
-  SIDEBAR_BASE_WIDTH,
-  SIDEBAR_MAX_SCALE,
   computeLayout,
   panelOuterWidth,
-  plainDockWidth,
   resolveBalanceDivider,
   resolveDockEdge,
   resolveRoomDivider,
   roomWidthFor,
-  sidebarWidthFor,
   type LayoutInput,
   type PanelId,
   type PanelLayout,
@@ -83,6 +88,7 @@ function readInput(): LayoutInput {
     soundboardWidth: draft.soundboardPanelWidth ?? readSetting('soundboardPanelWidth'),
     sidebarScale: draft.sidebarWidthScale ?? readSetting('sidebarWidthScale'),
     sidebarMini: draft.sidebarMini ?? readSetting('sidebarMini'),
+    windowWidth: window.innerWidth,
   };
 }
 
@@ -187,11 +193,16 @@ function onWindowWidth(px: number): void {
         }),
       );
     } else {
-      writeSetting('sidebarWidthScale', Math.max(1, Math.min(SIDEBAR_MAX_SCALE, (cssWidth - 2 * PANEL_GUTTER_PX) / SIDEBAR_BASE_WIDTH)));
+      writeSetting('sidebarWidthScale', dockSidebarScale(cssWidth));
     }
   } finally {
     fromWindow = false;
   }
+}
+
+function onResize(): void {
+  applyHeld();
+  refresh();
 }
 
 function drag(patch: Draft, commit: boolean): void {
@@ -213,10 +224,10 @@ export function startPanelLayout(): () => void {
   publishSidebarWidth();
   publishRoomFloor();
   // Resize steps run before the frame paints, so the held layout lands in the window's first frame at its new size.
-  window.addEventListener('resize', applyHeld);
+  window.addEventListener('resize', onResize);
   const stops = [
     () => {
-      window.removeEventListener('resize', applyHeld);
+      window.removeEventListener('resize', onResize);
       clearTimeout(heldTimer);
     },
     ...INPUTS.map((key) => subscribeSetting(key, refresh)),
@@ -251,9 +262,11 @@ function roomWidth(): number {
   return roomWidthFor(window.innerWidth, layout.sidebarWidth, panels);
 }
 
-/** How far the sidebar may grow before the stage would drop below its floor and the grid squeeze the panels instead. */
-export function sidebarHeadroom(): number {
-  return layout.dock || layout.stageChat ? Infinity : Math.max(0, roomWidth() - layout.roomFloor);
+/** The widest a sidebar drag may reach: the window's cap in full view, and before the stage would drop below its floor and the grid squeeze the panels instead. */
+export function sidebarDragCap(): number {
+  const windowCap = layout.dock ? Infinity : sidebarCapFor(window.innerWidth);
+  const roomCap = layout.dock || layout.stageChat ? Infinity : layout.sidebarWidth + Math.max(0, roomWidth() - layout.roomFloor);
+  return Math.min(windowCap, roomCap);
 }
 
 /** `panel`'s divider moved `deltaPx` since the drag began, positive when that panel grew; `commit` on release. */
