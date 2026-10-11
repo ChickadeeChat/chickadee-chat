@@ -57,5 +57,8 @@ describe('CSS literals the shell geometry mirrors', () => {
   it('a wide modal overlay docks at the wide width plus both scrim gutters', () => {
     expect(overlayDockWidth(only('folderBrowser'))).toBe(px(decl(styles, '.modal-panel--wide', 'max-width')) + scrimGutters);
   });
+  it('the room modal overlay docks at its own width plus both scrim gutters', () => {
+    expect(overlayDockWidth(only('createRoom'))).toBe(px(decl(styles, '.modal-panel--room', 'max-width')) + scrimGutters);
+  });
   it('the scrim padding is the gutter overlays reserve', () => expect(decl(styles, '.backdrop--scrim', 'padding')).toBe('var(--s-6)'));
 });

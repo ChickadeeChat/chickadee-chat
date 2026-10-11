@@ -31,7 +31,7 @@ describe('overlayDockWidth', () => {
     ['spaceSettings', 960],
     ['roomSettings', 960],
     ['folderBrowser', 828],
-    ['createRoom', 468],
+    ['createRoom', 608],
     ['spaceSetup', 468],
     ['screenPicker', 828],
     ['incomingOffer', 0],

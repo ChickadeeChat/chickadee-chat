@@ -24,10 +24,11 @@ export type OverlayId =
 export type OpenOverlays = Readonly<Record<OverlayId, boolean>>;
 
 // CSS px: the panel's own width plus `.backdrop--scrim`'s gutter on both sides.
-// Mirrors styles.css; grep `.modal-panel` / `.settings-panel` if a max-width moves.
+// Mirrors styles.css; shellGeometry.css.test.ts pins the modal ones if a max-width moves.
 const SCRIM_GUTTER_PX = 24;
 const MODAL = 420 + 2 * SCRIM_GUTTER_PX;
 const WIDE_MODAL = 780 + 2 * SCRIM_GUTTER_PX;
+const ROOM_MODAL = 560 + 2 * SCRIM_GUTTER_PX;
 /** The settings panel is 940px and goes full-bleed below a 900px viewport; this clears both. */
 const SETTINGS = 960;
 
@@ -40,7 +41,7 @@ const DOCK_WIDTH: Record<OverlayId, number> = {
   roomSettings: SETTINGS,
   folderBrowser: WIDE_MODAL,
   screenPicker: WIDE_MODAL,
-  createRoom: MODAL,
+  createRoom: ROOM_MODAL,
   spaceSetup: MODAL,
   takeover: MODAL,
   // A context menu clamps itself into the dock, and the control bar is hidden while docked.
