@@ -5,7 +5,7 @@ import {
   VideoOff,
   ScreenShare,
   ScreenShareOff,
-  PhoneOff,
+  DoorOpen,
   AlertTriangle,
   ChevronDown,
   Smile,
@@ -353,7 +353,7 @@ export function ControlBar({
 
         {inRoom && (
           <ControlButton
-            icon={leave.armed ? AlertTriangle : PhoneOff}
+            icon={leave.armed ? AlertTriangle : DoorOpen}
             label={leave.armed ? 'Confirm' : 'Leave'}
             title={leave.armed ? 'Confirm leave' : 'Leave room'}
             state="leave"
