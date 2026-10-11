@@ -4177,7 +4177,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-variant-numeric: tabular-nums;
   font-size: calc(var(--fs-0) * var(--chat-font-scale));
   flex-shrink: 0;
-  margin-left: auto;
 }
 
 /* Header metadata, a step quieter than --dim (about 4:1 on the panel, not 6:1). */
@@ -6266,7 +6265,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
   .chat-msg__time {
     grid-column: 1 / -1;
-    margin-left: 0;
   }
 
   .chat-search .search-field__wrap {
