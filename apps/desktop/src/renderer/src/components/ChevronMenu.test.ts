@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeChevronPosition } from './ChevronMenu';
+import { computeChevronPosition, snapToBar } from './ChevronMenu';
 
 // Minimal DOMRect stub — computeChevronPosition only reads top/left/width.
 const rect = (top: number, left: number, width: number): DOMRect =>
@@ -51,5 +51,22 @@ describe('computeChevronPosition', () => {
     expect(left).toBe(600 - 272 - 8); // 320
     expect(top).toBe(420 - 150); // 270 (vertically centered on anchor Y=420)
     expect(bottom).toBeUndefined();
+  });
+});
+
+describe('snapToBar', () => {
+  const bar = (top: number, bottom: number): DOMRect => ({ top, bottom } as DOMRect);
+
+  it('opens upward 8px above a bar at the bottom', () => {
+    expect(snapToBar(bar(728, 792), 800)).toEqual({ bottom: 800 - 728 + 8 });
+  });
+
+  it('opens downward 8px under a bar on top', () => {
+    expect(snapToBar(bar(8, 72), 800)).toEqual({ top: 80 });
+  });
+
+  it('follows a taller dock bar', () => {
+    expect(snapToBar(bar(600, 800), 800)).toEqual({ bottom: 208 });
+    expect(snapToBar(bar(0, 200), 800)).toEqual({ top: 208 });
   });
 });

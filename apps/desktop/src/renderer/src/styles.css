@@ -573,58 +573,17 @@
     'main panels';
 }
 
-/* Sidebar on the right: every template above, mirrored in areas AND tracks. Lounge
-   toasts follow the stage's cell (column 1, or the panels column that replaces it). */
+/* Sidebar on the right: one RTL grid mirrors every template, area and column line; the
+   items are reset to ltr so only their placement flips. */
 .app--sidebar-right .app-body {
-  grid-template-columns: minmax(calc(var(--room-min-width, 240) * 1px), 1fr) auto;
-  grid-template-areas:
-    'main sidebar'
-    'bar bar';
+  direction: rtl;
 }
 
-.app--sidebar-right .app-body--panels {
-  grid-template-columns: minmax(0, auto) minmax(calc(var(--room-min-width, 240) * 1px), 1fr) auto;
-  grid-template-areas:
-    'panels main sidebar'
-    'panels bar bar';
+.app-body > * {
+  direction: ltr;
 }
 
-.app--sidebar-right .app-body--stage-chat {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'panels sidebar'
-    'bar bar';
-}
-
-.app--sidebar-right.app--compact .app-body {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'sidebar'
-    'bar';
-}
-
-.app--sidebar-right.app--compact .app-body--panels {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'panels sidebar'
-    'panels bar';
-}
-
-.app--sidebar-right.app--fillscreen .app-body {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    'main'
-    'main';
-}
-
-.app--sidebar-right.app--fillscreen .app-body--panels {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    'panels main'
-    'panels main';
-}
-
-/* Stored order runs stage-outward, so the region reads right to left. */
+/* Stored order runs stage-outward, and the region's own direction is reset to ltr. */
 .app--sidebar-right .panel-region {
   flex-direction: row-reverse;
 }
@@ -1280,6 +1239,7 @@
 
 .friend-row__name-text,
 .control-bar__name-text {
+  unicode-bidi: plaintext;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1328,7 +1288,7 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  margin-left: var(--s-1);
+  margin-inline-start: var(--s-1);
   vertical-align: -1px;
   transition: color var(--dur-1) var(--ease);
 }
@@ -1340,7 +1300,7 @@
 .control-bar__sharing {
   display: inline-flex;
   flex-shrink: 0;
-  margin-left: var(--s-1);
+  margin-inline-start: var(--s-1);
   vertical-align: -1px;
   color: var(--dim);
 }
@@ -1501,7 +1461,7 @@
 
 /* The bar's profile: the 48px avatar and, beside it, the name and status line. It
    takes whatever width the controls leave, down to the avatar alone. With the
-   sidebar on the right it mirrors: avatar at the outer edge, text right-aligned. */
+   sidebar on the right it mirrors with the bar's rtl: avatar at the outer edge. */
 .control-bar__profile {
   display: flex;
   align-items: center;
@@ -1540,8 +1500,9 @@
 }
 
 /* A bare text node in the flex container would be an anonymous item, which clips
-   without an ellipsis, and the mirrored flex-end would cut the start. */
+   without an ellipsis. */
 .control-bar__status-text {
+  unicode-bidi: plaintext;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3207,8 +3168,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* ── Control bar ──────────────────────────────────────────── */
 /* One bar: the grid's `bar` area spans sidebar + stage, below or (.app--bar-top) above
-   them, so it is 64px = 48px controls + 2x8, the height ChevronMenu's snapToControlBar
-   (bottom: 80, or 16px under the anchor on top) clears: popovers sit 8px off it. Profile at the sidebar end,
+   them, so it is 64px = 48px controls + 2x8. ChevronMenu's snapToControlBar measures its
+   rect, so popovers sit 8px off whichever side the bar is on. Profile at the sidebar end,
    controls at the far end. Every control is an icon square; inline-size containment
    keeps its buttons from widening the dock's auto track. */
 .control-bar {
@@ -3229,7 +3190,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   align-items: center;
   gap: var(--s-1);
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .control-bar__stage,
@@ -3237,41 +3198,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: contents;
 }
 
-/* Sidebar on the right mirrors the whole bar exactly, split buttons included
-   (chevron on the main button's left). */
-.app--sidebar-right .control-bar,
-.app--sidebar-right .control-bar__profile,
-.app--sidebar-right .control-bar__controls,
-.app--sidebar-right .ctrl-group {
-  flex-direction: row-reverse;
-}
-
-.app--sidebar-right .control-bar__controls {
-  margin-left: 0;
-  margin-right: auto;
-}
-
-.app--sidebar-right .control-bar__meta {
-  text-align: right;
-}
-
-.app--sidebar-right .control-bar__name,
-.app--sidebar-right .control-bar__status {
-  justify-content: flex-end;
-}
-
-.app--sidebar-right .ctrl-group>.ctrl-btn {
-  border-radius: 0 var(--r-1) var(--r-1) 0;
-}
-
-.app--sidebar-right .ctrl-btn--chevron {
-  border-radius: var(--r-1) 0 0 var(--r-1);
-  border-left: none;
-  border-right: 1px solid var(--card);
-}
-
-.app--sidebar-right .ctrl-btn--chevron:focus-visible {
-  border-radius: var(--r-2) 0 0 var(--r-2);
+/* Sidebar on the right: rtl mirrors the bar's rows, margins and split buttons (chevron on
+   the main button's left); it must out-specify the shell's `.app-body > *` ltr reset. */
+.app--sidebar-right .control-bar {
+  direction: rtl;
 }
 
 /* Fill screen: the bar is the stage's hover-revealed pill (profile hidden), pinned
@@ -3291,8 +3221,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .app--fillscreen .control-bar__controls {
-  margin-left: 0;
-  margin-right: 0;
+  margin-inline: 0;
 }
 
 .control-bar--overlay {
@@ -3327,8 +3256,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .app--compact.app--rail .control-bar__controls {
   flex-direction: column;
   gap: var(--s-1);
-  margin-left: 0;
-  margin-right: 0;
+  margin-inline: 0;
 }
 
 .ctrl-btn {
@@ -3419,8 +3347,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .ctrl-group>.ctrl-btn {
   width: 32px;
-  border-radius: var(--r-1) 0 0 var(--r-1);
-  border-right: none;
+  border-start-start-radius: var(--r-1);
+  border-end-start-radius: var(--r-1);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  border-inline-end: none;
 }
 
 .ctrl-group>.ctrl-btn svg {
@@ -3440,11 +3371,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   padding: 0;
   width: 16px;
   flex-shrink: 0;
-  border-radius: 0 var(--r-1) var(--r-1) 0;
+  border-radius: 0;
+  border-start-end-radius: var(--r-1);
+  border-end-end-radius: var(--r-1);
   border: none;
   /* Explicitly draw the dividing line on the chevron's left edge — the deck's
      own chrome color, so it reads as a gap. */
-  border-left: 1px solid var(--card);
+  border-inline-start: 1px solid var(--card);
   background: var(--veil-1);
   color: var(--dim);
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
@@ -3469,7 +3402,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Its own shape over the global focus rule's --r-1. */
 .ctrl-btn--chevron:focus-visible {
-  border-radius: 0 var(--r-2) var(--r-2) 0;
+  border-radius: 0;
+  border-start-end-radius: var(--r-2);
+  border-end-end-radius: var(--r-2);
 }
 
 /* ── Audio device menu ────────────────────────────────────── */
@@ -6410,20 +6345,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   grid-column: 2;
   position: static;
   align-self: end;
-  justify-self: start;
+  justify-self: left;
   margin: 0 0 var(--s-4) var(--s-4);
-}
-
-.app--sidebar-right .app-body > .toasts {
-  grid-column: 1;
-}
-
-.app--sidebar-right .app-body--panels:not(.app-body--stage-chat) > .toasts {
-  grid-column: 2;
-}
-
-.app--sidebar-right.app--compact .app-body--panels > .toasts {
-  grid-column: 1;
 }
 
 .app--bar-top .app-body > .toasts {

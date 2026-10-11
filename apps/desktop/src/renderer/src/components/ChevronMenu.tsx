@@ -30,6 +30,20 @@ export function computeChevronPosition(
   return { left, bottom: viewportHeight - anchorRect.top + gap };
 }
 
+/** The control bar sits on top iff more of the window is below it than above. */
+export function barOnTop(barRect: DOMRect, viewportHeight: number): boolean {
+  return barRect.top < viewportHeight - barRect.bottom;
+}
+
+/** Opens a popover 8px off the bar's near edge, whichever side the bar is on. */
+export function snapToBar(barRect: DOMRect, viewportHeight: number): { top: number } | { bottom: number } {
+  return barOnTop(barRect, viewportHeight) ? { top: barRect.bottom + 8 } : { bottom: viewportHeight - barRect.top + 8 };
+}
+
+export function controlBarOnTop(): boolean {
+  return barOnTop(document.querySelector('.control-bar')!.getBoundingClientRect(), window.innerHeight);
+}
+
 interface ChevronMenuProps {
   anchorRect: DOMRect;
   onClose: () => void;
@@ -46,8 +60,9 @@ interface ChevronMenuProps {
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
   children: React.ReactNode;
+  /** Sits 8px off the `.control-bar`'s measured rect, ignoring the anchor's position; the bar being on top opens it below. */
   snapToControlBar?: boolean;
-  /** Which side of the anchor the menu opens toward. Defaults to 'above' (control-bar popovers; `snapToControlBar` flips them below a top bar). */
+  /** Which side of the anchor the menu opens toward. Defaults to 'above' (control-bar popovers; `snapToControlBar` opens them below a top bar). */
   placement?: 'above' | 'below' | 'left';
 }
 
@@ -91,9 +106,10 @@ export function ChevronMenu({
     placement,
     measuredSize.height || undefined,
   );
-  const bottom = snapToControlBar ? 80 : computedBottom;
-  // An anchor in the window's top half means the bar is on top: open below it, on the line 8px under the bar.
-  const top = snapToControlBar && anchorRect.top < window.innerHeight / 2 ? anchorRect.bottom + 16 : computedTop;
+  const bar = snapToControlBar ? document.querySelector('.control-bar') : null;
+  const snap = bar ? snapToBar(bar.getBoundingClientRect(), window.innerHeight) : undefined;
+  const top = snap ? ('top' in snap ? snap.top : undefined) : computedTop;
+  const bottom = snap ? ('bottom' in snap ? snap.bottom : undefined) : computedBottom;
 
   // Portaled to document.body so the fixed backdrop + menu escape `.main`'s
   // stacking context (z-index:1) — otherwise they paint beneath the sidebar
