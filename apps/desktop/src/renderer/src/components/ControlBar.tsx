@@ -169,7 +169,7 @@ interface ControlBarProps {
   openMenu: BarMenu | null;
 }
 
-/** The one bottom bar: profile at the sidebar end, controls at the far end. */
+/** The one control bar: profile at the sidebar end, controls at the far end. */
 export function ControlBar({
   online,
   isOwner,
@@ -215,7 +215,7 @@ export function ControlBar({
     onAudioMenu(menu, e.currentTarget.getBoundingClientRect());
   };
 
-  // Published on the shell so the compact dock's sidebar resize handle can run down past the bar beneath it.
+  // Published on the shell so the compact dock's sidebar resize handle can run on past the bar beside it.
   const barRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = barRef.current;

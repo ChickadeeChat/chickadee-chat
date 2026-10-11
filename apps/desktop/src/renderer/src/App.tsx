@@ -242,6 +242,7 @@ export function App(): React.JSX.Element {
   const { windowFocused, windowVisible } = useWindowFocus(cancelSpeech);
   const [uiScale] = useSetting('uiScale');
   const [sidebarSide] = useSetting('sidebarSide');
+  const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
   const [chatVisible, setChatVisible] = useSetting('chatVisible');
   // Chat off wins over a remembered-open panel in the same render: the effect that
@@ -1012,7 +1013,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div
-      className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${rail ? ' app--rail' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}${sidebarSide === 'right' ? ' app--sidebar-right' : ''}`}
+      className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${rail ? ' app--rail' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}${sidebarSide === 'right' ? ' app--sidebar-right' : ''}${controlBarSide === 'top' ? ' app--bar-top' : ''}`}
       data-bento-drag={bentoDrag?.dragged}
     >
       <TitleBar

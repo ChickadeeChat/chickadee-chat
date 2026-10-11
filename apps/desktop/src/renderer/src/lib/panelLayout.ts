@@ -334,5 +334,6 @@ export function resetLayout(): void {
     soundboardPanelWidth: PANEL_DEFAULT_WIDTH,
     panelLayout: DEFAULT_PANEL_LAYOUT,
     sidebarSide: 'left',
+    controlBarSide: 'bottom',
   });
 }

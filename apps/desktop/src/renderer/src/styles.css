@@ -446,7 +446,7 @@
   background: var(--bg);
 }
 
-/* The shell is one grid so the bottom bar can span sidebar + stage while panels run
+/* The shell is one grid so the control bar can span sidebar + stage while panels run
    full height beside it. Every child is an item in its own area; modes only swap
    templates, so no node moves. The main track's floor is the room's minimum: when the
    window is narrow the panels (an auto track that may shrink to 0) give way first. */
@@ -629,6 +629,21 @@
   flex-direction: row-reverse;
 }
 
+/* Bar on top: the areas still place every column; only the rows swap. The panels
+   area spans both rows, except outside a room, where the bar spans it too. */
+.app--bar-top:not(.app--fillscreen) .app-body {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.app--bar-top:not(.app--fillscreen) .control-bar {
+  grid-row: 1;
+}
+
+.app--bar-top:not(.app--fillscreen) :is(.sidebar, .main),
+.app--bar-top .app-body--stage-chat > .panel-region {
+  grid-row: 2;
+}
+
 .app--fillscreen .sidebar,
 .app--fillscreen .filmstrip-frame {
   display: none;
@@ -698,11 +713,16 @@
   left: calc(-1 * var(--s-2));
 }
 
-/* In the dock the bar sits under the sidebar alone, so the gutter beside the
-   sidebar runs on past it; the handle follows to the bottom. */
+/* In the dock the bar shares the sidebar's column alone, so the gutter beside the
+   sidebar runs on past it; the handle follows to the window's edge. */
 .app--compact .sidebar__resize-handle {
   height: auto;
   bottom: calc(-1 * (var(--s-2) + var(--bar-height, 64px)));
+}
+
+.app--compact.app--bar-top .sidebar__resize-handle {
+  top: calc(-1 * (var(--s-2) + var(--bar-height, 64px)));
+  bottom: 0;
 }
 
 /* Full view never leaves less than 480px beside the sidebar: what the minimum
@@ -3197,9 +3217,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Control bar ──────────────────────────────────────────── */
-/* One bottom bar: the grid's `bar` area spans sidebar + stage, so it is 64px = 48px
-   controls + 2x8, the height ChevronMenu's snapToControlBar (bottom: 80) clears: the
-   body's 8px padding puts popovers 8px above it. Profile at the sidebar end,
+/* One bar: the grid's `bar` area spans sidebar + stage, below or (.app--bar-top) above
+   them, so it is 64px = 48px controls + 2x8, the height ChevronMenu's snapToControlBar
+   (bottom: 80, or 16px under the anchor on top) clears: popovers sit 8px off it. Profile at the sidebar end,
    controls at the far end. Every control is an icon square; inline-size containment
    keeps its buttons from widening the dock's auto track. */
 .control-bar {
@@ -6390,6 +6410,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .app--sidebar-right.app--compact .app-body--panels > .toasts {
   grid-column: 1;
+}
+
+.app--bar-top .app-body > .toasts {
+  grid-row: 2;
 }
 
 .sidebar .toasts {

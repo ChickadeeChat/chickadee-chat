@@ -56,7 +56,7 @@ export function sidebarWidthFor(scale: number, rail: boolean): number {
   return SIDEBAR_BASE_WIDTH * s;
 }
 
-/** The in-room bottom bar at its fullest: 8 48px squares 4px apart inside 8px insets (styles.css .control-bar). */
+/** The in-room control bar at its fullest: 8 48px squares 4px apart inside 8px insets (styles.css .control-bar). */
 export const BAR_MIN_WIDTH = 8 * 48 + 7 * 4 + 16;
 
 /** The bar spans the sidebar and the room, so a narrow sidebar leaves the room the rest of it. */

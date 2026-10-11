@@ -296,6 +296,6 @@ describe('Reset layout', () => {
     layout.resetLayout();
 
     expect(heard).toEqual(['reset', 'dock']);
-    expect(saves).toEqual([{ sidebarWidthScale: 1, sidebarMini: false, chatPanelWidth: 280, soundboardPanelWidth: 280, panelLayout: DEFAULT_PANEL_LAYOUT, sidebarSide: 'left' }]);
+    expect(saves).toEqual([{ sidebarWidthScale: 1, sidebarMini: false, chatPanelWidth: 280, soundboardPanelWidth: 280, panelLayout: DEFAULT_PANEL_LAYOUT, sidebarSide: 'left', controlBarSide: 'bottom' }]);
   });
 });

@@ -47,7 +47,7 @@ interface ChevronMenuProps {
   onMouseLeave?: () => void;
   children: React.ReactNode;
   snapToControlBar?: boolean;
-  /** Which side of the anchor the menu opens toward. Defaults to 'above' (control-bar popovers). */
+  /** Which side of the anchor the menu opens toward. Defaults to 'above' (control-bar popovers; `snapToControlBar` flips them below a top bar). */
   placement?: 'above' | 'below' | 'left';
 }
 
@@ -83,7 +83,7 @@ export function ChevronMenu({
   const activeWidth = width !== undefined ? width : measuredSize.width;
   const isMeasuring = (width === undefined && measuredSize.width === 0) || (placement === 'left' && measuredSize.height === 0);
 
-  const { top, bottom: computedBottom, left } = computeChevronPosition(
+  const { top: computedTop, bottom: computedBottom, left } = computeChevronPosition(
     anchorRect,
     activeWidth,
     window.innerWidth,
@@ -92,6 +92,8 @@ export function ChevronMenu({
     measuredSize.height || undefined,
   );
   const bottom = snapToControlBar ? 80 : computedBottom;
+  // An anchor in the window's top half means the bar is on top: open below it, on the line 8px under the bar.
+  const top = snapToControlBar && anchorRect.top < window.innerHeight / 2 ? anchorRect.bottom + 16 : computedTop;
 
   // Portaled to document.body so the fixed backdrop + menu escape `.main`'s
   // stacking context (z-index:1) — otherwise they paint beneath the sidebar

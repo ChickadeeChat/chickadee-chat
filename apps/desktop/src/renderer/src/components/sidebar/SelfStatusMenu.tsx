@@ -31,6 +31,7 @@ export function SelfStatusMenu({
       anchorRect={anchorRect}
       onClose={onClose}
       width={264}
+      placement={anchorRect.top < window.innerHeight / 2 ? 'below' : 'above'}
       className="self-status-menu menu-surface menu-surface--frosted"
     >
       {STATUS_OPTIONS.map((opt) => (
