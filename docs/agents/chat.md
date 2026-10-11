@@ -4,7 +4,7 @@ Space and room chat, whispers, the catch-up replay, reactions, embedded images, 
 
 ## Messages and rendering
 
-- **Messages group by sender**: one avatar + name + authority crown + time header per run, broken by a 5-minute gap, a day boundary or a reply. Deliberately tighter than Discord, which repeats the header per message. Day separators; full timestamp on hover.
+- **Messages group by sender**: one avatar + name + authority crown + time header per run, broken by a 5-minute gap, a day boundary or a reply. Deliberately tighter than Discord, which repeats the header per message. The clock sits right after the name, baseline-aligned with it. Day separators; full timestamp on hover, on the header's clock or anywhere on a follow-up line, which shows no clock.
 - **Message text is selectable and copyable**, the one override of the app-wide `user-select: none`. URLs are linkified into `http`/`https`-only anchors. Only `` `code` `` spans and emoji-only jumbo messages render specially: no bold, italic or markdown, by design.
 - **Per-message hover toolbar and right-click menu**: copy text, copy link, reply, and "Delete for me", which is local-only; the protocol has no delete-for-everyone.
 - **A reply chip is resolved from the LOCAL copy of its target**, so a quote cannot be forged.

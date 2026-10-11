@@ -477,7 +477,7 @@ export function ChatPanel({
             </div>
 
             {showJump && (
-              <button type="button" className="chat-jump-pill" onClick={jumpToLatest} title="Jump to latest">
+              <button type="button" className={`chat-jump-pill${unread > 0 ? ' chat-jump-pill--new' : ''}`} onClick={jumpToLatest} title="Jump to latest">
                 <ArrowDown size={12} />
                 {unread > 0 && unread}
                 <span className="chat-jump-pill__label">{unread > 0 ? 'new' : 'Latest'}</span>

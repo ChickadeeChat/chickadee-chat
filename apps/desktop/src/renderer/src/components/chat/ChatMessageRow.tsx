@@ -117,6 +117,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     <div
       className={className}
       data-chat-msg={msg.id}
+      title={startsGroup ? undefined : formatFullTimestamp(msg.at)}
       onClick={
         preview
           ? (e) => {
@@ -169,7 +170,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             disabled={!replyTarget}
             title={replyTarget ? 'Jump to the replied-to message' : undefined}
           >
-            <CornerUpLeft size={11} />
+            <CornerUpLeft />
             {replyTarget ? (
               <>
                 <span className="chat-reply__name" style={{ '--who': identityFor(replyTarget).color } as React.CSSProperties}>
@@ -208,7 +209,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         */}
         {image && preview && (
           <span className="chat-img-line">
-            <ImageIcon size={12} />
+            <ImageIcon />
             Photo
           </span>
         )}
@@ -242,7 +243,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             </div>
           ) : imageState === 'hidden' ? (
             <span className="chat-img-line">
-              <ImageOff size={12} />
+              <ImageOff />
               Image hidden
             </span>
           ) : (
@@ -251,7 +252,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               className="chat-img-line chat-img-line--action"
               onClick={() => actions.loadImage(msg)}
             >
-              {imageState === 'manual' ? <ImageIcon size={12} /> : <ImageOff size={12} />}
+              {imageState === 'manual' ? <ImageIcon /> : <ImageOff />}
               {imageState === 'manual' ? 'Load image' : 'Image unavailable. Retry'}
               {imageState === 'manual' && image.sizeBytes ? (
                 // The size is the whole point of choosing "On click": it is what

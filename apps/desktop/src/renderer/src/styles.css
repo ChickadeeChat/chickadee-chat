@@ -4042,7 +4042,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: var(--fs-2);
   font-weight: var(--fw-0);
   color: var(--dim);
-  opacity: 0.7;
   text-align: center;
 }
 
@@ -4175,8 +4174,21 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .chat-msg__time {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: calc(var(--fs-0) * var(--chat-font-scale));
+  font-size: calc(11px * var(--chat-font-scale));
   flex-shrink: 0;
+}
+
+/* The name's run of text shares one baseline; the avatar and crown stay centred. */
+.chat-msg__name,
+.chat-msg__whisper-tag,
+.chat-msg__time {
+  align-self: baseline;
+}
+
+/* As tall as the avatar: a baseline group sits at the line's top, so a shorter
+   name would ride above the avatar's centre. */
+.chat-msg__avatar ~ .chat-msg__name {
+  line-height: calc(24px * var(--chat-font-scale));
 }
 
 /* Header metadata, a step quieter than --dim (about 4:1 on the panel, not 6:1). */
@@ -4308,6 +4320,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-day-sep__label {
+  font-family: var(--font-mono);
   font-size: calc(var(--fs-1) * var(--chat-font-scale));
   font-weight: var(--fw-2);
   color: var(--dim);
@@ -4370,15 +4383,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   padding: var(--s-1) var(--s-3);
   border: none;
   border-radius: var(--r-1);
-  background: var(--active-bg);
-  color: var(--active-text);
+  background: var(--float);
+  color: var(--text);
   font-family: inherit;
   font-size: calc(11px * var(--chat-font-scale));
   font-weight: var(--fw-2);
   cursor: pointer;
   box-shadow: var(--sh-1);
   animation: popIn var(--dur-1) var(--ease);
-  z-index: 1;
+  /* Above the log's edge fade (2), which is showing whenever this pill is. */
+  z-index: 3;
+}
+
+/* Orange only when it carries unread messages: orange is the app's "new". */
+.chat-jump-pill--new {
+  background: var(--active-bg);
+  color: var(--active-text);
 }
 
 .chat-jump-pill:hover {
@@ -4401,7 +4421,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-search__count {
-  font-size: calc(var(--fs-0) * var(--chat-font-scale));
+  font-size: calc(11px * var(--chat-font-scale));
   color: var(--dim);
   white-space: nowrap;
   flex-shrink: 0;
@@ -4531,8 +4551,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: calc(11px * var(--chat-font-scale));
 }
 
-/* Sized with the tag's text, so it scales with the chat font size. */
-.chat-msg__whisper-tag svg {
+/* Sized with their text, so they scale with the chat font size. */
+.chat-msg__whisper-tag svg,
+.chat-reply > svg,
+.chat-img-line > svg {
   flex: none;
   width: 1.2em;
   height: 1.2em;
@@ -4551,7 +4573,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-msg__undelivered {
-  font-size: calc(var(--fs-1) * var(--chat-font-scale));
+  font-size: calc(11px * var(--chat-font-scale));
   color: var(--dim);
 }
 
@@ -4977,7 +4999,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border: none;
   color: var(--dim);
   font-family: inherit;
-  font-size: var(--fs-1);
+  font-size: calc(11px * var(--chat-font-scale));
   text-align: left;
 }
 
@@ -6265,6 +6287,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
   .chat-msg__time {
     grid-column: 1 / -1;
+  }
+
+  .chat-msg__avatar ~ .chat-msg__name {
+    line-height: inherit;
   }
 
   .chat-search .search-field__wrap {
