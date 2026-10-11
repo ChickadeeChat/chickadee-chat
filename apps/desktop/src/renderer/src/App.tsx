@@ -20,7 +20,6 @@ import { usePeerMesh } from './hooks/usePeerMesh';
 import { useChat } from './hooks/useChat';
 import { showToast } from './lib/toasts';
 import { initialOf } from './lib/initialOf';
-import { composerState } from './lib/composerState';
 import { Toasts } from './components/Toasts';
 import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
@@ -66,16 +65,15 @@ import { ControlBar } from './components/ControlBar';
 import { ParticipantTile } from './components/ParticipantTile';
 import { PeerTile } from './components/PeerTile';
 import { ScreenView } from './components/ScreenView';
-import { ChatPanel } from './components/ChatPanel';
+import { ChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
 import type { BentoDropAction } from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
-import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from './lib/chatTypes';
-import { WhispersHome, WhisperThreadHeader, memberFace } from './components/chat/WhispersHome';
+import type { ChatIdentity } from './lib/chatTypes';
 import { useWhisperCandidates } from './hooks/useWhisperCandidates';
-import { threadKey, threadMembers } from './lib/whisper';
+import { threadKey } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
 import { ReactionPopover } from './components/ReactionPopover';
@@ -123,8 +121,6 @@ import { initVoices } from './lib/voices';
 // Module scope keeps it identity-stable: it is threaded into per-tile callbacks
 // that must not churn. usePeerScreenVolumes deliberately takes no cue.
 const playMuteOtherCue = (): void => void playCue('mute-other');
-
-const NO_MESSAGES: ChatMessage[] = [];
 
 const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
   'split-top': <><PanelTop size={14} />Stack above</>,
@@ -259,6 +255,7 @@ export function App(): React.JSX.Element {
 
   // Connection params for the active space — defined early so effectiveUiAccentColor can read it.
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
+  const hasSpace = activeSpace !== undefined;
 
   // The SHELL's accent only. Settings scopes `uiAccentColor` to itself (see
   // SettingsModal), so following the Space and owning a personal color are
@@ -435,7 +432,7 @@ export function App(): React.JSX.Element {
 
   // Chat needs a Space, the soundboard a room; a key pressed without one would only persist a surprise for the next join.
   function toggleChat(): void {
-    if (currentSpaceId !== null) setChatVisible(!chatVisible);
+    if (hasSpace) setChatVisible(!chatVisible);
   }
 
   function toggleSoundboardPanel(): void {
@@ -635,9 +632,6 @@ export function App(): React.JSX.Element {
   // Optimistic until the first device scan resolves, so the UI doesn't flash
   // "(No camera detected)" / disabled controls before enumerateDevices() returns.
   const hasCamera = !devices.scanned || devices.videoInputs.length > 0;
-  // The camera is usable only when a device exists AND the feature is enabled in settings.
-  const cameraAvailable = hasCamera;
-
 
   useTraySync({ currentRoomLabel: currentRoom?.label ?? null, handleToggleMic: voice.toggleMute, toggleDeafen: voice.toggleDeafen });
 
@@ -762,7 +756,7 @@ export function App(): React.JSX.Element {
         !e.metaKey &&
         !e.altKey &&
         !escapeReserved &&
-        currentSpaceId !== null &&
+        hasSpace &&
         chatEnabled &&
         !isTextEntryTarget(document.activeElement)
       ) {
@@ -776,7 +770,7 @@ export function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [escapeReserved, currentSpaceId, onboardingNeeded, chatEnabled, chatOpen, setChatVisible]);
+  }, [escapeReserved, hasSpace, onboardingNeeded, chatEnabled, chatOpen, setChatVisible]);
 
   // Live name/color/avatar per userId, so a rename applies to old messages
   // rather than them keeping a receive-time snapshot forever.
@@ -820,46 +814,8 @@ export function App(): React.JSX.Element {
     amModerator,
   ]);
 
-  // Names for @-mention autocomplete: who is online on the channel shown. Self is
-  // excluded — you can't ping yourself. A string key, so the array keeps its
-  // identity until the names change.
-  const chatMemberNamesKey = useMemo(
-    () =>
-      rawUsers
-        .filter((u) => u.status !== 'offline' && u.id !== userId && u.name && (chat.channel === 'space' || u.roomId === currentRoomId))
-        .map((u) => u.name)
-        .join('\0'),
-    [rawUsers, userId, chat.channel, currentRoomId],
-  );
-  const chatMemberNames = useMemo(() => (chatMemberNamesKey ? chatMemberNamesKey.split('\0') : []), [chatMemberNamesKey]);
-
   const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
-  const openThread = chat.channel === 'whispers' ? chat.whispers.openThread : null;
-  const threadMessages = useMemo(
-    () => chat.whispers.threads.find((t) => t.key === openThread)?.messages ?? NO_MESSAGES,
-    [chat.whispers.threads, openThread],
-  );
-  const threadMemberIds = openThread ? threadMembers(openThread) : [];
-  const composer = composerState({
-    channel: chat.channel,
-    inThread: !!openThread,
-    hasKey: !!activeSpace?.spaceKey,
-    spaceChatOff: !!activeSpace?.spaceChatOff,
-    roomChatOff,
-    thread: threadMemberIds.map((id) => {
-      const candidate = whisperCandidates.find((c) => c.userId === id);
-      return { name: memberFace(id, threadMessages, chatIdentities).name, reason: candidate?.reachable ? undefined : (candidate?.unreachableReason ?? 'Offline') };
-    }),
-  });
-  const lastWhisperKey = chat.whispers.lastReceived;
-  const lastWhisperMembers = useMemo(() => (lastWhisperKey ? threadMembers(lastWhisperKey) : []), [lastWhisperKey]);
   const { openThread: openChatThread } = chat;
-  const openWhisper = useCallback(
-    (msg: ChatMessage) => {
-      if (msg.thread) openChatThread(msg.thread, msg.id);
-    },
-    [openChatThread],
-  );
   const whisperTo = useCallback(
     (id: string) => {
       setChatVisible(true);
@@ -873,132 +829,30 @@ export function App(): React.JSX.Element {
     [chatEnabled, whisperCandidates],
   );
 
-  const renderPanel = useCallback(
-    (id: PanelId, embedded = false) => {
-      if (id === 'chat') {
-        if (!chatOpen || !currentSpaceId) return null;
-        return (
-          <ChatPanel
-            key={chat.channel === 'whispers' ? `whispers:${openThread}` : chat.channel}
-            embedded={embedded}
-            onStartDrag={(e) => startBentoDrag('chat', e)}
-            messages={chat.channel === 'whispers' ? threadMessages : chat[chat.channel].messages}
-            onSend={
-              openThread
-                ? (text, replyTo, image) => chat.whispers.send(threadMemberIds, text, replyTo, image)
-                : chat.sendChat
-            }
-            composer={composer}
-            header={
-              openThread ? (
-                <WhisperThreadHeader
-                  thread={openThread}
-                  spaceId={currentSpaceId}
-                  messages={threadMessages}
-                  identities={chatIdentities}
-                  onBack={() => chat.whispers.setOpenThread(null)}
-                />
-              ) : undefined
-            }
-            body={
-              chat.channel === 'whispers' && !openThread ? (
-                <WhispersHome
-                  whispers={chat.whispers}
-                  spaceId={currentSpaceId}
-                  selfUserId={userId}
-                  identities={chatIdentities}
-                  candidates={whisperCandidates}
-                />
-              ) : undefined
-            }
-            revealId={chat.whispers.reveal?.thread === openThread ? chat.whispers.reveal?.id : undefined}
-            onOpenWhisper={openWhisper}
-            onWhisper={chat.whispers.send}
-            to={chat.whispers.to}
-            onToChange={chat.whispers.setTo}
-            candidates={whisperCandidates}
-            lastWhisperMembers={lastWhisperMembers}
-            onDeleteLocal={chat.deleteLocal}
-            imageStateFor={chat.imageStateFor}
-            onLoadImage={chat.loadImage}
-            identities={chatIdentities}
-            selfName={displayName}
-            memberNames={chatMemberNames}
-            roomId={chat.channel === 'space' ? SPACE_CHAT_KEY : currentRoomId}
-            ownerUserId={ownerUserId}
-            tabs={
-              activeSpace
-                ? [
-                    ...(!currentRoom || !activeSpace.spaceChatOff
-                      ? [{ value: 'space' as const, label: activeSpace.name, unread: chat.space.unread > 0 }]
-                      : []),
-                    ...(currentRoom
-                      ? [{ value: 'room' as const, label: currentRoom.label, icon: currentRoom.icon, unread: chat.room.unread > 0 }]
-                      : []),
-                    { value: 'whispers' as const, label: 'Whispers', unread: false, count: chat.whispers.unread },
-                  ]
-                : undefined
-            }
-            channel={chat.channel}
-            onChannel={chat.setChannel}
-          />
-        );
-      }
-      if (id === 'soundboard') {
-        if (!soundboardPanelOpen || !inRoom) return null;
-        return (
-          <SoundboardPanel
-            embedded={embedded}
-            onStartDrag={(e) => startBentoDrag('soundboard', e)}
-            availability={soundboard.availability}
-            selfAccent={selfColor}
-            onTrigger={soundboard.triggerClip}
-            subscribeRests={soundboard.subscribeRests}
-            block={soundboard.block}
-            onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
-          />
-        );
-      }
-      return null;
-    },
-    [
-      chatOpen,
-      currentSpaceId,
-      chat.channel,
-      openThread,
-      threadMessages,
-      threadMemberIds,
-      chat.whispers,
-      chat.sendChat,
-      composer,
-      chatIdentities,
-      userId,
-      whisperCandidates,
-      openWhisper,
-      chat.deleteLocal,
-      chat.imageStateFor,
-      chat.loadImage,
-      displayName,
-      chatMemberNames,
-      currentRoomId,
-      ownerUserId,
-      activeSpace,
-      currentRoom,
-      chat.space.unread,
-      chat.room.unread,
-      chat.setChannel,
-      soundboardPanelOpen,
-      inRoom,
-      soundboard.availability,
-      selfColor,
-      soundboard.triggerClip,
-      soundboard.subscribeRests,
-      soundboard.block,
-      openSettings,
-      startBentoDrag,
-      chat,
-    ],
-  );
+  const renderPanel = (id: PanelId, embedded = false): React.JSX.Element | null => {
+    if (id === 'chat') {
+      return (
+        <ChatPanelHost
+          chat={chat}
+          chatIdentities={chatIdentities}
+          whisperCandidates={whisperCandidates}
+          rawUsers={rawUsers}
+          ownerUserId={ownerUserId}
+          embedded={embedded}
+          onStartDrag={(e) => startBentoDrag('chat', e)}
+        />
+      );
+    }
+    return (
+      <SoundboardPanel
+        embedded={embedded}
+        onStartDrag={(e) => startBentoDrag('soundboard', e)}
+        soundboard={soundboard}
+        selfAccent={selfColor}
+        onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
+      />
+    );
+  };
 
   const toasts = <Toasts onReconnect={signaling.reconnect} />;
   const transferTray = (
@@ -1025,7 +879,7 @@ export function App(): React.JSX.Element {
         onToggleSoundboard={toggleSoundboardPanel}
         soundboardToggleVisible={soundboardEnabled && soundboardButtonEnabled}
         inRoom={inRoom}
-        hasSpace={currentSpaceId !== null}
+        hasSpace={hasSpace}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onOpenAbout={() => setAboutOpen(true)}
@@ -1077,7 +931,6 @@ export function App(): React.JSX.Element {
           onWhisper={whisperTo}
           ownerUserId={ownerUserId}
           moderatorUserId={moderatorUserId}
-          // An offline edit is only saved; the server's list wins on the next join, so a drag would silently revert.
           onUserContextMenu={openUserMenu}
           footer={
             compactMode ? (
@@ -1209,29 +1062,17 @@ export function App(): React.JSX.Element {
         <ControlBar
           online={status === 'connected'}
           isOwner={amOwner}
-          inRoom={inRoom}
-          compact={compactMode}
-          micEnabled={micButtonOn}
-          hasMic={!mesh.micFailed}
-          onToggleMic={voice.toggleMute}
-          deafened={deafened}
-          onToggleDeafen={voice.toggleDeafen}
-          onAudioMenu={menus.openMenu}
+          voice={voice}
+          mesh={mesh}
+          menus={menus}
           onOpenSettings={() => openSettings('profile')}
-          cameraEnabled={mesh.cameraEnabled}
-          onToggleCamera={mesh.toggleCamera}
-          sharingScreen={mesh.sharingScreen}
           onToggleShare={() => {
             menus.close();
             mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
           }}
           reactionsOff={roomReactionsOff}
           onLeave={leaveRoom}
-          onMenu={menus.openMenu}
-          onMouseEnterReact={menus.cancelReactionCloseTimeout}
-          onMouseLeaveReact={menus.startReactionCloseTimeout}
           fillScreen={fillScreenState.fillScreen}
-          openMenu={menus.open?.menu ?? null}
         />
 
         {!inRoom && !compactMode && toasts}
@@ -1284,7 +1125,7 @@ export function App(): React.JSX.Element {
           onOpenVideoSettings={() => { menus.close(); openSettings('video'); }}
           onClose={menus.close}
           anchorRect={menus.open.anchor}
-          hasCamera={cameraAvailable}
+          hasCamera={hasCamera}
           onNoCamera={() => {
             showToast('No camera detected.');
             menus.close();

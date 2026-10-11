@@ -79,9 +79,12 @@ afterEach(() => {
 
 const baseProps = {
   selfAccent: '#ff6700',
-  onTrigger: vi.fn(),
-  subscribeRests: () => () => {},
-  availability: { of: () => 'unavailable' as const, subscribe: () => () => {}, version: () => 0 },
+  soundboard: {
+    triggerClip: vi.fn(),
+    subscribeRests: () => () => {},
+    block: null,
+    availability: { of: () => 'unavailable' as const, subscribe: () => () => {}, version: () => 0 },
+  },
 };
 
 const HASH = 'a'.repeat(64);
@@ -246,7 +249,7 @@ describe('SoundboardPanel over its sync', () => {
     function Host({ open }: { open: boolean }): React.JSX.Element | null {
       hostRenders += 1;
       const sync = useSoundboardSync(args);
-      return open ? <SoundboardPanel {...baseProps} availability={sync.availability} /> : null;
+      return open ? <SoundboardPanel {...baseProps} soundboard={{ ...baseProps.soundboard, availability: sync.availability }} /> : null;
     }
     const view = render(<Host open />);
     const deliver = (msg: Record<string, unknown>): void => {

@@ -3,11 +3,15 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { readSetting, writeSettings } from '../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
+import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { ControlBar } from './ControlBar';
+
+type Props = Parameters<typeof ControlBar>[0];
 
 describe('ControlBar', () => {
   beforeEach(() => {
     resetTransmitting();
+    joinRoom('general');
     writeSettings({
       displayName: 'Alice',
       status: 'online',
@@ -22,31 +26,44 @@ describe('ControlBar', () => {
 
   afterEach(() => {
     cleanup();
+    resetCurrentRoom();
     vi.useRealTimers();
   });
 
-  const baseProps = {
+  const voice = (over: Partial<Props['voice']> = {}): Props['voice'] => ({
+    muted: false,
+    deafened: false,
+    toggleMute: vi.fn(),
+    toggleDeafen: vi.fn(),
+    ...over,
+  });
+  const mesh = (over: Partial<Props['mesh']> = {}): Props['mesh'] => ({
+    micFailed: false,
+    cameraEnabled: false,
+    toggleCamera: vi.fn(),
+    sharingScreen: false,
+    ...over,
+  });
+  const menus = (over: Partial<Props['menus']> = {}): Props['menus'] => ({
+    open: null,
+    openMenu: vi.fn(),
+    startReactionCloseTimeout: vi.fn(),
+    cancelReactionCloseTimeout: vi.fn(),
+    ...over,
+  });
+  const baseProps: Props = {
     online: true,
     isOwner: false,
-    inRoom: true,
-    compact: false,
+    voice: voice(),
+    mesh: mesh(),
+    menus: menus(),
     onOpenSettings: vi.fn(),
-    onAudioMenu: vi.fn(),
-    micEnabled: true,
-    hasMic: true,
-    onToggleMic: vi.fn(),
-    onMenu: vi.fn(),
-    cameraEnabled: false,
-    onToggleCamera: vi.fn(),
-    sharingScreen: false,
     onToggleShare: vi.fn(),
     reactionsOff: false,
     onLeave: vi.fn(),
-    deafened: false,
-    onToggleDeafen: vi.fn(),
     fillScreen: false,
-    openMenu: null,
   };
+  const setRoom = (id: string | null): void => act(() => void (id ? joinRoom(id) : leaveRoom()));
 
   it('leaves room immediately on click when not broadcasting', () => {
     const onLeave = vi.fn();
@@ -60,7 +77,7 @@ describe('ControlBar', () => {
 
   it('renders Stop Share in live state and arms Leave on first click while sharing screen', () => {
     const onLeave = vi.fn();
-    render(<ControlBar {...baseProps} sharingScreen={true} onLeave={onLeave} />);
+    render(<ControlBar {...baseProps} mesh={mesh({ sharingScreen: true })} onLeave={onLeave} />);
 
     const stopShareBtn = screen.getByRole('button', { name: 'Stop Share' });
     expect(stopShareBtn.classList.contains('ctrl-btn--live')).toBe(true);
@@ -82,7 +99,7 @@ describe('ControlBar', () => {
 
   it('renders Stop Cam in live state and arms Leave on first click while camera is on', () => {
     const onLeave = vi.fn();
-    render(<ControlBar {...baseProps} cameraEnabled={true} onLeave={onLeave} />);
+    render(<ControlBar {...baseProps} mesh={mesh({ cameraEnabled: true })} onLeave={onLeave} />);
 
     const stopCamBtn = screen.getByRole('button', { name: 'Stop Cam' });
     expect(stopCamBtn.classList.contains('ctrl-btn--live')).toBe(true);
@@ -96,7 +113,7 @@ describe('ControlBar', () => {
 
   it('disarms Leave back to default after the 4-second timeout', () => {
     vi.useFakeTimers();
-    render(<ControlBar {...baseProps} sharingScreen={true} />);
+    render(<ControlBar {...baseProps} mesh={mesh({ sharingScreen: true })} />);
 
     const leaveBtn = screen.getByRole('button', { name: 'Leave' });
     fireEvent.click(leaveBtn);
@@ -111,13 +128,13 @@ describe('ControlBar', () => {
   });
 
   it('disarms Leave automatically when broadcasting stops while armed', () => {
-    const { rerender } = render(<ControlBar {...baseProps} sharingScreen={true} />);
+    const { rerender } = render(<ControlBar {...baseProps} mesh={mesh({ sharingScreen: true })} />);
 
     const leaveBtn = screen.getByRole('button', { name: 'Leave' });
     fireEvent.click(leaveBtn);
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDefined();
 
-    rerender(<ControlBar {...baseProps} sharingScreen={false} />);
+    rerender(<ControlBar {...baseProps} mesh={mesh()} />);
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
   });
@@ -160,9 +177,8 @@ describe('ControlBar', () => {
     render(
       <ControlBar
         {...baseProps}
-        onToggleMic={onToggleMic}
-        onToggleDeafen={onToggleDeafen}
-        onAudioMenu={onAudioMenu}
+        voice={voice({ toggleMute: onToggleMic, toggleDeafen: onToggleDeafen })}
+        menus={menus({ openMenu: onAudioMenu })}
         onOpenSettings={onOpenSettings}
       />,
     );
@@ -186,34 +202,38 @@ describe('ControlBar', () => {
   });
 
   it('keeps the mute button live before a room join, where there is no mic stream', () => {
-    const { rerender } = render(<ControlBar {...baseProps} hasMic={false} inRoom={false} />);
+    setRoom(null);
+    render(<ControlBar {...baseProps} mesh={mesh({ micFailed: true })} />);
     expect((screen.getByRole('button', { name: 'Mute' }) as HTMLButtonElement).disabled).toBe(false);
 
-    rerender(<ControlBar {...baseProps} hasMic={false} inRoom={true} />);
+    setRoom('general');
     expect((screen.getByRole('button', { name: 'Mute' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('shows the stage group and Leave only in a room, and no stage group in the compact dock', () => {
-    const { container, rerender } = render(<ControlBar {...baseProps} inRoom={false} />);
+    setRoom(null);
+    const { container } = render(<ControlBar {...baseProps} />);
     expect(container.querySelector('.control-bar__stage')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Leave' })).toBeNull();
     expect(container.querySelector('.control-bar__audio')).not.toBeNull();
 
-    rerender(<ControlBar {...baseProps} inRoom={true} />);
+    setRoom('general');
     expect(container.querySelector('.control-bar__stage')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
 
-    rerender(<ControlBar {...baseProps} inRoom={true} compact={true} />);
+    act(() => writeSettings({ compactMode: true }));
     expect(container.querySelector('.control-bar__stage')).toBeNull();
     expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
+    act(() => writeSettings({ compactMode: false }));
   });
 
   it('flags the open menu on its chevron and styles an off mic as muted', () => {
-    const { rerender } = render(<ControlBar {...baseProps} openMenu="input" />);
+    const anchor = { menu: 'input' as const, anchor: new DOMRect() };
+    const { rerender } = render(<ControlBar {...baseProps} menus={menus({ open: anchor })} />);
     expect(screen.getByRole('button', { name: 'Input settings' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Output settings' }).getAttribute('aria-expanded')).toBe('false');
 
-    rerender(<ControlBar {...baseProps} micEnabled={false} />);
+    rerender(<ControlBar {...baseProps} voice={voice({ muted: true })} />);
     expect(screen.getByRole('button', { name: 'Unmute' }).classList.contains('ctrl-btn--muted')).toBe(true);
   });
 

@@ -26,10 +26,12 @@ import { useTransmitting } from '../hooks/useTransmitting';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { useSelfUser } from '../hooks/useProfileSync';
 import { useShareHost } from '../hooks/useSharedFolderHost';
-import { cycleInputMode } from '../hooks/useVoiceGate';
+import { cycleInputMode, type VoiceGate } from '../hooks/useVoiceGate';
 import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
 import { shareLabel } from '../lib/sharedFolderPolicy';
-import type { BarMenu } from '../hooks/useControlBarMenus';
+import { useCurrentRoom } from '../hooks/useCurrentRoom';
+import type { PeerMesh } from '../hooks/usePeerMesh';
+import type { ControlBarMenus } from '../hooks/useControlBarMenus';
 
 export type ButtonState = 'default' | 'muted' | 'leave' | 'fade' | 'live';
 
@@ -142,58 +144,37 @@ interface ControlBarProps {
   online: boolean;
   /** Whether the local user is the Space Owner (renders the gold crown beside their name). */
   isOwner: boolean;
-  /** The stage group and Leave exist only in a room. */
-  inRoom: boolean;
-  /** The dock has no stage, so no stage group. */
-  compact: boolean;
-  micEnabled: boolean;
-  hasMic: boolean;
-  onToggleMic: () => void;
-  deafened: boolean;
-  onToggleDeafen: () => void;
-  onAudioMenu: (menu: 'input' | 'output', rect: DOMRect) => void;
+  voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
+  mesh: Pick<PeerMesh, 'micFailed' | 'cameraEnabled' | 'toggleCamera' | 'sharingScreen'>;
+  menus: Pick<ControlBarMenus, 'open' | 'openMenu' | 'startReactionCloseTimeout' | 'cancelReactionCloseTimeout'>;
   onOpenSettings: () => void;
-  onMenu: (menu: BarMenu, rect: DOMRect) => void;
-  cameraEnabled: boolean;
-  onToggleCamera: () => void;
-  sharingScreen: boolean;
   onToggleShare: () => void;
   /** The room's settings switch reactions off: the button stays, disabled, and says why. */
   reactionsOff: boolean;
   onLeave: () => void;
-  onMouseEnterReact?: () => void;
-  onMouseLeaveReact?: () => void;
   /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */
   fillScreen: boolean;
-  /** The open bar popover; its backdrop takes the hover that reveals the floating bar. */
-  openMenu: BarMenu | null;
 }
 
 /** The one control bar: profile at the sidebar end, controls at the far end. */
 export function ControlBar({
   online,
   isOwner,
-  inRoom,
-  compact,
-  micEnabled,
-  hasMic,
-  onToggleMic,
-  deafened,
-  onToggleDeafen,
-  onAudioMenu,
+  voice,
+  mesh,
+  menus,
   onOpenSettings,
-  onMenu,
-  cameraEnabled,
-  onToggleCamera,
-  sharingScreen,
   onToggleShare,
   reactionsOff,
   onLeave,
-  onMouseEnterReact,
-  onMouseLeaveReact,
   fillScreen,
-  openMenu,
 }: ControlBarProps): React.JSX.Element {
+  // The stage group and Leave exist only in a room; the dock has no stage, so no stage group.
+  const inRoom = useCurrentRoom() !== null;
+  const [compact] = useSetting('compactMode');
+  const { cameraEnabled, toggleCamera, sharingScreen } = mesh;
+  const openMenu = menus.open?.menu ?? null;
+  const micEnabled = !voice.muted;
   const [activeVideoMode] = useSetting('defaultVideoAction');
   const [inputMode] = useSetting('inputMode');
   const [reactionsEnabled] = useSetting('reactionsEnabled');
@@ -212,7 +193,7 @@ export function ControlBar({
 
   const audioMenuOnRightClick = (menu: 'input' | 'output') => (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
-    onAudioMenu(menu, e.currentTarget.getBoundingClientRect());
+    menus.openMenu(menu, e.currentTarget.getBoundingClientRect());
   };
 
   // Published on the shell so the compact dock's sidebar resize handle can run on past the bar beside it.
@@ -245,9 +226,9 @@ export function ControlBar({
               icon={micEnabled ? Mic : MicOff}
               label={micEnabled ? 'Mute' : 'Unmute'}
               state={micEnabled ? 'default' : 'muted'}
-              disabled={inRoom && !hasMic}
-              title={inRoom && !hasMic ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
-              onClick={onToggleMic}
+              disabled={inRoom && mesh.micFailed}
+              title={inRoom && mesh.micFailed ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
+              onClick={voice.toggleMute}
               onContextMenu={audioMenuOnRightClick('input')}
             />
             <button
@@ -255,7 +236,7 @@ export function ControlBar({
               title="Input settings"
               aria-label="Input settings"
               aria-expanded={openMenu === 'input'}
-              onClick={(e) => onAudioMenu('input', e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => menus.openMenu('input', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
             </button>
@@ -263,11 +244,11 @@ export function ControlBar({
 
           <div className="ctrl-group">
             <ControlButton
-              icon={deafened ? HeadphoneOff : Headphones}
-              label={deafened ? 'Undeafen' : 'Deafen'}
-              state={deafened ? 'muted' : 'default'}
-              title={deafened ? 'Undeafen' : 'Deafen'}
-              onClick={onToggleDeafen}
+              icon={voice.deafened ? HeadphoneOff : Headphones}
+              label={voice.deafened ? 'Undeafen' : 'Deafen'}
+              state={voice.deafened ? 'muted' : 'default'}
+              title={voice.deafened ? 'Undeafen' : 'Deafen'}
+              onClick={voice.toggleDeafen}
               onContextMenu={audioMenuOnRightClick('output')}
             />
             <button
@@ -275,7 +256,7 @@ export function ControlBar({
               title="Output settings"
               aria-label="Output settings"
               aria-expanded={openMenu === 'output'}
-              onClick={(e) => onAudioMenu('output', e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => menus.openMenu('output', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
             </button>
@@ -298,7 +279,7 @@ export function ControlBar({
                 className="ctrl-btn--chevron"
                 title="Input mode settings"
                 aria-expanded={openMenu === 'inputMode'}
-                onClick={(e) => onMenu('inputMode', e.currentTarget.getBoundingClientRect())}
+                onClick={(e) => menus.openMenu('inputMode', e.currentTarget.getBoundingClientRect())}
               >
                 <ChevronDown size={12} />
               </button>
@@ -311,14 +292,14 @@ export function ControlBar({
                 state={isBroadcasting ? 'live' : 'default'}
                 onClick={() => {
                   if (cameraEnabled) {
-                    onToggleCamera();
+                    toggleCamera();
                   } else if (sharingScreen) {
                     onToggleShare();
                   } else {
                     if (activeVideoMode === 'screen') {
                       onToggleShare();
                     } else {
-                      onToggleCamera();
+                      toggleCamera();
                     }
                   }
                 }}
@@ -327,7 +308,7 @@ export function ControlBar({
                 className="ctrl-btn--chevron"
                 title="Video settings"
                 aria-expanded={openMenu === 'video'}
-                onClick={(e) => onMenu('video', e.currentTarget.getBoundingClientRect())}
+                onClick={(e) => menus.openMenu('video', e.currentTarget.getBoundingClientRect())}
               >
                 <ChevronDown size={12} />
               </button>
@@ -335,8 +316,8 @@ export function ControlBar({
 
             {reactionsEnabled && reactionsButtonEnabled && (
               <div
-                onMouseEnter={onMouseEnterReact}
-                onMouseLeave={onMouseLeaveReact}
+                onMouseEnter={menus.cancelReactionCloseTimeout}
+                onMouseLeave={menus.startReactionCloseTimeout}
                 style={{ display: 'flex' }}
               >
                 <ControlButton
@@ -344,7 +325,7 @@ export function ControlBar({
                   label="React"
                   disabled={reactionsOff}
                   title={reactionsOff ? 'Reactions are off for this room' : undefined}
-                  onClick={(e) => onMenu('reaction', e.currentTarget.getBoundingClientRect())}
+                  onClick={(e) => menus.openMenu('reaction', e.currentTarget.getBoundingClientRect())}
                 />
               </div>
             )}

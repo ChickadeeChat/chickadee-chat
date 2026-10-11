@@ -4,7 +4,7 @@ import { groupShareState } from '@chickadee/shared';
 import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
 import { useSoundboardBindings } from '../hooks/useSoundboardBindings';
 import { usePositionColors, useSoundboardTileSlots } from '../hooks/useSoundboardTileSlots';
-import type { SoundboardAvailability } from '../hooks/useSoundboardFetch';
+import type { Soundboard } from '../hooks/useSoundboard';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
 import { groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
 import {
@@ -16,7 +16,6 @@ import {
 } from '../lib/soundboardSections';
 import { usePresence } from '../hooks/usePresence';
 import { positionKeysByHash } from '../lib/soundboardPositions';
-import type { SoundboardClipSource } from '../lib/soundboardPlayer';
 import { BOARD_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { SidePanel } from './SidePanel';
@@ -30,15 +29,9 @@ import { toggleLocalSoundboardMute } from '../lib/personLists';
 export type SoundboardBlock = 'muted' | 'room-off' | null;
 
 interface SoundboardPanelProps {
-  /** The sync's answer per peer clip, which lets an unplayable tile say WHICH it is: arriving, or not coming. */
-  availability: SoundboardAvailability;
+  soundboard: Pick<Soundboard, 'availability' | 'triggerClip' | 'subscribeRests' | 'block'>;
   /** The local user's identity colour — tints their section heading and outlines their tiles. Peers' come off their presence entry. */
   selfAccent: string;
-  onTrigger: (source: SoundboardClipSource, clipId: string) => void;
-  /** Every rest the gates start, pushed. See useSoundboardPlayback.subscribeRests. */
-  subscribeRests: (listener: (key: string, untilMs: number) => void) => () => void;
-  /** A moderator has silenced this client's soundboard. Greys the board and says which. */
-  block?: SoundboardBlock;
   /** Open the soundboard settings tab in SettingsModal. */
   onOpenSettings?: () => void;
   embedded?: boolean;
@@ -61,15 +54,13 @@ interface SoundboardPanelProps {
  * `presetsEnabled`.
  */
 export function SoundboardPanel({
-  availability,
+  soundboard,
   selfAccent,
-  onTrigger,
-  subscribeRests,
-  block = null,
   onOpenSettings,
   embedded = false,
   onStartDrag,
 }: SoundboardPanelProps): React.JSX.Element {
+  const { availability, triggerClip, subscribeRests, block } = soundboard;
   const [presetsEnabled] = useSetting('soundboardPresetsEnabled');
   // Custom clips specifically: off hides both "My Sounds" and peers' clips; presets are unaffected.
   const [customEnabled] = useSetting('soundboardCustomEnabled');
@@ -389,7 +380,7 @@ export function SoundboardPanel({
                         labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
                         keybindDisplay={keybindDisplay}
                         cooldown={boardResting || (restUntil[tile.ref] ?? 0) > renderedAt}
-                        onTrigger={onTrigger}
+                        onTrigger={triggerClip}
                       />
                     ))}
                   </div>

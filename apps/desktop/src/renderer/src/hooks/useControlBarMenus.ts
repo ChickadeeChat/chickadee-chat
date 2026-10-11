@@ -81,3 +81,5 @@ export function useControlBarMenus(inRoom: boolean) {
     handleReactionPopoverEnter,
   };
 }
+
+export type ControlBarMenus = ReturnType<typeof useControlBarMenus>;
