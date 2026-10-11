@@ -1,6 +1,7 @@
 import { MessageSquare, ChevronsLeft } from 'lucide-react';
 import { Logo } from './Logo';
 import { WindowControls } from './WindowControls';
+import { useSetting } from '../hooks/useSetting';
 
 /** A horizontal, non-slanted beamed sixteenth note icon. Avoids diagonal
  *  subpixel aliasing at small sizes (14px) on the title bar. */
@@ -58,6 +59,7 @@ export function TitleBar({
   onToggleCompact,
   onOpenAbout,
 }: TitleBarProps): React.JSX.Element {
+  const [sidebarSide] = useSetting('sidebarSide');
   const chatBadge = chatUnreadCount > 0 && (
     <span className="chat-badge">{chatUnreadCount > 99 ? '99+' : chatUnreadCount}</span>
   );
@@ -97,7 +99,7 @@ export function TitleBar({
     >
       <ChevronsLeft
         size={14}
-        className={`title-bar__collapse-icon${compact ? ' title-bar__collapse-icon--flipped' : ''}`}
+        className={`title-bar__collapse-icon${compact !== (sidebarSide === 'right') ? ' title-bar__collapse-icon--flipped' : ''}`}
       />
     </button>
   );
