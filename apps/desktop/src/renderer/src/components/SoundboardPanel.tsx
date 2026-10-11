@@ -213,8 +213,8 @@ export function SoundboardPanel({
       className={`soundboard-panel${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}`}
     >
       {showBanks && (
-        <div className="soundboard-panel__banks-wrap">
-          <div ref={banksRef} className="soundboard-panel__banks" role="group" aria-label="Sound banks">
+        <div className="soundboard-panel__banks-wrap edge-fade edge-fade--x">
+          <div ref={banksRef} className="soundboard-panel__banks edge-fade__scroll" role="group" aria-label="Sound banks">
             {banks.map((bank) => {
               const turnsOn = groupToggleTurnsOn(bank.state);
               const groupKey = groupHotkeys[bank.id];
@@ -303,99 +303,101 @@ export function SoundboardPanel({
         </div>
       )}
 
-      <div className="soundboard-panel__scrollable">
-        {sections.length === 0 && (
-          <div className="soundboard-panel__empty">
-            {query.trim() ? 'No sounds match that search.' : 'No sounds yet. Add some in Settings.'}
-          </div>
-        )}
+      <div className="edge-fade edge-fade--fill">
+        <div className="soundboard-panel__scrollable edge-fade__scroll">
+          {sections.length === 0 && (
+            <div className="soundboard-panel__empty">
+              {query.trim() ? 'No sounds match that search.' : 'No sounds yet. Add some in Settings.'}
+            </div>
+          )}
 
-        {sections.map((section) => {
-          const { hideKey } = section;
-          const collapsed = hideKey !== undefined && hiddenSections.includes(hideKey);
-          // Search Results mixes owners, so it falls through to the panel-wide
-          // flags — the per-tile expressions below still scope themselves.
-          const peerScoped = section.tiles.every((tile) => tile.peerOwned);
-          const dropIcons = sectionDropsIcons(
-            section,
-            labelsEnabled && (peerLabelsEnabled || !peerScoped),
-            keybindDisplay,
-          );
-          // Search Results is the one section nobody owns, so it is the one
-          // header that doesn't fold — the whole row is the control otherwise,
-          // as in the sidebar's ROOMS/USERS headers.
-          // Per SECTION rather than per tile: a spinner on each of 25 tiles is 25
-          // animated layers over live video, and the section header is already the
-          // per-owner surface. Counts only what is actually in flight, so a peer
-          // whose clips this device has declined reads as done, not as stuck.
-          const syncing = section.tiles.reduce((n, tile) => (tile.availability === 'syncing' ? n + 1 : n), 0);
-          // Peer sections only: hideKey is a stable userId there, and 'presets'
-          // and 'own' are not people to mute.
-          const muteKey = hideKey !== undefined && hideKey !== 'presets' && hideKey !== 'own' ? hideKey : undefined;
-          const muted = muteKey !== undefined && mutedUsers.includes(muteKey);
-          const foldProps: React.HTMLAttributes<HTMLDivElement> =
-            hideKey === undefined
-              ? {}
-              : {
-                  onClick: () => toggleSection(hideKey),
-                  role: 'button',
-                  tabIndex: 0,
-                  title: `${collapsed ? 'Show' : 'Hide'} ${section.label}`,
-                };
-          return (
-            <div key={section.key}>
-              <div
-                className={`soundboard-panel__section-head${collapsed ? ' soundboard-panel__section-head--collapsed' : ''}`}
-                style={section.accent ? ({ '--sb-section-accent': section.accent } as React.CSSProperties) : undefined}
-                {...foldProps}
-              >
-                <span className="soundboard-panel__section-label">{section.label}</span>
-                {syncing > 0 && (
-                  <span className="soundboard-panel__section-count" title={`${syncing} of ${section.tiles.length} still arriving`}>
-                    {section.tiles.length - syncing}/{section.tiles.length}
-                  </span>
-                )}
-                {muteKey !== undefined && (
-                  <button
-                    type="button"
-                    className={`soundboard-panel__section-mute${muted ? ' soundboard-panel__section-mute--on' : ''}`}
-                    // The whole row is a role=button that folds the section, so
-                    // without this a mute would collapse what it just muted.
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleLocalSoundboardMute(muteKey);
-                    }}
-                    title={muted ? `Unmute ${section.label}'s sounds` : `Mute ${section.label}'s sounds`}
-                    aria-pressed={muted}
-                  >
-                    {muted ? <MusicOff size={13} /> : <Music size={13} />}
-                  </button>
-                )}
-                {hideKey !== undefined && (
-                  <ChevronDown
-                    size={14}
-                    className={`soundboard-panel__section-chevron${collapsed ? ' soundboard-panel__section-chevron--collapsed' : ''}`}
-                  />
+          {sections.map((section) => {
+            const { hideKey } = section;
+            const collapsed = hideKey !== undefined && hiddenSections.includes(hideKey);
+            // Search Results mixes owners, so it falls through to the panel-wide
+            // flags — the per-tile expressions below still scope themselves.
+            const peerScoped = section.tiles.every((tile) => tile.peerOwned);
+            const dropIcons = sectionDropsIcons(
+              section,
+              labelsEnabled && (peerLabelsEnabled || !peerScoped),
+              keybindDisplay,
+            );
+            // Search Results is the one section nobody owns, so it is the one
+            // header that doesn't fold — the whole row is the control otherwise,
+            // as in the sidebar's ROOMS/USERS headers.
+            // Per SECTION rather than per tile: a spinner on each of 25 tiles is 25
+            // animated layers over live video, and the section header is already the
+            // per-owner surface. Counts only what is actually in flight, so a peer
+            // whose clips this device has declined reads as done, not as stuck.
+            const syncing = section.tiles.reduce((n, tile) => (tile.availability === 'syncing' ? n + 1 : n), 0);
+            // Peer sections only: hideKey is a stable userId there, and 'presets'
+            // and 'own' are not people to mute.
+            const muteKey = hideKey !== undefined && hideKey !== 'presets' && hideKey !== 'own' ? hideKey : undefined;
+            const muted = muteKey !== undefined && mutedUsers.includes(muteKey);
+            const foldProps: React.HTMLAttributes<HTMLDivElement> =
+              hideKey === undefined
+                ? {}
+                : {
+                    onClick: () => toggleSection(hideKey),
+                    role: 'button',
+                    tabIndex: 0,
+                    title: `${collapsed ? 'Show' : 'Hide'} ${section.label}`,
+                  };
+            return (
+              <div key={section.key}>
+                <div
+                  className={`soundboard-panel__section-head${collapsed ? ' soundboard-panel__section-head--collapsed' : ''}`}
+                  style={section.accent ? ({ '--sb-section-accent': section.accent } as React.CSSProperties) : undefined}
+                  {...foldProps}
+                >
+                  <span className="soundboard-panel__section-label">{section.label}</span>
+                  {syncing > 0 && (
+                    <span className="soundboard-panel__section-count" title={`${syncing} of ${section.tiles.length} still arriving`}>
+                      {section.tiles.length - syncing}/{section.tiles.length}
+                    </span>
+                  )}
+                  {muteKey !== undefined && (
+                    <button
+                      type="button"
+                      className={`soundboard-panel__section-mute${muted ? ' soundboard-panel__section-mute--on' : ''}`}
+                      // The whole row is a role=button that folds the section, so
+                      // without this a mute would collapse what it just muted.
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleLocalSoundboardMute(muteKey);
+                      }}
+                      title={muted ? `Unmute ${section.label}'s sounds` : `Mute ${section.label}'s sounds`}
+                      aria-pressed={muted}
+                    >
+                      {muted ? <MusicOff size={13} /> : <Music size={13} />}
+                    </button>
+                  )}
+                  {hideKey !== undefined && (
+                    <ChevronDown
+                      size={14}
+                      className={`soundboard-panel__section-chevron${collapsed ? ' soundboard-panel__section-chevron--collapsed' : ''}`}
+                    />
+                  )}
+                </div>
+                {section.tiles.length > 0 && !collapsed && (
+                  <div className={`soundboard-panel__grid${dropIcons ? ' soundboard-panel__grid--no-icons' : ''}`}>
+                    {section.tiles.map((tile) => (
+                      <SoundboardTileButton
+                        key={`${section.key}:${tile.ref}`}
+                        tile={tile}
+                        iconsEnabled={!dropIcons && iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
+                        labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
+                        keybindDisplay={keybindDisplay}
+                        cooldown={boardResting || (restUntil[tile.ref] ?? 0) > renderedAt}
+                        onTrigger={onTrigger}
+                      />
+                    ))}
+                  </div>
                 )}
               </div>
-              {section.tiles.length > 0 && !collapsed && (
-                <div className={`soundboard-panel__grid${dropIcons ? ' soundboard-panel__grid--no-icons' : ''}`}>
-                  {section.tiles.map((tile) => (
-                    <SoundboardTileButton
-                      key={`${section.key}:${tile.ref}`}
-                      tile={tile}
-                      iconsEnabled={!dropIcons && iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
-                      labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
-                      keybindDisplay={keybindDisplay}
-                      cooldown={boardResting || (restUntil[tile.ref] ?? 0) > renderedAt}
-                      onTrigger={onTrigger}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </SidePanel>
   );

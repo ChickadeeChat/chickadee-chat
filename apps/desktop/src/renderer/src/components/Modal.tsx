@@ -34,7 +34,9 @@ export function Modal({ title, onClose, children, wide, className }: ModalProps)
             <X size={16} />
           </button>
         </div>
-        <div className="modal-panel__body">{children}</div>
+        <div className="edge-fade edge-fade--fill">
+          <div className="modal-panel__body edge-fade__scroll">{children}</div>
+        </div>
       </div>
     </div>
   );

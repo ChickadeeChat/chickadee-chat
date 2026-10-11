@@ -45,7 +45,7 @@ describe('CustomSelect', () => {
     );
     fireEvent.click(trigger);
 
-    const menu = screen.getByRole('list');
+    const menu = document.querySelector<HTMLElement>('.custom-select__menu')!;
     expect(menu.style.bottom).toBe('204px');
     expect(menu.style.top).toBe('');
     expect(menu.style.getPropertyValue('--menu-room')).toBe('388px');

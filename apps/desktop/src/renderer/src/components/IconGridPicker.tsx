@@ -57,31 +57,33 @@ export function IconGridPicker<T extends string>({
         </div>
       </div>
 
-      <div className="icon-picker__scroll">
-        <div className="icon-grid">
-          {/* Outside the filter deliberately: clearing an icon stays one click away no matter what's been typed. */}
-          {onClear && (
-            <button
-              className={`icon-grid__item${value === null ? ' icon-grid__item--active' : ''}`}
-              title="No icon"
-              aria-label="No icon"
-              onClick={onClear}
-            >
-              <Ban size={20} />
-            </button>
-          )}
-          {shown.map((name) => (
-            <button
-              key={name}
-              className={`icon-grid__item${value === name ? ' icon-grid__item--active' : ''}`}
-              title={name.replace(/-/g, ' ')}
-              aria-label={name.replace(/-/g, ' ')}
-              onClick={() => onPick(name)}
-            >
-              {renderIcon(name)}
-            </button>
-          ))}
-          {shown.length === 0 && <p className="icon-picker__empty">No icons match that search.</p>}
+      <div className="icon-picker__fade edge-fade edge-fade--fill">
+        <div className="icon-picker__scroll edge-fade__scroll">
+          <div className="icon-grid">
+            {/* Outside the filter deliberately: clearing an icon stays one click away no matter what's been typed. */}
+            {onClear && (
+              <button
+                className={`icon-grid__item${value === null ? ' icon-grid__item--active' : ''}`}
+                title="No icon"
+                aria-label="No icon"
+                onClick={onClear}
+              >
+                <Ban size={20} />
+              </button>
+            )}
+            {shown.map((name) => (
+              <button
+                key={name}
+                className={`icon-grid__item${value === name ? ' icon-grid__item--active' : ''}`}
+                title={name.replace(/-/g, ' ')}
+                aria-label={name.replace(/-/g, ' ')}
+                onClick={() => onPick(name)}
+              >
+                {renderIcon(name)}
+              </button>
+            ))}
+            {shown.length === 0 && <p className="icon-picker__empty">No icons match that search.</p>}
+          </div>
         </div>
       </div>
     </>

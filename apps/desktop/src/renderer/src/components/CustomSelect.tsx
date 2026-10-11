@@ -48,7 +48,7 @@ export function CustomSelect({
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [placement, setPlacement] = useState<SelectMenuPlacement | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLUListElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const selectedLabel = options.find((o) => o.value === value)?.label ?? options[0]?.label ?? '';
 
@@ -85,9 +85,9 @@ export function CustomSelect({
       {anchor && (
         <>
           <div className="backdrop backdrop--dropdown" onClick={() => setAnchor(null)} />
-          <ul
+          <div
             ref={menuRef}
-            className="custom-select__menu menu-surface"
+            className="custom-select__menu menu-surface edge-fade"
             style={
               {
                 left: anchor.left,
@@ -98,18 +98,20 @@ export function CustomSelect({
               } as React.CSSProperties
             }
           >
-            {options.map((opt) => (
-              <li key={opt.value}>
-                <button
-                  type="button"
-                  className={`menu-item${opt.value === value ? ' menu-item--active' : ''}`}
-                  onClick={() => handleSelect(opt.value)}
-                >
-                  {opt.label}
-                </button>
-              </li>
-            ))}
-          </ul>
+            <ul className="custom-select__list edge-fade__scroll">
+              {options.map((opt) => (
+                <li key={opt.value}>
+                  <button
+                    type="button"
+                    className={`menu-item${opt.value === value ? ' menu-item--active' : ''}`}
+                    onClick={() => handleSelect(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         </>
       )}
     </div>

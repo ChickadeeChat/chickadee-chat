@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Info, CircleHelp, RefreshCw, Scale, Settings } from 'lucide-react';
 import { Logo } from './Logo';
 import { HelpTab } from './HelpTab';
-import { SettingsShell } from './settings/SettingsShell';
+import { SettingsNav, SettingsShell } from './settings/SettingsShell';
 import { getAppVersion } from '../lib/appInfo';
 import { parseChangelog } from '../lib/changelog';
 import { LEGAL_NOTICES } from '../lib/legalNotices';
@@ -72,7 +72,7 @@ export function AboutModal({
 
   const sidebar = (
     <>
-      <div className="settings-sidebar__nav">
+      <SettingsNav>
         <div className="about-modal__sidebar-brand">
           <Logo size={18} staticLogo className="about-modal__sidebar-logo" />
           <span className="about-modal__sidebar-wordmark">CHICKADEE CHAT</span>
@@ -87,7 +87,7 @@ export function AboutModal({
             <span>{TAB_LABELS[id]}</span>
           </button>
         ))}
-      </div>
+      </SettingsNav>
 
       <div className="settings-sidebar__footer">
         <button

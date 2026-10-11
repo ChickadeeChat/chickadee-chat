@@ -228,41 +228,43 @@ function WhisperList({
   const [renaming, setRenaming] = useState<string | null>(null);
   const shown = whispers.threads.filter((t) => t.messages.at(-1)!.at > (prefs[threadPrefKey(spaceId, t.key)]?.closedAt ?? 0));
   return (
-    <div className="whispers">
-      <button type="button" className="btn btn--secondary btn--pill btn--soft btn--block" onClick={onNew}>
-        <Plus size={16} />
-        New whisper
-      </button>
-      {shown.length === 0 && <p className="chat-panel__empty">No whispers yet</p>}
-      {shown.map((t) => (
-        <ThreadRow
-          key={t.key}
-          thread={t}
-          identities={identities}
-          prefs={prefs}
-          spaceId={spaceId}
-          renaming={renaming === t.key}
-          onOpen={() => whispers.setOpenThread(t.key)}
-          onMenu={(x, y) => setMenu({ key: t.key, x, y })}
-          onRenameDone={() => setRenaming(null)}
-          onClose={() => whispers.closeThread(t.key)}
-        />
-      ))}
-      {/* Portaled: the panel is a size container, so a fixed menu inside it hangs from the panel's corner. */}
-      {menu &&
-        createPortal(
-          <ThreadMenu
-            x={menu.x}
-            y={menu.y}
-            muted={!!prefs[threadPrefKey(spaceId, menu.key)]?.muted}
-            onToggleMute={() => patchThreadPref(spaceId, menu.key, { muted: !prefs[threadPrefKey(spaceId, menu.key)]?.muted })}
-            onRename={() => setRenaming(menu.key)}
-            onCloseThread={() => whispers.closeThread(menu.key)}
-            onDelete={() => whispers.deleteThread(menu.key)}
-            onClose={() => setMenu(null)}
-          />,
-          document.body,
-        )}
+    <div className="edge-fade edge-fade--fill">
+      <div className="whispers edge-fade__scroll">
+        <button type="button" className="btn btn--secondary btn--pill btn--soft btn--block" onClick={onNew}>
+          <Plus size={16} />
+          New whisper
+        </button>
+        {shown.length === 0 && <p className="chat-panel__empty">No whispers yet</p>}
+        {shown.map((t) => (
+          <ThreadRow
+            key={t.key}
+            thread={t}
+            identities={identities}
+            prefs={prefs}
+            spaceId={spaceId}
+            renaming={renaming === t.key}
+            onOpen={() => whispers.setOpenThread(t.key)}
+            onMenu={(x, y) => setMenu({ key: t.key, x, y })}
+            onRenameDone={() => setRenaming(null)}
+            onClose={() => whispers.closeThread(t.key)}
+          />
+        ))}
+        {/* Portaled: the panel is a size container, so a fixed menu inside it hangs from the panel's corner. */}
+        {menu &&
+          createPortal(
+            <ThreadMenu
+              x={menu.x}
+              y={menu.y}
+              muted={!!prefs[threadPrefKey(spaceId, menu.key)]?.muted}
+              onToggleMute={() => patchThreadPref(spaceId, menu.key, { muted: !prefs[threadPrefKey(spaceId, menu.key)]?.muted })}
+              onRename={() => setRenaming(menu.key)}
+              onCloseThread={() => whispers.closeThread(menu.key)}
+              onDelete={() => whispers.deleteThread(menu.key)}
+              onClose={() => setMenu(null)}
+            />,
+            document.body,
+          )}
+      </div>
     </div>
   );
 }
@@ -327,41 +329,45 @@ function WhisperPicker({
   const elsewhere = candidates.filter((c) => !c.inRoom);
 
   return (
-    <div className="whispers">
-      <div className="whisper-go">
-        <button type="button" className="icon-btn whisper-go__back" onClick={onBack} aria-label="Back to whispers" title="Back to whispers">
-          <ArrowLeft size={14} />
-        </button>
-        <button
-          type="button"
-          className="btn btn--secondary btn--pill btn--soft btn--block"
-          disabled={selected.length === 0}
-          aria-label={selected.length === 0 ? goLabel : `${goLabel} ${selected.map(nameOf).join(', ')}`}
-          onClick={() => onConfirm(selected)}
-        >
-          {goLabel}
-        </button>
-        {/* Always laid out, hidden while empty, so picking the first person shifts nothing below. */}
-        <div className={`chat-strip whisper-go__dock${selected.length === 0 ? ' whisper-go__dock--empty' : ''}`}>
-          <div className="chat-strip__scroll">
-            <div ref={namesRef} className="chat-strip__track">
-              {selected.map((id) => (
-                <span key={id} className="whisper-to__name" style={{ '--who': byId.get(id)?.color } as React.CSSProperties}>
-                  <span className="whisper-to__text">{nameOf(id)}</span>
-                  <button type="button" className="whisper-pill__x" aria-label={`Remove ${nameOf(id)}`} onClick={() => toggle(id)}>
-                    <X size={10} />
-                  </button>
-                </span>
-              ))}
+    <div className="edge-fade edge-fade--fill">
+      <div className="whispers edge-fade__scroll">
+        <div className="whisper-go">
+          <button type="button" className="icon-btn whisper-go__back" onClick={onBack} aria-label="Back to whispers" title="Back to whispers">
+            <ArrowLeft size={14} />
+          </button>
+          <button
+            type="button"
+            className="btn btn--secondary btn--pill btn--soft btn--block"
+            disabled={selected.length === 0}
+            aria-label={selected.length === 0 ? goLabel : `${goLabel} ${selected.map(nameOf).join(', ')}`}
+            onClick={() => onConfirm(selected)}
+          >
+            {goLabel}
+          </button>
+          {/* Always laid out, hidden while empty, so picking the first person shifts nothing below. */}
+          <div className={`chat-strip whisper-go__dock${selected.length === 0 ? ' whisper-go__dock--empty' : ''}`}>
+            <div className="chat-strip__scroll edge-fade edge-fade--x">
+              <div ref={namesRef} className="chat-strip__track edge-fade__scroll">
+                {selected.map((id) => (
+                  <span key={id} className="whisper-to__name" style={{ '--who': byId.get(id)?.color } as React.CSSProperties}>
+                    <span className="whisper-to__text">{nameOf(id)}</span>
+                    <button type="button" className="whisper-pill__x" aria-label={`Remove ${nameOf(id)}`} onClick={() => toggle(id)}>
+                      <X size={10} />
+                    </button>
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      <div className="whisper-picker__scroll">
-        {here.length > 0 && <div className="whisper-label">In this room</div>}
-        {tiles(here)}
-        {elsewhere.length > 0 && <div className="whisper-label">{here.length > 0 ? 'Elsewhere in the Space' : 'In the Space'}</div>}
-        {tiles(elsewhere)}
+        <div className="edge-fade edge-fade--fill">
+          <div className="whisper-picker__scroll edge-fade__scroll">
+            {here.length > 0 && <div className="whisper-label">In this room</div>}
+            {tiles(here)}
+            {elsewhere.length > 0 && <div className="whisper-label">{here.length > 0 ? 'Elsewhere in the Space' : 'In the Space'}</div>}
+            {tiles(elsewhere)}
+          </div>
+        </div>
       </div>
     </div>
   );

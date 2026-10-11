@@ -60,8 +60,10 @@ export function ComposerPlusMenu({ anchorRect, onClose, onAttach, whisper }: Com
             <ChevronRight size={14} className="plus-menu__chevron" />
           </button>
           {subOpen && (
-            <div ref={subRef} role="menu" className={`plus-menu__sub menu-surface${flip ? ' plus-menu__sub--flip' : ''}`}>
-              <WhisperPeople {...whisper} />
+            <div ref={subRef} role="menu" className={`plus-menu__sub menu-surface edge-fade${flip ? ' plus-menu__sub--flip' : ''}`}>
+              <div className="plus-menu__list edge-fade__scroll">
+                <WhisperPeople {...whisper} />
+              </div>
             </div>
           )}
         </div>

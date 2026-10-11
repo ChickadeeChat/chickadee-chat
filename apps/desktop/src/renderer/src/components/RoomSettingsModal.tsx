@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Shield, Sliders, Trash2 } from 'lucide-react';
 import type { Room } from '@chickadee/shared';
 import { ConfirmButton } from './ConfirmButton';
-import { SettingsShell } from './settings/SettingsShell';
+import { SettingsNav, SettingsShell } from './settings/SettingsShell';
 import { RoomGeneralTab } from './roomSettings/RoomGeneralTab';
 import { deleteRoom, editRoom, lockRoom, setRoomFeature } from '../lib/rooms';
 import { usePresence } from '../hooks/usePresence';
@@ -41,7 +41,7 @@ export function RoomSettingsModal({
 
   const sidebar = (
     <>
-      <div className="settings-sidebar__nav">
+      <SettingsNav>
         <div className="settings-sidebar__title settings-sidebar__title--name" title={room.label}>
           {room.label}
         </div>
@@ -55,7 +55,7 @@ export function RoomSettingsModal({
             <span>{TAB_LABELS[id]}</span>
           </button>
         ))}
-      </div>
+      </SettingsNav>
 
       {canManage && (
         <div className="settings-sidebar__footer">

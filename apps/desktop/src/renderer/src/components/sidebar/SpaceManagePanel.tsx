@@ -96,73 +96,75 @@ export function SpaceManagePanel({
         if (e.propertyName === 'grid-template-rows' && !open) setGridMounted(false);
       }}
     >
-      <div className="space-manage-panel__inner">
-        <div className="space-manage-panel__card">
-          <div className="space-manage-panel__actions">
-            <div className="space-manage-panel__actions-group">
-              <button
-                type="button"
-                className="space-manage-action-btn space-manage-action-btn--labeled"
-                onClick={pick(onCreateSpace)}
-                title="Create Space"
-                aria-label="Create Space"
-              >
-                <Plus size={16} />
-                <span>Create</span>
-              </button>
-
-              <button
-                type="button"
-                className="space-manage-action-btn space-manage-action-btn--labeled"
-                onClick={pick(onJoinSpace)}
-                title="Join Space"
-                aria-label="Join Space"
-              >
-                <LogIn size={16} />
-                <span>Join</span>
-              </button>
-            </div>
-
-            {activeSpace && (
+      <div className="edge-fade edge-fade--fill">
+        <div className="space-manage-panel__inner edge-fade__scroll">
+          <div className="space-manage-panel__card">
+            <div className="space-manage-panel__actions">
               <div className="space-manage-panel__actions-group">
                 <button
                   type="button"
-                  className="space-manage-action-btn space-manage-action-btn--icon"
-                  onClick={handleCopy}
-                  onMouseEnter={() => onHoverCopyCode?.(true)}
-                  onMouseLeave={() => onHoverCopyCode?.(false)}
-                  title={copied ? 'Copied!' : 'Copy Space Code'}
-                  aria-label="Copy Space Code"
+                  className="space-manage-action-btn space-manage-action-btn--labeled"
+                  onClick={pick(onCreateSpace)}
+                  title="Create Space"
+                  aria-label="Create Space"
                 >
-                  {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <Copy size={16} />}
+                  <Plus size={16} />
+                  <span>Create</span>
                 </button>
 
                 <button
                   type="button"
-                  className="space-manage-action-btn space-manage-action-btn--icon"
-                  onClick={pick(() => onSpaceSettings(activeSpace.id))}
-                  title="Space Settings"
-                  aria-label="Space Settings"
+                  className="space-manage-action-btn space-manage-action-btn--labeled"
+                  onClick={pick(onJoinSpace)}
+                  title="Join Space"
+                  aria-label="Join Space"
                 >
-                  <Settings size={16} />
+                  <LogIn size={16} />
+                  <span>Join</span>
                 </button>
+              </div>
+
+              {activeSpace && (
+                <div className="space-manage-panel__actions-group">
+                  <button
+                    type="button"
+                    className="space-manage-action-btn space-manage-action-btn--icon"
+                    onClick={handleCopy}
+                    onMouseEnter={() => onHoverCopyCode?.(true)}
+                    onMouseLeave={() => onHoverCopyCode?.(false)}
+                    title={copied ? 'Copied!' : 'Copy Space Code'}
+                    aria-label="Copy Space Code"
+                  >
+                    {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <Copy size={16} />}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="space-manage-action-btn space-manage-action-btn--icon"
+                    onClick={pick(() => onSpaceSettings(activeSpace.id))}
+                    title="Space Settings"
+                    aria-label="Space Settings"
+                  >
+                    <Settings size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {gridMounted && otherSpaces.length > 0 && (
+              <div className="space-manage-panel__grid">
+                {otherSpaces.map((s) => (
+                  <SpaceGridCard
+                    key={s.id}
+                    space={s}
+                    hideBanner={hideSpaceBanner}
+                    onClick={pick(() => onSelectSpace(s.id))}
+                    onContextMenu={openCtxMenu(s)}
+                  />
+                ))}
               </div>
             )}
           </div>
-
-          {gridMounted && otherSpaces.length > 0 && (
-            <div className="space-manage-panel__grid">
-              {otherSpaces.map((s) => (
-                <SpaceGridCard
-                  key={s.id}
-                  space={s}
-                  hideBanner={hideSpaceBanner}
-                  onClick={pick(() => onSelectSpace(s.id))}
-                  onContextMenu={openCtxMenu(s)}
-                />
-              ))}
-            </div>
-          )}
         </div>
       </div>
     </div>

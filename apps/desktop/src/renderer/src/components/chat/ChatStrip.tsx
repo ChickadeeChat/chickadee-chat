@@ -82,8 +82,8 @@ export function ChatStrip({ className, icon, label, scroll, role, onContextMenu,
       {icon}
       {!compact && <span className="chat-strip__label">{label}</span>}
       {scroll ? (
-        <div className="chat-strip__scroll">
-          <div ref={wheelRef} className="chat-strip__track">
+        <div className="chat-strip__scroll edge-fade edge-fade--x">
+          <div ref={wheelRef} className="chat-strip__track edge-fade__scroll">
             {children}
           </div>
         </div>

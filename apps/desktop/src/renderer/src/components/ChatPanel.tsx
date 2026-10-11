@@ -441,8 +441,8 @@ export function ChatPanel({
             />
           )}
 
-          <div className="chat-panel__log">
-            <div className="chat-panel__scroll" ref={scrollRef} onScroll={onScroll}>
+          <div className="chat-panel__log edge-fade">
+            <div className="chat-panel__scroll edge-fade__scroll" ref={scrollRef} onScroll={onScroll}>
               {messages.length === 0 && (
                 <div className="chat-panel__empty">
                   <MessagesSquare size={32} strokeWidth={1.5} aria-hidden />

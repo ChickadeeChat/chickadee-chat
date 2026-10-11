@@ -5,7 +5,7 @@ import { resetSettingsPatch } from '@chickadee/shared';
 import { useSetting } from '../hooks/useSetting';
 import { DEFAULT_UI_ACCENT } from '../lib/userColors';
 import { writeSettings } from '../lib/settings';
-import { SettingsShell } from './settings/SettingsShell';
+import { SettingsNav, SettingsShell } from './settings/SettingsShell';
 import type { SettingsModalProps, TabId } from './settings/types';
 import { SECTIONS, TAB_LABELS, getSearchResults, sectionTitle } from './settings/settingsRows';
 
@@ -191,7 +191,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
         )}
       </div>
 
-      <div className="settings-sidebar__nav">
+      <SettingsNav>
         {NAV_SECTIONS.map((group) => (
           <Fragment key={group.title}>
             <div className="settings-sidebar__title">{group.title}</div>
@@ -215,7 +215,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
             ))}
           </Fragment>
         ))}
-      </div>
+      </SettingsNav>
     </>
   );
 

@@ -30,15 +30,17 @@ export function IncomingOfferPrompt({ offer, accept, decline }: IncomingOfferPro
         )}
       </p>
       {offer.files && (
-        <ul className="incoming-files">
-          {offer.files.slice(0, 5).map((f, i) => (
-            <li key={i}>
-              <span className="incoming-files__name">{f.name}</span>
-              <span className="incoming-files__size">{formatBytes(f.size)}</span>
-            </li>
-          ))}
-          {offer.files.length > 5 && <li className="incoming-files__more">+{offer.files.length - 5} more</li>}
-        </ul>
+        <div className="incoming-files__fade edge-fade">
+          <ul className="incoming-files edge-fade__scroll">
+            {offer.files.slice(0, 5).map((f, i) => (
+              <li key={i}>
+                <span className="incoming-files__name">{f.name}</span>
+                <span className="incoming-files__size">{formatBytes(f.size)}</span>
+              </li>
+            ))}
+            {offer.files.length > 5 && <li className="incoming-files__more">+{offer.files.length - 5} more</li>}
+          </ul>
+        </div>
       )}
       {offer.fromUserId !== '' && (
         <label className="incoming-trust">

@@ -3,7 +3,7 @@ import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { normalizeEndpoint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { ConfirmButton } from './ConfirmButton';
 import type { SpaceEdit } from '../lib/spaceSync';
-import { SettingsShell } from './settings/SettingsShell';
+import { SettingsNav, SettingsShell } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
 import { SpaceModerationTab } from './spaceSettings/SpaceModerationTab';
 import { SpaceConnectionTab } from './spaceSettings/SpaceConnectionTab';
@@ -106,7 +106,7 @@ export function SpaceSettingsModal({
 
   const sidebar = (
     <>
-      <div className="settings-sidebar__nav">
+      <SettingsNav>
         <div className="settings-sidebar__title settings-sidebar__title--name" title={space.name}>
           {space.name}
         </div>
@@ -120,7 +120,7 @@ export function SpaceSettingsModal({
             <span>{TAB_LABELS[id]}</span>
           </button>
         ))}
-      </div>
+      </SettingsNav>
 
       <div className="settings-sidebar__footer">
         <ConfirmButton

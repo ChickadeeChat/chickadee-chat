@@ -1147,9 +1147,11 @@ export function App(): React.JSX.Element {
                     )}
                   </div>
                   <div className="filmstrip-frame">
-                    <ul className="filmstrip" ref={filmstripWheelRef} data-count={Math.min(totalInRoom, currentRoomCap)}>
-                      {tiles}
-                    </ul>
+                    <div className="filmstrip-fade edge-fade edge-fade--x">
+                      <ul className="filmstrip edge-fade__scroll" ref={filmstripWheelRef} data-count={Math.min(totalInRoom, currentRoomCap)}>
+                        {tiles}
+                      </ul>
+                    </div>
                   </div>
                   {!compactMode && toasts}
                 </div>

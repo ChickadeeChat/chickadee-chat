@@ -77,45 +77,14 @@ export function EmojiPickerPopover({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      <div ref={scrollableRef} className="emoji-picker-pop__scrollable">
-        {isSearching ? (
-          <div className="emoji-picker-pop__section">
-            <div className="emoji-picker-pop__header">Search results</div>
-            {searchResults.length > 0 ? (
-              <div className="emoji-picker-pop__grid">
-                {searchResults.map((emoji, idx) => {
-                  const isSelected = selectedEmojis?.includes(emoji);
-                  return (
-                    <button
-                      key={`${emoji}-${idx}`}
-                      type="button"
-                      className={`emoji-picker-pop__btn${isSelected ? ' emoji-picker-pop__btn--selected' : ''}`}
-                      onClick={() => onSelectEmoji(emoji)}
-                      title={emoji}
-                    >
-                      <span className="emoji-picker-pop__glyph">{emoji}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="hint emoji-picker-pop__empty">No emojis found</div>
-            )}
-          </div>
-        ) : (
-          displayGroups.map((cat) =>
-            cat.emojis.length > 0 ? (
-              <div
-                key={cat.id}
-                ref={(el) => {
-                  if (el) sectionRefs.current.set(cat.id, el);
-                  else sectionRefs.current.delete(cat.id);
-                }}
-                className="emoji-picker-pop__section"
-              >
-                <div className="emoji-picker-pop__header">{cat.name}</div>
+      <div className="edge-fade">
+        <div ref={scrollableRef} className="emoji-picker-pop__scrollable edge-fade__scroll">
+          {isSearching ? (
+            <div className="emoji-picker-pop__section">
+              <div className="emoji-picker-pop__header">Search results</div>
+              {searchResults.length > 0 ? (
                 <div className="emoji-picker-pop__grid">
-                  {cat.emojis.map((emoji, idx) => {
+                  {searchResults.map((emoji, idx) => {
                     const isSelected = selectedEmojis?.includes(emoji);
                     return (
                       <button
@@ -130,10 +99,43 @@ export function EmojiPickerPopover({
                     );
                   })}
                 </div>
-              </div>
-            ) : null,
-          )
-        )}
+              ) : (
+                <div className="hint emoji-picker-pop__empty">No emojis found</div>
+              )}
+            </div>
+          ) : (
+            displayGroups.map((cat) =>
+              cat.emojis.length > 0 ? (
+                <div
+                  key={cat.id}
+                  ref={(el) => {
+                    if (el) sectionRefs.current.set(cat.id, el);
+                    else sectionRefs.current.delete(cat.id);
+                  }}
+                  className="emoji-picker-pop__section"
+                >
+                  <div className="emoji-picker-pop__header">{cat.name}</div>
+                  <div className="emoji-picker-pop__grid">
+                    {cat.emojis.map((emoji, idx) => {
+                      const isSelected = selectedEmojis?.includes(emoji);
+                      return (
+                        <button
+                          key={`${emoji}-${idx}`}
+                          type="button"
+                          className={`emoji-picker-pop__btn${isSelected ? ' emoji-picker-pop__btn--selected' : ''}`}
+                          onClick={() => onSelectEmoji(emoji)}
+                          title={emoji}
+                        >
+                          <span className="emoji-picker-pop__glyph">{emoji}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null,
+            )
+          )}
+        </div>
       </div>
 
       <div className="emoji-picker-pop__footer">

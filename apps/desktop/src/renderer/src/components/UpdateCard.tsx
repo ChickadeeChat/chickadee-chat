@@ -50,11 +50,13 @@ export function UpdateCard({
           )}
         </div>
         {bullets.length > 0 && (
-          <ul className="update-card__notes">
-            {bullets.map((bullet) => (
-              <li key={bullet}>{bullet}</li>
-            ))}
-          </ul>
+          <div className="update-card__fade edge-fade">
+            <ul className="update-card__notes edge-fade__scroll">
+              {bullets.map((bullet) => (
+                <li key={bullet}>{bullet}</li>
+              ))}
+            </ul>
+          </div>
         )}
         {status === 'downloading' && (
           <div className="transfer-card__track">

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { resolveOnAccent } from '../../lib/userColors';
+import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 
 interface SettingsShellProps {
   /** Content-head heading — the active tab's label. */
@@ -16,6 +17,18 @@ interface SettingsShellProps {
    */
   accent?: string;
   children: React.ReactNode;
+}
+
+/** The sidebar's tab list; it scrolls sideways once the panel narrows to a top bar. */
+export function SettingsNav({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const wheelRef = useWheelScrollX();
+  return (
+    <div className="settings-sidebar__fade edge-fade edge-fade--fill">
+      <div ref={wheelRef} className="settings-sidebar__nav edge-fade__scroll">
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /** The two-column settings surface: nav sidebar + titled scrolling body. */
@@ -55,7 +68,9 @@ export function SettingsShell({
             </button>
           </div>
 
-          <div className="settings-content__body">{children}</div>
+          <div className="edge-fade edge-fade--fill">
+            <div className="settings-content__body edge-fade__scroll">{children}</div>
+          </div>
         </div>
       </div>
     </div>

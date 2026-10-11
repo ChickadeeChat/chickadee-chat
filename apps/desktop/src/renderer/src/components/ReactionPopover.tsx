@@ -4,6 +4,7 @@ import { DEFAULT_QUICK_REACTIONS } from '@chickadee/shared';
 import { ChevronMenu } from './ChevronMenu';
 import { searchEmojis } from '../lib/emojiData';
 import { useSetting } from '../hooks/useSetting';
+import { useWheelScrollX } from '../hooks/useWheelScrollX';
 
 interface ReactionPopoverProps {
   onReact: (emoji: string) => void;
@@ -70,11 +71,7 @@ export function ReactionPopover({
     setIsSearchOpen(false);
   }
 
-  function handleWheel(e: React.WheelEvent<HTMLDivElement>): void {
-    if (e.deltaY !== 0) {
-      e.currentTarget.scrollLeft += e.deltaY;
-    }
-  }
+  const wheelRef = useWheelScrollX();
 
   return (
     <ChevronMenu
@@ -125,23 +122,25 @@ export function ReactionPopover({
         >
           <Search size={13} />
         </button>
-        <div className="reaction-pop__scroll" onWheel={handleWheel}>
-          {displayedEmojis.length > 0 ? (
-            displayedEmojis.map((emoji, idx) => (
-              <button
-                key={`${emoji}-${idx}`}
-                type="button"
-                className={`reaction-pop__btn${cooldown ? ' reaction-pop__btn--cooldown' : ''}`}
-                onClick={() => handleReact(emoji)}
-                disabled={cooldown}
-                title={cooldown ? 'Cooldown active...' : `Send ${emoji}`}
-              >
-                <span className="reaction-pop__glyph">{emoji}</span>
-              </button>
-            ))
-          ) : (
-            <div className="hint reaction-pop__empty">No emojis found</div>
-          )}
+        <div className="edge-fade edge-fade--x edge-fade--fill">
+          <div ref={wheelRef} className="reaction-pop__scroll edge-fade__scroll">
+            {displayedEmojis.length > 0 ? (
+              displayedEmojis.map((emoji, idx) => (
+                <button
+                  key={`${emoji}-${idx}`}
+                  type="button"
+                  className={`reaction-pop__btn${cooldown ? ' reaction-pop__btn--cooldown' : ''}`}
+                  onClick={() => handleReact(emoji)}
+                  disabled={cooldown}
+                  title={cooldown ? 'Cooldown active...' : `Send ${emoji}`}
+                >
+                  <span className="reaction-pop__glyph">{emoji}</span>
+                </button>
+              ))
+            ) : (
+              <div className="hint reaction-pop__empty">No emojis found</div>
+            )}
+          </div>
         </div>
       </div>
     </ChevronMenu>

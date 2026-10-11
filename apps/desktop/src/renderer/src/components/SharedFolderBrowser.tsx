@@ -268,57 +268,59 @@ export function SharedFolderBrowser({
                 Modified {sortMark('date')}
               </button>
             </div>
-            <div className="share-browser__list">
-              {shown.length === 0 && (
-                <div className="share-browser__notice">{query.trim() ? 'No matches.' : 'This folder is empty.'}</div>
-              )}
-              {shown.map((row) => {
-                const risky = row.file ? isExecutableName(row.name) : false;
-                return (
-                  <div key={row.key} className="share-browser__row" role="row">
-                    {onDownload ? (
-                      <input
-                        type="checkbox"
-                        checked={picked.has(row.key)}
-                        onChange={() => toggle(row.key)}
-                        aria-label={`Select ${row.name}`}
-                      />
-                    ) : (
-                      <span />
-                    )}
-                    {row.folder ? (
-                      <button
-                        className="share-browser__name share-browser__name--folder"
-                        onClick={() => {
-                          setQuery('');
-                          setDir(row.folder?.path ?? '');
-                        }}
-                        title={`${row.folder.files} files`}
-                      >
-                        <Folder size={14} />
-                        <span>{row.name}</span>
-                      </button>
-                    ) : (
-                      <span className="share-browser__name" title={row.where ? `${row.where}/${row.name}` : row.name}>
-                        {risky ? (
-                          <AlertTriangle size={14} className="share-browser__risk" aria-label="Runs or installs something when opened" />
-                        ) : (
-                          <File size={14} />
-                        )}
-                        <span>{row.name}</span>
-                        {row.where && <span className="share-browser__where">{row.where}</span>}
-                      </span>
-                    )}
-                    <span className="share-browser__num">{formatBytes(row.size)}</span>
-                    <span className="share-browser__num">{row.mtime ? new Date(row.mtime).toLocaleDateString() : ''}</span>
+            <div className="edge-fade edge-fade--fill">
+              <div className="share-browser__list edge-fade__scroll">
+                {shown.length === 0 && (
+                  <div className="share-browser__notice">{query.trim() ? 'No matches.' : 'This folder is empty.'}</div>
+                )}
+                {shown.map((row) => {
+                  const risky = row.file ? isExecutableName(row.name) : false;
+                  return (
+                    <div key={row.key} className="share-browser__row" role="row">
+                      {onDownload ? (
+                        <input
+                          type="checkbox"
+                          checked={picked.has(row.key)}
+                          onChange={() => toggle(row.key)}
+                          aria-label={`Select ${row.name}`}
+                        />
+                      ) : (
+                        <span />
+                      )}
+                      {row.folder ? (
+                        <button
+                          className="share-browser__name share-browser__name--folder"
+                          onClick={() => {
+                            setQuery('');
+                            setDir(row.folder?.path ?? '');
+                          }}
+                          title={`${row.folder.files} files`}
+                        >
+                          <Folder size={14} />
+                          <span>{row.name}</span>
+                        </button>
+                      ) : (
+                        <span className="share-browser__name" title={row.where ? `${row.where}/${row.name}` : row.name}>
+                          {risky ? (
+                            <AlertTriangle size={14} className="share-browser__risk" aria-label="Runs or installs something when opened" />
+                          ) : (
+                            <File size={14} />
+                          )}
+                          <span>{row.name}</span>
+                          {row.where && <span className="share-browser__where">{row.where}</span>}
+                        </span>
+                      )}
+                      <span className="share-browser__num">{formatBytes(row.size)}</span>
+                      <span className="share-browser__num">{row.mtime ? new Date(row.mtime).toLocaleDateString() : ''}</span>
+                    </div>
+                  );
+                })}
+                {rows.length > MAX_ROWS && (
+                  <div className="share-browser__notice">
+                    Showing {MAX_ROWS} of {rows.length}. Search to find the rest.
                   </div>
-                );
-              })}
-              {rows.length > MAX_ROWS && (
-                <div className="share-browser__notice">
-                  Showing {MAX_ROWS} of {rows.length}. Search to find the rest.
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}
