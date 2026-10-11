@@ -7722,7 +7722,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-direction: column;
   min-height: 0;
   margin: var(--s-2) var(--s-2) 0;
-  border-radius: var(--r-2);
+  border-radius: var(--r-1);
   overflow: hidden;
   background: var(--card);
 }
@@ -7758,6 +7758,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--card);
   position: relative;
   overflow: hidden;
+  /* A no-op mask makes image and scrim one group, so the card's rounded clip cuts
+     them once; clipped apart, their stacked edge pixels let the bright image through. */
+  mask-image: linear-gradient(#000, #000);
   transition: height var(--dur-2) var(--ease);
 }
 
@@ -7943,6 +7946,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin: 0;
   flex: 1 1 auto;
   min-height: 0;
+  --edge-bg: var(--float);
 }
 
 .space-manage-panel--open {
@@ -7956,7 +7960,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .space-manage-panel__inner {
   min-height: 0;
   overflow: hidden auto;
-  background: var(--card);
+  /* Only the menu: --float behind the banner would show through its rounded corners. */
+  background: var(--float);
 }
 
 /* For the no-Space fill state only: there the scroller is taller than the content,
@@ -7973,7 +7978,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Action toolbar (Create, Join, Copy Code, Space Settings): a full-bleed row
-   under the banner on the card's own --card, since a --panel band would read as
+   under the banner on the menu's own --float, since a separate band would read as
    a gap cutting the card in two. The negative margins cancel the card's padding on three
    sides. */
 .space-manage-panel__actions {
@@ -8059,9 +8064,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .space-manage-grid-card {
   position: relative;
   height: 64px;
-  border-radius: var(--r-1);
-  overflow: hidden;
-  background: var(--space-fill, var(--card));
+  /* One clip over image and scrim as a group (the no-op mask forces it); border-radius
+     + overflow clips them apart, and their stacked edge pixels let the image through. */
+  clip-path: inset(0 round var(--r-1));
+  mask-image: linear-gradient(#000, #000);
+  background: var(--card);
+  color: var(--text);
   border: none;
   padding: 0;
   cursor: pointer;
@@ -8116,8 +8124,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* A scrim, because a text-shadow alone did not carry a 16px name over a bright
    photo — but as a pseudo-element, so it costs no DOM node and cannot appear on
-   a bannerless tile, where a gradient over a flat fill is exactly what made a
-   solid color read as one. */
+   a bannerless tile. */
 .space-manage-grid-card--banner::after {
   content: '';
   position: absolute;
@@ -8151,13 +8158,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    comes after every sidebar rule because several it overrides tie on
    specificity. */
 
-/* The initial gets the 12px between x = 20 and the chevron; ellipsis would replace it. */
-.sidebar__space-header--mini .space-header__title-row {
-  gap: 0;
+/* The dock's stacked control bar already takes 272px of the rail's height, so
+   the header is a 48px square, banner or not, and the whole square is the button. */
+.app--compact.app--rail .sidebar__space-header {
+  height: 48px;
 }
 
-.sidebar__space-header--mini .space-header__name {
-  overflow: visible;
+.app--compact.app--rail .space-header__title-row {
+  height: 100%;
+}
+
+.app--compact.app--rail .space-header__title-row::before,
+.app--compact.app--rail .space-header__title-row::after,
+.app--compact.app--rail .space-header__chevron-wrap {
+  display: none;
 }
 
 .sidebar--mini .room-row__name,

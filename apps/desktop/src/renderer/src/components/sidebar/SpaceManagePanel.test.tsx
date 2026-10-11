@@ -77,10 +77,6 @@ describe('SpaceManagePanel — the switcher grid', () => {
 
     expect(flat.classList.contains('space-manage-grid-card--banner')).toBe(false);
     expect(flat.querySelector('img')).toBeNull();
-    // The flat fill and its measured ink both have to be there, or the name is
-    // unreadable on whatever colour the Space resolved to.
-    expect(flat.style.getPropertyValue('--space-fill')).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(flat.style.color).not.toBe('');
   });
 
   it('drops every thumbnail when banners are hidden, even for a Space that has one', () => {

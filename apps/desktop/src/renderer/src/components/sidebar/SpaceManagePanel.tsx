@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { useSetting } from '../../hooks/useSetting';
-import { contrastInk, resolveAccentColor } from '../../lib/userColors';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import { contextMenuAnchor } from '../ContextMenu';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
@@ -201,14 +200,11 @@ interface SpaceGridCardProps {
 function SpaceGridCard({ space, hideBanner, onClick, onContextMenu }: SpaceGridCardProps): React.JSX.Element {
   const [failedBanner, setFailedBanner] = useState<string | null>(null);
   const banner = !hideBanner && space.bannerDataUrl && space.bannerDataUrl !== failedBanner ? space.bannerDataUrl : null;
-  // Same rule the Space Settings preview uses.
-  const fill = resolveAccentColor(space.uiAccentColor, space.id);
 
   return (
     <button
       type="button"
       className={`space-manage-grid-card${banner ? ' space-manage-grid-card--banner' : ''}${hideBanner ? ' space-manage-grid-card--compact' : ''}`}
-      style={{ '--space-fill': fill, color: contrastInk(fill) } as React.CSSProperties}
       onClick={onClick}
       onContextMenu={onContextMenu}
       title={`Switch to ${space.name}`}

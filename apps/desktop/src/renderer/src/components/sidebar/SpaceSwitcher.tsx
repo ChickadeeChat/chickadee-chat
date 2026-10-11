@@ -5,7 +5,6 @@ import { SpaceContextMenu } from './SpaceContextMenu';
 import type { SpaceInfo } from '@chickadee/shared';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
-import { initialOf } from '../../lib/initialOf';
 import { useSetting } from '../../hooks/useSetting';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyInviteCode } from '../../lib/spaceKey';
@@ -175,12 +174,12 @@ export function SpaceSwitcher({
           aria-label={mini ? activeSpace?.name : undefined}
           aria-expanded={menuOpen}
         >
-          {/* Only the initial in the rail, empty over a banner, but kept: it holds the chevron at the right, over the "+". */}
+          {/* Empty in the rail, but kept: it holds the chevron at the right, over the "+". */}
           <span
             className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}
             title={activeSpace?.name}
           >
-            {mini ? (banner ? null : initialOf(activeSpace?.name ?? '')) : copied ? (
+            {mini ? null : copied ? (
               <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
             ) : hovered && typedCode ? (
               <span className="space-header__name--code">{typedCode}</span>
