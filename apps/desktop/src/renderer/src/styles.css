@@ -1576,6 +1576,13 @@
   gap: var(--s-2);
 }
 
+/* A label and its control; the same gap as the editor's, so the popover's spacing is unchanged. */
+.status-editor__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
 .status-editor__field {
   position: relative;
   display: flex;
@@ -8671,18 +8678,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* My profile: the card is the live preview and the editor. */
+/* Beside the avatar only the name and the status; everything else starts on the
+   avatar buttons' line, so the profile reads as a header. */
 .profile-card__grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--s-4);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-3) var(--s-4);
 }
 
 /* The avatar is the button, so its ring matches the preview's r-2. */
 .profile-card__avatar-btn {
   position: relative;
   display: block;
-  flex-shrink: 0;
   padding: 0;
   border: none;
   border-radius: var(--r-2);
@@ -8696,17 +8703,27 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   box-shadow: 0 0 0 3px var(--who);
 }
 
-.profile-card__avatar {
+.profile-card__head {
+  align-self: center;
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  flex-shrink: 0;
+  min-width: 0;
+}
+
+.profile-card__avatar-actions,
+.profile-card__rest {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .profile-card__avatar-actions {
-  display: flex;
-  flex-direction: column;
   gap: var(--s-1);
+}
+
+.profile-card__rest {
+  gap: var(--s-3);
 }
 
 /* Read as the profile itself until pointed at: the field's fill shows on hover and
@@ -8724,18 +8741,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--panel);
 }
 
-/* A name is at most 32 characters and a status a short line; full-width fields read as empty bars. */
+/* A name is at most 32 characters; a full-width field reads as an empty bar. The
+   hint row's counter ends where the field does. */
 .profile-card__name,
-.profile-card .status-editor__field {
+.profile-card .settings-card__hint-row {
   max-width: 400px;
-}
-
-.profile-card__fields {
-  flex: 1 1 240px;
-  min-width: 240px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
 }
 
 .profile-card__name {
@@ -8747,38 +8757,26 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--person-ink);
 }
 
-/* One label style down the field column: Recent, Clear after, Accent. */
-.profile-card .status-editor__label,
-.profile-card__label {
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  color: var(--text-sub);
-}
-
-.profile-card__accent {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-2);
-}
-
-.profile-card__accent .color-picker {
-  margin-top: 0;
-}
-
-/* Content-width like every other segmented control in Settings, so the selected
-   segment's solid orange never outweighs the name. */
-.profile-card .status-editor .seg-group {
-  width: auto;
+/* The status field is as wide as its text, so the clear button sits right after it. */
+.profile-card .status-editor__field {
   align-self: flex-start;
+  max-width: 400px;
 }
 
-.profile-card .status-editor .seg-btn {
-  flex: none;
+.profile-card .status-editor__input {
+  field-sizing: content;
+  flex: 0 1 auto;
+  min-height: var(--h-2);
+  padding-left: calc(var(--s-1) + var(--h-1) + var(--s-1));
+  padding-right: var(--s-2);
 }
 
-/* The emoji sits inside the field like the clear button, so the status text and
-   the name share one left edge and one control height. */
+.profile-card .status-editor__clear {
+  position: static;
+  transform: none;
+}
+
+/* The emoji sits inside the field, so the status text and the name share one left edge. */
 .profile-card .status-editor__emoji {
   position: absolute;
   z-index: 1;
@@ -8794,9 +8792,29 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--veil-1);
 }
 
-.profile-card .status-editor__input {
-  min-height: var(--h-2);
-  padding-left: calc(var(--s-1) + var(--h-1) + var(--s-1));
+/* One label style down the column: Recent, Clear after, Accent. */
+.profile-card .status-editor__label,
+.profile-card__label {
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text-sub);
+}
+
+/* Content-width like every other segmented control in Settings, so the selected
+   segment's solid orange never outweighs the name. */
+.profile-card .status-editor__group,
+.profile-card__accent {
+  align-items: flex-start;
+}
+
+.profile-card__accent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.profile-card__accent .color-picker {
+  margin-top: 0;
 }
 
 /* Devices: input and output halves side by side once the card is wide enough. */

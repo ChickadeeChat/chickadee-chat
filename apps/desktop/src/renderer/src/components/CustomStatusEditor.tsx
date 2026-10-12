@@ -19,7 +19,17 @@ import {
  * Settings → My profile. One value, two entry points — the same shape the app
  * already uses for `customSignalingUrl`, and what keeps the two from drifting.
  */
-export function CustomStatusEditor(): React.JSX.Element {
+interface StatusEditorParts {
+  field: React.ReactNode;
+  /** Null while there are no recent statuses. */
+  recents: React.ReactNode;
+  expiry: React.ReactNode;
+}
+
+/** `children` lays the parts out itself (Settings spreads them across its profile card); without it they stack. */
+export function CustomStatusEditor({
+  children,
+}: { children?: (parts: StatusEditorParts) => React.ReactNode } = {}): React.JSX.Element {
   // The recents render as one-tap chips, most recent first.
   const { customStatus: status, customStatusExpiresAt: expiresAt, recentStatuses: recents } = useOwnCustomStatus();
   const [text, setText] = useState(status?.text ?? '');
@@ -63,91 +73,93 @@ export function CustomStatusEditor(): React.JSX.Element {
     }
   }
 
-  return (
-    <div className="status-editor">
-      <div className="status-editor__field">
+  const field = (
+    <div className="status-editor__field">
+      <button
+        type="button"
+        className="status-editor__emoji"
+        title={emoji ? 'Change status emoji' : 'Add a status emoji'}
+        aria-label={emoji ? 'Change status emoji' : 'Add a status emoji'}
+        onClick={(e) => setPickerAnchor(e.currentTarget.getBoundingClientRect())}
+      >
+        {emoji || <Smile size={16} />}
+      </button>
+      <input
+        ref={inputRef}
+        className="input status-editor__input"
+        value={text}
+        placeholder="What's up?"
+        aria-label="Custom status"
+        onChange={(e) => handleTextChange(e.target.value)}
+        onBlur={() => commit({ emoji, text, expiry })}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            commit({ emoji, text, expiry });
+            inputRef.current?.blur();
+          } else if (e.key === 'Escape') {
+            // Revert the draft, and stop the key here so the host popover /
+            // settings modal doesn't also close on the same press.
+            e.stopPropagation();
+            setText(status?.text ?? '');
+            setEmoji(status?.emoji ?? '');
+          }
+        }}
+      />
+      {(status || emoji || text) && (
         <button
           type="button"
-          className="status-editor__emoji"
-          title={emoji ? 'Change status emoji' : 'Add a status emoji'}
-          aria-label={emoji ? 'Change status emoji' : 'Add a status emoji'}
-          onClick={(e) => setPickerAnchor(e.currentTarget.getBoundingClientRect())}
+          className="icon-btn icon-btn--sm status-editor__clear"
+          title="Clear status"
+          aria-label="Clear status"
+          onClick={clear}
         >
-          {emoji || <Smile size={16} />}
+          <X size={14} />
         </button>
-        <input
-          ref={inputRef}
-          className="input status-editor__input"
-          value={text}
-          placeholder="What's up?"
-          aria-label="Custom status"
-          onChange={(e) => handleTextChange(e.target.value)}
-          onBlur={() => commit({ emoji, text, expiry })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              commit({ emoji, text, expiry });
-              inputRef.current?.blur();
-            } else if (e.key === 'Escape') {
-              // Revert the draft, and stop the key here so the host popover /
-              // settings modal doesn't also close on the same press.
-              e.stopPropagation();
-              setText(status?.text ?? '');
-              setEmoji(status?.emoji ?? '');
-            }
-          }}
-        />
-        {(status || emoji || text) && (
-          <button
-            type="button"
-            className="icon-btn icon-btn--sm status-editor__clear"
-            title="Clear status"
-            aria-label="Clear status"
-            onClick={clear}
-          >
-            <X size={14} />
-          </button>
-        )}
-      </div>
-
-      {recents.length > 0 && (
-        <>
-          <div className="status-editor__label">Recent</div>
-          <div className="status-editor__recents">
-            {recents.map((r) => {
-              const line = formatStatusLine(r.emoji, r.text);
-              return (
-                // The chip and its remove button are siblings inside a shared
-                // wrapper rather than nested: a <button> inside a <button> is
-                // invalid, and the inner one would never receive the click.
-                <span key={line} className="status-editor__chip-wrap">
-                  <button
-                    type="button"
-                    className="status-editor__chip"
-                    title={line}
-                    onClick={() => {
-                      setEmoji(r.emoji);
-                      setText(r.text);
-                      commit({ emoji: r.emoji, text: r.text, expiry });
-                    }}
-                  >
-                    {line}
-                  </button>
-                  <button
-                    type="button"
-                    className="status-editor__chip-remove"
-                    title="Forget this status"
-                    aria-label={`Forget the recent status ${line}`}
-                    onClick={() => removeRecentStatus(r)}
-                  >
-                    <X size={11} />
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-        </>
       )}
+    </div>
+  );
 
+  const recentsGroup = recents.length > 0 && (
+    <div className="status-editor__group">
+      <div className="status-editor__label">Recent</div>
+      <div className="status-editor__recents">
+        {recents.map((r) => {
+          const line = formatStatusLine(r.emoji, r.text);
+          return (
+            // The chip and its remove button are siblings inside a shared
+            // wrapper rather than nested: a <button> inside a <button> is
+            // invalid, and the inner one would never receive the click.
+            <span key={line} className="status-editor__chip-wrap">
+              <button
+                type="button"
+                className="status-editor__chip"
+                title={line}
+                onClick={() => {
+                  setEmoji(r.emoji);
+                  setText(r.text);
+                  commit({ emoji: r.emoji, text: r.text, expiry });
+                }}
+              >
+                {line}
+              </button>
+              <button
+                type="button"
+                className="status-editor__chip-remove"
+                title="Forget this status"
+                aria-label={`Forget the recent status ${line}`}
+                onClick={() => removeRecentStatus(r)}
+              >
+                <X size={11} />
+              </button>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const expiryGroup = (
+    <div className="status-editor__group">
       <div className="status-editor__label">
         Clear after
         {countdown && <span className="status-editor__countdown">{countdown} left</span>}
@@ -162,18 +174,35 @@ export function CustomStatusEditor(): React.JSX.Element {
         }}
         options={EXPIRY_CHOICES.map((c) => ({ value: c, label: EXPIRY_LABELS[c] }))}
       />
+    </div>
+  );
 
-      {pickerAnchor && (
-        <EmojiPickerPopover
-          anchorRect={pickerAnchor}
-          onSelectEmoji={(picked) => {
-            setEmoji(picked);
-            setPickerAnchor(null);
-            commit({ emoji: picked, text, expiry });
-          }}
-          onClose={() => setPickerAnchor(null)}
-        />
-      )}
+  const picker = pickerAnchor && (
+    <EmojiPickerPopover
+      anchorRect={pickerAnchor}
+      onSelectEmoji={(picked) => {
+        setEmoji(picked);
+        setPickerAnchor(null);
+        commit({ emoji: picked, text, expiry });
+      }}
+      onClose={() => setPickerAnchor(null)}
+    />
+  );
+
+  if (children) {
+    return (
+      <>
+        {children({ field, recents: recentsGroup || null, expiry: expiryGroup })}
+        {picker}
+      </>
+    );
+  }
+  return (
+    <div className="status-editor">
+      {field}
+      {recentsGroup}
+      {expiryGroup}
+      {picker}
     </div>
   );
 }

@@ -33,72 +33,77 @@ export function ProfileTab({
   return (
     <>
       <SettingsCard id="section-profile" wide className="profile-card">
-        <div className="profile-card__grid">
-          <div className="profile-card__avatar">
-            <button
-              type="button"
-              className="profile-card__avatar-btn"
-              onClick={() => setCropOpen(true)}
-              tabIndex={-1}
-              aria-hidden="true"
-              title={`${ROWS.avatarDataUrl.label}: click to change`}
-            >
-              <span
-                className="avatar-settings-preview"
-                style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
+        <CustomStatusEditor>
+          {({ field, recents, expiry }) => (
+            <div className="profile-card__grid">
+              <button
+                type="button"
+                className="profile-card__avatar-btn"
+                onClick={() => setCropOpen(true)}
+                tabIndex={-1}
+                aria-hidden="true"
+                title={`${ROWS.avatarDataUrl.label}: click to change`}
               >
-                {avatarDataUrl ? (
-                  <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
-                ) : (
-                  <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
-                    {initialOf(name)}
-                  </span>
-                )}
-              </span>
-            </button>
-            <div className="profile-card__avatar-actions">
-              <button type="button" className="seg-btn" onClick={() => setCropOpen(true)}>
-                {avatarDataUrl ? 'Change avatar' : 'Set avatar'}
+                <span
+                  className="avatar-settings-preview"
+                  style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
+                >
+                  {avatarDataUrl ? (
+                    <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
+                  ) : (
+                    <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
+                      {initialOf(name)}
+                    </span>
+                  )}
+                </span>
               </button>
-              {avatarDataUrl && (
-                <button type="button" className="seg-btn avatar-settings-remove" onClick={() => onChangeAvatar(null)}>
-                  Remove avatar
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="profile-card__fields">
-            <input
-              className="input profile-card__name"
-              style={{ '--who': selfColor } as React.CSSProperties}
-              aria-label={ROWS.displayName.label}
-              placeholder="Your name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onFocus={() => setNameFocused(true)}
-              onBlur={() => {
-                setNameFocused(false);
-                commitName();
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && commitName()}
-              maxLength={32}
-            />
-            {nameFocused && (
-              <div className="settings-card__hint-row">
-                <span className="hint">Shown to everyone in your Spaces.</span>
-                <span className="hint">{name.length}/32</span>
+              <div className="profile-card__head">
+                <input
+                  className="input profile-card__name"
+                  style={{ '--who': selfColor } as React.CSSProperties}
+                  aria-label={ROWS.displayName.label}
+                  placeholder="Your name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  onFocus={() => setNameFocused(true)}
+                  onBlur={() => {
+                    setNameFocused(false);
+                    commitName();
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && commitName()}
+                  maxLength={32}
+                />
+                {nameFocused && (
+                  <div className="settings-card__hint-row">
+                    <span className="hint">Shown to everyone in your Spaces.</span>
+                    <span className="hint">{name.length}/32</span>
+                  </div>
+                )}
+                {field}
               </div>
-            )}
-            <CustomStatusEditor />
-            <div className="profile-card__accent" role="group" aria-label={ROWS.accentColor.label}>
-              <span className="profile-card__label" title={ROWS.accentColor.hint}>
-                Accent
-              </span>
-              <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
+              <div className="profile-card__avatar-actions">
+                <button type="button" className="seg-btn" onClick={() => setCropOpen(true)}>
+                  {avatarDataUrl ? 'Change avatar' : 'Set avatar'}
+                </button>
+                {avatarDataUrl && (
+                  <button type="button" className="seg-btn avatar-settings-remove" onClick={() => onChangeAvatar(null)}>
+                    Remove avatar
+                  </button>
+                )}
+              </div>
+              <div className="profile-card__rest">
+                {recents}
+                {expiry}
+                <div className="profile-card__accent" role="group" aria-label={ROWS.accentColor.label}>
+                  <span className="profile-card__label" title={ROWS.accentColor.hint}>
+                    Accent
+                  </span>
+                  <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          )}
+        </CustomStatusEditor>
 
         {cropOpen && (
           <AvatarCropModal
