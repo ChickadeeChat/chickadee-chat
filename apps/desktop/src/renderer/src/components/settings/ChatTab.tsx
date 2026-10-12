@@ -36,6 +36,7 @@ export function ChatTab({
   const [chatTtsSpeakOwnMessages, onChangeChatTtsSpeakOwnMessages] = useSetting('chatTtsSpeakOwnMessages');
   const [chatTtsSpeakWhenFocused, onChangeChatTtsSpeakWhenFocused] = useSetting('chatTtsSpeakWhenFocused');
   const [customEmojis, setCustomEmojis] = useSetting('customEmojis');
+  const ttsOff = !chatEnabled || !chatTtsEnabled;
 
   return (
     <>
@@ -88,44 +89,43 @@ export function ChatTab({
           disabled={!chatEnabled}
         />
 
-        {chatEnabled && chatTtsEnabled && (
-          <>
-            <ToggleRow
-              row={ROWS.chatTtsSpeakOwnMessages}
-              value={chatTtsSpeakOwnMessages}
-              onChange={onChangeChatTtsSpeakOwnMessages}
-            />
+        <ToggleRow
+          row={ROWS.chatTtsSpeakOwnMessages}
+          value={chatTtsSpeakOwnMessages}
+          onChange={onChangeChatTtsSpeakOwnMessages}
+          disabled={ttsOff}
+        />
 
-            <ToggleRow
-              row={ROWS.chatTtsSpeakWhenFocused}
-              value={chatTtsSpeakWhenFocused}
-              onChange={onChangeChatTtsSpeakWhenFocused}
-            />
+        <ToggleRow
+          row={ROWS.chatTtsSpeakWhenFocused}
+          value={chatTtsSpeakWhenFocused}
+          onChange={onChangeChatTtsSpeakWhenFocused}
+          disabled={ttsOff}
+        />
 
-            <ToggleRow
-              row={ROWS.chatTtsSpeakName}
-              value={chatTtsSpeakName}
-              onChange={onChangeChatTtsSpeakName}
-            />
+        <ToggleRow
+          row={ROWS.chatTtsSpeakName}
+          value={chatTtsSpeakName}
+          onChange={onChangeChatTtsSpeakName}
+          disabled={ttsOff}
+        />
 
-            <SettingsRow row={ROWS.voicePreference}>
-              <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-                <CustomSelect
-                  value={voicePreference}
-                  onChange={onChangeVoicePreference}
-                  options={[
-                    { value: '', label: 'System Default' },
-                    ...VOICE_GROUPS.map((c) => ({ value: c.id, label: c.label })),
-                  ]}
-                  className="settings-device-select"
-                />
-                <button className="seg-btn" onClick={() => previewVoice(voicePreference)}>
-                  Test
-                </button>
-              </div>
-            </SettingsRow>
-          </>
-        )}
+        <SettingsRow row={ROWS.voicePreference} disabled={ttsOff}>
+          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+            <CustomSelect
+              value={voicePreference}
+              onChange={onChangeVoicePreference}
+              options={[
+                { value: '', label: 'System Default' },
+                ...VOICE_GROUPS.map((c) => ({ value: c.id, label: c.label })),
+              ]}
+              className="settings-device-select"
+            />
+            <button className="seg-btn" onClick={() => previewVoice(voicePreference)}>
+              Test
+            </button>
+          </div>
+        </SettingsRow>
       </SettingsCard>
 
       <SettingsCardStack>

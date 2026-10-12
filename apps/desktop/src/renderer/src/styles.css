@@ -8765,14 +8765,26 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .devices-card__meter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
 }
 
+/* The track takes the volume slider's width and column under it, so a button whose
+   label changes (Hear myself / Stop) moves only the status text, never the bar. */
 .devices-card__meter .mic-meter {
+  display: contents;
+}
+
+.devices-card__meter .mic-meter__label {
+  order: 1;
   flex: 1;
-  min-width: 0;
-  margin-top: 0;
+  text-align: left;
+}
+
+.devices-card__meter .mic-meter__track {
+  order: 2;
+  flex: 0 0 220px;
 }
 
 .sfx-cue-grid {
