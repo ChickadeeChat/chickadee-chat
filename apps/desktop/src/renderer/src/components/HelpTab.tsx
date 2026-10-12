@@ -46,8 +46,8 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     items: [
       ['Send files', 'Drop files onto a name in Users, or use the send button that appears on hover. Up to 32 at once.'],
       ['Trusted senders', 'Right-click someone → Trusted File Sender to accept their files without a prompt.'],
-      ['Shared folder', 'Share a folder in Settings → File Sharing; others browse it from the folder button on your name.'],
-      ['Speed limits', 'Cap upload and download speed in Settings → File Sharing.'],
+      ['Shared folder', 'Share a folder in Settings → File sharing; others browse it from the folder button on your name.'],
+      ['Speed limits', 'Cap upload and download speed in Settings → File sharing.'],
     ],
   },
   {
@@ -74,8 +74,8 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     items: [
       ['Mini sidebar', 'Drag the sidebar edge narrow, or double-click it.'],
       ['Compact dock', 'The collapse button in the title bar shrinks the app to just the sidebar.'],
-      ['Panels', 'Drag the edges of the sidebar, chat and soundboard to resize them. Choose their sides in Settings → User Interface.'],
-      ['Backup', 'Export or import all your settings in Settings → App Settings.'],
+      ['Panels', 'Drag the edges of the sidebar, chat and soundboard to resize them. Choose their sides in Settings → User interface.'],
+      ['Backup', 'Export or import all your settings in Settings → System.'],
     ],
   },
 ];

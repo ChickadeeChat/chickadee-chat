@@ -195,7 +195,7 @@ const RECIPES: Record<SfxType, Tone[]> = {
 };
 
 /**
- * Which cues each customizable Settings → Sound Effects toggle-group row
+ * Which cues each customizable Settings → Sound effects toggle-group row
  * covers — one local custom sound file (see lib/customSfxPlayer.ts) can
  * replace every cue in its group at once. Must cover every SfxType exactly
  * once (checked in sfx.test.ts) so a future cue addition can't silently fall

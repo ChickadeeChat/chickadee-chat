@@ -1569,16 +1569,15 @@
 
 /* ── Custom status editor ─────────────────────────────────── */
 /* One component, two hosts: the sidebar avatar popover and Settings → My
-   Profile. Sized to the narrower of the two (the 264px popover); the settings
-   pane just doesn't stretch it. */
+   profile. It fills whichever container it sits in. */
 .status-editor {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  max-width: 320px;
 }
 
 .status-editor__field {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--s-1);
@@ -1609,12 +1608,16 @@
 .status-editor__input {
   flex: 1;
   min-width: 0;
-  padding: var(--s-1) var(--s-2);
+  padding: var(--s-1) calc(var(--s-1) + var(--h-1) + var(--s-1)) var(--s-1) var(--s-2);
   font-size: var(--fs-1);
 }
 
+/* Inside the input's right end, so the field keeps the row's full width. */
 .status-editor__clear {
-  flex-shrink: 0;
+  position: absolute;
+  top: 50%;
+  right: var(--s-1);
+  transform: translateY(-50%);
 }
 
 .status-editor__label {
@@ -7121,20 +7124,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   pointer-events: none;
 }
 
-/* A nested row with a `leading` control cluster (SfxCueRow's per-cue custom-
-   sound buttons) trades the plain inset for real interactive space. */
-.settings-row--wide {
-  padding-left: 0;
-}
-
-.settings-row__leading {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  flex-shrink: 0;
-  min-width: 84px;
-}
-
 /* Layout/dimensions for select dropdowns in settings. */
 .settings-select,
 .settings-device-select {
@@ -8229,7 +8218,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .settings-slider-labels__center--default {
-  color: var(--green);
+  color: var(--text);
+  font-weight: var(--fw-2);
   opacity: 1;
 }
 
@@ -8604,7 +8594,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .settings-card-stack > .settings-card {
+  flex: none;
+}
+
+.settings-card-stack > .settings-card:last-child {
   flex: 1 1 auto;
+}
+
+.settings-card__hint-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
 }
 
 .settings-card__head {
@@ -8669,30 +8669,49 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-3);
 }
 
-/* Profile identity hero. The container sits on the body, not the card: the card
-   holds the avatar crop modal, and containment would trap its position: fixed. */
-.identity-hero__body {
-  container-type: inline-size;
-}
-
-.identity-hero__grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--s-4);
-  align-items: center;
-}
-
-@container (max-width: 480px) {
-  .identity-hero__grid {
-    grid-template-columns: 1fr;
-  }
-}
-
+/* Profile identity hero. */
 .identity-hero__preview {
   display: flex;
   align-items: center;
   gap: var(--s-4);
   min-width: 0;
+}
+
+.identity-hero__avatar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  flex-shrink: 0;
+}
+
+/* The avatar is the button, so its ring matches the preview's r-2. */
+.identity-hero__avatar-btn {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-2);
+  background: none;
+  cursor: pointer;
+}
+
+/* Always visible: a hover-only badge would hide the affordance. */
+.identity-hero__avatar-btn .identity-hero__avatar-badge {
+  position: absolute;
+  right: var(--s-1);
+  bottom: var(--s-1);
+  display: grid;
+  place-items: center;
+  width: var(--h-1);
+  height: var(--h-1);
+  border-radius: var(--r-1);
+  background: var(--float);
+  color: var(--text);
+}
+
+.identity-hero__avatar-btn:hover .identity-hero__avatar-badge {
+  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--float);
 }
 
 .identity-hero__preview .avatar-settings-preview {
@@ -8730,13 +8749,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   white-space: nowrap;
 }
 
-.identity-hero__fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  min-width: 0;
-}
-
 /* Devices: input and output halves side by side once the card is wide enough. */
 .devices-card {
   display: grid;
@@ -8766,7 +8778,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .sfx-cue-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: var(--s-3);
+  gap: var(--s-3) var(--s-6);
+  align-items: start;
+}
+
+.sfx-cue-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
 }
 
 /* An unbounded list inside a card scrolls instead of stretching it. */
@@ -9838,6 +9857,10 @@ body.room-dragging * {
   border-radius: var(--r-2);
   width: fit-content;
   max-width: 100%;
+}
+
+#section-accent .color-picker {
+  width: 100%;
 }
 
 .accent-swatches {

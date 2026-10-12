@@ -5,10 +5,10 @@ import type { TabId } from './types';
 // sidebar lists these sections, and search reads both, so none can drift.
 
 export const TAB_LABELS: Record<TabId, string> = {
-  profile: 'My Profile', audio: 'Voice & Audio', video: 'Video',
-  sfx: 'Sound Effects', chat: 'Chat', reactions: 'Reactions', ui: 'User Interface',
-  app: 'App Settings', keybindings: 'Keybindings', soundboard: 'Soundboard',
-  connection: 'Connection', notifications: 'Notifications', files: 'File Sharing',
+  profile: 'My profile', audio: 'Voice & audio', video: 'Video',
+  sfx: 'Sound effects', chat: 'Chat', reactions: 'Reactions', ui: 'User interface',
+  app: 'System', keybindings: 'Keybindings', soundboard: 'Soundboard',
+  connection: 'Connection', notifications: 'Notifications', files: 'File sharing',
 };
 
 type SettingKey = keyof PersistedSettings;
@@ -154,7 +154,7 @@ export const ROWS = declareRows({
   avatarDataUrl: { tab: 'profile', section: 'section-identity', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
   accentColor: { tab: 'profile', section: 'section-accent', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'], keys: ['customColors'] },
   rememberRecentStatuses: { tab: 'profile', section: 'section-status', label: 'Remember recent statuses', hint: 'Offer previously used statuses as quick one-tap choices.', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'], keys: ['recentCustomStatuses'] },
-  autoIdleMinutes: { tab: 'profile', section: 'section-status', label: 'Go idle automatically', hint: 'Automatically sets status to Idle after inactivity. Manual status and Do Not Disturb are preserved.', keywords: ['auto idle', 'idle', 'away', 'afk', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
+  autoIdleMinutes: { tab: 'profile', section: 'section-status', label: 'Go idle automatically', hint: "Sets you to Idle when you're away. A status you set yourself, and Do Not Disturb, stay.", keywords: ['auto idle', 'idle', 'away', 'afk', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
 
   inputDeviceId: { tab: 'audio', section: 'section-devices', label: 'Input device (microphone)', hint: 'Select your active microphone.', keywords: ['microphone', 'mic', 'input', 'device', 'test microphone', 'test', 'check', 'hear myself', 'loopback', 'audio test'] },
   micVolume: { tab: 'audio', section: 'section-devices', label: 'Mic volume', hint: 'Input level for your microphone. Values above 100% boost gain.', keywords: ['gain', 'volume', 'boost', 'mic level'] },

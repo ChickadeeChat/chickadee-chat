@@ -9,7 +9,7 @@ import type { ROWS } from './settingsRows';
 
 /**
  * A ToggleRow for one customizable SFX cue group, with "Choose file" /
- * "Preview" / "Reset" icon buttons in the row's (widened) left gutter —
+ * "Preview" / "Reset" icon buttons before the toggle —
  * Preview/Reset only appear once a custom sound is set for this slot. The
  * row's id is the group's toggle, and the slot follows from it.
  */
@@ -23,46 +23,40 @@ export function SfxCueRow({ row }: { row: (typeof ROWS)[CueSettingKey] }): React
   const disabled = !sfxEnabled;
   const { label } = row;
   return (
-    <SettingsRow
-      row={row}
-      disabled={disabled}
-      nested
-      leading={
+    <SettingsRow row={row} disabled={disabled}>
+      <div className="sfx-cue-actions">
+      <button
+        className="icon-btn icon-btn--sm"
+        title="Choose a custom sound"
+        aria-label={`Choose a custom sound for ${label}`}
+        onClick={() => chooseCustomSfx(slot)}
+        disabled={disabled || busy}
+      >
+        <FolderOpen size={14} />
+      </button>
+      {hasCustom && (
         <>
           <button
             className="icon-btn icon-btn--sm"
-            title="Choose a custom sound"
-            aria-label={`Choose a custom sound for ${label}`}
-            onClick={() => chooseCustomSfx(slot)}
-            disabled={disabled || busy}
+            title="Preview"
+            aria-label={`Preview the custom sound for ${label}`}
+            onClick={() => previewCustomSfx(slot)}
+            disabled={disabled}
           >
-            <FolderOpen size={14} />
+            <Play size={14} />
           </button>
-          {hasCustom && (
-            <>
-              <button
-                className="icon-btn icon-btn--sm"
-                title="Preview"
-                aria-label={`Preview the custom sound for ${label}`}
-                onClick={() => previewCustomSfx(slot)}
-                disabled={disabled}
-              >
-                <Play size={14} />
-              </button>
-              <button
-                className="icon-btn icon-btn--sm"
-                title="Reset to default sound"
-                aria-label={`Reset ${label} to the default sound`}
-                onClick={() => resetCustomSfx(slot)}
-                disabled={disabled}
-              >
-                <RotateCcw size={14} />
-              </button>
-            </>
-          )}
+          <button
+            className="icon-btn icon-btn--sm"
+            title="Reset to default sound"
+            aria-label={`Reset ${label} to the default sound`}
+            onClick={() => resetCustomSfx(slot)}
+            disabled={disabled}
+          >
+            <RotateCcw size={14} />
+          </button>
         </>
-      }
-    >
+      )}
+      </div>
       <Toggle on={value} onClick={() => onChange(!value)} />
     </SettingsRow>
   );

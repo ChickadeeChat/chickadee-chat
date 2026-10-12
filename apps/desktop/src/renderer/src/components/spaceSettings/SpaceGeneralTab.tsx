@@ -18,7 +18,7 @@ interface SpaceGeneralTabProps {
   isLive: boolean;
   name: string;
   setName: (name: string) => void;
-  /** Commits the name draft (blur / Enter), like Settings → Profile's display name. */
+  /** Commits the name draft (blur / Enter), like Settings → My profile's display name. */
   commitName: () => void;
   onEdit: (edit: SpaceEdit) => void;
   onClaimOwnership: (spaceId: string) => void;

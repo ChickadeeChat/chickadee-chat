@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Pencil } from 'lucide-react';
 import { AvatarCropModal } from '../AvatarCropModal';
 import { contrastInk, SELF_COLOR } from '../../lib/userColors';
 import { initialOf } from '../../lib/initialOf';
@@ -36,10 +37,16 @@ export function ProfileTab({
   return (
     <>
       <SettingsCard id="section-identity" wide className="identity-hero">
-        <div className="identity-hero__body">
-          <div className="identity-hero__grid">
-            <div className="identity-hero__preview">
-              <div
+        <div className="identity-hero__preview">
+          <div className="identity-hero__avatar">
+            <button
+              type="button"
+              className="identity-hero__avatar-btn"
+              onClick={() => setCropOpen(true)}
+              aria-label={avatarDataUrl ? 'Change avatar' : 'Set avatar'}
+              title={`${ROWS.avatarDataUrl.label}: click to change`}
+            >
+              <span
                 className="avatar-settings-preview"
                 style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
               >
@@ -50,30 +57,25 @@ export function ProfileTab({
                     {initialOf(name)}
                   </span>
                 )}
-              </div>
-              <div className="identity-hero__who">
-                <span
-                  className={`identity-hero__name${name ? '' : ' identity-hero__name--empty'}`}
-                  style={{ '--who': selfColor } as React.CSSProperties}
-                >
-                  {name || 'Your name'}
-                </span>
-                {statusLine && <span className="identity-hero__status">{statusLine}</span>}
-              </div>
-            </div>
-            <div className="identity-hero__fields">
-              <span className="settings-row__label">{ROWS.avatarDataUrl.label}</span>
-              <div className="avatar-settings-actions">
-                <button className="seg-btn" onClick={() => setCropOpen(true)}>
-                  {avatarDataUrl ? 'Change Avatar' : 'Set Avatar'}
-                </button>
-                {avatarDataUrl && (
-                  <button className="seg-btn avatar-settings-remove" onClick={() => onChangeAvatar(null)}>
-                    Remove
-                  </button>
-                )}
-              </div>
-            </div>
+              </span>
+              <span className="identity-hero__avatar-badge" aria-hidden="true">
+                <Pencil size={12} />
+              </span>
+            </button>
+            {avatarDataUrl && (
+              <button type="button" className="btn btn--ghost identity-hero__remove" onClick={() => onChangeAvatar(null)}>
+                Remove
+              </button>
+            )}
+          </div>
+          <div className="identity-hero__who">
+            <span
+              className={`identity-hero__name${name ? '' : ' identity-hero__name--empty'}`}
+              style={{ '--who': selfColor } as React.CSSProperties}
+            >
+              {name || 'Your name'}
+            </span>
+            {statusLine && <span className="identity-hero__status">{statusLine}</span>}
           </div>
         </div>
         {cropOpen && (
@@ -98,6 +100,10 @@ export function ProfileTab({
             onKeyDown={(e) => e.key === 'Enter' && commitName()}
             maxLength={32}
           />
+          <div className="settings-card__hint-row">
+            <span className="hint">Shown to everyone in your Spaces.</span>
+            <span className="hint">{name.length}/32</span>
+          </div>
         </SettingsCard>
 
         <SettingsCard id="section-accent">
