@@ -78,7 +78,8 @@ export function SettingsShell({
 
         <div className="settings-sidebar">{sidebar}</div>
 
-        <div className="settings-content__fade edge-fade edge-fade--fill">
+        {/* Keyed by tab: each one opens at its top, its fades driven by its own scroll, never the last tab's. */}
+        <div key={title} className="settings-content__fade edge-fade edge-fade--fill">
           <div className="settings-content__body edge-fade__scroll">
             <div className="settings-grid">{children}</div>
           </div>
