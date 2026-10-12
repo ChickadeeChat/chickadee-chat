@@ -94,6 +94,33 @@ describe('SpaceSettingsModal — Sidebar Delete/Leave action', () => {
   });
 });
 
+describe('SpaceSettingsModal — text fields', () => {
+  it('shows a rename that lands while open, and saves a join secret alone', () => {
+    const onEdit = vi.fn();
+    const { rerender } = render(<SpaceSettingsModal {...baseProps} onEdit={onEdit} />);
+    rerender(<SpaceSettingsModal {...baseProps} onEdit={onEdit} space={{ ...space, name: 'Renamed' }} />);
+    expect((screen.getByLabelText('Space name') as HTMLInputElement).value).toBe('Renamed');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Connection' }));
+    const secret = screen.getByLabelText('Join secret');
+    fireEvent.change(secret, { target: { value: 'hunter2' } });
+    fireEvent.blur(secret);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith({ joinSecret: 'hunter2' });
+  });
+
+  it('refuses a signaling URL under its message without editing', () => {
+    const onEdit = vi.fn();
+    render(<SpaceSettingsModal {...baseProps} onEdit={onEdit} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Connection' }));
+    const url = screen.getByLabelText('Signaling server URL');
+    fireEvent.change(url, { target: { value: 'http://nope' } });
+    fireEvent.blur(url);
+    expect(screen.getByText(/wss:\/\/example\.com/)).toBeTruthy();
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+});
+
 describe('SpaceSettingsModal — Claim ownership', () => {
   const unowned = { ...space, ownerId: null };
 

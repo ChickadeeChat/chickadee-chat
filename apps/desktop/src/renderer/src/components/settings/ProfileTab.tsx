@@ -4,6 +4,7 @@ import { AvatarCropModal } from '../AvatarCropModal';
 import { contrastInk, SELF_COLOR } from '../../lib/userColors';
 import { initialOf } from '../../lib/initialOf';
 import { ColorPicker } from '../ColorPicker';
+import { useDraft } from '../../hooks/useDraft';
 import { useSetting } from '../../hooks/useSetting';
 import { SelectRow } from './SelectRow';
 import { SettingsCard } from './SettingsCard';
@@ -14,19 +15,13 @@ import { ROWS } from './settingsRows';
 import { RoleStar } from '../RoleStar';
 
 interface ProfileTabProps {
-  name: string;
-  setName: (name: string) => void;
-  commitName: () => void;
   isOwner?: boolean;
 }
 
-export function ProfileTab({
-  name,
-  setName,
-  commitName,
-  isOwner,
-}: ProfileTabProps): React.JSX.Element {
+export function ProfileTab({ isOwner }: ProfileTabProps): React.JSX.Element {
   const selfColor = useSelfColor();
+  const [displayName, saveName] = useSetting('displayName');
+  const name = useDraft(displayName, saveName);
   const [cropOpen, setCropOpen] = useState(false);
   const [avatarDataUrl, onChangeAvatar] = useSetting('avatarDataUrl');
   const [accentColor, onChangeAccent] = useSetting('accentColor');
@@ -48,7 +43,7 @@ export function ProfileTab({
                     <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
                   ) : (
                     <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
-                      {initialOf(name)}
+                      {initialOf(name.inputProps.value)}
                     </span>
                   )}
                 </span>
@@ -82,10 +77,7 @@ export function ProfileTab({
                     style={{ '--who': selfColor } as React.CSSProperties}
                     aria-label={ROWS.displayName.label}
                     placeholder="Your name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    onBlur={commitName}
-                    onKeyDown={(e) => e.key === 'Enter' && commitName()}
+                    {...name.inputProps}
                     maxLength={32}
                   />
                   {isOwner && <RoleStar role="owner" />}

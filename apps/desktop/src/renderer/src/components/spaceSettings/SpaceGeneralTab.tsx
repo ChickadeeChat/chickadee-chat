@@ -6,6 +6,7 @@ import {
 } from '@chickadee/shared';
 import { AvatarCropModal } from '../AvatarCropModal';
 import { ColorPicker } from '../ColorPicker';
+import { useDraft } from '../../hooks/useDraft';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
 import { SELF_COLOR, resolveAccentColor } from '../../lib/userColors';
@@ -16,10 +17,6 @@ interface SpaceGeneralTabProps {
   space: SpaceInfo;
   isOwner: boolean;
   isLive: boolean;
-  name: string;
-  setName: (name: string) => void;
-  /** Commits the name draft (blur / Enter), like Settings → My profile's display name. */
-  commitName: () => void;
   onEdit: (edit: SpaceEdit) => void;
   onClaimOwnership: (spaceId: string) => void;
 }
@@ -29,12 +26,10 @@ export function SpaceGeneralTab({
   space,
   isOwner,
   isLive,
-  name,
-  setName,
-  commitName,
   onEdit,
   onClaimOwnership,
 }: SpaceGeneralTabProps): React.JSX.Element {
+  const name = useDraft(space.name, (next) => onEdit({ name: next }));
   const [bannerCropOpen, setBannerCropOpen] = useState(false);
 
   // Both write the Space record, so `space` is the ground truth one render
@@ -71,10 +66,7 @@ export function SpaceGeneralTab({
           <input
             className="input"
             aria-label="Space name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={commitName}
-            onKeyDown={(e) => e.key === 'Enter' && commitName()}
+            {...name.inputProps}
             placeholder="Enter new space name"
             maxLength={MAX_DISPLAY_NAME_LEN}
             disabled={!isOwner}

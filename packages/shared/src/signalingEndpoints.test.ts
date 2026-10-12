@@ -7,7 +7,18 @@ import {
   normalizeEndpoint,
   parseEndpointList,
   resolveEndpoints,
+  signalingUrlError,
 } from './signalingEndpoints';
+
+describe('signalingUrlError', () => {
+  it('passes empty (the default server) and usable addresses', () => {
+    for (const ok of ['', '  ', 'ws://a:1', '192.168.1.50:8080']) expect(signalingUrlError(ok)).toBeNull();
+  });
+
+  it('explains a refused address', () => {
+    expect(signalingUrlError('http://x')).toBe('Enter a WebSocket address, e.g. ws://192.168.1.50:8080 or wss://example.com');
+  });
+});
 
 describe('normalizeEndpoint', () => {
   it('accepts ws and wss URLs', () => {

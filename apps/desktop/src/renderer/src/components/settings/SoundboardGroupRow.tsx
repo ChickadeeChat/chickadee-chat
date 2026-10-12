@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import { ChevronDown, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
+import { useDraft } from '../../hooks/useDraft';
 import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import { addFiles, renameGroup, toggleGroup } from '../../lib/soundboardLibrary';
 import { contextMenuAnchor } from '../ContextMenu';
@@ -58,24 +58,7 @@ export function GroupGroup({
   ...rowContext
 }: GroupGroupProps): React.JSX.Element {
   const { adding } = useSoundboardLibraryStatus();
-  const [name, setName] = useState(group.name);
-
-  // Follows confirmed renames, incl. this device's own once the main-process round trip lands.
-  useEffect(() => {
-    setName(group.name);
-  }, [group.name]);
-
-  function commitRename(): void {
-    const trimmed = name.trim();
-    if (trimmed && trimmed !== group.name) renameGroup(group.id, trimmed);
-    else setName(group.name);
-    onRenameGroup(false);
-  }
-
-  function cancelRename(): void {
-    setName(group.name);
-    onRenameGroup(false);
-  }
+  const name = useDraft(group.name, (next) => renameGroup(group.id, next), { onSettle: () => onRenameGroup(false) });
 
   // Derived from the clips, never stored, so the switch cannot disagree with them.
   // Never disabled by the cap: main fills as many as fit and reports the rest.
@@ -129,16 +112,10 @@ export function GroupGroup({
         {renaming ? (
           <input
             className="input mod-row__select"
-            value={name}
+            {...name.inputProps}
             disabled={disabled}
             autoFocus
             onFocus={(e) => e.target.select()}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={commitRename}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-              else if (e.key === 'Escape') cancelRename();
-            }}
           />
         ) : (
           <span className="soundboard-manager__group-name" title={group.name} onClick={() => onToggleCollapse()}>

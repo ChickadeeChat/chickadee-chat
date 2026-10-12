@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
-import { normalizeEndpoint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import type { SpaceInfo, SpaceSwitch } from '@chickadee/shared';
 import { ConfirmButton } from './ConfirmButton';
 import type { SpaceEdit } from '../lib/spaceSync';
 import { SettingsNav, SettingsShell } from './settings/SettingsShell';
@@ -60,41 +60,7 @@ export function SpaceSettingsModal({
   onDeleteSpace,
 }: SpaceSettingsModalProps): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<SpaceTabId>('general');
-  const [name, setName] = useState(space.name);
-  const [customSignalingUrl, setCustomSignalingUrl] = useState(space.customSignalingUrl ?? '');
-  const [joinSecret, setJoinSecret] = useState(space.joinSecret ?? '');
-  const [urlError, setUrlError] = useState<string | null>(null);
-
   const isOwner = space.ownerId === myUserId;
-
-  // The three text fields commit together, as one edit, so they live here
-  // rather than in their tabs, and a draft survives a tab switch. The drafts
-  // stay in place either way; a commit is what a blur or Enter buys.
-  function commit(): void {
-    const trimmedName = name.trim() || space.name;
-    const url = customSignalingUrl.trim();
-    const secret = joinSecret.trim();
-
-    // '' is meaningful (back to the app default), so only a non-empty value has
-    // to parse. A refused URL leaves the bad draft on screen under its reason
-    // and commits the OTHER two against the stored value, rather than pointing
-    // the whole Space at an address that can't be reached.
-    const urlOk = !url || Boolean(normalizeEndpoint(url));
-    setUrlError(
-      urlOk ? null : 'Enter a WebSocket address, e.g. ws://192.168.1.50:8080 or wss://example.com',
-    );
-    const nextUrl = urlOk ? url : space.customSignalingUrl ?? '';
-
-    setName(trimmedName);
-    if (
-      trimmedName === space.name &&
-      nextUrl === (space.customSignalingUrl ?? '') &&
-      secret === (space.joinSecret ?? '')
-    ) {
-      return;
-    }
-    onEdit({ name: trimmedName, customSignalingUrl: nextUrl, joinSecret: secret });
-  }
 
   const tabs: { id: SpaceTabId; icon: typeof Sliders }[] = [
     { id: 'general', icon: Sliders },
@@ -146,9 +112,6 @@ export function SpaceSettingsModal({
           space={space}
           isOwner={isOwner}
           isLive={isLive}
-          name={name}
-          setName={setName}
-          commitName={commit}
           onEdit={onEdit}
           onClaimOwnership={onClaimOwnership}
         />
@@ -168,15 +131,10 @@ export function SpaceSettingsModal({
       )}
       {activeTab === 'connection' && (
         <SpaceConnectionTab
-          customSignalingUrl={customSignalingUrl}
-          setCustomSignalingUrl={setCustomSignalingUrl}
-          joinSecret={joinSecret}
-          setJoinSecret={setJoinSecret}
-          commit={commit}
-          urlError={urlError}
+          space={space}
           isOwner={isOwner}
           isLive={isLive}
-          fallbackSignalingUrls={space.fallbackSignalingUrls ?? []}
+          onEdit={onEdit}
           onSaveFallbacks={onSaveFallbacks}
         />
       )}

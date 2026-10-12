@@ -6,6 +6,7 @@ import type { ChatIdentity, ChatMessage } from '../../lib/chatTypes';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { patchThreadPref, type WhisperThread, type Whispers } from '../../hooks/useWhispers';
 import { ConfirmButton } from '../ConfirmButton';
+import { useDraft } from '../../hooks/useDraft';
 import { useSetting } from '../../hooks/useSetting';
 import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 import { contrastInk, userColor } from '../../lib/userColors';
@@ -149,6 +150,10 @@ interface ThreadRowProps {
 
 function ThreadRow({ thread, identities, prefs, spaceId, renaming, onOpen, onMenu, onRenameDone, onClose }: ThreadRowProps): React.JSX.Element {
   const pref = prefs[threadPrefKey(spaceId, thread.key)];
+  const rename = useDraft(pref?.name ?? '', (next) => patchThreadPref(spaceId, thread.key, { name: next }), {
+    allowEmpty: true,
+    onSettle: onRenameDone,
+  });
   const faces = thread.members.map((id) => memberFace(id, thread.messages, identities));
   const names = faces.map((f) => f.name).join(', ');
   const last = thread.messages[thread.messages.length - 1]!;
@@ -169,19 +174,13 @@ function ThreadRow({ thread, identities, prefs, spaceId, renaming, onOpen, onMen
           <input
             className="input whisper-row__rename"
             autoFocus
-            defaultValue={pref?.name ?? ''}
+            {...rename.inputProps}
             placeholder={names}
             maxLength={40}
             onClick={(e) => e.stopPropagation()}
-            onBlur={onRenameDone}
             onKeyDown={(e) => {
               e.stopPropagation();
-              if (e.key === 'Enter') {
-                patchThreadPref(spaceId, thread.key, { name: e.currentTarget.value.trim() });
-                onRenameDone();
-              } else if (e.key === 'Escape') {
-                onRenameDone();
-              }
+              rename.inputProps.onKeyDown(e);
             }}
           />
         ) : (

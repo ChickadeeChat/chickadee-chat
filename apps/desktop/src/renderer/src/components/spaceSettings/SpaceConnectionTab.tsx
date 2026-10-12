@@ -1,19 +1,15 @@
+import { signalingUrlError, type SpaceInfo } from '@chickadee/shared';
+import { useDraft } from '../../hooks/useDraft';
+import type { SpaceEdit } from '../../lib/spaceSync';
 import { FallbackServerList } from './FallbackServerList';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
 
 interface SpaceConnectionTabProps {
-  customSignalingUrl: string;
-  setCustomSignalingUrl: (url: string) => void;
-  joinSecret: string;
-  setJoinSecret: (secret: string) => void;
-  /** Commits the drafts on blur / Enter. */
-  commit: () => void;
-  /** Why the last commit refused the URL draft, if it did. */
-  urlError: string | null;
+  space: SpaceInfo;
   isOwner: boolean;
   isLive: boolean;
-  fallbackSignalingUrls: string[];
+  onEdit: (edit: SpaceEdit) => void;
   onSaveFallbacks: (urls: string[]) => void;
 }
 
@@ -24,35 +20,33 @@ interface SpaceConnectionTabProps {
  * while the usual signaling server is down.
  */
 export function SpaceConnectionTab({
-  customSignalingUrl,
-  setCustomSignalingUrl,
-  joinSecret,
-  setJoinSecret,
-  commit,
-  urlError,
+  space,
   isOwner,
   isLive,
-  fallbackSignalingUrls,
+  onEdit,
   onSaveFallbacks,
 }: SpaceConnectionTabProps): React.JSX.Element {
+  const url = useDraft(space.customSignalingUrl ?? '', (next) => onEdit({ customSignalingUrl: next }), {
+    allowEmpty: true,
+    validate: signalingUrlError,
+  });
+  const secret = useDraft(space.joinSecret ?? '', (next) => onEdit({ joinSecret: next }), { allowEmpty: true });
+
   return (
     <>
       <SettingsCard id="space-section-signaling" title="Signaling">
         <SettingsRow
           label="Signaling server"
           hint={
-            urlError ??
+            url.error ??
             'Leave blank to use the default public server. Anyone in the Space can change this, and it applies immediately without needing a working signaling server.'
           }
         >
           <input
             className="input"
             aria-label="Signaling server URL"
-            value={customSignalingUrl}
+            {...url.inputProps}
             placeholder="Default signaling server"
-            onChange={(e) => setCustomSignalingUrl(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => e.key === 'Enter' && commit()}
           />
         </SettingsRow>
 
@@ -64,18 +58,15 @@ export function SpaceConnectionTab({
             className="input"
             type="password"
             aria-label="Join secret"
-            value={joinSecret}
+            {...secret.inputProps}
             placeholder="Leave blank for public servers"
-            onChange={(e) => setJoinSecret(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => e.key === 'Enter' && commit()}
           />
         </SettingsRow>
       </SettingsCard>
 
       <SettingsCard id="space-section-backups" title="Backup servers">
         <FallbackServerList
-          urls={fallbackSignalingUrls}
+          urls={space.fallbackSignalingUrls ?? []}
           onChange={onSaveFallbacks}
           canEdit={isOwner}
           isLive={isLive}

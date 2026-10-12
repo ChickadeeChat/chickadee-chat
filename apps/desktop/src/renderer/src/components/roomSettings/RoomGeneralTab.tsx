@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import {
   MAX_PEERS_HYBRID,
@@ -8,6 +7,7 @@ import {
   type Room,
   type RoomFeature,
 } from '@chickadee/shared';
+import { useDraft } from '../../hooks/useDraft';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import type { RoomPatch } from '../../lib/rooms';
 import { ConfirmButton } from '../ConfirmButton';
@@ -46,19 +46,9 @@ export function RoomGeneralTab({
   onToggleFeature,
   onClearChat,
 }: RoomGeneralTabProps): React.JSX.Element {
-  const [name, setName] = useState(room.label);
+  const name = useDraft(room.label, (label) => onUpdate({ label }));
 
   const { userLimit, featuresOff = [] } = room;
-
-  function commitName(): void {
-    const trimmed = name.trim();
-    if (!trimmed || trimmed === room.label) {
-      setName(room.label);
-      return;
-    }
-    setName(trimmed);
-    onUpdate({ label: trimmed });
-  }
 
   return (
     <>
@@ -78,10 +68,7 @@ export function RoomGeneralTab({
           <input
             className="input"
             aria-label="Room name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={commitName}
-            onKeyDown={(e) => e.key === 'Enter' && commitName()}
+            {...name.inputProps}
             maxLength={MAX_ROOM_LABEL_LEN}
             disabled={!canManage}
             style={{ width: '220px' }}

@@ -50,11 +50,6 @@ export type { SettingsModalProps } from './settings/types';
 export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   const { initialTab, initialSectionId, onClose } = props;
 
-  const [displayName, saveName] = useSetting('displayName');
-  const [name, setName] = useState(displayName);
-  // Follows the saved name, or a rename from elsewhere (Import) would be written
-  // back over on the next blur.
-  useEffect(() => setName(displayName), [displayName]);
   const [activeTab, setActiveTab] = useState<TabId>((initialTab as TabId) ?? 'profile');
 
   useEffect(() => {
@@ -144,13 +139,6 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       setSearchQuery('');
       setHighlightedIndex(-1);
     }
-  }
-
-
-
-  function commitName(): void {
-    const trimmed = name.trim();
-    if (trimmed) saveName(trimmed);
   }
 
   function resetAppSettings(): void {
@@ -250,7 +238,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       sidebar={sidebar}
     >
       {activeTab === 'profile' && (
-        <ProfileTab name={name} setName={setName} commitName={commitName} isOwner={props.isOwner} />
+        <ProfileTab isOwner={props.isOwner} />
       )}
       {activeTab === 'audio' && (
         <AudioTab {...props} />

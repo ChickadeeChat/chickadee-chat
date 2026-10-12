@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Smile, X } from 'lucide-react';
 import { MAX_CUSTOM_STATUS_LEN, graphemes, sanitizeCustomStatus } from '@chickadee/shared';
 import { applyCustomStatus, removeRecentStatus, useOwnCustomStatus } from '../hooks/useCustomStatus';
+import { useDraft } from '../hooks/useDraft';
 import { EmojiPickerPopover } from './EmojiPickerPopover';
 import { SegmentedGroup } from './SegmentedGroup';
 import {
@@ -13,6 +14,12 @@ import {
   resolveExpiryTimestamp,
   type ExpiryChoice,
 } from '../lib/customStatus';
+
+// Not clampGraphemes: it trims and collapses whitespace, which would eat a space as it is typed.
+function clampStatusText(val: string): string {
+  const glyphs = graphemes(val);
+  return glyphs.length > MAX_CUSTOM_STATUS_LEN ? glyphs.slice(0, MAX_CUSTOM_STATUS_LEN).join('') : val;
+}
 
 /**
  * The one custom-status editor, shared by the sidebar avatar popover and
@@ -32,19 +39,9 @@ export function CustomStatusEditor({
 }: { children?: (parts: StatusEditorParts) => React.ReactNode } = {}): React.JSX.Element {
   // The recents render as one-tap chips, most recent first.
   const { customStatus: status, customStatusExpiresAt: expiresAt, recentStatuses: recents } = useOwnCustomStatus();
-  const [text, setText] = useState(status?.text ?? '');
-  const [emoji, setEmoji] = useState(status?.emoji ?? '');
+  const emoji = status?.emoji ?? '';
   const [expiry, setExpiry] = useState<ExpiryChoice>(() => nearestExpiryChoice(expiresAt, Date.now()));
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  // Re-sync the draft when the applied status changes underneath us — the other
-  // entry point (popover vs. settings) may have just written it, and an expiry
-  // firing clears it outright.
-  useEffect(() => {
-    setText(status?.text ?? '');
-    setEmoji(status?.emoji ?? '');
-  }, [status?.text, status?.emoji]);
 
   const countdown = formatStatusExpiry(expiresAt, Date.now());
 
@@ -58,20 +55,10 @@ export function CustomStatusEditor({
     applyCustomStatus(safe, safe ? resolveExpiryTimestamp(next.expiry, Date.now()) : null);
   }
 
-  function clear(): void {
-    setText('');
-    setEmoji('');
-    applyCustomStatus(null, null);
-  }
-
-  function handleTextChange(val: string): void {
-    const glyphs = graphemes(val);
-    if (glyphs.length > MAX_CUSTOM_STATUS_LEN) {
-      setText(glyphs.slice(0, MAX_CUSTOM_STATUS_LEN).join(''));
-    } else {
-      setText(val);
-    }
-  }
+  const draft = useDraft(status?.text ?? '', (next) => commit({ emoji, text: next, expiry }), {
+    allowEmpty: true,
+    format: clampStatusText,
+  });
 
   const field = (
     <div className="status-editor__field">
@@ -85,33 +72,18 @@ export function CustomStatusEditor({
         {emoji || <Smile size={16} />}
       </button>
       <input
-        ref={inputRef}
         className="input status-editor__input"
-        value={text}
+        {...draft.inputProps}
         placeholder="What's up?"
         aria-label="Custom status"
-        onChange={(e) => handleTextChange(e.target.value)}
-        onBlur={() => commit({ emoji, text, expiry })}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            commit({ emoji, text, expiry });
-            inputRef.current?.blur();
-          } else if (e.key === 'Escape') {
-            // Revert the draft, and stop the key here so the host popover /
-            // settings modal doesn't also close on the same press.
-            e.stopPropagation();
-            setText(status?.text ?? '');
-            setEmoji(status?.emoji ?? '');
-          }
-        }}
       />
-      {(status || emoji || text) && (
+      {(status || draft.inputProps.value) && (
         <button
           type="button"
           className="icon-btn icon-btn--sm status-editor__clear"
           title="Clear status"
           aria-label="Clear status"
-          onClick={clear}
+          onClick={() => applyCustomStatus(null, null)}
         >
           <X size={14} />
         </button>
@@ -134,11 +106,7 @@ export function CustomStatusEditor({
                 type="button"
                 className="status-editor__chip"
                 title={line}
-                onClick={() => {
-                  setEmoji(r.emoji);
-                  setText(r.text);
-                  commit({ emoji: r.emoji, text: r.text, expiry });
-                }}
+                onClick={() => commit({ emoji: r.emoji, text: r.text, expiry })}
               >
                 {line}
               </button>
@@ -170,7 +138,7 @@ export function CustomStatusEditor({
           setExpiry(next);
           // Only re-apply if there's something to expire; otherwise this is
           // just arming the choice for whatever gets typed next.
-          if (status) commit({ emoji, text, expiry: next });
+          if (status) commit({ emoji: status.emoji, text: status.text, expiry: next });
         }}
         options={EXPIRY_CHOICES.map((c) => ({ value: c, label: EXPIRY_LABELS[c] }))}
       />
@@ -181,9 +149,8 @@ export function CustomStatusEditor({
     <EmojiPickerPopover
       anchorRect={pickerAnchor}
       onSelectEmoji={(picked) => {
-        setEmoji(picked);
         setPickerAnchor(null);
-        commit({ emoji: picked, text, expiry });
+        commit({ emoji: picked, text: status?.text ?? '', expiry });
       }}
       onClose={() => setPickerAnchor(null)}
     />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MAX_SPACE_FALLBACKS, normalizeEndpoint } from '@chickadee/shared';
+import { MAX_SPACE_FALLBACKS, normalizeEndpoint, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from '../settings/SettingsRow';
 
 interface FallbackServerListProps {
@@ -34,7 +34,7 @@ export function FallbackServerList({
   const addUrl = (): void => {
     const normalized = normalizeEndpoint(draft);
     if (!normalized) {
-      setError('Enter a WebSocket address, e.g. ws://192.168.1.50:8080 or wss://example.com');
+      setError(signalingUrlError(draft));
       return;
     }
     if (urls.includes(normalized)) {

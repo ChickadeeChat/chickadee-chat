@@ -1,7 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { GripVertical, MoreHorizontal, Play, Scissors, Shapes, Square } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_SOUNDBOARD_CLIP_NAME_LEN } from '@chickadee/shared';
+import { useDraft } from '../../hooks/useDraft';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
 import { renameClip, setClipShared } from '../../lib/soundboardLibrary';
 import { playClip, previewingClipId, stopClipPreview, subscribeClipPreview } from '../../lib/soundboardPlayer';
@@ -55,7 +56,7 @@ export function ClipRow({
   position,
   positionColors,
 }: ClipRowProps): React.JSX.Element {
-  const [name, setName] = useState(clip.name);
+  const name = useDraft(clip.name, (next) => renameClip(clip.hash, next), { onSettle: () => onRenaming(false) });
   // Exact lookup, NOT resolveSoundboardIcon: here "no icon" must stay visually
   // distinct from "has an icon", so an unset clip gets the Shapes placeholder
   // rather than the panel's fallback glyph.
@@ -63,17 +64,6 @@ export function ClipRow({
   // A boolean snapshot, so a preview starting or ending re-renders only the rows it touches.
   const previewing = useSyncExternalStore(subscribeClipPreview, () => previewingClipId() === clip.hash);
   const tileColor = tileColorOf(clip, position, positionColors);
-
-  useEffect(() => {
-    setName(clip.name);
-  }, [clip.name]);
-
-  function commitRename(): void {
-    const trimmed = name.trim();
-    if (trimmed && trimmed !== clip.name) renameClip(clip.hash, trimmed);
-    else setName(clip.name);
-    onRenaming(false);
-  }
 
   return (
     <div
@@ -113,20 +103,11 @@ export function ClipRow({
       {renaming ? (
         <input
           className="input mod-row__select"
-          value={name}
+          {...name.inputProps}
           disabled={disabled}
           autoFocus
           maxLength={MAX_SOUNDBOARD_CLIP_NAME_LEN}
           onFocus={(e) => e.target.select()}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={commitRename}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-            else if (e.key === 'Escape') {
-              setName(clip.name);
-              onRenaming(false);
-            }
-          }}
         />
       ) : (
         <span

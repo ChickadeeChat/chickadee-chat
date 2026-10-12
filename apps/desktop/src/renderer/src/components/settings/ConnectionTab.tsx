@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { endpointLabel, normalizeEndpoint } from '@chickadee/shared';
+import { endpointLabel, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
+import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
 import { copyText } from '../../lib/clipboard';
@@ -60,19 +61,13 @@ export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.
   const onChangeActiveSpaceSignalingUrl = (url: string): void => {
     if (activeSpaceId) patchSpace(activeSpaceId, { customSignalingUrl: url.trim() });
   };
-  const [override, setOverride] = useState(activeSpaceSignalingUrl);
-  const [overrideError, setOverrideError] = useState<string | null>(null);
+  const override = useDraft(activeSpaceSignalingUrl, onChangeActiveSpaceSignalingUrl, {
+    allowEmpty: true,
+    validate: signalingUrlError,
+  });
   const [host, setHost] = useState<HostStatus>(HOST_IDLE);
   const [hostBusy, setHostBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
-
-  // Re-seed the draft when the underlying value changes elsewhere — switching
-  // Space, or editing the same field in Space Settings. Without this the box
-  // would keep showing a stale Space's server.
-  useEffect(() => {
-    setOverride(activeSpaceSignalingUrl);
-    setOverrideError(null);
-  }, [activeSpaceSignalingUrl]);
 
   // The server lives in the main process and outlives this modal, so its state
   // is read on open rather than assumed — reopening Settings, or a reload,
@@ -100,24 +95,6 @@ export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.
     },
     [],
   );
-
-  const applyOverride = (): void => {
-    const trimmed = override.trim();
-    // '' is meaningful here (back to the app default), so only a non-empty
-    // value has to parse.
-    if (trimmed && !normalizeEndpoint(trimmed)) {
-      setOverrideError('Enter a WebSocket address, e.g. ws://192.168.1.50:8080');
-      return;
-    }
-    setOverrideError(null);
-    onChangeActiveSpaceSignalingUrl(trimmed);
-  };
-
-  const applyHostedUrl = (url: string): void => {
-    setOverride(url);
-    setOverrideError(null);
-    onChangeActiveSpaceSignalingUrl(url);
-  };
 
   const copyUrl = (url: string): void => {
     void copyText(url).then(() => {
@@ -164,42 +141,26 @@ export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.
           <SettingsRow
             row={ROWS.spaceSignalingServer}
             hint={
-              overrideError ??
+              override.error ??
               (!activeSpaceName
                 ? 'Join a Space first to change which signaling server it uses.'
                 : // A signaling server that stops responding (the person hosting it
                   // quit, or a temporary one was taken down) leaves the Space stuck
                   // pointing at nothing, with no obvious way back. Say the way back.
                   activeSpaceSignalingUrl && signalingStatus === 'error'
-                  ? `"${activeSpaceName}" cannot reach this server. Clear and save to restore the default.`
+                  ? `"${activeSpaceName}" cannot reach this server. Clear it to restore the default.`
                   : activeSpaceSignalingUrl
-                    ? `"${activeSpaceName}" uses a custom server. Clear and save to restore the default.`
+                    ? `"${activeSpaceName}" uses a custom server. Clear it to restore the default.`
                     : `Set an alternate signaling server for "${activeSpaceName}". All members must use the same server to connect.`
               )
             }
           >
-            <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-              <input
-                className="input"
-                value={override}
-                placeholder="Default signaling server"
-                disabled={!activeSpaceName}
-                onChange={(e) => {
-                  setOverride(e.target.value);
-                  setOverrideError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') applyOverride();
-                }}
-              />
-              <button
-                className="btn"
-                onClick={applyOverride}
-                disabled={!activeSpaceName || override.trim() === activeSpaceSignalingUrl}
-              >
-                Save
-              </button>
-            </div>
+            <input
+              className="input"
+              {...override.inputProps}
+              placeholder="Default signaling server"
+              disabled={!activeSpaceName}
+            />
           </SettingsRow>
         </SettingsCardTab>
 
@@ -237,7 +198,7 @@ export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.
                       {activeSpaceName && (
                         <button
                           className="seg-btn"
-                          onClick={() => applyHostedUrl(url)}
+                          onClick={() => onChangeActiveSpaceSignalingUrl(url)}
                           disabled={activeSpaceSignalingUrl === url}
                           title={`Point "${activeSpaceName}" at this signaling server`}
                         >

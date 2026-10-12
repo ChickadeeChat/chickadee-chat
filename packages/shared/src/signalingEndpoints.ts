@@ -45,6 +45,11 @@ export function normalizeEndpoint(raw: string): string | null {
   return url.pathname === '/' && !url.search && !url.hash ? text.slice(0, -1) : text;
 }
 
+/** Why a typed signaling address is refused, or null. '' passes: it means the default server. */
+export function signalingUrlError(text: string): string | null {
+  return !text.trim() || normalizeEndpoint(text) ? null : 'Enter a WebSocket address, e.g. ws://192.168.1.50:8080 or wss://example.com';
+}
+
 /** Order preserved, duplicates collapsed, unusable entries dropped. */
 export function parseEndpointList(raw: string | undefined): string[] {
   if (!raw) return [];

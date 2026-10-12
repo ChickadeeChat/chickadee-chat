@@ -55,11 +55,13 @@ describe('RoomSettingsModal', () => {
   it('commits a trimmed name, and saves nothing when the name did not change', () => {
     mount();
     const input = screen.getByLabelText('Room name');
+    act(() => input.focus());
 
     fireEvent.change(input, { target: { value: '  Gaming ' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(stored()[0]!.label).toBe('Gaming');
 
+    act(() => input.focus());
     fireEvent.change(input, { target: { value: ' Raid Night ' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(stored()[0]!.label).toBe('Raid Night');

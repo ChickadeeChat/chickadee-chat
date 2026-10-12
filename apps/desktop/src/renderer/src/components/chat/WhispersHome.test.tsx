@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { threadKey, threadPrefKey } from '../../lib/whisper';
 import type { ChatIdentity, ChatMessage } from '../../lib/chatTypes';
@@ -86,6 +86,7 @@ describe('WhispersHome list', () => {
     fireEvent.contextMenu(container.querySelector('.whisper-row')!);
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const field = container.querySelector<HTMLInputElement>('.whisper-row__rename')!;
+    act(() => field.focus());
     fireEvent.change(field, { target: { value: '  Pal ' } });
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(readSetting('whisperThreadPrefs')[threadPrefKey(SPACE, t.key)]?.name).toBe('Pal');

@@ -28,6 +28,7 @@ describe('ConnectionTab', () => {
   it("saves the override to the active Space's record only", () => {
     render(<ConnectionTab openSectionId="section-connection-override" />);
     const input = document.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!;
+    act(() => input.focus());
     fireEvent.change(input, { target: { value: '  ws://192.168.1.50:8080 ' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     const spaces = readSetting('spaces');
