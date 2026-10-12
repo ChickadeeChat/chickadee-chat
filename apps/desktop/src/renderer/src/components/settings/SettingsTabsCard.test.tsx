@@ -2,18 +2,21 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SettingsCardTab, SettingsTabsCard } from './SettingsCard';
+import { JumpContext } from './settingsJump';
 
 afterEach(cleanup);
 
-const tree = (openSectionId?: string) => (
-  <SettingsTabsCard openSectionId={openSectionId}>
-    <SettingsCardTab id="section-connection-override">first</SettingsCardTab>
-    <SettingsCardTab id="section-connection-host">second</SettingsCardTab>
-  </SettingsTabsCard>
+const tree = (section?: string) => (
+  <JumpContext.Provider value={{ target: section ? { tab: 'connection', section, seq: 1 } : null, jumpTo: () => {} }}>
+    <SettingsTabsCard>
+      <SettingsCardTab id="section-connection-override">first</SettingsCardTab>
+      <SettingsCardTab id="section-connection-host">second</SettingsCardTab>
+    </SettingsTabsCard>
+  </JumpContext.Provider>
 );
 
 describe('SettingsTabsCard', () => {
-  it('shows the first tab, follows a search jump, and switches on click', () => {
+  it('shows the first tab, follows a jump, and switches on click', () => {
     const { container, rerender, getAllByRole } = render(tree());
     expect(container.querySelector('#section-connection-override')).not.toBeNull();
     expect(container.querySelector('#section-connection-host')).toBeNull();

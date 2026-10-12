@@ -1,16 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { useReveal } from './settingsJump';
 
 interface SettingsDisclosureProps {
   label: string;
-  /**
-   * Section ids rendered inside this disclosure. Settings search jumps by id,
-   * and a collapsed disclosure doesn't render its children — so without this
-   * the jump would silently land on nothing. Matching ids force it open.
-   */
-  sectionIds?: readonly string[];
-  /** The section settings search is currently jumping to, if any. */
-  openSectionId?: string | null;
+  /** Rows rendered inside; a jump naming one opens the disclosure, since collapsed it renders none of them. */
+  rows: readonly string[];
   children: React.ReactNode;
 }
 
@@ -21,20 +16,12 @@ interface SettingsDisclosureProps {
  */
 export function SettingsDisclosure({
   label,
-  sectionIds,
-  openSectionId,
+  rows,
   children,
 }: SettingsDisclosureProps): React.JSX.Element {
   const [open, setOpen] = useState(false);
 
-  // Opening on a search jump is an effect rather than derived state, because
-  // the user must still be able to collapse it again afterwards.
-  useEffect(() => {
-    if (openSectionId && sectionIds?.includes(openSectionId)) setOpen(true);
-    // sectionIds is a literal array at the call site; keying on the joined
-    // string keeps a new identity each render from re-firing this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openSectionId, sectionIds?.join('|')]);
+  useReveal({ rows }, () => setOpen(true));
 
   return (
     <>

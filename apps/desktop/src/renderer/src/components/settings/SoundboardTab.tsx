@@ -16,7 +16,7 @@ import { useSelfColor } from '../../hooks/useProfileSync';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
-export function SoundboardTab({ openSectionId }: { openSectionId?: string | null }): React.JSX.Element {
+export function SoundboardTab(): React.JSX.Element {
   const selfColor = useSelfColor();
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
@@ -170,7 +170,6 @@ export function SoundboardTab({ openSectionId }: { openSectionId?: string | null
           selfColor={selfColor}
           positionColors={positionColors}
           onSetPositionColor={setPositionColor}
-          openSectionId={openSectionId}
         />
       </SettingsCard>
 

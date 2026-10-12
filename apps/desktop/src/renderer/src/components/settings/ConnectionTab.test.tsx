@@ -21,12 +21,12 @@ beforeEach(() => {
 describe('ConnectionTab', () => {
   it('reports the live connection from presence', () => {
     act(() => writePresence((s) => ({ ...s, status: 'connected', endpoint: 'wss://a.example', usingFallback: false })));
-    render(<ConnectionTab openSectionId={null} />);
+    render(<ConnectionTab />);
     expect(screen.getByText('Connected to a.example')).toBeTruthy();
   });
 
   it("saves the override to the active Space's record only", () => {
-    render(<ConnectionTab openSectionId="section-connection-override" />);
+    render(<ConnectionTab />);
     const input = document.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!;
     act(() => input.focus());
     fireEvent.change(input, { target: { value: '  ws://192.168.1.50:8080 ' } });

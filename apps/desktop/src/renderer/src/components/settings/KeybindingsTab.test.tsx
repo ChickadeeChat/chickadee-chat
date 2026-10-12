@@ -4,6 +4,7 @@ import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { readMidiLearn, resetMidiLearn, setMidiStatus } from '../../lib/midiLearn';
 import { writeSettings } from '../../lib/settings';
 import { KeybindingsTab } from './KeybindingsTab';
+import { JumpContext } from './settingsJump';
 
 /** Settings → Keybindings' soundboard block: the panel key and the jump to the Positions view. */
 
@@ -33,13 +34,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 async function renderTab() {
-  const onJump = vi.fn();
-  const view = render(<KeybindingsTab onJump={onJump} />);
+  const jumpTo = vi.fn();
+  const view = render(
+    <JumpContext.Provider value={{ target: null, jumpTo }}>
+      <KeybindingsTab />
+    </JumpContext.Provider>,
+  );
   await act(async () => {});
   /** The settings row labelled `label`. */
   const row = (label: string): HTMLElement =>
     view.getAllByText(label).map((el) => el.closest('.settings-row')).find(Boolean) as HTMLElement;
-  return { ...view, row, onJump };
+  return { ...view, row, jumpTo };
 }
 
 /** The row's button titled or labelled `name`. */
@@ -48,12 +53,12 @@ const button = (row: HTMLElement, name: string): HTMLButtonElement =>
 
 describe('KeybindingsTab soundboard', () => {
   it('links to the Positions view instead of editing positions and groups itself', async () => {
-    const { onJump, queryByText, getByText } = await renderTab();
+    const { jumpTo, queryByText, getByText } = await renderTab();
     expect(queryByText('Position 1')).toBeNull();
     expect(queryByText('Drums')).toBeNull();
 
     fireEvent.click(getByText('Edit in Soundboard'));
-    expect(onJump).toHaveBeenCalledWith('soundboard', 'section-soundboard-positions');
+    expect(jumpTo).toHaveBeenCalledWith({ tab: 'soundboard', section: 'section-soundboard-positions' });
   });
 
   // A position plays custom clips, so with them off its keys are as dead as its pads.

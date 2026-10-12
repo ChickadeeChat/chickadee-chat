@@ -19,11 +19,6 @@ interface HostStatus {
 
 const HOST_IDLE: HostStatus = { running: false, port: null, urls: [], error: null };
 
-interface ConnectionTabProps {
-  /** Section settings search is jumping to, so the tabs card can show its pane. */
-  openSectionId: string | null;
-}
-
 /** Human-readable connection state for the status row. */
 function statusText(status: string, endpoint: string): string {
   if (!endpoint) return 'Not connected to a Space.';
@@ -41,7 +36,7 @@ function statusText(status: string, endpoint: string): string {
   }
 }
 
-export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.Element {
+export function ConnectionTab(): React.JSX.Element {
   const signalingStatus = usePresence((p) => p.status);
   // '' before the first attempt.
   const signalingEndpoint = usePresence((p) => p.endpoint);
@@ -136,7 +131,7 @@ export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.
 
       {/* Everything that CHANGES the connection sits in the tabs below: these are
           recovery tools, not day-to-day settings. Status above only reports state. */}
-      <SettingsTabsCard openSectionId={openSectionId} wide>
+      <SettingsTabsCard wide>
         <SettingsCardTab id="section-connection-override">
           <SettingsRow
             row={ROWS.spaceSignalingServer}

@@ -4,6 +4,7 @@ import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 import { SoundboardTab } from './SoundboardTab';
+import { JumpContext } from './settingsJump';
 
 /**
  * The sounds manager's trigger rows (its Positions view): what each row
@@ -37,7 +38,11 @@ afterEach(cleanup);
 
 async function renderTab() {
   const view = render(
-    <SoundboardTab openSectionId="section-soundboard-positions" />,
+    <JumpContext.Provider
+      value={{ target: { tab: 'soundboard', section: 'section-soundboard-positions', seq: 1 }, jumpTo: () => {} }}
+    >
+      <SoundboardTab />
+    </JumpContext.Provider>,
   );
   await act(async () => {});
   const rows = [...view.container.querySelectorAll<HTMLElement>('[data-position]')];

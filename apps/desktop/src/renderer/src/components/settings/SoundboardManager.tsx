@@ -21,6 +21,7 @@ import { GroupGroup } from './SoundboardGroupRow';
 import { SoundboardPositionsView } from './SoundboardPositionsView';
 import { resolveDropTarget, type DragStart, type DragTarget } from './soundboardDragTargets';
 import { sectionTitle } from './settingsRows';
+import { useJump, useReveal } from './settingsJump';
 import { SettingsTabStrip } from './SettingsCard';
 import { stopClipPreview } from '../../lib/soundboardPlayer';
 
@@ -34,10 +35,9 @@ interface SoundboardManagerProps {
   onSetPositionColor: (position: number, color: string | null) => void;
   collapsedGroups: Set<string>;
   onToggleCollapseGroup: (groupId: string, collapsed?: boolean) => void;
-  /** The section a Settings jump is targeting; the Positions view opens itself for its own. */
-  openSectionId?: string | null;
 }
 
+const CATALOG_SECTION = 'section-soundboard-catalog';
 const POSITIONS_SECTION = 'section-soundboard-positions';
 const SOUNDBOARD_PANE = 'soundboard-manager-pane';
 
@@ -88,14 +88,17 @@ export function SoundboardManager({
   onSetPositionColor,
   collapsedGroups,
   onToggleCollapseGroup,
-  openSectionId,
 }: SoundboardManagerProps): React.JSX.Element {
   const { clips, groups, active } = useSoundboardLibrary();
   const { groupHotkeys } = useSoundboardBindings();
   // Transient feedback for the last action, shown in place of the header's
   // counts; the header is always one line, so it can never shift the list.
   const { notice, addError } = useSoundboardLibraryStatus();
-  const [view, setView] = useState<'sounds' | 'positions'>(openSectionId === POSITIONS_SECTION ? 'positions' : 'sounds');
+  const [view, setView] = useState<'sounds' | 'positions'>('sounds');
+  const jumpTo = useJump();
+  useReveal({ sections: [CATALOG_SECTION, POSITIONS_SECTION] }, (j) =>
+    setView(j.section === POSITIONS_SECTION ? 'positions' : 'sounds'),
+  );
   const [newGroupName, setNewGroupName] = useState('');
   const [trimEditHash, setTrimEditHash] = useState<string | null>(null);
   const [menu, setMenu] = useState<RowMenu | null>(null);
@@ -118,15 +121,9 @@ export function SoundboardManager({
 
   useEffect(() => stopClipPreview, []);
 
-  useEffect(() => {
-    if (openSectionId === POSITIONS_SECTION) setView('positions');
-    else if (openSectionId === 'section-soundboard-catalog') setView('sounds');
-  }, [openSectionId]);
-
   // Lands where the sidebar's Trigger Positions link does, so the view always opens at the same place.
   function showPositions(): void {
-    setView('positions');
-    setTimeout(() => document.getElementById(POSITIONS_SECTION)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    jumpTo({ tab: 'soundboard', section: POSITIONS_SECTION });
   }
 
   function handleCreate(): void {
@@ -223,9 +220,10 @@ export function SoundboardManager({
   const menuGroup = menu?.kind === 'group' ? (groups.find((g) => g.id === menu.id) ?? null) : null;
 
   return (
-    <div className="soundboard-manager" id="section-soundboard-catalog">
+    <div className="soundboard-manager">
       {/* Both sections anchor above the view switch, so a jump to either never scrolls it out of sight. */}
-      <span id="section-soundboard-positions" aria-hidden />
+      {view === 'sounds' && <span id="section-soundboard-catalog" aria-hidden />}
+      {view === 'positions' && <span id="section-soundboard-positions" aria-hidden />}
       <SettingsTabStrip
         tabs={[
           { value: 'sounds', label: sectionTitle('section-soundboard-catalog'), panel: SOUNDBOARD_PANE },

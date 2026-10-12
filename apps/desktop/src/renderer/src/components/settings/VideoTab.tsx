@@ -25,14 +25,12 @@ type VideoTabProps = Pick<
   SettingsModalProps,
   | 'hasCamera' | 'videoInputDevices' | 'cameraOn'
  
-> & { openSectionId?: string | null };
-
+>;
 
 export function VideoTab({
   hasCamera = true,
   videoInputDevices,
   cameraOn = false,
-  openSectionId,
 }: VideoTabProps): React.JSX.Element {
   const [cameraDeviceId, onChangeCameraDeviceId] = useSetting('cameraDeviceId');
   const [cameraFramerate] = useSetting('cameraFramerate');
@@ -126,11 +124,7 @@ export function VideoTab({
           />
         </SettingsRow>
 
-        <SettingsDisclosure
-          label="Custom"
-          sectionIds={['section-video-quality']}
-          openSectionId={openSectionId}
-        >
+        <SettingsDisclosure label="Custom" rows={[ROWS.videoQuality.id, ROWS.uploadBudgetMbps.id]}>
           <SelectRow
             row={ROWS.videoQuality}
             options={[

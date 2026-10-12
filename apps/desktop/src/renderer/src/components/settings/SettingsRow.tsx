@@ -7,7 +7,6 @@ import type { SettingsRowDef } from './settingsRows';
  * A declared `row` supplies the label and hint; `label` and `hint` replace them.
  */
 export function SettingsRow({
-  id,
   row,
   label,
   hint,
@@ -15,7 +14,6 @@ export function SettingsRow({
   nested = false,
   children,
 }: {
-  id?: string;
   row?: SettingsRowDef;
   label?: React.ReactNode;
   hint?: React.ReactNode;
@@ -26,7 +24,7 @@ export function SettingsRow({
   const shownHint = hint ?? row?.hint;
   return (
     <div
-      id={id}
+      data-row={row?.id}
       className={`settings-row${nested ? ' settings-row--nested' : ''}${disabled ? ' is-disabled' : ''}`}
       inert={disabled}
     >

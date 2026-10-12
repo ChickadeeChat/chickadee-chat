@@ -1,5 +1,6 @@
-import { Children, isValidElement, useEffect, useState } from 'react';
+import { Children, isValidElement, useState } from 'react';
 import { sectionTitle } from './settingsRows';
+import { useReveal } from './settingsJump';
 
 interface SettingsCardProps {
   id?: string;
@@ -106,13 +107,11 @@ export function SettingsTabStrip<T extends string>({
   );
 }
 
-/** A card of tabbed panes. Settings search jumps by id, so `openSectionId` selects the pane it names. */
+/** A card of tabbed panes; a jump naming one selects it. */
 export function SettingsTabsCard({
-  openSectionId,
   wide,
   children,
 }: {
-  openSectionId?: string | null;
   wide?: boolean;
   children: React.ReactNode;
 }): React.JSX.Element {
@@ -120,11 +119,7 @@ export function SettingsTabsCard({
   const ids = panes.map((p) => p.props.id);
   const [active, setActive] = useState(ids[0]);
 
-  useEffect(() => {
-    if (openSectionId && ids.includes(openSectionId)) setActive(openSectionId);
-    // ids is rebuilt every render; the joined string keeps that from re-firing this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openSectionId, ids.join('|')]);
+  useReveal({ sections: ids }, (j) => setActive(j.section!));
 
   return (
     <section className={`settings-card settings-card--tabs${wide ? ' settings-card--wide' : ''}`}>

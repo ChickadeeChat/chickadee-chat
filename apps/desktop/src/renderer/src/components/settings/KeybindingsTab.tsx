@@ -6,14 +6,10 @@ import { SettingsRow } from './SettingsRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
-import type { TabId } from './types';
+import { useJump } from './settingsJump';
 
-export function KeybindingsTab({
-  onJump,
-}: {
-  /** Switch to another settings tab and scroll to one of its sections. */
-  onJump: (tab: TabId, sectionId: string) => void;
-}): React.JSX.Element {
+export function KeybindingsTab(): React.JSX.Element {
+  const jumpTo = useJump();
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
 
@@ -48,7 +44,7 @@ export function KeybindingsTab({
           <button
             type="button"
             className="seg-btn"
-            onClick={() => onJump('soundboard', 'section-soundboard-positions')}
+            onClick={() => jumpTo({ tab: 'soundboard', section: 'section-soundboard-positions' })}
           >
             Edit in Soundboard
           </button>
