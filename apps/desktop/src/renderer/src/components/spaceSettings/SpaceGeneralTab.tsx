@@ -38,7 +38,7 @@ export function SpaceGeneralTab({
 
   return (
     <>
-      <SettingsCard id="space-section-identity" title="Identity" wide>
+      <SettingsCard title="Identity" wide>
         {!isOwner && (
           <SettingsRow
             label="Managed by the Space Owner"
@@ -124,7 +124,7 @@ export function SpaceGeneralTab({
       </SettingsCard>
 
       {isOwner && (
-        <SettingsCard id="space-section-appearance" title="Appearance" wide>
+        <SettingsCard title="Appearance" wide>
           <div>
             <div className="settings-row__label">
               <span>Space UI Accent Color</span>

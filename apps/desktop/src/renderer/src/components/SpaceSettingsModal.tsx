@@ -3,7 +3,7 @@ import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import type { SpaceInfo, SpaceSwitch } from '@chickadee/shared';
 import { ConfirmButton } from './ConfirmButton';
 import type { SpaceEdit } from '../lib/spaceSync';
-import { SettingsNav, SettingsShell } from './settings/SettingsShell';
+import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
 import { SpaceModerationTab } from './spaceSettings/SpaceModerationTab';
 import { SpaceConnectionTab } from './spaceSettings/SpaceConnectionTab';
@@ -62,33 +62,21 @@ export function SpaceSettingsModal({
   const [activeTab, setActiveTab] = useState<SpaceTabId>('general');
   const isOwner = space.ownerId === myUserId;
 
-  const tabs: { id: SpaceTabId; icon: typeof Sliders }[] = [
-    { id: 'general', icon: Sliders },
+  const tabs: NavTab<SpaceTabId>[] = [
+    { id: 'general', label: TAB_LABELS.general, icon: Sliders },
     // Every control on it is owner-gated, so a non-owner gets no tab at all —
     // the same rule UserContextMenu follows for unauthorized moderation items.
-    ...(isOwner ? [{ id: 'moderation' as const, icon: Shield }] : []),
-    { id: 'connection', icon: Wifi },
+    ...(isOwner ? [{ id: 'moderation' as const, label: TAB_LABELS.moderation, icon: Shield }] : []),
+    { id: 'connection', label: TAB_LABELS.connection, icon: Wifi },
   ];
 
-  const sidebar = (
-    <>
-      <SettingsNav>
-        <div className="settings-sidebar__title settings-sidebar__title--name" title={space.name}>
-          {space.name}
-        </div>
-        {tabs.map(({ id, icon: Icon }) => (
-          <button
-            key={id}
-            className={`settings-sidebar__item${activeTab === id ? ' settings-sidebar__item--active' : ''}`}
-            onClick={() => setActiveTab(id)}
-          >
-            <Icon size={15} />
-            <span>{TAB_LABELS[id]}</span>
-          </button>
-        ))}
-      </SettingsNav>
-
-      <div className="settings-sidebar__footer">
+  return (
+    <SettingsShell
+      nav={[{ title: space.name, tabs }]}
+      active={activeTab}
+      onSelect={setActiveTab}
+      onClose={onClose}
+      footer={
         <ConfirmButton
           type="button"
           className="btn btn--danger-soft btn--block"
@@ -101,12 +89,8 @@ export function SpaceSettingsModal({
         >
           {isOwner ? 'Delete Space' : 'Leave Space'}
         </ConfirmButton>
-      </div>
-    </>
-  );
-
-  return (
-    <SettingsShell title={TAB_LABELS[activeTab]} crumb={space.name} onClose={onClose} sidebar={sidebar}>
+      }
+    >
       {activeTab === 'general' && (
         <SpaceGeneralTab
           space={space}

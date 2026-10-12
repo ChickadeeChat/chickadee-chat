@@ -8392,18 +8392,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-weight: var(--fw-2);
   color: var(--text);
   padding: var(--s-2) var(--s-3) var(--s-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-sidebar__title:not(:first-child) {
   margin-top: var(--s-2);
-}
-
-/* A Space's own settings put the Space's name in this slot. Unlike the two
-   static group labels it is user-authored and unbounded, so it has to clip. */
-.settings-sidebar__title--name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .settings-sidebar__item {

@@ -52,7 +52,7 @@ export function RoomGeneralTab({
 
   return (
     <>
-      <SettingsCard id="room-section-identity" title="Identity">
+      <SettingsCard title="Identity">
         {!canManage && (
           <SettingsRow
             label="Managed by the Space Owner"
@@ -85,7 +85,7 @@ export function RoomGeneralTab({
         )}
       </SettingsCard>
 
-      <SettingsCard id="room-section-capacity" title="Capacity">
+      <SettingsCard title="Capacity">
         <SettingsRow
           label="User limit"
           hint="The most people who can be in this room at once, the Space Owner included."
@@ -100,7 +100,7 @@ export function RoomGeneralTab({
         </SettingsRow>
       </SettingsCard>
 
-      <SettingsCard id="room-section-features" title="Features">
+      <SettingsCard title="Features">
         {ROOM_FEATURES.map((feature) => {
           const { label, on, off } = ROOM_FEATURE_INFO[feature];
           const isOff = featuresOff.includes(feature);
@@ -112,7 +112,7 @@ export function RoomGeneralTab({
         })}
       </SettingsCard>
 
-      <SettingsCard id="room-section-device" title="This device">
+      <SettingsCard title="This device">
         <SettingsRow
           label="Chat history"
           hint="Deletes this room's saved messages on this device. Other members keep their copies."

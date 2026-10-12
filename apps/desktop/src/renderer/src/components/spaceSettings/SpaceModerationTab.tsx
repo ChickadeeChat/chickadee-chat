@@ -42,7 +42,7 @@ export function SpaceModerationTab({
 
   return (
     <>
-      <SettingsCard id="space-section-access" title="Access">
+      <SettingsCard title="Access">
         <SettingsRow
           label="Lock Space"
           hint={
@@ -86,7 +86,7 @@ export function SpaceModerationTab({
         </SettingsRow>
       </SettingsCard>
 
-      <SettingsCard id="space-section-ownership" title="Ownership">
+      <SettingsCard title="Ownership">
         <SettingsRow
           label="Transfer ownership"
           hint={
@@ -128,7 +128,7 @@ export function SpaceModerationTab({
         </SettingsRow>
       </SettingsCard>
 
-      <SettingsCard id="space-section-bans" title="Banned users" wide>
+      <SettingsCard title="Banned users" wide>
         {bannedUsers.length === 0 ? (
           <SettingsRow
             label="Nobody is banned"

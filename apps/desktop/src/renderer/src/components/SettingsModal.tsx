@@ -1,33 +1,34 @@
-import { Fragment, useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { User, Mic, Volume2, Sliders, X, Video, Monitor, MessageSquare, Search, Keyboard, Music2, Smile, Wifi, Bell, FolderOpen } from 'lucide-react';
 import { resetSettingsPatch } from '@chickadee/shared';
 
 import { useSetting } from '../hooks/useSetting';
 import { DEFAULT_UI_ACCENT } from '../lib/userColors';
 import { writeSettings } from '../lib/settings';
-import { SettingsNav, SettingsShell } from './settings/SettingsShell';
+import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import type { SettingsModalProps, TabId } from './settings/types';
 import { SECTIONS, TAB_LABELS, getSearchResults, sectionTitle } from './settings/settingsRows';
 
-// Sidebar nav structure: two titled groups of tabs. Labels come from TAB_LABELS
-// (also used by the search breadcrumbs) so the two can't drift apart.
-const NAV_SECTIONS: { title: string; tabs: { id: TabId; icon: typeof User }[] }[] = [
-  { title: 'User settings', tabs: [{ id: 'profile', icon: User }] },
+const tab = (id: TabId, icon: NavTab<TabId>['icon']): NavTab<TabId> => ({ id, label: TAB_LABELS[id], icon, sections: SECTIONS[id] });
+
+// Two titled groups of tabs; labels and sections come from the declarations search reads, so they can't drift apart.
+const NAV = [
+  { title: 'User settings', tabs: [tab('profile', User)] },
   {
     title: 'App settings',
     tabs: [
-      { id: 'audio', icon: Mic },
-      { id: 'video', icon: Video },
-      { id: 'sfx', icon: Volume2 },
-      { id: 'soundboard', icon: Music2 },
-      { id: 'chat', icon: MessageSquare },
-      { id: 'reactions', icon: Smile },
-      { id: 'files', icon: FolderOpen },
-      { id: 'notifications', icon: Bell },
-      { id: 'keybindings', icon: Keyboard },
-      { id: 'ui', icon: Monitor },
-      { id: 'connection', icon: Wifi },
-      { id: 'app', icon: Sliders },
+      tab('audio', Mic),
+      tab('video', Video),
+      tab('sfx', Volume2),
+      tab('soundboard', Music2),
+      tab('chat', MessageSquare),
+      tab('reactions', Smile),
+      tab('files', FolderOpen),
+      tab('notifications', Bell),
+      tab('keybindings', Keyboard),
+      tab('ui', Monitor),
+      tab('connection', Wifi),
+      tab('app', Sliders),
     ],
   },
 ];
@@ -150,92 +151,67 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   const searchResults = getSearchResults(searchQuery);
   const showResults = searchFocused && searchQuery.trim().length > 0;
 
-  const sidebar = (
-    <>
-      <div className="search-field__wrap settings-sidebar__search-wrap">
-        <Search size={12} className="search-field__icon" />
-        <input
-          ref={searchInputRef}
-          type="text"
-          className="search-field__input"
-          placeholder="Search settings…"
-          value={searchQuery}
-          onChange={(e) => { setSearchQuery(e.target.value); setHighlightedIndex(-1); }}
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setTimeout(() => setSearchFocused(false), 120)}
-          onKeyDown={handleSearchKeyDown}
-          aria-label="Search settings"
-        />
-        {searchQuery && (
-          <button
-            className="search-field__clear"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => { setSearchQuery(''); setHighlightedIndex(-1); searchInputRef.current?.focus(); }}
-            aria-label="Clear search"
-          >
-            <X size={10} />
-          </button>
-        )}
-        {showResults && (
-          <div className="settings-sidebar__search-results menu-surface">
-            {searchResults.length === 0 ? (
-              <div className="settings-sidebar__search-empty">No results</div>
-            ) : (
-              searchResults.map((entry, i) => (
-                <button
-                  key={entry.id}
-                  className={`settings-sidebar__search-result${i === highlightedIndex ? ' settings-sidebar__search-result--highlighted' : ''}`}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleSearchResultClick(entry)}
-                  onMouseEnter={() => setHighlightedIndex(i)}
-                >
-                  <span className="settings-sidebar__search-result-label">{entry.label}</span>
-                  <span className="settings-sidebar__search-result-breadcrumb">
-                    {TAB_LABELS[entry.tab]}
-                    {entry.sectionId && entry.sectionId !== entry.id ? ` › ${sectionTitle(entry.sectionId)}` : ''}
-                  </span>
-                </button>
-              ))
-            )}
-          </div>
-        )}
-      </div>
-
-      <SettingsNav>
-        {NAV_SECTIONS.map((group) => (
-          <Fragment key={group.title}>
-            <div className="settings-sidebar__title">{group.title}</div>
-            {group.tabs.map(({ id, icon: Icon }) => (
-              <Fragment key={id}>
-                <button
-                  className={`settings-sidebar__item${activeTab === id ? ' settings-sidebar__item--active' : ''}`}
-                  onClick={() => setActiveTab(id)}
-                >
-                  <Icon size={15} />
-                  <span>{TAB_LABELS[id]}</span>
-                </button>
-                {activeTab === id && SECTIONS[id].length > 0 && (
-                  <div className="settings-sidebar__sub-items">
-                    {SECTIONS[id].map((s) => (
-                      <button key={s.id} className={`settings-sidebar__sub-item${inView === s.id ? ' settings-sidebar__sub-item--current' : ''}`} onClick={() => scrollToSection(s.id)}>{s.title}</button>
-                    ))}
-                  </div>
-                )}
-              </Fragment>
-            ))}
-          </Fragment>
-        ))}
-      </SettingsNav>
-    </>
+  const searchBox = (
+    <div className="search-field__wrap settings-sidebar__search-wrap">
+      <Search size={12} className="search-field__icon" />
+      <input
+        ref={searchInputRef}
+        type="text"
+        className="search-field__input"
+        placeholder="Search settings…"
+        value={searchQuery}
+        onChange={(e) => { setSearchQuery(e.target.value); setHighlightedIndex(-1); }}
+        onFocus={() => setSearchFocused(true)}
+        onBlur={() => setTimeout(() => setSearchFocused(false), 120)}
+        onKeyDown={handleSearchKeyDown}
+        aria-label="Search settings"
+      />
+      {searchQuery && (
+        <button
+          className="search-field__clear"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { setSearchQuery(''); setHighlightedIndex(-1); searchInputRef.current?.focus(); }}
+          aria-label="Clear search"
+        >
+          <X size={10} />
+        </button>
+      )}
+      {showResults && (
+        <div className="settings-sidebar__search-results menu-surface">
+          {searchResults.length === 0 ? (
+            <div className="settings-sidebar__search-empty">No results</div>
+          ) : (
+            searchResults.map((entry, i) => (
+              <button
+                key={entry.id}
+                className={`settings-sidebar__search-result${i === highlightedIndex ? ' settings-sidebar__search-result--highlighted' : ''}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleSearchResultClick(entry)}
+                onMouseEnter={() => setHighlightedIndex(i)}
+              >
+                <span className="settings-sidebar__search-result-label">{entry.label}</span>
+                <span className="settings-sidebar__search-result-breadcrumb">
+                  {TAB_LABELS[entry.tab]}
+                  {entry.sectionId && entry.sectionId !== entry.id ? ` › ${sectionTitle(entry.sectionId)}` : ''}
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
   );
 
   return (
     <SettingsShell
-      title={TAB_LABELS[activeTab]}
-      crumb={NAV_SECTIONS.find((g) => g.tabs.some((t) => t.id === activeTab))?.title}
+      nav={NAV}
+      active={activeTab}
+      onSelect={setActiveTab}
+      head={searchBox}
+      onSection={scrollToSection}
+      inView={inView}
       onClose={onClose}
       accent={accent}
-      sidebar={sidebar}
     >
       {activeTab === 'profile' && (
         <ProfileTab isOwner={props.isOwner} />

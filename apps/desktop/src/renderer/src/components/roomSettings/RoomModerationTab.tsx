@@ -18,7 +18,7 @@ interface RoomModerationTabProps {
 export function RoomModerationTab({ canLock, isLive, locked, onToggleLock }: RoomModerationTabProps): React.JSX.Element {
   return (
     <>
-      <SettingsCard id="room-section-access" title="Access" wide>
+      <SettingsCard title="Access" wide>
         <SettingsRow
           label="Lock room"
           hint={

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Info, CircleHelp, RefreshCw, Scale, Settings } from 'lucide-react';
 import { Logo } from './Logo';
 import { HelpTab } from './HelpTab';
-import { SettingsNav, SettingsShell } from './settings/SettingsShell';
+import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { SettingsCard } from './settings/SettingsCard';
 import { getAppVersion } from '../lib/appInfo';
 import { parseChangelog } from '../lib/changelog';
@@ -22,10 +22,10 @@ const TAB_LABELS: Record<AboutTabId, string> = {
   legal: 'Legal Information',
 };
 
-const TABS: { id: AboutTabId; icon: typeof Info }[] = [
-  { id: 'about', icon: Info },
-  { id: 'help', icon: CircleHelp },
-  { id: 'legal', icon: Scale },
+const TABS: NavTab<AboutTabId>[] = [
+  { id: 'about', label: TAB_LABELS.about, icon: Info },
+  { id: 'help', label: TAB_LABELS.help, icon: CircleHelp },
+  { id: 'legal', label: TAB_LABELS.legal, icon: Scale },
 ];
 
 export interface AboutModalProps {
@@ -71,26 +71,19 @@ export function AboutModal({
   const statusLabel = updateStatusLabel(updateStatus, updateVersion, updateError);
   const checking = updateStatus === 'checking';
 
-  const sidebar = (
-    <>
-      <SettingsNav>
+  return (
+    <SettingsShell
+      nav={[{ tabs: TABS }]}
+      active={activeTab}
+      onSelect={setActiveTab}
+      onClose={onClose}
+      head={
         <div className="about-modal__sidebar-brand">
           <Logo size={18} staticLogo className="about-modal__sidebar-logo" />
           <span className="about-modal__sidebar-wordmark">CHICKADEE CHAT</span>
         </div>
-        {TABS.map(({ id, icon: Icon }) => (
-          <button
-            key={id}
-            className={`settings-sidebar__item${activeTab === id ? ' settings-sidebar__item--active' : ''}`}
-            onClick={() => setActiveTab(id)}
-          >
-            <Icon size={15} />
-            <span>{TAB_LABELS[id]}</span>
-          </button>
-        ))}
-      </SettingsNav>
-
-      <div className="settings-sidebar__footer">
+      }
+      footer={
         <button
           type="button"
           className="settings-sidebar__item"
@@ -102,12 +95,8 @@ export function AboutModal({
           <Settings size={15} />
           <span>Settings</span>
         </button>
-      </div>
-    </>
-  );
-
-  return (
-    <SettingsShell title={TAB_LABELS[activeTab]} onClose={onClose} sidebar={sidebar}>
+      }
+    >
       {activeTab === 'about' && (
         <>
           <SettingsCard title="Version & updates" wide>

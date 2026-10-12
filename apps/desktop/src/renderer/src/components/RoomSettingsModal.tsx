@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Shield, Sliders, Trash2 } from 'lucide-react';
 import type { Room } from '@chickadee/shared';
 import { ConfirmButton } from './ConfirmButton';
-import { SettingsNav, SettingsShell } from './settings/SettingsShell';
+import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { RoomGeneralTab } from './roomSettings/RoomGeneralTab';
 import { deleteRoom, editRoom, lockRoom, setRoomFeature } from '../lib/rooms';
 import { usePresence } from '../hooks/usePresence';
@@ -33,32 +33,20 @@ export function RoomSettingsModal({
   const isLive = usePresence((s) => s.status === 'connected');
   const [activeTab, setActiveTab] = useState<RoomTabId>('general');
 
-  const tabs: { id: RoomTabId; icon: typeof Sliders }[] = [
-    { id: 'general', icon: Sliders },
+  const tabs: NavTab<RoomTabId>[] = [
+    { id: 'general', label: TAB_LABELS.general, icon: Sliders },
     // Every control on it needs moderation authority, so without it there is no tab at all.
-    ...(canModerate ? [{ id: 'moderation' as const, icon: Shield }] : []),
+    ...(canModerate ? [{ id: 'moderation' as const, label: TAB_LABELS.moderation, icon: Shield }] : []),
   ];
 
-  const sidebar = (
-    <>
-      <SettingsNav>
-        <div className="settings-sidebar__title settings-sidebar__title--name" title={room.label}>
-          {room.label}
-        </div>
-        {tabs.map(({ id, icon: Icon }) => (
-          <button
-            key={id}
-            className={`settings-sidebar__item${activeTab === id ? ' settings-sidebar__item--active' : ''}`}
-            onClick={() => setActiveTab(id)}
-          >
-            <Icon size={15} />
-            <span>{TAB_LABELS[id]}</span>
-          </button>
-        ))}
-      </SettingsNav>
-
-      {canManage && (
-        <div className="settings-sidebar__footer">
+  return (
+    <SettingsShell
+      nav={[{ title: room.label, tabs }]}
+      active={activeTab}
+      onSelect={setActiveTab}
+      onClose={onClose}
+      footer={
+        canManage && (
           <ConfirmButton
             type="button"
             className="btn btn--danger-soft btn--block"
@@ -71,13 +59,9 @@ export function RoomSettingsModal({
           >
             Delete Room
           </ConfirmButton>
-        </div>
-      )}
-    </>
-  );
-
-  return (
-    <SettingsShell title={TAB_LABELS[activeTab]} crumb={room.label} onClose={onClose} sidebar={sidebar}>
+        )
+      }
+    >
       {activeTab === 'general' && (
         <RoomGeneralTab
           room={room}

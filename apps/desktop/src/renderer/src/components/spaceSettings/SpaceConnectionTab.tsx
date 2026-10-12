@@ -34,7 +34,7 @@ export function SpaceConnectionTab({
 
   return (
     <>
-      <SettingsCard id="space-section-signaling" title="Signaling">
+      <SettingsCard title="Signaling">
         <SettingsRow
           label="Signaling server"
           hint={
@@ -64,7 +64,7 @@ export function SpaceConnectionTab({
         </SettingsRow>
       </SettingsCard>
 
-      <SettingsCard id="space-section-backups" title="Backup servers">
+      <SettingsCard title="Backup servers">
         <FallbackServerList
           urls={space.fallbackSignalingUrls ?? []}
           onChange={onSaveFallbacks}
