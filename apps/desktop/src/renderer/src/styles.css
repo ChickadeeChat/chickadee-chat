@@ -8690,24 +8690,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   cursor: pointer;
 }
 
-/* Always visible: a hover-only badge would hide the affordance. */
-.profile-card__avatar-badge {
-  position: absolute;
-  right: var(--s-1);
-  bottom: var(--s-1);
-  display: grid;
-  place-items: center;
-  width: var(--h-1);
-  height: var(--h-1);
-  border-radius: var(--r-1);
-  background: var(--float);
-  color: var(--text);
-}
-
-.profile-card__avatar-btn:hover .profile-card__avatar-badge {
-  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--float);
-}
-
 .profile-card__avatar-btn .avatar-settings-preview {
   width: 112px;
   height: 112px;
@@ -8725,6 +8707,21 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
+}
+
+/* Read as the profile itself until pointed at: the field's fill shows on hover and
+   stays, with the focus border, while typing. */
+.profile-card__name,
+.profile-card .status-editor__input {
+  background: transparent;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+.profile-card__name:hover,
+.profile-card__name:focus,
+.profile-card .status-editor__field:hover .status-editor__input,
+.profile-card .status-editor__input:focus {
+  background: var(--panel);
 }
 
 /* A name is at most 32 characters and a status a short line; full-width fields read as empty bars. */

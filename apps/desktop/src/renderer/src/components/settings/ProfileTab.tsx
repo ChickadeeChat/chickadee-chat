@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Pencil } from 'lucide-react';
 import { AvatarCropModal } from '../AvatarCropModal';
 import { contrastInk, SELF_COLOR } from '../../lib/userColors';
 import { initialOf } from '../../lib/initialOf';
@@ -55,9 +54,6 @@ export function ProfileTab({
                     {initialOf(name)}
                   </span>
                 )}
-              </span>
-              <span className="profile-card__avatar-badge" aria-hidden="true">
-                <Pencil size={12} />
               </span>
             </button>
             <div className="profile-card__avatar-actions">
