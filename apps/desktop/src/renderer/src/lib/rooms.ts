@@ -1,5 +1,6 @@
-import { canManageRoom, canModerate, withRoomFeature, type ClientMessage, type Room, type RoomFeature } from '@chickadee/shared';
+import { canManageRoom, canModerate, withRoomFeature, type Room, type RoomFeature } from '@chickadee/shared';
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
+import { emit } from './outbox';
 import { readPresence } from './presence';
 import { moveRoom } from './spaceOps';
 import { patchSpace, readActiveSpace } from './spaceRecord';
@@ -8,23 +9,8 @@ import { showToast } from './toasts';
 export type RoomDraft = Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>;
 export type RoomPatch = Partial<Pick<Room, 'label' | 'icon' | 'userLimit'>>;
 export type RoomCreateRefusal = 'quota' | 'taken';
-/** What the wire must carry for a room operation; emitted only while connected. */
-export type RoomSend = Extract<ClientMessage, { type: 'update-rooms' | 'set-room-lock' }>;
 
 export const ROOM_QUOTA_NOTICE = 'You already manage a room. Delete it to create another.';
-
-const sendListeners = new Set<(message: RoomSend) => void>();
-
-export function subscribeRoomSends(listener: (message: RoomSend) => void): () => void {
-  sendListeners.add(listener);
-  return () => {
-    sendListeners.delete(listener);
-  };
-}
-
-function emit(message: RoomSend): void {
-  for (const listener of sendListeners) listener(message);
-}
 
 const connected = (): boolean => readPresence().status === 'connected';
 

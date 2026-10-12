@@ -1,0 +1,65 @@
+import type { SpaceSwitch } from '@chickadee/shared';
+import { leaveRoom } from './currentRoom';
+import { emit } from './outbox';
+import { readPresence } from './presence';
+import { readSetting, writeSetting } from './settings';
+import { patchSpace, readSpace } from './spaceRecord';
+import { decideSpaceEdit, type SpaceEdit } from './spaceSync';
+
+/** Connected, and to this Space: an owner command acts on the Space of the connection that sends it. */
+export function isSpaceLive(spaceId: string): boolean {
+  return readPresence().status === 'connected' && readSetting('activeSpaceId') === spaceId;
+}
+
+/** Saves an edit to a Space's record; `decideSpaceEdit` says what reaches the server, and when. */
+export function editSpace(spaceId: string, edit: SpaceEdit): void {
+  const space = readSpace(spaceId);
+  if (!space) return;
+  const { patch, send } = decideSpaceEdit(space, edit, isSpaceLive(spaceId));
+  patchSpace(spaceId, patch);
+  for (const message of send) emit(message);
+}
+
+export function claimOwnership(spaceId: string): void {
+  if (isSpaceLive(spaceId)) emit({ type: 'claim-ownership' });
+}
+
+// Removal is local-only either way (the server is in-memory and other
+// members' persisted lists resurrect the Space) — confirmation happens
+// inline in the space banner before this is ever called.
+//
+// Leaving the active Space lands in the no-Space state even when others
+// remain: joining opens a socket and rebuilds the mesh, so it stays something
+// the user does deliberately from the space menu, never a side effect of
+// leaving somewhere else.
+export function deleteSpace(spaceId: string): void {
+  const token = readSpace(spaceId)?.identityToken;
+  if (token) {
+    writeSetting('removedSpaceIdentityTokens', { ...readSetting('removedSpaceIdentityTokens'), [spaceId]: token });
+  }
+  writeSetting('spaces', readSetting('spaces').filter((s) => s.id !== spaceId));
+  // A Space added back later must not come back already sharing a folder.
+  const { [spaceId]: sharedHere, ...sharedElsewhere } = readSetting('sharedFolderSpaces');
+  if (sharedHere) writeSetting('sharedFolderSpaces', sharedElsewhere);
+
+  if (spaceId === readSetting('activeSpaceId')) {
+    leaveRoom();
+    writeSetting('activeSpaceId', null);
+  }
+}
+
+export function setSpaceSwitch(name: SpaceSwitch, on: boolean): void {
+  emit({ type: 'set-space-switch', name, on });
+}
+
+export function transferOwnership(toUserId: string): void {
+  emit({ type: 'transfer-ownership', toUserId });
+}
+
+export function unbanUser(userId: string): void {
+  emit({ type: 'unban-user', userId });
+}
+
+export function saveSpaceFallbacks(urls: string[]): void {
+  emit({ type: 'set-space-fallbacks', urls });
+}

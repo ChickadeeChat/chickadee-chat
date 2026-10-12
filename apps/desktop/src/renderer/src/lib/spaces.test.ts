@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Room, SpaceInfo } from '@chickadee/shared';
+import { resetPresence, writePresence } from './presence';
+import type { ConnectionStatus } from '../hooks/useSignaling';
+import type { OutboxMessage } from './outbox';
+
+// The settings store reads window.chickadee at module load, so the bridge is
+// stubbed before the dynamic imports (jsdom's localStorage is unusable here).
+let spaces: typeof import('./spaces');
+let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
+let readSetting: typeof import('./settings').readSetting;
+let writeSetting: typeof import('./settings').writeSetting;
+let joinRoom: typeof import('./currentRoom').joinRoom;
+let readCurrentRoom: typeof import('./currentRoom').readCurrentRoom;
+let resetCurrentRoom: typeof import('./currentRoom').resetCurrentRoom;
+
+beforeAll(async () => {
+  window.chickadee = {
+    settings: { userId: 'u-test', signalingUrl: 'ws://localhost:8080' },
+    saveSettings: vi.fn(),
+    signalingUrl: 'ws://localhost:8080',
+  } as unknown as typeof window.chickadee;
+  spaces = await import('./spaces');
+  ({ subscribeOutbox } = await import('./outbox'));
+  ({ readSetting, writeSetting } = await import('./settings'));
+  ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('./currentRoom'));
+});
+
+const ROOMS: Room[] = [
+  { id: 'general', label: 'General', icon: 'hash' },
+  { id: 'gaming', label: 'Gaming', icon: 'gamepad' },
+];
+const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
+const BANNER = 'data:image/webp;base64,AAA';
+
+const sent: OutboxMessage[] = [];
+let stop: () => void;
+
+const connect = (status: ConnectionStatus = 'connected'): void => writePresence((s) => ({ ...s, status }));
+const stored = (id = 'space-1'): SpaceInfo => readSetting('spaces').find((s) => s.id === id)!;
+
+beforeEach(() => {
+  resetPresence();
+  connect();
+  resetCurrentRoom();
+  writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS }, OTHER]);
+  writeSetting('activeSpaceId', 'space-1');
+  sent.length = 0;
+  stop = subscribeOutbox((m) => sent.push(m));
+});
+afterEach(() => stop());
+
+describe('isSpaceLive', () => {
+  it('is true only while connected AND that Space is the active one', () => {
+    expect(spaces.isSpaceLive('space-1')).toBe(true);
+    expect(spaces.isSpaceLive(OTHER.id)).toBe(false);
+
+    connect('reconnecting');
+    expect(spaces.isSpaceLive('space-1')).toBe(false);
+  });
+});
+
+describe('editSpace — the record decides what is sent', () => {
+  it('sends a rename to the Space it is connected to, and holds one for any other', () => {
+    spaces.editSpace('space-1', { name: 'Den' });
+    expect(sent).toEqual([{ type: 'rename-space', spaceId: 'space-1', newSpaceName: 'Den' }]);
+    expect(stored()).not.toHaveProperty('pending');
+
+    sent.length = 0;
+    spaces.editSpace(OTHER.id, { name: 'Cellar' });
+    expect(sent).toEqual([]);
+    expect(stored(OTHER.id)).toMatchObject({ name: 'Cellar', pending: ['name'] });
+  });
+
+  it('holds a rename made while not connected', () => {
+    connect('reconnecting');
+    spaces.editSpace('space-1', { name: 'Den' });
+
+    expect(sent).toEqual([]);
+    expect(stored()).toMatchObject({ name: 'Den', pending: ['name'] });
+  });
+
+  it('holds a banner set for a Space it is not connected to', () => {
+    spaces.editSpace(OTHER.id, { bannerDataUrl: BANNER });
+
+    expect(sent).toEqual([]);
+    expect(stored(OTHER.id)).toMatchObject({ bannerDataUrl: BANNER, pending: ['bannerDataUrl'] });
+  });
+
+  it('saves this machine\'s connection settings without sending anything', () => {
+    spaces.editSpace('space-1', { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
+
+    expect(stored()).toMatchObject({ customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('claimOwnership', () => {
+  it('claims only the Space it is connected to', () => {
+    spaces.claimOwnership(OTHER.id);
+    expect(sent).toEqual([]);
+
+    spaces.claimOwnership('space-1');
+    expect(sent).toEqual([{ type: 'claim-ownership' }]);
+  });
+});
+
+describe('the owner\'s Space commands', () => {
+  it('reach an outbox subscriber', () => {
+    spaces.setSpaceSwitch('locked', true);
+    spaces.transferOwnership('u-2');
+    spaces.unbanUser('u-3');
+    spaces.saveSpaceFallbacks(['wss://backup.example']);
+
+    expect(sent).toEqual([
+      { type: 'set-space-switch', name: 'locked', on: true },
+      { type: 'transfer-ownership', toUserId: 'u-2' },
+      { type: 'unban-user', userId: 'u-3' },
+      { type: 'set-space-fallbacks', urls: ['wss://backup.example'] },
+    ]);
+  });
+});
+
+/**
+ * Joining opens a socket and rebuilds the mesh, so it has to stay something the
+ * user does deliberately — leaving the active Space lands in the no-Space state
+ * even when others remain, rather than dropping them into the next one along.
+ */
+describe('deleteSpace', () => {
+  it('leaves the active Space, and its room, without joining the survivor', () => {
+    joinRoom('general');
+
+    spaces.deleteSpace('space-1');
+
+    expect(readSetting('activeSpaceId')).toBeNull();
+    expect(readCurrentRoom()).toBeNull();
+    // Still there to be picked from the space menu — a no-Space state, not an empty one.
+    expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-2']);
+  });
+
+  it('leaves the last Space the same way', () => {
+    spaces.deleteSpace('space-2');
+    spaces.deleteSpace('space-1');
+
+    expect(readSetting('activeSpaceId')).toBeNull();
+    expect(readSetting('spaces')).toEqual([]);
+  });
+
+  it('deleting a Space we are not in leaves the active one alone', () => {
+    spaces.deleteSpace('space-2');
+
+    expect(readSetting('activeSpaceId')).toBe('space-1');
+    expect(stored().rooms).toEqual(ROOMS);
+  });
+});

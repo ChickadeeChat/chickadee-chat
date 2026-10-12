@@ -14,7 +14,7 @@ let patchSpace: typeof import('../lib/spaceRecord').patchSpace;
 let ensureSpaceIdentityToken: typeof import('../lib/spaceRecord').ensureSpaceIdentityToken;
 let joinRoom: typeof import('../lib/currentRoom').joinRoom;
 let createRoom: typeof import('../lib/rooms').createRoom;
-let readCurrentRoom: typeof import('../lib/currentRoom').readCurrentRoom;
+let deleteSpace: typeof import('../lib/spaces').deleteSpace;
 let resetCurrentRoom: typeof import('../lib/currentRoom').resetCurrentRoom;
 const saveSettings = vi.fn();
 
@@ -27,8 +27,9 @@ beforeAll(async () => {
   ({ useSpaces } = await import('./useSpaces'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
   ({ patchSpace, ensureSpaceIdentityToken } = await import('../lib/spaceRecord'));
-  ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('../lib/currentRoom'));
+  ({ joinRoom, resetCurrentRoom } = await import('../lib/currentRoom'));
   ({ createRoom } = await import('../lib/rooms'));
+  ({ deleteSpace } = await import('../lib/spaces'));
 });
 
 const ROOMS: Room[] = [
@@ -80,55 +81,6 @@ describe('useSpaces — room sends', () => {
   });
 });
 
-describe('useSpaces.editSpace — the record decides what is sent', () => {
-  it('sends a rename to the Space it is connected to, and holds one for any other', () => {
-    const { result } = mount();
-
-    act(() => result.current.editSpace('space-1', { name: 'Den' }));
-    expect(send).toHaveBeenCalledWith({ type: 'rename-space', spaceId: 'space-1', newSpaceName: 'Den' });
-    expect(stored()).not.toHaveProperty('pending');
-
-    send.mockClear();
-    act(() => result.current.editSpace(OTHER.id, { name: 'Cellar' }));
-    expect(send).not.toHaveBeenCalled();
-    expect(stored(OTHER.id)).toMatchObject({ name: 'Cellar', pending: ['name'] });
-  });
-
-  it('holds a rename made while not connected', () => {
-    const { result } = mount('reconnecting');
-    act(() => result.current.editSpace('space-1', { name: 'Den' }));
-
-    expect(send).not.toHaveBeenCalled();
-    expect(stored()).toMatchObject({ name: 'Den', pending: ['name'] });
-  });
-
-  it('holds a banner set for a Space it is not connected to', () => {
-    const { result } = mount();
-    act(() => result.current.editSpace(OTHER.id, { bannerDataUrl: BANNER }));
-
-    expect(send).not.toHaveBeenCalled();
-    expect(stored(OTHER.id)).toMatchObject({ bannerDataUrl: BANNER, pending: ['bannerDataUrl'] });
-  });
-
-  it('saves this machine\'s connection settings without sending anything', () => {
-    const { result } = mount();
-    act(() => result.current.editSpace('space-1', { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' }));
-
-    expect(stored()).toMatchObject({ customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
-    expect(send).not.toHaveBeenCalled();
-  });
-
-  it('claims ownership only of the Space it is connected to', () => {
-    const { result } = mount();
-
-    act(() => result.current.claimOwnership(OTHER.id));
-    expect(send).not.toHaveBeenCalled();
-
-    act(() => result.current.claimOwnership('space-1'));
-    expect(send).toHaveBeenCalledWith({ type: 'claim-ownership' });
-  });
-});
-
 /**
  * The record is the `spaces` setting and nothing else. A copy held beside it
  * fell behind whatever wrote the other: room edits reached the store alone, so
@@ -156,9 +108,9 @@ describe('useSpaces — the record has one copy', () => {
   });
 
   it('keeps this Space\'s room edit when another Space is deleted', () => {
-    const { result } = mount();
+    mount();
     act(() => void patchSpace('space-1', { rooms: ROOMS }));
-    act(() => result.current.deleteSpace(OTHER.id));
+    act(() => deleteSpace(OTHER.id));
 
     expect(readSetting('spaces')).toEqual([{ id: 'space-1', name: 'Space One', rooms: ROOMS }]);
   });
@@ -184,53 +136,6 @@ describe('useSpaces — the record has one copy', () => {
 });
 
 /**
- * Joining opens a socket and rebuilds the mesh, so it has to stay something the
- * user does deliberately — leaving the active Space lands in the no-Space state
- * even when others remain, rather than dropping them into the next one along.
- */
-describe('useSpaces.deleteSpace', () => {
-  beforeEach(() => {
-    writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS }, OTHER]);
-  });
-
-  it('leaves the active Space, and its room, without joining the survivor', () => {
-    const { result } = mount();
-    act(() => void joinRoom('general'));
-
-    act(() => result.current.deleteSpace('space-1'));
-
-    expect(result.current.currentSpaceId).toBeNull();
-    expect(readSetting('activeSpaceId')).toBeNull();
-    expect(result.current.rooms).toEqual([]);
-    expect(readCurrentRoom()).toBeNull();
-    // Still there to be picked from the space menu — a no-Space state, not an empty one.
-    expect(result.current.spaces.map((s) => s.id)).toEqual(['space-2']);
-    expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-2']);
-  });
-
-  it('leaves the last Space the same way', () => {
-    const { result } = mount();
-
-    act(() => result.current.deleteSpace('space-2'));
-    act(() => result.current.deleteSpace('space-1'));
-
-    expect(result.current.currentSpaceId).toBeNull();
-    expect(readSetting('activeSpaceId')).toBeNull();
-    expect(result.current.spaces).toEqual([]);
-  });
-
-  it('deleting a Space we are not in leaves the active one alone', () => {
-    const { result } = mount();
-
-    act(() => result.current.deleteSpace('space-2'));
-
-    expect(result.current.currentSpaceId).toBe('space-1');
-    expect(readSetting('activeSpaceId')).toBe('space-1');
-    expect(result.current.rooms).toEqual(ROOMS);
-  });
-});
-
-/**
  * The server keeps a userId's token binding after the Space leaves our list, so
  * a Space added back with a freshly minted token is refused as identity-conflict.
  */
@@ -239,7 +144,7 @@ describe('useSpaces — identity token across removing a Space', () => {
     const { result } = mount();
     const before = ensureSpaceIdentityToken('space-1');
 
-    act(() => result.current.deleteSpace('space-1'));
+    act(() => deleteSpace('space-1'));
     await act(async () => {
       await result.current.addSpace('space-1', 'join');
     });

@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Peer, Room, SpaceInfo, SpacePresence } from '@chickadee/shared';
 import { resetPresence, writePresence } from './presence';
 import { readToasts, resetToasts } from './toasts';
-import type { RoomSend } from './rooms';
+import { subscribeOutbox, type OutboxMessage } from './outbox';
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
@@ -32,7 +32,7 @@ const SPACE: SpaceInfo = {
 const inRoom = (userId: string, roomId: string | null): SpacePresence => ({ peer: { id: `s-${userId}`, userId } as Peer, roomId });
 
 const stored =(): Room[] => readSetting('spaces')[0]!.rooms;
-const sends: RoomSend[] = [];
+const sends: OutboxMessage[] = [];
 let stop: () => void;
 
 beforeEach(() => {
@@ -43,7 +43,7 @@ beforeEach(() => {
   writeSetting('spaces', [SPACE]);
   writeSetting('activeSpaceId', SPACE.id);
   sends.length = 0;
-  stop = rooms.subscribeRoomSends((m) => sends.push(m));
+  stop = subscribeOutbox((m) => sends.push(m));
 });
 
 afterEach(() => stop());

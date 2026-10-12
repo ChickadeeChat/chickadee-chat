@@ -1,5 +1,5 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
-import { canModerate, type ModAction, type NonMirrorMessage, type SpaceSwitch } from '@chickadee/shared';
+import { canModerate, type ModAction, type NonMirrorMessage } from '@chickadee/shared';
 import { playCue } from '../lib/sfx';
 import { usePresence } from './usePresence';
 import type { UserMenuTarget } from '../components/UserContextMenu';
@@ -21,12 +21,8 @@ export interface ModerationActions {
   kickFromRoom: (targetUserId: string) => void;
   kickFromSpace: (targetUserId: string) => void;
   banUser: (targetUserId: string) => void;
-  unbanUser: (targetUserId: string) => void;
   /** Server-side, room-scoped and ephemeral — unrelated to the local soundboardMutedUsers list. */
   toggleSoundboardMute: (targetUserId: string, muted: boolean) => void;
-  setSpaceSwitch: (name: SpaceSwitch, on: boolean) => void;
-  transferOwnership: (toUserId: string) => void;
-  saveSpaceFallbacks: (urls: string[]) => void;
   /**
    * The matrix the server enforces, asked with what this client sees:
    * `inMyRoom` means the target, or the room a lock names, is the room we are in.
@@ -69,27 +65,11 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     (targetUserId: string) => send({ type: 'ban-user', userId: targetUserId }),
     [send],
   );
-  const unbanUser = useCallback(
-    (targetUserId: string) => send({ type: 'unban-user', userId: targetUserId }),
-    [send],
-  );
   const toggleSoundboardMute = useCallback(
     (targetUserId: string, muted: boolean) => {
       send({ type: 'set-soundboard-mute', userId: targetUserId, muted });
       playCue('mute-other');
     },
-    [send],
-  );
-  const setSpaceSwitch = useCallback(
-    (name: SpaceSwitch, on: boolean) => send({ type: 'set-space-switch', name, on }),
-    [send],
-  );
-  const transferOwnership = useCallback(
-    (toUserId: string) => send({ type: 'transfer-ownership', toUserId }),
-    [send],
-  );
-  const saveSpaceFallbacks = useCallback(
-    (urls: string[]) => send({ type: 'set-space-fallbacks', urls }),
     [send],
   );
 
@@ -117,10 +97,6 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     kickFromRoom,
     kickFromSpace,
     banUser,
-    unbanUser,
-    setSpaceSwitch,
-    transferOwnership,
-    saveSpaceFallbacks,
     can,
   };
 }

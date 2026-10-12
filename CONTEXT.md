@@ -164,7 +164,7 @@ reads it, and every change, local or from the wire, goes through one write,
 nothing changes. Every join reads the record as its socket opens, since a
 restarted server seeds itself from the first join after it.
 
-A local edit is an intent (`editSpace`, and the room operations in `lib/rooms.ts`), and the record decides
+A local edit is an intent (the Space operations in `lib/spaces.ts`, the room operations in `lib/rooms.ts`), and the record decides
 how it reaches the server: sent while live (connected to that Space). Made
 otherwise, the owner's edits (name, banner, UI accent) are held for the next
 join, a room edit is only saved, and connection settings never leave this

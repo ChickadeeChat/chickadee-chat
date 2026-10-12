@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Peer, Room } from '@chickadee/shared';
 import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
 import { resetPresence, writePresence } from '../../lib/presence';
-import { subscribeRoomSends, type RoomSend } from '../../lib/rooms';
+import { subscribeOutbox, type OutboxMessage } from '../../lib/outbox';
 import { readSetting, store, writeSettings } from '../../lib/settings';
 import { RoomContextMenu } from './RoomContextMenu';
 
 afterEach(cleanup);
 
 const room: Room = { id: 'gaming', label: 'Gaming', icon: 'sofa' };
-const sends: RoomSend[] = [];
+const sends: OutboxMessage[] = [];
 let stop: () => void;
 
 const asOwner = (rooms: Room[] = [room]): void =>
@@ -26,7 +26,7 @@ beforeEach(() => {
   resetPresence();
   resetCurrentRoom();
   sends.length = 0;
-  stop = subscribeRoomSends((m) => sends.push(m));
+  stop = subscribeOutbox((m) => sends.push(m));
   writeSettings({ spaces: [{ id: 's', name: 'S', rooms: [room] }], activeSpaceId: 's' });
 });
 afterEach(() => stop());

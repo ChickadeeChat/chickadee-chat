@@ -15,6 +15,7 @@ import {
 import { useAutoIdle } from './hooks/useAutoIdle';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
+import { deleteSpace, setSpaceSwitch } from './lib/spaces';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useChat } from './hooks/useChat';
@@ -140,7 +141,6 @@ export function App(): React.JSX.Element {
   const spotlightKind = usePresence((s) => s.spotlightKind);
   const moderatorId = usePresence((s) => s.moderatorId);
   const members = usePresence(selectMembers, sameMembers);
-  const spacePresence = usePresence((s) => s.spacePresence);
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
   const [outputDeviceId] = useSetting('outputDeviceId');
@@ -193,10 +193,6 @@ export function App(): React.JSX.Element {
     rooms,
     switchSpace,
     addSpace,
-    deleteSpace,
-    isLive,
-    editSpace,
-    claimOwnership,
   } = useSpaces(signaling, userId);
   // Which half `SpaceSetupModal` opens on, or null for closed. Onboarding mounts
   // the same dialog off `onboardingNeeded` instead.
@@ -391,11 +387,7 @@ export function App(): React.JSX.Element {
     kickFromRoom,
     kickFromSpace,
     banUser,
-    unbanUser,
     toggleSoundboardMute,
-    setSpaceSwitch,
-    transferOwnership,
-    saveSpaceFallbacks,
   } = useModerationActions({
     spaceOwnerId: activeSpace?.ownerId ?? null,
     userId,
@@ -1274,39 +1266,11 @@ export function App(): React.JSX.Element {
         </Suspense>
       )}
 
-      {spaceSettingsTarget && (() => {
-        const space = spaces.find((s) => s.id === spaceSettingsTarget);
-        if (!space) return null;
-        // Moderation actions ride the live socket, so they're only actionable for
-        // the space we're currently connected to.
-        const live = isLive(space.id);
-        const onlineMembers = live
-          ? spacePresence
-              .filter((p) => p.leftAt === undefined && p.peer.userId !== userId)
-              .map((p) => ({ userId: p.peer.userId, name: p.peer.displayName }))
-          : [];
-        return (
-          <Suspense fallback={null}>
-          <SpaceSettingsModal
-            space={space}
-            myUserId={userId}
-            onEdit={(edit) => editSpace(space.id, edit)}
-            onClaimOwnership={claimOwnership}
-            isLive={live}
-            onSetSwitch={setSpaceSwitch}
-            onlineMembers={onlineMembers}
-            onTransferOwnership={transferOwnership}
-            onUnban={unbanUser}
-            onSaveFallbacks={saveSpaceFallbacks}
-            onClose={() => setSpaceSettingsTarget(null)}
-            onDeleteSpace={(id) => {
-              deleteSpace(id);
-              setSpaceSettingsTarget(null);
-            }}
-          />
-          </Suspense>
-        );
-      })()}
+      {spaceSettingsTarget && (
+        <Suspense fallback={null}>
+          <SpaceSettingsModal spaceId={spaceSettingsTarget} onClose={() => setSpaceSettingsTarget(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }

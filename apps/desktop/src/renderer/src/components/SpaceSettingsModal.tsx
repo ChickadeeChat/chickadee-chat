@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
-import type { SpaceInfo, SpaceSwitch } from '@chickadee/shared';
 import { ConfirmButton } from './ConfirmButton';
-import type { SpaceEdit } from '../lib/spaceSync';
+import { claimOwnership, deleteSpace, editSpace, saveSpaceFallbacks, setSpaceSwitch, transferOwnership, unbanUser } from '../lib/spaces';
+import { useSetting } from '../hooks/useSetting';
+import { usePresence } from '../hooks/usePresence';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
 import { SpaceModerationTab } from './spaceSettings/SpaceModerationTab';
 import { SpaceConnectionTab } from './spaceSettings/SpaceConnectionTab';
-import type { SpaceTabId, TransferCandidate } from './spaceSettings/types';
-
-export type { TransferCandidate } from './spaceSettings/types';
+import type { SpaceTabId } from './spaceSettings/types';
 
 const TAB_LABELS: Record<SpaceTabId, string> = {
   general: 'General',
@@ -18,48 +17,26 @@ const TAB_LABELS: Record<SpaceTabId, string> = {
 };
 
 interface SpaceSettingsModalProps {
-  space: SpaceInfo;
-  /** Stable userId of the current user, to check against `space.ownerId`. */
-  myUserId: string;
-  /**
-   * Commits an edit to this Space's record, which decides what reaches the
-   * server and when. The text fields commit per field on blur/Enter, so it must
-   * not close the modal.
-   */
-  onEdit: (edit: SpaceEdit) => void;
-  /** First-claim-wins ownership claim, offered while connected to a Space with no recorded owner. */
-  onClaimOwnership: (spaceId: string) => void;
+  spaceId: string;
   onClose: () => void;
-  /** Whether the app is live-connected to THIS space (moderation actions need the live socket). */
-  isLive: boolean;
-  /** Owner-only: the Space lock, shared folders and Space chat. */
-  onSetSwitch: (name: SpaceSwitch, on: boolean) => void;
-  /** Online space members (≠ self) offered as transfer targets. */
-  onlineMembers: TransferCandidate[];
-  /** Owner-only: hand ownership to an online member. */
-  onTransferOwnership: (toUserId: string) => void;
-  /** Owner-only: lift a ban. */
-  onUnban: (userId: string) => void;
-  /** Owner-only: live-send a new backup list to every member (not batched into onSave). */
-  onSaveFallbacks: (urls: string[]) => void;
-  onDeleteSpace: (spaceId: string) => void;
 }
 
-export function SpaceSettingsModal({
-  space,
-  myUserId,
-  onEdit,
-  onClaimOwnership,
-  onClose,
-  isLive,
-  onSetSwitch,
-  onlineMembers,
-  onTransferOwnership,
-  onUnban,
-  onSaveFallbacks,
-  onDeleteSpace,
-}: SpaceSettingsModalProps): React.JSX.Element {
+export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps): React.JSX.Element | null {
   const [activeTab, setActiveTab] = useState<SpaceTabId>('general');
+  const [spaces] = useSetting('spaces');
+  const [myUserId] = useSetting('userId');
+  const [activeSpaceId] = useSetting('activeSpaceId');
+  // Moderation actions ride the live socket, so they're only actionable for the space we're connected to.
+  const isLive = usePresence((s) => s.status === 'connected') && activeSpaceId === spaceId;
+  const spacePresence = usePresence((s) => s.spacePresence);
+  const space = spaces.find((s) => s.id === spaceId);
+  if (!space) return null;
+
+  const onlineMembers = isLive
+    ? spacePresence
+        .filter((p) => p.leftAt === undefined && p.peer.userId !== myUserId)
+        .map((p) => ({ userId: p.peer.userId, name: p.peer.displayName }))
+    : [];
   const isOwner = space.ownerId === myUserId;
 
   const tabs: NavTab<SpaceTabId>[] = [
@@ -83,7 +60,7 @@ export function SpaceSettingsModal({
           icon={isOwner ? Trash2 : LogOut}
           confirmLabel={isOwner ? 'Confirm delete?' : 'Confirm leave?'}
           onConfirm={() => {
-            onDeleteSpace(space.id);
+            deleteSpace(spaceId);
             onClose();
           }}
         >
@@ -96,8 +73,8 @@ export function SpaceSettingsModal({
           space={space}
           isOwner={isOwner}
           isLive={isLive}
-          onEdit={onEdit}
-          onClaimOwnership={onClaimOwnership}
+          onEdit={(edit) => editSpace(spaceId, edit)}
+          onClaimOwnership={claimOwnership}
         />
       )}
       {activeTab === 'moderation' && (
@@ -106,11 +83,11 @@ export function SpaceSettingsModal({
           spaceLocked={space.locked ?? false}
           sharedFoldersOff={space.sharedFoldersOff ?? false}
           spaceChatOff={space.spaceChatOff ?? false}
-          onSetSwitch={onSetSwitch}
+          onSetSwitch={setSpaceSwitch}
           onlineMembers={onlineMembers}
-          onTransferOwnership={onTransferOwnership}
+          onTransferOwnership={transferOwnership}
           bannedUsers={space.bannedUsers ?? []}
-          onUnban={onUnban}
+          onUnban={unbanUser}
         />
       )}
       {activeTab === 'connection' && (
@@ -118,8 +95,8 @@ export function SpaceSettingsModal({
           space={space}
           isOwner={isOwner}
           isLive={isLive}
-          onEdit={onEdit}
-          onSaveFallbacks={onSaveFallbacks}
+          onEdit={(edit) => editSpace(spaceId, edit)}
+          onSaveFallbacks={saveSpaceFallbacks}
         />
       )}
     </SettingsShell>
