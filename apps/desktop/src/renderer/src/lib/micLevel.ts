@@ -33,16 +33,21 @@ export function useMicAnalyser(): AnalyserNode | null {
   return useSyncExternalStore(subscribeMicAnalyser, readMicAnalyser);
 }
 
+/** RMS (0..1) of the analyser's current time-domain frame; `buf` is reused by the caller. */
+export function rmsOf(node: AnalyserNode, buf: Uint8Array<ArrayBuffer>): number {
+  node.getByteTimeDomainData(buf);
+  let sumSquares = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const centered = (buf[i] - 128) / 128;
+    sumSquares += centered * centered;
+  }
+  return Math.sqrt(sumSquares / buf.length);
+}
+
 function tick(): void {
   if (!analyser) return;
   if (samples.length !== analyser.fftSize) samples = new Uint8Array(analyser.fftSize);
-  analyser.getByteTimeDomainData(samples);
-  let sumSquares = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const centered = (samples[i] - 128) / 128;
-    sumSquares += centered * centered;
-  }
-  const rms = Math.sqrt(sumSquares / samples.length);
+  const rms = rmsOf(analyser, samples);
   for (const listener of levelListeners) listener(rms);
 }
 

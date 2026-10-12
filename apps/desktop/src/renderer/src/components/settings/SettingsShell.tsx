@@ -31,7 +31,7 @@ export function SettingsNav({ children }: { children: React.ReactNode }): React.
   );
 }
 
-/** The two-column settings surface: nav sidebar + titled scrolling body. */
+/** The settings bento window: a sidebar tile + a titled, scrolling grid of card tiles. */
 export function SettingsShell({
   title,
   onClose,
@@ -68,8 +68,10 @@ export function SettingsShell({
             </button>
           </div>
 
-          <div className="edge-fade edge-fade--fill">
-            <div className="settings-content__body edge-fade__scroll">{children}</div>
+          <div className="settings-content__fade edge-fade edge-fade--fill">
+            <div className="settings-content__body edge-fade__scroll">
+              <div className="settings-grid">{children}</div>
+            </div>
           </div>
         </div>
       </div>

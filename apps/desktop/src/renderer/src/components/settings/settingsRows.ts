@@ -26,6 +26,7 @@ interface SectionDef {
 export const SECTIONS = {
   profile: [
     { id: 'section-identity', title: 'Identity' },
+    { id: 'section-accent', title: 'Accent color' },
     {
       id: 'section-status',
       title: 'Status & presence',
@@ -150,7 +151,7 @@ function declareRows<T extends Record<string, Omit<SettingsRowDef, 'id'>>>(rows:
 export const ROWS = declareRows({
   displayName: { tab: 'profile', section: 'section-identity', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
   avatarDataUrl: { tab: 'profile', section: 'section-identity', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
-  accentColor: { tab: 'profile', section: 'section-identity', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'], keys: ['customColors'] },
+  accentColor: { tab: 'profile', section: 'section-accent', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'], keys: ['customColors'] },
   rememberRecentStatuses: { tab: 'profile', section: 'section-status', label: 'Remember recent statuses', hint: 'Offer previously used statuses as quick one-tap choices.', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'], keys: ['recentCustomStatuses'] },
   autoIdleMinutes: { tab: 'profile', section: 'section-status', label: 'Go idle automatically', hint: 'Automatically sets status to Idle after inactivity. Manual status and Do Not Disturb are preserved.', keywords: ['auto idle', 'idle', 'away', 'afk', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
 

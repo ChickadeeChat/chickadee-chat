@@ -8388,18 +8388,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: transparent;
 }
 
-/* ── Settings Panel Layout (Discord-inspired) ──────────────── */
+/* ── Settings window: a --bg canvas holding a sidebar tile and a grid of --float card tiles ── */
 /* overlays.ts's 960 dock width clears the 940 floor.
    92px = the scrim's 44px title-bar offset + its --s-6 padding on both sides. */
 .settings-panel {
-  --edge-bg: var(--float);
   position: relative;
   z-index: 100;
-  display: flex;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: var(--s-2);
+  padding: var(--s-2);
   width: clamp(940px, 70vw, 1120px);
   height: calc(100vh - 92px);
   max-width: 92vw;
-  background: var(--float);
+  background: var(--bg);
   border-radius: var(--r-2);
   overflow: hidden;
   box-shadow: var(--sh-2);
@@ -8409,14 +8411,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .settings-sidebar {
-  --edge-bg: color-mix(in srgb, var(--tint) 6%, var(--float));
-  width: 210px;
-  background: var(--veil-1);
-  padding: var(--s-6) var(--s-3) 0;
+  --edge-bg: var(--float);
+  background: var(--float);
+  border-radius: var(--r-2);
+  padding: var(--s-2);
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
-  flex-shrink: 0;
   min-height: 0;
 }
 
@@ -8459,7 +8460,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-weight: var(--fw-1);
   color: var(--text-sub);
   border-radius: var(--r-1);
-  /* Deliberately excludes the active state's border-left (layout). */
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
   text-align: left;
 }
@@ -8471,14 +8471,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .settings-sidebar__item--active,
 .settings-sidebar__item--active:hover {
-  background: transparent;
+  background: var(--card);
   color: var(--text);
-  font-weight: var(--fw-1);
-  /* accent-ink, not raw --orange: an active-tab INDICATOR needs 3:1 on the
-     light float surface, where #FF6700 fails. */
-  border-left: 3px solid var(--accent-ink);
-  border-top-left-radius: 2px;
-  border-bottom-left-radius: 2px;
+  font-weight: var(--fw-2);
 }
 
 .settings-sidebar__footer {
@@ -8491,7 +8486,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   flex-direction: column;
   margin: var(--s-1) 0 var(--s-1) var(--s-5);
-  border-left: 2px solid var(--border);
   padding-left: var(--s-2);
 }
 
@@ -8567,59 +8561,233 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .settings-content {
-  flex: 1;
   display: flex;
   flex-direction: column;
+  gap: var(--s-2);
   min-width: 0;
+  min-height: 0;
   position: relative;
 }
 
-/* Wears the sidebar's --veil-1 so the two read as one continuous chrome frame
-   around the body. Full-bleed to the panel edges, so it carries the horizontal
-   inset .settings-content used to hold for both children. */
 .settings-content__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  position: relative;
-  padding: var(--s-2) var(--s-6);
-  background: var(--veil-1);
-}
-
-/* Concave fillet at the one inner corner of the chrome L, so the sidebar and the
-   band turn into the body instead of meeting at a right angle. The square is
-   chrome except for a quarter-disc at its bottom-right corner, which IS the
-   body's rounded corner — hence the gradient rather than a border-radius: the
-   curve has to be cut OUT of the veil, not applied to it. */
-.settings-content__head::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: var(--r-2);
-  height: var(--r-2);
-  background: radial-gradient(circle at 100% 100%, transparent calc(var(--r-2) - 0.5px), var(--veil-1) var(--r-2));
-  pointer-events: none;
+  min-height: var(--h-2);
+  padding: 0 0 0 var(--s-3);
 }
 
 .settings-content__title {
-  font-size: var(--fs-3);
+  font-size: var(--fs-4);
   font-weight: var(--fw-2);
   color: var(--text);
 }
 
+.settings-content__fade {
+  --edge-bg: var(--bg);
+}
+
+/* The grid gap is the gutter; the body ends at a card edge. */
 .settings-content__body {
   flex: 1;
   overflow-y: auto;
-  /* Every side of this is load-bearing. The inset doubles as the buffer keeping
-     focus-ring outlines + the active accent swatch's 4px halo from clipping at
-     x=0, and the trailing space belongs here rather than on the parent: bottom
-     padding on a scroll container is scrollable, so the last row clears the panel
-     edge at the end of the scroll while the top of the list still runs to it. */
-  padding: var(--s-3) var(--s-6) var(--s-6);
+  container: settings-page / inline-size;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-2);
+  align-items: stretch;
+}
+
+@container settings-page (min-width: 640px) {
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Bridge: tabs not yet carded draw bare rows, which span the grid. */
+.settings-grid > :not(.settings-card) {
+  grid-column: 1 / -1;
+}
+
+.settings-card {
+  --edge-bg: var(--float);
+  background: var(--float);
+  border-radius: var(--r-2);
+  padding: var(--s-3);
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
+  min-width: 0;
+}
+
+.settings-card--wide {
+  grid-column: 1 / -1;
+}
+
+.settings-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--h-2);
+}
+
+.settings-card__head > svg {
+  color: var(--dim);
+  flex-shrink: 0;
+}
+
+.settings-card__title {
+  flex: 1;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.settings-card__action {
+  margin-left: auto;
+  display: flex;
+  gap: var(--s-1);
+}
+
+/* A control drops under its label only when the column is narrow. */
+.settings-card .settings-row {
+  flex-wrap: wrap;
+}
+
+.settings-card .settings-row > .settings-row__label {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.settings-card--tabs {
+  padding: 0;
+  gap: 0;
+}
+
+.settings-card--tabs .bento-tabs {
+  background: var(--card);
+}
+
+.settings-card--tabs .bento-tab--active,
+.settings-card--tabs .bento-tab--active:hover {
+  background: var(--float);
+}
+
+.settings-card__pane {
+  padding: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+/* Profile identity hero */
+.identity-hero {
+  container-type: inline-size;
+}
+
+.identity-hero__body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s-4);
+  align-items: center;
+}
+
+@container (max-width: 480px) {
+  .identity-hero__body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.identity-hero__preview {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.identity-hero__preview .avatar-settings-preview {
+  width: 96px;
+  height: 96px;
+  box-shadow: 0 0 0 3px var(--who);
+}
+
+.identity-hero__who {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+  max-width: 220px;
+}
+
+.identity-hero__name {
+  font-size: var(--fs-5);
+  font-weight: var(--fw-3);
+  color: var(--person-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity-hero__name--empty {
+  color: var(--dim);
+}
+
+.identity-hero__status {
+  font-size: var(--fs-1);
+  color: var(--text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity-hero__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.identity-hero__fields .input {
+  width: 100%;
+}
+
+/* Devices: input and output halves side by side once the card is wide enough. */
+.settings-card:has(> .devices-card) {
+  container-type: inline-size;
+}
+
+.devices-card {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-4);
+}
+
+@container (min-width: 560px) {
+  .devices-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.devices-card__half {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.devices-card__meter {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.devices-card__meter .mic-meter {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
 }
 
 /* ── Responsive Styling ────────────────────────────────────── */
@@ -8639,14 +8807,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 @media (max-width: 640px) {
   .settings-panel {
-    flex-direction: column;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .settings-sidebar {
-    width: 100%;
     height: auto;
     flex-direction: row;
-    padding: var(--s-3);
   }
 
   .settings-sidebar__nav {
@@ -8683,18 +8850,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   }
 
   .settings-sidebar__item {
-    padding: var(--s-2) var(--s-3);
-    font-size: var(--fs-1);
     white-space: nowrap;
     width: auto;
     gap: var(--s-2);
-  }
-
-  .settings-sidebar__item--active {
-    border-left: none;
-    border-bottom: 3px solid var(--accent-ink);
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
   }
 
   .settings-sidebar__footer {
@@ -8702,17 +8860,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     margin-left: auto;
     padding: 0;
     align-self: center;
-  }
-
-  /* Sidebar sits above, not beside — there is no inner corner to fillet. */
-  .settings-content__head::after {
-    display: none;
-  }
-
-  .settings-content__head,
-  .settings-content__body {
-    padding-left: var(--s-5);
-    padding-right: var(--s-5);
   }
 }
 
