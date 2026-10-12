@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { writeSettings } from '../lib/settings';
 import { FakeMediaStream } from '../webrtc/rtcFakes';
 import { ScreenView } from './ScreenView';
 
@@ -53,8 +52,7 @@ const stage = (stream: MediaStream) => (
 );
 
 describe('ScreenView', () => {
-  it("plays a peer's share audio at its level times the output volume, silent while we are deafened", () => {
-    writeSettings({ outputVolume: 2 });
+  it("plays a peer's share audio at its own level, silent while we are deafened", () => {
     const stream = new FakeMediaStream([track('video', 'v'), track('audio', 'a')]) as unknown as MediaStream;
     const view = (selfDeafened: boolean) => (
       <ScreenView
@@ -71,7 +69,7 @@ describe('ScreenView', () => {
       />
     );
     const { rerender } = render(view(false));
-    expect(gains.at(-1)?.gain.value).toBe(0.8);
+    expect(gains.at(-1)?.gain.value).toBe(0.4);
     rerender(view(true));
     expect(gains.at(-1)?.gain.value).toBe(0);
   });

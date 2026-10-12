@@ -35,13 +35,12 @@ type PeerTileProps = Omit<
 export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerTileProps) {
   const peer = usePresence((s) => s.peers.find((p) => p.id === props.peerId));
   const [normalize] = useSetting('normalizeVoices');
-  const [outputVolume] = useSetting('outputVolume');
   const [soundboardMutedUsers] = useSetting('soundboardMutedUsers');
   if (!peer) return null;
   return (
     <ParticipantTile
       {...props}
-      volume={selfDeafened ? 0 : (props.peerVolume ?? 1) * outputVolume}
+      volume={selfDeafened ? 0 : (props.peerVolume ?? 1)}
       normalize={normalize}
       soundboardMuted={soundboardMutedUsers.includes(peer.userId)}
       isSelf={false}

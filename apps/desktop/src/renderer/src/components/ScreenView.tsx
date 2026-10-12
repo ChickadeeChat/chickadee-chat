@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, Minimize2, Monitor, Video } from 'lucide-react';
 import { useAudioGraph } from '../hooks/useAudioGraph';
-import { useSetting } from '../hooks/useSetting';
 import { TileVolumeControl } from './TileVolumeControl';
 
 export interface ScreenViewProps {
@@ -96,8 +95,7 @@ export function ScreenView({
   // screen share plays via this graph, and audio for a remote camera plays via
   // the filmstrip tile only. It sources the audio track alone: createMediaStreamSource
   // throws on a stream with none, and a share sent without audio has none.
-  const [outputVolume] = useSetting('outputVolume');
-  const screenAudioVolume = screenAudioLevel === undefined ? undefined : selfDeafened ? 0 : screenAudioLevel * outputVolume;
+  const screenAudioVolume = screenAudioLevel === undefined ? undefined : selfDeafened ? 0 : screenAudioLevel;
   const routeScreenAudio = !isSelf && kind === 'screen';
   useAudioGraph({ stream: audioOnlyStream, active: routeScreenAudio, volume: screenAudioVolume });
   const hasScreenAudio = routeScreenAudio && audioOnlyStream != null;

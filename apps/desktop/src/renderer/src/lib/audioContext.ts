@@ -1,5 +1,7 @@
+import { onSettingChange, readSetting } from './settings';
+
 let _ctx: AudioContext | null = null;
-let _masterBus: DynamicsCompressorNode | null = null;
+let _masterBus: GainNode | null = null;
 let _desiredSinkId = '';
 
 export function getSharedAudioContext(): AudioContext | null {
@@ -36,9 +38,10 @@ function applySink(): void {
 }
 
 /**
- * A brick-wall limiter that ALL locally-played audio connects to instead of
- * `ctx.destination`, so the summed signal can't clip with boosted voices and
- * several talkers. Transparent until peaks approach -1 dBFS.
+ * The output-volume gain that ALL locally-played audio connects to instead of
+ * `ctx.destination`, feeding a brick-wall limiter so the summed signal can't
+ * clip with boosted voices and several talkers. The limiter is transparent
+ * until peaks approach -1 dBFS.
  *
  * New speaker-output nodes must connect HERE, never to `ctx.destination`.
  */
@@ -53,7 +56,13 @@ export function getMasterBus(): AudioNode | null {
     limiter.attack.value = 0.003; // fast
     limiter.release.value = 0.1;
     limiter.connect(ctx.destination);
-    _masterBus = limiter;
+    _masterBus = ctx.createGain();
+    _masterBus.gain.value = readSetting('outputVolume');
+    _masterBus.connect(limiter);
   }
   return _masterBus;
 }
+
+onSettingChange('outputVolume', (volume) => {
+  if (_masterBus) _masterBus.gain.value = volume;
+});

@@ -61,13 +61,13 @@ describe('PeerTile', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('plays the peer at its level times the output volume, silent while we are deafened', () => {
-    writeSettings({ outputVolume: 1.5, normalizeVoices: true, soundboardMutedUsers: ['user-a'] });
+  it('plays the peer at its own level, silent while we are deafened', () => {
+    writeSettings({ normalizeVoices: true, soundboardMutedUsers: ['user-a'] });
     const { rerender } = render(<PeerTile cameraStream={null} peerId="a" peerVolume={0.5} selfDeafened={false} />);
-    expect(tiles.a).toMatchObject({ volume: 0.75, normalize: true, soundboardMuted: true });
+    expect(tiles.a).toMatchObject({ volume: 0.5, normalize: true, soundboardMuted: true });
 
-    act(() => writeSettings({ outputVolume: 2, normalizeVoices: false, soundboardMutedUsers: [] }));
-    expect(tiles.a).toMatchObject({ volume: 1, normalize: false, soundboardMuted: false });
+    act(() => writeSettings({ normalizeVoices: false, soundboardMutedUsers: [] }));
+    expect(tiles.a).toMatchObject({ volume: 0.5, normalize: false, soundboardMuted: false });
 
     rerender(<PeerTile cameraStream={null} peerId="a" peerVolume={0.5} selfDeafened />);
     expect(tiles.a.volume).toBe(0);
