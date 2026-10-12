@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, X, type LucideIcon } from 'lucide-react';
+import { X, type LucideIcon } from 'lucide-react';
 import { resolveOnAccent } from '../../lib/userColors';
 import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 import { JumpContext, type Jump, type JumpTarget } from './settingsJump';
@@ -12,7 +12,6 @@ export interface NavTab<T extends string> {
 }
 
 interface SettingsShellProps<T extends string> {
-  /** Groups of tabs; a group's title is also the crumb before the active tab's label. */
   nav: readonly { title?: string; tabs: readonly NavTab<T>[] }[];
   active: T;
   onSelect: (tab: T) => void;
@@ -79,7 +78,6 @@ export function SettingsShell<T extends string>({
   const group = nav.find((g) => g.tabs.some((t) => t.id === active));
   const activeTab = group?.tabs.find((t) => t.id === active);
   const title = activeTab?.label;
-  const crumb = group?.title;
   const sectionKey = activeTab?.sections?.map((s) => s.id).join('|') ?? '';
 
   useEffect(() => {
@@ -131,15 +129,7 @@ export function SettingsShell<T extends string>({
       >
         <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
           <div className="settings-content__head">
-            <h2 className="settings-content__title">
-              {crumb && (
-                <>
-                  <span className="settings-content__crumb">{crumb}</span>
-                  <ChevronRight size={18} className="settings-content__crumb-sep" />
-                </>
-              )}
-              <span className="settings-content__page">{title}</span>
-            </h2>
+            <h2 className="settings-content__title">{title}</h2>
             <button className="icon-btn" onClick={onClose} aria-label="Close settings">
               <X size={18} />
             </button>

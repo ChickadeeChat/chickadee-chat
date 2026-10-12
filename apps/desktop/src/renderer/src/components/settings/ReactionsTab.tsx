@@ -12,7 +12,7 @@ export function ReactionsTab(): React.JSX.Element {
 
   return (
     <>
-      <SettingsCard title="Reactions">
+      <SettingsCard title="General">
         <ToggleRow
           row={ROWS.reactionsEnabled}
         />

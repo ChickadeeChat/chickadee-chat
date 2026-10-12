@@ -27,8 +27,8 @@ export const SECTIONS = {
   profile: [
     {
       id: 'section-profile',
-      title: 'Profile',
-      keywords: ['custom status', 'status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'],
+      title: 'Identity',
+      keywords: ['profile', 'custom status', 'status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'],
       keys: ['customStatusEmoji', 'customStatusText', 'customStatusExpiresAt'],
     },
     { id: 'section-presence', title: 'Presence' },
@@ -66,7 +66,7 @@ export const SECTIONS = {
     { id: 'section-soundboard-keybindings', title: 'Keybindings' },
   ],
   chat: [
-    { id: 'section-chat-settings', title: 'Chat' },
+    { id: 'section-chat-settings', title: 'General' },
     { id: 'section-chat-tts', title: 'Text-to-speech' },
     { id: 'section-chat-images', title: 'Images' },
     { id: 'section-chat-emojis', title: 'Emojis' },

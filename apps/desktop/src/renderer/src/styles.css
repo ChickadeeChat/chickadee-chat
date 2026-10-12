@@ -8531,30 +8531,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .settings-content__title {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
   min-width: 0;
-  font-size: var(--fs-4);
-  font-weight: var(--fw-2);
-  color: var(--text);
-}
-
-.settings-content__crumb {
-  color: var(--dim);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  min-width: 0;
-}
-
-.settings-content__crumb-sep {
-  flex-shrink: 0;
-  color: var(--dim);
-}
-
-.settings-content__page {
-  flex-shrink: 0;
+  font-size: var(--fs-4);
+  font-weight: var(--fw-2);
+  color: var(--text);
 }
 
 .settings-content__fade {
