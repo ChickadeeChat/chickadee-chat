@@ -4,7 +4,7 @@ import { ConfirmButton } from '../ConfirmButton';
 import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
-import { ToggleRow } from '../settings/ToggleRow';
+import { Toggle } from '../settings/Toggle';
 import type { TransferCandidate } from './types';
 
 interface SpaceModerationTabProps {
@@ -43,7 +43,7 @@ export function SpaceModerationTab({
   return (
     <>
       <SettingsCard id="space-section-access" title="Access">
-        <ToggleRow
+        <SettingsRow
           label="Lock Space"
           hint={
             !isLive
@@ -52,12 +52,12 @@ export function SpaceModerationTab({
                 ? "Newcomers can't join with the invite code. Members already in the Space, and you, still can."
                 : 'Anyone with the invite code can join.'
           }
-          value={spaceLocked}
-          onChange={(locked) => onSetSwitch('locked', locked)}
           disabled={!isLive}
-        />
+        >
+          <Toggle on={spaceLocked} onClick={() => onSetSwitch('locked', !spaceLocked)} />
+        </SettingsRow>
 
-        <ToggleRow
+        <SettingsRow
           label="Allow shared folders"
           hint={
             !isLive
@@ -66,12 +66,12 @@ export function SpaceModerationTab({
                 ? "Nobody can browse anyone's shared folder here, and downloads stop when this turns off."
                 : 'Members may let others here browse a folder they share.'
           }
-          value={!sharedFoldersOff}
-          onChange={(allowed) => onSetSwitch('sharedFoldersOff', !allowed)}
           disabled={!isLive}
-        />
+        >
+          <Toggle on={!sharedFoldersOff} onClick={() => onSetSwitch('sharedFoldersOff', !sharedFoldersOff)} />
+        </SettingsRow>
 
-        <ToggleRow
+        <SettingsRow
           label="Space chat"
           hint={
             !isLive
@@ -80,10 +80,10 @@ export function SpaceModerationTab({
                 ? 'Nobody can post in the Space-wide chat here. Room chat is unaffected.'
                 : 'Members may chat Space-wide.'
           }
-          value={!spaceChatOff}
-          onChange={(allowed) => onSetSwitch('spaceChatOff', !allowed)}
           disabled={!isLive}
-        />
+        >
+          <Toggle on={!spaceChatOff} onClick={() => onSetSwitch('spaceChatOff', !spaceChatOff)} />
+        </SettingsRow>
       </SettingsCard>
 
       <SettingsCard id="space-section-ownership" title="Ownership">

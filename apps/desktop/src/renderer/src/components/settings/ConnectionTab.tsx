@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { endpointLabel, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
-import { ToggleRow } from './ToggleRow';
+import { Toggle } from './Toggle';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
@@ -165,12 +165,9 @@ export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.
         </SettingsCardTab>
 
         <SettingsCardTab id="section-connection-host">
-          <ToggleRow
-            row={ROWS.hostSignaling}
-            value={host.running}
-            onChange={(on) => void toggleHost(on)}
-            disabled={hostBusy}
-          />
+          <SettingsRow row={ROWS.hostSignaling} disabled={hostBusy}>
+            <Toggle on={host.running} onClick={() => void toggleHost(!host.running)} />
+          </SettingsRow>
 
           {host.error && (
             <SettingsRow label="Couldn't start" hint="Nothing is hosting right now.">

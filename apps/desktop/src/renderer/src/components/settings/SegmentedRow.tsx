@@ -1,27 +1,24 @@
+import type { PersistedSettings } from '@chickadee/shared';
+import { useSetting } from '../../hooks/useSetting';
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SettingsRow } from './SettingsRow';
-import type { SettingsRowDef } from './settingsRows';
+import type { ROWS, RowKeyOf } from './settingsRows';
 
-export function SegmentedRow<T extends string>({
+export function SegmentedRow<K extends RowKeyOf<string>>({
   row,
-  label,
   hint,
-  value,
-  onChange,
   options,
   disabled,
 }: {
-  row?: SettingsRowDef;
-  label?: React.ReactNode;
+  row: (typeof ROWS)[K];
   hint?: React.ReactNode;
-  value: T;
-  onChange: (value: T) => void;
-  options: { value: T; label: React.ReactNode }[];
+  options: { value: PersistedSettings[K]; label: React.ReactNode }[];
   disabled?: boolean;
 }): React.JSX.Element {
+  const [value, set] = useSetting(row.id as K);
   return (
-    <SettingsRow row={row} label={label} hint={hint} disabled={disabled}>
-      <SegmentedGroup value={value} onChange={onChange} options={options} />
+    <SettingsRow row={row} hint={hint} disabled={disabled}>
+      <SegmentedGroup value={value} onChange={set} options={options} />
     </SettingsRow>
   );
 }

@@ -1,5 +1,6 @@
 import { SettingsCard } from '../settings/SettingsCard';
-import { ToggleRow } from '../settings/ToggleRow';
+import { SettingsRow } from '../settings/SettingsRow';
+import { Toggle } from '../settings/Toggle';
 
 interface RoomModerationTabProps {
   /** Connected, with authority over this room, and the room is occupied. */
@@ -18,7 +19,7 @@ export function RoomModerationTab({ canLock, isLive, locked, onToggleLock }: Roo
   return (
     <>
       <SettingsCard id="room-section-access" title="Access" wide>
-        <ToggleRow
+        <SettingsRow
           label="Lock room"
           hint={
             !isLive
@@ -29,10 +30,10 @@ export function RoomModerationTab({ canLock, isLive, locked, onToggleLock }: Roo
                   ? 'Nobody new can join. Anyone who drops out can reconnect, and the lock lifts when everyone leaves.'
                   : 'Stops new people joining until everyone has left.'
           }
-          value={locked}
-          onChange={onToggleLock}
           disabled={!canLock}
-        />
+        >
+          <Toggle on={locked} onClick={() => onToggleLock(!locked)} />
+        </SettingsRow>
       </SettingsCard>
     </>
   );

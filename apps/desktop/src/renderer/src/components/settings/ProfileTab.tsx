@@ -25,8 +25,6 @@ export function ProfileTab({ isOwner }: ProfileTabProps): React.JSX.Element {
   const [cropOpen, setCropOpen] = useState(false);
   const [avatarDataUrl, onChangeAvatar] = useSetting('avatarDataUrl');
   const [accentColor, onChangeAccent] = useSetting('accentColor');
-  const [rememberRecentStatuses, onChangeRememberRecentStatuses] = useSetting('rememberRecentStatuses');
-  const [autoIdleMinutes, onChangeAutoIdleMinutes] = useSetting('autoIdleMinutes');
 
   return (
     <>
@@ -112,22 +110,18 @@ export function ProfileTab({ isOwner }: ProfileTabProps): React.JSX.Element {
       <SettingsCard id="section-presence" wide>
         <SelectRow
           row={ROWS.autoIdleMinutes}
-          value={String(autoIdleMinutes)}
-          onChange={(v) => onChangeAutoIdleMinutes(Number(v))}
           options={[
-            { value: '0', label: 'Never' },
-            { value: '5', label: 'After 5 minutes' },
-            { value: '10', label: 'After 10 minutes' },
-            { value: '15', label: 'After 15 minutes' },
-            { value: '30', label: 'After 30 minutes' },
-            { value: '60', label: 'After an hour' },
+            { value: 0, label: 'Never' },
+            { value: 5, label: 'After 5 minutes' },
+            { value: 10, label: 'After 10 minutes' },
+            { value: 15, label: 'After 15 minutes' },
+            { value: 30, label: 'After 30 minutes' },
+            { value: 60, label: 'After an hour' },
           ]}
         />
 
         <ToggleRow
           row={ROWS.rememberRecentStatuses}
-          value={rememberRecentStatuses}
-          onChange={onChangeRememberRecentStatuses}
         />
       </SettingsCard>
     </>

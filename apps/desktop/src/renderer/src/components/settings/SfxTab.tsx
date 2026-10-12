@@ -1,5 +1,4 @@
 import { useSetting } from '../../hooks/useSetting';
-import { DEFAULTS } from '../../lib/settings';
 import { Toggle } from './Toggle';
 import { SliderRow } from './SliderRow';
 import { SfxCueRow } from './SfxCueRow';
@@ -10,7 +9,6 @@ import { ROWS } from './settingsRows';
 export function SfxTab(): React.JSX.Element {
   const customSfxError = useCustomSfx().error;
   const [sfxEnabled, onChangeSfxEnabled] = useSetting('sfxEnabled');
-  const [sfxVolume, onChangeSfxVolume] = useSetting('sfxVolume');
 
   return (
     <>
@@ -26,8 +24,6 @@ export function SfxTab(): React.JSX.Element {
             min: 0,
             max: 1,
             step: 0.05,
-            value: sfxVolume,
-            onChange: onChangeSfxVolume,
             markers: [0, 0.25, 0.5, 0.75, 1],
             labels: [
               { value: 0, text: '0%' },
@@ -36,7 +32,6 @@ export function SfxTab(): React.JSX.Element {
               { value: 0.75, text: '75%' },
               { value: 1, text: '100%' },
             ],
-            defaultValue: DEFAULTS.sfxVolume,
           }}
         />
       </SettingsCard>

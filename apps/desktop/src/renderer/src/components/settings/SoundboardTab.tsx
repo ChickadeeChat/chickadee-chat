@@ -2,8 +2,9 @@ import { useMemo } from 'react';
 import { useSetting } from '../../hooks/useSetting';
 import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
 import { normalizePositionColors } from '../../lib/soundboardPositions';
-import { DEFAULTS } from '../../lib/settings';
 import { SettingsCard } from './SettingsCard';
+import { SettingsRow } from './SettingsRow';
+import { Toggle } from './Toggle';
 import { SegmentedRow } from './SegmentedRow';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
@@ -17,18 +18,11 @@ import { ROWS } from './settingsRows';
 
 export function SoundboardTab({ openSectionId }: { openSectionId?: string | null }): React.JSX.Element {
   const selfColor = useSelfColor();
-  const [soundboardButtonEnabled, onChangeSoundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
-  const [soundboardCustomEnabled, onChangeSoundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
-  const [soundboardEnabled, onChangeSoundboardEnabled] = useSetting('soundboardEnabled');
-  const [soundboardKeybindDisplay, onChangeSoundboardKeybindDisplay] = useSetting('soundboardKeybindDisplay');
-  const [soundboardColorSource, onChangeSoundboardColorSource] = useSetting('soundboardColorSource');
+  const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
+  const [soundboardEnabled] = useSetting('soundboardEnabled');
+  const [soundboardColorSource] = useSetting('soundboardColorSource');
   const [rawSoundboardPositionColors, onChangeSoundboardPositionColors] = useSetting('soundboardPositionColors');
-  const [soundboardPresetsEnabled, onChangeSoundboardPresetsEnabled] = useSetting('soundboardPresetsEnabled');
-  const [soundboardShowPeerSounds, onChangeSoundboardShowPeerSounds] = useSetting('soundboardShowPeerSounds');
-  const [soundboardShowPeerColors, onChangeSoundboardShowPeerColors] = useSetting('soundboardShowPeerColors');
-  const [soundboardShowPeerIcons, onChangeSoundboardShowPeerIcons] = useSetting('soundboardShowPeerIcons');
-  const [soundboardShowPeerLabels, onChangeSoundboardShowPeerLabels] = useSetting('soundboardShowPeerLabels');
-  const [soundboardVolume, onChangeSoundboardVolume] = useSetting('soundboardVolume');
+  const [soundboardVolume] = useSetting('soundboardVolume');
   const [rawCollapsedGroups, onChangeCollapsedGroups] = useSetting('soundboardCollapsedGroups');
   const collapsedGroups = useMemo(
     () => new Set(Array.isArray(rawCollapsedGroups) ? rawCollapsedGroups : []),
@@ -66,14 +60,10 @@ export function SoundboardTab({ openSectionId }: { openSectionId?: string | null
       <SettingsCard id="section-soundboard-general">
         <ToggleRow
           row={ROWS.soundboardEnabled}
-          value={soundboardEnabled}
-          onChange={onChangeSoundboardEnabled}
         />
 
         <ToggleRow
           row={ROWS.soundboardButtonEnabled}
-          value={soundboardButtonEnabled}
-          onChange={onChangeSoundboardButtonEnabled}
           disabled={!soundboardEnabled}
         />
 
@@ -84,8 +74,6 @@ export function SoundboardTab({ openSectionId }: { openSectionId?: string | null
             min: 0,
             max: 1,
             step: 0.05,
-            value: soundboardVolume,
-            onChange: onChangeSoundboardVolume,
             markers: [0, 0.25, 0.5, 0.75, 1],
             labels: [
               { value: 0, text: '0%' },
@@ -94,61 +82,52 @@ export function SoundboardTab({ openSectionId }: { openSectionId?: string | null
               { value: 0.75, text: '75%' },
               { value: 1, text: '100%' },
             ],
-            defaultValue: DEFAULTS.soundboardVolume,
           }}
         />
 
         <ToggleRow
           row={ROWS.soundboardPresetsEnabled}
-          value={soundboardPresetsEnabled}
-          onChange={onChangeSoundboardPresetsEnabled}
           disabled={!soundboardEnabled}
         />
 
         <ToggleRow
           row={ROWS.soundboardCustomEnabled}
-          value={soundboardCustomEnabled}
-          onChange={onChangeSoundboardCustomEnabled}
           disabled={!soundboardEnabled}
         />
 
         <ToggleRow
           row={ROWS.soundboardShowPeerSounds}
-          value={soundboardShowPeerSounds}
-          onChange={onChangeSoundboardShowPeerSounds}
           disabled={!soundboardEnabled}
         />
       </SettingsCard>
 
       <SettingsCard id="section-soundboard-appearance">
-        <ToggleRow
+        <SettingsRow
           row={ROWS.soundboardIconsEnabled}
           hint={
             tileSlots.iconsForced
               ? 'Locked on while trigger keys replace icons. Set "Show trigger keys" to Off to change.'
               : undefined
           }
-          value={tileSlots.icons}
-          onChange={tileSlots.setIconsEnabled}
           disabled={!soundboardEnabled || tileSlots.iconsForced}
-        />
+        >
+          <Toggle on={tileSlots.icons} onClick={() => tileSlots.setIconsEnabled(!tileSlots.icons)} />
+        </SettingsRow>
 
-        <ToggleRow
+        <SettingsRow
           row={ROWS.soundboardLabelsEnabled}
           hint={
             tileSlots.labelsForced
               ? 'Locked on while trigger keys replace labels. Set "Show trigger keys" to Off to change.'
               : undefined
           }
-          value={tileSlots.labels}
-          onChange={tileSlots.setLabelsEnabled}
           disabled={!soundboardEnabled || tileSlots.labelsForced}
-        />
+        >
+          <Toggle on={tileSlots.labels} onClick={() => tileSlots.setLabelsEnabled(!tileSlots.labels)} />
+        </SettingsRow>
 
         <SegmentedRow
           row={ROWS.soundboardColorSource}
-          value={soundboardColorSource}
-          onChange={onChangeSoundboardColorSource}
           options={[
             { value: 'clip', label: 'Per clip' },
             { value: 'position', label: 'Per position' },
@@ -158,8 +137,6 @@ export function SoundboardTab({ openSectionId }: { openSectionId?: string | null
 
         <SegmentedRow
           row={ROWS.soundboardKeybindDisplay}
-          value={soundboardKeybindDisplay}
-          onChange={onChangeSoundboardKeybindDisplay}
           options={[
             { value: 'off', label: 'Off' },
             { value: 'icon', label: 'Icon' },
@@ -170,22 +147,16 @@ export function SoundboardTab({ openSectionId }: { openSectionId?: string | null
 
         <ToggleRow
           row={ROWS.soundboardShowPeerIcons}
-          value={soundboardShowPeerIcons}
-          onChange={onChangeSoundboardShowPeerIcons}
           disabled={!soundboardEnabled}
         />
 
         <ToggleRow
           row={ROWS.soundboardShowPeerLabels}
-          value={soundboardShowPeerLabels}
-          onChange={onChangeSoundboardShowPeerLabels}
           disabled={!soundboardEnabled}
         />
 
         <ToggleRow
           row={ROWS.soundboardShowPeerColors}
-          value={soundboardShowPeerColors}
-          onChange={onChangeSoundboardShowPeerColors}
           disabled={!soundboardEnabled}
         />
       </SettingsCard>

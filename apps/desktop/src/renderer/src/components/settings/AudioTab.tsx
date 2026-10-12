@@ -1,12 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { deviceOptions } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
-import type { AudioQuality } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { getMasterBus, getSharedAudioContext } from '../../lib/audioContext';
 import { rmsOf, useMicAnalyser } from '../../lib/micLevel';
 import { thresholdToPct, pctToThreshold } from '../../lib/audioGate';
-import { DEFAULTS } from '../../lib/settings';
 import { playSfx } from '../../lib/sfx';
 import { computeAudioEncoding, computeScreenAudioEncoding, formatBitrate } from '../../webrtc/encodingParams';
 import { SettingsCard } from './SettingsCard';
@@ -14,6 +12,7 @@ import { SettingsRow } from './SettingsRow';
 import { SelectRow } from './SelectRow';
 import { SliderRow } from './SliderRow';
 import { SegmentedRow } from './SegmentedRow';
+import { HOLD_TOGGLE, VoiceKeybindsCard } from './KeybindCards';
 import { ToggleRow } from './ToggleRow';
 import { MicLevelMeter } from './MicMeter';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
@@ -21,32 +20,16 @@ import type { SettingsModalProps } from './types';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
-const HOLD_TOGGLE = [
-  { value: 'hold' as const, label: 'Hold' },
-  { value: 'toggle' as const, label: 'Toggle' },
-];
-
 type AudioTabProps = Pick<SettingsModalProps, 'inputDevices' | 'outputDevices'>;
 
 export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.JSX.Element {
   const analyserNode = useMicAnalyser();
   const [inputDeviceId, onChangeInputDevice] = useSetting('inputDeviceId');
-  const [noiseSuppression, onChangeNoiseSuppression] = useSetting('noiseSuppression');
-  const [echoCancellation, onChangeEchoCancellation] = useSetting('echoCancellation');
-  const [autoGainControl, onChangeAutoGainControl] = useSetting('autoGainControl');
   const [outputDeviceId, onChangeOutputDevice] = useSetting('outputDeviceId');
-  const [audioQuality, onChangeAudioQuality] = useSetting('audioQuality');
-  const [inputMode, onChangeInputMode] = useSetting('inputMode');
-  const [micVolume, onChangeMicVolume] = useSetting('micVolume');
-  const [normalizeVoices, onChangeNormalizeVoices] = useSetting('normalizeVoices');
-  const [outputVolume, onChangeOutputVolume] = useSetting('outputVolume');
-  const [pttMode, onChangePttMode] = useSetting('pttMode');
-  const [pttReleaseMs, onChangePttReleaseMs] = useSetting('pttReleaseMs');
-  const [startMuted, onChangeStartMuted] = useSetting('startMuted');
-  const [startDeafened, onChangeStartDeafened] = useSetting('startDeafened');
-  const [deafenMode, onChangeDeafenMode] = useSetting('deafenMode');
-  const [muteMode, onChangeMuteMode] = useSetting('muteMode');
-  const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
+  const [audioQuality] = useSetting('audioQuality');
+  const [inputMode] = useSetting('inputMode');
+  const [pttReleaseMs] = useSetting('pttReleaseMs');
+  const [vadReleaseMs] = useSetting('vadReleaseMs');
   const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
 
   const [micTestActive, setMicTestActive] = useState(false);
@@ -148,8 +131,6 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
                 min: 0,
                 max: 2,
                 step: 0.05,
-                value: micVolume,
-                onChange: onChangeMicVolume,
                 boostFrom: 1.0,
                 markers: [0, 0.5, 1.0, 1.5, 2.0],
                 labels: [
@@ -157,7 +138,6 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
                   { value: 1.0, text: '100%' },
                   { value: 2.0, text: '200%' },
                 ],
-                defaultValue: DEFAULTS.micVolume,
                 snapThreshold: 0.08,
               }}
             />
@@ -191,8 +171,6 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
                 min: 0,
                 max: 2,
                 step: 0.05,
-                value: outputVolume,
-                onChange: onChangeOutputVolume,
                 boostFrom: 1.0,
                 markers: [0, 0.5, 1.0, 1.5, 2.0],
                 labels: [
@@ -200,7 +178,6 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
                   { value: 1.0, text: '100%' },
                   { value: 2.0, text: '200%' },
                 ],
-                defaultValue: DEFAULTS.outputVolume,
                 snapThreshold: 0.04,
               }}
             />
@@ -211,8 +188,6 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
       <SettingsCard id="section-input-mode">
         <SegmentedRow
           row={ROWS.inputMode}
-          value={inputMode}
-          onChange={onChangeInputMode}
           options={[
             { value: 'voice', label: 'Voice' },
             { value: 'ptt', label: 'Push-to-Talk' },
@@ -232,15 +207,12 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
               row={ROWS.vadReleaseMs}
               hint={<>{ROWS.vadReleaseMs.hint} <strong>Currently {vadReleaseMs} ms.</strong></>}
               slider={{
-                value: vadReleaseMs,
-                onChange: onChangeVadReleaseMs,
                 snapValues: [100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000],
                 labels: [
                   { value: 100, text: 'Short' },
                   { value: 1000, text: 'Medium' },
                   { value: 3000, text: 'Long' },
                 ],
-                defaultValue: DEFAULTS.vadReleaseMs,
               }}
             />
           </>
@@ -250,8 +222,6 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
           <>
             <SegmentedRow
               row={ROWS.pttMode}
-              value={pttMode}
-              onChange={onChangePttMode}
               options={HOLD_TOGGLE}
             />
 
@@ -261,15 +231,12 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
               row={ROWS.pttReleaseMs}
               hint={<>{ROWS.pttReleaseMs.hint} <strong>Currently {pttReleaseMs} ms.</strong></>}
               slider={{
-                value: pttReleaseMs,
-                onChange: onChangePttReleaseMs,
                 snapValues: [0, 100, 200, 300, 500, 750, 1000],
                 labels: [
                   { value: 0, text: 'Off' },
                   { value: 300, text: 'Medium' },
                   { value: 1000, text: 'Long' },
                 ],
-                defaultValue: DEFAULTS.pttReleaseMs,
               }}
             />
           </>
@@ -279,31 +246,21 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
       <SettingsCard id="section-processing">
         <ToggleRow
           row={ROWS.noiseSuppression}
-          value={noiseSuppression}
-          onChange={onChangeNoiseSuppression}
         />
         <ToggleRow
           row={ROWS.echoCancellation}
-          value={echoCancellation}
-          onChange={onChangeEchoCancellation}
         />
         <ToggleRow
           row={ROWS.autoGainControl}
-          value={autoGainControl}
-          onChange={onChangeAutoGainControl}
         />
         <ToggleRow
           row={ROWS.normalizeVoices}
-          value={normalizeVoices}
-          onChange={onChangeNormalizeVoices}
         />
       </SettingsCard>
 
       <SettingsCard id="section-voice-quality">
         <SelectRow
           row={ROWS.audioQuality}
-          value={audioQuality}
-          onChange={(v) => onChangeAudioQuality(v as AudioQuality)}
           options={[
             { value: 'high', label: 'High (recommended)' },
             { value: 'balanced', label: 'Medium' },
@@ -327,41 +284,13 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
       <SettingsCard id="section-default-states">
         <ToggleRow
           row={ROWS.startMuted}
-          value={startMuted}
-          onChange={onChangeStartMuted}
         />
         <ToggleRow
           row={ROWS.startDeafened}
-          value={startDeafened}
-          onChange={onChangeStartDeafened}
         />
       </SettingsCard>
 
-      <SettingsCard id="section-audio-keybindings" wide>
-        <SegmentedRow
-          row={ROWS.muteMode}
-          value={muteMode}
-          onChange={onChangeMuteMode}
-          options={HOLD_TOGGLE}
-        />
-        <SegmentedRow
-          row={ROWS.deafenMode}
-          value={deafenMode}
-          onChange={onChangeDeafenMode}
-          options={HOLD_TOGGLE}
-        />
-        <SegmentedRow
-          row={ROWS.pttMode}
-          value={pttMode}
-          onChange={onChangePttMode}
-          options={HOLD_TOGGLE}
-        />
-
-        <BindingRow row={ROWS.muteKey} />
-        <BindingRow row={ROWS.deafenKey} />
-        <BindingRow row={ROWS.pushToTalkKey} />
-        <BindingRow row={ROWS.leaveRoomKey} />
-      </SettingsCard>
+      <VoiceKeybindsCard id="section-audio-keybindings" wide />
     </>
   );
 }

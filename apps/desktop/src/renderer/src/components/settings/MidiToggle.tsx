@@ -7,7 +7,7 @@ import { ROWS } from './settingsRows';
 export function MidiToggle(): React.JSX.Element {
   const midiAvailable = useMidiLearn((m) => m.available);
   const midiDeviceCount = useMidiLearn((m) => m.deviceCount);
-  const [midiEnabled, onChangeMidiEnabled] = useSetting('midiEnabled');
+  const [midiEnabled] = useSetting('midiEnabled');
 
   const midiHint = !midiEnabled
     ? undefined
@@ -15,5 +15,5 @@ export function MidiToggle(): React.JSX.Element {
       ? `${midiDeviceCount} device${midiDeviceCount === 1 ? '' : 's'} connected.`
       : 'MIDI is unavailable in this environment.';
 
-  return <ToggleRow row={ROWS.midiEnabled} hint={midiHint} value={midiEnabled} onChange={onChangeMidiEnabled} />;
+  return <ToggleRow row={ROWS.midiEnabled} hint={midiHint} />;
 }

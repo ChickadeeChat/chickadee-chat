@@ -1,27 +1,23 @@
+import { useSetting } from '../../hooks/useSetting';
 import { Toggle } from './Toggle';
 import { SettingsRow } from './SettingsRow';
-import type { SettingsRowDef } from './settingsRows';
+import type { ROWS, RowKeyOf } from './settingsRows';
 
 export function ToggleRow({
   row,
-  label,
   hint,
-  value,
-  onChange,
   disabled,
   nested,
 }: {
-  row?: SettingsRowDef;
-  label?: React.ReactNode;
+  row: (typeof ROWS)[RowKeyOf<boolean>];
   hint?: React.ReactNode;
-  value: boolean;
-  onChange: (value: boolean) => void;
   disabled?: boolean;
   nested?: boolean;
 }): React.JSX.Element {
+  const [value, set] = useSetting(row.id);
   return (
-    <SettingsRow row={row} label={label} hint={hint} disabled={disabled} nested={nested}>
-      <Toggle on={value} onClick={() => onChange(!value)} />
+    <SettingsRow row={row} hint={hint} disabled={disabled} nested={nested}>
+      <Toggle on={value} onClick={() => set(!value)} />
     </SettingsRow>
   );
 }

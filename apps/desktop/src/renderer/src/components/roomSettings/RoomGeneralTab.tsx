@@ -11,12 +11,12 @@ import { useDraft } from '../../hooks/useDraft';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import type { RoomPatch } from '../../lib/rooms';
 import { ConfirmButton } from '../ConfirmButton';
+import { CustomSelect } from '../CustomSelect';
 import { MAX_ROOM_LABEL_LEN } from '../RoomIcon';
 import { RoomIconPicker } from '../RoomIconPicker';
-import { SelectRow } from '../settings/SelectRow';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
-import { ToggleRow } from '../settings/ToggleRow';
+import { Toggle } from '../settings/Toggle';
 
 /** Values below who is inside are not offered: the room would read 3/2 and remove nobody. */
 export function userLimitOptions(occupancy: number, userLimit: number | undefined): { value: string; label: string }[] {
@@ -86,14 +86,18 @@ export function RoomGeneralTab({
       </SettingsCard>
 
       <SettingsCard id="room-section-capacity" title="Capacity">
-        <SelectRow
+        <SettingsRow
           label="User limit"
           hint="The most people who can be in this room at once, the Space Owner included."
-          value={String(userLimit ?? 0)}
-          onChange={(value) => onUpdate({ userLimit: clampRoomUserLimit(Number(value)) })}
-          options={userLimitOptions(occupancy, userLimit)}
           disabled={!canManage}
-        />
+        >
+          <CustomSelect
+            value={String(userLimit ?? 0)}
+            onChange={(value) => onUpdate({ userLimit: clampRoomUserLimit(Number(value)) })}
+            options={userLimitOptions(occupancy, userLimit)}
+            className="settings-select"
+          />
+        </SettingsRow>
       </SettingsCard>
 
       <SettingsCard id="room-section-features" title="Features">
@@ -101,14 +105,9 @@ export function RoomGeneralTab({
           const { label, on, off } = ROOM_FEATURE_INFO[feature];
           const isOff = featuresOff.includes(feature);
           return (
-            <ToggleRow
-              key={feature}
-              label={label}
-              hint={isOff ? off : on}
-              value={!isOff}
-              onChange={(enabled) => onToggleFeature(feature, enabled)}
-              disabled={!canManage}
-            />
+            <SettingsRow key={feature} label={label} hint={isOff ? off : on} disabled={!canManage}>
+              <Toggle on={!isOff} onClick={() => onToggleFeature(feature, isOff)} />
+            </SettingsRow>
           );
         })}
       </SettingsCard>

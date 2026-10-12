@@ -17,10 +17,10 @@ import { audienceFor } from '../../lib/sharedFolderPolicy';
 import { useShareHost } from '../../hooks/useSharedFolderHost';
 import { resolveAccentColor } from '../../lib/userColors';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
+import { CustomSelect } from '../CustomSelect';
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SharedFolderBrowser } from '../SharedFolderBrowser';
 import { SegmentedRow } from './SegmentedRow';
-import { SelectRow } from './SelectRow';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
@@ -87,20 +87,16 @@ async function loadOwnCatalog(): Promise<CatalogResult> {
 
 export function FilesTab(): React.JSX.Element {
   const spacePresence = usePresence((s) => s.spacePresence);
-  const [incomingFiles, setIncomingFiles] = useSetting('incomingFiles');
-  const [autoAcceptEnabled, setAutoAcceptEnabled] = useSetting('autoAcceptEnabled');
+  const [incomingFiles] = useSetting('incomingFiles');
   const [autoAcceptUsers] = useSetting('autoAcceptUsers');
   const [downloadDirectory, setDownloadDirectory] = useSetting('downloadDirectory');
-  const [askWhereToSave, setAskWhereToSave] = useSetting('askWhereToSave');
-  const [sharedFolderEnabled, setSharedFolderEnabled] = useSetting('sharedFolderEnabled');
+  const [sharedFolderEnabled] = useSetting('sharedFolderEnabled');
   const [sharedFolderPath, setSharedFolderPath] = useSetting('sharedFolderPath');
-  const [includeHidden, setIncludeHidden] = useSetting('sharedFolderIncludeHidden');
   const [sharedFolderSpaces, setSharedFolderSpaces] = useSetting('sharedFolderSpaces');
   const [trustedFolderViewers, setTrustedFolderViewers] = useSetting('trustedFolderViewers');
   const [spaces] = useSetting('spaces');
   const [uploadLimitMbps, setUploadLimitMbps] = useSetting('uploadLimitMbps');
   const [downloadLimitMbps, setDownloadLimitMbps] = useSetting('downloadLimitMbps');
-  const [transferLimitScope, setTransferLimitScope] = useSetting('transferLimitScope');
   const uploadLimit = normalizeLimitMbps('upload', uploadLimitMbps);
   const downloadLimit = normalizeLimitMbps('download', downloadLimitMbps);
   const status = useSharedFolderStatus(true);
@@ -194,8 +190,6 @@ export function FilesTab(): React.JSX.Element {
         <SegmentedRow
           row={ROWS.incomingFiles}
           hint={INCOMING_HINTS[incomingFiles] ?? INCOMING_HINTS.everyone}
-          value={incomingFiles}
-          onChange={setIncomingFiles}
           options={[
             { value: 'everyone', label: 'Everyone' },
             { value: 'trusted', label: 'Trusted File Senders' },
@@ -205,8 +199,6 @@ export function FilesTab(): React.JSX.Element {
 
         <ToggleRow
           row={ROWS.autoAcceptEnabled}
-          value={autoAcceptEnabled}
-          onChange={setAutoAcceptEnabled}
           disabled={incomingFiles === 'nobody'}
         />
 
@@ -245,8 +237,6 @@ export function FilesTab(): React.JSX.Element {
 
         <ToggleRow
           row={ROWS.askWhereToSave}
-          value={askWhereToSave}
-          onChange={setAskWhereToSave}
         />
 
         <SettingsRow
@@ -277,24 +267,26 @@ export function FilesTab(): React.JSX.Element {
       </SettingsCard>
 
       <SettingsCard id="section-files-limits">
-        <SelectRow
-          row={ROWS.uploadLimitMbps}
-          value={String(uploadLimit)}
-          onChange={(value) => setUploadLimitMbps(Number(value))}
-          options={UPLOAD_OPTIONS}
-        />
+        <SettingsRow row={ROWS.uploadLimitMbps}>
+          <CustomSelect
+            value={String(uploadLimit)}
+            onChange={(value) => setUploadLimitMbps(Number(value))}
+            options={UPLOAD_OPTIONS}
+            className="settings-select"
+          />
+        </SettingsRow>
 
-        <SelectRow
-          row={ROWS.downloadLimitMbps}
-          value={String(downloadLimit)}
-          onChange={(value) => setDownloadLimitMbps(Number(value))}
-          options={DOWNLOAD_OPTIONS}
-        />
+        <SettingsRow row={ROWS.downloadLimitMbps}>
+          <CustomSelect
+            value={String(downloadLimit)}
+            onChange={(value) => setDownloadLimitMbps(Number(value))}
+            options={DOWNLOAD_OPTIONS}
+            className="settings-select"
+          />
+        </SettingsRow>
 
         <SegmentedRow
           row={ROWS.transferLimitScope}
-          value={transferLimitScope}
-          onChange={setTransferLimitScope}
           options={[
             { value: 'room', label: 'While in a room' },
             { value: 'always', label: 'Always' },
@@ -331,8 +323,6 @@ export function FilesTab(): React.JSX.Element {
       <SettingsCard id="section-files-shared" wide>
         <ToggleRow
           row={ROWS.sharedFolderEnabled}
-          value={sharedFolderEnabled}
-          onChange={setSharedFolderEnabled}
         />
 
         <SettingsRow row={ROWS.sharedFolderPath} hint={folderHint}>
@@ -361,8 +351,6 @@ export function FilesTab(): React.JSX.Element {
 
         <ToggleRow
           row={ROWS.sharedFolderIncludeHidden}
-          value={includeHidden}
-          onChange={setIncludeHidden}
           disabled={!sharedFolderEnabled}
         />
 

@@ -5,14 +5,6 @@ import { ToggleRow } from './ToggleRow';
 import { ROWS } from './settingsRows';
 
 export function NotificationsTab(): React.JSX.Element {
-  const [notifyMentions, onChangeNotifyMentions] = useSetting('notifyMentions');
-  const [notifyWhispers, onChangeNotifyWhispers] = useSetting('notifyWhispers');
-  const [notifyTransfers, onChangeNotifyTransfers] = useSetting('notifyTransfers');
-  const [notifySharedFolder, onChangeNotifySharedFolder] = useSetting('notifySharedFolder');
-  const [presenceNotifyEnabled, onChangePresenceNotifyEnabled] = useSetting('presenceNotifyEnabled');
-  const [badgeNotificationsEnabled, onChangeBadgeNotificationsEnabled] = useSetting('badgeNotificationsEnabled');
-  const [presencePulseEnabled, onChangePresencePulseEnabled] = useSetting('presencePulseEnabled');
-  const [presenceTtsEnabled, onChangePresenceTtsEnabled] = useSetting('presenceTtsEnabled');
   // Read only to say what DND is doing right now; it is set from the avatar popover.
   const [status] = useSetting('status');
   const dnd = status === 'dnd';
@@ -24,33 +16,21 @@ export function NotificationsTab(): React.JSX.Element {
 
         <ToggleRow
           row={ROWS.notifyMentions}
-          value={notifyMentions}
-          onChange={onChangeNotifyMentions}
         />
         <ToggleRow
           row={ROWS.notifyWhispers}
-          value={notifyWhispers}
-          onChange={onChangeNotifyWhispers}
         />
         <ToggleRow
           row={ROWS.notifyTransfers}
-          value={notifyTransfers}
-          onChange={onChangeNotifyTransfers}
         />
         <ToggleRow
           row={ROWS.notifySharedFolder}
-          value={notifySharedFolder}
-          onChange={onChangeNotifySharedFolder}
         />
         <ToggleRow
           row={ROWS.presenceNotifyEnabled}
-          value={presenceNotifyEnabled}
-          onChange={onChangePresenceNotifyEnabled}
         />
         <ToggleRow
           row={ROWS.badgeNotificationsEnabled}
-          value={badgeNotificationsEnabled}
-          onChange={onChangeBadgeNotificationsEnabled}
         />
       </SettingsCard>
 
@@ -70,13 +50,9 @@ export function NotificationsTab(): React.JSX.Element {
         <SettingsCard id="section-notify-arrivals">
           <ToggleRow
             row={ROWS.presencePulseEnabled}
-            value={presencePulseEnabled}
-            onChange={onChangePresencePulseEnabled}
           />
           <ToggleRow
             row={ROWS.presenceTtsEnabled}
-            value={presenceTtsEnabled}
-            onChange={onChangePresenceTtsEnabled}
           />
         </SettingsCard>
       </SettingsCardStack>

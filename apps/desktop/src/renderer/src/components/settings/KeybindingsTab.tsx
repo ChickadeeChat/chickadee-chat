@@ -1,17 +1,12 @@
 import { useSetting } from '../../hooks/useSetting';
+import { ChatKeybindsCard, VideoKeybindsCard, VoiceKeybindsCard } from './KeybindCards';
 import { MidiToggle } from './MidiToggle';
 import { SettingsCard, SettingsCardStack } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
-import { SegmentedRow } from './SegmentedRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 import type { TabId } from './types';
-
-const HOLD_TOGGLE = [
-  { value: 'hold' as const, label: 'Hold' },
-  { value: 'toggle' as const, label: 'Toggle' },
-];
 
 export function KeybindingsTab({
   onJump,
@@ -21,49 +16,14 @@ export function KeybindingsTab({
 }): React.JSX.Element {
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
-  const [chatEnabled] = useSetting('chatEnabled');
-  const [deafenMode, onChangeDeafenMode] = useSetting('deafenMode');
-  const [muteMode, onChangeMuteMode] = useSetting('muteMode');
-  const [pttMode, onChangePttMode] = useSetting('pttMode');
 
   return (
     <>
-      <SettingsCard id="section-kb-voice" wide>
-        <SegmentedRow
-          row={ROWS.muteMode}
-          value={muteMode}
-          onChange={onChangeMuteMode}
-          options={HOLD_TOGGLE}
-        />
-        <SegmentedRow
-          row={ROWS.deafenMode}
-          value={deafenMode}
-          onChange={onChangeDeafenMode}
-          options={HOLD_TOGGLE}
-        />
-        <SegmentedRow
-          row={ROWS.pttMode}
-          value={pttMode}
-          onChange={onChangePttMode}
-          options={HOLD_TOGGLE}
-        />
+      <VoiceKeybindsCard id="section-kb-voice" wide />
 
-        <BindingRow row={ROWS.muteKey} />
-        <BindingRow row={ROWS.deafenKey} />
-        <BindingRow row={ROWS.pushToTalkKey} />
-        <BindingRow row={ROWS.leaveRoomKey} />
-      </SettingsCard>
+      <VideoKeybindsCard id="section-kb-video" />
 
-      <SettingsCard id="section-kb-video">
-        <BindingRow row={ROWS.cameraKey} />
-        <BindingRow row={ROWS.screenShareKey} />
-      </SettingsCard>
-
-      <SettingsCard id="section-kb-chat">
-        <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
-        <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
-        <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
-      </SettingsCard>
+      <ChatKeybindsCard id="section-kb-chat" />
 
       <SettingsCardStack>
         <SettingsCard id="section-kb-window">

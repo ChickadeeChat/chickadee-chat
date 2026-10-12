@@ -6,31 +6,24 @@ import { SettingsCard } from './SettingsCard';
 import { ROWS } from './settingsRows';
 
 export function ReactionsTab(): React.JSX.Element {
-  const [reactionsButtonEnabled, onChangeReactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
-  const [reactionsEnabled, onChangeReactionsEnabled] = useSetting('reactionsEnabled');
+  const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [quickReactions, setQuickReactions] = useSetting('quickReactions');
-  const [reactionsUseFavorites, setReactionsUseFavorites] = useSetting('reactionsUseFavorites');
+  const [reactionsUseFavorites] = useSetting('reactionsUseFavorites');
 
   return (
     <>
       <SettingsCard title="Reactions">
         <ToggleRow
           row={ROWS.reactionsEnabled}
-          value={reactionsEnabled}
-          onChange={onChangeReactionsEnabled}
         />
 
         <ToggleRow
           row={ROWS.reactionsButtonEnabled}
-          value={reactionsButtonEnabled}
-          onChange={onChangeReactionsButtonEnabled}
           disabled={!reactionsEnabled}
         />
 
         <ToggleRow
           row={ROWS.reactionsUseFavorites}
-          value={reactionsUseFavorites}
-          onChange={setReactionsUseFavorites}
           disabled={!reactionsEnabled}
         />
       </SettingsCard>

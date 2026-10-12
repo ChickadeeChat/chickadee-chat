@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { ROOM_FEATURES, clampRoomUserLimit, withRoomFeature, type RoomFeature } from '@chickadee/shared';
 import { ROOM_FEATURE_INFO } from '../lib/roomFeatures';
 import { createRoom } from '../lib/rooms';
+import { CustomSelect } from './CustomSelect';
 import { Modal } from './Modal';
 import { MAX_ROOM_LABEL_LEN, ROOM_ICONS } from './RoomIcon';
 import { RoomIconPicker } from './RoomIconPicker';
 import { userLimitOptions } from './roomSettings/RoomGeneralTab';
-import { SelectRow } from './settings/SelectRow';
-import { ToggleRow } from './settings/ToggleRow';
+import { SettingsRow } from './settings/SettingsRow';
+import { Toggle } from './settings/Toggle';
 
 interface RoomModalProps {
   onClose: () => void;
@@ -53,20 +54,22 @@ export function RoomModal({ onClose }: RoomModalProps): React.JSX.Element {
         <RoomIconPicker label={<span>Icon</span>} value={icon} onPick={setIcon} />
 
         <div className="room-modal__options">
-          <SelectRow
-            label="User limit"
-            value={String(userLimit ?? 0)}
-            onChange={(v) => setUserLimit(clampRoomUserLimit(Number(v)))}
-            options={userLimitOptions(0, userLimit)}
-          />
-          {ROOM_FEATURES.map((feature) => (
-            <ToggleRow
-              key={feature}
-              label={ROOM_FEATURE_INFO[feature].label}
-              value={!featuresOff?.includes(feature)}
-              onChange={(enabled) => setFeaturesOff((off) => withRoomFeature(off, feature, enabled))}
+          <SettingsRow label="User limit">
+            <CustomSelect
+              value={String(userLimit ?? 0)}
+              onChange={(v) => setUserLimit(clampRoomUserLimit(Number(v)))}
+              options={userLimitOptions(0, userLimit)}
+              className="settings-select"
             />
-          ))}
+          </SettingsRow>
+          {ROOM_FEATURES.map((feature) => {
+            const on = !featuresOff?.includes(feature);
+            return (
+              <SettingsRow key={feature} label={ROOM_FEATURE_INFO[feature].label}>
+                <Toggle on={on} onClick={() => setFeaturesOff((off) => withRoomFeature(off, feature, !on))} />
+              </SettingsRow>
+            );
+          })}
         </div>
 
         <button className="btn btn--primary" onClick={submit} disabled={!label.trim()}>

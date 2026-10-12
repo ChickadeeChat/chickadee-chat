@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useCameraPreview } from '../../hooks/useCameraPreview';
 import { deviceOptions } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
-import type { VideoQuality } from '@chickadee/shared';
 import type { SettingsModalProps } from './types';
 import { SettingsCard } from './SettingsCard';
 import { CustomSelect } from '../CustomSelect';
@@ -19,7 +18,7 @@ import {
   formatBitrate,
   resolutionLabel,
 } from '../../webrtc/encodingParams';
-import { BindingRow } from './BindingRow';
+import { VideoKeybindsCard } from './KeybindCards';
 import { ROWS } from './settingsRows';
 
 type VideoTabProps = Pick<
@@ -36,13 +35,12 @@ export function VideoTab({
   openSectionId,
 }: VideoTabProps): React.JSX.Element {
   const [cameraDeviceId, onChangeCameraDeviceId] = useSetting('cameraDeviceId');
-  const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
-  const [cameraResolution, onChangeCameraResolution] = useSetting('cameraResolution');
-  const [screenFramerate, onChangeScreenFramerate] = useSetting('screenFramerate');
-  const [screenResolution, onChangeScreenResolution] = useSetting('screenResolution');
+  const [cameraFramerate] = useSetting('cameraFramerate');
+  const [cameraResolution] = useSetting('cameraResolution');
+  const [screenFramerate] = useSetting('screenFramerate');
+  const [screenResolution] = useSetting('screenResolution');
   const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
   const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
-  const [screenShareAudio, onChangeScreenShareAudio] = useSetting('screenShareAudio');
   const cameraControlsEnabled = hasCamera;
   // Behind a button, never auto-started: opening Settings must not light the
   // webcam LED. Yields to a live camera rather than opening a second handle.
@@ -109,22 +107,24 @@ export function VideoTab({
   return (
     <>
       <SettingsCard id="section-video-quality">
-        <SelectRow
-          row={ROWS.uploadBandwidth}
-          value={presetId}
-          onChange={(id) => {
-            const preset = presetById(id);
-            if (!preset) return; // 'Custom' is a state, not a choice — the pair already says so
-            onChangeVideoQuality(preset.videoQuality);
-            onChangeUploadBudgetMbps(preset.uploadBudgetMbps);
-          }}
-          options={[
-            ...QUALITY_PRESETS.map((p) => ({ value: p.id, label: p.label })),
-            ...(presetId === CUSTOM_PRESET_ID
-              ? [{ value: CUSTOM_PRESET_ID, label: 'Custom' }]
-              : []),
-          ]}
-        />
+        <SettingsRow row={ROWS.uploadBandwidth}>
+          <CustomSelect
+            value={presetId}
+            onChange={(id) => {
+              const preset = presetById(id);
+              if (!preset) return; // 'Custom' is a state, not a choice — the pair already says so
+              onChangeVideoQuality(preset.videoQuality);
+              onChangeUploadBudgetMbps(preset.uploadBudgetMbps);
+            }}
+            options={[
+              ...QUALITY_PRESETS.map((p) => ({ value: p.id, label: p.label })),
+              ...(presetId === CUSTOM_PRESET_ID
+                ? [{ value: CUSTOM_PRESET_ID, label: 'Custom' }]
+                : []),
+            ]}
+            className="settings-select"
+          />
+        </SettingsRow>
 
         <SettingsDisclosure
           label="Custom"
@@ -133,8 +133,6 @@ export function VideoTab({
         >
           <SelectRow
             row={ROWS.videoQuality}
-            value={videoQuality}
-            onChange={(v) => onChangeVideoQuality(v as VideoQuality)}
             options={[
               { value: 'max', label: 'Maximum (uncapped)' },
               { value: 'high', label: 'High (full fidelity)' },
@@ -145,16 +143,14 @@ export function VideoTab({
 
           <SelectRow
             row={ROWS.uploadBudgetMbps}
-            value={String(uploadBudgetMbps)}
-            onChange={(v) => onChangeUploadBudgetMbps(Number(v))}
             options={[
-              { value: '0', label: 'No limit (use full connection)' },
-              { value: '100', label: '100 Mbps' },
-              { value: '50', label: '50 Mbps' },
-              { value: '30', label: '30 Mbps' },
-              { value: '20', label: '20 Mbps' },
-              { value: '10', label: '10 Mbps' },
-              { value: '5', label: '5 Mbps' },
+              { value: 0, label: 'No limit (use full connection)' },
+              { value: 100, label: '100 Mbps' },
+              { value: 50, label: '50 Mbps' },
+              { value: 30, label: '30 Mbps' },
+              { value: 20, label: '20 Mbps' },
+              { value: 10, label: '10 Mbps' },
+              { value: 5, label: '5 Mbps' },
             ]}
           />
 
@@ -174,8 +170,6 @@ export function VideoTab({
       <SettingsCard id="section-screen-share">
         <SelectRow
           row={ROWS.screenResolution}
-          value={screenResolution}
-          onChange={onChangeScreenResolution}
           options={[
             { value: '4K', label: '4K' },
             { value: '1440p', label: '1440p' },
@@ -186,8 +180,6 @@ export function VideoTab({
 
         <SelectRow
           row={ROWS.screenFramerate}
-          value={screenFramerate}
-          onChange={onChangeScreenFramerate}
           options={[
             { value: '60', label: '60 fps' },
             { value: '30', label: '30 fps (recommended)' },
@@ -197,8 +189,6 @@ export function VideoTab({
 
         <ToggleRow
           row={ROWS.screenShareAudio}
-          value={screenShareAudio}
-          onChange={onChangeScreenShareAudio}
         />
 
         <SettingsRow label="Sends" hint={overQuality('screen')}>
@@ -245,8 +235,6 @@ export function VideoTab({
 
         <SelectRow
           row={ROWS.cameraResolution}
-          value={cameraResolution}
-          onChange={onChangeCameraResolution}
           disabled={!cameraControlsEnabled}
           options={[
             { value: '4K', label: '4K' },
@@ -259,8 +247,6 @@ export function VideoTab({
 
         <SelectRow
           row={ROWS.cameraFramerate}
-          value={cameraFramerate}
-          onChange={onChangeCameraFramerate}
           disabled={!cameraControlsEnabled}
           options={[
             { value: '60', label: '60 fps' },
@@ -282,10 +268,7 @@ export function VideoTab({
         </SettingsRow>
       </SettingsCard>
 
-      <SettingsCard id="section-video-keybindings" wide>
-        <BindingRow row={ROWS.cameraKey} />
-        <BindingRow row={ROWS.screenShareKey} />
-      </SettingsCard>
+      <VideoKeybindsCard id="section-video-keybindings" wide />
     </>
   );
 }

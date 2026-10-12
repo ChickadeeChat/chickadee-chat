@@ -312,6 +312,10 @@ export const ROWS = declareRows({
   resetSettings: { tab: 'app', section: 'section-app-reset', label: 'Reset Application Settings', hint: 'Restore settings to defaults. Profiles and Spaces are preserved.', keywords: ['reset settings', 'defaults', 'restore defaults', 'factory reset', 'reset all'] },
 } satisfies Record<string, Omit<SettingsRowDef, 'id'>>);
 
+type RowSettingKey = keyof typeof ROWS & keyof PersistedSettings;
+/** The ROWS keys whose setting holds a V. */
+export type RowKeyOf<V> = { [K in RowSettingKey]: PersistedSettings[K] extends V ? K : never }[RowSettingKey];
+
 /**
  * Settings no row or section changes, so search deliberately cannot find them:
  * identity, view state, per-peer data, window geometry, and anything edited

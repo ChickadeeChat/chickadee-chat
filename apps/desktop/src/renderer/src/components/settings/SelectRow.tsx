@@ -1,30 +1,27 @@
+import type { PersistedSettings } from '@chickadee/shared';
+import { useSetting } from '../../hooks/useSetting';
 import { SettingsRow } from './SettingsRow';
 import { CustomSelect } from '../CustomSelect';
-import type { SettingsRowDef } from './settingsRows';
+import type { ROWS, RowKeyOf } from './settingsRows';
 
-export function SelectRow<T extends string>({
+export function SelectRow<K extends RowKeyOf<string | number>>({
   row,
-  label,
   hint,
-  value,
-  onChange,
   options,
   disabled,
 }: {
-  row?: SettingsRowDef;
-  label?: React.ReactNode;
+  row: (typeof ROWS)[K];
   hint?: React.ReactNode;
-  value: T;
-  onChange: (value: T) => void;
-  options: { value: T; label: string }[];
+  options: { value: PersistedSettings[K]; label: string }[];
   disabled?: boolean;
 }): React.JSX.Element {
+  const [value, set] = useSetting(row.id as K);
   return (
-    <SettingsRow row={row} label={label} hint={hint} disabled={disabled}>
+    <SettingsRow row={row} hint={hint} disabled={disabled}>
       <CustomSelect
-        value={value}
-        onChange={(val) => onChange(val as T)}
-        options={options}
+        value={String(value)}
+        onChange={(v) => set(options.find((o) => String(o.value) === v)!.value)}
+        options={options.map((o) => ({ value: String(o.value), label: o.label }))}
         className="settings-select"
       />
     </SettingsRow>

@@ -3,7 +3,6 @@ import { CustomSelect } from '../CustomSelect';
 import { VOICE_GROUPS } from '../../lib/voices';
 import { previewVoice } from '../../lib/tts';
 import { useSetting } from '../../hooks/useSetting';
-import { DEFAULTS } from '../../lib/settings';
 import { EmojiListManager } from './EmojiListManager';
 import { ChatHistoryRow } from './ChatHistoryRow';
 import { ChatImageStorageRow } from './ChatImageStorageRow';
@@ -13,7 +12,7 @@ import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
 import type { SettingsModalProps } from './types';
-import { BindingRow } from './BindingRow';
+import { ChatKeybindsCard } from './KeybindCards';
 import { ROWS } from './settingsRows';
 type ChatTabProps = Pick<
   SettingsModalProps,
@@ -24,17 +23,11 @@ type ChatTabProps = Pick<
 export function ChatTab({
   onClearChatHistory,
 }: ChatTabProps): React.JSX.Element {
-  const [chatEnabled, onChangeChatEnabled] = useSetting('chatEnabled');
+  const [chatEnabled] = useSetting('chatEnabled');
   const [voicePreference, onChangeVoicePreference] = useSetting('voicePreference');
-  const [chatFontSize, onChangeChatFontSize] = useSetting('chatFontSize');
-  const [chatHistoryPersist, onChangeChatHistoryPersist] = useSetting('chatHistoryPersist');
-  const [chatShowAvatars, onChangeChatShowAvatars] = useSetting('chatShowAvatars');
-  const [chatSpellCheck, onChangeChatSpellCheck] = useSetting('chatSpellCheck');
-  const [chatImageDownload, onChangeChatImageDownload] = useSetting('chatImageDownload');
-  const [chatTtsEnabled, onChangeChatTtsEnabled] = useSetting('chatTtsEnabled');
-  const [chatTtsSpeakName, onChangeChatTtsSpeakName] = useSetting('chatTtsSpeakName');
-  const [chatTtsSpeakOwnMessages, onChangeChatTtsSpeakOwnMessages] = useSetting('chatTtsSpeakOwnMessages');
-  const [chatTtsSpeakWhenFocused, onChangeChatTtsSpeakWhenFocused] = useSetting('chatTtsSpeakWhenFocused');
+  const [chatFontSize] = useSetting('chatFontSize');
+  const [chatHistoryPersist] = useSetting('chatHistoryPersist');
+  const [chatTtsEnabled] = useSetting('chatTtsEnabled');
   const [customEmojis, setCustomEmojis] = useSetting('customEmojis');
   const ttsOff = !chatEnabled || !chatTtsEnabled;
 
@@ -43,8 +36,6 @@ export function ChatTab({
       <SettingsCard id="section-chat-settings">
         <ToggleRow
           row={ROWS.chatEnabled}
-          value={chatEnabled}
-          onChange={onChangeChatEnabled}
         />
 
         <SliderRow
@@ -52,8 +43,6 @@ export function ChatTab({
           hint={<>{ROWS.chatFontSize.hint} <strong>Currently {chatFontSize}px.</strong></>}
           disabled={!chatEnabled}
           slider={{
-            value: chatFontSize,
-            onChange: onChangeChatFontSize,
             snapValues: CHAT_FONT_SIZES,
             labels: [
               { value: 12, text: '12px' },
@@ -62,21 +51,16 @@ export function ChatTab({
               { value: 20, text: '20px' },
               { value: 24, text: '24px' },
             ],
-            defaultValue: DEFAULTS.chatFontSize,
           }}
         />
 
         <ToggleRow
           row={ROWS.chatShowAvatars}
-          value={chatShowAvatars}
-          onChange={onChangeChatShowAvatars}
           disabled={!chatEnabled}
         />
 
         <ToggleRow
           row={ROWS.chatSpellCheck}
-          value={chatSpellCheck}
-          onChange={onChangeChatSpellCheck}
           disabled={!chatEnabled}
         />
       </SettingsCard>
@@ -84,29 +68,21 @@ export function ChatTab({
       <SettingsCard id="section-chat-tts">
         <ToggleRow
           row={ROWS.chatTtsEnabled}
-          value={chatTtsEnabled}
-          onChange={onChangeChatTtsEnabled}
           disabled={!chatEnabled}
         />
 
         <ToggleRow
           row={ROWS.chatTtsSpeakOwnMessages}
-          value={chatTtsSpeakOwnMessages}
-          onChange={onChangeChatTtsSpeakOwnMessages}
           disabled={ttsOff}
         />
 
         <ToggleRow
           row={ROWS.chatTtsSpeakWhenFocused}
-          value={chatTtsSpeakWhenFocused}
-          onChange={onChangeChatTtsSpeakWhenFocused}
           disabled={ttsOff}
         />
 
         <ToggleRow
           row={ROWS.chatTtsSpeakName}
-          value={chatTtsSpeakName}
-          onChange={onChangeChatTtsSpeakName}
           disabled={ttsOff}
         />
 
@@ -132,8 +108,6 @@ export function ChatTab({
         <SettingsCard id="section-chat-images">
           <SegmentedRow
             row={ROWS.chatImageDownload}
-            value={chatImageDownload}
-            onChange={onChangeChatImageDownload}
             disabled={!chatEnabled}
             options={[
               { value: 'auto', label: 'Automatically' },
@@ -161,19 +135,13 @@ export function ChatTab({
         <SettingsCard id="section-chat-history">
           <ToggleRow
             row={ROWS.chatHistoryPersist}
-            value={chatHistoryPersist}
-            onChange={onChangeChatHistoryPersist}
             disabled={!chatEnabled}
           />
 
           <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
         </SettingsCard>
 
-        <SettingsCard id="section-chat-keybindings">
-          <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
-          <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
-          <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
-        </SettingsCard>
+        <ChatKeybindsCard id="section-chat-keybindings" />
       </SettingsCardStack>
     </>
   );

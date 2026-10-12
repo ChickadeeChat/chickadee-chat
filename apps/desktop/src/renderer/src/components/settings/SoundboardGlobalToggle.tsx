@@ -1,4 +1,3 @@
-import { useSetting } from '../../hooks/useSetting';
 import { ToggleRow } from './ToggleRow';
 import { ROWS } from './settingsRows';
 
@@ -16,14 +15,5 @@ interface SoundboardGlobalToggleProps {
  * configure, and its one switch is `MidiToggle`.
  */
 export function SoundboardGlobalToggle({ disabled }: SoundboardGlobalToggleProps): React.JSX.Element {
-  const [global, onChangeGlobal] = useSetting('soundboardHotkeysGlobal');
-
-  return (
-    <ToggleRow
-      row={ROWS.soundboardHotkeysGlobal}
-      value={global}
-      onChange={onChangeGlobal}
-      disabled={disabled}
-    />
-  );
+  return <ToggleRow row={ROWS.soundboardHotkeysGlobal} disabled={disabled} />;
 }

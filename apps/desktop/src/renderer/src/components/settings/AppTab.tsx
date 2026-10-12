@@ -23,11 +23,6 @@ export function AppTab({
   onResetPeerVolumes,
   onResetSettings,
 }: AppTabProps): React.JSX.Element {
-  const [launchOnStartup, onChangeLaunchOnStartup] = useSetting('launchOnStartup');
-  const [alwaysOnTop, onChangeAlwaysOnTop] = useSetting('alwaysOnTop');
-  const [rememberWindowBounds, onChangeRememberWindowBounds] = useSetting('rememberWindowBounds');
-  const [closeBehavior, onChangeCloseBehavior] = useSetting('closeBehavior');
-  const [startMinimized, onChangeStartMinimized] = useSetting('startMinimized');
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const clearBackupNotice = useDismissTimeout(() => setBackupNotice(null));
   const showNotice = (text: string): void => {
@@ -84,21 +79,15 @@ export function AppTab({
       <SettingsCard id="section-app-window">
         <ToggleRow
           row={ROWS.launchOnStartup}
-          value={launchOnStartup}
-          onChange={onChangeLaunchOnStartup}
         />
 
         <ToggleRow
           row={ROWS.startMinimized}
-          value={startMinimized}
-          onChange={onChangeStartMinimized}
           nested
         />
 
         <SegmentedRow
           row={ROWS.closeBehavior}
-          value={closeBehavior}
-          onChange={onChangeCloseBehavior}
           options={[
             { value: 'quit', label: 'Quit app' },
             { value: 'tray', label: 'Minimize to tray' },
@@ -107,14 +96,10 @@ export function AppTab({
 
         <ToggleRow
           row={ROWS.alwaysOnTop}
-          value={alwaysOnTop}
-          onChange={onChangeAlwaysOnTop}
         />
 
         <ToggleRow
           row={ROWS.rememberWindowBounds}
-          value={rememberWindowBounds}
-          onChange={onChangeRememberWindowBounds}
         />
       </SettingsCard>
 
