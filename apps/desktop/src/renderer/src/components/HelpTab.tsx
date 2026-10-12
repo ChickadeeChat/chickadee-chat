@@ -1,12 +1,9 @@
-import type { LucideIcon } from 'lucide-react';
-import { Compass, Crown, FolderUp, Keyboard, MessageSquare, Mic, MonitorUp, Music, PanelLeft } from 'lucide-react';
 import { SettingsCard } from './settings/SettingsCard';
 import { ROWS } from './settings/settingsRows';
 
-const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text: string][] }[] = [
+const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = [
   {
     title: 'Getting started',
-    icon: Compass,
     items: [
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
       ['Invite friends', 'Click the Space banner and use the copy button, or right-click the banner → Copy Space Code.'],
@@ -16,7 +13,6 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
   },
   {
     title: 'Voice',
-    icon: Mic,
     items: [
       ['Mute and deafen', 'Use the buttons in the control bar at the bottom of the room.'],
       ['Push-to-talk', 'Click Voice in the control bar to switch, then set a key in Settings → Keybindings. No key is set by default.'],
@@ -27,7 +23,6 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
   },
   {
     title: 'Video & screen share',
-    icon: MonitorUp,
     items: [
       ['Share', 'Use the video button in the control bar. Its ▲ menu switches between Screen and Camera and sets resolution and frame rate.'],
       ['Game audio', 'Sharing a window sends only that app’s sound. Sharing a whole screen sends all system sound, so wear headphones.'],
@@ -37,7 +32,6 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
   },
   {
     title: 'Chat',
-    icon: MessageSquare,
     items: [
       ['Space and room chat', 'Space chat reaches the whole Space, room chat only your room. Toggle the panel from the title bar.'],
       ['Images', 'Paste an image, drop it on the chat, or use the + button by the message box.'],
@@ -49,7 +43,6 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
   },
   {
     title: 'Files',
-    icon: FolderUp,
     items: [
       ['Send files', 'Drop files onto a name in Users, or use the send button that appears on hover. Up to 32 at once.'],
       ['Trusted senders', 'Right-click someone → Trusted File Sender to accept their files without a prompt.'],
@@ -59,7 +52,6 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
   },
   {
     title: 'Soundboard',
-    icon: Music,
     items: [
       ['Open it', 'Click the music note in the title bar while you are in a room.'],
       ['Play a sound', 'Click a tile and everyone in the room hears it.'],
@@ -70,7 +62,6 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
   },
   {
     title: 'Owners & moderators',
-    icon: Crown,
     items: [
       ['Space Owner (gold crown)', 'Kicks, bans, locks the Space or its rooms, renames and styles the Space, and can hand ownership on.'],
       ['Room Moderator (silver crown)', 'Whoever has been in the room longest. Can kick from the room, lock it and mute someone’s soundboard there.'],
@@ -80,7 +71,6 @@ const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text
   },
   {
     title: 'Window & layout',
-    icon: PanelLeft,
     items: [
       ['Mini sidebar', 'Drag the sidebar edge narrow, or double-click it.'],
       ['Compact dock', 'The collapse button in the title bar shrinks the app to just the sidebar.'],
@@ -104,8 +94,8 @@ const SHORTCUTS: [keys: string, label: string][] = [
 export function HelpTab(): React.JSX.Element {
   return (
     <>
-      {HELP_TOPICS.map(({ title, icon, items }) => (
-        <SettingsCard key={title} title={title} icon={icon}>
+      {HELP_TOPICS.map(({ title, items }) => (
+        <SettingsCard key={title} title={title}>
           <dl className="help-items">
             {items.map(([term, text]) => (
               <div key={term}>
@@ -116,7 +106,7 @@ export function HelpTab(): React.JSX.Element {
           </dl>
         </SettingsCard>
       ))}
-      <SettingsCard title="Shortcuts" icon={Keyboard} wide>
+      <SettingsCard title="Shortcuts" wide>
         <dl className="help-shortcuts">
           {SHORTCUTS.map(([keys, label]) => (
             <div key={keys}>

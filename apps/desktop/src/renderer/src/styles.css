@@ -8528,7 +8528,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
-  min-height: var(--h-3);
+  min-height: var(--h-2);
   padding-left: calc(var(--s-2) + var(--s-3));
 }
 
@@ -8612,11 +8612,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-height: var(--h-2);
 }
 
-.settings-card__head > svg {
-  color: var(--dim);
-  flex-shrink: 0;
-}
-
 .settings-card__title {
   flex: 1;
   font-size: var(--fs-2);
@@ -8647,6 +8642,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .settings-card--tabs .bento-tabs {
   background: var(--card);
+}
+
+/* --dim, not the strip's --fade, which is 3.6:1 on --card in both themes. */
+.settings-card--tabs .bento-tab:not(.bento-tab--active, :hover) {
+  color: var(--dim);
 }
 
 .settings-card--tabs .bento-tab--active,

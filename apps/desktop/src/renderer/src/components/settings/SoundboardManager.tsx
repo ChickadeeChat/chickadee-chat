@@ -21,6 +21,7 @@ import { GroupGroup } from './SoundboardGroupRow';
 import { SoundboardPositionsView } from './SoundboardPositionsView';
 import { resolveDropTarget, type DragStart, type DragTarget } from './soundboardDragTargets';
 import { sectionTitle } from './settingsRows';
+import { SettingsTabStrip } from './SettingsCard';
 import { stopClipPreview } from '../../lib/soundboardPlayer';
 
 interface SoundboardManagerProps {
@@ -38,6 +39,7 @@ interface SoundboardManagerProps {
 }
 
 const POSITIONS_SECTION = 'section-soundboard-positions';
+const SOUNDBOARD_PANE = 'soundboard-manager-pane';
 
 type RowMenu =
   | { kind: 'clip'; hash: string; x: number; y: number }
@@ -224,21 +226,14 @@ export function SoundboardManager({
     <div className="soundboard-manager" id="section-soundboard-catalog">
       {/* Both sections anchor above the view switch, so a jump to either never scrolls it out of sight. */}
       <span id="section-soundboard-positions" aria-hidden />
-      <div className="bento-tabs" role="tablist">
-        <div className="bento-tabs__pills">
-          {(['sounds', 'positions'] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              className={`bento-tab${view === v ? ' bento-tab--active' : ''}`}
-              onClick={() => setView(v)}
-            >
-              {sectionTitle(v === 'sounds' ? 'section-soundboard-catalog' : 'section-soundboard-positions')}
-            </button>
-          ))}
-        </div>
+      <SettingsTabStrip
+        tabs={[
+          { value: 'sounds', label: sectionTitle('section-soundboard-catalog'), panel: SOUNDBOARD_PANE },
+          { value: 'positions', label: sectionTitle(POSITIONS_SECTION), panel: SOUNDBOARD_PANE },
+        ]}
+        active={view}
+        onSelect={setView}
+      >
         {notice ? (
           <span
             className="soundboard-manager__notice"
@@ -256,9 +251,9 @@ export function SoundboardManager({
             {MAX_LOCAL_SOUNDBOARD_CLIPS} stored
           </span>
         )}
-      </div>
+      </SettingsTabStrip>
 
-      <div className="settings-card__pane">
+      <div id={SOUNDBOARD_PANE} role="tabpanel" aria-labelledby={`tab-${view}`} className="settings-card__pane">
         {addError && <p className="field-error">{addError}</p>}
         {view === 'sounds' ? (
           <>
