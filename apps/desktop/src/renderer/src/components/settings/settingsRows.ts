@@ -26,6 +26,7 @@ interface SectionDef {
 export const SECTIONS = {
   profile: [
     { id: 'section-identity', title: 'Identity' },
+    { id: 'section-display-name', title: 'Display name' },
     { id: 'section-accent', title: 'Accent color' },
     {
       id: 'section-status',
@@ -149,7 +150,7 @@ function declareRows<T extends Record<string, Omit<SettingsRowDef, 'id'>>>(rows:
  * addresses) and rows shown only in a passing state keep their text inline.
  */
 export const ROWS = declareRows({
-  displayName: { tab: 'profile', section: 'section-identity', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
+  displayName: { tab: 'profile', section: 'section-display-name', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
   avatarDataUrl: { tab: 'profile', section: 'section-identity', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
   accentColor: { tab: 'profile', section: 'section-accent', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'], keys: ['customColors'] },
   rememberRecentStatuses: { tab: 'profile', section: 'section-status', label: 'Remember recent statuses', hint: 'Offer previously used statuses as quick one-tap choices.', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'], keys: ['recentCustomStatuses'] },

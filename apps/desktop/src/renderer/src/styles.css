@@ -8737,10 +8737,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-width: 0;
 }
 
-.identity-hero__fields .input {
-  width: 100%;
-}
-
 /* Devices: input and output halves side by side once the card is wide enough. */
 .devices-card {
   display: grid;

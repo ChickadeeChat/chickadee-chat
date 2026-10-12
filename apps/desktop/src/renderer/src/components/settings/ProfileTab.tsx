@@ -5,7 +5,7 @@ import { initialOf } from '../../lib/initialOf';
 import { ColorPicker } from '../ColorPicker';
 import { useSetting } from '../../hooks/useSetting';
 import { SelectRow } from './SelectRow';
-import { SettingsCard } from './SettingsCard';
+import { SettingsCard, SettingsCardStack } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
 import { CustomStatusEditor } from '../CustomStatusEditor';
 import { useSelfColor } from '../../hooks/useProfileSync';
@@ -62,16 +62,6 @@ export function ProfileTab({
               </div>
             </div>
             <div className="identity-hero__fields">
-              <label className="settings-row__label">{ROWS.displayName.label}</label>
-              <input
-                className="input"
-                aria-label="Display name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onBlur={commitName}
-                onKeyDown={(e) => e.key === 'Enter' && commitName()}
-                maxLength={32}
-              />
               <span className="settings-row__label">{ROWS.avatarDataUrl.label}</span>
               <div className="avatar-settings-actions">
                 <button className="seg-btn" onClick={() => setCropOpen(true)}>
@@ -97,10 +87,24 @@ export function ProfileTab({
         )}
       </SettingsCard>
 
-      <SettingsCard id="section-accent">
-        <span className="hint">{ROWS.accentColor.hint}</span>
-        <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
-      </SettingsCard>
+      <SettingsCardStack>
+        <SettingsCard id="section-display-name">
+          <input
+            className="input"
+            aria-label={ROWS.displayName.label}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => e.key === 'Enter' && commitName()}
+            maxLength={32}
+          />
+        </SettingsCard>
+
+        <SettingsCard id="section-accent">
+          <span className="hint">{ROWS.accentColor.hint}</span>
+          <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
+        </SettingsCard>
+      </SettingsCardStack>
 
       <SettingsCard id="section-status">
         <CustomStatusEditor />
