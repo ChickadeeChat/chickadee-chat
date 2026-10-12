@@ -1611,7 +1611,7 @@
   background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
 }
 
-/* Denser than the base .input primitive — this sits in a 264px popover. */
+/* Denser than the base .input primitive — this sits in a 272px popover. */
 .status-editor__input {
   flex: 1;
   min-width: 0;
@@ -1642,10 +1642,15 @@
   color: var(--accent-ink);
 }
 
+/* Settings starts-aligns the group; content-sized, the unwrapped chips would run past the card instead of scrolling. */
+.status-editor__group > .edge-fade {
+  align-self: stretch;
+}
+
 .status-editor__recents {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--s-1);
+  overflow-x: auto;
 }
 
 /* The wrapper carries the chip's surface so the label button and its remove
@@ -1653,6 +1658,7 @@
 .status-editor__chip-wrap {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   height: 24px;
   max-width: 100%;
   border-radius: 9999px;

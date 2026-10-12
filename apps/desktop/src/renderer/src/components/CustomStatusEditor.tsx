@@ -3,6 +3,7 @@ import { Smile, X } from 'lucide-react';
 import { MAX_CUSTOM_STATUS_LEN, graphemes, sanitizeCustomStatus } from '@chickadee/shared';
 import { applyCustomStatus, removeRecentStatus, useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { useDraft } from '../hooks/useDraft';
+import { useWheelScrollX } from '../hooks/useWheelScrollX';
 import { EmojiPickerPopover } from './EmojiPickerPopover';
 import { SegmentedGroup } from './SegmentedGroup';
 import {
@@ -42,6 +43,7 @@ export function CustomStatusEditor({
   const emoji = status?.emoji ?? '';
   const [expiry, setExpiry] = useState<ExpiryChoice>(() => nearestExpiryChoice(expiresAt, Date.now()));
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
+  const recentsWheelRef = useWheelScrollX();
 
   const countdown = formatStatusExpiry(expiresAt, Date.now());
 
@@ -94,34 +96,36 @@ export function CustomStatusEditor({
   const recentsGroup = recents.length > 0 && (
     <div className="status-editor__group">
       <div className="status-editor__label">Recent</div>
-      <div className="status-editor__recents">
-        {recents.map((r) => {
-          const line = formatStatusLine(r.emoji, r.text);
-          return (
-            // The chip and its remove button are siblings inside a shared
-            // wrapper rather than nested: a <button> inside a <button> is
-            // invalid, and the inner one would never receive the click.
-            <span key={line} className="status-editor__chip-wrap">
-              <button
-                type="button"
-                className="status-editor__chip"
-                title={line}
-                onClick={() => commit({ emoji: r.emoji, text: r.text, expiry })}
-              >
-                {line}
-              </button>
-              <button
-                type="button"
-                className="status-editor__chip-remove"
-                title="Forget this status"
-                aria-label={`Forget the recent status ${line}`}
-                onClick={() => removeRecentStatus(r)}
-              >
-                <X size={11} />
-              </button>
-            </span>
-          );
-        })}
+      <div className="edge-fade edge-fade--x">
+        <div ref={recentsWheelRef} className="status-editor__recents edge-fade__scroll">
+          {recents.map((r) => {
+            const line = formatStatusLine(r.emoji, r.text);
+            return (
+              // The chip and its remove button are siblings inside a shared
+              // wrapper rather than nested: a <button> inside a <button> is
+              // invalid, and the inner one would never receive the click.
+              <span key={line} className="status-editor__chip-wrap">
+                <button
+                  type="button"
+                  className="status-editor__chip"
+                  title={line}
+                  onClick={() => commit({ emoji: r.emoji, text: r.text, expiry })}
+                >
+                  {line}
+                </button>
+                <button
+                  type="button"
+                  className="status-editor__chip-remove"
+                  title="Forget this status"
+                  aria-label={`Forget the recent status ${line}`}
+                  onClick={() => removeRecentStatus(r)}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

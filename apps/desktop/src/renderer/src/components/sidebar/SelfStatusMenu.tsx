@@ -1,6 +1,6 @@
 import type { PresenceStatus } from '@chickadee/shared';
 import { useSetting } from '../../hooks/useSetting';
-import { ChevronMenu, controlBarOnTop } from '../ChevronMenu';
+import { ChevronMenu } from '../ChevronMenu';
 import { CustomStatusEditor } from '../CustomStatusEditor';
 
 const STATUS_OPTIONS: { value: PresenceStatus; label: string; hint?: string }[] = [
@@ -30,8 +30,8 @@ export function SelfStatusMenu({
     <ChevronMenu
       anchorRect={anchorRect}
       onClose={onClose}
-      width={264}
-      placement={controlBarOnTop() ? 'below' : 'above'}
+      width={272}
+      snapToControlBar
       className="self-status-menu menu-surface menu-surface--frosted"
     >
       {STATUS_OPTIONS.map((opt) => (

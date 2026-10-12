@@ -40,10 +40,6 @@ export function snapToBar(barRect: DOMRect, viewportHeight: number): { top: numb
   return barOnTop(barRect, viewportHeight) ? { top: barRect.bottom + 8 } : { bottom: viewportHeight - barRect.top + 8 };
 }
 
-export function controlBarOnTop(): boolean {
-  return barOnTop(document.querySelector('.control-bar')!.getBoundingClientRect(), window.innerHeight);
-}
-
 interface ChevronMenuProps {
   anchorRect: DOMRect;
   onClose: () => void;
