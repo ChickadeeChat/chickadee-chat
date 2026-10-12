@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Pencil, X } from 'lucide-react';
 import { AvatarCropModal } from '../AvatarCropModal';
 import { contrastInk, SELF_COLOR } from '../../lib/userColors';
 import { initialOf } from '../../lib/initialOf';
@@ -10,21 +11,23 @@ import { ToggleRow } from './ToggleRow';
 import { CustomStatusEditor } from '../CustomStatusEditor';
 import { useSelfColor } from '../../hooks/useProfileSync';
 import { ROWS } from './settingsRows';
+import { RoleStar } from '../RoleStar';
 
 interface ProfileTabProps {
   name: string;
   setName: (name: string) => void;
   commitName: () => void;
+  isOwner?: boolean;
 }
 
 export function ProfileTab({
   name,
   setName,
   commitName,
+  isOwner,
 }: ProfileTabProps): React.JSX.Element {
   const selfColor = useSelfColor();
   const [cropOpen, setCropOpen] = useState(false);
-  const [nameFocused, setNameFocused] = useState(false);
   const [avatarDataUrl, onChangeAvatar] = useSetting('avatarDataUrl');
   const [accentColor, onChangeAccent] = useSetting('accentColor');
   const [rememberRecentStatuses, onChangeRememberRecentStatuses] = useSetting('rememberRecentStatuses');
@@ -36,14 +39,7 @@ export function ProfileTab({
         <CustomStatusEditor>
           {({ field, recents, expiry }) => (
             <div className="profile-card__grid">
-              <button
-                type="button"
-                className="profile-card__avatar-btn"
-                onClick={() => setCropOpen(true)}
-                tabIndex={-1}
-                aria-hidden="true"
-                title={`${ROWS.avatarDataUrl.label}: click to change`}
-              >
+              <div className="profile-card__avatar">
                 <span
                   className="avatar-settings-preview"
                   style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
@@ -56,40 +52,45 @@ export function ProfileTab({
                     </span>
                   )}
                 </span>
-              </button>
-              <div className="profile-card__head">
-                <input
-                  className="input profile-card__name"
-                  style={{ '--who': selfColor } as React.CSSProperties}
-                  aria-label={ROWS.displayName.label}
-                  placeholder="Your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  onFocus={() => setNameFocused(true)}
-                  onBlur={() => {
-                    setNameFocused(false);
-                    commitName();
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && commitName()}
-                  maxLength={32}
-                />
-                {nameFocused && (
-                  <div className="settings-card__hint-row">
-                    <span className="hint">Shown to everyone in your Spaces.</span>
-                    <span className="hint">{name.length}/32</span>
-                  </div>
-                )}
-                {field}
-              </div>
-              <div className="profile-card__avatar-actions">
-                <button type="button" className="seg-btn" onClick={() => setCropOpen(true)}>
-                  {avatarDataUrl ? 'Change avatar' : 'Set avatar'}
-                </button>
-                {avatarDataUrl && (
-                  <button type="button" className="seg-btn avatar-settings-remove" onClick={() => onChangeAvatar(null)}>
-                    Remove avatar
+                <div className="profile-card__avatar-overlay" role="group" aria-label={ROWS.avatarDataUrl.label}>
+                  <button
+                    type="button"
+                    className="icon-btn profile-card__avatar-action"
+                    onClick={() => setCropOpen(true)}
+                    aria-label={avatarDataUrl ? 'Change avatar' : 'Set avatar'}
+                    title={avatarDataUrl ? 'Change avatar' : 'Set avatar'}
+                  >
+                    <Pencil size={18} />
                   </button>
-                )}
+                  {avatarDataUrl && (
+                    <button
+                      type="button"
+                      className="icon-btn icon-btn--danger profile-card__avatar-action"
+                      onClick={() => onChangeAvatar(null)}
+                      aria-label="Remove avatar"
+                      title="Remove avatar"
+                    >
+                      <X size={18} />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="profile-card__head">
+                <div className="profile-card__name-row">
+                  <input
+                    className="input profile-card__name"
+                    style={{ '--who': selfColor } as React.CSSProperties}
+                    aria-label={ROWS.displayName.label}
+                    placeholder="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    onBlur={commitName}
+                    onKeyDown={(e) => e.key === 'Enter' && commitName()}
+                    maxLength={32}
+                  />
+                  {isOwner && <RoleStar role="owner" />}
+                </div>
+                {field}
               </div>
               <div className="profile-card__rest">
                 {recents}

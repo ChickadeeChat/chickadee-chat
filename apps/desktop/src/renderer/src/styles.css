@@ -7288,9 +7288,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--text);
 }
 
+/* veil-2, not veil-1: --card under veil-1 lands on --float in dark, so a button on a
+   settings card vanished on hover. */
 .seg-btn:where(:hover:not(:disabled)),
 .btn--danger-soft:hover:not(:disabled) {
-  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--card);
+  background: linear-gradient(var(--veil-2), var(--veil-2)) var(--card);
 }
 
 .seg-group>.seg-btn:not(:first-child) {
@@ -8609,12 +8611,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex: 1 1 auto;
 }
 
-.settings-card__hint-row {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s-2);
-}
-
 .settings-card__head {
   display: flex;
   align-items: center;
@@ -8678,52 +8674,86 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* My profile: the card is the live preview and the editor. */
-/* Beside the avatar only the name and the status; everything else starts on the
-   avatar buttons' line, so the profile reads as a header. */
+/* Beside the avatar only the name and the status; everything else runs full width
+   below, so the profile reads as a header. */
 .profile-card__grid {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--s-3) var(--s-4);
 }
 
-/* The avatar is the button, so its ring matches the preview's r-2. */
-.profile-card__avatar-btn {
+.profile-card__avatar {
   position: relative;
-  display: block;
-  padding: 0;
-  border: none;
   border-radius: var(--r-2);
-  background: none;
-  cursor: pointer;
 }
 
-.profile-card__avatar-btn .avatar-settings-preview {
+/* Mirrors the room tile's speaking ring: 2px off the avatar, with its 44% glow. */
+.profile-card__avatar .avatar-settings-preview {
   width: 112px;
   height: 112px;
-  box-shadow: 0 0 0 3px var(--who);
+  box-shadow: 0 0 0 2px var(--float), 0 0 0 5px var(--who), 0 0 16px color-mix(in srgb, var(--who) 44%, transparent);
 }
 
+/* Dims the avatar on hover, or while a keyboard user is on one of its buttons. */
+.profile-card__avatar-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  border-radius: var(--r-2);
+  background: var(--scrim-media);
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.profile-card__avatar:hover .profile-card__avatar-overlay,
+.profile-card__avatar:focus-within .profile-card__avatar-overlay {
+  opacity: 1;
+}
+
+.profile-card__avatar-action {
+  width: var(--h-2);
+  height: var(--h-2);
+  color: var(--on-media);
+}
+
+.profile-card__avatar-action:hover {
+  background: var(--scrim-media-2);
+  color: var(--on-media);
+}
+
+/* Name over status with no gap, as the bar's profile stacks them. */
 .profile-card__head {
   align-self: center;
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
   min-width: 0;
 }
 
-.profile-card__avatar-actions,
+.profile-card__name-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* The bar's 11px crown scaled with the name; the field's padding is the gap. */
+.profile-card__name-row .role-star {
+  margin-inline-start: 0;
+}
+
+.profile-card__name-row .role-star svg {
+  width: 22px;
+  height: 22px;
+}
+
 .profile-card__rest {
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
-  min-width: 0;
-}
-
-.profile-card__avatar-actions {
-  gap: var(--s-1);
-}
-
-.profile-card__rest {
   gap: var(--s-3);
+  min-width: 0;
 }
 
 /* Read as the profile itself until pointed at: the field's fill shows on hover and
@@ -8741,17 +8771,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--panel);
 }
 
-/* A name is at most 32 characters; a full-width field reads as an empty bar. The
-   hint row's counter ends where the field does. */
-.profile-card__name,
-.profile-card .settings-card__hint-row {
+/* A name is at most 32 characters; a full-width field reads as an empty bar. */
+.profile-card__name-row {
   max-width: 400px;
 }
 
+/* As wide as the name, so the crown follows it as it does in the bar. */
 .profile-card__name {
-  width: 100%;
+  field-sizing: content;
+  min-width: 0;
   height: auto;
-  padding: var(--s-1) var(--s-2);
+  padding: 0 var(--s-2);
   font-size: var(--fs-5);
   font-weight: var(--fw-3);
   color: var(--person-ink);
@@ -8763,17 +8793,31 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   max-width: 400px;
 }
 
+/* Dim like the bar's status line until it is being edited. */
 .profile-card .status-editor__input {
   field-sizing: content;
   flex: 0 1 auto;
-  min-height: var(--h-2);
-  padding-left: calc(var(--s-1) + var(--h-1) + var(--s-1));
-  padding-right: var(--s-2);
+  min-height: var(--h-1);
+  padding: var(--s-0) var(--s-2) var(--s-0) calc(var(--s-1) + var(--h-1) + var(--s-1));
+  font-size: var(--fs-3);
+  color: var(--dim);
 }
 
+.profile-card .status-editor__input:focus {
+  color: var(--text);
+}
+
+/* Shown with the field's fill: on hover, or while keyboard focus is in the field. */
 .profile-card .status-editor__clear {
   position: static;
   transform: none;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease), background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.profile-card .status-editor__field:hover .status-editor__clear,
+.profile-card .status-editor__field:focus-within .status-editor__clear {
+  opacity: 1;
 }
 
 /* The emoji sits inside the field, so the status text and the name share one left edge. */
@@ -8831,9 +8875,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-width: 0;
 }
 
+/* Button and status on one line, the track always on its own line below: a wrap
+   decided by content width broke at a different card width in each half. */
 .devices-card__meter {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--s-2);
 }
@@ -8846,13 +8892,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .devices-card__meter .mic-meter__label {
   order: 1;
-  flex: 1;
   text-align: left;
 }
 
 .devices-card__meter .mic-meter__track {
   order: 2;
-  flex: 0 0 220px;
+  grid-column: 1 / -1;
+  width: min(100%, 220px);
 }
 
 .sfx-cue-grid {
@@ -9933,7 +9979,7 @@ body.room-dragging * {
   gap: var(--s-3);
   margin-top: var(--s-2);
   padding: var(--s-3);
-  background: var(--panel);
+  background: var(--card);
   border-radius: var(--r-2);
   width: fit-content;
   max-width: 100%;
@@ -9997,7 +10043,7 @@ body.room-dragging * {
 
 .accent-swatch--active {
   border-color: var(--text);
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text);
 }
 
 .accent-swatch--custom {

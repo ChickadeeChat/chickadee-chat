@@ -1260,6 +1260,7 @@ export function App(): React.JSX.Element {
           initialSectionId={settingsTarget.sectionId}
           hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
+          isOwner={amOwner}
           inputDevices={devices.inputs}
           videoInputDevices={devices.videoInputs}
           outputDevices={devices.outputs}

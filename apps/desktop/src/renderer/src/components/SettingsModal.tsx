@@ -250,7 +250,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       sidebar={sidebar}
     >
       {activeTab === 'profile' && (
-        <ProfileTab name={name} setName={setName} commitName={commitName} />
+        <ProfileTab name={name} setName={setName} commitName={commitName} isOwner={props.isOwner} />
       )}
       {activeTab === 'audio' && (
         <AudioTab {...props} />
