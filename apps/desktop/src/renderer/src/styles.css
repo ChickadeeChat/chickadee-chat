@@ -8342,13 +8342,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Settings window: a --bg canvas holding a sidebar tile and a grid of --float card tiles ── */
-/* overlays.ts's 960 dock width clears the 940 floor.
+/* Floats only in a large window; at the default window size and below it fills the
+   window under the title bar (the full-bleed query below).
    92px = the scrim's 44px title-bar offset + its --s-6 padding on both sides. */
 .settings-panel {
   position: relative;
   z-index: 100;
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   gap: var(--s-2);
   padding: var(--s-2);
   width: clamp(940px, 70vw, 1120px);
@@ -8513,27 +8515,43 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 0.7;
 }
 
-.settings-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  min-width: 0;
-  min-height: 0;
-  position: relative;
-}
-
+/* Spans both columns so the sidebar tile and the first cards share one top edge;
+   the title starts on the sidebar's text line (tile padding + item padding). */
 .settings-content__head {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: var(--h-2);
-  padding: 0 0 0 var(--s-3);
+  gap: var(--s-3);
+  min-height: var(--h-3);
+  padding-left: calc(var(--s-2) + var(--s-3));
 }
 
 .settings-content__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
   font-size: var(--fs-4);
   font-weight: var(--fw-2);
   color: var(--text);
+}
+
+.settings-content__crumb {
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.settings-content__crumb-sep {
+  flex-shrink: 0;
+  color: var(--dim);
+}
+
+.settings-content__page {
+  flex-shrink: 0;
 }
 
 .settings-content__fade {
@@ -8750,7 +8768,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Responsive Styling ────────────────────────────────────── */
-@media (max-width: 900px) or (max-height: 660px) {
+/* Covers the default window (~1143x711) and a maximized 1366x768 laptop. */
+@media (max-width: 1365px) or (max-height: 800px) {
   .backdrop--scrim:has(.settings-panel) {
     padding: 0;
   }
@@ -8767,7 +8786,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 @media (max-width: 640px) {
   .settings-panel {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
 
   .settings-sidebar {

@@ -220,7 +220,13 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   );
 
   return (
-    <SettingsShell title={TAB_LABELS[activeTab]} onClose={onClose} accent={accent} sidebar={sidebar}>
+    <SettingsShell
+      title={TAB_LABELS[activeTab]}
+      crumb={NAV_SECTIONS.find((g) => g.tabs.some((t) => t.id === activeTab))?.title}
+      onClose={onClose}
+      accent={accent}
+      sidebar={sidebar}
+    >
       {activeTab === 'profile' && (
         <ProfileTab name={name} setName={setName} commitName={commitName} />
       )}

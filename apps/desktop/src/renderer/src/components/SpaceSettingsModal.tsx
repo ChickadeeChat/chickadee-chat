@@ -140,7 +140,7 @@ export function SpaceSettingsModal({
   );
 
   return (
-    <SettingsShell title={TAB_LABELS[activeTab]} onClose={onClose} sidebar={sidebar}>
+    <SettingsShell title={TAB_LABELS[activeTab]} crumb={space.name} onClose={onClose} sidebar={sidebar}>
       {activeTab === 'general' && (
         <SpaceGeneralTab
           space={space}

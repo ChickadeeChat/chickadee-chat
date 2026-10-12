@@ -77,7 +77,7 @@ export function RoomSettingsModal({
   );
 
   return (
-    <SettingsShell title={TAB_LABELS[activeTab]} onClose={onClose} sidebar={sidebar}>
+    <SettingsShell title={TAB_LABELS[activeTab]} crumb={room.label} onClose={onClose} sidebar={sidebar}>
       {activeTab === 'general' && (
         <RoomGeneralTab
           room={room}

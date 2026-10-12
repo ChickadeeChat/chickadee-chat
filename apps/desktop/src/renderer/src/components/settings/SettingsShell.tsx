@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { resolveOnAccent } from '../../lib/userColors';
 import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 
 interface SettingsShellProps {
   /** Content-head heading — the active tab's label. */
   title: string;
+  /** What the tab belongs to (a nav group, a Space or room name), shown before the title. */
+  crumb?: string;
   onClose: () => void;
   /** Sidebar contents: the nav, plus whatever the caller pins above it. */
   sidebar: React.ReactNode;
@@ -34,6 +36,7 @@ export function SettingsNav({ children }: { children: React.ReactNode }): React.
 /** The settings bento window: a sidebar tile + a titled, scrolling grid of card tiles. */
 export function SettingsShell({
   title,
+  crumb,
   onClose,
   sidebar,
   accent,
@@ -58,20 +61,26 @@ export function SettingsShell({
       onClick={onClose}
     >
       <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="settings-content__head">
+          <h2 className="settings-content__title">
+            {crumb && (
+              <>
+                <span className="settings-content__crumb">{crumb}</span>
+                <ChevronRight size={18} className="settings-content__crumb-sep" />
+              </>
+            )}
+            <span className="settings-content__page">{title}</span>
+          </h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Close settings">
+            <X size={18} />
+          </button>
+        </div>
+
         <div className="settings-sidebar">{sidebar}</div>
 
-        <div className="settings-content">
-          <div className="settings-content__head">
-            <h2 className="settings-content__title">{title}</h2>
-            <button className="icon-btn" onClick={onClose} aria-label="Close settings">
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className="settings-content__fade edge-fade edge-fade--fill">
-            <div className="settings-content__body edge-fade__scroll">
-              <div className="settings-grid">{children}</div>
-            </div>
+        <div className="settings-content__fade edge-fade edge-fade--fill">
+          <div className="settings-content__body edge-fade__scroll">
+            <div className="settings-grid">{children}</div>
           </div>
         </div>
       </div>
