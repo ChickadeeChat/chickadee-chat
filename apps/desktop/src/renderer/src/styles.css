@@ -8392,6 +8392,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-weight: var(--fw-2);
   color: var(--text);
   padding: var(--s-2) var(--s-3) var(--s-1);
+  /* overflow: hidden drops a flex item's min-height to 0, so a nav taller than the sidebar would squeeze it */
+  flex-shrink: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
