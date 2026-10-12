@@ -29,7 +29,7 @@ const SCRIM_GUTTER_PX = 24;
 const MODAL = 420 + 2 * SCRIM_GUTTER_PX;
 const WIDE_MODAL = 780 + 2 * SCRIM_GUTTER_PX;
 const ROOM_MODAL = 560 + 2 * SCRIM_GUTTER_PX;
-/** The settings panel fills a window this size; 960 keeps its card grid at two columns. */
+/** The settings panel spans a window this narrow; 960 keeps its card grid at two columns. */
 const SETTINGS = 960;
 
 // Each overlay's OWN width: one flat number sized for Settings left every 420px
