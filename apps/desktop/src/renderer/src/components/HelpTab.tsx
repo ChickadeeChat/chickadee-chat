@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { Compass, Crown, FolderUp, Keyboard, MessageSquare, Mic, MonitorUp, Music, PanelLeft } from 'lucide-react';
+import { SettingsCard } from './settings/SettingsCard';
 import { ROWS } from './settings/settingsRows';
 
 const HELP_TOPICS: { title: string; icon: LucideIcon; items: [term: string, text: string][] }[] = [
@@ -102,14 +103,10 @@ const SHORTCUTS: [keys: string, label: string][] = [
 
 export function HelpTab(): React.JSX.Element {
   return (
-    <div className="help-grid">
-      {HELP_TOPICS.map(({ title, icon: Icon, items }) => (
-        <section key={title} className="help-card">
-          <h3 className="help-card__title">
-            <Icon size={16} />
-            {title}
-          </h3>
-          <dl className="help-card__items">
+    <>
+      {HELP_TOPICS.map(({ title, icon, items }) => (
+        <SettingsCard key={title} title={title} icon={icon}>
+          <dl className="help-items">
             {items.map(([term, text]) => (
               <div key={term}>
                 <dt>{term}</dt>
@@ -117,14 +114,10 @@ export function HelpTab(): React.JSX.Element {
               </div>
             ))}
           </dl>
-        </section>
+        </SettingsCard>
       ))}
-      <section className="help-card help-card--wide">
-        <h3 className="help-card__title">
-          <Keyboard size={16} />
-          Shortcuts
-        </h3>
-        <dl className="help-card__shortcuts">
+      <SettingsCard title="Shortcuts" icon={Keyboard} wide>
+        <dl className="help-shortcuts">
           {SHORTCUTS.map(([keys, label]) => (
             <div key={keys}>
               <dt>
@@ -134,7 +127,7 @@ export function HelpTab(): React.JSX.Element {
             </div>
           ))}
         </dl>
-      </section>
-    </div>
+      </SettingsCard>
+    </>
   );
 }

@@ -15,7 +15,7 @@ import { MAX_ROOM_LABEL_LEN } from '../RoomIcon';
 import { RoomIconPicker } from '../RoomIconPicker';
 import { SelectRow } from '../settings/SelectRow';
 import { SettingsRow } from '../settings/SettingsRow';
-import { SettingsSection } from '../settings/SettingsSection';
+import { SettingsCard } from '../settings/SettingsCard';
 import { ToggleRow } from '../settings/ToggleRow';
 
 /** Values below who is inside are not offered: the room would read 3/2 and remove nobody. */
@@ -62,89 +62,86 @@ export function RoomGeneralTab({
 
   return (
     <>
-      <SettingsSection id="room-section-identity" title="Identity" />
-
-      {!canManage && (
-        <SettingsRow
-          label="Managed by the Space Owner"
-          hint="Only the Space Owner or the member who created this room can change it."
-        />
-      )}
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
-        <label className="settings-row__label">
-          <span>Room Name</span>
-          <span className="hint">Everyone in the Space sees the new name.</span>
-        </label>
-        <input
-          className="input"
-          aria-label="Room name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={commitName}
-          onKeyDown={(e) => e.key === 'Enter' && commitName()}
-          maxLength={MAX_ROOM_LABEL_LEN}
-          disabled={!canManage}
-          style={{ width: '220px' }}
-        />
-      </div>
-
-      {canManage && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
-          <span className="settings-row__label">
-            <span>Room Icon</span>
-          </span>
-          <RoomIconPicker value={room.icon} onPick={(icon) => onUpdate({ icon })} />
-        </div>
-      )}
-
-      <hr className="settings-divider" />
-      <SettingsSection id="room-section-capacity" title="Capacity" />
-
-      <SelectRow
-        label="User limit"
-        hint="The most people who can be in this room at once, the Space Owner included."
-        value={String(userLimit ?? 0)}
-        onChange={(value) => onUpdate({ userLimit: clampRoomUserLimit(Number(value)) })}
-        options={userLimitOptions(occupancy, userLimit)}
-        disabled={!canManage}
-      />
-
-      <hr className="settings-divider" />
-      <SettingsSection id="room-section-features" title="Features" />
-
-      {ROOM_FEATURES.map((feature) => {
-        const { label, on, off } = ROOM_FEATURE_INFO[feature];
-        const isOff = featuresOff.includes(feature);
-        return (
-          <ToggleRow
-            key={feature}
-            label={label}
-            hint={isOff ? off : on}
-            value={!isOff}
-            onChange={(enabled) => onToggleFeature(feature, enabled)}
-            disabled={!canManage}
+      <SettingsCard id="room-section-identity" title="Identity">
+        {!canManage && (
+          <SettingsRow
+            label="Managed by the Space Owner"
+            hint="Only the Space Owner or the member who created this room can change it."
           />
-        );
-      })}
+        )}
 
-      <hr className="settings-divider" />
-      <SettingsSection id="room-section-device" title="This device" />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
+          <label className="settings-row__label">
+            <span>Room Name</span>
+            <span className="hint">Everyone in the Space sees the new name.</span>
+          </label>
+          <input
+            className="input"
+            aria-label="Room name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => e.key === 'Enter' && commitName()}
+            maxLength={MAX_ROOM_LABEL_LEN}
+            disabled={!canManage}
+            style={{ width: '220px' }}
+          />
+        </div>
 
-      <SettingsRow
-        label="Chat history"
-        hint="Deletes this room's saved messages on this device. Other members keep their copies."
-      >
-        <ConfirmButton
-          className="seg-btn"
-          icon={Trash2}
-          iconSize={13}
-          confirmLabel="Confirm clear?"
-          onConfirm={onClearChat}
+        {canManage && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
+            <span className="settings-row__label">
+              <span>Room Icon</span>
+            </span>
+            <RoomIconPicker value={room.icon} onPick={(icon) => onUpdate({ icon })} />
+          </div>
+        )}
+      </SettingsCard>
+
+      <SettingsCard id="room-section-capacity" title="Capacity">
+        <SelectRow
+          label="User limit"
+          hint="The most people who can be in this room at once, the Space Owner included."
+          value={String(userLimit ?? 0)}
+          onChange={(value) => onUpdate({ userLimit: clampRoomUserLimit(Number(value)) })}
+          options={userLimitOptions(occupancy, userLimit)}
+          disabled={!canManage}
+        />
+      </SettingsCard>
+
+      <SettingsCard id="room-section-features" title="Features">
+        {ROOM_FEATURES.map((feature) => {
+          const { label, on, off } = ROOM_FEATURE_INFO[feature];
+          const isOff = featuresOff.includes(feature);
+          return (
+            <ToggleRow
+              key={feature}
+              label={label}
+              hint={isOff ? off : on}
+              value={!isOff}
+              onChange={(enabled) => onToggleFeature(feature, enabled)}
+              disabled={!canManage}
+            />
+          );
+        })}
+      </SettingsCard>
+
+      <SettingsCard id="room-section-device" title="This device">
+        <SettingsRow
+          label="Chat history"
+          hint="Deletes this room's saved messages on this device. Other members keep their copies."
         >
-          Clear history
-        </ConfirmButton>
-      </SettingsRow>
+          <ConfirmButton
+            className="seg-btn"
+            icon={Trash2}
+            iconSize={13}
+            confirmLabel="Confirm clear?"
+            onConfirm={onClearChat}
+          >
+            Clear history
+          </ConfirmButton>
+        </SettingsRow>
+      </SettingsCard>
     </>
   );
 }

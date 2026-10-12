@@ -6882,7 +6882,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   text-align: center;
   gap: var(--s-2);
-  padding: var(--s-2) 0;
 }
 
 .about-modal__name {
@@ -6912,24 +6911,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin: 0;
 }
 
-/* The bundled CHANGELOG. .about-modal centres its children, so this stretches
-   and re-aligns left — a release list reads as broken centred. */
+/* The bundled CHANGELOG. */
 .about-modal__notes {
-  align-self: stretch;
-  text-align: left;
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
-  margin-top: var(--s-2);
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--border);
-}
-
-.about-modal__notes-title {
-  color: var(--text-sub);
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  margin: 0;
 }
 
 .about-modal__release-head {
@@ -7022,40 +7008,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Help tab ─────────────────────────────────────────────── */
-.help-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  gap: var(--s-3);
-}
-
-.help-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  padding: var(--s-4);
-  border-radius: var(--r-2);
-  background: var(--veil-1);
-}
-
-.help-card--wide {
-  grid-column: 1 / -1;
-}
-
-.help-card__title {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin: 0;
-  color: var(--text);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
-}
-
-.help-card__title svg {
-  color: var(--accent-ink);
-}
-
-.help-card__items {
+.help-items {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
@@ -7064,17 +7017,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   line-height: var(--lh-2);
 }
 
-.help-card__items dt {
+.help-items dt {
   color: var(--text);
   font-weight: var(--fw-2);
 }
 
-.help-card__items dd {
+.help-items dd {
   margin: 0;
   color: var(--text-sub);
 }
 
-.help-card__shortcuts {
+.help-shortcuts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: var(--s-2) var(--s-4);
@@ -7082,17 +7035,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: var(--fs-1);
 }
 
-.help-card__shortcuts > div {
+.help-shortcuts > div {
   display: flex;
   align-items: center;
   gap: var(--s-2);
 }
 
-.help-card__shortcuts dt {
+.help-shortcuts dt {
   flex-shrink: 0;
 }
 
-.help-card__shortcuts dd {
+.help-shortcuts dd {
   margin: 0;
   color: var(--text-sub);
 }
@@ -8591,25 +8544,16 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .settings-content__body {
   flex: 1;
   overflow-y: auto;
-  container: settings-page / inline-size;
 }
 
+/* No container-type anywhere above a card: it would become the containing block of
+   CustomSelect's position: fixed menu and of the nested modals. Columns come from
+   the track minimum instead. */
 .settings-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: var(--s-2);
   align-items: stretch;
-}
-
-@container settings-page (min-width: 640px) {
-  .settings-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* Bridge: tabs not yet carded draw bare rows, which span the grid. */
-.settings-grid > :not(.settings-card) {
-  grid-column: 1 / -1;
 }
 
 .settings-card {
@@ -8683,12 +8627,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-3);
 }
 
-/* Profile identity hero */
-.identity-hero {
+/* Profile identity hero. The container sits on the body, not the card: the card
+   holds the avatar crop modal, and containment would trap its position: fixed. */
+.identity-hero__body {
   container-type: inline-size;
 }
 
-.identity-hero__body {
+.identity-hero__grid {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: var(--s-4);
@@ -8696,7 +8641,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 @container (max-width: 480px) {
-  .identity-hero__body {
+  .identity-hero__grid {
     grid-template-columns: 1fr;
   }
 }
@@ -8755,20 +8700,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Devices: input and output halves side by side once the card is wide enough. */
-.settings-card:has(> .devices-card) {
-  container-type: inline-size;
-}
-
 .devices-card {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: var(--s-4);
-}
-
-@container (min-width: 560px) {
-  .devices-card {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .devices-card__half {
@@ -8790,21 +8725,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin-top: 0;
 }
 
-/* Cue rows: two columns once the card is wide enough. */
-.settings-card:has(> .sfx-cue-grid) {
-  container-type: inline-size;
-}
-
 .sfx-cue-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: var(--s-3);
-}
-
-@container (min-width: 640px) {
-  .sfx-cue-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 /* An unbounded list inside a card scrolls instead of stretching it. */
@@ -8817,6 +8741,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .settings-card__list > .edge-fade__scroll {
   overflow-y: auto;
   min-height: 0;
+}
+
+.settings-card__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
 }
 
 /* ── Responsive Styling ────────────────────────────────────── */
@@ -8893,16 +8823,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 
-.settings-subdivision {
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
-  color: var(--text);
-  margin-top: var(--s-1);
-  margin-bottom: var(--s-1);
-}
-
-/* Collapsible settings subdivision — same type treatment as
-   .settings-subdivision, plus a chevron and a hit area. Folds away controls
+/* Collapsible settings subdivision — a heading-style button with
+   a chevron and a hit area. Folds away controls
    most users never need (see SettingsDisclosure). font-weight is set
    explicitly: the global button reset inherits font-family but NOT weight, so
    a button-hosted heading would otherwise fall back to the UA default 400. */
@@ -8933,13 +8855,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .settings-disclosure--open .settings-disclosure__chevron {
   transform: rotate(90deg);
-}
-
-.settings-divider {
-  height: 1px;
-  background: transparent;
-  border: none;
-  margin: var(--s-4) 0;
 }
 
 .keybind-row {
@@ -9118,11 +9033,9 @@ button.space-banner-preview:has(img) {
   min-width: 0;
 }
 
-/* A block of .mod-rows, ruled off from whatever precedes it. */
+/* A block of .mod-rows, set off from whatever precedes it. */
 .mod-banlist {
   margin-top: var(--s-3);
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--border);
 }
 
 /* A folder in effect: the download folder always, the shared folder while it is actually being shared. */

@@ -1,6 +1,6 @@
 import { FallbackServerList } from './FallbackServerList';
 import { SettingsRow } from '../settings/SettingsRow';
-import { SettingsSection } from '../settings/SettingsSection';
+import { SettingsCard } from '../settings/SettingsCard';
 
 interface SpaceConnectionTabProps {
   customSignalingUrl: string;
@@ -37,51 +37,50 @@ export function SpaceConnectionTab({
 }: SpaceConnectionTabProps): React.JSX.Element {
   return (
     <>
-      <SettingsSection id="space-section-signaling" title="Signaling" />
+      <SettingsCard id="space-section-signaling" title="Signaling">
+        <SettingsRow
+          label="Signaling server"
+          hint={
+            urlError ??
+            'Leave blank to use the default public server. Anyone in the Space can change this, and it applies immediately without needing a working signaling server.'
+          }
+        >
+          <input
+            className="input"
+            aria-label="Signaling server URL"
+            value={customSignalingUrl}
+            placeholder="Default signaling server"
+            onChange={(e) => setCustomSignalingUrl(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === 'Enter' && commit()}
+          />
+        </SettingsRow>
 
-      <SettingsRow
-        label="Signaling server"
-        hint={
-          urlError ??
-          'Leave blank to use the default public server. Anyone in the Space can change this, and it applies immediately without needing a working signaling server.'
-        }
-      >
-        <input
-          className="input"
-          aria-label="Signaling server URL"
-          value={customSignalingUrl}
-          placeholder="Default signaling server"
-          onChange={(e) => setCustomSignalingUrl(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
+        <SettingsRow
+          label="Join secret"
+          hint="Required only if the signaling server has a CHICKADEE_JOIN_SECRET configured."
+        >
+          <input
+            className="input"
+            type="password"
+            aria-label="Join secret"
+            value={joinSecret}
+            placeholder="Leave blank for public servers"
+            onChange={(e) => setJoinSecret(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => e.key === 'Enter' && commit()}
+          />
+        </SettingsRow>
+      </SettingsCard>
+
+      <SettingsCard id="space-section-backups" title="Backup servers">
+        <FallbackServerList
+          urls={fallbackSignalingUrls}
+          onChange={onSaveFallbacks}
+          canEdit={isOwner}
+          isLive={isLive}
         />
-      </SettingsRow>
-
-      <SettingsRow
-        label="Join secret"
-        hint="Required only if the signaling server has a CHICKADEE_JOIN_SECRET configured."
-      >
-        <input
-          className="input"
-          type="password"
-          aria-label="Join secret"
-          value={joinSecret}
-          placeholder="Leave blank for public servers"
-          onChange={(e) => setJoinSecret(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
-        />
-      </SettingsRow>
-
-      <hr className="settings-divider" />
-      <SettingsSection id="space-section-backups" title="Backup servers" />
-
-      <FallbackServerList
-        urls={fallbackSignalingUrls}
-        onChange={onSaveFallbacks}
-        canEdit={isOwner}
-        isLive={isLive}
-      />
+      </SettingsCard>
     </>
   );
 }

@@ -37,53 +37,64 @@ export function ProfileTab({
     <>
       <SettingsCard id="section-identity" wide className="identity-hero">
         <div className="identity-hero__body">
-          <div className="identity-hero__preview">
-            <div
-              className="avatar-settings-preview"
-              style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
-            >
-              {avatarDataUrl ? (
-                <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
-              ) : (
-                <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
-                  {initialOf(name)}
-                </span>
-              )}
-            </div>
-            <div className="identity-hero__who">
-              <span
-                className={`identity-hero__name${name ? '' : ' identity-hero__name--empty'}`}
-                style={{ '--who': selfColor } as React.CSSProperties}
+          <div className="identity-hero__grid">
+            <div className="identity-hero__preview">
+              <div
+                className="avatar-settings-preview"
+                style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
               >
-                {name || 'Your name'}
-              </span>
-              {statusLine && <span className="identity-hero__status">{statusLine}</span>}
+                {avatarDataUrl ? (
+                  <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
+                ) : (
+                  <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
+                    {initialOf(name)}
+                  </span>
+                )}
+              </div>
+              <div className="identity-hero__who">
+                <span
+                  className={`identity-hero__name${name ? '' : ' identity-hero__name--empty'}`}
+                  style={{ '--who': selfColor } as React.CSSProperties}
+                >
+                  {name || 'Your name'}
+                </span>
+                {statusLine && <span className="identity-hero__status">{statusLine}</span>}
+              </div>
             </div>
-          </div>
-          <div className="identity-hero__fields">
-            <label className="settings-row__label">{ROWS.displayName.label}</label>
-            <input
-              className="input"
-              aria-label="Display name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={commitName}
-              onKeyDown={(e) => e.key === 'Enter' && commitName()}
-              maxLength={32}
-            />
-            <span className="settings-row__label">{ROWS.avatarDataUrl.label}</span>
-            <div className="avatar-settings-actions">
-              <button className="seg-btn" onClick={() => setCropOpen(true)}>
-                {avatarDataUrl ? 'Change Avatar' : 'Set Avatar'}
-              </button>
-              {avatarDataUrl && (
-                <button className="seg-btn avatar-settings-remove" onClick={() => onChangeAvatar(null)}>
-                  Remove
+            <div className="identity-hero__fields">
+              <label className="settings-row__label">{ROWS.displayName.label}</label>
+              <input
+                className="input"
+                aria-label="Display name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={commitName}
+                onKeyDown={(e) => e.key === 'Enter' && commitName()}
+                maxLength={32}
+              />
+              <span className="settings-row__label">{ROWS.avatarDataUrl.label}</span>
+              <div className="avatar-settings-actions">
+                <button className="seg-btn" onClick={() => setCropOpen(true)}>
+                  {avatarDataUrl ? 'Change Avatar' : 'Set Avatar'}
                 </button>
-              )}
+                {avatarDataUrl && (
+                  <button className="seg-btn avatar-settings-remove" onClick={() => onChangeAvatar(null)}>
+                    Remove
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
+        {cropOpen && (
+          <AvatarCropModal
+            onSave={(dataUrl) => {
+              onChangeAvatar(dataUrl);
+              setCropOpen(false);
+            }}
+            onCancel={() => setCropOpen(false)}
+          />
+        )}
       </SettingsCard>
 
       <SettingsCard id="section-accent">
@@ -114,16 +125,6 @@ export function ProfileTab({
           ]}
         />
       </SettingsCard>
-
-      {cropOpen && (
-        <AvatarCropModal
-          onSave={(dataUrl) => {
-            onChangeAvatar(dataUrl);
-            setCropOpen(false);
-          }}
-          onCancel={() => setCropOpen(false)}
-        />
-      )}
     </>
   );
 }

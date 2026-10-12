@@ -3,6 +3,7 @@ import { Info, CircleHelp, RefreshCw, Scale, Settings } from 'lucide-react';
 import { Logo } from './Logo';
 import { HelpTab } from './HelpTab';
 import { SettingsNav, SettingsShell } from './settings/SettingsShell';
+import { SettingsCard } from './settings/SettingsCard';
 import { getAppVersion } from '../lib/appInfo';
 import { parseChangelog } from '../lib/changelog';
 import { LEGAL_NOTICES } from '../lib/legalNotices';
@@ -108,47 +109,53 @@ export function AboutModal({
   return (
     <SettingsShell title={TAB_LABELS[activeTab]} onClose={onClose} sidebar={sidebar}>
       {activeTab === 'about' && (
-        <div className="about-modal">
-          <Logo size={48} staticLogo />
-          <div className="about-modal__name">Chickadee Chat</div>
-          <div className="about-modal__version">Version {getAppVersion()}</div>
-          <p className="about-modal__tagline">
-            A lightweight peer-to-peer chat app for friends.
-          </p>
-          <button
-            className="btn btn--secondary btn--pill btn--soft about-modal__check-btn"
-            disabled={checking}
-            onClick={onCheckForUpdates}
-          >
-            <RefreshCw size={16} />
-            Check for Updates
-          </button>
-          {statusLabel && <p className="about-modal__update-status">{statusLabel}</p>}
-          {RELEASES.length > 0 && (
-            <div className="about-modal__notes">
-              <h3 className="about-modal__notes-title">What's new</h3>
-              {RELEASES.map((release) => (
-                <div key={release.version}>
-                  <div className="about-modal__release-head">
-                    <span className="about-modal__release-version">{release.version}</span>
-                    <span className="about-modal__release-date">{release.date}</span>
-                  </div>
-                  <ul className="about-modal__bullets">
-                    {release.bullets.map((bullet) => (
-                      <li key={bullet}>{bullet}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+        <>
+          <SettingsCard title="Version & updates" wide>
+            <div className="about-modal">
+              <Logo size={48} staticLogo />
+              <div className="about-modal__name">Chickadee Chat</div>
+              <div className="about-modal__version">Version {getAppVersion()}</div>
+              <p className="about-modal__tagline">
+                A lightweight peer-to-peer chat app for friends.
+              </p>
+              <button
+                className="btn btn--secondary btn--pill btn--soft about-modal__check-btn"
+                disabled={checking}
+                onClick={onCheckForUpdates}
+              >
+                <RefreshCw size={16} />
+                Check for Updates
+              </button>
+              {statusLabel && <p className="about-modal__update-status">{statusLabel}</p>}
             </div>
+          </SettingsCard>
+
+          {RELEASES.length > 0 && (
+            <SettingsCard title="What's new" wide>
+              <div className="about-modal__notes">
+                {RELEASES.map((release) => (
+                  <div key={release.version}>
+                    <div className="about-modal__release-head">
+                      <span className="about-modal__release-version">{release.version}</span>
+                      <span className="about-modal__release-date">{release.date}</span>
+                    </div>
+                    <ul className="about-modal__bullets">
+                      {release.bullets.map((bullet) => (
+                        <li key={bullet}>{bullet}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </SettingsCard>
           )}
-        </div>
+        </>
       )}
 
       {activeTab === 'help' && <HelpTab />}
 
       {activeTab === 'legal' && (
-        <>
+        <SettingsCard wide>
           <p className="legal-modal__intro">
             Chickadee Chat is built with the following open-source software and assets.
           </p>
@@ -170,7 +177,7 @@ export function AboutModal({
               </li>
             ))}
           </ul>
-        </>
+        </SettingsCard>
       )}
     </SettingsShell>
   );

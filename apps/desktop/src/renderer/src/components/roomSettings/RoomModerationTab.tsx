@@ -1,4 +1,4 @@
-import { SettingsSection } from '../settings/SettingsSection';
+import { SettingsCard } from '../settings/SettingsCard';
 import { ToggleRow } from '../settings/ToggleRow';
 
 interface RoomModerationTabProps {
@@ -17,23 +17,23 @@ interface RoomModerationTabProps {
 export function RoomModerationTab({ canLock, isLive, locked, onToggleLock }: RoomModerationTabProps): React.JSX.Element {
   return (
     <>
-      <SettingsSection id="room-section-access" title="Access" />
-
-      <ToggleRow
-        label="Lock room"
-        hint={
-          !isLive
-            ? 'Connect to this Space to lock or unlock rooms.'
-            : !canLock
-              ? 'Nobody is inside. A lock only applies while people are in the room.'
-              : locked
-                ? 'Nobody new can join. Anyone who drops out can reconnect, and the lock lifts when everyone leaves.'
-                : 'Stops new people joining until everyone has left.'
-        }
-        value={locked}
-        onChange={onToggleLock}
-        disabled={!canLock}
-      />
+      <SettingsCard id="room-section-access" title="Access">
+        <ToggleRow
+          label="Lock room"
+          hint={
+            !isLive
+              ? 'Connect to this Space to lock or unlock rooms.'
+              : !canLock
+                ? 'Nobody is inside. A lock only applies while people are in the room.'
+                : locked
+                  ? 'Nobody new can join. Anyone who drops out can reconnect, and the lock lifts when everyone leaves.'
+                  : 'Stops new people joining until everyone has left.'
+          }
+          value={locked}
+          onChange={onToggleLock}
+          disabled={!canLock}
+        />
+      </SettingsCard>
     </>
   );
 }
