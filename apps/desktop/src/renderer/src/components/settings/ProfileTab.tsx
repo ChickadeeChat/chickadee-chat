@@ -85,14 +85,13 @@ export function ProfileTab({
               </div>
             )}
             <CustomStatusEditor />
+            <div className="profile-card__accent" role="group" aria-label={ROWS.accentColor.label}>
+              <span className="profile-card__label" title={ROWS.accentColor.hint}>
+                Accent
+              </span>
+              <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
+            </div>
           </div>
-        </div>
-
-        <div className="profile-card__accent" role="group" aria-label={ROWS.accentColor.label}>
-          <span className="settings-row__label" title={ROWS.accentColor.hint}>
-            Accent
-          </span>
-          <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
         </div>
 
         {menuAnchor && (

@@ -4176,7 +4176,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .whisper-name,
 .whisper-tile__name,
 .chat-msg__whisper-to b,
-.mention-menu__name {
+.mention-menu__name,
+.profile-card__name {
   --person-ink: oklch(from var(--who, var(--accent-ink)) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
 }
 
@@ -8730,20 +8731,56 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--person-ink);
 }
 
-.profile-card .status-editor__label {
+/* One label style down the field column: Recent, Clear after, Accent. */
+.profile-card .status-editor__label,
+.profile-card__label {
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
   color: var(--text-sub);
 }
 
 .profile-card__accent {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-3);
-  margin-top: var(--s-1);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
 }
 
 .profile-card__accent .color-picker {
   margin-top: 0;
+}
+
+/* Content-width like every other segmented control in Settings, so the selected
+   segment's solid orange never outweighs the name. */
+.profile-card .status-editor .seg-group {
+  width: auto;
+  align-self: flex-start;
+}
+
+.profile-card .status-editor .seg-btn {
+  flex: none;
+}
+
+/* The emoji sits inside the field like the clear button, so the status text and
+   the name share one left edge and one control height. */
+.profile-card .status-editor__emoji {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: var(--s-1);
+  transform: translateY(-50%);
+  width: var(--h-1);
+  height: var(--h-1);
+  background: none;
+}
+
+.profile-card .status-editor__emoji:hover {
+  background: var(--veil-1);
+}
+
+.profile-card .status-editor__input {
+  min-height: var(--h-2);
+  padding-left: calc(var(--s-1) + var(--h-1) + var(--s-1));
 }
 
 /* Devices: input and output halves side by side once the card is wide enough. */
