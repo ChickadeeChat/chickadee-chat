@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { endpointLabel, normalizeEndpoint } from '@chickadee/shared';
-import { SettingsDisclosure } from './SettingsDisclosure';
 import { SettingsRow } from './SettingsRow';
-import { SettingsSection } from './SettingsSection';
+import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
@@ -20,12 +19,9 @@ interface HostStatus {
 const HOST_IDLE: HostStatus = { running: false, port: null, urls: [], error: null };
 
 interface ConnectionTabProps {
-  /** Section settings search is jumping to, so a collapsed disclosure can open itself. */
+  /** Section settings search is jumping to, so the tabs card can show its pane. */
   openSectionId: string | null;
 }
-
-/** Section ids that live inside the Advanced disclosure below. */
-const ADVANCED_SECTIONS = ['section-connection-override', 'section-connection-host'] as const;
 
 /** Human-readable connection state for the status row. */
 function statusText(status: string, endpoint: string): string {
@@ -135,150 +131,141 @@ export function ConnectionTab({ openSectionId }: ConnectionTabProps): React.JSX.
       {/* Read-only state first, then the controls that change it. The current
           signaling server and its backups are one picture, so they sit together
           under Status rather than being separated by the actions. */}
-      <SettingsSection id="section-connection-status" />
-
-      <SettingsRow
-        row={ROWS.signalingServer}
-        hint={
-          signalingUsingFallback
-            ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
-            : activeSpaceSignalingUrl
-              ? 'Using a custom signaling server for this Space. Calls, video, and files stream directly between peers.'
-              : undefined
-        }
-      >
-        <span className="hint" style={signalingUsingFallback ? { color: 'var(--accent-ink)' } : undefined}>
-          {statusText(signalingStatus, signalingEndpoint)}
-        </span>
-      </SettingsRow>
-
-      <SettingsRow
-        row={ROWS.backupSignalingServers}
-        hint={spaceFallbackCount > 0 ? undefined : 'None configured. Space owners can configure backup servers in Space Settings.'}
-      >
-        <span className="hint">
-          {spaceFallbackCount > 0 ? `${spaceFallbackCount} configured` : 'None configured'}
-        </span>
-      </SettingsRow>
-
-      {/* Everything that CHANGES the connection is folded away: these are
-          recovery tools, not day-to-day settings. Status above stays open,
-          since it only reports state. */}
-      <hr className="settings-divider" />
-
-      <SettingsDisclosure
-        label="Advanced connection settings"
-        sectionIds={ADVANCED_SECTIONS}
-        openSectionId={openSectionId}
-      >
-        <SettingsSection id="section-connection-override" />
-
+      <SettingsCard id="section-connection-status" wide>
         <SettingsRow
-          row={ROWS.spaceSignalingServer}
+          row={ROWS.signalingServer}
           hint={
-            overrideError ??
-            (!activeSpaceName
-              ? 'Join a Space first to change which signaling server it uses.'
-              : // A signaling server that stops responding (the person hosting it
-                // quit, or a temporary one was taken down) leaves the Space stuck
-                // pointing at nothing, with no obvious way back. Say the way back.
-                activeSpaceSignalingUrl && signalingStatus === 'error'
-                ? `"${activeSpaceName}" cannot reach this server. Clear and save to restore the default.`
-                : activeSpaceSignalingUrl
-                  ? `"${activeSpaceName}" uses a custom server. Clear and save to restore the default.`
-                  : `Set an alternate signaling server for "${activeSpaceName}". All members must use the same server to connect.`
-            )
+            signalingUsingFallback
+              ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
+              : activeSpaceSignalingUrl
+                ? 'Using a custom signaling server for this Space. Calls, video, and files stream directly between peers.'
+                : undefined
           }
         >
-          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-            <input
-              className="input"
-              value={override}
-              placeholder="Default signaling server"
-              disabled={!activeSpaceName}
-              onChange={(e) => {
-                setOverride(e.target.value);
-                setOverrideError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') applyOverride();
-              }}
-            />
-            <button
-              className="btn"
-              onClick={applyOverride}
-              disabled={!activeSpaceName || override.trim() === activeSpaceSignalingUrl}
-            >
-              Save
-            </button>
-          </div>
+          <span className="hint" style={signalingUsingFallback ? { color: 'var(--accent-ink)' } : undefined}>
+            {statusText(signalingStatus, signalingEndpoint)}
+          </span>
         </SettingsRow>
 
-        <hr className="settings-divider" />
+        <SettingsRow
+          row={ROWS.backupSignalingServers}
+          hint={spaceFallbackCount > 0 ? undefined : 'None configured. Space owners can configure backup servers in Space Settings.'}
+        >
+          <span className="hint">
+            {spaceFallbackCount > 0 ? `${spaceFallbackCount} configured` : 'None configured'}
+          </span>
+        </SettingsRow>
+      </SettingsCard>
 
-        <SettingsSection id="section-connection-host" />
-
-        <ToggleRow
-          row={ROWS.hostSignaling}
-          value={host.running}
-          onChange={(on) => void toggleHost(on)}
-          disabled={hostBusy}
-        />
-
-        {host.error && (
-          <SettingsRow label="Couldn't start" hint="Nothing is hosting right now.">
-            <span className="hint" style={{ color: 'var(--danger-fg)' }}>{host.error}</span>
-          </SettingsRow>
-        )}
-
-        {host.running && (
+      {/* Everything that CHANGES the connection sits in the tabs below: these are
+          recovery tools, not day-to-day settings. Status above only reports state. */}
+      <SettingsTabsCard openSectionId={openSectionId} wide>
+        <SettingsCardTab id="section-connection-override">
           <SettingsRow
-            label="Share this address"
+            row={ROWS.spaceSignalingServer}
             hint={
-              host.urls.length > 0
-                ? 'Share with peers on your local network. Internet connections require port forwarding.'
-                : 'No network address found. Connect to a network, or turn hosting off and on again.'
+              overrideError ??
+              (!activeSpaceName
+                ? 'Join a Space first to change which signaling server it uses.'
+                : // A signaling server that stops responding (the person hosting it
+                  // quit, or a temporary one was taken down) leaves the Space stuck
+                  // pointing at nothing, with no obvious way back. Say the way back.
+                  activeSpaceSignalingUrl && signalingStatus === 'error'
+                  ? `"${activeSpaceName}" cannot reach this server. Clear and save to restore the default.`
+                  : activeSpaceSignalingUrl
+                    ? `"${activeSpaceName}" uses a custom server. Clear and save to restore the default.`
+                    : `Set an alternate signaling server for "${activeSpaceName}". All members must use the same server to connect.`
+              )
             }
           >
-            {host.urls.length > 0 ? (
-              <div className="mod-banlist">
-                {host.urls.map((url) => (
-                  <div key={url} className="mod-row">
-                    <span className="mod-row__label" title={url}>{url}</span>
-                    <button className="seg-btn" onClick={() => copyUrl(url)}>
-                      {copied === url ? 'Copied' : 'Copy'}
-                    </button>
-                    {activeSpaceName && (
-                      <button
-                        className="seg-btn"
-                        onClick={() => applyHostedUrl(url)}
-                        disabled={activeSpaceSignalingUrl === url}
-                        title={`Point "${activeSpaceName}" at this signaling server`}
-                      >
-                        {activeSpaceSignalingUrl === url ? 'In use' : 'Use for this Space'}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : null}
+            <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+              <input
+                className="input"
+                value={override}
+                placeholder="Default signaling server"
+                disabled={!activeSpaceName}
+                onChange={(e) => {
+                  setOverride(e.target.value);
+                  setOverrideError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') applyOverride();
+                }}
+              />
+              <button
+                className="btn"
+                onClick={applyOverride}
+                disabled={!activeSpaceName || override.trim() === activeSpaceSignalingUrl}
+              >
+                Save
+              </button>
+            </div>
           </SettingsRow>
-        )}
+        </SettingsCardTab>
 
-        {host.running && activeSpaceName && activeSpaceSignalingUrl !== '' && host.urls.includes(activeSpaceSignalingUrl) && (
-          <SettingsRow
-            label="While you're hosting"
-            hint={`"${activeSpaceName}" is pointed here. Stopping hosting will disconnect connected peers.`}
+        <SettingsCardTab id="section-connection-host">
+          <ToggleRow
+            row={ROWS.hostSignaling}
+            value={host.running}
+            onChange={(on) => void toggleHost(on)}
+            disabled={hostBusy}
           />
-        )}
 
-        {host.running && (
-          <SettingsRow
-            label="Windows Firewall"
-            hint="If peers cannot connect, verify that Chickadee is allowed through Windows Defender Firewall."
-          />
-        )}
-      </SettingsDisclosure>
+          {host.error && (
+            <SettingsRow label="Couldn't start" hint="Nothing is hosting right now.">
+              <span className="hint" style={{ color: 'var(--danger-fg)' }}>{host.error}</span>
+            </SettingsRow>
+          )}
+
+          {host.running && (
+            <SettingsRow
+              label="Share this address"
+              hint={
+                host.urls.length > 0
+                  ? 'Share with peers on your local network. Internet connections require port forwarding.'
+                  : 'No network address found. Connect to a network, or turn hosting off and on again.'
+              }
+            >
+              {host.urls.length > 0 ? (
+                <div className="mod-banlist">
+                  {host.urls.map((url) => (
+                    <div key={url} className="mod-row">
+                      <span className="mod-row__label" title={url}>{url}</span>
+                      <button className="seg-btn" onClick={() => copyUrl(url)}>
+                        {copied === url ? 'Copied' : 'Copy'}
+                      </button>
+                      {activeSpaceName && (
+                        <button
+                          className="seg-btn"
+                          onClick={() => applyHostedUrl(url)}
+                          disabled={activeSpaceSignalingUrl === url}
+                          title={`Point "${activeSpaceName}" at this signaling server`}
+                        >
+                          {activeSpaceSignalingUrl === url ? 'In use' : 'Use for this Space'}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </SettingsRow>
+          )}
+
+          {host.running && activeSpaceName && activeSpaceSignalingUrl !== '' && host.urls.includes(activeSpaceSignalingUrl) && (
+            <SettingsRow
+              label="While you're hosting"
+              hint={`"${activeSpaceName}" is pointed here. Stopping hosting will disconnect connected peers.`}
+            />
+          )}
+
+          {host.running && (
+            <SettingsRow
+              label="Windows Firewall"
+              hint="If peers cannot connect, verify that Chickadee is allowed through Windows Defender Firewall."
+            />
+          )}
+        </SettingsCardTab>
+      </SettingsTabsCard>
     </>
   );
 }

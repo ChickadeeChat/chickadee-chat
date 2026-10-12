@@ -22,7 +22,7 @@ import { SharedFolderBrowser } from '../SharedFolderBrowser';
 import { SegmentedRow } from './SegmentedRow';
 import { SelectRow } from './SelectRow';
 import { SettingsRow } from './SettingsRow';
-import { SettingsSection } from './SettingsSection';
+import { SettingsCard } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
 import { ROWS } from './settingsRows';
 
@@ -190,249 +190,253 @@ export function FilesTab(): React.JSX.Element {
 
   return (
     <>
-      <SettingsSection id="section-files-receiving" />
+      <SettingsCard id="section-files-receiving">
+        <SegmentedRow
+          row={ROWS.incomingFiles}
+          hint={INCOMING_HINTS[incomingFiles] ?? INCOMING_HINTS.everyone}
+          value={incomingFiles}
+          onChange={setIncomingFiles}
+          options={[
+            { value: 'everyone', label: 'Everyone' },
+            { value: 'trusted', label: 'Trusted File Senders' },
+            { value: 'nobody', label: 'Nobody' },
+          ]}
+        />
 
-      <SegmentedRow
-        row={ROWS.incomingFiles}
-        hint={INCOMING_HINTS[incomingFiles] ?? INCOMING_HINTS.everyone}
-        value={incomingFiles}
-        onChange={setIncomingFiles}
-        options={[
-          { value: 'everyone', label: 'Everyone' },
-          { value: 'trusted', label: 'Trusted File Senders' },
-          { value: 'nobody', label: 'Nobody' },
-        ]}
-      />
+        <ToggleRow
+          row={ROWS.autoAcceptEnabled}
+          value={autoAcceptEnabled}
+          onChange={setAutoAcceptEnabled}
+          disabled={incomingFiles === 'nobody'}
+        />
 
-      <ToggleRow
-        row={ROWS.autoAcceptEnabled}
-        value={autoAcceptEnabled}
-        onChange={setAutoAcceptEnabled}
-        disabled={incomingFiles === 'nobody'}
-      />
-
-      <SettingsRow
-        row={ROWS.downloadDirectory}
-        hint={
-          downloadProblem ? (
-            'That folder overlaps your shared folder, so files you receive would be shared as they arrive.'
-          ) : downloadDirectory && savingTo && savingTo !== downloadDirectory ? (
-            <>
-              {downloadDirectory} is missing, so received files go to{' '}
-              <strong className="folder-path--live">{savingTo}</strong> until it is back.
-            </>
-          ) : (
-            <><strong className="folder-path--live">{downloadDirectory || savingTo || 'Downloads'}</strong>. {ROWS.downloadDirectory.hint}</>
-          )
-        }
-      >
-        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-          {downloadDirectory && (
-            <button
-              className="seg-btn"
-              onClick={() => {
-                setDownloadProblem(false);
-                setDownloadDirectory('');
-              }}
-            >
-              Use Downloads
+        <SettingsRow
+          row={ROWS.downloadDirectory}
+          hint={
+            downloadProblem ? (
+              'That folder overlaps your shared folder, so files you receive would be shared as they arrive.'
+            ) : downloadDirectory && savingTo && savingTo !== downloadDirectory ? (
+              <>
+                {downloadDirectory} is missing, so received files go to{' '}
+                <strong className="folder-path--live">{savingTo}</strong> until it is back.
+              </>
+            ) : (
+              <><strong className="folder-path--live">{downloadDirectory || savingTo || 'Downloads'}</strong>. {ROWS.downloadDirectory.hint}</>
+            )
+          }
+        >
+          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+            {downloadDirectory && (
+              <button
+                className="seg-btn"
+                onClick={() => {
+                  setDownloadProblem(false);
+                  setDownloadDirectory('');
+                }}
+              >
+                Use Downloads
+              </button>
+            )}
+            <button className="seg-btn" onClick={chooseDownloadFolder}>
+              Change…
             </button>
-          )}
-          <button className="seg-btn" onClick={chooseDownloadFolder}>
-            Change…
-          </button>
-        </div>
-      </SettingsRow>
-
-      <ToggleRow
-        row={ROWS.askWhereToSave}
-        value={askWhereToSave}
-        onChange={setAskWhereToSave}
-      />
-
-      <SettingsRow
-        row={ROWS.autoAcceptUsers}
-        hint={
-          autoAcceptUsers.length > 0
-            ? undefined
-            : 'Tick "Always accept" on an incoming-file prompt, or right-click someone and switch on Trusted File Sender.'
-        }
-      >
-        {autoAcceptUsers.length > 0 ? (
-          <div className="mod-banlist">
-            {autoAcceptUsers.map((u) => (
-              <div key={u.userId} className="mod-row">
-                <span className="mod-row__label mod-row__who" style={nameStyle(u.userId)} title={u.userId}>
-                  {u.displayName || u.userId}
-                </span>
-                <button className="seg-btn" onClick={() => store.removeAutoAcceptUser(u.userId)}>
-                  Remove
-                </button>
-              </div>
-            ))}
           </div>
-        ) : null}
-      </SettingsRow>
+        </SettingsRow>
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-files-shared" />
+        <ToggleRow
+          row={ROWS.askWhereToSave}
+          value={askWhereToSave}
+          onChange={setAskWhereToSave}
+        />
 
-      <ToggleRow
-        row={ROWS.sharedFolderEnabled}
-        value={sharedFolderEnabled}
-        onChange={setSharedFolderEnabled}
-      />
+        <SettingsRow
+          row={ROWS.autoAcceptUsers}
+          hint={
+            autoAcceptUsers.length > 0
+              ? undefined
+              : 'Tick "Always accept" on an incoming-file prompt, or right-click someone and switch on Trusted File Sender.'
+          }
+        >
+          {autoAcceptUsers.length > 0 ? (
+            <div className="edge-fade settings-card__list">
+              <div className="mod-banlist edge-fade__scroll">
+                {autoAcceptUsers.map((u) => (
+                  <div key={u.userId} className="mod-row">
+                    <span className="mod-row__label mod-row__who" style={nameStyle(u.userId)} title={u.userId}>
+                      {u.displayName || u.userId}
+                    </span>
+                    <button className="seg-btn" onClick={() => store.removeAutoAcceptUser(u.userId)}>
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </SettingsRow>
+      </SettingsCard>
 
-      <SettingsRow row={ROWS.sharedFolderPath} hint={folderHint}>
-        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-          {sharedFolderEnabled && status?.state === 'ready' && (
-            <button className="seg-btn" onClick={() => setPreviewOpen(true)}>
-              Preview
+      <SettingsCard id="section-files-shared" wide>
+        <ToggleRow
+          row={ROWS.sharedFolderEnabled}
+          value={sharedFolderEnabled}
+          onChange={setSharedFolderEnabled}
+        />
+
+        <SettingsRow row={ROWS.sharedFolderPath} hint={folderHint}>
+          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+            {sharedFolderEnabled && status?.state === 'ready' && (
+              <button className="seg-btn" onClick={() => setPreviewOpen(true)}>
+                Preview
+              </button>
+            )}
+            {sharedFolderPath && (
+              <button
+                className="seg-btn"
+                onClick={() => {
+                  setFolderProblem(null);
+                  setSharedFolderPath('');
+                }}
+              >
+                Clear
+              </button>
+            )}
+            <button className="seg-btn" onClick={chooseSharedFolder}>
+              {sharedFolderPath ? 'Change…' : 'Choose…'}
             </button>
-          )}
-          {sharedFolderPath && (
-            <button
-              className="seg-btn"
-              onClick={() => {
-                setFolderProblem(null);
-                setSharedFolderPath('');
-              }}
+          </div>
+        </SettingsRow>
+
+        <ToggleRow
+          row={ROWS.sharedFolderIncludeHidden}
+          value={includeHidden}
+          onChange={setIncludeHidden}
+          disabled={!sharedFolderEnabled}
+        />
+
+        <SettingsRow
+          row={ROWS.sharedFolderSpaces}
+          hint={spaces.length > 0 ? undefined : 'Join a Space to share your folder there.'}
+          disabled={!sharedFolderEnabled}
+        />
+        {spaces.map((space) => {
+          const audience = audienceFor(sharedFolderSpaces, space.id) ?? 'off';
+          return (
+            <SettingsRow
+              key={space.id}
+              nested
+              label={space.name}
+              hint={space.sharedFoldersOff ? "This Space's owner has switched shared folders off." : AUDIENCE_HINTS[audience]}
+              disabled={!sharedFolderEnabled || space.sharedFoldersOff === true}
             >
-              Clear
-            </button>
-          )}
-          <button className="seg-btn" onClick={chooseSharedFolder}>
-            {sharedFolderPath ? 'Change…' : 'Choose…'}
-          </button>
-        </div>
-      </SettingsRow>
+              <SegmentedGroup value={audience} onChange={(value) => setAudience(space.id, value)} options={AUDIENCE_OPTIONS} />
+            </SettingsRow>
+          );
+        })}
 
-      <ToggleRow
-        row={ROWS.sharedFolderIncludeHidden}
-        value={includeHidden}
-        onChange={setIncludeHidden}
-        disabled={!sharedFolderEnabled}
-      />
+        <SettingsRow
+          row={ROWS.trustedFolderViewers}
+          hint={viewers.length > 0 ? undefined : 'Right-click someone and switch on Trusted Folder Viewer to add them.'}
+        >
+          {viewers.length > 0 ? (
+            <div className="edge-fade settings-card__list">
+              <div className="mod-banlist edge-fade__scroll">
+                {viewers.map((v) => (
+                  <div key={v.userId} className="mod-row">
+                    <span className="mod-row__label mod-row__who" style={nameStyle(v.userId)} title={v.userId}>
+                      {v.displayName || v.userId}
+                    </span>
+                    <button
+                      className="seg-btn"
+                      onClick={() => setTrustedFolderViewers(viewers.filter((other) => other.userId !== v.userId))}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </SettingsRow>
 
-      <SettingsRow
-        row={ROWS.sharedFolderSpaces}
-        hint={spaces.length > 0 ? undefined : 'Join a Space to share your folder there.'}
-        disabled={!sharedFolderEnabled}
-      />
-      {spaces.map((space) => {
-        const audience = audienceFor(sharedFolderSpaces, space.id) ?? 'off';
-        return (
-          <SettingsRow
-            key={space.id}
+        <SettingsRow
+          row={ROWS.recentDownloads}
+          hint={activity.length > 0 ? 'Since Chickadee started.' : 'Nobody has downloaded from your folder since Chickadee started.'}
+        >
+          {activity.length > 0 ? (
+            <div className="edge-fade settings-card__list">
+              <div className="mod-banlist share-log edge-fade__scroll">
+                {activity.map((a) => (
+                  <div key={a.id} className="mod-row">
+                    <span className="mod-row__label">
+                      <span className="mod-row__who" style={nameStyle(a.userId)}>
+                        {a.who}
+                      </span>
+                      : {a.files > 1 ? `${a.what} and ${a.files - 1} more` : a.what}
+                    </span>
+                    <span className="hint">
+                      {a.outcome === 'done' ? formatBytes(a.bytes) : 'Stopped'},{' '}
+                      {new Date(a.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </SettingsRow>
+      </SettingsCard>
+
+      <SettingsCard id="section-files-limits">
+        <SelectRow
+          row={ROWS.uploadLimitMbps}
+          value={String(uploadLimit)}
+          onChange={(value) => setUploadLimitMbps(Number(value))}
+          options={UPLOAD_OPTIONS}
+        />
+
+        <SelectRow
+          row={ROWS.downloadLimitMbps}
+          value={String(downloadLimit)}
+          onChange={(value) => setDownloadLimitMbps(Number(value))}
+          options={DOWNLOAD_OPTIONS}
+        />
+
+        <SegmentedRow
+          row={ROWS.transferLimitScope}
+          value={transferLimitScope}
+          onChange={setTransferLimitScope}
+          options={[
+            { value: 'room', label: 'While in a room' },
+            { value: 'always', label: 'Always' },
+          ]}
+          disabled={uploadLimit === 0 && downloadLimit === 0}
+        />
+
+        {candidate && (
+          <SharedFolderBrowser
             nested
-            label={space.name}
-            hint={space.sharedFoldersOff ? "This Space's owner has switched shared folders off." : AUDIENCE_HINTS[audience]}
-            disabled={!sharedFolderEnabled || space.sharedFoldersOff === true}
-          >
-            <SegmentedGroup value={audience} onChange={(value) => setAudience(space.id, value)} options={AUDIENCE_OPTIONS} />
-          </SettingsRow>
-        );
-      })}
+            title="Share this folder?"
+            load={async () => ({ catalog: candidate.catalog })}
+            poll={false}
+            onShare={() => {
+              setFolderProblem(null);
+              setSharedFolderPath(candidate.path);
+              setCandidate(null);
+            }}
+            onClose={() => setCandidate(null)}
+          />
+        )}
 
-      <SettingsRow
-        row={ROWS.trustedFolderViewers}
-        hint={viewers.length > 0 ? undefined : 'Right-click someone and switch on Trusted Folder Viewer to add them.'}
-      >
-        {viewers.length > 0 ? (
-          <div className="mod-banlist">
-            {viewers.map((v) => (
-              <div key={v.userId} className="mod-row">
-                <span className="mod-row__label mod-row__who" style={nameStyle(v.userId)} title={v.userId}>
-                  {v.displayName || v.userId}
-                </span>
-                <button
-                  className="seg-btn"
-                  onClick={() => setTrustedFolderViewers(viewers.filter((other) => other.userId !== v.userId))}
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </SettingsRow>
-
-      <SettingsRow
-        row={ROWS.recentDownloads}
-        hint={activity.length > 0 ? 'Since Chickadee started.' : 'Nobody has downloaded from your folder since Chickadee started.'}
-      >
-        {activity.length > 0 ? (
-          <div className="mod-banlist share-log">
-            {activity.map((a) => (
-              <div key={a.id} className="mod-row">
-                <span className="mod-row__label">
-                  <span className="mod-row__who" style={nameStyle(a.userId)}>
-                    {a.who}
-                  </span>
-                  : {a.files > 1 ? `${a.what} and ${a.files - 1} more` : a.what}
-                </span>
-                <span className="hint">
-                  {a.outcome === 'done' ? formatBytes(a.bytes) : 'Stopped'},{' '}
-                  {new Date(a.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </SettingsRow>
-
-      <hr className="settings-divider" />
-      <SettingsSection id="section-files-limits" />
-
-      <SelectRow
-        row={ROWS.uploadLimitMbps}
-        value={String(uploadLimit)}
-        onChange={(value) => setUploadLimitMbps(Number(value))}
-        options={UPLOAD_OPTIONS}
-      />
-
-      <SelectRow
-        row={ROWS.downloadLimitMbps}
-        value={String(downloadLimit)}
-        onChange={(value) => setDownloadLimitMbps(Number(value))}
-        options={DOWNLOAD_OPTIONS}
-      />
-
-      <SegmentedRow
-        row={ROWS.transferLimitScope}
-        value={transferLimitScope}
-        onChange={setTransferLimitScope}
-        options={[
-          { value: 'room', label: 'While in a room' },
-          { value: 'always', label: 'Always' },
-        ]}
-        disabled={uploadLimit === 0 && downloadLimit === 0}
-      />
-
-      {candidate && (
-        <SharedFolderBrowser
-          nested
-          title="Share this folder?"
-          load={async () => ({ catalog: candidate.catalog })}
-          poll={false}
-          onShare={() => {
-            setFolderProblem(null);
-            setSharedFolderPath(candidate.path);
-            setCandidate(null);
-          }}
-          onClose={() => setCandidate(null)}
-        />
-      )}
-
-      {previewOpen && (
-        <SharedFolderBrowser
-          nested
-          title="Your shared folder"
-          load={loadOwnCatalog}
-          poll
-          onClose={() => setPreviewOpen(false)}
-        />
-      )}
+        {previewOpen && (
+          <SharedFolderBrowser
+            nested
+            title="Your shared folder"
+            load={loadOwnCatalog}
+            poll
+            onClose={() => setPreviewOpen(false)}
+          />
+        )}
+      </SettingsCard>
     </>
   );
 }

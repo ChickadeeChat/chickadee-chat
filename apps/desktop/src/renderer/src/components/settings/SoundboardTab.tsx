@@ -4,7 +4,7 @@ import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
 import { normalizePositionColors } from '../../lib/soundboardPositions';
 import { DEFAULTS } from '../../lib/settings';
-import { SettingsSection } from './SettingsSection';
+import { SettingsCard } from './SettingsCard';
 import { SegmentedRow } from './SegmentedRow';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
@@ -65,162 +65,159 @@ export function SoundboardTab({ openSectionId }: { openSectionId?: string | null
 
   return (
     <>
-      <SettingsSection id="section-soundboard-general" />
+      <SettingsCard id="section-soundboard-general">
+        <ToggleRow
+          row={ROWS.soundboardEnabled}
+          value={soundboardEnabled}
+          onChange={onChangeSoundboardEnabled}
+        />
 
-      <ToggleRow
-        row={ROWS.soundboardEnabled}
-        value={soundboardEnabled}
-        onChange={onChangeSoundboardEnabled}
-      />
+        <ToggleRow
+          row={ROWS.soundboardButtonEnabled}
+          value={soundboardButtonEnabled}
+          onChange={onChangeSoundboardButtonEnabled}
+          disabled={!soundboardEnabled}
+        />
 
-      <ToggleRow
-        row={ROWS.soundboardButtonEnabled}
-        value={soundboardButtonEnabled}
-        onChange={onChangeSoundboardButtonEnabled}
-        disabled={!soundboardEnabled}
-      />
+        <SliderRow
+          row={ROWS.soundboardVolume}
+          disabled={!soundboardEnabled}
+          slider={{
+            min: 0,
+            max: 1,
+            step: 0.05,
+            value: soundboardVolume,
+            onChange: onChangeSoundboardVolume,
+            markers: [0, 0.25, 0.5, 0.75, 1],
+            labels: [
+              { value: 0, text: '0%' },
+              { value: 0.25, text: '25%' },
+              { value: 0.5, text: '50%' },
+              { value: 0.75, text: '75%' },
+              { value: 1, text: '100%' },
+            ],
+            defaultValue: DEFAULTS.soundboardVolume,
+          }}
+        />
 
-      <SliderRow
-        row={ROWS.soundboardVolume}
-        disabled={!soundboardEnabled}
-        slider={{
-          min: 0,
-          max: 1,
-          step: 0.05,
-          value: soundboardVolume,
-          onChange: onChangeSoundboardVolume,
-          markers: [0, 0.25, 0.5, 0.75, 1],
-          labels: [
-            { value: 0, text: '0%' },
-            { value: 0.25, text: '25%' },
-            { value: 0.5, text: '50%' },
-            { value: 0.75, text: '75%' },
-            { value: 1, text: '100%' },
-          ],
-          defaultValue: DEFAULTS.soundboardVolume,
-        }}
-      />
+        <ToggleRow
+          row={ROWS.soundboardPresetsEnabled}
+          value={soundboardPresetsEnabled}
+          onChange={onChangeSoundboardPresetsEnabled}
+          disabled={!soundboardEnabled}
+        />
 
-      <ToggleRow
-        row={ROWS.soundboardPresetsEnabled}
-        value={soundboardPresetsEnabled}
-        onChange={onChangeSoundboardPresetsEnabled}
-        disabled={!soundboardEnabled}
-      />
+        <ToggleRow
+          row={ROWS.soundboardCustomEnabled}
+          value={soundboardCustomEnabled}
+          onChange={onChangeSoundboardCustomEnabled}
+          disabled={!soundboardEnabled}
+        />
 
-      <ToggleRow
-        row={ROWS.soundboardCustomEnabled}
-        value={soundboardCustomEnabled}
-        onChange={onChangeSoundboardCustomEnabled}
-        disabled={!soundboardEnabled}
-      />
+        <ToggleRow
+          row={ROWS.soundboardShowPeerSounds}
+          value={soundboardShowPeerSounds}
+          onChange={onChangeSoundboardShowPeerSounds}
+          disabled={!soundboardEnabled}
+        />
+      </SettingsCard>
 
-      <ToggleRow
-        row={ROWS.soundboardShowPeerSounds}
-        value={soundboardShowPeerSounds}
-        onChange={onChangeSoundboardShowPeerSounds}
-        disabled={!soundboardEnabled}
-      />
+      <SettingsCard id="section-soundboard-appearance">
+        <ToggleRow
+          row={ROWS.soundboardIconsEnabled}
+          hint={
+            tileSlots.iconsForced
+              ? 'Locked on while trigger keys replace icons. Set "Show trigger keys" to Off to change.'
+              : undefined
+          }
+          value={tileSlots.icons}
+          onChange={tileSlots.setIconsEnabled}
+          disabled={!soundboardEnabled || tileSlots.iconsForced}
+        />
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-soundboard-appearance" />
+        <ToggleRow
+          row={ROWS.soundboardLabelsEnabled}
+          hint={
+            tileSlots.labelsForced
+              ? 'Locked on while trigger keys replace labels. Set "Show trigger keys" to Off to change.'
+              : undefined
+          }
+          value={tileSlots.labels}
+          onChange={tileSlots.setLabelsEnabled}
+          disabled={!soundboardEnabled || tileSlots.labelsForced}
+        />
 
-      <ToggleRow
-        row={ROWS.soundboardIconsEnabled}
-        hint={
-          tileSlots.iconsForced
-            ? 'Locked on while trigger keys replace icons. Set "Show trigger keys" to Off to change.'
-            : undefined
-        }
-        value={tileSlots.icons}
-        onChange={tileSlots.setIconsEnabled}
-        disabled={!soundboardEnabled || tileSlots.iconsForced}
-      />
+        <SegmentedRow
+          row={ROWS.soundboardColorSource}
+          value={soundboardColorSource}
+          onChange={onChangeSoundboardColorSource}
+          options={[
+            { value: 'clip', label: 'Per clip' },
+            { value: 'position', label: 'Per position' },
+          ]}
+          disabled={!soundboardEnabled}
+        />
 
-      <ToggleRow
-        row={ROWS.soundboardLabelsEnabled}
-        hint={
-          tileSlots.labelsForced
-            ? 'Locked on while trigger keys replace labels. Set "Show trigger keys" to Off to change.'
-            : undefined
-        }
-        value={tileSlots.labels}
-        onChange={tileSlots.setLabelsEnabled}
-        disabled={!soundboardEnabled || tileSlots.labelsForced}
-      />
+        <SegmentedRow
+          row={ROWS.soundboardKeybindDisplay}
+          value={soundboardKeybindDisplay}
+          onChange={onChangeSoundboardKeybindDisplay}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'icon', label: 'Icon' },
+            { value: 'label', label: 'Label' },
+          ]}
+          disabled={!soundboardEnabled}
+        />
 
-      <SegmentedRow
-        row={ROWS.soundboardColorSource}
-        value={soundboardColorSource}
-        onChange={onChangeSoundboardColorSource}
-        options={[
-          { value: 'clip', label: 'Per clip' },
-          { value: 'position', label: 'Per position' },
-        ]}
-        disabled={!soundboardEnabled}
-      />
+        <ToggleRow
+          row={ROWS.soundboardShowPeerIcons}
+          value={soundboardShowPeerIcons}
+          onChange={onChangeSoundboardShowPeerIcons}
+          disabled={!soundboardEnabled}
+        />
 
-      <SegmentedRow
-        row={ROWS.soundboardKeybindDisplay}
-        value={soundboardKeybindDisplay}
-        onChange={onChangeSoundboardKeybindDisplay}
-        options={[
-          { value: 'off', label: 'Off' },
-          { value: 'icon', label: 'Icon' },
-          { value: 'label', label: 'Label' },
-        ]}
-        disabled={!soundboardEnabled}
-      />
+        <ToggleRow
+          row={ROWS.soundboardShowPeerLabels}
+          value={soundboardShowPeerLabels}
+          onChange={onChangeSoundboardShowPeerLabels}
+          disabled={!soundboardEnabled}
+        />
 
-      <ToggleRow
-        row={ROWS.soundboardShowPeerIcons}
-        value={soundboardShowPeerIcons}
-        onChange={onChangeSoundboardShowPeerIcons}
-        disabled={!soundboardEnabled}
-      />
+        <ToggleRow
+          row={ROWS.soundboardShowPeerColors}
+          value={soundboardShowPeerColors}
+          onChange={onChangeSoundboardShowPeerColors}
+          disabled={!soundboardEnabled}
+        />
+      </SettingsCard>
 
-      <ToggleRow
-        row={ROWS.soundboardShowPeerLabels}
-        value={soundboardShowPeerLabels}
-        onChange={onChangeSoundboardShowPeerLabels}
-        disabled={!soundboardEnabled}
-      />
+      <SettingsCard wide>
+        {addError && <p className="field-error">{addError}</p>}
 
-      <ToggleRow
-        row={ROWS.soundboardShowPeerColors}
-        value={soundboardShowPeerColors}
-        onChange={onChangeSoundboardShowPeerColors}
-        disabled={!soundboardEnabled}
-      />
+        <SoundboardManager
+          disabled={customDisabled}
+          soundboardVolume={soundboardVolume}
+          collapsedGroups={collapsedGroups}
+          onToggleCollapseGroup={handleToggleCollapseGroup}
+          selfColor={selfColor}
+          positionColors={positionColors}
+          onSetPositionColor={setPositionColor}
+          openSectionId={openSectionId}
+        />
+      </SettingsCard>
 
-      <hr className="settings-divider" />
+      <SettingsCard id="section-soundboard-storage">
+        <SoundboardStorageRow />
+      </SettingsCard>
 
-      {addError && <p className="field-error">{addError}</p>}
+      <SettingsCard id="section-soundboard-keybindings">
+        <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
 
-      <SoundboardManager
-        disabled={customDisabled}
-        soundboardVolume={soundboardVolume}
-        collapsedGroups={collapsedGroups}
-        onToggleCollapseGroup={handleToggleCollapseGroup}
-        selfColor={selfColor}
-        positionColors={positionColors}
-        onSetPositionColor={setPositionColor}
-        openSectionId={openSectionId}
-      />
+        <SoundboardGlobalToggle disabled={customDisabled} />
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-soundboard-storage" />
-
-      <SoundboardStorageRow />
-
-      <hr className="settings-divider" />
-      <SettingsSection id="section-soundboard-keybindings" />
-
-      <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
-
-      <SoundboardGlobalToggle disabled={customDisabled} />
-
-      <MidiToggle />
+        <MidiToggle />
+      </SettingsCard>
     </>
   );
 }

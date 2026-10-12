@@ -7,7 +7,7 @@ import { DEFAULTS } from '../../lib/settings';
 import { EmojiListManager } from './EmojiListManager';
 import { ChatHistoryRow } from './ChatHistoryRow';
 import { ChatImageStorageRow } from './ChatImageStorageRow';
-import { SettingsSection } from './SettingsSection';
+import { SettingsCard } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
@@ -40,143 +40,138 @@ export function ChatTab({
 
   return (
     <>
-      <SettingsSection id="section-chat-settings" />
-
-      <ToggleRow
-        row={ROWS.chatEnabled}
-        value={chatEnabled}
-        onChange={onChangeChatEnabled}
-      />
-
-      <SliderRow
-        row={ROWS.chatFontSize}
-        hint={<>{ROWS.chatFontSize.hint} <strong>Currently {chatFontSize}px.</strong></>}
-        disabled={!chatEnabled}
-        slider={{
-          value: chatFontSize,
-          onChange: onChangeChatFontSize,
-          snapValues: CHAT_FONT_SIZES,
-          labels: [
-            { value: 12, text: '12px' },
-            { value: 14, text: '14px' },
-            { value: 16, text: '16px' },
-            { value: 20, text: '20px' },
-            { value: 24, text: '24px' },
-          ],
-          defaultValue: DEFAULTS.chatFontSize,
-        }}
-      />
-
-      <ToggleRow
-        row={ROWS.chatShowAvatars}
-        value={chatShowAvatars}
-        onChange={onChangeChatShowAvatars}
-        disabled={!chatEnabled}
-      />
-
-      <ToggleRow
-        row={ROWS.chatSpellCheck}
-        value={chatSpellCheck}
-        onChange={onChangeChatSpellCheck}
-        disabled={!chatEnabled}
-      />
-
-      <hr className="settings-divider" />
-      <SettingsSection id="section-chat-images" />
-
-      <SegmentedRow
-        row={ROWS.chatImageDownload}
-        value={chatImageDownload}
-        onChange={onChangeChatImageDownload}
-        disabled={!chatEnabled}
-        options={[
-          { value: 'auto', label: 'Automatically' },
-          { value: 'manual', label: 'On click' },
-          { value: 'off', label: 'Never' },
-        ]}
-      />
-
-      <ChatImageStorageRow disabled={!chatEnabled} />
-
-      <hr className="settings-divider" />
-      <SettingsSection id="section-chat-emojis" />
-
-      <SettingsRow row={ROWS.customEmojis}>
-        <EmojiListManager
-          emojis={customEmojis}
-          onChange={setCustomEmojis}
-          max={24}
-          hint="Pick up to 24 favorite emojis pinned to the top of the emoji picker."
+      <SettingsCard id="section-chat-settings">
+        <ToggleRow
+          row={ROWS.chatEnabled}
+          value={chatEnabled}
+          onChange={onChangeChatEnabled}
         />
-      </SettingsRow>
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-chat-history" />
+        <SliderRow
+          row={ROWS.chatFontSize}
+          hint={<>{ROWS.chatFontSize.hint} <strong>Currently {chatFontSize}px.</strong></>}
+          disabled={!chatEnabled}
+          slider={{
+            value: chatFontSize,
+            onChange: onChangeChatFontSize,
+            snapValues: CHAT_FONT_SIZES,
+            labels: [
+              { value: 12, text: '12px' },
+              { value: 14, text: '14px' },
+              { value: 16, text: '16px' },
+              { value: 20, text: '20px' },
+              { value: 24, text: '24px' },
+            ],
+            defaultValue: DEFAULTS.chatFontSize,
+          }}
+        />
 
-      <ToggleRow
-        row={ROWS.chatHistoryPersist}
-        value={chatHistoryPersist}
-        onChange={onChangeChatHistoryPersist}
-        disabled={!chatEnabled}
-      />
+        <ToggleRow
+          row={ROWS.chatShowAvatars}
+          value={chatShowAvatars}
+          onChange={onChangeChatShowAvatars}
+          disabled={!chatEnabled}
+        />
 
-      <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
+        <ToggleRow
+          row={ROWS.chatSpellCheck}
+          value={chatSpellCheck}
+          onChange={onChangeChatSpellCheck}
+          disabled={!chatEnabled}
+        />
+      </SettingsCard>
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-chat-tts" />
+      <SettingsCard id="section-chat-images">
+        <SegmentedRow
+          row={ROWS.chatImageDownload}
+          value={chatImageDownload}
+          onChange={onChangeChatImageDownload}
+          disabled={!chatEnabled}
+          options={[
+            { value: 'auto', label: 'Automatically' },
+            { value: 'manual', label: 'On click' },
+            { value: 'off', label: 'Never' },
+          ]}
+        />
 
-      <ToggleRow
-        row={ROWS.chatTtsEnabled}
-        value={chatTtsEnabled}
-        onChange={onChangeChatTtsEnabled}
-        disabled={!chatEnabled}
-      />
+        <ChatImageStorageRow disabled={!chatEnabled} />
+      </SettingsCard>
 
-      {chatEnabled && chatTtsEnabled && (
-        <>
-          <ToggleRow
-            row={ROWS.chatTtsSpeakOwnMessages}
-            value={chatTtsSpeakOwnMessages}
-            onChange={onChangeChatTtsSpeakOwnMessages}
+      <SettingsCard id="section-chat-emojis">
+        <SettingsRow row={ROWS.customEmojis}>
+          <EmojiListManager
+            emojis={customEmojis}
+            onChange={setCustomEmojis}
+            max={24}
+            hint="Pick up to 24 favorite emojis pinned to the top of the emoji picker."
           />
+        </SettingsRow>
+      </SettingsCard>
 
-          <ToggleRow
-            row={ROWS.chatTtsSpeakWhenFocused}
-            value={chatTtsSpeakWhenFocused}
-            onChange={onChangeChatTtsSpeakWhenFocused}
-          />
+      <SettingsCard id="section-chat-history">
+        <ToggleRow
+          row={ROWS.chatHistoryPersist}
+          value={chatHistoryPersist}
+          onChange={onChangeChatHistoryPersist}
+          disabled={!chatEnabled}
+        />
 
-          <ToggleRow
-            row={ROWS.chatTtsSpeakName}
-            value={chatTtsSpeakName}
-            onChange={onChangeChatTtsSpeakName}
-          />
+        <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
+      </SettingsCard>
 
-          <SettingsRow row={ROWS.voicePreference}>
-            <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-              <CustomSelect
-                value={voicePreference}
-                onChange={onChangeVoicePreference}
-                options={[
-                  { value: '', label: 'System Default' },
-                  ...VOICE_GROUPS.map((c) => ({ value: c.id, label: c.label })),
-                ]}
-                className="settings-device-select"
-              />
-              <button className="seg-btn" onClick={() => previewVoice(voicePreference)}>
-                Test
-              </button>
-            </div>
-          </SettingsRow>
-        </>
-      )}
+      <SettingsCard id="section-chat-tts">
+        <ToggleRow
+          row={ROWS.chatTtsEnabled}
+          value={chatTtsEnabled}
+          onChange={onChangeChatTtsEnabled}
+          disabled={!chatEnabled}
+        />
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-chat-keybindings" />
+        {chatEnabled && chatTtsEnabled && (
+          <>
+            <ToggleRow
+              row={ROWS.chatTtsSpeakOwnMessages}
+              value={chatTtsSpeakOwnMessages}
+              onChange={onChangeChatTtsSpeakOwnMessages}
+            />
 
-      <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
-      <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
-      <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
+            <ToggleRow
+              row={ROWS.chatTtsSpeakWhenFocused}
+              value={chatTtsSpeakWhenFocused}
+              onChange={onChangeChatTtsSpeakWhenFocused}
+            />
+
+            <ToggleRow
+              row={ROWS.chatTtsSpeakName}
+              value={chatTtsSpeakName}
+              onChange={onChangeChatTtsSpeakName}
+            />
+
+            <SettingsRow row={ROWS.voicePreference}>
+              <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+                <CustomSelect
+                  value={voicePreference}
+                  onChange={onChangeVoicePreference}
+                  options={[
+                    { value: '', label: 'System Default' },
+                    ...VOICE_GROUPS.map((c) => ({ value: c.id, label: c.label })),
+                  ]}
+                  className="settings-device-select"
+                />
+                <button className="seg-btn" onClick={() => previewVoice(voicePreference)}>
+                  Test
+                </button>
+              </div>
+            </SettingsRow>
+          </>
+        )}
+      </SettingsCard>
+
+      <SettingsCard id="section-chat-keybindings">
+        <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
+        <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
+        <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
+      </SettingsCard>
     </>
   );
 }

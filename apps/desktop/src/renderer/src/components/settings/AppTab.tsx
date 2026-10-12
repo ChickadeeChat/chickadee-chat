@@ -9,7 +9,7 @@ import { importSpaces } from '../../lib/spaceRecord';
 import { buildSettingsBackup, readSettingsBackup, type PersistedSettings } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
 import { SettingsRow } from './SettingsRow';
-import { SettingsSection } from './SettingsSection';
+import { SettingsCard } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
 import { SegmentedRow } from './SegmentedRow';
 import type { SettingsModalProps } from './types';
@@ -81,100 +81,98 @@ export function AppTab({
   };
   return (
     <>
-      <SettingsSection id="section-app-window" />
+      <SettingsCard id="section-app-window">
+        <ToggleRow
+          row={ROWS.launchOnStartup}
+          value={launchOnStartup}
+          onChange={onChangeLaunchOnStartup}
+        />
 
-      <ToggleRow
-        row={ROWS.launchOnStartup}
-        value={launchOnStartup}
-        onChange={onChangeLaunchOnStartup}
-      />
+        <ToggleRow
+          row={ROWS.startMinimized}
+          value={startMinimized}
+          onChange={onChangeStartMinimized}
+          nested
+        />
 
-      <ToggleRow
-        row={ROWS.startMinimized}
-        value={startMinimized}
-        onChange={onChangeStartMinimized}
-        nested
-      />
+        <SegmentedRow
+          row={ROWS.closeBehavior}
+          value={closeBehavior}
+          onChange={onChangeCloseBehavior}
+          options={[
+            { value: 'quit', label: 'Quit app' },
+            { value: 'tray', label: 'Minimize to tray' },
+          ]}
+        />
 
-      <SegmentedRow
-        row={ROWS.closeBehavior}
-        value={closeBehavior}
-        onChange={onChangeCloseBehavior}
-        options={[
-          { value: 'quit', label: 'Quit app' },
-          { value: 'tray', label: 'Minimize to tray' },
-        ]}
-      />
+        <ToggleRow
+          row={ROWS.alwaysOnTop}
+          value={alwaysOnTop}
+          onChange={onChangeAlwaysOnTop}
+        />
 
-      <ToggleRow
-        row={ROWS.alwaysOnTop}
-        value={alwaysOnTop}
-        onChange={onChangeAlwaysOnTop}
-      />
+        <ToggleRow
+          row={ROWS.rememberWindowBounds}
+          value={rememberWindowBounds}
+          onChange={onChangeRememberWindowBounds}
+        />
+      </SettingsCard>
 
-      <ToggleRow
-        row={ROWS.rememberWindowBounds}
-        value={rememberWindowBounds}
-        onChange={onChangeRememberWindowBounds}
-      />
+      <SettingsCard id="section-app-backup">
+        <SettingsRow row={ROWS.backupSettings} hint={backupNotice}>
+          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+            <button className="seg-btn" onClick={exportSettings}>
+              Export…
+            </button>
+            <ConfirmButton
+              className="seg-btn"
+              iconSize={13}
+              confirmLabel="Confirm import?"
+              onConfirm={runImport}
+              armedTitle="Replaces your preferences with the file; Spaces are added, never removed"
+            >
+              Import…
+            </ConfirmButton>
+          </div>
+        </SettingsRow>
+      </SettingsCard>
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-app-backup" />
-
-      <SettingsRow row={ROWS.backupSettings} hint={backupNotice}>
-        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-          <button className="seg-btn" onClick={exportSettings}>
-            Export…
+      <SettingsCard id="section-app-reset">
+        <SettingsRow row={ROWS.resetLayout}>
+          <button className="seg-btn" onClick={() => flashDone('layout', resetLayout)}>
+            <DoneSwap done={done === 'layout'}>Reset layout</DoneSwap>
           </button>
+        </SettingsRow>
+
+        <SettingsRow
+          row={ROWS.peerVolumes}
+          hint={
+            savedVolumeCount === 0
+              ? 'No custom volume or silence levels saved.'
+              : `${savedVolumeCount} custom volume ${savedVolumeCount === 1 ? 'level' : 'levels'} saved. Reset restores everyone to 100%.`
+          }
+        >
+          {/* Stays enabled while it says Done, or the reset reads as a click that did nothing. */}
+          <button
+            className="seg-btn"
+            onClick={() => flashDone('volumes', onResetPeerVolumes)}
+            disabled={savedVolumeCount === 0 && done !== 'volumes'}
+          >
+            <DoneSwap done={done === 'volumes'}>Reset volume</DoneSwap>
+          </button>
+        </SettingsRow>
+
+        <SettingsRow row={ROWS.resetSettings}>
           <ConfirmButton
             className="seg-btn"
             iconSize={13}
-            confirmLabel="Confirm import?"
-            onConfirm={runImport}
-            armedTitle="Replaces your preferences with the file; Spaces are added, never removed"
+            confirmLabel="Confirm reset?"
+            onConfirm={onResetSettings}
           >
-            Import…
+            Reset Settings
           </ConfirmButton>
-        </div>
-      </SettingsRow>
-
-      <hr className="settings-divider" />
-      <SettingsSection id="section-app-reset" />
-
-      <SettingsRow row={ROWS.resetLayout}>
-        <button className="seg-btn" onClick={() => flashDone('layout', resetLayout)}>
-          <DoneSwap done={done === 'layout'}>Reset layout</DoneSwap>
-        </button>
-      </SettingsRow>
-
-      <SettingsRow
-        row={ROWS.peerVolumes}
-        hint={
-          savedVolumeCount === 0
-            ? 'No custom volume or silence levels saved.'
-            : `${savedVolumeCount} custom volume ${savedVolumeCount === 1 ? 'level' : 'levels'} saved. Reset restores everyone to 100%.`
-        }
-      >
-        {/* Stays enabled while it says Done, or the reset reads as a click that did nothing. */}
-        <button
-          className="seg-btn"
-          onClick={() => flashDone('volumes', onResetPeerVolumes)}
-          disabled={savedVolumeCount === 0 && done !== 'volumes'}
-        >
-          <DoneSwap done={done === 'volumes'}>Reset volume</DoneSwap>
-        </button>
-      </SettingsRow>
-
-      <SettingsRow row={ROWS.resetSettings}>
-        <ConfirmButton
-          className="seg-btn"
-          iconSize={13}
-          confirmLabel="Confirm reset?"
-          onConfirm={onResetSettings}
-        >
-          Reset Settings
-        </ConfirmButton>
-      </SettingsRow>
+        </SettingsRow>
+      </SettingsCard>
     </>
   );
 }

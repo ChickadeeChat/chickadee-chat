@@ -8790,6 +8790,35 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin-top: 0;
 }
 
+/* Cue rows: two columns once the card is wide enough. */
+.settings-card:has(> .sfx-cue-grid) {
+  container-type: inline-size;
+}
+
+.sfx-cue-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--s-3);
+}
+
+@container (min-width: 640px) {
+  .sfx-cue-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* An unbounded list inside a card scrolls instead of stretching it. */
+.settings-card__list {
+  max-height: 240px;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-card__list > .edge-fade__scroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+
 /* ── Responsive Styling ────────────────────────────────────── */
 @media (max-width: 900px) or (max-height: 660px) {
   .backdrop--scrim:has(.settings-panel) {

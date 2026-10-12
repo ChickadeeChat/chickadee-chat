@@ -1,6 +1,6 @@
 import { useSetting } from '../../hooks/useSetting';
 import { MidiToggle } from './MidiToggle';
-import { SettingsSection } from './SettingsSection';
+import { SettingsCard } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
@@ -28,120 +28,113 @@ export function KeybindingsTab({
 
   return (
     <>
-      <SettingsSection id="section-kb-midi" />
+      <SettingsCard id="section-kb-midi">
+        <MidiToggle />
+      </SettingsCard>
 
-      <MidiToggle />
+      <SettingsCard id="section-kb-voice" wide>
+        <SegmentedRow
+          row={ROWS.muteMode}
+          value={muteMode}
+          onChange={onChangeMuteMode}
+          options={HOLD_TOGGLE}
+        />
+        <SegmentedRow
+          row={ROWS.deafenMode}
+          value={deafenMode}
+          onChange={onChangeDeafenMode}
+          options={HOLD_TOGGLE}
+        />
+        <SegmentedRow
+          row={ROWS.pttMode}
+          value={pttMode}
+          onChange={onChangePttMode}
+          options={HOLD_TOGGLE}
+        />
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-kb-voice" />
+        <BindingRow row={ROWS.muteKey} />
+        <BindingRow row={ROWS.deafenKey} />
+        <BindingRow row={ROWS.pushToTalkKey} />
+        <BindingRow row={ROWS.leaveRoomKey} />
+      </SettingsCard>
 
-      <SegmentedRow
-        row={ROWS.muteMode}
-        value={muteMode}
-        onChange={onChangeMuteMode}
-        options={HOLD_TOGGLE}
-      />
-      <SegmentedRow
-        row={ROWS.deafenMode}
-        value={deafenMode}
-        onChange={onChangeDeafenMode}
-        options={HOLD_TOGGLE}
-      />
-      <SegmentedRow
-        row={ROWS.pttMode}
-        value={pttMode}
-        onChange={onChangePttMode}
-        options={HOLD_TOGGLE}
-      />
+      <SettingsCard id="section-kb-video">
+        <BindingRow row={ROWS.cameraKey} />
+        <BindingRow row={ROWS.screenShareKey} />
+      </SettingsCard>
 
-      <BindingRow row={ROWS.muteKey} />
-      <BindingRow row={ROWS.deafenKey} />
-      <BindingRow row={ROWS.pushToTalkKey} />
-      <BindingRow row={ROWS.leaveRoomKey} />
+      <SettingsCard id="section-kb-chat">
+        <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
+        <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
+        <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
+      </SettingsCard>
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-kb-video" />
+      <SettingsCard id="section-kb-window">
+        <BindingRow row={ROWS.compactModeKey} />
+      </SettingsCard>
 
-      <BindingRow row={ROWS.cameraKey} />
-      <BindingRow row={ROWS.screenShareKey} />
+      <SettingsCard id="section-kb-soundboard">
+        <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-kb-chat" />
+        <SoundboardGlobalToggle disabled={!soundboardEnabled || !soundboardCustomEnabled} />
 
-      <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
-      <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
-      <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
-
-      <hr className="settings-divider" />
-      <SettingsSection id="section-kb-window" />
-
-      <BindingRow row={ROWS.compactModeKey} />
-
-      <hr className="settings-divider" />
-
-      <SettingsSection id="section-kb-soundboard" />
-
-      <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
-
-      <SoundboardGlobalToggle disabled={!soundboardEnabled || !soundboardCustomEnabled} />
-
-      <SettingsRow
-        label="Trigger positions and groups"
-        hint="Keys and MIDI notes for soundboard positions and groups."
-        disabled={!soundboardEnabled || !soundboardCustomEnabled}
-      >
-        <button
-          type="button"
-          className="seg-btn"
-          onClick={() => onJump('soundboard', 'section-soundboard-positions')}
+        <SettingsRow
+          label="Trigger positions and groups"
+          hint="Keys and MIDI notes for soundboard positions and groups."
+          disabled={!soundboardEnabled || !soundboardCustomEnabled}
         >
-          Edit in Soundboard
-        </button>
-      </SettingsRow>
+          <button
+            type="button"
+            className="seg-btn"
+            onClick={() => onJump('soundboard', 'section-soundboard-positions')}
+          >
+            Edit in Soundboard
+          </button>
+        </SettingsRow>
+      </SettingsCard>
 
-      <hr className="settings-divider" />
-      <SettingsSection id="section-kb-builtin" />
-
-      <SettingsRow row={ROWS.shortcutChatSearch}>
-        <div className="keybind-row">
-          <span className="rebind rebind--readonly">Ctrl+F</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.shortcutClose}>
-        <div className="keybind-row">
-          <span className="rebind rebind--readonly">Escape</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.shortcutSendMessage}>
-        <div className="keybind-row">
-          <span className="rebind rebind--readonly">Enter</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.shortcutNewLine}>
-        <div className="keybind-row">
-          <span className="rebind rebind--readonly">Shift+Enter</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.shortcutMention}>
-        <div className="keybind-row">
-          <span className="rebind rebind--readonly">Tab / Enter</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.shortcutFocusChat}>
-        <div className="keybind-row">
-          <span className="rebind rebind--readonly">/</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.shortcutSettings}>
-        <div className="keybind-row">
-          <span className="rebind rebind--readonly">Ctrl+,</span>
-        </div>
-      </SettingsRow>
-      <SettingsRow row={ROWS.shortcutFillScreen}>
-        <div className="keybind-row">
-          <span className="rebind rebind--readonly">F / F11</span>
-        </div>
-      </SettingsRow>
+      <SettingsCard id="section-kb-builtin" wide>
+        <SettingsRow row={ROWS.shortcutChatSearch}>
+          <div className="keybind-row">
+            <span className="rebind rebind--readonly">Ctrl+F</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow row={ROWS.shortcutClose}>
+          <div className="keybind-row">
+            <span className="rebind rebind--readonly">Escape</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow row={ROWS.shortcutSendMessage}>
+          <div className="keybind-row">
+            <span className="rebind rebind--readonly">Enter</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow row={ROWS.shortcutNewLine}>
+          <div className="keybind-row">
+            <span className="rebind rebind--readonly">Shift+Enter</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow row={ROWS.shortcutMention}>
+          <div className="keybind-row">
+            <span className="rebind rebind--readonly">Tab / Enter</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow row={ROWS.shortcutFocusChat}>
+          <div className="keybind-row">
+            <span className="rebind rebind--readonly">/</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow row={ROWS.shortcutSettings}>
+          <div className="keybind-row">
+            <span className="rebind rebind--readonly">Ctrl+,</span>
+          </div>
+        </SettingsRow>
+        <SettingsRow row={ROWS.shortcutFillScreen}>
+          <div className="keybind-row">
+            <span className="rebind rebind--readonly">F / F11</span>
+          </div>
+        </SettingsRow>
+      </SettingsCard>
     </>
   );
 }
