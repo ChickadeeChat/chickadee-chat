@@ -55,30 +55,30 @@ export function NotificationsTab(): React.JSX.Element {
       </SettingsCard>
 
       <SettingsCardStack>
-      <SettingsCard>
-        <SettingsRow
-          row={ROWS.doNotDisturb}
-          label={dnd ? 'Do Not Disturb is on' : undefined}
-          hint={
-            dnd
-              ? 'Active. Silences desktop notifications and incoming sounds until turned off in your avatar menu. Mic cues and system alerts still play.'
-              : undefined
-          }
-        />
-      </SettingsCard>
+        <SettingsCard>
+          <SettingsRow
+            row={ROWS.doNotDisturb}
+            label={dnd ? 'Do Not Disturb is on' : undefined}
+            hint={
+              dnd
+                ? 'Active. Silences desktop notifications and incoming sounds until turned off in your avatar menu. Mic cues and system alerts still play.'
+                : undefined
+            }
+          />
+        </SettingsCard>
 
-      <SettingsCard id="section-notify-arrivals">
-        <ToggleRow
-          row={ROWS.presencePulseEnabled}
-          value={presencePulseEnabled}
-          onChange={onChangePresencePulseEnabled}
-        />
-        <ToggleRow
-          row={ROWS.presenceTtsEnabled}
-          value={presenceTtsEnabled}
-          onChange={onChangePresenceTtsEnabled}
-        />
-      </SettingsCard>
+        <SettingsCard id="section-notify-arrivals">
+          <ToggleRow
+            row={ROWS.presencePulseEnabled}
+            value={presencePulseEnabled}
+            onChange={onChangePresencePulseEnabled}
+          />
+          <ToggleRow
+            row={ROWS.presenceTtsEnabled}
+            value={presenceTtsEnabled}
+            onChange={onChangePresenceTtsEnabled}
+          />
+        </SettingsCard>
       </SettingsCardStack>
     </>
   );

@@ -119,61 +119,61 @@ export function AppTab({
       </SettingsCard>
 
       <SettingsCardStack>
-      <SettingsCard id="section-app-backup">
-        <SettingsRow row={ROWS.backupSettings} hint={backupNotice}>
-          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-            <button className="seg-btn" onClick={exportSettings}>
-              Export…
+        <SettingsCard id="section-app-backup">
+          <SettingsRow row={ROWS.backupSettings} hint={backupNotice}>
+            <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+              <button className="seg-btn" onClick={exportSettings}>
+                Export…
+              </button>
+              <ConfirmButton
+                className="seg-btn"
+                iconSize={13}
+                confirmLabel="Confirm import?"
+                onConfirm={runImport}
+                armedTitle="Replaces your preferences with the file; Spaces are added, never removed"
+              >
+                Import…
+              </ConfirmButton>
+            </div>
+          </SettingsRow>
+        </SettingsCard>
+
+        <SettingsCard id="section-app-reset">
+          <SettingsRow row={ROWS.resetLayout}>
+            <button className="seg-btn" onClick={() => flashDone('layout', resetLayout)}>
+              <DoneSwap done={done === 'layout'}>Reset layout</DoneSwap>
             </button>
+          </SettingsRow>
+
+          <SettingsRow
+            row={ROWS.peerVolumes}
+            hint={
+              savedVolumeCount === 0
+                ? 'No custom volume or silence levels saved.'
+                : `${savedVolumeCount} custom volume ${savedVolumeCount === 1 ? 'level' : 'levels'} saved. Reset restores everyone to 100%.`
+            }
+          >
+            {/* Stays enabled while it says Done, or the reset reads as a click that did nothing. */}
+            <button
+              className="seg-btn"
+              onClick={() => flashDone('volumes', onResetPeerVolumes)}
+              disabled={savedVolumeCount === 0 && done !== 'volumes'}
+            >
+              <DoneSwap done={done === 'volumes'}>Reset volume</DoneSwap>
+            </button>
+          </SettingsRow>
+
+          <SettingsRow row={ROWS.resetSettings}>
             <ConfirmButton
               className="seg-btn"
               iconSize={13}
-              confirmLabel="Confirm import?"
-              onConfirm={runImport}
-              armedTitle="Replaces your preferences with the file; Spaces are added, never removed"
+              confirmLabel="Confirm reset?"
+              onConfirm={onResetSettings}
             >
-              Import…
+              Reset Settings
             </ConfirmButton>
-          </div>
-        </SettingsRow>
-      </SettingsCard>
-
-      <SettingsCard id="section-app-reset">
-        <SettingsRow row={ROWS.resetLayout}>
-          <button className="seg-btn" onClick={() => flashDone('layout', resetLayout)}>
-            <DoneSwap done={done === 'layout'}>Reset layout</DoneSwap>
-          </button>
-        </SettingsRow>
-
-        <SettingsRow
-          row={ROWS.peerVolumes}
-          hint={
-            savedVolumeCount === 0
-              ? 'No custom volume or silence levels saved.'
-              : `${savedVolumeCount} custom volume ${savedVolumeCount === 1 ? 'level' : 'levels'} saved. Reset restores everyone to 100%.`
-          }
-        >
-          {/* Stays enabled while it says Done, or the reset reads as a click that did nothing. */}
-          <button
-            className="seg-btn"
-            onClick={() => flashDone('volumes', onResetPeerVolumes)}
-            disabled={savedVolumeCount === 0 && done !== 'volumes'}
-          >
-            <DoneSwap done={done === 'volumes'}>Reset volume</DoneSwap>
-          </button>
-        </SettingsRow>
-
-        <SettingsRow row={ROWS.resetSettings}>
-          <ConfirmButton
-            className="seg-btn"
-            iconSize={13}
-            confirmLabel="Confirm reset?"
-            onConfirm={onResetSettings}
-          >
-            Reset Settings
-          </ConfirmButton>
-        </SettingsRow>
-      </SettingsCard>
+          </SettingsRow>
+        </SettingsCard>
       </SettingsCardStack>
     </>
   );

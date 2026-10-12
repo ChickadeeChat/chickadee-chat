@@ -129,51 +129,51 @@ export function ChatTab({
       </SettingsCard>
 
       <SettingsCardStack>
-      <SettingsCard id="section-chat-images">
-        <SegmentedRow
-          row={ROWS.chatImageDownload}
-          value={chatImageDownload}
-          onChange={onChangeChatImageDownload}
-          disabled={!chatEnabled}
-          options={[
-            { value: 'auto', label: 'Automatically' },
-            { value: 'manual', label: 'On click' },
-            { value: 'off', label: 'Never' },
-          ]}
-        />
-
-        <ChatImageStorageRow disabled={!chatEnabled} />
-      </SettingsCard>
-
-      <SettingsCard id="section-chat-emojis">
-        <SettingsRow row={ROWS.customEmojis}>
-          <EmojiListManager
-            emojis={customEmojis}
-            onChange={setCustomEmojis}
-            max={24}
-            hint="Pick up to 24 favorite emojis pinned to the top of the emoji picker."
+        <SettingsCard id="section-chat-images">
+          <SegmentedRow
+            row={ROWS.chatImageDownload}
+            value={chatImageDownload}
+            onChange={onChangeChatImageDownload}
+            disabled={!chatEnabled}
+            options={[
+              { value: 'auto', label: 'Automatically' },
+              { value: 'manual', label: 'On click' },
+              { value: 'off', label: 'Never' },
+            ]}
           />
-        </SettingsRow>
-      </SettingsCard>
+
+          <ChatImageStorageRow disabled={!chatEnabled} />
+        </SettingsCard>
+
+        <SettingsCard id="section-chat-emojis">
+          <SettingsRow row={ROWS.customEmojis}>
+            <EmojiListManager
+              emojis={customEmojis}
+              onChange={setCustomEmojis}
+              max={24}
+              hint="Pick up to 24 favorite emojis pinned to the top of the emoji picker."
+            />
+          </SettingsRow>
+        </SettingsCard>
       </SettingsCardStack>
 
       <SettingsCardStack>
-      <SettingsCard id="section-chat-history">
-        <ToggleRow
-          row={ROWS.chatHistoryPersist}
-          value={chatHistoryPersist}
-          onChange={onChangeChatHistoryPersist}
-          disabled={!chatEnabled}
-        />
+        <SettingsCard id="section-chat-history">
+          <ToggleRow
+            row={ROWS.chatHistoryPersist}
+            value={chatHistoryPersist}
+            onChange={onChangeChatHistoryPersist}
+            disabled={!chatEnabled}
+          />
 
-        <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
-      </SettingsCard>
+          <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
+        </SettingsCard>
 
-      <SettingsCard id="section-chat-keybindings">
-        <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
-        <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
-        <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
-      </SettingsCard>
+        <SettingsCard id="section-chat-keybindings">
+          <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
+          <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
+          <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
+        </SettingsCard>
       </SettingsCardStack>
     </>
   );

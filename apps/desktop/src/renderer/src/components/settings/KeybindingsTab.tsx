@@ -66,13 +66,13 @@ export function KeybindingsTab({
       </SettingsCard>
 
       <SettingsCardStack>
-      <SettingsCard id="section-kb-window">
-        <BindingRow row={ROWS.compactModeKey} />
-      </SettingsCard>
+        <SettingsCard id="section-kb-window">
+          <BindingRow row={ROWS.compactModeKey} />
+        </SettingsCard>
 
-      <SettingsCard id="section-kb-midi">
-        <MidiToggle />
-      </SettingsCard>
+        <SettingsCard id="section-kb-midi">
+          <MidiToggle />
+        </SettingsCard>
       </SettingsCardStack>
 
       <SettingsCard id="section-kb-soundboard">
