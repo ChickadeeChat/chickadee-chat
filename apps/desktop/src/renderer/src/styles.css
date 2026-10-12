@@ -8669,26 +8669,19 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-3);
 }
 
-/* Profile identity hero. */
-.identity-hero__preview {
+/* My profile: the card is the live preview and the editor. */
+.profile-card__grid {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--s-4);
-  min-width: 0;
-}
-
-.identity-hero__avatar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--s-1);
-  flex-shrink: 0;
 }
 
 /* The avatar is the button, so its ring matches the preview's r-2. */
-.identity-hero__avatar-btn {
+.profile-card__avatar-btn {
   position: relative;
   display: block;
+  flex-shrink: 0;
   padding: 0;
   border: none;
   border-radius: var(--r-2);
@@ -8697,7 +8690,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Always visible: a hover-only badge would hide the affordance. */
-.identity-hero__avatar-btn .identity-hero__avatar-badge {
+.profile-card__avatar-badge {
   position: absolute;
   right: var(--s-1);
   bottom: var(--s-1);
@@ -8710,43 +8703,47 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--text);
 }
 
-.identity-hero__avatar-btn:hover .identity-hero__avatar-badge {
+.profile-card__avatar-btn:hover .profile-card__avatar-badge {
   background: linear-gradient(var(--veil-1), var(--veil-1)) var(--float);
 }
 
-.identity-hero__preview .avatar-settings-preview {
-  width: 96px;
-  height: 96px;
+.profile-card__avatar-btn .avatar-settings-preview {
+  width: 112px;
+  height: 112px;
   box-shadow: 0 0 0 3px var(--who);
 }
 
-.identity-hero__who {
+.profile-card__fields {
+  flex: 1 1 240px;
+  min-width: 240px;
   display: flex;
   flex-direction: column;
-  gap: var(--s-1);
-  min-width: 0;
-  max-width: 220px;
+  gap: var(--s-2);
 }
 
-.identity-hero__name {
+.profile-card__name {
+  width: 100%;
+  height: auto;
+  padding: var(--s-1) var(--s-2);
   font-size: var(--fs-5);
   font-weight: var(--fw-3);
   color: var(--person-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.identity-hero__name--empty {
-  color: var(--dim);
-}
-
-.identity-hero__status {
-  font-size: var(--fs-1);
+.profile-card .status-editor__label {
   color: var(--text-sub);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.profile-card__accent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-1);
+}
+
+.profile-card__accent .color-picker {
+  margin-top: 0;
 }
 
 /* Devices: input and output halves side by side once the card is wide enough. */
@@ -9869,10 +9866,6 @@ body.room-dragging * {
   border-radius: var(--r-2);
   width: fit-content;
   max-width: 100%;
-}
-
-#section-accent .color-picker {
-  width: 100%;
 }
 
 .accent-swatches {

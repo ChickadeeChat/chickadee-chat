@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { AvatarCropModal } from '../AvatarCropModal';
+import { ChevronMenu } from '../ChevronMenu';
 import { contrastInk, SELF_COLOR } from '../../lib/userColors';
 import { initialOf } from '../../lib/initialOf';
 import { ColorPicker } from '../ColorPicker';
 import { useSetting } from '../../hooks/useSetting';
 import { SelectRow } from './SelectRow';
-import { SettingsCard, SettingsCardStack } from './SettingsCard';
+import { SettingsCard } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
 import { CustomStatusEditor } from '../CustomStatusEditor';
 import { useSelfColor } from '../../hooks/useProfileSync';
-import { useOwnCustomStatus } from '../../hooks/useCustomStatus';
-import { formatStatusLine } from '../../lib/customStatus';
 import { ROWS } from './settingsRows';
 
 interface ProfileTabProps {
@@ -26,9 +25,9 @@ export function ProfileTab({
   commitName,
 }: ProfileTabProps): React.JSX.Element {
   const selfColor = useSelfColor();
-  const { customStatus } = useOwnCustomStatus();
-  const statusLine = formatStatusLine(customStatus?.emoji ?? '', customStatus?.text ?? '');
   const [cropOpen, setCropOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
+  const [nameFocused, setNameFocused] = useState(false);
   const [avatarDataUrl, onChangeAvatar] = useSetting('avatarDataUrl');
   const [accentColor, onChangeAccent] = useSetting('accentColor');
   const [rememberRecentStatuses, onChangeRememberRecentStatuses] = useSetting('rememberRecentStatuses');
@@ -36,48 +35,90 @@ export function ProfileTab({
 
   return (
     <>
-      <SettingsCard id="section-identity" wide className="identity-hero">
-        <div className="identity-hero__preview">
-          <div className="identity-hero__avatar">
-            <button
-              type="button"
-              className="identity-hero__avatar-btn"
-              onClick={() => setCropOpen(true)}
-              aria-label={avatarDataUrl ? 'Change avatar' : 'Set avatar'}
-              title={`${ROWS.avatarDataUrl.label}: click to change`}
-            >
-              <span
-                className="avatar-settings-preview"
-                style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
-              >
-                {avatarDataUrl ? (
-                  <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
-                ) : (
-                  <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
-                    {initialOf(name)}
-                  </span>
-                )}
-              </span>
-              <span className="identity-hero__avatar-badge" aria-hidden="true">
-                <Pencil size={12} />
-              </span>
-            </button>
-            {avatarDataUrl && (
-              <button type="button" className="btn btn--ghost identity-hero__remove" onClick={() => onChangeAvatar(null)}>
-                Remove
-              </button>
-            )}
-          </div>
-          <div className="identity-hero__who">
+      <SettingsCard id="section-profile" wide className="profile-card">
+        <div className="profile-card__grid">
+          <button
+            type="button"
+            className="profile-card__avatar-btn"
+            onClick={(e) => (avatarDataUrl ? setMenuAnchor(e.currentTarget.getBoundingClientRect()) : setCropOpen(true))}
+            aria-label={avatarDataUrl ? 'Change avatar' : 'Set avatar'}
+            aria-haspopup={avatarDataUrl ? 'menu' : undefined}
+            title={`${ROWS.avatarDataUrl.label}: click to change`}
+          >
             <span
-              className={`identity-hero__name${name ? '' : ' identity-hero__name--empty'}`}
-              style={{ '--who': selfColor } as React.CSSProperties}
+              className="avatar-settings-preview"
+              style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
             >
-              {name || 'Your name'}
+              {avatarDataUrl ? (
+                <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
+              ) : (
+                <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
+                  {initialOf(name)}
+                </span>
+              )}
             </span>
-            {statusLine && <span className="identity-hero__status">{statusLine}</span>}
+            <span className="profile-card__avatar-badge" aria-hidden="true">
+              <Pencil size={12} />
+            </span>
+          </button>
+
+          <div className="profile-card__fields">
+            <input
+              className="input profile-card__name"
+              style={{ '--who': selfColor } as React.CSSProperties}
+              aria-label={ROWS.displayName.label}
+              placeholder="Your name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onFocus={() => setNameFocused(true)}
+              onBlur={() => {
+                setNameFocused(false);
+                commitName();
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && commitName()}
+              maxLength={32}
+            />
+            {nameFocused && (
+              <div className="settings-card__hint-row">
+                <span className="hint">Shown to everyone in your Spaces.</span>
+                <span className="hint">{name.length}/32</span>
+              </div>
+            )}
+            <CustomStatusEditor />
           </div>
         </div>
+
+        <div className="profile-card__accent" role="group" aria-label={ROWS.accentColor.label}>
+          <span className="settings-row__label" title={ROWS.accentColor.hint}>
+            Accent
+          </span>
+          <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
+        </div>
+
+        {menuAnchor && (
+          <ChevronMenu anchorRect={menuAnchor} onClose={() => setMenuAnchor(null)} placement="below" className="plus-menu menu-surface">
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                setMenuAnchor(null);
+                setCropOpen(true);
+              }}
+            >
+              Change photo
+            </button>
+            <button
+              type="button"
+              className="menu-item"
+              onClick={() => {
+                setMenuAnchor(null);
+                onChangeAvatar(null);
+              }}
+            >
+              Remove photo
+            </button>
+          </ChevronMenu>
+        )}
         {cropOpen && (
           <AvatarCropModal
             onSave={(dataUrl) => {
@@ -89,38 +130,7 @@ export function ProfileTab({
         )}
       </SettingsCard>
 
-      <SettingsCardStack>
-        <SettingsCard id="section-display-name">
-          <input
-            className="input"
-            aria-label={ROWS.displayName.label}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={commitName}
-            onKeyDown={(e) => e.key === 'Enter' && commitName()}
-            maxLength={32}
-          />
-          <div className="settings-card__hint-row">
-            <span className="hint">Shown to everyone in your Spaces.</span>
-            <span className="hint">{name.length}/32</span>
-          </div>
-        </SettingsCard>
-
-        <SettingsCard id="section-accent">
-          <span className="hint">{ROWS.accentColor.hint}</span>
-          <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
-        </SettingsCard>
-      </SettingsCardStack>
-
-      <SettingsCard id="section-status">
-        <CustomStatusEditor />
-
-        <ToggleRow
-          row={ROWS.rememberRecentStatuses}
-          value={rememberRecentStatuses}
-          onChange={onChangeRememberRecentStatuses}
-        />
-
+      <SettingsCard id="section-presence" wide>
         <SelectRow
           row={ROWS.autoIdleMinutes}
           value={String(autoIdleMinutes)}
@@ -133,6 +143,12 @@ export function ProfileTab({
             { value: '30', label: 'After 30 minutes' },
             { value: '60', label: 'After an hour' },
           ]}
+        />
+
+        <ToggleRow
+          row={ROWS.rememberRecentStatuses}
+          value={rememberRecentStatuses}
+          onChange={onChangeRememberRecentStatuses}
         />
       </SettingsCard>
     </>

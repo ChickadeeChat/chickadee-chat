@@ -48,8 +48,8 @@ describe('getSearchResults', () => {
 // change, but a search must keep sending people to the same place.
 describe('search landings', () => {
   it.each([
-    ['pfp', 'profile', 'section-identity'],
-    ['afk', 'profile', 'section-status'],
+    ['pfp', 'profile', 'section-profile'],
+    ['afk', 'profile', 'section-profile'],
     ['ptt', 'audio', 'section-input-mode'],
     ['deafened', 'audio', 'section-default-states'],
     ['test speakers', 'audio', 'section-devices'],

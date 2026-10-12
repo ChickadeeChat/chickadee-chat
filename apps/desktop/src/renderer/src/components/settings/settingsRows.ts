@@ -25,15 +25,13 @@ interface SectionDef {
 /** Each tab's sections in the order the tab draws them. */
 export const SECTIONS = {
   profile: [
-    { id: 'section-identity', title: 'Identity' },
-    { id: 'section-display-name', title: 'Display name' },
-    { id: 'section-accent', title: 'Accent color' },
     {
-      id: 'section-status',
-      title: 'Status & presence',
+      id: 'section-profile',
+      title: 'Profile',
       keywords: ['custom status', 'status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'],
       keys: ['customStatusEmoji', 'customStatusText', 'customStatusExpiresAt'],
     },
+    { id: 'section-presence', title: 'Presence' },
   ],
   audio: [
     { id: 'section-devices', title: 'Devices' },
@@ -150,11 +148,11 @@ function declareRows<T extends Record<string, Omit<SettingsRowDef, 'id'>>>(rows:
  * addresses) and rows shown only in a passing state keep their text inline.
  */
 export const ROWS = declareRows({
-  displayName: { tab: 'profile', section: 'section-display-name', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
-  avatarDataUrl: { tab: 'profile', section: 'section-identity', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
-  accentColor: { tab: 'profile', section: 'section-accent', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'], keys: ['customColors'] },
-  rememberRecentStatuses: { tab: 'profile', section: 'section-status', label: 'Remember recent statuses', hint: 'Offer previously used statuses as quick one-tap choices.', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'], keys: ['recentCustomStatuses'] },
-  autoIdleMinutes: { tab: 'profile', section: 'section-status', label: 'Go idle automatically', hint: "Sets you to Idle when you're away. A status you set yourself, and Do Not Disturb, stay.", keywords: ['auto idle', 'idle', 'away', 'afk', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
+  displayName: { tab: 'profile', section: 'section-profile', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
+  avatarDataUrl: { tab: 'profile', section: 'section-profile', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
+  accentColor: { tab: 'profile', section: 'section-profile', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'], keys: ['customColors'] },
+  rememberRecentStatuses: { tab: 'profile', section: 'section-presence', label: 'Remember recent statuses', hint: 'Offer previously used statuses as quick one-tap choices.', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'], keys: ['recentCustomStatuses'] },
+  autoIdleMinutes: { tab: 'profile', section: 'section-presence', label: 'Go idle automatically', hint: "Sets you to Idle when you're away. A status you set yourself, and Do Not Disturb, stay.", keywords: ['auto idle', 'idle', 'away', 'afk', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
 
   inputDeviceId: { tab: 'audio', section: 'section-devices', label: 'Input device (microphone)', hint: 'Select your active microphone.', keywords: ['microphone', 'mic', 'input', 'device', 'test microphone', 'test', 'check', 'hear myself', 'loopback', 'audio test'] },
   micVolume: { tab: 'audio', section: 'section-devices', label: 'Mic volume', hint: 'Input level for your microphone. Values above 100% boost gain.', keywords: ['gain', 'volume', 'boost', 'mic level'] },
