@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { AvatarCropModal } from '../AvatarCropModal';
-import { ChevronMenu } from '../ChevronMenu';
 import { contrastInk, SELF_COLOR } from '../../lib/userColors';
 import { initialOf } from '../../lib/initialOf';
 import { ColorPicker } from '../ColorPicker';
@@ -26,7 +25,6 @@ export function ProfileTab({
 }: ProfileTabProps): React.JSX.Element {
   const selfColor = useSelfColor();
   const [cropOpen, setCropOpen] = useState(false);
-  const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
   const [nameFocused, setNameFocused] = useState(false);
   const [avatarDataUrl, onChangeAvatar] = useSetting('avatarDataUrl');
   const [accentColor, onChangeAccent] = useSetting('accentColor');
@@ -37,30 +35,42 @@ export function ProfileTab({
     <>
       <SettingsCard id="section-profile" wide className="profile-card">
         <div className="profile-card__grid">
-          <button
-            type="button"
-            className="profile-card__avatar-btn"
-            onClick={(e) => (avatarDataUrl ? setMenuAnchor(e.currentTarget.getBoundingClientRect()) : setCropOpen(true))}
-            aria-label={avatarDataUrl ? 'Change avatar' : 'Set avatar'}
-            aria-haspopup={avatarDataUrl ? 'menu' : undefined}
-            title={`${ROWS.avatarDataUrl.label}: click to change`}
-          >
-            <span
-              className="avatar-settings-preview"
-              style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
+          <div className="profile-card__avatar">
+            <button
+              type="button"
+              className="profile-card__avatar-btn"
+              onClick={() => setCropOpen(true)}
+              tabIndex={-1}
+              aria-hidden="true"
+              title={`${ROWS.avatarDataUrl.label}: click to change`}
             >
-              {avatarDataUrl ? (
-                <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
-              ) : (
-                <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
-                  {initialOf(name)}
-                </span>
+              <span
+                className="avatar-settings-preview"
+                style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
+              >
+                {avatarDataUrl ? (
+                  <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
+                ) : (
+                  <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
+                    {initialOf(name)}
+                  </span>
+                )}
+              </span>
+              <span className="profile-card__avatar-badge" aria-hidden="true">
+                <Pencil size={12} />
+              </span>
+            </button>
+            <div className="profile-card__avatar-actions">
+              <button type="button" className="seg-btn" onClick={() => setCropOpen(true)}>
+                {avatarDataUrl ? 'Change avatar' : 'Set avatar'}
+              </button>
+              {avatarDataUrl && (
+                <button type="button" className="seg-btn avatar-settings-remove" onClick={() => onChangeAvatar(null)}>
+                  Remove avatar
+                </button>
               )}
-            </span>
-            <span className="profile-card__avatar-badge" aria-hidden="true">
-              <Pencil size={12} />
-            </span>
-          </button>
+            </div>
+          </div>
 
           <div className="profile-card__fields">
             <input
@@ -94,30 +104,6 @@ export function ProfileTab({
           </div>
         </div>
 
-        {menuAnchor && (
-          <ChevronMenu anchorRect={menuAnchor} onClose={() => setMenuAnchor(null)} placement="below" className="plus-menu menu-surface">
-            <button
-              type="button"
-              className="menu-item"
-              onClick={() => {
-                setMenuAnchor(null);
-                setCropOpen(true);
-              }}
-            >
-              Change photo
-            </button>
-            <button
-              type="button"
-              className="menu-item"
-              onClick={() => {
-                setMenuAnchor(null);
-                onChangeAvatar(null);
-              }}
-            >
-              Remove photo
-            </button>
-          </ChevronMenu>
-        )}
         {cropOpen && (
           <AvatarCropModal
             onSave={(dataUrl) => {

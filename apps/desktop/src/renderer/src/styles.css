@@ -8714,6 +8714,25 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   box-shadow: 0 0 0 3px var(--who);
 }
 
+.profile-card__avatar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+
+.profile-card__avatar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+/* A name is at most 32 characters and a status a short line; full-width fields read as empty bars. */
+.profile-card__name,
+.profile-card .status-editor__field {
+  max-width: 400px;
+}
+
 .profile-card__fields {
   flex: 1 1 240px;
   min-width: 240px;
