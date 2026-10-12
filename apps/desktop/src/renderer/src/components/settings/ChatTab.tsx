@@ -11,14 +11,12 @@ import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
-import type { SettingsModalProps } from './types';
 import { ChatKeybindsCard } from './KeybindCards';
 import { ROWS } from './settingsRows';
-type ChatTabProps = Pick<
-  SettingsModalProps,
-  | 'onClearChatHistory'
- 
->;
+interface ChatTabProps {
+  /** Empty the live chat buffer alongside the stored logs. */
+  onClearChatHistory: () => void;
+}
 
 export function ChatTab({
   onClearChatHistory,

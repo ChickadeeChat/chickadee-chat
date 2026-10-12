@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { User, Mic, Volume2, Sliders, Video, Monitor, MessageSquare, Keyboard, Music2, Smile, Wifi, Bell, FolderOpen } from 'lucide-react';
-import { resetSettingsPatch } from '@chickadee/shared';
-
 import { useSetting } from '../hooks/useSetting';
 import { DEFAULT_UI_ACCENT } from '../lib/userColors';
-import { writeSettings } from '../lib/settings';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import type { SettingsModalProps, TabId } from './settings/types';
 import { SECTIONS, TAB_LABELS } from './settings/settingsRows';
@@ -52,7 +49,7 @@ export type { SettingsModalProps } from './settings/types';
 export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   const { initialTab, initialSectionId, onClose } = props;
 
-  const [activeTab, setActiveTab] = useState<TabId>((initialTab as TabId) ?? 'profile');
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab ?? 'profile');
 
   /**
    * Settings always wears the user's OWN accent, never the Space's — the Space
@@ -62,12 +59,6 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
    */
   const [ownUiAccentColor] = useSetting('uiAccentColor');
   const accent = ownUiAccentColor || DEFAULT_UI_ACCENT;
-
-  function resetAppSettings(): void {
-    // Derived from SETTING_RESET_POLICY rather than listed by hand: the list
-    // this replaced had silently stopped resetting five preferences.
-    writeSettings(resetSettingsPatch());
-  }
 
   return (
     <SettingsShell
@@ -82,20 +73,20 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       {activeTab === 'profile' && (
         <ProfileTab isOwner={props.isOwner} />
       )}
-      {activeTab === 'audio' && (
-        <AudioTab {...props} />
+      {activeTab === 'audio' && <AudioTab inputDevices={props.inputDevices} outputDevices={props.outputDevices} />}
+      {activeTab === 'video' && (
+        <VideoTab videoInputDevices={props.videoInputDevices} hasCamera={props.hasCamera} cameraOn={props.cameraOn} />
       )}
-      {activeTab === 'video' && <VideoTab {...props} />}
       {activeTab === 'sfx' && <SfxTab />}
       {activeTab === 'soundboard' && <SoundboardTab />}
-      {activeTab === 'chat' && <ChatTab {...props} />}
+      {activeTab === 'chat' && <ChatTab onClearChatHistory={props.onClearChatHistory} />}
       {activeTab === 'reactions' && <ReactionsTab />}
       {activeTab === 'files' && <FilesTab />}
       {activeTab === 'notifications' && <NotificationsTab />}
       {activeTab === 'ui' && <UiTab />}
       {activeTab === 'keybindings' && <KeybindingsTab />}
       {activeTab === 'connection' && <ConnectionTab />}
-      {activeTab === 'app' && <AppTab {...props} onResetSettings={resetAppSettings} />}
+      {activeTab === 'app' && <AppTab onResetPeerVolumes={props.onResetPeerVolumes} />}
     </SettingsShell>
   );
 }

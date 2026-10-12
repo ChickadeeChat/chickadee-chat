@@ -16,11 +16,14 @@ import { HOLD_TOGGLE, VoiceKeybindsCard } from './KeybindCards';
 import { ToggleRow } from './ToggleRow';
 import { MicLevelMeter } from './MicMeter';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
-import type { SettingsModalProps } from './types';
+import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
-type AudioTabProps = Pick<SettingsModalProps, 'inputDevices' | 'outputDevices'>;
+interface AudioTabProps {
+  inputDevices: MediaDeviceOption[];
+  outputDevices: MediaDeviceOption[];
+}
 
 export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.JSX.Element {
   const analyserNode = useMicAnalyser();

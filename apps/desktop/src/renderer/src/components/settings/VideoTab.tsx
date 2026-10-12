@@ -1,9 +1,8 @@
 import { useState } from 'react';
 
 import { useCameraPreview } from '../../hooks/useCameraPreview';
-import { deviceOptions } from '../../hooks/useMediaDevices';
+import { deviceOptions, type MediaDeviceOption } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
-import type { SettingsModalProps } from './types';
 import { SettingsCard } from './SettingsCard';
 import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from './SettingsRow';
@@ -21,11 +20,12 @@ import {
 import { VideoKeybindsCard } from './KeybindCards';
 import { ROWS } from './settingsRows';
 
-type VideoTabProps = Pick<
-  SettingsModalProps,
-  | 'hasCamera' | 'videoInputDevices' | 'cameraOn'
- 
->;
+interface VideoTabProps {
+  videoInputDevices: MediaDeviceOption[];
+  hasCamera?: boolean;
+  /** The mesh camera is live; the preview yields to it rather than opening a second handle. */
+  cameraOn?: boolean;
+}
 
 export function VideoTab({
   hasCamera = true,

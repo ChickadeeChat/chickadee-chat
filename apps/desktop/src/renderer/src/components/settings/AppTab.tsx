@@ -6,23 +6,26 @@ import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS, readSetting, writeSettings } from '../../lib/settings';
 import { resetLayout } from '../../lib/panelLayout';
 import { importSpaces } from '../../lib/spaceRecord';
-import { buildSettingsBackup, readSettingsBackup, type PersistedSettings } from '@chickadee/shared';
+import { buildSettingsBackup, readSettingsBackup, resetSettingsPatch, type PersistedSettings } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardStack } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
 import { SegmentedRow } from './SegmentedRow';
-import type { SettingsModalProps } from './types';
 import { ROWS } from './settingsRows';
 
-type AppTabProps = Pick<SettingsModalProps, 'onResetPeerVolumes'> & {
-  onResetSettings: () => void;
-};
+interface AppTabProps {
+  /** Clears every saved per-person voice AND screen-audio level, live maps included. */
+  onResetPeerVolumes: () => void;
+}
 
-export function AppTab({
-  onResetPeerVolumes,
-  onResetSettings,
-}: AppTabProps): React.JSX.Element {
+function resetAppSettings(): void {
+  // Derived from SETTING_RESET_POLICY rather than listed by hand: the list
+  // this replaced had silently stopped resetting five preferences.
+  writeSettings(resetSettingsPatch());
+}
+
+export function AppTab({ onResetPeerVolumes }: AppTabProps): React.JSX.Element {
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const clearBackupNotice = useDismissTimeout(() => setBackupNotice(null));
   const showNotice = (text: string): void => {
@@ -153,7 +156,7 @@ export function AppTab({
               className="seg-btn"
               iconSize={13}
               confirmLabel="Confirm reset?"
-              onConfirm={onResetSettings}
+              onConfirm={resetAppSettings}
             >
               Reset Settings
             </ConfirmButton>
