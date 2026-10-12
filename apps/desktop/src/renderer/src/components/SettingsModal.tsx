@@ -67,6 +67,8 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const [inView, setInView] = useState<string | null>(null);
+
   /**
    * The section a jump is currently targeting. Handed to tabs so a collapsed
    * disclosure can open itself first — a search result pointing inside one
@@ -85,6 +87,26 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
    */
   const [ownUiAccentColor] = useSetting('uiAccentColor');
   const accent = ownUiAccentColor || DEFAULT_UI_ACCENT;
+
+  useEffect(() => {
+    const ids: string[] = SECTIONS[activeTab].map((s) => s.id);
+    const seen = new Map<string, boolean>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) seen.set(e.target.id, e.isIntersecting);
+        setInView(ids.find((id) => seen.get(id)) ?? null);
+      },
+      { rootMargin: '0px 0px -55% 0px' },
+    );
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    }
+    return () => {
+      observer.disconnect();
+      setInView(null);
+    };
+  }, [activeTab]);
 
   function scrollToSection(id: string): void {
     setPendingSectionId(id);
@@ -207,7 +229,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
                 {activeTab === id && SECTIONS[id].length > 0 && (
                   <div className="settings-sidebar__sub-items">
                     {SECTIONS[id].map((s) => (
-                      <button key={s.id} className="settings-sidebar__sub-item" onClick={() => scrollToSection(s.id)}>{s.title}</button>
+                      <button key={s.id} className={`settings-sidebar__sub-item${inView === s.id ? ' settings-sidebar__sub-item--current' : ''}`} onClick={() => scrollToSection(s.id)}>{s.title}</button>
                     ))}
                   </div>
                 )}

@@ -1,6 +1,6 @@
 import { useSetting } from '../../hooks/useSetting';
 import { SettingsRow } from './SettingsRow';
-import { SettingsCard } from './SettingsCard';
+import { SettingsCard, SettingsCardStack } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
 import { ROWS } from './settingsRows';
 
@@ -19,18 +19,6 @@ export function NotificationsTab(): React.JSX.Element {
 
   return (
     <>
-      <SettingsCard wide>
-        <SettingsRow
-          row={ROWS.doNotDisturb}
-          label={dnd ? 'Do Not Disturb is on' : undefined}
-          hint={
-            dnd
-              ? 'Active. Silences desktop notifications and incoming sounds until turned off in your avatar menu. Mic cues and system alerts still play.'
-              : undefined
-          }
-        />
-      </SettingsCard>
-
       <SettingsCard id="section-notify-desktop">
         <span className="hint">Only shown while Chickadee is not focused.</span>
 
@@ -66,6 +54,19 @@ export function NotificationsTab(): React.JSX.Element {
         />
       </SettingsCard>
 
+      <SettingsCardStack>
+      <SettingsCard>
+        <SettingsRow
+          row={ROWS.doNotDisturb}
+          label={dnd ? 'Do Not Disturb is on' : undefined}
+          hint={
+            dnd
+              ? 'Active. Silences desktop notifications and incoming sounds until turned off in your avatar menu. Mic cues and system alerts still play.'
+              : undefined
+          }
+        />
+      </SettingsCard>
+
       <SettingsCard id="section-notify-arrivals">
         <ToggleRow
           row={ROWS.presencePulseEnabled}
@@ -78,6 +79,7 @@ export function NotificationsTab(): React.JSX.Element {
           onChange={onChangePresenceTtsEnabled}
         />
       </SettingsCard>
+      </SettingsCardStack>
     </>
   );
 }

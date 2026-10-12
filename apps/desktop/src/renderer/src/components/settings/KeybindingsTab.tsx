@@ -1,6 +1,6 @@
 import { useSetting } from '../../hooks/useSetting';
 import { MidiToggle } from './MidiToggle';
-import { SettingsCard } from './SettingsCard';
+import { SettingsCard, SettingsCardStack } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
 import { SegmentedRow } from './SegmentedRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
@@ -28,10 +28,6 @@ export function KeybindingsTab({
 
   return (
     <>
-      <SettingsCard id="section-kb-midi">
-        <MidiToggle />
-      </SettingsCard>
-
       <SettingsCard id="section-kb-voice" wide>
         <SegmentedRow
           row={ROWS.muteMode}
@@ -69,9 +65,15 @@ export function KeybindingsTab({
         <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
       </SettingsCard>
 
+      <SettingsCardStack>
       <SettingsCard id="section-kb-window">
         <BindingRow row={ROWS.compactModeKey} />
       </SettingsCard>
+
+      <SettingsCard id="section-kb-midi">
+        <MidiToggle />
+      </SettingsCard>
+      </SettingsCardStack>
 
       <SettingsCard id="section-kb-soundboard">
         <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />

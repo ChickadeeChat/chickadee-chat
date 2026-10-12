@@ -40,6 +40,11 @@ export function SettingsCard({
   );
 }
 
+/** One grid cell of cards stacked vertically, so a tall card can sit beside two short ones. */
+export function SettingsCardStack({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return <div className="settings-card-stack">{children}</div>;
+}
+
 /** One pane of a SettingsTabsCard; the card reads its `id` for the tab label. */
 export function SettingsCardTab({ id, children }: { id: string; children: React.ReactNode }): React.JSX.Element {
   return (

@@ -276,6 +276,58 @@ export function FilesTab(): React.JSX.Element {
         </SettingsRow>
       </SettingsCard>
 
+      <SettingsCard id="section-files-limits">
+        <SelectRow
+          row={ROWS.uploadLimitMbps}
+          value={String(uploadLimit)}
+          onChange={(value) => setUploadLimitMbps(Number(value))}
+          options={UPLOAD_OPTIONS}
+        />
+
+        <SelectRow
+          row={ROWS.downloadLimitMbps}
+          value={String(downloadLimit)}
+          onChange={(value) => setDownloadLimitMbps(Number(value))}
+          options={DOWNLOAD_OPTIONS}
+        />
+
+        <SegmentedRow
+          row={ROWS.transferLimitScope}
+          value={transferLimitScope}
+          onChange={setTransferLimitScope}
+          options={[
+            { value: 'room', label: 'While in a room' },
+            { value: 'always', label: 'Always' },
+          ]}
+          disabled={uploadLimit === 0 && downloadLimit === 0}
+        />
+
+        {candidate && (
+          <SharedFolderBrowser
+            nested
+            title="Share this folder?"
+            load={async () => ({ catalog: candidate.catalog })}
+            poll={false}
+            onShare={() => {
+              setFolderProblem(null);
+              setSharedFolderPath(candidate.path);
+              setCandidate(null);
+            }}
+            onClose={() => setCandidate(null)}
+          />
+        )}
+
+        {previewOpen && (
+          <SharedFolderBrowser
+            nested
+            title="Your shared folder"
+            load={loadOwnCatalog}
+            poll
+            onClose={() => setPreviewOpen(false)}
+          />
+        )}
+      </SettingsCard>
+
       <SettingsCard id="section-files-shared" wide>
         <ToggleRow
           row={ROWS.sharedFolderEnabled}
@@ -384,58 +436,6 @@ export function FilesTab(): React.JSX.Element {
             </div>
           ) : null}
         </SettingsRow>
-      </SettingsCard>
-
-      <SettingsCard id="section-files-limits">
-        <SelectRow
-          row={ROWS.uploadLimitMbps}
-          value={String(uploadLimit)}
-          onChange={(value) => setUploadLimitMbps(Number(value))}
-          options={UPLOAD_OPTIONS}
-        />
-
-        <SelectRow
-          row={ROWS.downloadLimitMbps}
-          value={String(downloadLimit)}
-          onChange={(value) => setDownloadLimitMbps(Number(value))}
-          options={DOWNLOAD_OPTIONS}
-        />
-
-        <SegmentedRow
-          row={ROWS.transferLimitScope}
-          value={transferLimitScope}
-          onChange={setTransferLimitScope}
-          options={[
-            { value: 'room', label: 'While in a room' },
-            { value: 'always', label: 'Always' },
-          ]}
-          disabled={uploadLimit === 0 && downloadLimit === 0}
-        />
-
-        {candidate && (
-          <SharedFolderBrowser
-            nested
-            title="Share this folder?"
-            load={async () => ({ catalog: candidate.catalog })}
-            poll={false}
-            onShare={() => {
-              setFolderProblem(null);
-              setSharedFolderPath(candidate.path);
-              setCandidate(null);
-            }}
-            onClose={() => setCandidate(null)}
-          />
-        )}
-
-        {previewOpen && (
-          <SharedFolderBrowser
-            nested
-            title="Your shared folder"
-            load={loadOwnCatalog}
-            poll
-            onClose={() => setPreviewOpen(false)}
-          />
-        )}
       </SettingsCard>
     </>
   );

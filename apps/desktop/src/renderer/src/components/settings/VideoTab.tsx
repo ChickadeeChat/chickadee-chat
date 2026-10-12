@@ -282,7 +282,7 @@ export function VideoTab({
         </SettingsRow>
       </SettingsCard>
 
-      <SettingsCard id="section-video-keybindings">
+      <SettingsCard id="section-video-keybindings" wide>
         <BindingRow row={ROWS.cameraKey} />
         <BindingRow row={ROWS.screenShareKey} />
       </SettingsCard>

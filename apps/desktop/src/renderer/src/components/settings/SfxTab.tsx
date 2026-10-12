@@ -14,7 +14,7 @@ export function SfxTab(): React.JSX.Element {
 
   return (
     <>
-      <SettingsCard title="Sound effects">
+      <SettingsCard title="Sound effects" wide>
         <ToggleRow
           row={ROWS.sfxEnabled}
           value={sfxEnabled}

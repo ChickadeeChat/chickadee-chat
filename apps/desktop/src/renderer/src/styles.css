@@ -8426,7 +8426,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .settings-sidebar__item--active,
 .settings-sidebar__item--active:hover {
-  background: var(--card);
+  background: var(--panel);
   color: var(--text);
   font-weight: var(--fw-2);
 }
@@ -8457,6 +8457,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .settings-sidebar__sub-item:hover {
   color: var(--text-sub);
   background: var(--veil-1);
+}
+
+.settings-sidebar__sub-item--current,
+.settings-sidebar__sub-item--current:hover {
+  color: var(--text);
 }
 
 
@@ -8589,6 +8594,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   grid-column: 1 / -1;
 }
 
+.settings-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.settings-card-stack > .settings-card {
+  flex: 1 1 auto;
+}
+
 .settings-card__head {
   display: flex;
   align-items: center;
@@ -8636,6 +8652,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .settings-card--tabs .bento-tab--active,
 .settings-card--tabs .bento-tab--active:hover {
   background: var(--float);
+}
+
+/* The strip already has var(--s-1) of right padding; this brings the readout to var(--s-3). */
+.bento-tabs > .soundboard-manager__counts,
+.bento-tabs > .soundboard-manager__notice {
+  margin-right: calc(var(--s-3) - var(--s-1));
 }
 
 .settings-card__pane {
@@ -9064,21 +9086,6 @@ button.space-banner-preview:has(img) {
 
 /* ─── Settings → Soundboard sounds manager ───────────────────────────────── */
 /* One list on the settings surface: no recessed wells, no inner scrolling wells. */
-.soundboard-manager__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2) var(--s-3);
-  margin: var(--s-1) 0 var(--s-2);
-}
-
-.soundboard-manager__title {
-  margin: 0;
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
-  color: var(--text);
-}
-
 /* The X/Y counters: bolded so they're legible at a glance. */
 .soundboard-manager__stat {
   font-weight: var(--fw-2);
@@ -9090,7 +9097,7 @@ button.space-banner-preview:has(img) {
   color: var(--danger-fg);
 }
 
-/* Basis 0 so a long notice ellipsises in place instead of wrapping the header to a second line. */
+/* Basis 0 so a long notice ellipsises in place instead of wrapping the tab strip to a second line. */
 .soundboard-manager__counts {
   flex: 1 1 0;
   min-width: 0;

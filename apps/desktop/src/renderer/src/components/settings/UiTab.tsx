@@ -99,7 +99,7 @@ export function UiTab(): React.JSX.Element {
         />
       </SettingsCard>
 
-      <SettingsCard id="section-ui-layout">
+      <SettingsCard id="section-ui-layout" wide>
         <SegmentedRow
           row={ROWS.sidebarSide}
           value={sidebarSide}

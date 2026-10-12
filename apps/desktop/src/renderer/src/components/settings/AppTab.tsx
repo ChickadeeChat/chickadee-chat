@@ -9,7 +9,7 @@ import { importSpaces } from '../../lib/spaceRecord';
 import { buildSettingsBackup, readSettingsBackup, type PersistedSettings } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
 import { SettingsRow } from './SettingsRow';
-import { SettingsCard } from './SettingsCard';
+import { SettingsCard, SettingsCardStack } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
 import { SegmentedRow } from './SegmentedRow';
 import type { SettingsModalProps } from './types';
@@ -118,6 +118,7 @@ export function AppTab({
         />
       </SettingsCard>
 
+      <SettingsCardStack>
       <SettingsCard id="section-app-backup">
         <SettingsRow row={ROWS.backupSettings} hint={backupNotice}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
@@ -173,6 +174,7 @@ export function AppTab({
           </ConfirmButton>
         </SettingsRow>
       </SettingsCard>
+      </SettingsCardStack>
     </>
   );
 }

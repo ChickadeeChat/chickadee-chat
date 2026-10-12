@@ -15,7 +15,6 @@ import {
   setClipIcon,
 } from '../../lib/soundboardLibrary';
 import { ContextMenu } from '../ContextMenu';
-import { SegmentedGroup } from '../SegmentedGroup';
 import { SoundboardAppearancePicker } from './SoundboardAppearancePicker';
 import { SoundboardTrimEditor } from './SoundboardTrimEditor';
 import { GroupGroup } from './SoundboardGroupRow';
@@ -93,7 +92,7 @@ export function SoundboardManager({
   const { groupHotkeys } = useSoundboardBindings();
   // Transient feedback for the last action, shown in place of the header's
   // counts; the header is always one line, so it can never shift the list.
-  const { notice } = useSoundboardLibraryStatus();
+  const { notice, addError } = useSoundboardLibraryStatus();
   const [view, setView] = useState<'sounds' | 'positions'>(openSectionId === POSITIONS_SECTION ? 'positions' : 'sounds');
   const [newGroupName, setNewGroupName] = useState('');
   const [trimEditHash, setTrimEditHash] = useState<string | null>(null);
@@ -225,16 +224,21 @@ export function SoundboardManager({
     <div className="soundboard-manager" id="section-soundboard-catalog">
       {/* Both sections anchor above the view switch, so a jump to either never scrolls it out of sight. */}
       <span id="section-soundboard-positions" aria-hidden />
-      <div className="soundboard-manager__header">
-        <h4 className="soundboard-manager__title">{sectionTitle('section-soundboard-catalog')}</h4>
-        <SegmentedGroup
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'sounds', label: 'Sounds' },
-            { value: 'positions', label: 'Positions' },
-          ]}
-        />
+      <div className="bento-tabs" role="tablist">
+        <div className="bento-tabs__pills">
+          {(['sounds', 'positions'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              className={`bento-tab${view === v ? ' bento-tab--active' : ''}`}
+              onClick={() => setView(v)}
+            >
+              {sectionTitle(v === 'sounds' ? 'section-soundboard-catalog' : 'section-soundboard-positions')}
+            </button>
+          ))}
+        </div>
         {notice ? (
           <span
             className="soundboard-manager__notice"
@@ -254,60 +258,63 @@ export function SoundboardManager({
         )}
       </div>
 
-      {view === 'sounds' ? (
-        <>
-          <div className="mod-row">
-            <input
-              className="input mod-row__select"
-              placeholder="New group name"
-              value={newGroupName}
-              disabled={disabled}
-              onChange={(e) => setNewGroupName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleCreate();
-              }}
-            />
-            <button className="seg-btn" disabled={disabled || !newGroupName.trim()} onClick={handleCreate}>
-              Add Group
-            </button>
-          </div>
+      <div className="settings-card__pane">
+        {addError && <p className="field-error">{addError}</p>}
+        {view === 'sounds' ? (
+          <>
+            <div className="mod-row">
+              <input
+                className="input mod-row__select"
+                placeholder="New group name"
+                value={newGroupName}
+                disabled={disabled}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleCreate();
+                }}
+              />
+              <button className="seg-btn" disabled={disabled || !newGroupName.trim()} onClick={handleCreate}>
+                Add Group
+              </button>
+            </div>
 
-          {/* Deleting every group is allowed, so this is a state the user
-              can reach deliberately — say what to do rather than leaving an
-              empty list. */}
-          {groups.length === 0 && (
-            <p className="soundboard-manager__empty-hint">
-              No groups yet. Add one above to start building your soundboard.
-            </p>
-          )}
+            {/* Deleting every group is allowed, so this is a state the user
+                can reach deliberately — say what to do rather than leaving an
+                empty list. */}
+            {groups.length === 0 && (
+              <p className="soundboard-manager__empty-hint">
+                No groups yet. Add one above to start building your soundboard.
+              </p>
+            )}
 
-          {groups.map((group) => (
-            <GroupGroup
-              key={group.id}
-              group={group}
-              clips={clipsInGroup(clips, group.id)}
-              disabled={disabled}
-              soundboardVolume={soundboardVolume}
-              clipBlockedReason={clipBlocked}
-              groupHotkey={groupHotkeys[group.id] ?? ''}
-              onGroupMenu={(id, x, y) => setMenu({ kind: 'group', id, x, y })}
-              renaming={renamingGroupId === group.id}
-              onRenameGroup={(on) => setRenamingGroupId(on ? group.id : null)}
-              onGroupGripPointerDown={handleGroupGripPointerDown}
-              isGroupDragging={draggingGroupId === group.id}
-              isCollapsed={collapsedGroups.has(group.id)}
-              onToggleCollapse={(val) => onToggleCollapseGroup(group.id, val)}
-              {...rowContext}
-            />
-          ))}
-        </>
-      ) : (
-        <SoundboardPositionsView
-          positionColors={positionColors}
-          onEditPositionColor={(position) => setAppearanceEdit({ kind: 'position', position })}
-          disabled={disabled}
-        />
-      )}
+            {groups.map((group) => (
+              <GroupGroup
+                key={group.id}
+                group={group}
+                clips={clipsInGroup(clips, group.id)}
+                disabled={disabled}
+                soundboardVolume={soundboardVolume}
+                clipBlockedReason={clipBlocked}
+                groupHotkey={groupHotkeys[group.id] ?? ''}
+                onGroupMenu={(id, x, y) => setMenu({ kind: 'group', id, x, y })}
+                renaming={renamingGroupId === group.id}
+                onRenameGroup={(on) => setRenamingGroupId(on ? group.id : null)}
+                onGroupGripPointerDown={handleGroupGripPointerDown}
+                isGroupDragging={draggingGroupId === group.id}
+                isCollapsed={collapsedGroups.has(group.id)}
+                onToggleCollapse={(val) => onToggleCollapseGroup(group.id, val)}
+                {...rowContext}
+              />
+            ))}
+          </>
+        ) : (
+          <SoundboardPositionsView
+            positionColors={positionColors}
+            onEditPositionColor={(position) => setAppearanceEdit({ kind: 'position', position })}
+            disabled={disabled}
+          />
+        )}
+      </div>
 
       {dragStart && dragPos && (
         <div className="soundboard-manager__drag-ghost" style={{ left: dragPos.x, top: dragPos.y }}>

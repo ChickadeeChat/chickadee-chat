@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useSetting } from '../../hooks/useSetting';
-import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
 import { normalizePositionColors } from '../../lib/soundboardPositions';
 import { DEFAULTS } from '../../lib/settings';
@@ -18,7 +17,6 @@ import { ROWS } from './settingsRows';
 
 export function SoundboardTab({ openSectionId }: { openSectionId?: string | null }): React.JSX.Element {
   const selfColor = useSelfColor();
-  const { addError } = useSoundboardLibraryStatus();
   const [soundboardButtonEnabled, onChangeSoundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
   const [soundboardCustomEnabled, onChangeSoundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled, onChangeSoundboardEnabled] = useSetting('soundboardEnabled');
@@ -192,9 +190,7 @@ export function SoundboardTab({ openSectionId }: { openSectionId?: string | null
         />
       </SettingsCard>
 
-      <SettingsCard wide>
-        {addError && <p className="field-error">{addError}</p>}
-
+      <SettingsCard wide className="settings-card--tabs">
         <SoundboardManager
           disabled={customDisabled}
           soundboardVolume={soundboardVolume}

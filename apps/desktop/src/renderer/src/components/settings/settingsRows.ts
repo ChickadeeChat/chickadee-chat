@@ -68,28 +68,28 @@ export const SECTIONS = {
   ],
   chat: [
     { id: 'section-chat-settings', title: 'Chat' },
+    { id: 'section-chat-tts', title: 'Text-to-speech' },
     { id: 'section-chat-images', title: 'Images' },
     { id: 'section-chat-emojis', title: 'Emojis' },
     { id: 'section-chat-history', title: 'History' },
-    { id: 'section-chat-tts', title: 'Text-to-speech' },
     { id: 'section-chat-keybindings', title: 'Keybindings' },
   ],
   reactions: [],
   files: [
     { id: 'section-files-receiving', title: 'Receiving files' },
-    { id: 'section-files-shared', title: 'Shared folder' },
     { id: 'section-files-limits', title: 'Speed limits' },
+    { id: 'section-files-shared', title: 'Shared folder' },
   ],
   notifications: [
     { id: 'section-notify-desktop', title: 'Desktop notifications' },
     { id: 'section-notify-arrivals', title: 'Arrivals, in the app' },
   ],
   keybindings: [
-    { id: 'section-kb-midi', title: 'MIDI' },
     { id: 'section-kb-voice', title: 'Voice & audio' },
     { id: 'section-kb-video', title: 'Video' },
     { id: 'section-kb-chat', title: 'Chat' },
     { id: 'section-kb-window', title: 'Window' },
+    { id: 'section-kb-midi', title: 'MIDI' },
     {
       id: 'section-kb-soundboard',
       title: 'Soundboard',
