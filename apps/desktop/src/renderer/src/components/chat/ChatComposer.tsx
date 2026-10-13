@@ -48,7 +48,7 @@ export interface ComposerSoundboard {
 }
 
 const ROLL_COMMAND = /^\/roll(\s|$)/i;
-const SB_COMMAND =/^\/sb(\s|$)/i;
+const SB_COMMAND = /^\/sb(\s|$)/i;
 const REACT_COMMAND = /^\/react(\s|$)/i;
 const STATUS_COMMAND = /^\/status(\s|$)/i;
 
