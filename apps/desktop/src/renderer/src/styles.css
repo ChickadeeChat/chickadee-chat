@@ -8673,13 +8673,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-2);
 }
 
-/* Mirrors the room tile's speaking ring: 2px off the avatar, with its 44% glow. */
-.profile-card__avatar .avatar-settings-preview {
-  width: 112px;
-  height: 112px;
-  box-shadow: 0 0 0 2px var(--float), 0 0 0 5px var(--who), 0 0 16px color-mix(in srgb, var(--who) 44%, transparent);
-}
-
 /* Dims the avatar on hover, or while a keyboard user is on one of its buttons. */
 .profile-card__avatar-overlay {
   position: absolute;
@@ -8730,8 +8723,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .profile-card__name-row .role-star svg {
-  width: 22px;
-  height: 22px;
+  width: 16px;
+  height: 16px;
 }
 
 .profile-card__rest {
@@ -8768,8 +8761,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-width: 0;
   height: auto;
   padding: 0 var(--s-2);
-  font-size: var(--fs-5);
-  font-weight: var(--fw-3);
+  font-size: var(--fs-4);
+  font-weight: var(--fw-2);
   color: var(--person-ink);
 }
 
@@ -8785,7 +8778,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex: 0 1 auto;
   min-height: var(--h-1);
   padding: var(--s-0) var(--s-2) var(--s-0) calc(var(--s-1) + var(--h-1) + var(--s-1));
-  font-size: var(--fs-3);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-1);
   color: var(--dim);
 }
 
@@ -9066,31 +9060,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   gap: var(--s-5);
   padding: var(--s-1) 0 var(--s-2);
-}
-
-.avatar-settings-preview {
-  width: 72px;
-  height: 72px;
-  border-radius: var(--r-2);
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  box-shadow: none;
-}
-
-.avatar-settings-preview__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: var(--r-2);
-  display: block;
-}
-
-.avatar-settings-preview__initial {
-  font-size: var(--fs-4);
-  font-weight: var(--fw-2);
-  color: var(--on-accent);
 }
 
 .avatar-settings-actions {

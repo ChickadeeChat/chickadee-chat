@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 import { AvatarCropModal } from '../AvatarCropModal';
-import { contrastInk, SELF_COLOR } from '../../lib/userColors';
+import { contrastInk, SELF_COLOR, withAlpha } from '../../lib/userColors';
 import { initialOf } from '../../lib/initialOf';
 import { ColorPicker } from '../ColorPicker';
 import { useDraft } from '../../hooks/useDraft';
@@ -34,16 +34,14 @@ export function ProfileTab({ isOwner }: ProfileTabProps): React.JSX.Element {
             <div className="profile-card__grid">
               <div className="profile-card__avatar">
                 <span
-                  className="avatar-settings-preview"
-                  style={{ '--who': selfColor, ...(avatarDataUrl ? {} : { background: selfColor }) } as React.CSSProperties}
+                  className="avatar avatar--lg tile__avatar tile__avatar--speaking"
+                  style={{
+                    '--accent': selfColor,
+                    '--accent-glow': withAlpha(selfColor, 44),
+                    ...(avatarDataUrl ? {} : { background: selfColor, color: contrastInk(selfColor) }),
+                  } as React.CSSProperties}
                 >
-                  {avatarDataUrl ? (
-                    <img src={avatarDataUrl} alt="Your avatar" className="avatar-settings-preview__img" />
-                  ) : (
-                    <span className="avatar-settings-preview__initial" style={{ color: contrastInk(selfColor) }}>
-                      {initialOf(name.inputProps.value)}
-                    </span>
-                  )}
+                  {avatarDataUrl ? <img src={avatarDataUrl} alt="Your avatar" /> : initialOf(name.inputProps.value)}
                 </span>
                 <div className="profile-card__avatar-overlay" role="group" aria-label={ROWS.avatarDataUrl.label}>
                   <button
