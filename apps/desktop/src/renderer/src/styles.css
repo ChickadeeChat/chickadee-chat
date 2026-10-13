@@ -6117,7 +6117,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   gap: var(--s-1);
   margin: 0 var(--inset) var(--inset);
-  padding: var(--s-1) var(--inset);
+  /* 48px tall at one line: the textarea's line box plus its own padding fills the rest. */
+  --row-pad: max(var(--s-1), (48px - var(--chat-text) * 1.4 - 2 * var(--s-1)) / 2);
+  padding: var(--row-pad) var(--inset);
   align-items: flex-end;
   background: var(--panel);
   border-radius: var(--r-1);
@@ -6142,14 +6144,16 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: none;
   border: none;
   border-radius: 0;
-  padding: var(--s-1);
+  /* Bleeds through the bar's padding so its top and bottom are clickable too. */
+  margin-block: calc(-1 * var(--row-pad));
+  padding: calc(var(--s-1) + var(--row-pad)) var(--s-1);
   color: var(--text-sub);
   font-size: var(--chat-text);
   font-family: inherit;
   line-height: 1.4;
   resize: none;
   field-sizing: content;
-  max-height: 120px;
+  max-height: calc(120px + 2 * var(--row-pad));
   overflow-y: auto;
 }
 
