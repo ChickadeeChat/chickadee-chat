@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { meAction } from '../../lib/chatCommands';
 import { isEmojiOnly, tokenizeMessage } from '../../lib/chatText';
 
 interface ChatMessageTextProps {
@@ -55,14 +56,16 @@ export const ChatMessageText = memo(function ChatMessageText({
 }: ChatMessageTextProps): React.JSX.Element {
   // Tokenizing 400 messages on every parent render would be the single most
   // expensive thing in the panel, so it's memoized per message.
+  const action = meAction(text);
+  const shown = action ?? text;
   const tokens = useMemo(
-    () => tokenizeMessage(text, selfName, knownNames),
-    [text, selfName, knownNames],
+    () => tokenizeMessage(shown, selfName, knownNames),
+    [shown, selfName, knownNames],
   );
-  const jumbo = useMemo(() => isEmojiOnly(text), [text]);
+  const jumbo = useMemo(() => isEmojiOnly(shown), [shown]);
 
   return (
-    <div className={`chat-msg__text${jumbo ? ' chat-msg__text--jumbo' : ''}`}>
+    <div className={`chat-msg__text${jumbo ? ' chat-msg__text--jumbo' : ''}${action ? ' chat-msg__text--me' : ''}`}>
       {tokens.map((token, i) => {
         const key = `t${i}`;
         switch (token.t) {

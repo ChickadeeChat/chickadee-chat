@@ -283,11 +283,11 @@ describe('chat: history', () => {
   it("erases another room's stored log alone, and this room's live log with its own", async () => {
     const { result } = mount();
     await arrive();
-    act(() => result.current.clearRoom('room-2'));
+    act(() => result.current.clearLog('room-2'));
     expect(history.clear).toHaveBeenLastCalledWith('space-1', 'room-2');
     expect(result.current.room.messages).toHaveLength(1);
 
-    act(() => result.current.clearRoom('room-1'));
+    act(() => result.current.clearLog('room-1'));
     expect(history.clear).toHaveBeenLastCalledWith('space-1', 'room-1');
     expect(result.current).toMatchObject({ room: { messages: [], unread: 0 }, unread: 0 });
   });

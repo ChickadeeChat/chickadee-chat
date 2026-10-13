@@ -23,6 +23,7 @@ const candidates = [
 
 const onSend = vi.fn();
 const onWhisper = vi.fn();
+const onClear = vi.fn();
 let lastTo: string[] = [];
 
 function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1' }: { initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string }) {
@@ -40,6 +41,7 @@ function Harness({ initial = [], lastMembers = [], pool = candidates, disabled =
       replyToText=""
       onCancelReply={vi.fn()}
       draftKey={draftKey}
+      onClear={onClear}
       whisper={{ to, onToChange: setTo, candidates: pool, roomOnly, lastMembers, onSend: onWhisper }}
     />
   );
@@ -56,6 +58,7 @@ beforeEach(() => {
   writeSettings({ chatSpellCheck: false });
   onSend.mockClear();
   onWhisper.mockClear();
+  onClear.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -240,5 +243,48 @@ describe('ChatComposer whispers', () => {
     fireEvent.click(screen.getByText('Everyone (no whisper)'));
     expect(lastTo).toEqual([]);
     expect(document.querySelector('.whisper-to')).toBeNull();
+  });
+});
+
+describe('ChatComposer slash commands', () => {
+  const options = (): string[] => screen.getAllByRole('option').map((o) => o.textContent ?? '');
+
+  it('a bare / lists the commands', () => {
+    render(<Harness />);
+    type('/');
+    const shown = options();
+    expect(shown).toHaveLength(4);
+    ['/w', '/r', '/me', '/clear'].forEach((c, i) => expect(shown[i]!.startsWith(c)).toBe(true));
+  });
+
+  it('picking /me by click or Enter leaves the draft /me ', () => {
+    render(<Harness />);
+    type('/m');
+    fireEvent.mouseDown(screen.getAllByRole('option')[0]!);
+    expect(input().value).toBe('/me ');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    cleanup();
+    clearDraft('k1');
+    render(<Harness />);
+    type('/m');
+    enter();
+    expect(input().value).toBe('/me ');
+  });
+
+  it('/clear + Enter clears and sends nothing', () => {
+    render(<Harness />);
+    type('/clear');
+    enter();
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input().value).toBe('');
+  });
+
+  it('/me alone sends nothing', () => {
+    render(<Harness />);
+    type('/me ');
+    enter();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onWhisper).not.toHaveBeenCalled();
   });
 });

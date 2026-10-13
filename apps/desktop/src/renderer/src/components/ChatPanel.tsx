@@ -46,6 +46,8 @@ interface ChatPanelProps {
   roomId: string | null;
   /** Keys the unsent draft in `lib/chatDrafts.ts`. */
   draftKey: string;
+  /** `/clear` in the composer. */
+  onClear: () => void;
   /** Stable userId of the Space Owner (gold crown), or null. */
   ownerUserId?: string | null;
   /** Given only in a room, where the Space channel sits beside the room's. */
@@ -86,6 +88,7 @@ export function ChatPanel({
   memberNames,
   roomId,
   draftKey,
+  onClear,
   ownerUserId,
   tabs,
   channel,
@@ -514,6 +517,7 @@ export function ChatPanel({
               replyToText={replyTarget ? replyTarget.text.slice(0, REPLY_EXCERPT_LEN) : ''}
               onCancelReply={cancelReply}
               draftKey={draftKey}
+              onClear={onClear}
               placeholder={composer.placeholder}
               whisper={
                 onWhisper && onToChange && candidates && channel !== 'whispers'

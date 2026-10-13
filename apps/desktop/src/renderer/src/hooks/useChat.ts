@@ -72,8 +72,8 @@ export interface Chat {
   deleteLocal: (id: string) => void;
   /** Empty both logs and their badges: the stored logs they mirror were just erased. */
   clearView: () => void;
-  /** Erase one room's stored log, and the live one too when it is this room. */
-  clearRoom: (roomId: string) => void;
+  /** Erase one log (Space, room or whisper thread), live and saved. */
+  clearLog: (key: string) => void;
   imageStateFor: ChatImages['stateFor'];
   loadImage: ChatImages['loadImage'];
 }
@@ -361,12 +361,12 @@ export function useChat({
     [roomLog.messages, store.threads, roomId],
   );
 
-  // The live buffer has to go too when it is this room: it is still on screen,
-  // and its next save would write the erased messages straight back.
-  const clearRoom = (id: string): void => {
+  // The live buffer has to go too (a no-op for a key not live): it is still on
+  // screen, and its next save would write the erased messages straight back.
+  const clearLog = (key: string): void => {
     if (!spaceId) return;
-    if (id === roomId) clear(id);
-    void window.chickadee?.chatHistory?.clear(spaceId, id);
+    clear(key);
+    void window.chickadee?.chatHistory?.clear(spaceId, key);
   };
 
   return {
@@ -381,7 +381,7 @@ export function useChat({
     react,
     deleteLocal,
     clearView,
-    clearRoom,
+    clearLog,
     imageStateFor: stateFor,
     loadImage,
   };

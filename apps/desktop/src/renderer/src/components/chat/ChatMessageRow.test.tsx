@@ -156,3 +156,12 @@ describe('ChatMessageRow person colors', () => {
     cleanup();
   });
 });
+
+describe('ChatMessageRow /me lines', () => {
+  it('renders the action without its prefix, in the italic class', () => {
+    const { container } = render(<ChatMessageRow {...baseProps} msg={{ ...msg, text: '/me waves' }} />);
+    const text = container.querySelector('.chat-msg__text');
+    expect(text?.textContent).toBe('waves');
+    expect(text?.classList.contains('chat-msg__text--me')).toBe(true);
+  });
+});

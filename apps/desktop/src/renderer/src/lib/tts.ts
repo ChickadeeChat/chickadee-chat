@@ -3,6 +3,7 @@
 // serialized automatically — we don't manage a queue ourselves.
 
 import type { ChatMessage } from './chatTypes';
+import { meAction } from './chatCommands';
 import { onSettingChange, readSetting } from './settings';
 import { shouldSpeakChatMessage } from './ttsTriggers';
 import { resolveVoice, pitchForGroup } from './voices';
@@ -69,7 +70,7 @@ export function speakChat(msg: ChatMessage): void {
   }
   // Our own message reads in our own voice: only peers' messages carry one.
   const voice = msg.self ? readSetting('voicePreference') : (msg.voicePreference ?? '');
-  speakChatMessage(msg.senderName, msg.text, voice, readSetting('chatTtsSpeakName'), msg.self);
+  speakChatMessage(msg.senderName, meAction(msg.text) ?? msg.text, voice, readSetting('chatTtsSpeakName'), msg.self);
 }
 
 /** Read a join/leave announcement in the arriving peer's own voice, if announcements are on. */

@@ -1226,7 +1226,7 @@ export function App(): React.JSX.Element {
         <Suspense fallback={null}>
           <RoomSettingsModal
             room={roomSettingsRoom}
-            onClearChat={() => chat.clearRoom(roomSettingsRoom.id)}
+            onClearChat={() => chat.clearLog(roomSettingsRoom.id)}
             onClose={() => setRoomSettingsTarget(null)}
           />
         </Suspense>

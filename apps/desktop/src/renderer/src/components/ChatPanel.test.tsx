@@ -74,6 +74,7 @@ const panel = (messages: ChatMessage[], imageStateFor: (hash: string) => ChatIma
     memberNames={memberNames}
     roomId="lobby"
     draftKey="test"
+    onClear={() => {}}
   />
 );
 
@@ -142,6 +143,7 @@ describe('ChatPanel channel tabs', () => {
       memberNames={memberNames}
       roomId="general"
       draftKey="test"
+      onClear={() => {}}
       tabs={tabs}
       channel="space"
       onChannel={onChannel}
@@ -192,6 +194,7 @@ describe('ChatPanel settings', () => {
         memberNames={memberNames}
         roomId="lobby"
         draftKey="test"
+        onClear={() => {}}
       />,
     );
     expect(composer.imagesEnabled).toBe(false);
@@ -211,6 +214,7 @@ describe('ChatPanel settings', () => {
         memberNames={memberNames}
         roomId="lobby"
         draftKey="test"
+        onClear={() => {}}
       />,
     );
     expect(screen.getByTestId('key-entry')).toBeTruthy();
@@ -231,6 +235,7 @@ describe('ChatPanel whispers', () => {
         memberNames={memberNames}
         roomId="general"
         draftKey="test"
+        onClear={() => {}}
         tabs={[{ value: 'whispers', label: 'Whispers', unread: false, count: 3 }]}
         channel="whispers"
         onChannel={vi.fn()}
@@ -259,6 +264,7 @@ describe('ChatPanel whispers', () => {
         memberNames={memberNames}
         roomId="general"
         draftKey="test"
+        onClear={() => {}}
         channel="room"
         onWhisper={vi.fn()}
         onToChange={onToChange}

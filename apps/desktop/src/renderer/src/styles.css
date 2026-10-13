@@ -4172,6 +4172,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   line-height: 1.2;
 }
 
+.chat-msg__text--me {
+  font-style: italic;
+}
+
 .chat-link {
   color: var(--accent-ink);
   text-decoration: underline;
@@ -4453,6 +4457,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .mention-menu__name--active {
   background: var(--veil-2);
+}
+
+.mention-menu__args {
+  color: var(--dim);
+}
+
+.mention-menu__hint {
+  margin-left: var(--s-2);
+  font-size: 0.85em;
+  font-weight: normal;
+  color: var(--text-sub);
 }
 
 /* ── Whispers ─────────────────────────────────────────────── */

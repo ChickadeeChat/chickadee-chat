@@ -8,6 +8,7 @@ import { getRandomEmoji } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { showToast } from '../../lib/toasts';
 import { applyMention, findMentionQuery, insertIntoDraft, rankMentionCandidates } from '../../lib/chatMentions';
+import { matchCommands } from '../../lib/chatCommands';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { useSetting } from '../../hooks/useSetting';
 import { parseWhisperCommand, resolveWhisperName } from '../../lib/whisper';
@@ -56,6 +57,8 @@ interface ChatComposerProps {
   whisper?: ComposerWhisper;
   /** Where the unsent text and staged images are kept across remounts. */
   draftKey: string;
+  /** `/clear`: erase the shown channel's log on this device. */
+  onClear: () => void;
 }
 
 /**
@@ -78,6 +81,7 @@ export function ChatComposer({
   placeholder,
   whisper,
   draftKey,
+  onClear,
 }: ChatComposerProps): React.JSX.Element {
   // With chat off the To row is hidden and nothing whispers.
   const w = disabled ? undefined : whisper;
@@ -111,7 +115,7 @@ export function ChatComposer({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
   const [plusAnchor, setPlusAnchor] = useState<DOMRect | null>(null);
-  const [mention, setMention] = useState<{ start: number; candidates: string[]; whisper?: boolean } | null>(null);
+  const [mention, setMention] = useState<{ start: number; candidates: string[]; kind: 'mention' | 'whisper' | 'command' } | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const hasEnteredPopoverRef = useRef(false);
   const { arm, cancel: cancelCloseTimeout } = useDismissTimeout(() => setPickerOpen(false));
@@ -145,6 +149,13 @@ export function ChatComposer({
   function submit(): void {
     let text = input.trim();
     if (!text && attachments.length === 0) return;
+    if (attachments.length === 0 && /^\/clear$/i.test(text)) {
+      onClear();
+      setText('');
+      setMention(null);
+      return;
+    }
+    if (attachments.length === 0 && /^\/me$/i.test(text)) return;
     let members: string[] | null = to.length > 0 ? to : null;
     const cmd = w && attachments.length === 0 ? parseWhisperCommand(text) : null;
     if (w && cmd) {
@@ -223,7 +234,13 @@ export function ChatComposer({
     if (w && /^\/w(\s|$)/i.test(text)) {
       const query = text.slice(2).trimStart().toLowerCase();
       const names = slashPool().filter((c) => c.name.toLowerCase().startsWith(query)).map((c) => c.name);
-      setMention(names.length > 0 ? { start: 0, candidates: names, whisper: true } : null);
+      setMention(names.length > 0 ? { start: 0, candidates: names, kind: 'whisper' } : null);
+      setMentionIndex(0);
+      return;
+    }
+    const cmds = matchCommands(text, !!w);
+    if (cmds) {
+      setMention({ start: 0, candidates: cmds, kind: 'command' });
       setMentionIndex(0);
       return;
     }
@@ -237,14 +254,38 @@ export function ChatComposer({
       setMention(null);
       return;
     }
-    setMention({ start: q.start, candidates });
+    setMention({ start: q.start, candidates, kind: 'mention' });
     setMentionIndex(0);
   }
 
   function pickMention(name: string): void {
     const el = textareaRef.current;
     if (!el || !mention) return;
-    if (mention.whisper) {
+    if (mention.kind === 'command') {
+      if (name === 'r') {
+        const reply = replyMembers();
+        if (reply.length > 0) {
+          w!.onToChange(reply);
+          setText('');
+          setMention(null);
+          return;
+        }
+      }
+      // A fully typed /clear takes its Enter as the command, not as one more pick.
+      if (name === 'clear' && /^\/clear$/i.test(input)) {
+        submit();
+        return;
+      }
+      const next = `/${name} `;
+      setText(next);
+      syncMention(next, next.length);
+      setTimeout(() => {
+        el.focus();
+        el.setSelectionRange(next.length, next.length);
+      }, 0);
+      return;
+    }
+    if (mention.kind === 'whisper') {
       const hit = slashPool().find((c) => c.name === name);
       if (hit) w!.onToChange(addRecipient(hit.userId));
       setText('');
@@ -358,7 +399,7 @@ export function ChatComposer({
               activeIndex={mentionIndex}
               onPick={pickMention}
               onHover={setMentionIndex}
-              whisper={mention.whisper}
+              kind={mention.kind}
               colorOf={mentionColor}
             />
           )}

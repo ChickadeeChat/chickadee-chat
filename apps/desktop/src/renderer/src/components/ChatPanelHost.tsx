@@ -86,6 +86,8 @@ export function ChatPanelHost({
     }),
   });
 
+  const logKey = chat.channel === 'space' ? SPACE_CHAT_KEY : chat.channel === 'room' ? currentRoomId : whisperLogKey(openThread ?? '');
+
   return (
     <ChatPanel
       key={chat.channel === 'whispers' ? `whispers:${openThread}` : chat.channel}
@@ -134,7 +136,10 @@ export function ChatPanelHost({
       selfName={displayName}
       memberNames={chatMemberNames}
       roomId={chat.channel === 'space' ? SPACE_CHAT_KEY : currentRoomId}
-      draftKey={`${space.id}:${chat.channel === 'space' ? SPACE_CHAT_KEY : chat.channel === 'room' ? currentRoomId : whisperLogKey(openThread ?? '')}`}
+      draftKey={`${space.id}:${logKey}`}
+      onClear={() => {
+        if (logKey) chat.clearLog(logKey);
+      }}
       ownerUserId={ownerUserId}
       tabs={[
         ...(!room || !space.spaceChatOff
