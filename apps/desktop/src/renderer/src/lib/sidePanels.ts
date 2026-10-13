@@ -4,7 +4,8 @@
  *   [ sidebar ][ room ][ column? ][ column? ]
  *
  * Columns come from the stored `panelLayout`, stage outward; a column is sized by
- * its first open panel (its owner).
+ * its first open panel (its owner), never below the column's floor (its panels'
+ * widest `panelFloor`).
  *
  * One rule covers both modes: **a side panel is a fixed-width column, and the
  * elastic column pays for everything else.** A divider shifts width between the
@@ -13,7 +14,9 @@
  * - Full view: the room is elastic. Panels never grow with the window
  *   (`flex-grow: 0`), and opening one takes its width from the room; the window
  *   never moves. When the window is too narrow the room holds its floor (`roomFloorFor`) and
- *   the panels compress instead, without touching their stored widths.
+ *   the panels compress toward their floors instead, without touching their stored widths.
+ *   Two columns that cannot fit at their floors become ONE transient tab group (compute-time,
+ *   never stored); a lone column that still cannot fit splits the shortfall with the room.
  * - Compact dock: there is no room, so opening a panel widens the window by that
  *   panel's width, and the OUTERMOST panel is the elastic one that the dock's own
  *   edge resizes.
@@ -30,10 +33,11 @@ import {
   PANEL_DEFAULT_WIDTH,
   PANEL_GUTTER_PX,
   PANEL_MAX_WIDTH,
-  PANEL_MIN_WIDTH,
+  CHAT_MIN_WIDTH_PER_TEXT_PX,
   SIDEBAR_BASE_WIDTH,
   SIDEBAR_MAX_SCALE,
   SIDEBAR_MINI_WIDTH,
+  SOUNDBOARD_MIN_WIDTH,
   plainDockWidth,
   sidebarCapFor,
   sidebarWidthFor,
@@ -44,7 +48,24 @@ import { visibleColumns, type VisibleColumn } from './bentoLayout';
 
 /** The bar spans the sidebar and the room, so a narrow sidebar leaves the room the rest of it. */
 export function roomFloorFor(sidebarWidth: number): number {
-  return Math.max(MIN_ROOM_WIDTH, BAR_MIN_WIDTH - sidebarWidth - PANEL_GUTTER_PX);
+  return Math.max(MIN_ROOM_WIDTH, barNeedFor(sidebarWidth));
+}
+
+/** What the control bar needs of the room beside this sidebar. */
+const barNeedFor = (sidebarWidth: number): number => BAR_MIN_WIDTH - sidebarWidth - PANEL_GUTTER_PX;
+
+/** Chat's floor scales with its text; `chatFontSize` comes from a setting, so it may be anything. */
+export function panelFloor(id: PanelId, chatFontSize: number): number {
+  if (id === 'soundboard') return SOUNDBOARD_MIN_WIDTH;
+  return CHAT_MIN_WIDTH_PER_TEXT_PX * (Number.isFinite(chatFontSize) && chatFontSize > 0 ? chatFontSize : 14);
+}
+
+const columnPanels = (col: VisibleColumn): PanelId[] =>
+  col.type === 'single' ? [col.panel] : col.type === 'split' ? [col.top, col.bottom] : col.tabs;
+
+/** Any tab can come to the front, so a column holds the widest floor of all its panels. */
+export function columnFloor(col: VisibleColumn, chatFontSize: number): number {
+  return Math.max(...columnPanels(col).map((p) => panelFloor(p, chatFontSize)));
 }
 
 export type SidebarDrag = { mini: true } | { mini: false; scale: number };
@@ -61,18 +82,18 @@ export function resolveSidebarDrag(width: number, maxWidth: number, allowMini: b
   return { mini: false, scale: Math.max(SIDEBAR_BASE_WIDTH, Math.min(cap, width)) / SIDEBAR_BASE_WIDTH };
 }
 
-export function clampPanelWidth(px: number): number {
+export function clampPanelWidth(px: number, floor: number): number {
   // A corrupt or missing value falls back to the DEFAULT, not the floor: an
   // unreadable setting means "we don't know", and answering that with the
   // narrowest panel allowed would silently shrink a panel nobody touched.
-  if (!Number.isFinite(px)) return PANEL_DEFAULT_WIDTH;
+  if (!Number.isFinite(px)) return Math.max(floor, PANEL_DEFAULT_WIDTH);
   // Unrounded: above 100% UI Scale a whole CSS px cannot land on every window width, so a dock edge would round-trip 1px off.
-  return Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, px));
+  return Math.max(floor, Math.min(PANEL_MAX_WIDTH, px));
 }
 
-/** What a panel costs the window: its own width plus its gutter. */
+/** What a panel costs the window: its (already clamped) width plus its gutter. */
 export function panelOuterWidth(px: number): number {
-  return clampPanelWidth(px) + PANEL_GUTTER_PX;
+  return px + PANEL_GUTTER_PX;
 }
 
 /**
@@ -111,11 +132,12 @@ export function computeDockBounds(input: {
   /** Outer widths (gutter included) of the panels INSIDE the outermost one. */
   innerPanelsWidth: number;
   outermostWidth: number;
+  outermostFloor: number;
 }): DockBounds {
   const fixed = input.sidebarWidth + input.innerPanelsWidth;
   return {
     width: dockWidthFor(fixed, panelOuterWidth(input.outermostWidth)),
-    min: dockWidthFor(fixed, panelOuterWidth(PANEL_MIN_WIDTH)),
+    min: dockWidthFor(fixed, panelOuterWidth(input.outermostFloor)),
     max: dockWidthFor(fixed, panelOuterWidth(PANEL_MAX_WIDTH)),
   };
 }
@@ -137,11 +159,18 @@ export interface LayoutInput {
   sidebarMini: boolean;
   /** CSS px; caps the full-view sidebar. */
   windowWidth: number;
+  chatFontSize: number;
+  /** The panel last brought forward; fronts the transient tab group. */
+  front: PanelId | null;
 }
 
 /** What a side panel's frame draws. */
 export interface PanelFrame {
   width: number;
+  /** Its column's floor: the least a drag or the dock range may reach, and what stored widths clamp to. */
+  floor: number;
+  /** The CSS min-width: the floor, less this column's share of the squeeze split. */
+  min: number;
   /** The dock's outermost panel, or lounge chat, which plays the room's elastic role. */
   fill: boolean;
   /** Whether a divider sits on the stage-facing (left) edge. */
@@ -169,17 +198,38 @@ export interface PanelLayout {
 export function computeLayout(input: LayoutInput): PanelLayout {
   const chatOpen = input.hasSpace && input.chatOpen;
   const stageChat = !input.inRoom && !input.compact && chatOpen;
-  const columns = visibleColumns(input.panelLayout, { chat: chatOpen, soundboard: input.inRoom && input.soundboardOpen });
+  let columns = visibleColumns(input.panelLayout, { chat: chatOpen, soundboard: input.inRoom && input.soundboardOpen });
   const compactPanels = input.compact && columns.length > 0;
   // The plain dock is the sidebar alone, so only a column beside something can be the rail.
   const rail = input.sidebarMini && input.hasSpace && (!input.compact || compactPanels);
   const stored = sidebarWidthFor(input.sidebarScale, rail);
   // The dock window follows the sidebar, so only full view caps it; the stored scale is never written by the cap.
   const sidebarWidth = rail || input.compact ? stored : Math.min(stored, sidebarCapFor(input.windowWidth));
+  const roomFloor = roomFloorFor(sidebarWidth);
+  const fits = (cols: VisibleColumn[]): number =>
+    roomWidthFor(input.windowWidth, sidebarWidth, cols.reduce((sum, c) => sum + columnFloor(c, input.chatFontSize) + PANEL_GUTTER_PX, 0));
+  const beside = !input.compact && !stageChat;
+  if (beside && columns.length === 2 && fits(columns) < roomFloor) {
+    const tabs = [columns[0].owner, columns[1].owner];
+    columns = [{ type: 'tabs', auto: true, tabs, active: input.front && tabs.includes(input.front) ? input.front : tabs[0], index: -1, owner: tabs[0] }];
+  }
+  // A panel that owns no column draws nothing, so its width only has to stay sane.
+  const floor: Record<PanelId, number> = { chat: panelFloor('chat', input.chatFontSize), soundboard: SOUNDBOARD_MIN_WIDTH };
+  for (const c of columns) floor[c.owner] = columnFloor(c, input.chatFontSize);
   const width: Record<PanelId, number> = {
-    chat: clampPanelWidth(input.chatWidth),
-    soundboard: clampPanelWidth(input.soundboardWidth),
+    chat: clampPanelWidth(input.chatWidth, floor.chat),
+    soundboard: clampPanelWidth(input.soundboardWidth, floor.soundboard),
   };
+  const min = { ...floor };
+  let roomGive = 0;
+  if (beside && columns.length === 1) {
+    // Equal halves with the stage, but the stage never below what the control bar spanning sidebar and stage needs.
+    const short = roomFloor - fits(columns);
+    if (short > 0) {
+      roomGive = Math.max(0, Math.min(short / 2, roomFloor - barNeedFor(sidebarWidth)));
+      min[columns[0].owner] -= short - roomGive;
+    }
+  }
   const outer = columns[columns.length - 1]?.owner;
   const owners = new Set(columns.map((c) => c.owner));
   // In full view a divider faces the ROOM, which pays for the drag; outside a room
@@ -191,6 +241,8 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   };
   const frame = (id: PanelId): PanelFrame => ({
     width: width[id],
+    floor: floor[id],
+    min: min[id],
     fill: input.compact ? id === outer : stageChat && id === 'chat',
     divider: divider(id),
   });
@@ -202,12 +254,13 @@ export function computeLayout(input: LayoutInput): PanelLayout {
             sidebarWidth,
             innerPanelsWidth: columns.slice(0, -1).reduce((sum, c) => sum + panelOuterWidth(width[c.owner]), 0),
             outermostWidth: width[outer],
+            outermostFloor: floor[outer],
           }),
           panelCount: columns.length,
         }
       : { width: plainDockWidth(sidebarWidth), min: plainDockWidth(sidebarWidth), max: plainDockWidth(sidebarWidth), panelCount: 0 };
   }
-  return { columns, stageChat, compactPanels, rail, sidebarWidth, roomFloor: roomFloorFor(sidebarWidth), frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
+  return { columns, stageChat, compactPanels, rail, sidebarWidth, roomFloor: roomFloor - roomGive, frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
 }
 
 /**
@@ -224,10 +277,11 @@ export function resolveRoomDivider(input: {
   deltaPx: number;
   roomWidth: number;
   roomFloor: number;
+  floor: number;
 }): number {
-  const start = clampPanelWidth(input.startPanelWidth);
+  const start = clampPanelWidth(input.startPanelWidth, input.floor);
   const headroom = Math.max(0, input.roomWidth - input.roomFloor);
-  return clampPanelWidth(Math.min(start + input.deltaPx, start + headroom));
+  return clampPanelWidth(Math.min(start + input.deltaPx, start + headroom), input.floor);
 }
 
 /**
@@ -242,11 +296,13 @@ export function resolveBalanceDivider(input: {
   startLeftWidth: number;
   startRightWidth: number;
   deltaPx: number;
+  leftFloor: number;
+  rightFloor: number;
 }): { leftWidth: number; rightWidth: number } {
-  const left = clampPanelWidth(input.startLeftWidth);
-  const right = clampPanelWidth(input.startRightWidth);
-  const maxGrow = Math.min(PANEL_MAX_WIDTH - left, right - PANEL_MIN_WIDTH);
-  const maxShrink = Math.min(left - PANEL_MIN_WIDTH, PANEL_MAX_WIDTH - right);
+  const left = clampPanelWidth(input.startLeftWidth, input.leftFloor);
+  const right = clampPanelWidth(input.startRightWidth, input.rightFloor);
+  const maxGrow = Math.min(PANEL_MAX_WIDTH - left, right - input.rightFloor);
+  const maxShrink = Math.min(left - input.leftFloor, PANEL_MAX_WIDTH - right);
   const applied = Math.round(Math.max(-maxShrink, Math.min(maxGrow, input.deltaPx)));
   return { leftWidth: left + applied, rightWidth: right - applied };
 }
@@ -264,10 +320,12 @@ export function resolveDockEdge(input: {
   sidebarWidth: number;
   /** Outer widths (gutter included) of the panels INSIDE the outermost one. */
   innerPanelsWidth: number;
+  floor: number;
 }): number {
   // The exact inverse of dockWidthFor: two gutters come off — the outermost
   // panel's own, and the one the dock owes for its first panel's inner edge.
   return clampPanelWidth(
     input.dockWidth - input.sidebarWidth - input.innerPanelsWidth - 2 * PANEL_GUTTER_PX,
+    input.floor,
   );
 }

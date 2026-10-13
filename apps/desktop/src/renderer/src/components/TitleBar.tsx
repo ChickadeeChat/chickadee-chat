@@ -1,6 +1,7 @@
 import { MessageSquare, ChevronsLeft } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
 import { Logo } from './Logo';
+import { UnreadBadge } from './UnreadBadge';
 import { WindowControls } from './WindowControls';
 import { useSetting } from '../hooks/useSetting';
 
@@ -61,9 +62,7 @@ export function TitleBar({
   onOpenAbout,
 }: TitleBarProps): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
-  const chatBadge = chatUnreadCount > 0 && (
-    <span className="chat-badge">{chatUnreadCount > 99 ? '99+' : chatUnreadCount}</span>
-  );
+  const chatBadge = <UnreadBadge count={chatUnreadCount} />;
 
   /** A side-panel toggle. Icon-only in both modes: the title bar is a drag
    *  region with the brand centred in it, and two labelled pills crowded that

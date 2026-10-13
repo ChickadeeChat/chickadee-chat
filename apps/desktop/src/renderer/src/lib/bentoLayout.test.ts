@@ -4,6 +4,7 @@ import {
   applyDropAction,
   hitTestDrop,
   isNoOpDrop,
+  panelShown,
   removePanelFromColumns,
   resolveDropTarget,
   setActiveTab,
@@ -13,6 +14,12 @@ import {
   type DropPane,
   type Rect,
 } from './bentoLayout';
+
+/** Two single columns, chat nearest the stage. */
+const SIDE_BY_SIDE: PanelColumn[] = [
+  { type: 'single', panel: 'chat' },
+  { type: 'single', panel: 'soundboard' },
+];
 
 const BOTH = { chat: true, soundboard: true };
 
@@ -102,13 +109,19 @@ describe('visibleColumns', () => {
   const tabs: PanelColumn = { type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] };
 
   it('shows open singles with their stored index and owner', () => {
-    expect(visibleColumns(DEFAULT_PANEL_LAYOUT, { chat: false, soundboard: true })).toEqual([
+    expect(visibleColumns(SIDE_BY_SIDE, { chat: false, soundboard: true })).toEqual([
       { type: 'single', panel: 'soundboard', index: 1, owner: 'soundboard' },
     ]);
   });
 
+  it('opens both panels as one tab group by default, chat in front', () => {
+    expect(visibleColumns(DEFAULT_PANEL_LAYOUT, { chat: true, soundboard: true })).toEqual([
+      { type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'], index: 0, owner: 'chat' },
+    ]);
+  });
+
   it('drops fully closed columns', () => {
-    expect(visibleColumns(DEFAULT_PANEL_LAYOUT, { chat: false, soundboard: false })).toEqual([]);
+    expect(visibleColumns(SIDE_BY_SIDE, { chat: false, soundboard: false })).toEqual([]);
   });
 
   it('keeps a split whole when both halves are open, owned by the top', () => {
@@ -138,7 +151,23 @@ describe('visibleColumns', () => {
   });
 
   it('indexes by stored position even when earlier columns are closed', () => {
-    expect(visibleColumns([DEFAULT_PANEL_LAYOUT[0], tabs], { chat: false, soundboard: true })[0].index).toBe(1);
+    expect(visibleColumns([SIDE_BY_SIDE[0], tabs], { chat: false, soundboard: true })[0].index).toBe(1);
+  });
+});
+
+describe('panelShown', () => {
+  const split: PanelColumn = { type: 'split', ratio: 0.3, top: 'chat', bottom: 'soundboard' };
+  const tabs: PanelColumn = { type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] };
+
+  it.each([
+    ['a single', SIDE_BY_SIDE, BOTH, 'chat', true],
+    ['a single, closed', SIDE_BY_SIDE, { chat: false, soundboard: true }, 'chat', false],
+    ['a split top', [split], BOTH, 'chat', true],
+    ['a split bottom', [split], BOTH, 'soundboard', true],
+    ['the active tab', [tabs], BOTH, 'soundboard', true],
+    ['a background tab', [tabs], BOTH, 'chat', false],
+  ] as const)('%s', (_name, cols, open, panel, expected) => {
+    expect(panelShown(visibleColumns([...cols], open), panel)).toBe(expected);
   });
 });
 
@@ -163,23 +192,23 @@ describe('removePanelFromColumns', () => {
 
 describe('applyDropAction', () => {
   it('does nothing when dragged is same as target', () => {
-    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'chat', 'chat', 'tab-merge')).toBe(DEFAULT_PANEL_LAYOUT);
+    expect(applyDropAction(SIDE_BY_SIDE, 'chat', 'chat', 'tab-merge')).toBe(SIDE_BY_SIDE);
   });
 
   it('merges two columns into tabs on tab-merge', () => {
-    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'soundboard', 'chat', 'tab-merge')).toEqual([
+    expect(applyDropAction(SIDE_BY_SIDE, 'soundboard', 'chat', 'tab-merge')).toEqual([
       { type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] },
     ]);
   });
 
   it('merges two columns into vertical split on split-top', () => {
-    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'soundboard', 'chat', 'split-top')).toEqual([
+    expect(applyDropAction(SIDE_BY_SIDE, 'soundboard', 'chat', 'split-top')).toEqual([
       { type: 'split', ratio: 0.5, top: 'soundboard', bottom: 'chat' },
     ]);
   });
 
   it('merges two columns into vertical split on split-bottom', () => {
-    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'soundboard', 'chat', 'split-bottom')).toEqual([
+    expect(applyDropAction(SIDE_BY_SIDE, 'soundboard', 'chat', 'split-bottom')).toEqual([
       { type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' },
     ]);
   });
@@ -204,24 +233,24 @@ describe('side by side drops', () => {
       { type: 'single', panel: 'soundboard' },
       { type: 'single', panel: 'chat' },
     ]);
-    expect(applyDropAction(split, 'chat', 'soundboard', 'column-before')).toEqual(DEFAULT_PANEL_LAYOUT);
+    expect(applyDropAction(split, 'chat', 'soundboard', 'column-before')).toEqual(SIDE_BY_SIDE);
   });
 
   it('unstacks a tab group', () => {
-    expect(applyDropAction(tabs, 'soundboard', 'chat', 'column-after')).toEqual(DEFAULT_PANEL_LAYOUT);
+    expect(applyDropAction(tabs, 'soundboard', 'chat', 'column-after')).toEqual(SIDE_BY_SIDE);
   });
 
   it('reorders columns', () => {
-    expect(applyDropAction(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'column-after')).toEqual([
+    expect(applyDropAction(SIDE_BY_SIDE, 'chat', 'soundboard', 'column-after')).toEqual([
       { type: 'single', panel: 'soundboard' },
       { type: 'single', panel: 'chat' },
     ]);
   });
 
   it('flags a column already on that side as a no-op', () => {
-    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'column-before')).toBe(true);
-    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'soundboard', 'chat', 'column-after')).toBe(true);
-    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'column-after')).toBe(false);
+    expect(isNoOpDrop(SIDE_BY_SIDE, 'chat', 'soundboard', 'column-before')).toBe(true);
+    expect(isNoOpDrop(SIDE_BY_SIDE, 'soundboard', 'chat', 'column-after')).toBe(true);
+    expect(isNoOpDrop(SIDE_BY_SIDE, 'chat', 'soundboard', 'column-after')).toBe(false);
     expect(isNoOpDrop(split, 'chat', 'soundboard', 'column-before')).toBe(false);
   });
 });
@@ -236,7 +265,7 @@ describe('unmergePanel', () => {
   });
 
   it('does not move a panel that is already alone', () => {
-    expect(unmergePanel(DEFAULT_PANEL_LAYOUT, 'chat')).toBe(DEFAULT_PANEL_LAYOUT);
+    expect(unmergePanel(SIDE_BY_SIDE, 'chat')).toBe(SIDE_BY_SIDE);
   });
 });
 
@@ -253,8 +282,8 @@ describe('setActiveTab and setSplitRatio', () => {
   });
 
   it('ignores a column of the wrong type', () => {
-    expect(setSplitRatio(DEFAULT_PANEL_LAYOUT, 0, 0.7)).toBe(DEFAULT_PANEL_LAYOUT);
-    expect(setActiveTab(DEFAULT_PANEL_LAYOUT, 0, 'chat')).toBe(DEFAULT_PANEL_LAYOUT);
+    expect(setSplitRatio(SIDE_BY_SIDE, 0, 0.7)).toBe(SIDE_BY_SIDE);
+    expect(setActiveTab(SIDE_BY_SIDE, 0, 'chat')).toBe(SIDE_BY_SIDE);
   });
 });
 
@@ -278,8 +307,8 @@ describe('isNoOpDrop', () => {
   });
 
   it('allows every action between separate columns', () => {
-    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'split-top')).toBe(false);
-    expect(isNoOpDrop(DEFAULT_PANEL_LAYOUT, 'chat', 'soundboard', 'tab-merge')).toBe(false);
+    expect(isNoOpDrop(SIDE_BY_SIDE, 'chat', 'soundboard', 'split-top')).toBe(false);
+    expect(isNoOpDrop(SIDE_BY_SIDE, 'chat', 'soundboard', 'tab-merge')).toBe(false);
   });
 });
 
@@ -306,9 +335,9 @@ describe('hitTestDrop', () => {
 
   it('lets the first resolving pane win', () => {
     // Inside both panes' 5% margins: y 510 is the chat pane's bottom edge and the soundboard's top.
-    expect(hitTestDrop({ x: 300, y: 510 }, panes, DEFAULT_PANEL_LAYOUT, 'chat', false)?.targetPanel).toBe('soundboard');
+    expect(hitTestDrop({ x: 300, y: 510 }, panes, SIDE_BY_SIDE, 'chat', false)?.targetPanel).toBe('soundboard');
     const three: DropPane[] = [{ panel: 'chat', rect: chatRect, columnRect: column }, ...panes];
-    expect(hitTestDrop({ x: 300, y: 495 }, three, DEFAULT_PANEL_LAYOUT, 'soundboard', false)?.targetPanel).toBe('chat');
+    expect(hitTestDrop({ x: 300, y: 495 }, three, SIDE_BY_SIDE, 'soundboard', false)?.targetPanel).toBe('chat');
   });
 
   it('blocks actions that would re-create the layout', () => {

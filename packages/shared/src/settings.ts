@@ -304,7 +304,7 @@ export interface PersistedSettings {
   chatEnabled: boolean;
   /** Chat message text size in PIXELS, not a scale. One of CHAT_FONT_SIZES. */
   chatFontSize: number;
-  /** PIXELS, not a scale: the panel is a fixed-width column the room flexes around. Clamped to PANEL_MIN_WIDTH..PANEL_MAX_WIDTH on read. */
+  /** PIXELS, not a scale: the panel is a fixed-width column the room flexes around. Clamped to its panel's floor..PANEL_MAX_WIDTH on read. */
   chatPanelWidth: number;
   chatShowAvatars: boolean;
   /**

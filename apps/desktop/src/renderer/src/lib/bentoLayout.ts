@@ -16,7 +16,8 @@ export interface DropTargetResult {
   targetPanel: PanelId;
 }
 
-export type VisibleColumn = PanelColumn & { index: number; owner: PanelId };
+/** `auto` marks the transient tab group a too-narrow window makes; it is not in the stored list. */
+export type VisibleColumn = PanelColumn & { index: number; owner: PanelId; auto?: true };
 
 /**
  * Resolves drop zone based on mouse pointer and target bounding rectangle:
@@ -125,6 +126,13 @@ export function visibleColumns(cols: PanelColumn[], open: Record<PanelId, boolea
     }
   });
   return out;
+}
+
+/** True when `panel` is on screen: a tab behind the active one is open but not shown. */
+export function panelShown(columns: VisibleColumn[], panel: PanelId): boolean {
+  return columns.some((col) =>
+    col.type === 'single' ? col.panel === panel : col.type === 'split' ? col.top === panel || col.bottom === panel : col.active === panel,
+  );
 }
 
 /**

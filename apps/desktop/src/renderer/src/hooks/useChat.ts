@@ -16,6 +16,7 @@ import { notify } from '../lib/notify';
 import { speakChat } from '../lib/tts';
 import { generateBadgeOverlay } from '../lib/trayIcon';
 import { onSettingChange, readSetting } from '../lib/settings';
+import { isPanelShown, subscribePanelLayout } from '../lib/panelLayout';
 import { readPresence } from '../lib/presence';
 
 interface UseChatArgs {
@@ -215,9 +216,17 @@ export function useChat({
     },
     [markOpenSeen, markRead],
   );
-  useEffect(() => onSettingChange('chatVisible', (open) => { if (open) markSeen(channelRef.current); }), [markSeen]);
   useEffect(() => {
-    if (readSetting('chatVisible')) markSeen(channel);
+    // Listeners fire on every drag frame, so only the false-to-true edge acts.
+    let was = isPanelShown('chat');
+    return subscribePanelLayout(() => {
+      const now = isPanelShown('chat');
+      if (now && !was) markSeen(channelRef.current);
+      was = now;
+    });
+  }, [markSeen]);
+  useEffect(() => {
+    if (isPanelShown('chat')) markSeen(channel);
   }, [channel, markSeen]);
 
   const [badgeOn] = useSetting('badgeNotificationsEnabled');
@@ -293,7 +302,7 @@ export function useChat({
           selfName: nameRef.current,
           peers: peersOf(space),
           channel: channelRef.current,
-          chatVisible: readSetting('chatVisible'),
+          chatVisible: isPanelShown('chat'),
           focused: document.hasFocus(),
           inRoom: roomIdRef.current !== null,
         };

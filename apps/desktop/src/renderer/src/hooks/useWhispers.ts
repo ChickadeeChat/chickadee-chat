@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatBody, ChatImageMeta, PersistedSettings } from '@chickadee/shared';
 import { arrivalOf, ownMessage, type Arrival, type Scene } from '../lib/chatArrival';
 import type { ChatChannel } from '../lib/chatTypes';
+import { isPanelShown } from '../lib/panelLayout';
 import { readPresence } from '../lib/presence';
 import { readSetting, writeSetting } from '../lib/settings';
 import * as cipher from '../lib/spaceCipher';
@@ -116,7 +117,7 @@ export function useWhispers({
             selfName: now.displayName,
             peers: readPresence().spacePresence.map((p) => p.peer),
             channel: now.screen(),
-            chatVisible: readSetting('chatVisible'),
+            chatVisible: isPanelShown('chat'),
             focused: document.hasFocus(),
             inRoom: false,
           };

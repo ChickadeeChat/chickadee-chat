@@ -2,20 +2,23 @@ import { Fragment, useCallback, useRef } from 'react';
 import { Columns2 } from 'lucide-react';
 import { PANEL_LABEL, clampSplitRatio } from '@chickadee/shared';
 import type { VisibleColumn } from '../lib/bentoLayout';
-import { dragSplit, popOutPanel, selectTab } from '../lib/panelLayout';
+import { dragSplit, frontPanel, popOutPanel, selectTab } from '../lib/panelLayout';
 import type { PanelId } from '../lib/sidePanels';
 import { SidePanel } from './SidePanel';
+import { UnreadBadge } from './UnreadBadge';
 
 interface BentoSlotViewProps {
   columns: VisibleColumn[];
   renderPanel: (panel: PanelId, embedded?: boolean) => React.ReactNode;
   onStartDrag?: (panel: PanelId, e: React.PointerEvent) => void;
+  unread?: Partial<Record<PanelId, number>>;
 }
 
 export function BentoSlotView({
   columns,
   renderPanel,
   onStartDrag,
+  unread,
 }: BentoSlotViewProps): React.JSX.Element | null {
   const splitRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
@@ -61,7 +64,7 @@ export function BentoSlotView({
 
         if (col.type === 'tabs') {
           return (
-            <SidePanel key={`tabs-${col.tabs.join('-')}`} panel={col.owner} column className="bento-slot bento-slot--tabs">
+            <SidePanel key={col.auto ? 'auto-tabs' : `tabs-${col.tabs.join('-')}`} panel={col.owner} column className="bento-slot bento-slot--tabs">
               <div className="bento-tabs" role="tablist">
                 <div className="bento-tabs__pills">
                   {col.tabs.map((tab) => (
@@ -71,24 +74,27 @@ export function BentoSlotView({
                       role="tab"
                       aria-selected={col.active === tab}
                       className={`bento-tab${col.active === tab ? ' bento-tab--active' : ''}`}
-                      onClick={() => selectTab(col.index, tab)}
+                      onClick={() => (col.auto ? frontPanel(tab) : selectTab(col.index, tab))}
                       onPointerDown={(e) => onStartDrag?.(tab, e)}
                     >
                       {PANEL_LABEL[tab]}
+                      <UnreadBadge count={unread?.[tab] ?? 0} />
                     </button>
                   ))}
                 </div>
-                <div className="bento-tabs__actions">
-                  <button
-                    type="button"
-                    className="bento-tab-popout"
-                    title={`Pop out ${col.active} into separate column`}
-                    aria-label={`Pop out ${col.active} into separate column`}
-                    onClick={() => popOutPanel(col.active)}
-                  >
-                    <Columns2 size={13} />
-                  </button>
-                </div>
+                {!col.auto && (
+                  <div className="bento-tabs__actions">
+                    <button
+                      type="button"
+                      className="bento-tab-popout"
+                      title={`Pop out ${col.active} into separate column`}
+                      aria-label={`Pop out ${col.active} into separate column`}
+                      onClick={() => popOutPanel(col.active)}
+                    >
+                      <Columns2 size={13} />
+                    </button>
+                  </div>
+                )}
               </div>
               {renderPanel(col.active, true)}
             </SidePanel>

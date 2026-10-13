@@ -56,7 +56,7 @@ import { isTextEntryTarget } from './lib/soundboardPositions';
 import { selectStage } from './lib/stageSelection';
 import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
-import { setOverlayWidth, startPanelLayout } from './lib/panelLayout';
+import { isPanelShown, setOverlayWidth, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -70,7 +70,7 @@ import { ChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
-import type { BentoDropAction } from './lib/bentoLayout';
+import { panelShown, type BentoDropAction } from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
 import type { ChatIdentity } from './lib/chatTypes';
 import { useWhisperCandidates } from './hooks/useWhisperCandidates';
@@ -199,7 +199,6 @@ export function App(): React.JSX.Element {
   const [spaceSetup, setSpaceSetup] = useState<'create' | 'join' | null>(null);
 
   const [compactMode, setCompactMode] = useSetting('compactMode');
-  const [soundboardPanelOpen, setSoundboardPanelOpen] = useSetting('soundboardPanelVisible');
   useVideoOptIn(signaling.setMirror);
   const videoSubscriptions = useVideoSubscriptions();
   const [createOpen, setCreateOpen] = useState(false);
@@ -236,11 +235,6 @@ export function App(): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
   const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
-  const [chatVisible, setChatVisible] = useSetting('chatVisible');
-  // Chat off wins over a remembered-open panel in the same render: the effect that
-  // closes it runs a frame later, and at launch the window would already have been
-  // widened for it.
-  const chatOpen = chatVisible && chatEnabled;
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
@@ -424,11 +418,11 @@ export function App(): React.JSX.Element {
 
   // Chat needs a Space, the soundboard a room; a key pressed without one would only persist a surprise for the next join.
   function toggleChat(): void {
-    if (hasSpace) setChatVisible(!chatVisible);
+    if (hasSpace) togglePanel('chat');
   }
 
   function toggleSoundboardPanel(): void {
-    if (inRoom) setSoundboardPanelOpen(!soundboardPanelOpen);
+    if (inRoom) togglePanel('soundboard');
   }
 
   // Before paint, so the first frame already has the sidebar's width and the dock's bounds.
@@ -437,6 +431,8 @@ export function App(): React.JSX.Element {
   const stageChat = usePanelLayout((layout) => layout.stageChat);
   const showCompactPanels = usePanelLayout((layout) => layout.compactPanels);
   const rail = usePanelLayout((layout) => layout.rail);
+  const chatShown = usePanelLayout((layout) => panelShown(layout.columns, 'chat'));
+  const soundboardShown = usePanelLayout((layout) => panelShown(layout.columns, 'soundboard'));
 
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
@@ -517,8 +513,8 @@ export function App(): React.JSX.Element {
   // rather than only hiding its toggle.
   useEffect(() => {
     if (chatEnabled) return;
-    if (readSetting('chatVisible')) setChatVisible(false);
-  }, [chatEnabled, setChatVisible]);
+    if (readSetting('chatVisible')) writeSetting('chatVisible', false);
+  }, [chatEnabled]);
 
   // A popover opened before reactions were switched off would still send them,
   // and each would float locally while reaching nobody.
@@ -532,8 +528,8 @@ export function App(): React.JSX.Element {
   // opens the panel while only the button is hidden, and would be shut at once.
   useEffect(() => {
     if (soundboardEnabled && soundboardButtonEnabled) return;
-    if (readSetting('soundboardPanelVisible')) setSoundboardPanelOpen(false);
-  }, [soundboardEnabled, soundboardButtonEnabled, setSoundboardPanelOpen]);
+    if (readSetting('soundboardPanelVisible')) writeSetting('soundboardPanelVisible', false);
+  }, [soundboardEnabled, soundboardButtonEnabled]);
 
   // Warm the TTS voice list only when something reads aloud, so the first spoken
   // message resolves the right voice. When off, skip the getVoices() call +
@@ -753,7 +749,7 @@ export function App(): React.JSX.Element {
         !isTextEntryTarget(document.activeElement)
       ) {
         e.preventDefault();
-        if (!chatOpen) setChatVisible(true);
+        if (!isPanelShown('chat')) showPanel('chat');
         requestAnimationFrame(() => {
           document.querySelector<HTMLTextAreaElement>('.chat-composer textarea')?.focus();
         });
@@ -762,7 +758,7 @@ export function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [escapeReserved, hasSpace, onboardingNeeded, chatEnabled, chatOpen, setChatVisible]);
+  }, [escapeReserved, hasSpace, onboardingNeeded, chatEnabled]);
 
   // Live name/color/avatar per userId, so a rename applies to old messages
   // rather than them keeping a receive-time snapshot forever.
@@ -810,10 +806,10 @@ export function App(): React.JSX.Element {
   const { openThread: openChatThread } = chat;
   const whisperTo = useCallback(
     (id: string) => {
-      setChatVisible(true);
+      showPanel('chat');
       openChatThread(threadKey([id], userId));
     },
-    [setChatVisible, openChatThread, userId],
+    [openChatThread, userId],
   );
   const menuPeer = userMenu && inRoom ? members.find((p) => p.userId === userMenu.userId) : undefined;
   const whisperableUserIds = useMemo(
@@ -866,10 +862,10 @@ export function App(): React.JSX.Element {
     >
       <TitleBar
         chatToggleVisible={chatEnabled}
-        chatOpen={chatOpen}
+        chatOpen={chatShown}
         chatUnreadCount={chat.unread}
         onToggleChat={toggleChat}
-        soundboardOpen={soundboardPanelOpen}
+        soundboardOpen={soundboardShown}
         onToggleSoundboard={toggleSoundboardPanel}
         soundboardToggleVisible={soundboardEnabled && soundboardButtonEnabled}
         inRoom={inRoom}
@@ -1049,7 +1045,7 @@ export function App(): React.JSX.Element {
 
         {columns.length > 0 && (
           <div className="panel-region">
-            <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} />
+            <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} unread={{ chat: chat.unread }} />
           </div>
         )}
 

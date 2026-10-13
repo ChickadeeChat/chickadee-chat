@@ -19,7 +19,7 @@ import {
   selectLayout,
   toWindowPx,
 } from './windowSize';
-import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, PANEL_MIN_WIDTH } from '@chickadee/shared';
+import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, SOUNDBOARD_MIN_WIDTH } from '@chickadee/shared';
 
 describe('anchoredX', () => {
   it('keeps x for a left sidebar and the right edge for a right one', () => {
@@ -55,14 +55,13 @@ describe('compactWidthFor', () => {
   });
 });
 
-describe('PANEL_MIN_WIDTH', () => {
-  // PANEL_MIN_WIDTH is the one floor for both modes, so full view must be able to
-  // honour it at its smallest: a 760 window, the 272 sidebar floor, the room
-  // at its floor and both panels open. Raise any of these and the panels would
-  // have to render below the minimum the dock and the divider drag enforce.
-  it('fits two minimum panels beside the room floor in the smallest full view', () => {
-    const panels = 2 * (PANEL_MIN_WIDTH + PANEL_GUTTER_PX);
-    expect(NORMAL_MIN_WIDTH - (COMPACT_WIDTH - 2 * PANEL_GUTTER_PX) - MIN_ROOM_WIDTH - panels).toBeGreaterThanOrEqual(0);
+describe('SOUNDBOARD_MIN_WIDTH', () => {
+  // The smallest full view: a 760 window, the 272 sidebar floor, the room at its
+  // floor. A soundboard column at its minimum must still fit beside it.
+  it('fits one soundboard column beside the room floor in the smallest full view', () => {
+    const panel = SOUNDBOARD_MIN_WIDTH + PANEL_GUTTER_PX;
+    const room = NORMAL_MIN_WIDTH - (COMPACT_WIDTH - 2 * PANEL_GUTTER_PX) - panel - 3 * PANEL_GUTTER_PX;
+    expect(room).toBeGreaterThanOrEqual(MIN_ROOM_WIDTH);
   });
 });
 

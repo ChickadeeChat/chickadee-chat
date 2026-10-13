@@ -3585,10 +3585,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    When the window is too narrow for what is open, the room gives way first and
    the panels second, with no JS: the room's flex-basis is 0, so its min-width
    (above) freezes it at its floor, and flex-shrink takes the rest from the
-   panels in proportion to their widths, down to PANEL_MIN_WIDTH. That is the
-   same floor a divider drag and the compact dock use, and the width each of two
-   panels gets in the smallest full view, so it holds in both modes without ever
-   clipping. Stored widths return once there is room. */
+   panels in proportion to their widths, toward each column's floor (its
+   --panel-min). Two columns that cannot fit at their floors are made ONE tab
+   group by the layout module, and a lone column that still cannot fit shares the
+   shortfall with the room: the module publishes both numbers (--panel-min on the
+   frame, --room-min-width). Stored widths return once there is room. */
 .side-panel {
   flex-grow: 0;
   flex-shrink: 1;
@@ -3597,7 +3598,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   max-height: 100%;
   min-height: 0 !important;
   width: calc(var(--panel-width, 280) * 1px);
-  min-width: calc(var(--panel-min-width, 112) * 1px);
+  min-width: calc(var(--panel-min, 112) * 1px);
   max-width: calc(var(--panel-max-width, 960) * 1px);
   margin: 0 !important;
   border-radius: var(--r-2);
@@ -4002,15 +4003,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   --chat-inset: var(--s-3);
   /* A whisper card's padding: what keeps its edge 8px in from the panel. */
   --chat-card-pad: calc(var(--chat-inset) - var(--s-2));
-  /* The panel's own font-size exists only so the compact query below, written in
-     em, scales with the chat text size; the zero-specificity reset hands children
-     back the size they inherited before, so nothing else changes. */
-  container: chat / inline-size;
-  font-size: var(--chat-text);
-}
-
-:where(.chat-panel) > * {
-  font-size: var(--fs-2);
 }
 
 .chat-panel--no-avatars {
@@ -6184,91 +6176,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--dim);
   opacity: 0.45;
   cursor: default;
-}
-
-/* Compact chat: ONE layout for a narrow panel, whether a small window squeezed it
-   or it was dragged there. 17.14em is 240px at the default 14px text (the panel's
-   font-size is the chat text size), so larger text, which runs out of room sooner,
-   switches at a wider panel. Switches instantly: it happens mid-drag, while the
-   text is re-flowing anyway. After every chat base rule on purpose, since a query
-   adds no specificity. A query cannot style its own container, hence --chat-indent
-   redeclared on the scroller, at the "Show avatars" off value. The hover toolbar
-   goes because it would cover the name line; right-click has all its actions. The
-   composer divider goes so its button row fits PANEL_MIN_WIDTH (112) exactly. */
-@container chat (max-width: 17.14em) {
-  .chat-panel__scroll {
-    --chat-indent: var(--s-2);
-  }
-
-  .chat-msg__avatar,
-  .chat-msg__actions,
-  .chat-jump-pill__label,
-  .chat-panel__drop-hint-label,
-  .chat-panel__input-divider {
-    display: none;
-  }
-
-  .chat-search {
-    flex-wrap: wrap;
-  }
-
-  /* A grid, not a wrapping flex row: a wrapped line breaks BEFORE it shrinks, so
-     a long name pushed its crown onto a line of its own instead of truncating. */
-  .chat-msg__head {
-    display: grid;
-    grid-template-columns: minmax(0, max-content) auto;
-    justify-content: start;
-    align-items: center;
-    row-gap: 0;
-  }
-
-  .chat-msg__time {
-    grid-column: 1 / -1;
-  }
-
-  .chat-msg__avatar ~ .chat-msg__name {
-    line-height: inherit;
-  }
-
-  .chat-search .search-field__wrap {
-    flex-basis: 100%;
-  }
-
-  /* Takes whatever the three buttons leave, so it truncates before they wrap. */
-  .chat-search__count {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Reply names hold their width in a wide panel so the excerpt truncates first;
-     here that pushed the cancel button out of the panel. */
-  .chat-reply__name {
-    flex-shrink: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-/* The composer stays one row below the compact width, wrapping the field onto its
-   own line only once it would show less than "Message…" (13.5em = 189px at 14px). */
-@container chat (max-width: 13.5em) {
-  .chat-panel__input-row {
-    flex-wrap: wrap;
-  }
-
-  .chat-panel__input-row textarea {
-    order: -1;
-    flex-basis: 100%;
-    padding-inline: var(--s-1);
-  }
-
-  .chat-panel__input-row .chat-panel__emoji-btn {
-    margin-left: auto;
-  }
 }
 
 /* ── Floating particles (chat reactions + soundboard notes) ─── */

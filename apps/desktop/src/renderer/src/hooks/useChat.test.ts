@@ -46,6 +46,8 @@ let writeSettings: typeof import('../lib/settings').writeSettings;
 let presence: typeof import('../lib/presence');
 let room: typeof import('../lib/currentRoom');
 let cipher: typeof import('../lib/spaceCipher');
+let stopLayout: () => void;
+let startPanelLayout: typeof import('../lib/panelLayout').startPanelLayout;
 
 beforeAll(async () => {
   window.chickadee = {
@@ -59,6 +61,7 @@ beforeAll(async () => {
   presence = await import('../lib/presence');
   room = await import('../lib/currentRoom');
   cipher = await import('../lib/spaceCipher');
+  startPanelLayout = (await import('../lib/panelLayout')).startPanelLayout;
 });
 
 const listeners = new Set<(msg: ServerMessage) => void>();
@@ -159,6 +162,7 @@ beforeEach(() => {
     activeSpaceId: SPACE,
     spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }],
   });
+  stopLayout = startPanelLayout();
   resetToasts();
   cipher.resetUndecryptable();
   vi.clearAllMocks();
@@ -170,6 +174,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  stopLayout();
   vi.restoreAllMocks();
 });
 

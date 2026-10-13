@@ -2,14 +2,13 @@ import {
   DEFAULT_PANEL_LAYOUT,
   PANEL_DEFAULT_WIDTH,
   PANEL_MAX_WIDTH,
-  PANEL_MIN_WIDTH,
   dockSidebarScale,
   plainDockWidth,
   sidebarCapFor,
   sidebarWidthFor,
   type PersistedSettings,
 } from '@chickadee/shared';
-import { applyDropAction, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
+import { applyDropAction, panelShown, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { readSetting, subscribeSetting, writeSetting, writeSettings } from './settings';
 import {
@@ -39,6 +38,8 @@ type Draft = Partial<
 
 const WIDTH_KEY = { chat: 'chatPanelWidth', soundboard: 'soundboardPanelWidth' } as const;
 
+const VISIBLE_KEY = { chat: 'chatVisible', soundboard: 'soundboardPanelVisible' } as const;
+
 const INPUTS = [
   'chatVisible',
   'chatEnabled',
@@ -52,6 +53,7 @@ const INPUTS = [
   'soundboardPanelWidth',
   'sidebarWidthScale',
   'sidebarMini',
+  'chatFontSize',
 ] as const;
 
 /** Settings a drag has changed but not yet saved. */
@@ -59,6 +61,8 @@ let draft: Draft = {};
 let dragStart = { chat: 0, soundboard: 0, roomWidth: 0 };
 /** CSS px the open overlay needs from the dock. */
 let overlayWidth = 0;
+/** The panel last brought forward; fronts the narrow window's transient tab group, which is never stored. */
+let front: PanelId | null = null;
 let layout = computeLayout(readInput());
 /** The dock main was last told of; undefined until the first sync. */
 let sentDock: string | undefined;
@@ -89,6 +93,8 @@ function readInput(): LayoutInput {
     sidebarScale: draft.sidebarWidthScale ?? readSetting('sidebarWidthScale'),
     sidebarMini: draft.sidebarMini ?? readSetting('sidebarMini'),
     windowWidth: window.innerWidth,
+    chatFontSize: readSetting('chatFontSize'),
+    front,
   };
 }
 
@@ -190,6 +196,7 @@ function onWindowWidth(px: number): void {
           dockWidth: cssWidth,
           sidebarWidth: layout.sidebarWidth,
           innerPanelsWidth: owners.reduce((sum, id) => sum + panelOuterWidth(layout.frames[id].width), 0),
+          floor: layout.frames[outer].floor,
         }),
       );
     } else {
@@ -219,7 +226,6 @@ function drag(patch: Draft, commit: boolean): void {
 export function startPanelLayout(): () => void {
   const root = document.documentElement.style;
   // styles.css clamps against the same numbers a divider drag does, not a copy of them.
-  root.setProperty('--panel-min-width', String(PANEL_MIN_WIDTH));
   root.setProperty('--panel-max-width', String(PANEL_MAX_WIDTH));
   publishSidebarWidth();
   publishRoomFloor();
@@ -279,6 +285,7 @@ export function dragDivider(panel: PanelId, deltaPx: number, commit: boolean): v
       deltaPx,
       roomWidth: dragStart.roomWidth,
       roomFloor: layout.roomFloor,
+      floor: layout.frames[panel].floor,
     });
   } else {
     // The dock has no room to pay, so its one divider shifts width between its
@@ -292,6 +299,8 @@ export function dragDivider(panel: PanelId, deltaPx: number, commit: boolean): v
       startLeftWidth: dragStart[inner],
       startRightWidth: dragStart[outer],
       deltaPx: -deltaPx,
+      leftFloor: layout.frames[inner].floor,
+      rightFloor: layout.frames[outer].floor,
     });
     patch[WIDTH_KEY[inner]] = next.leftWidth;
     patch[WIDTH_KEY[outer]] = next.rightWidth;
@@ -306,6 +315,32 @@ export function dropPanel(dragged: PanelId, target: PanelId, action: BentoDropAc
 
 export function selectTab(index: number, tab: PanelId): void {
   writeSetting('panelLayout', setActiveTab(storedLayout(), index, tab));
+}
+
+export function isPanelShown(panel: PanelId): boolean {
+  return panelShown(layout.columns, panel);
+}
+
+/** Opens `panel` and brings it forward in its tab group, in one write. */
+export function showPanel(panel: PanelId): void {
+  front = panel;
+  const cols = storedLayout();
+  const patch: Partial<PersistedSettings> = { [VISIBLE_KEY[panel]]: true };
+  const index = cols.findIndex((c) => c.type === 'tabs' && c.tabs.includes(panel) && c.active !== panel);
+  if (index >= 0) patch.panelLayout = setActiveTab(cols, index, panel);
+  writeSettings(patch);
+}
+
+/** Brings a tab of the transient group forward; the stored layout is untouched. */
+export function frontPanel(panel: PanelId): void {
+  front = panel;
+  refresh();
+}
+
+export function togglePanel(panel: PanelId): void {
+  // A panel behind another tab comes forward rather than closing.
+  if (isPanelShown(panel)) writeSetting(VISIBLE_KEY[panel], false);
+  else showPanel(panel);
 }
 
 export function popOutPanel(panel: PanelId): void {

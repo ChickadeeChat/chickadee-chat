@@ -51,7 +51,7 @@ export function SidePanel({
       {...rest}
       {...(column ? { 'data-bento-slot': '' } : { 'data-bento-panel': panel })}
       className={`${className ?? ''} side-panel${frame.fill ? ' side-panel--fill' : ''}`}
-      style={{ ...style, '--panel-width': frame.width } as React.CSSProperties}
+      style={{ ...style, '--panel-width': frame.width, '--panel-min': frame.min } as React.CSSProperties}
     >
       {frame.divider && (
         <div

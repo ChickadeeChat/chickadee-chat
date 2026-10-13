@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_PANEL_LAYOUT, SIDEBAR_BASE_WIDTH, SIDEBAR_MINI_WIDTH, type PersistedSettings, type SpaceInfo } from '@chickadee/shared';
+import { DEFAULT_PANEL_LAYOUT, SIDEBAR_BASE_WIDTH, SIDEBAR_MINI_WIDTH, SOUNDBOARD_MIN_WIDTH, type PanelColumn, type PersistedSettings, type SpaceInfo } from '@chickadee/shared';
 import { computeDockBounds, panelOuterWidth } from './sidePanels';
 
 /**
@@ -8,6 +8,10 @@ import { computeDockBounds, panelOuterWidth } from './sidePanels';
  * bridge out, with a recording bridge standing in for main.
  */
 
+const SIDE_BY_SIDE: PanelColumn[] = [
+  { type: 'single', panel: 'chat' },
+  { type: 'single', panel: 'soundboard' },
+];
 const SPACE: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [{ id: 'general', label: 'General', icon: 'hash' }] };
 
 type Bridge = Record<'setCompact' | 'setWindowWidth' | 'setOverlayExpand' | 'resetPosition', ReturnType<typeof vi.fn>> & {
@@ -67,8 +71,8 @@ const lastDock = (): { width: number; min: number; max: number; panelCount: numb
 
 describe('the dock', () => {
   it('docks the open panels in window px at the UI Scale, and leaves', async () => {
-    await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true, chatPanelWidth: 400, uiScale: 1.2 });
-    const css = computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: panelOuterWidth(400), outermostWidth: 280 });
+    await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true, chatPanelWidth: 400, uiScale: 1.2, panelLayout: SIDE_BY_SIDE });
+    const css = computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: panelOuterWidth(400), outermostWidth: 280, outermostFloor: SOUNDBOARD_MIN_WIDTH });
     expect(bridge.setCompact).toHaveBeenLastCalledWith(true, {
       width: Math.round(css.width * 1.2),
       min: Math.round(css.min * 1.2),
@@ -82,27 +86,27 @@ describe('the dock', () => {
   });
 
   it('trades width between its two panels, keeping its own, and saves both in one write', async () => {
-    await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true });
+    await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true, panelLayout: SIDE_BY_SIDE });
     const docked = lastDock();
     saves = [];
 
     layout.beginDividerDrag();
-    layout.dragDivider('soundboard', 50, false);
+    layout.dragDivider('soundboard', 40, false);
 
-    expect(lastDock()).toMatchObject({ width: docked.width, min: docked.min - 50, max: docked.max - 50 });
-    expect(layout.readPanelLayout().frames).toMatchObject({ chat: { width: 230 }, soundboard: { width: 330 } });
+    expect(lastDock()).toMatchObject({ width: docked.width, min: docked.min - 40, max: docked.max - 40 });
+    expect(layout.readPanelLayout().frames).toMatchObject({ chat: { width: 240 }, soundboard: { width: 320 } });
     const calls = bridge.setCompact.mock.calls.length;
 
-    layout.dragDivider('soundboard', 50, true);
+    layout.dragDivider('soundboard', 40, true);
 
-    expect(saves).toEqual([{ chatPanelWidth: 230, soundboardPanelWidth: 330 }]);
+    expect(saves).toEqual([{ chatPanelWidth: 240, soundboardPanelWidth: 320 }]);
     expect(bridge.setCompact).toHaveBeenCalledTimes(calls);
   });
 
   // Main already has a width the window reported, and at 120% a whole CSS px
   // cannot land on every window width, so the round trip must be exact.
   it("saves the width an OS edge drag implies, sends none of it back, and returns to it exactly", async () => {
-    await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true, uiScale: 1.2 });
+    await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true, uiScale: 1.2, panelLayout: SIDE_BY_SIDE });
     const docked = lastDock();
     const calls = bridge.setCompact.mock.calls.length;
 
@@ -228,6 +232,34 @@ describe('the panel columns', () => {
 
     expect(saves).toEqual([{ soundboardPanelVisible: false }]);
     expect(layout.readPanelLayout().columns[0]).toMatchObject({ type: 'single', panel: 'chat' });
+  });
+});
+
+describe("the narrow window's tab group", () => {
+  async function narrow(): Promise<void> {
+    await setup({ chatVisible: true, soundboardPanelVisible: true, panelLayout: SIDE_BY_SIDE });
+    vi.stubGlobal('innerWidth', 800);
+    window.dispatchEvent(new Event('resize'));
+    saves = [];
+  }
+
+  it('fronts the panel just shown, and writes no layout for it', async () => {
+    await narrow();
+    expect(layout.readPanelLayout().columns[0]).toMatchObject({ auto: true, active: 'chat' });
+
+    layout.showPanel('soundboard');
+
+    expect(layout.readPanelLayout().columns[0]).toMatchObject({ auto: true, active: 'soundboard' });
+    expect(saves.every((save) => !('panelLayout' in save))).toBe(true);
+  });
+
+  it('brings a tab forward without writing anything', async () => {
+    await narrow();
+
+    layout.frontPanel('soundboard');
+
+    expect(layout.readPanelLayout().columns[0]).toMatchObject({ auto: true, active: 'soundboard' });
+    expect(saves).toEqual([]);
   });
 });
 

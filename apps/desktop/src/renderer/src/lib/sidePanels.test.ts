@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { VisibleColumn } from './bentoLayout';
 import {
   clampPanelWidth,
+  columnFloor,
   computeDockBounds,
   computeLayout,
   dockWidthFor,
+  panelFloor,
   panelOuterWidth,
   resolveBalanceDivider,
   resolveDockEdge,
@@ -14,21 +17,27 @@ import {
   roomWidthFor,
 } from './sidePanels';
 import {
-  DEFAULT_PANEL_LAYOUT,
   MIN_ROOM_WIDTH,
   PANEL_DEFAULT_WIDTH,
   PANEL_GUTTER_PX,
   PANEL_MAX_WIDTH,
-  PANEL_MIN_WIDTH,
   SIDEBAR_BASE_WIDTH,
   SIDEBAR_MAX_SCALE,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MINI_WIDTH,
+  SOUNDBOARD_MIN_WIDTH,
   dockSidebarScale,
   plainDockWidth,
   sidebarCapFor,
   sidebarWidthFor,
+  type PanelColumn,
 } from '@chickadee/shared';
+
+/** Two single columns, chat nearest the stage. */
+const SIDE_BY_SIDE: PanelColumn[] = [
+  { type: 'single', panel: 'chat' },
+  { type: 'single', panel: 'soundboard' },
+];
 
 /** In a room, full view, both panels closed, the full sidebar. */
 const BASE: LayoutInput = {
@@ -37,13 +46,17 @@ const BASE: LayoutInput = {
   soundboardOpen: false,
   compact: false,
   hasSpace: true,
-  panelLayout: DEFAULT_PANEL_LAYOUT,
+  panelLayout: SIDE_BY_SIDE,
   chatWidth: PANEL_DEFAULT_WIDTH,
   soundboardWidth: PANEL_DEFAULT_WIDTH,
   sidebarScale: 1,
   sidebarMini: false,
   windowWidth: 1400,
+  chatFontSize: 14,
+  front: null,
 };
+
+const CHAT_FLOOR = panelFloor('chat', 14);
 
 describe('sidebarWidthFor', () => {
   it('is the rail whatever the stored scale', () => {
@@ -88,23 +101,47 @@ describe('resolveSidebarDrag', () => {
   });
 });
 
+describe('panelFloor / columnFloor', () => {
+  it('scales the chat floor with its text and keeps the soundboard at its own', () => {
+    expect(panelFloor('chat', 14)).toBeCloseTo(240, 10);
+    expect(panelFloor('chat', 24)).toBeCloseTo(411.43, 2);
+    expect(panelFloor('soundboard', 24)).toBe(SOUNDBOARD_MIN_WIDTH);
+  });
+
+  it('treats an unreadable font size as the default', () => {
+    for (const bad of [Number.NaN, 0, -3, Number.POSITIVE_INFINITY]) expect(panelFloor('chat', bad)).toBeCloseTo(240, 10);
+  });
+
+  it('is the widest floor of every panel the column shows', () => {
+    const base = { index: 0, owner: 'soundboard' } as const;
+    const tabs: VisibleColumn = { ...base, type: 'tabs', active: 'soundboard', tabs: ['soundboard', 'chat'] };
+    const split: VisibleColumn = { ...base, type: 'split', ratio: 0.5, top: 'soundboard', bottom: 'chat' };
+    const single: VisibleColumn = { ...base, type: 'single', panel: 'soundboard' };
+    expect(columnFloor(tabs, 14)).toBeCloseTo(240, 10);
+    expect(columnFloor(split, 14)).toBeCloseTo(240, 10);
+    expect(columnFloor(single, 14)).toBe(SOUNDBOARD_MIN_WIDTH);
+  });
+});
+
 describe('clampPanelWidth', () => {
   it('passes a width inside the range through, fractions included', () => {
-    expect(clampPanelWidth(340)).toBe(340);
-    expect(clampPanelWidth(333.5)).toBe(333.5);
+    expect(clampPanelWidth(340, SOUNDBOARD_MIN_WIDTH)).toBe(340);
+    expect(clampPanelWidth(333.5, SOUNDBOARD_MIN_WIDTH)).toBe(333.5);
   });
 
   it('clamps to the panel limits', () => {
-    expect(clampPanelWidth(10)).toBe(PANEL_MIN_WIDTH);
-    expect(clampPanelWidth(9999)).toBe(PANEL_MAX_WIDTH);
+    expect(clampPanelWidth(10, SOUNDBOARD_MIN_WIDTH)).toBe(SOUNDBOARD_MIN_WIDTH);
+    expect(clampPanelWidth(10, CHAT_FLOOR)).toBe(CHAT_FLOOR);
+    expect(clampPanelWidth(9999, SOUNDBOARD_MIN_WIDTH)).toBe(PANEL_MAX_WIDTH);
   });
 
   // "Unreadable" is not the same as "too small": answering a corrupt setting
   // with the narrowest panel allowed would silently shrink a panel nobody
   // touched.
   it('falls back to the DEFAULT for an unreadable value, not the floor', () => {
-    expect(clampPanelWidth(Number.NaN)).toBe(PANEL_DEFAULT_WIDTH);
-    expect(clampPanelWidth(Number.POSITIVE_INFINITY)).toBe(PANEL_DEFAULT_WIDTH);
+    expect(clampPanelWidth(Number.NaN, SOUNDBOARD_MIN_WIDTH)).toBe(PANEL_DEFAULT_WIDTH);
+    expect(clampPanelWidth(Number.POSITIVE_INFINITY, SOUNDBOARD_MIN_WIDTH)).toBe(PANEL_DEFAULT_WIDTH);
+    expect(clampPanelWidth(Number.NaN, panelFloor('chat', 24))).toBe(panelFloor('chat', 24));
   });
 });
 
@@ -137,8 +174,8 @@ describe('computeLayout', () => {
     const layout = computeLayout({ ...BASE, chatOpen: true, soundboardOpen: true });
     expect(layout.stageChat).toBe(false);
     expect(layout.columns.map((c) => [c.index, c.owner])).toEqual([[0, 'chat'], [1, 'soundboard']]);
-    expect(layout.frames.chat).toEqual({ width: PANEL_DEFAULT_WIDTH, fill: false, divider: true });
-    expect(layout.frames.soundboard).toEqual({ width: PANEL_DEFAULT_WIDTH, fill: false, divider: true });
+    expect(layout.frames.chat).toEqual({ width: PANEL_DEFAULT_WIDTH, floor: CHAT_FLOOR, min: CHAT_FLOOR, fill: false, divider: true });
+    expect(layout.frames.soundboard).toEqual({ width: PANEL_DEFAULT_WIDTH, floor: SOUNDBOARD_MIN_WIDTH, min: SOUNDBOARD_MIN_WIDTH, fill: false, divider: true });
     expect(layout.dock).toBeNull();
   });
 
@@ -170,10 +207,15 @@ describe('computeLayout', () => {
   // by the outermost, so it sits on the left.
   it("gives the dock one divider, on the outermost column's left, and lets that panel fill", () => {
     const layout = computeLayout({ ...BASE, compact: true, chatOpen: true, soundboardOpen: true, chatWidth: 400 });
-    expect(layout.frames.chat).toEqual({ width: 400, fill: false, divider: false });
-    expect(layout.frames.soundboard).toEqual({ width: PANEL_DEFAULT_WIDTH, fill: true, divider: true });
+    expect(layout.frames.chat).toMatchObject({ width: 400, fill: false, divider: false });
+    expect(layout.frames.soundboard).toMatchObject({ width: PANEL_DEFAULT_WIDTH, fill: true, divider: true });
     expect(layout.dock).toEqual({
-      ...computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: panelOuterWidth(400), outermostWidth: PANEL_DEFAULT_WIDTH }),
+      ...computeDockBounds({
+        sidebarWidth: SIDEBAR_BASE_WIDTH,
+        innerPanelsWidth: panelOuterWidth(400),
+        outermostWidth: PANEL_DEFAULT_WIDTH,
+        outermostFloor: SOUNDBOARD_MIN_WIDTH,
+      }),
       panelCount: 2,
     });
   });
@@ -189,7 +231,7 @@ describe('computeLayout', () => {
     });
     expect(layout.frames.chat).toMatchObject({ fill: true, divider: false });
     expect(layout.dock).toEqual({
-      ...computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: 0, outermostWidth: 400 }),
+      ...computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: 0, outermostWidth: 400, outermostFloor: CHAT_FLOOR }),
       panelCount: 1,
     });
   });
@@ -215,6 +257,58 @@ describe('computeLayout', () => {
     expect(computeLayout({ ...mini, compact: true, chatOpen: true }).rail).toBe(true);
     expect(computeLayout({ ...mini, hasSpace: false }).rail).toBe(false);
     expect(computeLayout({ ...BASE, sidebarScale: 1.5 }).sidebarWidth).toBe(SIDEBAR_BASE_WIDTH * 1.5);
+  });
+});
+
+describe('narrow windows', () => {
+  const both = { ...BASE, chatOpen: true, soundboardOpen: true };
+
+  // 904 - 272 - (240 + 8) - (112 + 8) - 24 = 240: the room exactly at its floor.
+  it('keeps two columns while they fit at their floors and merges them one pixel short', () => {
+    expect(computeLayout({ ...both, windowWidth: 904 }).columns).toHaveLength(2);
+    const merged = computeLayout({ ...both, windowWidth: 903 });
+    expect(merged.columns).toEqual([{ type: 'tabs', auto: true, tabs: ['chat', 'soundboard'], active: 'chat', index: -1, owner: 'chat' }]);
+  });
+
+  it('fronts the panel last brought forward', () => {
+    const at = { ...both, windowWidth: 800 };
+    expect(computeLayout({ ...at, front: 'soundboard' }).columns[0]).toMatchObject({ active: 'soundboard', owner: 'chat', auto: true });
+    const reversed = computeLayout({ ...at, panelLayout: [{ type: 'single', panel: 'soundboard' }, { type: 'single', panel: 'chat' }] });
+    expect(reversed.columns[0]).toMatchObject({ active: 'soundboard', owner: 'soundboard' });
+  });
+
+  it('never merges in the dock', () => {
+    expect(computeLayout({ ...both, compact: true, windowWidth: 300 }).columns).toHaveLength(2);
+  });
+
+  it("splits a lone column's shortfall equally with the room", () => {
+    const l = computeLayout({ ...BASE, chatOpen: true, windowWidth: 760 });
+    expect(l.roomFloor).toBeCloseTo(228, 10);
+    expect(l.frames.chat.min).toBeCloseTo(228, 10);
+    expect(l.frames.chat.floor).toBeCloseTo(CHAT_FLOOR, 10);
+  });
+
+  it("caps the room's give at what the control bar leaves, and the column pays the rest", () => {
+    const l = computeLayout({ ...BASE, chatOpen: true, chatFontSize: 24, windowWidth: 760 });
+    expect(l.roomFloor).toBe(148);
+    expect(l.frames.chat.min).toBeCloseTo(308, 0);
+  });
+
+  it('gives the room nothing beside the rail, whose bar needs all 356', () => {
+    const l = computeLayout({ ...BASE, chatOpen: true, chatFontSize: 24, sidebarMini: true, windowWidth: 760 });
+    expect(l.roomFloor).toBe(356);
+    expect(l.frames.chat.min).toBeCloseTo(308, 0);
+  });
+
+  it('leaves min at the floor when everything fits', () => {
+    const l = computeLayout({ ...BASE, chatOpen: true });
+    expect(l.frames.chat.min).toBe(l.frames.chat.floor);
+    expect(l.roomFloor).toBe(MIN_ROOM_WIDTH);
+  });
+
+  it("clamps a stored width to the column's floor, not the owner's alone", () => {
+    const l = computeLayout({ ...both, soundboardWidth: 150, panelLayout: [{ type: 'tabs', active: 'soundboard', tabs: ['soundboard', 'chat'] }] });
+    expect(l.frames.soundboard.width).toBeCloseTo(CHAT_FLOOR, 10);
   });
 });
 
@@ -265,7 +359,7 @@ describe('roomFloorFor', () => {
 });
 
 describe('resolveRoomDivider', () => {
-  const BASE = { startPanelWidth: PANEL_DEFAULT_WIDTH, roomWidth: 800, roomFloor: MIN_ROOM_WIDTH };
+  const BASE = { startPanelWidth: PANEL_DEFAULT_WIDTH, roomWidth: 800, roomFloor: MIN_ROOM_WIDTH, floor: SOUNDBOARD_MIN_WIDTH };
 
   it('stops at the given floor', () => {
     expect(resolveRoomDivider({ ...BASE, roomWidth: 400, roomFloor: 356, deltaPx: 500 })).toBe(PANEL_DEFAULT_WIDTH + 44);
@@ -278,7 +372,8 @@ describe('resolveRoomDivider', () => {
 
   it('stops at the panel limits', () => {
     expect(resolveRoomDivider({ ...BASE, roomWidth: 5000, deltaPx: 5000 })).toBe(PANEL_MAX_WIDTH);
-    expect(resolveRoomDivider({ ...BASE, deltaPx: -5000 })).toBe(PANEL_MIN_WIDTH);
+    expect(resolveRoomDivider({ ...BASE, deltaPx: -5000 })).toBe(SOUNDBOARD_MIN_WIDTH);
+    expect(resolveRoomDivider({ ...BASE, floor: CHAT_FLOOR, deltaPx: -5000 })).toBeCloseTo(CHAT_FLOOR, 10);
   });
 
   // The room is the elastic column, so growing the panel eats it. Without this
@@ -302,16 +397,17 @@ describe('resolveRoomDivider', () => {
 });
 
 describe('resolveBalanceDivider', () => {
+  const FLOORS = { leftFloor: SOUNDBOARD_MIN_WIDTH, rightFloor: SOUNDBOARD_MIN_WIDTH };
   const total = (r: { leftWidth: number; rightWidth: number }): number => r.leftWidth + r.rightWidth;
 
   it('shifts width from one panel to the other, conserving the total', () => {
-    const r = resolveBalanceDivider({ startLeftWidth: 280, startRightWidth: 280, deltaPx: 60 });
+    const r = resolveBalanceDivider({ ...FLOORS, startLeftWidth: 280, startRightWidth: 280, deltaPx: 60 });
     expect(r).toEqual({ leftWidth: 340, rightWidth: 220 });
     expect(total(r)).toBe(560);
   });
 
   it('works in the other direction too', () => {
-    const r = resolveBalanceDivider({ startLeftWidth: 420, startRightWidth: 420, deltaPx: -100 });
+    const r = resolveBalanceDivider({ ...FLOORS, startLeftWidth: 420, startRightWidth: 420, deltaPx: -100 });
     expect(r).toEqual({ leftWidth: 320, rightWidth: 520 });
   });
 
@@ -320,24 +416,24 @@ describe('resolveBalanceDivider', () => {
   // and the room would jump.
   it('conserves the total when the left panel maxes out', () => {
     const start = PANEL_MAX_WIDTH - 30;
-    const r = resolveBalanceDivider({ startLeftWidth: start, startRightWidth: start, deltaPx: 500 });
+    const r = resolveBalanceDivider({ ...FLOORS, startLeftWidth: start, startRightWidth: start, deltaPx: 500 });
     expect(r.leftWidth).toBe(PANEL_MAX_WIDTH);
     expect(total(r)).toBe(2 * start);
   });
 
   it('conserves the total when the right panel bottoms out', () => {
-    const r = resolveBalanceDivider({ startLeftWidth: 300, startRightWidth: 240, deltaPx: 500 });
-    expect(r.rightWidth).toBe(PANEL_MIN_WIDTH);
+    const r = resolveBalanceDivider({ ...FLOORS, startLeftWidth: 300, startRightWidth: 240, deltaPx: 500 });
+    expect(r.rightWidth).toBe(SOUNDBOARD_MIN_WIDTH);
     expect(total(r)).toBe(540);
   });
 
   // The floor is below the default width on purpose, so two freshly-opened
   // panels still have slack to shift between them.
   it('can shift both ways from two default-width panels', () => {
-    const start = { startLeftWidth: PANEL_DEFAULT_WIDTH, startRightWidth: PANEL_DEFAULT_WIDTH };
+    const start = { ...FLOORS, startLeftWidth: PANEL_DEFAULT_WIDTH, startRightWidth: PANEL_DEFAULT_WIDTH };
     expect(resolveBalanceDivider({ ...start, deltaPx: 70 }).leftWidth).toBe(350);
     expect(resolveBalanceDivider({ ...start, deltaPx: -70 }).leftWidth).toBe(210);
-    expect(resolveBalanceDivider({ ...start, deltaPx: -500 }).leftWidth).toBe(PANEL_MIN_WIDTH);
+    expect(resolveBalanceDivider({ ...start, deltaPx: -500 }).leftWidth).toBe(SOUNDBOARD_MIN_WIDTH);
   });
 });
 
@@ -351,18 +447,18 @@ describe('dockWidthFor / resolveDockEdge', () => {
   });
 
   it('gives the whole change to the outermost panel', () => {
-    expect(resolveDockEdge({ dockWidth: 880, sidebarWidth: 280, innerPanelsWidth: 288 })).toBe(296);
+    expect(resolveDockEdge({ floor: SOUNDBOARD_MIN_WIDTH, dockWidth: 880, sidebarWidth: 280, innerPanelsWidth: 288 })).toBe(296);
   });
 
   it('handles the single-panel dock', () => {
-    expect(resolveDockEdge({ dockWidth: 592, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(296);
+    expect(resolveDockEdge({ floor: SOUNDBOARD_MIN_WIDTH, dockWidth: 592, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(296);
   });
 
   it('clamps to the panel limits rather than following the dock past them', () => {
-    expect(resolveDockEdge({ dockWidth: 400, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(
-      PANEL_MIN_WIDTH,
+    expect(resolveDockEdge({ floor: SOUNDBOARD_MIN_WIDTH, dockWidth: 400, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(
+      SOUNDBOARD_MIN_WIDTH,
     );
-    expect(resolveDockEdge({ dockWidth: 4000, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(
+    expect(resolveDockEdge({ floor: SOUNDBOARD_MIN_WIDTH, dockWidth: 4000, sidebarWidth: 280, innerPanelsWidth: 0 })).toBe(
       PANEL_MAX_WIDTH,
     );
   });
@@ -374,7 +470,7 @@ describe('dockWidthFor / resolveDockEdge', () => {
     const sidebar = 280;
     const soundboard = 360;
     expect(
-      resolveDockEdge({
+      resolveDockEdge({ floor: SOUNDBOARD_MIN_WIDTH,
         dockWidth: dockWidthFor(sidebar, panelOuterWidth(soundboard)),
         sidebarWidth: sidebar,
         innerPanelsWidth: 0,
@@ -383,7 +479,7 @@ describe('dockWidthFor / resolveDockEdge', () => {
 
     const chat = panelOuterWidth(330);
     expect(
-      resolveDockEdge({
+      resolveDockEdge({ floor: SOUNDBOARD_MIN_WIDTH,
         dockWidth: dockWidthFor(sidebar, chat + panelOuterWidth(soundboard)),
         sidebarWidth: sidebar,
         innerPanelsWidth: chat,
@@ -397,10 +493,10 @@ describe('dockWidthFor / resolveDockEdge', () => {
     const toWindowPx = (css: number, scale: number): number => Math.round(css * scale);
     for (const scale of [1.1, 1.2, 1.3, 1.4, 1.5]) {
       for (const [sidebarWidth, innerPanelsWidth] of [[280, 0], [280 * 1.37, panelOuterWidth(400)], [SIDEBAR_MINI_WIDTH, 0]] as const) {
-        const { min, max } = computeDockBounds({ sidebarWidth, innerPanelsWidth, outermostWidth: PANEL_DEFAULT_WIDTH });
+        const { min, max } = computeDockBounds({ outermostFloor: SOUNDBOARD_MIN_WIDTH, sidebarWidth, innerPanelsWidth, outermostWidth: PANEL_DEFAULT_WIDTH });
         for (let px = toWindowPx(min, scale); px <= toWindowPx(max, scale); px++) {
-          const outermostWidth = resolveDockEdge({ dockWidth: px / scale, sidebarWidth, innerPanelsWidth });
-          expect(toWindowPx(computeDockBounds({ sidebarWidth, innerPanelsWidth, outermostWidth }).width, scale)).toBe(px);
+          const outermostWidth = resolveDockEdge({ floor: SOUNDBOARD_MIN_WIDTH, dockWidth: px / scale, sidebarWidth, innerPanelsWidth });
+          expect(toWindowPx(computeDockBounds({ outermostFloor: SOUNDBOARD_MIN_WIDTH, sidebarWidth, innerPanelsWidth, outermostWidth }).width, scale)).toBe(px);
         }
       }
     }
@@ -409,15 +505,15 @@ describe('dockWidthFor / resolveDockEdge', () => {
 
 describe('computeDockBounds', () => {
   it('sizes the dock from its panels, the inner one fixed at every width', () => {
-    expect(computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: 0, outermostWidth: 300 })).toEqual({
+    expect(computeDockBounds({ outermostFloor: SOUNDBOARD_MIN_WIDTH, sidebarWidth: 280, innerPanelsWidth: 0, outermostWidth: 300 })).toEqual({
       width: 280 + 308 + 8,
-      min: 280 + (PANEL_MIN_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
+      min: 280 + (SOUNDBOARD_MIN_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
       max: 280 + (PANEL_MAX_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
     });
     const inner = panelOuterWidth(330);
-    expect(computeDockBounds({ sidebarWidth: 280, innerPanelsWidth: inner, outermostWidth: 250 })).toEqual({
+    expect(computeDockBounds({ outermostFloor: SOUNDBOARD_MIN_WIDTH, sidebarWidth: 280, innerPanelsWidth: inner, outermostWidth: 250 })).toEqual({
       width: 280 + inner + 258 + 8,
-      min: 280 + inner + (PANEL_MIN_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
+      min: 280 + inner + (SOUNDBOARD_MIN_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
       max: 280 + inner + (PANEL_MAX_WIDTH + PANEL_GUTTER_PX) + PANEL_GUTTER_PX,
     });
   });
@@ -426,19 +522,19 @@ describe('computeDockBounds', () => {
   // squeezing the panels below the minimum the divider drag enforces.
   it('fits every panel at its minimum, with a gutter on each of the n+1 seams', () => {
     for (const n of [1, 2]) {
-      const { min } = computeDockBounds({
+      const { min } = computeDockBounds({ outermostFloor: SOUNDBOARD_MIN_WIDTH,
         sidebarWidth: 280,
-        innerPanelsWidth: (n - 1) * panelOuterWidth(PANEL_MIN_WIDTH),
-        outermostWidth: PANEL_MIN_WIDTH,
+        innerPanelsWidth: (n - 1) * panelOuterWidth(SOUNDBOARD_MIN_WIDTH),
+        outermostWidth: SOUNDBOARD_MIN_WIDTH,
       });
-      expect(min).toBe(280 + n * PANEL_MIN_WIDTH + PANEL_GUTTER_PX * (n + 1));
+      expect(min).toBe(280 + n * SOUNDBOARD_MIN_WIDTH + PANEL_GUTTER_PX * (n + 1));
     }
   });
 
   it('takes the outermost panel exactly to its limits at either end of the range', () => {
     const panels = { sidebarWidth: 280, innerPanelsWidth: panelOuterWidth(330) };
-    const { min, max } = computeDockBounds({ ...panels, outermostWidth: 300 });
-    expect(resolveDockEdge({ ...panels, dockWidth: min })).toBe(PANEL_MIN_WIDTH);
-    expect(resolveDockEdge({ ...panels, dockWidth: max })).toBe(PANEL_MAX_WIDTH);
+    const { min, max } = computeDockBounds({ outermostFloor: SOUNDBOARD_MIN_WIDTH, ...panels, outermostWidth: 300 });
+    expect(resolveDockEdge({ floor: SOUNDBOARD_MIN_WIDTH, ...panels, dockWidth: min })).toBe(SOUNDBOARD_MIN_WIDTH);
+    expect(resolveDockEdge({ floor: SOUNDBOARD_MIN_WIDTH, ...panels, dockWidth: max })).toBe(PANEL_MAX_WIDTH);
   });
 });

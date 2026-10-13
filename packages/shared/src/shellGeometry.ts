@@ -17,15 +17,11 @@ export const PANEL_GUTTER_PX = 8;
 /** The room's floor, for both the divider drag and the flex layout. */
 export const MIN_ROOM_WIDTH = 240;
 
-/**
- * The ONE absolute panel minimum: the divider drag, the compact dock's floor and
- * the CSS min-width in both modes. Derived, not chosen: it is what each of two
- * panels gets in the smallest full view (760 window - 272 sidebar - MIN_ROOM_WIDTH
- * - two gutters = 232, halved = 116; 112 keeps the 4px/8px grid), so no full-view
- * layout ever has to go below it. A drag minimum above what full view can honour is how the dock and
- * full view ended up with two different floors.
- */
-export const PANEL_MIN_WIDTH = 112;
+/** A single-column soundboard, the one panel still useful this narrow; 112 keeps the 4px/8px grid. */
+export const SOUNDBOARD_MIN_WIDTH = 112;
+
+/** 240px at the default 14px chat text, the narrowest the chat's one layout holds; scaled with the text because larger text runs out of room sooner. */
+export const CHAT_MIN_WIDTH_PER_TEXT_PX = 240 / 14;
 
 // A sanity bound, not a layout need: in full view the room's floor stops a drag first.
 export const PANEL_MAX_WIDTH = 960;
@@ -91,10 +87,8 @@ export type PanelColumn =
   | { type: 'split'; ratio: number; top: PanelId; bottom: PanelId }
   | { type: 'tabs'; active: PanelId; tabs: PanelId[] };
 
-export const DEFAULT_PANEL_LAYOUT: PanelColumn[] = [
-  { type: 'single', panel: 'chat' },
-  { type: 'single', panel: 'soundboard' },
-];
+// Tabs, not side by side: two columns at the default window put the stage at its floor.
+export const DEFAULT_PANEL_LAYOUT: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
 
 export const MIN_SPLIT_RATIO = 0.2;
 export const MAX_SPLIT_RATIO = 0.8;

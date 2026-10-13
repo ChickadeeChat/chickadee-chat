@@ -10,8 +10,8 @@ import {
   PANEL_DEFAULT_WIDTH,
   PANEL_GUTTER_PX,
   PANEL_MAX_WIDTH,
-  PANEL_MIN_WIDTH,
   SIDEBAR_BASE_WIDTH,
+  SOUNDBOARD_MIN_WIDTH,
   TITLE_BAR_HEIGHT,
 } from '@chickadee/shared';
 import { overlayDockWidth, type OpenOverlays, type OverlayId } from './overlays';
@@ -48,7 +48,7 @@ describe('CSS literals the shell geometry mirrors', () => {
   it('the pre-script room floor', () => expect(fallback(decl(styles, '.room-column', 'min-width'))).toBe(MIN_ROOM_WIDTH));
   it('the pre-script panel width and bounds', () => {
     expect(fallback(decl(styles, '.side-panel', 'width'))).toBe(PANEL_DEFAULT_WIDTH);
-    expect(fallback(decl(styles, '.side-panel', 'min-width'))).toBe(PANEL_MIN_WIDTH);
+    expect(fallback(decl(styles, '.side-panel', 'min-width'))).toBe(SOUNDBOARD_MIN_WIDTH);
     expect(fallback(decl(styles, '.side-panel', 'max-width'))).toBe(PANEL_MAX_WIDTH);
   });
   it('a plain modal overlay docks at the modal width plus both scrim gutters', () => {
