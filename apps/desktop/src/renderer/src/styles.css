@@ -2587,9 +2587,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Row tiles (voice tiles in the single-column room, 2+ people): avatar left, name
    and one status line beside it, controls on the right. Last in the tile section
-   on purpose: the small-tier query above still fires in a row (rows are under 176px
-   tall) and a query adds no specificity. Camera tiles and the filmstrip keep their
-   own layouts. */
+   on purpose: the small-tier query above also fires in a short row, and a query adds
+   no specificity. Camera tiles and the filmstrip keep their own layouts. */
 @container room (max-width: 300px) {
   .grid:not([data-count='1']) > .tile:not(.tile--video) {
     --row-text-left: calc(var(--inset) + 48px + var(--s-3));
@@ -2603,7 +2602,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     --row-conn: 0;
     --row-watch: 0;
     --row-live: 0;
-    --row-text-max: calc(100% - var(--row-text-left) - var(--inset) - (var(--row-mute) + var(--row-conn) + var(--row-watch) + var(--row-live)) * var(--row-slot));
+    --row-text-right: calc(var(--inset) + (var(--row-mute) + var(--row-conn) + var(--row-watch) + var(--row-live)) * var(--row-slot));
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video):is(:hover, :focus-within):has(.tile__mute),
@@ -2621,6 +2620,23 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
   .grid:not([data-count='1']) > .tile:not(.tile--video):has(.tile__live) {
     --row-live: 1;
+  }
+
+  /* The row's own 48px avatar column: a tall row (few people, tall window) misses the small tier that would size it. */
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__avatar.avatar--lg {
+    width: 48px;
+    height: 48px;
+    font-size: var(--fs-3);
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__avatar-mute {
+    min-width: 24px;
+    height: 24px;
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__avatar-mute svg {
+    width: 12px;
+    height: 12px;
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__live {
@@ -2648,7 +2664,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     top: calc(50% - var(--row-block-h) / 2);
     left: var(--row-text-left);
     transform: none;
-    max-width: var(--row-text-max);
+    max-width: calc(100% - var(--row-text-left) - var(--row-text-right));
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__badge-name {
@@ -2660,7 +2676,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     top: calc(50% - var(--row-block-h) / 2 + var(--row-name-h) + var(--s-1));
     left: var(--row-text-left);
     transform: none;
-    max-width: var(--row-text-max);
+    max-width: calc(100% - var(--row-text-left) - var(--row-text-right));
     text-align: left;
     text-wrap: nowrap;
     white-space: nowrap;
@@ -2699,10 +2715,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   /* 8 rows in the minimum window's ~396px room are ~42px, under the 64px a 48px
      avatar needs: take the sidebar USERS row's anatomy (32px avatar, name only). */
   @container tile (max-height: 63px) {
-    .grid:not([data-count='1']) > .tile:not(.tile--video) {
-      --row-text-left: calc(var(--inset) + 32px + var(--s-2));
-    }
-
     .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__avatar.avatar--lg {
       width: 32px;
       height: 32px;
@@ -2713,7 +2725,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
       bottom: calc(-1 * var(--s-1) - 2px);
     }
 
+    /* On the badge, not the tile: a container query cannot style its own container. */
     .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__badge {
+      --row-text-left: calc(var(--inset) + 32px + var(--s-2));
       top: calc(50% - var(--row-name-h) / 2);
     }
 
