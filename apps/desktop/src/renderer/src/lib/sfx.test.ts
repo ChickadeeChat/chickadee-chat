@@ -123,7 +123,7 @@ describe('playCue under Do Not Disturb', () => {
   });
 
   it('does not silence anything while idle or online', () => {
-    for (const status of ['online', 'idle'] as const) {
+    for (const status of ['online', 'away'] as const) {
       writeSetting('status', status);
       for (const cue of SILENCED) expect(playCue(cue), `${cue} while ${status}`).toBe(true);
     }

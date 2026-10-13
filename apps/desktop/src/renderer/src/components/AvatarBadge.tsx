@@ -16,7 +16,7 @@ export function AvatarBadge({
   name: string;
   initial: string;
   color: string;
-  status: 'online' | 'idle' | 'dnd' | 'offline';
+  status: 'online' | 'away' | 'dnd' | 'offline';
   size?: 'sm' | 'md' | 'lg';
 }): React.JSX.Element {
   return (

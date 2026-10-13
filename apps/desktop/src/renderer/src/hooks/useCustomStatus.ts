@@ -61,7 +61,7 @@ export function useOwnCustomStatus(): {
  * structural rather than a convention App.tsx has to remember.
  *
  * Every half is read from the settings store and set on the Local Peer from it,
- * so whoever writes it reaches the room: the pickers, auto-idle, the expiry
+ * so whoever writes it reaches the room: the pickers, auto-away, the expiry
  * below, Reset and Import.
  *
  * `windowFocused` is an input purely so the expiry check can re-run on focus

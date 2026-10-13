@@ -12,7 +12,7 @@ import {
   DEFAULT_ICE_SERVERS,
   MAX_PEERS_HYBRID,
 } from '@chickadee/shared';
-import { useAutoIdle } from './hooks/useAutoIdle';
+import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
 import { deleteSpace, setSpaceSwitch } from './lib/spaces';
@@ -406,7 +406,7 @@ export function App(): React.JSX.Element {
   // live in one hook because they ride one `status-state` message and must
   // never be sent apart. Also owns the local-only expiry auto-clear.
   const { selfStatus, applyStatus, customStatus } = useCustomStatus(signaling.setMirror, windowFocused);
-  useAutoIdle(selfStatus, applyStatus);
+  useAutoAway(selfStatus, applyStatus);
 
   async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
     const result = await addSpace(val, action, customSignalingUrl, joinSecret, bannerDataUrl);

@@ -107,7 +107,7 @@ export function ProfileTab({ isOwner }: ProfileTabProps): React.JSX.Element {
 
       <SettingsCard id="section-presence" wide>
         <SelectRow
-          row={ROWS.autoIdleMinutes}
+          row={ROWS.autoAwayMinutes}
           options={[
             { value: 0, label: 'Never' },
             { value: 5, label: 'After 5 minutes' },

@@ -77,12 +77,12 @@ describe('useCustomStatus — sending both halves together', () => {
 
   it('sends the current enum alongside a new custom status', () => {
     const { send, result } = setup();
-    act(() => result.current.applyStatus('idle'));
+    act(() => result.current.applyStatus('away'));
     send.mockClear();
     act(() => result.current.applyCustomStatus(STATUS, null));
     expect(send).toHaveBeenCalledWith({
       type: 'status-state',
-      status: 'idle',
+      status: 'away',
       customStatus: STATUS,
     });
   });
@@ -122,13 +122,13 @@ describe('useCustomStatus — writes from outside the hook', () => {
 
   it('Import reaches the live custom status and the room', () => {
     const { send, result } = setup();
-    act(() => result.current.applyStatus('idle'));
+    act(() => result.current.applyStatus('away'));
     send.mockClear();
 
     act(() => writeSettings(readSettingsBackup(backup({ customStatusEmoji: GAMEPAD, customStatusText: 'ranked' }))!));
     expect(result.current.customStatus).toEqual(STATUS);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith({ type: 'status-state', status: 'idle', customStatus: STATUS });
+    expect(send).toHaveBeenCalledWith({ type: 'status-state', status: 'away', customStatus: STATUS });
   });
 });
 

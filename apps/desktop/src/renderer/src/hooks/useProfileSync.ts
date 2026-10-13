@@ -35,7 +35,7 @@ export interface SelfUser {
   initial: string;
   color: string;
   avatarUrl: string | null;
-  status: 'online' | 'idle' | 'dnd';
+  status: 'online' | 'away' | 'dnd';
 }
 
 /** Our own entry as the sidebar draws it. */

@@ -37,8 +37,8 @@
 
   /* Status */
   --online: #5fb81f;
-  /* Idle is clearly YELLOW — #ffa400 read as a second accent next to blaze */
-  --idle: #ffc400;
+  /* Away is clearly YELLOW — #ffa400 read as a second accent next to blaze */
+  --away: #ffc400;
   --offline: #b5b0a8;
 
   /* Authority badges — Space Owner gold / Room Moderator silver */

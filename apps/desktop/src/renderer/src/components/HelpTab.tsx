@@ -18,7 +18,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
       ['Push-to-talk', 'Click Voice in the control bar to switch, then set a key in Settings → Keybindings. No key is set by default.'],
       ['Hotkeys anywhere', 'Push-to-talk, mute and deafen keys work in-game and while minimized. Pick keys your games don’t use.'],
       ['Someone too loud?', 'Right-click their name or hover their tile to set their volume (0–200%) or mute them just for you.'],
-      ['Status', 'Click your avatar at the bottom of the sidebar to go Idle, Do Not Disturb or set a custom status.'],
+      ['Status', 'Click your avatar at the bottom of the sidebar to go Away, Do Not Disturb or set a custom status.'],
     ],
   },
   {

@@ -301,14 +301,14 @@ check('C does not receive its own voice-state', !c.events.some((ev) => ev.type =
 
 // Presence status — the one space-wide mirror that broadcasts a DELTA
 // (space-peer-status) rather than the whole Peer via space-peer-update. Status
-// flips automatically on idle, so carrying the full presence for it re-fanned
+// flips automatically when away, so carrying the full presence for it re-fanned
 // every member's avatar across the Space on a timer.
 c.events.length = 0;
 a.events.length = 0;
 d.events.length = 0;
-c.ws.send(JSON.stringify({ type: 'status-state', status: 'idle' }));
+c.ws.send(JSON.stringify({ type: 'status-state', status: 'away' }));
 await wait(200);
-const cStatus = (ev) => ev.type === 'space-peer-status' && ev.userId === 'uid-Charlie' && ev.status === 'idle';
+const cStatus = (ev) => ev.type === 'space-peer-status' && ev.userId === 'uid-Charlie' && ev.status === 'away';
 check('A receives C space-peer-status delta', a.events.some(cStatus));
 check('D receives C space-peer-status delta', d.events.some(cStatus));
 check(
@@ -317,7 +317,7 @@ check(
 );
 check(
   'room members still receive the room-scoped status-state mirror',
-  a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.status === 'idle'),
+  a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.status === 'away'),
 );
 
 // Custom status rides the SAME status-state / space-peer-status pair as the

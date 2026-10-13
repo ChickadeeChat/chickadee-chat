@@ -123,14 +123,14 @@ describe('PEER_MIRRORS', () => {
   });
 
   it('each delta builder names its OWN message type and reads its OWN fields', () => {
-    const peer = { userId: 'u1', status: 'idle', customStatus: null, soundboardClips: [{ hash: 'h' }], sharedFolder: true, whispersOff: true, whisperKey: 'k' };
+    const peer = { userId: 'u1', status: 'away', customStatus: null, soundboardClips: [{ hash: 'h' }], sharedFolder: true, whispersOff: true, whisperKey: 'k' };
     const build = (type: PeerMirrorType): Record<string, unknown> =>
       (PEER_MIRRORS[type].delta as (id: string, p: unknown) => Record<string, unknown>)('u1', peer);
 
     expect(build('status-state')).toEqual({
       type: 'space-peer-status',
       userId: 'u1',
-      status: 'idle',
+      status: 'away',
       customStatus: null,
     });
     expect(build('soundboard-manifest-state')).toEqual({

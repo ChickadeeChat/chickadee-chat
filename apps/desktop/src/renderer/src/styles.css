@@ -1387,8 +1387,8 @@
 }
 
 
-.presence-dot--idle {
-  background: var(--idle);
+.presence-dot--away {
+  background: var(--away);
 }
 
 .presence-dot--offline {
@@ -2249,7 +2249,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: 32px;
   background: color-mix(in srgb, var(--float) 96%, transparent);
   border-radius: var(--r-1);
-  color: var(--idle);
+  color: var(--away);
 }
 
 .tile__conn--lost {

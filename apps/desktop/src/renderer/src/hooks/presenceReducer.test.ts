@@ -151,9 +151,9 @@ describe('applyPresenceUpdate', () => {
       ...BASE_STATE,
       peers: [makePeer({ id: 'b', customStatus: { emoji: '', text: 'brb' } })],
     };
-    const next = applyPresenceUpdate(start, { type: 'status-state', from: 'b', status: 'idle' } as ServerMessage);
+    const next = applyPresenceUpdate(start, { type: 'status-state', from: 'b', status: 'away' } as ServerMessage);
     expect(next.peers[0].customStatus).toBeNull();
-    expect(next.peers[0].status).toBe('idle');
+    expect(next.peers[0].status).toBe('away');
   });
 
   it('avatar-state updates only the addressed peer and only its avatar', () => {
@@ -421,11 +421,11 @@ describe('applyPresenceUpdate — space presence deltas', () => {
     const next = applyPresenceUpdate(stateWith(peer), {
       type: 'space-peer-status',
       userId: 'uid-a',
-      status: 'idle',
+      status: 'away',
       customStatus: { emoji: '', text: 'brb' },
     } as ServerMessage);
     const patched = next.spacePresence[0].peer;
-    expect(patched.status).toBe('idle');
+    expect(patched.status).toBe('away');
     expect(patched.customStatus).toEqual({ emoji: '', text: 'brb' });
     // The load-bearing half: a delta must never clobber what the full-update
     // path just delivered, which is the whole reason it patches rather than
@@ -449,7 +449,7 @@ describe('applyPresenceUpdate — space presence deltas', () => {
   });
 
   it('a shared-folder delta patches only the flag', () => {
-    const peer = makePeer({ id: 'a', avatarDataUrl: 'data:image/webp;base64,AAA', status: 'idle' });
+    const peer = makePeer({ id: 'a', avatarDataUrl: 'data:image/webp;base64,AAA', status: 'away' });
     const next = applyPresenceUpdate(stateWith(peer), {
       type: 'space-peer-shared-folder',
       userId: 'uid-a',
@@ -457,22 +457,22 @@ describe('applyPresenceUpdate — space presence deltas', () => {
     } as ServerMessage);
     const patched = next.spacePresence[0].peer;
     expect(patched.sharedFolder).toBe(true);
-    expect(patched.status).toBe('idle');
+    expect(patched.status).toBe('away');
     expect(patched.avatarDataUrl).toBe('data:image/webp;base64,AAA');
   });
 
   it('a whispers delta patches only the flag and the key', () => {
-    const peer = makePeer({ id: 'a', status: 'idle' });
+    const peer = makePeer({ id: 'a', status: 'away' });
     const next = applyPresenceUpdate(stateWith(peer), { type: 'space-peer-whispers', userId: 'uid-a', off: true, key: 'k' } as ServerMessage);
     expect(next.spacePresence[0].peer.whispersOff).toBe(true);
     expect(next.spacePresence[0].peer.whisperKey).toBe('k');
-    expect(next.spacePresence[0].peer.status).toBe('idle');
+    expect(next.spacePresence[0].peer.status).toBe('away');
   });
 
   it('a delta for an unknown user is a no-op, not an insert', () => {
     const start = stateWith(makePeer({ id: 'a' }));
     for (const msg of [
-      { type: 'space-peer-status', userId: 'uid-ghost', status: 'idle', customStatus: null },
+      { type: 'space-peer-status', userId: 'uid-ghost', status: 'away', customStatus: null },
       { type: 'space-peer-soundboard', userId: 'uid-ghost', clips: [] },
       { type: 'space-peer-shared-folder', userId: 'uid-ghost', shared: true },
       { type: 'space-peer-whispers', userId: 'uid-ghost', off: true, key: '' },

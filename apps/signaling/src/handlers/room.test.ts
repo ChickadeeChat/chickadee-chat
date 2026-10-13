@@ -60,7 +60,7 @@ const SAMPLES: { [T in PeerMirrorType]: MirrorPayload<T> } = {
   'cam-state': { on: true },
   'screen-state': { streamId: 'stream-1' },
   'deafen-state': { deafened: true },
-  'status-state': { status: 'idle', customStatus: { emoji: '\u{1F3AE}', text: 'In a match' } },
+  'status-state': { status: 'away', customStatus: { emoji: '\u{1F3AE}', text: 'In a match' } },
   'avatar-state': { avatarDataUrl: 'data:image/webp;base64,AAAA' },
   'voice-state': { voicePreference: 'uk-female' },
   'accent-state': { accentColor: '#00ff00' },
@@ -280,7 +280,7 @@ describe('handleJoin — every field the join carries is clamped', () => {
   it('builds the Peer by each field rule', () => {
     const conn = join(socket(), {
       displayName: { name: 'Ada' } as never,
-      status: 'away' as never,
+      status: 'busy' as never,
       customStatus: 'brb' as never,
       avatarDataUrl: 'https://tracker.example/a.png',
       voicePreference: 'v'.repeat(99),

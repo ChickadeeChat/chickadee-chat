@@ -5,7 +5,7 @@ import { CustomStatusEditor } from '../CustomStatusEditor';
 
 const STATUS_OPTIONS: { value: PresenceStatus; label: string; hint?: string }[] = [
   { value: 'online', label: 'Online' },
-  { value: 'idle', label: 'Idle' },
+  { value: 'away', label: 'Away' },
   { value: 'dnd', label: 'Do Not Disturb', hint: 'Silences desktop notifications and the sounds other people cause' },
 ];
 

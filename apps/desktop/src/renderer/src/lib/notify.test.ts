@@ -57,7 +57,7 @@ describe('notify', () => {
   });
 
   it('silences nothing while idle', () => {
-    writeSetting('status', 'idle');
+    writeSetting('status', 'away');
     for (const kind of KINDS) expect(notify(kind, 't', 'b'), kind).toBe(true);
   });
 

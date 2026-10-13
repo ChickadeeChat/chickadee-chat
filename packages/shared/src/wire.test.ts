@@ -112,7 +112,7 @@ const SERVER_SAMPLES: Corpus = {
   'space-peer-remove': [{ type: 'space-peer-remove', userId: 'user-bob' }],
   'space-peer-status': [
     { type: 'space-peer-status', userId: 'user-ada', status: 'dnd', customStatus: STATUS },
-    { type: 'space-peer-status', userId: 'user-ada', status: 'idle', customStatus: null },
+    { type: 'space-peer-status', userId: 'user-ada', status: 'away', customStatus: null },
   ],
   'space-peer-soundboard': [{ type: 'space-peer-soundboard', userId: 'user-ada', clips: CLIPS }],
   'space-peer-shared-folder': [{ type: 'space-peer-shared-folder', userId: 'user-ada', shared: true }],
@@ -503,7 +503,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       cameraOn: 0,
       screenStreamId: 7,
       deafened: null,
-      status: 'away',
+      status: 'busy',
       customStatus: { emoji: 'x', text: 5 },
       avatarDataUrl: 'https://tracker.example/a.png',
       voicePreference: 'v'.repeat(99),
@@ -554,7 +554,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'peer-left', peerId: 42 })).toBeNull();
     expect(parse({ type: 'space-peer-update', presence: { peer: {} } })).toBeNull();
     expect(parse({ type: 'space-peer-remove', userId: '' })).toBeNull();
-    expect(parse({ type: 'space-peer-status', status: 'idle', customStatus: null })).toBeNull();
+    expect(parse({ type: 'space-peer-status', status: 'away', customStatus: null })).toBeNull();
     expect(parse({ type: 'mic-state', muted: true })).toBeNull();
     expect(parse({ type: 'space-fallbacks-state', urls: [] })).toBeNull();
     expect(parse({ type: 'room-lock-state', spaceId: 'friday', locked: true })).toBeNull();
@@ -609,8 +609,8 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'name-state', from: ADA, displayName: 'x'.repeat(50) })).toStrictEqual({ type: 'name-state', from: ADA, displayName: 'x'.repeat(32) });
     expect(parse({ type: 'name-state', from: ADA, displayName: { first: 'Ada' } })).toStrictEqual({ type: 'name-state', from: ADA, displayName: 'Anonymous' });
     expect(parse({ type: 'avatar-state', from: ADA, avatarDataUrl: 'javascript:x' })).toStrictEqual({ type: 'avatar-state', from: ADA, avatarDataUrl: null });
-    expect(parse({ type: 'status-state', from: ADA, status: 'away', customStatus: 'brb' })).toStrictEqual({ type: 'status-state', from: ADA, status: 'online', customStatus: null });
-    expect(parse({ type: 'space-peer-status', userId: 'user-ada', status: 'away', customStatus: STATUS })).toStrictEqual({ type: 'space-peer-status', userId: 'user-ada', status: 'online', customStatus: STATUS });
+    expect(parse({ type: 'status-state', from: ADA, status: 'busy', customStatus: 'brb' })).toStrictEqual({ type: 'status-state', from: ADA, status: 'online', customStatus: null });
+    expect(parse({ type: 'space-peer-status', userId: 'user-ada', status: 'busy', customStatus: STATUS })).toStrictEqual({ type: 'space-peer-status', userId: 'user-ada', status: 'online', customStatus: STATUS });
     expect(parse({ type: 'space-peer-soundboard', userId: 'user-ada', clips: 'all' })).toStrictEqual({ type: 'space-peer-soundboard', userId: 'user-ada', clips: [] });
   });
 

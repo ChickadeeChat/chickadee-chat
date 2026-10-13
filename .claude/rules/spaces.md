@@ -13,8 +13,8 @@ paths:
   - "apps/desktop/src/renderer/src/lib/presenceEvents.ts"
   - "apps/desktop/src/renderer/src/hooks/useProfileSync.ts"
   - "apps/desktop/src/renderer/src/hooks/useCustomStatus.ts"
-  - "apps/desktop/src/renderer/src/hooks/useAutoIdle.ts"
-  - "apps/desktop/src/renderer/src/lib/autoIdle.ts"
+  - "apps/desktop/src/renderer/src/hooks/useAutoAway.ts"
+  - "apps/desktop/src/renderer/src/lib/autoAway.ts"
   - "apps/desktop/src/renderer/src/hooks/useSpacePresence.ts"
 ---
 

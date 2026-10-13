@@ -11,7 +11,7 @@ import { ROWS } from './settingsRows';
 afterEach(cleanup);
 
 beforeEach(() => {
-  writeSettings({ noiseSuppression: true, muteMode: 'toggle', audioQuality: 'high', autoIdleMinutes: 10, micVolume: 1, echoCancellation: true });
+  writeSettings({ noiseSuppression: true, muteMode: 'toggle', audioQuality: 'high', autoAwayMinutes: 10, micVolume: 1, echoCancellation: true });
 });
 
 const MODES = [
@@ -56,7 +56,7 @@ describe('settings rows read and write their own setting', () => {
   it('SelectRow over a number setting writes a number', () => {
     render(
       <SelectRow
-        row={ROWS.autoIdleMinutes}
+        row={ROWS.autoAwayMinutes}
         options={[
           { value: 0, label: 'Never' },
           { value: 10, label: 'After 10 minutes' },
@@ -67,7 +67,7 @@ describe('settings rows read and write their own setting', () => {
     expect(screen.getByText('After 10 minutes')).toBeTruthy();
     fireEvent.click(screen.getByText('After 10 minutes'));
     fireEvent.click(screen.getByText('After 30 minutes'));
-    expect(readSetting('autoIdleMinutes')).toBe(30);
+    expect(readSetting('autoAwayMinutes')).toBe(30);
   });
 
   it('SliderRow shows the stored value, writes changes, and marks the DEFAULTS label', () => {

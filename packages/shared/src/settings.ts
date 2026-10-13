@@ -225,11 +225,11 @@ export interface PersistedSettings {
   /** Off clears `recentCustomStatuses` in the same write — a stale list surviving is what turning this off asks to prevent. */
   rememberRecentStatuses: boolean;
   /**
-   * Minutes without keyboard or mouse input before this client shows Idle; 0 =
-   * never. Only ever moves 'online' → 'idle' and only restores what it set —
-   * an explicit DND or a hand-picked Idle is never touched.
+   * Minutes without keyboard or mouse input before this client shows Away; 0 =
+   * never. Only ever moves 'online' → 'away' and only restores what it set —
+   * an explicit DND or a hand-picked Away is never touched.
    */
-  autoIdleMinutes: number;
+  autoAwayMinutes: number;
   micVolume: number;
   /** 0–1, applied to all peer audio. */
   outputVolume: number;
@@ -546,7 +546,7 @@ export function defaultSettings(): PersistedSettings {
     customStatusExpiresAt: null,
     recentCustomStatuses: [],
     rememberRecentStatuses: true,
-    autoIdleMinutes: 10,
+    autoAwayMinutes: 10,
     micVolume: 1.0,
     outputVolume: 1.0,
     muteKey: '',
@@ -740,7 +740,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   notifyTransfers: 'reset',
   status: 'reset',
   rememberRecentStatuses: 'reset',
-  autoIdleMinutes: 'reset',
+  autoAwayMinutes: 'reset',
   micVolume: 'reset',
   outputVolume: 'reset',
   muteKey: 'reset',
@@ -931,7 +931,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   customStatusText: 'export',
   recentCustomStatuses: 'export',
   rememberRecentStatuses: 'export',
-  autoIdleMinutes: 'export',
+  autoAwayMinutes: 'export',
   micVolume: 'export',
   outputVolume: 'export',
   muteKey: 'export',
