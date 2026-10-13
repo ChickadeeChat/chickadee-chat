@@ -4459,7 +4459,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--veil-2);
 }
 
-.mention-menu__args {
+.mention-menu__args,
+.mention-menu__hint {
   color: var(--dim);
 }
 
@@ -4467,7 +4468,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin-left: var(--s-2);
   font-size: 0.85em;
   font-weight: normal;
-  color: var(--text-sub);
 }
 
 /* ── Whispers ─────────────────────────────────────────────── */
