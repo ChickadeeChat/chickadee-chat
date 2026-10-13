@@ -4681,6 +4681,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow-y: auto;
 }
 
+/* The one scroller at the panel's foot: the host's clip rounds its bottom fade to the panel's corners. */
+.chat-panel > .edge-fade--fill {
+  border-radius: 0 0 var(--r-2) var(--r-2);
+}
+
+/* The rest of the list, not 100%: beside the New whisper button that overflowed and lit the bottom fade. */
+.whispers > .chat-panel__empty {
+  flex: 1;
+  min-height: 0;
+}
+
 /* The picker's geometry: its back arrow sits 16px in, centred on a 30px row 8px down. */
 .whisper-head {
   display: flex;
